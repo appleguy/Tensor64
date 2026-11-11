@@ -17,6 +17,7 @@ GROUP_ROW = re.compile(r'T64EDGE,GROUP_MATRIX,shape=(\d+),matrix=(\d+),layer=(\d
 TOKEN = re.compile(r'T64EDGE,TOKEN,index=(\d+),start=(\d+),elapsed=(\d+)')
 TOKEN_EVENT = re.compile(r'T64EDGE,TOKEN_EVENT,index=(\d+),src=(\d+),event=(\d+),first=(\d+),last=(\d+),count=(\d+)')
 TOKEN_BOUNDARY = re.compile(r'T64EDGE,TOKEN_BOUNDARY,index=(\d+),start=(\d+),elapsed=(\d+),main=(\d+),irq=(\d+),lost_main=(\d+),lost_irq=(\d+)')
+RING_GEOMETRY = re.compile(r'T64EDGE,RING_GEOMETRY,group=(\d+),layer=(\d+),shared_bytes=(\d+),expert_bytes=(\d+),descriptors=(\d+)')
 NAMES = {1:'shared PI issue', 2:'logical PI complete', 3:'PI IRQ enter', 4:'PI IRQ exit',
          5:'SD read begin', 6:'SD read end', 9:'RSPQ submit', 10:'RSPQ wait begin',
          11:'RSPQ wait end', 12:'CPU phase begin', 13:'CPU phase end',
@@ -29,7 +30,64 @@ NAMES = {1:'shared PI issue', 2:'logical PI complete', 3:'PI IRQ enter', 4:'PI I
          70:'phase-three enter', 71:'phase-three exit', 72:'shared eligible at decision',
          73:'expert eligible at decision', 81:'shared last consumer retired',
          82:'last consumer retired', 83:'token begin', 84:'token end',
+         85:'shared DMA start refused', 86:'expert DMA start refused',
          120:'GEMV enqueue observed', 121:'GEMV sync completion observed'}
+
+def parse_ring_probe(text):
+    """Reject lost/truncated traces and decode observed ring issue bytes.
+
+    Eligibility and completion are software observations; the trace can start
+    with a DMA already in flight and can end with work still pending.
+    """
+    lines = text.splitlines()
+    meta_lines = [line for line in lines if line.startswith('T64EDGE,META,')]
+    if len(meta_lines) != 1 or not (meta := META.fullmatch(meta_lines[0])):
+        raise ValueError('missing or invalid ring capture metadata')
+    timer, main, irq, lost_main, lost_irq = map(int, meta.groups())
+    if timer not in (0, 1) or lost_main or lost_irq or main > 640 or irq > 256:
+        raise ValueError('invalid or lost ring capture')
+    geometry = {}
+    for line in lines:
+        if not line.startswith('T64EDGE,RING_GEOMETRY,'): continue
+        match = RING_GEOMETRY.fullmatch(line)
+        if not match: raise ValueError('invalid ring geometry')
+        group, layer, shared, expert, descriptors = map(int, match.groups())
+        key = (group, layer)
+        if group >= 5 or layer >= 2 or key in geometry or not shared or not expert or descriptors != 2:
+            raise ValueError('invalid or duplicate layer geometry')
+        geometry[key] = (shared, expert)
+    if len(geometry) != 10: raise ValueError('incomplete ring geometry')
+    events = []
+    permitted = {14, 15, 19, 20, 21, 22, 25, 26, *range(65, 74), *range(81, 87)}
+    for line in lines:
+        if not line.startswith('T64EDGE,EVENT,'): continue
+        match = LINE.fullmatch(line)
+        if not match: raise ValueError('invalid edge row')
+        tick, kind, ident, detail, source = map(int, match.groups())
+        if tick > 0xffffffff or kind not in permitted or ident > 0xffff or source not in (0, 1) or detail > 255:
+            raise ValueError('invalid edge fields')
+        if kind == 69 and detail not in range(1, 9): raise ValueError('invalid no-issue reason')
+        if kind in (85, 86) and detail not in (1, 2, 3): raise ValueError('invalid DMA refusal reason')
+        if events and ((tick-events[-1]['tick']) & 0xffffffff) >= 0x80000000:
+            raise ValueError('edge timestamps out of order')
+        event = dict(tick=tick, event=kind, id=ident, detail=detail, irq=source)
+        if kind in (65, 66):
+            group, layer = (ident % 10) // 2, ident % 2
+            event.update(step=ident // 10, group=group, layer=layer,
+                         bytes=geometry[(group, layer)][kind-65], descriptors=1)
+        elif kind in (19, 20):
+            if ident >= 20: raise ValueError('invalid layer-pass index')
+            event.update(group=ident // 4, visit=(ident % 4) // 2, layer=ident % 2)
+        events.append(event)
+    if len(events) != main + irq or sum(e['irq'] == 0 for e in events) != main or sum(e['irq'] == 1 for e in events) != irq:
+        raise ValueError('edge producer counts do not match metadata')
+    boundaries = [(e['event'], e['id']) for e in events if e['event'] in (83, 84)]
+    if boundaries != [(83, 126), (84, 126), (83, 127), (84, 127)]:
+        raise ValueError('missing or out-of-order token boundaries')
+    return dict(timer=timer, main=main, irq=irq, events=events,
+                geometry=[dict(group=g, layer=l, shared_bytes=s, expert_bytes=e, descriptors=2)
+                          for (g,l),(s,e) in sorted(geometry.items())],
+                warning='Software-observed scheduler edges; capture may start/end in flight. No continuous PI-idle or readiness claim.')
 
 def parse_token_summary(text):
     """Return per-token CPU observations, rejecting missing or corrupt rows."""
@@ -110,9 +168,14 @@ def main():
     ap.add_argument('log',type=Path); ap.add_argument('output',type=Path)
     ap.add_argument('--token-summary',type=Path, help='write strict per-token CPU observation summaries as JSON')
     ap.add_argument('--all-token-events', action='store_true', help='write and validate full per-token event rings')
+    ap.add_argument('--ring-probe', action='store_true', help='validate and decode filtered P1 ring capture')
     ap.add_argument('--require-complete', action='store_true',
                     help='reject loss or inconsistent producer counts; does not imply all event kinds are instrumented')
     a=ap.parse_args(); text=a.log.read_text(); metas=META.findall(text); rows=LINE.findall(text)
+    if a.ring_probe:
+        if a.all_token_events or a.token_summary: raise SystemExit('ring probe excludes other trace modes')
+        a.output.write_text(json.dumps(parse_ring_probe(text),separators=(',',':'))+'\n')
+        return
     if a.all_token_events:
         a.output.write_text(json.dumps(parse_token_events(text),separators=(',',':'))+'\n')
         return

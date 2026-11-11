@@ -730,6 +730,34 @@ def main_bytes(*args, **kwargs):
         if s.count(marker) != 1: raise ValueError('insitu dump drift')
         s = s.replace(marker, '    g3_insitu_dump();\n' + marker, 1)
     if EDGE_TRACE:
+        if EDGE_RING_PROBE:
+            start = 'static bool chain_hw_start(void *hw, uint64_t k) {'
+            end = 'static bool chain_hw_busy(void *hw) {'
+            if s.count(start) != 1 or s.count(end) != 1: raise ValueError('ring probe shared DMA source drift')
+            left, rest = s.split(start, 1)
+            body, right = rest.split(end, 1)
+            reasons = (
+                ('if (PI_REG_STATUS & PI_STATUS_BUSY) return false;', 'if (PI_REG_STATUS & PI_STATUS_BUSY) { g3_edge_event(85,k,1); return false; }'),
+                ('if (tok >= E_CTX || !route_known(tok, load_group(k) * 2 + l)) return false;', 'if (tok >= E_CTX || !route_known(tok, load_group(k) * 2 + l)) { g3_edge_event(85,k,2); return false; }'),
+                ('if (tok >= E_CTX || !stream.route_ready[tok]) return false;', 'if (tok >= E_CTX || !stream.route_ready[tok]) { g3_edge_event(85,k,2); return false; }'),
+                ('if (stream.slot_route[ring_slot(k)] >= X5V6_MOE_E) return false;', 'if (stream.slot_route[ring_slot(k)] >= X5V6_MOE_E) { g3_edge_event(85,k,3); return false; }'),
+            )
+            for old, new in reasons:
+                if body.count(old) != 1: raise ValueError('ring probe shared refusal drift: ' + old)
+                body = body.replace(old, new, 1)
+            s = left + start + body + end + right
+            start = 'static bool chain_hw_second(void *hw, uint64_t k) {'
+            end = 'static const w7_chain_hw chain_hw = '
+            if s.count(start) != 1: raise ValueError('ring probe expert DMA source drift')
+            left, rest = s.split(start, 1)
+            body, right = rest.split(end, 1)
+            for old, new in (
+                ('if (PI_REG_STATUS & PI_STATUS_BUSY) return false;', 'if (PI_REG_STATUS & PI_STATUS_BUSY) { g3_edge_event(86,k,1); return false; }'),
+                ('if (expert >= X5V6_MOE_E) return false;', 'if (expert >= X5V6_MOE_E) { g3_edge_event(86,k,3); return false; }'),
+            ):
+                if body.count(old) != 1: raise ValueError('ring probe expert refusal drift: ' + old)
+                body = body.replace(old, new, 1)
+            s = left + start + body + end + right
         if EDGE_GROUP_COUNT:
             start = 'static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) {'
             end = 'static void rsp_sync(void *ctx, const void *p, size_t n)'

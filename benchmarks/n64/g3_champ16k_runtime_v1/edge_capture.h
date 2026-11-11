@@ -9,6 +9,7 @@ static unsigned g3_edge_timer_on, g3_edge_enabled;
 static uint32_t g3_edge_last_noissue=UINT32_MAX;
 #ifdef G3_EDGE_RING_PROBE
 static uint32_t g3_ring_last_shared=UINT32_MAX, g3_ring_last_expert=UINT32_MAX;
+static uint32_t g3_ring_last_refusal[2]={UINT32_MAX,UINT32_MAX};
 #endif
 #ifdef G3_EDGE_TOKEN_EVENTS
 /* Do not drain through PI/USB while the decoder's interrupt chain is active.
@@ -104,13 +105,20 @@ static void g3_edge_event(unsigned event, unsigned id, unsigned detail) {
           event==EV_SD_PI_WAIT_BEG || event==EV_SD_PI_WAIT_END ||
           (event>=64+W7_EDGE_SHARED_ISSUE && event<=64+W7_EDGE_EXPERT_ELIGIBLE) ||
           event==80+W7_RING_SHARED_RETIRED || event==80+W7_RING_RETIRED ||
-          event==83 || event==84)) return;
+          (event>=83 && event<=86))) return;
     if (event==64+W7_EDGE_SHARED_ELIGIBLE) {
         if (g3_ring_last_shared==id) return;
         g3_ring_last_shared=id;
     } else if (event==64+W7_EDGE_EXPERT_ELIGIBLE) {
         if (g3_ring_last_expert==id) return;
         g3_ring_last_expert=id;
+    } else if (event==85 || event==86) {
+        uint32_t key=(id<<8)|detail;
+        unsigned which=event-85;
+        if (g3_ring_last_refusal[which]==key) return;
+        g3_ring_last_refusal[which]=key;
+    } else if (event==64+W7_EDGE_SHARED_ISSUE || event==64+W7_EDGE_EXPERT_ISSUE) {
+        g3_ring_last_refusal[event-(64+W7_EDGE_SHARED_ISSUE)]=UINT32_MAX;
     }
 #endif
     unsigned irq=x5t_in_isr != 0;

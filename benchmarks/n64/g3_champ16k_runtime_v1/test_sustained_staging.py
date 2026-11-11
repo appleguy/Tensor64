@@ -108,6 +108,8 @@ builder.EDGE_TRACE = True
 builder.EDGE_RING_PROBE = True
 ring_trace = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
 assert 'W7_CHAIN_TRACE_EDGES 1' in ring_trace and 'W7_RING_OBSERVE' in ring_trace
+assert 'g3_edge_event(85,k,1)' in ring_trace and 'g3_edge_event(85,k,2)' in ring_trace
+assert 'g3_edge_event(86,k,1)' in ring_trace
 assert 'T64EDGE,RING_GEOMETRY,group=' in ring_trace
 assert 'pos>=126 && pos<=127' in ring_trace
 assert 'if (pos!=126) { g3_edge_active=false; g3_edge_capture=false; }' in ring_trace
