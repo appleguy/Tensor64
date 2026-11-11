@@ -22,5 +22,64 @@
     "ABBA physical runs and 128 ID/logit CRC comparisons",
     "RSP group and SP DMA execution boundaries",
     "8/128/256-byte and unmatched-stride SP DMA geometry probes"
-  ]
+  ],
+  "geometry_preparation": {
+    "rom_path": "/Volumes/NVM/Tensor64-Private/working/g3_sp_dma_occupancy_probe/t64-probe-console-20261111-sp-geometry/g3_sp_dma_geometry_probe.z64",
+    "rom_sha256": "0249fe71b114fc20f79340d2902df0521dd7570f03606ac946a802d98856dbe4",
+    "ares_log_path": "/Volumes/NVM/Tensor64-Private/working/g3_sp_dma_occupancy_probe/t64-probe-console-20261111-sp-geometry/ares_geometry_run.log",
+    "ares_validation": "PASS: 80 samples, 2560 DMA records, DMA/RSP/PI data checks",
+    "shapes": [
+      [
+        8,
+        1,
+        8
+      ],
+      [
+        128,
+        1,
+        128
+      ],
+      [
+        256,
+        1,
+        256
+      ],
+      [
+        8,
+        8,
+        32
+      ],
+      [
+        8,
+        8,
+        128
+      ],
+      [
+        8,
+        8,
+        160
+      ],
+      [
+        8,
+        8,
+        176
+      ],
+      [
+        8,
+        10,
+        128
+      ],
+      [
+        8,
+        11,
+        128
+      ],
+      [
+        8,
+        16,
+        128
+      ]
+    ],
+    "physical_runs": []
+  }
 }

@@ -149,9 +149,16 @@ static unsigned compare_output(void)
 #define SP_BUSY (*(volatile uint32_t *)0xA4040018u)
 #define SP_FULL (*(volatile uint32_t *)0xA4040014u)
 #define EVENTS 32
+#ifdef G3_DMA_GEOMETRY
+/* Contiguous transfers and row-pitch/group-count combinations used by G3. */
+static const unsigned widths[]={8,128,256,8,8,8,8,8,8,8};
+static const unsigned heights[]={1,1,1,8,8,8,8,10,11,16};
+static const unsigned pitches[]={8,128,256,32,128,160,176,128,128,128};
+#else
 static const unsigned widths[]={8,8,8,512,1024,8};
 static const unsigned heights[]={8,16,8,1,1,12};
 static const unsigned pitches[]={256,256,512,512,1024,256};
+#endif
 static uint8_t source[16384] __attribute__((aligned(64)));
 static uint8_t destination[16384] __attribute__((aligned(64)));
 static uint8_t prefetched[1024] __attribute__((aligned(64)));
@@ -216,7 +223,7 @@ static bool sample(unsigned shape, unsigned direction, unsigned mode, unsigned t
         }
     } else {
         rsp_read_data(prefetched,width*height,0xc00);
-        data_cache_hit_invalidate(prefetched,width*height);
+        data_cache_hit_invalidate(prefetched,(width*height+15u)&~15u);
         for (unsigned row=0;row<height;row++) for (unsigned col=0;col<width;col++)
             bad+=prefetched[row*width+col]!=source[row*pitch+col];
     }
@@ -295,14 +302,16 @@ int main(void)
     for (unsigned i=0;i<sizeof source;i++) source[i]=(uint8_t)(i*13u+(i>>8)*31u+7u);
     init_fixture(0);
     bool ok=true;
-    for (unsigned shape=0;shape<6;shape++) for (unsigned dir=0;dir<2;dir++) {
+    for (unsigned shape=0;shape<sizeof widths/sizeof widths[0];shape++) for (unsigned dir=0;dir<2;dir++) {
         const unsigned abba[]={0,1,1,0};
         for (unsigned trial=0;trial<4;trial++) { ok &= sample(shape,dir,abba[trial],trial); sc64aux_poll(); }
     }
+#ifndef G3_DMA_GEOMETRY
     for (unsigned op=0;op<4;op++) for (unsigned n=512;n<=1024;n+=512) {
         const unsigned abba[]={0,1,1,0};
         for (unsigned trial=0;trial<4;trial++) { ok &= numeric_sample(op,n,abba[trial],trial); sc64aux_poll(); }
     }
+#endif
     debugf("T64OCC,DONE,ok=%u\n",(unsigned)ok);
     for(;;) { sc64aux_poll(); wait_ms(10); }
 }

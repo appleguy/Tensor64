@@ -11,10 +11,10 @@ HERE = Path(__file__).resolve().parent
 ARES = Path("/Applications/ares.app/Contents/MacOS/ares")
 
 
-def run(timeout: float) -> None:
+def run(timeout: float, geometry: bool = False) -> None:
     if not ARES.is_file():
         raise RuntimeError(f"ares not installed: {ARES}")
-    rom = HERE / "g3_sp_dma_occupancy_probe.z64"
+    rom = HERE / ("g3_sp_dma_geometry_probe.z64" if geometry else "g3_sp_dma_occupancy_probe.z64")
     if rom.stat().st_size < 65536:
         raise RuntimeError("ROM missing or suspiciously short; run make all first")
     cmd = [
@@ -25,7 +25,7 @@ def run(timeout: float) -> None:
         "--setting", "Nintendo64/ExpansionPak=true",
         rom.name,
     ]
-    log = HERE / "ares_run.log"
+    log = HERE / ("ares_geometry_run.log" if geometry else "ares_run.log")
     status = "TIMEOUT"
     with log.open("w") as out:
         digest = hashlib.sha256(rom.read_bytes()).hexdigest()
@@ -42,7 +42,7 @@ def run(timeout: float) -> None:
                 if "T64OCC,DONE,ok=1" in content:
                     status = "DONE_LINE"
                     break
-                if "T64OCC,DONE,ok=0" in content or "RSP CRASH" in content:
+                if "T64OCC,DONE,ok=0" in content or "RSP CRASH" in content or "T64BENCH,CRASH," in content:
                     status = "GUEST_FAILURE"
                     break
                 if proc.poll() is not None:
@@ -65,5 +65,6 @@ def run(timeout: float) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--timeout", type=float, default=60.0)
+    parser.add_argument("--geometry", action="store_true")
     args = parser.parse_args()
-    run(args.timeout)
+    run(args.timeout, args.geometry)

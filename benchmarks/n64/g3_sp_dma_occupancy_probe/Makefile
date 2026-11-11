@@ -4,6 +4,13 @@ export N64_INST
 PROJECT_ROOT := ../../..
 SOURCE_DIR := .
 BUILD_DIR := obj
+ifeq ($(GEOMETRY),1)
+BUILD_DIR := obj_geometry
+CFLAGS += -DG3_DMA_GEOMETRY=1
+ROM := g3_sp_dma_geometry_probe.z64
+else
+ROM := g3_sp_dma_occupancy_probe.z64
+endif
 N64_ROM_ELFCOMPRESS = 0
 N64_ROM_SAVETYPE = sram256k
 N64_ROM_TITLE = "T64 RSP Stopwatch"
@@ -17,11 +24,11 @@ OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o 
        $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(UCODES)))
 
 .PHONY: all
-all: g3_sp_dma_occupancy_probe.z64
-	printf 'NZL' | dd of=g3_sp_dma_occupancy_probe.z64 bs=1 seek=59 conv=notrunc 2>/dev/null
-	python3 append_pi_payload.py g3_sp_dma_occupancy_probe.z64
-g3_sp_dma_occupancy_probe.z64: $(BUILD_DIR)/g3_sp_dma_occupancy_probe.elf
-$(BUILD_DIR)/g3_sp_dma_occupancy_probe.elf: $(OBJS)
+all: $(ROM)
+	printf 'NZL' | dd of=$(ROM) bs=1 seek=59 conv=notrunc 2>/dev/null
+	python3 append_pi_payload.py $(ROM)
+$(ROM): $(BUILD_DIR)/$(basename $(ROM)).elf
+$(BUILD_DIR)/$(basename $(ROM)).elf: $(OBJS)
 $(BUILD_DIR)/main.o: main.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
