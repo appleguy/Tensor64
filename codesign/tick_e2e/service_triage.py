@@ -34,13 +34,14 @@ def _unpriced_reason(op: str, resources: tuple[str, ...], source: str) -> tuple[
     return ('physical microbenchmark needed', 'no matching isolated physical service with this source and shape', None, None)
 
 
-def group_services(graph: Graph) -> tuple[dict, ...]:
+def group_services(graph: Graph, *, cache_profile: str | None = None,
+                   tile_profile: str | None = None) -> tuple[dict, ...]:
     """Partition every resource event; unpriced groups ranked by event count only.
 
     Event-count ordering is a coverage heuristic, not a latency ranking. No
     event count is multiplied by an invented duration. Estimates remain null.
     """
-    priced = price_graph(graph)
+    priced = price_graph(graph, cache_profile=cache_profile, tile_profile=tile_profile)
     missing = {item['event_id'] for item in priced.unpriced}
     groups = defaultdict(list)
     for event in graph.events:
@@ -108,13 +109,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--summary', action='store_true', help='omit individual event IDs')
     parser.add_argument('--families', action='store_true', help='aggregate unpriced groups by source family')
+    parser.add_argument('--cache-profile', choices=('cold-traced', 'hot-traced'))
+    parser.add_argument('--tile-profile', choices=('synthetic-cold',))
     args = parser.parse_args()
     graph = compile_g3_reference()
-    groups = group_services(graph)
+    groups = group_services(graph, cache_profile=args.cache_profile, tile_profile=args.tile_profile)
     families = unpriced_source_families(groups) if args.families else None
     if args.summary:
         groups = tuple({k: v for k, v in group.items() if k != 'event_ids'} for group in groups)
     print(json.dumps({'graph_complete': graph.complete,
+                      'cache_profile': args.cache_profile, 'tile_profile': args.tile_profile,
                       'ranking': 'unpriced event count only; no unmeasured tick estimates',
                       'unpriced_event_count': sum(g['count'] for g in groups if g['status'] == 'UNPRICED'),
                       'groups': groups if not args.families else None,

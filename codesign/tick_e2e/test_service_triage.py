@@ -60,6 +60,19 @@ class ServiceTriageTest(unittest.TestCase):
         self.assertTrue(all(len(f['operations']) == 1 for f in families if f['simulation_operation']))
         self.assertTrue(all('estimated_total_ticks' not in f for f in families))
 
+    def test_explicit_profiles_propagate_to_triage(self):
+        graph = compile_g3_reference()
+        groups = group_services(graph, cache_profile='cold-traced', tile_profile='synthetic-cold')
+        prices = price_graph(graph, cache_profile='cold-traced', tile_profile='synthetic-cold')
+        self.assertEqual(sum(g['count'] for g in groups if g['status'] == 'UNPRICED'), len(prices.unpriced))
+        self.assertEqual(len(prices.unpriced), 6633)
+        for op in ('tile_epilogue', 'cache_invalidate'):
+            g = next(g for g in groups if g['operation'] == op and g['status'] == 'REUSED')
+            self.assertIn('explicit profile=', g['reason'])
+            self.assertIn('synthetic', g['price_uncertainty'])
+        with self.assertRaises(ValueError):
+            group_services(graph, tile_profile='invalid')
+
     def test_partial_graph_refuses_full_replay(self):
         graph = compile_g3_reference()
         with self.assertRaises(IncompleteGraphError):
