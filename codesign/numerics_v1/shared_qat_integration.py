@@ -11,7 +11,7 @@ import torch
 import torch.nn.functional as F
 
 from codesign.numerics_v1.shared_qat import kv_ste, linear_ste_from_weight
-from experiments.t64_quality.model import T64Q1Attention, apply_rotary_pos_emb
+from experiments.t64_quality.model import RMSNorm, T64Q1Attention, apply_rotary_pos_emb
 from experiments.t64_quality.t64cs_hybrid import SwiGLU, StreamedExpertPool
 
 
@@ -21,6 +21,20 @@ def _shared_ffn(self, x, qat=False):
     gate = linear_ste_from_weight(x, self.gate_proj.weight)
     up = linear_ste_from_weight(x, self.up_proj.weight)
     return linear_ste_from_weight(F.silu(gate) * up, self.down_proj.weight)
+
+
+def _g3_ffn(self, x, qat=False):
+    from experiments.t64_quality.runtime_qat import runtime_swiglu_reference
+    if not qat:
+        raise ValueError('shared-C QAT context requires qat=True')
+    gate = linear_ste_from_weight(x, self.gate_proj.weight)
+    up = linear_ste_from_weight(x, self.up_proj.weight)
+    return linear_ste_from_weight(runtime_swiglu_reference(gate, up), self.down_proj.weight)
+
+
+def _g3_norm(self, x):
+    from experiments.t64_quality.runtime_qat import runtime_rmsnorm_reference
+    return runtime_rmsnorm_reference(x, self.weight)
 
 
 def _shared_attention(attn, x, cos, sin, qat, kv, gate):
@@ -73,20 +87,27 @@ def _expert_linear(x, weights):
 
 
 @contextmanager
-def shared_c_qat(model, *, g3_attention=False):
+def shared_c_qat(model, *, g3_attention=False, g3_ops=False):
     """Temporarily enable projection and KV QAT on hybrid attention/shared FFNs.
 
     Pass qat=True through the model. The model must not be used concurrently,
     compiled, or contain another installed attention optimization. Nested use
     is rejected. Gradients are dense/identity STEs, not integer derivatives.
     g3_attention also uses the runtime attention reduction, only for G3
-    geometry. Other model operations remain unmatched; this is not ROM parity.
+    geometry. g3_ops enables shared-C RMSNorm and SwiGLU references.
+    Other model operations remain unmatched; this is not ROM parity.
     """
     if any(p.device.type != "cpu" or p.dtype != torch.float32 for p in model.parameters()):
         raise ValueError("shared-C QAT requires CPU float32 model parameters")
     modules = list(model.modules())
     targets = [(m, '_opt_attention', _rom_attention if g3_attention else _shared_attention) for m in modules if isinstance(m, T64Q1Attention)]
-    targets += [(m, 'forward', MethodType(_shared_ffn, m)) for m in modules if isinstance(m, SwiGLU)]
+    if g3_ops and any(m.eps != 1e-6 for m in modules if isinstance(m, RMSNorm)):
+        raise ValueError("G3 RMSNorm requires eps=1e-6")
+    targets += [(m, 'forward', MethodType(_g3_ffn if g3_ops else _shared_ffn, m)) for m in modules if isinstance(m, SwiGLU)]
+    if g3_ops:
+        from experiments.t64_quality.runtime_qat import runtime_swiglu_reference
+        targets += [(m, 'forward', MethodType(_g3_norm, m)) for m in modules if isinstance(m, RMSNorm)]
+        targets += [(m, '_shared_c_swiglu', runtime_swiglu_reference) for m in modules if isinstance(m, StreamedExpertPool)]
     targets += [(m, '_shared_c_expert_linear', _expert_linear) for m in modules if isinstance(m, StreamedExpertPool)]
     if any(getattr(m, '_shared_c_expert_linear', None) is not None for m in modules if isinstance(m, StreamedExpertPool)):
         raise ValueError('expert optimization already installed')
@@ -102,6 +123,7 @@ def shared_c_qat(model, *, g3_attention=False):
         for m, name, value in targets:
             saved.append((m, name, name in m.__dict__, m.__dict__.get(name)))
             setattr(m, name, value)
+        for m in {id(m): m for m, _, _ in targets}.values():
             m._shared_c_qat_active = True
         yield model
     finally:
@@ -110,4 +132,6 @@ def shared_c_qat(model, *, g3_attention=False):
                 setattr(m, name, previous)
             else:
                 delattr(m, name)
-            delattr(m, '_shared_c_qat_active')
+        for m in {id(m): m for m, _, _ in targets}.values():
+            if m.__dict__.get('_shared_c_qat_active', False):
+                delattr(m, '_shared_c_qat_active')

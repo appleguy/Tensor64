@@ -48,6 +48,34 @@ class IntegrationTest(unittest.TestCase):
                 raise RuntimeError('abort')
         self.assertNotIn('_opt_attention', attn.__dict__)
 
+    def test_g3_ops_norm_ffn_and_expert_restore(self):
+        from experiments.t64_quality.model import RMSNorm
+        from experiments.t64_quality.runtime_qat import runtime_rmsnorm_reference, runtime_swiglu_reference
+        torch.manual_seed(9)
+        norm, ffn, pool = RMSNorm(64), SwiGLU(64, 64), StreamedExpertPool(64, 64, 1)
+        nn.init.normal_(pool.w_gate_up, std=0.1)
+        nn.init.normal_(pool.w_down, std=0.1)
+        model = nn.ModuleList([norm, ffn, pool])
+        x = torch.randn(2, 64, requires_grad=True)
+        with shared_c_qat(model, g3_ops=True):
+            torch.testing.assert_close(norm(x), runtime_rmsnorm_reference(x, norm.weight), rtol=0, atol=0)
+            gate = linear_ste_from_weight(x, ffn.gate_proj.weight)
+            up = linear_ste_from_weight(x, ffn.up_proj.weight)
+            expected = linear_ste_from_weight(runtime_swiglu_reference(gate, up), ffn.down_proj.weight)
+            torch.testing.assert_close(ffn(x, qat=True), expected, rtol=0, atol=0)
+            out, _ = pool(x, torch.zeros(2, 1, dtype=torch.long), torch.ones(2, 1), 2, qat=True)
+            gu = linear_ste_from_weight(x, pool.w_gate_up[0].T)
+            g, u = gu.chunk(2, -1)
+            torch.testing.assert_close(out, linear_ste_from_weight(runtime_swiglu_reference(g, u), pool.w_down[0].T), rtol=0, atol=0)
+            (norm(x).sum() + ffn(x, qat=True).sum() + out.sum()).backward()
+            self.assertTrue(torch.isfinite(x.grad).all())
+        self.assertNotIn('_shared_c_swiglu', pool.__dict__)
+        self.assertNotIn('_shared_c_expert_linear', pool.__dict__)
+        self.assertNotIn('forward', norm.__dict__)
+        with self.assertRaisesRegex(ValueError, 'eps'):
+            with shared_c_qat(RMSNorm(64, eps=1e-5), g3_ops=True):
+                pass
+
     def test_g3_attention_reference_opt_in_and_reuse(self):
         from experiments.t64_quality.runtime_qat import runtime_attention_block_reference
         torch.manual_seed(7)

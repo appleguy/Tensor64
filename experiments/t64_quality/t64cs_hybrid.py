@@ -314,7 +314,9 @@ class StreamedExpertPool(nn.Module):
             expert_input = expert_buf.view(e, capacity, d)
             h = shared_linear(expert_input, self.w_gate_up)
             g, u = h.split(self.hidden, dim=-1)
-            out = shared_linear(F.silu(g) * u, self.w_down).view(e * capacity, d)
+            activation = getattr(self, "_shared_c_swiglu", None)
+            mixed = activation(g, u) if activation is not None else F.silu(g) * u
+            out = shared_linear(mixed, self.w_down).view(e * capacity, d)
         else:
             cache = getattr(self, "_step_cache", None)
             if cache is not None and "w_gu" in cache:
