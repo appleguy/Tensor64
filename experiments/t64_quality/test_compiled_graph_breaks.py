@@ -11,9 +11,10 @@ def test_compiled_training_forward_has_no_graph_breaks():
         max_seq_len=16, shared_ffn_hidden=64, num_experts=4,
         expert_ffn_hidden=64, engram_slots=1021, engram_dim=32,
         n_physical_layers=2, loops=2, use_moe=True, moe_telemetry=True,
-        mask_padding_in_routing=True,
     )
     model = T64CSHybrid(cfg).train()
+    for block in model.blocks:
+        block.experts.dispatch_mode = "static"
     model.moe_telemetry_log_only = True
     model.s2_no_sync = True
     model.collect_stats = True

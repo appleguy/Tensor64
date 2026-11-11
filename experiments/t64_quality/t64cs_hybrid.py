@@ -297,7 +297,7 @@ class StreamedExpertPool(nn.Module):
             dummy = e * capacity
             slot = torch.where(keep, flat_e * capacity + pos, dummy)
             buf = x.new_zeros(e * capacity + 1, d)
-            buf.index_add_(0, slot, x[flat_tok] * keep.unsqueeze(1).to(x.dtype))
+            buf = torch.index_add(buf, 0, slot, x[flat_tok] * keep.unsqueeze(1).to(x.dtype))
             expert_buf = buf[:e * capacity]
         else:
             keep = pos < capacity
@@ -340,7 +340,7 @@ class StreamedExpertPool(nn.Module):
         if self.dispatch_mode == "static":
             contrib = out[slot] * flat_w.unsqueeze(1).to(out.dtype)
             contrib = contrib * keep.unsqueeze(1).to(contrib.dtype)
-            y.index_add_(0, flat_tok, contrib.to(y.dtype))
+            y = torch.index_add(y, 0, flat_tok, contrib.to(y.dtype))
         else:
             contrib = out[slot[keep]] * flat_w[keep].unsqueeze(1).to(out.dtype)
             y.index_add_(0, flat_tok[keep], contrib.to(y.dtype))
