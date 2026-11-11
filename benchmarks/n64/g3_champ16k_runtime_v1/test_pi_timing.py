@@ -1,7 +1,7 @@
 """Trained ROM timing must match its baseline unless drift is explicit."""
 import unittest
 
-from scripts.g3_pi_timing import FAST, SLOW, check_timing, manifest_timing
+from scripts.g3_pi_timing import FAST, SLOW, check_extra_flags, check_timing, manifest_timing
 
 
 class PiTimingTest(unittest.TestCase):
@@ -16,6 +16,8 @@ class PiTimingTest(unittest.TestCase):
             manifest_timing({'pi_fast': {'enabled': True, 'dom1': [5, 4]}})
         with self.assertRaises(ValueError):
             manifest_timing({'build_flags': ['-DX5V6_PI_FAST=1']})
+        with self.assertRaises(ValueError):
+            check_extra_flags('-UX5V6_PI_FAST')
 
 
 if __name__ == '__main__':

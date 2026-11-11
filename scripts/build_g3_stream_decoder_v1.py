@@ -19,7 +19,7 @@ from scripts import build_heldout_x5_v6 as upstream
 from scripts import build_g3_champ16k_runtime_v1 as assets
 import numpy as np
 from codesign.tools.sol11_sd_bank import architecture_geometry
-from scripts.g3_pi_timing import FAST, SLOW, check_timing, manifest_timing
+from scripts.g3_pi_timing import FAST, SLOW, check_extra_flags, check_timing, manifest_timing
 
 HERE = ROOT / 'benchmarks/n64/g3_champ16k_runtime_v1'
 spec = importlib.util.spec_from_file_location('g3_stage', HERE / 'stage_decoder.py')
@@ -712,6 +712,11 @@ if __name__ == '__main__':
         raise SystemExit('choose only one PI timing')
     if trained:
         import json
+        for i, arg in enumerate(sys.argv):
+            if arg == '--opt' and i + 1 < len(sys.argv):
+                check_extra_flags(sys.argv[i + 1])
+            elif arg.startswith('--opt='):
+                check_extra_flags(arg.partition('=')[2])
         if baseline:
             PI_BASELINE = manifest_timing(json.loads(baseline.read_text()))
         check_timing(SLOW if no_pi_fast else FAST, PI_BASELINE, ALLOW_PI_DRIFT)
