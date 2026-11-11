@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 import sc64_live as live
-from sc64_lock import sc64_session
+from sc64_lock import sc64_session, require_rom_status
 from run_e2e_decoder_v1_physical import GuestCrash, Tee, wait_for_guest_save
 from experiments.t64_quality.verify_heldout_x5_pingpong_capture_v2 import verify
 
@@ -57,6 +57,7 @@ def main() -> None:
         raise ValueError("session limit must be in (0, 1200] seconds")
     build, out = args.build.expanduser().resolve(), args.output.expanduser()
     meta = validate_build(build)
+    require_rom_status(build / "heldout_x5_pingpong_v2.z64")
     if out.exists():
         raise ValueError("physical evidence output is create-only")
     out.mkdir(parents=True, exist_ok=False)

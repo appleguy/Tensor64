@@ -1,9 +1,11 @@
 import contextlib
 import hashlib
 import io
+import importlib
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -13,6 +15,34 @@ import sc64_live
 
 
 class StatusGuardTest(unittest.TestCase):
+    def test_heldout_direct_uploads_reject_before_session(self):
+        runners = {
+            'run_heldout_x5_v4_physical': 'v4.z64',
+            'run_heldout_x5_v5_physical': 'v5.z64',
+            'run_heldout_x5_pingpong_v1_physical': 'heldout_x5_pingpong_v1.z64',
+            'run_heldout_x5_pingpong_v2_physical': 'heldout_x5_pingpong_v2.z64',
+            'run_heldout_x5_pingpong_v3_physical': 'heldout_x5_pingpong_v3.z64',
+            'run_heldout_c_moe_v1_physical': 'heldout_c_moe_v1.z64',
+            'run_heldout_moe_v3_physical': 'heldout_moe_v3.z64',
+        }
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {}, clear=True):
+            build = Path(d) / 'build'
+            build.mkdir()
+            out = Path(d) / 'output'
+            for name, rom_name in runners.items():
+                with self.subTest(runner=name):
+                    runner = importlib.import_module(name)
+                    (build / rom_name).write_bytes(b'unmarked')
+                    argv = [name, '--build', str(build), '--output', str(out)]
+                    with mock.patch.object(sys, 'argv', argv), \
+                         mock.patch.object(runner.live, 'guard'), \
+                         mock.patch.object(runner, 'validate_build', return_value={'rom_file': rom_name}), \
+                         mock.patch.object(runner, 'sc64_session') as session:
+                        with self.assertRaises(sc64_lock.SC64LockError):
+                            runner.main()
+                        session.assert_not_called()
+                        self.assertFalse(out.exists())
+
     def test_marker_boundary_and_missing(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(sc64_lock, 'PARK_SHA256', Path(d) / 'absent'), mock.patch.dict(os.environ, {}, clear=True):
             rom = Path(d) / 'rom.z64'
