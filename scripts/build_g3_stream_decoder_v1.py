@@ -69,6 +69,7 @@ INPUT_PRIORITY = False
 RUNTIME_GUARD = False
 GUARD_PROFILE = False
 RING_REGIONS = False
+SPLIT_REARS = False
 SD_VERIFY_REUSE = False
 RESOURCE_SAMPLE = False
 EDGE_TRACE = False
@@ -326,7 +327,7 @@ def staged(source, *args, **kwargs):
         hashes['g3_source:attention_pipeline'] = hashlib.sha256(content).hexdigest()
     if RING_REGIONS:
         path = cdir / 'x5v6_chain.h'
-        path.write_text('#define G3_RING_REGIONS 1\n' + path.read_text())
+        path.write_text(('#define G3_SPLIT_REARS 1\n' if SPLIT_REARS else '') + '#define G3_RING_REGIONS 1\n' + path.read_text())
         hashes['g3_source:ring_regions_chain'] = hashlib.sha256(path.read_bytes()).hexdigest()
         path = cdir / 'e2e_core.h'
         stage.replace_once(path, '    void (*moe_routes_ready)(void *ctx, unsigned next_pos, const uint8_t *routes, unsigned n);',
@@ -505,6 +506,7 @@ def write_json(path, data):
         data['g3_runtime']['resource_sample'] = RESOURCE_SAMPLE
         data['g3_runtime']['guard_profile'] = GUARD_PROFILE
         data['g3_runtime']['ring_regions'] = RING_REGIONS
+        data['g3_runtime']['split_rears'] = SPLIT_REARS
         data['g3_runtime']['sd_verify_reuse'] = SD_VERIFY_REUSE
         data['g3_runtime']['input_row_cache'] = INPUT_ROW_CACHE
         data['g3_runtime']['input_cache_ways'] = INPUT_CACHE_WAYS if INPUT_ROW_CACHE else 0
@@ -519,6 +521,11 @@ def write_json(path, data):
         data['g3_runtime']['attention_tail_clear'] = ATTN_TAIL_CLEAR
         data['g3_runtime']['trace_buffer_omitted'] = NO_TRACE_BUFFER
         data['g3_runtime']['ring_slots'] = 2 if TWO_SLOT_RING else 3
+        if SPLIT_REARS:
+            geom = data['geometry']
+            geom['ring_bytes'] = None
+            geom['slot_bytes'] = None
+            geom['slot_rule'] = 'three shared prefixes k%3, two expert rears k%2; sizes reported at runtime'
         if TWO_SLOT_RING:
             geom = data['geometry']
             if geom['slots'] == 3:
@@ -566,6 +573,10 @@ def main_bytes(*args, **kwargs):
         if s.count(old) != 1:
             raise ValueError('pinned main fragment drift: ' + old)
         s = s.replace(old, new, 1)
+    if SPLIT_REARS:
+        marker = '           (unsigned)(uintptr_t)core_buffer, (unsigned)(RING_SLOTS * stream.slot_bytes),\n'
+        if s.count(marker) != 1: raise ValueError('split ring allocation log drift')
+        s = s.replace(marker, '           (unsigned)(uintptr_t)core_buffer, (unsigned)ring_bytes,\n', 1)
     if INPUT_PRIORITY:
         start = 'static bool sd_token_start(stream_context *s, unsigned tok) {'
         end = '#if !X5V6_ENGRAM_REAL'
@@ -857,6 +868,10 @@ if __name__ == '__main__':
             sys.argv.append('--g3-ffn-tile')
     RING_REGIONS = '--g3-ring-regions' in sys.argv[1:]
     if RING_REGIONS: sys.argv.remove('--g3-ring-regions')
+    SPLIT_REARS = '--g3-split-rears' in sys.argv[1:]
+    if SPLIT_REARS: sys.argv.remove('--g3-split-rears')
+    if SPLIT_REARS and (not RUNTIME_GUARD or not RING_REGIONS):
+        raise SystemExit('--g3-split-rears requires guarded physical sustained mode and ring regions')
     if RING_REGIONS and not RUNTIME_GUARD: raise SystemExit('--g3-ring-regions requires guarded physical sustained mode')
     if GUARD_PROFILE and not RUNTIME_GUARD: raise SystemExit('--g3-guard-profile requires guarded physical sustained mode')
     if INSITU_GROUP and (not RUNTIME_GUARD or EDGE_TRACE or RESOURCE_SAMPLE): raise SystemExit('--g3-insitu-group requires guarded sustained mode without edge or resource sampling')

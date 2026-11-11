@@ -98,6 +98,9 @@ typedef struct {
 #endif
     sched_policy policy;
     size_t slot_bytes, cpu_off;
+#ifdef G3_SPLIT_REARS
+    size_t rear_bytes, ring_bytes;
+#endif
     ring_sched ring;                       /* RING control only; P5 uses chain.ring */
     unsigned active_group, prepare_visits, model_pass_index, token_rep;
     uint64_t next_load, finalized, total_loads, pending_k;
@@ -502,7 +505,11 @@ static size_t layer_cpu_off(void) {
 }
 /* CPU reads of slot memory (audited): attn_norm, ffn_norm and the two step embeds, read here as big-endian floats.
  * Matrix codes/scales are only passed to the RSP; the embedding/head is resident, not in a slot. */
-static bool map_stream_layer(e_model *m, unsigned group, unsigned local_layer, const uint8_t *p, size_t layer_bytes) {
+static bool map_stream_layer(e_model *m, unsigned group, unsigned local_layer, const uint8_t *p, size_t layer_bytes
+#ifdef G3_SPLIT_REARS
+                             , const uint8_t *rear
+#endif
+                             ) {
     unsigned global_layer = group * LAYERS_PER_GROUP + local_layer;
     const uint8_t *q = p;
     for (unsigned k = 0; k < E_NMAT; ++k) {
@@ -528,7 +535,11 @@ static bool map_stream_layer(e_model *m, unsigned group, unsigned local_layer, c
     bool ok = record_end <= layer_bytes && (layer_bytes - record_end) < 64;
 #if X5V6_MOE_E
     if (ok) {
+#ifdef G3_SPLIT_REARS
+        const uint8_t *expert = rear, *e = expert;
+#else
         const uint8_t *expert = p + layer_bytes, *e = expert;
+#endif
         for (unsigned i = 0; i < 3; ++i) {
             e_mat *w = &m->moe_w[global_layer][i];
             w->rows = i < 2 ? E_F : E_D; w->cols = i < 2 ? E_D : E_F;
@@ -553,6 +564,11 @@ static bool map_stream_layer(e_model *m, unsigned group, unsigned local_layer, c
 /* ---- streaming: load k = step*2G + group*2 + layer, in first-use order across groups and tokens ---- */
 static inline unsigned slot_of(uint64_t k) { return ring_slot(k); }
 static inline uint8_t *slot_ptr(uint64_t k) { return stream.buffer + (size_t)slot_of(k) * stream.slot_bytes; }
+#ifdef G3_SPLIT_REARS
+static inline uint8_t *rear_ptr(uint64_t k) {
+    return stream.buffer + RING_SLOTS * stream.slot_bytes + (size_t)(k % 2u) * stream.rear_bytes;
+}
+#endif
 static inline unsigned load_group(uint64_t k) { return (unsigned)((k % LOADS_PER_STEP) / LAYERS_PER_GROUP); }
 static inline unsigned load_layer(uint64_t k) { return (unsigned)(k % LAYERS_PER_GROUP); }
 
@@ -693,7 +709,11 @@ static bool chain_hw_second(void *hw, uint64_t k) {
     unsigned l = load_layer(k), expert = stream.slot_route[ring_slot(k)];
     if (expert >= X5V6_MOE_E) return false;
     stream.pi_reset_at_issue = sc64aux_pi_reset_count();
+#ifdef G3_SPLIT_REARS
+    PI_REG_DRAM = w7_phys24(rear_ptr(k));
+#else
     PI_REG_DRAM = w7_phys24(slot_ptr(k) + im->layer_bytes[l]);
+#endif
     PI_REG_CART = im->rom_addr + im->expert_off[l] + expert * im->expert_bytes[l];
     PI_REG_WR_LEN = im->expert_bytes[l] - 1u;
     stream.pi_bytes += im->expert_bytes[l];
@@ -1269,7 +1289,11 @@ static bool stream_prepare_layer(void *ctx, e_model *m, unsigned group, unsigned
         if (!wc_check_pack(k, group, layer)) return false;
 /* X5V6_WCHECK_BLOCK_END */
         uint32_t t = TICKS_READ();
-        bool mapped = map_stream_layer(m, group, layer, slot_ptr(k), s->images[group].layer_bytes[layer]);
+        bool mapped = map_stream_layer(m, group, layer, slot_ptr(k), s->images[group].layer_bytes[layer]
+#ifdef G3_SPLIT_REARS
+                                       , rear_ptr(k)
+#endif
+                                       );
         map_ticks = TICKS_READ() - t; s->map_ticks += map_ticks;
         if (!mapped) {
             X5_STEP_FAIL("prepare_map", "group=%u,layer=%u,pass=%u", group, layer, s->model_pass_index);
@@ -1436,6 +1460,9 @@ typedef enum { CASE_OK = 0, CASE_FAIL = 1, CASE_STUB_FAILED = 2 } case_result;
 static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *prompt_ids, unsigned prompt_len) {
     const char *name = cfg->name;
     bool irq = policy_irq(cfg->policy), sd = policy_sd(cfg->policy);
+#ifdef G3_SPLIT_REARS
+    if (!irq) { X5_STEP_FAIL("split_ring_policy", "irq=0"); return CASE_FAIL; }
+#endif
 #if X5V6_VI_OFF
     uint32_t vi_restore = 0u;
     bool vi_blanked = false;
@@ -1485,9 +1512,18 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     if (!load_asset("x5_resident.bin", &resident, &resident_n)) { X5_STEP_FAIL("load_resident", "case=%s,rep=%u", name, rep); goto fail; }
     if (!read_resident_x5(&model, resident, resident_n)) goto fail;
     size_t max_layer = 0;
+#ifdef G3_SPLIT_REARS
+    size_t max_shared = 0, max_rear = 0;
+#endif
     for (unsigned g = 0; g < X5_GROUPS; ++g) {
         char core_name[32]; snprintf(core_name, sizeof core_name, "x5v6_core_%u.bin", g);
         if (!load_core_directory(core_name, &stream.images[g])) goto fail;
+#ifdef G3_SPLIT_REARS
+        for (unsigned l = 0; l < LAYERS_PER_GROUP; ++l) {
+            if (stream.images[g].layer_bytes[l] > max_shared) max_shared = stream.images[g].layer_bytes[l];
+            if (stream.images[g].expert_bytes[l] > max_rear) max_rear = stream.images[g].expert_bytes[l];
+        }
+#endif
 /* X5V6_WCHECK_BLOCK_BEGIN */
         if (!wc_load_dir(g)) goto fail;
 /* X5V6_WCHECK_BLOCK_END */
@@ -1503,15 +1539,28 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
                 ;
     }
     stream.slot_bytes = align64(max_layer); stream.cpu_off = layer_cpu_off();
+#ifdef G3_SPLIT_REARS
+    stream.slot_bytes = align64(max_shared); stream.rear_bytes = align64(max_rear);
+    stream.ring_bytes = RING_SLOTS * stream.slot_bytes + 2u * stream.rear_bytes;
+#endif
     if (stream.cpu_off % 64 || stream.cpu_off >= max_layer) {
         X5_STEP_FAIL("cpu_off", "cpu_off=%u,max_layer=%u", (unsigned)stream.cpu_off, (unsigned)max_layer);
         goto fail;
     }
-    core_buffer = memalign(64, RING_SLOTS * stream.slot_bytes);
-    if (!core_buffer) { X5_STEP_FAIL("core_buffer_alloc", "case=%s,rep=%u,bytes=%u", name, rep, (unsigned)(RING_SLOTS * stream.slot_bytes)); goto fail; }
+    size_t ring_bytes = RING_SLOTS * stream.slot_bytes;
+#ifdef G3_SPLIT_REARS
+    ring_bytes = stream.ring_bytes;
+#endif
+    core_buffer = memalign(64, ring_bytes);
+    if (!core_buffer) { X5_STEP_FAIL("core_buffer_alloc", "case=%s,rep=%u,bytes=%u", name, rep, (unsigned)ring_bytes); goto fail; }
     /* cpu_read_ranges: once, outside timing, so no dirty line can exist in slot memory; DMA then needs no pre-op. */
-    kernel_cache_wbi(core_buffer, RING_SLOTS * stream.slot_bytes);
+    kernel_cache_wbi(core_buffer, ring_bytes);
     stream.buffer = core_buffer;
+#ifdef G3_SPLIT_REARS
+    w7_log("T64BENCH,G3_SPLIT_RING,base=%08x,prefix_bytes=%u,rear_bytes=%u,total_bytes=%u\n",
+           (unsigned)(uintptr_t)core_buffer, (unsigned)stream.slot_bytes,
+           (unsigned)stream.rear_bytes, (unsigned)ring_bytes);
+#endif
     if (sd) { memset(sd_buf, 0, sizeof sd_buf); kernel_cache_wbi(sd_buf, sizeof sd_buf); }
     sample_heap();
     if (model.n_groups != (unsigned)X5_GROUPS || model.loops_per_group[0] != (unsigned)LOOPS_PER_GROUP) {

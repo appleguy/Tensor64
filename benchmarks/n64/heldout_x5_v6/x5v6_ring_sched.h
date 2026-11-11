@@ -28,6 +28,9 @@ typedef struct {
 #ifdef G3_RING_REGIONS
     volatile int32_t shared_finished[RING_SLOTS]; /* prefix safe before the expert rear */
 #endif
+#ifdef G3_SPLIT_REARS
+    volatile int32_t rear_finished[2]; /* separate physical expert regions */
+#endif
     bool prev_valid, prev_last;     /* the pass that started most recently, and whether it was its layer's last pass */
     uint64_t prev_load;
 } ring_sched;
@@ -36,6 +39,9 @@ static inline void ring_init(ring_sched *r) {
     for (unsigned i = 0; i < RING_SLOTS; ++i) r->finished[i] = -1;
 #ifdef G3_RING_REGIONS
     for (unsigned i = 0; i < RING_SLOTS; ++i) r->shared_finished[i] = -1;
+#endif
+#ifdef G3_SPLIT_REARS
+    for (unsigned i = 0; i < 2; ++i) r->rear_finished[i] = -1;
 #endif
     r->prev_valid = r->prev_last = false; r->prev_load = 0;
 }
@@ -58,6 +64,10 @@ static inline void ring_retire_prev(ring_sched *r) {
     if (r->prev_valid && r->prev_last) {
         volatile int32_t *f = &r->finished[ring_slot(r->prev_load)];
         if ((int64_t)r->prev_load > (int64_t)*f) *f = (int32_t)r->prev_load;
+#ifdef G3_SPLIT_REARS
+        f = &r->rear_finished[r->prev_load % 2u];
+        if ((int64_t)r->prev_load > (int64_t)*f) *f = (int32_t)r->prev_load;
+#endif
 #ifdef G3_RING_REGIONS
         ring_retire_shared(r);
 #endif
@@ -75,6 +85,11 @@ static inline void ring_token_end(ring_sched *r) { ring_retire_prev(r); }
 static inline bool ring_slot_free(const ring_sched *r, uint64_t load) {
     return load < RING_SLOTS || r->finished[ring_slot(load)] >= (int64_t)load - (int64_t)RING_SLOTS;
 }
+#ifdef G3_SPLIT_REARS
+static inline bool ring_rear_free(const ring_sched *r, uint64_t load) {
+    return load < 2 || r->rear_finished[load % 2u] >= (int64_t)load - 2;
+}
+#endif
 static inline bool ring_may_issue(const ring_sched *r, uint64_t next_load, uint64_t total_loads, bool pending) {
 #ifdef G3_RING_REGIONS
     return !pending && next_load < total_loads && (next_load < RING_SLOTS ||
