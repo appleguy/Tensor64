@@ -1,4 +1,7 @@
+import contextlib
+import io
 import json
+import sys
 import math
 import os
 from pathlib import Path
@@ -6,7 +9,7 @@ import struct
 import subprocess
 import tempfile
 import unittest
-from batched_teacher_scorer import prepare, write_requests
+from batched_teacher_scorer import prepare, run_native, write_requests
 
 class BatchedTeacherTest(unittest.TestCase):
     def test_mellum_chat_and_request_targets(self):
@@ -36,6 +39,25 @@ class BatchedTeacherTest(unittest.TestCase):
                 return {'prompt': prompt if len(data['messages']) == 3 else full}
             return {'tokens': [1,2,3] if data['content'] == prompt else [1,2,3,4,28]}
         self.assertEqual(prepare(messages, 'mellum', call)[1], 3)
+
+    def test_mellum_completed_turn_trailing_newline(self):
+        messages = [{'role': 'user', 'content': 'Q'}, {'role': 'assistant', 'content': 'AB'}]
+        prompt = '<|im_start|>user\nQ<|im_end|>\n<|im_start|>assistant\n'
+        full = prompt + 'AB<|im_end|>\n'
+        def call(path, data):
+            if path == '/apply-template': return {'prompt': prompt if len(data['messages']) == 1 else full}
+            if data['content'] == prompt: return {'tokens': [1, 2]}
+            self.assertEqual(data['content'], full[:-1])
+            return {'tokens': [1, 2, 7, 8, 28]}
+        tokens, start, prefixes = prepare(messages, 'mellum', call)
+        self.assertEqual((tokens[-1], start, len(prefixes)), (28, 2, 3))
+
+    def test_native_failure_shows_diagnostics(self):
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), self.assertRaises(subprocess.CalledProcessError):
+            run_native([sys.executable, '-c', 'import sys; print("native-out"); print("native-error", file=sys.stderr); sys.exit(7)'], os.environ.copy())
+        self.assertIn('native-out', stderr.getvalue())
+        self.assertIn('native-error', stderr.getvalue())
 
     def test_bad_template_rejected(self):
         def call(path, data): return {'prompt': 'wrong'}

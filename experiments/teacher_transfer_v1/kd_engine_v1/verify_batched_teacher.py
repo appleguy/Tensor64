@@ -9,7 +9,7 @@ import tempfile
 import time
 from urllib.error import URLError
 from urllib.request import urlopen
-from batched_teacher_scorer import api, prepare, write_requests
+from batched_teacher_scorer import api, prepare, run_native, write_requests
 
 
 def main():
@@ -63,8 +63,8 @@ def main():
         except subprocess.TimeoutExpired: server.kill(); server.wait()
     with tempfile.TemporaryDirectory() as tmp:
         req = Path(tmp)/'requests.bin'; write_requests(req, windows)
-        proc = subprocess.run([args.native,args.model,str(req),'8'], env=env, text=True, capture_output=True, check=True)
-    heads = [json.loads(x) for x in proc.stdout.splitlines()]
+        native_output = run_native([args.native,args.model,str(req),'8'], env)
+    heads = [json.loads(x) for x in native_output.splitlines()]
     if len(heads) != len(references): raise ValueError('head count mismatch')
     worst = 0.0
     for head, (gold, probs) in zip(heads, references):

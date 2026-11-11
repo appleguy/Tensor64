@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import struct
 import subprocess
+import sys
 import tempfile
 from urllib.request import Request, urlopen
 
@@ -43,6 +44,9 @@ def prepare(messages, template_check, call):
     elif template_check == 'mellum':
         if not prompt.endswith('<|im_start|>assistant\n') or '<|im_start|>user\n' not in prompt:
             raise ValueError('Mellum instruct generation template not selected')
+        # The Mellum template terminates a completed turn with EOT and newline.
+        # Score the native EOT itself, without tokenizing the following separator.
+        full = full.removesuffix('\n')
         if not full.endswith('<|im_end|>'):
             raise ValueError('Mellum assistant EOT missing')
         eot = 28
@@ -93,6 +97,18 @@ def byte_control_counts(path):
     return {'byte_tokens': byte, 'control_or_non_byte_tokens': len(vocab)-byte}
 
 
+def run_native(command, env):
+    """Capture JSON output while preserving diagnostics if the native process fails."""
+    result = subprocess.run(command, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if result.returncode:
+        if result.stdout:
+            print('native stdout:\n' + result.stdout, file=sys.stderr)
+        if result.stderr:
+            print('native stderr:\n' + result.stderr, file=sys.stderr)
+        raise subprocess.CalledProcessError(result.returncode, command, result.stdout, result.stderr)
+    return result.stdout
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     for arg in ('model', 'input', 'native', 'out', 'teacher-tokenizer', 'p16-tokenizer', 'i12-tokenizer', 'c16-tokenizer'):
@@ -115,9 +131,8 @@ def main():
     env = os.environ.copy(); env['CUDA_DEVICE_ORDER'] = 'PCI_BUS_ID'; env['CUDA_VISIBLE_DEVICES'] = str(args.gpu_index)
     with tempfile.TemporaryDirectory() as temp:
         request = Path(temp)/'requests.bin'; write_requests(request, windows)
-        result = subprocess.run([args.native, args.model, str(request), str(args.threads)], env=env,
-                                text=True, stdout=subprocess.PIPE, check=True)
-    heads = [json.loads(line) for line in result.stdout.splitlines()]
+        native_output = run_native([args.native, args.model, str(request), str(args.threads)], env)
+    heads = [json.loads(line) for line in native_output.splitlines()]
     expected = sum(len(w[2]) for w in windows)
     if len(heads) != expected:
         raise ValueError('native output row count mismatch')
