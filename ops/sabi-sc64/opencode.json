@@ -34,7 +34,8 @@
         ],
         "timeout": {
           "execution": 9000000
-        }
+        },
+        "codemode": false
       }
     }
   },
@@ -56,12 +57,21 @@
               "enable_thinking": true,
               "reasoning_effort": "xhigh"
             }
+          },
+          "name": "Sabi SC64",
+          "tool_call": true,
+          "reasoning": true,
+          "limit": {
+            "context": 71680,
+            "output": 16384
           }
         }
       },
       "options": {
         "baseURL": "http://127.0.0.1:19596/v1"
-      }
+      },
+      "npm": "@ai-sdk/openai-compatible"
     }
-  }
+  },
+  "default_agent": "build"
 }
