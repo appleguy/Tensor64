@@ -3,11 +3,13 @@
   "model": "w680/w680/sabi-noema-native",
   "permission": {
     "*": "deny",
-    "sc64-run": "allow"
+    "sc64_sc64-run": "allow",
+    "skill": "deny"
   },
   "tools": {
     "*": false,
-    "sc64-run": true
+    "sc64_sc64-run": true,
+    "skill": false
   },
   "mcp": {
     "servers": {
@@ -24,6 +26,12 @@
           "/usr/bin/false"
         ],
         "disabled": true
+      },
+      "sc64": {
+        "type": "local",
+        "command": [
+          "/Volumes/NVM/Tensor64-Private/working/sabi-sc64-bin/sc64-run-mcp"
+        ]
       }
     }
   },
@@ -31,7 +39,8 @@
     "build": {
       "permission": {
         "*": "deny",
-        "sc64-run": "allow"
+        "sc64_sc64-run": "allow",
+        "skill": "deny"
       }
     }
   },
