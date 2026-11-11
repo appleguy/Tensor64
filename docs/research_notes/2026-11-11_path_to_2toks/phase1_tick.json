@@ -1,0 +1,50 @@
+{
+  "schema": "tensor64-path-2toks-phase1-v1",
+  "evidence_class": "MODELED, priced-only diagnostic; not a physical bound",
+  "command": "PYTHONDONTWRITEBYTECODE=1 /Volumes/NVM/AI_Agent_Runtime/python/default/bin/python3 -m codesign.tick_e2e.analyze_ring_prefetch",
+  "pi_zero_procedure": "Reuse two-token cross-token-prefetch graph and same event prices; set only pi_weight durations to zero; preserve all dependencies and every other priced service. Full command will be analyze_path_2toks --scenario pi_zero.",
+  "profiles": {
+    "cache": "hot-traced",
+    "tile": "synthetic-cold",
+    "unpack": "synthetic-cold",
+    "writeback": "dirty-traced",
+    "scaled_group": "synthetic-resident",
+    "numerics": "synthetic-warm",
+    "dma": "pi_idle_lower"
+  },
+  "cadence_ms": 774.088896,
+  "first_token_ms": 793.5943253333334,
+  "two_token_ms": 1567.6832213333332,
+  "pi_zero_cadence_ms": 456.607936,
+  "resource_load_ms_per_token": {
+    "pi": 708.19712,
+    "cpu": 108.717888,
+    "rsp": 353.3110613333333,
+    "sp_dma": 54.658005333333335
+  },
+  "resource_load_divided_by_cadence_percent": {
+    "pi": 91.48782829201055,
+    "cpu": 14.044625696323127,
+    "rsp": 45.64218181645811,
+    "sp_dma": 7.060946826103722
+  },
+  "note_on_utilization": "Modeled workload/cadence ratio, not measured utilization; finite interval utilization differs because prefetch shifts token ownership.",
+  "logical_pi_weight_bytes": 13786880,
+  "logical_pi_weight_requests": 20,
+  "sp_dma_inventory_bytes": 35186264,
+  "priced_events_per_token": 66219,
+  "unpriced_events_per_token": 25618,
+  "pi_setup_ms": 0.024732586666666664,
+  "source_paths": [
+    "codesign/tick_e2e/analyze_ring_prefetch.py",
+    "codesign/tick_e2e/token_sequence.py",
+    "codesign/tick_e2e/g3_recipe.py",
+    "codesign/tick_e2e/service_catalog.py",
+    "codesign/tick_e2e/replay.py",
+    "codesign/tick_e2e/scaled_group_calibration.json",
+    "codesign/tick_e2e/g3_sp_dma_occupancy_calibration.json",
+    "codesign/tick_e2e/cpu_whole_numerics_calibration.json",
+    "codesign/tick_e2e/TICK_BOUND_SCOPE.md"
+  ],
+  "scope": "Logical synthetic reference with two visits, resident head/router/Engram projection, prior-token routes, 256 hot KV. Input/SD handoff, RDRAM contention, unknown services and in-situ paired-kernel service unresolved. No fit to trained 778 ms."
+}

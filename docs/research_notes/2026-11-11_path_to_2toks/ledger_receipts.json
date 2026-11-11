@@ -1,0 +1,137 @@
+{
+  "derived_estimates": {
+    "assumptions": "PI-v2 isolated slope; no ISR/cache/contention; 20 logical transfers are modeled, not measured per-window. Residency ceiling assumes all headroom can hold useful streamed bytes.",
+    "class": "ESTIMATED",
+    "headroom_residency_data_only_saving_ceiling_ms": 1.0067668053333332,
+    "logical_chain_bytes_minus_window_bytes": 21542.0,
+    "measured_window_data_only_pi_ms": 707.06557972416,
+    "strict_headroom_plus_scratch_bytes": 19600,
+    "twenty_request_setup_ms": 0.024732586666666664
+  },
+  "runs": [
+    {
+      "bucket_means": {
+        "engram_ms": 5.780098333333333,
+        "model_stage_ms": 152.84454216666666,
+        "other_ms": 612.8549756666666,
+        "sd_job_ms": 6.7170235,
+        "sd_pi_wait_ms": 0.0,
+        "total_ms": 778.1966396666667
+      },
+      "busy_bin_ms": {
+        "chain_and_queue_wait": 233.41987916666668,
+        "chain_only": 479.746893,
+        "neither_flag": 44.757089,
+        "queue_wait_only": 20.276739833333334
+      },
+      "busy_bin_sum_minus_wall_ms": 0.00396133333333637,
+      "chain_bytes_per_token": 13765338.0,
+      "chain_pi_observed_window_ms": 713.8606885,
+      "chain_pi_wait_ms": 17.8808615,
+      "class": "MEASURED",
+      "cp0_hz": 46875000,
+      "expected_sha256": "8c7f1e35812dc9d9d06bda5c2f2347dbb17bd416bfa1a6ef7ac2d1c3a001337d",
+      "model_sha256": "e3f80bf042c0c1b803a88e55d9e946e6d2bd596ae5aaee5319e0a400ca2da4cf",
+      "path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_profile_run1",
+      "physical": true,
+      "receipt_passed": true,
+      "rom_sha256": "f0678839e34e079b73d3302139c7a671095fc46e55789f47219559c172da816e",
+      "sampler_cpu_observed_ms": 6.344640166666666,
+      "scope": "physical trained fast-PI profiled ROM",
+      "software_chain_window_coverage_pct": 91.64351730844598,
+      "software_chain_window_union_ms": 713.1667721666666,
+      "software_queue_wait_union_ms": 253.696619,
+      "source_sha256": {
+        "inputs.json": "8af4efdc56f5387fa5ce404d955d9fc1a1b16566dd53c869dfe68d4aba0d9a01",
+        "result.json": "d6045f49d5c8e48788b4023af29cf4f0657f68ced09b16acc55e1b48b1f0d55f",
+        "telemetry.txt": "f407c8c3ce920783a1c344563b71d50fc9782e91a31cc14068fc0f74976bc90f"
+      },
+      "synthetic": false,
+      "tokens": 128,
+      "warning": "PI issue/completion observations and CPU queue waits are overlapping windows, not exclusive bus/RSP utilization; bins have different sampled boundaries from token totals."
+    },
+    {
+      "bucket_means": {
+        "engram_ms": 5.780047,
+        "model_stage_ms": 152.841294,
+        "other_ms": 612.866719,
+        "sd_job_ms": 6.730010666666667,
+        "sd_pi_wait_ms": 0.0,
+        "total_ms": 778.2180706666667
+      },
+      "busy_bin_ms": {
+        "chain_and_queue_wait": 233.40712416666668,
+        "chain_only": 479.761866,
+        "neither_flag": 44.775948166666666,
+        "queue_wait_only": 20.277132666666667
+      },
+      "busy_bin_sum_minus_wall_ms": 0.004000333333351591,
+      "chain_bytes_per_token": 13765338.0,
+      "chain_pi_observed_window_ms": 713.8629468333334,
+      "chain_pi_wait_ms": 17.8930105,
+      "class": "MEASURED",
+      "cp0_hz": 46875000,
+      "expected_sha256": "8c7f1e35812dc9d9d06bda5c2f2347dbb17bd416bfa1a6ef7ac2d1c3a001337d",
+      "model_sha256": "e3f80bf042c0c1b803a88e55d9e946e6d2bd596ae5aaee5319e0a400ca2da4cf",
+      "path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_profile_run2",
+      "physical": true,
+      "receipt_passed": true,
+      "rom_sha256": "f0678839e34e079b73d3302139c7a671095fc46e55789f47219559c172da816e",
+      "sampler_cpu_observed_ms": 6.344768333333334,
+      "scope": "physical trained fast-PI profiled ROM",
+      "software_chain_window_coverage_pct": 91.64127858862553,
+      "software_chain_window_union_ms": 713.1689901666666,
+      "software_queue_wait_union_ms": 253.68425683333334,
+      "source_sha256": {
+        "inputs.json": "8af4efdc56f5387fa5ce404d955d9fc1a1b16566dd53c869dfe68d4aba0d9a01",
+        "result.json": "e3ca9f305ac93cb5f89753033c8a000d90fb89087a0e5463bd0d79f21819b39f",
+        "telemetry.txt": "ed68078e07e007229a3e90707e01d1b3926ba77d3f61a2f0fb1db5f3a8d499e6"
+      },
+      "synthetic": false,
+      "tokens": 128,
+      "warning": "PI issue/completion observations and CPU queue waits are overlapping windows, not exclusive bus/RSP utilization; bins have different sampled boundaries from token totals."
+    },
+    {
+      "bucket_means": {
+        "engram_ms": 5.7804155,
+        "model_stage_ms": 152.842016,
+        "other_ms": 612.86195,
+        "sd_job_ms": 6.728760833333333,
+        "sd_pi_wait_ms": 0.0,
+        "total_ms": 778.2131423333333
+      },
+      "busy_bin_ms": {
+        "chain_and_queue_wait": 233.4043895,
+        "chain_only": 479.7606078333333,
+        "neither_flag": 44.774148,
+        "queue_wait_only": 20.277952166666665
+      },
+      "busy_bin_sum_minus_wall_ms": 0.003955166666742116,
+      "chain_bytes_per_token": 13765338.0,
+      "chain_pi_observed_window_ms": 713.8586988333333,
+      "chain_pi_wait_ms": 17.885697666666665,
+      "class": "MEASURED",
+      "cp0_hz": 46875000,
+      "expected_sha256": "8c7f1e35812dc9d9d06bda5c2f2347dbb17bd416bfa1a6ef7ac2d1c3a001337d",
+      "model_sha256": "e3f80bf042c0c1b803a88e55d9e946e6d2bd596ae5aaee5319e0a400ca2da4cf",
+      "path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_profile_counter_final",
+      "physical": true,
+      "receipt_passed": true,
+      "rom_sha256": "f0678839e34e079b73d3302139c7a671095fc46e55789f47219559c172da816e",
+      "sampler_cpu_observed_ms": 6.344837333333333,
+      "scope": "physical trained fast-PI profiled ROM",
+      "software_chain_window_coverage_pct": 91.64134586509748,
+      "software_chain_window_union_ms": 713.1649973333333,
+      "software_queue_wait_union_ms": 253.68234166666667,
+      "source_sha256": {
+        "inputs.json": "8af4efdc56f5387fa5ce404d955d9fc1a1b16566dd53c869dfe68d4aba0d9a01",
+        "result.json": "330ba7e652295d99da6624f929d9484dbde147ec673a40b89d4eac6bf53a6976",
+        "telemetry.txt": "4dd2d978496f429727eedb27e2846f929a3119cd2e624d0fdd9593b3cc61dcbe"
+      },
+      "synthetic": false,
+      "tokens": 128,
+      "warning": "PI issue/completion observations and CPU queue waits are overlapping windows, not exclusive bus/RSP utilization; bins have different sampled boundaries from token totals."
+    }
+  ],
+  "schema": "path_to_2toks_ledger_v1"
+}
