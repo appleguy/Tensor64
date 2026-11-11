@@ -33,6 +33,24 @@ class TestCandidate(unittest.TestCase):
                 expected = torch.autograd.grad(ref.sum(), (x, w))
                 for a, b in zip(grad, expected): self.assertTrue(torch.equal(a, b))
 
+    def test_batched_fp64_group_rounding(self):
+        torch.manual_seed(93)
+        for cols in (4, 64, 68, 128, 132, 704):
+            x = torch.randn(3, cols, requires_grad=True)
+            w = (torch.randn(16, cols) * .1).requires_grad_()
+            out = cuda_qat.linear_batched_fp64_ste(x, w)
+            chunk = cuda_qat.linear_chunk_ste(x, w)
+            ref = shared_qat.linear_ste_from_weight(x, w)
+            self.assertTrue(torch.equal(out.detach().view(torch.int32), ref.detach().view(torch.int32)))
+            self.assertTrue(torch.equal(chunk.detach().view(torch.int32), ref.detach().view(torch.int32)))
+            a = torch.autograd.grad(out.sum(), (x, w), retain_graph=True)
+            b = torch.autograd.grad(ref.sum(), (x, w))
+            for i, j in zip(a, b): self.assertTrue(torch.equal(i, j))
+        chunk_fn = torch.compile(cuda_qat.linear_chunk_ste, backend='eager', fullgraph=True)
+        self.assertTrue(torch.equal(chunk_fn(x, w), cuda_qat.linear_chunk_ste(x, w)))
+        fn = torch.compile(cuda_qat.linear_batched_fp64_ste, backend='eager', fullgraph=True)
+        self.assertTrue(torch.equal(fn(x, w), cuda_qat.linear_batched_fp64_ste(x, w)))
+
     def test_fullgraph(self):
         x = torch.randn(2, 68)
         w = torch.randn(16, 68) * .1

@@ -33,7 +33,7 @@ def main():
         expected = shared_qat.linear_ste_from_weight(x, w)
         gx = x.cuda().requires_grad_()
         gw = w.cuda().requires_grad_()
-        for method in ('linear_fp64_ste', 'linear_int8_ste'):
+        for method in ('linear_fp64_ste', 'linear_int8_ste', 'linear_batched_fp64_ste', 'linear_chunk_ste'):
             fn = getattr(cuda_qat, method)
             compiled = torch.compile(fn, fullgraph=True)
             for mode, func in (('eager', fn), ('compiled', compiled)):

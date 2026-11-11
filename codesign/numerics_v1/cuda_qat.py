@@ -67,3 +67,51 @@ def linear_int8_ste(x, weight):
     exact = torch.where(exact == 0, torch.zeros_like(exact), exact).reshape(*x.shape[:-1], rows)
     surrogate = F.linear(x, weight)
     return exact + (surrogate - surrogate.detach())
+
+
+def linear_batched_fp64_ste(x, weight):
+    """Batched-group FP64 GEMM candidate, reducing GEMM launch count.
+
+    Each group's integer dot remains separate until after its own Q15 scaling
+    and floor. Valid input and numerical bounds match linear_fp64_ste.
+    """
+    rows, cols = weight.shape
+    groups = (cols + 63) // 64
+    tiles = F.pad(weight.detach(), (0, groups * 64 - cols)).reshape(rows // 8, 8, groups, 64).permute(0, 2, 1, 3)
+    source = (tiles.abs().amax((-1, -2), keepdim=True) / 7.0).clamp_min(1e-8)
+    codes = torch.round(tiles / source).clamp(-8, 7).permute(1, 0, 2, 3).reshape(groups, rows, 64)
+    scales = torch.round(source.squeeze(-1).squeeze(-1) * 32768).clamp(1, 32767).to(torch.int64).T.repeat_interleave(8, dim=1)
+    flat = x.detach().reshape(-1, cols)
+    scale = flat.abs().amax(-1).clamp_min(1e-8) / 8191.0
+    act = torch.round(flat * (1.0 / scale)[:, None]).clamp(-8191, 8191)
+    act = F.pad(act, (0, groups * 64 - cols)).reshape(-1, groups, 64).permute(1, 0, 2)
+    dots = torch.bmm(act.to(torch.float64), codes.to(torch.float64).transpose(1, 2)).to(torch.int64)
+    total = torch.div(dots * scales[:, None, :], 512, rounding_mode='floor').sum(0, dtype=torch.int64)
+    exact = total.to(torch.float32) * (scale[:, None] / 64.0)
+    exact = torch.where(exact == 0, torch.zeros_like(exact), exact).reshape(*x.shape[:-1], rows)
+    surrogate = F.linear(x, weight)
+    return exact + (surrogate - surrogate.detach())
+
+
+def linear_chunk_ste(x, weight):
+    """Int32 8-column chunk candidate, with independent per-group floor."""
+    rows, cols = weight.shape
+    groups = (cols + 63) // 64
+    tiles = F.pad(weight.detach(), (0, groups * 64 - cols)).reshape(rows // 8, 8, groups, 64).permute(0, 2, 1, 3)
+    source = (tiles.abs().amax((-1, -2), keepdim=True) / 7.0).clamp_min(1e-8)
+    codes = torch.round(tiles / source).clamp(-8, 7).permute(0, 2, 1, 3).reshape(rows, groups * 64).to(torch.int32)
+    scales = torch.round(source.squeeze(-1).squeeze(-1) * 32768).clamp(1, 32767).to(torch.int64)
+    flat = x.detach().reshape(-1, cols)
+    scale = flat.abs().amax(-1).clamp_min(1e-8) / 8191.0
+    act = torch.round(flat * (1.0 / scale)[:, None]).clamp(-8191, 8191).to(torch.int32)
+    act = F.pad(act, (0, groups * 64 - cols))
+    total = torch.zeros((flat.shape[0], rows), dtype=torch.int64, device=x.device)
+    for g in range(groups):
+        dot = torch.zeros((flat.shape[0], rows), dtype=torch.int32, device=x.device)
+        for start in range(g * 64, (g + 1) * 64, 8):
+            dot = dot + (act[:, None, start:start + 8] * codes[None, :, start:start + 8]).sum(-1, dtype=torch.int32)
+        total = total + torch.div(dot.to(torch.int64) * scales[:, g].repeat_interleave(8), 512, rounding_mode='floor')
+    exact = total.to(torch.float32) * (scale[:, None] / 64.0)
+    exact = torch.where(exact == 0, torch.zeros_like(exact), exact).reshape(*x.shape[:-1], rows)
+    surrogate = F.linear(x, weight)
+    return exact + (surrogate - surrogate.detach())
