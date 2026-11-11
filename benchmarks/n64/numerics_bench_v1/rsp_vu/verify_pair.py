@@ -3,7 +3,7 @@ import re
 import statistics
 import zlib
 from pair_cases import cases
-from images import image
+from pair_images import pair_image
 from check_function import fixture
 from oracle import execute
 
@@ -26,12 +26,12 @@ def verify(raw):
     end = re.fullmatch(rb'T64VU,DONE,rows=(\d+),errors=0,crc32=([0-9a-f]{8})\n', lines[-1])
     if not end or int(end.group(1)) != expected or int(end.group(2),16) != zlib.crc32(b''.join(lines[:-1])):
         raise ValueError('CRC or guest failure')
-    pattern = re.compile(rb'T64VU,SAMPLE,rep=(\d+),id=(\d+),name=([a-z0-9_]+),role=([01]),start=(\d+),end=(\d+),status=([0-9a-f]+),pc=([0-9a-f]+),out=([0-9a-f]{352})\n')
+    pattern = re.compile(rb'T64VU,SAMPLE,rep=(\d+),id=(\d+),name=([a-z0-9_]+),role=([01]),start=(\d+),end=(\d+),status=([0-9a-f]+),pc=([0-9a-f]+),out=([0-9a-f]{360})\n')
     expected_output = {}
     for i,c in enumerate(cs):
         for role,body in enumerate((c.body,c.control)):
-            d=execute(image(body),fixture()).dmem
-            expected_output[i,role]=(d[0x400:0x480]+d[0x500:0x530]).hex()
+            d=execute(pair_image(body),fixture()).dmem
+            expected_output[i,role]=(d[0x400:0x480]+d[0x500:0x534]).hex()
     data = {}
     for seq,line in enumerate(lines[1:-1]):
         m = pattern.fullmatch(line)

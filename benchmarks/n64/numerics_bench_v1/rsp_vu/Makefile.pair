@@ -13,7 +13,7 @@ $(BUILD_DIR)/rsp_vu_pair.elf: $(OBJS)
 $(BUILD_DIR)/images.h: pair_images.py pair_cases.py gap_cases.py images.py cases.py ../../rsp_pairing_ident_probe/isa.py
 	@mkdir -p $(BUILD_DIR)
 	python3 pair_images.py $@
-$(BUILD_DIR)/main.o: main.c $(BUILD_DIR)/images.h
+$(BUILD_DIR)/main.o: pair_main.c $(BUILD_DIR)/images.h
 	$(CC) $(CFLAGS) -I$(BUILD_DIR) -c $< -o $@
 $(BUILD_DIR)/sc64aux.o: ../../sc64aux.c
 	@mkdir -p $(BUILD_DIR)

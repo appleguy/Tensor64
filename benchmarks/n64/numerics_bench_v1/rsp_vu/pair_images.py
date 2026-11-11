@@ -2,7 +2,14 @@
 import argparse
 from pathlib import Path
 from pair_cases import cases
-from images import image
+from images import image, alu, mem
+
+
+def pair_image(body):
+    words=list(image(body))
+    words[34]=alu("addiu",12,0,0)
+    words[179]=mem("sw",12,27,48)
+    return tuple(words)
 
 
 def header():
@@ -14,7 +21,7 @@ def header():
     for c in cs:
         lines.append('{"'+c.name+'", {')
         for body in (c.body,c.control):
-            words=image(body)
+            words=pair_image(body)
             lines.append('{')
             for i in range(0,len(words),8):
                 lines.append(','.join(f'0x{x:08x}u' for x in words[i:i+8])+',')
