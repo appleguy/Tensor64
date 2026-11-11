@@ -1,11 +1,1400 @@
 {
   "schema": "tensor64.numerics.inventory.v1",
   "limitations": [
-    "Lexical sightings are not runtime op counts; float expressions without lexical markers may be missed.",
+    "Lexical sightings are not runtime op counts; float expressions without lexical markers may be missed; included shared sources are not a complete dependency closure.",
     "Test, host, dead and conditional code are not distinguished from active guest code.",
     "Tick graph is incomplete; prices and physical trace linkage are not inferred."
   ],
   "source_rows": [
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 18,
+      "source": "static uint32_t rd32(const uint8_t *p) { return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3]; }",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 19,
+      "source": "static float rdf(const uint8_t *p) { uint32_t u = rd32(p); float f; memcpy(&f, &u, 4); return f; }",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 76,
+      "source": "float *d = f[i].dst;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 117,
+      "source": "for (unsigned d = 0; d < E_HD; d++) sum += (int64_t)k[((t >> 3) * E_HD + d) * 8 + (t & 7)] * qc[h * E_HD + d];",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 119,
+      "source": "dots[h * E_CTX + t] = (int32_t)sum;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 130,
+      "source": "for (unsigned t = 0; t < E_CTX; t++) sum += (int64_t)v[t * E_HD + d] * wc[h * E_CTX + t];",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 132,
+      "source": "dots[h * E_HD + d] = (int32_t)sum;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 141,
+      "source": "float e_expf(float x) {",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 148,
+      "source": "uint32_t e_crc32_be_floats(const float *x, unsigned n) {",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 153,
+      "source": "#define TICK(st, stage, ...) do { uint32_t t0_ = (st)->clock ? (st)->clock() : 0; __VA_ARGS__; if ((st)->clock) (st)->ticks[stage] += (uint32_t)((st)->clock() - t0_); } while (0)",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 155,
+      "source": "static void rms_norm(const float *x, const float *g, float *y) {",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 159,
+      "source": "static bool quantize(const float *x, unsigned cols, e_quant *q) {",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 160,
+      "source": "t64_quant tq = {q->act, q->sums, 0.0f, cols};",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 166,
+      "source": "static bool gemv_with_quant(e_state *s, const e_backend *be, const e_mat *m, const e_quant *q, float *out) {",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 171,
+      "source": "float f = q->scale / 64.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 174,
+      "source": "float v0 = (float)s->q6[r + 0] * f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 175,
+      "source": "float v1 = (float)s->q6[r + 1] * f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 176,
+      "source": "float v2 = (float)s->q6[r + 2] * f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 177,
+      "source": "float v3 = (float)s->q6[r + 3] * f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 178,
+      "source": "float v4 = (float)s->q6[r + 4] * f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 179,
+      "source": "float v5 = (float)s->q6[r + 5] * f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 180,
+      "source": "float v6 = (float)s->q6[r + 6] * f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 181,
+      "source": "float v7 = (float)s->q6[r + 7] * f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 191,
+      "source": "for (; r < m->rows; r++) out[r] = (float)s->q6[r] * f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 196,
+      "source": "static bool linear(e_state *s, const e_backend *be, const e_mat *m, const float *x, float *out) {",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 204,
+      "source": "static void rope(const e_model *m, unsigned pos, float *x, unsigned heads) {",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 205,
+      "source": "t64_rope(x, heads, pos, (const float (*)[32])m->rope_cos, (const float (*)[32])m->rope_sin);",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 210,
+      "source": "(int8_t *)s->kc[l], (float *)s->ks[l],",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 211,
+      "source": "(int8_t *)s->vc[l], (float *)s->vs[l])) return false;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 227,
+      "source": "float mx = 1e-8f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 228,
+      "source": "for (unsigned d = 0; d < E_HD; d++) { float v = s->q[h * 64 + d]; if (!isfinite(v)) ok = false; float a = fabsf(v); if (a > mx) mx = a; }",
+      "classes": [
+        "float_sighting",
+        "libm_call"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 229,
+      "source": "float qs = mx / 8191.0f; s->qscale[h] = qs;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 231,
+      "source": "long c = lrintf(s->q[h * 64 + d] / qs);",
+      "classes": [
+        "float_sighting",
+        "libm_call"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 234,
+      "source": "s->qcodes[h * 64 + d] = (int16_t)c;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 244,
+      "source": "const float *ks = s->ks[l][h / 4], *vs = s->vs[l][h / 4];",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 245,
+      "source": "float sc[E_CTX], mxs = -3.402823466e+38f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 247,
+      "source": "float v = (float)s->kdots[h * E_CTX + t] * s->qscale[h];",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 248,
+      "source": "v = v * ks[t]; v = v * 0.125f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 251,
+      "source": "float sum = 0.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 253,
+      "source": "float maxw = 0.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 254,
+      "source": "for (unsigned t = 0; t < n; t++) { float w = (sc[t] / sum) * vs[t]; sc[t] = w; if (w > maxw) maxw = w; }",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 255,
+      "source": "float ws = maxw / 32767.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 256,
+      "source": "if (ws < 1e-12f) ws = 1e-12f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 260,
+      "source": "if (t < n) { c = lrintf(sc[t] / ws); if (c < 0) c = 0; if (c > 32767) c = 32767; }",
+      "classes": [
+        "float_sighting",
+        "libm_call"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 261,
+      "source": "s->wcodes[h * E_CTX + t] = (int16_t)c;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 270,
+      "source": "for (unsigned d = 0; d < E_HD; d++) s->a[h * 64 + d] = (float)s->vdots[h * E_HD + d] * s->wscale[h];",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 306,
+      "source": "static inline float e_fp16_to_fp32(uint16_t h) {",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 307,
+      "source": "uint32_t sign = ((uint32_t)(h & 0x8000U)) << 16;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 312,
+      "source": "return 0.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 315,
+      "source": "return sign ? -65504.0f : 65504.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 318,
+      "source": "float f; memcpy(&f, &u32, sizeof(f));",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 353,
+      "source": "float sc = (float)e_scale_q15(&m->emb, token, c / 64) / 32768.0f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 354,
+      "source": "s->x[c] = (float)e_code(&m->emb, token, c) * sc;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 368,
+      "source": "const float *se = m->step_embed[r * 3 + l];",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 371,
+      "source": "t64_quant tq_attn = {s->quant.act, s->quant.sums, 0.0f, E_D};",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 384,
+      "source": "t64_quant tq_ffn = {s->quant.act, s->quant.sums, 0.0f, E_D};",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 404,
+      "source": "uint16_t sc_u = ((uint16_t)row[64] << 8) | row[65];",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 405,
+      "source": "float sc = e_fp16_to_fp32(sc_u);",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 407,
+      "source": "s->engram_mem[i * 64 + d] = (float)(int8_t)row[d] * sc;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 412,
+      "source": "float h_norm_x[E_D], k_norm_k[E_D];",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 415,
+      "source": "float dot = 0.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 417,
+      "source": "float scaled = dot / 22.627416997969522f; /* sqrtf(512.0f) */",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 418,
+      "source": "float gate = 1.0f / (1.0f + e_expf(-scaled));",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 429,
+      "source": "t64_quant tq_final = {q->act, q->sums, 0.0f, E_D};",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 436,
+      "source": "float f_a = q->scale / 64.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 437,
+      "source": "for (unsigned d = 0; d < 128; d++) s->h_mid[d] = (float)s->q6_mid[d] * f_a;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 447,
+      "source": "float f = q->scale / 64.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 454,
+      "source": "s->logits[r + 0] = (float)q0 * f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 455,
+      "source": "s->logits[r + 1] = (float)q1 * f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 456,
+      "source": "s->logits[r + 2] = (float)q2 * f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 457,
+      "source": "s->logits[r + 3] = (float)q3 * f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 458,
+      "source": "if (q0 > best_q) { best_q = q0; best = (int)(r + 0); }",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 459,
+      "source": "if (q1 > best_q) { best_q = q1; best = (int)(r + 1); }",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 460,
+      "source": "if (q2 > best_q) { best_q = q2; best = (int)(r + 2); }",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 461,
+      "source": "if (q3 > best_q) { best_q = q3; best = (int)(r + 3); }",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 468,
+      "source": "t64_quant tq_final = {q->act, q->sums, 0.0f, E_D};",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 476,
+      "source": "float f = q->scale / 64.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 483,
+      "source": "s->logits[r + 0] = (float)q0 * f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 484,
+      "source": "s->logits[r + 1] = (float)q1 * f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 485,
+      "source": "s->logits[r + 2] = (float)q2 * f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 486,
+      "source": "s->logits[r + 3] = (float)q3 * f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 487,
+      "source": "if (q0 > best_q) { best_q = q0; best = (int)(r + 0); }",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 488,
+      "source": "if (q1 > best_q) { best_q = q1; best = (int)(r + 1); }",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 489,
+      "source": "if (q2 > best_q) { best_q = q2; best = (int)(r + 2); }",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.c",
+      "line": 490,
+      "source": "if (q3 > best_q) { best_q = q3; best = (int)(r + 3); }",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.h",
+      "line": 36,
+      "source": "float attn_norm[E_LAYERS][E_D], ffn_norm[E_LAYERS][E_D], final_norm[E_D], step_embed[E_STEPS][E_D];",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.h",
+      "line": 37,
+      "source": "float rope_cos[E_CTX][32], rope_sin[E_CTX][32];",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.h",
+      "line": 38,
+      "source": "float engram_h_norm[E_D], engram_k_norm[E_D];",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.h",
+      "line": 43,
+      "source": "typedef struct { int16_t act[E_MAXCOLS] __attribute__((aligned(16))); int32_t sums[(E_MAXCOLS + 63) / 64]; float scale; } e_quant;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.h",
+      "line": 65,
+      "source": "float x[E_D], n[E_D], q[E_D], k[128], v[128], a[E_D], o[E_D], gate[E_F], up[E_F], ff[E_F], down[E_D];",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.h",
+      "line": 66,
+      "source": "float logits[E_VOCAB];",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.h",
+      "line": 69,
+      "source": "float qscale[E_NH], wscale[E_NH];",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.h",
+      "line": 75,
+      "source": "float ks[E_LAYERS][2][E_CTX], vs[E_LAYERS][2][E_CTX];",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.h",
+      "line": 83,
+      "source": "float engram_mem[E_D] __attribute__((aligned(16)));",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.h",
+      "line": 84,
+      "source": "float engram_k[E_D] __attribute__((aligned(16)));",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.h",
+      "line": 85,
+      "source": "float engram_v[E_D] __attribute__((aligned(16)));",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.h",
+      "line": 86,
+      "source": "float h_mid[128] __attribute__((aligned(16)));",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.h",
+      "line": 100,
+      "source": "uint32_t e_crc32_be_floats(const float *x, unsigned n);",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/e2e_decoder_v1/e2e_core.h",
+      "line": 102,
+      "source": "float e_expf(float x);",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
     {
       "file": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h",
       "line": 29,

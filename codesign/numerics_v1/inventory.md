@@ -1,6 +1,6 @@
 # G3 numerics inventory (incomplete)
 
-- Lexical sightings are not runtime op counts; float expressions without lexical markers may be missed.
+- Lexical sightings are not runtime op counts; float expressions without lexical markers may be missed; included shared sources are not a complete dependency closure.
 - Test, host, dead and conditional code are not distinguished from active guest code.
 - Tick graph is incomplete; prices and physical trace linkage are not inferred.
 
@@ -8,6 +8,105 @@
 
 | File:line | Classes | Code | Count/token | Cost |
 |---|---|---|---|---|
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:18 | cast_candidate | `static uint32_t rd32(const uint8_t *p) { return ((uint32_t)p[0] << 24) &#124; ((uint32_t)p[1] << 16) &#124; ((uint32_t)p[2] << 8) &#124; p[3]; }` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:19 | float_sighting | `static float rdf(const uint8_t *p) { uint32_t u = rd32(p); float f; memcpy(&f, &u, 4); return f; }` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:76 | float_sighting | `float *d = f[i].dst;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:117 | cast_candidate | `for (unsigned d = 0; d < E_HD; d++) sum += (int64_t)k[((t >> 3) * E_HD + d) * 8 + (t & 7)] * qc[h * E_HD + d];` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:119 | cast_candidate | `dots[h * E_CTX + t] = (int32_t)sum;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:130 | cast_candidate | `for (unsigned t = 0; t < E_CTX; t++) sum += (int64_t)v[t * E_HD + d] * wc[h * E_CTX + t];` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:132 | cast_candidate | `dots[h * E_HD + d] = (int32_t)sum;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:141 | float_sighting | `float e_expf(float x) {` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:148 | float_sighting | `uint32_t e_crc32_be_floats(const float *x, unsigned n) {` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:153 | cast_candidate | `#define TICK(st, stage, ...) do { uint32_t t0_ = (st)->clock ? (st)->clock() : 0; __VA_ARGS__; if ((st)->clock) (st)->ticks[stage] += (uint32_t)((st)->clock() - t0_); } while (0)` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:155 | float_sighting | `static void rms_norm(const float *x, const float *g, float *y) {` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:159 | float_sighting | `static bool quantize(const float *x, unsigned cols, e_quant *q) {` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:160 | float_sighting | `t64_quant tq = {q->act, q->sums, 0.0f, cols};` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:166 | float_sighting | `static bool gemv_with_quant(e_state *s, const e_backend *be, const e_mat *m, const e_quant *q, float *out) {` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:171 | float_sighting | `float f = q->scale / 64.0f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:174 | cast_candidate | `float v0 = (float)s->q6[r + 0] * f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:175 | cast_candidate | `float v1 = (float)s->q6[r + 1] * f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:176 | cast_candidate | `float v2 = (float)s->q6[r + 2] * f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:177 | cast_candidate | `float v3 = (float)s->q6[r + 3] * f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:178 | cast_candidate | `float v4 = (float)s->q6[r + 4] * f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:179 | cast_candidate | `float v5 = (float)s->q6[r + 5] * f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:180 | cast_candidate | `float v6 = (float)s->q6[r + 6] * f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:181 | cast_candidate | `float v7 = (float)s->q6[r + 7] * f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:191 | cast_candidate | `for (; r < m->rows; r++) out[r] = (float)s->q6[r] * f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:196 | float_sighting | `static bool linear(e_state *s, const e_backend *be, const e_mat *m, const float *x, float *out) {` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:204 | float_sighting | `static void rope(const e_model *m, unsigned pos, float *x, unsigned heads) {` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:205 | float_sighting | `t64_rope(x, heads, pos, (const float (*)[32])m->rope_cos, (const float (*)[32])m->rope_sin);` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:210 | float_sighting | `(int8_t *)s->kc[l], (float *)s->ks[l],` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:211 | float_sighting | `(int8_t *)s->vc[l], (float *)s->vs[l])) return false;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:227 | float_sighting | `float mx = 1e-8f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:228 | float_sighting, libm_call | `for (unsigned d = 0; d < E_HD; d++) { float v = s->q[h * 64 + d]; if (!isfinite(v)) ok = false; float a = fabsf(v); if (a > mx) mx = a; }` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:229 | float_sighting | `float qs = mx / 8191.0f; s->qscale[h] = qs;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:231 | float_sighting, libm_call | `long c = lrintf(s->q[h * 64 + d] / qs);` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:234 | cast_candidate | `s->qcodes[h * 64 + d] = (int16_t)c;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:244 | float_sighting | `const float *ks = s->ks[l][h / 4], *vs = s->vs[l][h / 4];` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:245 | float_sighting | `float sc[E_CTX], mxs = -3.402823466e+38f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:247 | cast_candidate | `float v = (float)s->kdots[h * E_CTX + t] * s->qscale[h];` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:248 | float_sighting | `v = v * ks[t]; v = v * 0.125f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:251 | float_sighting | `float sum = 0.0f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:253 | float_sighting | `float maxw = 0.0f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:254 | float_sighting | `for (unsigned t = 0; t < n; t++) { float w = (sc[t] / sum) * vs[t]; sc[t] = w; if (w > maxw) maxw = w; }` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:255 | float_sighting | `float ws = maxw / 32767.0f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:256 | float_sighting | `if (ws < 1e-12f) ws = 1e-12f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:260 | float_sighting, libm_call | `if (t < n) { c = lrintf(sc[t] / ws); if (c < 0) c = 0; if (c > 32767) c = 32767; }` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:261 | cast_candidate | `s->wcodes[h * E_CTX + t] = (int16_t)c;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:270 | cast_candidate | `for (unsigned d = 0; d < E_HD; d++) s->a[h * 64 + d] = (float)s->vdots[h * E_HD + d] * s->wscale[h];` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:306 | float_sighting | `static inline float e_fp16_to_fp32(uint16_t h) {` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:307 | cast_candidate | `uint32_t sign = ((uint32_t)(h & 0x8000U)) << 16;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:312 | float_sighting | `return 0.0f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:315 | float_sighting | `return sign ? -65504.0f : 65504.0f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:318 | float_sighting | `float f; memcpy(&f, &u32, sizeof(f));` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:353 | cast_candidate | `float sc = (float)e_scale_q15(&m->emb, token, c / 64) / 32768.0f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:354 | cast_candidate | `s->x[c] = (float)e_code(&m->emb, token, c) * sc;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:368 | float_sighting | `const float *se = m->step_embed[r * 3 + l];` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:371 | float_sighting | `t64_quant tq_attn = {s->quant.act, s->quant.sums, 0.0f, E_D};` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:384 | float_sighting | `t64_quant tq_ffn = {s->quant.act, s->quant.sums, 0.0f, E_D};` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:404 | cast_candidate | `uint16_t sc_u = ((uint16_t)row[64] << 8) &#124; row[65];` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:405 | float_sighting | `float sc = e_fp16_to_fp32(sc_u);` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:407 | cast_candidate | `s->engram_mem[i * 64 + d] = (float)(int8_t)row[d] * sc;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:412 | float_sighting | `float h_norm_x[E_D], k_norm_k[E_D];` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:415 | float_sighting | `float dot = 0.0f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:417 | float_sighting | `float scaled = dot / 22.627416997969522f; /* sqrtf(512.0f) */` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:418 | float_sighting | `float gate = 1.0f / (1.0f + e_expf(-scaled));` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:429 | float_sighting | `t64_quant tq_final = {q->act, q->sums, 0.0f, E_D};` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:436 | float_sighting | `float f_a = q->scale / 64.0f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:437 | cast_candidate | `for (unsigned d = 0; d < 128; d++) s->h_mid[d] = (float)s->q6_mid[d] * f_a;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:447 | float_sighting | `float f = q->scale / 64.0f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:454 | cast_candidate | `s->logits[r + 0] = (float)q0 * f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:455 | cast_candidate | `s->logits[r + 1] = (float)q1 * f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:456 | cast_candidate | `s->logits[r + 2] = (float)q2 * f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:457 | cast_candidate | `s->logits[r + 3] = (float)q3 * f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:458 | cast_candidate | `if (q0 > best_q) { best_q = q0; best = (int)(r + 0); }` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:459 | cast_candidate | `if (q1 > best_q) { best_q = q1; best = (int)(r + 1); }` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:460 | cast_candidate | `if (q2 > best_q) { best_q = q2; best = (int)(r + 2); }` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:461 | cast_candidate | `if (q3 > best_q) { best_q = q3; best = (int)(r + 3); }` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:468 | float_sighting | `t64_quant tq_final = {q->act, q->sums, 0.0f, E_D};` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:476 | float_sighting | `float f = q->scale / 64.0f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:483 | cast_candidate | `s->logits[r + 0] = (float)q0 * f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:484 | cast_candidate | `s->logits[r + 1] = (float)q1 * f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:485 | cast_candidate | `s->logits[r + 2] = (float)q2 * f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:486 | cast_candidate | `s->logits[r + 3] = (float)q3 * f;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:487 | cast_candidate | `if (q0 > best_q) { best_q = q0; best = (int)(r + 0); }` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:488 | cast_candidate | `if (q1 > best_q) { best_q = q1; best = (int)(r + 1); }` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:489 | cast_candidate | `if (q2 > best_q) { best_q = q2; best = (int)(r + 2); }` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:490 | cast_candidate | `if (q3 > best_q) { best_q = q3; best = (int)(r + 3); }` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.h:36 | float_sighting | `float attn_norm[E_LAYERS][E_D], ffn_norm[E_LAYERS][E_D], final_norm[E_D], step_embed[E_STEPS][E_D];` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.h:37 | float_sighting | `float rope_cos[E_CTX][32], rope_sin[E_CTX][32];` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.h:38 | float_sighting | `float engram_h_norm[E_D], engram_k_norm[E_D];` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.h:43 | float_sighting | `typedef struct { int16_t act[E_MAXCOLS] __attribute__((aligned(16))); int32_t sums[(E_MAXCOLS + 63) / 64]; float scale; } e_quant;` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.h:65 | float_sighting | `float x[E_D], n[E_D], q[E_D], k[128], v[128], a[E_D], o[E_D], gate[E_F], up[E_F], ff[E_F], down[E_D];` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.h:66 | float_sighting | `float logits[E_VOCAB];` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.h:69 | float_sighting | `float qscale[E_NH], wscale[E_NH];` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.h:75 | float_sighting | `float ks[E_LAYERS][2][E_CTX], vs[E_LAYERS][2][E_CTX];` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.h:83 | float_sighting | `float engram_mem[E_D] __attribute__((aligned(16)));` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.h:84 | float_sighting | `float engram_k[E_D] __attribute__((aligned(16)));` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.h:85 | float_sighting | `float engram_v[E_D] __attribute__((aligned(16)));` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.h:86 | float_sighting | `float h_mid[128] __attribute__((aligned(16)));` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.h:100 | float_sighting | `uint32_t e_crc32_be_floats(const float *x, unsigned n);` | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.h:102 | float_sighting | `float e_expf(float x);` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:29 | float_sighting | `const float *ks=s->ks[l][h/4], *vs=s->vs[l][h/4];` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:30 | float_sighting | `float sc[E_CTX], mxs=-3.402823466e+38f;` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:32 | cast_candidate | `float v=(float)s->kdots[h*E_CTX+t]*s->qscale[h];` | unknown | UNPRICED |

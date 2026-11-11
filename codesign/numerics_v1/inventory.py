@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RUNTIME = Path('benchmarks/n64/g3_champ16k_runtime_v1')
 OUT = Path('codesign/numerics_v1')
 TICK = Path('codesign/tick_e2e/g3_unpriced_services.json')
+SHARED = tuple(Path('benchmarks/n64/e2e_decoder_v1') / n for n in ('e2e_core.c', 'e2e_core.h', 'g3_trained_router.h'))
 # Preserve newlines so source locators survive comment and string masking.
 MASK = re.compile(r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', re.S)
 FLOAT = re.compile(r'\b(?:float|double)\b|\b(?:sqrt|exp|log|pow|tanh|sin|cos|fabs|floor|ceil|round|lrint|isfinite)(?:f|l)?\s*\(|(?<![\w.])(?:\d+\.\d*|\.\d+|\d+[eE][+-]?\d+)(?:[eE][+-]?\d+)?[fFlL]?(?!\w)')
@@ -26,9 +27,9 @@ def mask(text):
 
 def scan(root=ROOT):
     rows = []
-    for path in sorted((root / RUNTIME).iterdir()):
-        if path.suffix not in ('.h', '.c', '.S') or not path.is_file():
-            continue
+    paths = [p for p in (root / RUNTIME).iterdir() if p.suffix in ('.h', '.c', '.S') and p.is_file()]
+    paths += [root / p for p in SHARED if (root / p).is_file()]
+    for path in sorted(paths):
         original = path.read_text().splitlines()
         clean = mask(path.read_text()).splitlines()
         for no, (line, code) in enumerate(zip(original, clean), 1):
@@ -38,7 +39,7 @@ def scan(root=ROOT):
                 continue
             kinds = sorted({('cast_candidate' if CAST.search(code) else 'float_sighting'),
                             *(['libm_call'] if any('(' in m.group() for m in matches) else [])})
-            rows.append({'file': str(RUNTIME / path.name), 'line': no,
+            rows.append({'file': str(path.relative_to(root)), 'line': no,
                          'source': line.strip(), 'classes': kinds,
                          'scope': 'test_or_host' if path.name.startswith('test_') or path.name.startswith('host_') else 'unresolved_build_path',
                          'unit': 'UNKNOWN', 'format': 'UNKNOWN', 'operand_location': 'UNKNOWN',
@@ -55,7 +56,7 @@ def generate(root=ROOT):
                        'cost': 'UNPRICED', 'scope': 'partial steady-state Tick graph'})
     events.sort(key=lambda x: (x['operation'], x['resources'], x['source']))
     return {'schema': 'tensor64.numerics.inventory.v1',
-            'limitations': ['Lexical sightings are not runtime op counts; float expressions without lexical markers may be missed.',
+            'limitations': ['Lexical sightings are not runtime op counts; float expressions without lexical markers may be missed; included shared sources are not a complete dependency closure.',
                             'Test, host, dead and conditional code are not distinguished from active guest code.',
                             'Tick graph is incomplete; prices and physical trace linkage are not inferred.'],
             'source_rows': scan(root), 'tick_unpriced_events': events,
