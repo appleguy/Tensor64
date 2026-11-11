@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 from pathlib import Path
 
 import numpy as np
@@ -21,7 +22,7 @@ def sha(path):
 
 
 class PairedSampler:
-    def __init__(self, spec_file, expected_sha, arm, tokenizer_file, arch_file, batch_size, grad_accum, seq_len, seed):
+    def __init__(self, spec_file, expected_sha, arm, tokenizer_file, arch_file, batch_size, grad_accum, seq_len, seed, *, prefetch=False, planned_steps=None):
         spec_file = Path(spec_file)
         if sha(spec_file) != expected_sha:
             raise ValueError("E3 v2 spec hash mismatch")
@@ -62,6 +63,12 @@ class PairedSampler:
         self.generator = updates(stream(), p16, c16, byte_budget=spec["byte_budget"],
                                  batch_size=batch_size, grad_accum=grad_accum,
                                  seq_len=seq_len, excluded=self.excluded)
+        if prefetch:
+            if planned_steps is None or planned_steps < 1:
+                raise ValueError("prefetch requires a positive planned step count")
+            from experiments.teacher_transfer_v1.tokenizer_choice_v1.e3_mellum.one_ahead import OneAhead
+            self.generator = OneAhead(self.generator, planned_steps)
+        self.prefetch = prefetch
         self.arm = arm
         self.batch_size = batch_size
         self.grad_accum = grad_accum
@@ -75,11 +82,16 @@ class PairedSampler:
         if batch_size != self.batch_size:
             raise ValueError("E3 v2 batch geometry mismatch")
         if self.micro == 0:
+            started = time.perf_counter()
             self.current = next(self.generator)
+            elapsed = time.perf_counter() - started
+            wait_s = self.generator.last_wait_s if self.prefetch else elapsed
+            build_s = self.generator.last_build_s if self.prefetch else elapsed
             self.total_bytes += self.current["bytes"]
             self.total_real_tokens += self.current["arms"][self.arm]["real_tokens"]
             self.total_padded_positions += self.current["arms"][self.arm]["padded_positions"]
-            self.stats = {"bytes": self.current["bytes"], "documents": self.current["documents"],
+            self.stats = {"update_ready_wait_s": wait_s, "update_build_s": build_s,
+                          "bytes": self.current["bytes"], "documents": self.current["documents"],
                           "real_tokens": self.current["arms"][self.arm]["real_tokens"],
                           "padded_positions": self.current["arms"][self.arm]["padded_positions"],
                           "total_bytes": self.total_bytes, "total_real_tokens": self.total_real_tokens,
@@ -92,6 +104,10 @@ class PairedSampler:
         left = torch.from_numpy(arm["left"][self.micro].astype(np.int64)).to(device)
         self.micro = (self.micro + 1) % self.grad_accum
         return x, y, left
+
+    def close(self):
+        if self.prefetch:
+            self.generator.close()
 
     def state(self):
         # Fresh runs only: do not claim resumability until stream cursors are saved.
