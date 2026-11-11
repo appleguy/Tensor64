@@ -184,3 +184,27 @@ per-epilogue formula. The experiment uses float conversion at the
 requantization boundary; it does not establish an integer requantizer or a
 whole-pipeline error bound. `test_epilogue_head_sim.py` independently checks
 tile Q6 sums and C/PyTorch candidate parity on a synthetic matrix.
+
+## Route-preserving fixed-gate split
+
+The alternative in `route_preserving.py` finds the finite, unique max in the
+original f32 logits on the CPU, rejecting float ties as `g3_trained_route`
+does, then retains that expert ID while the candidate quantized gate is
+computed. Round-to-nearest-even Q8.8 is monotone: the original winner remains
+one of the quantized maxima, even if another expert ties it. Thus its Q24 exp
+term equals the max term and the same fixed denominator/gate applies, while
+selection no longer uses the quantized tie-break. This preserves the expert ID
+only for the same representable input logits; it does **not** make the gate
+f32-bit-exact, protect upstream router dot differences, or provide an RSP
+implementation. Q8.8 clipping is rejected. The prior bound and observed gate
+error still apply.
+
+The private `route_preserve_stats.py/json` evaluates the original 640 DEV
+router vectors: 0 float ties, 0 route changes using this split, and 0 gate
+changes relative to the prior fixed-gate candidate. It does not modify the
+trainer forward. `router_gate_slice(include_route_preserving=True)` adds a
+third, still-hypothetical choice and explicitly prices the additional CPU
+argmax/unique check plus all handoffs. `solve_allowed` lets a caller restrict
+eligible alternatives before cost comparison; neither route preservation nor
+an optimal synthetic schedule establishes exact gate arithmetic or deployment
+safety. No eligible alternative has fully calibrated real prices yet.
