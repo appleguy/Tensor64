@@ -32,7 +32,7 @@ def roles(rep, ci):
 def families():
     return [f'fpu_{op}_{mode}{suffix}' for suffix in ('', '_d')
             for op in ('add', 'mul', 'div', 'sqrt')
-            for mode in ('chain', 'independent')]
+            for mode in ('chain', 'independent')] + [f'fpu_cvt_{mode}' for mode in ('chain', 'independent')]
 
 
 
@@ -65,7 +65,15 @@ def kernel(family, n, role):
             fmt = 'd' if double else 's'
             for j in range(4):
                 reg = 0 if mode == 'chain' else (0, 2, 4, 6)[j]
-                if role == 'null':
+                if op == 'cvt':
+                    scratch = 12 if mode == 'chain' else (12, 14, 16, 18)[j]
+                    if role == 'null':
+                        emit('nop')
+                        emit('nop')
+                    else:
+                        emit(f'cvt.d.s $f{scratch},$f{reg}')
+                        emit(f'cvt.s.d $f{reg},$f{scratch}')
+                elif role == 'null':
                     emit('nop')
                 elif op == 'sqrt':
                     emit(f'sqrt.{fmt} $f{reg},$f{reg}')

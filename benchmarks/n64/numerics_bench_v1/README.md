@@ -2,12 +2,14 @@
 
 This first ROM reuses the CPU pipeline identification probe's Count bracket,
 case ordering, guard checks and output protocol. It measures single- and double-precision
-add, multiply, divide and square root with dependent chains or four independent
+add, multiply, divide and square root, plus paired single-to-double-to-single
+conversions, with dependent chains or four independent
 streams, two unrolled lengths and both cached and uncached instruction aliases.
 Each case has a same-length NOP control and seven paired repetitions. Inputs
 are exact 1.0 (add uses 0.0); this does not characterize other operand values,
 rounding modes, exceptional values, or numerical accuracy. The bitwise oracle checks all four streams, including both halves of doubles. Fixed setup and call overhead remain in each bracket;
-the control is not an exact pipeline-equivalent baseline. Raw start/end values
+the control is not an exact pipeline-equivalent baseline. Conversion timings
+cover both directions together, not either conversion in isolation. Raw start/end values
 and validity statuses must be retained, and no model calibration follows from
 an emulator run.
 
