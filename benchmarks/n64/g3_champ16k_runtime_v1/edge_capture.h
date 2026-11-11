@@ -7,6 +7,21 @@ static uint32_t g3_edge_counts[2][128];
 static volatile bool g3_edge_active, g3_edge_capture;
 static unsigned g3_edge_timer_on, g3_edge_enabled;
 static uint32_t g3_edge_last_noissue=UINT32_MAX;
+#ifdef G3_EDGE_TOKEN_EVENTS
+/* Do not drain through PI/USB while the decoder's interrupt chain is active.
+ * Both producers get bounded storage for every token; overflow is reported. */
+static g3_edge g3_token_main[128][480], g3_token_irq[128][80];
+static g3_edge_ring g3_token_rings[128];
+static uint32_t g3_token_event_start[128], g3_token_event_elapsed[128];
+static void g3_token_event_begin(unsigned index) {
+    g3_edge_init(&g3_edges,g3_token_main[index],480,g3_token_irq[index],80);
+    g3_token_event_start[index]=TICKS_READ();
+}
+static void g3_token_event_end(unsigned index) {
+    g3_token_event_elapsed[index]=TICKS_READ()-g3_token_event_start[index];
+    g3_token_rings[index]=g3_edges;
+}
+#endif
 #ifdef G3_EDGE_TOKEN_SUMMARY
 /* Separate main/IRQ accumulators avoid interrupted read-modify-write updates.
  * Offsets are relative to each token start and use unsigned CP0 wraparound. */
@@ -44,7 +59,7 @@ static void g3_token_observe(unsigned event, unsigned irq) {
 }
 #endif
 #ifdef G3_EDGE_GROUP_COUNT
-/* First traced token. IDs 0..6 are WQ..WD, 7..9 routed EG/EU/ED,
+/* IDs 0..6 are WQ..WD, 7..9 routed EG/EU/ED,
  * 10/11 rank factors, 12 Engram, 13 other; layer 255 is global.
  * Path 0 is completed-tile, 1 is synchronous rsp_gemv, and 2/3 are
  * the first/second of two queued expert commands. */
@@ -154,6 +169,15 @@ static void g3_edge_dump(void) {
     for (unsigned s=0;s<2;s++) for (unsigned e=0;e<128;e++)
         if (g3_edge_counts[s][e]) debugf("T64EDGE,COUNT,src=%u,event=%u,count=%u\n",s,e,(unsigned)g3_edge_counts[s][e]);
     uint32_t m=0,i=0; g3_edge e; bool irq;
+#ifdef G3_EDGE_TOKEN_EVENTS
+    for (unsigned t=0;t<128;t++) {
+        g3_edges=g3_token_rings[t]; m=0; i=0;
+        debugf("T64EDGE,TOKEN_BOUNDARY,index=%u,start=%u,elapsed=%u,main=%u,irq=%u,lost_main=%u,lost_irq=%u\n",t,(unsigned)g3_token_event_start[t],(unsigned)g3_token_event_elapsed[t],(unsigned)g3_edges.main.used,(unsigned)g3_edges.irq.used,(unsigned)g3_edges.main.lost,(unsigned)g3_edges.irq.lost);
+        while (g3_edge_next(&g3_edges,&m,&i,&e,&irq))
+            debugf("T64EDGE,EVENT,tick=%u,event=%u,id=%u,detail=%u,irq=%u\n",(unsigned)e.count,(unsigned)e.event,(unsigned)e.id,(unsigned)e.detail,(unsigned)irq);
+    }
+#else
     while (g3_edge_next(&g3_edges,&m,&i,&e,&irq))
         debugf("T64EDGE,EVENT,tick=%u,event=%u,id=%u,detail=%u,irq=%u\n",(unsigned)e.count,(unsigned)e.event,(unsigned)e.id,(unsigned)e.detail,(unsigned)irq);
+#endif
 }

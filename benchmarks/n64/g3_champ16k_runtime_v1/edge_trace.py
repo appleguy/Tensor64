@@ -16,6 +16,7 @@ GROUP_META = re.compile(r'T64EDGE,GROUP_META,shapes=(\d+),lost=(\d+),coverage=ti
 GROUP_ROW = re.compile(r'T64EDGE,GROUP_MATRIX,shape=(\d+),matrix=(\d+),layer=(\d+),path=(\d+),rows=(\d+),cols=(\d+),commands=(\d+),groups=(\d+)')
 TOKEN = re.compile(r'T64EDGE,TOKEN,index=(\d+),start=(\d+),elapsed=(\d+)')
 TOKEN_EVENT = re.compile(r'T64EDGE,TOKEN_EVENT,index=(\d+),src=(\d+),event=(\d+),first=(\d+),last=(\d+),count=(\d+)')
+TOKEN_BOUNDARY = re.compile(r'T64EDGE,TOKEN_BOUNDARY,index=(\d+),start=(\d+),elapsed=(\d+),main=(\d+),irq=(\d+),lost_main=(\d+),lost_irq=(\d+)')
 NAMES = {1:'shared PI issue', 2:'logical PI complete', 3:'PI IRQ enter', 4:'PI IRQ exit',
          5:'SD read begin', 6:'SD read end', 9:'RSPQ submit', 10:'RSPQ wait begin',
          11:'RSPQ wait end', 12:'CPU phase begin', 13:'CPU phase end',
@@ -51,13 +52,67 @@ def parse_token_summary(text):
     if set(tokens) != set(range(128)): raise ValueError('expected 128 token rows')
     return [tokens[i] for i in range(128)]
 
+def parse_token_events(text):
+    """Validate all bounded token rings, command pairs, and matrix totals."""
+    group_meta = GROUP_META.findall(text)
+    if len(group_meta) != 1: raise ValueError('missing or ambiguous group metadata')
+    shape_count, lost = map(int, group_meta[0])
+    if lost or shape_count > 128: raise ValueError('lost group observations')
+    shapes = {}
+    for row in GROUP_ROW.findall(text):
+        shape,matrix,layer,path,rows,cols,commands,groups = map(int,row)
+        if shape in shapes or shape >= shape_count or matrix > 13 or layer > 255 or path > 3 or not rows or not cols or not commands:
+            raise ValueError('invalid matrix identity or counts')
+        shapes[shape] = dict(matrix=matrix,layer=layer,path=path,rows=rows,cols=cols,commands=commands,groups=groups)
+    if len(shapes) != shape_count: raise ValueError('incomplete matrix counts')
+    tokens=[]; seen_ids=set(); shape_commands=Counter()
+    for line in text.splitlines():
+        if line.startswith('T64EDGE,TOKEN_BOUNDARY,'):
+            m=TOKEN_BOUNDARY.fullmatch(line)
+            if not m: raise ValueError('invalid token boundary')
+            index,start,elapsed,main,irq,lost_main,lost_irq=map(int,m.groups())
+            if index != len(tokens) or index>=128 or not elapsed or lost_main or lost_irq or main>480 or irq>80:
+                raise ValueError('invalid or lost token ring')
+            tokens.append(dict(index=index,start_tick=start,elapsed_ticks=elapsed,main_count=main,irq_count=irq,events=[]))
+        elif line.startswith('T64EDGE,EVENT,'):
+            m=LINE.fullmatch(line)
+            if not m or not tokens: raise ValueError('invalid token event')
+            tick,kind,ident,detail,irq=map(int,m.groups()); token=tokens[-1]
+            offset=(tick-token['start_tick'])&0xffffffff
+            if irq not in (0,1) or offset>token['elapsed_ticks'] or (token['events'] and offset<token['events'][-1]['offset_ticks']):
+                raise ValueError('event outside token or out of order')
+            token['events'].append(dict(offset_ticks=offset,event=kind,id=ident,detail=detail,irq=irq))
+    if len(tokens)!=128: raise ValueError('expected 128 token rings')
+    for token in tokens:
+        events=token['events']; pending={}
+        if sum(e['irq']==0 for e in events)!=token['main_count'] or sum(e['irq']==1 for e in events)!=token['irq_count']:
+            raise ValueError('token producer counts do not match')
+        for e in events:
+            ident,shape=e['id'],e['detail']
+            if e['event']==120:
+                if e['irq'] or ident in seen_ids or shape not in shapes or shapes[shape]['path'] not in (0,2,3):
+                    raise ValueError('invalid GEMV enqueue')
+                seen_ids.add(ident); pending[ident]=shape; shape_commands[shape]+=1
+            elif e['event']==121:
+                if e['irq'] or pending.pop(ident,None)!=shape: raise ValueError('unmatched GEMV completion')
+        if pending: raise ValueError('missing GEMV completion')
+    for shape,info in shapes.items():
+        if info['path'] in (0,2,3) and shape_commands[shape]!=info['commands']:
+            raise ValueError('matrix command count mismatch')
+    return dict(tokens=tokens, matrices=shapes,
+                warning='CPU enqueue, post-sync and PI interrupt observations; not RSP execution or physical DMA bus edges.')
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('log',type=Path); ap.add_argument('output',type=Path)
     ap.add_argument('--token-summary',type=Path, help='write strict per-token CPU observation summaries as JSON')
+    ap.add_argument('--all-token-events', action='store_true', help='write and validate full per-token event rings')
     ap.add_argument('--require-complete', action='store_true',
                     help='reject loss or inconsistent producer counts; does not imply all event kinds are instrumented')
     a=ap.parse_args(); text=a.log.read_text(); metas=META.findall(text); rows=LINE.findall(text)
+    if a.all_token_events:
+        a.output.write_text(json.dumps(parse_token_events(text),separators=(',',':'))+'\n')
+        return
     if a.token_summary:
         a.token_summary.write_text(json.dumps(parse_token_summary(text),indent=2)+'\n')
     if len(metas)!=1 or not rows: raise SystemExit('missing or ambiguous edge capture')

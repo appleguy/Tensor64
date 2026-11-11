@@ -103,6 +103,12 @@ token_trace = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=F
 assert token_trace.count('g3_token_begin(pos-127)') == 1
 assert token_trace.count('g3_token_end(pos-127)') == 1
 builder.EDGE_TOKEN_SUMMARY = False
+builder.EDGE_TOKEN_EVENTS = True
+event_trace = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
+assert event_trace.count('g3_token_event_begin(pos-127)') == 1
+assert event_trace.count('g3_token_event_end(pos-127)') == 1
+assert 'g3_edge_capture=g3_edge_enabled && (pos>=127)' in event_trace
+builder.EDGE_TOKEN_EVENTS = False
 builder.EDGE_GROUP_COUNT = False
 builder.EDGE_TRACE = False
 builder.TILE_EPILOGUE = False
