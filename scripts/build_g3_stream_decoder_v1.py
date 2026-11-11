@@ -69,6 +69,7 @@ INPUT_PRIORITY = False
 RUNTIME_GUARD = False
 GUARD_PROFILE = False
 RING_REGIONS = False
+SD_VERIFY_REUSE = False
 RESOURCE_SAMPLE = False
 EDGE_TRACE = False
 EDGE_GROUP_COUNT = False
@@ -492,6 +493,7 @@ def write_json(path, data):
         data['g3_runtime']['resource_sample'] = RESOURCE_SAMPLE
         data['g3_runtime']['guard_profile'] = GUARD_PROFILE
         data['g3_runtime']['ring_regions'] = RING_REGIONS
+        data['g3_runtime']['sd_verify_reuse'] = SD_VERIFY_REUSE
         data['g3_runtime']['input_row_cache'] = INPUT_ROW_CACHE
         data['g3_runtime']['input_cache_ways'] = INPUT_CACHE_WAYS if INPUT_ROW_CACHE else 0
         data['g3_runtime']['trained_router_only'] = TRAINED_ROUTER_ONLY
@@ -567,6 +569,10 @@ def main_bytes(*args, **kwargs):
         s = left + start + body + end + right
     if SUSTAINED:
         s = sustained_guest.stage(s, diagnostic=SUSTAINED_DEBUG, profiler=sustained_profile if SUSTAINED_PROFILE else None, compact_profile=NO_TRACE_BUFFER, synthetic=TRAINED_EXPORT is None)
+    if SD_VERIFY_REUSE:
+        marker = '#ifndef X5V6_SD_VERIFY_REUSE\n'
+        if s.count(marker) != 1: raise ValueError('SD verification scratch source drift')
+        s = s.replace(marker, '#define X5V6_SD_VERIFY_REUSE 1\n' + marker, 1)
     if T75 and SUSTAINED: s = t75_stage.guest(s)
     if RUNTIME_GUARD:
         marker = 'static case_result run_case('
@@ -883,6 +889,8 @@ if __name__ == '__main__':
     if NO_TRACE_BUFFER: sys.argv.remove('--g3-no-trace-buffer')
     TWO_SLOT_RING = '--g3-two-slot-ring' in sys.argv[1:]
     if TWO_SLOT_RING: sys.argv.remove('--g3-two-slot-ring')
+    SD_VERIFY_REUSE = '--g3-sd-verify-reuse' in sys.argv[1:]
+    if SD_VERIFY_REUSE: sys.argv.remove('--g3-sd-verify-reuse')
     if RING_REGIONS and TWO_SLOT_RING: raise SystemExit('--g3-ring-regions requires the three-slot ring')
     INPUT_ROW_CACHE = '--g3-input-cache' in sys.argv[1:]
     if INPUT_ROW_CACHE: sys.argv.remove('--g3-input-cache')
@@ -967,6 +975,8 @@ if __name__ == '__main__':
         raise SystemExit('--g3-attention-pipeline requires sustained physical mode')
     if TWO_SLOT_RING and not SUSTAINED:
         raise SystemExit('--g3-two-slot-ring requires sustained physical mode')
+    if SD_VERIFY_REUSE and not SUSTAINED:
+        raise SystemExit('--g3-sd-verify-reuse requires sustained physical mode')
     if PHYSICAL:
         if SD_EXTENTS is None or '--emu' in sys.argv[1:]:
             raise SystemExit('physical mode requires explicit checked extents and forbids --emu')
