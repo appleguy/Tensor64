@@ -71,6 +71,8 @@ def expand_piece(graph, transfers):
     acquire, release, lease_key = prefix + '.acquire', prefix + '.release', prefix + '.bounce@0'
     events = [Event(acquire, 'fence', target.prerequisites, (), SOURCE)]
     previous = acquire
+    output_key = prefix + '.output@0'
+    has_output = any(t.get('kind') == 'piece' for t in transfers)
     for i, transfer in enumerate(transfers):
         dma, copied = transfer.get('dma_bytes'), transfer.get('copy_bytes')
         address, skip = transfer.get('rom_address'), transfer.get('skip_bytes')
@@ -87,12 +89,21 @@ def expand_piece(graph, transfers):
         events.append(Event(pi, 'cart_piece_pi', (prep,), ('pi',), SOURCE, pi,
                             Quantity(dma, 'byte', 'SOURCE-CODE', SOURCE), writes=(lease_key,)))
         events.append(Event(copy, 'cart_cache_invalidate_copy', (pi,), ('cpu',), SOURCE, copy,
-                            reads=(lease_key,)))
+                            reads=(lease_key,),
+                            writes=(output_key,) if transfer['kind'] == 'piece' else ()))
         previous = copy
     events.append(Event(release, 'fence', (previous,), (), SOURCE))
     target = replace(target, operation='cart_piece_remainder_opaque', prerequisites=(release,))
-    original = tuple(target if e.id == target.id else e for e in graph.events)
-    return Graph(original + tuple(events), graph.leases + (Lease(prefix + '.bounce', 0, acquire, release),),
+    original = tuple(target if e.id == target.id else
+                     replace(e, reads=e.reads + (output_key,))
+                     if has_output and e.id == 'visitor.sanitize_piece' else e
+                     for e in graph.events)
+    leases = (Lease(prefix + '.bounce', 0, acquire, release),)
+    if has_output:
+        if 'visitor.sanitize_piece' not in names:
+            raise ValueError('piece output requires sanitizer')
+        leases += (Lease(prefix + '.output', 0, acquire, 'visitor.sanitize_piece'),)
+    return Graph(original + tuple(events), graph.leases + leases,
                  omissions=graph.omissions + ('conditional piece CPU/cache service and buffer integration',))
 
 

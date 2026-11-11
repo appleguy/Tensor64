@@ -353,6 +353,8 @@ class IntegrationTests(unittest.TestCase):
                 bind_ledger_data_buffers(ledger, static, [('.bss.bounce', b[0])])
 
     def test_cart_piece_expansion_matches_physical_trace_geometry(self):
+        from dataclasses import replace
+
         import json, os, re
         from graphlib import TopologicalSorter
         from pathlib import Path
@@ -385,12 +387,18 @@ class IntegrationTests(unittest.TestCase):
         g = attach_visitor(compile_g3_reference(), encode_prompt=False, eos=False, redraw=False)
         g = expand_piece(g, record['transfers'])
         self.assertFalse(g.complete)
+        events = {e.id: e for e in g.events}
+        self.assertIn('visitor.piece_dma.output@0', events['visitor.sanitize_piece'].reads)
+        for i, transfer in enumerate(record['transfers']):
+            self.assertEqual('visitor.piece_dma.output@0' in events[f'visitor.piece_dma.{i}.copy'].writes,
+                             transfer['kind'] == 'piece')
         from codesign.tick_e2e.service_catalog import price_graph
         pricing = price_graph(g)
         unpriced = {x['event_id'] for x in pricing.unpriced}
         self.assertTrue(all(e.id in unpriced for e in g.events if e.operation == 'cart_piece_pi'))
         order = tuple(TopologicalSorter({e.id: e.prerequisites for e in g.events}).static_order())
-        stage = buffers_from_leases(g, {'visitor.piece_dma.bounce': (512, 64)})
+        stage = buffers_from_leases(g, {'visitor.piece_dma.bounce': (512, 64),
+                                        'visitor.piece_dma.output': (128, 1)})
         import hashlib
         obj = root / 'build/obj'
         elf, mp = obj / 'e2e_decoder_v1.elf', obj / 'e2e_decoder_v1.map'
@@ -399,7 +407,12 @@ class IntegrationTests(unittest.TestCase):
                    tool_prefix='/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-',
                    symbol='bounce', map_source='obj/visitor_cart_pi.o', alignment=64,
                    birth=stage[0].birth, last_use=stage[0].last_use)
-        stage = [bind_linked_data_to_lease(stage[0], linked)]
+        output = linked_data_buffer(elf=elf, map_file=mp,
+                   elf_sha256=identity['elf_sha256'], map_sha256=hashlib.sha256(mp.read_bytes()).hexdigest(),
+                   tool_prefix='/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-',
+                   symbol='piece', map_source='obj/visitor_cart_pi.o', alignment=1,
+                   birth=stage[1].birth, last_use=stage[1].last_use)
+        stage = [bind_linked_data_to_lease(stage[0], linked), bind_linked_data_to_lease(stage[1], output)]
         p = solve(g, order, stage, 8388608)
         self.assertEqual(p[stage[0].name], linked.fixed_address)
         self.assertEqual(verify(g, order, stage, 8388608, p), 0)
@@ -415,9 +428,12 @@ class IntegrationTests(unittest.TestCase):
                        tool_prefix='/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-',
                        symbol='bounce', map_source='obj/visitor_cart_pi.o', alignment=64,
                        birth=order[0], last_use=order[-1])
-            static = bind_ledger_data_buffers(ledger, static, [('.bss.bounce', permanent)])
+            permanent_output = replace(output, birth=order[0], last_use=order[-1])
+            static = bind_ledger_data_buffers(ledger, static, [('.bss.bounce', permanent),
+                                                                 ('.bss.piece', permanent_output)])
             full = solve(g, order, static, ledger['total_bytes'])
-            bindings = {'visitor.piece_dma.bounce': ('data.bounce', 0, 512, 64)}
+            bindings = {'visitor.piece_dma.bounce': ('data.bounce', 0, 512, 64),
+                        'visitor.piece_dma.output': ('data.piece', 0, 128, 1)}
             verify_static_subleases(g, order, static, ledger['total_bytes'], full, bindings)
             with self.assertRaisesRegex(ValueError, 'geometry'):
                 verify_static_subleases(g, order, static, ledger['total_bytes'], full,
