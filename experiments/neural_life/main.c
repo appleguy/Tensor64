@@ -31,6 +31,7 @@
 #include "rsp_fine_vec2.h"
 #endif
 #include "../../benchmarks/n64/crash_recovery.h"
+#include "life_usb_capture.h"
 #include "../../benchmarks/n64/sc64aux.h"
 
 #define N 32
@@ -1726,6 +1727,7 @@ static void render_wedges(void) {
 }
 int main(void) {
     t64_crash_recovery_install();
+    life_usb_capture_init();
     debug_init(DEBUG_FEATURE_LOG_USB|DEBUG_FEATURE_LOG_EMU);
     timer_init();
     joypad_init();
@@ -1838,6 +1840,12 @@ int main(void) {
         } else rdpq_detach_show();
 #else
         rdpq_detach_show();
+#endif
+#if LIFE_USB_CAPTURE
+        if(life_usb_capture_wanted(frame)) {
+            rspq_wait();
+            life_usb_capture_frame(fb,LIFE_SCREEN_W,LIFE_SCREEN_H,frame);
+        }
 #endif
         model_ticks+=inference;draw_ticks+=TICKS_SINCE(started);sample_count++;
         if((frame%120)==119) {

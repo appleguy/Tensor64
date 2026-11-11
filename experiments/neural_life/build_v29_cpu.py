@@ -24,6 +24,7 @@ base={
  "LIFE_SKIP_DEAD_QUANT":1,"LIFE_VEC2_FAST_PACK":0,
  "LIFE_LIGHT_ROW_CACHE":1,"LIFE_RIDGE_GLOW":0,
 }
+ONLY=os.environ.get("V29_ONLY")
 for name,layout,oracle,extra in [
  ("control",0,0,{}),
  ("weight_major",1,0,{}),
@@ -32,7 +33,9 @@ for name,layout,oracle,extra in [
  # V30 dual-issue schedule plus energy-gated phase tint (artifact fix).
  ("group4_v30",2,0,{"LIFE_RSP_V30":1,"LIFE_PHASE_ENERGY_GATE":1}),
  ("group4_v30_checked",2,1,{"LIFE_RSP_V30":1,"LIFE_PHASE_ENERGY_GATE":1}),
-]:
+ ("group4_png",2,0,{"LIFE_USB_CAPTURE":1}),
+ ]:
+ if ONLY and name!=ONLY: continue
  rom=f"neural_life_v29_480i_{name}"
  args=["make",f"BUILD_DIR=build/v29_480i_{name}",
        f"ROM_NAME={rom}","LIFE_SEED_PROFILE=1",
