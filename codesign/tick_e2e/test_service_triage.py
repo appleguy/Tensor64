@@ -5,7 +5,7 @@ from codesign.tick_e2e.g3_recipe import compile_g3_reference
 from codesign.tick_e2e.event_ir import IncompleteGraphError
 from codesign.tick_e2e.replay import replay
 from codesign.tick_e2e.service_catalog import price_graph
-from codesign.tick_e2e.service_triage import group_services
+from codesign.tick_e2e.service_triage import group_services, unpriced_source_families
 
 
 class ServiceTriageTest(unittest.TestCase):
@@ -35,6 +35,18 @@ class ServiceTriageTest(unittest.TestCase):
         self.assertIn('real logits/history', sampler['price_uncertainty'])
         self.assertTrue(any(g['status'] == 'REUSED' and g['operation'] == 'pi_weight' for g in groups))
         self.assertTrue(any(g['status'] == 'REUSED' and g['operation'] == 'sampler' for g in groups))
+
+    def test_unpriced_source_family_coverage(self):
+        groups = group_services(compile_g3_reference())
+        families = unpriced_source_families(groups)
+        missing = [g for g in groups if g['status'] == 'UNPRICED']
+        self.assertEqual(sum(f['event_count'] for f in families), sum(g['count'] for g in missing))
+        self.assertEqual(sum(f['group_count'] for f in families), len(missing))
+        self.assertEqual([f['event_count'] for f in families],
+                         sorted((f['event_count'] for f in families), reverse=True))
+        self.assertTrue(all(sum(o['count'] for o in f['operations']) == f['event_count'] for f in families))
+        self.assertTrue(all(len(f['operations']) == 1 for f in families if f['simulation_operation']))
+        self.assertTrue(all('estimated_total_ticks' not in f for f in families))
 
     def test_partial_graph_refuses_full_replay(self):
         graph = compile_g3_reference()

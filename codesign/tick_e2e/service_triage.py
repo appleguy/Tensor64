@@ -71,21 +71,50 @@ def group_services(graph: Graph) -> tuple[dict, ...]:
                                                x['operation'], x['resources'], x['source'])))
 
 
+
+def unpriced_source_families(groups: tuple[dict, ...]) -> tuple[dict, ...]:
+    """Group missing events by source family, not by a presumed shared kernel.
+
+    Simulation-only sources are separated by operation because they do not
+    identify a concrete implementation. A source family may still require
+    multiple probes; the count is coverage potential, not expected latency.
+    """
+    families = {}
+    for group in groups:
+        if group['status'] != 'UNPRICED':
+            continue
+        source = group['source']
+        simulated = source.startswith('codesign/event_sim/')
+        key = (source, group['operation'] if simulated else None)
+        family = families.setdefault(key, {'source': source, 'simulation_operation': key[1],
+                                            'event_count': 0, 'group_count': 0, 'operations': []})
+        family['event_count'] += group['count']
+        family['group_count'] += 1
+        family['operations'].append({'operation': group['operation'],
+                                     'resources': group['resources'], 'count': group['count'],
+                                     'reason': group['reason']})
+    return tuple(sorted(families.values(), key=lambda x: (-x['event_count'], x['source'],
+                                                          x['simulation_operation'] or '')))
+
+
 def main() -> None:
     import argparse
     import json
     from .g3_recipe import compile_g3_reference
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--summary', action='store_true', help='omit individual event IDs')
+    parser.add_argument('--families', action='store_true', help='aggregate unpriced groups by source family')
     args = parser.parse_args()
     graph = compile_g3_reference()
     groups = group_services(graph)
+    families = unpriced_source_families(groups) if args.families else None
     if args.summary:
         groups = tuple({k: v for k, v in group.items() if k != 'event_ids'} for group in groups)
     print(json.dumps({'graph_complete': graph.complete,
                       'ranking': 'unpriced event count only; no unmeasured tick estimates',
                       'unpriced_event_count': sum(g['count'] for g in groups if g['status'] == 'UNPRICED'),
-                      'groups': groups}, separators=(',', ':')))
+                      'groups': groups if not args.families else None,
+                      'unpriced_source_families': families}, separators=(',', ':')))
 
 
 if __name__ == '__main__':
