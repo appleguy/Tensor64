@@ -59,7 +59,7 @@ def shared_c_qat(model):
     targets += [(m, 'forward', MethodType(_shared_ffn, m)) for m in modules if isinstance(m, SwiGLU)]
     if not targets:
         raise ValueError('no hybrid attention or shared FFN found')
-    if any('_opt_attention' in m.__dict__ and m.__dict__['_opt_attention'] is not None
+    if any(getattr(m, '_opt_attention', None) is not None
            for m in modules if isinstance(m, T64Q1Attention)):
         raise ValueError('attention optimization already installed')
     if any(m.__dict__.get('_shared_c_qat_active', False) for m, _, _ in targets):

@@ -48,6 +48,36 @@ class IntegrationTest(unittest.TestCase):
                 raise RuntimeError('abort')
         self.assertNotIn('_opt_attention', attn.__dict__)
 
+    def test_kv_reuse_and_reject_existing_optimization(self):
+        torch.manual_seed(3)
+        cfg = T64CSConfig(d_model=32, n_heads=4, n_kv_heads=2, head_dim=8)
+        attn = T64Q1Attention(cfg.attention_config())
+        x = torch.randn(1, 2, 32, requires_grad=True)
+        cos, sin = torch.ones(2, 8), torch.zeros(2, 8)
+        with shared_c_qat(attn):
+            out, kv = attention(attn, x, cos, sin, True)
+            reused, same_kv = attention(attn, x, cos, sin, True, kv=kv)
+            self.assertTrue(torch.equal(out, reused))
+            self.assertIs(same_kv[0], kv[0])
+            self.assertIs(same_kv[1], kv[1])
+            with self.assertRaises(ValueError):
+                attention(attn, x, cos, sin, False)
+        existing = lambda *args: None
+        attn._opt_attention = existing
+        with self.assertRaises(ValueError):
+            with shared_c_qat(attn):
+                pass
+        self.assertIs(attn._opt_attention, existing)
+
+    def test_static_expert_optimization_does_not_leak(self):
+        # Nested contexts with a preexisting instance forward must restore it.
+        f = SwiGLU(16, 16)
+        saved = lambda x, qat=False: x
+        f.forward = saved
+        with shared_c_qat(f):
+            self.assertIsNot(f.forward, saved)
+        self.assertIs(f.forward, saved)
+
 
 if __name__ == '__main__':
     unittest.main()
