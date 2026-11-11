@@ -19,8 +19,12 @@ def _unpriced_reason(op: str, resources: tuple[str, ...], source: str) -> tuple[
         return ('PI-v2 raw transfer', '272-byte row can split at 64KiB; chunks and sub-512-byte domain are not represented or validated', PI_SOURCE, 'ANALYTIC-from-MEASURED-PHYS')
     if 'sp_dma' in resources or op.startswith('sp_'):
         return ('event_sim.sp_dma_term', 'calibrated tile exposure includes overlap and is not an exclusive DMA occupancy', 'codesign/event_sim/sp_dma_term.py', 'SIM-TICK-PHYS-CALIBRATED')
+    if op == 'rsp_tile_compute' and resources == ('rsp',):
+        return ('event_sim.g3_sim RSP body', 'Ares body-only cycles do not establish exclusive physical RSP service', 'codesign/event_sim/g3_sim.py', 'ARES-BODY-ONLY')
+    if op == 'rsp_command_opaque' and resources == ('rsp',) and 'x5v6_main.c:rsp_gemv' in source:
+        return ('event_sim.g3_sim RSP body', 'Ares body-only cycles exclude command setup and DMA and cannot price an opaque command', 'codesign/event_sim/g3_sim.py', 'ARES-BODY-ONLY')
     if 'rsp' in resources:
-        return ('event_sim.g3_sim RSP proxy', 'Ares body cycles or aggregate wall do not establish exclusive physical RSP service for this event', 'codesign/event_sim/g3_sim.py', 'ARES-OR-SIM-PROXY')
+        return ('physical RSP probe needed', 'no matching exclusive physical service for this RSP operation; GEMV body cycles do not cover its control or command work', None, None)
     if 'sd_usb' in resources:
         return ('event_sim.g3_sim SD_JOB_MS', 'aggregate SD stage is not isolated exclusive multi-resource service', 'codesign/event_sim/g3_sim.py', 'AGGREGATE-PHYS-STAGE')
     if 'g3_sim.py' in source:

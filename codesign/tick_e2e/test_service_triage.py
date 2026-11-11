@@ -31,6 +31,18 @@ class ServiceTriageTest(unittest.TestCase):
         self.assertIn('not an exclusive DMA occupancy', dma['reason'])
         self.assertEqual(dma['candidate_evidence_class'], 'SIM-TICK-PHYS-CALIBRATED')
         self.assertEqual(dma['candidate_source'], 'codesign/event_sim/sp_dma_term.py')
+        body = next(g for g in missing if g['operation'] == 'rsp_tile_compute')
+        self.assertEqual(body['candidate_evidence_class'], 'ARES-BODY-ONLY')
+        counter = next(g for g in missing if g['operation'] == 'tile_counter_publish')
+        self.assertIsNone(counter['candidate_source'])
+        self.assertIn('control or command work', counter['reason'])
+        attention = next(g for g in missing if g['operation'] == 'rsp_command_opaque'
+                         and 'attention_pipeline.h' in g['source'])
+        self.assertIsNone(attention['candidate_evidence_class'])
+        opaque_gemv = next(g for g in missing if g['operation'] == 'rsp_command_opaque'
+                           and 'x5v6_main.c:rsp_gemv' in g['source'])
+        self.assertEqual(opaque_gemv['candidate_evidence_class'], 'ARES-BODY-ONLY')
+        self.assertIn('cannot price an opaque command', opaque_gemv['reason'])
         sampler = next(g for g in groups if g['operation'] == 'sampler')
         self.assertIn('real logits/history', sampler['price_uncertainty'])
         self.assertTrue(any(g['status'] == 'REUSED' and g['operation'] == 'pi_weight' for g in groups))
