@@ -22,7 +22,7 @@ def sha(path):
 
 
 class PairedSampler:
-    def __init__(self, spec_file, expected_sha, arm, tokenizer_file, arch_file, batch_size, grad_accum, seq_len, seed, *, prefetch=False, planned_steps=None, global_target_ce=False):
+    def __init__(self, spec_file, expected_sha, arm, tokenizer_file, arch_file, batch_size, grad_accum, seq_len, seed, *, prefetch=False, planned_steps=None, global_target_ce=False, resumable=False):
         spec_file = Path(spec_file)
         if sha(spec_file) != expected_sha:
             raise ValueError("E3 v2 spec hash mismatch")
@@ -50,27 +50,34 @@ class PairedSampler:
         from experiments.teacher_transfer_v1.tokenizer_choice_v1.e3_mellum.tokenizer_identity import verify_identity
         self.tokenizer_identities = {name: verify_identity(name, sha(files[name]), tokenizer)
                                      for name, tokenizer in (("p16", p16), ("c16", c16))}
-        rng = np.random.default_rng(seed)
         family_paths = {f: files[f] for f in FAMILIES}
         weights = np.array([.45, .20, .33], dtype=float)
         weights /= weights.sum()
-        def stream():
-            iters = {f: iter(documents(family_paths[f], old)) for f in FAMILIES}
-            while True:
-                family = FAMILIES[int(rng.choice(len(FAMILIES), p=weights))]
-                try:
-                    yield next(iters[family])
-                except StopIteration:
-                    iters[family] = iter(documents(family_paths[family], old))
-                    yield next(iters[family])
-        self.generator = updates(stream(), p16, c16, byte_budget=spec["byte_budget"],
-                                 batch_size=batch_size, grad_accum=grad_accum,
-                                 seq_len=seq_len, excluded=self.excluded)
-        if prefetch:
-            if planned_steps is None or planned_steps < 1:
-                raise ValueError("prefetch requires a positive planned step count")
-            from experiments.teacher_transfer_v1.tokenizer_choice_v1.e3_mellum.one_ahead import OneAhead
-            self.generator = OneAhead(self.generator, planned_steps)
+        def make_updates():
+            rng = np.random.default_rng(seed)
+            def stream():
+                iters = {f: iter(documents(family_paths[f], old)) for f in FAMILIES}
+                while True:
+                    family = FAMILIES[int(rng.choice(len(FAMILIES), p=weights))]
+                    try:
+                        yield next(iters[family])
+                    except StopIteration:
+                        iters[family] = iter(documents(family_paths[family], old))
+                        yield next(iters[family])
+            return updates(stream(), p16, c16, byte_budget=spec["byte_budget"],
+                           batch_size=batch_size, grad_accum=grad_accum,
+                           seq_len=seq_len, excluded=self.excluded)
+        self.resumable = resumable
+        if resumable:
+            from experiments.teacher_transfer_v1.tokenizer_choice_v1.e3_mellum.replay_cursor import ReplayCursor
+            self.generator = ReplayCursor(make_updates, planned_steps, prefetch)
+        else:
+            self.generator = make_updates()
+            if prefetch:
+                if planned_steps is None or planned_steps < 1:
+                    raise ValueError("prefetch requires a positive planned step count")
+                from experiments.teacher_transfer_v1.tokenizer_choice_v1.e3_mellum.one_ahead import OneAhead
+                self.generator = OneAhead(self.generator, planned_steps)
         self.prefetch = prefetch
         self.global_target_ce = global_target_ce
         self.total_valid_targets = None
@@ -123,9 +130,34 @@ class PairedSampler:
         return x, y, left
 
     def close(self):
-        if self.prefetch:
+        if self.prefetch or self.resumable:
             self.generator.close()
 
     def state(self):
-        # Fresh runs only: do not claim resumability until stream cursors are saved.
-        return {"unsupported_resume": True, **self.stats}
+        if not self.resumable:
+            return {"unsupported_resume": True, **self.stats}
+        if self.micro:
+            raise ValueError("cannot checkpoint partway through an E3 v2 update")
+        return {"cursor": self.generator.state(), "stats": dict(self.stats)}
+
+    def set_state(self, state):
+        if not self.resumable or self.micro or self.generator.count:
+            raise ValueError("E3 v2 cursor can only restore into a fresh resumable sampler")
+        if not isinstance(state, dict) or set(state) != {"cursor", "stats"}:
+            raise ValueError("invalid E3 v2 sampler state")
+        self.generator.restore(state["cursor"])
+        cursor, stats = self.generator.state(), state["stats"]
+        if not isinstance(stats, dict):
+            raise ValueError("invalid E3 v2 sampler statistics")
+        if cursor["next_update"] and (stats.get("total_bytes") != cursor["bytes"] or
+                stats.get("total_real_tokens") != cursor["real_tokens"][self.arm] or
+                stats.get("total_padded_positions") != cursor["padded_positions"][self.arm] or
+                stats.get("document_stream_sha256") != self.generator.document_digest.hexdigest()):
+            raise ValueError("E3 v2 sampler totals do not match reconstructed cursor")
+        if not cursor["next_update"] and stats:
+            raise ValueError("unexpected statistics for empty E3 v2 cursor")
+        self.total_bytes = cursor["bytes"]
+        self.total_real_tokens = cursor["real_tokens"][self.arm]
+        self.total_padded_positions = cursor["padded_positions"][self.arm]
+        self.stream_digest = self.generator.document_digest.copy()
+        self.stats = dict(stats)
