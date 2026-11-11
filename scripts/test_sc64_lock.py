@@ -18,6 +18,34 @@ sys.path.insert(0, str(SCRIPTS))
 
 
 class SharedSC64LockTests(unittest.TestCase):
+    def test_park_metadata_upload_and_readback_use_patched_copy(self) -> None:
+        import hashlib, sc64_lock
+        from t64_park_header import MAGIC, WIDTHS
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            rom = root / "park.z64"
+            template = b"T64STATUS1" + MAGIC + bytes(sum(WIDTHS))
+            rom.write_bytes(template)
+            pin = root / "current.sha256"
+            pin.write_text(hashlib.sha256(template).hexdigest())
+            readback = root / "readback.z64"
+            uploaded = []
+            def deployer(args, **kwargs):
+                if args[3] == "upload":
+                    uploaded.append(Path(args[-1]).read_bytes())
+                else:
+                    Path(args[-1]).write_bytes(uploaded[0])
+                return subprocess.CompletedProcess(args, 0, "", "")
+            with mock.patch.object(sc64_lock, "PARK_ROM", rom), \
+                 mock.patch.object(sc64_lock, "PARK_SHA256", pin), \
+                 mock.patch.object(sc64_lock.subprocess, "run", side_effect=deployer):
+                self.assertTrue(sc64_lock.park_console("/dev/cu.test", readback_path=readback,
+                                                      last_run=("example", "12345678", "OK")))
+            self.assertEqual(rom.read_bytes(), template)
+            self.assertIn(b"example\0", uploaded[0])
+            self.assertIn(b"12345678\0OK\0", uploaded[0])
+            self.assertEqual(readback.read_bytes(), uploaded[0])
+
     def _park_fixture(self, root: Path):
         import hashlib
         rom = root / "park.z64"

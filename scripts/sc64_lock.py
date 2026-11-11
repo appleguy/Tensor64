@@ -16,7 +16,9 @@ import subprocess
 import sys
 import threading
 import time
+import tempfile
 from typing import Generator, TextIO
+from t64_park_header import patch_park_header
 
 LOCK_PATH = Path(os.environ.get(
     "T64_SC64_LOCK_PATH", "/tmp/tensor64-sc64-supervisor.lock"
@@ -186,16 +188,27 @@ def _park_backend(port: str) -> str:
 def park_console(port: str | None = None, *,
                  fallback_timeout: float = AUX_REBOOT_TIMEOUT,
                  readback_path: Path | None = None,
-                 allow_fallback: bool = True) -> bool:
+                 allow_fallback: bool = True,
+                 last_run: tuple[str, str, str] | None = None) -> bool:
     """Upload the idle ROM; optionally suppress the legacy reboot on failure."""
     digest = _park_digest() if os.environ.get("T64_SC64_TEARDOWN_PARK", "1") != "0" else None
     if digest and port:
         deployer = SCRIPTS_DIR.parent / "dist" / "summercart64_payload" / "host-tools" / "sc64deployer"
         backend = _park_backend(port)
-        cmd = [str(deployer), "-p", backend, "upload", "--reboot", "--no-shadow", str(PARK_ROM)]
         start = time.monotonic()
+        temp_path = None
         try:
             require_rom_status(PARK_ROM)
+            upload_rom = PARK_ROM
+            if last_run is not None:
+                stamp = dt.datetime.now().astimezone().strftime("%Y%m%d %H:%M:%S")
+                patched = patch_park_header(PARK_ROM.read_bytes(), stamp, *last_run)
+                with tempfile.NamedTemporaryFile(prefix="t64-park-", suffix=".z64", delete=False) as f:
+                    temp_path = Path(f.name)
+                    f.write(patched)
+                upload_rom = temp_path
+                digest = hashlib.sha256(patched).hexdigest()
+            cmd = [str(deployer), "-p", backend, "upload", "--reboot", "--no-shadow", str(upload_rom)]
             res = subprocess.run(cmd, capture_output=True, text=True,
                                  timeout=PARK_UPLOAD_TIMEOUT, check=False)
             if res.returncode == 0:
@@ -228,6 +241,9 @@ def park_console(port: str | None = None, *,
             detail = f"timed out after {PARK_UPLOAD_TIMEOUT:.0f} s"
         except Exception as exc:
             detail = f"{type(exc).__name__}: {exc}"
+        finally:
+            if temp_path is not None:
+                temp_path.unlink(missing_ok=True)
         print(f"[sc64_session] Teardown: park upload via {backend} failed after "
               f"{time.monotonic() - start:.1f} s ({detail})", file=sys.stderr, flush=True)
     if allow_fallback:
@@ -240,16 +256,19 @@ def park_console(port: str | None = None, *,
 
 def teardown_console(port: str | None = None, timeout: float = AUX_REBOOT_TIMEOUT,
                      *, readback_path: Path | None = None,
-                     fail_closed: bool = False) -> None:
+                     fail_closed: bool = False,
+                     last_run: tuple[str, str, str] | None = None) -> None:
     """Park the staged console, falling back to the legacy AUX reboot."""
     if fail_closed:
         if readback_path is None:
             raise SC64DeviceError("fail-closed teardown requires park readback")
+        kwargs = {"last_run": last_run} if last_run is not None else {}
         if not park_console(port, fallback_timeout=timeout, readback_path=readback_path,
-                            allow_fallback=False):
+                            allow_fallback=False, **kwargs):
             raise SC64DeviceError("park or park readback failed; console state unknown")
     else:
-        park_console(port, fallback_timeout=timeout, readback_path=readback_path)
+        kwargs = {"last_run": last_run} if last_run is not None else {}
+        park_console(port, fallback_timeout=timeout, readback_path=readback_path, **kwargs)
 
 
 class SC64Session:
@@ -260,6 +279,11 @@ class SC64Session:
         self.port = port
         self.lock_fp = lock_fp
         self.start_time = time.monotonic()
+        self.last_run: tuple[str, str, str] | None = None
+
+    def record_rom(self, path: Path, result: str = "UNKNOWN") -> None:
+        path = Path(path)
+        self.last_run = (path.stem, hashlib.sha256(path.read_bytes()).hexdigest()[:8], result)
 
     def ping(self, timeout: float = 2.0) -> bool:
         aux_ctrl = SCRIPTS_DIR / "sc64_aux_control.py"
@@ -297,6 +321,13 @@ class SC64Session:
 _session_state_lock = threading.RLock()
 _active_session_depth: int = 0
 _active_session_obj: SC64Session | None = None
+
+
+def record_uploaded_rom(path: Path) -> None:
+    """Record an upload only when it belongs to the active in-process session."""
+    with _session_state_lock:
+        if _active_session_obj is not None:
+            _active_session_obj.record_rom(path)
 
 
 def live_reservations() -> list[dict]:
@@ -553,13 +584,14 @@ def sc64_session(
         finally:
             try:
                 if entered and teardown_reboot:
+                    run_kwargs = {"last_run": session.last_run} if session.last_run is not None else {}
                     if fail_closed_teardown:
                         teardown_console(port=port, readback_path=park_readback_path,
-                                         fail_closed=True)
+                                         fail_closed=True, **run_kwargs)
                     elif park_readback_path is None:
-                        teardown_console(port=port)
+                        teardown_console(port=port, **run_kwargs)
                     else:
-                        teardown_console(port=port, readback_path=park_readback_path)
+                        teardown_console(port=port, readback_path=park_readback_path, **run_kwargs)
             finally:
                 with _session_state_lock:
                     _active_session_depth = 0

@@ -100,6 +100,16 @@ void t64_status_update(const t64_status_data *d) {
     }
 }
 
+void t64_status_idle(const char *park_time, const char *rom, const char *sha8, const char *result) {
+    char s[48];
+    if (!screen) return;
+    draw_beat();
+    line(2, "IDLE");
+    snprintf(s, sizeof(s), "Park %.15s", park_time); line(4, s);
+    snprintf(s, sizeof(s), "Last %.15s", rom); line(6, s);
+    snprintf(s, sizeof(s), "%.8s %.8s", sha8, result); line(7, s);
+}
+
 void t64_status_close(void) {
     if (beat_timer) { delete_timer(beat_timer); beat_timer = NULL; }
     timer_close();

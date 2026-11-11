@@ -37,6 +37,7 @@ def zhash(path: Path) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--no-publish", action="store_true", help="build without changing the pinned park image")
     args = parser.parse_args()
     out = args.output.expanduser().resolve()
     if not out.is_relative_to(PRIVATE_ROOT.resolve()):
@@ -79,11 +80,12 @@ def main() -> int:
     current_pin = PRIVATE_ROOT / "current.sha256"
     current_rom.parent.mkdir(parents=True, exist_ok=True)
     digest = zhash(rom)
-    for target, content in ((current_rom, rom.read_bytes()), (current_pin, f"{digest}  current.z64\n".encode("ascii"))):
-        with tempfile.NamedTemporaryFile(dir=target.parent, prefix=f".{target.name}.", delete=False) as stream:
-            temp_path = Path(stream.name)
-            stream.write(content)
-        temp_path.replace(target)
+    if not args.no_publish:
+        for target, content in ((current_rom, rom.read_bytes()), (current_pin, f"{digest}  current.z64\n".encode("ascii"))):
+            with tempfile.NamedTemporaryFile(dir=target.parent, prefix=f".{target.name}.", delete=False) as stream:
+                temp_path = Path(stream.name)
+                stream.write(content)
+            temp_path.replace(target)
 
     manifest = {
         "schema": "t64-sc64-park-rom-build-v1",

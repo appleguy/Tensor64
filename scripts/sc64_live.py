@@ -29,7 +29,7 @@ import sys
 import termios
 import time
 
-from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock, require_rom_status
+from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock, require_rom_status, record_uploaded_rom
 
 ROOT = Path(__file__).resolve().parents[1]
 GUARD = ROOT / "scripts" / "check_upstream_main_only.sh"
@@ -677,11 +677,14 @@ def deployer_cmd(port: str, args: list[str], *, timeout: float = 30,
                  check: bool = False) -> subprocess.CompletedProcess[str]:
     if args and args[0] == "upload":
         require_rom_status(Path(args[-1]))
-    return repo_run(
+    cp = repo_run(
         [str(DEPLOYER), "-p", port, *args],
         check=check,
         timeout=timeout,
     )
+    if args and args[0] == "upload" and cp.returncode == 0:
+        record_uploaded_rom(Path(args[-1]))
+    return cp
 
 
 def print_cp(cp: subprocess.CompletedProcess[str]) -> None:
