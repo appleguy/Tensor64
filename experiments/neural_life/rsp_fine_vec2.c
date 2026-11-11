@@ -1,7 +1,9 @@
 #include "rsp_fine_vec2.h"
 #include <libdragon.h>
 #include <rspq.h>
-#if LIFE_RSP_DUAL
+#if LIFE_RSP_V30
+DEFINE_RSP_UCODE(rsp_fine_vec2_v30);
+#elif LIFE_RSP_DUAL
 DEFINE_RSP_UCODE(rsp_fine_vec2_dual);
 #else
 DEFINE_RSP_UCODE(rsp_fine_vec2);
@@ -12,7 +14,9 @@ static rspq_syncpoint_t checkpoint;
 void lf2_init(void){
     if(active)return;
     rspq_init();
-    #if LIFE_RSP_DUAL
+    #if LIFE_RSP_V30
+    overlay=rspq_overlay_register(&rsp_fine_vec2_v30);
+    #elif LIFE_RSP_DUAL
     overlay=rspq_overlay_register(&rsp_fine_vec2_dual);
 #else
     overlay=rspq_overlay_register(&rsp_fine_vec2);

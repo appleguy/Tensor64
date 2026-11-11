@@ -807,7 +807,11 @@ static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
             int idx=y*TEX_W+x;
             int level=base;
 #if LIFE_ART_LAYER == 0 || LIFE_ART_LAYER == 2
+#if LIFE_PHASE_ENERGY_GATE
+            level+=life_phase_energy_light(phase[idx],fine_energy[idx]);
+#else
             level+=((int)(phase[idx]&15)-7)*4;
+#endif
 #endif
 #if LIFE_ART_LAYER == 0 || LIFE_ART_LAYER == 3
 #if LIFE_RIDGE_GLOW
@@ -1407,6 +1411,7 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
     uint32_t profile_macro=0,profile_fine=0,profile_tex=0,profile_paint=0;
 #endif
     for(frame=1;;frame++){
+        sc64aux_poll();
         joypad_poll();
         joypad_buttons_t pressed=joypad_get_buttons_pressed(JOYPAD_PORT_1);
         joypad_buttons_t held=joypad_get_buttons_held(JOYPAD_PORT_1);
@@ -1741,6 +1746,7 @@ int main(void) {
     display_show(visible);
     uint32_t tick=0;
     for(;;) {
+        sc64aux_poll();
         /* Alternate a high contrast 16x16 square, visible in progressive
            scanout even without RSP/RDP activity or repeated display_get. */
         for(int y=0;y<16;y++)for(int x=0;x<16;x++)
@@ -1791,6 +1797,7 @@ int main(void) {
     debugf("LIFE,VIDEO,interlaced=%d,width=%d,height=%d,bars=%d\n",
         LIFE_INTERLACED,LIFE_SCREEN_W,LIFE_SCREEN_H,LIFE_VIDEO_BARS);
     for(frame=0;;frame++) {
+        sc64aux_poll();
         joypad_poll();
         joypad_buttons_t pressed=joypad_get_buttons_pressed(JOYPAD_PORT_1);
         joypad_buttons_t held=joypad_get_buttons_held(JOYPAD_PORT_1);

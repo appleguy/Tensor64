@@ -39,6 +39,8 @@ LIFE_STATUS_ENABLE ?= 0
 LIFE_RSP_FINE ?= 0
 LIFE_RSP_VEC2 ?= 0
 LIFE_RSP_DUAL ?= 0
+LIFE_RSP_V30 ?= 0
+CFLAGS += -DLIFE_RSP_V30=$(LIFE_RSP_V30)
 LIFE_RDP_PALETTE ?= 0
 LIFE_RDP_GROUP_BANDS ?= 1
 LIFE_PIPELINE_PROFILE ?= 0
@@ -62,6 +64,8 @@ LIFE_ROUND_SEEDS ?= 0
 CFLAGS += -DLIFE_ROUND_SEEDS=$(LIFE_ROUND_SEEDS)
 LIFE_MIX_NUCLEATION ?= 0
 CFLAGS += -DLIFE_MIX_NUCLEATION=$(LIFE_MIX_NUCLEATION)
+LIFE_PHASE_ENERGY_GATE ?= 0
+CFLAGS += -DLIFE_PHASE_ENERGY_GATE=$(LIFE_PHASE_ENERGY_GATE)
 LIFE_CAPTURE_AT ?= 179
 LIFE_CAPTURE_SERIES ?= 0
 LIFE_SERIES_SCALE ?= 1
@@ -74,16 +78,21 @@ endif
 LDFLAGS += --wrap=debug_assert_func_f
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o
 ifeq ($(LIFE_RSP_VEC2),1)
+ifeq ($(LIFE_RSP_V30),1)
+OBJS += $(BUILD_DIR)/rsp_fine_vec2_v30.o $(BUILD_DIR)/rsp_fine_vec2_c.o
+else
 ifeq ($(LIFE_RSP_DUAL),1)
 OBJS += $(BUILD_DIR)/rsp_fine_vec2_dual.o $(BUILD_DIR)/rsp_fine_vec2_c.o
 else
 OBJS += $(BUILD_DIR)/rsp_fine_vec2.o $(BUILD_DIR)/rsp_fine_vec2_c.o
+endif
 endif
 $(BUILD_DIR)/rsp_fine_vec2_c.o: rsp_fine_vec2.c rsp_fine_vec2.h fine_world.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c -o $@ $<
 $(BUILD_DIR)/rsp_fine_vec2.o: rsp_fine_vec2.S
 $(BUILD_DIR)/rsp_fine_vec2_dual.o: rsp_fine_vec2_dual.S
+$(BUILD_DIR)/rsp_fine_vec2_v30.o: rsp_fine_vec2_v30.S
 endif
 ifeq ($(LIFE_RSP_FINE),1)
 OBJS += $(BUILD_DIR)/rsp_fine.o $(BUILD_DIR)/rsp_fine_c.o

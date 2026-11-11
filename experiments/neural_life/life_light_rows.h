@@ -8,6 +8,12 @@
 #include <stdint.h>
 #include <stddef.h>
 
+/* Keep the phase tint local to active tissue, with its original amplitude
+ * at full excitation. This affects only the display decoder. */
+static inline int life_phase_energy_light(unsigned phase,unsigned energy){
+    return (((int)(phase&15u)-7)*4*(int)energy)/255;
+}
+
 static inline void life_light_prepare_rows(
     const uint8_t *light, int macro_y,int fine_width,
     uint16_t *upper,uint16_t *lower){

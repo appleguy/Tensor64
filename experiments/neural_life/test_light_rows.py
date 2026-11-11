@@ -20,6 +20,10 @@ static int old_light(int x,int y,int w,int h){
  return (top*(256-fy)+bot*fy)>>8;
 }
 int main(void){
+ for(unsigned p=0;p<16;p++){
+  CHECK(life_phase_energy_light(p,0)==0);
+  CHECK(life_phase_energy_light(p,255)==((int)p-7)*4);
+ }
  uint32_t rand=0xf824ab30;
  for(int seed=0;seed<25;seed++){
   for(int i=0;i<1024;i++){
