@@ -90,9 +90,10 @@ class CatalogTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'cache profile'):
             price_graph(self.graph, cache_profile='guessed')
         event = next(e for e in self.graph.events if e.id == 'p00.wg.tile0.invalidate')
-        changed = replace(event, source='other')
-        graph = replace(self.graph, events=tuple(changed if e.id == event.id else e for e in self.graph.events))
-        self.assertNotIn(event.id, price_graph(graph, cache_profile='cold-traced').prices)
+        for changed in (replace(event, source='other'), replace(event, size=None),
+                        replace(event, size=Quantity(64, 'byte', 'test', 'fixture'))):
+            graph = replace(self.graph, events=tuple(changed if e.id == event.id else e for e in self.graph.events))
+            self.assertNotIn(event.id, price_graph(graph, cache_profile='cold-traced').prices)
 
     def test_tile_epilogue_requires_explicit_profile(self):
         base = price_graph(self.graph)
@@ -110,9 +111,10 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(len(base.unpriced) - len(both.unpriced), 1760)
         with self.assertRaisesRegex(ValueError, 'tile profile'):
             price_graph(self.graph, tile_profile='guessed')
-        changed = replace(event, source='other')
-        graph = replace(self.graph, events=tuple(changed if e.id == event.id else e for e in self.graph.events))
-        self.assertNotIn(event.id, price_graph(graph, tile_profile='synthetic-cold').prices)
+        for changed in (replace(event, source='other'), replace(event, size=None),
+                        replace(event, size=Quantity(64, 'byte', 'test', 'fixture'))):
+            graph = replace(self.graph, events=tuple(changed if e.id == event.id else e for e in self.graph.events))
+            self.assertNotIn(event.id, price_graph(graph, tile_profile='synthetic-cold').prices)
 
     def test_sampler_binding_is_strict(self):
         event = next(e for e in self.graph.events if e.id == 'token.sample_t75')

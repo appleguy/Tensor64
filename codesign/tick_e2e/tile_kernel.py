@@ -42,9 +42,9 @@ def tiled_gemv(prefix: str, rows: int, cols: int) -> Graph:
         byte_count = Quantity(32 * 4, 'byte', 'SOURCE-CODE', SOURCE)
         add(tile + '.dma', 'sp_output_dma', (tile + '.compute',), ('sp_dma',), writes=(raw,), size=byte_count)
         add(tile + '.counter', 'tile_counter_publish', (tile + '.dma',), ('rsp',), writes=(dmem,))
-        add(tile + '.invalidate', 'cache_invalidate', (tile + '.counter',), ('cpu',), reads=(raw,))
+        add(tile + '.invalidate', 'cache_invalidate', (tile + '.counter',), ('cpu',), reads=(raw,), size=byte_count)
         deps = (tile + '.invalidate',) if previous_epi is None else (tile + '.invalidate', previous_epi)
-        add(tile + '.epilogue', 'tile_epilogue', deps, ('cpu',), reads=(raw,))
+        add(tile + '.epilogue', 'tile_epilogue', deps, ('cpu',), reads=(raw,), size=byte_count)
         leases.append(Lease(ident(tile + '.raw'), 0, ident(tile + '.dma'), ident(tile + '.epilogue')))
         previous, previous_epi = tile + '.counter', tile + '.epilogue'
     add('rsp_done', 'rsp_command_done', (previous,), ('rsp',), reads=(dmem,))

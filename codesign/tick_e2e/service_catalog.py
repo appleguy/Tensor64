@@ -76,6 +76,7 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
                                         SAMPLER_RECORD['heldout_log']))
         elif (cache_profile is not None and e.operation == 'cache_invalidate' and
               e.source == TILE_SOURCE and e.resources == ('cpu',) and
+              e.size is not None and e.size.unit == 'byte' and e.size.value == 128 and
               re.fullmatch(r'.+\.tile[0-9]+\.invalidate', e.id)):
             # The tile epilogue always invalidates one 32-row, 128-byte tile.
             # The caller must explicitly select the unobserved cache state.
@@ -90,6 +91,7 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
                                         CACHE_RECORD['heldout_log']))
         elif (tile_profile is not None and e.operation == 'tile_epilogue' and
               e.source == TILE_SOURCE and e.resources == ('cpu',) and
+              e.size is not None and e.size.unit == 'byte' and e.size.value == 128 and
               re.fullmatch(r'.+\.tile[0-9]+\.epilogue', e.id)):
             # Fixed 32-row tiles; synthetic inputs/layout and cache state are
             # explicit assumptions, not measurements of production traffic.
