@@ -1,0 +1,60 @@
+--- a/fw/rtl/n64/n64_pi.sv
++++ b/fw/rtl/n64/n64_pi.sv
+@@ -430,0 +431,2 @@
++    // A PI FIFO flush must not reclassify an outstanding arbiter response.
++    logic discard_read_response;
+@@ -432,0 +435,2 @@
++    // Retain the old request until its arbiter ACK; discard that reply after
++    // an N64 reset or new ALEL epoch without flushing it into the new FIFO.
+@@ -433,0 +438,9 @@
++        if (reset)
++            discard_read_response <= 1'b0;
++        else if (mem_bus.ack)
++            discard_read_response <= 1'b0;
++        else if ((!pi_reset || alel_op) && mem_bus.request)
++            discard_read_response <= 1'b1;
++    end
++
++    always_ff @(posedge clk) begin
+@@ -439 +452,2 @@
+-            mem_bus.request <= 1'b0;
++            // N64 reset is not a cancellation protocol for the arbiter.
++            mem_bus.request <= !reset && mem_bus.request && !mem_bus.ack;
+@@ -476 +490,3 @@
+-                mem_bus.address[16:0] <= mem_bus.address[16:0] + 2'd2;
++                // A stale ACK must not increment the newly latched address.
++                if (!discard_read_response && !load_starting_address)
++                    mem_bus.address[16:0] <= mem_bus.address[16:0] + 2'd2;
+@@ -487 +503,2 @@
+-        read_fifo_write = !mem_bus.write && mem_bus.ack;
++        // FIFO flush suppresses writes during reset or a new ALEL epoch.
++        read_fifo_write = !discard_read_response && !mem_bus.write && mem_bus.ack;
+--- a/fw/profiler_experimental/baseline_pi.sv
++++ b/fw/profiler_experimental/baseline_pi.sv
+@@ -423,0 +424,2 @@
++    // A PI FIFO flush must not reclassify an outstanding arbiter response.
++    logic discard_read_response;
+@@ -424,0 +427,11 @@
++
++    // Retain the old request until its arbiter ACK; discard that reply after
++    // an N64 reset or new ALEL epoch without flushing it into the new FIFO.
++    always_ff @(posedge clk) begin
++        if (reset)
++            discard_read_response <= 1'b0;
++        else if (mem_bus.ack)
++            discard_read_response <= 1'b0;
++        else if ((!pi_reset || alel_op) && mem_bus.request)
++            discard_read_response <= 1'b1;
++    end
+@@ -432 +445,2 @@
+-            mem_bus.request <= 1'b0;
++            // N64 reset is not a cancellation protocol for the arbiter.
++            mem_bus.request <= !reset && mem_bus.request && !mem_bus.ack;
+@@ -469 +483,3 @@
+-                mem_bus.address[16:0] <= mem_bus.address[16:0] + 2'd2;
++                // A stale ACK must not increment the newly latched address.
++                if (!discard_read_response && !load_starting_address)
++                    mem_bus.address[16:0] <= mem_bus.address[16:0] + 2'd2;
+@@ -480 +496 @@
+-        read_fifo_write = !mem_bus.write && mem_bus.ack;
++        read_fifo_write = pi_reset && !alel_op && !discard_read_response && !mem_bus.write && mem_bus.ack;

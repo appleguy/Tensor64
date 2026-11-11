@@ -56,9 +56,9 @@ module pi_arbiter_tb;
    $fatal(1,"arbiter lost pending A");
   mem_enable=1; clocks(24); rd=0; #79;
   $display("real arbiter wait/flush fast=%h stock=%h old=%h new=%h",ad0,ad1,16'h2468^16'h95a7,16'h5678^16'h95a7);
-  if(ad0!==ad1 || ad0!==(16'h2468^16'h95a7))
-   $fatal(1,"real arbiter stale-response outcome changed");
-  $display("arbiter hazard reproduced (not a data-integrity pass)");
+  if(ad0!==ad1 || ad0!==(16'h5678^16'h95a7))
+   $fatal(1,"real arbiter stale-response not rejected");
+  $display("arbiter stale-response fixed: correct new word");
   $finish;
  end
 endmodule

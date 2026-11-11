@@ -8,6 +8,10 @@ The normal `read_op`, FIFO pop, debug and address handling are unchanged.
 Use either this patch or the current profiler, not both. This is an experiment,
 not a validated hardware image.
 
+For real-arbiter restart safety, apply `stale-response-guard.patch` after
+`fast-read.patch`. `simulate.sh` applies both patches to a temporary source copy;
+set `SC64_STRESS_SEED` to run the 10,000-burst stress with another seed.
+
 Run `SC64_SRC=<profiler source tree> ./codesign/sc64_readpath/simulate.sh`.
 The bench compares patched and stock complete PI controllers, with an ideal
 zero-wait memory returning address-dependent words. It reads 16-word blocks
@@ -27,16 +31,14 @@ case, not an analog metastability model), and a single stalled-prefetch wait and
 recovery followed by eight words, four register-bank reads, and 800
 combinations of /RD phase and memory-release offset around a second read.
 Those 800 cases match stock and return the next word with the immediate-address
-memory model. A wait/flush/nonsequential-restart case exposes a pre-existing
-stock hazard in an alternative model: if the backend latches the first request
-and returns it after the new-window FIFO flush, **both** controllers return the
-old word instead of the new one. The separate `pi_arbiter_tb.sv` connects both real PI controllers to the stock
-SC64 `memory_arbiter.sv`, holds an SDRAM response across the address change,
-and reproduces the same stale word; an unstalled control returns the correct
-new word. The downstream SDRAM responder is deliberately held by the bench;
-actual SDRAM service time, PI abort/restart timing and physical reachability
-remain unverified. This hazard must be resolved or ruled out before deployment,
-not counted as a data-integrity pass. The bench checks that
+memory model. Without the guard, a wait/flush/nonsequential-restart case exposes
+a stale-response hazard when the backend returns the first request after the
+new-window FIFO flush. `stale-response-guard.patch` retains the old request until
+its ACK, discards that reply after reset or a new ALEL epoch, and prevents the
+stale ACK from advancing the new address. The real-arbiter and randomized stress
+benches check the new word after restart. The downstream SDRAM responder is
+deliberately held by the bench; actual SDRAM service time, PI abort/restart
+timing and physical reachability remain unverified. The bench checks that
 an ideal /RD edge first passes through both synchronizer stages before the read
 event and early output capture. The two-flop synchronizer is unchanged. Digital simulation cannot
 represent metastability: the first flop is assumed to resolve before the second
@@ -56,9 +58,8 @@ validated five-cycle result, and ignores extra input/SD traffic and contention.
 
 * FIFO-empty/wait remains handled by the stock path; bypass is inhibited while
   waiting, so it offers no early-data guarantee when prefetch cannot keep up.
-  An old backend response arriving after a new FIFO flush can produce stale
-  data in the real arbiter simulation with a deliberately stalled SDRAM
-  responder on both paths; physical reachability and other overlaps need testing.
+  The stale-response guard covers delayed replies after reset or ALEL restart;
+  physical reachability and other overlap patterns still need testing.
 * Output enable and /RD synchronization are unchanged, but data changes earlier.
   Digital simulation excludes output pad delays, contention, hold time, and
   metastability; timing closure alone cannot establish console compatibility.

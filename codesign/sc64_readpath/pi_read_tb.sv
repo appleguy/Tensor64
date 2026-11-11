@@ -153,10 +153,9 @@ module pi_integration_tb;
   address(32'h10005678); drive=0; mem_enable=1; clocks(24);
   rd=0; #79;
   $display("latched wait/flush fast=%h stock=%h expected_new=%h",ad0,ad1,mem_data(17'h05678));
-  // Characterization of an existing stock hazard, NOT a correctness pass:
-  // the old response is observed after the new address flush on both paths.
-  if(ad0!==ad1 || ad0!==mem_data(17'h02468))
-   $fatal(1,"latched wait/flush hazard outcome changed");
+  // Old in-flight response must be drained, not committed to new FIFO.
+  if(ad0!==ad1 || ad0!==mem_data(17'h05678))
+   $fatal(1,"latched wait/flush stale response not rejected");
   #1; rd=1; done_window(); latched_mem=0; clocks(4);
   // Starve initial prefetch, assert /RD and then permit the first response.
   // There is no PI READY signal; output correctness is checked only after
