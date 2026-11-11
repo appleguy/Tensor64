@@ -49,6 +49,22 @@ static void g3_edge_event(unsigned event, unsigned id, unsigned detail) {
     g3_edge_append(irq ? &g3_edges.irq : &g3_edges.main,
                    TICKS_READ(),(uint8_t)event,(uint16_t)id,(uint8_t)detail);
 }
+#ifdef G3_EDGE_GROUP_COUNT
+/* These are CPU enqueue and post-sync observations, not RSP execution edges.
+ * Expert completion is observed once for the pair, so both end records are
+ * upper bounds and do not establish each command's individual completion. */
+static uint32_t g3_edge_command_next;
+static uint16_t g3_edge_command_submit(unsigned path) {
+    if (!g3_edge_capture) return UINT16_MAX;
+    if (g3_edge_command_next >= UINT16_MAX) { ++g3_group_lost; return UINT16_MAX; }
+    uint16_t id=(uint16_t)g3_edge_command_next++;
+    g3_edge_event(120,id,path);
+    return id;
+}
+static void g3_edge_command_complete(uint16_t id, unsigned path) {
+    if (id!=UINT16_MAX) g3_edge_event(121,id,path);
+}
+#endif
 static void g3_edge_timer(int overflow) { (void)overflow; }
 static bool g3_edge_startup(void) {
     static uint32_t config[4] __attribute__((aligned(16)));

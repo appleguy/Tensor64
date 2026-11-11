@@ -38,6 +38,9 @@ static bool g3_tile_epilogue(void *ctx, const e_mat *m, const e_quant *q, float 
     kernel_cache_wb(q->sums,(m->cols/64)*sizeof(q->sums[0]));
     rspq_write(scaled_overlay,1,w7_phys24(m->codes),w7_phys24(q->act),w7_phys24(raw),m->rows,
                w7_phys24(m->scales),w7_phys24(q->sums),m->cols/64,0);
+#ifdef G3_EDGE_GROUP_COUNT
+    uint16_t edge_id=g3_edge_command_submit(0);
+#endif
     rspq_flush();
     float f=q->scale/64.0f;
     for (unsigned tile=0;tile<m->rows/32;tile++) {
@@ -59,6 +62,7 @@ static bool g3_tile_epilogue(void *ctx, const e_mat *m, const e_quant *q, float 
     rspq_syncpoint_t done=w7_sp_new();
     if (!G3_TILE_SP_WAIT(done,&waited)) { X5_STEP_FAIL("tile_done_timeout", "rows=%u",m->rows); return false; }
 #ifdef G3_EDGE_GROUP_COUNT
+    g3_edge_command_complete(edge_id,0);
     g3_edge_group_observe(m, 0);
 #endif
     if (stream.policy == POL_SD_SCHED && sd_pending &&
