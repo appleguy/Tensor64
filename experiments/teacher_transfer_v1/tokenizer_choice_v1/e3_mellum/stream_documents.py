@@ -60,6 +60,8 @@ def paired(text: str, p16: Tokenizer, c16: Tokenizer):
     raw = text.encode("utf-8")
     if not raw:
         raise ValueError("empty document")
+    for tokenizer in (p16, c16):
+        tokenizer.encode_special_tokens = True
     arms = tuple(t.encode(text, add_special_tokens=False).ids for t in (p16, c16))
     if not all(arms):
         raise ValueError("tokenizer produced no tokens")
@@ -68,3 +70,43 @@ def paired(text: str, p16: Tokenizer, c16: Tokenizer):
             raise ValueError("arm tokenizer cannot reconstruct the input bytes")
     return {"sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw),
             "p16": arms[0], "c16": arms[1]}
+
+
+def paired_windows(text: str, p16: Tokenizer, c16: Tokenizer, seq_len: int = 256):
+    """Build aligned document windows, retaining every content target.
+
+    The two arms have identical document bytes and padded geometry, but their
+    *real* token counts may differ. This primitive does not claim matched real
+    tokens or solve update-boundary scheduling. 65535 denotes masked targets.
+    """
+    if not 1 <= seq_len <= 65535:
+        raise ValueError("invalid sequence length")
+    encoded = paired(text, p16, c16)
+    for arm in ("p16", "c16"):
+        if any(i < 9 or i >= 65535 for i in encoded[arm]):
+            raise ValueError("content has a control or out-of-range token")
+    counts = {arm: (len(encoded[arm]) + 1 + seq_len - 1) // seq_len
+              for arm in ("p16", "c16")}
+    aligned = max(counts.values())
+    output = {}
+    for arm in ("p16", "c16"):
+        ids = [0, *encoded[arm], 1]
+        x = np.full((aligned, seq_len), 3, dtype="<u2")
+        y = np.full((aligned, seq_len), 65535, dtype="<u2")
+        left = np.full((aligned, 2), 3, dtype="<u2")
+        lengths = np.zeros(aligned, dtype="<u2")
+        for index in range(counts[arm]):
+            slot = index * aligned // counts[arm]
+            start = index * seq_len
+            stop = min(len(ids) - 1, start + seq_len)
+            n = stop - start
+            x[slot, :n] = ids[start:stop]
+            y[slot, :n] = ids[start + 1:stop + 1]
+            preceding = ids[max(0, start - 2):start]
+            if preceding:
+                left[slot, -len(preceding):] = preceding
+            lengths[slot] = n
+        output[arm] = {"x": x, "y": y, "left": left, "lengths": lengths,
+                       "content_tokens": len(encoded[arm])}
+    return {"sha256": encoded["sha256"], "bytes": encoded["bytes"],
+            "windows": aligned, "arms": output}
