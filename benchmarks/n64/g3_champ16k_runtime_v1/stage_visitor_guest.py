@@ -38,7 +38,10 @@ def stage(main, driver):
     body=main.split(start,1)[1].split(end,1)[0]
     body=start+'\n'+body
     # The visitor owns a separate interactive display after bootstrap.
-    body=once(body, '    x5_screen.phase="PREFILL"; x5_screen.token=0; x5_screen.tokens=prompt_len; t64_status_update(&x5_screen);\n', '')
+    status = '    x5_screen.phase="PREFILL"; x5_screen.token=0; x5_screen.tokens=prompt_len; t64_status_update(&x5_screen);\n'
+    has_status = status in body
+    if has_status:
+        body=once(body, status, '')
     body=once(body,'stream.total_loads = (uint64_t)LOADS_PER_STEP * 255u;',
                     'stream.total_loads = (uint64_t)LOADS_PER_STEP * VISITOR_CONTEXT;')
     # BRAM is not enabled on this driver. This block cannot be compiled into
@@ -50,16 +53,15 @@ def stage(main, driver):
     driver=once(driver,'    /* VISITOR_RESET_BODY */',body.rstrip())
     main=once(main,'int main(void) {',driver+'\nvoid visitor_ui_run(void);\nint main(void) {')
     start='    wait_ms(5000); sample_heap();'
-    end='failed:\n    x5_screen.phase="FAILED"; x5_screen.reason="RUNTIME"; t64_status_update(&x5_screen);'
+    end=('failed:\n    x5_screen.phase="FAILED"; x5_screen.reason="RUNTIME"; t64_status_update(&x5_screen);'
+         if has_status else 'failed:')
     if main.count(start)!=1 or main.count(end)!=1: raise ValueError('guest bootstrap drift')
     left,rest=main.split(start,1); _,right=rest.split(end,1)
-    main=left+'''    if (!visitor_guest_configure()) goto failed;
-    t64_status_close();
-    visitor_ui_run();
-    t64_status_init("visitor", T64_SOURCE_SHA);
-    goto failed;
-failed:
-'''+right
+    main=left+'    if (!visitor_guest_configure()) goto failed;\n'
+    if has_status: main+='    t64_status_close();\n'
+    main+='    visitor_ui_run();\n'
+    if has_status: main+='    t64_status_init("visitor", T64_SOURCE_SHA);\n'
+    main+='    goto failed;\nfailed:\n'+right
     # Synthetic scripted prompts never feed the interactive driver: reset binds
     # sd_ids to visitor_sd_history before the first token.
     if main.count('sd_ids=visitor_sd_history;') != 1:
