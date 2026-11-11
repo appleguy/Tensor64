@@ -6,7 +6,7 @@ oracle. `qat_reference.py` is CPU PyTorch integer emulation; `qat_candidate.h`
 and `fixed_gate.h` are standalone C candidates. Only the sampler test uses the
 existing production shared C (`t75_sampler.c`). The other C references must be
 integrated with guest and oracle together, and full trainer/ROM exactness and
-quality evaluated, before deployment. No straight-through gradient is specified.
+quality evaluated, before deployment. Straight-through gradients for the experimental candidates are described below.
 
 All inputs are already quantized; scale selection, float-to-code rounding,
 clipping and their gradients are outside these interfaces. These functions
@@ -99,3 +99,49 @@ bound against ideal RMS normalization given nearest code/epsilon rounding and
 no clipping. It includes candidate integer root/multiplier/Q16 errors but not
 floating-point arithmetic or integer weight quantization; see the derivation,
 DEV scope and numerical limitations in `FLOAT32_CENSUS.md`.
+
+
+## Existing shared-C Q13, Q6 and int8 KV forward
+
+`shared_qat.py` implements **the current shared C**, distinct from the new
+integer alternatives above. It is an opt-in CPU PyTorch training reference;
+it does not modify the shared C or automatically rewire the trainer. Its
+validated domain is finite f32 inputs, CPU nearest-even rounding and the G3
+4,096-column limit. The reference rejects nonfinite values; the KV C routine
+itself does not define a safe nonfinite conversion. Neither this reference nor
+its tests establish whole-model or physical ROM identity.
+
+* `quantize_act`: per-vector `peak=max(1e-8f,max(abs(x)))`, f32
+  `scale=peak/8191`, f32 `inverse=1/scale`, and each f32 `x*inverse` rounded
+  nearest-even and clamped to [-8191,8191]. It returns s16 codes padded with
+  zeros to a 64-wide boundary, s32 sums per group and the exact f32 scale;
+  source `benchmarks/n64/kernels/norm_quant.c:t64_quantize_act`.
+* `kv_quantize`/`kv_store`: independently for each key/value head, f32
+  `scale=max(1e-8f,max(abs(x)))/127`, f32 reciprocal and multiply, nearest-even
+  integer rounding clamped to [-127,127]. K uses `[head,pos//8,dim,pos%8]`,
+  V `[head,pos,dim]`, with separate f32 per-head/per-position scales. The
+  functional store copies the incoming banks and alters only the selected slot;
+  source `benchmarks/n64/kernels/kv_store.c:t64_kv_store_ctx`.
+* `gemv_q6`: signed INT4 unpacked codes and per-8-row/per-64-column unsigned
+  Q15 scales, s16 activation codes, group dot in integer arithmetic, then
+  **floor** each `dot*scale/512` before summing groups with checked s32 final
+  output. `q6_epilogue` converts to f32 using separate `scale/64` and
+  `(float)q6*factor` steps, rejecting nonfinite output. Sources
+  `benchmarks/n64/kernels/gemv_i4.c:t64_gemv_i4_q6_checked,t64_q6_epilogue`.
+  The reference accepts row counts divisible by eight and column counts
+  divisible by four, including a partial final 64-column group.
+* `encode_weight_q15` follows the existing trainer 8x64 max/7 code choice,
+  nearest-even INT4 and Q15 scale rounding and trainer scale clamping;
+  exporter range policy is stricter. `linear_ste_from_weight` combines this
+  with Q13 and Q6/f32 forward for batched CPU tensors; its backward is a dense
+  float linear surrogate, **not** the derivative of the discrete kernel.
+  `kv_ste` uses shared KV codes/scales forward and identity backward; dequantized
+  float values alone do not reproduce all attention operation ordering.
+
+`test_shared_qat.py` compiles and calls the actual shared C kernels, comparing
+activation codes, group sums, scale bits, all KV bank/scale bytes, Q6 integer
+outputs and epilogue float bits across random and tie/boundary inputs; it also
+checks the opt-in adapter's C-forward and gradients. The reference is not yet
+plugged into `T64CSHybrid`; RMS, RoPE, attention, routing, layer order and other
+kernels still need shared-C-forward integration and whole-model parity before a
+training forward can be claimed to match ROM. GPU support is not implemented.
