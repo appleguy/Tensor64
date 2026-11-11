@@ -1,0 +1,464 @@
+{
+  "arms": {
+    "ka_vector_load": {
+      "heldout": [
+        {
+          "absolute_error_ticks": 21.41860465116279,
+          "iterations": 32,
+          "measured_delta_ticks": 157.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 178.41860465116278,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 24.988372093023255,
+          "iterations": 64,
+          "measured_delta_ticks": 427.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 402.01162790697674,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 37.19767441860465,
+          "iterations": 128,
+          "measured_delta_ticks": 812.0,
+          "pattern": 0,
+          "predicted_delta_ticks": 849.1976744186046,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 37.19767441860465,
+          "iterations": 128,
+          "measured_delta_ticks": 812.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 849.1976744186046,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 5.069767441860465,
+          "iterations": 256,
+          "measured_delta_ticks": 1738.5,
+          "pattern": 1,
+          "predicted_delta_ticks": 1743.5697674418604,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 21.41860465116279,
+          "iterations": 32,
+          "measured_delta_ticks": 157.0,
+          "pattern": 0,
+          "predicted_delta_ticks": 178.41860465116278,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 21.41860465116279,
+          "iterations": 32,
+          "measured_delta_ticks": 157.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 178.41860465116278,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 25.988372093023255,
+          "iterations": 64,
+          "measured_delta_ticks": 428.0,
+          "pattern": 0,
+          "predicted_delta_ticks": 402.01162790697674,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 24.988372093023255,
+          "iterations": 64,
+          "measured_delta_ticks": 427.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 402.01162790697674,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 37.19767441860465,
+          "iterations": 128,
+          "measured_delta_ticks": 812.0,
+          "pattern": 0,
+          "predicted_delta_ticks": 849.1976744186046,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 37.19767441860465,
+          "iterations": 128,
+          "measured_delta_ticks": 812.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 849.1976744186046,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 4.069767441860465,
+          "iterations": 256,
+          "measured_delta_ticks": 1739.5,
+          "pattern": 0,
+          "predicted_delta_ticks": 1743.5697674418604,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 5.569767441860465,
+          "iterations": 256,
+          "measured_delta_ticks": 1738.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 1743.5697674418604,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": -45.174418604651166,
+      "max_heldout_absolute_error_ticks": 37.19767441860465,
+      "ticks_per_iteration": 6.987281976744186
+    },
+    "ko_init": {
+      "heldout": [
+        {
+          "absolute_error_ticks": 49.91860465116279,
+          "iterations": 32,
+          "measured_delta_ticks": 413.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 462.9186046511628,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 57.23837209302326,
+          "iterations": 64,
+          "measured_delta_ticks": 1011.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 953.7616279069767,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 68.44767441860465,
+          "iterations": 128,
+          "measured_delta_ticks": 1867.0,
+          "pattern": 0,
+          "predicted_delta_ticks": 1935.4476744186047,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 68.44767441860465,
+          "iterations": 128,
+          "measured_delta_ticks": 1867.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 1935.4476744186047,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 8.819767441860465,
+          "iterations": 256,
+          "measured_delta_ticks": 3890.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 3898.8197674418607,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 49.91860465116279,
+          "iterations": 32,
+          "measured_delta_ticks": 413.0,
+          "pattern": 0,
+          "predicted_delta_ticks": 462.9186046511628,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 49.91860465116279,
+          "iterations": 32,
+          "measured_delta_ticks": 413.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 462.9186046511628,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 59.23837209302326,
+          "iterations": 64,
+          "measured_delta_ticks": 1013.0,
+          "pattern": 0,
+          "predicted_delta_ticks": 953.7616279069767,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 57.73837209302326,
+          "iterations": 64,
+          "measured_delta_ticks": 1011.5,
+          "pattern": 1,
+          "predicted_delta_ticks": 953.7616279069767,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 68.44767441860465,
+          "iterations": 128,
+          "measured_delta_ticks": 1867.0,
+          "pattern": 0,
+          "predicted_delta_ticks": 1935.4476744186047,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 67.44767441860465,
+          "iterations": 128,
+          "measured_delta_ticks": 1868.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 1935.4476744186047,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 7.819767441860465,
+          "iterations": 256,
+          "measured_delta_ticks": 3891.0,
+          "pattern": 0,
+          "predicted_delta_ticks": 3898.8197674418607,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 7.819767441860465,
+          "iterations": 256,
+          "measured_delta_ticks": 3891.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 3898.8197674418607,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": -27.924418604651162,
+      "max_heldout_absolute_error_ticks": 68.44767441860465,
+      "ticks_per_iteration": 15.338844476744185
+    },
+    "output_256": {
+      "heldout": [
+        {
+          "absolute_error_ticks": 3.9069767441860463,
+          "iterations": 32,
+          "measured_delta_ticks": 1916.5,
+          "pattern": 1,
+          "predicted_delta_ticks": 1912.593023255814,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 10.94186046511628,
+          "iterations": 64,
+          "measured_delta_ticks": 3860.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 3849.0581395348836,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 21.988372093023255,
+          "iterations": 128,
+          "measured_delta_ticks": 7700.0,
+          "pattern": 0,
+          "predicted_delta_ticks": 7721.988372093023,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 27.488372093023255,
+          "iterations": 128,
+          "measured_delta_ticks": 7694.5,
+          "pattern": 1,
+          "predicted_delta_ticks": 7721.988372093023,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 7.651162790697675,
+          "iterations": 256,
+          "measured_delta_ticks": 15475.5,
+          "pattern": 1,
+          "predicted_delta_ticks": 15467.848837209302,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 3.4069767441860463,
+          "iterations": 32,
+          "measured_delta_ticks": 1916.0,
+          "pattern": 0,
+          "predicted_delta_ticks": 1912.593023255814,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 3.9069767441860463,
+          "iterations": 32,
+          "measured_delta_ticks": 1916.5,
+          "pattern": 1,
+          "predicted_delta_ticks": 1912.593023255814,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 11.94186046511628,
+          "iterations": 64,
+          "measured_delta_ticks": 3861.0,
+          "pattern": 0,
+          "predicted_delta_ticks": 3849.0581395348836,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 16.941860465116278,
+          "iterations": 64,
+          "measured_delta_ticks": 3866.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 3849.0581395348836,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 33.98837209302326,
+          "iterations": 128,
+          "measured_delta_ticks": 7688.0,
+          "pattern": 0,
+          "predicted_delta_ticks": 7721.988372093023,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 30.988372093023255,
+          "iterations": 128,
+          "measured_delta_ticks": 7691.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 7721.988372093023,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 4.651162790697675,
+          "iterations": 256,
+          "measured_delta_ticks": 15472.5,
+          "pattern": 0,
+          "predicted_delta_ticks": 15467.848837209302,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 7.348837209302325,
+          "iterations": 256,
+          "measured_delta_ticks": 15460.5,
+          "pattern": 1,
+          "predicted_delta_ticks": 15467.848837209302,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": -23.872093023255815,
+      "max_heldout_absolute_error_ticks": 33.98837209302326,
+      "ticks_per_iteration": 60.51453488372093
+    },
+    "output_512": {
+      "heldout": [
+        {
+          "absolute_error_ticks": 5.4186046511627906,
+          "iterations": 32,
+          "measured_delta_ticks": 2797.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 2802.4186046511627,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 30.488372093023255,
+          "iterations": 64,
+          "measured_delta_ticks": 5631.5,
+          "pattern": 1,
+          "predicted_delta_ticks": 5601.011627906977,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 19.197674418604652,
+          "iterations": 128,
+          "measured_delta_ticks": 11179.0,
+          "pattern": 0,
+          "predicted_delta_ticks": 11198.197674418605,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 31.697674418604652,
+          "iterations": 128,
+          "measured_delta_ticks": 11166.5,
+          "pattern": 1,
+          "predicted_delta_ticks": 11198.197674418605,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 8.430232558139535,
+          "iterations": 256,
+          "measured_delta_ticks": 22401.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 22392.56976744186,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 1.0813953488372092,
+          "iterations": 32,
+          "measured_delta_ticks": 2803.5,
+          "pattern": 0,
+          "predicted_delta_ticks": 2802.4186046511627,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 21.41860465116279,
+          "iterations": 32,
+          "measured_delta_ticks": 2781.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 2802.4186046511627,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 46.98837209302326,
+          "iterations": 64,
+          "measured_delta_ticks": 5648.0,
+          "pattern": 0,
+          "predicted_delta_ticks": 5601.011627906977,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 50.98837209302326,
+          "iterations": 64,
+          "measured_delta_ticks": 5652.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 5601.011627906977,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 37.19767441860465,
+          "iterations": 128,
+          "measured_delta_ticks": 11161.0,
+          "pattern": 0,
+          "predicted_delta_ticks": 11198.197674418605,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 32.19767441860465,
+          "iterations": 128,
+          "measured_delta_ticks": 11166.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 11198.197674418605,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 5.069767441860465,
+          "iterations": 256,
+          "measured_delta_ticks": 22387.5,
+          "pattern": 0,
+          "predicted_delta_ticks": 22392.56976744186,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 2.4302325581395348,
+          "iterations": 256,
+          "measured_delta_ticks": 22395.0,
+          "pattern": 1,
+          "predicted_delta_ticks": 22392.56976744186,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": 3.8255813953488373,
+      "max_heldout_absolute_error_ticks": 50.98837209302326,
+      "ticks_per_iteration": 87.45603197674419
+    }
+  },
+  "capture_path": "/Volumes/NVM/Tensor64-Private/working/rsp_attention_service_probe/t64-probe-console-20261110-r2",
+  "heldout_iterations": 128,
+  "label": "PHYSICAL-CONSOLE-CAPTURE; isolated blocking wall time",
+  "limitation": "CP0 Count wall time; synthetic isolated operations. Blocking DMA includes issue and wait, not exclusive DMA occupancy; no concurrency or interrupt calibration.",
+  "log_sha256": [
+    "889f126561ddb58de849ccd8523f7d150bf31c9a86d7f29b91835d742cc7d063",
+    "c8a27e1fab9aaac17427e516d66639761e832280df6b06589d27560ac17049b8"
+  ],
+  "method": "Affine fit of warm medians after subtracting control medians, run 0 pattern 0; run 1 and other pattern held out.",
+  "rom_sha256": "152d1bdb70a5de63f4831dce0d4593644b9da33630157c90c7e78dd0caff6ebe",
+  "schema": "tensor64-attention-service-v1",
+  "training_iterations": [
+    32,
+    64,
+    256
+  ]
+}
