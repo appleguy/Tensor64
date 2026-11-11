@@ -27,13 +27,14 @@ def api(base, key, path, data):
 
 
 def prepare(messages, template_check, call):
-    if len(messages) != 2 or [m['role'] for m in messages] != ['user', 'assistant']:
-        raise ValueError('expected user and assistant messages')
-    text = messages[1]['content']
+    if (len(messages) < 2 or len(messages) % 2 or
+            [m['role'] for m in messages] != ['user', 'assistant'] * (len(messages)//2)):
+        raise ValueError('expected alternating user and assistant messages')
+    text = messages[-1]['content']
     if not text:
         raise ValueError('empty assistant answer')
     opts = {'chat_template_kwargs': {'enable_thinking': False}}
-    prompt = call('/apply-template', dict(opts, messages=messages[:1]))['prompt']
+    prompt = call('/apply-template', dict(opts, messages=messages[:-1]))['prompt']
     full = call('/apply-template', dict(opts, messages=messages))['prompt']
     if template_check == 'nemotron':
         if not prompt.endswith('<think></think>'):
@@ -47,7 +48,9 @@ def prepare(messages, template_check, call):
         eot = 28
     else:
         raise ValueError('unknown template check')
-    start_char = full.rfind(text)
+    # Exclude the Mellum EOT spelling: short answers can occur inside it.
+    search_end = full.rfind('<|im_end|>') if template_check == 'mellum' else len(full)
+    start_char = full.rfind(text, 0, search_end)
     if start_char < 0:
         raise ValueError('assistant text missing from template')
     def tokenize(s):
@@ -107,7 +110,7 @@ def main():
     windows = [prepare(row['messages'], args.chat_template_check, call) for row in rows]
     if not windows:
         raise ValueError('no windows')
-    counts = {name: sum(len(tok.encode(row['messages'][1]['content'], add_special_tokens=False).ids) for row in rows)
+    counts = {name: sum(len(tok.encode(row['messages'][-1]['content'], add_special_tokens=False).ids) for row in rows)
               for name, tok in students.items()}
     env = os.environ.copy(); env['CUDA_DEVICE_ORDER'] = 'PCI_BUS_ID'; env['CUDA_VISIBLE_DEVICES'] = str(args.gpu_index)
     with tempfile.TemporaryDirectory() as temp:
@@ -125,7 +128,8 @@ def main():
                for name, count in counts.items() if count}
     if len(metrics) != 3:
         raise ValueError('one or more student tokenizers produced no answer tokens')
-    out = {'heads': heads, 'windows': len(windows), 'decode_seconds_wall_proxy': seconds,
+    out = {'heads': heads, 'windows': len(windows),
+           'window_strata': [row.get('stratum') for row in rows], 'decode_seconds_wall_proxy': seconds,
            'teacher_vocab_mask': byte_control_counts(args.teacher_tokenizer), 'students': metrics}
     Path(args.out).write_text(json.dumps(out, allow_nan=False), encoding='utf8')
 

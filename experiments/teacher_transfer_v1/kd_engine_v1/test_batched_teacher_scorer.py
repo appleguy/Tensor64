@@ -26,6 +26,17 @@ class BatchedTeacherTest(unittest.TestCase):
         offset = 16+12+1+4*4
         self.assertEqual([struct.unpack_from('<IIiI', raw, offset+16*i)[:3] for i in range(3)],
                          [(1, 0, 7), (2, 1, 8), (3, 2, 28)])
+    def test_multiturn_template_uses_all_previous_turns(self):
+        messages = [{'role':'user','content':'a'}, {'role':'assistant','content':'b'},
+                    {'role':'user','content':'c'}, {'role':'assistant','content':'d'}]
+        prompt = '<|im_start|>user\na<|im_end|>\n<|im_start|>assistant\nb<|im_end|>\n<|im_start|>user\nc<|im_end|>\n<|im_start|>assistant\n'
+        full = prompt + 'd<|im_end|>'
+        def call(path, data):
+            if path == '/apply-template':
+                return {'prompt': prompt if len(data['messages']) == 3 else full}
+            return {'tokens': [1,2,3] if data['content'] == prompt else [1,2,3,4,28]}
+        self.assertEqual(prepare(messages, 'mellum', call)[1], 3)
+
     def test_bad_template_rejected(self):
         def call(path, data): return {'prompt': 'wrong'}
         with self.assertRaises(ValueError):
