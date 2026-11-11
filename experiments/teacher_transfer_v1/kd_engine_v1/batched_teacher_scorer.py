@@ -64,6 +64,10 @@ def prepare(messages, template_check, call):
     elif template_check == 'qwen':
         if not prompt.endswith('<|im_start|>assistant\n<think>\n\n</think>\n\n'):
             raise ValueError('Qwen thinking-off generation template not selected')
+        # llama-server may treat the final assistant as a prefill and omit EOT.
+        # Restore only the exact checked thinking-off prompt plus answer.
+        if full == prompt + text:
+            full += '<|im_end|>'
         full = full.removesuffix('\n')
         if not full.endswith('<|im_end|>'):
             raise ValueError('Qwen assistant EOT missing')

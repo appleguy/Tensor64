@@ -85,6 +85,24 @@ class BatchedTeacherTest(unittest.TestCase):
         tokens, start, prefixes = prepare(messages, 'qwen', call)
         self.assertEqual((tokens[-1], start, len(prefixes)), (248046, 3, 3))
 
+    def test_qwen_real_server_prefill_restores_eot(self):
+        sample = json.loads((Path(__file__).parent / 'testdata' / 'qwen36-thinking-off-prefill.json').read_text())
+        prompt, full = sample['generation_prompt'], sample['completed_prefill']
+        def call(path, data):
+            if path == '/apply-template':
+                self.assertEqual(data['chat_template_kwargs'], {'enable_thinking': False})
+                return {'prompt': prompt if len(data['messages']) == 1 else full}
+            return {'tokens': {prompt: [1, 2, 3], full + '<|im_end|>': [1, 2, 3, 7, 8, 248046],
+                               '<|im_end|>': [248046]}[data['content']]}
+        tokens, start, prefixes = prepare(sample['messages'], 'qwen', call)
+        self.assertEqual((tokens[-1], start, len(prefixes)), (248046, 3, 3))
+        def wrong(path, data):
+            if path == '/apply-template':
+                return {'prompt': prompt if len(data['messages']) == 1 else full + 'extra'}
+            return call(path, data)
+        with self.assertRaisesRegex(ValueError, 'Qwen assistant EOT missing'):
+            prepare(sample['messages'], 'qwen', wrong)
+
     def test_single_requests_keep_each_prefix_and_target(self):
         windows = [([1, 2, 7, 8, 11], 2, [[1, 2], [1, 2, 7], [1, 2, 7, 8]])]
         requests = list(single_requests(windows))

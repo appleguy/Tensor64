@@ -44,7 +44,14 @@ def main():
             except (OSError, URLError): pass
             time.sleep(.5)
         else: raise TimeoutError('template server startup')
-        call = lambda path, body: api(base, '', path, body)
+        first_prompt = True
+        def call(path, body):
+            nonlocal first_prompt
+            response = api(base, '', path, body)
+            if first_prompt and path == '/apply-template':
+                print('first generation prompt: ' + repr(response['prompt']), flush=True)
+                first_prompt = False
+            return response
         rows = [json.loads(x) for x in Path(args.input).read_text(encoding='utf8').splitlines() if x.strip()]
         if not rows: raise ValueError('empty input')
         windows = []
