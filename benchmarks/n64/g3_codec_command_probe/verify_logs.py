@@ -1,10 +1,26 @@
 """Check paired control/lossless/Q3 guest output; emulator is not timing evidence."""
 import sys
+import hashlib
+import zlib
 from pathlib import Path
 
-def read(path, expected_format):
+def read(path, expected_format, rom_path):
     text=Path(path).read_text(errors='replace')
     assert f'T64IRQ,FORMAT,format={expected_format}' in text and 'T64IRQ,DONE,ok=1' in text
+    start = next(line for line in text.splitlines() if line.startswith("T64IRQ,START,"))
+    fields = dict(part.split("=",1) for part in start.split(",")[2:])
+    sizes = (int(fields["shared_bytes"]), int(fields["expert_bytes"]))
+    rom = Path(rom_path).read_bytes()
+    assert f"ROM_SHA256={hashlib.sha256(rom).hexdigest()}" in text
+    for i, key in enumerate(("shared_crc", "expert_crc")):
+        start = 0x200000 + (sizes[0] if i else 0)
+        record = rom[start:start+sizes[i]]
+        assert len(record)==sizes[i] and record[:8]==b"T64REC01"
+        assert int(fields[key],16)==zlib.crc32(record)
+    assert all(n > 0 and n % 64 == 0 for n in sizes)
+    chain = next(line for line in text.splitlines() if line.startswith("T64IRQ,CHAIN,"))
+    chain_fields = dict(part.split("=",1) for part in chain.split(",")[2:])
+    assert chain_fields == {"transfers":"2", "crc":fields["expert_crc"], "ok":"1"}
     rows=[]
     for line in text.splitlines():
         if line.startswith('T64IRQ,SAMPLE,'):
@@ -21,7 +37,7 @@ def read(path, expected_format):
         events=row['events']; assert len(events)==row['transfers']
         assert bool(events)==bool(row['mode'])
         for i,event in enumerate(events):
-            assert event['index']==i and event['bytes']==(883328 if i%2==0 else 495360)
+            assert event['index']==i and event['bytes']==sizes[i%2]
             assert (event['end']-event['start'])&0xffffffff
     for fixture in range(3):
         for groups in (1,2,8):
@@ -32,7 +48,8 @@ def read(path, expected_format):
             assert len({r['crc'] for r in selected})==1
     return {(fixture,groups):{r['crc'] for r in rows if r['fixture']==fixture and r['groups']==groups} for fixture in range(3) for groups in (1,2,8)}
 
-a,b,c=[read(path,i) for i,path in enumerate(sys.argv[1:])]
+assert len(sys.argv)==7, "usage: verify_logs.py log0 log1 log2 rom0 rom1 rom2"
+a,b,c=[read(sys.argv[i+1],i,sys.argv[i+4]) for i in range(3)]
 assert a==b, (a,b)
 assert all(len(x)==1 for x in c.values())
-print('PASS: 3 x 144 Ares samples; Q4/lossless CRCs equal; Q3 matches guest integer oracle; PI event geometry valid')
+print('PASS: 3 x 144 Ares samples; Q4/lossless CRCs equal; Q3 matches guest integer oracle; PI record CRCs and event geometry valid')

@@ -7,6 +7,7 @@
 #include <string.h>
 #include "../crash_recovery.h"
 #include "fixtures.h"
+#include "pi_manifest.h"
 #ifndef CODEC_FORMAT
 #define CODEC_FORMAT 0
 #endif
@@ -33,13 +34,11 @@ static unsigned fixture_id;
 #define PI_WRITE (*(volatile uint32_t *)0xA460000Cu)
 #define T64_PI_STATUS (*(volatile uint32_t *)0xA4600010u)
 #define T64_SP_STATUS (*(volatile uint32_t *)0xA4040010u)
-#define PI_BYTES 883328u
-#define PI_EXPERT 495360u
 #define PI_LAT (*(volatile uint32_t *)0xA4600014u)
 #define PI_PWD (*(volatile uint32_t *)0xA4600018u)
 #define PI_PGS (*(volatile uint32_t *)0xA460001Cu)
 #define PI_RLS (*(volatile uint32_t *)0xA4600020u)
-static uint8_t pi_buf[PI_BYTES] __attribute__((aligned(64)));
+static uint8_t pi_buf[PI_BUFFER_BYTES] __attribute__((aligned(64)));
 static uint32_t pi_reference[2];
 typedef struct { uint32_t start, end, bytes; } pi_event;
 static volatile pi_event pi_events[64];
@@ -47,7 +46,7 @@ static volatile unsigned pi_count, pi_active;
 static void pi_issue(void) {
     unsigned i=pi_count++, bytes=(i&1) ? PI_EXPERT : PI_BYTES;
     pi_events[i].start=TICKS_READ(); pi_events[i].end=0; pi_events[i].bytes=bytes;
-    PI_DRAM=PhysicalAddr(pi_buf); PI_CART=0x10200000u; PI_WRITE=bytes-1;
+    PI_DRAM=PhysicalAddr(pi_buf); PI_CART=0x10200000u + ((i&1) ? PI_EXPERT_OFFSET : 0); PI_WRITE=bytes-1;
 }
 static void pi_isr(void) {
     if (!pi_active || (T64_PI_STATUS & 3u)) return;
@@ -235,6 +234,29 @@ static bool sample(unsigned mode, unsigned commands, unsigned trial, unsigned gr
     return errors==0;
 }
 
+/* Exercise the actual shared-to-expert interrupt transition even when the
+ * short timed command windows finish before the first PI transfer does. */
+static bool check_pi_chain(void)
+{
+    data_cache_hit_writeback_invalidate(pi_buf,sizeof(pi_buf));
+    pi_count=0; pi_active=0;
+    disable_interrupts();
+    T64_PI_STATUS=2u; pi_active=1; set_PI_interrupt(1); pi_issue();
+    enable_interrupts();
+    while (pi_count < 2) { }
+    disable_interrupts();
+    pi_active=0; set_PI_interrupt(0);
+    while (T64_PI_STATUS & 3u) { }
+    if (!pi_events[pi_count-1].end) pi_events[pi_count-1].end=TICKS_READ();
+    T64_PI_STATUS=2u;
+    enable_interrupts();
+    data_cache_hit_invalidate(pi_buf,PI_EXPERT);
+    uint32_t crc=hash32(pi_buf,PI_EXPERT);
+    bool ok=pi_count==2 && pi_events[0].end && pi_events[1].end && crc==pi_reference[1];
+    debugf("T64IRQ,CHAIN,transfers=%u,crc=%08" PRIx32 ",ok=%u\n",pi_count,crc,(unsigned)ok);
+    return ok;
+}
+
 int main(void)
 {
     t64_crash_recovery_install(); /* First executable line, mandatory. */
@@ -247,15 +269,15 @@ int main(void)
     for (unsigned i=0;i<2;i++) {
         unsigned bytes=i ? PI_EXPERT : PI_BYTES;
         data_cache_hit_writeback_invalidate(pi_buf,bytes);
-        dma_read(pi_buf,0x10200000u,bytes);
+        dma_read(pi_buf,0x10200000u + (i ? PI_EXPERT_OFFSET : 0),bytes);
         data_cache_hit_invalidate(pi_buf,bytes);
         pi_reference[i]=hash32(pi_buf,bytes);
     }
     PI_LAT=5; PI_PWD=4; PI_PGS=15; PI_RLS=0;
     register_PI_handler(pi_isr);
     debugf("T64IRQ,FORMAT,format=%u\n", (unsigned)CODEC_FORMAT);
-    debugf("T64IRQ,START,shared_crc=%08" PRIx32 ",expert_crc=%08" PRIx32 ",lat=%lu,pwd=%lu,pgs=%lu,rls=%lu\n",pi_reference[0],pi_reference[1],(unsigned long)PI_LAT,(unsigned long)PI_PWD,(unsigned long)PI_PGS,(unsigned long)PI_RLS);
-    bool ok=true; const unsigned lens[]={2,4,8,16};
+    debugf("T64IRQ,START,shared_bytes=%u,expert_bytes=%u,shared_crc=%08" PRIx32 ",expert_crc=%08" PRIx32 ",lat=%lu,pwd=%lu,pgs=%lu,rls=%lu\n",(unsigned)PI_BYTES,(unsigned)PI_EXPERT,pi_reference[0],pi_reference[1],(unsigned long)PI_LAT,(unsigned long)PI_PWD,(unsigned long)PI_PGS,(unsigned long)PI_RLS);
+    bool ok=check_pi_chain(); const unsigned lens[]={2,4,8,16};
     const unsigned group_counts[]={1,2,8};
     for (unsigned fixture=0;fixture<3;fixture++) {
         init_fixture(fixture);

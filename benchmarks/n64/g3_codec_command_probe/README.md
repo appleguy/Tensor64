@@ -2,8 +2,8 @@
 
 This experimental probe executes the production paired batch GEMV body for
 32 output rows and 1, 2, or 8 K groups per command, alongside an
-interrupt-chained synthetic PI stream. Its overlay removes the legacy Run
-command and is not a drop-in production overlay or a full ring schedule.
+interrupt-chained PI stream of trained records. Its overlay removes the legacy
+Run command and is not a drop-in production overlay or a full ring schedule.
 
 Q4 retains the production 1024-byte ping-pong input prefetch. Lossless and Q3
 use immutable 1040-byte RDRAM slots per group: a 16-byte header contains a
@@ -12,21 +12,30 @@ big-endian payload length, raw flag and seven-byte codebook; the payload is
 payload into W1+16 and decodes into W0. A raw fallback instead DMAs 1024 bytes
 directly to W0. A group completes its GEMV before either buffer is reused;
 compressed transfers are serialized, not overlapped with GEMV. The fixture
-alternates distinct group inputs, two codebooks, a raw fallback and 768-byte Q3 payloads. This slot ABI is
-experimental and is not the production matrix directory. Actual command words,
+alternates distinct group inputs, two codebooks, a raw fallback and 768-byte
+Q3 payloads. This slot ABI is experimental and is not the production matrix directory. Actual command words,
 DMA setup, CPU enqueue, Count polling and PI ISR are included in wall
 observations, which are not exclusive RSP service measurements.
 
 The reduced overlays use IMEM 2336/2560/2472 bytes and DMEM 3984 bytes for
 Q4/lossless/Q3. The trained overlay before decoder changes uses 3840/4096 IMEM
 and 3984/4096 DMEM; removing Run here is not a production fit result. PI reads
-alternate synthetic 883,328- and 495,360-byte payloads, not encoded records.
-**Not console-ready**: actual encoded PI traffic, matrix directories, the
+alternate SHA-bound layer-0 shared and expert-0 records packed into a probe-local
+directory format. Record sizes in bytes are 883648/495552 (Q4),
+742336/403840 (lossless), and 666560/372672 (Q3); they include directory and
+alignment overhead. The packer independently verifies all non-code bytes,
+lossless matrix roundtrips, and Q3 integer codes. PI data still does not feed
+the paired command; the current command uses separate synthetic group inputs.
+**Not console-ready**: production matrix-directory consumption, the
 production overlapping multi-group pipeline and last-reader ring leases, SP
 DMA overlap observations, and physical acceptance remain open.
 
-Build with `make FORMAT=0`, `make FORMAT=1`, `make FORMAT=2`. Run Ares with
-`python3 run_ares.py --rom probe0.z64 --log ares0.log` and likewise 1 and 2;
-`python3 verify_logs.py ares0.log ares1.log ares2.log` verifies 144 samples per
-format, Q4/lossless equality and Q3 against the guest integer oracle. Ares is
-functional evidence, not console timing. Keep ROMs and logs in private storage.
+Build with `make FORMAT=0`, `make FORMAT=1`, `make FORMAT=2`. The resulting
+ROMs are in private `t64_codec_pi_build/formatN/`. Run Ares with
+`python3 run_ares.py --rom <private-ROM> --log <private-log>` for each format;
+`python3 verify_logs.py ares0.log ares1.log ares2.log probe0.z64 probe1.z64 probe2.z64`
+verifies 144 samples per format, Q4/lossless equality, Q3 against the guest
+integer oracle, and PI record CRCs against the corresponding ROM bytes. Ares is
+functional evidence, not console timing. Keep ROMs, packed PI payloads and
+logs in private storage. `pack_pi_records.py` requires the SHA-bound private
+trained export and is not a general model exporter.
