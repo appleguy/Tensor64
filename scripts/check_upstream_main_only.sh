@@ -14,6 +14,13 @@
 # T64_ALLOW_ISOLATED_WORKTREE is accepted and ignored (the lease replaced it).
 set -euo pipefail
 
+# Advisory by default (AGENTS.md: a status check, never a gate). The checks below run in a child with
+# T64_PREFLIGHT_STRICT=1; a failure prints a warning and exits 0. Set T64_PREFLIGHT_STRICT=1 to get the old fail-closed exit.
+if [ "${T64_PREFLIGHT_STRICT:-0}" != "1" ]; then
+  T64_PREFLIGHT_STRICT=1 bash "${BASH_SOURCE[0]:-$0}" "$@" || echo "warning: repository status check failed (advisory only, continuing)" >&2
+  exit 0
+fi
+
 # Launcher-created lane worktrees supersede the retired agent/* lease scheme.
 # Scope this fast path to the configured Tensor64 lane root and its own branch;
 # unrelated concurrent lanes and origin state must not block a pinned session.
