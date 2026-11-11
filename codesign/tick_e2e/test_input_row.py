@@ -27,6 +27,9 @@ class InputRowTest(unittest.TestCase):
         self.assertEqual(('token.input_reset_check1',), e['token.input_pi'].prerequisites)
         self.assertEqual(('token.sd_usb',), e['token.input_reset_snapshot'].prerequisites)
         self.assertEqual(('token.input_reset_snapshot',), e['token.input_cache_prepare'].prerequisites)
+        for key in ('token.input_cache_prepare', 'token.input_cache_invalidate'):
+            self.assertEqual(320, e[key].size.value)
+            self.assertEqual('byte', e[key].size.unit)
         self.assertIn('input.row@0', e['token.input_decode'].reads)
         self.assertIn('token.input_chain_restore', e['load00.shared'].prerequisites)
         self.assertEqual(graph, loads(dumps(graph)))

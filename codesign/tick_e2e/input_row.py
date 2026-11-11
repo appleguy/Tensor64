@@ -47,7 +47,8 @@ def expand_cache_miss(graph: Graph, *, rom_base: int, token: int) -> Graph:
                     ('cpu',), SOURCE, 'g3.token.input_chain_quiesce')
     by['token.sd_usb'] = replace(by['token.sd_usb'], prerequisites=(quiesce.id,))
     prepare = by['token.input_cache_prepare']
-    by[prepare.id] = replace(prepare, reads=prepare.reads + (ref,))
+    by[prepare.id] = replace(prepare, reads=prepare.reads + (ref,),
+                             size=Quantity(ROW_BUFFER_BYTES, 'byte', 'SOURCE-CODE', SOURCE))
     reset_snapshot = Event('token.input_reset_snapshot', 'pi_reset_snapshot', (by['token.sd_usb'].id,),
                            ('cpu',), SOURCE, 'g3.input_reset_snapshot')
     by[prepare.id] = replace(by[prepare.id], prerequisites=(reset_snapshot.id,))
@@ -63,7 +64,8 @@ def expand_cache_miss(graph: Graph, *, rom_base: int, token: int) -> Graph:
         previous = check
     by[pi.id] = replace(pi, operation='fence', prerequisites=(previous,), resources=(), service_ref=None, size=None)
     inv = by['token.input_cache_invalidate']
-    by[inv.id] = replace(inv, reads=inv.reads + (ref,))
+    by[inv.id] = replace(inv, reads=inv.reads + (ref,),
+                         size=Quantity(ROW_BUFFER_BYTES, 'byte', 'SOURCE-CODE', SOURCE))
     decode = by['token.input_decode']
     by[decode.id] = replace(decode, reads=decode.reads + (ref,))
     restore = Event('token.input_chain_restore', 'chain_restore', (decode.id,), ('cpu',), SOURCE,
