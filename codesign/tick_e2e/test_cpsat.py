@@ -64,6 +64,9 @@ class CPSATTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'memory spaces'):
             solve(g, prices, buffers=buffers, capacity={'tmem': 8},
                   memory_spaces={'a': 'tmem', 'b': 'tmem'})
+        with self.assertRaisesRegex(ValueError, 'memory spaces'):
+            solve(g, prices, buffers=buffers, capacity={'rdram': 8, 'dmem': 4097},
+                  memory_spaces=spaces)
         with self.assertRaisesRegex(ValueError, 'invalid address'):
             verify_joint_placement(g, prices, result.witness, buffers,
                                    {'rdram': 8, 'dmem': 7}, result.placement, memory_spaces=spaces)

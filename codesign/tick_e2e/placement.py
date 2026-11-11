@@ -628,7 +628,9 @@ def _joint_spaces(graph, order, buffers, capacity, memory_spaces):
         return {b.name: 'rdram' for b in buffers}, {'rdram': capacity}
     if (not isinstance(capacity, dict) or not capacity or
             any(k not in ('rdram', 'dmem', 'imem') or type(v) is not int or v <= 0
-                for k, v in capacity.items()) or not isinstance(memory_spaces, dict) or
+                for k, v in capacity.items()) or
+            any(capacity.get(k, 0) > 4096 for k in ('dmem', 'imem')) or
+            not isinstance(memory_spaces, dict) or
             set(memory_spaces) != {b.name for b in buffers} or
             any(v not in capacity for v in memory_spaces.values())):
         raise ValueError('invalid joint memory spaces')
