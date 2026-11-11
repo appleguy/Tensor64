@@ -126,7 +126,7 @@ def compile_sequence(spec: Spec, count: int, *, first_token: bool = True, sd_job
                     if m and int(m[1]) < g3_recipe.RING_SLOTS:
                         previous_load = LOADS_PER_TOKEN - g3_recipe.RING_SLOTS + int(m[1])
                         previous_pass = 4 * (previous_load // 2) + 2 + previous_load % 2
-                        release = ('shared_retired' if m[2] == 'shared' else 'retired')
+                        release = ('shared_retired' if m[2] == 'shared' and not g3_recipe.WHOLE_SLOT_RELEASE else 'retired')
                         dependencies = tuple(x for x in dependencies if x != prefix + 'token.input_decode')
                         dependencies += (prefix + 'token.prior_routes_published',
                                          prior + f'p{previous_pass:02d}.{release}')
