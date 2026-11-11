@@ -2,15 +2,18 @@
 module pi_integration_tb;
  reg clk=0; always #5 clk=~clk;
  reg reset=1,nreset=0,nmi=1,alel=0,aleh=1,rd=1,wr=1,drive=1;
+ reg delay_rd=0; wire rd_delayed; assign #10 rd_delayed=rd;
+ wire dut_rd = delay_rd ? rd_delayed : rd;
  reg [15:0] val=0; tri [15:0] ad0,ad1; wire oe0,oe1; wire [15:0] o0,o1; assign ad0=oe0?o0:16'hzzzz; assign ad1=oe1?o1:16'hzzzz;
  assign ad0=drive?val:16'hzzzz; assign ad1=drive?val:16'hzzzz;
  mem_bus m0(); mem_bus m1(); n64_reg_bus r0(); n64_reg_bus r1(); n64_scb s0(); n64_scb s1();
- assign m0.ack=m0.request; assign m1.ack=m1.request;
- assign m0.rdata=m0.address[15:0] ^ 16'h95a7; assign m1.rdata=m1.address[15:0] ^ 16'h95a7;
+ reg mem_enable=1;
+ assign m0.ack=m0.request && mem_enable; assign m1.ack=m1.request && mem_enable;
+ assign m0.rdata=m0.address[15:0] ^ (m0.address[16] ? 16'h3c3c : 16'h0000) ^ 16'h95a7; assign m1.rdata=m1.address[15:0] ^ (m1.address[16] ? 16'h3c3c : 16'h0000) ^ 16'h95a7;
  assign r0.cfg_rdata=16'h5aa5; assign r0.dd_rdata=16'h5aa5; assign r0.flashram_rdata=16'h5aa5;
  assign r1.cfg_rdata=16'h5aa5; assign r1.dd_rdata=16'h5aa5; assign r1.flashram_rdata=16'h5aa5;
- n64_pi dut(.clk(clk),.reset(reset),.mem_bus(m0),.reg_bus(r0),.n64_scb(s0),.n64_reset(nreset),.n64_nmi(nmi),.n64_pi_alel(alel),.n64_pi_aleh(aleh),.n64_pi_read(rd),.n64_pi_write(wr),.n64_pi_ad_in(ad0),.n64_pi_ad_oe_o(oe0),.n64_pi_ad_out_o(o0));
- baseline_pi base(.clk(clk),.reset(reset),.mem_bus(m1),.reg_bus(r1),.n64_scb(s1),.n64_reset(nreset),.n64_nmi(nmi),.n64_pi_alel(alel),.n64_pi_aleh(aleh),.n64_pi_read(rd),.n64_pi_write(wr),.n64_pi_ad_in(ad1),.n64_pi_ad_oe_o(oe1),.n64_pi_ad_out_o(o1));
+ n64_pi dut(.clk(clk),.reset(reset),.mem_bus(m0),.reg_bus(r0),.n64_scb(s0),.n64_reset(nreset),.n64_nmi(nmi),.n64_pi_alel(alel),.n64_pi_aleh(aleh),.n64_pi_read(dut_rd),.n64_pi_write(wr),.n64_pi_ad_in(ad0),.n64_pi_ad_oe_o(oe0),.n64_pi_ad_out_o(o0));
+ baseline_pi base(.clk(clk),.reset(reset),.mem_bus(m1),.reg_bus(r1),.n64_scb(s1),.n64_reset(nreset),.n64_nmi(nmi),.n64_pi_alel(alel),.n64_pi_aleh(aleh),.n64_pi_read(dut_rd),.n64_pi_write(wr),.n64_pi_ad_in(ad1),.n64_pi_ad_oe_o(oe1),.n64_pi_ad_out_o(o1));
  task clocks(input integer n); repeat(n) @(negedge clk); endtask
  task address(input [31:0] a); begin
   drive=1; val=a[31:16]; aleh=1; alel=1; clocks(8);
@@ -19,17 +22,18 @@ module pi_integration_tb;
  end endtask
  task done_window; begin rd=1;wr=1; aleh=1;alel=0;drive=0;clocks(10); end endtask
  integer fast_bad=0, stock_bad=0, samples=0;
- task read_block(input [31:0] a, input integer phase, input integer low_ns);
- integer i; reg [15:0] expected;
+ task read_block(input [31:0] a, input integer phase, input integer low_ns, input integer high_ns, input integer setup_ns);
+ integer i; reg [15:0] expected; reg [16:0] word_address;
  begin
   address(a); drive=0; clocks(16); #(phase);
   for(i=0;i<16;i=i+1) begin
-   expected=(a[15:0]+2*i)^16'h95a7;
-   rd=0; #(low_ns-1);
+   word_address=a[16:0]+2*i;
+   expected=word_address[15:0]^(word_address[16] ? 16'h3c3c : 16'h0000)^16'h95a7;
+   rd=0; #(low_ns-setup_ns);
    if(ad0!==expected) fast_bad=fast_bad+1;
    if(ad1!==expected) stock_bad=stock_bad+1;
    samples=samples+1;
-   #1; rd=1; #32;
+   #(setup_ns); rd=1; #(high_ns);
   end
   done_window();
  end endtask
@@ -41,17 +45,61 @@ module pi_integration_tb;
   s0.cfg_unlock=1;s1.cfg_unlock=1;
   clocks(5); reset=0; nreset=1; clocks(12);
   for(integer p=0;p<10;p=p+1) begin
-   read_block(32'h10001234,p,48); read_block(32'h10005678,p,48);
+   read_block(32'h10001234,p,48,32,1); read_block(32'h10005678,p,48,32,1);
   end
   $display("samples=%0d fast_bad=%0d stock_bad=%0d",samples,fast_bad,stock_bad);
   if(fast_bad!=0) $fatal(1,"fast data error");
   if(stock_bad==0) $fatal(1,"no distinction from stock");
   fast_bad=0; stock_bad=0; samples=0;
   for(integer p=0;p<10;p=p+1) begin
-   read_block(32'h10001234,p,64); read_block(32'h10005678,p,64);
+   read_block(32'h10001234,p,64,32,1); read_block(32'h10005678,p,64,32,1);
   end
   $display("six-cycle samples=%0d fast_bad=%0d stock_bad=%0d",samples,fast_bad,stock_bad);
   if(fast_bad!=0 || stock_bad!=0) $fatal(1,"six-cycle data error");
+  // Project PI timing: (PWD+1) 16 ns low, RLS=0 approximated
+  // as 16 ns high; sample timing and pad delay are not yet calibrated.
+  fast_bad=0; stock_bad=0; samples=0;
+  for(integer p=0;p<10;p=p+1) begin
+   read_block(32'h10001234,p,64,16,1); read_block(32'h1001fff8,p,64,16,1);
+  end
+  $display("PWD3 RLS0 setup1 samples=%0d fast_bad=%0d stock_bad=%0d",samples,fast_bad,stock_bad);
+  if(fast_bad!=0) $fatal(1,"PWD3 RLS0 fast data error");
+  fast_bad=0; stock_bad=0; samples=0;
+  for(integer p=0;p<10;p=p+1) begin
+   read_block(32'h10001234,p,80,16,1); read_block(32'h1001fff8,p,80,16,1);
+  end
+  $display("PWD4 RLS0 setup1 samples=%0d fast_bad=%0d stock_bad=%0d",samples,fast_bad,stock_bad);
+  if(fast_bad!=0 || stock_bad!=0) $fatal(1,"PWD4 RLS0 data error");
+  // An assumed 17 ns setup budget probes the FPGA output deadline, not
+  // a measured N64 sampling aperture.
+  fast_bad=0; stock_bad=0; samples=0;
+  for(integer p=0;p<10;p=p+1) begin
+   read_block(32'h10001234,p,64,16,17); read_block(32'h1001fff8,p,64,16,17);
+  end
+  $display("PWD3 RLS0 setup17 samples=%0d fast_bad=%0d stock_bad=%0d",samples,fast_bad,stock_bad);
+  if(fast_bad!=0 || stock_bad==0) $fatal(1,"setup stress outcome changed");
+  // Model a full 100 MHz clock of additional digital input latency.  This
+  // bounds one late synchronized observation, not analog metastability.
+  delay_rd=1; clocks(4);
+  fast_bad=0; stock_bad=0; samples=0;
+  for(integer p=0;p<10;p=p+1) begin
+   read_block(32'h10001234,p,64,16,1); read_block(32'h10005678,p,64,16,1);
+  end
+  $display("PWD3 delayed-RD samples=%0d fast_bad=%0d stock_bad=%0d",samples,fast_bad,stock_bad);
+  if(fast_bad!=0) $fatal(1,"late sampled RD output error");
+  delay_rd=0; clocks(4);
+  // Starve initial prefetch, assert /RD and then permit the first response.
+  // There is no PI READY signal; output correctness is checked only after
+  // the delayed FIFO wait has actually resolved.
+  mem_enable=0; address(32'h10002468); drive=0; clocks(16);
+  rd=0; clocks(8);
+  if (!dut.read_fifo_wait || !base.read_fifo_wait) $fatal(1,"FIFO wait not entered");
+  mem_enable=1; clocks(16);
+  if (dut.read_fifo_wait || base.read_fifo_wait) $fatal(1,"FIFO wait not cleared");
+  if (ad0 !== (16'h2468 ^ 16'h95a7) || ad1 !== (16'h2468 ^ 16'h95a7))
+   $fatal(1,"FIFO wait recovery fast=%h stock=%h",ad0,ad1);
+  rd=1; done_window();
+  $display("starvation recovery PASS");
   $finish;
  end
 endmodule

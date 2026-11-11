@@ -9,16 +9,34 @@ Use either this patch or the current profiler, not both. This is an experiment,
 not a validated hardware image.
 
 Run `SC64_SRC=<profiler source tree> ./codesign/sc64_readpath/simulate.sh`.
-The bench compares patched and stock complete PI controllers, with a zero-wait
-memory model returning address-dependent words. It reads 16-word blocks from
-non-adjacent starts across ten 100 MHz clock phases. Its **synthetic** five
-PI-cycle waveform is 48 ns low, 32 ns high, sampled 1 ns before /RD rises;
-the six-cycle waveform is 64 ns low, 32 ns high. These are strobe assumptions,
-not a validated G3 register-to-waveform model or analog pad timing. Simulation
-cannot represent metastability: both flops and all later logic are ideal; the
-first flop is assumed to resolve before the second samples it. Phase coverage
-does not establish synchronizer MTBF. FIFO starvation, turnaround, actual N64
-sampling/setup and back-to-back page-boundary behavior require further tests.
+The bench compares patched and stock complete PI controllers, with an ideal
+zero-wait memory returning address-dependent words. It reads 16-word blocks
+from non-adjacent starts, including the stock 128 KiB memory-address wrap, across ten 100 MHz clock
+phases. It tests simplified PWD=3 and PWD=4 strobes (64 and 80 ns /RD low,
+respectively) with 16 ns high for RLS=0. The project physically observed PWD=3
+failures at `(5,3,15,0)`; see `docs/research_notes/2026-10-24_fast_pi_headroom_v1.md`.
+Sampling 1 ns before /RD rises, the ideal model has zero failures for **both**
+controllers: it does not reproduce the physical failures. At an assumed 17 ns
+setup budget the patched path passes all 320 samples while stock misses 96;
+this is a sensitivity test, not a measured N64 sampling aperture. It also
+retains earlier synthetic 48/32 and 64/32 ns timing stress tests. LAT, PGS,
+page timing and real bus turnarounds are not modeled.
+
+The bench also models 10 ns extra delay on both /RD edges (a digital sensitivity
+case, not an analog metastability model), and a single stalled-prefetch wait and
+recovery. The two-flop synchronizer is unchanged. Digital simulation cannot
+represent metastability: the first flop is assumed to resolve before the second
+samples it, and phase or delay coverage does not establish MTBF. Overlapping
+pending waits with new strobes/flushes, real N64 setup and multiple memory-bank
+cases require further tests.
+
+The PI v2 model uses 13,786,880 weight bytes and **20** requests per G3 token,
+from `docs/research_notes/2026-11-10_pi_timing_v2_physical_results.md`.
+`python3 codesign/sc64_readpath/pi_projection.py --requests 20` gives 708.197 ms
+stock and 590.168 ms fast PI service, assuming only its byte-dependent term
+scales by 5/6; at 817.8 ms baseline and serialized non-overlap, the PI share is
+86.60% and projected token time is 699.771 ms. This is extrapolation, not a
+validated five-cycle result, and ignores extra input/SD traffic and contention.
 
 ## Hazards and post-approval validation
 
