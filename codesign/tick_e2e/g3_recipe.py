@@ -221,7 +221,7 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
         if match:
             idx = int(match.group(1)); part = 'expert' if match.group(2) in ('eg', 'eu', 'ed') else 'shared'
             k = (idx // 4) * 2 + (idx % 2)
-            event = replace(event, reads=event.reads + (f'ring{k % 3}.{part}@{k // 3}',))
+            event = replace(event, reads=event.reads + (f'ring{k % RING_SLOTS}.{part}@{k // RING_SLOTS}',))
         events.append(event)
     return dmem_ownership.attach(shared_scratch.attach(Graph(tuple(events), tuple(leases), omissions=(
         'GEMV and attention internal SP DMA and shared scratch ownership',
