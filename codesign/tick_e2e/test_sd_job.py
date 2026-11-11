@@ -61,7 +61,7 @@ class SDJobTest(unittest.TestCase):
         graph = compile_token_graph(Spec.from_dict(supported()), input_cache_hit=True, sd_job=True)
         e = {x.id: x for x in graph.events}
         self.assertIn('token.sd_compute_lbas', e['token.input_cached_row'].prerequisites)
-        self.assertEqual(('token.sd_compute_lbas',), e['token.sd_job_begin'].prerequisites)
+        self.assertEqual(('token.sd_compute_lbas', 'token.input_decode'), e['token.sd_job_begin'].prerequisites)
         self.assertEqual(('token.sd_job_begin',), e['token.sd_read0'].prerequisites)
         self.assertNotIn('token.sd_usb', e['token.input_cached_row'].prerequisites)
         self.assertIn('token.sd_usb', e['token.engram_cpu'].prerequisites)

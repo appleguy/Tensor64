@@ -49,6 +49,11 @@ def expand_sd_job(graph: Graph) -> Graph:
     cached = by.get('token.input_cached_row')
     if cached:
         changed[cached.id] = replace(cached, prerequisites=cached.prerequisites + (lookup.id,))
+        # A pending deferred job is serviced only after the input callback
+        # returns; on a hit, decoding is inside that callback.
+        if 'token.input_decode' not in by:
+            raise ValueError('cache hit missing input decode')
+        previous = previous + ('token.input_decode',)
     start = Event('token.sd_job_begin', 'sd_job_begin', previous, ('cpu',), SOURCE,
                   'g3.sd_job_begin')
     previous = (start.id,)
