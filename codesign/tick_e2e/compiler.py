@@ -9,7 +9,9 @@ from .spec import Spec, UnpricedService, compile_inventory
 
 
 def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tuple[str, ...] = (), dma_overlap: bool = False, full_dma: bool = False,
-                        input_row: tuple[int, int] | None = None):
+                        input_row: tuple[int, int] | None = None, sd_job: bool = False):
+    if type(sd_job) is not bool:
+        raise TypeError('sd_job must be boolean')
     if input_row is not None and (not isinstance(input_row, tuple) or len(input_row) != 2):
         raise TypeError('input_row must be a (ROM base, token) tuple')
     if type(full_dma) is not bool:
@@ -71,4 +73,7 @@ def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tu
     if input_row is not None:
         from .input_row import expand_cache_miss
         graph = expand_cache_miss(graph, rom_base=input_row[0], token=input_row[1])
+    if sd_job:
+        from .sd_job import expand_sd_job
+        graph = expand_sd_job(graph)
     return graph
