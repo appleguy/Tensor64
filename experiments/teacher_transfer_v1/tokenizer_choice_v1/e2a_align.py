@@ -23,10 +23,23 @@ TEACHERS = {
     'Xing4.0': P / 'teacher_tokenizers_20261110/Xing4.0-29B-A4B.tokenizer.model',
     'Ling3.0': TP / 'lfm24_teacher_public_tokenizers_v1/Ling3tiny_ORIGINAL.tokenizer.json',
 }
+V4 = V / 'tokenizer_choice_v4'
+P1_PATH = ROOT / 'g2b_tokenizer/p1_v1/tokenizer.json'
+if not P1_PATH.exists() and (ROOT / 'experiments/g2b_tokenizer/p1_v1/tokenizer.json').exists():
+    P1_PATH = ROOT / 'experiments/g2b_tokenizer/p1_v1/tokenizer.json'
 STUDENTS = {
-    'p1-16K': ROOT / 'g2b_tokenizer/p1_v1/tokenizer.json',
+    'p1-16K': P1_PATH,
     'bpe-12K': V / 'tokenizer_choice_v3/bpe-12288/tokenizer.json',
     'superbpe-16K': V / 'tokenizer_choice_v3/superbpe-16384/stage2/tokenizer.json',
+    'Nemotron3.5-4096': V4 / 'Nemotron3.5-4096/tokenizer.json',
+    'Nemotron3.5-8192': V4 / 'Nemotron3.5-8192/tokenizer.json',
+    'Nemotron3.5-16384': V4 / 'Nemotron3.5-16384/tokenizer.json',
+    'LFM2.5-4096': V4 / 'LFM2.5-4096/tokenizer.json',
+    'LFM2.5-8192': V4 / 'LFM2.5-8192/tokenizer.json',
+    'LFM2.5-16384': V4 / 'LFM2.5-16384/tokenizer.json',
+    'Qwen3.6-4096': V4 / 'Qwen3.6-4096/tokenizer.json',
+    'Qwen3.6-8192': V4 / 'Qwen3.6-8192/tokenizer.json',
+    'Qwen3.6-16384': V4 / 'Qwen3.6-16384/tokenizer.json',
 }
 PANEL = V / 'tokenizer_choice_v2/lockbox.jsonl'
 INV = {v: k for k, v in byte_alphabet().items()}
@@ -118,12 +131,19 @@ def main():
         if not tp.exists():
             skipped[tn] = str(tp); continue
         if tp.suffix == '.model':
-            import sentencepiece as spm
-            tt = spm.SentencePieceProcessor(model_file=str(tp))
+            try:
+                import sentencepiece as spm
+                tt = spm.SentencePieceProcessor(model_file=str(tp))
+            except Exception as e:
+                skipped[tn] = f'SentencePiece error: {e}'
+                continue
         else:
             tt = Tokenizer.from_file(str(tp))
         for sn, st in studs.items():
-            res[f'{tn}|{sn}'] = audit(tt, st, texts)
+            try:
+                res[f'{tn}|{sn}'] = audit(tt, st, texts)
+            except Exception as e:
+                skipped[f'{tn}|{sn}'] = str(e)
     out.write_text(json.dumps({'panel': str(PANEL), 'texts': len(texts), 'results': res, 'skipped': skipped}, indent=1))
     print(f'{"pair":28} spans/NS NT/NS  span-tok-p95(T/S) >16tok-bytes B/1Mtok  fail')
     for k, d in res.items():
