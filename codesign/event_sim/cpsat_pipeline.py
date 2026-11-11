@@ -139,3 +139,27 @@ def search_pipelines(cases: Sequence[PipelineCase], *, time_limit_s: float = 10.
     if not results:
         raise InfeasiblePipeline("all candidates infeasible")
     return sorted(results, key=lambda pair: (pair[1].makespan_ticks, pair[0].name))
+
+
+def replay_with_effects(result: PipelineResult, tasks: Sequence[Task],
+                        capacities: Mapping[str, int]) -> dict:
+    """Replay a solver plan with explicitly supplied additional Tick effects.
+
+    Preserve all planned task names, and add dependencies, tasks, resources,
+    or increase durations to represent queueing/coherency/contention. Planned
+    start times are release times, not reservations: Tick may start later.
+    Effects must be priced by the caller. Buffer lease occupancy is not tracked
+    by the DAG engine; callers must encode safe reuse as dependencies.
+    """
+    names = {task.name for task in tasks}
+    if not set(result.starts) <= names:
+        raise ScheduleError('effect replay must contain all planned tasks')
+    planned = [replace(task, ready_tick=max(task.ready_tick, result.starts.get(task.name, 0)))
+               for task in tasks]
+    replay = schedule_tasks(planned, capacities)
+    return {'evidence': 'SIM-UNVALIDATED', 'planned_makespan_ticks': result.makespan_ticks,
+            'solver_bound_ticks': result.bound_ticks, 'solver_optimal': result.optimal,
+            'tick_makespan_ticks': replay.makespan_ticks,
+            'gap_to_plan_ticks': replay.makespan_ticks - result.makespan_ticks,
+            'gap_to_bound_ticks': replay.makespan_ticks - result.bound_ticks,
+            'schedule': replay}

@@ -62,3 +62,20 @@ def test_profile_calibration_uses_independent_capture(tmp_path):
     assert result['heldout_median_ticks_per_frame'] == 12
     with pytest.raises(ValueError, match='must differ'):
         evaluate(train, train)
+
+
+def test_effect_replay_reports_contention_and_unpinned_issue():
+    from .cpsat_pipeline import replay_with_effects
+
+    ideal = [Task('pi', 5, ('pi',)), Task('rsp', 7, ('rsp',))]
+    result = solve_pipeline(ideal, {'pi': 1, 'rsp': 1})
+    # Both tasks compete for a shared memory bus in the refined Tick model.
+    actual = [Task('pi', 5, ('pi', 'rdram')),
+              Task('rsp', 7, ('rsp', 'rdram'))]
+    report = replay_with_effects(result, actual, {'pi': 1, 'rsp': 1, 'rdram': 1})
+    assert report['planned_makespan_ticks'] == 7
+    assert report['tick_makespan_ticks'] == 12
+    assert report['gap_to_plan_ticks'] == 5
+    assert report['gap_to_bound_ticks'] == 5
+    with pytest.raises(ScheduleError, match='all planned tasks'):
+        replay_with_effects(result, actual[:1], {'pi': 1, 'rdram': 1})
