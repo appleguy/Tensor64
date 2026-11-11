@@ -7,6 +7,15 @@ This document records the authoritative user and owner requirements for the Tens
 
 **Added in requirements review (owner orders):** Super VL Base-BF16 teacher checkpoint dropped (unrun, unscored, no further research). Nemotron-3.5-Lightning teacher quant and logit-cache work is authorized, 4090 first, and both 4090s may be used; 3090 later in a GLM-offline window. Paid generation of corpora still needs per-use permission (global approvals rule).
 
+## 0. Owner parameter-budget rule (November 11, 2026): no hard parameter cap, fill each tier
+
+There is no fixed parameter cap such as "about 100M". The goal is to fit as many parameters as each memory tier holds, each at a principled, tuned quantization precision:
+- the recurrent core in RDRAM;
+- experts in SC64 SDRAM;
+- Engram on the SD card.
+
+Every byte of RDRAM that is freed goes to a bigger core or resident model. Engram can shrink if it is too big relative to the useful gain, but more Engram capacity may also be harmless; that is an open question for measurement. This split is the working concept only: the overall architecture stays open to change.
+
 ## 0. Owner GPU1/GPU2 execution authority (November 2, 2026, evening)
 
 **Owner direction:** Act decisively on the WRX80's independent **GPU1 RTX 4090** and **GPU2 RTX 3090** for useful Tensor64 teacher-specific tokenizer, student and GPU research. They are independently task-admittable 24GiB devices, **not a single model-split pool**. The owner authorizes directly claiming these GPUs through the existing task-scoped canonical exclusive-file CAS lease and native WRX queue admission after verifying live GPU UUID, real VRAM/process occupancy, driver/event health, host reservations and active owners. Clear any **proven stale** GPU1/GPU2 lease after inspecting its original run and recovery receipt; a lease currently marked `free` is already cleared and must not be gratuitously modified. Do not request new per-experiment owner approval for safe, reversible, already-authorized training or research solely because the CPU is busy. Keep heavy CPU preprocessing bounded and use native Windows GPU compute when actually admitted. Never create a standing inference reservation, start paid inference, or steal the GPU0 DeepSeek slot. Preserve any genuine GPU1/GPU2 job that starts before admission; wrx-lead hardware/driver stops, existing Tensor64 training ownership, SC64 locks and data-integrity gates are **real safety constraints, not discretionary permission bottlenecks**.
