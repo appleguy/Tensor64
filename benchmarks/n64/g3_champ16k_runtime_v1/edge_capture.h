@@ -15,20 +15,24 @@ static uint32_t g3_edge_last_noissue=UINT32_MAX;
 typedef struct { uint8_t matrix, layer, path, reserved; uint16_t rows, cols; uint32_t commands, groups; } g3_group_shape;
 static g3_group_shape g3_group_shapes[128];
 static unsigned g3_group_shape_count, g3_group_lost;
-static void g3_edge_group_record(uint32_t matrix, uint32_t layer, uint32_t path,
-                                 uint32_t rows, uint32_t cols, uint32_t groups) {
-    if (!g3_edge_capture) return;
+static unsigned g3_edge_group_shape(uint32_t matrix, uint32_t layer, uint32_t path,
+                                    uint32_t rows, uint32_t cols) {
+    if (!g3_edge_capture) return UINT32_MAX;
     if (matrix>UINT8_MAX || path>UINT8_MAX || rows>UINT16_MAX || cols>UINT16_MAX ||
-        (layer!=UINT32_MAX && layer>=UINT8_MAX)) { ++g3_group_lost; return; }
+        (layer!=UINT32_MAX && layer>=UINT8_MAX)) { ++g3_group_lost; return UINT32_MAX; }
     if (layer==UINT32_MAX) layer=UINT8_MAX;
     unsigned i=0;
     while (i<g3_group_shape_count && (g3_group_shapes[i].matrix!=matrix || g3_group_shapes[i].layer!=layer ||
            g3_group_shapes[i].path!=path || g3_group_shapes[i].rows!=rows || g3_group_shapes[i].cols!=cols)) ++i;
     if (i==g3_group_shape_count) {
-        if (i==128) { ++g3_group_lost; return; }
+        if (i==128) { ++g3_group_lost; return UINT32_MAX; }
         g3_group_shapes[i].matrix=matrix; g3_group_shapes[i].layer=layer; g3_group_shapes[i].path=path;
         g3_group_shapes[i].rows=rows; g3_group_shapes[i].cols=cols; ++g3_group_shape_count;
     }
+    return i;
+}
+static void g3_edge_group_record(unsigned i, uint32_t groups) {
+    if (i==UINT32_MAX) return;
     g3_group_shape *s=&g3_group_shapes[i];
     if (s->commands==UINT32_MAX || groups>UINT32_MAX-s->groups) { ++g3_group_lost; return; }
     ++s->commands; s->groups+=groups;
@@ -39,6 +43,13 @@ static void g3_edge_event(unsigned event, unsigned id, unsigned detail) {
     unsigned irq=x5t_in_isr != 0;
     if (g3_edge_counts[irq][event]!=UINT32_MAX) ++g3_edge_counts[irq][event];
     if (!g3_edge_capture || event==EV_CACHE_BEG || event==EV_CACHE_END) return;
+#ifdef G3_EDGE_GROUP_COUNT
+    /* Preserve the requested PI and GEMV observations within the fixed ring. */
+    if (event!=EV_PI_ISSUE && event!=EV_PI_COMPLETE &&
+        event!=EV_RSP_SUBMIT && event!=EV_RSP_WAIT_BEG && event!=EV_RSP_WAIT_END &&
+        (event<64+W7_EDGE_SHARED_ISSUE || event>64+W7_EDGE_EXPERT_COMPLETE) &&
+        event!=120 && event!=121) return;
+#endif
     if (event==64+W7_EDGE_NO_ISSUE) {
         uint32_t key=(id<<8)|detail;
         if (key==g3_edge_last_noissue) return;
@@ -54,15 +65,15 @@ static void g3_edge_event(unsigned event, unsigned id, unsigned detail) {
  * Expert completion is observed once for the pair, so both end records are
  * upper bounds and do not establish each command's individual completion. */
 static uint32_t g3_edge_command_next;
-static uint16_t g3_edge_command_submit(unsigned path) {
-    if (!g3_edge_capture) return UINT16_MAX;
-    if (g3_edge_command_next >= UINT16_MAX) { ++g3_group_lost; return UINT16_MAX; }
+static uint32_t g3_edge_command_submit(unsigned shape) {
+    if (shape==UINT32_MAX) return UINT32_MAX;
+    if (g3_edge_command_next >= UINT16_MAX) { ++g3_group_lost; return UINT32_MAX; }
     uint16_t id=(uint16_t)g3_edge_command_next++;
-    g3_edge_event(120,id,path);
-    return id;
+    g3_edge_event(120,id,shape);
+    return ((uint32_t)id<<8)|shape;
 }
-static void g3_edge_command_complete(uint16_t id, unsigned path) {
-    if (id!=UINT16_MAX) g3_edge_event(121,id,path);
+static void g3_edge_command_complete(uint32_t handle) {
+    if (handle!=UINT32_MAX) g3_edge_event(121,handle>>8,handle&255u);
 }
 #endif
 static void g3_edge_timer(int overflow) { (void)overflow; }
@@ -81,10 +92,10 @@ static bool g3_edge_startup(void) {
 }
 static void g3_edge_dump(void) {
 #ifdef G3_EDGE_GROUP_COUNT
-    debugf("T64EDGE,GROUP_META,shapes=%u,lost=%u,coverage=tile_sync_expert_pair\n",g3_group_shape_count,g3_group_lost);
+    debugf("T64EDGE,GROUP_META,shapes=%u,lost=%u,coverage=tile_sync_expert_pair,event_filter=pi_rsp\n",g3_group_shape_count,g3_group_lost);
     for (unsigned j=0;j<g3_group_shape_count;j++) {
         const g3_group_shape *s=&g3_group_shapes[j];
-        debugf("T64EDGE,GROUP_MATRIX,matrix=%u,layer=%u,path=%u,rows=%u,cols=%u,commands=%u,groups=%u\n",(unsigned)s->matrix,(unsigned)s->layer,(unsigned)s->path,(unsigned)s->rows,(unsigned)s->cols,(unsigned)s->commands,(unsigned)s->groups);
+        debugf("T64EDGE,GROUP_MATRIX,shape=%u,matrix=%u,layer=%u,path=%u,rows=%u,cols=%u,commands=%u,groups=%u\n",j,(unsigned)s->matrix,(unsigned)s->layer,(unsigned)s->path,(unsigned)s->rows,(unsigned)s->cols,(unsigned)s->commands,(unsigned)s->groups);
     }
 #endif
     debugf("T64EDGE,CONFIG,capture=%u,timer=%u\n",g3_edge_enabled,g3_edge_timer_on);

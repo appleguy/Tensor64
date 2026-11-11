@@ -4,8 +4,8 @@
  * unambiguous even after a different overlay ran. */
 #define G3_TILE_COUNTER ((volatile uint32_t *)0xA4000F24u)
 #ifdef G3_EDGE_GROUP_COUNT
-static void g3_edge_group_observe_value(const e_mat *m, unsigned path, uint32_t groups) {
-    if (!g3_edge_capture) return;
+static unsigned g3_edge_group_shape_for(const e_mat *m, unsigned path) {
+    if (!g3_edge_capture) return UINT32_MAX;
     unsigned matrix=13, layer=UINT32_MAX;
     for (unsigned l=0;l<E_LAYERS;l++) {
         for (unsigned i=0;i<7;i++) if (m==&model.w[l][i]) { matrix=i; layer=l; }
@@ -14,7 +14,10 @@ static void g3_edge_group_observe_value(const e_mat *m, unsigned path, uint32_t 
     if (m==&model.g3_head_a) matrix=10;
     else if (m==&model.g3_head_b) matrix=11;
     else if (m==&engram_mat) matrix=12;
-    g3_edge_group_record(matrix,layer,path,m->rows,m->cols,groups);
+    return g3_edge_group_shape(matrix,layer,path,m->rows,m->cols);
+}
+static void g3_edge_group_observe_value(const e_mat *m, unsigned path, uint32_t groups) {
+    g3_edge_group_record(g3_edge_group_shape_for(m,path),groups);
 }
 static void g3_edge_group_observe(const e_mat *m, unsigned path) {
     g3_edge_group_observe_value(m,path,*(volatile uint32_t *)0xA4000F28u);
@@ -39,7 +42,7 @@ static bool g3_tile_epilogue(void *ctx, const e_mat *m, const e_quant *q, float 
     rspq_write(scaled_overlay,1,w7_phys24(m->codes),w7_phys24(q->act),w7_phys24(raw),m->rows,
                w7_phys24(m->scales),w7_phys24(q->sums),m->cols/64,0);
 #ifdef G3_EDGE_GROUP_COUNT
-    uint16_t edge_id=g3_edge_command_submit(0);
+    uint32_t edge_id=g3_edge_command_submit(g3_edge_group_shape_for(m,0));
 #endif
     rspq_flush();
     float f=q->scale/64.0f;
@@ -62,7 +65,7 @@ static bool g3_tile_epilogue(void *ctx, const e_mat *m, const e_quant *q, float 
     rspq_syncpoint_t done=w7_sp_new();
     if (!G3_TILE_SP_WAIT(done,&waited)) { X5_STEP_FAIL("tile_done_timeout", "rows=%u",m->rows); return false; }
 #ifdef G3_EDGE_GROUP_COUNT
-    g3_edge_command_complete(edge_id,0);
+    g3_edge_command_complete(edge_id);
     g3_edge_group_observe(m, 0);
 #endif
     if (stream.policy == POL_SD_SCHED && sd_pending &&

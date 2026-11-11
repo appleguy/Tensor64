@@ -5,12 +5,15 @@ Loss is explicitly retained in metadata; this does not reconstruct missing
 edges, RSP execution time, or true physical PI bus-idle intervals.
 """
 import argparse
+from collections import Counter
 import json
 import re
 from pathlib import Path
 
 LINE = re.compile(r'T64EDGE,EVENT,tick=(\d+),event=(\d+),id=(\d+),detail=(\d+),irq=(\d+)')
 META = re.compile(r'T64EDGE,META,timer=(\d+),main=(\d+),irq=(\d+),lost_main=(\d+),lost_irq=(\d+)')
+GROUP_META = re.compile(r'T64EDGE,GROUP_META,shapes=(\d+),lost=(\d+),coverage=tile_sync_expert_pair,event_filter=pi_rsp')
+GROUP_ROW = re.compile(r'T64EDGE,GROUP_MATRIX,shape=(\d+),matrix=(\d+),layer=(\d+),path=(\d+),rows=(\d+),cols=(\d+),commands=(\d+),groups=(\d+)')
 NAMES = {1:'shared PI issue', 2:'logical PI complete', 3:'PI IRQ enter', 4:'PI IRQ exit',
          5:'SD read begin', 6:'SD read end', 9:'RSPQ submit', 10:'RSPQ wait begin',
          11:'RSPQ wait end', 12:'CPU phase begin', 13:'CPU phase end',
@@ -44,20 +47,49 @@ def main():
             raise SystemExit('edge timestamps out of order')
     # Diagnostic GEMV events describe host enqueue and a later syncpoint.
     # Reject missing, duplicate, or mismatched pairs when strict mode is used.
+    shape_info = {}
     if a.require_complete:
+        group_meta_lines = [line for line in text.splitlines() if line.startswith('T64EDGE,GROUP_META,')]
+        group_rows = [line for line in text.splitlines() if line.startswith('T64EDGE,GROUP_MATRIX,')]
+        shapes = {}
+        if group_meta_lines:
+            if len(group_meta_lines) != 1 or not (match := GROUP_META.fullmatch(group_meta_lines[0])):
+                raise SystemExit('invalid group metadata')
+            shape_count, group_lost = map(int, match.groups())
+            if group_lost or shape_count > 128 or len(group_rows) != shape_count:
+                raise SystemExit('lost or incomplete matrix counts')
+            for line in group_rows:
+                match = GROUP_ROW.fullmatch(line)
+                if not match:
+                    raise SystemExit('invalid matrix count')
+                shape, matrix, layer, path, nrows, cols, commands, groups = map(int, match.groups())
+                if shape in shapes or shape >= shape_count or matrix > 13 or layer > 255 or path > 3 or not nrows or not cols or not commands:
+                    raise SystemExit('invalid matrix identity or command count')
+                shapes[shape] = (path, commands, groups)
+                shape_info[shape] = {"matrix": matrix, "layer": layer, "path": path,
+                                     "rows": nrows, "cols": cols, "commands": commands, "groups": groups}
+        elif group_rows:
+            raise SystemExit('matrix counts without metadata')
         pending = {}
         seen_ids = set()
+        shape_commands = Counter()
         for _, kind, ident, detail, irq in rows:
             if kind == 120:
-                if irq or detail not in (0, 2, 3) or ident in seen_ids:
+                if irq or detail >= 128 or ident in seen_ids:
                     raise SystemExit('invalid GEMV enqueue observation')
+                if detail not in shapes or shapes[detail][0] not in (0, 2, 3):
+                    raise SystemExit('GEMV observation has no matrix identity')
                 seen_ids.add(ident)
+                shape_commands[detail] += 1
                 pending[ident] = detail
             elif kind == 121:
                 if irq or pending.pop(ident, None) != detail:
                     raise SystemExit('unmatched GEMV sync observation')
         if pending:
             raise SystemExit('missing GEMV sync observation')
+        for shape, (path, commands, _) in shapes.items():
+            if path in (0, 2, 3) and shape_commands[shape] != commands:
+                raise SystemExit('GEMV matrix count does not match observations')
     events=[]; tracks={1:'PI observations',2:'RSPQ observations',3:'CPU phase observations',4:'PI IRQ'}
     for tid,name in tracks.items():
         events.append({'name':'thread_name','ph':'M','pid':1,'tid':tid,'args':{'name':name}})
@@ -70,9 +102,11 @@ def main():
         events.append({'name':NAMES.get(kind,f'event {kind}'),'cat':'observed edges',
                        'ph':'i','s':'t','pid':1,'tid':tid,
                        'ts':((tick-origin)&0xffffffff)/46.875,
-                       'args':{'count':tick,'event':kind,'id':ident,'detail':detail,'irq':irq}})
+                       'args':{'count':tick,'event':kind,'id':ident,'detail':detail,'irq':irq,
+                               **({'matrix_record':shape_info[detail]} if kind in (120,121) and detail in shape_info else {})}})
     a.output.write_text(json.dumps({'traceEvents':events,'displayTimeUnit':'ms',
         'metadata':{'timer':mode,'main_events':main_n,'irq_events':irq_n,
+                    'group_matrices':shape_info,
                     'lost_main':lost_main,'lost_irq':lost_irq,
                     'warning':'Partial first-token CPU observations; inspect loss counts; not PI bus or RSP execution spans.'}},separators=(',',':'))+'\n')
 if __name__=='__main__': main()

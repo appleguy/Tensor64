@@ -41,14 +41,16 @@ static bool g3_ffn_overlap(void *ctx, const void *model_ptr, void *state_ptr, un
     kernel_cache_wb(q->sums,(E_D/64)*sizeof(q->sums[0]));
     kernel_cache_wbi(g3_expert_raw(s,0),2u * G3_EXPERT_RAW_BYTES);
 #ifdef G3_EDGE_GROUP_COUNT
-    uint16_t edge_ids[2];
+    uint32_t edge_ids[2];
+    unsigned edge_shapes[2]={g3_edge_group_shape_for(&ex[0],2),
+                             g3_edge_group_shape_for(&ex[1],3)};
 #endif
     for (unsigned k=0;k<2;k++) {
         rspq_write(scaled_overlay,1,w7_phys24(ex[k].codes),w7_phys24(q->act),
                    w7_phys24(g3_expert_raw(s,k)),ex[k].rows,w7_phys24(ex[k].scales),
                    w7_phys24(q->sums),E_D/64,0);
 #ifdef G3_EDGE_GROUP_COUNT
-        edge_ids[k]=g3_edge_command_submit(2+k);
+        edge_ids[k]=g3_edge_command_submit(edge_shapes[k]);
 #endif
     }
     rspq_syncpoint_t done=w7_sp_new();
@@ -56,8 +58,8 @@ static bool g3_ffn_overlap(void *ctx, const void *model_ptr, void *state_ptr, un
     uint64_t ticks=0;
     if (!G3_FFN_SP_WAIT(done,&ticks)) return false;
 #ifdef G3_EDGE_GROUP_COUNT
-    g3_edge_command_complete(edge_ids[0],2);
-    g3_edge_command_complete(edge_ids[1],3);
+    g3_edge_command_complete(edge_ids[0]);
+    g3_edge_command_complete(edge_ids[1]);
     /* Two consecutive batch commands leave their completed counts in DMEM. */
     g3_edge_group_observe_value(&ex[0], 2, *(volatile uint32_t *)0xA4000F2Cu);
     g3_edge_group_observe(&ex[1], 3);
