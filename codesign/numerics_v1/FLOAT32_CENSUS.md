@@ -161,3 +161,26 @@ and integer PyTorch and checks the bound on random values. **Real guest Q6 dot
 and activation scale ranges and observed DEV epilogue error have not been
 measured**; Q0.31 may not cover every scale, and no Tick or hardware price is
 claimed. This candidate does not establish whole-pipeline quality or exactness.
+
+### Eight-window head epilogue simulation
+
+Private `epilogue_dev.py` and `epilogue_dev.json` run CPU trainer-QAT final
+hidden states for the eight original windows through the host Q6 GEMV
+simulator, with checkpoint head A/B tiles encoded in the exporter's INT4/Q15
+format. They compare the simulator's current float epilogues against the new
+integer candidates on identical Q6 dots and activation scales. This is a head
+simulation driven by trainer states, **not** an actual guest trace, an
+all-integer decoder or a complete QAT evaluation.
+
+For head A, Q6 dots ranged [-1,290,627, 545,093], activation scales
+[0.00058647047, 0.00065194385], and maximum isolated output error was
+0.00000858307. For head B using the same float head-A input, Q6 dots ranged
+[-1,368,712, 1,386,254], scales [0.00048071737, 0.00149588520], and maximum
+isolated error was 0.0000114441. Running *both* candidate epilogues with
+head-B activation requantization between them gave maximum logit error
+0.0002359152 and 0/8 changes in raw or repetition-penalized top-1. The latter
+includes changed head-B activation codes and is not bounded by the isolated
+per-epilogue formula. The experiment uses float conversion at the
+requantization boundary; it does not establish an integer requantizer or a
+whole-pipeline error bound. `test_epilogue_head_sim.py` independently checks
+tile Q6 sums and C/PyTorch candidate parity on a synthetic matrix.
