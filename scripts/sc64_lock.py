@@ -199,15 +199,16 @@ def park_console(port: str | None = None, *,
         temp_path = None
         try:
             require_rom_status(PARK_ROM)
-            upload_rom = PARK_ROM
-            if last_run is not None:
-                stamp = dt.datetime.now().astimezone().strftime("%Y%m%d %H:%M:%S")
-                patched = patch_park_header(PARK_ROM.read_bytes(), stamp, *last_run)
-                with tempfile.NamedTemporaryFile(prefix="t64-park-", suffix=".z64", delete=False) as f:
-                    temp_path = Path(f.name)
-                    f.write(patched)
-                upload_rom = temp_path
-                digest = hashlib.sha256(patched).hexdigest()
+            template = PARK_ROM.read_bytes()
+            if hashlib.sha256(template).hexdigest() != digest:
+                raise SC64LockError("park template changed after digest verification")
+            stamp = dt.datetime.now().astimezone().strftime("%y%m%d %H:%M:%S")
+            patched = patch_park_header(template, stamp, *(last_run or ("--", "--", "UNKNOWN")))
+            with tempfile.NamedTemporaryFile(prefix="t64-park-", suffix=".z64", delete=False) as f:
+                temp_path = Path(f.name)
+                f.write(patched)
+            upload_rom = temp_path
+            digest = hashlib.sha256(patched).hexdigest()
             cmd = [str(deployer), "-p", backend, "upload", "--reboot", "--no-shadow", str(upload_rom)]
             res = subprocess.run(cmd, capture_output=True, text=True,
                                  timeout=PARK_UPLOAD_TIMEOUT, check=False)
@@ -217,14 +218,14 @@ def park_console(port: str | None = None, *,
                         detail = f"park readback path already exists: {readback_path}"
                     else:
                         dump_cmd = [str(deployer), "-p", backend, "dump", "0x00000000",
-                                    hex(PARK_ROM.stat().st_size), str(readback_path)]
+                                    hex(len(patched)), str(readback_path)]
                         try:
                             readback = subprocess.run(dump_cmd, capture_output=True, text=True,
                                                       timeout=120.0, check=False)
                             actual = hashlib.sha256(readback_path.read_bytes()).hexdigest() \
                                 if readback_path.is_file() else ""
                             if (readback.returncode == 0 and actual == digest and
-                                    readback_path.stat().st_size == PARK_ROM.stat().st_size):
+                                    readback_path.stat().st_size == len(patched)):
                                 print(f"[sc64_session] Teardown: park readback matched {digest[:8]}",
                                       file=sys.stderr, flush=True)
                                 return True
