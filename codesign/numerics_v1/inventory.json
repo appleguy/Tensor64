@@ -17253,9 +17253,10 @@
           "cpu"
         ],
         "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
-        "unit": "VR4300 (integer/FPU unresolved)",
-        "format": "UNKNOWN",
-        "operand_location": "UNKNOWN",
+        "unit": "VR4300 FPU and integer",
+        "format": "f32 -> s16 codes, s32 sums",
+        "operand_location": "CPU activation buffers; cache state unknown",
+        "format_source": "benchmarks/n64/kernels/norm_quant.c:t64_quantize_act",
         "count_per_token": 80,
         "event_examples": [
           "p00.o_quant",
@@ -17278,6 +17279,7 @@
         "unit": "VR4300 (integer/FPU unresolved)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 20,
         "event_examples": [
           "p00.attention.finish",
@@ -17300,6 +17302,7 @@
         "unit": "VR4300 cache management",
         "format": "not applicable",
         "operand_location": "CPU cache / RDRAM",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
         "count_per_token": 200,
         "event_examples": [
           "p00.attention.key0.invalidate",
@@ -17322,6 +17325,7 @@
         "unit": "VR4300 cache management",
         "format": "not applicable",
         "operand_location": "CPU cache / RDRAM",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
         "count_per_token": 40,
         "event_examples": [
           "p00.eg.invalidate",
@@ -17344,6 +17348,7 @@
         "unit": "VR4300 cache management",
         "format": "not applicable",
         "operand_location": "CPU cache / RDRAM",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input",
         "count_per_token": 1,
         "event_examples": [
           "token.input_cache_invalidate"
@@ -17364,6 +17369,7 @@
         "unit": "VR4300 cache management",
         "format": "not applicable",
         "operand_location": "CPU cache / RDRAM",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
         "count_per_token": 880,
         "event_examples": [
           "p00.wg.tile0.invalidate",
@@ -17386,6 +17392,7 @@
         "unit": "VR4300 cache management",
         "format": "not applicable",
         "operand_location": "CPU cache / RDRAM",
+        "format_source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize",
         "count_per_token": 10,
         "event_examples": [
           "load00.cache_finalize",
@@ -17408,6 +17415,7 @@
         "unit": "VR4300 cache management",
         "format": "not applicable",
         "operand_location": "CPU cache / RDRAM",
+        "format_source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
         "count_per_token": 103,
         "event_examples": [
           "p00.q.invalidate",
@@ -17430,6 +17438,7 @@
         "unit": "VR4300 cache management",
         "format": "not applicable",
         "operand_location": "CPU cache -> RDRAM",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
         "count_per_token": 160,
         "event_examples": [
           "p00.attention.weights0.writeback",
@@ -17452,6 +17461,7 @@
         "unit": "VR4300 cache management",
         "format": "not applicable",
         "operand_location": "CPU cache -> RDRAM",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
         "count_per_token": 40,
         "event_examples": [
           "p00.expert_wb_act",
@@ -17474,6 +17484,7 @@
         "unit": "VR4300 cache management",
         "format": "not applicable",
         "operand_location": "CPU cache -> RDRAM",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
         "count_per_token": 80,
         "event_examples": [
           "p00.wg.activation_writeback",
@@ -17496,6 +17507,7 @@
         "unit": "VR4300 cache management",
         "format": "not applicable",
         "operand_location": "CPU cache -> RDRAM",
+        "format_source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
         "count_per_token": 206,
         "event_examples": [
           "p00.q.activation_writeback",
@@ -17518,6 +17530,7 @@
         "unit": "VR4300 cache management",
         "format": "not applicable",
         "operand_location": "CPU cache / RDRAM",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
         "count_per_token": 20,
         "event_examples": [
           "p00.expert_raw_prepare",
@@ -17540,6 +17553,7 @@
         "unit": "VR4300 cache management",
         "format": "not applicable",
         "operand_location": "CPU cache / RDRAM",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input",
         "count_per_token": 1,
         "event_examples": [
           "token.input_cache_prepare"
@@ -17557,9 +17571,10 @@
           "cpu"
         ],
         "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
-        "unit": "VR4300 (integer/FPU unresolved)",
-        "format": "UNKNOWN",
-        "operand_location": "UNKNOWN",
+        "unit": "VR4300 integer",
+        "format": "s32 + s32 via s64 -> s32",
+        "operand_location": "CPU dot buffers; cache state unknown",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
         "count_per_token": 160,
         "event_examples": [
           "p00.attention.value0.reduce",
@@ -17580,8 +17595,9 @@
         ],
         "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
         "unit": "RSP (SU/VU unresolved)",
-        "format": "UNKNOWN",
-        "operand_location": "UNKNOWN",
+        "format": "counter",
+        "operand_location": "DMEM saved state",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
         "count_per_token": 40,
         "event_examples": [
           "p00.wg.init_done",
@@ -17601,9 +17617,10 @@
           "cpu"
         ],
         "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
-        "unit": "VR4300 (integer/FPU unresolved)",
-        "format": "UNKNOWN",
-        "operand_location": "UNKNOWN",
+        "unit": "VR4300 integer",
+        "format": "command words",
+        "operand_location": "command queue; cache state unknown",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
         "count_per_token": 40,
         "event_examples": [
           "p00.wg.init_issue",
@@ -17626,6 +17643,7 @@
         "unit": "VR4300 (integer/FPU unresolved)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 1,
         "event_examples": [
           "token.engram_cpu"
@@ -17646,6 +17664,7 @@
         "unit": "VR4300 (integer/FPU unresolved)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 52,
         "event_examples": [
           "token.input_decode",
@@ -17668,6 +17687,7 @@
         "unit": "VR4300 (integer/FPU unresolved)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 1,
         "event_examples": [
           "token.engram_apply"
@@ -17688,6 +17708,7 @@
         "unit": "VR4300 (integer/FPU unresolved)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 10,
         "event_examples": [
           "load00.expert_address",
@@ -17708,6 +17729,7 @@
         "unit": "dependency fence (no service)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 1,
         "event_examples": [
           "token.input_id"
@@ -17726,6 +17748,7 @@
         "unit": "dependency fence (no service)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 1,
         "event_examples": [
           "token.prior_routes_published"
@@ -17744,6 +17767,7 @@
         "unit": "dependency fence (no service)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 1,
         "event_examples": [
           "token.input_history"
@@ -17762,6 +17786,7 @@
         "unit": "dependency fence (no service)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 80,
         "event_examples": [
           "p00.wg.input",
@@ -17782,6 +17807,7 @@
         "unit": "dependency fence (no service)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 206,
         "event_examples": [
           "p00.q.input",
@@ -17802,6 +17828,7 @@
         "unit": "dependency fence (no service)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 22,
         "event_examples": [
           "token.begin",
@@ -17824,6 +17851,7 @@
         "unit": "PI DMA",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 1,
         "event_examples": [
           "token.input_pi"
@@ -17844,6 +17872,7 @@
         "unit": "VR4300 (integer/FPU unresolved)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 10,
         "event_examples": [
           "p00.kv_store",
@@ -17863,9 +17892,10 @@
           "cpu"
         ],
         "source": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:g3_rank_head",
-        "unit": "VR4300 (integer/FPU unresolved)",
-        "format": "UNKNOWN",
-        "operand_location": "UNKNOWN",
+        "unit": "VR4300 FPU and integer",
+        "format": "s32 Q6 -> f32; s32 argmax",
+        "operand_location": "CPU logits buffer; cache state unknown",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:g3_rank_head",
         "count_per_token": 1,
         "event_examples": [
           "token.logits_and_argmax"
@@ -17883,9 +17913,10 @@
           "cpu"
         ],
         "source": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:g3_rank_head",
-        "unit": "VR4300 (integer/FPU unresolved)",
-        "format": "UNKNOWN",
-        "operand_location": "UNKNOWN",
+        "unit": "VR4300 FPU and integer",
+        "format": "f32 -> s16 codes, s32 sums",
+        "operand_location": "CPU activation buffers; cache state unknown",
+        "format_source": "benchmarks/n64/kernels/norm_quant.c:t64_norm_quant",
         "count_per_token": 1,
         "event_examples": [
           "token.final_norm_quant"
@@ -17903,9 +17934,10 @@
           "cpu"
         ],
         "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
-        "unit": "VR4300 (integer/FPU unresolved)",
-        "format": "UNKNOWN",
-        "operand_location": "UNKNOWN",
+        "unit": "VR4300 FPU and integer",
+        "format": "f32 -> s16 codes, s32 sums",
+        "operand_location": "CPU activation buffers; cache state unknown",
+        "format_source": "benchmarks/n64/kernels/norm_quant.c:t64_norm_quant",
         "count_per_token": 40,
         "event_examples": [
           "p00.norm_q",
@@ -17928,6 +17960,7 @@
         "unit": "VR4300 FPU and integer",
         "format": "f32 -> s16",
         "operand_location": "CPU weights buffer; cache state unknown",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
         "count_per_token": 160,
         "event_examples": [
           "p00.attention.softmax0",
@@ -17950,6 +17983,7 @@
         "unit": "PI DMA",
         "format": "packed weights; exact format varies",
         "operand_location": "cart SDRAM -> RDRAM",
+        "format_source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
         "count_per_token": 20,
         "event_examples": [
           "load00.shared",
@@ -17979,6 +18013,7 @@
         "unit": "VR4300 FPU and integer",
         "format": "s32 Q6 -> f32",
         "operand_location": "CPU buffers; cache state unknown",
+        "format_source": "benchmarks/n64/e2e_decoder_v1/e2e_core.c:gemv_with_quant",
         "count_per_token": 100,
         "event_examples": [
           "p00.q.convert",
@@ -18001,6 +18036,7 @@
         "unit": "VR4300 (integer/FPU unresolved)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 20,
         "event_examples": [
           "p00.expert_snapshot",
@@ -18023,6 +18059,7 @@
         "unit": "VR4300 (integer/FPU unresolved)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 20,
         "event_examples": [
           "p00.attention_residual",
@@ -18043,6 +18080,7 @@
         "unit": "dependency fence (no service)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 50,
         "event_examples": [
           "load00.expert_allowed",
@@ -18065,6 +18103,7 @@
         "unit": "VR4300 (integer/FPU unresolved)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 20,
         "event_examples": [
           "p00.rope_kv",
@@ -18087,6 +18126,7 @@
         "unit": "VR4300 (integer/FPU unresolved)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 1,
         "event_examples": [
           "token.next_routes_published"
@@ -18107,6 +18147,7 @@
         "unit": "VR4300 (integer/FPU unresolved)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 20,
         "event_examples": [
           "p00.ffn_residual",
@@ -18129,6 +18170,7 @@
         "unit": "VR4300 (integer/FPU unresolved)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 1,
         "event_examples": [
           "token.router_input"
@@ -18149,6 +18191,7 @@
         "unit": "RSP (SU/VU unresolved)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 40,
         "event_examples": [
           "p00.wg.rsp_done",
@@ -18171,6 +18214,7 @@
         "unit": "RSP (SU/VU unresolved)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 640,
         "event_examples": [
           "p00.attention.key0.half0",
@@ -18193,6 +18237,7 @@
         "unit": "RSP (SU/VU unresolved)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 40,
         "event_examples": [
           "p00.eg.execute",
@@ -18215,6 +18260,7 @@
         "unit": "RSP (SU/VU unresolved)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 103,
         "event_examples": [
           "p00.q.execute",
@@ -18237,6 +18283,7 @@
         "unit": "VR4300 (integer/FPU unresolved)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 160,
         "event_examples": [
           "p00.attention.value0.flush",
@@ -18259,6 +18306,7 @@
         "unit": "VR4300 integer",
         "format": "command words",
         "operand_location": "command queue; cache state unknown",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
         "count_per_token": 320,
         "event_examples": [
           "p00.attention.key0.submit",
@@ -18281,6 +18329,7 @@
         "unit": "VR4300 integer",
         "format": "command words",
         "operand_location": "command queue; cache state unknown",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
         "count_per_token": 40,
         "event_examples": [
           "p00.eg.submit",
@@ -18303,6 +18352,7 @@
         "unit": "VR4300 integer",
         "format": "command words",
         "operand_location": "command queue; cache state unknown",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
         "count_per_token": 40,
         "event_examples": [
           "p00.wg.submit",
@@ -18325,6 +18375,7 @@
         "unit": "VR4300 integer",
         "format": "command words",
         "operand_location": "command queue; cache state unknown",
+        "format_source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
         "count_per_token": 103,
         "event_examples": [
           "p00.q.submit",
@@ -18347,6 +18398,7 @@
         "unit": "VR4300 integer",
         "format": "synchronization",
         "operand_location": "command queue; cache state unknown",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
         "count_per_token": 180,
         "event_examples": [
           "p00.attention.key0.syncpoint",
@@ -18369,6 +18421,7 @@
         "unit": "VR4300 integer",
         "format": "synchronization",
         "operand_location": "command queue; cache state unknown",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
         "count_per_token": 20,
         "event_examples": [
           "p00.expert_syncpoint",
@@ -18389,6 +18442,7 @@
         "unit": "UNKNOWN",
         "format": "synchronization",
         "operand_location": "syncpoint; cache state unknown",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
         "count_per_token": 180,
         "event_examples": [
           "p00.attention.key0.wait",
@@ -18409,6 +18463,7 @@
         "unit": "UNKNOWN",
         "format": "synchronization",
         "operand_location": "syncpoint; cache state unknown",
+        "format_source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
         "count_per_token": 20,
         "event_examples": [
           "p00.expert_sync_done",
@@ -18431,6 +18486,7 @@
         "unit": "RSP (SU/VU unresolved)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 880,
         "event_examples": [
           "p00.wg.tile0.compute",
@@ -18453,6 +18509,7 @@
         "unit": "VR4300 (integer/FPU unresolved)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 1,
         "event_examples": [
           "token.runtime_end"
@@ -18473,6 +18530,7 @@
         "unit": "VR4300 integer",
         "format": "s32 logits, s64 ranking",
         "operand_location": "CPU logits and seen bitmap; cache state unknown",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select",
         "count_per_token": 1,
         "event_examples": [
           "token.sample_t75"
@@ -18497,9 +18555,10 @@
           "cpu"
         ],
         "source": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select",
-        "unit": "VR4300 (integer/FPU unresolved)",
-        "format": "UNKNOWN",
-        "operand_location": "UNKNOWN",
+        "unit": "VR4300 integer",
+        "format": "u8 bitset",
+        "operand_location": "CPU history bitmap; cache state unknown",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_observe",
         "count_per_token": 1,
         "event_examples": [
           "token.history_observe"
@@ -18521,6 +18580,7 @@
         "unit": "UNKNOWN",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 1,
         "event_examples": [
           "token.sd_usb"
@@ -18541,6 +18601,7 @@
         "unit": "SP DMA",
         "format": "s32 Q6",
         "operand_location": "DMEM -> RDRAM",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
         "count_per_token": 880,
         "event_examples": [
           "p00.wg.tile0.dma",
@@ -18563,6 +18624,7 @@
         "unit": "VR4300 (integer/FPU unresolved)",
         "format": "UNKNOWN",
         "operand_location": "UNKNOWN",
+        "format_source": null,
         "count_per_token": 20,
         "event_examples": [
           "p00.step_embedding",
@@ -18583,8 +18645,9 @@
         ],
         "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
         "unit": "RSP (SU/VU unresolved)",
-        "format": "UNKNOWN",
-        "operand_location": "UNKNOWN",
+        "format": "counter",
+        "operand_location": "DMEM saved state",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
         "count_per_token": 880,
         "event_examples": [
           "p00.wg.tile0.counter",
@@ -18607,6 +18670,7 @@
         "unit": "VR4300 FPU and integer",
         "format": "s32 Q6 -> f32",
         "operand_location": "RDRAM raw buffer; cache state after invalidate not modeled",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
         "count_per_token": 880,
         "event_examples": [
           "p00.wg.tile0.epilogue",
@@ -18626,9 +18690,10 @@
           "cpu"
         ],
         "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
-        "unit": "VR4300 (integer/FPU unresolved)",
-        "format": "UNKNOWN",
-        "operand_location": "UNKNOWN",
+        "unit": "VR4300 FPU and integer",
+        "format": "f32 logits and gate; u8 route ids",
+        "operand_location": "CPU router assets, scratch and outputs; cache state unknown",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:g3_trained_route",
         "count_per_token": 1,
         "event_examples": [
           "token.router_next"
@@ -18646,9 +18711,10 @@
           "cpu"
         ],
         "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
-        "unit": "VR4300 (integer/FPU unresolved)",
-        "format": "UNKNOWN",
-        "operand_location": "UNKNOWN",
+        "unit": "VR4300 FPU and integer",
+        "format": "planar u16 halves -> s32 Q6 -> f32",
+        "operand_location": "CPU raw and dot buffers; cache state unknown",
+        "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_expert_cached",
         "count_per_token": 40,
         "event_examples": [
           "p00.eg.unpack",
@@ -18668,9 +18734,10 @@
           "cpu"
         ],
         "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
-        "unit": "VR4300 (integer/FPU unresolved)",
-        "format": "UNKNOWN",
-        "operand_location": "UNKNOWN",
+        "unit": "VR4300 integer",
+        "format": "planar u16 halves -> s32",
+        "operand_location": "CPU raw and dot buffers; cache state unknown",
+        "format_source": "benchmarks/n64/heldout_x5_v6/x5v6_common.h:unpack_dots",
         "count_per_token": 480,
         "event_examples": [
           "p00.attention.key0.unpack",
@@ -18690,9 +18757,10 @@
           "cpu"
         ],
         "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
-        "unit": "VR4300 (integer/FPU unresolved)",
-        "format": "UNKNOWN",
-        "operand_location": "UNKNOWN",
+        "unit": "VR4300 integer",
+        "format": "planar u16 halves -> s32",
+        "operand_location": "CPU raw and dot buffers; cache state unknown",
+        "format_source": "benchmarks/n64/heldout_x5_v6/x5v6_common.h:unpack_dots",
         "count_per_token": 103,
         "event_examples": [
           "p00.q.unpack",

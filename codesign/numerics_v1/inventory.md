@@ -991,7 +991,7 @@ Static mnemonic occurrences only: macros, branches and runtime iterations are no
 
 | Operation | Unit | Format | Operand location | Events/token | Priced | Predicted CP0 ticks |
 |---|---|---|---|---:|---:|---:|
-| activation_quant | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 80 | 0 | UNPRICED |
+| activation_quant | VR4300 FPU and integer | f32 -> s16 codes, s32 sums | CPU activation buffers; cache state unknown | 80 | 0 | UNPRICED |
 | attention_finish | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 20 | 0 | UNPRICED |
 | cache_invalidate | VR4300 cache management | not applicable | CPU cache / RDRAM | 200 | 0 | UNPRICED |
 | cache_invalidate | VR4300 cache management | not applicable | CPU cache / RDRAM | 40 | 0 | UNPRICED |
@@ -1005,9 +1005,9 @@ Static mnemonic occurrences only: macros, branches and runtime iterations are no
 | cache_writeback | VR4300 cache management | not applicable | CPU cache -> RDRAM | 206 | 0 | UNPRICED |
 | cache_writeback_invalidate | VR4300 cache management | not applicable | CPU cache / RDRAM | 20 | 0 | UNPRICED |
 | cache_writeback_invalidate | VR4300 cache management | not applicable | CPU cache / RDRAM | 1 | 0 | UNPRICED |
-| checked_ordered_add | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 160 | 0 | UNPRICED |
-| counter_init_complete | RSP (SU/VU unresolved) | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
-| counter_init_issue | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
+| checked_ordered_add | VR4300 integer | s32 + s32 via s64 -> s32 | CPU dot buffers; cache state unknown | 160 | 0 | UNPRICED |
+| counter_init_complete | RSP (SU/VU unresolved) | counter | DMEM saved state | 40 | 0 | UNPRICED |
+| counter_init_issue | VR4300 integer | command words | command queue; cache state unknown | 40 | 0 | UNPRICED |
 | cpu | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
 | cpu | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 52 | 0 | UNPRICED |
 | engram_apply | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
@@ -1020,9 +1020,9 @@ Static mnemonic occurrences only: macros, branches and runtime iterations are no
 | fence | dependency fence (no service) | UNKNOWN | UNKNOWN | 22 | 0 | UNPRICED |
 | input_pi | PI DMA | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
 | kv_store | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 10 | 0 | UNPRICED |
-| logits_conversion | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
-| norm_quant | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
-| norm_quant | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
+| logits_conversion | VR4300 FPU and integer | s32 Q6 -> f32; s32 argmax | CPU logits buffer; cache state unknown | 1 | 0 | UNPRICED |
+| norm_quant | VR4300 FPU and integer | f32 -> s16 codes, s32 sums | CPU activation buffers; cache state unknown | 1 | 0 | UNPRICED |
+| norm_quant | VR4300 FPU and integer | f32 -> s16 codes, s32 sums | CPU activation buffers; cache state unknown | 40 | 0 | UNPRICED |
 | ordered_softmax_quant | VR4300 FPU and integer | f32 -> s16 | CPU weights buffer; cache state unknown | 160 | 0 | UNPRICED |
 | pi_weight | PI DMA | packed weights; exact format varies | cart SDRAM -> RDRAM | 20 | 20 | 33196740 |
 | q6_to_float | VR4300 FPU and integer | s32 Q6 -> f32 | CPU buffers; cache state unknown | 100 | 0 | UNPRICED |
@@ -1049,13 +1049,13 @@ Static mnemonic occurrences only: macros, branches and runtime iterations are no
 | rsp_tile_compute | RSP (SU/VU unresolved) | UNKNOWN | UNKNOWN | 880 | 0 | UNPRICED |
 | runtime_token_end | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
 | sampler | VR4300 integer | s32 logits, s64 ranking | CPU logits and seen bitmap; cache state unknown | 1 | 1 | 299951 |
-| sampler_history | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| sampler_history | VR4300 integer | u8 bitset | CPU history bitmap; cache state unknown | 1 | 0 | UNPRICED |
 | sd_usb | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
 | sp_output_dma | SP DMA | s32 Q6 | DMEM -> RDRAM | 880 | 0 | UNPRICED |
 | step_embedding | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 20 | 0 | UNPRICED |
-| tile_counter_publish | RSP (SU/VU unresolved) | UNKNOWN | UNKNOWN | 880 | 0 | UNPRICED |
+| tile_counter_publish | RSP (SU/VU unresolved) | counter | DMEM saved state | 880 | 0 | UNPRICED |
 | tile_epilogue | VR4300 FPU and integer | s32 Q6 -> f32 | RDRAM raw buffer; cache state after invalidate not modeled | 880 | 0 | UNPRICED |
-| trained_router | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
-| unpack_and_scale | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
-| unpack_dots | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 480 | 0 | UNPRICED |
-| unpack_dots | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 103 | 0 | UNPRICED |
+| trained_router | VR4300 FPU and integer | f32 logits and gate; u8 route ids | CPU router assets, scratch and outputs; cache state unknown | 1 | 0 | UNPRICED |
+| unpack_and_scale | VR4300 FPU and integer | planar u16 halves -> s32 Q6 -> f32 | CPU raw and dot buffers; cache state unknown | 40 | 0 | UNPRICED |
+| unpack_dots | VR4300 integer | planar u16 halves -> s32 | CPU raw and dot buffers; cache state unknown | 480 | 0 | UNPRICED |
+| unpack_dots | VR4300 integer | planar u16 halves -> s32 | CPU raw and dot buffers; cache state unknown | 103 | 0 | UNPRICED |
