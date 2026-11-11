@@ -1,0 +1,132 @@
+{
+  "domain": "isolated unpack, cold aligned synthetic input; two integer patterns",
+  "heldout": [
+    {
+      "capture": "guest-0",
+      "measured_ticks": 286.0,
+      "pattern": 1,
+      "predicted_ticks": 286.0,
+      "relative_error": 0.0,
+      "rows": 32
+    },
+    {
+      "capture": "guest-0",
+      "measured_ticks": 532.0,
+      "pattern": 1,
+      "predicted_ticks": 532.0,
+      "relative_error": 0.0,
+      "rows": 64
+    },
+    {
+      "capture": "guest-0",
+      "measured_ticks": 1024.0,
+      "pattern": 1,
+      "predicted_ticks": 1024.0,
+      "relative_error": 0.0,
+      "rows": 128
+    },
+    {
+      "capture": "guest-0",
+      "measured_ticks": 2042.5,
+      "pattern": 0,
+      "predicted_ticks": 2008.0,
+      "relative_error": 0.016891064871481027,
+      "rows": 256
+    },
+    {
+      "capture": "guest-0",
+      "measured_ticks": 2019.0,
+      "pattern": 1,
+      "predicted_ticks": 2008.0,
+      "relative_error": 0.005448241703813769,
+      "rows": 256
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 286.0,
+      "pattern": 0,
+      "predicted_ticks": 286.0,
+      "relative_error": 0.0,
+      "rows": 32
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 286.0,
+      "pattern": 1,
+      "predicted_ticks": 286.0,
+      "relative_error": 0.0,
+      "rows": 32
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 532.0,
+      "pattern": 0,
+      "predicted_ticks": 532.0,
+      "relative_error": 0.0,
+      "rows": 64
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 532.0,
+      "pattern": 1,
+      "predicted_ticks": 532.0,
+      "relative_error": 0.0,
+      "rows": 64
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 1023.0,
+      "pattern": 0,
+      "predicted_ticks": 1024.0,
+      "relative_error": 0.0009775171065493646,
+      "rows": 128
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 1024.0,
+      "pattern": 1,
+      "predicted_ticks": 1024.0,
+      "relative_error": 0.0,
+      "rows": 128
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 2026.5,
+      "pattern": 0,
+      "predicted_ticks": 2008.0,
+      "relative_error": 0.009129040217123118,
+      "rows": 256
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 2026.5,
+      "pattern": 1,
+      "predicted_ticks": 2008.0,
+      "relative_error": 0.009129040217123118,
+      "rows": 256
+    }
+  ],
+  "heldout_log": "/Volumes/NVM/Tensor64-Private/working/g3_unpack_probe/run-1/guest-1.log",
+  "heldout_rows": 256,
+  "heldout_sha256": "ba949a9b43660ad44653d8f6daea6122d30b8f14a094248c22aecfc640025986",
+  "intercept_ticks": 40.0,
+  "limitation": "includes clock-read overhead; synthetic inputs and code layout; excludes concurrent RSP DMA, ISR and cache invalidation",
+  "max_relative_error": 0.016891064871481027,
+  "model": "affine least squares on warm per-size medians",
+  "operation": "unpack_dots",
+  "rom_path": "/Volumes/NVM/Tensor64-Private/working/g3_unpack_probe/run-1/g3_unpack_probe.z64",
+  "rom_sha256": "28bead947d9b9ea664fda99df2fedf8f89cbf146d5f6ba745409e7924ffc6e7b",
+  "slope_ticks_per_row": 7.6875,
+  "source_sha256": {
+    "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h": "a2a09c9810abe59d08fce8897b9898d5a56e3bb209e1a6bdeaa54be9f122194f",
+    "benchmarks/n64/heldout_x5_v6/x5v6_common.h": "58cd9dcad48f9ab32c6aac6ba31f7ca70dab0d6ee9fc44c65070a4db1d9b78fc"
+  },
+  "train_log": "/Volumes/NVM/Tensor64-Private/working/g3_unpack_probe/run-1/guest-0.log",
+  "train_pattern": 0,
+  "train_sha256": "4c3c9f459fc1471ad69ff2b23d15e826accaf55a627cddd26f10c1b1cbd712b2",
+  "training_rows": [
+    32,
+    64,
+    128
+  ]
+}
