@@ -16,6 +16,13 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual(json.loads((HERE / 'inventory.json').read_text()), doc)
         self.assertEqual((HERE / 'inventory.md').read_text(), inv.markdown(doc))
 
+    def test_rsp_static_inventory(self):
+        from codesign.numerics_v1.rsp_inventory import scan
+        rows = scan(inv.ROOT)
+        self.assertTrue(any(r['opcode'] == 'vsar' and r['unit'] == 'RSP VU' for r in rows))
+        self.assertTrue(any(r['opcode'] == 'lqv' and r['class'] == 'vector memory' for r in rows))
+        self.assertTrue(all(r['count_per_token'] is None for r in rows))
+
     def test_tick_counts_and_pricing(self):
         tick = inv.generate()['tick_graph']
         self.assertEqual(sum(g['count_per_token'] for g in tick['groups']), tick['total_events'])

@@ -48,6 +48,7 @@ def scan(root=ROOT):
 
 def generate(root=ROOT):
     from codesign.numerics_v1.tick_inventory import summarize
+    from codesign.numerics_v1.rsp_inventory import scan as scan_rsp
     data = json.loads((root / TICK).read_text())
     events = []
     for entry in data['unpriced']:
@@ -59,7 +60,7 @@ def generate(root=ROOT):
             'limitations': ['Lexical sightings are not runtime op counts; float expressions without lexical markers may be missed; included shared sources are not a complete dependency closure.',
                             'Test, host, dead and conditional code are not distinguished from active guest code.',
                             'Tick graph is incomplete; prices and physical trace linkage are not inferred.'],
-            'source_rows': scan(root), 'tick_unpriced_events': events,
+            'source_rows': scan(root), 'rsp_source_opcodes': scan_rsp(root), 'tick_unpriced_events': events,
             'tick_graph': summarize(),
             'tick_omissions': data['omissions']}
 
@@ -73,6 +74,11 @@ def markdown(doc):
     out += ['', '## Unpriced Tick operation groups', '', '| Operation | Resources | Events/token in partial graph | Cost |', '|---|---|---:|---|']
     for e in doc['tick_unpriced_events']:
         out.append(f"| {e['operation']} | {', '.join(e['resources'])} | {e['count_per_token']} | UNPRICED |")
+    out += ['', '## RSP assembly source opcodes', '',
+            'Static mnemonic occurrences only: macros, branches and runtime iterations are not expanded; no timing is inferred.', '',
+            '| File | Opcode | Class | Unit | Source occurrences | Count/token |', '|---|---|---|---|---:|---|']
+    for r in doc['rsp_source_opcodes']:
+        out.append(f"| {r['file']} | {r['opcode']} | {r['class']} | {r['unit']} | {r['source_occurrences']} | unknown |")
     tick = doc['tick_graph']
     out += ['', '## Partial Tick event inventory (not exclusive wall time)', '',
             f"{tick['total_events']} events, {tick['priced_events']} conditional service predictions; no total latency or time coverage is implied.", '',

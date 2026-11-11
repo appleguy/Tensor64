@@ -355,6 +355,160 @@
 | unpack_dots | cpu | 480 | UNPRICED |
 | unpack_dots | cpu | 103 | UNPRICED |
 
+## RSP assembly source opcodes
+
+Static mnemonic occurrences only: macros, branches and runtime iterations are not expanded; no timing is inferred.
+
+| File | Opcode | Class | Unit | Source occurrences | Count/token |
+|---|---|---|---|---:|---|
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S | addiu | scalar / transfer / pseudo | UNKNOWN | 14 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S | beqz | scalar / transfer / pseudo | UNKNOWN | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S | bnez | scalar / transfer / pseudo | UNKNOWN | 3 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S | ctc2 | scalar / transfer / pseudo | UNKNOWN | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S | jal | scalar / transfer / pseudo | UNKNOWN | 10 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S | jr | scalar / transfer / pseudo | UNKNOWN | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S | li | scalar / transfer / pseudo | UNKNOWN | 28 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S | lpv | vector memory | UNKNOWN | 80 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S | lqv | vector memory | UNKNOWN | 14 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S | move | scalar / transfer / pseudo | UNKNOWN | 34 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S | sll | scalar / transfer / pseudo | UNKNOWN | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S | sqv | vector memory | UNKNOWN | 20 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S | subu | scalar / transfer / pseudo | UNKNOWN | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S | vadd | vector arithmetic | RSP VU | 4 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S | vaddc | vector arithmetic | RSP VU | 4 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S | vmadh | vector arithmetic | RSP VU | 75 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S | vmudh | vector arithmetic | RSP VU | 5 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S | vmudm | vector arithmetic | RSP VU | 80 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S | vsar | vector arithmetic | RSP VU | 10 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S | vxor | vector arithmetic | RSP VU | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | addi | scalar / transfer / pseudo | UNKNOWN | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | addiu | scalar / transfer / pseudo | UNKNOWN | 20 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | addu | scalar / transfer / pseudo | UNKNOWN | 5 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | andi | scalar / transfer / pseudo | UNKNOWN | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | b | scalar / transfer / pseudo | UNKNOWN | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | beqz | scalar / transfer / pseudo | UNKNOWN | 6 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | bne | scalar / transfer / pseudo | UNKNOWN | 3 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | bnez | scalar / transfer / pseudo | UNKNOWN | 6 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | ctc2 | scalar / transfer / pseudo | UNKNOWN | 3 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | jal | scalar / transfer / pseudo | UNKNOWN | 17 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | jr | scalar / transfer / pseudo | UNKNOWN | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | lhu | scalar / transfer / pseudo | UNKNOWN | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | li | scalar / transfer / pseudo | UNKNOWN | 59 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | lqv | vector memory | UNKNOWN | 32 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | lw | scalar / transfer / pseudo | UNKNOWN | 21 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | mfc0 | scalar / transfer / pseudo | UNKNOWN | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | move | scalar / transfer / pseudo | UNKNOWN | 47 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | mtc2 | scalar / transfer / pseudo | UNKNOWN | 5 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | ori | scalar / transfer / pseudo | UNKNOWN | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | sll | scalar / transfer / pseudo | UNKNOWN | 9 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | sltiu | scalar / transfer / pseudo | UNKNOWN | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | sqv | vector memory | UNKNOWN | 18 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | sra | scalar / transfer / pseudo | UNKNOWN | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | srl | scalar / transfer / pseudo | UNKNOWN | 3 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | sw | scalar / transfer / pseudo | UNKNOWN | 11 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | vadd | vector arithmetic | RSP VU | 5 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | vaddc | vector arithmetic | RSP VU | 4 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | vand | vector arithmetic | RSP VU | 24 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | vlt | vector arithmetic | RSP VU | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | vmacf | vector arithmetic | RSP VU | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | vmadh | vector arithmetic | RSP VU | 62 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | vmrg | vector arithmetic | RSP VU | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | vmudh | vector arithmetic | RSP VU | 4 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | vmudl | vector arithmetic | RSP VU | 26 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | vmudn | vector arithmetic | RSP VU | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | vmulf | vector arithmetic | RSP VU | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | vor | vector arithmetic | RSP VU | 4 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | vsar | vector arithmetic | RSP VU | 11 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | vsub | vector arithmetic | RSP VU | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | vsubc | vector arithmetic | RSP VU | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S | vxor | vector arithmetic | RSP VU | 3 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | addi | scalar / transfer / pseudo | UNKNOWN | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | addiu | scalar / transfer / pseudo | UNKNOWN | 25 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | addu | scalar / transfer / pseudo | UNKNOWN | 5 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | andi | scalar / transfer / pseudo | UNKNOWN | 3 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | b | scalar / transfer / pseudo | UNKNOWN | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | beqz | scalar / transfer / pseudo | UNKNOWN | 6 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | bne | scalar / transfer / pseudo | UNKNOWN | 3 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | bnez | scalar / transfer / pseudo | UNKNOWN | 7 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | ctc2 | scalar / transfer / pseudo | UNKNOWN | 3 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | jal | scalar / transfer / pseudo | UNKNOWN | 17 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | jr | scalar / transfer / pseudo | UNKNOWN | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | lhu | scalar / transfer / pseudo | UNKNOWN | 3 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | li | scalar / transfer / pseudo | UNKNOWN | 59 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | lqv | vector memory | UNKNOWN | 53 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | lw | scalar / transfer / pseudo | UNKNOWN | 21 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | mfc0 | scalar / transfer / pseudo | UNKNOWN | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | move | scalar / transfer / pseudo | UNKNOWN | 46 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | mtc2 | scalar / transfer / pseudo | UNKNOWN | 7 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | ori | scalar / transfer / pseudo | UNKNOWN | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | sll | scalar / transfer / pseudo | UNKNOWN | 10 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | sltiu | scalar / transfer / pseudo | UNKNOWN | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | sqv | vector memory | UNKNOWN | 20 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | sra | scalar / transfer / pseudo | UNKNOWN | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | srl | scalar / transfer / pseudo | UNKNOWN | 4 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | sw | scalar / transfer / pseudo | UNKNOWN | 11 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | vadd | vector arithmetic | RSP VU | 9 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | vaddc | vector arithmetic | RSP VU | 8 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | vand | vector arithmetic | RSP VU | 24 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | vlt | vector arithmetic | RSP VU | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | vmacf | vector arithmetic | RSP VU | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | vmadh | vector arithmetic | RSP VU | 123 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | vmadm | vector arithmetic | RSP VU | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | vmadn | vector arithmetic | RSP VU | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | vmrg | vector arithmetic | RSP VU | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | vmudh | vector arithmetic | RSP VU | 8 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | vmudl | vector arithmetic | RSP VU | 27 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | vmudn | vector arithmetic | RSP VU | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | vmulf | vector arithmetic | RSP VU | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | vor | vector arithmetic | RSP VU | 4 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | vsar | vector arithmetic | RSP VU | 21 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | vsub | vector arithmetic | RSP VU | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | vsubc | vector arithmetic | RSP VU | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S | vxor | vector arithmetic | RSP VU | 3 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | addi | scalar / transfer / pseudo | UNKNOWN | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | addiu | scalar / transfer / pseudo | UNKNOWN | 25 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | addu | scalar / transfer / pseudo | UNKNOWN | 5 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | andi | scalar / transfer / pseudo | UNKNOWN | 4 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | b | scalar / transfer / pseudo | UNKNOWN | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | beqz | scalar / transfer / pseudo | UNKNOWN | 6 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | bne | scalar / transfer / pseudo | UNKNOWN | 3 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | bnez | scalar / transfer / pseudo | UNKNOWN | 8 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | ctc2 | scalar / transfer / pseudo | UNKNOWN | 3 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | jal | scalar / transfer / pseudo | UNKNOWN | 17 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | jr | scalar / transfer / pseudo | UNKNOWN | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | lhu | scalar / transfer / pseudo | UNKNOWN | 3 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | li | scalar / transfer / pseudo | UNKNOWN | 59 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | lqv | vector memory | UNKNOWN | 53 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | lw | scalar / transfer / pseudo | UNKNOWN | 21 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | mfc0 | scalar / transfer / pseudo | UNKNOWN | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | move | scalar / transfer / pseudo | UNKNOWN | 47 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | mtc2 | scalar / transfer / pseudo | UNKNOWN | 7 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | ori | scalar / transfer / pseudo | UNKNOWN | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | sll | scalar / transfer / pseudo | UNKNOWN | 10 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | sltiu | scalar / transfer / pseudo | UNKNOWN | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | sqv | vector memory | UNKNOWN | 20 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | sra | scalar / transfer / pseudo | UNKNOWN | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | srl | scalar / transfer / pseudo | UNKNOWN | 5 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | sw | scalar / transfer / pseudo | UNKNOWN | 11 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | vadd | vector arithmetic | RSP VU | 9 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | vaddc | vector arithmetic | RSP VU | 8 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | vand | vector arithmetic | RSP VU | 24 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | vlt | vector arithmetic | RSP VU | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | vmacf | vector arithmetic | RSP VU | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | vmadh | vector arithmetic | RSP VU | 123 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | vmadm | vector arithmetic | RSP VU | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | vmadn | vector arithmetic | RSP VU | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | vmrg | vector arithmetic | RSP VU | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | vmudh | vector arithmetic | RSP VU | 8 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | vmudl | vector arithmetic | RSP VU | 27 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | vmudn | vector arithmetic | RSP VU | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | vmulf | vector arithmetic | RSP VU | 1 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | vor | vector arithmetic | RSP VU | 4 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | vsar | vector arithmetic | RSP VU | 21 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | vsub | vector arithmetic | RSP VU | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | vsubc | vector arithmetic | RSP VU | 2 | unknown |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S | vxor | vector arithmetic | RSP VU | 3 | unknown |
+
 ## Partial Tick event inventory (not exclusive wall time)
 
 8975 events, 21 conditional service predictions; no total latency or time coverage is implied.
