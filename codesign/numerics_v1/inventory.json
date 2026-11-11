@@ -1,0 +1,3190 @@
+{
+  "schema": "tensor64.numerics.inventory.v1",
+  "limitations": [
+    "Lexical sightings are not runtime op counts; float expressions without lexical markers may be missed.",
+    "Test, host, dead and conditional code are not distinguished from active guest code.",
+    "Tick graph is incomplete; prices and physical trace linkage are not inferred."
+  ],
+  "source_rows": [
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h",
+      "line": 29,
+      "source": "const float *ks=s->ks[l][h/4], *vs=s->vs[l][h/4];",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h",
+      "line": 30,
+      "source": "float sc[E_CTX], mxs=-3.402823466e+38f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h",
+      "line": 32,
+      "source": "float v=(float)s->kdots[h*E_CTX+t]*s->qscale[h];",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h",
+      "line": 33,
+      "source": "v=v*ks[t]; v=v*0.125f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h",
+      "line": 36,
+      "source": "float sum=0.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h",
+      "line": 38,
+      "source": "float maxw=0.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h",
+      "line": 39,
+      "source": "for (unsigned t=0; t<n; t++) { float w=(sc[t]/sum)*vs[t]; sc[t]=w; if (w>maxw) maxw=w; }",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h",
+      "line": 40,
+      "source": "float ws=maxw/32767.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h",
+      "line": 41,
+      "source": "if (ws<1e-12f) ws=1e-12f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h",
+      "line": 45,
+      "source": "if (t<n) { c=lrintf(sc[t]/ws); if (c<0) c=0; if (c>32767) c=32767; }",
+      "classes": [
+        "float_sighting",
+        "libm_call"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h",
+      "line": 46,
+      "source": "s->wcodes[h*E_CTX+t]=(int16_t)c;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h",
+      "line": 64,
+      "source": "int64_t sum=(int64_t)s->vdots[h*E_HD+d]+second[d];",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h",
+      "line": 66,
+      "source": "s->vdots[h*E_HD+d]=(int32_t)sum;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h",
+      "line": 23,
+      "source": "TICKS_READ(),(uint8_t)event,(uint16_t)id,(uint8_t)detail);",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h",
+      "line": 30,
+      "source": "debugf(\"T64EDGE,CONFIG_FAIL,magic=%08x,mode=%08x,check=%08x\\n\",(unsigned)config[0],(unsigned)config[1],(unsigned)config[2]);",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h",
+      "line": 42,
+      "source": "g3_edge_timer_on,(unsigned)g3_edges.main.used,(unsigned)g3_edges.irq.used,(unsigned)g3_edges.main.lost,(unsigned)g3_edges.irq.lost);",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h",
+      "line": 44,
+      "source": "if (g3_edge_counts[s][e]) debugf(\"T64EDGE,COUNT,src=%u,event=%u,count=%u\\n\",s,e,(unsigned)g3_edge_counts[s][e]);",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h",
+      "line": 47,
+      "source": "debugf(\"T64EDGE,EVENT,tick=%u,event=%u,id=%u,detail=%u,irq=%u\\n\",(unsigned)e.count,(unsigned)e.event,(unsigned)e.id,(unsigned)e.detail,(unsigned)irq);",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/edge_ring.h",
+      "line": 35,
+      "source": "(int32_t)(r->irq.data[*i].count - r->main.data[*m].count) < 0);",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h",
+      "line": 15,
+      "source": "static float g3_expert_scale;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h",
+      "line": 32,
+      "source": "float f=q->scale/64.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h",
+      "line": 33,
+      "source": "for (unsigned i=0;i<E_F;i++) s->gate[i]=(float)s->q6[i]*f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h",
+      "line": 35,
+      "source": "for (unsigned i=0;i<E_F;i++) s->up[i]=(float)s->q6[i]*f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h",
+      "line": 63,
+      "source": "float f=q->scale/64.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h",
+      "line": 67,
+      "source": "float *dst=k?s->up:s->gate;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h",
+      "line": 68,
+      "source": "for (unsigned i=0;i<X5V6_MOE_EXPERT;i++) dst[i]=(float)s->q6[i]*f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/g3_cpu_split.h",
+      "line": 31,
+      "source": "unsigned w = ((unsigned)codes[0] << 8) | codes[1]; codes += 16;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/g3_cpu_split.h",
+      "line": 32,
+      "source": "dot += ((int)(w & 15u)-8) * (int32_t)act[j];",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/g3_cpu_split.h",
+      "line": 33,
+      "source": "dot += ((int)((w >> 4) & 15u)-8) * (int32_t)act[j+1];",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/g3_cpu_split.h",
+      "line": 34,
+      "source": "dot += ((int)((w >> 8) & 15u)-8) * (int32_t)act[j+2];",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/g3_cpu_split.h",
+      "line": 35,
+      "source": "dot += ((int)(w >> 12)-8) * (int32_t)act[j+3];",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/g3_cpu_split.h",
+      "line": 39,
+      "source": "int64_t p = (int64_t)dot * scale;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/g3_cpu_split.h",
+      "line": 43,
+      "source": "out[row] = (int32_t)total;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h",
+      "line": 11,
+      "source": "uint32_t x=((uint32_t)b[0]<<24)|((uint32_t)b[1]<<16)|((uint32_t)b[2]<<8)|b[3];",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h",
+      "line": 59,
+      "source": "static bool g3_read_input(void *ctx, unsigned token, float *out) {",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h",
+      "line": 146,
+      "source": "if ((addr & 15u) || addr < 0x10000000u || (uint64_t)addr + size > 0x13fe0000u ||",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h",
+      "line": 147,
+      "source": "(addr < 0x13900000u && (uint64_t)addr + size > 0x13800000u)) return false;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h",
+      "line": 151,
+      "source": "if (head_addr < 0x10000000u || (uint64_t)head_addr + head_size > 0x13fe0000u ||",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h",
+      "line": 152,
+      "source": "(head_addr < 0x13900000u && (uint64_t)head_addr + head_size > 0x13800000u)) return false;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h",
+      "line": 165,
+      "source": "g3_router_native(g3_router_blob); m->g3_router_asset=(const float *)g3_router_blob;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h",
+      "line": 167,
+      "source": "float tmp[E_D], gates[E_LAYERS]; uint8_t ids[E_LAYERS];",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h",
+      "line": 169,
+      "source": "m->g3_router_asset,true,1e-6f,tmp,ids,gates)) return false;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/host_asset_check.c",
+      "line": 20,
+      "source": "return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/host_asset_check.c",
+      "line": 34,
+      "source": "float input[512], rank[128], reference_rank[128], logits[16384];",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/host_asset_check.c",
+      "line": 36,
+      "source": "for (unsigned i = 0; i < 512; ++i) input[i] = ((int)(i * 17 % 97) - 48) / 23.0f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/host_asset_check.c",
+      "line": 37,
+      "source": "t64_quant tq = {q.act, q.sums, 0.0f, 512};",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/host_asset_check.c",
+      "line": 41,
+      "source": "for (unsigned i = 0; i < 128; ++i) reference_rank[i] = (float)ref[i] * (refq.scale / 64.0f);",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/host_asset_check.c",
+      "line": 42,
+      "source": "t64_quant rtq = {refq.act, refq.sums, 0.0f, 128};",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/host_asset_check.c",
+      "line": 51,
+      "source": "if (logits[i] != (float)ref[i] * (refq.scale / 64.0f)) return 0;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/host_asset_check.c",
+      "line": 59,
+      "source": "for (unsigned i = 0; i < cols; i++) { act[i] = (int16_t)((int)(i * 37 % 127) - 63); sums[i / 64] += act[i]; }",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/host_asset_check.c",
+      "line": 60,
+      "source": "t64_quant q = {act, sums, 1.0f, cols};",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/host_asset_check.c",
+      "line": 71,
+      "source": "unsigned word = ((unsigned)c[p] << 8) | c[p + 1];",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/host_asset_check.c",
+      "line": 72,
+      "source": "dot += ((int)((word >> (4 * (col % 4))) & 15) - 8) * act[col];",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/host_asset_check.c",
+      "line": 75,
+      "source": "int64_t prod = (int64_t)dot * (((unsigned)s[k] << 8) | s[k + 1]);",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/host_asset_check.c",
+      "line": 88,
+      "source": "if ((uint64_t)co + cs > n || (uint64_t)so + ss > n || cs != 16384u * 256u || ss != 16384u * 2u) return 4;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/host_asset_check.c",
+      "line": 92,
+      "source": "float decoded[G3_INPUT_DIM]; g3_input_decode(row, decoded);",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/host_asset_check.c",
+      "line": 97,
+      "source": "decoded[col] != (float)code * ((float)scale / 32768.0f)) {",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/host_binding.h",
+      "line": 10,
+      "source": "uint32_t x=((uint32_t)b[0]<<24)|((uint32_t)b[1]<<16)|((uint32_t)b[2]<<8)|b[3];",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/host_binding.h",
+      "line": 16,
+      "source": "static bool g3_host_row(void *ctx, unsigned token, float *out) {",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/host_binding.h",
+      "line": 25,
+      "source": "if (!dir || snprintf(path, sizeof path, \"%s/g3_rows.bin\", dir) >= (int)sizeof path) return false;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/host_binding.h",
+      "line": 28,
+      "source": "if (snprintf(path, sizeof path, \"%s/z3_head.bin\", dir) >= (int)sizeof path) return false;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/host_binding.h",
+      "line": 35,
+      "source": "if (snprintf(path,sizeof path,\"%s/g3_router.bin\",dir) >= (int)sizeof path) return false;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/host_binding.h",
+      "line": 38,
+      "source": "g3_router_native(g3_router_blob); m->g3_router_asset=(const float *)g3_router_blob;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/input_row.h",
+      "line": 21,
+      "source": "return (int)((byte >> (4 * (col & 1))) & 15u) - 8;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/input_row.h",
+      "line": 25,
+      "source": "return ((unsigned)p[0] << 8) | p[1];",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/input_row.h",
+      "line": 27,
+      "source": "static inline void g3_input_decode(const uint8_t *row, float *out) {",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/input_row.h",
+      "line": 29,
+      "source": "out[c] = (float)g3_input_code(row, c) * ((float)g3_input_scale(row, c / 64) / 32768.0f);",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h",
+      "line": 13,
+      "source": "int32_t *q6, float *rank, float *logits) {",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h",
+      "line": 18,
+      "source": "float f = q->scale / 64.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h",
+      "line": 19,
+      "source": "for (unsigned i = 0; i < G3_HEAD_RANK; ++i) rank[i] = (float)q6[i] * f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h",
+      "line": 20,
+      "source": "t64_quant tq = {q->act, q->sums, 0.0f, G3_HEAD_RANK};",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h",
+      "line": 24,
+      "source": "f = q->scale / 64.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h",
+      "line": 27,
+      "source": "logits[i] = (float)q6[i] * f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h",
+      "line": 28,
+      "source": "if (q6[i] > q6[best]) best = (int)i;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/resource_sample.h",
+      "line": 21,
+      "source": "g3_samples[n]=(g3_sample){tick,(uint8_t)state,(uint8_t)g3_prof_layer,(uint8_t)g3_prof_stage,0};",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/resource_sample.h",
+      "line": 35,
+      "source": "debugf(\"T64SAMPLE,TRACE,tick=%u,state=%u,layer=%u,stage=%u\\n\",(unsigned)e->tick,(unsigned)e->state,(unsigned)e->layer,(unsigned)e->stage);",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/resource_sample.h",
+      "line": 57,
+      "source": "uintptr_t top = (uintptr_t)0x80000000u + (unsigned)get_memory_size();",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/resource_sample.h",
+      "line": 65,
+      "source": "(unsigned)(top-g3_paint_initial_sp), (unsigned)(g3_paint_hi-g3_paint_lo),",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/resource_sample.h",
+      "line": 66,
+      "source": "(unsigned)(top-(first<g3_paint_hi ? first : g3_paint_initial_sp)),",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/resource_sample.h",
+      "line": 67,
+      "source": "(unsigned)(first<g3_paint_hi));",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S",
+      "line": 52,
+      "source": "# Nibble 0 (bits 0..3): $v03 is ready (4 cycles since load)",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S",
+      "line": 58,
+      "source": "# Nibble 1 (bits 4..7): issue multiply shifts",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S",
+      "line": 70,
+      "source": "# Nibble 2 (bits 8..11): issue multiply shifts",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S",
+      "line": 82,
+      "source": "# Nibble 3 (bits 12..15): final multiply shift",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S",
+      "line": 90,
+      "source": "# Nibble 0 (bits 0..3): $v03 is ready (4 cycles since load)",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S",
+      "line": 96,
+      "source": "# Nibble 1 (bits 4..7): issue multiply shifts",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S",
+      "line": 108,
+      "source": "# Nibble 2 (bits 8..11): issue multiply shifts",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S",
+      "line": 120,
+      "source": "# Nibble 3 (bits 12..15): final multiply shift",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S",
+      "line": 51,
+      "source": "# Nibble 0 (bits 0..3): $v03 is ready (4 cycles since load)",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S",
+      "line": 57,
+      "source": "# Nibble 1 (bits 4..7): issue multiply shifts",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S",
+      "line": 69,
+      "source": "# Nibble 2 (bits 8..11): issue multiply shifts",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S",
+      "line": 81,
+      "source": "# Nibble 3 (bits 12..15): final multiply shift",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S",
+      "line": 89,
+      "source": "# Nibble 0 (bits 0..3): $v03 is ready (4 cycles since load)",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S",
+      "line": 95,
+      "source": "# Nibble 1 (bits 4..7): issue multiply shifts",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S",
+      "line": 107,
+      "source": "# Nibble 2 (bits 8..11): issue multiply shifts",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S",
+      "line": 119,
+      "source": "# Nibble 3 (bits 12..15): final multiply shift",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S",
+      "line": 896,
+      "source": "# VMUDL initializes floor(Dlo*r/65536); the three signed mixed",
+      "classes": [
+        "float_sighting",
+        "libm_call"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_sched.S",
+      "line": 898,
+      "source": "# Thus ACC=floor(D*S/512), without reconstructing/shifting D*S.",
+      "classes": [
+        "float_sighting",
+        "libm_call"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S",
+      "line": 51,
+      "source": "# Nibble 0 (bits 0..3): $v03 is ready (4 cycles since load)",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S",
+      "line": 57,
+      "source": "# Nibble 1 (bits 4..7): issue multiply shifts",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S",
+      "line": 69,
+      "source": "# Nibble 2 (bits 8..11): issue multiply shifts",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S",
+      "line": 81,
+      "source": "# Nibble 3 (bits 12..15): final multiply shift",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S",
+      "line": 89,
+      "source": "# Nibble 0 (bits 0..3): $v03 is ready (4 cycles since load)",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S",
+      "line": 95,
+      "source": "# Nibble 1 (bits 4..7): issue multiply shifts",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S",
+      "line": 107,
+      "source": "# Nibble 2 (bits 8..11): issue multiply shifts",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S",
+      "line": 119,
+      "source": "# Nibble 3 (bits 12..15): final multiply shift",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S",
+      "line": 904,
+      "source": "# VMUDL initializes floor(Dlo*r/65536); the three signed mixed",
+      "classes": [
+        "float_sighting",
+        "libm_call"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S",
+      "line": 906,
+      "source": "# Thus ACC=floor(D*S/512), without reconstructing/shifting D*S.",
+      "classes": [
+        "float_sighting",
+        "libm_call"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/runtime_guard.h",
+      "line": 13,
+      "source": "uintptr_t top = (uintptr_t)0x80000000u + (unsigned)get_memory_size();",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/sd_bank_rows.c",
+      "line": 18,
+      "source": "if (lba<X5R_BASE_LBA || lba>X5R_LAST_LBA || fseek(bank,(long)(lba-X5R_BASE_LBA)*512,SEEK_SET) ||",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c",
+      "line": 13,
+      "source": "s->seen[token >> 3] |= (uint8_t)(1u << (token & 7)); return true;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c",
+      "line": 18,
+      "source": "for (size_t i=0; i<count; i++) s->seen[ids[i]>>3] |= (uint8_t)(1u << (ids[i]&7));",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c",
+      "line": 27,
+      "source": "int64_t rank=(int64_t)q[i]*factor;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_cpu_split.c",
+      "line": 10,
+      "source": "typedef struct { const int16_t *act; const int32_t *sums; float scale; } e_quant;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_cpu_split.c",
+      "line": 27,
+      "source": "for(unsigned i=0;i<cols;i++) act[i]=(int16_t)(rnd()>>16);",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_cpu_split.c",
+      "line": 28,
+      "source": "e_mat m={rows,cols,codes,scales}; e_quant q={act,sums,1.0f}; t64_quant tq={act,sums,1.0f,cols};",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_guest_reader.c",
+      "line": 10,
+      "source": "typedef struct { e_mat g3_head_a, g3_head_b; bool (*g3_read_input)(void *, unsigned, float *); void *g3_input_ctx; } e_model;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_guest_reader.c",
+      "line": 49,
+      "source": "float out[E_D];",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_guest_reader.c",
+      "line": 53,
+      "source": "for (unsigned i = 0; i < E_D; ++i) if (out[i] != 0.5f) return 2;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_guest_reader.c",
+      "line": 61,
+      "source": "if (!g3_read_input(NULL,1,out) || out[0] != 1.0f) return 8;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_guest_reader.c",
+      "line": 63,
+      "source": "if (!g3_read_input(NULL,0,out) || out[0] != 0.5f || dmas!=prior_dmas || quiesces!=prior_quiesces) return 9;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_guest_reader.c",
+      "line": 82,
+      "source": "if (!g3_read_input(NULL,0,out) || out[0]!=0.5f || dmas!=before) return 12;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_guest_reader.c",
+      "line": 83,
+      "source": "if (!g3_read_input(NULL,1,out) || out[0]!=1.0f || dmas==before) return 13;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_sd_jobs.c",
+      "line": 55,
+      "source": "if (bank) { assert(lba >= X5R_BASE_LBA); assert(fseek(bank, (long)(lba-X5R_BASE_LBA)*512, SEEK_SET)==0); assert(fread(p,512,1,bank)==1); }",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_sd_jobs.c",
+      "line": 56,
+      "source": "else memset(p,(int)(lba&255),512); return 0;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_sd_jobs.c",
+      "line": 61,
+      "source": "typedef struct { e_mat g3_head_a,g3_head_b; bool (*g3_read_input)(void *,unsigned,float *); void *g3_input_ctx; } e_model;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_sd_jobs.c",
+      "line": 73,
+      "source": "FILE *f=fopen(path,\"rb\"); assert(f); assert(fseek(f,(long)idx*34,SEEK_SET)==0);",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_sd_jobs.c",
+      "line": 85,
+      "source": "assert(fseek(bank,(long)(lba-X5R_BASE_LBA)*512,SEEK_SET)==0);",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_sd_jobs.c",
+      "line": 123,
+      "source": "float out[512]; g3_rows_rom=0x10000000;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_sector_sweep.c",
+      "line": 13,
+      "source": "float vector[LOOKUPS * WIDTH];",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_sector_sweep.c",
+      "line": 44,
+      "source": "sectors[j][i] = (uint8_t)(i * 13u + j * 31u + scale);",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_sector_sweep.c",
+      "line": 47,
+      "source": "row[32] = (uint8_t)(scale >> 8);",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_sector_sweep.c",
+      "line": 48,
+      "source": "row[33] = (uint8_t)scale;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_step.c",
+      "line": 10,
+      "source": "static bool row(void *ctx, unsigned token, float *out) {",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_step.c",
+      "line": 13,
+      "source": "for (unsigned i = 0; i < E_D; ++i) out[i] = (float)((int)(i % 17) - 8) / 16.0f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_step.c",
+      "line": 18,
+      "source": "for (unsigned i = 0; i < E_D; ++i) m.final_norm[i] = 1.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_two_slot_ring.c",
+      "line": 19,
+      "source": "owner[slot]=(int64_t)next++; \\",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_two_slot_ring.c",
+      "line": 28,
+      "source": "assert(owner[ring_slot(k)] == (int64_t)k);",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/test_visitor_template.c",
+      "line": 8,
+      "source": "return (unsigned)n;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "test_or_host",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h",
+      "line": 6,
+      "source": "static bool g3_tile_epilogue(void *ctx, const e_mat *m, const e_quant *q, float *out) {",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h",
+      "line": 11,
+      "source": "float f=q->scale/64.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h",
+      "line": 12,
+      "source": "for (unsigned i=0;i<m->rows;i++) out[i]=(float)dots[i]*f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h",
+      "line": 25,
+      "source": "float f=q->scale/64.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h",
+      "line": 30,
+      "source": "if (w7_expired(start,(uint32_t)TICKS_FROM_MS(W7_RSP_TIMEOUT_MS))) {",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h",
+      "line": 38,
+      "source": "for (unsigned j=0;j<32;j++) out[tile*32+j]=(float)dots[j]*f;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h",
+      "line": 11,
+      "source": "float e_expf(float x); /* deterministic decoder exp, same on host and guest */",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h",
+      "line": 12,
+      "source": "static bool g3_trained_route(const float *asset, unsigned d, unsigned layers,",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h",
+      "line": 13,
+      "source": "unsigned experts, const float *source, bool initial,",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h",
+      "line": 14,
+      "source": "float eps, float *scratch, uint8_t *ids, float *gates) {",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h",
+      "line": 16,
+      "source": "!experts || experts > 255 || !isfinite(eps) || eps <= 0) return false;",
+      "classes": [
+        "float_sighting",
+        "libm_call"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h",
+      "line": 20,
+      "source": "float variance=0.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h",
+      "line": 22,
+      "source": "if (!isfinite(source[i])) return false;",
+      "classes": [
+        "float_sighting",
+        "libm_call"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h",
+      "line": 25,
+      "source": "float inv=1.0f/sqrtf(variance/(float)d+eps);",
+      "classes": [
+        "cast_candidate",
+        "libm_call"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h",
+      "line": 26,
+      "source": "if (!isfinite(inv)) return false;",
+      "classes": [
+        "float_sighting",
+        "libm_call"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h",
+      "line": 29,
+      "source": "const float *weights=asset+2*d;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h",
+      "line": 31,
+      "source": "float logits[255], best=-INFINITY;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h",
+      "line": 34,
+      "source": "float sum=0.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h",
+      "line": 35,
+      "source": "const float *w=weights+((size_t)l*experts+e)*d;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h",
+      "line": 37,
+      "source": "if (!isfinite(sum)) return false;",
+      "classes": [
+        "float_sighting",
+        "libm_call"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h",
+      "line": 44,
+      "source": "float denom=0.0f;",
+      "classes": [
+        "float_sighting"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h",
+      "line": 46,
+      "source": "if (!isfinite(denom) || denom<1.0f) return false;",
+      "classes": [
+        "float_sighting",
+        "libm_call"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h",
+      "line": 47,
+      "source": "ids[l]=(uint8_t)arg; gates[l]=1.0f/denom;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_encode.c",
+      "line": 15,
+      "source": "if (n>=k+1 && !memcmp(s+1,suffix[i],k)) return (unsigned)k+1;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_encode.c",
+      "line": 30,
+      "source": "unsigned len=segment(s+off,(unsigned)n-off), used=len;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_encode.c",
+      "line": 75,
+      "source": "count+=got; off=(unsigned)first;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_encode.c",
+      "line": 79,
+      "source": "out[count++]=best_id; off+=(unsigned)best_len;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c",
+      "line": 33,
+      "source": "if (!take || aligned<CART_BASE || (uint64_t)aligned+dma>CART_END ||",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c",
+      "line": 34,
+      "source": "(aligned<USB_END && (uint64_t)aligned+dma>USB_BEGIN)) return 0;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c",
+      "line": 42,
+      "source": "pi_ticks+=(uint32_t)(TICKS_READ()-start); pi_reads++; pi_bytes+=dma;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c",
+      "line": 45,
+      "source": "out+=take; off+=(uint32_t)take; n-=take;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c",
+      "line": 53,
+      "source": "asset_base=alias&0x1fffffffu; asset_size=(uint32_t)size;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c",
+      "line": 54,
+      "source": "if (asset_base<CART_BASE || (uint64_t)asset_base+asset_size>CART_END ||",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c",
+      "line": 55,
+      "source": "(asset_base<USB_END && (uint64_t)asset_base+asset_size>USB_BEGIN)) return 0;",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c",
+      "line": 59,
+      "source": "_Static_assert(sizeof(unsigned)==sizeof(uint32_t),\"token ID ABI\");",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c",
+      "line": 68,
+      "source": "(unsigned)n,count,(unsigned long long)(pi_ticks-ticks),",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c",
+      "line": 70,
+      "source": "(unsigned)elapsed,(unsigned)TICKS_PER_SECOND);",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c",
+      "line": 89,
+      "source": "id,(unsigned)n,(unsigned long long)(pi_ticks-ticks),",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c",
+      "line": 91,
+      "source": "(unsigned)elapsed,(unsigned)TICKS_PER_SECOND,hex);",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_reader.c",
+      "line": 5,
+      "source": "return ((uint32_t)p[0]<<24)|((uint32_t)p[1]<<16)|((uint32_t)p[2]<<8)|p[3];",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_demo_bridge.c",
+      "line": 4,
+      "source": "_Static_assert((int)DEMO_PIECE_MAX == (int)VISITOR_PIECE_MAX, \"piece ABI mismatch\");",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_stack_paint.h",
+      "line": 8,
+      "source": "uintptr_t top = (uintptr_t)0x80000000u + (unsigned)get_memory_size();",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_stack_paint.h",
+      "line": 22,
+      "source": "uintptr_t top = (uintptr_t)0x80000000u + (unsigned)get_memory_size();",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_stack_paint.h",
+      "line": 30,
+      "source": "(unsigned)(top-visitor_paint_sp), (unsigned)(visitor_paint_hi-visitor_paint_lo),",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_stack_paint.h",
+      "line": 31,
+      "source": "(unsigned)(top-(first<visitor_paint_hi ? first : visitor_paint_sp)),",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    },
+    {
+      "file": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_stack_paint.h",
+      "line": 32,
+      "source": "(unsigned)(first<visitor_paint_hi));",
+      "classes": [
+        "cast_candidate"
+      ],
+      "scope": "unresolved_build_path",
+      "unit": "UNKNOWN",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": null,
+      "cost": "UNPRICED"
+    }
+  ],
+  "tick_unpriced_events": [
+    {
+      "operation": "activation_quant",
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "count_per_token": 80,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "attention_finish",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "count_per_token": 20,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "cache_invalidate",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "count_per_token": 200,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "cache_invalidate",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "count_per_token": 40,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "cache_invalidate",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input",
+      "count_per_token": 1,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "cache_invalidate",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "count_per_token": 880,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "cache_invalidate",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize",
+      "count_per_token": 10,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "cache_invalidate",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "count_per_token": 103,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "cache_writeback",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "count_per_token": 160,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "cache_writeback",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "count_per_token": 40,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "cache_writeback",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "count_per_token": 80,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "cache_writeback",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "count_per_token": 206,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "cache_writeback_invalidate",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "count_per_token": 20,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "cache_writeback_invalidate",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input",
+      "count_per_token": 1,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "checked_ordered_add",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "count_per_token": 160,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "counter_init_complete",
+      "resources": [
+        "rsp"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "count_per_token": 40,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "counter_init_issue",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "count_per_token": 40,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "cpu",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_prepare_layer,engram_real",
+      "count_per_token": 1,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "cpu",
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "count_per_token": 52,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "engram_apply",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_prepare_layer,engram_real",
+      "count_per_token": 1,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "expert_address",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize",
+      "count_per_token": 10,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "input_pi",
+      "resources": [
+        "pi"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "count_per_token": 1,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "kv_store",
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "count_per_token": 10,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "logits_conversion",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:g3_rank_head",
+      "count_per_token": 1,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "norm_quant",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:g3_rank_head",
+      "count_per_token": 1,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "norm_quant",
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "count_per_token": 40,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "ordered_softmax_quant",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "count_per_token": 160,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "q6_to_float",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/e2e_decoder_v1/e2e_core.c:gemv_with_quant",
+      "count_per_token": 100,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "quantized_input_snapshot",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap",
+      "count_per_token": 20,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "residual_add",
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "count_per_token": 20,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "rope",
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "count_per_token": 20,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "route_publish",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+      "count_per_token": 1,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "routed_residual_add",
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "count_per_token": 20,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "router_input",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+      "count_per_token": 1,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "rsp_command_done",
+      "resources": [
+        "rsp"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "count_per_token": 40,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "rsp_command_opaque",
+      "resources": [
+        "rsp"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "count_per_token": 640,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "rsp_command_opaque",
+      "resources": [
+        "rsp"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "count_per_token": 40,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "rsp_command_opaque",
+      "resources": [
+        "rsp"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "count_per_token": 103,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "rsp_flush",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "count_per_token": 160,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "rsp_submit",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "count_per_token": 320,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "rsp_submit",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "count_per_token": 40,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "rsp_submit",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "count_per_token": 40,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "rsp_submit",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "count_per_token": 103,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "rsp_syncpoint_issue",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "count_per_token": 180,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "rsp_syncpoint_issue",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "count_per_token": 20,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "rsp_tile_compute",
+      "resources": [
+        "rsp"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "count_per_token": 880,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "runtime_token_end",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_token_end",
+      "count_per_token": 1,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "sampler_history",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select",
+      "count_per_token": 1,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "sd_usb",
+      "resources": [
+        "pi",
+        "sd_usb"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "count_per_token": 1,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "sp_output_dma",
+      "resources": [
+        "sp_dma"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "count_per_token": 880,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "step_embedding",
+      "resources": [
+        "cpu"
+      ],
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "count_per_token": 20,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "tile_counter_publish",
+      "resources": [
+        "rsp"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "count_per_token": 880,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "tile_epilogue",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "count_per_token": 880,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "trained_router",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+      "count_per_token": 1,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "unpack_and_scale",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "count_per_token": 40,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "unpack_dots",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "count_per_token": 480,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    },
+    {
+      "operation": "unpack_dots",
+      "resources": [
+        "cpu"
+      ],
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "count_per_token": 103,
+      "cost": "UNPRICED",
+      "scope": "partial steady-state Tick graph"
+    }
+  ],
+  "tick_omissions": [
+    "GEMV and attention internal SP DMA and shared scratch ownership",
+    "expert queued-command internal SP DMA",
+    "cross-token ring ownership and scheduling",
+    "optional UI and tokenizer execution"
+  ]
+}
