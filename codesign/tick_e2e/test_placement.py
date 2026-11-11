@@ -336,6 +336,21 @@ class IntegrationTests(unittest.TestCase):
             solve(g, order, [replace(b[0], fixed_address=b[0].fixed_address + 64)], 8388608)
         with self.assertRaisesRegex(ValueError, 'expected source'):
             linked_data_buffer(**dict(args, map_source='wrong.o'), symbol='bounce', alignment=64)
+        ledger_path = os.environ.get('T64_CART_VISITOR_LEDGER')
+        if ledger_path:
+            import json
+            from codesign.tick_e2e.placement import bind_ledger_data_buffers, visitor_static_buffers
+            with open(ledger_path) as f:
+                ledger = json.load(f)
+            static, heap = visitor_static_buffers(ledger, order[0], order[-1], reserve_heap=True)
+            static = bind_ledger_data_buffers(ledger, static,
+                        [('.bss.' + item.data_evidence.symbol, item) for item in b])
+            self.assertEqual(sum(item.size for item in static), ledger['total_bytes'])
+            self.assertEqual(heap['size_bytes'], 6944424)
+            full = solve(g, order, static, ledger['total_bytes'])
+            self.assertEqual(verify(g, order, static, ledger['total_bytes'], full), 0)
+            with self.assertRaisesRegex(ValueError, 'does not exactly match'):
+                bind_ledger_data_buffers(ledger, static, [('.bss.bounce', b[0])])
 
 
 if __name__ == '__main__': unittest.main()

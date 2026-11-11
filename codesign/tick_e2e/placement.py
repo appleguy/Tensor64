@@ -527,3 +527,38 @@ def linked_data_buffer(*, elf, map_file, tool_prefix, elf_sha256, map_sha256,
                                   symbol, map_source, alignment)
     return Buffer('data.' + symbol, size, alignment, birth, last_use,
                   fixed_address=address - 0x80000000, data_evidence=evidence)
+
+
+def bind_ledger_data_buffers(ledger, buffers, replacements):
+    """Replace exact static partition rows with matching ELF-bound symbols.
+
+    Never overlay a symbol on its containing row: replacement prevents double
+    accounting. Partial contributions and symbols from another ELF are rejected.
+    """
+    from codesign.rdram_placer.check_ledger import BASE, check_ledger
+    if check_ledger(ledger)['verdict'] != 'PASS_PARTITION_ONLY':
+        raise ValueError('invalid visitor ledger')
+    by_name = {b.name: b for b in buffers}
+    if len(by_name) != len(buffers):
+        raise ValueError('duplicate input buffers')
+    seen = set()
+    for row_name, b in replacements:
+        if row_name in seen or not isinstance(b, Buffer) or not isinstance(b.data_evidence, LinkedDataEvidence):
+            raise ValueError('invalid or repeated linked data replacement')
+        seen.add(row_name)
+        matches = [(i, row) for i, row in enumerate(ledger['rows']) if row['name'] == row_name]
+        if len(matches) != 1:
+            raise ValueError('ambiguous ledger row')
+        i, row = matches[0]
+        old_name = f'ledger.{i}.{row_name}'
+        old = by_name.get(old_name)
+        if (old is None or old.size != row['size_bytes'] or old.movable or
+                old.fixed_address != row['start'] - BASE or
+                b.data_evidence.elf_sha256 != ledger['elf_sha256'] or
+                b.data_evidence.map_source != row.get('source') or
+                b.size != row['size_bytes'] or b.fixed_address != row['start'] - BASE or
+                (b.birth, b.last_use) != (old.birth, old.last_use) or b.name in by_name):
+            raise ValueError('linked data does not exactly match ledger row')
+        del by_name[old_name]
+        by_name[b.name] = b
+    return list(by_name.values())
