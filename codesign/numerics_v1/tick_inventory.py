@@ -36,7 +36,11 @@ def summarize(graph=None, pricing=None):
         groups[(e.operation, e.resources, e.source)].append(e)
     rows = []
     for (op, resources, source), events in sorted(groups.items()):
-        unit, fmt, memory = FACTS.get(op, ('UNKNOWN', 'UNKNOWN', 'UNKNOWN'))
+        fallback = {('cpu',): 'VR4300 (integer/FPU unresolved)',
+                    ('rsp',): 'RSP (SU/VU unresolved)',
+                    ('sp_dma',): 'SP DMA', ('pi',): 'PI DMA',
+                    (): 'dependency fence (no service)'}.get(resources, 'UNKNOWN')
+        unit, fmt, memory = FACTS.get(op, (fallback, 'UNKNOWN', 'UNKNOWN'))
         values = [pricing.prices[e.id] for e in events if e.id in pricing.prices]
         prices = [asdict(v) for v in values]
         row = {'operation': op, 'resources': list(resources), 'source': source,

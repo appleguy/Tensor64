@@ -16,6 +16,20 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual(json.loads((HERE / 'inventory.json').read_text()), doc)
         self.assertEqual((HERE / 'inventory.md').read_text(), inv.markdown(doc))
 
+    def test_typed_float_arithmetic_without_float_tokens(self):
+        from codesign.numerics_v1.typed_inventory import scan
+        with tempfile.TemporaryDirectory(dir='/Volumes/NVM/AI_Agent_Runtime/tmp') as d:
+            root = Path(d)
+            path = root / 'benchmarks/n64/float.c'
+            path.parent.mkdir(parents=True)
+            path.write_text('float f(float x, float y) { return x + y; }\n')
+            first = scan(root, path.relative_to(root))
+            self.assertTrue(any(r['operation'] == '+' and r['result_type'] == 'float' for r in first))
+            path.write_text('float f(float x, float y) { return x - y; }\n')
+            second = scan(root, path.relative_to(root))
+            self.assertTrue(any(r['operation'] == '-' for r in second))
+            self.assertNotEqual(first, second)
+
     def test_rsp_static_inventory(self):
         from codesign.numerics_v1.rsp_inventory import scan
         rows = scan(inv.ROOT)

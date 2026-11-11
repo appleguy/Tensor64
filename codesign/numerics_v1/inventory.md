@@ -355,6 +355,482 @@
 | unpack_dots | cpu | 480 | UNPRICED |
 | unpack_dots | cpu | 103 | UNPRICED |
 
+## Shared decoder: typed host AST operations
+
+Host clang -x c -std=c11 preprocessing; translation unit shown in JSON. Not a staged MIPS build or a dynamic count.
+
+| File:line:column | Function | Expression | Result | Unit | Count/token | Cost |
+|---|---|---|---|---|---|---|
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:19:69 | rdf | UnaryOperator `&` | float * | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:19:69 | rdf | UnaryOperator `&` | float * | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:77:47 | e_model_load | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:77:54 | e_model_load | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:142:12 | e_expf | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:162:5 | quantize | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:170:5 | gemv_with_quant | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:225:5 | attention | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:225:5 | attention | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:225:5 | attention | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:225:5 | attention | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:225:5 | attention | BinaryOperator `>` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:225:5 | attention | CStyleCastExpr `FloatingCast` | double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:225:5 | attention | CStyleCastExpr `FloatingCast` | long double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:225:5 | attention | CStyleCastExpr `NoOp` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:225:5 | attention | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:225:5 | attention | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:225:5 | attention | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:225:5 | attention | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:225:5 | attention | CallExpr `call` | long | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `-` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `<` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `>` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | BinaryOperator `>` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | CallExpr `call` | long | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:242:5 | attention | UnaryOperator `-` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:268:5 | attention | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:268:5 | attention | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:268:5 | attention | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:315:23 | e_fp16_to_fp32 | UnaryOperator `-` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:318:14 | e_fp16_to_fp32 | UnaryOperator `&` | float * | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:318:14 | e_fp16_to_fp32 | UnaryOperator `&` | float * | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:351:5 | e_step | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:351:5 | e_step | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:351:5 | e_step | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:351:5 | e_step | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:351:5 | e_step | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:369:48 | e_step | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:369:58 | e_step | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:373:13 | e_step | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:383:48 | e_step | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:383:58 | e_step | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:386:13 | e_step | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:397:17 | e_step | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:397:17 | e_step | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:397:17 | e_step | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:397:17 | e_step | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:397:17 | e_step | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:397:17 | e_step | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:397:17 | e_step | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:397:17 | e_step | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:397:17 | e_step | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:397:17 | e_step | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:397:17 | e_step | CompoundAssignOperator `+=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:397:17 | e_step | CompoundAssignOperator `+=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:397:17 | e_step | UnaryOperator `-` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:431:9 | e_step | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:433:9 | e_step | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:433:9 | e_step | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:433:9 | e_step | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:433:9 | e_step | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:446:9 | e_step | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:446:9 | e_step | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:446:9 | e_step | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:446:9 | e_step | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:446:9 | e_step | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:446:9 | e_step | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:446:9 | e_step | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:446:9 | e_step | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:446:9 | e_step | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:446:9 | e_step | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:446:9 | e_step | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:446:9 | e_step | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:446:9 | e_step | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:470:9 | e_step | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:475:9 | e_step | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:475:9 | e_step | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:475:9 | e_step | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:475:9 | e_step | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:475:9 | e_step | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:475:9 | e_step | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:475:9 | e_step | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:475:9 | e_step | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:475:9 | e_step | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:475:9 | e_step | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:475:9 | e_step | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:475:9 | e_step | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/e2e_decoder_v1/e2e_core.c:475:9 | e_step | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:32:18 | t64_attention_gqa | CStyleCastExpr `FloatingCast` | double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:32:18 | t64_attention_gqa | CStyleCastExpr `FloatingCast` | long double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:32:18 | t64_attention_gqa | CStyleCastExpr `NoOp` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:32:18 | t64_attention_gqa | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:32:18 | t64_attention_gqa | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:32:18 | t64_attention_gqa | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:33:23 | t64_attention_gqa | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:34:17 | t64_attention_gqa | BinaryOperator `>` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:34:25 | t64_attention_gqa | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:36:20 | t64_attention_gqa | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:37:9 | t64_attention_gqa | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:38:24 | t64_attention_gqa | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:41:22 | t64_attention_gqa | CallExpr `call` | long | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:41:29 | t64_attention_gqa | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:76:21 | t64_attention_gqa | UnaryOperator `-` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:77:22 | t64_attention_gqa | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:79:23 | t64_attention_gqa | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:79:24 | t64_attention_gqa | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:79:24 | t64_attention_gqa | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:80:13 | t64_attention_gqa | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:81:17 | t64_attention_gqa | BinaryOperator `>` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:81:26 | t64_attention_gqa | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:87:13 | t64_attention_gqa | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:87:21 | t64_attention_gqa | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:87:30 | t64_attention_gqa | BinaryOperator `-` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:88:13 | t64_attention_gqa | CompoundAssignOperator `+=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:92:25 | t64_attention_gqa | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:95:23 | t64_attention_gqa | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:95:24 | t64_attention_gqa | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:96:13 | t64_attention_gqa | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:97:17 | t64_attention_gqa | BinaryOperator `>` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:97:27 | t64_attention_gqa | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:100:20 | t64_attention_gqa | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:101:13 | t64_attention_gqa | BinaryOperator `<` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:101:26 | t64_attention_gqa | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:102:9 | t64_attention_gqa | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:103:24 | t64_attention_gqa | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:109:21 | t64_attention_gqa | CallExpr `call` | long | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:109:28 | t64_attention_gqa | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:132:13 | t64_attention_gqa | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:132:21 | t64_attention_gqa | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/attn_gqa.c:132:21 | t64_attention_gqa | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:69:25 | t64_q6_epilogue | CStyleCastExpr `FloatingCast` | double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:69:25 | t64_q6_epilogue | CStyleCastExpr `FloatingCast` | long double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:69:25 | t64_q6_epilogue | CStyleCastExpr `NoOp` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:69:25 | t64_q6_epilogue | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:69:25 | t64_q6_epilogue | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:69:25 | t64_q6_epilogue | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:69:55 | t64_q6_epilogue | BinaryOperator `<=` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:71:29 | t64_q6_epilogue | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:72:28 | t64_q6_epilogue | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:72:28 | t64_q6_epilogue | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:73:10 | t64_q6_epilogue | CStyleCastExpr `FloatingCast` | double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:73:10 | t64_q6_epilogue | CStyleCastExpr `FloatingCast` | long double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:73:10 | t64_q6_epilogue | CStyleCastExpr `NoOp` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:73:10 | t64_q6_epilogue | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:73:10 | t64_q6_epilogue | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:73:10 | t64_q6_epilogue | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:74:5 | t64_q6_epilogue | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:74:5 | t64_q6_epilogue | UnaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:74:12 | t64_q6_epilogue | BinaryOperator `==` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:80:17 | t64_gemv_i4_f32 | CStyleCastExpr `FloatingCast` | double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:80:17 | t64_gemv_i4_f32 | CStyleCastExpr `FloatingCast` | long double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:80:17 | t64_gemv_i4_f32 | CStyleCastExpr `NoOp` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:80:17 | t64_gemv_i4_f32 | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:80:17 | t64_gemv_i4_f32 | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:80:17 | t64_gemv_i4_f32 | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:80:39 | t64_gemv_i4_f32 | BinaryOperator `<=` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:87:18 | t64_gemv_i4_f32 | CallExpr `call` | bool | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/gemv_i4.c:87:55 | t64_gemv_i4_f32 | UnaryOperator `&` | float * | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/head_argmax.c:21:17 | t64_head_stage_a | CStyleCastExpr `FloatingCast` | double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/head_argmax.c:21:17 | t64_head_stage_a | CStyleCastExpr `FloatingCast` | long double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/head_argmax.c:21:17 | t64_head_stage_a | CStyleCastExpr `NoOp` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/head_argmax.c:21:17 | t64_head_stage_a | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/head_argmax.c:21:17 | t64_head_stage_a | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/head_argmax.c:21:17 | t64_head_stage_a | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/head_argmax.c:21:39 | t64_head_stage_a | BinaryOperator `<=` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/head_argmax.c:29:18 | t64_head_stage_a | CallExpr `call` | bool | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/head_argmax.c:29:55 | t64_head_stage_a | UnaryOperator `&` | float * | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/head_argmax.c:44:44 | t64_head_stage_b | CStyleCastExpr `FloatingCast` | double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/head_argmax.c:44:44 | t64_head_stage_b | CStyleCastExpr `FloatingCast` | long double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/head_argmax.c:44:44 | t64_head_stage_b | CStyleCastExpr `NoOp` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/head_argmax.c:44:44 | t64_head_stage_b | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/head_argmax.c:44:44 | t64_head_stage_b | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/head_argmax.c:44:44 | t64_head_stage_b | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/head_argmax.c:44:66 | t64_head_stage_b | BinaryOperator `<=` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/head_argmax.c:53:18 | t64_head_stage_b | CallExpr `call` | bool | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/head_argmax.c:53:55 | t64_head_stage_b | UnaryOperator `&` | float * | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/kv_store.c:24:24 | t64_kv_store_ctx | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/kv_store.c:25:24 | t64_kv_store_ctx | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/kv_store.c:26:17 | t64_kv_store_ctx | BinaryOperator `>` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/kv_store.c:26:26 | t64_kv_store_ctx | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/kv_store.c:27:17 | t64_kv_store_ctx | BinaryOperator `>` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/kv_store.c:27:26 | t64_kv_store_ctx | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/kv_store.c:30:20 | t64_kv_store_ctx | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/kv_store.c:31:20 | t64_kv_store_ctx | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/kv_store.c:32:9 | t64_kv_store_ctx | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/kv_store.c:33:9 | t64_kv_store_ctx | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/kv_store.c:35:24 | t64_kv_store_ctx | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/kv_store.c:36:24 | t64_kv_store_ctx | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/kv_store.c:45:26 | t64_kv_store_ctx | CallExpr `call` | long | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/kv_store.c:45:33 | t64_kv_store_ctx | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/kv_store.c:46:26 | t64_kv_store_ctx | CallExpr `call` | long | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/kv_store.c:46:33 | t64_kv_store_ctx | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:6:19 | t64_rne_f32_to_i32 | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:7:22 | t64_rne_f32_to_i32 | BinaryOperator `-` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:8:20 | t64_rne_f32_to_i32 | CStyleCastExpr `FloatingToIntegral` | int32_t | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:9:9 | t64_rne_f32_to_i32 | BinaryOperator `<` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:10:9 | t64_rne_f32_to_i32 | BinaryOperator `>` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:17:9 | t64_rmsnorm | CompoundAssignOperator `+=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:17:14 | t64_rmsnorm | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:19:17 | t64_rmsnorm | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:19:24 | t64_rmsnorm | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:19:30 | t64_rmsnorm | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:19:30 | t64_rmsnorm | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:19:34 | t64_rmsnorm | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:22:9 | t64_rmsnorm | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:22:22 | t64_rmsnorm | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:22:23 | t64_rmsnorm | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:23:9 | t64_rmsnorm | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:23:22 | t64_rmsnorm | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:23:23 | t64_rmsnorm | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:24:9 | t64_rmsnorm | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:24:22 | t64_rmsnorm | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:24:23 | t64_rmsnorm | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:25:9 | t64_rmsnorm | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:25:22 | t64_rmsnorm | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:25:23 | t64_rmsnorm | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:28:9 | t64_rmsnorm | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:28:18 | t64_rmsnorm | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:28:19 | t64_rmsnorm | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:37:14 | t64_quantize_act | CStyleCastExpr `FloatingCast` | double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:37:14 | t64_quantize_act | CStyleCastExpr `FloatingCast` | long double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:37:14 | t64_quantize_act | CStyleCastExpr `NoOp` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:37:14 | t64_quantize_act | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:37:14 | t64_quantize_act | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:37:14 | t64_quantize_act | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:38:19 | t64_quantize_act | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:39:13 | t64_quantize_act | BinaryOperator `>` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:39:23 | t64_quantize_act | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:41:28 | t64_quantize_act | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:42:5 | t64_quantize_act | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:44:30 | t64_quantize_act | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:52:38 | t64_quantize_act | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:53:33 | t64_quantize_act | CallExpr `call` | int32_t | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:68:9 | t64_norm_quant | CompoundAssignOperator `+=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:68:14 | t64_norm_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:70:17 | t64_norm_quant | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:70:24 | t64_norm_quant | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:70:30 | t64_norm_quant | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:70:30 | t64_norm_quant | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:70:34 | t64_norm_quant | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:75:20 | t64_norm_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:75:21 | t64_norm_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:76:20 | t64_norm_quant | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:77:14 | t64_norm_quant | CStyleCastExpr `FloatingCast` | double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:77:14 | t64_norm_quant | CStyleCastExpr `FloatingCast` | long double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:77:14 | t64_norm_quant | CStyleCastExpr `NoOp` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:77:14 | t64_norm_quant | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:77:14 | t64_norm_quant | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:77:14 | t64_norm_quant | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:78:19 | t64_norm_quant | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:79:13 | t64_norm_quant | BinaryOperator `>` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:79:23 | t64_norm_quant | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:82:5 | t64_norm_quant | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:82:16 | t64_norm_quant | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:84:23 | t64_norm_quant | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:92:50 | t64_norm_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:92:51 | t64_norm_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:93:50 | t64_norm_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:93:51 | t64_norm_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:94:50 | t64_norm_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:94:51 | t64_norm_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:95:50 | t64_norm_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:95:51 | t64_norm_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:96:23 | t64_norm_quant | CallExpr `call` | long | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:96:30 | t64_norm_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:97:23 | t64_norm_quant | CallExpr `call` | long | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:97:30 | t64_norm_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:98:23 | t64_norm_quant | CallExpr `call` | long | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:98:30 | t64_norm_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:99:23 | t64_norm_quant | CallExpr `call` | long | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/norm_quant.c:99:30 | t64_norm_quant | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/rope.c:12:13 | t64_rope | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/rope.c:12:26 | t64_rope | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/rope.c:12:26 | t64_rope | BinaryOperator `-` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/rope.c:12:34 | t64_rope | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/rope.c:13:13 | t64_rope | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/rope.c:13:26 | t64_rope | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/rope.c:13:26 | t64_rope | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/rope.c:13:34 | t64_rope | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:9:21 | t64_swiglu | UnaryOperator `-` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:9:39 | t64_swiglu | UnaryOperator `-` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:9:57 | t64_swiglu | UnaryOperator `-` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:9:75 | t64_swiglu | UnaryOperator `-` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:10:13 | t64_swiglu | BinaryOperator `>` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:10:26 | t64_swiglu | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:11:13 | t64_swiglu | BinaryOperator `>` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:11:26 | t64_swiglu | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:12:13 | t64_swiglu | BinaryOperator `>` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:12:26 | t64_swiglu | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:13:13 | t64_swiglu | BinaryOperator `>` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:13:26 | t64_swiglu | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:14:20 | t64_swiglu | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:15:20 | t64_swiglu | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:16:20 | t64_swiglu | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:17:20 | t64_swiglu | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:18:9 | t64_swiglu | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:18:25 | t64_swiglu | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:18:26 | t64_swiglu | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:18:32 | t64_swiglu | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:19:9 | t64_swiglu | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:19:25 | t64_swiglu | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:19:26 | t64_swiglu | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:19:32 | t64_swiglu | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:20:9 | t64_swiglu | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:20:25 | t64_swiglu | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:20:26 | t64_swiglu | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:20:32 | t64_swiglu | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:21:9 | t64_swiglu | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:21:25 | t64_swiglu | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:21:26 | t64_swiglu | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:21:32 | t64_swiglu | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:25:20 | t64_swiglu | UnaryOperator `-` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:26:13 | t64_swiglu | BinaryOperator `>` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:26:25 | t64_swiglu | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:27:19 | t64_swiglu | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:28:9 | t64_swiglu | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:28:21 | t64_swiglu | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:28:22 | t64_swiglu | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:28:27 | t64_swiglu | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:35:9 | t64_vec_add | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:35:20 | t64_vec_add | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:36:9 | t64_vec_add | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:36:20 | t64_vec_add | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:37:9 | t64_vec_add | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:37:20 | t64_vec_add | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:38:9 | t64_vec_add | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:38:20 | t64_vec_add | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:41:9 | t64_vec_add | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/swiglu.c:41:16 | t64_vec_add | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:117:9 | t64_expf | BinaryOperator `<` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:117:13 | t64_expf | UnaryOperator `-` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:118:9 | t64_expf | BinaryOperator `>` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:118:20 | t64_expf | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:119:15 | t64_expf | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:120:18 | t64_expf | CallExpr `call` | long | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:121:15 | t64_expf | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:121:16 | t64_expf | BinaryOperator `-` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:121:20 | t64_expf | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:123:5 | t64_expf | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:123:9 | t64_expf | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:123:9 | t64_expf | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:124:5 | t64_expf | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:124:9 | t64_expf | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:124:9 | t64_expf | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:125:5 | t64_expf | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:125:9 | t64_expf | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:125:9 | t64_expf | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:126:5 | t64_expf | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:126:9 | t64_expf | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:126:9 | t64_expf | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:127:5 | t64_expf | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:127:9 | t64_expf | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:127:9 | t64_expf | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:128:5 | t64_expf | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:128:9 | t64_expf | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:128:9 | t64_expf | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:129:5 | t64_expf | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:129:9 | t64_expf | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:129:9 | t64_expf | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/kernels/t64_kernels.h:133:12 | t64_expf | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/input_row.h:29:9 | g3_input_decode | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/input_row.h:29:18 | g3_input_decode | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/input_row.h:29:18 | g3_input_decode | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/input_row.h:29:50 | g3_input_decode | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/input_row.h:29:50 | g3_input_decode | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:16:39 | g3_trained_route | CStyleCastExpr `FloatingCast` | double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:16:39 | g3_trained_route | CStyleCastExpr `FloatingCast` | long double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:16:39 | g3_trained_route | CStyleCastExpr `NoOp` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:16:39 | g3_trained_route | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:16:39 | g3_trained_route | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:16:39 | g3_trained_route | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:16:56 | g3_trained_route | BinaryOperator `<=` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:16:63 | g3_trained_route | ImplicitCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:18:38 | g3_trained_route | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:22:18 | g3_trained_route | CStyleCastExpr `FloatingCast` | double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:22:18 | g3_trained_route | CStyleCastExpr `FloatingCast` | long double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:22:18 | g3_trained_route | CStyleCastExpr `NoOp` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:22:18 | g3_trained_route | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:22:18 | g3_trained_route | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:22:18 | g3_trained_route | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:23:13 | g3_trained_route | CompoundAssignOperator `+=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:23:25 | g3_trained_route | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:25:19 | g3_trained_route | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:25:24 | g3_trained_route | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:25:30 | g3_trained_route | BinaryOperator `+` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:25:30 | g3_trained_route | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:25:39 | g3_trained_route | CStyleCastExpr `IntegralToFloating` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:26:14 | g3_trained_route | CStyleCastExpr `FloatingCast` | double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:26:14 | g3_trained_route | CStyleCastExpr `FloatingCast` | long double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:26:14 | g3_trained_route | CStyleCastExpr `NoOp` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:26:14 | g3_trained_route | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:26:14 | g3_trained_route | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:26:14 | g3_trained_route | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:27:38 | g3_trained_route | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:27:49 | g3_trained_route | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:27:50 | g3_trained_route | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:31:33 | g3_trained_route | UnaryOperator `-` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:31:34 | g3_trained_route | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:36:42 | g3_trained_route | CompoundAssignOperator `+=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:36:49 | g3_trained_route | BinaryOperator `*` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:37:18 | g3_trained_route | CStyleCastExpr `FloatingCast` | double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:37:18 | g3_trained_route | CStyleCastExpr `FloatingCast` | long double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:37:18 | g3_trained_route | CStyleCastExpr `NoOp` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:37:18 | g3_trained_route | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:37:18 | g3_trained_route | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:37:18 | g3_trained_route | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:38:13 | g3_trained_route | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:39:17 | g3_trained_route | BinaryOperator `>` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:39:29 | g3_trained_route | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:40:22 | g3_trained_route | BinaryOperator `==` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:45:44 | g3_trained_route | CompoundAssignOperator `+=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:45:53 | g3_trained_route | CallExpr `call` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:45:60 | g3_trained_route | BinaryOperator `-` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:46:14 | g3_trained_route | CStyleCastExpr `FloatingCast` | double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:46:14 | g3_trained_route | CStyleCastExpr `FloatingCast` | long double | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:46:14 | g3_trained_route | CStyleCastExpr `NoOp` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:46:14 | g3_trained_route | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:46:14 | g3_trained_route | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:46:14 | g3_trained_route | CallExpr `call` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:46:33 | g3_trained_route | BinaryOperator `<` | int | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:47:30 | g3_trained_route | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:47:39 | g3_trained_route | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
+
 ## RSP assembly source opcodes
 
 Static mnemonic occurrences only: macros, branches and runtime iterations are not expanded; no timing is inferred.
@@ -515,8 +991,8 @@ Static mnemonic occurrences only: macros, branches and runtime iterations are no
 
 | Operation | Unit | Format | Operand location | Events/token | Priced | Predicted CP0 ticks |
 |---|---|---|---|---:|---:|---:|
-| activation_quant | UNKNOWN | UNKNOWN | UNKNOWN | 80 | 0 | UNPRICED |
-| attention_finish | UNKNOWN | UNKNOWN | UNKNOWN | 20 | 0 | UNPRICED |
+| activation_quant | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 80 | 0 | UNPRICED |
+| attention_finish | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 20 | 0 | UNPRICED |
 | cache_invalidate | VR4300 cache management | not applicable | CPU cache / RDRAM | 200 | 0 | UNPRICED |
 | cache_invalidate | VR4300 cache management | not applicable | CPU cache / RDRAM | 40 | 0 | UNPRICED |
 | cache_invalidate | VR4300 cache management | not applicable | CPU cache / RDRAM | 1 | 0 | UNPRICED |
@@ -529,39 +1005,39 @@ Static mnemonic occurrences only: macros, branches and runtime iterations are no
 | cache_writeback | VR4300 cache management | not applicable | CPU cache -> RDRAM | 206 | 0 | UNPRICED |
 | cache_writeback_invalidate | VR4300 cache management | not applicable | CPU cache / RDRAM | 20 | 0 | UNPRICED |
 | cache_writeback_invalidate | VR4300 cache management | not applicable | CPU cache / RDRAM | 1 | 0 | UNPRICED |
-| checked_ordered_add | UNKNOWN | UNKNOWN | UNKNOWN | 160 | 0 | UNPRICED |
-| counter_init_complete | UNKNOWN | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
-| counter_init_issue | UNKNOWN | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
-| cpu | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
-| cpu | UNKNOWN | UNKNOWN | UNKNOWN | 52 | 0 | UNPRICED |
-| engram_apply | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
-| expert_address | UNKNOWN | UNKNOWN | UNKNOWN | 10 | 0 | UNPRICED |
-| external_input | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
-| external_input | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
-| external_input | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
-| fence | UNKNOWN | UNKNOWN | UNKNOWN | 80 | 0 | UNPRICED |
-| fence | UNKNOWN | UNKNOWN | UNKNOWN | 206 | 0 | UNPRICED |
-| fence | UNKNOWN | UNKNOWN | UNKNOWN | 22 | 0 | UNPRICED |
-| input_pi | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
-| kv_store | UNKNOWN | UNKNOWN | UNKNOWN | 10 | 0 | UNPRICED |
-| logits_conversion | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
-| norm_quant | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
-| norm_quant | UNKNOWN | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
+| checked_ordered_add | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 160 | 0 | UNPRICED |
+| counter_init_complete | RSP (SU/VU unresolved) | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
+| counter_init_issue | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
+| cpu | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| cpu | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 52 | 0 | UNPRICED |
+| engram_apply | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| expert_address | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 10 | 0 | UNPRICED |
+| external_input | dependency fence (no service) | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| external_input | dependency fence (no service) | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| external_input | dependency fence (no service) | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| fence | dependency fence (no service) | UNKNOWN | UNKNOWN | 80 | 0 | UNPRICED |
+| fence | dependency fence (no service) | UNKNOWN | UNKNOWN | 206 | 0 | UNPRICED |
+| fence | dependency fence (no service) | UNKNOWN | UNKNOWN | 22 | 0 | UNPRICED |
+| input_pi | PI DMA | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| kv_store | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 10 | 0 | UNPRICED |
+| logits_conversion | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| norm_quant | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| norm_quant | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
 | ordered_softmax_quant | VR4300 FPU and integer | f32 -> s16 | CPU weights buffer; cache state unknown | 160 | 0 | UNPRICED |
 | pi_weight | PI DMA | packed weights; exact format varies | cart SDRAM -> RDRAM | 20 | 20 | 33196740 |
 | q6_to_float | VR4300 FPU and integer | s32 Q6 -> f32 | CPU buffers; cache state unknown | 100 | 0 | UNPRICED |
-| quantized_input_snapshot | UNKNOWN | UNKNOWN | UNKNOWN | 20 | 0 | UNPRICED |
-| residual_add | UNKNOWN | UNKNOWN | UNKNOWN | 20 | 0 | UNPRICED |
-| ring_fence | UNKNOWN | UNKNOWN | UNKNOWN | 50 | 0 | UNPRICED |
-| rope | UNKNOWN | UNKNOWN | UNKNOWN | 20 | 0 | UNPRICED |
-| route_publish | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
-| routed_residual_add | UNKNOWN | UNKNOWN | UNKNOWN | 20 | 0 | UNPRICED |
-| router_input | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
-| rsp_command_done | UNKNOWN | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
-| rsp_command_opaque | UNKNOWN | UNKNOWN | UNKNOWN | 640 | 0 | UNPRICED |
-| rsp_command_opaque | UNKNOWN | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
-| rsp_command_opaque | UNKNOWN | UNKNOWN | UNKNOWN | 103 | 0 | UNPRICED |
-| rsp_flush | UNKNOWN | UNKNOWN | UNKNOWN | 160 | 0 | UNPRICED |
+| quantized_input_snapshot | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 20 | 0 | UNPRICED |
+| residual_add | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 20 | 0 | UNPRICED |
+| ring_fence | dependency fence (no service) | UNKNOWN | UNKNOWN | 50 | 0 | UNPRICED |
+| rope | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 20 | 0 | UNPRICED |
+| route_publish | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| routed_residual_add | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 20 | 0 | UNPRICED |
+| router_input | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| rsp_command_done | RSP (SU/VU unresolved) | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
+| rsp_command_opaque | RSP (SU/VU unresolved) | UNKNOWN | UNKNOWN | 640 | 0 | UNPRICED |
+| rsp_command_opaque | RSP (SU/VU unresolved) | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
+| rsp_command_opaque | RSP (SU/VU unresolved) | UNKNOWN | UNKNOWN | 103 | 0 | UNPRICED |
+| rsp_flush | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 160 | 0 | UNPRICED |
 | rsp_submit | VR4300 integer | command words | command queue; cache state unknown | 320 | 0 | UNPRICED |
 | rsp_submit | VR4300 integer | command words | command queue; cache state unknown | 40 | 0 | UNPRICED |
 | rsp_submit | VR4300 integer | command words | command queue; cache state unknown | 40 | 0 | UNPRICED |
@@ -570,16 +1046,16 @@ Static mnemonic occurrences only: macros, branches and runtime iterations are no
 | rsp_syncpoint_issue | VR4300 integer | synchronization | command queue; cache state unknown | 20 | 0 | UNPRICED |
 | rsp_syncpoint_wait | UNKNOWN | synchronization | syncpoint; cache state unknown | 180 | 0 | UNPRICED |
 | rsp_syncpoint_wait | UNKNOWN | synchronization | syncpoint; cache state unknown | 20 | 0 | UNPRICED |
-| rsp_tile_compute | UNKNOWN | UNKNOWN | UNKNOWN | 880 | 0 | UNPRICED |
-| runtime_token_end | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| rsp_tile_compute | RSP (SU/VU unresolved) | UNKNOWN | UNKNOWN | 880 | 0 | UNPRICED |
+| runtime_token_end | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
 | sampler | VR4300 integer | s32 logits, s64 ranking | CPU logits and seen bitmap; cache state unknown | 1 | 1 | 299951 |
-| sampler_history | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| sampler_history | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
 | sd_usb | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
 | sp_output_dma | SP DMA | s32 Q6 | DMEM -> RDRAM | 880 | 0 | UNPRICED |
-| step_embedding | UNKNOWN | UNKNOWN | UNKNOWN | 20 | 0 | UNPRICED |
-| tile_counter_publish | UNKNOWN | UNKNOWN | UNKNOWN | 880 | 0 | UNPRICED |
+| step_embedding | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 20 | 0 | UNPRICED |
+| tile_counter_publish | RSP (SU/VU unresolved) | UNKNOWN | UNKNOWN | 880 | 0 | UNPRICED |
 | tile_epilogue | VR4300 FPU and integer | s32 Q6 -> f32 | RDRAM raw buffer; cache state after invalidate not modeled | 880 | 0 | UNPRICED |
-| trained_router | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
-| unpack_and_scale | UNKNOWN | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
-| unpack_dots | UNKNOWN | UNKNOWN | UNKNOWN | 480 | 0 | UNPRICED |
-| unpack_dots | UNKNOWN | UNKNOWN | UNKNOWN | 103 | 0 | UNPRICED |
+| trained_router | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| unpack_and_scale | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
+| unpack_dots | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 480 | 0 | UNPRICED |
+| unpack_dots | VR4300 (integer/FPU unresolved) | UNKNOWN | UNKNOWN | 103 | 0 | UNPRICED |
