@@ -185,6 +185,25 @@ class IntegrationTests(unittest.TestCase):
         self.assertTrue(code.code)
         g = graph(); p = solve(g, ['0', '1', '2', '3'], [code], 8388608)
         self.assertEqual(p[code.name], code.fixed_address)
+        from codesign.tick_e2e.placement import verify_icache_pairs
+        safe = linked_code_buffer(**dict(args, symbol='visitor_encode_ascii', expected_address=0x800270a0))
+        conflict = linked_code_buffer(**dict(args, symbol='t64_mat_get_code', expected_address=0x8001f000))
+        code_buffers = [code, safe, conflict]
+        code_placement = solve(g, ['0', '1', '2', '3'], code_buffers, 8388608)
+        verify_icache_pairs(g, ['0', '1', '2', '3'], code_buffers, 8388608, code_placement,
+                            [(code.name, safe.name)])
+        with self.assertRaisesRegex(ValueError, 'I-cache index conflict'):
+            verify_icache_pairs(g, ['0', '1', '2', '3'], code_buffers, 8388608, code_placement,
+                                [(code.name, conflict.name)])
+        from dataclasses import replace
+        for altered in (replace(code, fixed_address=code.fixed_address + 32),
+                        replace(code, size=code.size - 1),
+                        replace(code, code_evidence=None)):
+            with self.assertRaises(ValueError):
+                solve(g, ['0', '1', '2', '3'], [altered], 8388608)
+        with self.assertRaisesRegex(ValueError, 'checked linker layout'):
+            solve(g, ['0', '1', '2', '3'],
+                  [Buffer('code.fake', 4, 1, '0', '3', fixed_address=0, code=True)], 8388608)
         with self.assertRaisesRegex(ValueError, 'expected RDRAM location'):
             linked_code_buffer(**dict(args, expected_address=args['expected_address'] + 32))
         with self.assertRaisesRegex(ValueError, 'hash mismatch'):

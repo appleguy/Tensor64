@@ -10,6 +10,17 @@ from ortools.sat.python import cp_model
 
 
 @dataclass(frozen=True)
+class LinkedCodeEvidence:
+    elf: str
+    map_file: str
+    tool_prefix: str
+    elf_sha256: str
+    map_sha256: str
+    symbol: str
+    expected_address: int
+
+
+@dataclass(frozen=True)
 class Buffer:
     name: str
     size: int
@@ -20,6 +31,7 @@ class Buffer:
     fixed_address: int | None = None
     code: bool = False
     storage: str | None = None
+    code_evidence: LinkedCodeEvidence | None = None
 
 
 def _validate(graph, order, buffers, capacity):
@@ -51,9 +63,19 @@ def _validate(graph, order, buffers, capacity):
             if b.storage in geometries and geometries[b.storage] != geometry:
                 raise ValueError('storage geometry changes between generations')
             geometries[b.storage] = geometry
-        # No checked linker layout is accepted by this interface: fail closed.
-        if b.code and (b.movable or b.fixed_address is None):
-            raise ValueError('code relocation requires a checked linker layout')
+        if b.code:
+            if b.movable or b.fixed_address is None or not isinstance(b.code_evidence, LinkedCodeEvidence):
+                raise ValueError('code relocation requires a checked linker layout')
+            evidence = b.code_evidence
+            checked = linked_code_buffer(elf=evidence.elf, map_file=evidence.map_file,
+                                         tool_prefix=evidence.tool_prefix, elf_sha256=evidence.elf_sha256,
+                                         map_sha256=evidence.map_sha256, symbol=evidence.symbol,
+                                         expected_address=evidence.expected_address,
+                                         birth=b.birth, last_use=b.last_use)
+            if b != checked:
+                raise ValueError('code buffer differs from checked linker layout')
+        elif b.code_evidence is not None:
+            raise ValueError('code evidence requires a code buffer')
     return pos
 
 
@@ -308,8 +330,10 @@ def linked_code_buffer(*, elf, map_file, tool_prefix, elf_sha256, map_sha256,
                 row['start'] <= address and address + size <= row['end']]
     if len(covering) != 1:
         raise ValueError('map lacks unique executable contribution covering symbol')
+    evidence = LinkedCodeEvidence(str(elf), str(map_file), tool_prefix, elf_sha256,
+                                  map_sha256, symbol, expected_address)
     return Buffer('code.' + symbol, size, 1, birth, last_use,
-                  fixed_address=address - 0x80000000, code=True)
+                  fixed_address=address - 0x80000000, code=True, code_evidence=evidence)
 
 
 def visitor_move_bindings(graph, ledger):
@@ -359,3 +383,31 @@ def visitor_move_bindings(graph, ledger):
                    'events': (), 'consumer': None, 'staging': (), 'transfer_bytes': 0,
                    'reason': 'proposed removal; no fetch'})
     return tuple(result)
+
+
+def verify_icache_pairs(graph, order, buffers, capacity, placement, forbidden_pairs):
+    """Check explicitly specified hot code pairs for direct-mapped I-cache alias.
+
+    Coverage of hot functions and call edges is a caller obligation; rejecting
+    a conflict is conservative at function granularity and no runtime cache
+    maintenance or indirect-call completeness is implied.
+    """
+    from scripts.audit_icache_hotset import lines_of
+    verify(graph, order, buffers, capacity, placement)
+    by_name = {b.name: b for b in buffers}
+    seen = set()
+    for pair in forbidden_pairs:
+        if (not isinstance(pair, (tuple, list)) or len(pair) != 2 or
+                pair[0] == pair[1] or any(name not in by_name for name in pair)):
+            raise ValueError('invalid I-cache pair')
+        a, b = pair
+        key = frozenset(pair)
+        if key in seen:
+            raise ValueError('duplicate I-cache pair')
+        seen.add(key)
+        if not by_name[a].code or not by_name[b].code:
+            raise ValueError('I-cache pair requires linker-checked code')
+        left = lines_of(0x80000000 + placement[a], by_name[a].size)
+        right = lines_of(0x80000000 + placement[b], by_name[b].size)
+        if left & right:
+            raise ValueError('I-cache index conflict: ' + a + ', ' + b)
