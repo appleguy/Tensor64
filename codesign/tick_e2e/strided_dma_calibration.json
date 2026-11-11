@@ -1,0 +1,498 @@
+{
+  "capture_path": "/Volumes/NVM/Tensor64-Private/working/rsp_strided_dma_probe/t64-probe-console-20261110",
+  "evidence": "PHYSICAL-CONSOLE-CAPTURE",
+  "heldout_iterations": 256,
+  "log_sha256": [
+    "0f8c1a627423ecdfbff50c7e2197e5839d2ea5a4cb69e3b6caa0cd04dc74e315",
+    "bddf073f044446b0b4358ac2eac525187512a145731d510511fa076c9f357c5c"
+  ],
+  "method": "CPU Count wall-time difference against no-DMA production GEMV body; one DMA issued per group, then compute, or blocking wait before compute. Endpoints fit run 0; middle size and all of run 1 held out.",
+  "results": [
+    {
+      "height": 8,
+      "heldout": [
+        {
+          "absolute_error_ticks": 6.799999999999272,
+          "iterations": 256,
+          "measured_delta_ticks": 11012.0,
+          "predicted_delta_ticks": 11018.8,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 40.5,
+          "iterations": 64,
+          "measured_delta_ticks": 2724.0,
+          "predicted_delta_ticks": 2764.5,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 6.299999999999272,
+          "iterations": 256,
+          "measured_delta_ticks": 11012.5,
+          "predicted_delta_ticks": 11018.8,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 40.0,
+          "iterations": 1024,
+          "measured_delta_ticks": 43996.0,
+          "predicted_delta_ticks": 44036.0,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": 13.066666666666606,
+      "max_heldout_absolute_error_ticks": 40.5,
+      "mode": "overlap",
+      "rdram_pitch_bytes": 256,
+      "shape": 0,
+      "ticks_per_iteration": 42.991145833333334,
+      "width_bytes": 8
+    },
+    {
+      "height": 8,
+      "heldout": [
+        {
+          "absolute_error_ticks": 8.400000000001455,
+          "iterations": 256,
+          "measured_delta_ticks": 32089.5,
+          "predicted_delta_ticks": 32097.9,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 24.0,
+          "iterations": 64,
+          "measured_delta_ticks": 8061.5,
+          "predicted_delta_ticks": 8085.5,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 30.400000000001455,
+          "iterations": 256,
+          "measured_delta_ticks": 32067.5,
+          "predicted_delta_ticks": 32097.9,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 150.5,
+          "iterations": 1024,
+          "measured_delta_ticks": 128298.0,
+          "predicted_delta_ticks": 128147.5,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": 81.36666666666679,
+      "max_heldout_absolute_error_ticks": 150.5,
+      "mode": "blocking",
+      "rdram_pitch_bytes": 256,
+      "shape": 0,
+      "ticks_per_iteration": 125.06458333333333,
+      "width_bytes": 8
+    },
+    {
+      "height": 16,
+      "heldout": [
+        {
+          "absolute_error_ticks": 7.899999999999636,
+          "iterations": 256,
+          "measured_delta_ticks": 11388.0,
+          "predicted_delta_ticks": 11380.1,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 2.0,
+          "iterations": 64,
+          "measured_delta_ticks": 2895.5,
+          "predicted_delta_ticks": 2897.5,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 58.100000000000364,
+          "iterations": 256,
+          "measured_delta_ticks": 11322.0,
+          "predicted_delta_ticks": 11380.1,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 9.5,
+          "iterations": 1024,
+          "measured_delta_ticks": 45320.0,
+          "predicted_delta_ticks": 45310.5,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": 69.9666666666667,
+      "max_heldout_absolute_error_ticks": 58.100000000000364,
+      "mode": "overlap",
+      "rdram_pitch_bytes": 256,
+      "shape": 1,
+      "ticks_per_iteration": 44.18020833333333,
+      "width_bytes": 8
+    },
+    {
+      "height": 16,
+      "heldout": [
+        {
+          "absolute_error_ticks": 33.599999999998545,
+          "iterations": 256,
+          "measured_delta_ticks": 53805.5,
+          "predicted_delta_ticks": 53771.9,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 0.0,
+          "iterations": 64,
+          "measured_delta_ticks": 13490.5,
+          "predicted_delta_ticks": 13490.5,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 16.900000000001455,
+          "iterations": 256,
+          "measured_delta_ticks": 53755.0,
+          "predicted_delta_ticks": 53771.9,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 137.5,
+          "iterations": 1024,
+          "measured_delta_ticks": 214760.0,
+          "predicted_delta_ticks": 214897.5,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": 63.36666666666679,
+      "max_heldout_absolute_error_ticks": 137.5,
+      "mode": "blocking",
+      "rdram_pitch_bytes": 256,
+      "shape": 1,
+      "ticks_per_iteration": 209.79895833333333,
+      "width_bytes": 8
+    },
+    {
+      "height": 8,
+      "heldout": [
+        {
+          "absolute_error_ticks": 37.5,
+          "iterations": 256,
+          "measured_delta_ticks": 10903.0,
+          "predicted_delta_ticks": 10865.5,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 41.0,
+          "iterations": 64,
+          "measured_delta_ticks": 2752.5,
+          "predicted_delta_ticks": 2711.5,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 2.0,
+          "iterations": 256,
+          "measured_delta_ticks": 10863.5,
+          "predicted_delta_ticks": 10865.5,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 11.5,
+          "iterations": 1024,
+          "measured_delta_ticks": 43470.0,
+          "predicted_delta_ticks": 43481.5,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": -6.5,
+      "max_heldout_absolute_error_ticks": 41.0,
+      "mode": "overlap",
+      "rdram_pitch_bytes": 512,
+      "shape": 2,
+      "ticks_per_iteration": 42.46875,
+      "width_bytes": 8
+    },
+    {
+      "height": 8,
+      "heldout": [
+        {
+          "absolute_error_ticks": 60.80000000000291,
+          "iterations": 256,
+          "measured_delta_ticks": 33909.5,
+          "predicted_delta_ticks": 33970.3,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 47.0,
+          "iterations": 64,
+          "measured_delta_ticks": 8502.5,
+          "predicted_delta_ticks": 8549.5,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 6.80000000000291,
+          "iterations": 256,
+          "measured_delta_ticks": 33963.5,
+          "predicted_delta_ticks": 33970.3,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 109.5,
+          "iterations": 1024,
+          "measured_delta_ticks": 135544.0,
+          "predicted_delta_ticks": 135653.5,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": 75.89999999999964,
+      "max_heldout_absolute_error_ticks": 109.5,
+      "mode": "blocking",
+      "rdram_pitch_bytes": 512,
+      "shape": 2,
+      "ticks_per_iteration": 132.4,
+      "width_bytes": 8
+    },
+    {
+      "height": 1,
+      "heldout": [
+        {
+          "absolute_error_ticks": 29.5,
+          "iterations": 256,
+          "measured_delta_ticks": 13965.0,
+          "predicted_delta_ticks": 13994.5,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 7.5,
+          "iterations": 64,
+          "measured_delta_ticks": 3500.0,
+          "predicted_delta_ticks": 3507.5,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 14.5,
+          "iterations": 256,
+          "measured_delta_ticks": 14009.0,
+          "predicted_delta_ticks": 13994.5,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 38.5,
+          "iterations": 1024,
+          "measured_delta_ticks": 55904.0,
+          "predicted_delta_ticks": 55942.5,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": 11.833333333333485,
+      "max_heldout_absolute_error_ticks": 38.5,
+      "mode": "overlap",
+      "rdram_pitch_bytes": 0,
+      "shape": 3,
+      "ticks_per_iteration": 54.619791666666664,
+      "width_bytes": 512
+    },
+    {
+      "height": 1,
+      "heldout": [
+        {
+          "absolute_error_ticks": 17.19999999999709,
+          "iterations": 256,
+          "measured_delta_ticks": 27248.5,
+          "predicted_delta_ticks": 27265.699999999997,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 16.0,
+          "iterations": 64,
+          "measured_delta_ticks": 6858.0,
+          "predicted_delta_ticks": 6842.0,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 36.19999999999709,
+          "iterations": 256,
+          "measured_delta_ticks": 27229.5,
+          "predicted_delta_ticks": 27265.699999999997,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 40.0,
+          "iterations": 1024,
+          "measured_delta_ticks": 108920.5,
+          "predicted_delta_ticks": 108960.5,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": 34.100000000000364,
+      "max_heldout_absolute_error_ticks": 40.0,
+      "mode": "blocking",
+      "rdram_pitch_bytes": 0,
+      "shape": 3,
+      "ticks_per_iteration": 106.3734375,
+      "width_bytes": 512
+    },
+    {
+      "height": 1,
+      "heldout": [
+        {
+          "absolute_error_ticks": 0.5,
+          "iterations": 256,
+          "measured_delta_ticks": 14177.5,
+          "predicted_delta_ticks": 14178.0,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 41.5,
+          "iterations": 64,
+          "measured_delta_ticks": 3606.0,
+          "predicted_delta_ticks": 3564.5,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 20.5,
+          "iterations": 256,
+          "measured_delta_ticks": 14198.5,
+          "predicted_delta_ticks": 14178.0,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 63.5,
+          "iterations": 1024,
+          "measured_delta_ticks": 56695.5,
+          "predicted_delta_ticks": 56632.0,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": 26.666666666666515,
+      "max_heldout_absolute_error_ticks": 63.5,
+      "mode": "overlap",
+      "rdram_pitch_bytes": 0,
+      "shape": 4,
+      "ticks_per_iteration": 55.278645833333336,
+      "width_bytes": 1024
+    },
+    {
+      "height": 1,
+      "heldout": [
+        {
+          "absolute_error_ticks": 67.5,
+          "iterations": 256,
+          "measured_delta_ticks": 44524.5,
+          "predicted_delta_ticks": 44592.0,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 21.5,
+          "iterations": 64,
+          "measured_delta_ticks": 11182.5,
+          "predicted_delta_ticks": 11204.0,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 8.5,
+          "iterations": 256,
+          "measured_delta_ticks": 44583.5,
+          "predicted_delta_ticks": 44592.0,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 19.5,
+          "iterations": 1024,
+          "measured_delta_ticks": 178124.5,
+          "predicted_delta_ticks": 178144.0,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": 74.66666666666606,
+      "max_heldout_absolute_error_ticks": 67.5,
+      "mode": "blocking",
+      "rdram_pitch_bytes": 0,
+      "shape": 4,
+      "ticks_per_iteration": 173.89583333333334,
+      "width_bytes": 1024
+    },
+    {
+      "height": 12,
+      "heldout": [
+        {
+          "absolute_error_ticks": 29.19999999999891,
+          "iterations": 256,
+          "measured_delta_ticks": 10997.0,
+          "predicted_delta_ticks": 11026.199999999999,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 4.5,
+          "iterations": 64,
+          "measured_delta_ticks": 2811.5,
+          "predicted_delta_ticks": 2816.0,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 4.699999999998909,
+          "iterations": 256,
+          "measured_delta_ticks": 11021.5,
+          "predicted_delta_ticks": 11026.199999999999,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 15.5,
+          "iterations": 1024,
+          "measured_delta_ticks": 43851.5,
+          "predicted_delta_ticks": 43867.0,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": 79.26666666666688,
+      "max_heldout_absolute_error_ticks": 29.19999999999891,
+      "mode": "overlap",
+      "rdram_pitch_bytes": 256,
+      "shape": 5,
+      "ticks_per_iteration": 42.76145833333333,
+      "width_bytes": 8
+    },
+    {
+      "height": 12,
+      "heldout": [
+        {
+          "absolute_error_ticks": 18.5,
+          "iterations": 256,
+          "measured_delta_ticks": 42163.5,
+          "predicted_delta_ticks": 42182.0,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 30.0,
+          "iterations": 64,
+          "measured_delta_ticks": 10566.0,
+          "predicted_delta_ticks": 10596.0,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 18.5,
+          "iterations": 256,
+          "measured_delta_ticks": 42200.5,
+          "predicted_delta_ticks": 42182.0,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 24.5,
+          "iterations": 1024,
+          "measured_delta_ticks": 168550.5,
+          "predicted_delta_ticks": 168526.0,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": 67.33333333333394,
+      "max_heldout_absolute_error_ticks": 30.0,
+      "mode": "blocking",
+      "rdram_pitch_bytes": 256,
+      "shape": 5,
+      "ticks_per_iteration": 164.51041666666666,
+      "width_bytes": 8
+    }
+  ],
+  "rom_sha256": "1f3a84ddb4c1c9c81fa29731132fb352f47e7af689e22c3d0dc31e71928294db",
+  "schema": "tensor64-strided-dma-v1",
+  "training_iterations": [
+    64,
+    1024
+  ]
+}
