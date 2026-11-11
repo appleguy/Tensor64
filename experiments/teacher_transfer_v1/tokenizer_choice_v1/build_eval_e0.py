@@ -7,6 +7,10 @@ import argparse
 import csv
 import hashlib
 import json
+import io
+import re
+import tarfile
+import unicodedata
 from pathlib import Path
 
 QA = Path('/Volumes/NVM/Tensor64-Private/working/qa-pilot')
@@ -142,14 +146,93 @@ def export(sources, store, out):
             dest.write(json.dumps(row, ensure_ascii=False) + '\n')
 
 
+# Candidate construction is deterministic and independent of model/tokenizer scores.
+CANDIDATE_PINS = {
+    'sciq': '283d2d3605a1e9e58640a3eaa125086136ebcb79a6b8bfa69f82ebb57481a9af',
+    'empathy': '56f234d77b7dd1f005fd365bb17769cfe346c3c84295b69bc069c8ccb83be03d',
+    'tiny': '94e431816c4cce81ff71e4408ff8d3bda9a42e8d2663986697c3954288cb38b4',
+}
+
+
+def normalized(text):
+    return unicodedata.normalize('NFKD', text).encode('ascii', 'ignore').decode('ascii')
+
+
+def candidate(kind, key, prompt, reference, source):
+    if not prompt.strip() or not reference.strip():
+        raise ValueError('empty candidate text')
+    return {'id': f'{source}/{key}', 'kind': kind, 'source_family': source,
+            'provenance': 'synthetic-story' if source == 'tinystories' else 'human',
+            'raw_prompt': prompt, 'raw_reference': reference,
+            'prompt': normalized(prompt), 'reference': normalized(reference)}
+
+
+def build_candidates(sciq, empathy, tiny):
+    paths = {'sciq': sciq, 'empathy': empathy, 'tiny': tiny}
+    for name, path in paths.items():
+        if hashlib.sha256(path.read_bytes()).hexdigest() != CANDIDATE_PINS[name]:
+            raise ValueError(f'candidate source pin mismatch: {name}')
+    rows = []
+    for line in sciq.read_text().splitlines():
+        row = json.loads(line)
+        rows.append(candidate('qa', row['id'], 'Question: ' + row['stem'] + '\nAnswer:', row['answer'], 'sciq'))
+    with tarfile.open(empathy, 'r:gz') as archive:
+        stream = io.TextIOWrapper(archive.extractfile('empatheticdialogues/test.csv'), encoding='utf-8', newline='')
+        pending = {}
+        for row in csv.DictReader(stream):
+            conv = row['conv_id']
+            index = int(row['utterance_idx'])
+            if index == 1:
+                pending[conv] = row['utterance'].replace('_comma_', ',')
+            elif index == 2 and conv in pending:
+                prompt = pending.pop(conv)
+                reply = row['utterance'].replace('_comma_', ',')
+                if len(prompt.split()) >= 4 and len(reply.split()) >= 4:
+                    rows.append(candidate('chat', conv, prompt, reply, 'empathetic_dialogues'))
+    for index, story in enumerate(tiny.read_text().split('<|endoftext|>')):
+        story = story.strip()
+        match = re.search(r'[.!?](?:["\']?)(?:\s+)', story)
+        if not match:
+            continue
+        prefix, continuation = story[:match.end()].strip(), story[match.end():].strip()
+        if 24 <= len(continuation.split()) <= 96 and len(prefix.split()) >= 4:
+            rows.append(candidate('story', str(index), 'Continue this story: ' + prefix, continuation, 'tinystories'))
+    # A fixed id-hash ordering (not quality selection), bounded per family.
+    result = []
+    for kind in ('qa', 'chat', 'story'):
+        group = [row for row in rows if row['kind'] == kind]
+        group.sort(key=lambda row: hashlib.sha256(row['id'].encode()).digest())
+        result.extend(group[:1200])
+    return result
+
+
+def export_candidates(sciq, empathy, tiny, out):
+    rows = build_candidates(sciq, empathy, tiny)
+    with out.open('x', encoding='utf-8') as f:
+        for row in rows:
+            f.write(json.dumps(row, ensure_ascii=False) + '\n')
+    return len(rows)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--candidate-out', type=Path)
+    p.add_argument('--sciq', type=Path)
+    p.add_argument('--empathy', type=Path)
+    p.add_argument('--tiny', type=Path)
     p.add_argument('--qa', type=Path, default=QA)
     p.add_argument('--store', type=Path, default=STORE)
-    p.add_argument('--out', type=Path, required=True)
-    p.add_argument('--persona-out', type=Path, required=True)
-    p.add_argument('--exclusions-out', type=Path, required=True)
+    p.add_argument('--out', type=Path)
+    p.add_argument('--persona-out', type=Path)
+    p.add_argument('--exclusions-out', type=Path)
     args = p.parse_args()
+    if args.candidate_out:
+        if not all((args.sciq, args.empathy, args.tiny)):
+            p.error('candidate mode requires --sciq, --empathy and --tiny')
+        print(f'exported {export_candidates(args.sciq, args.empathy, args.tiny, args.candidate_out)} candidates (not a frozen set)')
+        return
+    if not all((args.out, args.persona_out, args.exclusions_out)):
+        p.error('inventory mode requires all three output paths')
     sources = inventory(args.qa)
     cards = persona_cards(args.qa)
     exclusions = kept_exclusions(args.qa)

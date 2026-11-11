@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from build_eval_e0 import add_source, export, inventory, persona_cards, kept_exclusions
+from build_eval_e0 import add_source, export, inventory, persona_cards, kept_exclusions, candidate, build_candidates
 
 
 class FactoryInventoryTest(unittest.TestCase):
@@ -89,6 +89,18 @@ class FactoryInventoryTest(unittest.TestCase):
             source.unlink()
             with self.assertRaises(FileNotFoundError):
                 kept_exclusions(root)
+
+    def test_candidate_normalization_and_provenance(self):
+        row = candidate('chat', '42', 'Café?', 'Déjà vu.', 'empathetic_dialogues')
+        self.assertEqual(row['prompt'], 'Cafe?')
+        self.assertEqual(row['raw_reference'], 'Déjà vu.')
+        self.assertEqual(row['provenance'], 'human')
+        self.assertEqual(candidate('story', '0', 'x', 'y', 'tinystories')['provenance'], 'synthetic-story')
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / 'source'
+            p.write_text('not the pinned bytes')
+            with self.assertRaises(ValueError):
+                build_candidates(p, p, p)
 
     def test_missing_inventory_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
