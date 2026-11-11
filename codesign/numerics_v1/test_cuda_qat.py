@@ -13,6 +13,21 @@ class TestCandidate(unittest.TestCase):
         self.assertTrue(torch.equal(cuda_qat._div32(x, y), x / y))
         self.assertTrue(torch.equal(cuda_qat._div32(torch.ones_like(y), y), 1.0 / y))
 
+    def test_overflow_assert_survives_inductor(self):
+        checked = torch.compile(cuda_qat._checked_q6, backend='inductor', fullgraph=True)
+        self.assertEqual(checked(torch.tensor([2147483647], dtype=torch.int64)).item(), 2147483647)
+        with self.assertRaisesRegex(RuntimeError, 'Q6 accumulator overflow'):
+            checked(torch.tensor([2147483648], dtype=torch.int64))
+
+    def test_rejects_q6_overflow(self):
+        x = torch.ones(1, 4096)
+        w = torch.ones(8, 4096) * 7.0
+        with self.assertRaises(OverflowError):
+            shared_qat.linear_ste_from_weight(x, w)
+        for method in ('linear_fp64_ste', 'linear_int8_ste', 'linear_batched_fp64_ste', 'linear_chunk_ste'):
+            with self.subTest(method=method), self.assertRaisesRegex(RuntimeError, 'Q6 accumulator overflow'):
+                getattr(cuda_qat, method)(x, w)
+
     def test_cpu_exact_and_gradients(self):
         torch.manual_seed(17)
         for cols in (4, 64, 68, 128):

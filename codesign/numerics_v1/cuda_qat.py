@@ -3,7 +3,9 @@
 Device-agnostic tensor operations; callers must supply finite float32 tensors,
 rows divisible by 8, columns divisible by 4 and at most 4096 columns. The
 FP64 GEMM computes integer dots exactly (bound 4096*8191*8 < 2**53). This is
-not yet integrated into shared_c_qat or validated on CUDA hardware.
+not yet integrated into shared_c_qat or validated end-to-end on CUDA.
+Invalid overflowing accumulators raise an asynchronous device assertion; on
+CUDA this may invalidate the context, so enforce the guest range beforehand.
 """
 import torch
 import torch.nn.functional as F
@@ -16,6 +18,14 @@ def _div32(a, b):
     CUDA/compiled bit parity still requires physical validation.
     """
     return (a.to(torch.float64) / (b.to(torch.float64) if isinstance(b, torch.Tensor) else b)).to(torch.float32)
+
+
+def _checked_q6(total):
+    # The shared-C checked GEMV rejects accumulators outside signed int32.
+    # Async assertion stays inside fullgraph instead of synchronizing the host.
+    torch._assert_async(torch.all((total >= -2147483648) & (total <= 2147483647)),
+                        'Q6 accumulator overflow')
+    return total
 
 
 def linear_fp64_ste(x, weight):
@@ -33,7 +43,7 @@ def linear_fp64_ste(x, weight):
         start, end = g * 64, min((g + 1) * 64, cols)
         dot = (act[:, start:end].to(torch.float64) @ codes[:, start:end].to(torch.float64).T).to(torch.int64)
         total = total + torch.div(dot * scales[:, g].repeat_interleave(8), 512, rounding_mode='floor')
-    exact = total.to(torch.float32) * (scale[:, None] / 64.0)
+    exact = _checked_q6(total).to(torch.float32) * (scale[:, None] / 64.0)
     exact = torch.where(exact == 0, torch.zeros_like(exact), exact).reshape(*x.shape[:-1], rows)
     surrogate = F.linear(x, weight)
     return exact + (surrogate - surrogate.detach())
@@ -72,7 +82,7 @@ def linear_int8_ste(x, weight):
         wt = codes[:, start:end].T.contiguous()
         dot = torch._int_mm(lo[:, start:end].contiguous(), wt) + 128 * torch._int_mm(hi[:, start:end].contiguous(), wt)
         total = total + torch.div(dot.to(torch.int64) * scales[:, g].repeat_interleave(8), 512, rounding_mode='floor')
-    exact = total[:flat.shape[0]].to(torch.float32) * (scale[:, None] / 64.0)
+    exact = _checked_q6(total[:flat.shape[0]]).to(torch.float32) * (scale[:, None] / 64.0)
     exact = torch.where(exact == 0, torch.zeros_like(exact), exact).reshape(*x.shape[:-1], rows)
     surrogate = F.linear(x, weight)
     return exact + (surrogate - surrogate.detach())
@@ -96,7 +106,7 @@ def linear_batched_fp64_ste(x, weight):
     act = F.pad(act, (0, groups * 64 - cols)).reshape(-1, groups, 64).permute(1, 0, 2)
     dots = torch.bmm(act.to(torch.float64), codes.to(torch.float64).transpose(1, 2)).to(torch.int64)
     total = torch.div(dots * scales[:, None, :], 512, rounding_mode='floor').sum(0, dtype=torch.int64)
-    exact = total.to(torch.float32) * (scale[:, None] / 64.0)
+    exact = _checked_q6(total).to(torch.float32) * (scale[:, None] / 64.0)
     exact = torch.where(exact == 0, torch.zeros_like(exact), exact).reshape(*x.shape[:-1], rows)
     surrogate = F.linear(x, weight)
     return exact + (surrogate - surrogate.detach())
@@ -120,7 +130,7 @@ def linear_chunk_ste(x, weight):
         for start in range(g * 64, (g + 1) * 64, 8):
             dot = dot + (act[:, None, start:start + 8] * codes[None, :, start:start + 8]).sum(-1, dtype=torch.int32)
         total = total + torch.div(dot.to(torch.int64) * scales[:, g].repeat_interleave(8), 512, rounding_mode='floor')
-    exact = total.to(torch.float32) * (scale[:, None] / 64.0)
+    exact = _checked_q6(total).to(torch.float32) * (scale[:, None] / 64.0)
     exact = torch.where(exact == 0, torch.zeros_like(exact), exact).reshape(*x.shape[:-1], rows)
     surrogate = F.linear(x, weight)
     return exact + (surrogate - surrogate.detach())
