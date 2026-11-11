@@ -1,0 +1,92 @@
+{
+  "capture_path": "/Volumes/NVM/Tensor64-Private/working/rsp_paired_group_counter_probe/t64-probe-console-20261111-counter",
+  "evidence": "PHYSICAL-CONSOLE-CAPTURE",
+  "heldout_iterations": 256,
+  "kernel_source": "benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S",
+  "kernel_variant": "paired-byte with per-group RSP register counter; default G3 body",
+  "log_sha256": [
+    "94f911964588d54462d209f7ca821ac7828921167a8fd45f7e3b11ad9b7177f1",
+    "1308a2694aea0999d239ae5502666ebb5e6f992b9cd05baa4009adbb2ae45fc2"
+  ],
+  "method": "Alternating idle/64 KiB cartridge-to-RDRAM PI reads during an isolated resident paired-byte group body with one RSP register increment per group; CPU polls RSP halt and PI busy, interrupts disabled. Count wall includes polling and observation, not a direct RSP cycle counter. This does not reproduce real G3 scheduling or SD issue cadence; s5 is a live weight pointer in the full G3 command, so this counter cannot be inserted there unchanged.",
+  "models": {
+    "idle": {
+      "heldout": [
+        {
+          "absolute_error_ticks": 1.1999999999970896,
+          "iterations": 256,
+          "measured_ticks": 111639.0,
+          "predicted_ticks": 111640.2,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 0.5,
+          "iterations": 64,
+          "measured_ticks": 27975.0,
+          "predicted_ticks": 27975.5,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 2.6999999999970896,
+          "iterations": 256,
+          "measured_ticks": 111637.5,
+          "predicted_ticks": 111640.2,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 1.0,
+          "iterations": 1024,
+          "measured_ticks": 446298.0,
+          "predicted_ticks": 446299.0,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": 87.26666666666642,
+      "max_heldout_absolute_error_ticks": 2.6999999999970896,
+      "ticks_per_group": 435.75364583333334
+    },
+    "stream": {
+      "heldout": [
+        {
+          "absolute_error_ticks": 8.89999999999418,
+          "iterations": 256,
+          "measured_ticks": 111662.5,
+          "predicted_ticks": 111653.6,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 0.5,
+          "iterations": 64,
+          "measured_ticks": 27988.5,
+          "predicted_ticks": 27988.0,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 4.899999999994179,
+          "iterations": 256,
+          "measured_ticks": 111658.5,
+          "predicted_ticks": 111653.6,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 10.0,
+          "iterations": 1024,
+          "measured_ticks": 446306.0,
+          "predicted_ticks": 446316.0,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": 99.46666666666715,
+      "max_heldout_absolute_error_ticks": 10.0,
+      "ticks_per_group": 435.7583333333333
+    }
+  },
+  "rom_sha256": "fe4e78578cc77cc61e3aa62bed9846d135c33e7a068e58b2816c3080a4e61a2b",
+  "schema": "tensor64-rsp-pi-group-v1",
+  "stream_minus_idle_ticks_per_group": 0.004687499999988631,
+  "training_iterations": [
+    64,
+    1024
+  ],
+  "transfer_bytes": 65536
+}
