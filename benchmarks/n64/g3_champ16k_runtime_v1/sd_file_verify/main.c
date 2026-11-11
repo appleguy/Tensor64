@@ -5,6 +5,7 @@
 #include "sha256.h"
 #include "crash_recovery.h"
 #include "sc64aux.h"
+#include "common/t64_status.h"
 
 #ifndef BANK_PATH
 #define BANK_PATH "/tensor64/g3-sol11-synthetic-v2-f5e41166.bin"
@@ -19,7 +20,10 @@ static uint8_t buf[8192] __attribute__((aligned(16)));
 
 int main(void) {
     t64_crash_recovery_install();
-    if (!debug_init_usblog()) return 1;
+    t64_status_init("sd_file_ve", T64_BUILD_SHA);
+    t64_status_data status = {.phase="LOAD"};
+    t64_status_update(&status);
+    if (!debug_init_usblog()) { status.phase="FAILED"; status.reason="USB"; t64_status_update(&status); return 1; }
     wait_ms(2000);
     bool mounted = debug_init_sdfs("sd:/", -1);
     FIL file;
@@ -62,6 +66,8 @@ int main(void) {
         f_close(&file);
     } else debugf("T64BENCH,G3_SD_FILE,open_rc=%d,mounted=%d\n",rc,mounted);
     if (mounted) debug_close_sdfs();
+    status.phase="VERIFY"; status.reason="SD SHA"; t64_status_update(&status);
+    int read_error = 0;
     if (valid) {
         nc_sha256_ctx sha; uint8_t digest[32]; char hex[65];
         nc_sha256_init(&sha);
@@ -72,12 +78,20 @@ int main(void) {
                 if ((err=cart_card_rd_dram(buf, extent_lba[e]+off, count))) break;
                 nc_sha256_update(&sha,buf,count*512u);
                 off += count;
+                status.token = off; status.tokens = extent_sectors[e];
+                status.prompt = e + 1; status.prompts = extent_count;
+                if ((off & 4095u) == 0 || off == extent_sectors[e]) t64_status_update(&status);
             }
         }
+        read_error = err;
         if (!err) { nc_sha256_final(&sha,digest); nc_sha256_hex(digest,hex); debugf("T64BENCH,G3_SD_FILE_SHA256,%s\n",hex); }
         else debugf("T64BENCH,G3_SD_FILE_READ_ERROR,%d\n",err);
     }
     int release=cart_exit(), reopen=cart_init();
     debugf("T64BENCH,G3_SD_FILE_DONE,release=%d,reopen=%d\n",release,reopen);
+    status.phase = valid && !read_error && !release && !reopen ? "DONE" : "FAILED";
+    status.reason = !valid ? "FILE" : read_error ? "READ" : (release || reopen) ? "CART" : "";
+    status.verification = valid && !read_error ? "SHA emitted" : "--";
+    t64_status_update(&status);
     for (;;) { sc64aux_poll(); wait_ms(10); }
 }
