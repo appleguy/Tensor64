@@ -258,6 +258,14 @@ def stage_engram_norms(graph: Graph, *, rom_base: int) -> Graph:
     if begin_id not in by:
         raise ValueError('missing token start')
     begin = by[begin_id]
+    # The source never frees norms_raw after converting it. Keep its allocation
+    # live through the observation horizon, not merely through its last read.
+    release_suffix = 'token.engram_apply'
+    if not lease.release.endswith(release_suffix):
+        raise ValueError('unrecognized Engram norms lifetime')
+    raw_end = lease.release[:-len(release_suffix)] + 'token.bookkeeping_and_sync'
+    if raw_end not in by:
+        raise ValueError('missing final token bookkeeping')
     changes = {witness.id: replace(witness, operation='fence', prerequisites=(convert.id,)),
                begin_id: replace(begin, prerequisites=begin.prerequisites + (convert.id,))}
     if 'head_setup.dfs_lookup' in by:
@@ -266,8 +274,9 @@ def stage_engram_norms(graph: Graph, *, rom_base: int) -> Graph:
     return replace(graph, events=tuple(changes.get(e.id, e) for e in graph.events)
                    + (lookup, alloc, *transfers, inv, dest, convert),
                    leases=tuple(replace(l, acquire=dest.id) if l == lease else l for l in graph.leases)
-                   + (Lease('setup.engram_norms_raw', 0, alloc.id, convert.id),),
+                   + (Lease('setup.engram_norms_raw', 0, alloc.id, raw_end),),
                    complete=False, omissions=tuple(dict.fromkeys(graph.omissions + (
                        'Engram norms setup DFS address, allocations and successful PI scenario certification',
                        'Engram norms setup CPU, cache and PI service prices',
+                       'raw Engram norms allocation remains live beyond the observed token sequence',
                    ))))

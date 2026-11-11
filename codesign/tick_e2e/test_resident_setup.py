@@ -2,6 +2,9 @@ import unittest
 from .codec import dumps, loads
 from .g3_recipe import compile_g3_reference
 from .resident_assets import attach
+from .token_sequence import compile_sequence
+from .spec import Spec
+from .test_compiler import supported
 from .resident_setup import stage_head, stage_engram, stage_router, stage_engram_norms
 
 
@@ -58,9 +61,21 @@ class ResidentSetupTest(unittest.TestCase):
             self.assertIn('resident.engram_norms@0', events['norm_setup.convert'].writes)
             self.assertIn('norm_setup.convert', events['head_setup.dfs_lookup'].prerequisites)
             self.assertIn('resident.engram_norms@0', events['token.engram_apply'].reads)
+            raw = next(l for l in graph.leases if l.region == 'setup.engram_norms_raw')
+            self.assertEqual('token.bookkeeping_and_sync', raw.release)
             self.assertEqual(graph, loads(dumps(graph)))
         with self.assertRaises(ValueError):
             stage_engram_norms(attach(compile_g3_reference()), rom_base=0x13000000)
+
+    def test_raw_norms_remains_allocated_across_tokens(self):
+        base = compile_sequence(Spec.from_dict(supported()), 2, resident_assets=True)
+        graph = stage_engram_norms(stage_engram(base, rom_base=0x12000000),
+                                   rom_base=0x13000000)
+        raw = next(l for l in graph.leases if l.region == 'setup.engram_norms_raw')
+        self.assertEqual('t1.token.bookkeeping_and_sync', raw.release)
+        self.assertIn('raw Engram norms allocation remains live beyond the observed token sequence',
+                      graph.omissions)
+        self.assertEqual(graph, loads(dumps(graph)))
 
     def test_router_setup_load_native_and_initial_route(self):
         base = stage_head(attach(compile_g3_reference(first_token=True)), rom_base=0x1000fff0)
