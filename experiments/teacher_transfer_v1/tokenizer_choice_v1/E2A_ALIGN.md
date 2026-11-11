@@ -39,3 +39,11 @@ Reading: with ASCII-normalized text every teacher gives short spans (p95 1-2 tok
 
 ## Caveats (Web XH review 2026-11-10, accepted by t64-tok-sonnet)
 100% byte coverage holds by construction (spans end at the common end of the same string); `byte_equal_offsets` is set True, not independently verified against decoded teacher bytes or chat/control contexts; the ">16-token share 0.0" is rounded to 4 decimals; cache MB figures are the 12 B/native + 24 B/span formula, not measured bytes. E2a shows alignment feasibility, not event-probability equality.
+
+## T-prefix rows (closure-fit pass 2, 44d6f13e; CPU, e2a_align.py on the 8-teacher panel)
+Teacher | student | N_T/N_S | span teacher tok p50/p95/p99 | span student tok p50/p95/p99
+Mellum2 | Mellum2-16384/8192/4096 | 0.892/0.790/0.683 | 1/1/1 | 1/2/3, 1/3/4, 1/4/5
+Mellum2 | Ling3.0-16384/8192/4096 | 0.913/0.800/0.700 | 1/1/2 | 1/2/3, 1/3/4, 1/4/5
+Ling3.0 | Ling3.0-16384/8192/4096 | 0.903/0.790/0.692 | 1/1/1 | 1/2/3, 1/3/4, 1/4/5
+Ling3.0 | Mellum2-16384/8192/4096 | 0.882/0.781/0.675 | 1/1/2 | 1/2/3, 1/3/4, 1/4/5
+Own-teacher T16 aligns with teacher spans of 1 token at p99 and N_T/N_S 0.89-0.90; cross-family spans reach 2. Feasibility only, not event-probability equality. Xing4.0 not run here (no sentencepiece in that venv); Gemma4 and Xing4.0 have no T-prefix tokenizer (no ByteLevel base). Full JSON: /Volumes/NVM/AI_Agent_Runtime/tmp/e2a/e2a_tprefix.json.
