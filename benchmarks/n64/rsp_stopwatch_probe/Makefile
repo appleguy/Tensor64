@@ -15,6 +15,8 @@ N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contra
 UCODES = rsp_stopwatch_baseline rsp_stopwatch_early rsp_stopwatch_hoist rsp_stopwatch_empty
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o \
        $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(UCODES)))
+OBJS += $(BUILD_DIR)/t64_status.o
+CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 
 HOST_CC ?= cc
 .PHONY: all clean generate host-test bytecheck test
@@ -50,3 +52,7 @@ $(BUILD_DIR)/crash_recovery.o: ../crash_recovery.c ../crash_recovery.h
 clean:
 	rm -rf obj rsp_stopwatch_probe.z64 rsp_stopwatch_probe.*elf $(addsuffix .S,$(UCODES))
 -include $(wildcard $(BUILD_DIR)/*.d)
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $<

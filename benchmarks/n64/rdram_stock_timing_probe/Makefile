@@ -15,6 +15,8 @@ include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
 
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o
+OBJS += $(BUILD_DIR)/t64_status.o
+CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 
 .PHONY: all clean generate_cases
 all: t64_rdram_stock_probe.z64
@@ -49,3 +51,7 @@ $(BUILD_DIR)/t64_rdram_stock_probe.elf: $(OBJS)
 
 clean:
 	rm -rf build t64_rdram_stock_probe.z64
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $<

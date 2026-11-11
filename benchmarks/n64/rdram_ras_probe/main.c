@@ -43,6 +43,7 @@
 #include "../crash_recovery.h"
 #include "../sc64aux.h"
 #include "record_format.h"
+#include "../common/t64_status.h"
 
 #ifndef T64_RAS_BUILD_ID
 #define T64_RAS_BUILD_ID "unbuilt"
@@ -996,6 +997,7 @@ static void run_single_candidate(void)
 int main(void)
 {
     t64_crash_recovery_install();
+    t64_status_init("rdram_ras_probe", T64_BUILD_SHA);
     bool usb = false;
 #if T64_RAS_READ_ONLY
     usb = debug_init_usblog();

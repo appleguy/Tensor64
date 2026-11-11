@@ -8,6 +8,8 @@ N64_ROM_ELFCOMPRESS = 0
 include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o
+OBJS += $(BUILD_DIR)/t64_status.o
+CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 .PHONY: all clean verify-oracle
 all: t64_graphics_interleave.z64
 cases_gen.h expected_data.json: generate_cases.py ../../../codesign/graphics_interleave_v1/predictions_frozen_v1.json
@@ -32,3 +34,7 @@ verify-oracle:
 	python3 -m unittest -v test_probe_contract.py
 clean:
 	rm -rf build t64_graphics_interleave.z64
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $<

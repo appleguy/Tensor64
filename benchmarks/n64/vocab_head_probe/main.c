@@ -9,6 +9,7 @@
 #include "t64_kernels.h"
 #include "../sc64aux.h"
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 
 DEFINE_RSP_UCODE(rsp_scaled_i4);
 static uint32_t scaled_overlay;
@@ -91,6 +92,7 @@ static void run_block(unsigned rows, unsigned block) {
 
 int main(void) {
     t64_crash_recovery_install();
+    t64_status_init("vocab_head_probe", T64_BUILD_SHA);
     debug_init_usblog();
     sc64aux_init(NULL);
     debugf("T64BENCH,VOCAB_PROBE_START,rdram_bytes=%u,ticks_per_sec=%u,build=%s\n",

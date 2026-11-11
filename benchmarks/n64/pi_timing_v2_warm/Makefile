@@ -37,6 +37,8 @@ N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math
 OBJS = $(BUILD_DIR)/main.o \
 	$(BUILD_DIR)/sc64aux.o \
 	$(BUILD_DIR)/crash_recovery.o
+OBJS += $(BUILD_DIR)/t64_status.o
+CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 
 .PHONY: all clean roms
 
@@ -76,3 +78,7 @@ clean:
 	rm -rf build_* pi_timing_v2_warm*.z64 __pycache__
 
 -include $(wildcard $(BUILD_DIR)/*.d)
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $<

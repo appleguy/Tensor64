@@ -15,6 +15,8 @@ N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contra
 UCODES = rsp_strided_control rsp_strided_overlap rsp_strided_blocking
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o \
        $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(UCODES)))
+OBJS += $(BUILD_DIR)/t64_status.o
+CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 
 .PHONY: all generate
 all: rsp_strided_dma_probe.z64
@@ -37,3 +39,7 @@ $(BUILD_DIR)/crash_recovery.o: ../crash_recovery.c ../crash_recovery.h
 clean:
 	rm -rf obj rsp_strided_dma_probe.z64 rsp_strided_dma_probe.*elf $(addsuffix .S,$(UCODES))
 -include $(wildcard $(BUILD_DIR)/*.d)
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $<

@@ -21,6 +21,7 @@
 #include "../sc64aux.h"
 #include "cases_gen.h"
 #include "ri_identity_v1.h"
+#include "../common/t64_status.h"
 
 #define COUNT_HZ 46875000u
 #define AUX_REBOOT_ALT UINT32_C(0x54365242)
@@ -293,6 +294,7 @@ static void __attribute__((noreturn)) fail(const char *reason) {
 }
 int main(void) {
     t64_crash_recovery_install();
+    t64_status_init("graphics_interleave_probe", T64_BUILD_SHA);
     debug_init_usblog();
     sc64aux_init(NULL);
     /* Do not lose START to USB uploader reattach race. */

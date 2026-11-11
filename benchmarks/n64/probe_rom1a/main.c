@@ -11,6 +11,7 @@
 #include "../sc64aux.h"
 #include "../crash_recovery.h"
 #include "oracle_contract.h"
+#include "../common/t64_status.h"
 
 DEFINE_RSP_UCODE(rsp_scaled_i4);
 DEFINE_RSP_UCODE(rsp_i4_probe);
@@ -585,6 +586,7 @@ static void idle_forever(bool complete)
 int main(void)
 {
     t64_crash_recovery_install();
+    t64_status_init("probe_rom1a", T64_BUILD_SHA);
     debug_init_usblog();
     sc64aux_init(NULL);
     t64_hwtelemetry_init();

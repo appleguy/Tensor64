@@ -10,6 +10,8 @@ N64_ROM_TITLE = "T64 Q6 integrated"
 LDFLAGS += --wrap=debug_assert_func_f -e,t64_stack_entry
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
 OBJS = obj/main.o obj/t64_stack_entry.o obj/rsp_multipos_q6.o obj/crash_recovery.o obj/sc64aux.o
+OBJS += $(BUILD_DIR)/t64_status.o
+CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 .PHONY: all host-check manifest
 all: q6_integrated.z64
 
@@ -46,3 +48,7 @@ host-check: oracle_generated.h
 manifest: all
 	python3 build.py receipt
 -include $(wildcard obj/*.d)
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $<

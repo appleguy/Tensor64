@@ -29,6 +29,7 @@
 #define PAK_RP_STACK_CANARY_WORDS 64u
 
 #include "cases_gen.h"
+#include "../common/t64_status.h"
 
 static const unsigned g_pak_rp_chips[PAK_RP_SLICE_COUNT] = { 0, 2, 4, 6 };
 static const unsigned g_pak_rp_expected_ids[PAK_RP_SLICE_COUNT] = { 0, 2, 4, 4 };
@@ -431,6 +432,7 @@ static void __attribute__((noreturn)) pak_rp_finish(bool passed, const char *rea
 int main(void)
 {
     t64_crash_recovery_install();
+    t64_status_init("rdram_pak_ras_rowpair_probe", T64_BUILD_SHA);
     if (!confine_runtime_to_island()) return 2;
     bool usb = debug_init_usblog();
     sc64aux_init(NULL);

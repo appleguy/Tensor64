@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include "../sc64aux.h"
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 
 static uint32_t buffer[128] __attribute__((aligned(64)));
 static volatile uint32_t sink;
@@ -35,6 +36,7 @@ static int run(unsigned bytes, unsigned pattern, unsigned block) {
 }
 int main(void) {
     t64_crash_recovery_install();
+    t64_status_init("g3_cache_tick_probe", T64_BUILD_SHA);
     debug_init_usblog();
     sc64aux_init(NULL);
     debugf("T64BENCH,G3_CACHE_START,ticks_per_sec=%u\n", (unsigned)TICKS_PER_SECOND);

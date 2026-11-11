@@ -19,6 +19,7 @@
 #include "../crash_recovery.h"
 #include "../sc64aux.h"
 #include "cases_gen.h"
+#include "../common/t64_status.h"
 
 #ifndef T64_EBUS_BUILD_ID
 #define T64_EBUS_BUILD_ID "unbuilt"
@@ -199,6 +200,7 @@ static void do_window(unsigned seq)
 int main(void)
 {
     t64_crash_recovery_install();
+    t64_status_init("ebus_probe", T64_BUILD_SHA);
     bool usb = debug_init_usblog();
     sc64aux_init(NULL);
     wait_ms(3000);

@@ -1,0 +1,81 @@
+
+Discarded input sections
+
+ .MIPS.abiflags
+                0x00000000       0x18 /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T//cc6J18Y9.o
+
+Memory Configuration
+
+Name             Origin             Length             Attributes
+rom_dmem         0x00000000         0x00001000
+rom_imem         0x00001000         0x00001000
+ram_data         0xa4000000         0x00001000
+ram_text         0xa4001000         0x00001000
+*default*        0x00000000         0xffffffff
+
+Linker script and memory map
+
+
+.text           0xa4001000      0xb40 load address 0x00001000
+                0xa4001000                        _start = .
+ *(.text)
+ .text          0xa4001000      0xb40 /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T//cc6J18Y9.o
+ *(.text.*)
+                0xa4001b40                        _text_end = .
+
+.data           0xa4000000      0xca0 load address 0x00000000
+ *(.data)
+ .data          0xa4000000      0xca0 /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T//cc6J18Y9.o
+                0xa4000220                P_ACT_BUF
+                0xa4000220                P_STATE
+                0xa4000620                P_PACK_BUF
+                0xa4000720                P_DENSE_BUF
+                0xa4000b20                P_OUT_BUF
+                0xa4000c30                P_CANARY_BUF
+                0xa4000c40                P_CONST_DATA
+ *(.data.*)
+                0xa4000ca0                        _data_end = .
+                0xa4000ca0                        . = ALIGN (0x8)
+
+.bss            0xa4000ca0        0x0 load address 0x00000ca0
+ *(.bss)
+ .bss           0xa4000ca0        0x0 /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T//cc6J18Y9.o
+ *(.bss.*)
+                [!provide]                        PROVIDE (__load_start_bss = LOADADDR (.bss))
+                [!provide]                        PROVIDE (__load_stop_bss = (LOADADDR (.bss) + SIZEOF (.bss)))
+
+.bssovl1        0xa4000ca0        0x0 load address 0x00000ca0
+ *(.bssovl1)
+ *(.bssovl1.*)
+                [!provide]                        PROVIDE (__load_start_bssovl1 = LOADADDR (.bssovl1))
+                [!provide]                        PROVIDE (__load_stop_bssovl1 = (LOADADDR (.bssovl1) + SIZEOF (.bssovl1)))
+
+.bssovl2        0xa4000ca0        0x0 load address 0x00000ca0
+ *(.bssovl2)
+ *(.bssovl2.*)
+                [!provide]                        PROVIDE (__load_start_bssovl2 = LOADADDR (.bssovl2))
+                [!provide]                        PROVIDE (__load_stop_bssovl2 = (LOADADDR (.bssovl2) + SIZEOF (.bssovl2)))
+
+.bssovl3        0xa4000ca0        0x0 load address 0x00000ca0
+ *(.bssovl3)
+ *(.bssovl3.*)
+                [!provide]                        PROVIDE (__load_start_bssovl3 = LOADADDR (.bssovl3))
+                [!provide]                        PROVIDE (__load_stop_bssovl3 = (LOADADDR (.bssovl3) + SIZEOF (.bssovl3)))
+
+/DISCARD/
+ *(.MIPS.abiflags)
+LOAD /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T//cc6J18Y9.o
+LOAD /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/o32/libgcc.a
+LOAD /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/o32/libgcc.a
+OUTPUT(obj/rsp_i4_probe.o elf32-bigmips)
+
+.reginfo        0x00000000       0x18
+ .reginfo       0x00000000       0x18 /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T//cc6J18Y9.o
+
+.pdr            0x00000000        0x0
+ .pdr           0x00000000        0x0 /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T//cc6J18Y9.o
+
+.gnu.attributes
+                0x00000000       0x10
+ .gnu.attributes
+                0x00000000       0x10 /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T//cc6J18Y9.o

@@ -19,6 +19,7 @@
 #include "../sc64_sd_engram.h"
 #include "../sd_probe_geometry.h"
 #include "sd_tail_stats.h"
+#include "../common/t64_status.h"
 
 #define SD_TAIL_TICKS_PER_SEC 46875000u
 #define SD_LBA_MIN 8192u
@@ -595,6 +596,7 @@ fail_buffers:
 int main(void)
 {
     t64_crash_recovery_install();
+    t64_status_init("sd_tail_probe", T64_BUILD_SHA);
     if (!debug_init_usblog())
         return 1;
     debugf("T64BENCH,SD_TAIL_BEGIN,1\n");

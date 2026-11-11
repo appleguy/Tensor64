@@ -26,6 +26,8 @@ OBJS = $(BUILD_DIR)/main.o \
        $(BUILD_DIR)/crash_recovery.o \
        $(BUILD_DIR)/rsp_scaled_i4.o \
        $(BUILD_DIR)/rsp_i4_probe.o
+OBJS += $(BUILD_DIR)/t64_status.o
+CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 
 .PHONY: all clean
 all: probe_rom1a.z64
@@ -81,3 +83,7 @@ clean:
 	rm -f probe_rom1a.z64 $(BUILD_DIR)/probe_rom1a.elf $(OBJS) $(BUILD_DIR)/*.d
 
 -include $(wildcard $(BUILD_DIR)/*.d)
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $<

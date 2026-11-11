@@ -22,6 +22,8 @@ OBJS = $(BUILD_DIR)/main.o \
        $(BUILD_DIR)/sc64aux.o \
        $(BUILD_DIR)/crash_recovery.o \
        $(BUILD_DIR)/rsp_scaled_i4.o
+OBJS += $(BUILD_DIR)/t64_status.o
+CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 
 .PHONY: all
 all: vocab_head_probe.z64
@@ -42,3 +44,7 @@ $(BUILD_DIR)/crash_recovery.o: $(PROJECT_ROOT)/benchmarks/n64/crash_recovery.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
 -include $(wildcard $(BUILD_DIR)/*.d)
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $<

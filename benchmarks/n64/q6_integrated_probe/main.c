@@ -8,6 +8,7 @@
 #include "contract.h"
 #include "oracle_generated.h"
 #include "build_id.h"
+#include "../common/t64_status.h"
 DEFINE_RSP_UCODE(rsp_multipos_q6);
 #define V32(a) (*(volatile uint32_t *)(uintptr_t)(a))
 static qi_capture capture __attribute__((aligned(16)));
@@ -239,6 +240,7 @@ static bool run(unsigned phase,unsigned rep,unsigned f,unsigned m,unsigned q,uns
 static uint32_t random32(uint32_t *s) { *s^=*s<<13;*s^=*s>>17;*s^=*s<<5;return *s; }
 int main(void) {
     t64_crash_recovery_install();
+    t64_status_init("q6_integrated_probe", T64_BUILD_SHA);
     debug_init_usblog();sc64aux_init(NULL);
     /* Explicit layout cap: never let RSPQ heap allocation reach the live stack. */
     __heap_top=(char *)0x80180000;

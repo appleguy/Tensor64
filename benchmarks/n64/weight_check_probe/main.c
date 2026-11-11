@@ -26,6 +26,7 @@
 #include "../crash_recovery.h"
 #include "../sc64aux.h"
 #include "wc_checks.h"
+#include "../common/t64_status.h"
 
 #define TPS 46875000u
 #define TIMEOUT_TICKS (2u * TPS)
@@ -231,6 +232,7 @@ static void run_phase(int kind, int ph, phase_res_t *r)
 int main(void)
 {
     t64_crash_recovery_install(); /* First executable line, mandatory. */
+    t64_status_init("weight_check_probe", T64_BUILD_SHA);
     debug_init_usblog();
     debug_init_emulog(); /* Ares channel, not physical timing evidence. */
     sc64aux_init(NULL);

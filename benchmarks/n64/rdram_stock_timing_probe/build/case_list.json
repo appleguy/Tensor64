@@ -1,0 +1,430 @@
+{
+  "cases": [
+    {
+      "address": 4849664,
+      "aux": 0,
+      "bytes": 262144,
+      "family": "sp_rdram_to_dmem",
+      "name": "s2_sp_rdram_to_dmem",
+      "operations": 256,
+      "selector": 4,
+      "slice": 2,
+      "transfer_bytes": 1024
+    },
+    {
+      "address": 6815744,
+      "aux": 16,
+      "bytes": 65536,
+      "family": "cached_fill",
+      "name": "s3_cached_fill",
+      "operations": 4096,
+      "selector": 6,
+      "slice": 3,
+      "transfer_bytes": 16
+    },
+    {
+      "address": 524288,
+      "aux": 524352,
+      "bytes": 8192,
+      "family": "row_hit",
+      "name": "s0_row_hit",
+      "operations": 2048,
+      "selector": 0,
+      "slice": 0,
+      "transfer_bytes": 4
+    },
+    {
+      "address": 524288,
+      "aux": 16,
+      "bytes": 65536,
+      "family": "cached_fill",
+      "name": "s0_cached_fill",
+      "operations": 4096,
+      "selector": 0,
+      "slice": 0,
+      "transfer_bytes": 16
+    },
+    {
+      "address": 0,
+      "aux": 64,
+      "bytes": 8192,
+      "family": "loop_control",
+      "name": "loop_control_hot_pair",
+      "operations": 2048,
+      "selector": 255,
+      "slice": 255,
+      "transfer_bytes": 4
+    },
+    {
+      "address": 6815744,
+      "aux": 0,
+      "bytes": 65536,
+      "family": "uncached_seq_read",
+      "name": "s3_uncached_seq_read",
+      "operations": 16384,
+      "selector": 6,
+      "slice": 3,
+      "transfer_bytes": 4
+    },
+    {
+      "address": 5242880,
+      "aux": 0,
+      "bytes": 262144,
+      "family": "pi_to_rdram",
+      "name": "s2_pi_to_rdram",
+      "operations": 1,
+      "selector": 4,
+      "slice": 2,
+      "transfer_bytes": 262144
+    },
+    {
+      "address": 2621440,
+      "aux": 16,
+      "bytes": 65536,
+      "family": "cached_fill",
+      "name": "s1_cached_fill",
+      "operations": 4096,
+      "selector": 2,
+      "slice": 1,
+      "transfer_bytes": 16
+    },
+    {
+      "address": 3145728,
+      "aux": 0,
+      "bytes": 262144,
+      "family": "pi_to_rdram",
+      "name": "s1_pi_to_rdram",
+      "operations": 1,
+      "selector": 2,
+      "slice": 1,
+      "transfer_bytes": 262144
+    },
+    {
+      "address": 4718592,
+      "aux": 0,
+      "bytes": 65536,
+      "family": "uncached_seq_read",
+      "name": "s2_uncached_seq_read",
+      "operations": 16384,
+      "selector": 4,
+      "slice": 2,
+      "transfer_bytes": 4
+    },
+    {
+      "address": 6815744,
+      "aux": 6815808,
+      "bytes": 8192,
+      "family": "row_hit",
+      "name": "s3_row_hit",
+      "operations": 2048,
+      "selector": 6,
+      "slice": 3,
+      "transfer_bytes": 4
+    },
+    {
+      "address": 4718592,
+      "aux": 4720640,
+      "bytes": 8192,
+      "family": "row_miss",
+      "name": "s2_row_miss",
+      "operations": 2048,
+      "selector": 4,
+      "slice": 2,
+      "transfer_bytes": 4
+    },
+    {
+      "address": 524288,
+      "aux": 526336,
+      "bytes": 8192,
+      "family": "row_miss",
+      "name": "s0_row_miss",
+      "operations": 2048,
+      "selector": 0,
+      "slice": 0,
+      "transfer_bytes": 4
+    },
+    {
+      "address": 6815744,
+      "aux": 6817792,
+      "bytes": 8192,
+      "family": "row_miss",
+      "name": "s3_row_miss",
+      "operations": 2048,
+      "selector": 6,
+      "slice": 3,
+      "transfer_bytes": 4
+    },
+    {
+      "address": 4784128,
+      "aux": 0,
+      "bytes": 65536,
+      "family": "uncached_seq_write",
+      "name": "s2_uncached_seq_write",
+      "operations": 16384,
+      "selector": 4,
+      "slice": 2,
+      "transfer_bytes": 4
+    },
+    {
+      "address": 2621440,
+      "aux": 0,
+      "bytes": 65536,
+      "family": "uncached_seq_read",
+      "name": "s1_uncached_seq_read",
+      "operations": 16384,
+      "selector": 2,
+      "slice": 1,
+      "transfer_bytes": 4
+    },
+    {
+      "address": 6946816,
+      "aux": 0,
+      "bytes": 262144,
+      "family": "sp_rdram_to_dmem",
+      "name": "s3_sp_rdram_to_dmem",
+      "operations": 256,
+      "selector": 6,
+      "slice": 3,
+      "transfer_bytes": 1024
+    },
+    {
+      "address": 4718592,
+      "aux": 16,
+      "bytes": 65536,
+      "family": "cached_fill",
+      "name": "s2_cached_fill",
+      "operations": 4096,
+      "selector": 4,
+      "slice": 2,
+      "transfer_bytes": 16
+    },
+    {
+      "address": 2752512,
+      "aux": 0,
+      "bytes": 262144,
+      "family": "sp_rdram_to_dmem",
+      "name": "s1_sp_rdram_to_dmem",
+      "operations": 256,
+      "selector": 2,
+      "slice": 1,
+      "transfer_bytes": 1024
+    },
+    {
+      "address": 589824,
+      "aux": 0,
+      "bytes": 65536,
+      "family": "uncached_seq_write",
+      "name": "s0_uncached_seq_write",
+      "operations": 16384,
+      "selector": 0,
+      "slice": 0,
+      "transfer_bytes": 4
+    },
+    {
+      "address": 1048576,
+      "aux": 0,
+      "bytes": 262144,
+      "family": "pi_to_rdram",
+      "name": "s0_pi_to_rdram",
+      "operations": 1,
+      "selector": 0,
+      "slice": 0,
+      "transfer_bytes": 262144
+    },
+    {
+      "address": 2621440,
+      "aux": 2623488,
+      "bytes": 8192,
+      "family": "row_miss",
+      "name": "s1_row_miss",
+      "operations": 2048,
+      "selector": 2,
+      "slice": 1,
+      "transfer_bytes": 4
+    },
+    {
+      "address": 7340032,
+      "aux": 0,
+      "bytes": 262144,
+      "family": "pi_to_rdram",
+      "name": "s3_pi_to_rdram",
+      "operations": 1,
+      "selector": 6,
+      "slice": 3,
+      "transfer_bytes": 262144
+    },
+    {
+      "address": 4849664,
+      "aux": 0,
+      "bytes": 262144,
+      "family": "sp_dmem_to_rdram",
+      "name": "s2_sp_dmem_to_rdram",
+      "operations": 256,
+      "selector": 4,
+      "slice": 2,
+      "transfer_bytes": 1024
+    },
+    {
+      "address": 2621440,
+      "aux": 2621504,
+      "bytes": 8192,
+      "family": "row_hit",
+      "name": "s1_row_hit",
+      "operations": 2048,
+      "selector": 2,
+      "slice": 1,
+      "transfer_bytes": 4
+    },
+    {
+      "address": 2686976,
+      "aux": 0,
+      "bytes": 65536,
+      "family": "uncached_seq_write",
+      "name": "s1_uncached_seq_write",
+      "operations": 16384,
+      "selector": 2,
+      "slice": 1,
+      "transfer_bytes": 4
+    },
+    {
+      "address": 524288,
+      "aux": 0,
+      "bytes": 65536,
+      "family": "uncached_seq_read",
+      "name": "s0_uncached_seq_read",
+      "operations": 16384,
+      "selector": 0,
+      "slice": 0,
+      "transfer_bytes": 4
+    },
+    {
+      "address": 655360,
+      "aux": 0,
+      "bytes": 262144,
+      "family": "sp_rdram_to_dmem",
+      "name": "s0_sp_rdram_to_dmem",
+      "operations": 256,
+      "selector": 0,
+      "slice": 0,
+      "transfer_bytes": 1024
+    },
+    {
+      "address": 655360,
+      "aux": 0,
+      "bytes": 262144,
+      "family": "sp_dmem_to_rdram",
+      "name": "s0_sp_dmem_to_rdram",
+      "operations": 256,
+      "selector": 0,
+      "slice": 0,
+      "transfer_bytes": 1024
+    },
+    {
+      "address": 6946816,
+      "aux": 0,
+      "bytes": 262144,
+      "family": "sp_dmem_to_rdram",
+      "name": "s3_sp_dmem_to_rdram",
+      "operations": 256,
+      "selector": 6,
+      "slice": 3,
+      "transfer_bytes": 1024
+    },
+    {
+      "address": 2752512,
+      "aux": 0,
+      "bytes": 262144,
+      "family": "sp_dmem_to_rdram",
+      "name": "s1_sp_dmem_to_rdram",
+      "operations": 256,
+      "selector": 2,
+      "slice": 1,
+      "transfer_bytes": 1024
+    },
+    {
+      "address": 4718592,
+      "aux": 4718656,
+      "bytes": 8192,
+      "family": "row_hit",
+      "name": "s2_row_hit",
+      "operations": 2048,
+      "selector": 4,
+      "slice": 2,
+      "transfer_bytes": 4
+    },
+    {
+      "address": 6881280,
+      "aux": 0,
+      "bytes": 65536,
+      "family": "uncached_seq_write",
+      "name": "s3_uncached_seq_write",
+      "operations": 16384,
+      "selector": 6,
+      "slice": 3,
+      "transfer_bytes": 4
+    }
+  ],
+  "families": [
+    "loop_control",
+    "row_hit",
+    "row_miss",
+    "cached_fill",
+    "uncached_seq_read",
+    "uncached_seq_write",
+    "pi_to_rdram",
+    "sp_rdram_to_dmem",
+    "sp_dmem_to_rdram"
+  ],
+  "regions": {
+    "cpu": {
+      "bytes": 65536,
+      "offset": 524288
+    },
+    "cpu_write": {
+      "bytes": 65536,
+      "offset": 589824
+    },
+    "pi": {
+      "bytes": 262144,
+      "offset": 1048576
+    },
+    "sp": {
+      "bytes": 262144,
+      "offset": 655360
+    }
+  },
+  "reps": 7,
+  "schema": "t64_rdram_stock_cases_v1",
+  "seed": 1511505960,
+  "slice_bytes": 2097152,
+  "slices": [
+    {
+      "base": 0,
+      "bytes": 2097152,
+      "device_id": 0,
+      "index": 0,
+      "selector": 0
+    },
+    {
+      "base": 2097152,
+      "bytes": 2097152,
+      "device_id": 2,
+      "index": 1,
+      "selector": 2
+    },
+    {
+      "base": 4194304,
+      "bytes": 2097152,
+      "device_id": 4,
+      "index": 2,
+      "selector": 4
+    },
+    {
+      "base": 6291456,
+      "bytes": 2097152,
+      "device_id": 4,
+      "index": 3,
+      "selector": 6
+    }
+  ]
+}

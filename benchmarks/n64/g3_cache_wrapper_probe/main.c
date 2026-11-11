@@ -7,6 +7,7 @@
 #include "../heldout_x5_v6/x5v6_trace.h"
 static struct { uint64_t kernel_cache_ticks; } stream;
 #include "kernel_cache_inv.h"
+#include "../common/t64_status.h"
 static uint32_t buffer[128] __attribute__((aligned(64)));
 static x5_ev trace_events[4];
 static volatile uint32_t sink;
@@ -44,6 +45,7 @@ static int run(unsigned bytes, unsigned pattern, unsigned mode, unsigned block) 
 }
 int main(void) {
     t64_crash_recovery_install(); debug_init_usblog(); sc64aux_init(NULL);
+    t64_status_init("g3_cache_wrapper_probe", T64_BUILD_SHA);
     debugf("T64BENCH,G3_WRAP_START,ticks_per_sec=%u\n", (unsigned)TICKS_PER_SECOND);
     static const unsigned sizes[] = {64,128,256,512,512,256,128,64};
     int ok = 1;

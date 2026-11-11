@@ -31,6 +31,8 @@ N64_SHARED := $(PROBE_DIR)/..
 RAS_DIR := $(N64_SHARED)/rdram_ras_probe
 OBJS = $(BUILD_DIR)/t64_stack_entry.o $(BUILD_DIR)/main.o \
 	$(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o
+OBJS += $(BUILD_DIR)/t64_status.o
+CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 
 .PHONY: all generate_cases clean
 all: t64_rdram_pak_ras_rowpair.z64
@@ -67,3 +69,7 @@ t64_rdram_pak_ras_rowpair.z64: $(BUILD_DIR)/t64_rdram_pak_ras_rowpair.elf
 clean:
 	rm -rf $(BUILD_DIR) t64_rdram_pak_ras_rowpair.z64
 
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $<

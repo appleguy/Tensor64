@@ -7,6 +7,7 @@
 #include "rb_math.h"
 #include "../hardware_telemetry.h"
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 
 DEFINE_RSP_UCODE(rsp_scaled_i4);
 DEFINE_RSP_UCODE(rsp_attention_kv);
@@ -120,6 +121,7 @@ static bool compare(const char *variant,const char *scope,const float *actual,co
 }
 int main(void){
     t64_crash_recovery_install();
+    t64_status_init("resident_block_rsp_v2", T64_BUILD_SHA);
     /* USB logging is initialized before any measurement. The guest only emits
      * its durable-save completion signal after all timed intervals finish. */
     debug_init_usblog();

@@ -14,6 +14,8 @@ N64_ROM_TITLE = "T64 RDRAM Row Pair"
 LDFLAGS += --wrap=debug_assert_func_f
 
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o
+OBJS += $(BUILD_DIR)/t64_status.o
+CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 
 .PHONY: all generate_cases host-test
 all: t64_rdram_rowpair_probe.z64
@@ -46,3 +48,7 @@ host-test:
 .PHONY: all clean
 clean:
 	rm -rf build t64_rdram_rowpair_probe.z64
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $<

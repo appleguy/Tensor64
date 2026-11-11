@@ -5,6 +5,7 @@
 #include "../sc64aux.h"
 #include "../crash_recovery.h"
 #include "../g3_champ16k_runtime_v1/t75_sampler.h"
+#include "../common/t64_status.h"
 
 static t64_t75 state;
 static int32_t logits[T64_T75_MAX_VOCAB];
@@ -33,6 +34,7 @@ static int run(unsigned n, unsigned pattern, unsigned block) {
 }
 int main(void) {
     t64_crash_recovery_install();
+    t64_status_init("g3_sampler_tick_probe", T64_BUILD_SHA);
     debug_init_usblog();
     sc64aux_init(NULL);
     debugf("T64BENCH,G3_SAMPLER_START,ticks_per_sec=%u\n", (unsigned)TICKS_PER_SECOND);
