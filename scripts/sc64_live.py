@@ -691,7 +691,8 @@ def deployer_cmd(port: str, args: list[str], *, timeout: float = 30,
             timeout=timeout,
         )
         if args and args[0] == "upload" and cp.returncode == 0:
-            record_uploaded_rom(Path(args[-1]))
+            # Record the source ROM, not the deleted stamped temp copy.
+            record_uploaded_rom(orig_rom if clean_path else Path(args[-1]))
         return cp
     finally:
         if clean_path and clean_path.exists():
