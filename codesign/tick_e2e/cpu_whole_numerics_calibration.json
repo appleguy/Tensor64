@@ -1,0 +1,217 @@
+{
+  "capture_path": "/Volumes/NVM/Tensor64-Private/working/cpu_whole_numerics_probe/t64-probe-console-20261110",
+  "cases": {
+    "activation_quant": {
+      "heldout": [
+        {
+          "absolute_error_ticks": 1239.0,
+          "elements": 512,
+          "measured_ticks": 30108.5,
+          "predicted_ticks": 31347.5,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 713.0,
+          "elements": 768,
+          "measured_ticks": 46681.5,
+          "predicted_ticks": 47394.5,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 1.0,
+          "elements": 256,
+          "measured_ticks": 15301.5,
+          "predicted_ticks": 15300.5,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 1253.0,
+          "elements": 512,
+          "measured_ticks": 30094.5,
+          "predicted_ticks": 31347.5,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 683.0,
+          "elements": 768,
+          "measured_ticks": 46711.5,
+          "predicted_ticks": 47394.5,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 33.0,
+          "elements": 1024,
+          "measured_ticks": 63474.5,
+          "predicted_ticks": 63441.5,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": -746.5,
+      "max_heldout_absolute_error_ticks": 1253.0,
+      "ticks_per_element": 62.68359375
+    },
+    "norm_quant": {
+      "heldout": [
+        {
+          "absolute_error_ticks": 1526.5,
+          "elements": 512,
+          "measured_ticks": 54961.0,
+          "predicted_ticks": 56487.5,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 614.5,
+          "elements": 768,
+          "measured_ticks": 84692.0,
+          "predicted_ticks": 85306.5,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 24.0,
+          "elements": 256,
+          "measured_ticks": 27644.5,
+          "predicted_ticks": 27668.5,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 1519.5,
+          "elements": 512,
+          "measured_ticks": 54968.0,
+          "predicted_ticks": 56487.5,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 615.5,
+          "elements": 768,
+          "measured_ticks": 84691.0,
+          "predicted_ticks": 85306.5,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 8.0,
+          "elements": 1024,
+          "measured_ticks": 114133.5,
+          "predicted_ticks": 114125.5,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": -1150.5,
+      "max_heldout_absolute_error_ticks": 1526.5,
+      "ticks_per_element": 112.57421875
+    },
+    "residual_add": {
+      "heldout": [
+        {
+          "absolute_error_ticks": 1344.833333333333,
+          "elements": 512,
+          "measured_ticks": 5457.0,
+          "predicted_ticks": 6801.833333333333,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 696.1666666666679,
+          "elements": 768,
+          "measured_ticks": 10213.0,
+          "predicted_ticks": 10909.166666666668,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 4.0,
+          "elements": 256,
+          "measured_ticks": 2690.5,
+          "predicted_ticks": 2694.5,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 1358.833333333333,
+          "elements": 512,
+          "measured_ticks": 5443.0,
+          "predicted_ticks": 6801.833333333333,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 699.1666666666679,
+          "elements": 768,
+          "measured_ticks": 10210.0,
+          "predicted_ticks": 10909.166666666668,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 2.5,
+          "elements": 1024,
+          "measured_ticks": 15014.0,
+          "predicted_ticks": 15016.5,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": -1412.833333333333,
+      "max_heldout_absolute_error_ticks": 1358.833333333333,
+      "ticks_per_element": 16.044270833333332
+    },
+    "swiglu": {
+      "heldout": [
+        {
+          "absolute_error_ticks": 290.16666666665697,
+          "elements": 512,
+          "measured_ticks": 67500.0,
+          "predicted_ticks": 67209.83333333334,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 139.83333333334303,
+          "elements": 768,
+          "measured_ticks": 100578.0,
+          "predicted_ticks": 100438.16666666666,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 3.0,
+          "elements": 256,
+          "measured_ticks": 33984.5,
+          "predicted_ticks": 33981.5,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 325.66666666665697,
+          "elements": 512,
+          "measured_ticks": 67535.5,
+          "predicted_ticks": 67209.83333333334,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 89.83333333334303,
+          "elements": 768,
+          "measured_ticks": 100528.0,
+          "predicted_ticks": 100438.16666666666,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 40.5,
+          "elements": 1024,
+          "measured_ticks": 133626.0,
+          "predicted_ticks": 133666.5,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": 753.1666666666642,
+      "max_heldout_absolute_error_ticks": 325.66666666665697,
+      "ticks_per_element": 129.79817708333334
+    }
+  },
+  "evidence": "PHYSICAL-CONSOLE-CAPTURE",
+  "heldout_elements": [
+    512,
+    768
+  ],
+  "log_sha256": [
+    "f78752830df3c99d7f3f5323d33144125dab6a357298c5be2072531accf84a27",
+    "16c7c7a529cc021815ca14dbc08145c4f93b341537930c5846ae5a9fb3fc11af"
+  ],
+  "method": "Whole production kernel, warm repeated deterministic inputs; CPU Count bracket includes call overhead; endpoint fit, unseen sizes and second capture held out.",
+  "rom_sha256": "fc51849cbdeb16c51bbd9f91fd0c7ccfd6a6c76d9620b4f2c66b94bf8d979705",
+  "schema": "tensor64-whole-numerics-v1",
+  "training_elements": [
+    256,
+    1024
+  ]
+}
