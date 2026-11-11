@@ -101,6 +101,46 @@ class IntegrationTest(unittest.TestCase):
             self.assertIsNotNone(pool.w_down.grad)
         self.assertNotIn('_shared_c_expert_linear', pool.__dict__)
 
+    def test_expert_static_matches_legacy_with_padding_and_overflow(self):
+        torch.manual_seed(5)
+        pool = StreamedExpertPool(16, 16, 2)
+        nn.init.normal_(pool.w_gate_up, std=0.1)
+        nn.init.normal_(pool.w_down, std=0.1)
+        x = torch.randn(4, 16, requires_grad=True)
+        idx = torch.tensor([[0], [0], [1], [1]])
+        valid = torch.tensor([True, True, False, True])
+        weights = torch.tensor([[0.7], [0.5], [0.8], [0.4]])
+        with shared_c_qat(pool):
+            pool.dispatch_mode = 'legacy'
+            expected, dropped = pool(x, idx, weights, 1, qat=True, valid=valid)
+            pool.dispatch_mode = 'static'
+            actual, static_dropped = pool(x, idx, weights, 1, qat=True, valid=valid)
+            self.assertTrue(torch.equal(actual, expected))
+            self.assertTrue(torch.equal(dropped, static_dropped))
+            self.assertTrue(torch.equal(actual[1:3], torch.zeros_like(actual[1:3])))
+            actual.sum().backward()
+            self.assertTrue(torch.isfinite(x.grad).all())
+            with self.assertRaises(ValueError):
+                pool(x, idx, weights, 1, qat=False, valid=valid)
+
+    def test_expert_existing_hook_preserved(self):
+        pool = StreamedExpertPool(16, 16, 2)
+        hook = lambda *args: None
+        pool._shared_c_expert_linear = hook
+        with self.assertRaises(ValueError):
+            with shared_c_qat(pool):
+                pass
+        self.assertIs(pool._shared_c_expert_linear, hook)
+
+    def test_preflight_rejects_unsupported_parameters_without_mutation(self):
+        f = SwiGLU(16, 16).to(dtype=torch.float64)
+        original = f.forward.__func__
+        with self.assertRaisesRegex(ValueError, 'CPU float32'):
+            with shared_c_qat(f):
+                pass
+        self.assertIs(f.forward.__func__, original)
+        self.assertNotIn('_shared_c_qat_active', f.__dict__)
+
 
 if __name__ == '__main__':
     unittest.main()

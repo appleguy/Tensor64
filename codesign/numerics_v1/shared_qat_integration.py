@@ -60,6 +60,8 @@ def shared_c_qat(model):
     compiled, or contain another installed attention optimization. Nested use
     is rejected. Gradients are dense/identity STEs, not integer derivatives.
     """
+    if any(p.device.type != "cpu" or p.dtype != torch.float32 for p in model.parameters()):
+        raise ValueError("shared-C QAT requires CPU float32 model parameters")
     modules = list(model.modules())
     targets = [(m, '_opt_attention', _shared_attention) for m in modules if isinstance(m, T64Q1Attention)]
     targets += [(m, 'forward', MethodType(_shared_ffn, m)) for m in modules if isinstance(m, SwiGLU)]
