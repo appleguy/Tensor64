@@ -2,10 +2,14 @@
 $ErrorActionPreference = 'Stop'
 $root = 'E:\Tensor64\kd-teacher-speed-pass3'
 $uuid = 'GPU-2032d9d2-0a99-8395-db50-f6351549c1e2'
-$checkpoint = 'E:\Tensor64\g2b-runs-compiled\seed-1996-main\ckpt_step_21900.pt'
+$run = 'E:\Tensor64\g2b-runs-compiled\seed-1996-main'
+$checkpoint = Join-Path $run 'final.pt'
+$progress = Join-Path $run 'progress.json'
 $status = Join-Path $root 'task-status.log'
 if (Test-Path (Join-Path $root 'run-started')) { return }
-if (-not (Test-Path -LiteralPath $checkpoint -PathType Leaf)) { return }
+if (-not (Test-Path -LiteralPath $checkpoint -PathType Leaf) -or -not (Test-Path -LiteralPath $progress -PathType Leaf)) { return }
+$state = Get-Content -LiteralPath $progress -Raw | ConvertFrom-Json
+if ($state.step -ne 21900 -or $state.checkpoint -ne 'final.pt') { return }
 $trainers = @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object {
     $_.CommandLine -like '*experiments.t64_quality.train_t64cs*' -and
     $_.CommandLine -like '*g2b-runs-compiled\seed-1996-main*'
@@ -21,7 +25,7 @@ if ($line.Count -ne 1 -or [int](($line[0] -split ',')[1].Trim()) -gt 512) { retu
 # Exclusive create prevents repeated triggers from starting a second scorer.
 $lock = [IO.File]::Open((Join-Path $root 'run-started'), 'CreateNew', 'Write', 'None')
 $lock.Dispose()
-Add-Content -LiteralPath $status -Value 'admitted: checkpoint exists, branch exited, GPU0 idle'
+Add-Content -LiteralPath $status -Value 'admitted: final.pt verified with progress step 21900, branch exited, GPU0 idle'
 $python = 'E:\z-build\tensor64-g2b-canary-venv\Scripts\python.exe'
 $model = 'E:\z-models\Nemotron35-Lightning30B-POST-IQ4XS-bartowski-f0eec226\NVIDIA-Nemotron-3.5-Lightning-30B-A3B-IQ4_XS.gguf'
 try {

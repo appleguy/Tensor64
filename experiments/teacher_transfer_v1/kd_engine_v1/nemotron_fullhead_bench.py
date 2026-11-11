@@ -75,17 +75,31 @@ def api(path, key, body=None, timeout=90):
     return json.loads(raw)
 
 
-def window_tokens(prefix, full):
-    if not prefix or full[:len(prefix)] != prefix:
-        raise ValueError('answer boundary is not token-aligned')
-    suffix = full[len(prefix):]
-    if EOT not in suffix:
-        raise ValueError('template did not render an assistant end-of-turn')
-    end = suffix.index(EOT)
-    if end == 0:
-        raise ValueError('empty answer')
-    # One head per answer token plus the final end-of-turn head.
-    return [prefix + suffix[:i] for i in range(end + 1)]
+def token_boundary(prompt_ids, full_ids, max_merged=1):
+    """Find the target-start token, allowing BPE to merge trailing whitespace."""
+    if not prompt_ids or not full_ids:
+        raise ValueError('empty template token sequence')
+    common = 0
+    while common < min(len(prompt_ids), len(full_ids)) and prompt_ids[common] == full_ids[common]:
+        common += 1
+    if common < len(prompt_ids) - max_merged:
+        raise ValueError('template prefix diverges before answer boundary')
+    if common >= len(full_ids):
+        raise ValueError('no answer token after template prefix')
+    return common
+
+
+def answer_prefixes(tokens, answer_start, eos=EOT):
+    """Return next-token contexts for answer pieces and the final assistant stop."""
+    if type(answer_start) is not int or not 0 < answer_start < len(tokens):
+        raise ValueError('invalid token-aligned assistant answer boundary')
+    try:
+        end = tokens.index(eos, answer_start)
+    except ValueError as exc:
+        raise ValueError('assistant end-of-turn token absent') from exc
+    if end == answer_start:
+        raise ValueError('empty assistant answer')
+    return [tokens[:i] for i in range(answer_start, end + 1)]
 
 
 def main():
@@ -144,14 +158,25 @@ def main():
                     if length > 256:
                         continue
                     opts = {'chat_template_kwargs': {'enable_thinking': False}}
-                    prompt = api('/apply-template', key, dict(opts, messages=messages[:1], add_generation_prompt=True))['prompt']
-                    full = api('/apply-template', key, dict(opts, messages=messages, add_generation_prompt=False))['prompt']
-                    if '<think>' in prompt or not full.startswith(prompt):
-                        raise RuntimeError('thinking-off template or assistant boundary mismatch')
+                    prompt = api('/apply-template', key, dict(opts, messages=messages[:1]))['prompt']
+                    if not prompt.endswith('<think></think>'):
+                        raise RuntimeError('Nemotron thinking-off generation template not selected')
+                    full = api('/apply-template', key, dict(opts, messages=messages))['prompt']
+                    answer_text = messages[1]['content']
+                    answer_char = full.rfind(answer_text)
+                    if answer_char < 0:
+                        skipped += 1
+                        continue
                     def tokenize(s):
                         return api('/tokenize', key, {'content': s, 'parse_special': True, 'add_special': False})['tokens']
+                    all_ids = tokenize(full)
+                    prefix_ids = tokenize(full[:answer_char])
+                    # The open assistant template intentionally omits EOS. Include the native final stop target.
+                    if not all_ids or all_ids[-1] != EOT:
+                        all_ids.append(EOT)
                     try:
-                        prefixes = window_tokens(tokenize(prompt), tokenize(full))
+                        answer_start = token_boundary(prefix_ids, all_ids)
+                        prefixes = answer_prefixes(all_ids, answer_start)
                     except ValueError:
                         skipped += 1
                         continue
@@ -185,7 +210,7 @@ def main():
                       'captured_mass_min': min(masses), 'head_counts_min': min(counts),
                       'head_counts_max': max(counts), 'head_width': WIDTH,
                       'projection': 'requires eligible assistant-token and EOS counts; not supplied',
-                      'note': 'serial HTTP per teacher head; screened SFT complete conversations, not replayed G2-B windows'}
+                      'note': 'serial HTTP per teacher head; screened SFT complete conversations, not replayed G2-B windows; full rendered template token IDs used for boundary alignment'}
             with (args.out / 'result.json').open('x', encoding='utf8') as f:
                 json.dump(result, f, indent=2, allow_nan=False)
     finally:
