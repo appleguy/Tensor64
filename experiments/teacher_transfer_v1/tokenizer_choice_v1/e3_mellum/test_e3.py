@@ -55,6 +55,14 @@ class TestReplayWriter(unittest.TestCase):
                 path=out/arm; info=json.loads((path/'summary.json').read_text())
                 verify(path,info['replay_manifest_sha256'],tok,arch,batch_size=2,seq_len=256,grad_accum=1)
                 self.assertEqual(np.load(path/'x.npy').shape,(1,2,256))
+            control=d/'control'
+            args[args.index(str(out))]=str(control)
+            args.append('--ce-only')
+            with patch.object(sys,'argv',args), patch.object(build_replay,'KEPT_SHA',sha(d/'kept')), patch.object(build_replay,'B',2), patch.object(build_replay,'ACC',1): build_replay.main()
+            for arm in ('p16','c16'):
+                x=np.load(control/arm/'x.npy'); y=np.load(control/arm/'y.npy')
+                self.assertTrue(np.array_equal(x[0,0],x[0,1])); self.assertTrue(np.array_equal(y[0,0],y[0,1]))
+                self.assertEqual(json.loads((control/arm/'summary.json').read_text())['steps'],json.loads((out/arm/'summary.json').read_text())['steps'])
 
 class TestRetry(unittest.TestCase):
     def test_only_capped_rows_retry_and_bind_context(self):

@@ -25,8 +25,9 @@ def records(kept, generated, reviews, prompt_builder=None):
 def main():
     p=argparse.ArgumentParser()
     for name in ('kept','generated','reviews','p16','c16','p16_arch','c16_arch','out'): p.add_argument('--'+name.replace('_','-'), dest=name,type=Path,required=True)
-    p.add_argument('--seed',type=int,choices=(1996,1997),required=True)
+    p.add_argument('--seed',type=int,choices=tuple(range(1996,2004)),required=True)
     p.add_argument('--reference-conditioned',action='store_true')
+    p.add_argument('--ce-only',action='store_true', help='duplicate reviewed references; match the SeqKD schedule and padded geometry')
     p.add_argument('--positions',type=int,default=5_000_000)
     a=p.parse_args()
     if sha(a.kept)!=KEPT_SHA: raise ValueError('kept SHA mismatch')
@@ -47,6 +48,12 @@ def main():
             if y[-1]!=1: raise ValueError('bad EOS')
             arms.append((pack(x,y),len(y),sum(v>=0 for v in y)))
         encoded.append((k,kind,arms,sum(len(text.encode('utf-8')) for _,text in turns)))
+    if a.ce_only:
+        for i in range(0,len(encoded),2):
+            ce, kd = encoded[i], encoded[i+1]
+            if max(len(x[0][0]) for x in ce[2]) != max(len(x[0][0]) for x in kd[2]):
+                raise ValueError('CE-only control cannot preserve SeqKD per-document geometry')
+            encoded[i+1]=(kd[0], 'ce-control', ce[2], ce[3], kd[2][0][1])
     a.out.mkdir(parents=True,exist_ok=False)
     roots=[a.out/'p16',a.out/'c16']; streams=[]
     for root in roots:
@@ -58,7 +65,9 @@ def main():
             for epoch in range(100000):
                 for index in rng.permutation(len(encoded)//2):
                     for j in (int(index)*2,int(index)*2+1):
-                        k,kind,arms,byte_count=encoded[j]
+                        item=encoded[j]
+                        k,kind,arms,byte_count=item[:4]
+                        schedule_positions=item[4] if len(item)>4 else arms[0][1]
                         aligned=max(len(x[0][0]) for x in arms)
                         for arm,(arrs,n,lab) in enumerate(arms):
                             count=len(arrs[0]); slots=np.floor(np.arange(count)*aligned/count).astype(int)
@@ -70,7 +79,7 @@ def main():
                                 del pending[arm][:B]
                             for f,d in zip(streams[arm],dst): f.write(d.tobytes())
                             actual[arm]+=n; labels[arm]+=lab
-                        windows+=aligned; positions+=arms[0][1]; docs+=1; size+=byte_count
+                        windows+=aligned; positions+=schedule_positions; docs+=1; size+=byte_count
                         order.write(json.dumps([*k,kind],separators=(',',':'))+'\n')
                     if positions>=a.positions and windows%(B*ACC)==0:
                         done=True; break
@@ -85,7 +94,7 @@ def main():
             src=np.memmap(root/(name+'.raw'),mode='r',dtype='<u2',shape=shape)
             dest=np.lib.format.open_memmap(root/(name+'.npy'),mode='w+',dtype='<u2',shape=(micro,B,*shape[1:])); dest[:]=src.reshape(dest.shape); dest.flush()
         x=np.load(root/'x.npy',mmap_mode='r'); np.save(root/'sha.npy',np.stack([np.frombuffer(micro_sha(row),dtype='u1') for row in x])); np.savez(root/'val.npz')
-        meta={'n_micro':micro,'B':B,'S':S,'grad_accum':ACC,'steps':micro//ACC,'seed':a.seed,'kept_sha256':sha(a.kept),'generated_sha256':sha(a.generated),'reviews_sha256':sha(a.reviews),'order_sha256':sha(a.out/'order.jsonl'),'documents':docs,'raw_bytes':size,'input_positions':actual[arm],'labels':labels[arm],'schedule':'1:1 CE:verified SeqKD, paired and repeated','reference_conditioned':a.reference_conditioned,'warning':'UNCLEAN diagnostic; no validation data'}
+        meta={'n_micro':micro,'B':B,'S':S,'grad_accum':ACC,'steps':micro//ACC,'seed':a.seed,'kept_sha256':sha(a.kept),'generated_sha256':sha(a.generated),'reviews_sha256':sha(a.reviews),'order_sha256':sha(a.out/'order.jsonl'),'documents':docs,'raw_bytes':size,'input_positions':actual[arm],'labels':labels[arm],'schedule':('CE-only reviewed references, paired and repeated; matched SeqKD geometry' if a.ce_only else '1:1 CE:verified SeqKD, paired and repeated'),'reference_conditioned':a.reference_conditioned,'ce_only':a.ce_only,'warning':'UNCLEAN diagnostic; no validation data'}
         (root/'record_meta.json').write_text(json.dumps(meta,indent=2)+'\n')
         meta['replay_manifest_sha256']=create(root,[a.p16,a.c16][arm],[a.p16_arch,a.c16_arch][arm]); (root/'summary.json').write_text(json.dumps(meta,indent=2)+'\n')
     (a.out/'manifest.json').write_text(json.dumps({'seed':a.seed,'arms':{r.name:json.loads((r/'summary.json').read_text()) for r in roots}},indent=2)+'\n')
