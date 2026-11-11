@@ -37,7 +37,7 @@ def compile_sequence(spec: Spec, count: int, *, first_token: bool = True, sd_job
                      input_rows: tuple[tuple[int, int], ...] | None = None,
                      full_dma: bool = False, dma_overlap: bool = False,
                      reuse_input_cache: bool = False, resident_assets: bool = False,
-                     cache_hit_priority: bool = False) -> Graph:
+                     cache_hit_priority: bool = False, input_handoff: str = 'irq') -> Graph:
     if type(count) is not int or count < 1:
         raise ValueError('token count must be a positive integer')
     if type(first_token) is not bool:
@@ -49,6 +49,10 @@ def compile_sequence(spec: Spec, count: int, *, first_token: bool = True, sd_job
         raise ValueError('input_rows must provide one scenario per token')
     if type(reuse_input_cache) is not bool:
         raise TypeError('reuse_input_cache must be boolean')
+    if input_handoff not in ('irq', 'polled_idle'):
+        raise ValueError('invalid input handoff')
+    if input_handoff != 'irq' and input_rows is None:
+        raise ValueError('input handoff scenario requires concrete input rows')
     if type(cache_hit_priority) is not bool:
         raise TypeError('cache_hit_priority must be boolean')
     if cache_hit_priority and not reuse_input_cache:
@@ -66,6 +70,8 @@ def compile_sequence(spec: Spec, count: int, *, first_token: bool = True, sd_job
                                       input_row=None if reuse_input_cache and i > 0 and row == input_rows[i - 1] else row,
                                       input_cache_hit=reuse_input_cache and i > 0 and row == input_rows[i - 1],
                                       input_priority=cache_hit_priority and i > 0 and row == input_rows[i - 1],
+                                      input_handoff=('irq' if reuse_input_cache and i > 0 and row == input_rows[i - 1]
+                                                     else input_handoff),
                                       **options)
                   for i, row in enumerate(input_rows)]
     events = []; leases = []; scratch_base = {'scratch.raw': 0, 'scratch.kdots': 0, 'scratch.sp_dmem': 0}

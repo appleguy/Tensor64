@@ -97,6 +97,24 @@ class TokenSequenceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             compile_sequence(Spec.from_dict(supported()), 2, reuse_input_cache=True)
 
+    def test_polled_idle_handoff_across_misses_and_hits(self):
+        rows = ((0x1000fff0, 0), (0x1000fff0, 0), (0x1000fff0, 1))
+        graph = compile_sequence(Spec.from_dict(supported()), 3, input_rows=rows,
+                                 reuse_input_cache=True, sd_job=True, input_handoff='polled_idle')
+        events = {event.id: event for event in graph.events}
+        for i in (0, 2):
+            check = f't{i}.token.input_polled_idle_check'
+            self.assertEqual((f't{i}.token.sd_compute_lbas',), events[check].prerequisites)
+            self.assertEqual((check,), events[f't{i}.token.sd_job_begin'].prerequisites)
+            self.assertIn(f't{i}.token.input_decode', events[f't{i}.load00.shared'].prerequisites)
+            self.assertNotIn(f't{i}.token.input_chain_restore', events)
+        self.assertIn('t1.token.input_cached_row', events)
+        self.assertNotIn('t1.token.input_polled_idle_check', events)
+        with self.assertRaises(ValueError):
+            compile_sequence(Spec.from_dict(supported()), 1, input_handoff='polled_idle')
+        with self.assertRaises(ValueError):
+            compile_sequence(Spec.from_dict(supported()), 1, input_handoff='pending')
+
     def test_priority_release_across_hits_and_misses(self):
         rows = ((0x1000fff0, 0), (0x1000fff0, 0), (0x1000fff0, 1), (0x1000fff0, 1))
         graph = compile_sequence(Spec.from_dict(supported()), 4, input_rows=rows,
