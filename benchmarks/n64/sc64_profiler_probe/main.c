@@ -4,6 +4,7 @@
 #include <inttypes.h>
 #include "crash_recovery.h"
 #include "sc64aux.h"
+#include "common/t64_status.h"
 
 #define REG16(o) (*(volatile uint16_t *)(0xBFFF0100u + (o)))
 #define PARAM_ADDR 0x10200000u
@@ -25,6 +26,9 @@ static uint64_t reg64(unsigned off) {
 }
 int main(void) {
     t64_crash_recovery_install();
+    t64_status_init("profiler", T64_BUILD_SHA);
+    t64_status_data screen_status = {.phase = "LOAD"};
+    t64_status_update(&screen_status);
     debug_init_usblog();
     sc64aux_init(NULL);
     wait_ms(3000);
@@ -39,19 +43,21 @@ int main(void) {
     unsigned id = io_read(0x1fff000c);
     if (id != 0x53437632u || !wait_idle()) {
         debugf("T64PROF,ERROR,id=%08x,reason=unlock_or_busy\n", id);
+        screen_status.phase = "FAILED"; screen_status.reason = "UNLOCK"; t64_status_update(&screen_status);
         goto done;
     }
+    screen_status.phase = "DECODE"; screen_status.reason = "DMA"; t64_status_update(&screen_status);
     REG16(0) = 1;
     unsigned armed = REG16(0);
-    if (!(armed & 2)) { debugf("T64PROF,ERROR,reason=arm,status=%04x\n", armed); goto done; }
+    if (!(armed & 2)) { debugf("T64PROF,ERROR,reason=arm,status=%04x\n", armed); screen_status.phase="FAILED"; screen_status.reason="ARM"; t64_status_update(&screen_status); goto done; }
     for (unsigned i = 0; i < count; ++i) dma_read(buf, DATA_ADDR + i * 64, len);
     REG16(0) = 2;
-    if (!wait_idle()) { debugf("T64PROF,ERROR,reason=drain_busy\n"); goto done; }
+    if (!wait_idle()) { debugf("T64PROF,ERROR,reason=drain_busy\n"); screen_status.phase="FAILED"; screen_status.reason="DRAIN"; t64_status_update(&screen_status); goto done; }
     unsigned status = REG16(0), records = REG16(6);
     uint32_t loss = reg32(8), waits = reg32(12), failures = reg32(16);
     uint64_t first_loss = reg64(0x20), last_loss = reg64(0x28);
     debugf("T64PROF,META,mode=%u,len=%u,count=%u,status=%u,records=%u,loss=%" PRIu32 ",waits=%" PRIu32 ",failures=%" PRIu32 ",first_loss=%" PRIu64 ",last_loss=%" PRIu64 "\n", mode, len, count, status, records, loss, waits, failures, first_loss, last_loss);
-    if (records > 4 || (status & 14)) { debugf("T64PROF,ERROR,reason=invalid_status\n"); goto done; }
+    if (records > 4 || (status & 14)) { debugf("T64PROF,ERROR,reason=invalid_status\n"); screen_status.phase="FAILED"; screen_status.reason="STATUS"; t64_status_update(&screen_status); goto done; }
     for (unsigned i = 0; i < records; ++i) {
         uint16_t w[16];
         for (unsigned j = 0; j < 16; ++j) {
@@ -65,6 +71,7 @@ int main(void) {
             pos += snprintf(line + pos, sizeof(line) - pos, ",%04x", w[j]);
         debugf("%s\n", line);
     }
+    screen_status.phase = "DONE"; screen_status.reason = ""; t64_status_update(&screen_status);
     debugf("T64PROF,DONE\n");
 done:
     for (;;) { sc64aux_poll(); wait_ms(10); }
