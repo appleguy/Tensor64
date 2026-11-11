@@ -73,7 +73,11 @@ class CartStagingTest(unittest.TestCase):
         self.assertEqual(1, len(leases))
         self.assertEqual('cart_stage.resident_head_a.prepare', leases[0].acquire)
         self.assertEqual('t1.token.rank_a.execute', leases[0].release)
-        self.assertEqual(('resident.head_a@0',), events['cart_stage.resident_head_a.transfer'].writes)
+        transfer = events['cart_stage.resident_head_a.transfer']
+        self.assertEqual(('resident.head_a@0',), transfer.writes)
+        self.assertIn('guest_binding.h:G3_AC', transfer.size.source)
+        with self.assertRaisesRegex(ValueError, 'source asset extent'):
+            stage_resident(base, asset='head_a', size=512, source='src')
         self.assertEqual(('cart_stage.resident_head_a.invalidate',), events['t0.token.asset_ready.head_a'].prerequisites)
         self.assertIn('resident.head_a@0', events['t1.token.rank_a.execute'].reads)
         self.assertEqual(graph, loads(dumps(graph)))
@@ -81,6 +85,14 @@ class CartStagingTest(unittest.TestCase):
             stage_resident(graph, asset='head_a', size=33024, source='src')
         with self.assertRaises(ValueError):
             stage_resident(compile_g3_reference(), asset='head_a', size=33024, source='src')
+
+    def test_all_resident_source_extents(self):
+        graph = attach(compile_g3_reference())
+        for asset, size in (('head_a', 33024), ('head_b', 1056768), ('engram', 264192)):
+            result = stage_resident(graph, asset=asset, size=size, source='scenario')
+            transfer = next(e for e in result.events if e.id == 'cart_stage.resident_' + asset + '.transfer')
+            self.assertEqual(size, transfer.size.value)
+            self.assertEqual('SOURCE-CODE', transfer.size.evidence_class)
 
     def test_stage_resident_expanded_dma(self):
         graph = stage_resident(attach(expand_g3_gemv(compile_g3_reference(), 'token.rank_a')),

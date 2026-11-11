@@ -83,9 +83,13 @@ def stage_resident(graph: Graph, *, asset: str, size: int, source: str) -> Graph
     """
     if not isinstance(graph, Graph):
         raise TypeError('graph required')
-    if (asset not in ('head_a', 'head_b', 'engram') or type(size) is not int or size <= 0
+    from .resident_assets import ASSET_EXTENTS
+    if (not isinstance(asset, str) or asset not in ASSET_EXTENTS or type(size) is not int or size <= 0
             or not isinstance(source, str) or not source.strip()):
         raise ValueError('invalid resident staging contract')
+    expected, extent_source = ASSET_EXTENTS[asset]
+    if size != expected:
+        raise ValueError('resident staging size does not match source asset extent')
     region = 'resident.' + asset
     leases = [l for l in graph.leases if l.region == region]
     if len(leases) != 1:
@@ -103,7 +107,7 @@ def stage_resident(graph: Graph, *, asset: str, size: int, source: str) -> Graph
     prep = Event(ids[0], 'cache_writeback_invalidate', old.prerequisites, ('cpu',), source,
                  ids[0], reads=(ref,))
     dma = Event(ids[1], 'cart_stage_pi', (ids[0],), ('pi',), source, ids[1],
-                Quantity(size, 'byte', 'SOURCE-CODE', source), writes=(ref,))
+                Quantity(size, 'byte', 'SOURCE-CODE', extent_source), writes=(ref,))
     inv = Event(ids[2], 'cache_invalidate', (ids[1],), ('cpu',), source, ids[2], reads=(ref,))
     ready = replace(old, operation='fence', prerequisites=(inv.id,))
     return replace(graph, events=tuple(ready if e.id == old.id else e for e in graph.events)

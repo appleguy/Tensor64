@@ -1,12 +1,21 @@
 """Track source-declared resident matrices through their token consumers.
 
 Setup loading is outside the token; an external setup witness is not a cart
-transfer or a claim that a proposed placement is available.  Byte-level asset
-packing and cross-token residency remain separate placement questions.
+transfer or a claim that a proposed placement is available. Source-known
+logical extents do not certify allocation placement or cross-token residency.
 """
 from dataclasses import replace
 
 from .event_ir import Event, Graph, Lease
+
+# Full logical code + scale extents in the pinned guest layouts.
+HEAD_LAYOUT = 'benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:G3_AC,G3_AS,G3_BC,G3_BS'
+ENGRAM_LAYOUT = 'benchmarks/n64/heldout_x5_v6/x5v6_engram_real.h:X5R_KV_BYTES'
+ASSET_EXTENTS = {
+    'head_a': (128 * 512 // 2 + 128 * 512 // 256, HEAD_LAYOUT),
+    'head_b': (16384 * 128 // 2 + 16384 * 128 // 256, HEAD_LAYOUT),
+    'engram': (1024 * 512 // 2 + 1024 * 512 // 256, ENGRAM_LAYOUT),
+}
 
 ASSETS = (
     ('head_a', 'token.rank_a', 'benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_setup'),
