@@ -24,10 +24,23 @@ NAMES = {1:'shared PI issue', 2:'logical PI complete', 3:'PI IRQ enter', 4:'PI I
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('log',type=Path); ap.add_argument('output',type=Path)
+    ap.add_argument('--require-complete', action='store_true',
+                    help='reject loss or inconsistent producer counts; does not imply all event kinds are instrumented')
     a=ap.parse_args(); text=a.log.read_text(); metas=META.findall(text); rows=LINE.findall(text)
     if len(metas)!=1 or not rows: raise SystemExit('missing or ambiguous edge capture')
     mode,main_n,irq_n,lost_main,lost_irq=map(int,metas[0]); rows=[tuple(map(int,r)) for r in rows]
     if len(rows)!=main_n+irq_n: raise SystemExit('truncated edge output')
+    if a.require_complete:
+        if lost_main or lost_irq:
+            raise SystemExit('edge capture lost records')
+        if any(row[4] not in (0,1) for row in rows):
+            raise SystemExit('invalid edge producer')
+        if sum(row[4] == 0 for row in rows)!=main_n or sum(row[4] == 1 for row in rows)!=irq_n:
+            raise SystemExit('edge producer counts do not match metadata')
+        # The capture covers less than half the Count range; modular deltas
+        # preserve order across wrap while rejecting backward timestamps.
+        if any(((b[0]-a[0]) & 0xffffffff) >= 0x80000000 for a,b in zip(rows,rows[1:])):
+            raise SystemExit('edge timestamps out of order')
     events=[]; tracks={1:'PI observations',2:'RSPQ observations',3:'CPU phase observations',4:'PI IRQ'}
     for tid,name in tracks.items():
         events.append({'name':'thread_name','ph':'M','pid':1,'tid':tid,'args':{'name':name}})
