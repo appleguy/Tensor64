@@ -21,3 +21,12 @@ The cache API correctness warning is also in Nintendo *Functions Reference*,
 sharing a dirty line with external DMA can be lost. Manual/source behavior is
 not a physical timing measurement. There is no ranking of opportunities until
 service costs and overlap are calibrated.
+
+The `n64-numerics` skill identifies an existing isolated physical SP DMA
+capture: 1 KiB 158–173 CP0 ticks and 4 KiB 546–568 ticks, and 512 × 1 KiB
+SP transfers under concurrent 256 KiB PI with SP slowdown 1.038–1.060×.
+Source: `docs/research_notes/2026-10-20_rdram_physical_answers_v1.md`, B-P2.
+These are measured aggregate transfers in that capture, not gate-kernel,
+handoff, cache-maintenance, or arbitrary-size service prices. In particular
+they cannot price the candidate's 1,032-byte transfer by rounding to 1 KiB or
+resolve overlap; the service catalog has no applicable calibrated gate model.
