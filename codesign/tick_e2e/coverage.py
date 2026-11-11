@@ -1,5 +1,6 @@
 """Count canonical G3 reference event classes without claiming completeness."""
 from collections import Counter
+import argparse
 import json
 
 from .event_ir import Graph
@@ -17,7 +18,14 @@ def summarize(graph: Graph) -> dict:
 
 
 def main():
-    print(json.dumps(summarize(compile_g3_reference()), sort_keys=True, indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--expanded', action='store_true', help='expand all supported SP kernel classes')
+    args = parser.parse_args()
+    graph = compile_g3_reference()
+    if args.expanded:
+        from .full_expansion import expand_all
+        graph = expand_all(graph)
+    print(json.dumps(summarize(graph), sort_keys=True, indent=2))
 
 
 if __name__ == '__main__':
