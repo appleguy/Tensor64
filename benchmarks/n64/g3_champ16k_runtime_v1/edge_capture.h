@@ -7,6 +7,25 @@ static uint32_t g3_edge_counts[2][128];
 static volatile bool g3_edge_active, g3_edge_capture;
 static unsigned g3_edge_timer_on, g3_edge_enabled;
 static uint32_t g3_edge_last_noissue=UINT32_MAX;
+#ifdef G3_EDGE_GROUP_COUNT
+/* Shape totals for the first traced token, only for the completed-tile path.
+ * A shape can represent several matrices. Fail visibly on capacity/overflow. */
+typedef struct { uint32_t rows, cols, commands, groups; } g3_group_shape;
+static g3_group_shape g3_group_shapes[64];
+static unsigned g3_group_shape_count, g3_group_lost;
+static void g3_edge_group_record(uint32_t rows, uint32_t cols, uint32_t groups) {
+    if (!g3_edge_capture) return;
+    unsigned i=0;
+    while (i<g3_group_shape_count && (g3_group_shapes[i].rows!=rows || g3_group_shapes[i].cols!=cols)) ++i;
+    if (i==g3_group_shape_count) {
+        if (i==64) { ++g3_group_lost; return; }
+        g3_group_shapes[i].rows=rows; g3_group_shapes[i].cols=cols; ++g3_group_shape_count;
+    }
+    g3_group_shape *s=&g3_group_shapes[i];
+    if (s->commands==UINT32_MAX || groups>UINT32_MAX-s->groups) { ++g3_group_lost; return; }
+    ++s->commands; s->groups+=groups;
+}
+#endif
 static void g3_edge_event(unsigned event, unsigned id, unsigned detail) {
     if (!g3_edge_active || event>=128) return;
     unsigned irq=x5t_in_isr != 0;
@@ -37,6 +56,13 @@ static bool g3_edge_startup(void) {
     return !g3_edge_timer_on || new_timer(TIMER_TICKS(2000),TF_CONTINUOUS,g3_edge_timer)!=NULL;
 }
 static void g3_edge_dump(void) {
+#ifdef G3_EDGE_GROUP_COUNT
+    debugf("T64EDGE,GROUP_META,shapes=%u,lost=%u,coverage=tile_only\n",g3_group_shape_count,g3_group_lost);
+    for (unsigned j=0;j<g3_group_shape_count;j++) {
+        const g3_group_shape *s=&g3_group_shapes[j];
+        debugf("T64EDGE,GROUP_SHAPE,rows=%u,cols=%u,commands=%u,groups=%u\n",(unsigned)s->rows,(unsigned)s->cols,(unsigned)s->commands,(unsigned)s->groups);
+    }
+#endif
     debugf("T64EDGE,CONFIG,capture=%u,timer=%u\n",g3_edge_enabled,g3_edge_timer_on);
     debugf("T64EDGE,META,timer=%u,main=%u,irq=%u,lost_main=%u,lost_irq=%u\n",
            g3_edge_timer_on,(unsigned)g3_edges.main.used,(unsigned)g3_edges.irq.used,(unsigned)g3_edges.main.lost,(unsigned)g3_edges.irq.lost);

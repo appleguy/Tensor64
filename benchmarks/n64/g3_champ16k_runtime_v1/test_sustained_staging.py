@@ -6,6 +6,18 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from scripts import build_g3_stream_decoder_v1 as builder
 
+paired = (Path(__file__).parent / 'rsp_scaled_i4_paired.S').read_text()
+counted = builder.instrument_group_counter(paired)
+assert counted.count('sw zero, 40(t0)') == 1
+assert counted.count('addiu t1, t1, 1\n sw t1, 40(t0)') == 1
+assert counted.index('addiu t1, t1, 1') > counted.index('.Lbatch_no_prefetch:')
+assert counted.index('addiu t1, t1, 1') < counted.index('bnez s6, .Lbatch_group_loop')
+try:
+    builder.instrument_group_counter(paired.replace('ScaledGemv_Batch:\n', '', 1))
+    raise AssertionError('missing assembly anchor accepted')
+except ValueError:
+    pass
+
 builder.PHYSICAL = True
 builder.SUSTAINED = True
 s = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()

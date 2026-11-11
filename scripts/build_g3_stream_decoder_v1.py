@@ -71,6 +71,7 @@ GUARD_PROFILE = False
 RING_REGIONS = False
 RESOURCE_SAMPLE = False
 EDGE_TRACE = False
+EDGE_GROUP_COUNT = False
 ATTN_ALIGN_1024 = False
 ROUTER_PAYLOAD = None
 TRAINED_EXPORT = None
@@ -190,6 +191,15 @@ def engram_assets(seed):
 upstream.engram_real_assets = engram_assets
 
 old_stage = upstream.staged_source
+def instrument_group_counter(asm):
+    """Count completed paired groups in unused overlay DMEM, preserving live registers."""
+    start = 'ScaledGemv_Batch:\n move s7, ra\n'
+    group_done = '\n move t0, s3\n move s3, k0\n'
+    if asm.count(start) != 1 or asm.count(group_done) != 1:
+        raise ValueError('group counter assembly drift')
+    asm = asm.replace(start, start + ' li t0, GV_PARAM\n sw zero, 40(t0)\n', 1)
+    return asm.replace(group_done, '\n li t0, GV_PARAM\n lw t1, 40(t0)\n addiu t1, t1, 1\n sw t1, 40(t0)\n' + group_done, 1)
+
 def staged(source, *args, **kwargs):
     hashes = old_stage(source, *args, **kwargs)
     if RUNTIME_GUARD:
@@ -233,10 +243,16 @@ def staged(source, *args, **kwargs):
         if asm.count(old) != 1: raise ValueError('tile fence final drift')
         asm = asm.replace(old, ' jal DMAWaitIdle\n nop\n li t4, GV_PARAM\n sw s2, 36(t4)\n move ra, s7\n jr ra\n nop', 1)
         asm += '\nScaledGemv_FenceInit:\n li t0, GV_PARAM\n sw zero, 36(t0)\n jr ra\n nop\n'
+        if EDGE_GROUP_COUNT:
+            # GV_PARAM+36 belongs to the tile fence; +40 is otherwise unused.
+            # s5 is the live next-weight pointer, so count in saved DMEM.
+            asm = instrument_group_counter(asm)
         target.write_text(asm)
         hashes['g3_source:tile_fence'] = hashlib.sha256(asm.encode()).hexdigest()
         cdir = source / upstream.CORE
         content = (HERE / 'tile_epilogue.h').read_bytes()
+        if EDGE_GROUP_COUNT:
+            content = b'#define G3_EDGE_GROUP_COUNT 1\n' + content
         (cdir / 'g3_tile_epilogue.h').write_bytes(content)
         hashes['g3_source:tile_epilogue'] = hashlib.sha256(content).hexdigest()
         path = cdir / 'e2e_core.h'
@@ -367,6 +383,8 @@ def staged(source, *args, **kwargs):
     if EDGE_TRACE:
         for src, dst in (('edge_ring.h', 'g3_edge_ring.h'), ('edge_capture.h', 'g3_edge_capture.h')):
             content = (HERE / src).read_bytes()
+            if src == 'edge_capture.h' and EDGE_GROUP_COUNT:
+                content = b'#define G3_EDGE_GROUP_COUNT 1\n' + content
             (cdir / dst).write_bytes(content)
             hashes['g3_source:' + src] = hashlib.sha256(content).hexdigest()
         path = cdir / 'x5v6_trace.h'
@@ -469,6 +487,7 @@ def write_json(path, data):
         data['g3_runtime']['sampler'] = 't75-q6-rep13-full-history-v1' if T75 and SUSTAINED else 'greedy-q6'
         data['g3_runtime']['host_replay_sampler'] = 't75-q6-rep13-full-history-v1' if T75 else 'greedy-q6'
         data['g3_runtime']['runtime_guard'] = RUNTIME_GUARD
+        data['g3_runtime']['edge_group_count_tile_only'] = EDGE_GROUP_COUNT
         data['g3_runtime']['attention_alignment_bytes'] = 1024 if EDGE_TRACE or ATTN_ALIGN_1024 else 4096
         data['g3_runtime']['resource_sample'] = RESOURCE_SAMPLE
         data['g3_runtime']['guard_profile'] = GUARD_PROFILE
@@ -761,6 +780,10 @@ if __name__ == '__main__':
     if no_attn_align: sys.argv.remove('--g3-no-attn-align1024')
     EDGE_TRACE = '--g3-edge-trace' in sys.argv[1:]
     if EDGE_TRACE: sys.argv.remove('--g3-edge-trace')
+    EDGE_GROUP_COUNT = '--g3-edge-group-count' in sys.argv[1:]
+    if EDGE_GROUP_COUNT: sys.argv.remove('--g3-edge-group-count')
+    if EDGE_GROUP_COUNT and not EDGE_TRACE:
+        raise SystemExit('--g3-edge-group-count requires --g3-edge-trace')
     RESOURCE_SAMPLE = '--g3-resource-sample' in sys.argv[1:]
     if RESOURCE_SAMPLE: sys.argv.remove('--g3-resource-sample')
     GUARD_PROFILE = '--g3-guard-profile' in sys.argv[1:]
@@ -803,6 +826,8 @@ if __name__ == '__main__':
     if CPU_GEMV_SPLIT and '--g3-sustained-profile' in sys.argv: raise SystemExit('CPU split does not support sustained profile')
     TILE_EPILOGUE = '--g3-tile-epilogue' in sys.argv[1:]
     if TILE_EPILOGUE: sys.argv.remove('--g3-tile-epilogue')
+    if EDGE_GROUP_COUNT and not TILE_EPILOGUE:
+        raise SystemExit('--g3-edge-group-count requires --g3-tile-epilogue')
     paired_requested = '--g3-rsp-gemv-paired' in sys.argv[1:]
     legacy_requested = '--g3-rsp-gemv-legacy' in sys.argv[1:]
     if paired_requested: sys.argv.remove('--g3-rsp-gemv-paired')
@@ -813,6 +838,8 @@ if __name__ == '__main__':
     if paired_requested and legacy_only:
         raise SystemExit('paired GEMV is incompatible with CPU split and legacy --overlap')
     RSP_GEMV_PAIRED = not (legacy_requested or legacy_only)
+    if EDGE_GROUP_COUNT and not RSP_GEMV_PAIRED:
+        raise SystemExit('--g3-edge-group-count requires paired GEMV')
     RSP_GEMV_SCHED = '--g3-rsp-gemv-sched' in sys.argv[1:] or RSP_GEMV_PAIRED
     if '--g3-rsp-gemv-sched' in sys.argv: sys.argv.remove('--g3-rsp-gemv-sched')
     RSP_ATTN_SCHED = '--g3-rsp-attention-sched' in sys.argv[1:]
