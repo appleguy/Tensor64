@@ -17,6 +17,12 @@ class SDJobTest(unittest.TestCase):
         for i in range(8):
             read = e[f'token.sd_read{i}']
             self.assertEqual(512, read.size.value)
+            self.assertEqual((f'sd.row{i}@0',), read.writes)
+            self.assertIn(f'sd.row{i}@0', e['token.engram_cpu'].reads)
+            self.assertIn(f'sd.row{i}@0', e['token.engram_apply'].reads)
+            self.assertIn(f'sd.row{i}@0', e['token.sd_cache_invalidate'].reads)
+            self.assertIn((f'sd.row{i}', read.id, 'token.engram_apply'),
+                          [(l.region, l.acquire, l.release) for l in graph.leases])
             self.assertEqual(('pi', 'sd_usb'), read.resources)
             if i:
                 self.assertEqual((f'token.sd_read{i-1}',), read.prerequisites)
