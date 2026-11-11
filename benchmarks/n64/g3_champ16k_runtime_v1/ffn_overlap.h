@@ -48,6 +48,11 @@ static bool g3_ffn_overlap(void *ctx, const void *model_ptr, void *state_ptr, un
     t64_swiglu(s->gate,s->up,E_F,s->ff);
     uint64_t ticks=0;
     if (!G3_FFN_SP_WAIT(done,&ticks)) return false;
+#ifdef G3_EDGE_GROUP_COUNT
+    /* Both expert commands share this wait; DMEM holds only the second one's
+     * count. Never attribute that count to the first command. */
+    g3_edge_group_observe(&ex[1], 2);
+#endif
     g3_expert_pending=true;
     return true;
 }

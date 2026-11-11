@@ -3,6 +3,20 @@
  * saved DMEM, not RDRAM; the init command and its syncpoint make its ownership
  * unambiguous even after a different overlay ran. */
 #define G3_TILE_COUNTER ((volatile uint32_t *)0xA4000F24u)
+#ifdef G3_EDGE_GROUP_COUNT
+static void g3_edge_group_observe(const e_mat *m, unsigned path) {
+    if (!g3_edge_capture) return;
+    unsigned matrix=13, layer=UINT32_MAX;
+    for (unsigned l=0;l<E_LAYERS;l++) {
+        for (unsigned i=0;i<7;i++) if (m==&model.w[l][i]) { matrix=i; layer=l; }
+        for (unsigned i=0;i<3;i++) if (m==&model.moe_w[l][i]) { matrix=7+i; layer=l; }
+    }
+    if (m==&model.g3_head_a) matrix=10;
+    else if (m==&model.g3_head_b) matrix=11;
+    else if (m==&engram_mat) matrix=12;
+    g3_edge_group_record(matrix,layer,path,m->rows,m->cols,*(volatile uint32_t *)0xA4000F28u);
+}
+#endif
 static bool g3_tile_epilogue(void *ctx, const e_mat *m, const e_quant *q, float *out) {
     (void)ctx;
     if (m->rows % 32 || m->cols % 64 || m->rows * 4u > DOT_BYTES) {
@@ -42,11 +56,7 @@ static bool g3_tile_epilogue(void *ctx, const e_mat *m, const e_quant *q, float 
     rspq_syncpoint_t done=w7_sp_new();
     if (!G3_TILE_SP_WAIT(done,&waited)) { X5_STEP_FAIL("tile_done_timeout", "rows=%u",m->rows); return false; }
 #ifdef G3_EDGE_GROUP_COUNT
-    /* Counts only commands sent through this tile path. */
-    if (g3_edge_capture) {
-        uint32_t groups = *(volatile uint32_t *)0xA4000F28u;
-        g3_edge_group_record(m->rows, m->cols, groups);
-    }
+    g3_edge_group_observe(m, 0);
 #endif
     if (stream.policy == POL_SD_SCHED && sd_pending &&
         w7_chain_sd_gap_ready(&chain) && !sd_service(false)) return false;

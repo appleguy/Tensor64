@@ -487,7 +487,7 @@ def write_json(path, data):
         data['g3_runtime']['sampler'] = 't75-q6-rep13-full-history-v1' if T75 and SUSTAINED else 'greedy-q6'
         data['g3_runtime']['host_replay_sampler'] = 't75-q6-rep13-full-history-v1' if T75 else 'greedy-q6'
         data['g3_runtime']['runtime_guard'] = RUNTIME_GUARD
-        data['g3_runtime']['edge_group_count_tile_only'] = EDGE_GROUP_COUNT
+        data['g3_runtime']['edge_group_count_tile_sync_expert_second'] = EDGE_GROUP_COUNT
         data['g3_runtime']['attention_alignment_bytes'] = 1024 if EDGE_TRACE or ATTN_ALIGN_1024 else 4096
         data['g3_runtime']['resource_sample'] = RESOURCE_SAMPLE
         data['g3_runtime']['guard_profile'] = GUARD_PROFILE
@@ -662,6 +662,16 @@ def main_bytes(*args, **kwargs):
             body = body.replace(old, new, 1)
         s = left + '#include "g3_cpu_split.h"\n' + start + body + end + right
     if EDGE_TRACE:
+        if EDGE_GROUP_COUNT:
+            start = 'static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) {'
+            end = 'static void rsp_sync(void *ctx, const void *p, size_t n)'
+            if s.count(start) != 1 or s.count(end) != 1: raise ValueError('group counter GEMV source drift')
+            left, rest = s.split(start, 1)
+            body, right = rest.split(end, 1)
+            marker = 'x5t(EV_RSP_WAIT_END, id);'
+            if body.count(marker) != 1: raise ValueError('group counter GEMV completion drift')
+            body = body.replace(marker, marker + '\n    g3_edge_group_observe(m, 1);', 1)
+            s = left + 'static void g3_edge_group_observe(const e_mat *m, unsigned path);\n' + start + body + end + right
         anchor = '#include "x5v6_chain.h"'
         if s.count(anchor) != 1: raise ValueError('edge chain include drift')
         s = s.replace(anchor, 'static void g3_edge_event(unsigned event, unsigned id, unsigned detail);\n'

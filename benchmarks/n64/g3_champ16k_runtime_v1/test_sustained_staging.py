@@ -93,6 +93,13 @@ builder.FFN_TILE = True
 ffn_tile = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
 assert '#define G3_FFN_TILE 1' in ffn_tile
 assert ffn_tile.index('#include "g3_tile_epilogue.h"') < ffn_tile.index('#include "g3_ffn_overlap.h"')
+builder.EDGE_TRACE = True
+builder.EDGE_GROUP_COUNT = True
+count_trace = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
+assert count_trace.count('g3_edge_group_observe(m, 1);') == 1
+assert 'static void g3_edge_group_observe(const e_mat *m, unsigned path);' in count_trace
+builder.EDGE_GROUP_COUNT = False
+builder.EDGE_TRACE = False
 builder.TILE_EPILOGUE = False
 builder.FFN_TILE = False
 builder.FFN_OVERLAP = False
