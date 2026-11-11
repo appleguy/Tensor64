@@ -48,6 +48,25 @@ class IntegrationTest(unittest.TestCase):
                 raise RuntimeError('abort')
         self.assertNotIn('_opt_attention', attn.__dict__)
 
+    def test_g3_low_rank_head_context(self):
+        from experiments.t64_quality.t64cs_hybrid import build_model
+        torch.manual_seed(10)
+        m = build_model(dict(vocab_size=64, d_model=64, n_heads=4, n_kv_heads=2,
+                             head_dim=16, max_seq_len=4, n_physical_layers=1,
+                             loops=1, n_groups=1, shared_ffn_hidden=64,
+                             use_moe=False, use_engram=False, head_rank=64))
+        m.enable_qat(True); m.set_qat_scale('q15'); m.eval()
+        tokens = torch.tensor([[2, 3]])
+        with shared_c_qat(m, g3_head=True):
+            hidden, _, _ = m(tokens, return_head_features=True)
+            expected = linear_ste_from_weight(linear_ste_from_weight(hidden, m.head_a.T), m.head_b.T)
+            actual, _ = m(tokens)
+            torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+            actual.sum().backward()
+            self.assertTrue(torch.isfinite(m.head_a.grad).all())
+            self.assertTrue(torch.isfinite(m.head_b.grad).all())
+        self.assertNotIn('_shared_c_head_linear', m.__dict__)
+
     def test_g3_ops_norm_ffn_and_expert_restore(self):
         from experiments.t64_quality.model import RMSNorm
         from experiments.t64_quality.runtime_qat import runtime_rmsnorm_reference, runtime_swiglu_reference

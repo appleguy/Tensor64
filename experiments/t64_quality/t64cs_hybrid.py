@@ -758,10 +758,16 @@ class T64CSHybrid(nn.Module):
                 x = x.to(dtype=torch.float16)
                 logits = F.linear(F.linear(x, ha.t()), hb.t()).to(dtype=h_final.dtype)
             else:
-                if qat and tied_head_weights is None:
-                    ha = q_fn(ha.t()).t()
-                    hb = q_fn(hb.t()).t()
-                logits = F.linear(F.linear(x, ha.t()), hb.t())
+                shared_head = getattr(self, "_shared_c_head_linear", None)
+                if shared_head is not None:
+                    if not qat or tied_head_weights is not None:
+                        raise ValueError("shared-C head requires QAT and untied head weights")
+                    logits = shared_head(shared_head(x, ha.t()), hb.t())
+                else:
+                    if qat and tied_head_weights is None:
+                        ha = q_fn(ha.t()).t()
+                        hb = q_fn(hb.t()).t()
+                    logits = F.linear(F.linear(x, ha.t()), hb.t())
 
         if stats_enabled:
             self.last_stats = {"loops": float(loops), "effective_steps_executed": float(t)}

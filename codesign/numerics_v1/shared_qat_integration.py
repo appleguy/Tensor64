@@ -12,7 +12,7 @@ import torch.nn.functional as F
 
 from codesign.numerics_v1.shared_qat import kv_ste, linear_ste_from_weight
 from experiments.t64_quality.model import RMSNorm, T64Q1Attention, apply_rotary_pos_emb
-from experiments.t64_quality.t64cs_hybrid import SwiGLU, StreamedExpertPool
+from experiments.t64_quality.t64cs_hybrid import SwiGLU, StreamedExpertPool, T64CSHybrid
 
 
 def _shared_ffn(self, x, qat=False):
@@ -87,7 +87,7 @@ def _expert_linear(x, weights):
 
 
 @contextmanager
-def shared_c_qat(model, *, g3_attention=False, g3_ops=False):
+def shared_c_qat(model, *, g3_attention=False, g3_ops=False, g3_head=False):
     """Temporarily enable projection and KV QAT on hybrid attention/shared FFNs.
 
     Pass qat=True through the model. The model must not be used concurrently,
@@ -95,7 +95,8 @@ def shared_c_qat(model, *, g3_attention=False, g3_ops=False):
     is rejected. Gradients are dense/identity STEs, not integer derivatives.
     g3_attention also uses the runtime attention reduction, only for G3
     geometry. g3_ops enables shared-C RMSNorm and SwiGLU references.
-    Other model operations remain unmatched; this is not ROM parity.
+    g3_head enables Q6 on the untied low-rank output head. Other operations
+    remain unmatched; this is not ROM parity.
     """
     if any(p.device.type != "cpu" or p.dtype != torch.float32 for p in model.parameters()):
         raise ValueError("shared-C QAT requires CPU float32 model parameters")
@@ -109,6 +110,13 @@ def shared_c_qat(model, *, g3_attention=False, g3_ops=False):
         targets += [(m, 'forward', MethodType(_g3_norm, m)) for m in modules if isinstance(m, RMSNorm)]
         targets += [(m, '_shared_c_swiglu', runtime_swiglu_reference) for m in modules if isinstance(m, StreamedExpertPool)]
     targets += [(m, '_shared_c_expert_linear', _expert_linear) for m in modules if isinstance(m, StreamedExpertPool)]
+    if g3_head:
+        heads = [m for m in modules if isinstance(m, T64CSHybrid)]
+        if not heads or any(m.cfg.head_rank is None or m.cfg.head_tied_input or m.eval_head_fp16 for m in heads):
+            raise ValueError('G3 head requires untied low-rank output head')
+        if any(getattr(m, '_shared_c_head_linear', None) is not None for m in heads):
+            raise ValueError('head optimization already installed')
+        targets += [(m, '_shared_c_head_linear', linear_ste_from_weight) for m in heads]
     if any(getattr(m, '_shared_c_expert_linear', None) is not None for m in modules if isinstance(m, StreamedExpertPool)):
         raise ValueError('expert optimization already installed')
     if not targets:
