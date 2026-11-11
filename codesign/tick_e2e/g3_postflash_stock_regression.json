@@ -1,0 +1,115 @@
+{
+  "schema": "g3_postflash_stock_regression_v1",
+  "status": "completed_exactness_passed_timing_outside_tolerance",
+  "stock_guest_gate": {
+    "passed": true,
+    "rom_sha256": "030cfcfb690b900835e65b0f7361a6240f57b8391633e12b220163a3f2dd5817",
+    "samples": 108,
+    "errors": 0,
+    "done": "T64RSP,DONE,ok=1"
+  },
+  "run": {
+    "script": "benchmarks/n64/g3_champ16k_runtime_v1/run_sustained_physical.py",
+    "build_path": "/Volumes/NVM/Tensor64-Private/working/g3_synth_champion_v1/runtime_binding/t75_pass28c_default_v1/g5l2",
+    "output_path": "/Volumes/NVM/Tensor64-Private/working/t64_probe_console_postflash_20261111/g3_default_regression",
+    "rom_sha256": "3ceabcfba7370b635c4b6bb438931f76129ce6db16fb37bcef1cf98a8a25447c",
+    "elf_sha256": "2dcc96e7c9192ac4aa65e6841670ba07f7ddca531f36cc150a33a6a75cc26841",
+    "verify_rom_sha256": "59b72281c7b5184390413bcbf2f3e04d53cd3f2b2c8a7eb0c519a47c59660740",
+    "bank_sha256": "eec4461d0aec979620e6cfa4a7cf65fbfc768ba791dbf90b6495dd967ae44f5e",
+    "expected_sha256": "7c62667256026cbb663b3ea1f6e90ebda78fc140336dbd103f1a6f5e35b47ad5",
+    "model_sha256": "9bb0d6225dfd392fd76daffa73ab896abdf370fba21a90bf53a1abe06ec8049a",
+    "verify_timeout_s": 1200,
+    "hold_timeout_s": 2400,
+    "wait_timeout_s": 3600,
+    "t64_allow_no_status": true,
+    "status_marker_present": false,
+    "runner_exit_code": 0,
+    "deployer_path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/dist/summercart64_payload/host-tools/sc64deployer",
+    "deployer_access": "read-only existing executable; lane worktree remained source workspace"
+  },
+  "bank_verification": {
+    "expected_extents": [
+      [
+        414208,
+        838876
+      ]
+    ],
+    "observed_extents": [
+      [
+        414208,
+        838876
+      ]
+    ],
+    "expected_file_sha256": "eec4461d0aec979620e6cfa4a7cf65fbfc768ba791dbf90b6495dd967ae44f5e",
+    "observed_file_sha256": "eec4461d0aec979620e6cfa4a7cf65fbfc768ba791dbf90b6495dd967ae44f5e",
+    "file_done_marker": true,
+    "decoder_rom_uploaded": true,
+    "log_path": "/Volumes/NVM/Tensor64-Private/working/t64_probe_console_postflash_20261111/g3_default_regression/bank-verify.log",
+    "log_sha256": "996270d94055f76cecc9f7ad4fd4293205ddee92c59167beaf5b97337f3f043a"
+  },
+  "benchmark": {
+    "passed": true,
+    "exact_tokens": 128,
+    "ids_and_logit_crc_match": true,
+    "mismatch_count": 0,
+    "errors": [],
+    "runtime_guard": "T64BENCH,G3_MEMORY_GUARD,checks=255,heap=ok,stack=ok",
+    "ms_per_token": 779.1757738333333,
+    "min_ms_per_token": 770.857984,
+    "max_ms_per_token": 804.2352213333334,
+    "reference_ms_per_token": 777.092261,
+    "tolerance_ms": 0.05,
+    "difference_ms": 2.083512833333316,
+    "within_tolerance": false,
+    "t75_sampler_mean_ms": 6.366502666666666,
+    "no_retry_after_result": true
+  },
+  "console": {
+    "parked": true,
+    "flash_performed": false
+  },
+  "screens": {
+    "collector_command": "python3 scripts/t64_screen_last.py <run-dir>",
+    "collector_result": "no status screenshots found",
+    "usb_screen_pngs": [],
+    "owner_tv_photo": "/Volumes/NVM/Tensor64-Private/working/t64_probe_console_postflash_20261111/g3_default_regression/owner_tv_photo_corrupt_status.jpg",
+    "owner_tv_photo_sha256": "d78f25a538bc130d9f5b23562041fd6bba6fa254ad1863ece6b48cdc479d6fb7",
+    "post_decoder_display_state": "undetermined; no post-decoder status image was available",
+    "status_lines_path": "/Volumes/NVM/Tensor64-Private/working/t64_probe_console_postflash_20261111/g3_default_regression/status_lines.txt",
+    "screen_report_path": "/Volumes/NVM/Tensor64-Private/working/t64_probe_console_postflash_20261111/g3_default_regression/screen_collection.txt"
+  },
+  "artifacts": {
+    "inputs.json": {
+      "path": "/Volumes/NVM/Tensor64-Private/working/t64_probe_console_postflash_20261111/g3_default_regression/inputs.json",
+      "sha256": "3d770e7a1eb5f9d90e14c07a97636fd635ae053672fe073cea8fd9aedc9dcc89"
+    },
+    "verify-upload.log": {
+      "path": "/Volumes/NVM/Tensor64-Private/working/t64_probe_console_postflash_20261111/g3_default_regression/verify-upload.log",
+      "sha256": "e7a3fa964a260c2ab5478810bcda7f8bb1d73ed42219ac82f1dd0e11c90996cf"
+    },
+    "bank-verify.log": {
+      "path": "/Volumes/NVM/Tensor64-Private/working/t64_probe_console_postflash_20261111/g3_default_regression/bank-verify.log",
+      "sha256": "996270d94055f76cecc9f7ad4fd4293205ddee92c59167beaf5b97337f3f043a"
+    },
+    "upload.log": {
+      "path": "/Volumes/NVM/Tensor64-Private/working/t64_probe_console_postflash_20261111/g3_default_regression/upload.log",
+      "sha256": "681e8087c2137b2f4ebd5df9acc3aba679b23045b609dbf939205cff740a556e"
+    },
+    "guest_usb.log": {
+      "path": "/Volumes/NVM/Tensor64-Private/working/t64_probe_console_postflash_20261111/g3_default_regression/guest_usb.log",
+      "sha256": "3e253c5a43410e6f613ebd0c0772ecce88811f0eac1ec045d01a8423dedce42c"
+    },
+    "telemetry.txt": {
+      "path": "/Volumes/NVM/Tensor64-Private/working/t64_probe_console_postflash_20261111/g3_default_regression/telemetry.txt",
+      "sha256": "85bede31ef472c2914581fea8184308b2b3203d54d0e2254766f0daa541cb351"
+    },
+    "result.json": {
+      "path": "/Volumes/NVM/Tensor64-Private/working/t64_probe_console_postflash_20261111/g3_default_regression/result.json",
+      "sha256": "9fd6de1373bea69e1190e246dd45fc0f159db068c31be989cc8e2116033537be"
+    },
+    "status_lines.txt": {
+      "path": "/Volumes/NVM/Tensor64-Private/working/t64_probe_console_postflash_20261111/g3_default_regression/status_lines.txt",
+      "sha256": "538956d39f7677fcfdedc988df0d25d1f97349c288fb9895bb2ed030f4901687"
+    }
+  }
+}
