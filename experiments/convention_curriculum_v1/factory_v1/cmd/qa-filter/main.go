@@ -166,6 +166,10 @@ func main() {
 		dirs, _ := filepath.Glob(filepath.Join(root, "units", "*", "*"))
 		sort.Strings(dirs)
 		for _, dir := range dirs {
+			// Unit folders also hold files (plan.sha256, source.jsonl); only persona folders carry reviews.
+			if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+				continue
+			}
 			path, err := selectedReviewed(dir, required[root])
 			if err != nil {
 				fmt.Fprintln(os.Stderr, err)
