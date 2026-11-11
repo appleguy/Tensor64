@@ -174,7 +174,7 @@ class StatusGuardTest(unittest.TestCase):
             rom.write_bytes(b'park')
             pin.write_text(hashlib.sha256(b'park').hexdigest())
             with mock.patch.object(sc64_lock, 'PARK_SHA256', pin):
-                sc64_lock.require_rom_status(rom)
+                with self.assertRaises(sc64_lock.SC64LockError): sc64_lock.require_rom_status(rom)
                 rom.write_bytes(b'other')
                 with self.assertRaises(sc64_lock.SC64LockError): sc64_lock.require_rom_status(rom)
                 with mock.patch.dict(os.environ, {'T64_ALLOW_NO_STATUS': '1'}), contextlib.redirect_stderr(io.StringIO()) as log:

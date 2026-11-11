@@ -21,7 +21,7 @@ class SharedSC64LockTests(unittest.TestCase):
     def _park_fixture(self, root: Path):
         import hashlib
         rom = root / "park.z64"
-        rom.write_bytes(b"park-rom-fixture")
+        rom.write_bytes(b"park-rom-fixture T64STATUS1")
         pin = root / "current.sha256"
         pin.write_text(hashlib.sha256(rom.read_bytes()).hexdigest() + "  current.z64\n")
         return rom, pin

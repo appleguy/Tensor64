@@ -44,7 +44,7 @@ STATUS_MARKER = b"T64STATUS1"
 
 
 def require_rom_status(rom_path: Path) -> None:
-    """Reject an unmarked ROM, except the digest-pinned idle park image."""
+    """Reject an unmarked ROM unless the explicit experiment override is set."""
     rom_path = Path(rom_path)
     digest = hashlib.sha256()
     found = False
@@ -56,12 +56,6 @@ def require_rom_status(rom_path: Path) -> None:
             found |= STATUS_MARKER in data
             tail = data[-(len(STATUS_MARKER) - 1):]
     if found:
-        return
-    try:
-        pin = PARK_SHA256.read_text(encoding="ascii").strip().split()[0].lower()
-    except (OSError, UnicodeError, IndexError):
-        pin = ""
-    if len(pin) == 64 and digest.hexdigest() == pin:
         return
     if os.environ.get("T64_ALLOW_NO_STATUS") == "1":
         print(f"[sc64_session] T64_ALLOW_NO_STATUS=1 override: {rom_path} sha256={digest.hexdigest()}",
@@ -201,6 +195,7 @@ def park_console(port: str | None = None, *,
         cmd = [str(deployer), "-p", backend, "upload", "--reboot", "--no-shadow", str(PARK_ROM)]
         start = time.monotonic()
         try:
+            require_rom_status(PARK_ROM)
             res = subprocess.run(cmd, capture_output=True, text=True,
                                  timeout=PARK_UPLOAD_TIMEOUT, check=False)
             if res.returncode == 0:

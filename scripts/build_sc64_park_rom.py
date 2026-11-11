@@ -13,7 +13,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PRIVATE_ROOT = Path("/Volumes/NVM/Tensor64-Private/working/sc64_park")
-DEFAULT_OUTPUT = PRIVATE_ROOT / "v1"
+DEFAULT_OUTPUT = PRIVATE_ROOT / "v2"
 SOURCE_ROOT = ROOT / "benchmarks/n64/sc64_park"
 SOURCES = [
     SOURCE_ROOT / "main.c",
@@ -23,6 +23,8 @@ SOURCES = [
     ROOT / "benchmarks/n64/crash_recovery.c",
     ROOT / "benchmarks/n64/crash_recovery.h",
     ROOT / "benchmarks/n64/hardware_telemetry.h",
+    ROOT / "benchmarks/n64/common/t64_status.c",
+    ROOT / "benchmarks/n64/common/t64_status.h",
 ]
 
 
@@ -37,7 +39,7 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
     out = args.output.expanduser().resolve()
-    if not out.is_relative_to(PRIVATE_ROOT):
+    if not out.is_relative_to(PRIVATE_ROOT.resolve()):
         raise SystemExit(f"output must be under {PRIVATE_ROOT}")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.mkdir(exist_ok=False)
@@ -55,10 +57,12 @@ def main() -> int:
         (repo_copy / "benchmarks/n64").mkdir(parents=True)
         for name in ("sc64aux.c", "sc64aux.h", "crash_recovery.c", "crash_recovery.h", "hardware_telemetry.h"):
             shutil.copyfile(ROOT / "benchmarks/n64" / name, repo_copy / "benchmarks/n64" / name)
+        shutil.copytree(ROOT / "benchmarks/n64/common", repo_copy / "benchmarks/n64/common")
         source_copy = work / "src"
         shutil.copytree(SOURCE_ROOT, source_copy)
         for name in ("sc64aux.h", "crash_recovery.h"):
             shutil.copyfile(ROOT / "benchmarks/n64" / name, work / name)
+        shutil.copytree(ROOT / "benchmarks/n64/common", work / "common")
         (work / "obj").mkdir()
         subprocess.run(
             ["make", "-f", "src/Makefile", "-j4", "PROJECT_ROOT=repo",
