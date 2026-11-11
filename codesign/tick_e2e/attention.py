@@ -38,7 +38,7 @@ def pipeline(b, prefix, dependency):
         weights = f'{prefix}.weights{h}@0'
         cpu = add(f'softmax{h}', 'cpu', (cpu,), 'ordered_softmax_quant', writes=(weights,))
         weight_start = cpu
-        cpu = add(f'weights{h}.writeback', 'cpu', (cpu,), 'cache_writeback', reads=(weights,))
+        cpu = add(f'weights{h}.writeback', 'cpu', (cpu,), 'cache_writeback', reads=(weights,), size=256 * 2)
         cpu = add(f'value{h}.submit', 'cpu', (cpu,), 'rsp_submit')
         first, second = (f'{prefix}.value{h}.{half}@0' for half in ('first', 'second'))
         queue = add(f'value{h}.half0', 'rsp', (cpu, queue), 'rsp_command_opaque', reads=(weights,), writes=(first,))

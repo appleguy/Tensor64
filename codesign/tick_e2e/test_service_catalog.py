@@ -129,6 +129,22 @@ class CatalogTest(unittest.TestCase):
                 graph = replace(self.graph, events=tuple(changed if e.id == event.id else e for e in self.graph.events))
                 self.assertNotIn(event_id, price_graph(graph, cache_profile='cold-traced').prices)
 
+    def test_attention_writeback_profile_requires_geometry(self):
+        base = price_graph(self.graph)
+        priced = price_graph(self.graph, wb_profile='dirty-traced')
+        self.assertEqual(len(base.unpriced) - len(priced.unpriced), 160)
+        event_id = 'p00.attention.weights0.writeback'
+        q = priced.prices[event_id]
+        self.assertEqual(q.value, 394)
+        self.assertIn('guest-1.log', q.uncertainty)
+        event = next(e for e in self.graph.events if e.id == event_id)
+        for changed in (replace(event, size=None), replace(event, source='unknown'),
+                        replace(event, size=Quantity(128, 'byte', 'test', 'test'))):
+            graph = replace(self.graph, events=tuple(changed if e.id == event.id else e for e in self.graph.events))
+            self.assertNotIn(event_id, price_graph(graph, wb_profile='dirty-traced').prices)
+        with self.assertRaises(ValueError):
+            price_graph(self.graph, wb_profile='guessed')
+
     def test_attention_unpack_profile_requires_geometry(self):
         base = price_graph(self.graph)
         priced = price_graph(self.graph, unpack_profile='synthetic-cold')

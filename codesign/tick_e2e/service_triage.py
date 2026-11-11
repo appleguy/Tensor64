@@ -35,13 +35,13 @@ def _unpriced_reason(op: str, resources: tuple[str, ...], source: str) -> tuple[
 
 
 def group_services(graph: Graph, *, cache_profile: str | None = None,
-                   tile_profile: str | None = None, unpack_profile: str | None = None) -> tuple[dict, ...]:
+                   tile_profile: str | None = None, unpack_profile: str | None = None, wb_profile: str | None = None) -> tuple[dict, ...]:
     """Partition every resource event; unpriced groups ranked by event count only.
 
     Event-count ordering is a coverage heuristic, not a latency ranking. No
     event count is multiplied by an invented duration. Estimates remain null.
     """
-    priced = price_graph(graph, cache_profile=cache_profile, tile_profile=tile_profile, unpack_profile=unpack_profile)
+    priced = price_graph(graph, cache_profile=cache_profile, tile_profile=tile_profile, unpack_profile=unpack_profile, wb_profile=wb_profile)
     missing = {item['event_id'] for item in priced.unpriced}
     groups = defaultdict(list)
     for event in graph.events:
@@ -112,14 +112,15 @@ def main() -> None:
     parser.add_argument('--cache-profile', choices=('cold-traced', 'hot-traced'))
     parser.add_argument('--tile-profile', choices=('synthetic-cold',))
     parser.add_argument('--unpack-profile', choices=('synthetic-cold',))
+    parser.add_argument('--wb-profile', choices=('clean-traced', 'dirty-traced'))
     args = parser.parse_args()
     graph = compile_g3_reference()
-    groups = group_services(graph, cache_profile=args.cache_profile, tile_profile=args.tile_profile, unpack_profile=args.unpack_profile)
+    groups = group_services(graph, cache_profile=args.cache_profile, tile_profile=args.tile_profile, unpack_profile=args.unpack_profile, wb_profile=args.wb_profile)
     families = unpriced_source_families(groups) if args.families else None
     if args.summary:
         groups = tuple({k: v for k, v in group.items() if k != 'event_ids'} for group in groups)
     print(json.dumps({'graph_complete': graph.complete,
-                      'cache_profile': args.cache_profile, 'tile_profile': args.tile_profile, 'unpack_profile': args.unpack_profile,
+                      'cache_profile': args.cache_profile, 'tile_profile': args.tile_profile, 'unpack_profile': args.unpack_profile, 'wb_profile': args.wb_profile,
                       'ranking': 'unpriced event count only; no unmeasured tick estimates',
                       'unpriced_event_count': sum(g['count'] for g in groups if g['status'] == 'UNPRICED'),
                       'groups': groups if not args.families else None,

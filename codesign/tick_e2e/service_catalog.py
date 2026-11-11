@@ -25,6 +25,7 @@ SAMPLER_RECORD = json.loads(Path(__file__).with_name('sampler_calibration.json')
 SAMPLER_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select'
 CACHE_RECORD = json.loads(Path(__file__).with_name('cache_wrapper_calibration.json').read_text())
 ATTENTION_CACHE_RECORD = json.loads(Path(__file__).with_name('attention_cache_calibration.json').read_text())
+WB_RECORD = json.loads(Path(__file__).with_name('cache_wb_calibration.json').read_text())
 UNPACK_RECORD = json.loads(Path(__file__).with_name('unpack_calibration.json').read_text())
 ATTENTION_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline'
 TILE_EPI_RECORD = json.loads(Path(__file__).with_name('tile_epilogue_calibration.json').read_text())
@@ -48,7 +49,7 @@ class Pricing:
 
 
 def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | None = None,
-                tile_profile: str | None = None, unpack_profile: str | None = None) -> Pricing:
+                tile_profile: str | None = None, unpack_profile: str | None = None, wb_profile: str | None = None) -> Pricing:
     if contention != 'none':
         raise ValueError('unsupported contention: no calibrated runtime model')
     if cache_profile not in (None, 'cold-traced', 'hot-traced'):
@@ -57,6 +58,8 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
         raise ValueError('unsupported tile profile')
     if unpack_profile not in (None, 'synthetic-cold'):
         raise ValueError('unsupported unpack profile')
+    if wb_profile not in (None, 'clean-traced', 'dirty-traced'):
+        raise ValueError('unsupported writeback profile')
     prices, missing = {}, []
     for e in graph.events:
         if e.service_ref is None:
@@ -121,6 +124,17 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
                                     'held-out max relative error %.6f; %s; held-out: %s' % (
                                         model['max_relative_error'], ATTENTION_CACHE_RECORD['limitation'],
                                         ATTENTION_CACHE_RECORD['heldout_log']))
+        elif (wb_profile is not None and e.operation == 'cache_writeback' and
+              e.source == ATTENTION_SOURCE and e.resources == ('cpu',) and e.size is not None and
+              e.size.unit == 'byte' and e.size.value == 512 and
+              re.fullmatch(r'.+\.attention\.weights[0-7]\.writeback', e.id)):
+            model = WB_RECORD['models']['1:0' if wb_profile == 'clean-traced' else '1:1']
+            ticks = Fraction(str(model['intercept_ticks'])) + 512 * Fraction(str(model['slope_ticks_per_byte']))
+            prices[e.id] = Quantity(-(-ticks.numerator // ticks.denominator), 'cp0_tick',
+                                    'ANALYTIC-from-MEASURED-PHYS', WB_RECORD['train_log'],
+                                    WB_RECORD['domain'] + '; explicit profile=' + wb_profile,
+                                    'held-out max relative error %.6f; %s; held-out: %s' % (
+                                        model['max_relative_error'], WB_RECORD['limitation'], WB_RECORD['heldout_log']))
         elif (unpack_profile is not None and e.operation == 'unpack_dots' and
               e.source == ATTENTION_SOURCE and e.resources == ('cpu',) and e.size is not None and
               e.size.unit == 'byte' and
@@ -186,8 +200,9 @@ def main() -> None:
     parser.add_argument('--cache-profile', choices=('cold-traced', 'hot-traced'))
     parser.add_argument('--tile-profile', choices=('synthetic-cold',))
     parser.add_argument('--unpack-profile', choices=('synthetic-cold',))
+    parser.add_argument('--wb-profile', choices=('clean-traced', 'dirty-traced'))
     args = parser.parse_args()
-    result = price_graph(compile_g3_reference(), cache_profile=args.cache_profile, tile_profile=args.tile_profile, unpack_profile=args.unpack_profile)
+    result = price_graph(compile_g3_reference(), cache_profile=args.cache_profile, tile_profile=args.tile_profile, unpack_profile=args.unpack_profile, wb_profile=args.wb_profile)
     groups = {}
     for item in result.unpriced:
         key = (item['operation'], tuple(item['resources']), item['source'])

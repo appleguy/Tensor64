@@ -1,0 +1,198 @@
+{
+  "domain": "isolated production kernel_cache_wb code, synthetic aligned buffer and trace state",
+  "heldout_log": "/Volumes/NVM/Tensor64-Private/working/g3_cache_wb_probe/run-1/guest-1.log",
+  "heldout_sha256": "2ff7b21a9fcb143fa3f13bb04376cd6f0bd290afd85e5ec05011ffb1eb9be4df",
+  "heldout_size_bytes": 512,
+  "limitation": "includes clock-read overhead; synthetic buffer/trace layout; excludes concurrent RSP DMA and ISR; cache state must be selected explicitly",
+  "model": "affine least squares on warm per-size medians; independent mode/cache-state models",
+  "models": {
+    "0:0": {
+      "heldout": [
+        {
+          "bytes": 512,
+          "capture": "guest-0",
+          "measured_ticks": 166.0,
+          "predicted_ticks": 165.69767441860466,
+          "relative_error": 0.0018212384421406557
+        },
+        {
+          "bytes": 128,
+          "capture": "guest-1",
+          "measured_ticks": 70.0,
+          "predicted_ticks": 69.4186046511628,
+          "relative_error": 0.008305647840531562
+        },
+        {
+          "bytes": 256,
+          "capture": "guest-1",
+          "measured_ticks": 101.0,
+          "predicted_ticks": 101.51162790697674,
+          "relative_error": 0.005065622841353903
+        },
+        {
+          "bytes": 512,
+          "capture": "guest-1",
+          "measured_ticks": 165.5,
+          "predicted_ticks": 165.69767441860466,
+          "relative_error": 0.0011944073631700977
+        },
+        {
+          "bytes": 1024,
+          "capture": "guest-1",
+          "measured_ticks": 293.0,
+          "predicted_ticks": 294.06976744186045,
+          "relative_error": 0.0036510834193189934
+        }
+      ],
+      "intercept_ticks": 37.325581395348834,
+      "max_relative_error": 0.008305647840531562,
+      "slope_ticks_per_byte": 0.2507267441860465
+    },
+    "0:1": {
+      "heldout": [
+        {
+          "bytes": 512,
+          "capture": "guest-0",
+          "measured_ticks": 379.0,
+          "predicted_ticks": 380.6046511627907,
+          "relative_error": 0.004233908081241946
+        },
+        {
+          "bytes": 128,
+          "capture": "guest-1",
+          "measured_ticks": 126.5,
+          "predicted_ticks": 126.16279069767442,
+          "relative_error": 0.002665686184391948
+        },
+        {
+          "bytes": 256,
+          "capture": "guest-1",
+          "measured_ticks": 210.5,
+          "predicted_ticks": 210.97674418604652,
+          "relative_error": 0.0022648179859691762
+        },
+        {
+          "bytes": 512,
+          "capture": "guest-1",
+          "measured_ticks": 379.0,
+          "predicted_ticks": 380.6046511627907,
+          "relative_error": 0.004233908081241946
+        },
+        {
+          "bytes": 1024,
+          "capture": "guest-1",
+          "measured_ticks": 720.0,
+          "predicted_ticks": 719.8604651162791,
+          "relative_error": 0.0001937984496124031
+        }
+      ],
+      "intercept_ticks": 41.348837209302324,
+      "max_relative_error": 0.004233908081241946,
+      "slope_ticks_per_byte": 0.662609011627907
+    },
+    "1:0": {
+      "heldout": [
+        {
+          "bytes": 512,
+          "capture": "guest-0",
+          "measured_ticks": 186.0,
+          "predicted_ticks": 186.0,
+          "relative_error": 0.0
+        },
+        {
+          "bytes": 128,
+          "capture": "guest-1",
+          "measured_ticks": 90.0,
+          "predicted_ticks": 90.0,
+          "relative_error": 0.0
+        },
+        {
+          "bytes": 256,
+          "capture": "guest-1",
+          "measured_ticks": 122.0,
+          "predicted_ticks": 122.0,
+          "relative_error": 0.0
+        },
+        {
+          "bytes": 512,
+          "capture": "guest-1",
+          "measured_ticks": 187.0,
+          "predicted_ticks": 186.0,
+          "relative_error": 0.0053475935828877
+        },
+        {
+          "bytes": 1024,
+          "capture": "guest-1",
+          "measured_ticks": 314.0,
+          "predicted_ticks": 314.0,
+          "relative_error": 0.0
+        }
+      ],
+      "intercept_ticks": 58.0,
+      "max_relative_error": 0.0053475935828877,
+      "slope_ticks_per_byte": 0.25
+    },
+    "1:1": {
+      "heldout": [
+        {
+          "bytes": 512,
+          "capture": "guest-0",
+          "measured_ticks": 392.0,
+          "predicted_ticks": 393.9186046511628,
+          "relative_error": 0.0048943996203132415
+        },
+        {
+          "bytes": 128,
+          "capture": "guest-1",
+          "measured_ticks": 140.0,
+          "predicted_ticks": 139.65116279069767,
+          "relative_error": 0.0024916943521594683
+        },
+        {
+          "bytes": 256,
+          "capture": "guest-1",
+          "measured_ticks": 224.0,
+          "predicted_ticks": 224.40697674418604,
+          "relative_error": 0.001816860465116279
+        },
+        {
+          "bytes": 512,
+          "capture": "guest-1",
+          "measured_ticks": 392.0,
+          "predicted_ticks": 393.9186046511628,
+          "relative_error": 0.0048943996203132415
+        },
+        {
+          "bytes": 1024,
+          "capture": "guest-1",
+          "measured_ticks": 733.0,
+          "predicted_ticks": 732.9418604651163,
+          "relative_error": 7.931723722199308e-05
+        }
+      ],
+      "intercept_ticks": 54.895348837209305,
+      "max_relative_error": 0.0048943996203132415,
+      "slope_ticks_per_byte": 0.6621547965116279
+    }
+  },
+  "modes": {
+    "0": "x5t off",
+    "1": "x5t on"
+  },
+  "operation": "kernel_cache_wb",
+  "patterns": {
+    "0": "clean lines present before call",
+    "1": "dirty lines present before call"
+  },
+  "rom_path": "/Volumes/NVM/Tensor64-Private/working/g3_cache_wb_probe/run-1/g3_cache_wb_probe.z64",
+  "rom_sha256": "791e21e68ce4dfea7363ea873dc6afbedec3e8ee026fb5b3532521329d2fde48",
+  "train_log": "/Volumes/NVM/Tensor64-Private/working/g3_cache_wb_probe/run-1/guest-0.log",
+  "train_sha256": "e3db1a1ae28d0a6210780c57f7ce23c7ffbe2ac6c5664995c6bbc26ac3cb2f40",
+  "training_sizes_bytes": [
+    128,
+    256,
+    1024
+  ],
+  "wrapper_source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c",
+  "wrapper_source_sha256": "85b6a95b05dbf33d8b8e03c9d7cdaa6d87e1ac1169ef55b0a36d2a0cd3af9f52"
+}
