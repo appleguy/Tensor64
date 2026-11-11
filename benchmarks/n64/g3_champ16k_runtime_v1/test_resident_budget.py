@@ -16,6 +16,21 @@ class ResidentBudgetTest(unittest.TestCase):
         self.assertFalse(value['sample_can_fit'])
         self.assertTrue(budget(self.ledger, self.inputs, self.result, 'elf', 8192)['sample_can_fit'])
 
+    def test_visitor_capture_is_bound_to_rom_and_sample(self):
+        self.ledger['sampled_rdram_highwater_bytes'] = 7536368
+        inputs = {'elf': 'elf', 'rom': 'rom'}
+        result = {'passed': True, 'rom_sha256': 'rom', 'rdram_highwater': 7536368}
+        value = budget(self.ledger, inputs, result, 'elf', 181632)
+        self.assertEqual(value['sampled_headroom_bytes'], 61112)
+        self.assertEqual(value['minimum_additional_bytes_to_free'], 120520)
+        result['rom_sha256'] = 'other'
+        with self.assertRaises(ValueError):
+            budget(self.ledger, inputs, result, 'elf', 181632)
+        result['rom_sha256'] = 'rom'
+        result['rdram_highwater'] += 1
+        with self.assertRaises(ValueError):
+            budget(self.ledger, inputs, result, 'elf', 181632)
+
     def test_rejects_unbound_and_incomplete_inputs(self):
         with self.assertRaises(ValueError):
             budget(self.ledger, self.inputs, self.result, 'other', 1)

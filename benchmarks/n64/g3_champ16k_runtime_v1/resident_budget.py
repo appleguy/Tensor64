@@ -13,13 +13,18 @@ POLICY_BYTES = 7_597_480
 
 
 def budget(ledger, inputs, result, elf_sha256, candidate_bytes):
-    if ledger['elf_sha256'] != elf_sha256 or inputs['elf_sha256'] != elf_sha256:
+    visitor = 'elf' in inputs
+    input_elf = inputs['elf'] if visitor else inputs['elf_sha256']
+    if ledger['elf_sha256'] != elf_sha256 or input_elf != elf_sha256:
         raise ValueError('ELF identity mismatch')
     if result.get('passed') is not True or ledger['unaccounted_bytes'] != 0:
         raise ValueError('capture or ledger did not pass')
     if isinstance(candidate_bytes, bool) or not isinstance(candidate_bytes, int) or candidate_bytes <= 0:
         raise ValueError('candidate size must be a positive integer')
     high = ledger['sampled_rdram_highwater_bytes']
+    if visitor and (result.get('rom_sha256') != inputs.get('rom') or
+                    result.get('rdram_highwater') != high):
+        raise ValueError('visitor capture identity or high-water mismatch')
     if isinstance(high, bool) or not isinstance(high, int) or not 0 < high <= ledger['total_bytes']:
         raise ValueError('invalid sampled high-water')
     available = max(0, POLICY_BYTES - high)
