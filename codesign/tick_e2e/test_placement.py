@@ -242,5 +242,31 @@ class IntegrationTests(unittest.TestCase):
         self.assertIsNone(bindings['.rodata.demo_token_pool']['transfer_bytes'])
         self.assertEqual(bindings['.bss.hw_log']['transfer_bytes'], 0)
 
+    def test_cart_fetch_writes_bound_staging_lease(self):
+        from dataclasses import replace
+        from graphlib import TopologicalSorter
+        from codesign.tick_e2e.event_ir import Lease
+        from codesign.tick_e2e.placement import (attach_residency_alternative,
+            buffers_from_leases, residency_choices, verify_residency_choices)
+        events = list(graph().events)
+        events[2] = replace(events[2], reads=('ring@0',))
+        g = Graph(tuple(events), (Lease('ring', 0, '0', '3'),))
+        stage = buffers_from_leases(g, {'ring': (8, 8)})[0]
+        g = attach_residency_alternative(g, name='asset', consumer='2', size=8,
+                                         source='test', staging=stage)
+        event = next(e for e in g.events if e.id == 'placement.asset.cart')
+        self.assertEqual(event.writes, ('ring@0',))
+        order = tuple(TopologicalSorter({e.id: e.prerequisites for e in g.events}).static_order())
+        buffers = [stage, Buffer('asset', 8, 8, '0', '3', movable=True)]
+        witness = solve(g, order, buffers, 8)
+        choices = residency_choices(buffers, witness)
+        self.assertEqual(choices, {'placement.asset': 'cart'})
+        verify_residency_choices(g, buffers, witness, choices)
+        with self.assertRaisesRegex(ValueError, 'invalid or unconsumed'):
+            attach_residency_alternative(Graph(tuple(events), (Lease('ring', 0, '0', '3'),)),
+                                         name='asset', consumer='2', size=9,
+                                         source='test', staging=stage)
+        self.assertFalse(g.complete)
+
 
 if __name__ == '__main__': unittest.main()

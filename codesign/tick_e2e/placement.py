@@ -196,12 +196,13 @@ def visitor_static_buffers(ledger, birth, last_use, *, reserve_heap=False):
     return buffers, heap
 
 
-def attach_residency_alternative(graph, *, name, consumer, size, source):
+def attach_residency_alternative(graph, *, name, consumer, size, source, staging=None):
     """Insert an explicit caller-bound resident/cart choice before a consumer.
 
     A cart fetch has a byte count but no invented duration. Its destination
-    and transfer-buffer lease must be modelled separately before scheduling.
-    The caller must establish that the consumer actually uses this asset.
+    can optionally write an explicit existing staging lease, which the consumer
+    must read. Geometry and actual placement still require verification. The
+    caller must establish that this operation and byte count represent the asset.
     """
     from dataclasses import replace
     from .event_ir import Event, Graph
@@ -218,16 +219,28 @@ def attach_residency_alternative(graph, *, name, consumer, size, source):
     target = events[consumer]
     if target.alt_group is not None:
         raise ValueError('consumer is already an alternative')
+    if staging is not None:
+        if (not isinstance(staging, Buffer) or staging.movable or not staging.storage or
+                type(staging.size) is not int or staging.size < size or
+                staging.name not in target.reads):
+            raise ValueError('invalid or unconsumed staging lease')
+        matching = [lease for lease in graph.leases
+                    if f'{lease.region}@{lease.generation}' == staging.name]
+        if (len(matching) != 1 or matching[0].region != staging.storage or
+                (matching[0].acquire, matching[0].release) != (staging.birth, staging.last_use)):
+            raise ValueError('staging buffer does not match graph lease')
     resident = Event(r, 'resident', target.prerequisites, (), source,
                      alt_group=group, alt_choice='resident')
     cart = Event(c, 'cart_fetch', target.prerequisites, ('pi',), source,
                  service_ref=c, size=Quantity(size, 'byte', 'STATIC', source),
+                 writes=(staging.name,) if staging is not None else (),
                  alt_group=group, alt_choice='cart')
     target = replace(target, prerequisites=target.prerequisites + (r, c))
     new_events = tuple(target if e.id == consumer else e for e in graph.events) + (resident, cart)
-    # An external asset's staging buffer is not represented by these events.
-    # Never allow this helper to turn that omission into a schedulable graph.
-    omission = 'placement cart fetch destination lease unresolved: ' + name
+    # A bound staging lease still needs a checked address and priced services;
+    # this graph transformation alone does not constitute a runnable schedule.
+    omission = ('placement cart fetch destination lease unresolved: ' if staging is None else
+                'placement cart fetch requires checked placement and pricing: ') + name
     return Graph(new_events, graph.leases, False, graph.omissions + (omission,))
 
 
@@ -295,6 +308,12 @@ def verify_residency_choices(graph, buffers, placement, choices):
                      resident[0].id in e.prerequisites and cart[0].id in e.prerequisites]
         if len(consumers) != 1:
             raise ValueError('residency alternatives require exactly one common consumer: ' + group)
+        if cart[0].writes:
+            stage = [x for x in buffers if x.name in cart[0].writes]
+            if (len(cart[0].writes) != 1 or len(stage) != 1 or stage[0].movable or
+                    stage[0].storage is None or stage[0].size < b.size or
+                    placement[stage[0].name] is None or stage[0].name not in consumers[0].reads):
+                raise ValueError('invalid cart staging buffer: ' + group)
     groups = {e.alt_group for e in graph.events if e.alt_group and e.alt_group.startswith('placement.')}
     if groups != set(expected):
         raise ValueError('unbound placement alternative')
