@@ -141,7 +141,15 @@ its tests establish whole-model or physical ROM identity.
 `test_shared_qat.py` compiles and calls the actual shared C kernels, comparing
 activation codes, group sums, scale bits, all KV bank/scale bytes, Q6 integer
 outputs and epilogue float bits across random and tie/boundary inputs; it also
-checks the opt-in adapter's C-forward and gradients. The reference is not yet
-plugged into `T64CSHybrid`; RMS, RoPE, attention, routing, layer order and other
-kernels still need shared-C-forward integration and whole-model parity before a
-training forward can be claimed to match ROM. GPU support is not implemented.
+checks the opt-in adapter's C-forward and gradients. For CPU experiments `with shared_c_qat(model):` from
+`shared_qat_integration` enables the Q13/Q6 projections in hybrid attention
+and shared SwiGLU and int8 per-token, per-head K/V after RoPE, with STE
+backward. Call the model with QAT enabled; the context rejects existing attention
+optimizations and restores module methods even on exception. It is deliberately
+slow and is not safe for concurrent model use or compiled blocks.
+
+This is only a partial integration: attention reduction still uses float SDPA,
+and RMS, RoPE, routed experts, router, head and other kernels still use trainer
+arithmetic. The dequantized KV is not a bit-exact integer attention reduction.
+Whole-model parity is therefore not established and this must not be presented
+as a ROM-matching training forward. GPU support is not implemented.

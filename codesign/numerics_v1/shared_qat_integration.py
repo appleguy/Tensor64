@@ -1,0 +1,80 @@
+"""Opt-in CPU training integration for the shared-C projection/KV subset.
+
+This is not a full ROM emulator: attention reduction, norms, experts and the
+head still use the trainer's original arithmetic. Do not use compiled blocks
+or another attention optimization while this context is active.
+"""
+from contextlib import contextmanager
+from types import MethodType
+
+import torch
+import torch.nn.functional as F
+
+from codesign.numerics_v1.shared_qat import kv_ste, linear_ste_from_weight
+from experiments.t64_quality.model import T64Q1Attention, apply_rotary_pos_emb
+from experiments.t64_quality.t64cs_hybrid import SwiGLU
+
+
+def _shared_ffn(self, x, qat=False):
+    if not qat:
+        raise ValueError('shared-C QAT context requires qat=True')
+    gate = linear_ste_from_weight(x, self.gate_proj.weight)
+    up = linear_ste_from_weight(x, self.up_proj.weight)
+    return linear_ste_from_weight(F.silu(gate) * up, self.down_proj.weight)
+
+
+def _shared_attention(attn, x, cos, sin, qat, kv, gate):
+    if not qat:
+        raise ValueError('shared-C QAT context requires qat=True')
+    b, s, _ = x.shape
+    q = linear_ste_from_weight(x, attn.q_proj.weight).view(b, s, attn.n_heads, attn.head_dim).transpose(1, 2)
+    if kv is None:
+        k = linear_ste_from_weight(x, attn.k_proj.weight).view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
+        v = linear_ste_from_weight(x, attn.v_proj.weight).view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
+        q, k = apply_rotary_pos_emb(q, k, cos, sin)
+        # Each row is one head at one token; never mix tokens' scales.
+        k = kv_ste(k.reshape(-1, attn.head_dim)).reshape_as(k)
+        v = kv_ste(v.reshape(-1, attn.head_dim)).reshape_as(v)
+    else:
+        k, v = kv
+        q, _ = apply_rotary_pos_emb(q, q[:, :1], cos, sin)
+    rep = attn.num_kv_groups
+    out = F.scaled_dot_product_attention(q, k.repeat_interleave(rep, dim=1), v.repeat_interleave(rep, dim=1), is_causal=True)
+    if gate is not None:
+        out = out * torch.sigmoid(gate(x)).transpose(1, 2).unsqueeze(-1)
+    out = linear_ste_from_weight(out.transpose(1, 2).contiguous().view(b, s, -1), attn.o_proj.weight)
+    return out, (k, v)
+
+
+@contextmanager
+def shared_c_qat(model):
+    """Temporarily enable projection and KV QAT on hybrid attention/shared FFNs.
+
+    Pass qat=True through the model. The model must not be used concurrently,
+    compiled, or contain another installed attention optimization. Nested use
+    is rejected. Gradients are dense/identity STEs, not integer derivatives.
+    """
+    modules = list(model.modules())
+    targets = [(m, '_opt_attention', _shared_attention) for m in modules if isinstance(m, T64Q1Attention)]
+    targets += [(m, 'forward', MethodType(_shared_ffn, m)) for m in modules if isinstance(m, SwiGLU)]
+    if not targets:
+        raise ValueError('no hybrid attention or shared FFN found')
+    if any('_opt_attention' in m.__dict__ and m.__dict__['_opt_attention'] is not None
+           for m in modules if isinstance(m, T64Q1Attention)):
+        raise ValueError('attention optimization already installed')
+    if any(m.__dict__.get('_shared_c_qat_active', False) for m, _, _ in targets):
+        raise ValueError('shared-C QAT already active')
+    saved = []
+    try:
+        for m, name, value in targets:
+            saved.append((m, name, name in m.__dict__, m.__dict__.get(name)))
+            setattr(m, name, value)
+            m._shared_c_qat_active = True
+        yield model
+    finally:
+        for m, name, existed, previous in reversed(saved):
+            if existed:
+                setattr(m, name, previous)
+            else:
+                delattr(m, name)
+            delattr(m, '_shared_c_qat_active')

@@ -1,0 +1,53 @@
+import unittest
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+from codesign.numerics_v1.shared_qat import kv_quantize, linear_ste_from_weight
+from codesign.numerics_v1.shared_qat_integration import shared_c_qat
+from experiments.t64_quality.t64cs_hybrid import SwiGLU, attention, T64CSConfig
+from experiments.t64_quality.model import T64Q1Attention, apply_rotary_pos_emb
+
+
+class IntegrationTest(unittest.TestCase):
+    def test_ffn_forward_backward_and_restore(self):
+        torch.manual_seed(1)
+        f = SwiGLU(16, 16)
+        x = torch.randn(2, 16, requires_grad=True)
+        original = f.forward.__func__
+        with shared_c_qat(f):
+            actual = f(x, qat=True)
+            expected = linear_ste_from_weight(F.silu(linear_ste_from_weight(x, f.gate_proj.weight)) * linear_ste_from_weight(x, f.up_proj.weight), f.down_proj.weight)
+            self.assertTrue(torch.equal(actual, expected))
+            actual.sum().backward()
+            self.assertTrue(torch.isfinite(x.grad).all())
+            self.assertIsNotNone(f.gate_proj.weight.grad)
+            with self.assertRaises(ValueError):
+                with shared_c_qat(f):
+                    pass
+        self.assertIs(f.forward.__func__, original)
+
+    def test_attention_per_token_kv_and_restore_on_error(self):
+        torch.manual_seed(2)
+        cfg = T64CSConfig(d_model=32, n_heads=4, n_kv_heads=2, head_dim=8)
+        attn = T64Q1Attention(cfg.attention_config())
+        x = torch.randn(2, 3, 32, requires_grad=True)
+        cos, sin = torch.ones(3, 8), torch.zeros(3, 8)
+        with self.assertRaisesRegex(RuntimeError, 'abort'):
+            with shared_c_qat(attn):
+                out, (k, v) = attention(attn, x, cos, sin, True)
+                rawk = linear_ste_from_weight(x, attn.k_proj.weight).view(2, 3, 2, 8).transpose(1, 2)
+                rawv = linear_ste_from_weight(x, attn.v_proj.weight).view(2, 3, 2, 8).transpose(1, 2)
+                _, rawk = apply_rotary_pos_emb(rawk, rawk, cos, sin)
+                for got, raw in ((k, rawk), (v, rawv)):
+                    codes, scales = kv_quantize(raw.reshape(-1, 8).detach())
+                    self.assertTrue(torch.equal(got.detach(), (codes.float() * scales[:, None]).reshape_as(raw)))
+                out.sum().backward()
+                self.assertTrue(torch.isfinite(x.grad).all())
+                raise RuntimeError('abort')
+        self.assertNotIn('_opt_attention', attn.__dict__)
+
+
+if __name__ == '__main__':
+    unittest.main()
