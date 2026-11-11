@@ -10,6 +10,7 @@ ROOT=Path(__file__).resolve().parents[3]; sys.path.insert(0,str(ROOT/'scripts'))
 import sc64_aux_control as aux
 import sc64_live as live
 from sc64_lock import sc64_session, require_rom_status
+from t64_screens import ScreenPackets, write_screens
 from run_sustained_physical import discover_ports, stop_debug_process, validate_extents
 DEPLOYER=ROOT/'dist/summercart64_payload/host-tools/sc64deployer'
 
@@ -20,7 +21,9 @@ def sha(p):
     return h.hexdigest()
 
 class PacketReader:
-    def __init__(self,fd,raw,log): self.fd=fd; self.buf=b''; self.text=b''; self.raw=raw; self.log=log
+    def __init__(self,fd,raw,log,screens=None):
+        self.fd=fd; self.buf=b''; self.text=b''; self.raw=raw; self.log=log
+        self.screens=screens; self.screen_errors=[]
     def wait(self,needle,timeout,start=0):
         deadline=time.monotonic()+timeout
         while time.monotonic()<deadline:
@@ -45,6 +48,9 @@ class PacketReader:
                     if len(body)<4: raise RuntimeError('short SC64 debug packet')
                     header=struct.unpack('>I',body[:4])[0]
                     if (header & 0xffffff)!=len(body)-4: raise RuntimeError('SC64 debug packet length mismatch')
+                    if self.screens is not None:
+                        try: self.screens.packet(header>>24,body[4:])
+                        except ValueError as exc: self.screen_errors.append(str(exc))
                     if header>>24 == 1:
                         self.text+=body[4:]
                         self.log.write(body[4:].decode('utf-8','replace')); self.log.flush()
@@ -89,11 +95,12 @@ def main():
         r=subprocess.run([str(DEPLOYER),'-p',ftdi,'upload','--reboot','--save-type','sram','--no-shadow',str(rom)],capture_output=True,text=True,timeout=120)
         (out/'upload.log').write_text(r.stdout+r.stderr)
         if r.returncode: raise RuntimeError('demo upload failed')
+        screens=ScreenPackets(out); reader=None
         fd=os.open(serial.removeprefix('serial://'),os.O_RDWR|os.O_NOCTTY|os.O_NONBLOCK)
         try:
             aux.configure(fd); aux.reset_link(fd)
             with (out/'usb_raw.bin').open('wb') as raw, (out/'guest_usb.log').open('w') as log:
-                reader=PacketReader(fd,raw,log)
+                reader=PacketReader(fd,raw,log,screens)
                 reader.wait(b'VISITOR,READY',30)
                 print('Visitor UI ready; typing through idle-only AUX',flush=True)
                 for seq,key in enumerate(prompt+b'\r'):
@@ -123,5 +130,10 @@ def main():
                 (out/'result.json').write_text(json.dumps(result,indent=2)+'\n')
                 if not valid: raise RuntimeError('visitor failed or incomplete; result and USB log retained')
                 print('\n'.join(lines[-3:]),flush=True)
-        finally: os.close(fd)
+        finally:
+            os.close(fd)
+            screens.finish()
+            write_screens(out,screens.screens)
+            if reader and reader.screen_errors:
+                (out/'screen-errors.json').write_text(json.dumps(reader.screen_errors,indent=2)+'\n')
 if __name__=='__main__': main()

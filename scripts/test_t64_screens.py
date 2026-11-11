@@ -8,7 +8,7 @@ import tempfile
 import unittest
 import zlib
 
-from t64_screens import collect_screens, write_screens
+from t64_screens import ScreenPackets, collect_screens, write_screens
 
 
 def synthetic_png():
@@ -20,6 +20,32 @@ def synthetic_png():
 
 
 class ScreenCaptureTest(unittest.TestCase):
+    def test_raw_rgba16_packets_are_written_as_png(self):
+        with tempfile.TemporaryDirectory() as d:
+            run = Path(d)
+            screens = ScreenPackets(run)
+            screens.packet(3, struct.pack('>IIII', 4, 2, 2, 1))
+            screens.packet(4, bytes.fromhex('f80107c1'))  # red, green, opaque
+            screens.packet(1, b'T64STATUS,SCREEN,phase=DE')
+            screens.packet(1, b'CODE,ticks=77,ticks_per_sec=46875000\n')
+            self.assertEqual(screens.screens[0]['path'], 'screen-decode-1.png')
+            png = (run / screens.screens[0]['path']).read_bytes()
+            self.assertTrue(png.startswith(b'\x89PNG\r\n\x1a\n'))
+            offset = 8
+            compressed = b''
+            while offset < len(png):
+                length = struct.unpack('>I', png[offset:offset+4])[0]
+                tag = png[offset+4:offset+8]
+                payload = png[offset+8:offset+8+length]
+                self.assertEqual(struct.unpack('>I', png[offset+8+length:offset+12+length])[0],
+                                 zlib.crc32(tag + payload))
+                if tag == b'IDAT': compressed += payload
+                offset += 12 + length
+            self.assertEqual(zlib.decompress(compressed), bytes.fromhex('00f80000ff00f800ff'))
+            self.assertEqual(screens.screens[0]['usb_ticks'], 77)
+            with self.assertRaises(ValueError):
+                screens.packet(4, b'bad')
+
     def test_collects_reported_pngs_and_preserves_unknown(self):
         with tempfile.TemporaryDirectory() as d:
             run = Path(d)
