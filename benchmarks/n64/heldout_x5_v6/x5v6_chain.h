@@ -88,11 +88,7 @@ static inline bool w7_chain_advance(w7_chain *c, const w7_chain_hw *h) {
 #ifdef G3_RING_REGIONS
         /* A finished shared transfer may have reused the front while the old
          * expert still runs. Keep the load pending and do not expose it. */
-#ifdef G3_SPLIT_REARS
-        if (!ring_rear_free(&c->ring, c->pending_k)) {
-#else
         if (!ring_slot_free(&c->ring, c->pending_k)) {
-#endif
             c->dma_phase = 3;
             return false;
         }
