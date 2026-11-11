@@ -15,10 +15,18 @@
 
 DEFINE_RSP_UCODE(rsp_scaled_i4);
 static uint32_t overlay;
-static uint8_t command_weights[11*1040] __attribute__((aligned(64)));
-static int16_t command_act[11*64] __attribute__((aligned(64)));
-static uint16_t command_scales[11*4] __attribute__((aligned(64)));
-static int32_t command_sum[11] __attribute__((aligned(64)));
+typedef struct {
+    uint8_t weights[11*1040] __attribute__((aligned(64)));
+    int16_t act[11*64] __attribute__((aligned(64)));
+    uint16_t scales[11*4] __attribute__((aligned(64)));
+    int32_t sum[11] __attribute__((aligned(64)));
+} command_slot;
+static command_slot scratch;
+static command_slot command_ring[3];
+#define command_weights (scratch.weights)
+#define command_act (scratch.act)
+#define command_scales (scratch.scales)
+#define command_sum (scratch.sum)
 
 enum { NROWS = 32, NCOLS = 64 };
 static uint8_t output[128] __attribute__((aligned(16)));
@@ -154,13 +162,13 @@ static bool check_mixed_slots(void)
 static const unsigned matrix_counts[2]={7,3};
 static const unsigned matrix_rows[2][7]={{512,128,128,512,704,704,512},{640,640,512,0,0,0,0}};
 static const unsigned matrix_cols[2][7]={{512,512,512,512,512,512,704},{512,512,640,0,0,0,0}};
-static bool prepare_trained_chunk(unsigned record, unsigned matrix, unsigned chunk, unsigned groups);
+static bool prepare_trained_chunk(unsigned record, unsigned matrix, unsigned chunk, unsigned groups, command_slot *slot);
 
 static bool sample(unsigned mode, unsigned commands, unsigned trial, unsigned groups)
 {
     const unsigned record=fixture_id==1, matrix=fixture_id==2 ? 6 : 0, chunk=fixture_id;
     const unsigned group_index=groups==1 ? 0 : groups==2 ? 1 : 2;
-    if (!prepare_trained_chunk(record,matrix,chunk,groups)) return false;
+    if (!prepare_trained_chunk(record,matrix,chunk,groups,&scratch)) return false;
     for (unsigned r=0;r<NROWS;r++) expected_sum[r]=trained_expected[record][matrix][group_index][chunk*32+r];
     data_cache_hit_writeback(command_weights,sizeof(command_weights));
     data_cache_hit_writeback(command_act,sizeof(command_act));
@@ -226,7 +234,7 @@ static bool check_pi_chain(void)
 
 /* PI fills immutable record buffers before the timed chain starts. Each
  * marshalled slot stays leased until the RSP command's completion fence. */
-static bool prepare_trained_chunk(unsigned record, unsigned matrix_id, unsigned chunk, unsigned groups)
+static bool prepare_trained_chunk(unsigned record, unsigned matrix_id, unsigned chunk, unsigned groups, command_slot *slot)
 {
     if (record>1 || matrix_id>=matrix_counts[record] || chunk>=4) return false;
     const unsigned rows=matrix_rows[record][matrix_id], cols=matrix_cols[record][matrix_id];
@@ -247,45 +255,45 @@ static bool prepare_trained_chunk(unsigned record, unsigned matrix_id, unsigned 
     const unsigned tiles=rows*cols/2/1024;
 #endif
     for (unsigned g=0;g<groups;g++) {
-        command_sum[g]=0;
+        slot->sum[g]=0;
         for (unsigned c=0;c<64;c++) {
-            command_act[g*64+c]=(int16_t)((int)((c*173u+41u)%4093u)-2046);
-            command_sum[g]+=command_act[g*64+c];
+            slot->act[g*64+c]=(int16_t)((int)((c*173u+41u)%4093u)-2046);
+            slot->sum[g]+=slot->act[g*64+c];
         }
     }
-    data_cache_hit_writeback(command_act,sizeof(command_act));
-    data_cache_hit_writeback(command_sum,sizeof(command_sum));
-    memset(command_weights,0,sizeof(command_weights));
+    data_cache_hit_writeback(slot->act,sizeof(slot->act));
+    data_cache_hit_writeback(slot->sum,sizeof(slot->sum));
+    memset(slot->weights,0,sizeof(slot->weights));
     for (unsigned g=0;g<groups;g++) {
         unsigned tile=g*(rows/32)+chunk;
 #if CODEC_FORMAT == 0
         unsigned off=tile*1024, len=1024;
         if (off>matrix_bytes || len>matrix_bytes-off) return false;
-        memcpy(command_weights+g*1024,matrix+off,len);
+        memcpy(slot->weights+g*1024,matrix+off,len);
 #elif CODEC_FORMAT == 1
         unsigned index_bytes=((tiles+1)*4+63)&~63u;
         if (matrix_bytes<64+index_bytes || tile>=tiles) return false;
         uint32_t entry=read32(matrix+64+tile*4), next=read32(matrix+64+(tile+1)*4);
         unsigned off=entry&0x7fffffffu, end=next&0x7fffffffu;
         if (end<off || end>matrix_bytes-64-index_bytes || end-off>1024 || !((end-off)&~15u) || ((end-off)&15)) return false;
-        uint8_t *slot=command_weights+g*1040;
+        uint8_t *encoded_slot=slot->weights+g*1040;
         unsigned len=end-off;
-        slot[0]=len>>8; slot[1]=len; slot[2]=entry>>31;
-        if (slot[2] && len!=1024) return false;
-        memcpy(slot+3,matrix,7);
-        memcpy(slot+16,matrix+64+index_bytes+off,len);
+        encoded_slot[0]=len>>8; encoded_slot[1]=len; encoded_slot[2]=entry>>31;
+        if (encoded_slot[2] && len!=1024) return false;
+        memcpy(encoded_slot+3,matrix,7);
+        memcpy(encoded_slot+16,matrix+64+index_bytes+off,len);
 #else
         unsigned off=tile*768, len=768;
         if (off>matrix_bytes || len>matrix_bytes-off) return false;
-        uint8_t *slot=command_weights+g*1040;
-        slot[0]=len>>8; slot[1]=len;
-        memcpy(slot+16,matrix+off,len);
+        uint8_t *encoded_slot=slot->weights+g*1040;
+        encoded_slot[0]=len>>8; encoded_slot[1]=len;
+        memcpy(encoded_slot+16,matrix+off,len);
 #endif
         for (unsigned i=0;i<4;i++)
-            command_scales[g*4+i]=read16(scales+2*(g*(rows/8)+chunk*4+i));
+            slot->scales[g*4+i]=read16(scales+2*(g*(rows/8)+chunk*4+i));
     }
-    data_cache_hit_writeback(command_weights,sizeof(command_weights));
-    data_cache_hit_writeback(command_scales,sizeof(command_scales));
+    data_cache_hit_writeback(slot->weights,sizeof(slot->weights));
+    data_cache_hit_writeback(slot->scales,sizeof(slot->scales));
     return true;
 }
 
@@ -293,12 +301,23 @@ static bool check_trained_record(unsigned record, unsigned matrix)
 {
     const unsigned groups=matrix_cols[record][matrix]/64;
     data_cache_hit_writeback_invalidate(trained_output,sizeof(trained_output));
+    rspq_syncpoint_t fences[3] = {0};
     for (unsigned chunk=0;chunk<4;chunk++) {
-        if (!prepare_trained_chunk(record,matrix,chunk,groups)) return false;
-        rspq_write(overlay,1,PhysicalAddr(command_weights),PhysicalAddr(command_act),
-                   PhysicalAddr(trained_output+chunk*128),NROWS,PhysicalAddr(command_scales),PhysicalAddr(command_sum),groups,0);
-        rspq_wait();
+        unsigned index=chunk%3;
+        command_slot *slot=&command_ring[index];
+        /* Only the syncpoint after the last RSP read releases this slot. */
+        if (chunk>=3) rspq_syncpoint_wait(fences[index]);
+        if (!prepare_trained_chunk(record,matrix,chunk,groups,slot)) {
+            rspq_wait();
+            return false;
+        }
+        rspq_write(overlay,1,PhysicalAddr(slot->weights),PhysicalAddr(slot->act),
+                   PhysicalAddr(trained_output+chunk*128),NROWS,PhysicalAddr(slot->scales),PhysicalAddr(slot->sum),groups,0);
+        fences[index]=rspq_syncpoint_new();
+        rspq_flush();
     }
+    /* trained_output and all three slots remain leased until the last fence. */
+    rspq_syncpoint_wait(fences[0]);
     data_cache_hit_invalidate(trained_output,sizeof(trained_output));
     unsigned errors=0;
     for (unsigned r=0;r<128;r++) {
@@ -310,7 +329,7 @@ static bool check_trained_record(unsigned record, unsigned matrix)
             errors++;
         }
     }
-    debugf("T64IRQ,TRAINED,record=%u,matrix=%u,rows=128,groups=%u,crc=%08" PRIx32 ",errors=%u\n",record,matrix,groups,hash32(trained_output,sizeof(trained_output)),errors);
+    debugf("T64IRQ,TRAINED,record=%u,matrix=%u,rows=128,groups=%u,slots=3,reuses=1,crc=%08" PRIx32 ",errors=%u\n",record,matrix,groups,hash32(trained_output,sizeof(trained_output)),errors);
     return errors==0;
 }
 

@@ -32,15 +32,19 @@ roundtrips, and Q3 integer codes. A separate check fetches each complete record
 through PI, reads the directories and scales for all seven shared and three
 expert matrices, and marshals the full 8, 10 or 11 groups into four 32-row
 commands. The first 128 outputs per matrix are compared to an independent
-integer oracle generated from the original Q4 codes and scales.
+integer oracle generated from the original Q4 codes and scales. The CPU
+marshals these four chunks into three 13,056-byte command slots, queues each
+with a completion syncpoint, and waits for the old syncpoint before reusing a
+slot. The final syncpoint fences all queued commands before outputs are read.
 The timed ABBA cases use 32-row stripes of those same two PI-fetched records
 and 1, 2, 8, or 11 groups, checked against the host oracle for that group count.
-Immutable record copies and marshalled command slots are held until the RSP
-completion fence. The interrupt chain writes a separate PI buffer. Marshalling
+Immutable record copies and each marshalled command slot are held until their
+last RSP reader's completion fence. The interrupt chain writes a separate PI buffer. Marshalling
 is outside the timed window; compressed SP transfers are serialized. The two
 immutable records plus the PI destination lease 2,262,848 / 1,888,512 /
-1,705,792 bytes of RDRAM in Q4 / lossless / Q3 respectively, plus 11,440 bytes
-of command-weight slots and activation/scale/output state; this is not a ring.
+1,705,792 bytes of RDRAM in Q4 / lossless / Q3 respectively. The trained check
+uses 39,168 bytes for its three command slots, plus a 13,056-byte scratch slot
+and output state; this command ring is not the production PI record ring.
 **Not console-ready**: production matrix scheduling and PI-to-GEMV overlap, the
 production overlapping multi-group pipeline and last-reader ring leases, SP
 DMA overlap observations, and physical acceptance remain open.

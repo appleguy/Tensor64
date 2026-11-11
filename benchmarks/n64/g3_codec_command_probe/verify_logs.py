@@ -33,6 +33,7 @@ def read(path, expected_format, rom_path):
             assert record in (0,1) and matrix in range((7,3)[record]) and key not in trained
             groups=11 if key==(0,6) else 10 if key==(1,2) else 8
             assert item["rows"]=="128" and int(item["groups"])==groups and item["errors"]=="0"
+            assert item["slots"]=="3" and item["reuses"]=="1"
             trained[key] = item["crc"]
     assert len(trained)==10
     rows=[]
