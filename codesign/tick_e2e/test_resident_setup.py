@@ -11,6 +11,8 @@ class ResidentSetupTest(unittest.TestCase):
         events = {e.id: e for e in graph.events}
         chunks = [e for e in graph.events if e.operation == 'head_setup_pi_chunk']
         self.assertEqual(16, chunks[0].size.value)
+        self.assertEqual(('head_setup.chunk_prepare0',), chunks[0].prerequisites)
+        self.assertEqual(('cpu',), events['head_setup.dfs_lookup'].resources)
         self.assertEqual(33024 + 1056768, sum(e.size.value for e in chunks))
         self.assertTrue(all(e.size.value <= 65536 for e in chunks))
         self.assertTrue(any(len(e.writes) == 2 for e in chunks))
@@ -33,7 +35,7 @@ class ResidentSetupTest(unittest.TestCase):
             self.assertEqual(16, chunks[0].size.value)
             self.assertEqual(264192, sum(e.size.value for e in chunks))
             self.assertTrue(all(e.writes == ('resident.engram@0',) for e in chunks))
-            self.assertIn('engram_setup.invalidate', events['head_setup.allocation'].prerequisites)
+            self.assertIn('engram_setup.invalidate', events['head_setup.dfs_lookup'].prerequisites)
             self.assertIn('engram_setup.invalidate', events['token.begin'].prerequisites)
             self.assertIn('head_setup.invalidate', events['token.begin'].prerequisites)
             self.assertEqual(graph, loads(dumps(graph)))
@@ -45,7 +47,10 @@ class ResidentSetupTest(unittest.TestCase):
 
     def test_invalid_addresses_and_missing_residency(self):
         graph = attach(compile_g3_reference())
-        for base in (0x10000001, 0x137f0000, 0x13fd0000, True):
+        unaligned = stage_head(graph, rom_base=0x10000001)
+        first = next(e for e in unaligned.events if e.operation == 'head_setup_pi_chunk')
+        self.assertEqual(65535, first.size.value)
+        for base in (0x0fffffff, 0x137f0000, 0x13fd0000, True):
             with self.assertRaises(ValueError):
                 stage_head(graph, rom_base=base)
         with self.assertRaises(ValueError):

@@ -2,7 +2,7 @@
 
 The ROM address is scenario input from DFS, not placement certification. This
 models the head's actual load_asset DMA chunk boundaries and cache invalidate;
-allocation/DFS lookup and PI timing remain unpriced and outside this recipe.
+allocation, DFS lookup, chunk setup and PI timing remain unpriced.
 """
 from dataclasses import replace
 
@@ -18,7 +18,7 @@ def stage_head(graph: Graph, *, rom_base: int) -> Graph:
         raise TypeError('graph required')
     a, b = ASSET_EXTENTS['head_a'][0], ASSET_EXTENTS['head_b'][0]
     total = a + b
-    if (type(rom_base) is not int or rom_base % 16 or rom_base < 0x10000000
+    if (type(rom_base) is not int or rom_base < 0x10000000
             or rom_base + total > 0x13fe0000
             or (rom_base < 0x13900000 and rom_base + total > 0x13800000)):
         raise ValueError('invalid G3 head image address')
@@ -34,7 +34,10 @@ def stage_head(graph: Graph, *, rom_base: int) -> Graph:
         raise ValueError('head setup already present')
     refs = tuple(f'{l.region}@{l.generation}' for l in leases)
     prior_setup = ('engram_setup.invalidate',) if 'engram_setup.invalidate' in by else ()
-    alloc = Event('head_setup.allocation', 'external_input', prior_setup, (), SOURCE)
+    lookup = Event('head_setup.dfs_lookup', 'setup_dfs_lookup', prior_setup, ('cpu',), SOURCE,
+                   'g3.setup_dfs_lookup')
+    alloc = Event('head_setup.allocation', 'setup_allocation', (lookup.id,), ('cpu',), SOURCE,
+                  'g3.setup_allocation')
     previous = alloc.id
     transfers = []
     done = 0
@@ -42,8 +45,11 @@ def stage_head(graph: Graph, *, rom_base: int) -> Graph:
         size = min(total - done, 65536 - ((rom_base + done) & 65535))
         writes = tuple(ref for ref, start, end in ((refs[0], 0, a), (refs[1], a, total))
                        if done < end and done + size > start)
-        key = f'head_setup.pi{len(transfers)}'
-        transfers.append(Event(key, 'head_setup_pi_chunk', (previous,), ('pi',), SOURCE,
+        key = f'head_setup.pi{len(transfers) // 2}'
+        prep = f'head_setup.chunk_prepare{len(transfers) // 2}'
+        transfers.append(Event(prep, 'setup_chunk_prepare', (previous,), ('cpu',), SOURCE,
+                               'g3.setup_chunk_prepare'))
+        transfers.append(Event(key, 'head_setup_pi_chunk', (prep,), ('pi',), SOURCE,
                                'g3.head_setup_pi_chunk', Quantity(size, 'byte', 'SOURCE-CODE', SOURCE),
                                writes=writes))
         previous = key
@@ -62,7 +68,7 @@ def stage_head(graph: Graph, *, rom_base: int) -> Graph:
     begin = by[begin_id]
     replacements[begin_id] = replace(begin, prerequisites=begin.prerequisites + (inv.id,))
     return replace(graph, events=tuple(replacements.get(e.id, e) for e in graph.events)
-                   + (alloc, *transfers, inv),
+                   + (lookup, alloc, *transfers, inv),
                    leases=tuple(replace(l, acquire=alloc.id) if l in leases else l for l in graph.leases),
                    complete=False, omissions=tuple(dict.fromkeys(graph.omissions + (
                        'head setup DFS address, allocator and successful PI scenario certification',
@@ -89,14 +95,20 @@ def stage_engram(graph: Graph, *, rom_base: int) -> Graph:
             or any(e.id.startswith('engram_setup.') for e in graph.events)):
         raise ValueError('expected unstaged Engram setup witness')
     ref = f'{lease.region}@{lease.generation}'
-    alloc = Event('engram_setup.allocation', 'external_input', (), (), SOURCE)
+    lookup = Event('engram_setup.dfs_lookup', 'setup_dfs_lookup', (), ('cpu',), SOURCE,
+                   'g3.setup_dfs_lookup')
+    alloc = Event('engram_setup.allocation', 'setup_allocation', (lookup.id,), ('cpu',), SOURCE,
+                  'g3.setup_allocation')
     previous = alloc.id
     transfers = []
     done = 0
     while done < size:
         chunk = min(size - done, 65536 - ((rom_base + done) & 65535))
-        key = f'engram_setup.pi{len(transfers)}'
-        transfers.append(Event(key, 'engram_setup_pi_chunk', (previous,), ('pi',), SOURCE,
+        key = f'engram_setup.pi{len(transfers) // 2}'
+        prep = f'engram_setup.chunk_prepare{len(transfers) // 2}'
+        transfers.append(Event(prep, 'setup_chunk_prepare', (previous,), ('cpu',), SOURCE,
+                               'g3.setup_chunk_prepare'))
+        transfers.append(Event(key, 'engram_setup_pi_chunk', (prep,), ('pi',), SOURCE,
                                'g3.engram_setup_pi_chunk', Quantity(chunk, 'byte', 'SOURCE-CODE', SOURCE),
                                writes=(ref,)))
         previous = key
@@ -113,10 +125,10 @@ def stage_engram(graph: Graph, *, rom_base: int) -> Graph:
     begin = by[begin_id]
     changes = {witness.id: replace(witness, operation='fence', prerequisites=(inv.id,)),
                begin_id: replace(begin, prerequisites=begin.prerequisites + (inv.id,))}
-    if 'head_setup.allocation' in by:
-        head = by['head_setup.allocation']
+    if 'head_setup.dfs_lookup' in by:
+        head = by['head_setup.dfs_lookup']
         changes[head.id] = replace(head, prerequisites=head.prerequisites + (inv.id,))
-    return replace(graph, events=tuple(changes.get(e.id, e) for e in graph.events) + (alloc, *transfers, inv),
+    return replace(graph, events=tuple(changes.get(e.id, e) for e in graph.events) + (lookup, alloc, *transfers, inv),
                    leases=tuple(replace(l, acquire=alloc.id) if l == lease else l for l in graph.leases),
                    complete=False, omissions=tuple(dict.fromkeys(graph.omissions + (
                        'Engram setup DFS address, allocator and successful PI scenario certification',
