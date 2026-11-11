@@ -24,6 +24,8 @@ PI_MIN_BYTES, PI_MAX_BYTES = 512, 1048576
 SAMPLER_RECORD = json.loads(Path(__file__).with_name('sampler_calibration.json').read_text())
 SAMPLER_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select'
 CACHE_RECORD = json.loads(Path(__file__).with_name('cache_wrapper_calibration.json').read_text())
+UNPACK_RECORD = json.loads(Path(__file__).with_name('unpack_calibration.json').read_text())
+ATTENTION_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline'
 TILE_EPI_RECORD = json.loads(Path(__file__).with_name('tile_epilogue_calibration.json').read_text())
 TILE_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue'
 
@@ -45,13 +47,15 @@ class Pricing:
 
 
 def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | None = None,
-                tile_profile: str | None = None) -> Pricing:
+                tile_profile: str | None = None, unpack_profile: str | None = None) -> Pricing:
     if contention != 'none':
         raise ValueError('unsupported contention: no calibrated runtime model')
     if cache_profile not in (None, 'cold-traced', 'hot-traced'):
         raise ValueError('unsupported cache profile')
     if tile_profile not in (None, 'synthetic-cold'):
         raise ValueError('unsupported tile profile')
+    if unpack_profile not in (None, 'synthetic-cold'):
+        raise ValueError('unsupported unpack profile')
     prices, missing = {}, []
     for e in graph.events:
         if e.service_ref is None:
@@ -103,6 +107,19 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
                                     'held-out max relative error %.6f; %s; held-out: %s' % (
                                         TILE_EPI_RECORD['max_relative_error'], TILE_EPI_RECORD['limitation'],
                                         TILE_EPI_RECORD['heldout_log']))
+        elif (unpack_profile is not None and e.operation == 'unpack_dots' and
+              e.source == ATTENTION_SOURCE and e.resources == ('cpu',) and e.size is not None and
+              e.size.unit == 'byte' and
+              ((e.size.value == 1024 and re.fullmatch(r'.+\.attention\.key[0-7]\.unpack', e.id)) or
+               (e.size.value == 256 and re.fullmatch(r'.+\.attention\.value[0-7]\.unpack_(first|second)', e.id)))):
+            ticks = (Fraction(str(UNPACK_RECORD['intercept_ticks'])) +
+                     (e.size.value // 4) * Fraction(str(UNPACK_RECORD['slope_ticks_per_row'])))
+            prices[e.id] = Quantity(-(-ticks.numerator // ticks.denominator), 'cp0_tick',
+                                    'ANALYTIC-from-MEASURED-PHYS', UNPACK_RECORD['train_log'],
+                                    UNPACK_RECORD['domain'] + '; explicit profile=' + unpack_profile,
+                                    'held-out max relative error %.6f; %s; held-out: %s' % (
+                                        UNPACK_RECORD['max_relative_error'], UNPACK_RECORD['limitation'],
+                                        UNPACK_RECORD['heldout_log']))
         else:
             missing.append({'event_id': e.id, 'service_ref': e.service_ref,
                             'operation': e.operation, 'resources': list(e.resources),
@@ -154,8 +171,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cache-profile', choices=('cold-traced', 'hot-traced'))
     parser.add_argument('--tile-profile', choices=('synthetic-cold',))
+    parser.add_argument('--unpack-profile', choices=('synthetic-cold',))
     args = parser.parse_args()
-    result = price_graph(compile_g3_reference(), cache_profile=args.cache_profile, tile_profile=args.tile_profile)
+    result = price_graph(compile_g3_reference(), cache_profile=args.cache_profile, tile_profile=args.tile_profile, unpack_profile=args.unpack_profile)
     groups = {}
     for item in result.unpriced:
         key = (item['operation'], tuple(item['resources']), item['source'])

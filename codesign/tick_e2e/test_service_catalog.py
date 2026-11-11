@@ -116,6 +116,23 @@ class CatalogTest(unittest.TestCase):
             graph = replace(self.graph, events=tuple(changed if e.id == event.id else e for e in self.graph.events))
             self.assertNotIn(event.id, price_graph(graph, tile_profile='synthetic-cold').prices)
 
+    def test_attention_unpack_profile_requires_geometry(self):
+        base = price_graph(self.graph)
+        priced = price_graph(self.graph, unpack_profile='synthetic-cold')
+        self.assertEqual(len(base.unpriced) - len(priced.unpriced), 480)
+        for event_id, value in (('p00.attention.key0.unpack', 2008),
+                                ('p00.attention.value0.unpack_first', 532)):
+            q = priced.prices[event_id]
+            self.assertEqual(q.value, value)
+            self.assertIn('guest-1.log', q.uncertainty)
+            event = next(e for e in self.graph.events if e.id == event_id)
+            for changed in (replace(event, size=None), replace(event, source='other'),
+                            replace(event, size=Quantity(128, 'byte', 'test', 'test'))):
+                graph = replace(self.graph, events=tuple(changed if e.id == event.id else e for e in self.graph.events))
+                self.assertNotIn(event_id, price_graph(graph, unpack_profile='synthetic-cold').prices)
+        with self.assertRaises(ValueError):
+            price_graph(self.graph, unpack_profile='unknown')
+
     def test_sampler_binding_is_strict(self):
         event = next(e for e in self.graph.events if e.id == 'token.sample_t75')
         for changed in (replace(event, size=None), replace(event, source='other'),

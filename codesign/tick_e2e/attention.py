@@ -29,7 +29,7 @@ def pipeline(b, prefix, dependency):
         sync, done, raw, issued = keys[h]
         wait = add(f'key{h}.wait', (), (cpu, sync, done), 'rsp_syncpoint_wait')
         inv = add(f'key{h}.invalidate', 'cpu', (wait,), 'cache_invalidate', reads=(raw,))
-        unpack = add(f'key{h}.unpack', 'cpu', (inv,), 'unpack_dots', reads=(raw,))
+        unpack = add(f'key{h}.unpack', 'cpu', (inv,), 'unpack_dots', reads=(raw,), size=256 * 4)
         b.extra_leases.append(Lease(f'{prefix}.key{h}.raw', 0, issued, unpack))
         cpu = unpack
         if h + 2 < 8:
@@ -52,9 +52,9 @@ def pipeline(b, prefix, dependency):
     cpu = add('value.second_invalidate', 'cpu', (cpu,), 'cache_invalidate')
     for h in range(8):
         done, first, second, issued = values[h]
-        cpu = add(f'value{h}.unpack_first', 'cpu', (cpu,), 'unpack_dots', reads=(first,))
+        cpu = add(f'value{h}.unpack_first', 'cpu', (cpu,), 'unpack_dots', reads=(first,), size=64 * 4)
         first_end = cpu
-        cpu = add(f'value{h}.unpack_second', 'cpu', (cpu,), 'unpack_dots', reads=(second,))
+        cpu = add(f'value{h}.unpack_second', 'cpu', (cpu,), 'unpack_dots', reads=(second,), size=64 * 4)
         b.extra_leases.extend((Lease(f'{prefix}.value{h}.first', 0, issued, first_end),
                                Lease(f'{prefix}.value{h}.second', 0, issued, cpu)))
         cpu = add(f'value{h}.reduce', 'cpu', (cpu,), 'checked_ordered_add')
