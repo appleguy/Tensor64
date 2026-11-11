@@ -46,3 +46,14 @@ class GroundedTest(unittest.TestCase):
                 with self.assertRaises(FileExistsError): chunks.make_chunks(kept,out/'generated.jsonl',out/'manifest.json',d/'chunks',100)
         row['messages'][-1]['content']='<|im_end|>'
         with self.assertRaises(ValueError): gen.grounded_prompt(row)
+
+class ReviewBindingTest(unittest.TestCase):
+    def test_reference_conditioned_binding_and_rejected_rows(self):
+        from experiments.teacher_transfer_v1.tokenizer_choice_v1.e3_mellum.review_seqkd import accepted, answer_sha
+        row={'candidate_id':'a','candidate_sha256':'a'*64,'messages':[{'role':'user','content':'Question?'},{'role':'assistant','content':'Reference.'}]}
+        item={'candidate_id':'a','candidate_sha256':'a'*64,'context_sha256':gen.digest(gen.grounded_prompt(row).encode()),'answer':'Answer.','tokens':[42,28],'stop_type':'eos','truncated':False,'status':'pending_review'}
+        review={'candidate_id':'a','candidate_sha256':'a'*64,'answer_sha256':answer_sha('Answer.'),'reviewer':'reviewer','grounded':True,'safe':True}
+        self.assertEqual(len(accepted([row],[item],[review],gen.grounded_prompt)),1)
+        with self.assertRaises(ValueError): accepted([row],[item],[review])
+        with self.assertRaises(ValueError): accepted([row],[item],[{**review,'grounded':False}],gen.grounded_prompt)
+        with self.assertRaises(ValueError): accepted([row],[item],[{**review,'answer_sha256':'0'*64}],gen.grounded_prompt)

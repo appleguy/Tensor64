@@ -10,7 +10,7 @@ def answer_sha(answer): return hashlib.sha256(answer.encode('utf-8')).hexdigest(
 def read(path): return [json.loads(s) for s in path.read_text(encoding='utf-8').splitlines()]
 def key(row): return row['candidate_id'], row['candidate_sha256']
 
-def accepted(kept, generated, reviews):
+def accepted(kept, generated, reviews, prompt_builder=prompt_for):
     def indexed(rows):
         result = {}
         for row in rows:
@@ -23,7 +23,7 @@ def accepted(kept, generated, reviews):
     output = []
     for original in kept:
         k = key(original); item = g[k]; review = r.get(k)
-        prompt = prompt_for(original)
+        prompt = prompt_builder(original)
         if item.get('context_sha256') != hashlib.sha256(prompt.encode()).hexdigest(): raise ValueError('context mismatch')
         if review is None: continue
         if review.get('answer_sha256') != answer_sha(item['answer']): raise ValueError('answer mismatch')

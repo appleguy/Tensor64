@@ -11,8 +11,8 @@ from experiments.teacher_transfer_v1.tokenizer_choice_v1.build_ce_replay import 
 from experiments.teacher_transfer_v1.tokenizer_choice_v1.e3_mellum.generate_seqkd import KEPT_SHA
 from experiments.teacher_transfer_v1.tokenizer_choice_v1.e3_mellum.review_seqkd import accepted, read, key
 
-def records(kept, generated, reviews):
-    verified = {key(x):x for x in accepted(kept, generated, reviews)}
+def records(kept, generated, reviews, prompt_builder=None):
+    verified = {key(x):x for x in (accepted(kept, generated, reviews, prompt_builder) if prompt_builder else accepted(kept, generated, reviews))}
     result=[]
     for row in kept:
         k=key(row)
@@ -26,11 +26,17 @@ def main():
     p=argparse.ArgumentParser()
     for name in ('kept','generated','reviews','p16','c16','p16_arch','c16_arch','out'): p.add_argument('--'+name.replace('_','-'), dest=name,type=Path,required=True)
     p.add_argument('--seed',type=int,choices=(1996,1997),required=True)
+    p.add_argument('--reference-conditioned',action='store_true')
     p.add_argument('--positions',type=int,default=5_000_000)
     a=p.parse_args()
     if sha(a.kept)!=KEPT_SHA: raise ValueError('kept SHA mismatch')
     if json.loads(a.p16_arch.read_text()) != json.loads(a.c16_arch.read_text()) or json.loads(a.p16_arch.read_text())['vocab_size'] != 16384: raise ValueError('architectures must match 16K')
-    source=records(read(a.kept),read(a.generated),read(a.reviews))
+    if a.reference_conditioned:
+        from experiments.teacher_transfer_v1.tokenizer_choice_v1.e3_mellum.generate_seqkd_grounded import grounded_prompt
+        prompt_builder=grounded_prompt
+    else: prompt_builder=None
+    source=records(read(a.kept),read(a.generated),read(a.reviews),prompt_builder)
+    if not source: raise ValueError('no verified examples')
     toks=[load_tokenizer(a.p16),load_tokenizer(a.c16)]
     encoded=[]
     for k,kind,turns in source:
@@ -79,7 +85,7 @@ def main():
             src=np.memmap(root/(name+'.raw'),mode='r',dtype='<u2',shape=shape)
             dest=np.lib.format.open_memmap(root/(name+'.npy'),mode='w+',dtype='<u2',shape=(micro,B,*shape[1:])); dest[:]=src.reshape(dest.shape); dest.flush()
         x=np.load(root/'x.npy',mmap_mode='r'); np.save(root/'sha.npy',np.stack([np.frombuffer(micro_sha(row),dtype='u1') for row in x])); np.savez(root/'val.npz')
-        meta={'n_micro':micro,'B':B,'S':S,'grad_accum':ACC,'steps':micro//ACC,'seed':a.seed,'kept_sha256':sha(a.kept),'generated_sha256':sha(a.generated),'reviews_sha256':sha(a.reviews),'order_sha256':sha(a.out/'order.jsonl'),'documents':docs,'raw_bytes':size,'input_positions':actual[arm],'labels':labels[arm],'schedule':'1:1 CE:verified SeqKD, paired and repeated','warning':'UNCLEAN diagnostic; no validation data'}
+        meta={'n_micro':micro,'B':B,'S':S,'grad_accum':ACC,'steps':micro//ACC,'seed':a.seed,'kept_sha256':sha(a.kept),'generated_sha256':sha(a.generated),'reviews_sha256':sha(a.reviews),'order_sha256':sha(a.out/'order.jsonl'),'documents':docs,'raw_bytes':size,'input_positions':actual[arm],'labels':labels[arm],'schedule':'1:1 CE:verified SeqKD, paired and repeated','reference_conditioned':a.reference_conditioned,'warning':'UNCLEAN diagnostic; no validation data'}
         (root/'record_meta.json').write_text(json.dumps(meta,indent=2)+'\n')
         meta['replay_manifest_sha256']=create(root,[a.p16,a.c16][arm],[a.p16_arch,a.c16_arch][arm]); (root/'summary.json').write_text(json.dumps(meta,indent=2)+'\n')
     (a.out/'manifest.json').write_text(json.dumps({'seed':a.seed,'arms':{r.name:json.loads((r/'summary.json').read_text()) for r in roots}},indent=2)+'\n')
