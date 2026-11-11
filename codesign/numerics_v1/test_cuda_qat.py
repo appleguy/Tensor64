@@ -19,11 +19,27 @@ class TestCandidate(unittest.TestCase):
         x = torch.randn(7, 8, requires_grad=True)
         self.assertTrue(torch.equal(cuda_qat.kv_ste(x).view(torch.int32), shared_qat.kv_ste(x).view(torch.int32)))
 
+    def test_int8_limbs_match_cpu_reference(self):
+        torch.manual_seed(123)
+        for batch in (1, 15, 16, 17):
+            for cols in (4, 64, 68, 132):
+                x = torch.randn(batch, cols, requires_grad=True)
+                x.data[0].fill_(-1)
+                w = (torch.randn(16, cols) * .1).requires_grad_()
+                result = cuda_qat.linear_int8_ste(x, w)
+                ref = shared_qat.linear_ste_from_weight(x, w)
+                self.assertTrue(torch.equal(result.detach().view(torch.int32), ref.detach().view(torch.int32)))
+                grad = torch.autograd.grad(result.sum(), (x, w), retain_graph=True)
+                expected = torch.autograd.grad(ref.sum(), (x, w))
+                for a, b in zip(grad, expected): self.assertTrue(torch.equal(a, b))
+
     def test_fullgraph(self):
         x = torch.randn(2, 68)
         w = torch.randn(16, 68) * .1
         compiled = torch.compile(cuda_qat.linear_fp64_ste, backend='eager', fullgraph=True)
         self.assertTrue(torch.equal(compiled(x, w), cuda_qat.linear_fp64_ste(x, w)))
+        compiled_int8 = torch.compile(cuda_qat.linear_int8_ste, backend='eager', fullgraph=True)
+        self.assertTrue(torch.equal(compiled_int8(x, w), cuda_qat.linear_int8_ste(x, w)))
         compiled_kv = torch.compile(cuda_qat.kv_ste, backend='eager', fullgraph=True)
         self.assertTrue(torch.equal(compiled_kv(x), cuda_qat.kv_ste(x)))
 

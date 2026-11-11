@@ -35,3 +35,35 @@ def kv_ste(x):
     scale = peak / 127.0
     code = torch.round(x.detach() * (1.0 / scale)[..., None]).clamp(-127, 127)
     return code * scale[..., None] + (x - x.detach())
+
+
+def linear_int8_ste(x, weight):
+    """INT8 limb candidate; exact group integer dot, unvalidated on CUDA.
+
+    M is padded to 16 and K to 64 for the int8 GEMM backend. Gradients use
+    dense float linear STE; no data-dependent host checks or graph breaks.
+    """
+    rows, cols = weight.shape
+    groups = (cols + 63) // 64
+    tiles = F.pad(weight.detach(), (0, groups * 64 - cols)).reshape(rows // 8, 8, groups, 64).permute(0, 2, 1, 3)
+    source = (tiles.abs().amax((-1, -2), keepdim=True) / 7.0).clamp_min(1e-8)
+    codes = torch.round(tiles / source).clamp(-8, 7).permute(0, 2, 1, 3).reshape(rows, groups * 64).to(torch.int8)
+    scales = torch.round(source.squeeze(-1).squeeze(-1) * 32768).clamp(1, 32767).to(torch.int64)
+    flat = x.detach().reshape(-1, cols)
+    scale = flat.abs().amax(-1).clamp_min(1e-8) / 8191.0
+    act = torch.round(flat * (1.0 / scale)[:, None]).clamp(-8191, 8191).to(torch.int32)
+    hi = torch.div(act + 64, 128, rounding_mode='floor')
+    lo = act - 128 * hi
+    pad_m = (-flat.shape[0]) % 16
+    hi = F.pad(hi.to(torch.int8), (0, groups * 64 - cols, 0, pad_m))
+    lo = F.pad(lo.to(torch.int8), (0, groups * 64 - cols, 0, pad_m))
+    total = torch.zeros((flat.shape[0] + pad_m, rows), dtype=torch.int64, device=x.device)
+    for g in range(groups):
+        start, end = g * 64, (g + 1) * 64
+        wt = codes[:, start:end].T.contiguous()
+        dot = torch._int_mm(lo[:, start:end].contiguous(), wt) + 128 * torch._int_mm(hi[:, start:end].contiguous(), wt)
+        total = total + torch.div(dot.to(torch.int64) * scales[:, g].repeat_interleave(8), 512, rounding_mode='floor')
+    exact = total[:flat.shape[0]].to(torch.float32) * (scale[:, None] / 64.0)
+    exact = torch.where(exact == 0, torch.zeros_like(exact), exact).reshape(*x.shape[:-1], rows)
+    surrogate = F.linear(x, weight)
+    return exact + (surrogate - surrogate.detach())
