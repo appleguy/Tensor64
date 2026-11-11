@@ -8,10 +8,18 @@
 #include <stdint.h>
 #include <stddef.h>
 
+/* Smooth 16-step triangle: phase 15 wraps to phase 0 with no sawtooth
+ * step. Peaks +-28, same amplitude as the old (phase-7)*4 tint.
+ * This affects only the display decoder. */
+static inline int life_phase_tint(unsigned phase){
+    int p=(int)(phase&15u);
+    int t=p<8?p:15-p;
+    return (t-4)*7;
+}
 /* Keep the phase tint local to active tissue, with its original amplitude
- * at full excitation. This affects only the display decoder. */
+ * at full excitation. */
 static inline int life_phase_energy_light(unsigned phase,unsigned energy){
-    return (((int)(phase&15u)-7)*4*(int)energy)/255;
+    return (life_phase_tint(phase)*(int)energy)/255;
 }
 
 static inline void life_light_prepare_rows(

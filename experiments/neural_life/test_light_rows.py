@@ -22,7 +22,10 @@ static int old_light(int x,int y,int w,int h){
 int main(void){
  for(unsigned p=0;p<16;p++){
   CHECK(life_phase_energy_light(p,0)==0);
-  CHECK(life_phase_energy_light(p,255)==((int)p-7)*4);
+  CHECK(life_phase_energy_light(p,255)==life_phase_tint(p));
+  int prev=life_phase_tint((p+15)&15),d=life_phase_tint(p)-prev;
+  CHECK(d<=7&&d>=-7);
+  CHECK(life_phase_tint(15)==life_phase_tint(0));
  }
  uint32_t rand=0xf824ab30;
  for(int seed=0;seed<25;seed++){

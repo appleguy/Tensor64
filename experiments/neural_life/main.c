@@ -810,7 +810,7 @@ static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
 #if LIFE_PHASE_ENERGY_GATE
             level+=life_phase_energy_light(phase[idx],fine_energy[idx]);
 #else
-            level+=((int)(phase[idx]&15)-7)*4;
+            level+=life_phase_tint(phase[idx]);
 #endif
 #endif
 #if LIFE_ART_LAYER == 0 || LIFE_ART_LAYER == 3
