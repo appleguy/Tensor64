@@ -6,7 +6,7 @@ import torch.nn.functional as F
 
 from codesign.numerics_v1.shared_qat import kv_quantize, linear_ste_from_weight
 from codesign.numerics_v1.shared_qat_integration import shared_c_qat
-from experiments.t64_quality.t64cs_hybrid import SwiGLU, attention, T64CSConfig
+from experiments.t64_quality.t64cs_hybrid import SwiGLU, attention, T64CSConfig, StreamedExpertPool
 from experiments.t64_quality.model import T64Q1Attention, apply_rotary_pos_emb
 
 
@@ -77,6 +77,29 @@ class IntegrationTest(unittest.TestCase):
         with shared_c_qat(f):
             self.assertIsNot(f.forward, saved)
         self.assertIs(f.forward, saved)
+
+    def test_expert_dispatch_and_gradients(self):
+        torch.manual_seed(4)
+        pool = StreamedExpertPool(16, 16, 2)
+        nn.init.normal_(pool.w_gate_up, std=0.1)
+        nn.init.normal_(pool.w_down, std=0.1)
+        x = torch.randn(2, 16, requires_grad=True)
+        idx = torch.tensor([[0], [1]])
+        weights = torch.ones(2, 1)
+        with shared_c_qat(pool):
+            out, dropped = pool(x, idx, weights, capacity=1, qat=True)
+            expected = []
+            for i in range(2):
+                gu = linear_ste_from_weight(x[i], pool.w_gate_up[i].T)
+                g, u = gu.split(16)
+                expected.append(linear_ste_from_weight(F.silu(g) * u, pool.w_down[i].T))
+            self.assertTrue(torch.equal(out, torch.stack(expected)))
+            self.assertEqual(dropped.item(), 0)
+            out.sum().backward()
+            self.assertTrue(torch.isfinite(x.grad).all())
+            self.assertIsNotNone(pool.w_gate_up.grad)
+            self.assertIsNotNone(pool.w_down.grad)
+        self.assertNotIn('_shared_c_expert_linear', pool.__dict__)
 
 
 if __name__ == '__main__':

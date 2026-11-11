@@ -307,21 +307,30 @@ class StreamedExpertPool(nn.Module):
             buf = x.new_zeros(e * capacity, d)
             buf[slot[keep]] = x[flat_tok[keep]]
             expert_buf = buf
-        cache = getattr(self, "_step_cache", None)
-        if cache is not None and "w_gu" in cache:
-            w_gu, w_dn = cache["w_gu"], cache["w_dn"]
+        shared_linear = getattr(self, "_shared_c_expert_linear", None)
+        if shared_linear is not None:
+            if not qat:
+                raise ValueError("shared-C QAT context requires qat=True")
+            expert_input = expert_buf.view(e, capacity, d)
+            h = shared_linear(expert_input, self.w_gate_up)
+            g, u = h.split(self.hidden, dim=-1)
+            out = shared_linear(F.silu(g) * u, self.w_down).view(e * capacity, d)
         else:
-            fq = getattr(self, "_opt_fq_stacked", _fq_stacked)
-            if (getattr(self, "qat_scale", "fp32") == "q15"
-                    and getattr(self, "_opt_fq_stacked_scale", None) != "q15"):
-                fq = lambda w: _fq_stacked(w, self._qat_quantize)
-            w_gu = fq(self.w_gate_up) if qat else self.w_gate_up
-            w_dn = fq(self.w_down) if qat else self.w_down
-            if cache is not None:
-                cache["w_gu"], cache["w_dn"] = w_gu, w_dn
-        h = torch.bmm(expert_buf.view(e, capacity, d), w_gu.to(buf.dtype))
-        g, u = h.split(self.hidden, dim=-1)
-        out = torch.bmm(F.silu(g) * u, w_dn.to(buf.dtype)).view(e * capacity, d)
+            cache = getattr(self, "_step_cache", None)
+            if cache is not None and "w_gu" in cache:
+                w_gu, w_dn = cache["w_gu"], cache["w_dn"]
+            else:
+                fq = getattr(self, "_opt_fq_stacked", _fq_stacked)
+                if (getattr(self, "qat_scale", "fp32") == "q15"
+                        and getattr(self, "_opt_fq_stacked_scale", None) != "q15"):
+                    fq = lambda w: _fq_stacked(w, self._qat_quantize)
+                w_gu = fq(self.w_gate_up) if qat else self.w_gate_up
+                w_dn = fq(self.w_down) if qat else self.w_down
+                if cache is not None:
+                    cache["w_gu"], cache["w_dn"] = w_gu, w_dn
+            h = torch.bmm(expert_buf.view(e, capacity, d), w_gu.to(buf.dtype))
+            g, u = h.split(self.hidden, dim=-1)
+            out = torch.bmm(F.silu(g) * u, w_dn.to(buf.dtype)).view(e * capacity, d)
         if self.dispatch_mode == "static":
             out = torch.cat((out, out.new_zeros(1, d)), dim=0)
 

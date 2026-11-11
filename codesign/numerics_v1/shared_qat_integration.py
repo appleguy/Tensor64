@@ -1,6 +1,6 @@
 """Opt-in CPU training integration for the shared-C projection/KV subset.
 
-This is not a full ROM emulator: attention reduction, norms, experts and the
+This is not a full ROM emulator: attention reduction, norms, routing and the
 head still use the trainer's original arithmetic. Do not use compiled blocks
 or another attention optimization while this context is active.
 """
@@ -12,7 +12,7 @@ import torch.nn.functional as F
 
 from codesign.numerics_v1.shared_qat import kv_ste, linear_ste_from_weight
 from experiments.t64_quality.model import T64Q1Attention, apply_rotary_pos_emb
-from experiments.t64_quality.t64cs_hybrid import SwiGLU
+from experiments.t64_quality.t64cs_hybrid import SwiGLU, StreamedExpertPool
 
 
 def _shared_ffn(self, x, qat=False):
@@ -46,6 +46,12 @@ def _shared_attention(attn, x, cos, sin, qat, kv, gate):
     return out, (k, v)
 
 
+def _expert_linear(x, weights):
+    # Each expert owns an independent (input, output) weight matrix.
+    return torch.stack([linear_ste_from_weight(x[i], weights[i].transpose(0, 1))
+                        for i in range(x.shape[0])])
+
+
 @contextmanager
 def shared_c_qat(model):
     """Temporarily enable projection and KV QAT on hybrid attention/shared FFNs.
@@ -57,6 +63,9 @@ def shared_c_qat(model):
     modules = list(model.modules())
     targets = [(m, '_opt_attention', _shared_attention) for m in modules if isinstance(m, T64Q1Attention)]
     targets += [(m, 'forward', MethodType(_shared_ffn, m)) for m in modules if isinstance(m, SwiGLU)]
+    targets += [(m, '_shared_c_expert_linear', _expert_linear) for m in modules if isinstance(m, StreamedExpertPool)]
+    if any(getattr(m, '_shared_c_expert_linear', None) is not None for m in modules if isinstance(m, StreamedExpertPool)):
+        raise ValueError('expert optimization already installed')
     if not targets:
         raise ValueError('no hybrid attention or shared FFN found')
     if any(getattr(m, '_opt_attention', None) is not None
