@@ -1,0 +1,726 @@
+{
+  "schema": "tensor64-cpu-numerics-stream-v1",
+  "label": "PHYSICAL-CONSOLE-CAPTURE; diagnostic",
+  "cycles_per_count": 2.0,
+  "method": "Paired same-repetition difference of elapsed cached code streams with two unroll lengths; fixed setup assumed equal. FPU inputs 1.0 (add 0.0), four independent registers or one dependency chain. Integer results include MULT/DMULT plus MFLO, not isolated multiply. Seven repetitions; range is observed only. No ROM readback.",
+  "sources": {
+    "integer": {
+      "capture_path": "/Volumes/NVM/Tensor64-Private/working/numerics_bench_v1/integer-console-2/",
+      "raw_sha256": "6222fe0503bbd27d807326dadbd810111f6ee692a535792b300932f41122d515",
+      "rom_sha256": "164fa9334dfe2c0ed57bd66443d08949bea076ae3c44d90e53ca8a3d7a7d75c1",
+      "case_list_path": "benchmarks/n64/numerics_bench_v1/integer/obj/case_list.json",
+      "case_list_sha256": "2dfad55381b15e1622250fdeeeb60f706571277d8cad2b6b3685dc0dba724813"
+    },
+    "fpu": {
+      "capture_path": "/Volumes/NVM/Tensor64-Private/working/numerics_bench_v1/cpu-cvt-console-2/",
+      "raw_sha256": "1b244f59d6db18aba27798475a00710aeaabb7fdb41b0c4a8969dff25e1d4ed3",
+      "rom_sha256": "3b0043c2f3baba9d5f29d125d66c547f07ae8ee5053bfe7f0075131be4ab0bac",
+      "case_list_path": "/Volumes/NVM/Tensor64-Private/working/numerics_bench_v1/cpu-cvt-ares-1/case_list.json",
+      "case_list_sha256": "4159e413c0674a54ca01f0506a6857630400f2299e1b7f1c0e857963e188eb0a"
+    }
+  },
+  "cases": {
+    "mult_lo_early": {
+      "source": "integer",
+      "elements_difference": 7,
+      "elapsed_count_pairs": [
+        [
+          9,
+          30
+        ],
+        [
+          8,
+          30
+        ],
+        [
+          8,
+          29
+        ],
+        [
+          8,
+          30
+        ],
+        [
+          8,
+          29
+        ],
+        [
+          9,
+          29
+        ],
+        [
+          8,
+          29
+        ]
+      ],
+      "cycles_per_element": 6.0,
+      "observed_range_cycles_per_element": [
+        5.714285714285714,
+        6.285714285714286
+      ]
+    },
+    "dmult_lo_early": {
+      "source": "integer",
+      "elements_difference": 7,
+      "elapsed_count_pairs": [
+        [
+          10,
+          41
+        ],
+        [
+          10,
+          42
+        ],
+        [
+          10,
+          41
+        ],
+        [
+          10,
+          41
+        ],
+        [
+          10,
+          41
+        ],
+        [
+          10,
+          42
+        ],
+        [
+          10,
+          42
+        ]
+      ],
+      "cycles_per_element": 8.857142857142858,
+      "observed_range_cycles_per_element": [
+        8.857142857142858,
+        9.142857142857142
+      ]
+    },
+    "fpu_add_chain": {
+      "source": "fpu",
+      "elements_difference": 192,
+      "elapsed_count_pairs": [
+        [
+          111,
+          400
+        ],
+        [
+          112,
+          400
+        ],
+        [
+          111,
+          400
+        ],
+        [
+          111,
+          400
+        ],
+        [
+          112,
+          399
+        ],
+        [
+          111,
+          399
+        ],
+        [
+          112,
+          399
+        ]
+      ],
+      "cycles_per_element": 3.0,
+      "observed_range_cycles_per_element": [
+        2.9895833333333335,
+        3.0104166666666665
+      ]
+    },
+    "fpu_add_independent": {
+      "source": "fpu",
+      "elements_difference": 192,
+      "elapsed_count_pairs": [
+        [
+          79,
+          272
+        ],
+        [
+          79,
+          272
+        ],
+        [
+          79,
+          271
+        ],
+        [
+          80,
+          271
+        ],
+        [
+          80,
+          272
+        ],
+        [
+          79,
+          271
+        ],
+        [
+          79,
+          272
+        ]
+      ],
+      "cycles_per_element": 2.0,
+      "observed_range_cycles_per_element": [
+        1.9895833333333333,
+        2.0104166666666665
+      ]
+    },
+    "fpu_mul_chain": {
+      "source": "fpu",
+      "elements_difference": 192,
+      "elapsed_count_pairs": [
+        [
+          111,
+          400
+        ],
+        [
+          112,
+          399
+        ],
+        [
+          112,
+          399
+        ],
+        [
+          111,
+          399
+        ],
+        [
+          111,
+          400
+        ],
+        [
+          111,
+          400
+        ],
+        [
+          111,
+          400
+        ]
+      ],
+      "cycles_per_element": 3.0104166666666665,
+      "observed_range_cycles_per_element": [
+        2.9895833333333335,
+        3.0104166666666665
+      ]
+    },
+    "fpu_mul_independent": {
+      "source": "fpu",
+      "elements_difference": 192,
+      "elapsed_count_pairs": [
+        [
+          80,
+          271
+        ],
+        [
+          79,
+          271
+        ],
+        [
+          79,
+          272
+        ],
+        [
+          79,
+          272
+        ],
+        [
+          80,
+          271
+        ],
+        [
+          80,
+          271
+        ],
+        [
+          80,
+          271
+        ]
+      ],
+      "cycles_per_element": 1.9895833333333333,
+      "observed_range_cycles_per_element": [
+        1.9895833333333333,
+        2.0104166666666665
+      ]
+    },
+    "fpu_div_chain": {
+      "source": "fpu",
+      "elements_difference": 192,
+      "elapsed_count_pairs": [
+        [
+          975,
+          3856
+        ],
+        [
+          976,
+          3855
+        ],
+        [
+          976,
+          3856
+        ],
+        [
+          975,
+          3855
+        ],
+        [
+          976,
+          3855
+        ],
+        [
+          975,
+          3855
+        ],
+        [
+          975,
+          3856
+        ]
+      ],
+      "cycles_per_element": 30.0,
+      "observed_range_cycles_per_element": [
+        29.989583333333332,
+        30.010416666666668
+      ]
+    },
+    "fpu_div_independent": {
+      "source": "fpu",
+      "elements_difference": 192,
+      "elapsed_count_pairs": [
+        [
+          944,
+          3728
+        ],
+        [
+          943,
+          3728
+        ],
+        [
+          944,
+          3727
+        ],
+        [
+          943,
+          3728
+        ],
+        [
+          943,
+          3727
+        ],
+        [
+          944,
+          3728
+        ],
+        [
+          944,
+          3728
+        ]
+      ],
+      "cycles_per_element": 29.0,
+      "observed_range_cycles_per_element": [
+        28.989583333333332,
+        29.010416666666668
+      ]
+    },
+    "fpu_sqrt_chain": {
+      "source": "fpu",
+      "elements_difference": 192,
+      "elapsed_count_pairs": [
+        [
+          975,
+          3855
+        ],
+        [
+          976,
+          3856
+        ],
+        [
+          976,
+          3855
+        ],
+        [
+          976,
+          3855
+        ],
+        [
+          975,
+          3855
+        ],
+        [
+          975,
+          3855
+        ],
+        [
+          975,
+          3856
+        ]
+      ],
+      "cycles_per_element": 30.0,
+      "observed_range_cycles_per_element": [
+        29.989583333333332,
+        30.010416666666668
+      ]
+    },
+    "fpu_sqrt_independent": {
+      "source": "fpu",
+      "elements_difference": 192,
+      "elapsed_count_pairs": [
+        [
+          952,
+          3759
+        ],
+        [
+          952,
+          3760
+        ],
+        [
+          951,
+          3760
+        ],
+        [
+          951,
+          3760
+        ],
+        [
+          951,
+          3759
+        ],
+        [
+          951,
+          3760
+        ],
+        [
+          952,
+          3760
+        ]
+      ],
+      "cycles_per_element": 29.25,
+      "observed_range_cycles_per_element": [
+        29.239583333333332,
+        29.260416666666668
+      ]
+    },
+    "fpu_add_chain_d": {
+      "source": "fpu",
+      "elements_difference": 192,
+      "elapsed_count_pairs": [
+        [
+          114,
+          401
+        ],
+        [
+          113,
+          401
+        ],
+        [
+          113,
+          401
+        ],
+        [
+          114,
+          401
+        ],
+        [
+          113,
+          402
+        ],
+        [
+          113,
+          402
+        ],
+        [
+          114,
+          402
+        ]
+      ],
+      "cycles_per_element": 3.0,
+      "observed_range_cycles_per_element": [
+        2.9895833333333335,
+        3.0104166666666665
+      ]
+    },
+    "fpu_add_independent_d": {
+      "source": "fpu",
+      "elements_difference": 192,
+      "elapsed_count_pairs": [
+        [
+          82,
+          274
+        ],
+        [
+          82,
+          274
+        ],
+        [
+          82,
+          274
+        ],
+        [
+          82,
+          273
+        ],
+        [
+          81,
+          273
+        ],
+        [
+          81,
+          274
+        ],
+        [
+          82,
+          274
+        ]
+      ],
+      "cycles_per_element": 2.0,
+      "observed_range_cycles_per_element": [
+        1.9895833333333333,
+        2.0104166666666665
+      ]
+    },
+    "fpu_mul_chain_d": {
+      "source": "fpu",
+      "elements_difference": 192,
+      "elapsed_count_pairs": [
+        [
+          114,
+          402
+        ],
+        [
+          114,
+          402
+        ],
+        [
+          114,
+          402
+        ],
+        [
+          114,
+          402
+        ],
+        [
+          113,
+          401
+        ],
+        [
+          113,
+          402
+        ],
+        [
+          113,
+          402
+        ]
+      ],
+      "cycles_per_element": 3.0,
+      "observed_range_cycles_per_element": [
+        3.0,
+        3.0104166666666665
+      ]
+    },
+    "fpu_mul_independent_d": {
+      "source": "fpu",
+      "elements_difference": 192,
+      "elapsed_count_pairs": [
+        [
+          81,
+          274
+        ],
+        [
+          81,
+          273
+        ],
+        [
+          82,
+          274
+        ],
+        [
+          82,
+          274
+        ],
+        [
+          82,
+          274
+        ],
+        [
+          82,
+          274
+        ],
+        [
+          82,
+          274
+        ]
+      ],
+      "cycles_per_element": 2.0,
+      "observed_range_cycles_per_element": [
+        2.0,
+        2.0104166666666665
+      ]
+    },
+    "fpu_div_chain_d": {
+      "source": "fpu",
+      "elements_difference": 192,
+      "elapsed_count_pairs": [
+        [
+          1905,
+          7570
+        ],
+        [
+          1905,
+          7570
+        ],
+        [
+          1906,
+          7569
+        ],
+        [
+          1905,
+          7569
+        ],
+        [
+          1906,
+          7569
+        ],
+        [
+          1906,
+          7569
+        ],
+        [
+          1906,
+          7569
+        ]
+      ],
+      "cycles_per_element": 58.989583333333336,
+      "observed_range_cycles_per_element": [
+        58.989583333333336,
+        59.010416666666664
+      ]
+    },
+    "fpu_div_independent_d": {
+      "source": "fpu",
+      "elements_difference": 192,
+      "elapsed_count_pairs": [
+        [
+          1873,
+          7441
+        ],
+        [
+          1874,
+          7441
+        ],
+        [
+          1873,
+          7441
+        ],
+        [
+          1874,
+          7442
+        ],
+        [
+          1873,
+          7441
+        ],
+        [
+          1873,
+          7441
+        ],
+        [
+          1873,
+          7442
+        ]
+      ],
+      "cycles_per_element": 58.0,
+      "observed_range_cycles_per_element": [
+        57.989583333333336,
+        58.010416666666664
+      ]
+    },
+    "fpu_sqrt_chain_d": {
+      "source": "fpu",
+      "elements_difference": 192,
+      "elapsed_count_pairs": [
+        [
+          1905,
+          7569
+        ],
+        [
+          1906,
+          7569
+        ],
+        [
+          1906,
+          7569
+        ],
+        [
+          1905,
+          7570
+        ],
+        [
+          1905,
+          7569
+        ],
+        [
+          1905,
+          7569
+        ],
+        [
+          1905,
+          7569
+        ]
+      ],
+      "cycles_per_element": 59.0,
+      "observed_range_cycles_per_element": [
+        58.989583333333336,
+        59.010416666666664
+      ]
+    },
+    "fpu_sqrt_independent_d": {
+      "source": "fpu",
+      "elements_difference": 192,
+      "elapsed_count_pairs": [
+        [
+          1882,
+          7473
+        ],
+        [
+          1881,
+          7473
+        ],
+        [
+          1881,
+          7473
+        ],
+        [
+          1882,
+          7474
+        ],
+        [
+          1882,
+          7474
+        ],
+        [
+          1882,
+          7473
+        ],
+        [
+          1882,
+          7473
+        ]
+      ],
+      "cycles_per_element": 58.25,
+      "observed_range_cycles_per_element": [
+        58.239583333333336,
+        58.25
+      ]
+    }
+  }
+}
