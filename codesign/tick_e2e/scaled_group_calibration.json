@@ -1,0 +1,198 @@
+{
+  "capture_path": "/Volumes/NVM/Tensor64-Private/working/rsp_scaled_group_probe/t64-probe-console-20261110",
+  "heldout": [
+    {
+      "absolute_error_ticks": 611.5,
+      "fixture": 0,
+      "iterations": 256,
+      "measured_delta_ticks": 155321.5,
+      "predicted_delta_ticks": 154710.0,
+      "run": 0
+    },
+    {
+      "absolute_error_ticks": 518.5,
+      "fixture": 1,
+      "iterations": 64,
+      "measured_delta_ticks": 38598.0,
+      "predicted_delta_ticks": 38079.5,
+      "run": 0
+    },
+    {
+      "absolute_error_ticks": 562.5,
+      "fixture": 1,
+      "iterations": 256,
+      "measured_delta_ticks": 155272.5,
+      "predicted_delta_ticks": 154710.0,
+      "run": 0
+    },
+    {
+      "absolute_error_ticks": 20.5,
+      "fixture": 1,
+      "iterations": 1024,
+      "measured_delta_ticks": 621252.5,
+      "predicted_delta_ticks": 621232.0,
+      "run": 0
+    },
+    {
+      "absolute_error_ticks": 552.0,
+      "fixture": 2,
+      "iterations": 64,
+      "measured_delta_ticks": 38631.5,
+      "predicted_delta_ticks": 38079.5,
+      "run": 0
+    },
+    {
+      "absolute_error_ticks": 564.5,
+      "fixture": 2,
+      "iterations": 256,
+      "measured_delta_ticks": 155274.5,
+      "predicted_delta_ticks": 154710.0,
+      "run": 0
+    },
+    {
+      "absolute_error_ticks": 25.0,
+      "fixture": 2,
+      "iterations": 1024,
+      "measured_delta_ticks": 621257.0,
+      "predicted_delta_ticks": 621232.0,
+      "run": 0
+    },
+    {
+      "absolute_error_ticks": 499.0,
+      "fixture": 3,
+      "iterations": 64,
+      "measured_delta_ticks": 38578.5,
+      "predicted_delta_ticks": 38079.5,
+      "run": 0
+    },
+    {
+      "absolute_error_ticks": 588.0,
+      "fixture": 3,
+      "iterations": 256,
+      "measured_delta_ticks": 155298.0,
+      "predicted_delta_ticks": 154710.0,
+      "run": 0
+    },
+    {
+      "absolute_error_ticks": 28.5,
+      "fixture": 3,
+      "iterations": 1024,
+      "measured_delta_ticks": 621260.5,
+      "predicted_delta_ticks": 621232.0,
+      "run": 0
+    },
+    {
+      "absolute_error_ticks": 42.0,
+      "fixture": 0,
+      "iterations": 64,
+      "measured_delta_ticks": 38121.5,
+      "predicted_delta_ticks": 38079.5,
+      "run": 1
+    },
+    {
+      "absolute_error_ticks": 559.0,
+      "fixture": 0,
+      "iterations": 256,
+      "measured_delta_ticks": 155269.0,
+      "predicted_delta_ticks": 154710.0,
+      "run": 1
+    },
+    {
+      "absolute_error_ticks": 38.5,
+      "fixture": 0,
+      "iterations": 1024,
+      "measured_delta_ticks": 621270.5,
+      "predicted_delta_ticks": 621232.0,
+      "run": 1
+    },
+    {
+      "absolute_error_ticks": 542.0,
+      "fixture": 1,
+      "iterations": 64,
+      "measured_delta_ticks": 38621.5,
+      "predicted_delta_ticks": 38079.5,
+      "run": 1
+    },
+    {
+      "absolute_error_ticks": 561.5,
+      "fixture": 1,
+      "iterations": 256,
+      "measured_delta_ticks": 155271.5,
+      "predicted_delta_ticks": 154710.0,
+      "run": 1
+    },
+    {
+      "absolute_error_ticks": 22.5,
+      "fixture": 1,
+      "iterations": 1024,
+      "measured_delta_ticks": 621254.5,
+      "predicted_delta_ticks": 621232.0,
+      "run": 1
+    },
+    {
+      "absolute_error_ticks": 529.0,
+      "fixture": 2,
+      "iterations": 64,
+      "measured_delta_ticks": 38608.5,
+      "predicted_delta_ticks": 38079.5,
+      "run": 1
+    },
+    {
+      "absolute_error_ticks": 581.5,
+      "fixture": 2,
+      "iterations": 256,
+      "measured_delta_ticks": 155291.5,
+      "predicted_delta_ticks": 154710.0,
+      "run": 1
+    },
+    {
+      "absolute_error_ticks": 4.0,
+      "fixture": 2,
+      "iterations": 1024,
+      "measured_delta_ticks": 621236.0,
+      "predicted_delta_ticks": 621232.0,
+      "run": 1
+    },
+    {
+      "absolute_error_ticks": 517.0,
+      "fixture": 3,
+      "iterations": 64,
+      "measured_delta_ticks": 38596.5,
+      "predicted_delta_ticks": 38079.5,
+      "run": 1
+    },
+    {
+      "absolute_error_ticks": 582.5,
+      "fixture": 3,
+      "iterations": 256,
+      "measured_delta_ticks": 155292.5,
+      "predicted_delta_ticks": 154710.0,
+      "run": 1
+    },
+    {
+      "absolute_error_ticks": 28.0,
+      "fixture": 3,
+      "iterations": 1024,
+      "measured_delta_ticks": 621260.0,
+      "predicted_delta_ticks": 621232.0,
+      "run": 1
+    }
+  ],
+  "heldout_iterations": 256,
+  "intercept_ticks": -797.3333333333358,
+  "label": "PHYSICAL-CONSOLE-CAPTURE",
+  "limitation": "Synthetic resident inputs; CPU Count wall time; excludes DMA, group setup, contention and interrupts.",
+  "log_sha256": [
+    "33d0d970696c3d27b692ffd781ec124e36b38bd81e27ba2f4289b4a30bbf8eab",
+    "e405511941a24ebe762f5a3388d5dc3573229074757ed0bdf7149f6725d114f1"
+  ],
+  "max_heldout_absolute_error_ticks": 611.5,
+  "method": "Full production-extracted scaled-i4 group body, four 8-row tiles per group; subtract empty control medians; fit endpoint sizes on first fixture and run.",
+  "rom_sha256": "6880fff10dab348a07c6c96e9a4a887a63a50ba6433a471af6d722791a94317d",
+  "schema": "tensor64-scaled-group-v1",
+  "ticks_per_group": 607.4505208333334,
+  "training_iterations": [
+    64,
+    1024
+  ]
+}
