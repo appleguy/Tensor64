@@ -134,3 +134,73 @@ def stage_engram(graph: Graph, *, rom_base: int) -> Graph:
                        'Engram setup DFS address, allocator and successful PI scenario certification',
                        'Engram setup cache and PI service prices',
                    ))))
+
+
+def stage_router(graph: Graph, *, rom_base: int) -> Graph:
+    """Model the successful trained-router load, endian conversion and setup route."""
+    if not isinstance(graph, Graph):
+        raise TypeError('graph required')
+    # Pinned G3 export validation checks this exact file extent.
+    size = 208896
+    extent_source = 'benchmarks/n64/g3_champ16k_runtime_v1/validate_export.py:validate'
+    if type(rom_base) is not int or rom_base <= 0 or rom_base + size > 0x100000000:
+        raise ValueError('invalid router DFS image address')
+    by = {e.id: e for e in graph.events}
+    leases = [l for l in graph.leases if l.region == 'resident.router']
+    if len(leases) != 1 or 'head_setup.invalidate' not in by:
+        raise ValueError('router setup requires resident router and staged head')
+    lease = leases[0]
+    witness = by[lease.acquire]
+    if (witness.operation != 'external_input' or witness.prerequisites or witness.resources
+            or any(e.id.startswith('router_setup.') for e in graph.events)):
+        raise ValueError('expected unstaged router setup witness')
+    ref = f'{lease.region}@{lease.generation}'
+    lookup = Event('router_setup.dfs_lookup', 'setup_dfs_lookup', ('head_setup.invalidate',),
+                   ('cpu',), SOURCE, 'g3.setup_dfs_lookup')
+    alloc = Event('router_setup.allocation', 'setup_allocation', (lookup.id,), ('cpu',), SOURCE,
+                  'g3.setup_allocation')
+    previous = alloc.id
+    transfers = []
+    done = 0
+    while done < size:
+        chunk = min(size - done, 65536 - ((rom_base + done) & 65535))
+        index = len(transfers) // 2
+        prep = f'router_setup.chunk_prepare{index}'
+        transfers.append(Event(prep, 'setup_chunk_prepare', (previous,), ('cpu',), SOURCE,
+                               'g3.setup_chunk_prepare'))
+        key = f'router_setup.pi{index}'
+        transfers.append(Event(key, 'router_setup_pi_chunk', (prep,), ('pi',), SOURCE,
+                               'g3.router_setup_pi_chunk', Quantity(chunk, 'byte', 'SOURCE-CODE', SOURCE),
+                               writes=(ref,)))
+        previous = key
+        done += chunk
+    inv = Event('router_setup.invalidate', 'cache_invalidate', (previous,), ('cpu',), SOURCE,
+                'g3.router_setup_cache_invalidate',
+                Quantity((size + 63) & ~63, 'byte', 'SOURCE-CODE', extent_source), reads=(ref,))
+    setup_source = 'benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_setup,g3_router_native'
+    native = Event('router_setup.native', 'router_native', (inv.id,), ('cpu',), setup_source,
+                   'g3.router_native', reads=(ref,), writes=(ref,))
+    route = Event('router_setup.initial_route', 'trained_router_setup', (native.id,), ('cpu',), setup_source,
+                  'g3.router_setup_initial_route', reads=(ref,))
+    suffix = 'token.asset_ready.router'
+    if not witness.id.endswith(suffix):
+        raise ValueError('unrecognized router witness')
+    begin_id = witness.id[:-len(suffix)] + 'token.begin'
+    if begin_id not in by:
+        raise ValueError('missing token start')
+    begin = by[begin_id]
+    changes = {witness.id: replace(witness, operation='fence', prerequisites=(route.id,)),
+               begin_id: replace(begin, prerequisites=begin.prerequisites + (route.id,))}
+    initial_id = witness.id[:-len(suffix)] + 'token.setup_routes_published'
+    if initial_id in by:
+        initial = by[initial_id]
+        if initial.operation != 'external_input':
+            raise ValueError('unexpected setup route state')
+        changes[initial_id] = replace(initial, operation='fence', prerequisites=(route.id,))
+    return replace(graph, events=tuple(changes.get(e.id, e) for e in graph.events)
+                   + (lookup, alloc, *transfers, inv, native, route),
+                   leases=tuple(replace(l, acquire=alloc.id) if l == lease else l for l in graph.leases),
+                   complete=False, omissions=tuple(dict.fromkeys(graph.omissions + (
+                       'router setup DFS address, allocator and successful PI scenario certification',
+                       'router setup CPU, cache and PI service prices',
+                   ))))

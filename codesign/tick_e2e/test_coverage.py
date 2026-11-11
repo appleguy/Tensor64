@@ -21,12 +21,14 @@ class CoverageTest(unittest.TestCase):
 
     def test_source_head_setup_scenario(self):
         out = StringIO()
-        with patch('sys.argv', ['coverage', '--resident-assets', '--engram-setup', '0x1100fff0', '--head-setup', '0x1000fff0']), \
+        with patch('sys.argv', ['coverage', '--resident-assets', '--engram-setup', '0x1100fff0', '--head-setup', '0x1000fff0', '--router-setup', '0x1200fff0']), \
              patch('sys.stdout', out):
             main()
         report = json.loads(out.getvalue())
         self.assertGreater(report['operations']['head_setup_pi_chunk'], 1)
         self.assertGreater(report['operations']['engram_setup_pi_chunk'], 1)
+        self.assertGreater(report['operations']['router_setup_pi_chunk'], 1)
+        self.assertEqual(1, report['operations']['router_native'])
         self.assertEqual(1, report['lease_regions']['resident.head_a'])
         self.assertFalse(report['complete'])
 

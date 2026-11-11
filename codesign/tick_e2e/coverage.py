@@ -31,6 +31,8 @@ def main():
                        type=lambda x: int(x, 0), help='successful cache-miss scenario')
     group.add_argument('--input-cache-hit', action='store_true', help='caller-certified primary cache hit')
     parser.add_argument('--resident-assets', action='store_true', help='annotate resident matrix setup witnesses')
+    parser.add_argument('--router-setup', type=lambda x: int(x, 0), metavar='ROM_BASE',
+                        help='successful router setup; requires --head-setup')
     parser.add_argument('--engram-setup', type=lambda x: int(x, 0), metavar='ROM_BASE',
                         help='successful Engram setup; requires --resident-assets')
     parser.add_argument('--head-setup', type=lambda x: int(x, 0), metavar='ROM_BASE',
@@ -40,6 +42,8 @@ def main():
     args = parser.parse_args()
     if args.overlap and not args.expanded:
         parser.error('--overlap requires --expanded')
+    if args.router_setup is not None and args.head_setup is None:
+        parser.error('--router-setup requires --head-setup')
     if (args.resident_stage or args.head_setup is not None or args.engram_setup is not None) and not args.resident_assets:
         parser.error('resident setup options require --resident-assets')
     graph = compile_g3_reference()
@@ -64,6 +68,9 @@ def main():
     if args.head_setup is not None:
         from .resident_setup import stage_head
         graph = stage_head(graph, rom_base=args.head_setup)
+    if args.router_setup is not None:
+        from .resident_setup import stage_router
+        graph = stage_router(graph, rom_base=args.router_setup)
     if args.resident_stage:
         from .cart_staging import stage_resident
         contract = json.loads(args.resident_stage)
