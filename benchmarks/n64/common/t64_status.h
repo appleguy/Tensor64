@@ -2,6 +2,11 @@
 #define T64_STATUS_H
 
 #include <stdint.h>
+#include <stdbool.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /* Update only outside measured windows. Zero values mean unavailable. */
 typedef struct {
@@ -14,6 +19,7 @@ typedef struct {
     const char *verification;
 } t64_status_data;
 
+/* Public API (source-compatible) */
 void t64_status_init(const char *rom, const char *sha8);
 void t64_status_update(const t64_status_data *data);
 void t64_status_idle(const char *park_time, const char *rom, const char *sha8, const char *result);
@@ -23,4 +29,12 @@ void t64_status_crash(const char *kind, int code, uint32_t epc);
 int t64_status_screenshot(void);
 void t64_status_close(void);
 
+/* Extended API */
+void t64_status_init_mode(const char *rom, const char *sha8, bool is_park);
+unsigned t64_status_framebuffer_bytes(void);
+
+#ifdef __cplusplus
+}
 #endif
+
+#endif /* T64_STATUS_H */

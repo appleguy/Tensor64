@@ -18,7 +18,7 @@ import threading
 import time
 import tempfile
 from typing import Generator, TextIO
-from t64_park_header import patch_park_header
+from t64_park_header import patch_park_header, patch_workload_header
 
 LOCK_PATH = Path(os.environ.get(
     "T64_SC64_LOCK_PATH", "/tmp/tensor64-sc64-supervisor.lock"
