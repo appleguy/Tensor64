@@ -30,8 +30,10 @@ def tiled_gemv(prefix: str, rows: int, cols: int) -> Graph:
     add('input', 'external_input')
     add('init_issue', 'counter_init_issue', ('input',), ('cpu',))
     add('init_done', 'counter_init_complete', ('init_issue',), ('rsp',), writes=(dmem,))
-    add('activation_writeback', 'cache_writeback', ('init_done',), ('cpu',), reads=(activation,))
-    add('sums_writeback', 'cache_writeback', ('activation_writeback',), ('cpu',), reads=(activation,))
+    add('activation_writeback', 'cache_writeback', ('init_done',), ('cpu',), reads=(activation,),
+        size=Quantity(cols * 2, 'byte', 'SOURCE-CODE', SOURCE))
+    add('sums_writeback', 'cache_writeback', ('activation_writeback',), ('cpu',), reads=(activation,),
+        size=Quantity((cols // 64) * 4, 'byte', 'SOURCE-CODE', SOURCE))
     add('submit', 'rsp_submit', ('sums_writeback',), ('cpu',))
     previous = 'submit'
     previous_epi = None
