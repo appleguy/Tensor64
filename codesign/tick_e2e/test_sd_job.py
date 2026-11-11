@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 from .codec import dumps, loads
 from .g3_recipe import compile_g3_reference
 from .input_row import expand_cache_miss, expand_cache_hit
@@ -25,7 +26,7 @@ class SDJobTest(unittest.TestCase):
             self.assertIn(f'sd.row{i}@0', e['token.sd_cache_invalidate'].reads)
             self.assertIn((f'sd.row{i}', read.id, 'token.engram_apply'),
                           [(l.region, l.acquire, l.release) for l in graph.leases])
-            self.assertEqual(('pi', 'sd_usb'), read.resources)
+            self.assertEqual(('pi', 'sd_usb', 'cpu'), read.resources)
             if i:
                 self.assertEqual((f'token.sd_read{i-1}',), read.prerequisites)
         self.assertEqual(('token.sd_read7',), e['token.sd_cache_invalidate'].prerequisites)
@@ -37,6 +38,13 @@ class SDJobTest(unittest.TestCase):
             compile_token_graph(Spec.from_dict(supported()), sd_job=1)
         with self.assertRaises(ValueError):
             expand_sd_job(graph)
+
+    def test_reject_unexpected_sd_resource_contract(self):
+        graph = compile_g3_reference()
+        altered = tuple(replace(e, resources=('cpu',)) if e.id == 'token.sd_usb' else e
+                        for e in graph.events)
+        with self.assertRaisesRegex(ValueError, 'PI and SD ownership'):
+            expand_sd_job(replace(graph, events=altered))
 
     def test_reject_wrong_expansion_order(self):
         graph = expand_sd_job(compile_g3_reference())

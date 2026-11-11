@@ -2,7 +2,9 @@
 
 This retains the baseline's chosen handoff order; it does not model alternate
 poll points, failures, BRAM, or the internal cart protocol.  Each cart read
-is deliberately opaque and unpriced rather than a fabricated PI timing.
+is deliberately opaque and unpriced rather than a fabricated PI timing. The
+synchronous call conservatively occupies CPU as well as the existing PI/SD
+resources; exclusive subservice and transport overlap are not claimed.
 """
 from dataclasses import replace
 
@@ -28,6 +30,8 @@ def expand_sd_job(graph: Graph) -> Graph:
     final_consumer = by.get('token.engram_apply')
     if consumer is None or final_consumer is None or any(l.region.startswith('sd.row') for l in graph.leases):
         raise ValueError('expected unowned SD rows and Engram consumer')
+    if old.resources != ('pi', 'sd_usb'):
+        raise ValueError('expected baseline PI and SD ownership')
     refs = tuple(f'sd.row{i}@0' for i in range(LOOKUPS))
     # sd_token_start computes the lookup addresses before e_step calls the
     # input callback; on a miss the callback subsequently quiesces the chain.
@@ -47,7 +51,7 @@ def expand_sd_job(graph: Graph) -> Graph:
     reads = []
     for i in range(LOOKUPS):
         key = f'token.sd_read{i}'
-        reads.append(Event(key, 'sd_sector_read_opaque', previous, old.resources,
+        reads.append(Event(key, 'sd_sector_read_opaque', previous, old.resources + ('cpu',),
                            SOURCE, 'g3.sd_sector_read',
                            Quantity(SECTOR_BYTES, 'byte', 'SOURCE-CODE', SOURCE), writes=(refs[i],)))
         previous = (key,)
@@ -65,6 +69,6 @@ def expand_sd_job(graph: Graph) -> Graph:
     return replace(graph, events=tuple(replacements.get(e.id, e) for e in graph.events)
                    + (lookup,) + tuple(reads) + (invalidate,), leases=graph.leases + leases, complete=False,
                    omissions=tuple(dict.fromkeys(graph.omissions + (
-                       'SD cart read internals, failures and policy alternatives',
+                       'SD cart read internals, CPU/PI exclusive service decomposition, failures and policy alternatives',
                        'SD buffer cross-token reuse and chain/IRQ handoff certification',
                    ))))
