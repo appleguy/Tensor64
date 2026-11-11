@@ -152,3 +152,23 @@ def runtime_swiglu_reference(gate: torch.Tensor, up: torch.Tensor):
         actual = (gate / (1.0 + runtime_exp_reference(-gate))) * up
     surrogate = F.silu(gate) * up
     return actual + (surrogate - surrogate.detach())
+
+
+def runtime_attention_block_reference(attn, x, cos, sin):
+    """CPU reference for the four projected G3 attention operations, not a trainer mode.
+
+    No KV sharing, head gate or autocast is supported. Norm and RoPE still use
+    the caller's implementation, so this alone does not establish ROM parity.
+    """
+    from experiments.t64_quality.model import apply_rotary_pos_emb
+    if x.device.type != 'cpu' or x.dtype != torch.float32:
+        raise ValueError('CPU float32 reference only')
+    b, s, _ = x.shape
+    with torch.autocast(device_type='cpu', enabled=False):
+        q = runtime_linear_reference(x, attn.q_proj.weight).view(b, s, attn.n_heads, attn.head_dim).transpose(1, 2)
+        k = runtime_linear_reference(x, attn.k_proj.weight).view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
+        v = runtime_linear_reference(x, attn.v_proj.weight).view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
+        q, k = apply_rotary_pos_emb(q, k, cos, sin)
+        out = runtime_attention_reference(q, k, v)
+        out = out.transpose(1, 2).contiguous().view(b, s, -1)
+        return runtime_linear_reference(out, attn.o_proj.weight)

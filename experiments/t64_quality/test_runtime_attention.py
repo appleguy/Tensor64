@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 import numpy as np
 import torch
-from experiments.t64_quality.runtime_qat import runtime_attention_reference
+from experiments.t64_quality.runtime_qat import runtime_attention_reference, runtime_attention_block_reference
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -47,5 +47,18 @@ int probe(const float *q, const float *k, const float *v, unsigned count, float 
             for x in (qt,kt,vt):
                 self.assertTrue(torch.isfinite(x.grad).all())
                 self.assertGreater(x.grad.abs().sum().item(),0)
+
+    def test_projected_attention_backward(self):
+        from types import SimpleNamespace
+        from experiments.t64_quality.model import T64Q1Attention
+        cfg = SimpleNamespace(n_heads=8, n_kv_heads=2, head_dim=64, d_model=512)
+        attn = T64Q1Attention(cfg)
+        x = torch.randn(1, 2, 512, requires_grad=True)
+        out = runtime_attention_block_reference(attn, x, torch.ones(2, 64), torch.zeros(2, 64))
+        self.assertEqual(tuple(out.shape), (1, 2, 512))
+        out.square().sum().backward()
+        for p in (x, attn.q_proj.weight, attn.k_proj.weight, attn.v_proj.weight, attn.o_proj.weight):
+            self.assertTrue(torch.isfinite(p.grad).all())
+            self.assertGreater(p.grad.abs().sum().item(), 0)
 
 if __name__ == '__main__': unittest.main()
