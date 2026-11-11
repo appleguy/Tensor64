@@ -6,6 +6,7 @@
 #include "../../sc64aux.h"
 
 DEFINE_RSP_UCODE(rsp_coord);
+DEFINE_RSP_UCODE(rsp_irq);
 enum { REPS = 31, LIMIT = 10000, POLLS = 256 };
 typedef struct { uint32_t baseline_start, baseline_end, launch_start, launch_end;
     uint32_t signal_start, signal_end, poll_start, poll_end, empty_start, empty_end, status, ok; } sample_t;
@@ -17,6 +18,10 @@ static uint32_t dst_storage[1032] __attribute__((aligned(16)));
 static bool dma_idle(void) { for (unsigned i=0; i<LIMIT; i++) if (!*SP_DMA_BUSY && !*SP_DMA_FULL) return true; return false; }
 
 static inline uint32_t count(void) { uint32_t v; __asm__ volatile("mfc0 %0,$9" : "=r"(v) :: "memory"); return v; }
+typedef struct { uint32_t start, end, seen, ready, halted; } irq_sample_t;
+static irq_sample_t irq_samples[REPS];
+static volatile uint32_t irq_seen, irq_at;
+static void irq_handler(void) { irq_at=count(); irq_seen++; *SP_STATUS=SP_WSTATUS_CLEAR_INTR; }
 static bool wait_status(uint32_t bit) { for (unsigned i=0;i<LIMIT;i++) if (*SP_STATUS & bit) return true; return false; }
 
 int main(void) {
@@ -75,6 +80,27 @@ int main(void) {
         s->ok=ok;
         if (!ok) errors++;
     }
+    rsp_load(&rsp_irq);
+    register_SP_handler(irq_handler);
+    set_SP_interrupt(1);
+    for (unsigned rep=0; rep<REPS && !errors; rep++) {
+        irq_sample_t *s=&irq_samples[rep];
+        disable_interrupts();
+        *SP_STATUS=SP_WSTATUS_CLEAR_SIG0 | SP_WSTATUS_CLEAR_SIG2 | SP_WSTATUS_CLEAR_BROKE | SP_WSTATUS_CLEAR_INTR | SP_WSTATUS_CLEAR_INTR_BREAK;
+        *SP_PC=0;
+        irq_seen=0; irq_at=0;
+        *SP_STATUS=SP_WSTATUS_CLEAR_HALT;
+        s->ready=wait_status(SP_STATUS_SIG2);
+        enable_interrupts();
+        s->start=count();
+        *SP_STATUS=SP_WSTATUS_SET_SIG0;
+        for (unsigned j=0; j<LIMIT && !irq_seen; j++) __asm__ volatile("" ::: "memory");
+        s->end=irq_at; s->seen=irq_seen; s->halted=wait_status(SP_STATUS_HALTED);
+        *SP_STATUS=SP_WSTATUS_CLEAR_INTR;
+        if (!s->ready || s->seen!=1 || !s->halted) errors++;
+    }
+    set_SP_interrupt(0);
+    unregister_SP_handler(irq_handler);
     debugf("T64COORD,START,reps=%u,polls=%u,usb=%u,emu=%u\n", REPS, POLLS, usb, emu);
     for (unsigned i=0;i<REPS;i++) {
         sample_t *s=&samples[i];
@@ -83,6 +109,10 @@ int main(void) {
     for (unsigned i=0; i<REPS; i++) {
         cache_sample_t *s=&cache_samples[i];
         debugf("T64CACHE,SAMPLE,rep=%u,base=%" PRIu32 ":%" PRIu32 ",wb=%" PRIu32 ":%" PRIu32 ",in=%" PRIu32 ":%" PRIu32 ",out=%" PRIu32 ":%" PRIu32 ",inv=%" PRIu32 ":%" PRIu32 ",ok=%" PRIu32 "\n",i,s->base0,s->base1,s->wb0,s->wb1,s->in0,s->in1,s->out0,s->out1,s->inv0,s->inv1,s->ok);
+    }
+    for (unsigned i=0; i<REPS; i++) {
+        irq_sample_t *s=&irq_samples[i];
+        debugf("T64IRQ,SAMPLE,rep=%u,start=%" PRIu32 ",end=%" PRIu32 ",ready=%" PRIu32 ",seen=%" PRIu32 ",halted=%" PRIu32 "\n",i,s->start,s->end,s->ready,s->seen,s->halted);
     }
     debugf("T64COORD,DONE,errors=%u\n",errors);
     for (;;) { uint32_t m=sc64aux_poll(); if (m==T64_AUX_REBOOT_ALT || m==SC64_AUX_REBOOT) sc64aux_reboot(); wait_ms(5); }

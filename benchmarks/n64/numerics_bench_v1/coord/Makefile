@@ -5,7 +5,7 @@ N64_ROM_ELFCOMPRESS = 0
 N64_ROM_TITLE = "T64 Coordination"
 include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
-OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/rsp_coord.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o
+OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/rsp_coord.o $(BUILD_DIR)/rsp_irq.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o
 all: coord.z64
 coord.z64: $(BUILD_DIR)/coord.elf
 $(BUILD_DIR)/coord.elf: $(OBJS)
