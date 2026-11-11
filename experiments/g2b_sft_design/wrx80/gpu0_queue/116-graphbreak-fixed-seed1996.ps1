@@ -14,13 +14,13 @@ New-Item -ItemType Directory -Force $out | Out-Null
 $checkpoint=Join-Path $out 'final.pt'
 Copy-Item -LiteralPath $source -Destination $checkpoint
 Set-Location $repo
-$argv=@('experiments\g2b_sft_design\wrx80\graphbreak_diag.py','--checkpoint',$checkpoint,
+$argv=@((Join-Path $repo 'experiments\g2b_sft_design\wrx80\graphbreak_diag.py'),'--checkpoint',$checkpoint,
     '--out',$out,'--progress','E:\Tensor64\g2b-runs-compiled\seed-1996-main\progress.jsonl',
     '--p2-store','E:\Tensor64\g2b-prod-frozen\p2\general.sqlite',
     '--p2-sha','d2ae56fd739d1b77f9deafcce6c8c9517449f03af4320799394342fdfc250721',
     '--baseline-summary',$oldSummary,'--steps','300','--batch-size','16','--seq-len','256','--grad-accum','32',
     '--profile-step','120','--profile-steps','20')
-$psi=[Diagnostics.ProcessStartInfo]::new($python); $psi.UseShellExecute=$false
+$psi=[Diagnostics.ProcessStartInfo]::new($python); $psi.WorkingDirectory=$repo; $psi.UseShellExecute=$false
 $psi.RedirectStandardOutput=$true; $psi.RedirectStandardError=$true
 foreach($arg in $argv){$psi.ArgumentList.Add($arg)}
 $proc=[Diagnostics.Process]::Start($psi)
