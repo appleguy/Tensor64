@@ -22,12 +22,17 @@ class Span:
 
 
 def replay(graph: Graph, prices: Mapping[str, Quantity], *,
-           choices: Mapping[str, str] | None = None) -> tuple[Span, ...]:
+           choices: Mapping[str, str] | None = None,
+           event_prices: Mapping[str, Quantity] | None = None) -> tuple[Span, ...]:
     """Replay explicit choices; ISR arrivals preempt interruptible CPU work.
 
+    prices is keyed by service_ref; alternatively pass event_prices keyed by
+    event id (as returned by price_graph) and an empty prices mapping.
     Nonempty interruptible_at declares preemptible work for Tick. Its offsets
     are solver checkpoints; Tick models the exact interrupt arrival instead.
     """
+    if event_prices is not None and prices:
+        raise ValueError('provide service-ref or event-id prices, not both')
     if not graph.complete:
         raise IncompleteGraphError('partial graph: ' + ', '.join(graph.omissions))
     events = {e.id: e for e in graph.events}
@@ -46,9 +51,9 @@ def replay(graph: Graph, prices: Mapping[str, Quantity], *,
     for key in present:
         e = events[key]
         if e.service_ref is not None:
-            price = prices.get(e.service_ref)
+            price = event_prices.get(e.id) if event_prices is not None else prices.get(e.service_ref)
             if not isinstance(price, Quantity) or price.unit != 'cp0_tick':
-                raise UnpricedService(e.service_ref)
+                raise UnpricedService(e.id if event_prices is not None else e.service_ref)
             durations[key] = price.value
         else:
             durations[key] = 0

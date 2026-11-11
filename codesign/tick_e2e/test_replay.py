@@ -5,6 +5,7 @@ from .event_ir import Event, Graph
 from .inventory import Quantity
 from .replay import replay, perfetto_json
 from .spec import UnpricedService
+from .service_catalog import price_graph, pi_v2_ticks
 
 
 class ReplayTest(unittest.TestCase):
@@ -20,6 +21,21 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(len(json.loads(perfetto_json(spans, 1))['traceEvents']), 3)
         with self.assertRaises(UnpricedService):
             replay(graph, {})
+
+    def test_catalog_event_prices_preserve_distinct_shared_service(self):
+        byte = lambda n: Quantity(n, 'byte', 'test', 'fixture')
+        graph = Graph((
+            Event('small', 'pi_weight', (), ('pi',), 'test', 'shared', byte(512)),
+            Event('large', 'pi_weight', ('small',), ('pi',), 'test', 'shared', byte(1024)),
+        ), complete=True)
+        catalog = price_graph(graph)
+        spans = replay(graph, {}, event_prices=catalog.prices)
+        self.assertEqual([(s.event_id, s.end - s.start) for s in spans],
+                         [('small', pi_v2_ticks(512)), ('large', pi_v2_ticks(1024))])
+        with self.assertRaises(UnpricedService):
+            replay(graph, {}, event_prices={'small': catalog.prices['small']})
+        with self.assertRaises(ValueError):
+            replay(graph, {'shared': catalog.prices['small']}, event_prices=catalog.prices)
 
     def test_interrupt_preempts_and_fences_completion(self):
         q = lambda n: Quantity(n, 'cp0_tick', 'test', 'fixture')

@@ -31,7 +31,7 @@ class ServiceTriageTest(unittest.TestCase):
     def test_partial_graph_refuses_full_replay(self):
         graph = compile_g3_reference()
         with self.assertRaises(IncompleteGraphError):
-            replay(graph, price_graph(graph).prices)
+            replay(graph, {}, event_prices=price_graph(graph).prices)
 
 
 if __name__ == '__main__':
