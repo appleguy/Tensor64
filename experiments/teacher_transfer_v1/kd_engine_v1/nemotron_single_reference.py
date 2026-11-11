@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Score every Nemotron chat-answer prefix independently using the native scorer."""
+"""Score chat-answer prefixes independently using the native scorer."""
 import argparse
 import json
 import os
@@ -23,6 +23,7 @@ def main():
     for name in ('server-exe', 'native', 'model', 'input', 'out'):
         p.add_argument('--'+name, required=True)
     p.add_argument('--port', type=int, default=19693)
+    p.add_argument('--chat-template-check', choices=('nemotron', 'mellum'), default='nemotron')
     args = p.parse_args()
     env = os.environ.copy()
     env['CUDA_DEVICE_ORDER'] = 'PCI_BUS_ID'
@@ -32,6 +33,7 @@ def main():
     cmd = [args.server_exe, '--model', args.model, '--host', '127.0.0.1', '--port', str(args.port),
            '--device', 'CUDA0', '--n-gpu-layers', '99', '--split-mode', 'none', '--fit', 'off',
            '--ctx-size', '512', '--batch-size', '512', '--ubatch-size', '512', '--parallel', '1', '--jinja']
+    if args.chat_template_check == 'mellum': cmd.append('--no-prefill-assistant')
     server = subprocess.Popen(cmd, env=env)
     try:
         for _ in range(480):
@@ -47,7 +49,7 @@ def main():
         if not rows: raise ValueError('empty input')
         windows = []
         for i, row in enumerate(rows):
-            try: windows.append(prepare(row['messages'], 'nemotron', call))
+            try: windows.append(prepare(row['messages'], args.chat_template_check, call))
             except (ValueError, KeyError) as exc: raise ValueError('input window %d: %s' % (i, exc)) from exc
     finally:
         server.terminate()
@@ -68,7 +70,7 @@ def main():
             n = 0
             for wi, (tokens, start, prefixes) in enumerate(windows):
                 if wi: dest.write(',')
-                dest.write('{"window":%d,"answer_start":%d,"heads":[' % (wi, start))
+                dest.write('{"window":%d,"answer_start":%d,"stratum":%s,"heads":[' % (wi, start, json.dumps(rows[wi].get('stratum'))))
                 for j in range(len(prefixes)):
                     line = source.readline()
                     if not line: raise ValueError('native output truncated')
