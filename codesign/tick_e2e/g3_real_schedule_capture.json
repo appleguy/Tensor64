@@ -22801,5 +22801,6 @@
       "guest-1.log"
     ]
   },
-  "geometry_calibration": "codesign/tick_e2e/g3_sp_dma_geometry_calibration.json"
+  "geometry_calibration": "codesign/tick_e2e/g3_sp_dma_geometry_calibration.json",
+  "full_per_token_events": "codesign/tick_e2e/g3_real_schedule_event_capture.json"
 }
