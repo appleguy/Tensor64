@@ -85,5 +85,51 @@ class TestE2bMellumScoring(unittest.TestCase):
         self.assertEqual(mask[2], 1)   # 'b' is valid byte
 
 
+class TestMissingTeacherTokenizerFallback(unittest.TestCase):
+    """The Mellum teacher tokenizer must never be silently substituted with a
+    student tokenizer: a non-Mellum file can never pass
+    verify_mellum_tokenizer_manifest (pinned SHA + vocab 98304), so the old
+    fallback crashed the run with a misleading 'SHA mismatch' on hosts where
+    only the student tokenizer exists (e.g. the Windows GPU host)."""
+
+    def test_missing_teacher_tokenizer_skips_verification_without_crash(self):
+        import json
+        import os
+        import sys
+        import tempfile
+        from unittest import mock
+
+        import e2b_mellum_score as mod
+
+        fallback = "E:/Tensor64/tok-control-v1/refit-v3/bpe-12288/tokenizer.json"
+
+        class HostPath(Path):
+            """Simulates the Windows host: the student fallback file exists,
+            all other paths resolve normally."""
+
+            def exists(self):
+                return str(self) == fallback or super().exists()
+
+        with tempfile.TemporaryDirectory() as td:
+            out = os.path.join(td, "results.json")
+            argv = [
+                "e2b_mellum_score.py", "--dry-run",
+                "--teacher-tokenizer", "/nonexistent/mellum2-instruct.tokenizer.json",
+                "--lockbox", "/nonexistent/lockbox.jsonl",
+                "--p16-tokenizer", "/nonexistent/p16.json",
+                "--i12-tokenizer", "/nonexistent/i12.json",
+                "--c16-tokenizer", "/nonexistent/c16.json",
+                "--out", out,
+            ]
+            with mock.patch.object(mod, "Path", HostPath), \
+                 mock.patch.object(sys, "argv", argv):
+                mod.main()
+            with open(out, "r", encoding="utf-8") as f:
+                results = json.load(f)
+
+        self.assertEqual(results["teacher_tokenizer_verification"]["status"], "skipped")
+        self.assertEqual(results["teacher_tokenizer_verification"]["reason"], "not_found")
+
+
 if __name__ == "__main__":
     unittest.main()

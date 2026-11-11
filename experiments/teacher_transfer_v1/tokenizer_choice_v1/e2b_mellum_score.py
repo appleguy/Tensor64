@@ -331,13 +331,12 @@ def main():
     parser.add_argument("--dry-run", action="store_true", help="Run offline CPU span analysis without GPU server")
     args = parser.parse_args()
 
-    # Load and verify teacher tokenizer
+    # Load and verify teacher tokenizer. No fallback substitution: a non-Mellum
+    # file can never pass verify_mellum_tokenizer_manifest (pinned SHA + vocab
+    # 98304), so substituting a student tokenizer only crashes the run with a
+    # misleading SHA-mismatch error. A missing Mellum tokenizer degrades to the
+    # skipped verification path (offline spans reported as zero).
     tok_path = args.teacher_tokenizer
-    if not tok_path.exists():
-        # Fallback to local WRX or alternate path
-        tok_alt = Path("E:/Tensor64/tok-control-v1/refit-v3/bpe-12288/tokenizer.json")
-        if not tok_path.exists() and tok_alt.exists():
-            tok_path = tok_alt
     tok_proof = verify_mellum_tokenizer_manifest(tok_path) if tok_path.exists() else {"status": "skipped", "reason": "not_found"}
     print(f"Teacher Tokenizer Verification: {tok_proof.get('status')}")
 
