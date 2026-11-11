@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 import numpy as np
 import torch
-from experiments.t64_quality.runtime_qat import act_q13, kv_int8, ste_dequant, q6_gemv_codes
+from experiments.t64_quality.runtime_qat import act_q13, kv_int8, ste_dequant, q6_gemv_codes, runtime_linear_reference
 
 ROOT = Path(__file__).resolve().parents[2]
 class Quant(ctypes.Structure):
@@ -29,6 +29,8 @@ class RuntimeQATTest(unittest.TestCase):
         cls.lib.t64_quantize_act.restype = ctypes.c_bool
         cls.lib.t64_gemv_i4_q6.argtypes = [ctypes.POINTER(Mat), ctypes.POINTER(Quant), ctypes.POINTER(ctypes.c_int32)]
         cls.lib.t64_gemv_i4_q6.restype = ctypes.c_bool
+        cls.lib.t64_gemv_i4_f32.argtypes = [ctypes.POINTER(Mat), ctypes.POINTER(Quant), ctypes.POINTER(ctypes.c_float)]
+        cls.lib.t64_gemv_i4_f32.restype = ctypes.c_bool
         cls.lib.t64_kv_store_ctx.argtypes = [ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float),
             ctypes.c_uint, ctypes.c_uint, ctypes.c_uint, ctypes.c_uint, ctypes.POINTER(ctypes.c_int8),
             ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_int8), ctypes.POINTER(ctypes.c_float)]
@@ -68,6 +70,29 @@ class RuntimeQATTest(unittest.TestCase):
         self.assertTrue(self.lib.t64_gemv_i4_q6(ctypes.byref(mat),ctypes.byref(q),out))
         got = q6_gemv_codes(torch.from_numpy(act),torch.from_numpy(weights),torch.from_numpy(scales))
         np.testing.assert_array_equal(got.numpy(),np.asarray(out))
+
+    def test_linear_matches_exported_c_and_gradients(self):
+        from experiments.t64_quality.export_tile_bits_v1 import pack_tiles_q15
+        rng = np.random.default_rng(51)
+        weights = (rng.normal(size=(16,128)) * .1).astype(np.float32)
+        values = rng.normal(size=(3,128)).astype(np.float32)
+        blob = pack_tiles_q15(weights); cb, sb = blob[:1024], blob[1024:]
+        cbuf = (ctypes.c_uint8 * len(cb)).from_buffer_copy(cb)
+        sbuf = (ctypes.c_uint8 * len(sb)).from_buffer_copy(sb)
+        mat = Mat(16, 128, cbuf, sbuf)
+        expected = []
+        for a in values:
+            arr = (ctypes.c_int16 * 128)(); sums=(ctypes.c_int32 * 2)(); q=Quant(arr,sums,0,0)
+            self.assertTrue(self.lib.t64_quantize_act(a.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),128,ctypes.byref(q)))
+            out=(ctypes.c_float * 16)()
+            self.assertTrue(self.lib.t64_gemv_i4_f32(ctypes.byref(mat),ctypes.byref(q),out))
+            expected.append(list(out))
+        x=torch.tensor(values,requires_grad=True); w=torch.tensor(weights,requires_grad=True)
+        got=runtime_linear_reference(x,w)
+        np.testing.assert_array_equal(got.detach().numpy(),np.asarray(expected,dtype=np.float32))
+        got.sum().backward()
+        self.assertTrue(torch.isfinite(x.grad).all() and torch.isfinite(w.grad).all())
+        self.assertGreater(w.grad.abs().sum().item(),0)
 
     def test_kv_matches_c_and_ste(self):
         rng = np.random.default_rng(3); k = rng.normal(size=(2,64)).astype(np.float32); v = rng.normal(size=(2,64)).astype(np.float32)
