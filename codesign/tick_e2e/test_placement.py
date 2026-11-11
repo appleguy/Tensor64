@@ -19,6 +19,39 @@ class PlacementTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             solve(g, order, [Buffer('code', 8, 8, '0', '3', code=True)], 8)
 
+    def test_highs_placer_phase_lifetimes_and_alignment(self):
+        from codesign.rdram_placer.optimize import solve as highs_solve
+        g = graph(); order = ['0', '1', '2', '3']
+        cases = [
+            (80, [Buffer('fixed', 16, 16, '0', '3', fixed_address=0),
+                  Buffer('early', 48, 16, '1', '1', True),
+                  Buffer('late', 48, 16, '2', '2', True),
+                  Buffer('shared', 32, 16, '1', '2', True)]),
+            (96, [Buffer('fixed', 24, 8, '0', '3', fixed_address=0),
+                  Buffer('aligned', 32, 32, '0', '2', True),
+                  Buffer('overlap', 40, 8, '1', '3', True),
+                  Buffer('after', 24, 8, '3', '3', True)]),
+        ]
+        for capacity, buffers in cases:
+            with self.subTest(capacity=capacity):
+                cp = solve(g, order, buffers, capacity)
+                objs = []
+                for b in buffers:
+                    o = dict(id=b.name, size_bytes=b.size, alignment_bytes=b.align,
+                             live_phases=order[int(b.birth):int(b.last_use)+1],
+                             bytes_per_token=b.size if b.movable else 0,
+                             requests_per_token=0, access_evidence='STATIC')
+                    if not b.movable:
+                        o.update(pinned=True, fixed_tier='rdram')
+                    if b.fixed_address is not None:
+                        o['fixed_offset'] = b.fixed_address
+                    objs.append(o)
+                result = highs_solve(dict(phases=order, capacities={'rdram': capacity, 'cart_rom': 1024},
+                                          objects=objs))
+                by_id = {p['id']: p for p in result['placements']}
+                highs_cart_bytes = sum(b.size for b in buffers if by_id[b.name]['tier'] != 'rdram')
+                self.assertEqual(verify(g, order, buffers, capacity, cp), highs_cart_bytes)
+
     def test_highs_static_optimum(self):
         import highspy
         g = graph(); order = ['0', '1', '2', '3']
@@ -247,7 +280,7 @@ class IntegrationTests(unittest.TestCase):
         from graphlib import TopologicalSorter
         from codesign.tick_e2e.event_ir import Lease
         from codesign.tick_e2e.placement import (attach_residency_alternative,
-            buffers_from_leases, residency_choices, verify_residency_choices)
+            buffers_from_leases, residency_choices, verify_residency_choices, verify_placement_alternatives)
         events = list(graph().events)
         events[2] = replace(events[2], reads=('ring@0',))
         g = Graph(tuple(events), (Lease('ring', 0, '0', '3'),))
@@ -262,6 +295,10 @@ class IntegrationTests(unittest.TestCase):
         choices = residency_choices(buffers, witness)
         self.assertEqual(choices, {'placement.asset': 'cart'})
         verify_residency_choices(g, buffers, witness, choices)
+        self.assertEqual(verify_placement_alternatives(g, order, buffers, 8, witness, choices), 8)
+        with self.assertRaisesRegex(ValueError, 'invalid address'):
+            verify_placement_alternatives(g, order, buffers, 8,
+                                          dict(witness, **{'ring@0': 8}), choices)
         with self.assertRaisesRegex(ValueError, 'invalid or unconsumed'):
             attach_residency_alternative(Graph(tuple(events), (Lease('ring', 0, '0', '3'),)),
                                          name='asset', consumer='2', size=9,

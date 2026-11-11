@@ -445,3 +445,15 @@ def verify_icache_pairs(graph, order, buffers, capacity, placement, forbidden_pa
         right = lines_of(0x80000000 + placement[b], by_name[b].size)
         if left & right:
             raise ValueError('I-cache index conflict: ' + a + ', ' + b)
+
+
+def verify_placement_alternatives(graph, order, buffers, capacity, placement, choices):
+    """Check static addresses and graph choices together, not as a schedule.
+
+    In particular, a cart staging buffer must itself have a valid resident
+    address and a graph-matching lease; this does not price a PI event or
+    validate the order against a concurrent timed schedule.
+    """
+    cart_bytes = verify(graph, order, buffers, capacity, placement)
+    verify_residency_choices(graph, buffers, placement, choices)
+    return cart_bytes
