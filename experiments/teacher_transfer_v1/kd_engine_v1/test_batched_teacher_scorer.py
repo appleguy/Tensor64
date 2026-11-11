@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import unittest
 from batched_teacher_scorer import prepare, run_native, write_requests
+from verify_batched_teacher import compare_heads
 
 class BatchedTeacherTest(unittest.TestCase):
     def test_mellum_chat_and_request_targets(self):
@@ -58,6 +59,22 @@ class BatchedTeacherTest(unittest.TestCase):
             run_native([sys.executable, '-c', 'import sys; print("native-out"); print("native-error", file=sys.stderr); sys.exit(7)'], os.environ.copy())
         self.assertIn('native-out', stderr.getvalue())
         self.assertIn('native-error', stderr.getvalue())
+
+    def test_comparison_reports_all_positions_and_distinguishes_batch(self):
+        windows = [([1, 2, 7, 8, 28], 2, [[1, 2], [1, 2, 7], [1, 2, 7, 8]])]
+        refs = [{'token_id': t, 'observed_logp': -1.0, 'top128': [{'id':i, 'logprob':-1.0} for i in range(128)]}
+                for t in (7, 8, 28)]
+        def head(w, p, t, lp):
+            return {'window': w, 'position': p, 'token_id': t, 'observed_logp': lp,
+                    'top128': [{'id':i, 'logprob':-1.0} for i in range(128)]}
+        batch = [head(0, i, t, -1.3 if i == 0 else -1) for i,t in enumerate((7, 8, 28))]
+        single = [head(i, 0, t, -1) for i,t in enumerate((7, 8, 28))]
+        result = compare_heads(windows, refs, batch, single, .05)
+        self.assertTrue(result['failed'])
+        self.assertEqual(result['positions_count'], 3)
+        self.assertEqual(result['summary']['batch_single_delta']['over_tolerance'], 1)
+        self.assertEqual(result['summary']['single_server_delta']['over_tolerance'], 0)
+        self.assertEqual((result['positions'][0]['window'], result['positions'][0]['position']), (0, 0))
 
     def test_bad_template_rejected(self):
         def call(path, data): return {'prompt': 'wrong'}
