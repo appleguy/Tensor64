@@ -58,3 +58,64 @@ def build_life_pipeline(*, tiles: int, pack: int, dma_in: int, rsp: int,
         add('dma_out', tile, [f'rsp:{tile}'])
         add('scatter', tile, [f'dma_out:{tile}'])
     return Graph(tuple(events), complete=True), prices
+
+
+def compare_life_candidates(candidates, *, staging_bytes_per_buffer, staging_budget_bytes,
+                            time_limit_seconds=10.0):
+    """Evaluate explicitly priced candidate dictionaries without extrapolation.
+
+    Each candidate supplies name and build_life_pipeline arguments. Candidates
+    must describe equivalent work before their timings can be compared. The
+    budget accounts only for staging buffers, not other N64 memory use. Tick
+    uses its own issue policy; its result is not the CP-SAT witness replay.
+    """
+    from .cpsat import solve
+    from .replay import replay
+
+    if (type(staging_bytes_per_buffer) is not int or staging_bytes_per_buffer <= 0 or
+            type(staging_budget_bytes) is not int or staging_budget_bytes < 0):
+        raise ValueError('invalid staging budget')
+    if not candidates or len({c['name'] for c in candidates}) != len(candidates):
+        raise ValueError('candidates must have unique names')
+    reports = []
+    for candidate in candidates:
+        params = dict(candidate)
+        name = params.pop('name')
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError('candidate name must be nonempty')
+        graph, prices = build_life_pipeline(**params)
+        staging_bytes = params['buffer_depth'] * staging_bytes_per_buffer
+        if staging_bytes > staging_budget_bytes:
+            reports.append(dict(name=name, status='STAGING_BUDGET_EXCEEDED',
+                                staging_bytes=staging_bytes, evidence='SIM-UNVALIDATED'))
+            continue
+        result = solve(graph, prices, time_limit_seconds=time_limit_seconds)
+        report = dict(name=name, status=result.status, staging_bytes=staging_bytes,
+                      evidence='SIM-UNVALIDATED')
+        if result.makespan is not None:
+            spans = replay(graph, prices)
+            tick_end = max((span.end for span in spans), default=0)
+            busy = {resource: sum(span.end - span.start for span in spans
+                                  if resource in span.resources)
+                    for resource in ('cpu', 'rsp', 'sp_dma', 'rdram')}
+            cpu = [(s.start, s.end) for s in spans if 'cpu' in s.resources]
+            rsp = [(s.start, s.end) for s in spans if 'rsp' in s.resources]
+            overlap = i = j = 0
+            while i < len(cpu) and j < len(rsp):
+                a_start, a_end = cpu[i]
+                b_start, b_end = rsp[j]
+                overlap += max(0, min(a_end, b_end) - max(a_start, b_start))
+                if a_end <= b_end:
+                    i += 1
+                else:
+                    j += 1
+            report.update(cpsat_makespan_ticks=result.makespan,
+                          cpsat_bound_ticks=result.objective_bound,
+                          cpsat_optimal=result.optimal, tick_makespan_ticks=tick_end,
+                          tick_gap_to_bound_ticks=tick_end-result.objective_bound,
+                          tick_busy_ticks=busy,
+                          tick_utilization={r: value/tick_end if tick_end else 0.0
+                                            for r, value in busy.items()},
+                          tick_cpu_rsp_overlap_ticks=overlap)
+        reports.append(report)
+    return reports
