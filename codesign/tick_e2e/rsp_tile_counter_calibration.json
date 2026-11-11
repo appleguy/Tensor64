@@ -1,0 +1,49 @@
+{
+  "capture_path": "/Volumes/NVM/Tensor64-Private/working/rsp_tile_counter_probe/t64-probe-console-20261110",
+  "evidence": "PHYSICAL-CONSOLE-CAPTURE",
+  "heldout": [
+    {
+      "absolute_error_ticks": 15.699999999999932,
+      "iterations": 256,
+      "measured_delta_ticks": 1030.0,
+      "predicted_delta_ticks": 1014.3000000000001,
+      "run": 0
+    },
+    {
+      "absolute_error_ticks": 6.5,
+      "iterations": 64,
+      "measured_delta_ticks": 234.5,
+      "predicted_delta_ticks": 228.0,
+      "run": 1
+    },
+    {
+      "absolute_error_ticks": 102.30000000000007,
+      "iterations": 256,
+      "measured_delta_ticks": 912.0,
+      "predicted_delta_ticks": 1014.3000000000001,
+      "run": 1
+    },
+    {
+      "absolute_error_ticks": 284.0,
+      "iterations": 1024,
+      "measured_delta_ticks": 4443.5,
+      "predicted_delta_ticks": 4159.5,
+      "run": 1
+    }
+  ],
+  "heldout_iterations": 256,
+  "intercept_ticks": -34.10000000000002,
+  "log_sha256": [
+    "88bdab421282f523b7392aef2e6150cc872287af541c2136d4919a9370c32321",
+    "51cafcc195915eb426ebe0437f55a35c0806f63793909f69d401807ca0b4a63d"
+  ],
+  "max_heldout_absolute_error_ticks": 284.0,
+  "method": "Difference of production GEMV stopwatch with and without li/sw DMEM counter immediately after blocking input DMA. Tests isolated instruction cost and counter visibility; production uses blocking output DMA, and writes the completed tile count rather than the countdown.",
+  "rom_sha256": "acbffd2f6794417cf62f300d58061e1f3e549e153ea211a49c41814dadce3cce",
+  "schema": "tensor64-rsp-tile-counter-v1",
+  "ticks_per_counter": 4.0953125,
+  "training_iterations": [
+    64,
+    1024
+  ]
+}
