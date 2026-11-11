@@ -37,3 +37,22 @@ For the default isolated-group, warm-numerics, PI-idle DMA scenario, replay is *
 There is a concrete **ring scheduling mismatch**: at token 127's first layer-0 WQ enqueue, physical PI window 1272 (relative load 2) is active; at replay's first WQ computation, `load01.shared` is active. The capture starts with completion of expert 1271 and later includes PI loads 1280/1281 for the next token. `g3_recipe.compile_g3_reference` instead initializes loads 0–2 after `token.input_decode`, and `token_sequence.compile_sequence` waits for token completion before starting the next token. This shifts ring work between token boundaries and removes cross-token prefetch; it does not establish its quantitative contribution to the full replay overshoot. Enqueue and actual compute are different boundaries, and the current capture does not provide comparable token boundaries or exclusive execution intervals.
 
 The prior paired-command 591-tick sensitivity includes full command DMA/queue/polling in the RSP group price and additionally prices modeled SP DMAs, so its 791.813 ms replay is not an exclusive-service decomposition; it is a sensitivity, not a corrected after result. The default 608-tick isolated-body price is a different calibration, not that full-command slope. No model edge was removed: a defensible correction needs a multi-token ring schedule with prior/next load ownership, route and input/SD holds, and token boundary/PI completion observations; replay the steady-state interval without dropping either token's transfers. Establish exclusive paired RSP group and SP-DMA occupancy before substituting calibrated services. The missing physical edges prevent attributing the remaining error to a particular SP-DMA or CPU dependency or reporting a justified corrected replay. No console or flash was used.
+
+## Cross-token ring-prefetch sensitivity
+
+`PYTHONPATH=<dependencies> python3 -m codesign.tick_e2e.analyze_ring_prefetch` replays two expanded tokens with the same 608-tick group, warm CPU and PI-idle DMA prices as the 793.594 ms scenario above. It measures the interval between the two bookkeeping completions. The serialized baseline is 793.594 ms and the opt-in prefetch scenario is **774.089 ms** (-19.505 ms); the two-token total is 1587.189 versus 1567.683 ms. These prices were not fitted to the 777.092 ms default or 778.197–778.218 ms PI-fast observations. This is a finite, priced-only scheduling sensitivity, not a steady-state measurement or a certified physical lower bound. The default compiler remains serialized.
+
+The six adopted phase gates are derived from `benchmarks/n64/heldout_x5_v6/x5v6_ring_sched.h:75-83`: three slots are reused by load k after k-3, with shared-prefix and full-slot retirement separately checked. The previous token's loads 7, 8 and 9 last use passes 15, 18 and 19, respectively:
+
+| Next-token event | Previous-token gate |
+|---|---|
+| load00.shared | p15.shared_retired |
+| load00.expert_allowed | p15.retired |
+| load01.shared | p18.shared_retired |
+| load01.expert_allowed | p18.retired |
+| load02.shared | p19.shared_retired |
+| load02.expert_allowed | p19.retired |
+
+The previous route publication remains a prerequisite. `x5v6_chain.h:79-118` also keeps each logical load pending through its expert phase; the sensitivity therefore orders each shared transfer after the preceding expert transfer, including across the token boundary. Without that extra FIFO gate the PI resource alone can allow overtaking. Actual input/SD handoff, runtime stop/hold and arbitration remain incomplete, so the option rejects concrete input rows and SD jobs; source-backed timing and repeated-token validation are still needed.
+
+The script prints all **25,618 unpriced events per token**, rather than silently treating them as measured zero. Largest classes are attention chunks (7,680), activation SP DMA (6,721), output SP DMA (3,908), scale SP DMA (3,556), attention-vector DMA (640), and RSP command submission/synchronization and CPU/cache/numerics events. Needed probes are exclusive attention RSP and command/queue timing at runtime geometry; SP DMA occupancy for the unmatched activation, output, scales and attention-vector geometries; CPU cache, routing, numerics and synchronization in situ; and actual input/SD PI handoff and contention under the interrupt chain. RDRAM bus contention is unmodeled, not zero: measure concurrent PI, RSP and SP DMA service under representative memory traffic before using this replay as a bound. No console or flash was used.

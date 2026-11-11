@@ -1,8 +1,9 @@
 """Compose source-backed token graphs with globally rotating ring ownership.
 
-The reference sequence deliberately waits for token completion before starting
-the next token; it does not claim cross-token prefetch optimality. External input
-edges are replaced with the prior token's sampler, history and route outputs.
+By default the sequence waits for token completion before starting the next.
+An opt-in ring-prefetch sensitivity allows only first-ring weight loads to
+issue after their prior-token buffer retirees, without waiting for input.
+External input edges are replaced with the prior token's sampler, history and route outputs.
 """
 from __future__ import annotations
 
@@ -37,13 +38,20 @@ def compile_sequence(spec: Spec, count: int, *, first_token: bool = True, sd_job
                      input_rows: tuple[tuple[int, int], ...] | None = None,
                      full_dma: bool = False, dma_overlap: bool = False,
                      reuse_input_cache: bool = False, resident_assets: bool = False,
-                     cache_hit_priority: bool = False, input_handoff: str = 'irq') -> Graph:
+                     cache_hit_priority: bool = False, input_handoff: str = 'irq',
+                     cross_token_prefetch: bool = False, expanded_g3: bool = False) -> Graph:
     if type(count) is not int or count < 1:
         raise ValueError('token count must be a positive integer')
     if type(first_token) is not bool:
         raise ValueError('first_token must be boolean')
+    if type(cross_token_prefetch) is not bool or type(expanded_g3) is not bool:
+        raise TypeError('cross_token_prefetch and expanded_g3 must be boolean')
+    if expanded_g3 and full_dma:
+        raise ValueError('expanded_g3 and full_dma cannot both expand the graph')
     if type(sd_job) is not bool:
         raise TypeError('sd_job must be boolean')
+    if cross_token_prefetch and (sd_job or input_rows is not None):
+        raise ValueError('cross-token prefetch does not yet model input/SD handoff')
     if input_rows is not None and (not isinstance(input_rows, tuple) or len(input_rows) != count
                                    or any(not isinstance(row, tuple) or len(row) != 2 for row in input_rows)):
         raise ValueError('input_rows must provide one scenario per token')
@@ -74,6 +82,11 @@ def compile_sequence(spec: Spec, count: int, *, first_token: bool = True, sd_job
                                                      else input_handoff),
                                       **options)
                   for i, row in enumerate(input_rows)]
+    if expanded_g3:
+        # Diagnostic only: expand before namespacing, so geometry and priced
+        # operation IDs remain those of the source-backed single-token DAG.
+        from .full_expansion import expand_all
+        graphs = [expand_all(g, overlap=True) for g in graphs]
     events = []; leases = []; scratch_base = {'scratch.raw': 0, 'scratch.kdots': 0, 'scratch.sp_dmem': 0}
     if input_rows is not None:
         scratch_base['input.row'] = 0
@@ -103,6 +116,30 @@ def compile_sequence(spec: Spec, count: int, *, first_token: bool = True, sd_job
                     dependencies += (prior + boundary[event.id],)
                     if operation == 'external_input':
                         operation = 'fence'
+                if cross_token_prefetch:
+                    # The last three ring loads of the previous token occupy
+                    # the exact slots reused by this token's first three.
+                    # Weight addressing needs prior published routes, not this
+                    # token's sampled input; each phase waits for its own slot.
+                    m = re.fullmatch(r'load0([0-2])\.(shared|expert_allowed)', event.id)
+                    if m:
+                        previous_load = LOADS_PER_TOKEN - 3 + int(m[1])
+                        previous_pass = 4 * (previous_load // 2) + 2 + previous_load % 2
+                        release = ('shared_retired' if m[2] == 'shared' else 'retired')
+                        dependencies = tuple(x for x in dependencies if x != prefix + 'token.input_decode')
+                        dependencies += (prefix + 'token.prior_routes_published',
+                                         prior + f'p{previous_pass:02d}.{release}')
+            # The interrupt chain finalizes both phases before the next load.
+            # The PI mutex alone permits a later shared transfer to overtake a
+            # deferred expert phase when its previous slot is still in use.
+            if cross_token_prefetch:
+                load = re.fullmatch(r'load(\d\d)\.shared', event.id)
+                if load:
+                    index = int(load[1])
+                    if index:
+                        dependencies += (prefix + f'load{index - 1:02d}.expert',)
+                    elif token:
+                        dependencies += (f't{token - 1}.load09.expert',)
             events.append(replace(event, id=prefix + event.id, operation=operation,
                                   prerequisites=dependencies,
                                   service_ref=(prefix + event.service_ref if event.service_ref else None),
@@ -125,9 +162,9 @@ def compile_sequence(spec: Spec, count: int, *, first_token: bool = True, sd_job
                                     f't{count - 1}.' + lease.release))
     omissions = tuple(dict.fromkeys(x for graph in graphs for x in graph.omissions
                                    if x != 'cross-token ring ownership and scheduling'))
-    # The chosen serialized schedule is deliberately one legal conservative
-    # scenario; it does not encode or optimize cross-token prefetch alternatives.
-    omissions += ('cross-token prefetch alternatives',)
+    # Both scenarios remain partial; neither models all arbitration and waits.
+    omissions += (('cross-token prefetch timing / runtime arbitration not captured',)
+                  if cross_token_prefetch else ('cross-token prefetch alternatives',))
     if cache_hit_priority:
         omissions += ('input priority behavior on cache misses and alternate policies',)
     return Graph(tuple(events), tuple(leases), omissions=omissions)
