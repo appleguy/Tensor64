@@ -1,7 +1,7 @@
 import unittest
 from dataclasses import replace
 
-from codesign.tick_e2e.event_ir import Event, Graph, IncompleteGraphError
+from codesign.tick_e2e.event_ir import Event, Graph, Lease, IncompleteGraphError
 from codesign.tick_e2e.inventory import Quantity
 from codesign.tick_e2e.g3_recipe import compile_g3_reference
 from codesign.tick_e2e.kernels import Kernel, KernelRegistry
@@ -89,6 +89,22 @@ class EventIRTest(unittest.TestCase):
         altered[idx] = replace(altered[idx], prerequisites=('token.input_decode',))
         with self.assertRaisesRegex(ValueError, 'region reused'):
             Graph(tuple(altered), self.graph.leases)
+
+    def test_many_accesses_require_both_lifetime_paths(self):
+        start = Event('start', 'fence', (), (), 'fixture')
+        readers = tuple(Event(f'r{i}', 'read', ('start',), (), 'fixture', reads=('r@0',))
+                        for i in range(5))
+        end = Event('end', 'fence', tuple(e.id for e in readers), (), 'fixture')
+        unrelated = Event('unrelated', 'fence', (), (), 'fixture')
+        graph = (start, *readers, end, unrelated)
+        Graph(graph, (Lease('r', 0, 'start', 'end'),))
+        before_acquire = tuple(replace(e, prerequisites=('unrelated',)) if e.id == 'r3' else e for e in graph)
+        with self.assertRaisesRegex(ValueError, 'outside lease lifetime'):
+            Graph(before_acquire, (Lease('r', 0, 'start', 'end'),))
+        after_release = tuple(replace(e, prerequisites=tuple(x for x in e.prerequisites if x != 'r3'))
+                              if e.id == 'end' else e for e in graph)
+        with self.assertRaisesRegex(ValueError, 'outside lease lifetime'):
+            Graph(after_release, (Lease('r', 0, 'start', 'end'),))
 
     def test_invalid_graph_and_unpriced(self):
         with self.assertRaises(UnpricedService):

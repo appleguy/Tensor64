@@ -198,17 +198,26 @@ class Graph:
                        for node in accesses[key]):
                     raise ValueError(f'access outside lease lifetime: {key}')
                 continue
-            after = set(); pending = [lease.acquire]
-            while pending:
+            # Stop as soon as all actual accesses are reached. Topological
+            # ranks also exclude nodes beyond the last target in each walk;
+            # this preserves reachability while avoiding repeated full-token
+            # traversals for many expanded scratch and resident leases.
+            targets = set(accesses[key])
+            after = set(); pending = [lease.acquire]; remaining = set(targets)
+            max_rank = max(rank[node] for node in targets)
+            while pending and remaining:
                 node = pending.pop()
-                if node not in after:
-                    after.add(node); pending.extend(children[node])
-            before = set(); pending = [lease.release]
-            while pending:
+                if node not in after and rank[node] <= max_rank:
+                    after.add(node); remaining.discard(node); pending.extend(children[node])
+            if remaining:
+                raise ValueError(f'access outside lease lifetime: {key}')
+            before = set(); pending = [lease.release]; remaining = set(targets)
+            min_rank = min(rank[node] for node in targets)
+            while pending and remaining:
                 node = pending.pop()
-                if node not in before:
-                    before.add(node); pending.extend(by_id[node].prerequisites)
-            if any(node not in after or node not in before for node in accesses[key]):
+                if node not in before and rank[node] >= min_rank:
+                    before.add(node); remaining.discard(node); pending.extend(by_id[node].prerequisites)
+            if remaining:
                 raise ValueError(f'access outside lease lifetime: {key}')
 
     def bind_services(self, prices: Mapping[str, Quantity]) -> dict[str, Quantity]:
