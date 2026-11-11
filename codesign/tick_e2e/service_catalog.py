@@ -27,9 +27,26 @@ CACHE_RECORD = json.loads(Path(__file__).with_name('cache_wrapper_calibration.js
 ATTENTION_CACHE_RECORD = json.loads(Path(__file__).with_name('attention_cache_calibration.json').read_text())
 WB_RECORD = json.loads(Path(__file__).with_name('cache_wb_calibration.json').read_text())
 UNPACK_RECORD = json.loads(Path(__file__).with_name('unpack_calibration.json').read_text())
+SP_ATTENTION_SOURCE = 'benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,ValueDot_Run'
 ATTENTION_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline'
 TILE_EPI_RECORD = json.loads(Path(__file__).with_name('tile_epilogue_calibration.json').read_text())
 TILE_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue'
+
+
+def missing_attention_probe(event):
+    """Identify physical measurements still needed, without treating exposure as occupancy."""
+    if event.source != SP_ATTENTION_SOURCE:
+        return None
+    if event.operation == 'rsp_attention_vector_load' and event.resources == ('rsp',):
+        return ('attention_ka_vector_load_probe',
+                'no isolated physical KA-to-vector-register service capture; measure 128-byte KeyDot load in situ with two repeats and held-out inputs')
+    if event.operation == 'rsp_attention_result_init' and event.resources == ('rsp',):
+        return ('attention_ko_result_init_probe',
+                'no isolated physical KO initialization service capture; measure ValueDot result initialization in situ with two repeats and held-out inputs')
+    if event.operation == 'sp_output_dma' and event.resources == ('sp_dma',):
+        return ('attention_sp_output_occupancy_probe',
+                'no isolated physical SP output DMA occupancy for 256/512-byte attention transfers; codesign/event_sim/sp_dma_term.py GEMV fit is exposed overhead, not occupancy')
+    return None
 
 
 def pi_v2_ticks(size: int) -> int:
@@ -149,9 +166,13 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
                                         UNPACK_RECORD['max_relative_error'], UNPACK_RECORD['limitation'],
                                         UNPACK_RECORD['heldout_log']))
         else:
-            missing.append({'event_id': e.id, 'service_ref': e.service_ref,
-                            'operation': e.operation, 'resources': list(e.resources),
-                            'source': e.source, 'reason': 'UNPRICED_SERVICE'})
+            item = {'event_id': e.id, 'service_ref': e.service_ref,
+                    'operation': e.operation, 'resources': list(e.resources),
+                    'source': e.source, 'reason': 'UNPRICED_SERVICE'}
+            probe = missing_attention_probe(e)
+            if probe:
+                item.update(missing_probe=probe[0], detail=probe[1])
+            missing.append(item)
     return Pricing(prices, tuple(missing), graph.complete, graph.omissions)
 
 
@@ -206,9 +227,12 @@ def main() -> None:
     groups = {}
     for item in result.unpriced:
         key = (item['operation'], tuple(item['resources']), item['source'])
-        groups.setdefault(key, []).append([item['event_id'], item['service_ref']])
+        groups.setdefault(key, []).append(item)
     unpriced = [{'operation': op, 'resources': resources, 'source': source,
-                 'reason': 'UNPRICED_SERVICE', 'events': events}
+                 'reason': 'UNPRICED_SERVICE',
+                 **({'missing_probe': events[0]['missing_probe'], 'detail': events[0]['detail']}
+                    if 'missing_probe' in events[0] else {}),
+                 'events': [[e['event_id'], e['service_ref']] for e in events]}
                 for (op, resources, source), events in sorted(groups.items())]
     print(json.dumps({'graph_complete': result.graph_complete,
                       'omissions': result.omissions,

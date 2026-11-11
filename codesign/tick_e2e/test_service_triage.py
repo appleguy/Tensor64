@@ -73,6 +73,25 @@ class ServiceTriageTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             group_services(graph, tile_profile='invalid')
 
+    def test_expanded_attention_explicit_missing_probes(self):
+        from .sp_attention import expand_half
+        graph = compile_g3_reference()
+        graph = expand_half(graph, 'p00.attention.key0.half0')
+        graph = expand_half(graph, 'p00.attention.value0.execute')
+        missing = {x['event_id']: x for x in price_graph(graph).unpriced}
+        expected = {
+            'p00.attention.key0.half0.sp.vector_load': 'attention_ka_vector_load_probe',
+            'p00.attention.value0.execute.sp.result_init': 'attention_ko_result_init_probe',
+            'p00.attention.key0.half0.sp.output': 'attention_sp_output_occupancy_probe',
+            'p00.attention.value0.execute.sp.output': 'attention_sp_output_occupancy_probe',
+        }
+        for event_id, probe in expected.items():
+            self.assertEqual(missing[event_id]['missing_probe'], probe)
+            self.assertTrue(missing[event_id]['detail'])
+        groups = group_services(graph)
+        for probe in set(expected.values()):
+            self.assertTrue(any(g['candidate'] == probe and g['status'] == 'UNPRICED' for g in groups))
+
     def test_partial_graph_refuses_full_replay(self):
         graph = compile_g3_reference()
         with self.assertRaises(IncompleteGraphError):

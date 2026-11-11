@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from .event_ir import Graph
-from .service_catalog import PI_SOURCE, price_graph
+from .service_catalog import PI_SOURCE, price_graph, missing_attention_probe
 
 
 def _unpriced_reason(op: str, resources: tuple[str, ...], source: str) -> tuple[str, str, str | None, str | None]:
@@ -52,7 +52,11 @@ def group_services(graph: Graph, *, cache_profile: str | None = None,
             if event.id not in missing:
                 raise ValueError('pricing omitted resource event: ' + event.id)
             status = 'UNPRICED'
-            candidate, reason, candidate_source, candidate_evidence = _unpriced_reason(event.operation, event.resources, event.source)
+            probe = missing_attention_probe(event)
+            if probe:
+                candidate, reason, candidate_source, candidate_evidence = probe[0], probe[1], None, None
+            else:
+                candidate, reason, candidate_source, candidate_evidence = _unpriced_reason(event.operation, event.resources, event.source)
             evidence, uncertainty = None, None
         else:
             # Both catalog entries are analytic fits from measurements, not
