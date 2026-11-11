@@ -119,18 +119,10 @@ def compare(ref, candidate, prompts):
 
 
 @contextlib.contextmanager
-def cpu_qat_context(model, enabled, export=None):
-    """Use the partial CPU reference and the pinned export's RoPE table.
-
-    RoPE caches are derived, not checkpoint state. Platform libm differences
-    can perturb a tie in downstream integer activation quantization.
-    """
-    if not enabled:
-        yield model
-        return
+def exported_rope_context(model, export):
+    """Temporarily bind the model to the exported G3 rotary tables."""
     if export is None:
-        raise ValueError('CPU G3 QAT requires the bound export for its RoPE table')
-    from codesign.numerics_v1.shared_qat_integration import shared_c_qat
+        raise ValueError('G3 QAT requires the bound export for its RoPE table')
     blob = (export / 'x5_resident.bin').read_bytes()
     if blob[:8] != b'T64X5R01' or len(blob) < 56:
         raise ValueError('invalid resident asset')
@@ -157,9 +149,7 @@ def cpu_qat_context(model, enabled, export=None):
         model.rope.cos_cached, model.rope.sin_cached = tables
         model.rope.max_seq_len = tables[0].shape[0]
         model.rope.forward = bounded_rope
-        with shared_c_qat(model, g3_attention=True, g3_ops=True, g3_head=True,
-                          g3_engram_epilogue=model.engram is not None, g3_router=True):
-            yield model
+        yield model
     finally:
         model.rope.cos_cached, model.rope.sin_cached = saved
         model.rope.max_seq_len = saved_max
@@ -167,6 +157,19 @@ def cpu_qat_context(model, enabled, export=None):
             model.rope.forward = saved_forward
         else:
             delattr(model.rope, 'forward')
+
+
+@contextlib.contextmanager
+def cpu_qat_context(model, enabled, export=None):
+    """Use the partial CPU reference and the pinned export's RoPE table."""
+    if not enabled:
+        yield model
+        return
+    from codesign.numerics_v1.shared_qat_integration import shared_c_qat
+    with exported_rope_context(model, export), shared_c_qat(
+            model, g3_attention=True, g3_ops=True, g3_head=True,
+            g3_engram_epilogue=model.engram is not None, g3_router=True):
+        yield model
 
 
 def main():
