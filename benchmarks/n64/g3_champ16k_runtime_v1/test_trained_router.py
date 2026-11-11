@@ -36,12 +36,14 @@ def run():
         blob=pack(out,layers=1,dim=64,experts=2)
         arr=np.frombuffer(blob,dtype='>f4').astype(np.float32)
         c=p/'wrapper.c'
-        c.write_text('#include "benchmarks/n64/kernels/t64_kernels.h"\nfloat e_expf(float x){return t64_expf(x);}\n#include "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h"\nint run(const float*a,const float*x,int initial,unsigned char*id,float*gate){float s[64];return g3_trained_route(a,64,1,2,x,initial,1e-6f,s,id,gate);}\n')
+        c.write_text('#include "benchmarks/n64/kernels/t64_kernels.h"\nfloat e_expf(float x){return t64_expf(x);}\n#include "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h"\nint run(const float*a,const float*x,int initial,unsigned char*id,float*gate){float s[64];return g3_trained_route(a,64,1,2,x,initial,1e-6f,s,id,gate);}\nfloat multiply(float down,float gate){return down*gate;}\n')
         lib=p/'router.so'
         subprocess.run(['cc','-shared','-fPIC','-O2','-ffp-contract=off','-fno-fast-math','-I',str(ROOT),str(c),'-lm','-o',str(lib)],check=True)
         fn=ctypes.CDLL(str(lib)).run
         F=ctypes.POINTER(ctypes.c_float); U=ctypes.POINTER(ctypes.c_ubyte)
         fn.argtypes=[F,F,ctypes.c_int,U,F];fn.restype=ctypes.c_int
+        multiply=ctypes.CDLL(str(lib)).multiply
+        multiply.argtypes=[ctypes.c_float,ctypes.c_float];multiply.restype=ctypes.c_float
         def call(source,initial):
             src=np.asarray(source,dtype=np.float32).copy(); ids=np.zeros(1,np.uint8); gates=np.zeros(1,np.float32)
             ok=fn(arr.ctypes.data_as(F),src.ctypes.data_as(F),initial,ids.ctypes.data_as(U),gates.ctypes.data_as(F))
@@ -60,6 +62,18 @@ def run():
                     expected=residual+(shared+w.item()*expert)
                     actual=residual+(shared+gate*expert)
                     torch.testing.assert_close(actual,expected,rtol=2e-5,atol=2e-6)
+        # A large logit gap saturates the selected probability to exactly one.
+        arr[:64]=0; arr[0]=1; arr[-128:]=0; arr[-64]=-100
+        ok,idx,gate=call(np.zeros(64,dtype=np.float32),1)
+        assert ok and idx==0 and gate==1.0
+        # Exercise binary32 rounding, including halfway products and signed values.
+        for down in (np.float32(1), np.nextafter(np.float32(1),np.float32(2)),
+                     np.float32(-1), np.float32(2**-126)):
+            for gate in (np.float32(1), np.float32(.5), np.float32(.75),
+                         np.nextafter(np.float32(.5),np.float32(1))):
+                expected=np.float32(down*gate)
+                actual=np.float32(multiply(float(down),float(gate)))
+                assert actual.view(np.uint32)==expected.view(np.uint32),(down,gate,actual,expected)
         # Unspecified top-k ties are rejected, rather than choosing a different expert.
         arr[-128:]=0
         assert call(np.ones(64,dtype=np.float32),0)[0]==0
