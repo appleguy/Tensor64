@@ -133,12 +133,30 @@ def linear_ste_from_weight(x,weight):
     """Batchable CPU training adapter: Q13 -> INT4/Q15 Q6 -> f32 epilogue.
 
     This exactly matches those components on valid inputs, but not other
-    decoder kernels. Forward runs a deliberately slow Python row loop.
+    decoder kernels. Forward batches integer dot products on the CPU.
     """
     if not isinstance(x,torch.Tensor) or x.device.type!='cpu' or x.dtype!=torch.float32 or x.ndim<1 or not x.numel() or not bool(torch.isfinite(x).all()):
         raise ValueError('finite nonempty CPU f32 tensor required')
     _float(weight,2)
     if x.shape[-1]!=weight.shape[1]: raise ValueError('weight geometry mismatch')
     codes,scales=encode_weight_q15(weight)
-    flat=x.reshape(-1,x.shape[-1])
-    return torch.stack([linear_ste(row,weight,codes,scales) for row in flat]).reshape(*x.shape[:-1],weight.shape[0])
+    flat=x.detach().reshape(-1,x.shape[-1])
+    scale=flat.abs().amax(-1).clamp_min(1e-8)/8191.0
+    act=torch.round(flat*(1.0/scale)[:,None]).clamp(-8191,8191).to(torch.int64)
+    weights=codes.to(torch.int64)
+    rows,cols=weight.shape
+    total=torch.zeros((flat.shape[0],rows),dtype=torch.int64)
+    # One independent floor per 64-column group, exactly as the C kernel.
+    for g in range((cols+63)//64):
+        start=g*64; end=min(start+64,cols)
+        dot=act[:,start:end] @ weights[:,start:end].T
+        factor=scales[:,g].to(torch.int64).repeat_interleave(8)
+        total+=torch.div(dot*factor,512,rounding_mode='floor')
+    if bool(((total < -2147483648)|(total > 2147483647)).any()):
+        raise OverflowError('Q6 accumulator overflow')
+    exact=total.to(torch.float32)*(scale[:,None]/64.0)
+    if not bool(torch.isfinite(exact).all()): raise OverflowError('nonfinite epilogue')
+    exact=torch.where(exact==0,torch.zeros_like(exact),exact)
+    exact=exact.reshape(*x.shape[:-1],rows)
+    surrogate=F.linear(x,weight)
+    return exact+(surrogate-surrogate.detach())

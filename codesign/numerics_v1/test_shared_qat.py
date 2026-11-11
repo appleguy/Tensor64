@@ -86,6 +86,19 @@ int ep(int32_t q,float s,float*out){return t64_q6_epilogue(q,s,out);}
                 self.assertTrue(np.array_equal(actual.view(np.uint8),want.numpy().view(np.uint8)))
         with self.assertRaises(ValueError): qat.kv_quantize(torch.tensor([[float('nan')]]))
 
+    def test_batched_adapter_matches_row_reference_edge_cases(self):
+        torch.manual_seed(22)
+        for cols in (4, 60, 64, 68, 132):
+            w = torch.randn(16, cols) * 0.13
+            x = torch.randn(9, cols)
+            x[0].zero_()
+            x[1].fill_(1e-9)
+            x[2].fill_(-3.0)
+            codes, scales = qat.encode_weight_q15(w)
+            expected = torch.stack([qat.linear_ste(row, w, codes, scales) for row in x])
+            actual = qat.linear_ste_from_weight(x, w)
+            self.assertTrue(torch.equal(actual.view(torch.int32), expected.view(torch.int32)))
+
     def test_weight_encoding_and_batched_training_adapter(self):
         torch.manual_seed(1996)
         for cols in (64,68,128):
