@@ -19,6 +19,8 @@ LOADS_PER_TOKEN = 10  # 5 groups x 2 source-backed layers
 
 def _region(ref: str, token: int, scratch_base: dict[str, int]) -> str:
     name, sep, generation = ref.rpartition('@')
+    if sep and name.startswith('resident.'):
+        return ref
     if sep and name in scratch_base:
         return f'{name}@{scratch_base[name] + int(generation)}'
     match = _RING.fullmatch(ref)
@@ -34,7 +36,7 @@ def _region(ref: str, token: int, scratch_base: dict[str, int]) -> str:
 def compile_sequence(spec: Spec, count: int, *, first_token: bool = True, sd_job: bool = False,
                      input_rows: tuple[tuple[int, int], ...] | None = None,
                      full_dma: bool = False, dma_overlap: bool = False,
-                     reuse_input_cache: bool = False) -> Graph:
+                     reuse_input_cache: bool = False, resident_assets: bool = False) -> Graph:
     if type(count) is not int or count < 1:
         raise ValueError('token count must be a positive integer')
     if type(first_token) is not bool:
@@ -48,7 +50,8 @@ def compile_sequence(spec: Spec, count: int, *, first_token: bool = True, sd_job
         raise TypeError('reuse_input_cache must be boolean')
     if reuse_input_cache and input_rows is None:
         raise ValueError('cache reuse requires concrete input rows')
-    options = dict(sd_job=sd_job, full_dma=full_dma, dma_overlap=dma_overlap)
+    options = dict(sd_job=sd_job, full_dma=full_dma, dma_overlap=dma_overlap,
+                   resident_assets=resident_assets)
     if input_rows is None:
         graphs = [compile_token_graph(spec, first_token=first_token, **options)]
         if count > 1:
@@ -78,6 +81,9 @@ def compile_sequence(spec: Spec, count: int, *, first_token: bool = True, sd_job
                     'token.input_id': 'token.sample_t75',
                     'token.input_history': 'token.history_observe',
                 }
+                if event.id.startswith('token.asset_ready.'):
+                    dependencies += ('t0.' + event.id,)
+                    operation = 'fence'
                 if event.id == 'token.input_cached_row':
                     dependencies += (prior + 'token.input_decode',)
                     operation = 'fence'
@@ -93,11 +99,18 @@ def compile_sequence(spec: Spec, count: int, *, first_token: bool = True, sd_job
                                   reads=tuple(_region(x, token, scratch_base) for x in event.reads),
                                   writes=tuple(_region(x, token, scratch_base) for x in event.writes)))
         for lease in graph.leases:
+            if lease.region.startswith('resident.'):
+                continue
             ref = _region(f'{lease.region}@{lease.generation}', token, scratch_base)
             region, gen = ref.rsplit('@', 1)
             leases.append(Lease(region, int(gen), prefix + lease.acquire, prefix + lease.release))
         for name in scratch_base:
             scratch_base[name] += sum(lease.region == name for lease in graph.leases)
+    if resident_assets:
+        for lease in graphs[0].leases:
+            if lease.region.startswith('resident.'):
+                leases.append(Lease(lease.region, 0, 't0.' + lease.acquire,
+                                    f't{count - 1}.' + lease.release))
     omissions = tuple(dict.fromkeys(x for graph in graphs for x in graph.omissions
                                    if x != 'cross-token ring ownership and scheduling'))
     # The chosen serialized schedule is deliberately one legal conservative

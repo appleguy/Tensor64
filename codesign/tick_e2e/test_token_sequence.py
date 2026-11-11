@@ -97,6 +97,26 @@ class TokenSequenceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             compile_sequence(Spec.from_dict(supported()), 2, reuse_input_cache=True)
 
+    def test_resident_assets_span_the_sequence_without_reload(self):
+        graph = compile_sequence(Spec.from_dict(supported()), 2, resident_assets=True)
+        events = {e.id: e for e in graph.events}
+        for asset, command in (('head_a', 'rank_a'), ('head_b', 'rank_b'),
+                               ('engram', 'engram_projection')):
+            leases = [l for l in graph.leases if l.region == 'resident.' + asset]
+            self.assertEqual(1, len(leases))
+            self.assertEqual('t0.token.asset_ready.' + asset, leases[0].acquire)
+            self.assertEqual('t1.token.' + command + '.execute', leases[0].release)
+            self.assertIn('resident.' + asset + '@0', events['t0.token.' + command + '.execute'].reads)
+            self.assertIn('resident.' + asset + '@0', events['t1.token.' + command + '.execute'].reads)
+            self.assertEqual('fence', events['t1.token.asset_ready.' + asset].operation)
+            self.assertIn('t0.token.asset_ready.' + asset, events['t1.token.asset_ready.' + asset].prerequisites)
+        self.assertFalse(graph.complete)
+        leases = list(graph.leases)
+        idx = next(i for i, l in enumerate(leases) if l.region == 'resident.head_a')
+        leases[idx] = replace(leases[idx], release='t0.token.rank_a.execute')
+        with self.assertRaisesRegex(ValueError, 'access outside lease lifetime'):
+            Graph(graph.events, tuple(leases), omissions=graph.omissions)
+
     def test_invalid(self):
         spec = Spec.from_dict(supported())
         for count in (0, -1, True):
