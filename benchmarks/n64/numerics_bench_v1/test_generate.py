@@ -13,6 +13,8 @@ class GenerateTest(unittest.TestCase):
             self.assertEqual(sum(op in x for x in target['assembly']), case['n'] * 4)
             self.assertFalse(any(op in x for x in control['assembly']))
             self.assertEqual(len(target['assembly']), len(control['assembly']))
+            for reg in (0, 2, 4, 6):
+                self.assertTrue(any(f'$f{reg}' in line and line.startswith('mfc1') for line in target['assembly']))
             self.assertEqual(target['expected'], 0x3f800000)
             self.assertEqual(control['expected'], 0x3f800000)
 

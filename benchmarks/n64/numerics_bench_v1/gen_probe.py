@@ -135,6 +135,12 @@ def kernel(family, n, role):
         else: raise ValueError(family)
     if family.startswith('fpu_'):
         emit('mfc1 $v0,$f0', writes=('v0',))
+        emit('addu $t2,$zero,$zero', writes=('t2',))
+        for reg in (2, 4, 6):
+            emit(f'mfc1 $t1,$f{reg}', writes=('t1',))
+            emit('xor $t1,$t1,$v0', reads=('t1', 'v0'), writes=('t1',))
+            emit('or $t2,$t2,$t1', reads=('t2', 't1'), writes=('t2',))
+        emit('xor $v0,$v0,$t2', reads=('v0', 't2'), writes=('v0',))
     elif family.startswith('alu_'):
         emit('addu $v0,$t0,$zero', reads=('t0',), writes=('v0',))
     emit('jr $ra', 'branch', reads=('ra',), target=-1)
