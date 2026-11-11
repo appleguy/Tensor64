@@ -1656,6 +1656,11 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
         #if LIFE_CAPTURE_PIXELS && LIFE_VIDEO_480I
         if(frame==LIFE_CAPTURE_AT)capture_pixels(visible);
         #endif
+#if LIFE_USB_CAPTURE
+        if(life_usb_capture_wanted((unsigned)frame)) {
+            life_usb_capture_frame(visible,LIFE_SCREEN_W,LIFE_SCREEN_H,(unsigned)frame);
+        }
+#endif
         if((frame%24)==0)debugf("LIFE,CPU_ART_FRAME,frames=%lu,steps=%lu,mode=%d,width=%d,height=%d\n",
                 (unsigned long)frame,(unsigned long)life_steps,mode,LIFE_SCREEN_W,LIFE_SCREEN_H);
         if(LIFE_WAIT_MS)wait_ms(LIFE_WAIT_MS);
