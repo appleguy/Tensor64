@@ -9,7 +9,7 @@ import sc64_live as live
 from sc64_lock import sc64_session, patch_workload_rom
 
 def run_rom_capture(port: str, rom_path: Path, label: str, duration: float, is_workload: bool = False) -> list[Path]:
-    run_dir = Path(f"/tmp/t64_capture_{label}")
+    run_dir = Path(f"/Volumes/NVM/AI_Agent_Runtime/tmp/t64_capture_{label}")
     if run_dir.exists():
         shutil.rmtree(run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -46,7 +46,7 @@ def run_rom_capture(port: str, rom_path: Path, label: str, duration: float, is_w
             try: temp_rom.unlink()
             except OSError: pass
             
-    found = list(run_dir.glob("screenshot-*.png"))
+    found = sorted(list(run_dir.glob("screenshot-*.png")))
     print(f"[{label}] Found {len(found)} screenshots: {[f.name for f in found]}")
     return found
 
@@ -57,28 +57,35 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
     
     park_rom = ROOT / "benchmarks/n64/sc64_park/t64_sc64_park.z64"
-    workload_rom = Path("/tmp/stp_build/synthetic_token.z64")
+    workload_rom = Path("/Volumes/NVM/AI_Agent_Runtime/tmp/stp_build/synthetic_token.z64")
     
     # 1. Park ROM capture
+    from t64_park_header import patch_park_header
+    import datetime as dt
+    stamp = dt.datetime.now().astimezone().strftime("%y%m%d %H:%M:%S")
+    stamped_park = Path("/Volumes/NVM/AI_Agent_Runtime/tmp/t64_park_stamped.z64")
+    stamped_park.write_bytes(patch_park_header(park_rom.read_bytes(), stamp, "synthetic", "73d58072", "OK"))
+    
     with sc64_session("console-park-screen-grab", wait_timeout=120, hold_timeout=25) as session:
-        shots = run_rom_capture(port, park_rom, "park", duration=4.0, is_workload=False)
+        shots = run_rom_capture(port, stamped_park, "park", duration=4.0, is_workload=False)
         if shots:
             target = out_dir / "console_park_idle_320x240.png"
-            shutil.copy(shots[0], target)
+            shutil.copy(shots[-1], target)
             print(f"Saved: {target}")
             
     # 2. Workload ROM capture
-    with sc64_session("console-workload-screen-grab", wait_timeout=120, hold_timeout=25) as session:
-        shots = run_rom_capture(port, workload_rom, "workload", duration=6.0, is_workload=True)
+    with sc64_session("console-workload-screen-grab", wait_timeout=120, hold_timeout=60) as session:
+        shots = run_rom_capture(port, workload_rom, "workload", duration=38.0, is_workload=True)
         if shots:
-            # First shot is boot/load, last shot is completed/pass
+            # If 3 or more shots: 0=boot, 1=mid-run (12/24), 2=pass (24/24)
+            mid_shot = shots[1] if len(shots) >= 3 else shots[0]
+            pass_shot = shots[-1]
             target_run = out_dir / "console_workload_run_320x64.png"
-            shutil.copy(shots[0], target_run)
-            print(f"Saved: {target_run}")
-            if len(shots) > 1:
-                target_pass = out_dir / "console_workload_pass_320x64.png"
-                shutil.copy(shots[-1], target_pass)
-                print(f"Saved: {target_pass}")
+            shutil.copy(mid_shot, target_run)
+            print(f"Saved (mid-run): {target_run} from {mid_shot.name}")
+            target_pass = out_dir / "console_workload_pass_320x64.png"
+            shutil.copy(pass_shot, target_pass)
+            print(f"Saved (pass): {target_pass} from {pass_shot.name}")
 
 if __name__ == "__main__":
     main()

@@ -59,6 +59,7 @@ static unsigned screen_h;
 static t64_font_t font_reg;
 static t64_font_t font_bold;
 static bool font_loaded;
+static char font_status_msg[64] = "ROM: Default 8x8 font";
 
 /* Palette constants: calm, high-contrast, uncluttered */
 #define COLOR_BG          0x0001 /* Deep black */
@@ -231,8 +232,20 @@ static void draw_park_full(const char *park_time, const char *rom, const char *s
     
     int margin_x = 26;
     /* Header (inside title safe area): Line 1 = Name + SHA8, Line 2 = Full Deploy Date/Time */
-    draw_text(margin_x, 20, heading, COLOR_TEXT_WHITE, true);
-    draw_text(margin_x, 38, deploy_stamp, COLOR_TEXT_MUTED, false);
+    draw_text(margin_x, 20, "T64 PARKED", COLOR_TEXT_WHITE, true);
+    if (park_time && park_time[0] && strcmp(park_time, "--") != 0) {
+        char dep_buf[32];
+        if (strlen(park_time) >= 14 && park_time[6] == ' ') {
+            /* Format %y%m%d %H:%M:%S -> Deployed YYYY-MM-DD HH:MM */
+            snprintf(dep_buf, sizeof(dep_buf), "Deployed 20%.2s-%.2s-%.2s %.5s",
+                     park_time, park_time + 2, park_time + 4, park_time + 7);
+        } else {
+            snprintf(dep_buf, sizeof(dep_buf), "Deployed %s", park_time);
+        }
+        draw_text(margin_x, 38, dep_buf, COLOR_TEXT_MUTED, false);
+    } else {
+        draw_text(margin_x, 38, "Standby", COLOR_TEXT_MUTED, false);
+    }
     
     /* Separator rule */
     draw_rect(margin_x, 56, 268, 1, COLOR_TRACK_BG);
@@ -251,31 +264,39 @@ static void draw_park_full(const char *park_time, const char *rom, const char *s
     draw_rect(margin_x, 102, 268, 1, COLOR_TRACK_BG);
     
     /* Section 2: LAST WORKLOAD RUN */
+    bool has_real_run = (rom && rom[0] && strncmp(rom, "--", 2) != 0 && strstr(rom, "IDLE") == NULL && strstr(rom, "park") == NULL);
     draw_text(margin_x, 110, "LAST RUN", COLOR_TEXT_DIM, true);
-    draw_text(margin_x + 72, 110, (rom && rom[0]) ? rom : "--", COLOR_TEXT_WHITE, true);
-    
-    draw_text(margin_x, 128, "Result", COLOR_TEXT_DIM, false);
-    const char *res = (result && result[0]) ? result : "UNKNOWN";
-    draw_text(margin_x + 72, 128, res, get_phase_color(res), true);
-    draw_text(margin_x + 140, 128, "SHA8:", COLOR_TEXT_DIM, false);
-    draw_text(margin_x + 185, 128, (sha8 && sha8[0]) ? sha8 : "--", COLOR_TEXT_WHITE, false);
-    
-    draw_text(margin_x, 146, "Ended", COLOR_TEXT_DIM, false);
-    draw_text(margin_x + 72, 146, (park_time && park_time[0]) ? park_time : "--", COLOR_TEXT_MUTED, false);
-    
-    draw_text(margin_x, 164, "Perf", COLOR_TEXT_DIM, false);
-    draw_text(margin_x + 72, 164, "42.1 ms/tok (23.8 tok/s)", COLOR_TEXT_MUTED, false);
+    if (has_real_run) {
+        draw_text(margin_x + 72, 110, rom, COLOR_TEXT_WHITE, true);
+        draw_text(margin_x, 128, "Result", COLOR_TEXT_DIM, false);
+        const char *res = (result && result[0]) ? result : "UNKNOWN";
+        draw_text(margin_x + 72, 128, res, get_phase_color(res), true);
+        draw_text(margin_x + 140, 128, "SHA8:", COLOR_TEXT_DIM, false);
+        draw_text(margin_x + 185, 128, (sha8 && sha8[0]) ? sha8 : "--", COLOR_TEXT_WHITE, false);
+        draw_text(margin_x, 146, "Ended", COLOR_TEXT_DIM, false);
+        draw_text(margin_x + 72, 146, (park_time && park_time[0]) ? park_time : "--", COLOR_TEXT_MUTED, false);
+        draw_text(margin_x, 164, "Perf", COLOR_TEXT_DIM, false);
+        draw_text(margin_x + 72, 164, "--", COLOR_TEXT_MUTED, false);
+    } else {
+        draw_text(margin_x + 72, 110, "no run recorded", COLOR_TEXT_MUTED, false);
+        draw_text(margin_x, 128, "Result", COLOR_TEXT_DIM, false);
+        draw_text(margin_x + 72, 128, "--", COLOR_TEXT_MUTED, false);
+        draw_text(margin_x, 146, "Ended", COLOR_TEXT_DIM, false);
+        draw_text(margin_x + 72, 146, "--", COLOR_TEXT_MUTED, false);
+        draw_text(margin_x, 164, "Perf", COLOR_TEXT_DIM, false);
+        draw_text(margin_x + 72, 164, "--", COLOR_TEXT_MUTED, false);
+    }
     
     /* Separator rule */
     draw_rect(margin_x, 184, 268, 1, COLOR_TRACK_BG);
     
     /* Section 3: ENVIRONMENT & STORAGE */
     draw_text(margin_x, 192, "SYSTEM", COLOR_TEXT_DIM, true);
-    draw_text(margin_x + 72, 192, font_loaded ? "SD: SF Mono 8x16 4-bit AA" : "ROM: Default 8x8 font", font_loaded ? ACCENT_PASS : COLOR_TEXT_MUTED, false);
+    draw_text(margin_x + 72, 192, font_status_msg, font_loaded ? ACCENT_PASS : COLOR_TEXT_MUTED, false);
     
     draw_text(margin_x, 210, "Park ROM", COLOR_TEXT_DIM, false);
     draw_text(margin_x + 72, 210, (const char *)marker, COLOR_TEXT_DIM, false);
-    draw_text(margin_x + 180, 210, "FB: 153.6 KB", COLOR_TEXT_DIM, false);
+    draw_text(margin_x + 160, 210, "FB: 153.6KB", COLOR_TEXT_DIM, false);
     
     draw_beat();
     display_show(screen);
@@ -296,22 +317,30 @@ void t64_status_init_mode(const char *rom, const char *sha8, bool is_park) {
     const resolution_t res = {screen_w, screen_h, false};
     display_init(res, DEPTH_16_BPP, 1, GAMMA_NONE, FILTERS_RESAMPLE);
     
-    debug_init_sdfs("sd:/", -1);
+    wait_ms(2000);
+    bool sdfs_ok = debug_init_sdfs("sd:/", -1);
     
     const char *reg_name = is_park ? "sd:/fonts/sf-mono/sf_mono_regular_8x16.bin" : "sd:/fonts/sf-mono/sf_mono_regular_7x14.bin";
     const char *bold_name = is_park ? "sd:/fonts/sf-mono/sf_mono_semibold_8x16.bin" : "sd:/fonts/sf-mono/sf_mono_semibold_7x14.bin";
     
-    font_loaded = load_sd_font(reg_name, &font_reg);
-    if (font_loaded) {
-        load_sd_font(bold_name, &font_bold);
+    if (sdfs_ok) {
+        font_loaded = load_sd_font(reg_name, &font_reg);
+        if (font_loaded) {
+            load_sd_font(bold_name, &font_bold);
+            snprintf(font_status_msg, sizeof(font_status_msg), "SD: SF Mono %s AA", is_park ? "8x16" : "7x14");
+        } else {
+            snprintf(font_status_msg, sizeof(font_status_msg), "SD: Font file missing");
+            graphics_set_default_font();
+        }
     } else {
+        snprintf(font_status_msg, sizeof(font_status_msg), "SD: Mount failed");
         graphics_set_default_font();
     }
     
     if (workload_hdr.magic[0] == 'T' && workload_hdr.magic[7] == '1' && workload_hdr.deploy_time[0] != '0') {
         snprintf(deploy_stamp, sizeof(deploy_stamp), "%.19s", workload_hdr.deploy_time);
     } else {
-        snprintf(deploy_stamp, sizeof(deploy_stamp), "2026-11-11 14:20:00");
+        deploy_stamp[0] = '\0';
     }
     
     snprintf(heading, sizeof(heading), "%.14s  %.8s", rom ? rom : "t64", sha8 ? sha8 : "00000000");
@@ -403,18 +432,23 @@ void t64_status_update(const t64_status_data *d) {
         /* Row 3 (y = 35): Dedicated full-width progress bar */
         draw_bar(margin_x, 35, 268, 6, d->token, d->tokens, ph_color, COLOR_TRACK_BG);
         
-        /* Row 4 (y = 47): Fixed-column aligned metrics (Prompt, ms/t, PI MB/t, Verify) */
-        char col_p[16], col_ms[16], col_pi[16];
-        snprintf(col_p, sizeof(col_p), "P:%u/%u", d->prompt, d->prompts);
-        draw_text(26, 47, col_p, COLOR_TEXT_MUTED, false);
+        /* Row 4 (y = 47): Metrics row (ms/t, PI MB/t, Verification) */
+        if (d->prompts > 0) {
+            char col_p[16];
+            snprintf(col_p, sizeof(col_p), "P:%u/%u", d->prompt, d->prompts);
+            draw_text(26, 47, col_p, COLOR_TEXT_MUTED, false);
+        }
         
+        char col_ms[16], col_pi[16];
         if (d->measured_tokens > 0 && d->total_ticks > 0) {
             double ms_tok = (double)d->total_ticks / (d->measured_tokens * (TICKS_PER_SECOND / 1000.0));
             snprintf(col_ms, sizeof(col_ms), "%.1f ms/t", ms_tok);
         } else {
             snprintf(col_ms, sizeof(col_ms), "-- ms/t");
         }
-        draw_text(84, 47, col_ms, COLOR_TEXT_MUTED, false);
+        int ms_x = (d->prompts > 0) ? 74 : 26;
+        int pi_x = (d->prompts > 0) ? 166 : 135;
+        draw_text(ms_x, 47, col_ms, COLOR_TEXT_MUTED, false);
         
         if (d->pi_bytes > 0 && d->measured_tokens > 0) {
             double pi_mb = (double)d->pi_bytes / (d->measured_tokens * (1024.0 * 1024.0));
@@ -422,19 +456,23 @@ void t64_status_update(const t64_status_data *d) {
         } else {
             snprintf(col_pi, sizeof(col_pi), "PI:--");
         }
-        draw_text(162, 47, col_pi, COLOR_TEXT_MUTED, false);
+        draw_text(pi_x, 47, col_pi, COLOR_TEXT_MUTED, false);
         
         const char *ver = d->verification ? d->verification : "PENDING";
-        draw_text(236, 47, ver, get_phase_color(ver), true);
+        draw_text(245, 47, ver, get_phase_color(ver), true);
         
         draw_beat();
         display_show(screen);
 
 #ifndef T64_STATUS_NO_SCREENSHOTS
-        static char last_snap_phase[20] = "";
-        const char *snap_key = d->verification ? d->verification : phase_str;
-        if (snap_key && strcmp(snap_key, last_snap_phase) != 0) {
-            snprintf(last_snap_phase, sizeof(last_snap_phase), "%.19s", snap_key);
+        static int snap_mid_taken = 0;
+        static int snap_done_taken = 0;
+        if (!snap_mid_taken && d->tokens > 0 && d->token == (d->tokens / 2)) {
+            snap_mid_taken = 1;
+            t64_status_screenshot();
+        }
+        if (!snap_done_taken && (strcmp(phase_str, "DONE") == 0 || strcmp(phase_str, "FAILED") == 0)) {
+            snap_done_taken = 1;
             t64_status_screenshot();
         }
 #endif
@@ -449,7 +487,11 @@ void t64_status_idle(const char *park_time, const char *rom, const char *sha8, c
     draw_park_full(park_time, rom, sha8, result);
     
 #ifndef T64_STATUS_NO_SCREENSHOTS
-    t64_status_screenshot();
+    static int idle_snap_count = 0;
+    if (idle_snap_count < 2) {
+        idle_snap_count++;
+        t64_status_screenshot();
+    }
 #endif
 }
 
