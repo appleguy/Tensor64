@@ -2,3 +2,5 @@ obj/
 __pycache__/
 *.z64
 ares_run.log
+
+/*.ram
