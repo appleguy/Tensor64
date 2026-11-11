@@ -11,9 +11,15 @@ static char heading[21];
 
 static void beat(int overflow) {
     (void)overflow;
+    ++heartbeat;
+}
+
+/* Draw only when the caller is outside a measured window.  A stalled caller
+ * leaves the last indicator visible and frozen, even if timer IRQs continue. */
+static void draw_beat(void) {
     volatile uint16_t *pixels = UncachedAddr(screen->buffer);
     unsigned stride = screen->stride / 2;
-    unsigned n = ++heartbeat;
+    unsigned n = heartbeat;
     for (unsigned y = 0; y < 8; ++y)
         for (unsigned x = 0; x < 8; ++x)
             pixels[(8 + y) * stride + 144 + x] =
@@ -44,6 +50,7 @@ void t64_status_init(const char *rom, const char *sha8) {
 
 void t64_status_update(const t64_status_data *d) {
     char s[48];
+    draw_beat();
     snprintf(s, sizeof(s), "%.8s %.10s", d->phase, d->reason ? d->reason : ""); line(2, s);
     snprintf(s, sizeof(s), "Tok %u/%u", d->token, d->tokens); line(4, s);
     snprintf(s, sizeof(s), "Prompt %u/%u", d->prompt, d->prompts); line(5, s);
