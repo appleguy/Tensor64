@@ -237,8 +237,160 @@ def export_containment_input(candidates, out):
                 dest.write(json.dumps(row, ensure_ascii=False) + '\n')
 
 
+def collect_flagged_keys(exact_paths, shingle_paths):
+    flagged = {}
+    for p in exact_paths:
+        path = Path(p)
+        if not path.exists():
+            continue
+        with path.open(encoding='utf-8') as f:
+            for r in json.load(f):
+                if r.get('distinct_shingles', 0) > 0 and r.get('matched', 0) >= 1:
+                    key = r['id'].rpartition('#')[0]
+                    kind = r['id'].rpartition('#')[2]
+                    flagged.setdefault(key, []).append({
+                        'report': str(path),
+                        'rule': f'exact-{kind}',
+                        'matched': r['matched'],
+                        'first_ref': r.get('first_ref'),
+                    })
+    for p in shingle_paths:
+        path = Path(p)
+        if not path.exists():
+            continue
+        with path.open(encoding='utf-8') as f:
+            for r in json.load(f):
+                if r.get('distinct_shingles', 0) > 0 and r['id'].endswith('#gold') and r.get('frac', 0.0) >= 0.5:
+                    key = r['id'].rpartition('#')[0]
+                    flagged.setdefault(key, []).append({
+                        'report': str(path),
+                        'rule': 'shingle-gold-ge50',
+                        'matched': r['matched'],
+                        'frac': r.get('frac'),
+                        'first_ref': r.get('first_ref'),
+                    })
+    return flagged
+
+
+def dedup_candidates(candidates):
+    seen_prompts = set()
+    deduped = []
+    dropped = []
+    for c in candidates:
+        if c['prompt'] in seen_prompts:
+            dropped.append(c['id'])
+            continue
+        seen_prompts.add(c['prompt'])
+        deduped.append(c)
+    return deduped, dropped
+
+
+def assign_splits(candidates, dev_ratio=1/3):
+    by_kind = {}
+    for c in candidates:
+        by_kind.setdefault(c['kind'], []).append(c)
+    result = []
+    for kind in sorted(by_kind):
+        group = by_kind[kind]
+        group.sort(key=lambda x: hashlib.sha256(x['id'].encode('utf-8')).digest())
+        n_dev = int(len(group) * dev_ratio)
+        for item in group[:n_dev]:
+            row = dict(item)
+            row['split'] = 'dev'
+            result.append(row)
+        for item in group[n_dev:]:
+            row = dict(item)
+            row['split'] = 'lockbox'
+            result.append(row)
+    result.sort(key=lambda x: x['id'])
+    return result
+
+
+def freeze_eval_set(candidates_path, exact_paths, shingle_paths, exclusions_path, out_dir):
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    with Path(candidates_path).open(encoding='utf-8') as f:
+        candidates = [json.loads(line) for line in f if line.strip()]
+
+    flagged = collect_flagged_keys(exact_paths, shingle_paths)
+    kept_contained = [c for c in candidates if c['id'] not in flagged]
+    deduped, dedup_dropped = dedup_candidates(kept_contained)
+    panel_items = assign_splits(deduped)
+
+    if len(panel_items) < 600:
+        raise ValueError(f'insufficient items after filtering: {len(panel_items)} < 600')
+
+    panel_path = out / 'panel.jsonl'
+    with panel_path.open('w', encoding='utf-8') as f:
+        for item in panel_items:
+            f.write(json.dumps(item, ensure_ascii=False) + '\n')
+
+    flags_path = out / 'containment_flags.json'
+    flags_path.write_text(json.dumps(flagged, indent=2, sort_keys=True))
+
+    exclusions_target = out / 'exclusions.json'
+    if Path(exclusions_path).resolve() != exclusions_target.resolve():
+        exclusions_target.write_bytes(Path(exclusions_path).read_bytes())
+
+    counts_by_kind = {}
+    counts_by_split = {}
+    counts_by_kind_split = {}
+    counts_by_provenance = {}
+    for item in panel_items:
+        k = item['kind']
+        s = item['split']
+        p = item['provenance']
+        counts_by_kind[k] = counts_by_kind.get(k, 0) + 1
+        counts_by_split[s] = counts_by_split.get(s, 0) + 1
+        counts_by_kind_split[f'{k}_{s}'] = counts_by_kind_split.get(f'{k}_{s}', 0) + 1
+        counts_by_provenance[p] = counts_by_provenance.get(p, 0) + 1
+
+    file_pins = {}
+    for p in sorted(out.iterdir()):
+        if p.is_file() and p.name != 'manifest.json':
+            file_pins[p.name] = hashlib.sha256(p.read_bytes()).hexdigest()
+
+    manifest = {
+        'schema': 't64-tokenizer-e0-evalset-v1',
+        'panel_file': panel_path.name,
+        'panel_sha256': file_pins[panel_path.name],
+        'total_items': len(panel_items),
+        'story_fraction': round(counts_by_kind.get('story', 0) / len(panel_items), 4),
+        'counts_by_kind': counts_by_kind,
+        'counts_by_split': counts_by_split,
+        'counts_by_kind_split': counts_by_kind_split,
+        'counts_by_provenance': counts_by_provenance,
+        'source_pins': CANDIDATE_PINS,
+        'source_licenses': {
+            'sciq': 'CC-BY-NC-3.0',
+            'empathy': 'CC-BY-NC-4.0',
+            'tiny': 'CDLA-Sharing-1.0',
+        },
+        'containment_scan': {
+            'exact_reports': [str(p) for p in exact_paths],
+            'shingle_reports': [str(p) for p in shingle_paths],
+            'candidates_total': len(candidates),
+            'flagged_count': len(flagged),
+            'kept_after_containment': len(kept_contained),
+            'dedup_dropped_count': len(dedup_dropped),
+            'final_panel_count': len(panel_items),
+        },
+        'files_sha256': file_pins,
+    }
+
+    manifest_path = out / 'manifest.json'
+    manifest_bytes = json.dumps(manifest, indent=2, sort_keys=True).encode('utf-8')
+    manifest_path.write_bytes(manifest_bytes)
+    return manifest
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--freeze-out-dir', type=Path)
+    p.add_argument('--freeze-candidates', type=Path)
+    p.add_argument('--freeze-exact', type=Path, nargs='+')
+    p.add_argument('--freeze-shingle', type=Path, nargs='+')
+    p.add_argument('--freeze-exclusions', type=Path)
     p.add_argument('--contain-candidates', type=Path)
     p.add_argument('--contain-out', type=Path)
     p.add_argument('--candidate-out', type=Path)
@@ -251,6 +403,12 @@ def main():
     p.add_argument('--persona-out', type=Path)
     p.add_argument('--exclusions-out', type=Path)
     args = p.parse_args()
+    if args.freeze_out_dir:
+        if not all((args.freeze_candidates, args.freeze_exact, args.freeze_shingle, args.freeze_exclusions)):
+            p.error('freeze mode requires --freeze-candidates, --freeze-exact, --freeze-shingle and --freeze-exclusions')
+        m = freeze_eval_set(args.freeze_candidates, args.freeze_exact, args.freeze_shingle, args.freeze_exclusions, args.freeze_out_dir)
+        print(f"froze {m['total_items']} items in {args.freeze_out_dir} (manifest {m['files_sha256'][m['panel_file']]})")
+        return
     if args.contain_candidates:
         if not args.contain_out:
             p.error('contain mode requires --contain-out')

@@ -4,7 +4,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from build_eval_e0 import add_source, export, inventory, persona_cards, kept_exclusions, candidate, build_candidates, containment_rows
+from build_eval_e0 import (
+    add_source, export, inventory, persona_cards, kept_exclusions,
+    candidate, build_candidates, containment_rows,
+    collect_flagged_keys, dedup_candidates, assign_splits, freeze_eval_set,
+)
 
 
 class FactoryInventoryTest(unittest.TestCase):
@@ -114,6 +118,39 @@ class FactoryInventoryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(ValueError):
                 inventory(Path(tmp))
+
+    def test_containment_filtering_and_dedup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            c1 = candidate('qa', '1', 'Question: Stem 1?\nAnswer:', 'Ans 1.', 'sciq')
+            c2 = candidate('qa', '2', 'Question: Stem 2?\nAnswer:', 'Ans 2.', 'sciq')
+            c3 = candidate('chat', '3', 'Stem 1?', 'Ans 3.', 'empathetic_dialogues')
+            exact_rep = root / 'exact.json'
+            exact_rep.write_text(json.dumps([
+                {'id': 'sciq/1#stem', 'distinct_shingles': 2, 'matched': 1, 'frac': 0.5, 'first_ref': 'ref.jsonl:1'}
+            ]))
+            shingle_rep = root / 'shingle.json'
+            shingle_rep.write_text(json.dumps([]))
+            flagged = collect_flagged_keys([exact_rep], [shingle_rep])
+            self.assertIn('sciq/1', flagged)
+            self.assertNotIn('sciq/2', flagged)
+
+            # Dedup duplicate prompts
+            deduped, dropped = dedup_candidates([c2, c3])
+            self.assertEqual(len(deduped), 2)
+            # Duplicate prompt should be dropped
+            c_dup = candidate('qa', 'dup', 'Question: Stem 2?\nAnswer:', 'Ans 2b.', 'sciq')
+            deduped, dropped = dedup_candidates([c2, c_dup])
+            self.assertEqual(len(deduped), 1)
+            self.assertEqual(dropped, ['sciq/dup'])
+
+    def test_assign_splits_ratio(self):
+        items = [candidate('qa', str(i), f'Question: Q{i}?\nAnswer:', f'A{i}', 'sciq') for i in range(9)]
+        split_items = assign_splits(items, dev_ratio=1/3)
+        dev = [x for x in split_items if x['split'] == 'dev']
+        lockbox = [x for x in split_items if x['split'] == 'lockbox']
+        self.assertEqual(len(dev), 3)
+        self.assertEqual(len(lockbox), 6)
 
 
 if __name__ == '__main__':
