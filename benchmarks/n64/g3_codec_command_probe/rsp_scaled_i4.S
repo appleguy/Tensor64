@@ -40,9 +40,6 @@ GV_CONST_DATA:
  .half 16,16,16,16,16,16,16,16
  .half 1,-1,16384,64,128,0,0,0
  .half 0,0x0f00,256,-512,8,0,0,0
-#if CODEC_FORMAT == 1
- .byte 8,5,13,1,9,3,15,0
-#endif
 .text
 .macro unpack_4words off0, off1, off2, off3
     # Stage 4 vector loads to hide the 3-cycle load-use hazard
@@ -663,8 +660,8 @@ ScaledGemv_Batch:
  li t4,7
  beq t2,t4,.Ldecode_escape
  nop
- li t5,GV_CONSTS
- addiu t5,t5,96
+ li t5,GV_W1
+ addiu t5,t5,1016
  addu t2,t2,t5
  lbu v0,0(t2)
  jr ra

@@ -17,15 +17,17 @@ after the previous output DMA is fenced. No multi-group prefetch runs in this
 probe. Activations, four scales and one activation sum use the production
 batch cache and command state. All formats request a 1024-byte weight SP DMA;
 therefore the encoded sizes here do not represent compressed SP or PI traffic.
-The 848-byte lossless fixture uses a fixed codebook in this probe; a variable
-per-matrix codebook/directory ABI is not yet integrated. A separate 1024-byte
+The two compressed fixtures use different matrix codebooks, carried in the
+last eight bytes of the fixed 1024-byte input slot; the matrix directory ABI
+is not yet integrated. Compressed payloads use at most 1008 aligned bytes,
+so this slot leaves room for the seven-byte codebook. A separate 1024-byte
 fixture exercises the raw fallback; Q3 uses 768 encoded bytes. Actual RSPQ
 command words, DMA setup, CPU enqueue, Count polling, PI ISR and other observer
 overheads are included in wall observations, which are not exclusive RSP
 service measurements.
 
 The linked reduced overlays use IMEM 2336/2616/2456 bytes and DMEM
-3984/3992/3984 bytes for Q4/lossless/Q3. The full trained overlay is
+3984/3984/3984 bytes for Q4/lossless/Q3. The full trained overlay is
 3840/4096 IMEM and 3984/4096 DMEM before decoder changes; removing its Run
 command here is not a production fit result. The PI reads alternate synthetic
 883,328- and 495,360-byte payloads; encoded bytes are not the PI source.

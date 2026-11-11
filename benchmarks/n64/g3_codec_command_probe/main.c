@@ -105,7 +105,7 @@ static void init_fixture(unsigned mode)
     for (unsigned r = 0; r < NROWS; ++r) {
         int32_t centered[NCOLS];
         for (unsigned c = 0; c < NCOLS; ++c) {
-            unsigned n = (mode != 1u && (r+c)%10u<8u) ? 8u : (((r * 7u + c * 11u + (r ^ c) * 3u + 5u) >> 1) & 15u);
+            unsigned n = (mode != 1u && (r+c)%10u<8u) ? (mode == 2u ? 3u : 8u) : (((r * 7u + c * 11u + (r ^ c) * 3u + 5u) >> 1) & 15u);
 #if CODEC_FORMAT == 2
             n &= 14u; /* floor to the even Q4 code represented by Q3 */
 #endif
@@ -125,12 +125,16 @@ static void init_fixture(unsigned mode)
         memcpy(dmem+0x800, lossless_raw, sizeof(lossless_raw));
         memcpy(dmem+0xc00, book_raw, sizeof(book_raw));
         dmem[0xc10]=1;
+    } else if (mode == 2) {
+        memcpy(dmem+0x800, lossless_encoded2, sizeof(lossless_encoded2));
+        memcpy(dmem+0xc00, book_encoded2, sizeof(book_encoded2));
     } else {
         memcpy(dmem+0x800, lossless_encoded, sizeof(lossless_encoded));
         memcpy(dmem+0xc00, book_encoded, sizeof(book_encoded));
     }
 #elif CODEC_FORMAT == 2
     if (mode == 1) memcpy(dmem+0x800, q3_raw, sizeof(q3_raw));
+    else if (mode == 2) memcpy(dmem+0x800, q3_encoded2, sizeof(q3_encoded2));
     else memcpy(dmem+0x800, q3_encoded, sizeof(q3_encoded));
 #endif
     /* Scales are one signed-safe unsigned Q0.15 16-bit scalar per row tile. */
@@ -170,6 +174,9 @@ static bool sample(unsigned mode, unsigned commands, unsigned trial)
     memcpy(command_weights,dmem+0x400,1024);
 #else
     memcpy(command_weights,dmem+0x800,1024);
+#if CODEC_FORMAT == 1
+    if (fixture_id != 1) memcpy(command_weights+1016,dmem+0xc00,7);
+#endif
 #endif
     memcpy(command_act,act,sizeof(command_act));
     for (unsigned i=0;i<4;i++) command_scales[i]=read16(dmem+0x80+2*i);
