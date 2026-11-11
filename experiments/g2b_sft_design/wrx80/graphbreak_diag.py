@@ -117,7 +117,7 @@ def main():
     for step in range(args.steps):
         if step == args.profile_step:
             profiler = profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA],
-                               record_shapes=True, with_flops=True)
+                               record_shapes=False, with_flops=False)
             profiler.__enter__()
             torch.cuda.synchronize()
             profile_began = time.perf_counter()
@@ -133,6 +133,10 @@ def main():
                 loss = (nll + 0.01 * aux) / args.grad_accum
             loss.backward()
         optimizer.step()
+        if step % 20 == 19:
+            (args.out / "progress.json").write_text(json.dumps({"step": step + 1,
+                "tokens_seen": (step + 1) * args.batch_size * args.seq_len * args.grad_accum}) + "\n",
+                encoding="utf-8")
         if model.collect_stats:
             model.stats_for_log()
         if profiler is not None and step + 1 == args.profile_step + args.profile_steps:
