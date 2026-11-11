@@ -144,6 +144,36 @@ class FactoryInventoryTest(unittest.TestCase):
             self.assertEqual(len(deduped), 1)
             self.assertEqual(dropped, ['sciq/dup'])
 
+    def test_freeze_requires_complete_reports_and_new_output_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            row = candidate('qa', '1', 'Question: Stem 1?\nAnswer:', 'Ans 1.', 'sciq')
+            candidates = root / 'candidates.jsonl'
+            candidates.write_text(json.dumps(row) + '\n')
+            exclusions = root / 'exclusions.json'
+            exclusions.write_text('{}')
+            exact = root / 'exact.json'
+            shingle = root / 'shingle.json'
+            shingle.write_text(json.dumps([
+                {'id': row['id'] + '#stem', 'distinct_shingles': 0, 'matched': 0},
+                {'id': row['id'] + '#gold', 'distinct_shingles': 0, 'matched': 0},
+            ]))
+            out = root / 'panel'
+            with self.assertRaisesRegex(ValueError, 'missing exact containment report'):
+                freeze_eval_set(candidates, [exact], [shingle], exclusions, out)
+            self.assertFalse(out.exists())
+
+            exact.write_text(json.dumps([
+                {'id': row['id'] + '#stem', 'distinct_shingles': 1, 'matched': 0}
+            ]))
+            with self.assertRaisesRegex(ValueError, 'coverage'):
+                freeze_eval_set(candidates, [exact], [shingle], exclusions, out)
+            self.assertFalse(out.exists())
+
+            out.mkdir()
+            with self.assertRaises(FileExistsError):
+                freeze_eval_set(candidates, [exact], [shingle], exclusions, out)
+
     def test_assign_splits_ratio(self):
         items = [candidate('qa', str(i), f'Question: Q{i}?\nAnswer:', f'A{i}', 'sciq') for i in range(9)]
         split_items = assign_splits(items, dev_ratio=1/3)

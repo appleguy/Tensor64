@@ -237,30 +237,39 @@ def export_containment_input(candidates, out):
                 dest.write(json.dumps(row, ensure_ascii=False) + '\n')
 
 
-def collect_flagged_keys(exact_paths, shingle_paths):
+def collect_flagged_keys(exact_paths, shingle_paths, expected_ids=None):
+    if not exact_paths or not shingle_paths:
+        raise ValueError('missing exact or shingle containment reports')
     flagged = {}
-    for p in exact_paths:
-        path = Path(p)
-        if not path.exists():
-            continue
-        with path.open(encoding='utf-8') as f:
-            for r in json.load(f):
-                if r.get('distinct_shingles', 0) > 0 and r.get('matched', 0) >= 1:
-                    key = r['id'].rpartition('#')[0]
-                    kind = r['id'].rpartition('#')[2]
-                    flagged.setdefault(key, []).append({
-                        'report': str(path),
-                        'rule': f'exact-{kind}',
-                        'matched': r['matched'],
-                        'first_ref': r.get('first_ref'),
-                    })
-    for p in shingle_paths:
-        path = Path(p)
-        if not path.exists():
-            continue
-        with path.open(encoding='utf-8') as f:
-            for r in json.load(f):
-                if r.get('distinct_shingles', 0) > 0 and r['id'].endswith('#gold') and r.get('frac', 0.0) >= 0.5:
+    for mode, paths in (('exact', exact_paths), ('shingle', shingle_paths)):
+        for p in paths:
+            path = Path(p)
+            if not path.is_file():
+                raise ValueError(f'missing {mode} containment report: {path}')
+            with path.open(encoding='utf-8') as f:
+                rows = json.load(f)
+            if not isinstance(rows, list):
+                raise ValueError(f'invalid {mode} containment report: {path}')
+            if expected_ids is not None:
+                ids = [r.get('id') for r in rows if isinstance(r, dict)]
+                if (len(ids) != len(rows) or len(ids) != len(set(ids)) or
+                        set(ids) != expected_ids):
+                    raise ValueError(f'{mode} containment report coverage mismatch: {path}')
+            for r in rows:
+                if not isinstance(r, dict) or not isinstance(r.get('id'), str):
+                    raise ValueError(f'invalid row in {mode} containment report: {path}')
+                if mode == 'exact':
+                    if r.get('distinct_shingles', 0) > 0 and r.get('matched', 0) >= 1:
+                        key = r['id'].rpartition('#')[0]
+                        kind = r['id'].rpartition('#')[2]
+                        flagged.setdefault(key, []).append({
+                            'report': str(path),
+                            'rule': f'exact-{kind}',
+                            'matched': r['matched'],
+                            'first_ref': r.get('first_ref'),
+                        })
+                elif (r.get('distinct_shingles', 0) > 0 and
+                      r['id'].endswith('#gold') and r.get('frac', 0.0) >= 0.5):
                     key = r['id'].rpartition('#')[0]
                     flagged.setdefault(key, []).append({
                         'report': str(path),
@@ -308,17 +317,21 @@ def assign_splits(candidates, dev_ratio=1/3):
 
 def freeze_eval_set(candidates_path, exact_paths, shingle_paths, exclusions_path, out_dir):
     out = Path(out_dir)
-    out.mkdir(parents=True, exist_ok=True)
+    if out.exists():
+        raise FileExistsError(f'refusing to overwrite frozen eval set: {out}')
     with Path(candidates_path).open(encoding='utf-8') as f:
         candidates = [json.loads(line) for line in f if line.strip()]
 
-    flagged = collect_flagged_keys(exact_paths, shingle_paths)
+    expected_ids = {f'{c["id"]}#{kind}' for c in candidates for kind in ('stem', 'gold')}
+    flagged = collect_flagged_keys(exact_paths, shingle_paths, expected_ids)
     kept_contained = [c for c in candidates if c['id'] not in flagged]
     deduped, dedup_dropped = dedup_candidates(kept_contained)
     panel_items = assign_splits(deduped)
 
     if len(panel_items) < 600:
         raise ValueError(f'insufficient items after filtering: {len(panel_items)} < 600')
+    exclusions_bytes = Path(exclusions_path).read_bytes()
+    out.mkdir(parents=True, exist_ok=False)
 
     panel_path = out / 'panel.jsonl'
     with panel_path.open('w', encoding='utf-8') as f:
@@ -330,7 +343,7 @@ def freeze_eval_set(candidates_path, exact_paths, shingle_paths, exclusions_path
 
     exclusions_target = out / 'exclusions.json'
     if Path(exclusions_path).resolve() != exclusions_target.resolve():
-        exclusions_target.write_bytes(Path(exclusions_path).read_bytes())
+        exclusions_target.write_bytes(exclusions_bytes)
 
     counts_by_kind = {}
     counts_by_split = {}
