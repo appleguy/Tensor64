@@ -1,0 +1,71 @@
+#include <libdragon.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <inttypes.h>
+#include "crash_recovery.h"
+#include "sc64aux.h"
+
+#define REG16(o) (*(volatile uint16_t *)(0xBFFF0100u + (o)))
+#define PARAM_ADDR 0x10200000u
+#define DATA_ADDR 0x10210000u
+static uint8_t buf[65536] __attribute__((aligned(16)));
+static uint32_t param[4] __attribute__((aligned(16)));
+
+static unsigned wait_idle(void) {
+    for (unsigned i = 0; i < 100000; ++i) if (!(REG16(0) & 12)) return 1;
+    return 0;
+}
+static uint32_t reg32(unsigned off) {
+    uint32_t lo = REG16(off), hi = REG16(off+2);
+    return lo | (hi << 16);
+}
+static uint64_t reg64(unsigned off) {
+    uint64_t lo = reg32(off), hi = reg32(off+4);
+    return lo | (hi << 32);
+}
+int main(void) {
+    t64_crash_recovery_install();
+    debug_init_usblog();
+    sc64aux_init(NULL);
+    wait_ms(3000);
+    data_cache_hit_writeback_invalidate(param, sizeof(param));
+    dma_read(param, PARAM_ADDR, sizeof(param));
+    data_cache_hit_invalidate(param, sizeof(param));
+    unsigned mode = param[0] == 0x54363450u && param[1] <= 2 ? param[1] : 0;
+    unsigned len = mode == 1 ? 65536 : mode == 2 ? 64 : 4096;
+    unsigned count = mode == 2 ? 8 : 1;
+    data_cache_hit_writeback_invalidate(buf, sizeof(buf));
+    io_write(0x1fff0010, 0); io_write(0x1fff0010, 0x5f554e4c); io_write(0x1fff0010, 0x4f434b5f);
+    unsigned id = io_read(0x1fff000c);
+    if (id != 0x53437632u || !wait_idle()) {
+        debugf("T64PROF,ERROR,id=%08x,reason=unlock_or_busy\n", id);
+        goto done;
+    }
+    REG16(0) = 1;
+    unsigned armed = REG16(0);
+    if (!(armed & 2)) { debugf("T64PROF,ERROR,reason=arm,status=%04x\n", armed); goto done; }
+    for (unsigned i = 0; i < count; ++i) dma_read(buf, DATA_ADDR + i * 64, len);
+    REG16(0) = 2;
+    if (!wait_idle()) { debugf("T64PROF,ERROR,reason=drain_busy\n"); goto done; }
+    unsigned status = REG16(0), records = REG16(6);
+    uint32_t loss = reg32(8), waits = reg32(12), failures = reg32(16);
+    uint64_t first_loss = reg64(0x20), last_loss = reg64(0x28);
+    debugf("T64PROF,META,mode=%u,len=%u,count=%u,status=%u,records=%u,loss=%" PRIu32 ",waits=%" PRIu32 ",failures=%" PRIu32 ",first_loss=%" PRIu64 ",last_loss=%" PRIu64 "\n", mode, len, count, status, records, loss, waits, failures, first_loss, last_loss);
+    if (records > 4 || (status & 14)) { debugf("T64PROF,ERROR,reason=invalid_status\n"); goto done; }
+    for (unsigned i = 0; i < records; ++i) {
+        uint16_t w[16];
+        for (unsigned j = 0; j < 16; ++j) {
+            REG16(2) = i * 16 + j;
+            /* The PI transaction itself gives the synchronous RAM time to settle. */
+            w[j] = REG16(4);
+        }
+        char line[128];
+        int pos = snprintf(line, sizeof(line), "T64PROF,REC,%u", i);
+        for (unsigned j = 0; j < 16; ++j)
+            pos += snprintf(line + pos, sizeof(line) - pos, ",%04x", w[j]);
+        debugf("%s\n", line);
+    }
+    debugf("T64PROF,DONE\n");
+done:
+    for (;;) { sc64aux_poll(); wait_ms(10); }
+}
