@@ -69,6 +69,18 @@ class TokenSequenceTest(unittest.TestCase):
         with self.assertRaises(TypeError):
             compile_sequence(Spec.from_dict(supported()), 1, sd_job=1)
 
+    def test_input_row_reuse_across_distinct_tokens(self):
+        graph = compile_sequence(Spec.from_dict(supported()), 2, sd_job=True,
+                                 input_rows=((0x1000fff0, 0), (0x1000fff0, 1)))
+        events = {e.id: e for e in graph.events}
+        self.assertEqual([0, 1], [l.generation for l in graph.leases if l.region == 'input.row'])
+        self.assertEqual(16, events['t0.token.input_pi_chunk0'].size.value)
+        self.assertEqual(272, events['t1.token.input_pi_chunk0'].size.value)
+        self.assertEqual(('input.row@1',), events['t1.token.input_pi_chunk0'].writes)
+        self.assertIn('sd.row0@1', events['t1.token.sd_read0'].writes)
+        with self.assertRaises(ValueError):
+            compile_sequence(Spec.from_dict(supported()), 2, input_rows=((0x10000000, 0),))
+
     def test_invalid(self):
         spec = Spec.from_dict(supported())
         for count in (0, -1, True):
