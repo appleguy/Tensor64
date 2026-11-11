@@ -55,3 +55,24 @@ validated five-cycle result, and ignores extra input/SD traffic and contention.
   setting and candidate faster settings, long sequential and randomized reads,
   alignments, page/bank edges, warm/cold starts, then G3 exact-output and timing
   tests. Never treat this simulation as authorization to flash.
+
+## Offline Diamond build (no flash)
+
+With the lead-authorized Diamond flow, a stock-PI-only build for
+`LCMXO2-7000HC-6TG144C` completed in the separate
+`/Volumes/NVM/Tensor64-Private/working/sc64_fpga_profiler_v1/src_fast_readpath_seed7`
+copy. Its `release.sty` selects one placement iteration, start cost table 7,
+and stop-on-zero; the original strategy is saved alongside it. The stock PI
+baseline (SHA-256 checked by `simulate.sh`) was renamed to `n64_pi` and this
+patch applied; the profiler is not integrated. The build used
+`MAC_ADDRESS=02:54:36:34:53:43 ./docker_build.sh fpga`.
+
+The routed timing report gives **+0.035 ns** worst setup slack for the
+100 MHz `clk` preference, maximum 100.351 MHz, and zero scored setup/hold
+errors. Map uses 3158/3432 slices and 26/26 block RAMs. This is a very small
+margin, not a safety qualification: the report lists 47 unconstrained input
+setup and 75 unconstrained output paths, including relevant asynchronous I/O;
+PI input/output timing is not established. The `.jed` and timing report are
+in the copy's `fw/project/lcmxo2/impl1/`; the `.jed` SHA-256 begins
+`bdf48f6b`. This is a Diamond result, **not** the originally requested open-flow
+nextpnr result. No console was accessed and the image is not cleared for use.
