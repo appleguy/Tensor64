@@ -23,5 +23,7 @@ def verify(raw):
         pi=(p1-p0)&0xffffffff; sp=(s1-s0)&0xffffffff
         if not 0<pi<0x40000000 or (mode==0 and (s0 or s1 or transfers)) or (mode and (not 0<sp<0x40000000 or not 0<transfers<10000)):
             raise ValueError('invalid interval/transfer count')
+        if mode and ((s0-p0)&0xffffffff) + sp > pi:
+            raise ValueError('SP interval outside PI observation')
         rows.append({'rep':rep,'mode':mode,'pi_observed_count':pi,'sp_count':sp,'sp_transfers':transfers})
     return {'samples':rows,'pi_median_count_by_mode':{str(mode):statistics.median(r['pi_observed_count'] for r in rows if r['mode']==mode) for mode in range(3)}}
