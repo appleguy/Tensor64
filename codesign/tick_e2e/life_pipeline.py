@@ -10,7 +10,7 @@ from .inventory import Quantity
 
 def build_life_pipeline(*, tiles: int, pack: int, dma_in: int, rsp: int,
                         dma_out: int, scatter: int, buffer_depth: int,
-                        prefetch_distance: int):
+                        prefetch_distance: int, source_order: bool = False):
     """Build a priced fixed candidate for the existing CP-SAT and Tick replay.
 
     A staging buffer is live from pack issue until scatter completes. The
@@ -25,6 +25,10 @@ def build_life_pipeline(*, tiles: int, pack: int, dma_in: int, rsp: int,
         raise ValueError('buffer depth must be positive')
     if type(prefetch_distance) is not int or prefetch_distance < 0:
         raise ValueError('prefetch distance must be nonnegative')
+    if type(source_order) is not bool:
+        raise ValueError('source_order must be boolean')
+    if source_order and (buffer_depth != 2 or prefetch_distance != 1):
+        raise ValueError('source ordering requires two buffers and one-tile prefetch')
     durations = dict(pack=pack, dma_in=dma_in, rsp=rsp, dma_out=dma_out, scatter=scatter)
     if any(type(value) is not int or value < 0 for value in durations.values()):
         raise ValueError('durations must be nonnegative integer ticks')
@@ -48,16 +52,36 @@ def build_life_pipeline(*, tiles: int, pack: int, dma_in: int, rsp: int,
         if tile and not prefetch_distance:
             deps.append(f'scatter:{tile-1}')
         elif tile >= prefetch_distance > 0:
-            deps.append(f'dma_in:{tile-prefetch_distance}')
+            deps.append(f'submit:{tile-prefetch_distance}')
         add('pack', tile, deps)
         deps = [f'pack:{tile}']
         if tile:
             deps.append(f'scatter:{tile-1}')
-        add('dma_in', tile, deps)
+        events.append(Event(f'submit:{tile}', 'submit_fence', tuple(deps), (),
+                            'life_rsp_step_band'))
+        add('dma_in', tile, [f'submit:{tile}'])
         add('rsp', tile, [f'dma_in:{tile}'])
         add('dma_out', tile, [f'rsp:{tile}'])
-        add('scatter', tile, [f'dma_out:{tile}'])
+        scatter_deps = [f'dma_out:{tile}']
+        if source_order and tile + 1 < tiles:
+            scatter_deps.append(f'pack:{tile+1}')
+        add('scatter', tile, scatter_deps)
     return Graph(tuple(events), complete=True), prices
+
+
+def build_v18_band(*, pack: int, dma_in: int, rsp: int, dma_out: int, scatter: int):
+    """Build one V18 five-band fine step with the checked-in 64x8 ABI.
+
+    Source: experiments/neural_life/rsp_fine.h and V18 main.c's
+    life_rsp_step_band. Two input/output pairs reserve 5,696 bytes. The
+    individual service durations remain caller supplied and unvalidated.
+    A band ends after six tiles; palette/painting and other frame work are
+    outside this graph, and the graph is not a full-frame model.
+    """
+    return build_life_pipeline(tiles=6, pack=pack, dma_in=dma_in, rsp=rsp,
+                               dma_out=dma_out, scatter=scatter,
+                               buffer_depth=2, prefetch_distance=1,
+                               source_order=True)
 
 
 def compare_life_candidates(candidates, *, staging_bytes_per_buffer, staging_budget_bytes,

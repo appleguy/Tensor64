@@ -33,3 +33,22 @@ def test_comparison_reports_overlap_and_budget():
     assert two['tick_busy_ticks']['rsp'] == 40
     assert two['tick_gap_to_bound_ticks'] == 0
     assert three['status'] == 'STAGING_BUDGET_EXCEEDED'
+
+
+def test_v18_band_matches_source_pack_before_wait_and_geometry():
+    import pytest
+    from .life_pipeline import build_v18_band
+
+    graph, prices = build_v18_band(pack=8, dma_in=4, rsp=20, dma_out=4, scatter=6)
+    events = {event.id: event for event in graph.events}
+    assert len(events) == 36
+    for tile in range(5):
+        assert f'pack:{tile + 1}' in events[f'scatter:{tile}'].prerequisites
+    assert 'scatter:0' in events['pack:2'].prerequisites
+    assert 'submit:0' in events['pack:1'].prerequisites
+    assert 'dma_in:0' not in events['pack:1'].prerequisites
+    assert solve(graph, prices).optimal
+    with pytest.raises(ValueError, match='source ordering'):
+        build_life_pipeline(tiles=2, pack=8, dma_in=4, rsp=20, dma_out=4,
+                            scatter=6, buffer_depth=1, prefetch_distance=1,
+                            source_order=True)
