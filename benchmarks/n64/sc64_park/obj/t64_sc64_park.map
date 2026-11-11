@@ -6471,33 +6471,33 @@ OUTPUT(obj/t64_sc64_park.elf elf32-bigmips)
                 0x00000400        0x0 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(dlfcn.o)
                                 0x400 (size before relaxing)
 
-.debug_info     0x00000000    0x30295
+.debug_info     0x00000000    0x30291
  .debug_info    0x00000000      0x395 obj/main.o
- .debug_info    0x00000395      0xb96 obj/sc64aux.o
- .debug_info    0x00000f2b     0x2bfc obj/crash_recovery.o
- .debug_info    0x00003b27     0x1ef2 obj/t64_status.o
- .debug_info    0x00005a19     0x13e2 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(n64sys.o)
- .debug_info    0x00006dfb     0x240d /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(interrupt.o)
- .debug_info    0x00009208     0x3432 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(debug.o)
- .debug_info    0x0000c63a     0x2948 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(usb.o)
- .debug_info    0x0000ef82     0x14a1 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(display.o)
- .debug_info    0x00010423      0x674 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(surface.o)
- .debug_info    0x00010a97     0x1094 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(console.o)
- .debug_info    0x00011b2b     0x25d4 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(graphics.o)
- .debug_info    0x000140ff     0x24c1 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rsp.o)
- .debug_info    0x000165c0     0x2df1 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(inspector.o)
- .debug_info    0x000193b1      0xf15 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(dma.o)
- .debug_info    0x0001a2c6      0xdc2 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(timer.o)
- .debug_info    0x0001b088     0x1d47 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(exception.o)
- .debug_info    0x0001cdcf      0x305 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(do_ctors.o)
- .debug_info    0x0001d0d4     0x26e4 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(dlfcn.o)
- .debug_info    0x0001f7b8     0x1296 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(controller.o)
- .debug_info    0x00020a4e      0x7d0 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(joybus.o)
- .debug_info    0x0002121e     0x5e93 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rdpq_debug.o)
- .debug_info    0x000270b1     0x26ef /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(backtrace.o)
- .debug_info    0x000297a0      0x3ff /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rompak.o)
- .debug_info    0x00029b9f     0x3f63 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rspq.o)
- .debug_info    0x0002db02     0x2793 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragonsys.a(system.o)
+ .debug_info    0x00000395      0xb92 obj/sc64aux.o
+ .debug_info    0x00000f27     0x2bfc obj/crash_recovery.o
+ .debug_info    0x00003b23     0x1ef2 obj/t64_status.o
+ .debug_info    0x00005a15     0x13e2 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(n64sys.o)
+ .debug_info    0x00006df7     0x240d /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(interrupt.o)
+ .debug_info    0x00009204     0x3432 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(debug.o)
+ .debug_info    0x0000c636     0x2948 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(usb.o)
+ .debug_info    0x0000ef7e     0x14a1 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(display.o)
+ .debug_info    0x0001041f      0x674 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(surface.o)
+ .debug_info    0x00010a93     0x1094 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(console.o)
+ .debug_info    0x00011b27     0x25d4 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(graphics.o)
+ .debug_info    0x000140fb     0x24c1 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rsp.o)
+ .debug_info    0x000165bc     0x2df1 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(inspector.o)
+ .debug_info    0x000193ad      0xf15 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(dma.o)
+ .debug_info    0x0001a2c2      0xdc2 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(timer.o)
+ .debug_info    0x0001b084     0x1d47 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(exception.o)
+ .debug_info    0x0001cdcb      0x305 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(do_ctors.o)
+ .debug_info    0x0001d0d0     0x26e4 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(dlfcn.o)
+ .debug_info    0x0001f7b4     0x1296 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(controller.o)
+ .debug_info    0x00020a4a      0x7d0 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(joybus.o)
+ .debug_info    0x0002121a     0x5e93 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rdpq_debug.o)
+ .debug_info    0x000270ad     0x26ef /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(backtrace.o)
+ .debug_info    0x0002979c      0x3ff /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rompak.o)
+ .debug_info    0x00029b9b     0x3f63 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rspq.o)
+ .debug_info    0x0002dafe     0x2793 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragonsys.a(system.o)
 
 .debug_abbrev   0x00000000     0x869c
  .debug_abbrev  0x00000000      0x176 obj/main.o
@@ -6528,59 +6528,59 @@ OUTPUT(obj/t64_sc64_park.elf elf32-bigmips)
  .debug_abbrev  0x00008078      0x624 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragonsys.a(system.o)
 
 .debug_loclists
-                0x00000000    0x18dbe
+                0x00000000    0x18d98
  .debug_loclists
                 0x00000000       0x22 obj/main.o
  .debug_loclists
-                0x00000022      0x2c2 obj/sc64aux.o
+                0x00000022      0x29c obj/sc64aux.o
  .debug_loclists
-                0x000002e4      0xfed obj/crash_recovery.o
+                0x000002be      0xfed obj/crash_recovery.o
  .debug_loclists
-                0x000012d1      0x61e obj/t64_status.o
+                0x000012ab      0x61e obj/t64_status.o
  .debug_loclists
-                0x000018ef      0x78c /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(n64sys.o)
+                0x000018c9      0x78c /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(n64sys.o)
  .debug_loclists
-                0x0000207b     0x14b3 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(interrupt.o)
+                0x00002055     0x14b3 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(interrupt.o)
  .debug_loclists
-                0x0000352e     0x12b0 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(debug.o)
+                0x00003508     0x12b0 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(debug.o)
  .debug_loclists
-                0x000047de     0x1434 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(usb.o)
+                0x000047b8     0x1434 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(usb.o)
  .debug_loclists
-                0x00005c12      0x867 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(display.o)
+                0x00005bec      0x867 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(display.o)
  .debug_loclists
-                0x00006479      0x38a /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(surface.o)
+                0x00006453      0x38a /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(surface.o)
  .debug_loclists
-                0x00006803      0x2cf /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(console.o)
+                0x000067dd      0x2cf /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(console.o)
  .debug_loclists
-                0x00006ad2     0x28b8 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(graphics.o)
+                0x00006aac     0x28b8 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(graphics.o)
  .debug_loclists
-                0x0000938a      0x991 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rsp.o)
+                0x00009364      0x991 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rsp.o)
  .debug_loclists
-                0x00009d1b     0x1ec3 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(inspector.o)
+                0x00009cf5     0x1ec3 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(inspector.o)
  .debug_loclists
-                0x0000bbde      0xca3 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(dma.o)
+                0x0000bbb8      0xca3 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(dma.o)
  .debug_loclists
-                0x0000c881      0x8ac /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(timer.o)
+                0x0000c85b      0x8ac /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(timer.o)
  .debug_loclists
-                0x0000d12d      0xd13 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(exception.o)
+                0x0000d107      0xd13 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(exception.o)
  .debug_loclists
-                0x0000de40       0x3b /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(do_ctors.o)
+                0x0000de1a       0x3b /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(do_ctors.o)
  .debug_loclists
-                0x0000de7b      0xe66 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(dlfcn.o)
+                0x0000de55      0xe66 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(dlfcn.o)
  .debug_loclists
-                0x0000ece1      0x767 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(controller.o)
+                0x0000ecbb      0x767 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(controller.o)
  .debug_loclists
-                0x0000f448      0x2d7 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(joybus.o)
+                0x0000f422      0x2d7 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(joybus.o)
  .debug_loclists
-                0x0000f71f     0x47b1 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rdpq_debug.o)
+                0x0000f6f9     0x47b1 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rdpq_debug.o)
  .debug_loclists
-                0x00013ed0     0x1651 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(backtrace.o)
+                0x00013eaa     0x1651 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(backtrace.o)
  .debug_loclists
-                0x00015521       0xa7 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rompak.o)
+                0x000154fb       0xa7 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rompak.o)
  .debug_loclists
-                0x000155c8     0x1aa8 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rspq.o)
+                0x000155a2     0x1aa8 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rspq.o)
  .debug_loclists
-                0x00017070     0x1d4e /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragonsys.a(system.o)
+                0x0001704a     0x1d4e /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragonsys.a(system.o)
 
 .debug_aranges  0x00000000     0x10c0
  .debug_aranges
@@ -6637,87 +6637,87 @@ OUTPUT(obj/t64_sc64_park.elf elf32-bigmips)
                 0x00000f80      0x140 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragonsys.a(system.o)
 
 .debug_rnglists
-                0x00000000     0x3579
+                0x00000000     0x3582
  .debug_rnglists
                 0x00000000       0x14 obj/main.o
  .debug_rnglists
-                0x00000014      0x10e obj/sc64aux.o
+                0x00000014      0x117 obj/sc64aux.o
  .debug_rnglists
-                0x00000122      0x27e obj/crash_recovery.o
+                0x0000012b      0x27e obj/crash_recovery.o
  .debug_rnglists
-                0x000003a0      0x103 obj/t64_status.o
+                0x000003a9      0x103 obj/t64_status.o
  .debug_rnglists
-                0x000004a3      0x122 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(n64sys.o)
+                0x000004ac      0x122 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(n64sys.o)
  .debug_rnglists
-                0x000005c5      0x472 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(interrupt.o)
+                0x000005ce      0x472 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(interrupt.o)
  .debug_rnglists
-                0x00000a37      0x25a /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(debug.o)
+                0x00000a40      0x25a /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(debug.o)
  .debug_rnglists
-                0x00000c91      0x365 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(usb.o)
+                0x00000c9a      0x365 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(usb.o)
  .debug_rnglists
-                0x00000ff6      0x164 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(display.o)
+                0x00000fff      0x164 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(display.o)
  .debug_rnglists
-                0x0000115a       0x4f /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(surface.o)
+                0x00001163       0x4f /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(surface.o)
  .debug_rnglists
-                0x000011a9       0xc5 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(console.o)
+                0x000011b2       0xc5 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(console.o)
  .debug_rnglists
-                0x0000126e      0x427 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(graphics.o)
+                0x00001277      0x427 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(graphics.o)
  .debug_rnglists
-                0x00001695      0x185 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rsp.o)
+                0x0000169e      0x185 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rsp.o)
  .debug_rnglists
-                0x0000181a      0x27e /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(inspector.o)
+                0x00001823      0x27e /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(inspector.o)
  .debug_rnglists
-                0x00001a98      0x1db /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(dma.o)
+                0x00001aa1      0x1db /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(dma.o)
  .debug_rnglists
-                0x00001c73       0xdd /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(timer.o)
+                0x00001c7c       0xdd /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(timer.o)
  .debug_rnglists
-                0x00001d50      0x1e7 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(exception.o)
+                0x00001d59      0x1e7 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(exception.o)
  .debug_rnglists
-                0x00001f37       0x21 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(do_ctors.o)
+                0x00001f40       0x21 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(do_ctors.o)
  .debug_rnglists
-                0x00001f58      0x2c3 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(dlfcn.o)
+                0x00001f61      0x2c3 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(dlfcn.o)
  .debug_rnglists
-                0x0000221b       0xe4 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(controller.o)
+                0x00002224       0xe4 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(controller.o)
  .debug_rnglists
-                0x000022ff       0xa1 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(joybus.o)
+                0x00002308       0xa1 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(joybus.o)
  .debug_rnglists
-                0x000023a0      0x6d4 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rdpq_debug.o)
+                0x000023a9      0x6d4 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rdpq_debug.o)
  .debug_rnglists
-                0x00002a74      0x2b6 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(backtrace.o)
+                0x00002a7d      0x2b6 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(backtrace.o)
  .debug_rnglists
-                0x00002d2a       0x44 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rompak.o)
+                0x00002d33       0x44 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rompak.o)
  .debug_rnglists
-                0x00002d6e      0x4ef /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rspq.o)
+                0x00002d77      0x4ef /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rspq.o)
  .debug_rnglists
-                0x0000325d      0x31c /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragonsys.a(system.o)
+                0x00003266      0x31c /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragonsys.a(system.o)
 
-.debug_line     0x00000000    0x1a43d
+.debug_line     0x00000000    0x1a449
  .debug_line    0x00000000      0x1ca obj/main.o
- .debug_line    0x000001ca      0x926 obj/sc64aux.o
- .debug_line    0x00000af0     0x162f obj/crash_recovery.o
- .debug_line    0x0000211f      0xadc obj/t64_status.o
- .debug_line    0x00002bfb      0x9d3 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(n64sys.o)
- .debug_line    0x000035ce     0x1acd /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(interrupt.o)
- .debug_line    0x0000509b     0x12e2 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(debug.o)
- .debug_line    0x0000637d     0x16f2 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(usb.o)
- .debug_line    0x00007a6f      0xc00 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(display.o)
- .debug_line    0x0000866f      0x3fd /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(surface.o)
- .debug_line    0x00008a6c      0x70d /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(console.o)
- .debug_line    0x00009179     0x19d1 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(graphics.o)
- .debug_line    0x0000ab4a     0x1057 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rsp.o)
- .debug_line    0x0000bba1     0x144f /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(inspector.o)
- .debug_line    0x0000cff0      0xca2 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(dma.o)
- .debug_line    0x0000dc92      0x88a /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(timer.o)
- .debug_line    0x0000e51c      0xeb8 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(exception.o)
- .debug_line    0x0000f3d4      0x219 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(do_ctors.o)
- .debug_line    0x0000f5ed     0x113f /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(dlfcn.o)
- .debug_line    0x0001072c      0x85d /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(controller.o)
- .debug_line    0x00010f89      0x4f6 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(joybus.o)
- .debug_line    0x0001147f     0x4161 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rdpq_debug.o)
- .debug_line    0x000155e0     0x135f /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(backtrace.o)
- .debug_line    0x0001693f      0x31b /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rompak.o)
- .debug_line    0x00016c5a     0x1e95 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rspq.o)
- .debug_line    0x00018aef     0x194e /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragonsys.a(system.o)
+ .debug_line    0x000001ca      0x932 obj/sc64aux.o
+ .debug_line    0x00000afc     0x162f obj/crash_recovery.o
+ .debug_line    0x0000212b      0xadc obj/t64_status.o
+ .debug_line    0x00002c07      0x9d3 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(n64sys.o)
+ .debug_line    0x000035da     0x1acd /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(interrupt.o)
+ .debug_line    0x000050a7     0x12e2 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(debug.o)
+ .debug_line    0x00006389     0x16f2 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(usb.o)
+ .debug_line    0x00007a7b      0xc00 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(display.o)
+ .debug_line    0x0000867b      0x3fd /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(surface.o)
+ .debug_line    0x00008a78      0x70d /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(console.o)
+ .debug_line    0x00009185     0x19d1 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(graphics.o)
+ .debug_line    0x0000ab56     0x1057 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rsp.o)
+ .debug_line    0x0000bbad     0x144f /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(inspector.o)
+ .debug_line    0x0000cffc      0xca2 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(dma.o)
+ .debug_line    0x0000dc9e      0x88a /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(timer.o)
+ .debug_line    0x0000e528      0xeb8 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(exception.o)
+ .debug_line    0x0000f3e0      0x219 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(do_ctors.o)
+ .debug_line    0x0000f5f9     0x113f /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(dlfcn.o)
+ .debug_line    0x00010738      0x85d /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(controller.o)
+ .debug_line    0x00010f95      0x4f6 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(joybus.o)
+ .debug_line    0x0001148b     0x4161 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rdpq_debug.o)
+ .debug_line    0x000155ec     0x135f /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(backtrace.o)
+ .debug_line    0x0001694b      0x31b /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rompak.o)
+ .debug_line    0x00016c66     0x1e95 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rspq.o)
+ .debug_line    0x00018afb     0x194e /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragonsys.a(system.o)
 
 .debug_str      0x00000000     0x66e4
  .debug_str     0x00000000     0x66e4 obj/main.o
@@ -6773,30 +6773,30 @@ OUTPUT(obj/t64_sc64_park.elf elf32-bigmips)
  .debug_str     0x000066e4        0x0 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragonsys.a(system.o)
                                 0x8e5 (size before relaxing)
 
-.debug_frame    0x00000000     0x3b20
+.debug_frame    0x00000000     0x3b18
  .debug_frame   0x00000000       0x30 obj/main.o
- .debug_frame   0x00000030      0x1ac obj/sc64aux.o
- .debug_frame   0x000001dc      0x1ec obj/crash_recovery.o
- .debug_frame   0x000003c8      0x140 obj/t64_status.o
- .debug_frame   0x00000508      0x200 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(n64sys.o)
- .debug_frame   0x00000708      0x5c8 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(interrupt.o)
- .debug_frame   0x00000cd0      0x4dc /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(debug.o)
- .debug_frame   0x000011ac      0x36c /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(usb.o)
- .debug_frame   0x00001518      0x17c /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(display.o)
- .debug_frame   0x00001694       0xc4 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(surface.o)
- .debug_frame   0x00001758      0x144 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(console.o)
- .debug_frame   0x0000189c      0x328 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(graphics.o)
- .debug_frame   0x00001bc4      0x188 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rsp.o)
- .debug_frame   0x00001d4c      0x1ec /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(inspector.o)
- .debug_frame   0x00001f38      0x140 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(dma.o)
- .debug_frame   0x00002078      0x1d4 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(timer.o)
- .debug_frame   0x0000224c      0x20c /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(exception.o)
- .debug_frame   0x00002458       0x68 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(do_ctors.o)
- .debug_frame   0x000024c0      0x18c /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(dlfcn.o)
- .debug_frame   0x0000264c      0x228 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(controller.o)
- .debug_frame   0x00002874       0xf0 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(joybus.o)
- .debug_frame   0x00002964      0x480 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rdpq_debug.o)
- .debug_frame   0x00002de4      0x2ec /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(backtrace.o)
- .debug_frame   0x000030d0       0x54 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rompak.o)
- .debug_frame   0x00003124      0x50c /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rspq.o)
- .debug_frame   0x00003630      0x4f0 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragonsys.a(system.o)
+ .debug_frame   0x00000030      0x1a4 obj/sc64aux.o
+ .debug_frame   0x000001d4      0x1ec obj/crash_recovery.o
+ .debug_frame   0x000003c0      0x140 obj/t64_status.o
+ .debug_frame   0x00000500      0x200 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(n64sys.o)
+ .debug_frame   0x00000700      0x5c8 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(interrupt.o)
+ .debug_frame   0x00000cc8      0x4dc /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(debug.o)
+ .debug_frame   0x000011a4      0x36c /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(usb.o)
+ .debug_frame   0x00001510      0x17c /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(display.o)
+ .debug_frame   0x0000168c       0xc4 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(surface.o)
+ .debug_frame   0x00001750      0x144 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(console.o)
+ .debug_frame   0x00001894      0x328 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(graphics.o)
+ .debug_frame   0x00001bbc      0x188 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rsp.o)
+ .debug_frame   0x00001d44      0x1ec /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(inspector.o)
+ .debug_frame   0x00001f30      0x140 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(dma.o)
+ .debug_frame   0x00002070      0x1d4 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(timer.o)
+ .debug_frame   0x00002244      0x20c /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(exception.o)
+ .debug_frame   0x00002450       0x68 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(do_ctors.o)
+ .debug_frame   0x000024b8      0x18c /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(dlfcn.o)
+ .debug_frame   0x00002644      0x228 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(controller.o)
+ .debug_frame   0x0000286c       0xf0 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(joybus.o)
+ .debug_frame   0x0000295c      0x480 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rdpq_debug.o)
+ .debug_frame   0x00002ddc      0x2ec /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(backtrace.o)
+ .debug_frame   0x000030c8       0x54 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rompak.o)
+ .debug_frame   0x0000311c      0x50c /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragon.a(rspq.o)
+ .debug_frame   0x00003628      0x4f0 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/../lib/gcc/mips64-elf/16.2.0/../../../../mips64-elf/lib/libdragonsys.a(system.o)

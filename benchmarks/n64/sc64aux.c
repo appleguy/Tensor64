@@ -103,11 +103,13 @@ static void sc64aux_quiesce_for_halt(void)
      * that could still issue cart traffic before acknowledging.
      */
     *AUX_SP_STATUS = AUX_SP_SET_HALT;
-    sc64aux_prepare_recovery_io();
+    while (*AUX_SP_DMA_BUSY)
+        ;
     /* Blank scanout: a display ROM leaves VI reading its framebuffer, which the next ROM would overwrite (garbage) and which steals RDRAM bandwidth. */
     *AUX_VI_CTRL = 0;
     *AUX_VI_V_INTR = 0x3FFu;
     *AUX_AI_LEN = 0;
+    sc64aux_prepare_recovery_io();
 }
 
 static void sc64aux_halted_control_loop(void) __attribute__((noreturn));
