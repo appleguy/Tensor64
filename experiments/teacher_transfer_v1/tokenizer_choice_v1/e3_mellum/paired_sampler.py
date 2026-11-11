@@ -47,6 +47,9 @@ class PairedSampler:
             raise ValueError("E3 v2 panel is empty")
         old = Tokenizer.from_file(str(files["source_tokenizer"]))
         p16, c16 = (Tokenizer.from_file(str(files[a])) for a in ("p16", "c16"))
+        from experiments.teacher_transfer_v1.tokenizer_choice_v1.e3_mellum.tokenizer_identity import verify_identity
+        self.tokenizer_identities = {name: verify_identity(name, sha(files[name]), tokenizer)
+                                     for name, tokenizer in (("p16", p16), ("c16", c16))}
         rng = np.random.default_rng(seed)
         family_paths = {f: files[f] for f in FAMILIES}
         weights = np.array([.45, .20, .33], dtype=float)

@@ -1752,6 +1752,9 @@ def main() -> None:
         "locked_eval_exclusion": (sampler.exclusion_stats if args.v2_corpus_root is not None else None),
         "started": dt.datetime.now().astimezone().isoformat(),
     }
+    if args.e3v2_spec is not None:
+        run_meta["e3v2_tokenizer_identities"] = sampler.tokenizer_identities
+        print("[E3V2 tokenizer identities] " + json.dumps(sampler.tokenizer_identities, sort_keys=True), flush=True)
     if sdpa_env is not None:
         run_meta["t64_sdpa_backend"] = sdpa_env
     if active_opt_flags:
@@ -2432,6 +2435,7 @@ def main() -> None:
             }
         if rec is not None and args.e3v2_spec is not None:
             rec["e3v2"] = sampler.stats.copy()
+            rec["e3v2"]["tokenizer_identities"] = sampler.tokenizer_identities
             forward_flops = 2 * fp["compute"]["macs_per_token"]
             rec["e3v2"]["estimated_forward_flops_per_byte"] = (forward_flops * sampler.stats["padded_positions"] / sampler.stats["bytes"])
             rec["e3v2"]["total_estimated_forward_flops_per_byte"] = (forward_flops * sampler.stats["total_padded_positions"] / sampler.stats["total_bytes"])
