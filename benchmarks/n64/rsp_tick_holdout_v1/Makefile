@@ -15,6 +15,8 @@ LDFLAGS += --wrap=debug_assert_func_f
 UCODES := rsp_tick_holdout_0000 rsp_tick_holdout_0128 rsp_tick_holdout_0512 rsp_tick_holdout_2048
 OBJS := $(BUILD_DIR)/main.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/sc64aux.o \
 	$(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(UCODES)))
+OBJS += $(BUILD_DIR)/t64_status.o
+CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 
 .PHONY: all generate
 all: $(TH_ROM_NAME).z64
@@ -33,3 +35,7 @@ $(BUILD_DIR)/$(TH_ROM_NAME).elf: $(OBJS)
 $(BUILD_DIR)/rsp_tick_holdout_v1.elf: $(OBJS)
 
 -include $(wildcard $(BUILD_DIR)/*.d)
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $<

@@ -31,6 +31,8 @@ N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contra
 
 ROM_NAME = crash_test_probe_$(CRASH_TEST_MODE)
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o
+OBJS += $(BUILD_DIR)/t64_status.o
+CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 
 .PHONY: all build-cpu build-rsp build-assert build-assertf clean
 all: build-cpu build-rsp build-assert build-assertf
@@ -64,3 +66,7 @@ $(BUILD_DIR)/crash_recovery.o: ../crash_recovery.c ../crash_recovery.h
 
 clean:
 	rm -rf obj-cpu obj-rsp obj-assert obj-assertf *.z64 *.elf *.sym *.stripped
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $<

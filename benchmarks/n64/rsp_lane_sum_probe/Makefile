@@ -17,6 +17,8 @@ UCODES = rsp_lsum_baseline rsp_lsum_merged rsp_lsum_sig rsp_lsum_empty
 SIZE_UCODES = rsp_lsum_prod rsp_lsum_prodsig
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o \
        $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(UCODES)))
+OBJS += $(BUILD_DIR)/t64_status.o
+CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 
 HOST_CC ?= cc
 .PHONY: all clean generate host-test bytecheck test
@@ -51,3 +53,7 @@ $(BUILD_DIR)/crash_recovery.o: ../crash_recovery.c ../crash_recovery.h
 clean:
 	rm -rf obj rsp_lane_sum_probe.z64 rsp_lane_sum_probe.*elf $(addsuffix .S,$(UCODES) $(SIZE_UCODES))
 -include $(wildcard $(BUILD_DIR)/*.d)
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $<

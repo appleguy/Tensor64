@@ -7,6 +7,7 @@
 #include "rb_math.h"
 #include "../hardware_telemetry.h"
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 
 DEFINE_RSP_UCODE(rsp_gemv_i4v);
 static uint32_t overlay;
@@ -72,6 +73,7 @@ static void write_atoms(const char *scope,const rsp_context *c) {
 }
 int main(void) {
     t64_crash_recovery_install();
+    t64_status_init("resident_block_v1", T64_BUILD_SHA);
     /* No VI/RDP, USB, AUX polling, PI weight traffic or save write in timed windows. */
     t64_hwtelemetry_init();
     t64_hwtelemetry_logf("META,schema=resident_recurrent_block_v1\n");

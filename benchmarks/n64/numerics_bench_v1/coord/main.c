@@ -5,6 +5,7 @@
 #include <stdarg.h>
 #include "../../crash_recovery.h"
 #include "../../sc64aux.h"
+#include "../../common/t64_status.h"
 
 DEFINE_RSP_UCODE(rsp_coord);
 DEFINE_RSP_UCODE(rsp_irq);
@@ -40,6 +41,7 @@ static bool wait_status(uint32_t bit) { for (unsigned i=0;i<LIMIT;i++) if (*SP_S
 
 int main(void) {
     t64_crash_recovery_install();
+    t64_status_init("coord", T64_BUILD_SHA);
     bool usb = debug_init_usblog();
     bool emu = debug_init_emulog();
     sc64aux_init(NULL);

@@ -14,6 +14,8 @@ N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contra
 
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o \
        $(BUILD_DIR)/rsp_multipos.o
+OBJS += $(BUILD_DIR)/t64_status.o
+CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 
 .PHONY: all clean
 all: rsp_multipos_i4_probe.z64
@@ -36,3 +38,7 @@ clean:
 	rm -rf obj rsp_multipos_i4_probe.z64 rsp_multipos_i4_probe.*elf
 
 -include $(wildcard $(BUILD_DIR)/*.d)
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $<

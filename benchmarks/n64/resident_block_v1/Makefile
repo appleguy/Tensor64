@@ -17,6 +17,8 @@ LDFLAGS += --wrap=debug_assert_func_f
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
 N64_ROM_TITLE = "T64 Resident Block"
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/rb_math.o $(BUILD_DIR)/hardware_telemetry.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/rsp_gemv_i4v.o
+OBJS += $(BUILD_DIR)/t64_status.o
+CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 .PHONY: all
 all: resident_block_v1.z64 $(BUILD_DIR)/rsp_dense_int3_proto.o
 $(BUILD_DIR)/rsp_dense_int3_proto.o: RSPASFLAGS += $(N64_RSPASFLAGS)
@@ -32,3 +34,7 @@ $(BUILD_DIR)/crash_recovery.o: $(PROJECT_ROOT)/benchmarks/n64/crash_recovery.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 -include $(wildcard $(BUILD_DIR)/*.d)
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $<

@@ -6,6 +6,7 @@
 #include <stdarg.h>
 #include "../../crash_recovery.h"
 #include "../../sc64aux.h"
+#include "../../common/t64_status.h"
 enum { N=1024, STRIDE=16, REPS=7 };
 static uint32_t nodes[N*STRIDE] __attribute__((aligned(64)));
 static uint32_t perm[N];
@@ -16,6 +17,7 @@ static uint32_t count(void){uint32_t n;__asm__ volatile("mfc0 %0,$9":"=r"(n)::"m
 static void emit(const char *fmt,...){char b[300];va_list a;va_start(a,fmt);int n=vsnprintf(b,sizeof(b),fmt,a);va_end(a);if(n<0||n>=(int)sizeof(b))return;uint32_t c=~crc;for(int i=0;i<n;i++){c^=(uint8_t)b[i];for(int j=0;j<8;j++)c=(c>>1)^(0xedb88320u & (uint32_t)-(int32_t)(c&1));}crc=~c;debugf("%s",b);}
 int main(void){
  t64_crash_recovery_install();debug_init_usblog();debug_init_emulog();sc64aux_init(NULL);wait_ms(3000);
+ t64_status_init("chase", T64_BUILD_SHA);
  unsigned errors=0,seq=0;
  for(unsigned rep=0;rep<REPS;rep++)for(unsigned mode=0;mode<4;mode++){
   for(unsigned i=0;i<N;i++)perm[i]=i;

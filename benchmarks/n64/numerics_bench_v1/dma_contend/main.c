@@ -5,6 +5,7 @@
 #include <stdarg.h>
 #include "../../crash_recovery.h"
 #include "../../sc64aux.h"
+#include "../../common/t64_status.h"
 
 enum { REPS=7, PI_WORDS=16384, SP_WORDS=1024, LIMIT=1000000, MAX_SP=10000 };
 typedef struct { uint32_t rep, mode, p0, p1, s0, s1, transfers, busy_seen, ok; } sample_t;
@@ -26,6 +27,7 @@ static void emit(const char *fmt, ...) {
 }
 int main(void) {
  t64_crash_recovery_install();
+ t64_status_init("dma_contend", T64_BUILD_SHA);
  debug_init_usblog(); debug_init_emulog(); sc64aux_init(NULL); wait_ms(3000); rsp_init();
  volatile uint32_t *dmem=(volatile uint32_t *)0xa4000000u;
  data_cache_hit_writeback_invalidate(pi_ref,sizeof(pi_ref)); pi_start(pi_ref); bool ref_ok=pi_idle(); data_cache_hit_invalidate(pi_ref,sizeof(pi_ref));

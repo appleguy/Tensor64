@@ -33,6 +33,7 @@
 #include <stdlib.h>
 #include "../crash_recovery.h"
 #include "../sc64aux.h"
+#include "../common/t64_status.h"
 
 #ifndef HANG_KIND_ID
 #define HANG_KIND_ID 0
@@ -156,6 +157,7 @@ static void expired(uint32_t start)
 int main(void)
 {
     t64_crash_recovery_install();
+    t64_status_init("hang_recovery_probe", T64_BUILD_SHA);
     debug_init_usblog();
 
     bool warm = sys_reset_type() == RESET_WARM;

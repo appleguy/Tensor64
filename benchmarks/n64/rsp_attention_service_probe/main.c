@@ -4,6 +4,7 @@
 #include <string.h>
 #include "../sc64aux.h"
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 DEFINE_RSP_UCODE(rsp_attn_control); DEFINE_RSP_UCODE(rsp_attn_ka);
 DEFINE_RSP_UCODE(rsp_attn_ko); DEFINE_RSP_UCODE(rsp_attn_out256); DEFINE_RSP_UCODE(rsp_attn_out512);
 static uint8_t dmem[4096] __attribute__((aligned(64)));
@@ -32,6 +33,7 @@ static int run(unsigned arm, unsigned n, unsigned pattern, unsigned block, unsig
 }
 int main(void) {
  t64_crash_recovery_install(); debug_init_usblog(); debug_init_emulog(); sc64aux_init(NULL);
+ t64_status_init("rsp_attention_service_probe", T64_BUILD_SHA);
  static const unsigned sizes[]={32,64,128,256,256,128,64,32}; int ok=1;
  for(unsigned b=0;b<8;b++) for(unsigned p=0;p<2;p++) for(unsigned a=0;a<5;a++) for(unsigned r=0;r<9;r++) { if(!run(a,sizes[b],p,b,r)) { debugf("T64BENCH,ATTNSVC_FAIL,block=%u,arm=%u\n",b,a); ok=0; } sc64aux_poll(); }
  debugf("T64BENCH,ATTNSVC_DONE,%d\n",ok); for(;;){sc64aux_poll();wait_ms(10);}

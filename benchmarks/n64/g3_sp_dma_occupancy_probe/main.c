@@ -10,6 +10,7 @@
 #include "../kernels/t64_kernels.h"
 #include "../sc64aux.h"
 #include "../probe_rom1a/oracle_contract.h"
+#include "../common/t64_status.h"
 
 DEFINE_RSP_UCODE(rsp_stopwatch_baseline);
 DEFINE_RSP_UCODE(rsp_stopwatch_empty);
@@ -284,6 +285,7 @@ static bool numeric_sample(unsigned op,unsigned n,unsigned mode,unsigned trial) 
 int main(void)
 {
     t64_crash_recovery_install(); /* First executable line, mandatory. */
+    t64_status_init("g3_sp_dma_occupancy_probe", T64_BUILD_SHA);
     debug_init_usblog();
     debug_init_emulog(); /* Ares channel, not physical timing evidence. */
     sc64aux_init(NULL);

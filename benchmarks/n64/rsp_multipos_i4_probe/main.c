@@ -10,6 +10,7 @@
 #include "../crash_recovery.h"
 #include "../sc64aux.h"
 #include "../probe_rom1a/oracle_contract.h"
+#include "../common/t64_status.h"
 
 DEFINE_RSP_UCODE(rsp_multipos);
 
@@ -178,6 +179,7 @@ static bool sample(unsigned m, unsigned repeats, unsigned reuse,
 int main(void)
 {
     t64_crash_recovery_install(); /* First executable line, mandatory. */
+    t64_status_init("rsp_multipos_i4_probe", T64_BUILD_SHA);
     debug_init_usblog();
     debug_init_emulog(); /* Ares channel; never physical timing evidence. */
     debugf("T64MP,BOOT,stage=debug_initialized\n");

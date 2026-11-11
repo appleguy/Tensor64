@@ -5,6 +5,7 @@
 #include <stdarg.h>
 #include "../../crash_recovery.h"
 #include "../../sc64aux.h"
+#include "../../common/t64_status.h"
 DEFINE_RSP_UCODE(rsp_status);
 DEFINE_RSP_UCODE(rsp_sema);
 DEFINE_RSP_UCODE(rsp_mail);
@@ -21,6 +22,7 @@ static void emit(const char *fmt, ...) {
 static bool wait_bit(uint32_t bit) { for(unsigned i=0;i<LIMIT;i++) if(*SP_STATUS&bit) return true; return false; }
 int main(void) {
  t64_crash_recovery_install();
+ t64_status_init("coord_spin", T64_BUILD_SHA);
  debug_init_usblog(); debug_init_emulog(); sc64aux_init(NULL); wait_ms(3000); rsp_init();
  rsp_ucode_t *code[MODES]={&rsp_status,&rsp_sema,&rsp_mail}; volatile uint32_t *mail=(volatile uint32_t *)0xa4000000u;
  unsigned errors=0,done=0;

@@ -45,6 +45,8 @@ KINDS = spin_irq rsp_spin rsp_dma_spin pi_dma_loop spin_irq_off \
 ROM_NAME = hang_probe_$(HANG_KIND)
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o \
 	$(BUILD_DIR)/rsp_hang_spin.o $(BUILD_DIR)/rsp_hang_dma.o
+OBJS += $(BUILD_DIR)/t64_status.o
+CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 
 .PHONY: all clean $(addprefix build-,$(KINDS))
 all: $(addprefix build-,$(KINDS))
@@ -71,3 +73,7 @@ $(BUILD_DIR)/crash_recovery.o: ../crash_recovery.c ../crash_recovery.h
 
 clean:
 	rm -rf obj_* *.z64 *.elf *.sym *.stripped
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $<

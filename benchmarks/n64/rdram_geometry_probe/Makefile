@@ -29,6 +29,8 @@ include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
 
 OBJS = $(T64_RDGEO_MAIN_OBJECT) $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o
+OBJS += $(BUILD_DIR)/t64_status.o
+CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 
 .PHONY: all clean
 all: t64_rdram_geometry.z64
@@ -64,3 +66,7 @@ $(BUILD_DIR)/t64_rdram_geometry.elf: $(OBJS)
 
 clean:
 	rm -rf build t64_rdram_geometry.z64 cases_gen.h case_list.json
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $<

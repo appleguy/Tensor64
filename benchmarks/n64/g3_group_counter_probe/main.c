@@ -9,6 +9,7 @@
 #include "../crash_recovery.h"
 #include "../sc64aux.h"
 #include "../probe_rom1a/oracle_contract.h"
+#include "../common/t64_status.h"
 
 DEFINE_RSP_UCODE(rsp_scaled_i4);
 static uint32_t overlay;
@@ -145,6 +146,7 @@ static bool sample(unsigned groups)
 int main(void)
 {
     t64_crash_recovery_install();
+    t64_status_init("g3_group_counter_probe", T64_BUILD_SHA);
     debug_init_usblog(); debug_init_emulog(); sc64aux_init(NULL);
     rspq_init(); overlay=rspq_overlay_register(&rsp_scaled_i4);
     wait_ms(3000); bool ok=true;

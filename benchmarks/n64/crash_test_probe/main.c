@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include "../crash_recovery.h"
 #include "../sc64aux.h"
+#include "../common/t64_status.h"
 
 #ifndef CRASH_TEST_MODE_ID
 #define CRASH_TEST_MODE_ID 0
@@ -19,6 +20,7 @@ static void crash_test_syscall_handler(exception_t *ex, uint32_t code)
 int main(void)
 {
     t64_crash_recovery_install();
+    t64_status_init("crash_test_probe", T64_BUILD_SHA);
     debug_init_usblog();
     wait_ms(1000);
     debugf("T64BENCH,CRASH_TEST_ARMED,mode=%d,assertf_wrapped=%d\n",

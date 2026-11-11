@@ -11,6 +11,7 @@
 #include "../crash_recovery.h"
 #include "../hardware_telemetry.h"
 #include "../sc64aux.h"
+#include "../common/t64_status.h"
 
 #define SP_DMA_CASES 32u
 #define CACHE_CASES 10u
@@ -727,6 +728,7 @@ static void wait_for_aux_reboot(void)
 int main(void)
 {
     t64_crash_recovery_install();
+    t64_status_init("probe_rom2", T64_BUILD_SHA);
 
     bool usb_log = debug_init_usblog();
     bool emu_log = debug_init_emulog();

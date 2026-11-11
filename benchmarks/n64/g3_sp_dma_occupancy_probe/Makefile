@@ -22,6 +22,8 @@ N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contra
 UCODES = rsp_stopwatch_baseline rsp_stopwatch_empty
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/norm_quant.o $(BUILD_DIR)/swiglu.o \
        $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(UCODES)))
+OBJS += $(BUILD_DIR)/t64_status.o
+CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 
 .PHONY: all
 all: $(ROM)
@@ -47,3 +49,7 @@ $(BUILD_DIR)/swiglu.o: ../kernels/swiglu.c
 clean:
 	rm -rf obj g3_sp_dma_occupancy_probe.z64 rsp_stopwatch_probe.*elf
 -include $(wildcard $(BUILD_DIR)/*.d)
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $<

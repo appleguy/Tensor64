@@ -5,6 +5,7 @@
 #include "../sc64aux.h"
 #include "../crash_recovery.h"
 #include "unpack_dots.h"
+#include "../common/t64_status.h"
 static uint16_t raw[128] __attribute__((aligned(64)));
 static float out[64] __attribute__((aligned(64)));
 static int32_t expected(unsigned row, unsigned pattern) {
@@ -38,6 +39,7 @@ static int run(unsigned rows, unsigned pattern, unsigned block) {
 }
 int main(void) {
     t64_crash_recovery_install(); debug_init_usblog(); sc64aux_init(NULL);
+    t64_status_init("g3_tile_epilogue_probe", T64_BUILD_SHA);
     debugf("T64BENCH,G3_EPI_START,ticks_per_sec=%u\n", (unsigned)TICKS_PER_SECOND);
     static const unsigned sizes[] = {8,16,32,64,64,32,16,8};
     int ok = 1;

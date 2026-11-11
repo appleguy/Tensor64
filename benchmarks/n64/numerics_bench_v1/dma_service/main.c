@@ -5,6 +5,7 @@
 #include <stdarg.h>
 #include "../../crash_recovery.h"
 #include "../../sc64aux.h"
+#include "../../common/t64_status.h"
 
 enum { REPS=9, SIZES=10, WORDS=1024, LIMIT=100000 };
 typedef struct { uint32_t size, rep, direction, lower, upper, ok; } sample_t;
@@ -25,6 +26,7 @@ static void emit(const char *fmt, ...) {
 static uint32_t pattern(unsigned i, unsigned rep) { return 0x1f2e3d4cu ^ (i*0x01020305u) ^ rep; }
 int main(void) {
     t64_crash_recovery_install();
+    t64_status_init("dma_service", T64_BUILD_SHA);
     debug_init_usblog(); debug_init_emulog(); sc64aux_init(NULL); wait_ms(3000); rsp_init();
     volatile uint32_t *dmem=(volatile uint32_t *)0xa4000000u;
     unsigned errors=0, seq=0;

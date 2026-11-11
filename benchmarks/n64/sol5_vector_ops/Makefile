@@ -17,6 +17,8 @@ N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contra
 
 OBJS = $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/main.o $(BUILD_DIR)/sol5_normq_rspq.o \
        $(BUILD_DIR)/sol5_normq_ref.o $(BUILD_DIR)/rsp_sol5_normq.o
+OBJS += $(BUILD_DIR)/t64_status.o
+CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 
 .PHONY: all native host-test clean
 all: native
@@ -56,3 +58,7 @@ clean:
 	rm -rf $(BUILD_DIR) sol5_normq.z64 sol5_normq.elf sol5_normq.map
 
 -include $(wildcard $(BUILD_DIR)/*.d)
+
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $<

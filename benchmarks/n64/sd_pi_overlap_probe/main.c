@@ -19,6 +19,7 @@
 
 #include "../crash_recovery.h"
 #include "../sd_probe_geometry.h"
+#include "../common/t64_status.h"
 
 #define TPS 46875000u
 #define SD_LBA_MIN 8192u
@@ -717,6 +718,7 @@ static bool run_probe(void)
 int main(void)
 {
     t64_crash_recovery_install();
+    t64_status_init("sd_pi_overlap_probe", T64_BUILD_SHA);
     if (!debug_init_usblog())
         return 1;
     debugf("T64BENCH,OVERLAP_BEGIN,1\n");

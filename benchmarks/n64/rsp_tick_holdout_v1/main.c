@@ -7,6 +7,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 
 #ifndef TH_BUILD_ID
 #define TH_BUILD_ID "unbuilt"
@@ -87,6 +88,7 @@ static bool run_one(unsigned mode)
 int main(void)
 {
     t64_crash_recovery_install(); /* Required first executable statement. */
+    t64_status_init("rsp_tick_holdout_v1", T64_BUILD_SHA);
     rsp_init();                  /* Halt/reset the SP before staging each ucode. */
     unsigned completed = 0;
     for (; completed < 4; ++completed)
