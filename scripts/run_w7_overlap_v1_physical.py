@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "scripts"))
 import sc64_live as live
-from sc64_lock import sc64_session
+from sc64_lock import sc64_session, require_rom_status
 from run_e2e_decoder_v1_physical import GuestCrash, Tee, wait_for_guest_save
 from experiments.t64_quality.verify_w7_overlap_v1 import (
     case_summary, validate_capture, p4_summary, records,
@@ -81,6 +81,7 @@ def main() -> None:
         raise ValueError("session limit must be in (0, 900] seconds")
     build, out = a.build.expanduser().resolve(), a.output.expanduser()
     meta = validate_build(build, a.rom)
+    require_rom_status(build / meta["rom_file"])
     if out.exists():
         raise ValueError("physical evidence output is create-only")
     out.mkdir(parents=True, exist_ok=False)

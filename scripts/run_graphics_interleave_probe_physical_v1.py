@@ -22,7 +22,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
 sys.path.insert(0,str(ROOT/'benchmarks/n64/graphics_interleave_probe'))
 import sc64_live as live
-from sc64_lock import sc64_session
+from sc64_lock import sc64_session, require_rom_status
 from verify_capture import verify
 
 ROM=ROOT/'benchmarks/n64/graphics_interleave_probe/t64_graphics_interleave.z64'
@@ -70,6 +70,7 @@ def main():
         raise ValueError('requires T64_SC64_RESERVATION_NAME=chatgpt-232a')
     live.guard()
     if sha(ROM)!=ROM_SHA:raise ValueError('ROM digest drift before console use')
+    require_rom_status(ROM)
     if sha(FROZEN)!=FROZEN_SHA:raise ValueError('frozen predictions drift')
     pred=json.loads(FROZEN.read_text());exp=json.loads(EXPECTED.read_text())
     if len(pred['probe_cases'])!=18 or len(exp['cases'])!=18:raise ValueError('wrong 18-case matrix')

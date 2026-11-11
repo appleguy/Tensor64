@@ -6,6 +6,7 @@ from datetime import datetime,timezone
 HERE=Path(__file__).resolve().parent;ROOT=HERE.parents[2]
 sys.path.insert(0,str(ROOT/'scripts'));sys.path.insert(0,str(HERE))
 import sc64_live as live
+from sc64_lock import require_rom_status
 from run_rdram_probe_physical import RawCapture,_recorded_rowpair_session,_q6_dump
 from verify import validate_build,verify,parse_text
 PRIVATE=Path('/Volumes/NVM/Tensor64-Private/working/physical-sc64/synthetic-token').resolve()
@@ -21,6 +22,7 @@ def main():
     if sha(PARK)!=pin:raise SystemExit('park ROM pin mismatch')
     if args.offline_preflight:
         print('OFFLINE PREFLIGHT PASS; exact source/ROM/host-reference/shape/park pins; NO SC64 ACCESS');return
+    require_rom_status(build/'synthetic_token.z64')
     live.guard();out.mkdir(parents=True,exist_ok=False)
     meta={'schema':'tensor64-synthetic-token-run-v1','domain':'PHYS','data_status':'UNCLEAN','runner_session_id':str(uuid.uuid4()),'started_at_utc':utc(),'status':'starting','rom_sha256':manifest['rom_sha256'],'manifest_sha256':sha(build/'manifest.json'),'runner_sha256':sha(Path(__file__).resolve()),'park_sha256':pin,'source_commit':manifest['source_commit'],'physical_upload_performed':False,'coherent_lm_generation':False}
     def save():

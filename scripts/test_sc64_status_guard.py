@@ -2,6 +2,7 @@ import contextlib
 import hashlib
 import io
 import importlib
+import importlib.util
 import os
 from pathlib import Path
 import subprocess
@@ -16,6 +17,44 @@ import sc64_live
 
 
 class StatusGuardTest(unittest.TestCase):
+    def test_graphics_w7_and_synthetic_direct_uploads_reject_early(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {}, clear=True):
+            root = Path(d).resolve()
+            rom = root / 'unmarked.z64'
+            rom.write_bytes(b'unmarked')
+            runner = importlib.import_module('run_w7_overlap_v1_physical')
+            with mock.patch.object(sys, 'argv', ['runner', '--rom', 'a', '--build', str(root), '--output', str(root / 'out')]), \
+                 mock.patch.object(runner.live, 'guard'), \
+                 mock.patch.object(runner, 'validate_build', return_value={'rom_file': rom.name}), \
+                 mock.patch.object(runner, 'sc64_session') as session:
+                with self.assertRaises(sc64_lock.SC64LockError):
+                    runner.main()
+                session.assert_not_called()
+            runner = importlib.import_module('run_graphics_interleave_probe_physical_v1')
+            with mock.patch.object(sys, 'argv', ['runner', '--output', str(root / 'out')]), \
+                 mock.patch.dict(os.environ, {'T64_SC64_RESERVATION_NAME': 'chatgpt-232a'}), \
+                 mock.patch.object(runner.live, 'guard'), mock.patch.object(runner, 'ROM', rom), \
+                 mock.patch.object(runner, 'ROM_SHA', hashlib.sha256(b'unmarked').hexdigest()), \
+                 mock.patch.object(runner, 'sc64_session') as session:
+                with self.assertRaises(sc64_lock.SC64LockError):
+                    runner.main()
+                session.assert_not_called()
+            source = Path(__file__).resolve().parents[1] / 'benchmarks/n64/synthetic_token_pipeline_v1/run_physical.py'
+            spec = importlib.util.spec_from_file_location('synthetic_token_run_physical', source)
+            runner = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(runner)
+            (root / 'synthetic_token.z64').write_bytes(b'unmarked')
+            park = root / 'park.z64'
+            park.write_bytes(b'park')
+            park.with_name('current.sha256').write_text(hashlib.sha256(b'park').hexdigest())
+            with mock.patch.object(sys, 'argv', ['runner', '--build', str(root), '--output', str(root / 'out')]), \
+                 mock.patch.object(runner, 'PRIVATE', root), mock.patch.object(runner, 'PARK', park), \
+                 mock.patch.object(runner, 'validate_build', return_value={}), \
+                 mock.patch.object(runner, '_recorded_rowpair_session') as session:
+                with self.assertRaises(sc64_lock.SC64LockError):
+                    runner.main()
+                session.assert_not_called()
+
     def test_other_direct_uploads_reject_before_console_access(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {}, clear=True):
             root = Path(d)
