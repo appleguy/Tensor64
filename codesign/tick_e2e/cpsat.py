@@ -28,12 +28,21 @@ class ScheduleResult:
 def solve(graph: Graph, prices: Mapping[str, Quantity], *,
           choices: Mapping[str, str] | None = None,
           time_limit_seconds: float | None = None,
-          buffers=None, capacity=None) -> ScheduleResult:
+          buffers=None, capacity=None,
+          event_prices: Mapping[str, Quantity] | None = None) -> ScheduleResult:
     """Optimize alternatives, optionally fixing a subset; reject ISR semantics.
 
     Absent events remain zero-duration dependency pass-throughs. The witness
     includes those events, so it is directly checkable against the projected IR.
     """
+    if event_prices is not None:
+        if prices:
+            raise ValueError('provide service-ref or event-id prices, not both')
+        # The verifier is service-keyed. Give each priced event its own key so
+        # distinct catalog prices cannot accidentally collapse shared services.
+        graph = replace(graph, events=tuple(replace(e, service_ref=e.id)
+                        if e.service_ref is not None else e for e in graph.events))
+        prices = event_prices
     if not graph.complete:
         raise IncompleteGraphError('partial graph: ' + ', '.join(graph.omissions))
     groups = {}

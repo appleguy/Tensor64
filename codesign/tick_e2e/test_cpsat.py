@@ -48,6 +48,34 @@ class CPSATTest(unittest.TestCase):
             verify_joint_placement(g, prices, concurrent.witness, buffers, 8, {'a': 0, 'b': 0})
         self.assertEqual(solve(g, prices, buffers=buffers, capacity=7).status, 'INFEASIBLE')
 
+    def test_joint_priced_real_tile_epilogue_subset(self):
+        from dataclasses import replace
+        from .g3_recipe import compile_g3_reference
+        from .service_catalog import price_graph
+        from .placement import Buffer
+        from .event_ir import Lease
+        graph = compile_g3_reference()
+        catalog = price_graph(graph, cache_profile='cold-traced', tile_profile='synthetic-cold')
+        names = {f'p00.wg.tile{i}.{op}' for i in range(2) for op in ('invalidate', 'epilogue')}
+        # Conditional slice: excluded predecessor work is outside this result.
+        events = tuple(replace(e, prerequisites=tuple(p for p in e.prerequisites if p in names))
+                       for e in graph.events if e.id in names)
+        self.assertEqual(len(events), 4)
+        leases = tuple(Lease(f'p00.wg.tile{i}.raw', 0, f'p00.wg.tile{i}.invalidate',
+                             f'p00.wg.tile{i}.epilogue') for i in range(2))
+        # Restricted accesses still refer to the original raw lease generations.
+        subset = Graph(events, leases, complete=True)
+        buffers = [Buffer(f'p00.wg.tile{i}.raw@0', 128, 16,
+                          f'p00.wg.tile{i}.invalidate', f'p00.wg.tile{i}.epilogue',
+                          storage=f'p00.wg.tile{i}.raw') for i in range(2)]
+        event_prices = {name: catalog.prices[name] for name in names}
+        result = solve(subset, {}, buffers=buffers, capacity=256, event_prices=event_prices)
+        baseline = replay(subset, {}, event_prices=event_prices)
+        self.assertTrue(result.optimal)
+        self.assertEqual(result.makespan, max(s.end for s in baseline))
+        self.assertEqual(result.makespan, sum(q.value for q in event_prices.values()))
+        self.assertEqual(len(result.placement), 2)
+
     def test_interrupts_fail_closed(self):
         graph = Graph((Event('pi', 'transfer', (), ('pi',), 'test', 'pi'),
                        Event('irq', 'isr', ('pi',), ('cpu',), 'test', 'irq', kind='isr', triggered_by='pi', priority=1)), complete=True)
