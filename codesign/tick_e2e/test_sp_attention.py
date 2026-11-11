@@ -23,6 +23,17 @@ class AttentionDmaTest(unittest.TestCase):
         self.assertIn('p00.attention.weights0@0', events[v + '.sp.input'].reads)
         self.assertIn('p00.attention.value0.second@0', events[v + '.sp.output'].writes)
         self.assertEqual((k + '.sp.output',), events[k].prerequisites)
+        self.assertEqual((k + '.sp.input',), events[k + '.sp.vector_load'].prerequisites)
+        self.assertEqual((v + '.sp.input',), events[v + '.sp.result_init'].prerequisites)
+        for cmd in (k, v):
+            self.assertIn(cmd + '.sp.result@0', events[cmd + '.sp.output'].reads)
+            self.assertIn(cmd + '.sp.result@0', events[cmd + '.sp.compute0'].writes)
+        self.assertIn(v + '.sp.vector@0', events[v + '.sp.compute7'].reads)
+        self.assertIn(v + '.sp.result@0', events[v + '.sp.compute0'].reads)
+        leases = {l.region: l for l in graph.leases}
+        self.assertEqual(k + '.sp.vector_load', leases[k + '.sp.vector'].release)
+        self.assertEqual(v + '.sp.compute7', leases[v + '.sp.vector'].release)
+        self.assertEqual(v + '.sp.result_init', leases[v + '.sp.result'].acquire)
         self.assertEqual(graph, loads(dumps(graph)))
         spec = Spec.from_dict(supported())
         self.assertEqual(graph, compile_token_graph(spec, expand_dma=(k, v)))

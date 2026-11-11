@@ -79,6 +79,35 @@ def expand_half(graph: Graph, command: str, *, overlap: bool = False) -> Graph:
         output = emit('output', 'sp_output_dma', (prev, bank[-1]), 'sp_dma', output_bytes,
                       writes=original.writes)
     input_id = command + '.sp.input'
+    # KA is DMEM-backed throughout ValueDot; KeyDot loads KA into vector
+    # registers before issuing its first bank. KO is distinct output DMEM.
+    vector_region = command + '.sp.vector'
+    output_region = command + '.sp.result'
+    vector_ref, result_ref = vector_region + '@0', output_region + '@0'
+    setup_id = command + ('.sp.vector_load' if kind == 'key' else '.sp.result_init')
+    setup = Event(setup_id, 'rsp_attention_vector_load' if kind == 'key' else 'rsp_attention_result_init',
+                  (input_id,), ('rsp',), source, 'sp.attention.' + setup_id,
+                  reads=(vector_ref,) if kind == 'key' else (),
+                  writes=(result_ref,) if kind == 'value' else ())
+    modified = []
+    for e in nested:
+        if e.id == input_id:
+            e = replace(e, writes=e.writes + (vector_ref,))
+        if e.id == command + '.sp.bank0':
+            e = replace(e, prerequisites=tuple(setup_id if d == input_id else d for d in e.prerequisites))
+        if re.fullmatch(re.escape(command) + r'\.sp\.compute\d+', e.id):
+            e = replace(e, reads=e.reads + ((vector_ref, result_ref) if kind == 'value' else ()),
+                        writes=e.writes + (result_ref,))
+        if e.id == output:
+            e = replace(e, reads=e.reads + (result_ref,))
+        modified.append(e)
+        if e.id == input_id:
+            modified.append(setup)
+    nested = modified
+    inner_leases.extend((
+        Lease(vector_region, 0, input_id, setup_id if kind == 'key' else command + f'.sp.compute{count-1}'),
+        Lease(output_region, 0, command + '.sp.compute0' if kind == 'key' else setup_id, output),
+    ))
     dmem = tuple(x for x in original.writes if x.startswith('scratch.sp_dmem@'))
     nested = [replace(e, writes=e.writes + dmem) if e.id == input_id else e for e in nested]
     done = replace(original, operation='fence', prerequisites=(output,), resources=(), service_ref=None)
