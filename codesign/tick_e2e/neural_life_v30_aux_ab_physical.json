@@ -1,0 +1,394 @@
+{
+  "schema": "neural_life_v30_aux_ab_physical_v1",
+  "status": "telemetry_complete_physical_screenshots_unavailable",
+  "frame_count": 864,
+  "clock_hz": 46875000,
+  "roms": [
+    {
+      "label": "ab0",
+      "rom": "/Volumes/NVM/Tensor64-Private/working/neural-life-v30-artifact-capture-20261111/v30_aux_ab0.z64",
+      "rom_sha256": "765ae231d28c0c72f6ae7584ec79800153f486dfd3a1e6709a60671d6dec8f85",
+      "save_type": "SRAM 256k",
+      "target_profile_frames": 864,
+      "profile_records": 18,
+      "cpu_split_records": 18,
+      "profile_mean_frames_48_through_864": {
+        "macro_ticks_per_frame": 1227416,
+        "fine_ticks_per_frame": 524923,
+        "texture_ticks_per_frame": 957304,
+        "paint_flush_ticks_per_frame": 443413
+      },
+      "profile_frame_864": {
+        "macro_ticks_per_frame": 1226489,
+        "fine_ticks_per_frame": 525134,
+        "texture_ticks_per_frame": 957460,
+        "paint_flush_ticks_per_frame": 443563
+      },
+      "cpu_split_mean": {
+        "neural": 2930645,
+        "snapshot": 88754,
+        "clear": 28600,
+        "particle": 210748,
+        "trail": 416899,
+        "other": 161,
+        "total": 3675807
+      },
+      "cpu_split_last": {
+        "neural": 2931735,
+        "snapshot": 88699,
+        "clear": 28585,
+        "particle": 207545,
+        "trail": 416298,
+        "other": 77,
+        "total": 3672939
+      },
+      "screenshots": [],
+      "artifacts": {
+        "upload.log": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/nl_aux_ab_20261111/ab0/upload.log",
+          "sha256": "3819acb0b13ddeb949c29ad8ea7f2eb3801f3792f6db9b0d0108d582beb483ce",
+          "bytes": 106
+        },
+        "guest_usb.log": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/nl_aux_ab_20261111/ab0/guest_usb.log",
+          "sha256": "c555c6591787339746e4d5e042d9781af025fb5393eca494fd1de8a131b2c552",
+          "bytes": 8263
+        },
+        "life_telemetry.txt": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/nl_aux_ab_20261111/ab0/life_telemetry.txt",
+          "sha256": "21076e187d6cd16d390ba28785658d870b4f03cce5ffc7d6b2c14078c4d9b600",
+          "bytes": 5513
+        },
+        "aux_reboot.json": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/nl_aux_ab_20261111/ab0/aux_reboot.json",
+          "sha256": "8f63e2812841e76cf2d6bf645431a08eddeb25fc9413d3ebc9a2d55f0efbc937",
+          "bytes": 248
+        }
+      },
+      "aux_reboot_after": {
+        "success": true,
+        "result": {
+          "command_complete": true,
+          "echo": 4278190082,
+          "elapsed_ms": 0.823708,
+          "host_start_ns": 5542561446583,
+          "host_end_ns": 5542562270291,
+          "frames": [
+            "CMP/X:0",
+            "PKT/X:4"
+          ]
+        }
+      }
+    },
+    {
+      "label": "ab1",
+      "rom": "/Volumes/NVM/Tensor64-Private/working/neural-life-v30-artifact-capture-20261111/v30_aux_ab1.z64",
+      "rom_sha256": "209cb996470aa226cae7081b64fdaba1cd86d02f105df1fbaff0beffd5e04876",
+      "save_type": "SRAM 256k",
+      "target_profile_frames": 864,
+      "profile_records": 18,
+      "cpu_split_records": 18,
+      "profile_mean_frames_48_through_864": {
+        "macro_ticks_per_frame": 1227024,
+        "fine_ticks_per_frame": 548614,
+        "texture_ticks_per_frame": 957542,
+        "paint_flush_ticks_per_frame": 443696
+      },
+      "profile_frame_864": {
+        "macro_ticks_per_frame": 1226313,
+        "fine_ticks_per_frame": 552718,
+        "texture_ticks_per_frame": 957699,
+        "paint_flush_ticks_per_frame": 444029
+      },
+      "cpu_split_mean": {
+        "neural": 2930278,
+        "snapshot": 88924,
+        "clear": 28649,
+        "particle": 209238,
+        "trail": 417323,
+        "other": 158,
+        "total": 3674570
+      },
+      "cpu_split_last": {
+        "neural": 2930665,
+        "snapshot": 89010,
+        "clear": 28603,
+        "particle": 206884,
+        "trail": 417135,
+        "other": 78,
+        "total": 3672375
+      },
+      "screenshots": [],
+      "artifacts": {
+        "upload.log": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/nl_aux_ab_20261111/ab1/upload.log",
+          "sha256": "2555ffb569496a04c0cdf918b35d6dde2ccdd21b7f027b4aad91323eedce0064",
+          "bytes": 106
+        },
+        "guest_usb.log": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/nl_aux_ab_20261111/ab1/guest_usb.log",
+          "sha256": "5e5c2b41bade9a892f054059c91fd8a48da221a05567376609dd66cd94aa083d",
+          "bytes": 8263
+        },
+        "life_telemetry.txt": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/nl_aux_ab_20261111/ab1/life_telemetry.txt",
+          "sha256": "24892ced4e5399e26361526c414c438aaf9518236393f3ed160d29da20abd723",
+          "bytes": 5513
+        },
+        "aux_reboot.json": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/nl_aux_ab_20261111/ab1/aux_reboot.json",
+          "sha256": "a75c3207a07602d3c4fe06b5daac2f7c3f6a1f57e293374d6942d1eb117d802c",
+          "bytes": 248
+        }
+      },
+      "aux_reboot_after": {
+        "success": true,
+        "result": {
+          "command_complete": true,
+          "echo": 4278190082,
+          "elapsed_ms": 0.846417,
+          "host_start_ns": 5603514903041,
+          "host_end_ns": 5603515749458,
+          "frames": [
+            "CMP/X:0",
+            "PKT/X:4"
+          ]
+        }
+      }
+    },
+    {
+      "label": "schedule",
+      "rom": "/Volumes/NVM/Tensor64-Private/working/neural-life-v30-artifact-capture-20261111/v30_aux_schedule.z64",
+      "rom_sha256": "b3d06dd5a10f3d43bbc5f8066da1dda5ca4ab22a0c167fe07685690378033ffd",
+      "save_type": "SRAM 256k",
+      "target_profile_frames": 864,
+      "profile_records": 18,
+      "cpu_split_records": 18,
+      "profile_mean_frames_48_through_864": {
+        "macro_ticks_per_frame": 1227549,
+        "fine_ticks_per_frame": 524851,
+        "texture_ticks_per_frame": 957286,
+        "paint_flush_ticks_per_frame": 443423
+      },
+      "profile_frame_864": {
+        "macro_ticks_per_frame": 1226622,
+        "fine_ticks_per_frame": 525115,
+        "texture_ticks_per_frame": 957467,
+        "paint_flush_ticks_per_frame": 443492
+      },
+      "cpu_split_mean": {
+        "neural": 2930964,
+        "snapshot": 88803,
+        "clear": 28602,
+        "particle": 210749,
+        "trail": 416890,
+        "other": 159,
+        "total": 3676167
+      },
+      "cpu_split_last": {
+        "neural": 2932066,
+        "snapshot": 88867,
+        "clear": 28421,
+        "particle": 207586,
+        "trail": 416241,
+        "other": 75,
+        "total": 3673256
+      },
+      "screenshots": [],
+      "artifacts": {
+        "upload.log": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/nl_aux_ab_20261111/schedule/upload.log",
+          "sha256": "feebef0e01edecb25fb6de2f9d38737cef0e53a5c19fb9b4f5a4b95696a9eed1",
+          "bytes": 111
+        },
+        "guest_usb.log": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/nl_aux_ab_20261111/schedule/guest_usb.log",
+          "sha256": "69dd04fc7eac0087b3a99b807e4d5b7155621454b3290369f69fe93c28a6c957",
+          "bytes": 8263
+        },
+        "life_telemetry.txt": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/nl_aux_ab_20261111/schedule/life_telemetry.txt",
+          "sha256": "5f98f468627d97f1f75da7c1295c19cf6ff2d41f325f0c6466ff3f4bfb40ad9b",
+          "bytes": 5513
+        }
+      },
+      "aux_reboot_after": null
+    }
+  ],
+  "comparisons": {
+    "ab0_vs_ab1": {
+      "profile_mean": {
+        "macro_ticks_per_frame": {
+          "difference": -392,
+          "percent": -0.03193701239025959
+        },
+        "fine_ticks_per_frame": {
+          "difference": 23691,
+          "percent": 4.513233369465608
+        },
+        "texture_ticks_per_frame": {
+          "difference": 238,
+          "percent": 0.024861486006533262
+        },
+        "paint_flush_ticks_per_frame": {
+          "difference": 283,
+          "percent": 0.0638231174999282
+        }
+      },
+      "profile_frame_864": {
+        "macro_ticks_per_frame": {
+          "difference": -176,
+          "percent": -0.014349904483446085
+        },
+        "fine_ticks_per_frame": {
+          "difference": 27584,
+          "percent": 5.252754535032955
+        },
+        "texture_ticks_per_frame": {
+          "difference": 239,
+          "percent": 0.02496187830300922
+        },
+        "paint_flush_ticks_per_frame": {
+          "difference": 466,
+          "percent": 0.10505835698648713
+        }
+      },
+      "cpu_split_mean": {
+        "neural": {
+          "difference": -367,
+          "percent": -0.012522840535100777
+        },
+        "snapshot": {
+          "difference": 170,
+          "percent": 0.19154066295603567
+        },
+        "clear": {
+          "difference": 49,
+          "percent": 0.17132867132867435
+        },
+        "particle": {
+          "difference": -1510,
+          "percent": -0.7164955302066955
+        },
+        "trail": {
+          "difference": 424,
+          "percent": 0.10170329024536962
+        },
+        "other": {
+          "difference": -3,
+          "percent": -1.8633540372670843
+        },
+        "total": {
+          "difference": -1237,
+          "percent": -0.03365247413696926
+        }
+      },
+      "bars_texture": "not assessed: no physical screenshots were emitted"
+    },
+    "ab0_vs_schedule": {
+      "profile_mean": {
+        "macro_ticks_per_frame": {
+          "difference": 133,
+          "percent": 0.010835772060979743
+        },
+        "fine_ticks_per_frame": {
+          "difference": -72,
+          "percent": -0.01371629743790459
+        },
+        "texture_ticks_per_frame": {
+          "difference": -18,
+          "percent": -0.0018802804542805696
+        },
+        "paint_flush_ticks_per_frame": {
+          "difference": 10,
+          "percent": 0.002255233833925452
+        }
+      },
+      "profile_frame_864": {
+        "macro_ticks_per_frame": {
+          "difference": 133,
+          "percent": 0.010843961910778077
+        },
+        "fine_ticks_per_frame": {
+          "difference": -19,
+          "percent": -0.003618124135940093
+        },
+        "texture_ticks_per_frame": {
+          "difference": 7,
+          "percent": 0.0007311010381538807
+        },
+        "paint_flush_ticks_per_frame": {
+          "difference": -71,
+          "percent": -0.016006745377772358
+        }
+      },
+      "cpu_split_mean": {
+        "neural": {
+          "difference": 319,
+          "percent": 0.010884975832969879
+        },
+        "snapshot": {
+          "difference": 49,
+          "percent": 0.05520877932261303
+        },
+        "clear": {
+          "difference": 2,
+          "percent": 0.006993006993005757
+        },
+        "particle": {
+          "difference": 1,
+          "percent": 0.00047450035112195366
+        },
+        "trail": {
+          "difference": -9,
+          "percent": -0.002158796255202766
+        },
+        "other": {
+          "difference": -2,
+          "percent": -1.2422360248447228
+        },
+        "total": {
+          "difference": 360,
+          "percent": 0.009793767735910563
+        }
+      },
+      "scope": "cost only, per task"
+    }
+  },
+  "aux_reboots": {
+    "after_ab0": {
+      "success": true,
+      "result": {
+        "command_complete": true,
+        "echo": 4278190082,
+        "elapsed_ms": 0.823708,
+        "host_start_ns": 5542561446583,
+        "host_end_ns": 5542562270291,
+        "frames": [
+          "CMP/X:0",
+          "PKT/X:4"
+        ]
+      }
+    },
+    "after_ab1": {
+      "success": true,
+      "result": {
+        "command_complete": true,
+        "echo": 4278190082,
+        "elapsed_ms": 0.846417,
+        "host_start_ns": 5603514903041,
+        "host_end_ns": 5603515749458,
+        "frames": [
+          "CMP/X:0",
+          "PKT/X:4"
+        ]
+      }
+    }
+  },
+  "console": {
+    "parked": true,
+    "physical_screenshots_available": false
+  },
+  "screen_note": "All three ROMs lack T64STATUS1/T64STATUS,SCREEN markers; sc64deployer debug emitted zero screenshot PNGs in each run. Existing Ares framebuffer samples are not physical captures.",
+  "run_root": "/Volumes/NVM/Tensor64-Private/working/nl_aux_ab_20261111"
+}
