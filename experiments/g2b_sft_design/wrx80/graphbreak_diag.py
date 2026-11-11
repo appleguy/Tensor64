@@ -34,7 +34,7 @@ def _reference_rates(path):
                 row = json.loads(line)
                 phase = row.get("g2b_production", {}).get("phase")
                 rate = row.get("tok_s")
-                if phase in rates and isinstance(rate, (int, float)) and rate > 0:
+                if phase in rates and isinstance(rate, (int, float)) and 0 < rate < 1_000_000:
                     rates[phase].append(float(rate))
             except (json.JSONDecodeError, AttributeError):
                 continue
@@ -54,14 +54,22 @@ def main():
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--seq-len", type=int, default=256)
     parser.add_argument("--grad-accum", type=int, default=32)
-    parser.add_argument("--profile-step", type=int, default=120)
-    parser.add_argument("--profile-steps", type=int, default=20)
+    parser.add_argument("--seed", type=int, default=1996)
+    parser.add_argument("--warmup-steps", type=int, default=20,
+                        help="Exclude compile and warmup from the reported steady-state rate")
+    parser.add_argument("--profile-step", type=int, default=80)
+    parser.add_argument("--profile-steps", type=int, default=2)
+    parser.add_argument("--moe-dispatch", choices=("legacy", "static"), default="static")
     args = parser.parse_args()
-    if args.steps < 1 or args.profile_steps < 1 or args.profile_step + args.profile_steps > args.steps:
+    if (args.steps < 1 or args.warmup_steps < 0 or args.profile_steps < 1
+            or args.profile_step <= args.warmup_steps
+            or args.profile_step + args.profile_steps > args.steps):
         parser.error("invalid training or profiler window")
 
-    torch.manual_seed(1996)
-    torch.cuda.manual_seed_all(1996)
+    torch.manual_seed(args.seed)
+    torch.cuda.manual_seed_all(args.seed)
+    random.seed(args.seed)
+    np.random.seed(args.seed)
     torch.backends.cuda.matmul.allow_tf32 = True
     device = torch.device("cuda:0")
     ck = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
@@ -71,7 +79,7 @@ def main():
     del ck
     for block in model.blocks:
         if block.experts is not None:
-            block.experts.dispatch_mode = "static"
+            block.experts.dispatch_mode = args.moe_dispatch
     model.train()
     model.device_telemetry = True
     model.s2_no_sync = True
@@ -88,13 +96,15 @@ def main():
     if not len(eligible):
         raise ValueError("P2 store has no documents long enough for the requested sequence")
 
+    batch_rng = random.Random(args.seed)
+
     def batch():
         xs, ys = [], []
         for _ in range(args.batch_size):
-            ordinal = int(random.choice(eligible))
+            ordinal = int(batch_rng.choice(eligible))
             raw = db.execute("SELECT tokens FROM documents WHERE ordinal=?", (ordinal,)).fetchone()[0]
             doc = np.frombuffer(raw, dtype="<u2")
-            start = random.randrange(len(doc) - args.seq_len)
+            start = batch_rng.randrange(len(doc) - args.seq_len)
             window = torch.from_numpy(doc[start:start + args.seq_len + 1].astype(np.int64, copy=True))
             xs.append(window[:-1])
             ys.append(window[1:])
@@ -109,13 +119,25 @@ def main():
     compiled = torch.compile(model)
     optimizer = torch.optim.AdamW(model.parameters(), lr=2e-4, weight_decay=0.1, fused=True)
     args.out.mkdir(parents=True, exist_ok=True)
+    training_log = args.out / "training.log"
     profiler = None
     profile_result = None
     torch.cuda.synchronize()
     began = time.perf_counter()
+    steady_started = None
+    steady_elapsed = None
+    steady_rate = None
+    tokens_per_step = args.batch_size * args.seq_len * args.grad_accum
     profile_wall = 0.0
     for step in range(args.steps):
+        if step == args.warmup_steps:
+            torch.cuda.synchronize()
+            steady_started = time.perf_counter()
         if step == args.profile_step:
+            torch.cuda.synchronize()
+            steady_elapsed = time.perf_counter() - steady_started
+            steady_steps = step - args.warmup_steps
+            steady_rate = steady_steps * tokens_per_step / max(steady_elapsed, 1e-6)
             profiler = profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA],
                                record_shapes=False, with_flops=False)
             profiler.__enter__()
@@ -164,7 +186,19 @@ def main():
                                     "self_cuda_us": cuda_us, "self_cpu_us": event.self_cpu_time_total})
         kernel_rows.sort(key=lambda row: -row["self_cuda_us"])
     reference_rates = _reference_rates(args.progress)
-    result_rate = args.steps * args.batch_size * args.seq_len * args.grad_accum / wall
+    result_rate = args.steps * tokens_per_step / wall
+    training_log.write_text(json.dumps({
+        "phase": "steady_state",
+        "seed": args.seed,
+        "dispatch_mode": args.moe_dispatch,
+        "warmup_steps": args.warmup_steps,
+        "measured_start_step": args.warmup_steps,
+        "measured_end_step": args.profile_step,
+        "optimizer_steps": args.profile_step - args.warmup_steps,
+        "tokens": (args.profile_step - args.warmup_steps) * tokens_per_step,
+        "elapsed_seconds": steady_elapsed,
+        "tok_s": steady_rate,
+    }, indent=2) + "\n", encoding="utf-8")
     fixed_comparison = None
     if args.baseline_summary and args.baseline_summary.is_file():
         baseline = json.loads(args.baseline_summary.read_text(encoding="utf-8"))
@@ -181,6 +215,9 @@ def main():
     result = {
         "steps": args.steps, "tokens_per_step": args.batch_size * args.seq_len * args.grad_accum,
         "tokens_per_second": result_rate,
+        "steady_state_tokens_per_second": steady_rate,
+        "dispatch_mode": args.moe_dispatch, "seed": args.seed,
+        "warmup_steps": args.warmup_steps,
         "compiled": True, "profiler_steps": args.profile_steps,
         "p2_store_sha256": args.p2_sha,
         "wall_seconds": wall, "profile_window_seconds": profile_wall,

@@ -965,7 +965,7 @@ def main() -> None:
                     help="Opt-in: compute engram/gate host-side telemetry only on the last micro-batch of logging steps (removes per-micro-batch host syncs; training math unchanged)")
     ap.add_argument("--device-telemetry", action="store_true",
                     help="Keep Engram telemetry on device during forward and read it once at each log step")
-    ap.add_argument("--moe-dispatch", choices=("legacy", "static"), default="legacy",
+    ap.add_argument("--moe-dispatch", choices=("legacy", "static"), default="static",
                     help="MoE dispatch implementation; static uses fixed-shape sync-free routing")
     ap.add_argument("--jit-eltwise", nargs="?", const="rms,rope,swiglu", default=None, metavar="PARTS",
                     help="Opt-in: TorchScript/NNC-fused RMSNorm/RoPE/SwiGLU-gate (comma list of rms,rope,swiglu); default eager")
