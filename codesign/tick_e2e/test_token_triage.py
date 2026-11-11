@@ -13,6 +13,7 @@ class TokenTriageTest(unittest.TestCase):
         self.assertFalse(report['graph_complete'])
         self.assertGreater(report['priced_events'], 0)
         self.assertGreater(report['unpriced_events'], 0)
+        self.assertEqual(report['events'], report['priced_events'] + report['unpriced_events'] + report['zero_service_events'])
         self.assertEqual(report['priced_events'], sum(x['priced'] for x in report['groups'].values()))
         self.assertEqual(report['unpriced_events'], sum(x['unpriced'] for x in report['groups'].values()))
         self.assertIsNone(report['conditional_serial_upper_ms'])
@@ -34,6 +35,15 @@ class TokenTriageTest(unittest.TestCase):
         with patch('sys.argv', ['token_triage', '--overlap']), patch('sys.stderr', StringIO()):
             with self.assertRaises(SystemExit):
                 main()
+
+    def test_strict_command_rejects_partial_graph(self):
+        graph = Graph((Event('op', 'unknown', (), ('cpu',), 'source', 'service'),),
+                      (), False, ('missing',))
+        with patch('sys.argv', ['token_triage', '--require-bounds']), patch('sys.stdout', StringIO()), \
+             patch('codesign.tick_e2e.token_triage.compile_g3_reference', return_value=graph):
+            with self.assertRaises(SystemExit) as result:
+                main()
+        self.assertEqual(2, result.exception.code)
 
     def test_unpriced_and_conditional_bound(self):
         event = Event('op', 'unknown', (), ('cpu',), 'source', 'service')

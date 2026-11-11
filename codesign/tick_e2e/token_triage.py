@@ -67,6 +67,7 @@ def diagnose(graph: Graph, bounds: dict | None = None) -> dict:
     return {'graph_complete': graph.complete, 'omissions': list(graph.omissions),
             'reference_ms': MEASURED_MS, 'events': len(graph.events),
             'priced_events': len(pricing.prices), 'unpriced_events': len(pricing.unpriced),
+            'zero_service_events': sum(event.service_ref is None for event in graph.events),
             'groups': dict(sorted(groups.items())),
             'source_groups': [dict(operation=op, source=source, resources=list(resources), **counts)
                               for (op, source, resources), counts in sorted(source_groups.items())],
@@ -83,6 +84,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--expanded', action='store_true', help='expand supported SP kernel classes')
     parser.add_argument('--overlap', action='store_true', help='model source-order SP DMA overlap (requires --expanded)')
+    parser.add_argument('--require-bounds', action='store_true',
+                        help='fail if graph completeness or conditional upper bounds are missing')
     parser.add_argument('--bounds', help='JSON file mapping operation to {ticks, source}; caller asserts conditional bounds')
     args = parser.parse_args()
     if args.overlap and not args.expanded:
@@ -95,7 +98,10 @@ def main():
     if args.expanded:
         from .full_expansion import expand_all
         graph = expand_all(graph, overlap=args.overlap)
-    print(json.dumps(diagnose(graph, bounds), indent=2, sort_keys=True))
+    result = diagnose(graph, bounds)
+    print(json.dumps(result, indent=2, sort_keys=True))
+    if args.require_bounds and (not result['graph_complete'] or result['conditional_serial_upper_ms'] is None):
+        raise SystemExit(2)
 
 
 if __name__ == '__main__':
