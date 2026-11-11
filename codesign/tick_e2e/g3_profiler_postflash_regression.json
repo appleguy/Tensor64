@@ -1,0 +1,49 @@
+{
+  "schema": "g3_profiler_postflash_regression_v1",
+  "status": "blocked_bank_verification",
+  "run": {
+    "script": "benchmarks/n64/g3_champ16k_runtime_v1/run_sustained_physical.py",
+    "build_path": "/Volumes/NVM/Tensor64-Private/working/g3_synth_champion_v1/runtime_binding/t75_pass28c_default_v1/g5l2",
+    "rom_sha256": "3ceabcfba7370b635c4b6bb438931f76129ce6db16fb37bcef1cf98a8a25447c",
+    "elf_sha256": "2dcc96e7c9192ac4aa65e6841670ba07f7ddca531f36cc150a33a6a75cc26841",
+    "verify_rom_sha256": "59b72281c7b5184390413bcbf2f3e04d53cd3f2b2c8a7eb0c519a47c59660740",
+    "bank_sha256": "eec4461d0aec979620e6cfa4a7cf65fbfc768ba791dbf90b6495dd967ae44f5e",
+    "expected_sha256": "7c62667256026cbb663b3ea1f6e90ebda78fc140336dbd103f1a6f5e35b47ad5",
+    "output_path": "/Volumes/NVM/Tensor64-Private/working/g3_synth_champion_v1/runtime_binding/t64_probe_console_profiler_postflash_20261111_retry1",
+    "verify_timeout_s": 1200,
+    "hold_timeout_s": 2400,
+    "wait_timeout_s": 3600,
+    "runner_exit_code": 1
+  },
+  "bank_verification": {
+    "expected_extents": [[414208, 838876]],
+    "observed_extents": [],
+    "expected_file_sha256": "eec4461d0aec979620e6cfa4a7cf65fbfc768ba791dbf90b6495dd967ae44f5e",
+    "observed_file_sha256": null,
+    "file_done_marker": false,
+    "decoder_rom_uploaded": false,
+    "log_path": "/Volumes/NVM/Tensor64-Private/working/g3_synth_champion_v1/runtime_binding/t64_probe_console_profiler_postflash_20261111_retry1/bank-verify.log",
+    "log_bytes": 17,
+    "log_sha256": "488992271a97e6382f28933138fde9de3e7be7bd417fa36da236ae9fa420da6d",
+    "log_text": "[Debug]: Started\n",
+    "runner_error": "bank extent/SHA/release verification failed; decoder was not uploaded"
+  },
+  "benchmark": {
+    "passed": null,
+    "exact_tokens": null,
+    "ids_and_logit_crc_match": null,
+    "runtime_guard": null,
+    "ms_per_token": null,
+    "reference_ms_per_token": 777.092261,
+    "tolerance_ms": 0.05
+  },
+  "console": {
+    "parked": true,
+    "park_readback_sha256": "019da4e581576f015b20bd5c41310fc56139408de3c1bc24b2798972126efd97",
+    "park_readback_bytes": 180224,
+    "flash_performed": false
+  },
+  "receipt_hashes": {
+    "verify_upload_log_sha256": "893853a8e064e21dcce873249681eafa16ddf476ed938bebec481337035a1463"
+  }
+}
