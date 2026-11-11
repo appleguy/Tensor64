@@ -41,17 +41,35 @@ and 1, 2, 8, or 11 groups, checked against the host oracle for that group count.
 Immutable record copies and each marshalled command slot are held until their
 last RSP reader's completion fence. The interrupt chain writes a separate PI buffer. Marshalling
 is outside the timed window; compressed SP transfers are serialized. The two
-immutable records plus the PI destination lease 2,262,848 / 1,888,512 /
+immutable records plus the PI destination lease 2,262,848 / 1,903,680 /
 1,705,792 bytes of RDRAM in Q4 / lossless / Q3 respectively. The trained check
 uses 39,168 bytes for its three command slots, plus a 13,056-byte scratch slot
 and output state; this command ring is not the production PI record ring.
-An additional four-record test alternates the two layer-0 records in a
-three-slot PI ring. The ISR pauses when the next slot is leased; the foreground
-releases it after checking the CRC and fencing the RSP consumer. It checks
-128 outputs of matrix 0 per record and wraps slot 0 once. PI can overlap the
-consumer, but this is not the production cross-layer schedule or a timed
-end-to-end codec pipeline. The ring adds two PI_BUFFER_BYTES buffers to the
-existing PI buffer: 1,767,296 / 1,484,672 / 1,333,120 bytes respectively.
+An additional 20-record test streams shared and expert 0 in layer order across
+all ten trained layers, in a three-slot PI ring. The ISR pauses when the next
+slot is leased; the foreground releases it after checking the CRC and fencing
+the RSP consumer. It checks 128 outputs of matrix 0 per record against a
+per-layer scalar oracle. Payload sizes are 13,792,000 / 11,784,064 /
+10,392,320 bytes, and the maximum ring slot sizes are 883,648 / 757,504 /
+666,560 bytes. Two extra slots add 1,767,296 / 1,515,008 / 1,333,120 bytes.
+This fixed expert-0 route is one ordered traversal, not the full production
+execution schedule or a timed end-to-end codec pipeline. `analyze_ring.py`
+reports intersections of CPU Count observations: PI start precedes the
+register write, PI end is observed by the ISR, and the consumer interval
+includes CPU marshalling, queueing and output verification. It
+does not measure exclusive RSP service or SP DMA overlap.
+
+The legacy Tick 608 CP0 ticks/group is the rounded 607.450521 synthetic
+resident `ScaledGemv_Batch` four-tile slope: CPU Count wall observations with
+DMA, group setup, contention and interrupts excluded. The standalone paired
+probe slopes are 434.228346 with G3-sized interrupt-chained PI and 434.244271
+with polled 64 KiB PI; both round to 435 and are not exclusive in-situ RSP
+service. The paired IRQ observation includes halt polling and IRQ observation
+but excludes command DMA. The probe should separately measure the paired body,
+command/setup and overlap scopes, rather than apply either slope as a global
+offset. In the incomplete Tick graph, the 435 sensitivity predicts 759.267 ms
+versus trained 778.213 ms; the legacy reference gap is 4.124 ms. Neither gap
+is a transferable correction or a physical speedup.
 **Not console-ready**: production matrix scheduling and PI-to-GEMV overlap, the
 production overlapping multi-group pipeline and last-reader ring leases, SP
 DMA overlap observations, and physical acceptance remain open.

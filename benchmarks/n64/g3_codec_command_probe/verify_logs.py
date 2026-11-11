@@ -25,7 +25,6 @@ def read(path, expected_format, rom_path):
     chain_fields = dict(part.split("=",1) for part in chain.split(",")[2:])
     assert chain_fields == {"transfers":"2", "crc":fields["expert_crc"], "ok":"1"}
     trained = {}
-    ring_trained = []
     for line in text.splitlines():
         if line.startswith("T64IRQ,TRAINED,"):
             item = dict(part.split("=",1) for part in line.split(",")[2:])
@@ -35,19 +34,28 @@ def read(path, expected_format, rom_path):
             groups=11 if key==(0,6) else 10 if key==(1,2) else 8
             assert item["rows"]=="128" and int(item["groups"])==groups and item["errors"]=="0"
             assert item["slots"]=="3" and item["reuses"]=="1"
-            if key in trained:
-                assert len(trained)==10 and matrix==0 and item["crc"]==trained[key]
-                ring_trained.append(record)
-            else:
-                trained[key] = item["crc"]
+            assert key not in trained
+            trained[key] = item["crc"]
     assert len(trained)==10
-    assert ring_trained==[0,1,0,1]
     ring = [dict(part.split('=',1) for part in line.split(',')[2:])
             for line in text.splitlines() if line.startswith('T64IRQ,RING,')]
-    assert len(ring)==4
+    assert len(ring)==20
+    offset=0x200000
     for i, item in enumerate(ring):
-        assert item=={'index':str(i), 'slot':str(i%3), 'record':str(i%2),
-                      'crc':fields['expert_crc' if i%2 else 'shared_crc'], 'ok':'1'}
+        size=int(item['bytes'])
+        record=rom[offset:offset+size]
+        assert len(record)==size and record[:8]==b'T64REC01' and size%64==0
+        for key in ('pi_start','pi_end','consumer_start','consumer_end'):
+            item[key]=int(item[key])
+        assert (item['pi_end']-item['pi_start'])&0xffffffff
+        assert (item['consumer_end']-item['consumer_start'])&0xffffffff
+        assert ((item['consumer_start']-item['pi_end'])&0xffffffff)<0x80000000
+        assert len(item['output_crc'])==8
+        assert {k:v for k,v in item.items() if k not in ('pi_start','pi_end','consumer_start','consumer_end','output_crc')}=={
+            'index':str(i), 'slot':str(i%3), 'record':str(i%2),
+            'bytes':str(size), 'crc':f'{zlib.crc32(record):08x}', 'ok':'1'}
+        offset+=size
+    assert offset==len(rom)
     rows=[]
     for line in text.splitlines():
         if line.startswith('T64IRQ,SAMPLE,'):
@@ -74,10 +82,10 @@ def read(path, expected_format, rom_path):
             assert [r['mode'] for r in selected]==[0,1,1,0]
             assert [r['trial'] for r in selected]==[0,1,2,3]
             assert len({r['crc'] for r in selected})==1
-    return ({(fixture,groups):{r['crc'] for r in rows if r['fixture']==fixture and r['groups']==groups} for fixture in range(3) for groups in (1,2,11 if fixture==2 else 8)}, trained)
+    return ({(fixture,groups):{r['crc'] for r in rows if r['fixture']==fixture and r['groups']==groups} for fixture in range(3) for groups in (1,2,11 if fixture==2 else 8)}, trained, [r['output_crc'] for r in ring])
 
 assert len(sys.argv)==7, "usage: verify_logs.py log0 log1 log2 rom0 rom1 rom2"
 a,b,c=[read(sys.argv[i+1],i,sys.argv[i+4]) for i in range(3)]
 assert a==b, (a,b)
 assert all(len(x)==1 for x in c[0].values())
-print('PASS: legacy Run; mixed lossless; 3 x 144 samples; Q4/lossless CRCs equal; Q3 integer oracle; trained outputs; 3-slot PI ring reuse; PI CRCs and event geometry')
+print('PASS: legacy Run; mixed lossless; 3 x 144 samples; Q4/lossless CRCs equal; Q3 integer oracle; trained outputs; 20-record PI ring; PI CRCs and event geometry')

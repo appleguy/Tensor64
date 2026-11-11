@@ -1,4 +1,4 @@
-"""Pack one trained shared/expert pair for the experimental PI probe.
+"""Pack one trained shared/expert-0 pair per layer for the experimental PI probe.
 
 The directory is probe-local, not the production loader ABI. No trained data is
 written outside the private build directory and private probe ROMs.
@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import struct
 import sys
+import zlib
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
@@ -107,8 +108,18 @@ def main():
     blob = rom[asset['rom_offset']:asset['rom_offset']+asset['bytes']]
     assert blob[:8] == b'T64MOE01' and struct.unpack_from('>II',blob,8) == (2,10)
     shared, shared_len, expert, expert_len = struct.unpack_from('>IIII',blob,16)
-    a = pack_record(blob[shared:shared+shared_len], source.SHARED, fmt)
-    b = pack_record(blob[expert:expert+expert_len], source.EXPERT, fmt)
+    raw_schedule = []
+    for group in range(5):
+        asset = manifest['asset_layout'][f'x5v6_core_{group}.bin']
+        group_blob = rom[asset['rom_offset']:asset['rom_offset']+asset['bytes']]
+        assert group_blob[:8] == b'T64MOE01' and struct.unpack_from('>II',group_blob,8)==(2,10)
+        for local in range(2):
+            so, sl, eo, el = struct.unpack_from('>IIII',group_blob,16+16*local)
+            assert so+sl==eo and eo+10*el<=len(group_blob)
+            raw_schedule.extend((group_blob[so:so+sl],group_blob[eo:eo+el]))
+    packed_schedule = [pack_record(raw, source.SHARED if i%2==0 else source.EXPERT, fmt)
+                       for i,raw in enumerate(raw_schedule)]
+    a,b = packed_schedule[:2]
     records = ((blob[shared:shared+shared_len], source.SHARED),
                (blob[expert:expert+expert_len], source.EXPERT))
     oracle = []
@@ -122,11 +133,21 @@ def main():
         while len(matrices)<7: matrices.append([[0]*128 for _ in range(3)])
         oracle.append(matrices)
     out.mkdir(parents=True, exist_ok=True)
-    (out/'pi_payload.bin').write_bytes(a+b)
+    (out/'pi_payload.bin').write_bytes(b''.join(packed_schedule))
     def c_matrix(record):
         return ' {\n'+''.join('  {\n'+''.join('   {'+','.join(map(str,row))+'},\n' for row in matrix)+'  },\n' for matrix in record)+' },\n'
-    (out/'trained_oracle.h').write_text('static const int32_t trained_expected[2][7][3][128] = {\n'+''.join(map(c_matrix,oracle))+'};\n')
-    (out/'pi_manifest.h').write_text(f'#define PI_BYTES {len(a)}u\n#define PI_EXPERT {len(b)}u\n#define PI_EXPERT_OFFSET {len(a)}u\n#define PI_BUFFER_BYTES {max(len(a),len(b))}u\n')
-    print(f'format={fmt} shared={len(a)} expert={len(b)}; directory/scale/code verification PASS')
+    ring_oracle = [trained_oracle(raw, *(source.SHARED if i%2==0 else source.EXPERT)[0][1:], fmt, 8)
+                   for i,raw in enumerate(raw_schedule)]
+    (out/'trained_oracle.h').write_text('static const int32_t trained_expected[2][7][3][128] = {\n'+''.join(map(c_matrix,oracle))+'};\n'+
+        'static const int32_t ring_expected[20][128] = {\n'+''.join(' {'+','.join(map(str,row))+'},\n' for row in ring_oracle)+'};\n')
+    offsets=[]; pos=0
+    for record in packed_schedule:
+        offsets.append(pos); pos+=len(record)
+    def c_array(name, values):
+        return 'static const uint32_t '+name+'[20] = {'+','.join(str(v)+'u' for v in values)+'};\n'
+    (out/'pi_manifest.h').write_text(f'#define PI_BYTES {len(a)}u\n#define PI_EXPERT {len(b)}u\n#define PI_EXPERT_OFFSET {len(a)}u\n#define PI_BUFFER_BYTES {max(map(len,packed_schedule))}u\n'+
+        c_array('ring_offsets',offsets)+c_array('ring_bytes',map(len,packed_schedule))+
+        c_array('ring_crc',(zlib.crc32(record) for record in packed_schedule)))
+    print(f'format={fmt} records=20 bytes={pos} max_slot={max(map(len,packed_schedule))}; directory/scale/code verification PASS')
 
 if __name__ == '__main__': main()

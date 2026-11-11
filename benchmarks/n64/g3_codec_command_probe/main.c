@@ -49,23 +49,25 @@ static uint8_t ring_record1[PI_BUFFER_BYTES] __attribute__((aligned(64)));
 static uint8_t ring_record2[PI_BUFFER_BYTES] __attribute__((aligned(64)));
 static uint8_t *const record_ring[3]={pi_buf,ring_record1,ring_record2};
 static const uint8_t *record_source[2]={shared_record,expert_record};
+static unsigned record_source_bytes[2]={PI_BYTES,PI_EXPERT};
+static const int32_t *ring_oracle;
 static uint32_t pi_reference[2];
 typedef struct { uint32_t start, end, bytes; } pi_event;
 static volatile pi_event pi_events[64];
 static volatile unsigned pi_count, pi_active;
 static volatile unsigned ring_mode, ring_inflight, ring_state[3];
 static void pi_issue(void) {
-    unsigned i=pi_count++, bytes=(i&1) ? PI_EXPERT : PI_BYTES;
+    unsigned i=pi_count++, bytes=ring_mode ? ring_bytes[i] : (i&1) ? PI_EXPERT : PI_BYTES;
     pi_events[i].start=TICKS_READ(); pi_events[i].end=0; pi_events[i].bytes=bytes;
     if (ring_mode) { ring_state[i%3]=1; ring_inflight=1; }
-    PI_DRAM=PhysicalAddr(ring_mode ? record_ring[i%3] : pi_buf); PI_CART=0x10200000u + ((i&1) ? PI_EXPERT_OFFSET : 0); PI_WRITE=bytes-1;
+    PI_DRAM=PhysicalAddr(ring_mode ? record_ring[i%3] : pi_buf); PI_CART=0x10200000u + (ring_mode ? ring_offsets[i] : ((i&1) ? PI_EXPERT_OFFSET : 0)); PI_WRITE=bytes-1;
 }
 static void pi_isr(void) {
     if (!pi_active || (T64_PI_STATUS & 3u)) return;
     pi_events[pi_count-1].end=TICKS_READ();
     if (ring_mode) {
         ring_state[(pi_count-1)%3]=2; ring_inflight=0;
-        if (pi_count<4 && !ring_state[pi_count%3]) pi_issue();
+        if (pi_count<20 && !ring_state[pi_count%3]) pi_issue();
     } else if (pi_count<64) pi_issue();
 }
 
@@ -248,7 +250,7 @@ static bool prepare_trained_chunk(unsigned record, unsigned matrix_id, unsigned 
     if (record>1 || matrix_id>=matrix_counts[record] || chunk>=4) return false;
     const unsigned rows=matrix_rows[record][matrix_id], cols=matrix_cols[record][matrix_id];
     if (groups!=1 && groups!=2 && groups!=cols/64) return false;
-    const unsigned bytes=record ? PI_EXPERT : PI_BYTES;
+    const unsigned bytes=record_source_bytes[record];
     const uint8_t *source=record_source[record];
     if (memcmp(source,"T64REC01",8)) return false;
     /* Each matrix is followed by its scale and padding section. */
@@ -333,12 +335,13 @@ static bool check_trained_record(unsigned record, unsigned matrix)
         unsigned chunk=r/32, tile=(r%32)/8, lane=r%8;
         const uint8_t *p=trained_output+chunk*128+tile*32;
         uint32_t value=((uint32_t)read16(p+16+lane*2)<<16)|read16(p+lane*2);
-        if ((int32_t)value!=trained_expected[record][matrix][2][r]) {
-            if (errors<3) debugf("T64IRQ,TRAINED_DIFF,record=%u,matrix=%u,row=%u,got=%" PRId32 ",want=%" PRId32 "\n",record,matrix,r,(int32_t)value,trained_expected[record][matrix][2][r]);
+        int32_t expected=ring_oracle ? ring_oracle[r] : trained_expected[record][matrix][2][r];
+        if ((int32_t)value!=expected) {
+            if (errors<3) debugf("T64IRQ,TRAINED_DIFF,record=%u,matrix=%u,row=%u,got=%" PRId32 ",want=%" PRId32 "\n",record,matrix,r,(int32_t)value,expected);
             errors++;
         }
     }
-    debugf("T64IRQ,TRAINED,record=%u,matrix=%u,rows=128,groups=%u,slots=3,reuses=1,crc=%08" PRIx32 ",errors=%u\n",record,matrix,groups,hash32(trained_output,sizeof(trained_output)),errors);
+    if (!ring_oracle) debugf("T64IRQ,TRAINED,record=%u,matrix=%u,rows=128,groups=%u,slots=3,reuses=1,crc=%08" PRIx32 ",errors=%u\n",record,matrix,groups,hash32(trained_output,sizeof(trained_output)),errors);
     return errors==0;
 }
 
@@ -355,19 +358,25 @@ static bool check_record_ring(void)
     T64_PI_STATUS=2u; set_PI_interrupt(1); pi_issue();
     enable_interrupts();
     bool ok=true;
-    for (unsigned i=0;i<4;i++) {
-        unsigned slot=i%3, record=i%2, bytes=record ? PI_EXPERT : PI_BYTES;
+    for (unsigned i=0;i<20;i++) {
+        unsigned slot=i%3, record=i%2, bytes=ring_bytes[i];
         while (ring_state[slot]!=2) { }
         data_cache_hit_invalidate(record_ring[slot],bytes);
-        uint32_t crc=hash32(record_ring[slot],bytes);
         record_source[record]=record_ring[slot];
+        record_source_bytes[record]=bytes;
+        ring_oracle=ring_expected[i];
+        uint32_t consumer_start=TICKS_READ();
         bool valid=check_trained_record(record,0);
+        uint32_t consumer_end=TICKS_READ();
+        ring_oracle=NULL;
+        uint32_t crc=hash32(record_ring[slot],bytes);
         record_source[record]=record ? expert_record : shared_record;
-        ok &= valid && crc==pi_reference[record];
-        debugf("T64IRQ,RING,index=%u,slot=%u,record=%u,crc=%08" PRIx32 ",ok=%u\n",i,slot,record,crc,(unsigned)(valid && crc==pi_reference[record]));
+        record_source_bytes[record]=record ? PI_EXPERT : PI_BYTES;
+        ok &= valid && crc==ring_crc[i];
+        debugf("T64IRQ,RING,index=%u,slot=%u,record=%u,bytes=%u,crc=%08" PRIx32 ",output_crc=%08" PRIx32 ",ok=%u,pi_start=%" PRIu32 ",pi_end=%" PRIu32 ",consumer_start=%" PRIu32 ",consumer_end=%" PRIu32 "\n",i,slot,record,bytes,crc,hash32(trained_output,sizeof(trained_output)),(unsigned)(valid && crc==ring_crc[i]),pi_events[i].start,pi_events[i].end,consumer_start,consumer_end);
         disable_interrupts();
         ring_state[slot]=0;
-        if (!ring_inflight && pi_count<4 && !ring_state[pi_count%3]) pi_issue();
+        if (!ring_inflight && pi_count<20 && !ring_state[pi_count%3]) pi_issue();
         enable_interrupts();
     }
     disable_interrupts();
