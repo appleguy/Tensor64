@@ -42,5 +42,12 @@ static void life_usb_capture_frame(const surface_t *fb, unsigned width,
     usb_write(DATATYPE_SCREENSHOT, fb->buffer, bytes);
     wait_ms(100);
 }
+#else
+static inline bool life_usb_capture_wanted(unsigned frame) { (void)frame; return false; }
+static inline void life_usb_capture_init(void) {}
+static inline void life_usb_capture_frame(const surface_t *fb, unsigned width,
+                                          unsigned height, unsigned frame) {
+    (void)fb; (void)width; (void)height; (void)frame;
+}
 #endif
 #endif
