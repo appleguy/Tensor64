@@ -1,5 +1,5 @@
-Changed: Phases 1–4 landed the ledger, levers, tested Tick study and quality evidence; 14 tests, 56,480 host tile round-trips and 2,048/2,048 retained physical-oracle comparisons pass.
+Changed: Completed five committed phases in docs/research_notes/2026-11-11_path_to_2toks/; 14 tests pass and 82 replay cases are saved; equal-quality 500 ms/token remains unproven.
 Verify: cd /Volumes/NVM/AI_Coding_Projects/Tensor64 && /Volumes/NVM/AI_Agent_Runtime/python/default/bin/python3 -m unittest codesign.tick_e2e.test_analyze_path_2toks -v && /Volumes/NVM/AI_Agent_Runtime/python/default/bin/python3 -m codesign.tick_e2e.analyze_path_2toks --scenario baseline --scenario fast_pi --scenario pi_zero
-Measured: trained physical 778.213142 ms/token; 13,765,338 PI-window B/token; 17.885698 ms PI wait; 91.641346% software chain-window coverage, exclusive resource utilization unknown.
-Modeled: fast PI 656.060096 ms/token; lossless+cache+64-tick decode 553.802581; whole-Q-resident all-Q3 492.085867 before decode, 508.808469 at +32 ticks; 25,618 events/token unpriced, no validated 500 ms result.
-Next: commit the ranked Pareto plan and eight implementation slices, led by the production-schedule codec/service probe.
+Measured: physical 778.213142 ms/token; 13,765,338 PI-window B/token; 17.885698 ms PI wait; 91.641346% software chain-window coverage, exclusive utilization unknown.
+Modeled: no-flash lossless 677.277 ms; faster PI 656.060; combined lossless/cache 553.803; whole-Q Q3 492.086/508.808 at +0/+32 decode ticks; 25,618 events/token unpriced. Lossless cells assume +64 ticks/group.
+Next: hardware seat—measure the production-schedule Q4/lossless/Q3 paired-GEMV format/service probe before a new training run.

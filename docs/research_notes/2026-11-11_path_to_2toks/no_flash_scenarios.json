@@ -1,0 +1,33 @@
+{
+  "scenarios": [
+    {
+      "encoded_transfer_bytes": {
+        "load00.expert": 393152,
+        "load00.shared": 731456,
+        "load01.expert": 428608,
+        "load01.shared": 734912,
+        "load02.expert": 434432,
+        "load02.shared": 752704,
+        "load03.expert": 433280,
+        "load03.shared": 756224,
+        "load04.expert": 434880,
+        "load04.shared": 758336,
+        "load05.expert": 435200,
+        "load05.shared": 753344,
+        "load06.expert": 435008,
+        "load06.shared": 758336,
+        "load07.expert": 435008,
+        "load07.shared": 753600,
+        "load08.expert": 434944,
+        "load08.shared": 757376,
+        "load09.expert": 433792,
+        "load09.shared": 747584
+      },
+      "mechanism": "Actual exact-host lossless sizes, stock PI, no pinning/prefix split, assumed64tick decoder",
+      "name": "zlib_stock_no_cache_decode64",
+      "decode_extra_group_ticks": 64,
+      "encoded_ring": true,
+      "decode_scratch_bytes": 8192
+    }
+  ]
+}

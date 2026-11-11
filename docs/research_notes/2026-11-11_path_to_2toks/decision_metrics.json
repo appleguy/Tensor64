@@ -1,0 +1,137 @@
+{
+  "continuation_budget_tokens": {
+    "three_pairs_200M": 1200000000,
+    "three_pairs_50M": 300000000
+  },
+  "model_error_diagnostics_ms": {
+    "physical_minus_paired_body": 18.945963333333225,
+    "physical_minus_reference": 4.1242463333333035
+  },
+  "physical_ms": 778.2131423333333,
+  "physical_tok_s": 1.2849950040700655,
+  "replay_cases_including_repeats": 82,
+  "selected": {
+    "baseline": {
+      "PI_B": 13786880,
+      "cache_B": 0,
+      "margin_to_500_ms": -274.088896,
+      "ms": 774.088896,
+      "source": "tick_scenarios.json",
+      "tok_s": 1.2918412926052358
+    },
+    "fast_pi": {
+      "PI_B": 13786880,
+      "cache_B": 0,
+      "margin_to_500_ms": -156.06009600000004,
+      "ms": 656.060096,
+      "source": "tick_scenarios.json",
+      "tok_s": 1.5242506076760383
+    },
+    "fast_q2_all": {
+      "PI_B": 6987520,
+      "cache_B": 0,
+      "margin_to_500_ms": 28.51517899999999,
+      "ms": 471.484821,
+      "source": "tick_scenarios.json",
+      "tok_s": 2.1209590541622125
+    },
+    "fast_q3_whole_q_decode0": {
+      "PI_B": 9393920,
+      "cache_B": 993280,
+      "margin_to_500_ms": 7.9141329999999925,
+      "ms": 492.085867,
+      "source": "whole_q_cache_results.json",
+      "tok_s": 2.032165658600392
+    },
+    "fast_q3_whole_q_decode15": {
+      "PI_B": 9393920,
+      "cache_B": 993280,
+      "margin_to_500_ms": 0.07541300000002593,
+      "ms": 499.924587,
+      "source": "whole_q_cache_results.json",
+      "tok_s": 2.000301697503828
+    },
+    "fast_q3_whole_q_decode32": {
+      "PI_B": 9393920,
+      "cache_B": 993280,
+      "margin_to_500_ms": -8.808469000000002,
+      "ms": 508.808469,
+      "source": "whole_q_cache_results.json",
+      "tok_s": 1.9653760912537013
+    },
+    "fast_q3_whole_q_decode64": {
+      "PI_B": 9393920,
+      "cache_B": 993280,
+      "margin_to_500_ms": -25.531071999999995,
+      "ms": 525.531072,
+      "source": "whole_q_cache_results.json",
+      "tok_s": 1.902837060032104
+    },
+    "fast_shape_a_traffic": {
+      "PI_B": 9824000,
+      "cache_B": 0,
+      "margin_to_500_ms": 4.232256000000007,
+      "ms": 495.767744,
+      "source": "tick_scenarios.json",
+      "tok_s": 2.0170735432113953
+    },
+    "mixed_q3_cache760000": {
+      "PI_B": 10446720,
+      "cache_B": 759680,
+      "margin_to_500_ms": -13.085589000000027,
+      "ms": 513.085589,
+      "source": "tick_measured_encoding.json",
+      "tok_s": 1.9489925685673466
+    },
+    "mixed_q3_cache760000_decode64": {
+      "PI_B": 10446720,
+      "cache_B": 759680,
+      "margin_to_500_ms": -34.54402100000004,
+      "ms": 534.544021,
+      "source": "tick_measured_encoding.json",
+      "tok_s": 1.870753316311062
+    },
+    "paired_body": {
+      "PI_B": 13786880,
+      "cache_B": 0,
+      "margin_to_500_ms": -259.26717900000006,
+      "ms": 759.267179,
+      "source": "tick_scenarios.json",
+      "tok_s": 1.3170594326453824
+    },
+    "zlib_fast_cache_decode64": {
+      "PI_B": 11278016,
+      "cache_B": 524160,
+      "margin_to_500_ms": -53.80258100000003,
+      "ms": 553.802581,
+      "source": "tick_measured_encoding.json",
+      "tok_s": 1.8056976155551718
+    },
+    "zlib_stock": {
+      "PI_B": 11802176,
+      "cache_B": 0,
+      "margin_to_500_ms": -172.143232,
+      "ms": 672.143232,
+      "source": "tick_measured_encoding.json",
+      "tok_s": 1.487778128814068
+    },
+    "zlib_stock_cache_decode64": {
+      "PI_B": 11278016,
+      "cache_B": 524160,
+      "margin_to_500_ms": -150.35304499999995,
+      "ms": 650.353045,
+      "source": "tick_scenarios.json",
+      "tok_s": 1.537626382605774
+    },
+    "zlib_stock_no_cache_decode64": {
+      "PI_B": 11802176,
+      "cache_B": 0,
+      "margin_to_750_ms": 72.723115,
+      "ms": 677.276885,
+      "source": "no_flash_results.json",
+      "tok_s": 1.47650100298344
+    }
+  },
+  "unmodeled_work_note": "All modeled times are priced-only sensitivities, not bounds or physical predictions.",
+  "whole_Q_cache_remaining_budget_B": 38032
+}
