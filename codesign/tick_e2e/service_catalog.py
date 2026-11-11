@@ -32,6 +32,8 @@ ATTENTION_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g
 TILE_EPI_RECORD = json.loads(Path(__file__).with_name('tile_epilogue_calibration.json').read_text())
 TILE_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue'
 SCALED_GROUP_RECORD = json.loads(Path(__file__).with_name('scaled_group_calibration.json').read_text())
+WHOLE_NUMERICS_RECORD = json.loads(Path(__file__).with_name('cpu_whole_numerics_calibration.json').read_text())
+TILE_COUNTER_RECORD = json.loads(Path(__file__).with_name('rsp_tile_counter_calibration.json').read_text())
 SCALED_GROUP_SOURCE = 'benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch'
 
 
@@ -69,7 +71,7 @@ class Pricing:
 
 def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | None = None,
                 tile_profile: str | None = None, unpack_profile: str | None = None, wb_profile: str | None = None,
-                scaled_group_profile: str | None = None) -> Pricing:
+                scaled_group_profile: str | None = None, numerics_profile: str | None = None) -> Pricing:
     if contention != 'none':
         raise ValueError('unsupported contention: no calibrated runtime model')
     if cache_profile not in (None, 'cold-traced', 'hot-traced'):
@@ -82,6 +84,8 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
         raise ValueError('unsupported writeback profile')
     if scaled_group_profile not in (None, 'synthetic-resident'):
         raise ValueError('unsupported scaled group profile')
+    if numerics_profile not in (None, 'synthetic-warm'):
+        raise ValueError('unsupported numerics profile')
     prices, missing = {}, []
     for e in graph.events:
         if e.service_ref is None:
@@ -170,6 +174,27 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
                                     'held-out max relative error %.6f; %s; held-out: %s' % (
                                         UNPACK_RECORD['max_relative_error'], UNPACK_RECORD['limitation'],
                                         UNPACK_RECORD['heldout_log']))
+        elif (numerics_profile is not None and e.source == G3_PI_SOURCE and
+              e.resources == ('cpu',) and e.size is None and
+              ((e.operation == 'norm_quant' and re.fullmatch(r'p(?:0[0-9]|1[0-9])\.(norm_q|norm_ffn)', e.id)) or
+               (e.operation == 'activation_quant' and re.fullmatch(r'p(?:0[0-9]|1[0-9])\.(o_quant|expert_requant)', e.id)))):
+            # The source recipe fixes these model-width vectors at 512 elements.
+            model = WHOLE_NUMERICS_RECORD['cases'][e.operation]
+            ticks = Fraction(str(model['intercept_ticks'])) + 512 * Fraction(str(model['ticks_per_element']))
+            prices[e.id] = Quantity(-(-ticks.numerator // ticks.denominator), 'cp0_tick',
+                                    'ANALYTIC-from-MEASURED-PHYS',
+                                    'codesign/tick_e2e/cpu_whole_numerics_calibration.json',
+                                    '512 elements; synthetic warm inputs; conditional profile',
+                                    'held-out max absolute error %.1f ticks; excludes runtime cache and contention differences' % model['max_heldout_absolute_error_ticks'])
+        elif (numerics_profile is not None and e.operation == 'tile_counter_publish' and
+              e.source == TILE_SOURCE and e.resources == ('rsp',) and e.size is None and
+              re.fullmatch(r'p(?:0[0-9]|1[0-9])\.(wg|wu)\.tile[0-9]+\.counter', e.id)):
+            ticks = Fraction(str(TILE_COUNTER_RECORD['ticks_per_counter']))
+            prices[e.id] = Quantity(-(-ticks.numerator // ticks.denominator), 'cp0_tick',
+                                    'ANALYTIC-from-MEASURED-PHYS',
+                                    'codesign/tick_e2e/rsp_tile_counter_calibration.json',
+                                    'isolated RSP counter instruction; conditional profile',
+                                    'held-out max run error %.1f ticks; probe writes countdown, production writes completed count' % TILE_COUNTER_RECORD['max_heldout_absolute_error_ticks'])
         elif (scaled_group_profile is not None and e.operation == 'rsp_scaled_i4_group' and
               e.source == SCALED_GROUP_SOURCE and e.resources == ('rsp',) and e.size is None and
               re.fullmatch(r'.+\.chunk[0-9]+\.compute[0-9]+', e.id)):

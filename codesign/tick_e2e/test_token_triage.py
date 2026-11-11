@@ -20,6 +20,20 @@ class TokenTriageTest(unittest.TestCase):
         self.assertIsNone(report['conditional_serial_upper_ms'])
         self.assertAlmostEqual(777.092261, report['reference_ms'])
 
+    def test_conditional_numerics_scope(self):
+        from .service_catalog import price_graph, G3_PI_SOURCE, TILE_SOURCE
+        events = (
+            Event('p00.norm_q', 'norm_quant', (), ('cpu',), G3_PI_SOURCE, 'a'),
+            Event('p00.o_quant', 'activation_quant', (), ('cpu',), G3_PI_SOURCE, 'b'),
+            Event('p00.shared_down_quant', 'activation_quant', (), ('cpu',), G3_PI_SOURCE, 'c'),
+            Event('p00.wg.tile0.counter', 'tile_counter_publish', (), ('rsp',), TILE_SOURCE, 'd'),
+        )
+        graph = Graph(events, (), False, ('partial',))
+        self.assertEqual(0, len(price_graph(graph).prices))
+        pricing = price_graph(graph, numerics_profile='synthetic-warm')
+        self.assertEqual({'p00.norm_q', 'p00.o_quant', 'p00.wg.tile0.counter'}, set(pricing.prices))
+        self.assertEqual('p00.shared_down_quant', pricing.unpriced[0]['event_id'])
+
     def test_command_expands_and_reports_gap(self):
         graph = Graph((Event('op', 'unknown', (), ('cpu',), 'source', 'service'),),
                       (), False, ('missing',))
