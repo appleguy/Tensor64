@@ -47,3 +47,18 @@ intermediate experiment; RMS uses the observed block-scaled intermediate but
 requires caller-provided codes and epsilon. For DEV errors, input ranges and
 known changed decisions see `FLOAT32_CENSUS.md`. These component tests do not
 establish end-to-end greedy agreement, instruction cost or model quality.
+
+## CPU straight-through training adapters
+
+`qat_fake_quant.py` provides experimental float32 CPU adapters for router gate,
+masked attention and block RMS. Their forward calls the integer references;
+backward uses a float softmax or RMS straight-through surrogate. Router index
+selection and sampler argmax remain nondifferentiable; sampler's integer
+reference is already provided separately. RMS multiplies its exact Q16
+intermediate by float weights and uses the caller-provided power-of-two scale
+and integer epsilon correction. A zero row with zero epsilon has zero output
+and zero surrogate gradient. Inputs are checked and clipping is rejected,
+not silently saturated. These Python row-loop adapters are training research
+primitives, not a performant kernel or an integrated trainer/guest contract.
+`test_qat_fake_quant.py` checks exact integer-forward values, mask behavior,
+invalid ranges and surrogate gradients.
