@@ -24,18 +24,21 @@ base={
  "LIFE_SKIP_DEAD_QUANT":1,"LIFE_VEC2_FAST_PACK":0,
  "LIFE_LIGHT_ROW_CACHE":1,"LIFE_RIDGE_GLOW":0,
 }
-for name,layout,oracle in [
- ("control",0,0),
- ("weight_major",1,0),
- ("group4",2,0),
- ("group4_checked",2,1),
+for name,layout,oracle,extra in [
+ ("control",0,0,{}),
+ ("weight_major",1,0,{}),
+ ("group4",2,0,{}),
+ ("group4_checked",2,1,{}),
+ # V30 dual-issue schedule plus energy-gated phase tint (artifact fix).
+ ("group4_v30",2,0,{"LIFE_RSP_V30":1,"LIFE_PHASE_ENERGY_GATE":1}),
+ ("group4_v30_checked",2,1,{"LIFE_RSP_V30":1,"LIFE_PHASE_ENERGY_GATE":1}),
 ]:
  rom=f"neural_life_v29_480i_{name}"
  args=["make",f"BUILD_DIR=build/v29_480i_{name}",
        f"ROM_NAME={rom}","LIFE_SEED_PROFILE=1",
        f"LIFE_RSP_VALIDATE={oracle}","LIFE_PIPELINE_PROFILE=0",
        "LIFE_MOTE_SPARSE_CLEAR=1","LIFE_MOTE_ACTIVE_LIST=1",f"LIFE_NEURAL_LAYOUT={layout}","LIFE_CPU_PHASE_PROFILE=1","-j3"]
- args += [f"{k}={v}" for k,v in base.items()]
+ args += [f"{k}={v}" for k,v in {**base,**extra}.items()]
  result=subprocess.run(args,cwd=here,env=env,capture_output=True,text=True)
  (here/f"build_v29_480i_{name}.log").write_text(result.stdout+result.stderr)
  if result.returncode:
