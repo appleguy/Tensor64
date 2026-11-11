@@ -62,6 +62,7 @@ def diagnose(graph: Graph, bounds: dict | None = None) -> dict:
             'priced_events': len(pricing.prices), 'unpriced_events': len(pricing.unpriced),
             'groups': dict(sorted(groups.items())),
             'priced_only_replay_ms': elapsed / TICKS_PER_MS,
+            'priced_only_gap_to_reference_ms': elapsed / TICKS_PER_MS - MEASURED_MS,
             'priced_only_warning': 'unpriced events set to zero for diagnostic replay; fitted prices and incomplete coverage prevent a certified lower bound',
             'conditional_serial_upper_ms': None if missing_ops else upper_ticks / TICKS_PER_MS,
             'upper_warning': 'not a full-token bound unless the graph is complete, prices and supplied bounds are valid upper bounds, and all relevant waits are represented',
@@ -70,13 +71,21 @@ def diagnose(graph: Graph, bounds: dict | None = None) -> dict:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--expanded', action='store_true', help='expand supported SP kernel classes')
+    parser.add_argument('--overlap', action='store_true', help='model source-order SP DMA overlap (requires --expanded)')
     parser.add_argument('--bounds', help='JSON file mapping operation to {ticks, source}; caller asserts conditional bounds')
     args = parser.parse_args()
+    if args.overlap and not args.expanded:
+        parser.error('--overlap requires --expanded')
     bounds = None
     if args.bounds:
         with open(args.bounds) as stream:
             bounds = json.load(stream)
-    print(json.dumps(diagnose(compile_g3_reference(), bounds), indent=2, sort_keys=True))
+    graph = compile_g3_reference()
+    if args.expanded:
+        from .full_expansion import expand_all
+        graph = expand_all(graph, overlap=args.overlap)
+    print(json.dumps(diagnose(graph, bounds), indent=2, sort_keys=True))
 
 
 if __name__ == '__main__':

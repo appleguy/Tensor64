@@ -1,6 +1,9 @@
 import unittest
+import json
+from io import StringIO
+from unittest.mock import patch
 from .event_ir import Event, Graph
-from .token_triage import diagnose
+from .token_triage import diagnose, main
 from .g3_recipe import compile_g3_reference
 
 
@@ -14,6 +17,23 @@ class TokenTriageTest(unittest.TestCase):
         self.assertEqual(report['unpriced_events'], sum(x['unpriced'] for x in report['groups'].values()))
         self.assertIsNone(report['conditional_serial_upper_ms'])
         self.assertAlmostEqual(777.092261, report['reference_ms'])
+
+    def test_command_expands_and_reports_gap(self):
+        graph = Graph((Event('op', 'unknown', (), ('cpu',), 'source', 'service'),),
+                      (), False, ('missing',))
+        out = StringIO()
+        with patch('sys.argv', ['token_triage', '--expanded', '--overlap']), \
+             patch('sys.stdout', out), \
+             patch('codesign.tick_e2e.token_triage.compile_g3_reference', return_value=graph), \
+             patch('codesign.tick_e2e.full_expansion.expand_all', return_value=graph) as expand:
+            main()
+        expand.assert_called_once_with(graph, overlap=True)
+        report = json.loads(out.getvalue())
+        self.assertEqual(-777.092261, report['priced_only_gap_to_reference_ms'])
+        self.assertIsNone(report['conditional_serial_upper_ms'])
+        with patch('sys.argv', ['token_triage', '--overlap']), patch('sys.stderr', StringIO()):
+            with self.assertRaises(SystemExit):
+                main()
 
     def test_unpriced_and_conditional_bound(self):
         event = Event('op', 'unknown', (), ('cpu',), 'source', 'service')
