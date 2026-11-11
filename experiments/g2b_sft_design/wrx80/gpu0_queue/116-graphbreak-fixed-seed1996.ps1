@@ -1,0 +1,37 @@
+# GPU0_QUEUE_NEED_BYTES=4294967296
+$ErrorActionPreference='Stop'
+$env:CUDA_DEVICE_ORDER='PCI_BUS_ID'; $env:CUDA_VISIBLE_DEVICES='0'; $env:PYTHONDONTWRITEBYTECODE='1'
+$env:PYTHONPATH='E:\z-src\tensor64-g2b-canary'
+$env:PYTORCH_CUDA_ALLOC_CONF='expandable_segments:True'; $env:TORCH_LOGS='graph_breaks,recompiles'
+$repo='E:\z-src\tensor64-g2b-canary'
+$python='T:\z-scratch\t64q1\torch_upgrade_20261020\venv\Scripts\python.exe'
+$source='E:\Tensor64\g2b-runs-compiled\seed-1996-main\final.pt'
+$out='E:\Tensor64\g2b-admission\graphbreak-fixed-seed1996'
+$oldSummary='E:\Tensor64\g2b-admission\graphbreak-diag-seed1996\profiler-summary.json'
+if(Test-Path $out){throw "Diagnostic output already exists: $out"}
+if(-not (Test-Path $oldSummary)){throw "Job 115 summary not found: $oldSummary"}
+New-Item -ItemType Directory -Force $out | Out-Null
+$checkpoint=Join-Path $out 'final.pt'
+Copy-Item -LiteralPath $source -Destination $checkpoint
+Set-Location $repo
+$argv=@('experiments\g2b_sft_design\wrx80\graphbreak_diag.py','--checkpoint',$checkpoint,
+    '--out',$out,'--progress','E:\Tensor64\g2b-runs-compiled\seed-1996-main\progress.jsonl',
+    '--p2-store','E:\Tensor64\g2b-prod-frozen\p2\general.sqlite',
+    '--p2-sha','d2ae56fd739d1b77f9deafcce6c8c9517449f03af4320799394342fdfc250721',
+    '--baseline-summary',$oldSummary,'--steps','300','--batch-size','16','--seq-len','256','--grad-accum','32',
+    '--profile-step','120','--profile-steps','20')
+$psi=[Diagnostics.ProcessStartInfo]::new($python); $psi.UseShellExecute=$false
+$psi.RedirectStandardOutput=$true; $psi.RedirectStandardError=$true
+foreach($arg in $argv){$psi.ArgumentList.Add($arg)}
+$proc=[Diagnostics.Process]::Start($psi)
+$stdout=$proc.StandardOutput.ReadToEndAsync(); $stderr=$proc.StandardError.ReadToEndAsync()
+if(-not $proc.WaitForExit(1200000)){$proc.Kill($true); throw 'Job 116 exceeded the 20 minute wall cap.'}
+$proc.WaitForExit()
+[IO.File]::WriteAllText((Join-Path $out 'trainer.log'),$stdout.GetAwaiter().GetResult())
+[IO.File]::WriteAllText((Join-Path $out 'dynamo.log'),$stderr.GetAwaiter().GetResult())
+if($proc.ExitCode -ne 0){throw "Fixed diagnostic trainer failed: $($proc.ExitCode)"}
+$summary=Get-Content -Raw (Join-Path $out 'profiler-summary.json') | ConvertFrom-Json
+$summary | Add-Member -NotePropertyName dynamo_log -NotePropertyValue (Join-Path $out 'dynamo.log') -Force
+$summary | ConvertTo-Json -Depth 12 | Set-Content -Encoding utf8NoBOM (Join-Path $out 'summary.json')
+if($summary.graph_break_count -ne 0){throw "Fixed step graph breaks: $($summary.graph_break_count)"}
+exit 0
