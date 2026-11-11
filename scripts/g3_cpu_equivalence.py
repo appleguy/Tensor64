@@ -124,7 +124,7 @@ def cpu_qat_context(model, enabled):
         return contextlib.nullcontext(model)
     from codesign.numerics_v1.shared_qat_integration import shared_c_qat
     return shared_c_qat(model, g3_attention=True, g3_ops=True, g3_head=True,
-                        g3_engram_epilogue=model.engram is not None)
+                        g3_engram_epilogue=model.engram is not None, g3_router=True)
 
 
 def main():

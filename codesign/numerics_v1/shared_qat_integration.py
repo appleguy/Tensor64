@@ -88,7 +88,7 @@ def _expert_linear(x, weights):
 
 
 @contextmanager
-def shared_c_qat(model, *, g3_attention=False, g3_ops=False, g3_head=False, g3_engram_epilogue=False):
+def shared_c_qat(model, *, g3_attention=False, g3_ops=False, g3_head=False, g3_engram_epilogue=False, g3_router=False):
     """Temporarily enable projection and KV QAT on hybrid attention/shared FFNs.
 
     Pass qat=True through the model. The model must not be used concurrently,
@@ -122,6 +122,14 @@ def shared_c_qat(model, *, g3_attention=False, g3_ops=False, g3_head=False, g3_e
             raise ValueError('engram epilogue already installed')
         targets += [(m, '_shared_c_engram_epilogue', runtime_engram_epilogue_reference) for m in engrams]
     targets += [(m, '_shared_c_expert_linear', _expert_linear) for m in modules if isinstance(m, StreamedExpertPool)]
+    if g3_router:
+        from experiments.t64_quality.runtime_qat import runtime_router_reference
+        models = [m for m in modules if isinstance(m, T64CSHybrid)]
+        if not models or any(not m.cfg.use_moe or m.cfg.top_k != 1 or not m.cfg.moe_top1_raw_gate or m.cfg.moe_top1_st_gate for m in models):
+            raise ValueError('G3 router requires raw top-1 MoE')
+        if any(getattr(m, '_shared_c_router', None) is not None for m in models):
+            raise ValueError('router optimization already installed')
+        targets += [(m, '_shared_c_router', runtime_router_reference) for m in models]
     if g3_head:
         heads = [m for m in modules if isinstance(m, T64CSHybrid)]
         if not heads or any(m.cfg.head_rank is None or m.cfg.head_tied_input or m.eval_head_fp16 for m in heads):

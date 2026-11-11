@@ -217,3 +217,26 @@ def runtime_engram_epilogue_reference(x, k, v, h_weight, k_weight):
     smooth_gate = torch.sigmoid((hx * kn).sum(dim=-1, keepdim=True) / 22.627416997969522)
     smooth = x + smooth_gate * v
     return actual + (smooth - smooth.detach()), gate + (smooth_gate - smooth_gate.detach())
+
+
+def runtime_router_reference(x, weight):
+    """G3 serial FP32 router logits and deterministic softmax with STEs."""
+    import torch.nn.functional as F
+    if (x.dtype != torch.float32 or weight.dtype != torch.float32 or x.ndim != 2
+            or weight.ndim != 2 or x.shape[-1] != weight.shape[-1] or weight.shape[0] < 2):
+        raise ValueError('expected float32 router rows and weights')
+    with torch.no_grad():
+        torch._assert_async(torch.isfinite(x).all() & torch.isfinite(weight).all(), 'nonfinite router input')
+        logits = torch.zeros(x.shape[0], weight.shape[0], dtype=x.dtype, device=x.device)
+        for d in range(x.shape[-1]):
+            logits = logits + x[:, d:d+1] * weight[:, d]
+        best = logits.amax(-1, keepdim=True)
+        torch._assert_async(((logits == best).sum(-1) == 1).all(), 'router tie')
+        exps = runtime_exp_reference(logits - best)
+        total = torch.zeros_like(best)
+        for i in range(weight.shape[0]):
+            total = total + exps[:, i:i+1]
+        probs = exps / total
+    smooth_logits = F.linear(x, weight)
+    smooth_probs = smooth_logits.softmax(-1)
+    return logits + (smooth_logits - smooth_logits.detach()), probs + (smooth_probs - smooth_probs.detach())

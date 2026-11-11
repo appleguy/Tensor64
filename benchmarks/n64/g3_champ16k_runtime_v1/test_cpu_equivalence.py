@@ -9,7 +9,8 @@ class ContractTest(unittest.TestCase):
         from experiments.t64_quality.t64cs_hybrid import build_model
         model=build_model(dict(vocab_size=64, d_model=64, n_heads=4, n_kv_heads=2,
                                head_dim=16, max_seq_len=4, n_physical_layers=1,
-                               loops=1, shared_ffn_hidden=64, use_moe=False,
+                               loops=1, shared_ffn_hidden=64, use_moe=True, num_experts=4,
+                               top_k=1, moe_top1_raw_gate=True,
                                use_engram=False, head_rank=64))
         with cpu_qat_context(model, False):
             self.assertNotIn('_shared_c_head_linear', model.__dict__)

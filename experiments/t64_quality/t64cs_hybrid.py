@@ -522,9 +522,17 @@ class T64CSHybrid(nn.Module):
     def _route(self, router: int, h: torch.Tensor, collect_stats: bool = True,
                valid: Optional[torch.Tensor] = None) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, Optional[torch.Tensor]]:
         with no_autocast(h.device):
-            logits = F.linear(h.float(), self.routers[router].weight.float())
-        probs = logits.softmax(-1)
-        w, idx = probs.topk(self.cfg.top_k, dim=-1)
+            shared_router = getattr(self, "_shared_c_router", None)
+            if shared_router is None:
+                logits = F.linear(h.float(), self.routers[router].weight.float())
+                probs = logits.softmax(-1)
+            else:
+                logits, probs = shared_router(h.float(), self.routers[router].weight.float())
+        if shared_router is None:
+            w, idx = probs.topk(self.cfg.top_k, dim=-1)
+        else:
+            idx = logits.argmax(dim=-1, keepdim=True)
+            w = probs.gather(-1, idx)
         if valid is not None:
             ptop = w.detach().float()[valid].mean() if collect_stats else None
         else:

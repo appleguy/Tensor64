@@ -83,6 +83,22 @@ class IntegrationTest(unittest.TestCase):
                 self.assertTrue(torch.isfinite(en.v_proj.weight.grad).all())
         self.assertNotIn('_shared_c_engram_linear', en.__dict__)
 
+    def test_g3_router_hook_and_restore(self):
+        from experiments.t64_quality.t64cs_hybrid import build_model
+        from experiments.t64_quality.runtime_qat import runtime_router_reference
+        m = build_model(dict(vocab_size=64, d_model=64, n_heads=4, n_kv_heads=2,
+                             head_dim=16, max_seq_len=4, n_physical_layers=1, loops=1,
+                             shared_ffn_hidden=64, expert_ffn_hidden=64, num_experts=4,
+                             top_k=1, use_moe=True, use_engram=False, moe_top1_raw_gate=True))
+        x = torch.randn(2, 64, requires_grad=True)
+        with shared_c_qat(m, g3_router=True):
+            idx, w, *_ = m._route(0, x, collect_stats=False)
+            _, probs = runtime_router_reference(x, m.routers[0].weight)
+            torch.testing.assert_close(w, probs.gather(1, idx), rtol=0, atol=0)
+            w.sum().backward()
+            self.assertTrue(torch.isfinite(x.grad).all())
+        self.assertNotIn('_shared_c_router', m.__dict__)
+
     def test_g3_low_rank_head_context(self):
         from experiments.t64_quality.t64cs_hybrid import build_model
         torch.manual_seed(10)

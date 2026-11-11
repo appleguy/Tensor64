@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 import numpy as np
 import torch
-from experiments.t64_quality.runtime_qat import act_q13, kv_int8, ste_dequant, q6_gemv_codes, runtime_linear_reference, runtime_swiglu_reference, runtime_rmsnorm_reference, runtime_swiglu_block_reference, runtime_engram_epilogue_reference
+from experiments.t64_quality.runtime_qat import act_q13, kv_int8, ste_dequant, q6_gemv_codes, runtime_linear_reference, runtime_swiglu_reference, runtime_rmsnorm_reference, runtime_swiglu_block_reference, runtime_engram_epilogue_reference, runtime_router_reference
 
 ROOT = Path(__file__).resolve().parents[2]
 class Quant(ctypes.Structure):
@@ -93,6 +93,26 @@ class RuntimeQATTest(unittest.TestCase):
         got.sum().backward()
         self.assertTrue(torch.isfinite(x.grad).all() and torch.isfinite(w.grad).all())
         self.assertGreater(w.grad.abs().sum().item(),0)
+
+    def test_router_matches_c_and_ste(self):
+        wrapper = Path(self.tmp.name) / 'router_probe.c'; lib = Path(self.tmp.name) / 'router_probe.so'
+        header = ROOT / 'benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h'
+        kernels = ROOT / 'benchmarks/n64/kernels/t64_kernels.h'
+        wrapper.write_text('#include "' + str(kernels) + '"\nfloat e_expf(float x){return t64_expf(x);}\n#include "' + str(header) + '"\nint probe(const float *a,const float *x,float *scratch,unsigned char *id,float *g){return g3_trained_route(a,512,1,10,x,1,1e-6f,scratch,id,g);}\n')
+        subprocess.run(['cc', '-shared', '-fPIC', '-O2', '-ffp-contract=off', str(wrapper), '-lm', '-o', str(lib)], check=True)
+        dll=ctypes.CDLL(str(lib)); pf=ctypes.POINTER(ctypes.c_float)
+        dll.probe.argtypes=[pf,pf,pf,ctypes.POINTER(ctypes.c_uint8),pf]; dll.probe.restype=ctypes.c_int
+        rng=np.random.default_rng(1996); x=rng.normal(size=512).astype(np.float32)
+        w=rng.normal(size=(10,512)).astype(np.float32); asset=np.concatenate([x,np.ones(512,dtype=np.float32),w.ravel()])
+        scratch=np.empty(512,np.float32); idx=ctypes.c_uint8(); gate=ctypes.c_float()
+        self.assertEqual(dll.probe(asset.ctypes.data_as(pf),x.ctypes.data_as(pf),scratch.ctypes.data_as(pf),ctypes.byref(idx),ctypes.byref(gate)),1)
+        xt=torch.tensor(x[None],requires_grad=True); wt=torch.tensor(w,requires_grad=True)
+        logits,probs=runtime_router_reference(xt,wt)
+        self.assertEqual(probs.argmax().item(),idx.value)
+        self.assertEqual(probs[0,idx.value].item(),gate.value)
+        (logits.sum()+probs[0,idx.value]).backward()
+        self.assertTrue(torch.isfinite(xt.grad).all() and torch.isfinite(wt.grad).all())
+        with self.assertRaises(RuntimeError): runtime_router_reference(torch.zeros(1,512),torch.zeros(10,512))
 
     def test_engram_epilogue_matches_c_and_ste(self):
         wrapper = Path(self.tmp.name) / 'engram_probe.c'
