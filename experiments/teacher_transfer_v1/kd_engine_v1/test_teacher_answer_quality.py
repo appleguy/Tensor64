@@ -31,6 +31,20 @@ class QualityTest(unittest.TestCase):
         singles = list(single_requests([answer_only(window)]))
         self.assertEqual([tokens[start] for tokens, start, _ in singles], [ord('o'), ord('k')])
 
+    def test_generic_template_finds_short_answer_before_control_token(self):
+        answer = 'text'
+        prompt = '<|turn>user\nQ<turn|>\n<|turn>model\n'
+        full = prompt + answer + '<|end_of_text|>'
+
+        def call(path, body):
+            if path == '/apply-template':
+                return {'prompt': prompt if body['add_generation_prompt'] else full}
+            return {'tokens': [ord(char) for char in body['content']]}
+
+        window = prepare_generic([{'role': 'user', 'content': 'Q'}, {'role': 'assistant', 'content': answer}], call)
+        singles = list(single_requests([answer_only(window)]))
+        self.assertEqual([tokens[start] for tokens, start, _ in singles], [ord(char) for char in answer])
+
     def test_cpu_mode_disables_gpu_and_sets_thread_counts(self):
         from types import SimpleNamespace
         args = SimpleNamespace(cpu=True, threads=4, gpu_index=1, server_exe='llama-server.exe',

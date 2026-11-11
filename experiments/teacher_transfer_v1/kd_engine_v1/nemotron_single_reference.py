@@ -39,7 +39,9 @@ def prepare_generic(messages, call):
     full = call('/apply-template', dict(opts, messages=messages, add_generation_prompt=False))['prompt']
     if not full.startswith(prompt):
         raise ValueError('full template does not start with the thinking-off generation prompt')
-    start_char = full.rfind(text)
+    # Search only the assistant continuation: short answers can also occur in
+    # trailing control-token spellings such as <|end_of_text|>.
+    start_char = full.find(text, len(prompt))
     if start_char < len(prompt):
         raise ValueError('assistant answer missing after generation prompt')
 
