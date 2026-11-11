@@ -67,6 +67,12 @@ class IntegrationTests(unittest.TestCase):
         choices = residency_choices(buffers, {'weights': None})
         self.assertEqual(choices, {'placement.weights': 'cart'})
         verify_residency_choices(g, buffers, {'weights': None}, choices)
+        from dataclasses import replace
+        disconnected = Graph(tuple(replace(e, prerequisites=tuple(d for d in e.prerequisites
+                             if not d.startswith('placement.weights.'))) if e.id == '2' else e
+                             for e in g.events), omissions=g.omissions)
+        with self.assertRaisesRegex(ValueError, 'common consumer'):
+            verify_residency_choices(disconnected, buffers, {'weights': None}, choices)
         with self.assertRaisesRegex(ValueError, 'disagree'):
             verify_residency_choices(g, buffers, {'weights': None}, {'placement.weights': 'resident'})
         with self.assertRaisesRegex(ValueError, 'invalid graph'):
@@ -107,6 +113,11 @@ class IntegrationTests(unittest.TestCase):
         order = ['0', '1', '2', '3']
         b = buffers_from_leases(g, {'ring': (8, 8)})
         witness = solve(g, order, b, 16)
+        from dataclasses import replace
+        with self.assertRaisesRegex(ValueError, 'does not match graph lease'):
+            solve(g, order, [replace(b[0], last_use='0'), b[1]], 16)
+        with self.assertRaisesRegex(ValueError, 'missing graph lease buffer'):
+            solve(g, order, b[:1], 16)
         self.assertEqual(witness['ring@0'], witness['ring@1'])
         with self.assertRaisesRegex(ValueError, 'storage address changes'):
             verify(g, order, b, 16, {'ring@0': 0, 'ring@1': 8})

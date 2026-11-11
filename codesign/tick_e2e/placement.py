@@ -45,6 +45,7 @@ def _validate(graph, order, buffers, capacity):
         raise ValueError('invalid capacity')
     names = set()
     geometries = {}
+    leases = {f'{lease.region}@{lease.generation}': lease for lease in graph.leases}
     for b in buffers:
         if not isinstance(b, Buffer) or not b.name or b.name in names:
             raise ValueError('invalid or duplicate buffer')
@@ -59,6 +60,10 @@ def _validate(graph, order, buffers, capacity):
         if b.storage is not None:
             if not isinstance(b.storage, str) or not b.storage or b.movable:
                 raise ValueError('storage identity requires a mandatory buffer')
+            lease = leases.get(b.name)
+            if (lease is None or lease.region != b.storage or
+                    (b.birth, b.last_use) != (lease.acquire, lease.release)):
+                raise ValueError('buffer does not match graph lease: ' + b.name)
             geometry = (b.size, b.align)
             if b.storage in geometries and geometries[b.storage] != geometry:
                 raise ValueError('storage geometry changes between generations')
@@ -76,6 +81,9 @@ def _validate(graph, order, buffers, capacity):
                 raise ValueError('code buffer differs from checked linker layout')
         elif b.code_evidence is not None:
             raise ValueError('code evidence requires a code buffer')
+    for name, lease in leases.items():
+        if lease.region in geometries and name not in names:
+            raise ValueError('missing graph lease buffer: ' + name)
     return pos
 
 
@@ -276,10 +284,17 @@ def verify_residency_choices(graph, buffers, placement, choices):
         resident = [e for e in events if e.alt_choice == 'resident']
         cart = [e for e in events if e.alt_choice == 'cart']
         if (len(events) != 2 or len(resident) != 1 or len(cart) != 1 or
-                resident[0].resources or cart[0].resources != ('pi',) or
+                resident[0].operation != 'resident' or resident[0].resources or
+                resident[0].service_ref is not None or cart[0].operation != 'cart_fetch' or
+                cart[0].resources != ('pi',) or cart[0].service_ref is None or
+                resident[0].prerequisites != cart[0].prerequisites or
                 cart[0].size is None or cart[0].size.unit != 'byte' or
                 cart[0].size.value != b.size):
             raise ValueError('invalid graph residency alternatives: ' + group)
+        consumers = [e for e in graph.events if e.alt_group is None and
+                     resident[0].id in e.prerequisites and cart[0].id in e.prerequisites]
+        if len(consumers) != 1:
+            raise ValueError('residency alternatives require exactly one common consumer: ' + group)
     groups = {e.alt_group for e in graph.events if e.alt_group and e.alt_group.startswith('placement.')}
     if groups != set(expected):
         raise ValueError('unbound placement alternative')
