@@ -1,5 +1,8 @@
 import unittest
-from .coverage import summarize
+import json
+from unittest.mock import patch
+from io import StringIO
+from .coverage import summarize, main
 from .g3_recipe import compile_g3_reference
 
 
@@ -13,7 +16,23 @@ class CoverageTest(unittest.TestCase):
         self.assertGreater(report['opaque_events'], 0)
         self.assertFalse(report['complete'])
         self.assertTrue(report['omissions'])
+        self.assertEqual(report['service_events'], sum(report['service_bindings'].values()))
+        self.assertEqual(report['leases'], sum(report['lease_regions'].values()))
 
+    def test_explicit_scenarios_report_all_classes(self):
+        cart = json.dumps(dict(name='head', consumers=['token.rank_b.execute'],
+                               release='token.rank_b.execute', size=1056768,
+                               source='benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_setup'))
+        out = StringIO()
+        with patch('sys.argv', ['coverage', '--sd-job', '--input-row', '0x1000fff0', '0', '--cart-stage', cart]), \
+             patch('sys.stdout', out):
+            main()
+        report = json.loads(out.getvalue())
+        self.assertEqual(8, report['operations']['sd_sector_read_opaque'])
+        self.assertEqual(2, report['operations']['input_pi_chunk'])
+        self.assertEqual(1, report['operations']['cart_stage_pi'])
+        self.assertEqual(1, report['lease_regions']['cart_stage.head'])
+        self.assertFalse(report['complete'])
 
 if __name__ == '__main__':
     unittest.main()

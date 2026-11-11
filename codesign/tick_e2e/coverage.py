@@ -14,6 +14,10 @@ def summarize(graph: Graph) -> dict:
             'operations': dict(sorted(Counter(e.operation for e in graph.events).items())),
             'resources': dict(sorted(Counter(r for e in graph.events for r in e.resources).items())),
             'opaque_events': sum('opaque' in e.operation for e in graph.events),
+            'service_events': sum(e.service_ref is not None for e in graph.events),
+            'service_bindings': dict(sorted(Counter(e.service_ref for e in graph.events if e.service_ref).items())),
+            'leases': len(graph.leases),
+            'lease_regions': dict(sorted(Counter(l.region for l in graph.leases).items())),
             'omissions': list(graph.omissions)}
 
 
@@ -21,6 +25,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--expanded', action='store_true', help='expand all supported SP kernel classes')
     parser.add_argument('--overlap', action='store_true', help='show source-order DMA prefetch DAG')
+    parser.add_argument('--sd-job', action='store_true', help='refine the selected successful SD job')
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--input-row', nargs=2, metavar=('ROM_BASE', 'TOKEN'),
+                       type=lambda x: int(x, 0), help='successful cache-miss scenario')
+    group.add_argument('--input-cache-hit', action='store_true', help='caller-certified primary cache hit')
+    parser.add_argument('--cart-stage', metavar='JSON', help='JSON object: name, consumers, release, size, source')
     args = parser.parse_args()
     if args.overlap and not args.expanded:
         parser.error('--overlap requires --expanded')
@@ -28,6 +38,22 @@ def main():
     if args.expanded:
         from .full_expansion import expand_all
         graph = expand_all(graph, overlap=args.overlap)
+    if args.input_row:
+        from .input_row import expand_cache_miss
+        graph = expand_cache_miss(graph, rom_base=args.input_row[0], token=args.input_row[1])
+    if args.input_cache_hit:
+        from .input_row import expand_cache_hit
+        graph = expand_cache_hit(graph)
+    if args.sd_job:
+        from .sd_job import expand_sd_job
+        graph = expand_sd_job(graph)
+    if args.cart_stage:
+        from .cart_staging import stage
+        contract = json.loads(args.cart_stage)
+        if not isinstance(contract, dict) or not isinstance(contract.get('consumers'), list):
+            parser.error('--cart-stage must be an object with a consumers array')
+        contract['consumers'] = tuple(contract['consumers'])
+        graph = stage(graph, **contract)
     print(json.dumps(summarize(graph), sort_keys=True, indent=2))
 
 
