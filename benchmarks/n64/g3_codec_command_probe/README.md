@@ -48,12 +48,19 @@ and output state; this command ring is not the production PI record ring.
 An additional 20-record test streams shared and expert 0 in layer order across
 all ten trained layers, in a three-slot PI ring. The ISR pauses when the next
 slot is leased; the foreground releases it after checking the CRC and fencing
-the RSP consumer. It checks 128 outputs of matrix 0 per record against a
-per-layer scalar oracle. Payload sizes are 13,792,000 / 11,784,064 /
+the RSP consumer. It checks every output of every matrix in every record
+against per-layer scalar oracles: 100 matrices and 49,920 outputs per format.
+The output CRC is a rotate/XOR fold of per-matrix, per-128-row-block CRCs.
+Payload sizes are 13,792,000 / 11,784,064 /
 10,392,320 bytes, and the maximum ring slot sizes are 883,648 / 757,504 /
 666,560 bytes. Two extra slots add 1,767,296 / 1,515,008 / 1,333,120 bytes.
+The full-row oracle reserves 256,000 bytes of guest data; linked ELF
+text/data/BSS totals are 4,519,768 / 3,909,320 / 3,528,744 bytes respectively,
+excluding runtime stack and heap. These are probe allocations, not a
+production memory budget.
 This fixed expert-0 route is one ordered traversal, not the full production
-execution schedule or a timed end-to-end codec pipeline. `analyze_ring.py`
+execution schedule or a timed end-to-end codec pipeline; the consumer uses
+synthetic activations. `analyze_ring.py`
 reports intersections of CPU Count observations: PI start precedes the
 register write, PI end is observed by the ISR, and the consumer interval
 includes CPU marshalling, queueing and output verification. It

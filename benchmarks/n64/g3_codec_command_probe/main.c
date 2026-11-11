@@ -51,6 +51,7 @@ static uint8_t *const record_ring[3]={pi_buf,ring_record1,ring_record2};
 static const uint8_t *record_source[2]={shared_record,expert_record};
 static unsigned record_source_bytes[2]={PI_BYTES,PI_EXPERT};
 static const int32_t *ring_oracle;
+static uint32_t matrix_output_crc;
 static uint32_t pi_reference[2];
 typedef struct { uint32_t start, end, bytes; } pi_event;
 static volatile pi_event pi_events[64];
@@ -247,7 +248,7 @@ static bool check_pi_chain(void)
  * marshalled slot stays leased until the RSP command's completion fence. */
 static bool prepare_trained_chunk(unsigned record, unsigned matrix_id, unsigned chunk, unsigned groups, command_slot *slot)
 {
-    if (record>1 || matrix_id>=matrix_counts[record] || chunk>=4) return false;
+    if (record>1 || matrix_id>=matrix_counts[record] || chunk>=matrix_rows[record][matrix_id]/32) return false;
     const unsigned rows=matrix_rows[record][matrix_id], cols=matrix_cols[record][matrix_id];
     if (groups!=1 && groups!=2 && groups!=cols/64) return false;
     const unsigned bytes=record_source_bytes[record];
@@ -311,35 +312,42 @@ static bool prepare_trained_chunk(unsigned record, unsigned matrix_id, unsigned 
 static bool check_trained_record(unsigned record, unsigned matrix)
 {
     const unsigned groups=matrix_cols[record][matrix]/64;
-    data_cache_hit_writeback_invalidate(trained_output,sizeof(trained_output));
-    rspq_syncpoint_t fences[3] = {0};
-    for (unsigned chunk=0;chunk<4;chunk++) {
-        unsigned index=chunk%3;
-        command_slot *slot=&command_ring[index];
-        /* Only the syncpoint after the last RSP read releases this slot. */
-        if (chunk>=3) rspq_syncpoint_wait(fences[index]);
-        if (!prepare_trained_chunk(record,matrix,chunk,groups,slot)) {
-            rspq_wait();
-            return false;
-        }
-        rspq_write(overlay,1,PhysicalAddr(slot->weights),PhysicalAddr(slot->act),
-                   PhysicalAddr(trained_output+chunk*128),NROWS,PhysicalAddr(slot->scales),PhysicalAddr(slot->sum),groups,0);
-        fences[index]=rspq_syncpoint_new();
-        rspq_flush();
-    }
-    /* trained_output and all three slots remain leased until the last fence. */
-    rspq_syncpoint_wait(fences[0]);
-    data_cache_hit_invalidate(trained_output,sizeof(trained_output));
+    const unsigned rows=ring_oracle ? matrix_rows[record][matrix] : 128;
     unsigned errors=0;
-    for (unsigned r=0;r<128;r++) {
-        unsigned chunk=r/32, tile=(r%32)/8, lane=r%8;
-        const uint8_t *p=trained_output+chunk*128+tile*32;
-        uint32_t value=((uint32_t)read16(p+16+lane*2)<<16)|read16(p+lane*2);
-        int32_t expected=ring_oracle ? ring_oracle[r] : trained_expected[record][matrix][2][r];
-        if ((int32_t)value!=expected) {
-            if (errors<3) debugf("T64IRQ,TRAINED_DIFF,record=%u,matrix=%u,row=%u,got=%" PRId32 ",want=%" PRId32 "\n",record,matrix,r,(int32_t)value,expected);
-            errors++;
+    matrix_output_crc=0;
+    for (unsigned base=0;base<rows;base+=128) {
+        const unsigned count=rows-base<128 ? rows-base : 128;
+        data_cache_hit_writeback_invalidate(trained_output,sizeof(trained_output));
+        rspq_syncpoint_t fences[3] = {0};
+        for (unsigned chunk=0;chunk<count/32;chunk++) {
+            unsigned index=chunk%3;
+            command_slot *slot=&command_ring[index];
+            /* Only the syncpoint after the last RSP read releases this slot. */
+            if (chunk>=3) rspq_syncpoint_wait(fences[index]);
+            if (!prepare_trained_chunk(record,matrix,base/32+chunk,groups,slot)) {
+                rspq_wait();
+                return false;
+            }
+            rspq_write(overlay,1,PhysicalAddr(slot->weights),PhysicalAddr(slot->act),
+                       PhysicalAddr(trained_output+chunk*128),NROWS,PhysicalAddr(slot->scales),PhysicalAddr(slot->sum),groups,0);
+            fences[index]=rspq_syncpoint_new();
+            rspq_flush();
         }
+        /* trained_output and all three slots remain leased until the last fence. */
+        rspq_syncpoint_wait(fences[(count/32-1)%3]);
+        data_cache_hit_invalidate(trained_output,sizeof(trained_output));
+        for (unsigned r=0;r<count;r++) {
+            unsigned chunk=r/32, tile=(r%32)/8, lane=r%8;
+            const uint8_t *p=trained_output+chunk*128+tile*32;
+            uint32_t value=((uint32_t)read16(p+16+lane*2)<<16)|read16(p+lane*2);
+            int32_t expected=ring_oracle ? ring_oracle[base+r] : trained_expected[record][matrix][2][r];
+            if ((int32_t)value!=expected) {
+                if (errors<3) debugf("T64IRQ,TRAINED_DIFF,record=%u,matrix=%u,row=%u,got=%" PRId32 ",want=%" PRId32 "\n",record,matrix,base+r,(int32_t)value,expected);
+                errors++;
+            }
+        }
+        uint32_t block_crc=hash32(trained_output,count*4);
+        matrix_output_crc=(matrix_output_crc<<1 | matrix_output_crc>>31) ^ block_crc;
     }
     if (!ring_oracle) debugf("T64IRQ,TRAINED,record=%u,matrix=%u,rows=128,groups=%u,slots=3,reuses=1,crc=%08" PRIx32 ",errors=%u\n",record,matrix,groups,hash32(trained_output,sizeof(trained_output)),errors);
     return errors==0;
@@ -364,16 +372,23 @@ static bool check_record_ring(void)
         data_cache_hit_invalidate(record_ring[slot],bytes);
         record_source[record]=record_ring[slot];
         record_source_bytes[record]=bytes;
-        ring_oracle=ring_expected[i];
         uint32_t consumer_start=TICKS_READ();
-        bool valid=check_trained_record(record,0);
+        bool valid=true;
+        uint32_t output_crc=0;
+        unsigned row_offset=0;
+        for (unsigned matrix=0;matrix<matrix_counts[record];matrix++) {
+            ring_oracle=ring_expected[i]+row_offset;
+            valid &= check_trained_record(record,matrix);
+            output_crc=(output_crc<<1 | output_crc>>31) ^ matrix_output_crc;
+            row_offset+=matrix_rows[record][matrix];
+        }
         uint32_t consumer_end=TICKS_READ();
         ring_oracle=NULL;
         uint32_t crc=hash32(record_ring[slot],bytes);
         record_source[record]=record ? expert_record : shared_record;
         record_source_bytes[record]=record ? PI_EXPERT : PI_BYTES;
         ok &= valid && crc==ring_crc[i];
-        debugf("T64IRQ,RING,index=%u,slot=%u,record=%u,bytes=%u,crc=%08" PRIx32 ",output_crc=%08" PRIx32 ",ok=%u,pi_start=%" PRIu32 ",pi_end=%" PRIu32 ",consumer_start=%" PRIu32 ",consumer_end=%" PRIu32 "\n",i,slot,record,bytes,crc,hash32(trained_output,sizeof(trained_output)),(unsigned)(valid && crc==ring_crc[i]),pi_events[i].start,pi_events[i].end,consumer_start,consumer_end);
+        debugf("T64IRQ,RING,index=%u,slot=%u,record=%u,matrices=%u,rows=%u,bytes=%u,crc=%08" PRIx32 ",output_crc=%08" PRIx32 ",ok=%u,pi_start=%" PRIu32 ",pi_end=%" PRIu32 ",consumer_start=%" PRIu32 ",consumer_end=%" PRIu32 "\n",i,slot,record,matrix_counts[record],row_offset,bytes,crc,output_crc,(unsigned)(valid && crc==ring_crc[i]),pi_events[i].start,pi_events[i].end,consumer_start,consumer_end);
         disable_interrupts();
         ring_state[slot]=0;
         if (!ring_inflight && pi_count<20 && !ring_state[pi_count%3]) pi_issue();

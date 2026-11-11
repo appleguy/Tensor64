@@ -75,11 +75,12 @@ def pack_record(raw, shapes, fmt):
     return bytes(result)
 
 
-def trained_oracle(raw, rows, cols, fmt, groups):
+def trained_oracle(raw, rows, cols, fmt, groups, output_rows=128):
     """Independent scalar GEMV oracle from the original uncompressed codes."""
     scales = align(rows*cols//2)
     out = []
-    for row in range(128):
+    assert 0 < output_rows <= rows
+    for row in range(output_rows):
         chunk, lane = divmod(row, 32)
         total = 0
         for group in range(groups):
@@ -136,10 +137,18 @@ def main():
     (out/'pi_payload.bin').write_bytes(b''.join(packed_schedule))
     def c_matrix(record):
         return ' {\n'+''.join('  {\n'+''.join('   {'+','.join(map(str,row))+'},\n' for row in matrix)+'  },\n' for matrix in record)+' },\n'
-    ring_oracle = [trained_oracle(raw, *(source.SHARED if i%2==0 else source.EXPERT)[0][1:], fmt, 8)
-                   for i,raw in enumerate(raw_schedule)]
+    ring_oracle = []
+    for i, raw in enumerate(raw_schedule):
+        values=[]; pos=0
+        for _, rows, cols in source.SHARED if i%2==0 else source.EXPERT:
+            values.extend(trained_oracle(raw[pos:],rows,cols,fmt,cols//64,rows))
+            pos=align(pos+rows*cols//2)
+            pos=align(pos+(rows//8)*(cols//64)*2)
+        assert len(values)==(3200 if i%2==0 else 1792)
+        ring_oracle.append(values+[0]*(3200-len(values)))
     (out/'trained_oracle.h').write_text('static const int32_t trained_expected[2][7][3][128] = {\n'+''.join(map(c_matrix,oracle))+'};\n'+
-        'static const int32_t ring_expected[20][128] = {\n'+''.join(' {'+','.join(map(str,row))+'},\n' for row in ring_oracle)+'};\n')
+        'static const int32_t ring_expected[20][3200] = {\n'+
+        ''.join(' {'+','.join(map(str,values))+'},\n' for values in ring_oracle)+'};\n')
     offsets=[]; pos=0
     for record in packed_schedule:
         offsets.append(pos); pos+=len(record)

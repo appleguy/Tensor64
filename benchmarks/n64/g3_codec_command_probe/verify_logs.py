@@ -53,7 +53,8 @@ def read(path, expected_format, rom_path):
         assert len(item['output_crc'])==8
         assert {k:v for k,v in item.items() if k not in ('pi_start','pi_end','consumer_start','consumer_end','output_crc')}=={
             'index':str(i), 'slot':str(i%3), 'record':str(i%2),
-            'bytes':str(size), 'crc':f'{zlib.crc32(record):08x}', 'ok':'1'}
+            'matrices':str((7,3)[i%2]), 'rows':str((3200,1792)[i%2]), 'bytes':str(size),
+            'crc':f'{zlib.crc32(record):08x}', 'ok':'1'}
         offset+=size
     assert offset==len(rom)
     rows=[]
@@ -88,4 +89,4 @@ assert len(sys.argv)==7, "usage: verify_logs.py log0 log1 log2 rom0 rom1 rom2"
 a,b,c=[read(sys.argv[i+1],i,sys.argv[i+4]) for i in range(3)]
 assert a==b, (a,b)
 assert all(len(x)==1 for x in c[0].values())
-print('PASS: legacy Run; mixed lossless; 3 x 144 samples; Q4/lossless CRCs equal; Q3 integer oracle; trained outputs; 20-record PI ring; PI CRCs and event geometry')
+print('PASS: legacy Run; mixed lossless; 3 x 144 samples; Q4/lossless CRCs equal; Q3 integer oracle; 3 x 49,920 ring outputs; PI CRCs and event geometry')
