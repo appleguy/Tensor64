@@ -121,3 +121,16 @@ assert 'sizeof(((e_state *)0)->kdots)' in overlap
 assert 'kernel_cache_wbi(g3_expert_raw(s,0),2u * G3_EXPERT_RAW_BYTES)' in overlap
 assert overlap.index('kernel_cache_wbi(g3_expert_raw(s,0)') < overlap.index('rspq_write(scaled_overlay,1')
 assert 'static uint16_t g3_expert_raw[2]' not in overlap
+
+# The in-situ probe must use the real completed GEMV and dump only after quiesce.
+builder.INSITU_GROUP = True
+builder.PHYSICAL = True
+builder.SUSTAINED = True
+builder.RUNTIME_GUARD = True
+builder.EDGE_TRACE = False
+builder.RESOURCE_SAMPLE = False
+insitu = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
+assert insitu.count('#include "g3_insitu_group_probe.h"') == 1
+assert insitu.count('if (!g3_insitu_sample(m,q)) return false;') == 1
+assert insitu.count('g3_insitu_dump();') == 1
+assert insitu.index('g3_insitu_dump();') > insitu.index('sustained_finish_quiesce')

@@ -73,6 +73,7 @@ SD_VERIFY_REUSE = False
 RESOURCE_SAMPLE = False
 EDGE_TRACE = False
 EDGE_GROUP_COUNT = False
+INSITU_GROUP = False
 ATTN_ALIGN_1024 = False
 ROUTER_PAYLOAD = None
 TRAINED_EXPORT = None
@@ -381,6 +382,17 @@ def staged(source, *args, **kwargs):
         stage.replace_once(path, 'static bool __attribute__((aligned(4096), noinline)) attention(',
                            'static bool __attribute__((aligned(1024), noinline)) attention(')
         hashes['g3_source:edge_attention_alignment'] = hashlib.sha256(path.read_bytes()).hexdigest()
+    if INSITU_GROUP:
+        content = (HERE / 'insitu_group_probe.h').read_bytes()
+        (cdir / 'g3_insitu_group_probe.h').write_bytes(content)
+        hashes['g3_source:insitu_group_probe.h'] = hashlib.sha256(content).hexdigest()
+        tile = cdir / 'g3_tile_epilogue.h'
+        text = tile.read_text()
+        marker = '    if (stream.policy == POL_SD_SCHED && sd_pending &&'
+        if text.count(marker) != 1: raise ValueError('insitu tile completion drift')
+        text = text.replace(marker, '    if (!g3_insitu_sample(m,q)) return false;\n' + marker, 1)
+        tile.write_text(text)
+        hashes['g3_source:insitu_tile'] = hashlib.sha256(text.encode()).hexdigest()
     if EDGE_TRACE:
         for src, dst in (('edge_ring.h', 'g3_edge_ring.h'), ('edge_capture.h', 'g3_edge_capture.h')):
             content = (HERE / src).read_bytes()
@@ -667,6 +679,19 @@ def main_bytes(*args, **kwargs):
             if body.count(old) != 1: raise ValueError('CPU split fragment drift: ' + old)
             body = body.replace(old, new, 1)
         s = left + '#include "g3_cpu_split.h"\n' + start + body + end + right
+    if INSITU_GROUP:
+        start = 'static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) {'
+        end = 'static void rsp_sync(void *ctx, const void *p, size_t n)'
+        if s.count(start) != 1 or s.count(end) != 1: raise ValueError('insitu GEMV source drift')
+        left, rest = s.split(start, 1)
+        body, right = rest.split(end, 1)
+        marker = 'x5t(EV_RSP_WAIT_END, id);'
+        if body.count(marker) != 1: raise ValueError('insitu GEMV completion drift')
+        body = body.replace(marker, marker + '\n    if (!g3_insitu_sample(m,q)) return false;', 1)
+        s = left + '#include "g3_insitu_group_probe.h"\n' + start + body + end + right
+        marker = '    for (unsigned j=0;j<128;j++)\n        w7_log("T64BENCH,G3_SUSTAINED_TOKEN,'
+        if s.count(marker) != 1: raise ValueError('insitu dump drift')
+        s = s.replace(marker, '    g3_insitu_dump();\n' + marker, 1)
     if EDGE_TRACE:
         if EDGE_GROUP_COUNT:
             start = 'static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) {'
@@ -794,6 +819,8 @@ if __name__ == '__main__':
     if ATTN_ALIGN_1024 and no_attn_align: raise SystemExit('choose only one attention alignment')
     if ATTN_ALIGN_1024: sys.argv.remove('--g3-attn-align1024')
     if no_attn_align: sys.argv.remove('--g3-no-attn-align1024')
+    INSITU_GROUP = '--g3-insitu-group' in sys.argv[1:]
+    if INSITU_GROUP: sys.argv.remove('--g3-insitu-group')
     EDGE_TRACE = '--g3-edge-trace' in sys.argv[1:]
     if EDGE_TRACE: sys.argv.remove('--g3-edge-trace')
     EDGE_GROUP_COUNT = '--g3-edge-group-count' in sys.argv[1:]
@@ -832,6 +859,7 @@ if __name__ == '__main__':
     if RING_REGIONS: sys.argv.remove('--g3-ring-regions')
     if RING_REGIONS and not RUNTIME_GUARD: raise SystemExit('--g3-ring-regions requires guarded physical sustained mode')
     if GUARD_PROFILE and not RUNTIME_GUARD: raise SystemExit('--g3-guard-profile requires guarded physical sustained mode')
+    if INSITU_GROUP and (not RUNTIME_GUARD or EDGE_TRACE or RESOURCE_SAMPLE): raise SystemExit('--g3-insitu-group requires guarded sustained mode without edge or resource sampling')
     if EDGE_TRACE and (not RUNTIME_GUARD or RESOURCE_SAMPLE): raise SystemExit('--g3-edge-trace requires guarded sustained mode without resource sampling')
     if RESOURCE_SAMPLE and not RUNTIME_GUARD: raise SystemExit('--g3-resource-sample requires guarded physical sustained mode')
     INPUT_PRIORITY = '--g3-input-priority' in sys.argv[1:]
@@ -842,6 +870,7 @@ if __name__ == '__main__':
     if CPU_GEMV_SPLIT and '--g3-sustained-profile' in sys.argv: raise SystemExit('CPU split does not support sustained profile')
     TILE_EPILOGUE = '--g3-tile-epilogue' in sys.argv[1:]
     if TILE_EPILOGUE: sys.argv.remove('--g3-tile-epilogue')
+    if INSITU_GROUP and not TILE_EPILOGUE: raise SystemExit('--g3-insitu-group requires tile epilogue')
     if EDGE_GROUP_COUNT and not TILE_EPILOGUE:
         raise SystemExit('--g3-edge-group-count requires --g3-tile-epilogue')
     paired_requested = '--g3-rsp-gemv-paired' in sys.argv[1:]
