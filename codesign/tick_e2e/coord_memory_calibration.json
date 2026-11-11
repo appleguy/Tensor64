@@ -1,0 +1,397 @@
+{
+  "schema": "tensor64-coordination-memory-v1",
+  "label": "MEASURED-PHYS; diagnostic workload-specific",
+  "cycles_per_count": 2.0,
+  "sources": {
+    "handshake": {
+      "capture_path": "/Volumes/NVM/Tensor64-Private/working/numerics_bench_v1/coord-spin-console-1/",
+      "raw_sha256": "0a8f12fe9e1a4ec3b4ae05f2e1f88d44b18fcc1c5c0fe6ff7ee3d2eb8f06047f",
+      "rom_sha256": "a4325b1cc20a2235b5f7bbb9e7cf9f288a1a38caeab603a764f511b5df17addd"
+    },
+    "memory": {
+      "capture_path": "/Volumes/NVM/Tensor64-Private/working/numerics_bench_v1/memory-console-1/",
+      "raw_sha256": "3859a1509d26a4062ec4118c5dbc5d831c16c35cda0a84148a22fdab56a6c5dc",
+      "rom_sha256": "068b6005100db7e0f3ed65e818e7d003f5c011d3a29667afcc3ca96a26ddc4b3",
+      "case_list_sha256": "0a76b7ebfc4eacc3afe0709e17f23ed93873762bbf7d48550f75a542c438d89a"
+    },
+    "cache": {
+      "capture_path": "/Volumes/NVM/Tensor64-Private/working/numerics_bench_v1/cacheops-console-1/",
+      "raw_sha256": "1f4429aacb0df2094a4bbfa27fb84b5a98a378dff638b0b8ea9b02b255833159",
+      "rom_sha256": "5f2e8f0bf28700e79b201ad87a40a53f460b6b67d83d6678a66cc0e81f857d42",
+      "case_list_sha256": "40813a1f3434419139201b7a3a6aae07d7816cb005594d64495f35cf8e9c8b07"
+    },
+    "store": {
+      "capture_path": "/Volumes/NVM/Tensor64-Private/working/numerics_bench_v1/store-sync-console-1/",
+      "raw_sha256": "82484bdab2f04bc2b2c05bc3a13cbc471aeb97bcfa104ad7c278d9ed015d8933",
+      "rom_sha256": "e0b3927cf2e66dee9225af3f6df0f5a68316ecb9bc905c8421fae84935fcd972",
+      "case_list_sha256": "f2aeb155bd9e8b0f057e1173c2720be1e0e04edb18560dfdde77f7d6f6754433"
+    }
+  },
+  "handshake": {
+    "status": {
+      "bounds_count": [
+        [
+          7,
+          24
+        ],
+        [
+          7,
+          25
+        ],
+        [
+          7,
+          24
+        ],
+        [
+          7,
+          24
+        ],
+        [
+          7,
+          24
+        ],
+        [
+          7,
+          24
+        ],
+        [
+          7,
+          24
+        ],
+        [
+          7,
+          24
+        ],
+        [
+          7,
+          24
+        ],
+        [
+          7,
+          24
+        ],
+        [
+          7,
+          24
+        ]
+      ],
+      "midpoint_cycles": 31,
+      "observed_range_cycles": [
+        14,
+        50
+      ],
+      "boundary": "CPU kick through RSP ack and final CPU status/DMEM observation; Count-spin between kick and observation"
+    },
+    "semaphore": {
+      "bounds_count": [
+        [
+          7,
+          25
+        ],
+        [
+          7,
+          25
+        ],
+        [
+          7,
+          25
+        ],
+        [
+          7,
+          25
+        ],
+        [
+          7,
+          25
+        ],
+        [
+          7,
+          25
+        ],
+        [
+          7,
+          25
+        ],
+        [
+          7,
+          25
+        ],
+        [
+          7,
+          25
+        ],
+        [
+          7,
+          25
+        ],
+        [
+          7,
+          25
+        ]
+      ],
+      "midpoint_cycles": 32,
+      "observed_range_cycles": [
+        14,
+        50
+      ],
+      "boundary": "CPU kick through RSP ack and final CPU status/DMEM observation; Count-spin between kick and observation"
+    },
+    "mailbox": {
+      "bounds_count": [
+        [
+          4,
+          25
+        ],
+        [
+          4,
+          25
+        ],
+        [
+          4,
+          25
+        ],
+        [
+          4,
+          25
+        ],
+        [
+          4,
+          25
+        ],
+        [
+          4,
+          25
+        ],
+        [
+          4,
+          25
+        ],
+        [
+          4,
+          25
+        ],
+        [
+          4,
+          25
+        ],
+        [
+          4,
+          25
+        ],
+        [
+          4,
+          25
+        ]
+      ],
+      "midpoint_cycles": 29,
+      "observed_range_cycles": [
+        8,
+        50
+      ],
+      "boundary": "CPU kick through RSP ack and final CPU status/DMEM observation; Count-spin between kick and observation"
+    }
+  },
+  "memory": {
+    "cached_hit": {
+      "source": "memory",
+      "elapsed_count_pairs": [
+        [
+          38,
+          134
+        ],
+        [
+          37,
+          134
+        ],
+        [
+          38,
+          133
+        ],
+        [
+          37,
+          134
+        ],
+        [
+          37,
+          133
+        ],
+        [
+          38,
+          133
+        ],
+        [
+          37,
+          133
+        ]
+      ],
+      "operations_difference": 48,
+      "median_cycles": 4.0,
+      "observed_range_cycles": [
+        3.9583333333333335,
+        4.041666666666667
+      ],
+      "boundary": "load, NOP, use window"
+    },
+    "uncached_read": {
+      "source": "memory",
+      "elapsed_count_pairs": [
+        [
+          319,
+          1183
+        ],
+        [
+          359,
+          1183
+        ],
+        [
+          318,
+          1219
+        ],
+        [
+          318,
+          1217
+        ],
+        [
+          318,
+          1183
+        ],
+        [
+          319,
+          1183
+        ],
+        [
+          318,
+          1183
+        ]
+      ],
+      "operations_difference": 48,
+      "median_cycles": 36.041666666666664,
+      "observed_range_cycles": [
+        34.333333333333336,
+        37.541666666666664
+      ],
+      "boundary": "uncached load, NOP, use window"
+    },
+    "cold_first_miss_excess": {
+      "source": "memory",
+      "elapsed_count_pairs": [
+        [
+          134,
+          154
+        ],
+        [
+          134,
+          154
+        ],
+        [
+          133,
+          155
+        ],
+        [
+          134,
+          154
+        ],
+        [
+          133,
+          155
+        ],
+        [
+          133,
+          154
+        ],
+        [
+          133,
+          155
+        ]
+      ],
+      "operations_difference": 1,
+      "median_cycles": 42,
+      "observed_range_cycles": [
+        40,
+        44
+      ],
+      "boundary": "cold-first versus warm 64-load window; difference is excess for one invalidated line"
+    },
+    "dirty_writeback": {
+      "source": "cache",
+      "elapsed_count_pairs": [
+        [
+          151,
+          655
+        ],
+        [
+          151,
+          655
+        ],
+        [
+          151,
+          654
+        ],
+        [
+          151,
+          691
+        ],
+        [
+          151,
+          654
+        ],
+        [
+          190,
+          655
+        ],
+        [
+          151,
+          655
+        ]
+      ],
+      "operations_difference": 48,
+      "median_cycles": 21.0,
+      "observed_range_cycles": [
+        19.375,
+        22.5
+      ],
+      "boundary": "dirtying store plus hit writeback; repeated same cache line"
+    },
+    "uncached_write_sync": {
+      "source": "store",
+      "elapsed_count_pairs": [
+        [
+          127,
+          497
+        ],
+        [
+          128,
+          563
+        ],
+        [
+          128,
+          524
+        ],
+        [
+          128,
+          523
+        ],
+        [
+          128,
+          523
+        ],
+        [
+          127,
+          561
+        ],
+        [
+          127,
+          524
+        ]
+      ],
+      "operations_difference": 48,
+      "median_cycles": 16.5,
+      "observed_range_cycles": [
+        15.416666666666666,
+        18.125
+      ],
+      "boundary": "uncached store followed by SYNC; repeated same word"
+    }
+  },
+  "limitations": "Intervals include documented instruction and observation overhead; timing differences assume equal fixed setup. Cold-first miss is one miss plus 63 hits; its excess is not a pure standalone RDRAM latency. No ROM readback. Observed spread excludes systematic error."
+}
