@@ -73,9 +73,9 @@ void display_init(resolution_t r,int d,int n,int g,int f) {(void)r;(void)d;(void
 surface_t *display_get(void) {return &screen;}
 void display_show(surface_t *s) {(void)s;}
 void display_close(void) {}
-void graphics_fill_screen(surface_t *s,unsigned c) {(void)s;(void)c;}
+void graphics_fill_screen(surface_t *s,unsigned c) {(void)s;assert(c == 0);}
 void graphics_set_default_font(void) {}
-void graphics_set_color(unsigned a,unsigned b) {(void)a;(void)b;}
+void graphics_set_color(unsigned a,unsigned b) {assert(a == 0xffffffff && b == 0);}
 void graphics_draw_text(surface_t *s,int x,int y,const char *t) {(void)s;(void)x;(void)y;(void)t;}
 void timer_init(void) {}
 timer_link_t *new_timer(int n,int f,void (*cb)(int)) {(void)n;(void)f;tick=cb;return &timer;}

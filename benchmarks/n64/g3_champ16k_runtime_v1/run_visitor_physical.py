@@ -75,11 +75,12 @@ def main():
     live.guard()
     require_rom_status(a.verify_rom)
     require_rom_status(rom)
-    with sc64_session('synthetic visitor live demo',wait_timeout=a.wait_lock,hold_timeout=2400,preflight_ping=True,teardown_reboot=True):
+    with sc64_session('synthetic visitor live demo',wait_timeout=a.wait_lock,hold_timeout=2400,preflight_ping=True,teardown_reboot=True) as session:
         ftdi,serial=discover_ports()
         r=subprocess.run([str(DEPLOYER),'-p',ftdi,'upload','--reboot','--save-type','sram','--no-shadow',str(a.verify_rom)],capture_output=True,text=True,timeout=120)
         (out/'verify-upload.log').write_text(r.stdout+r.stderr)
         if r.returncode: raise RuntimeError('verifier upload failed')
+        session.record_rom(a.verify_rom)
         proc=subprocess.Popen([str(DEPLOYER),'-p',serial,'debug','--no-writeback'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,bufsize=0)
         try:
             data=b''; deadline=time.monotonic()+a.verify_timeout
@@ -95,6 +96,7 @@ def main():
         r=subprocess.run([str(DEPLOYER),'-p',ftdi,'upload','--reboot','--save-type','sram','--no-shadow',str(rom)],capture_output=True,text=True,timeout=120)
         (out/'upload.log').write_text(r.stdout+r.stderr)
         if r.returncode: raise RuntimeError('demo upload failed')
+        session.record_rom(rom)
         screens=ScreenPackets(out); reader=None
         fd=os.open(serial.removeprefix('serial://'),os.O_RDWR|os.O_NOCTTY|os.O_NONBLOCK)
         try:
@@ -129,6 +131,7 @@ def main():
                     if ticks: result['demo_inclusive_tok_per_sec']=int(done.group(2))*rate/ticks
                 (out/'result.json').write_text(json.dumps(result,indent=2)+'\n')
                 if not valid: raise RuntimeError('visitor failed or incomplete; result and USB log retained')
+                session.record_result('OK')
                 print('\n'.join(lines[-3:]),flush=True)
         finally:
             os.close(fd)

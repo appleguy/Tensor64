@@ -101,7 +101,7 @@ def main() -> None:
 
     with sc64_session(f"X5 v6 {meta['build']} F{meta['ffn']} build {meta['rom_build_id']}; <=15min",
                       wait_timeout=a.wait_lock, hold_timeout=a.session_limit,
-                      preflight_ping=True, teardown_reboot=True):
+                      preflight_ping=True, teardown_reboot=True) as session:
         try:
             port = live.choose_port(); receipt["port"] = port; save_receipt()
             cp = subprocess.run([str(live.DEPLOYER), "-p", port, "upload", "--reboot", "--save-type", "sram",
@@ -110,6 +110,7 @@ def main() -> None:
             (out / "upload.log").write_text(cp.stdout + cp.stderr); live.print_cp(cp)
             if cp.returncode:
                 raise RuntimeError(f"sc64deployer upload failed ({cp.returncode})")
+            session.record_rom(rom_path)
             receipt["physical_upload_performed"] = True; receipt["status"] = "uploaded"; save_receipt()
             proc = live.debug_process(port, cwd=out.resolve())
             budget = min(780.0, a.session_limit - (time.monotonic() - start) - 30.0)
@@ -133,6 +134,7 @@ def main() -> None:
                 with (out / "guest_usb.log").open("w") as log:
                     terminal, cancelled = wait_for_guest_save(proc, budget, None, log, emit=emit)
             except GuestCrash as exc:
+                session.record_result("CRASH")
                 receipt.update(status="guest_crash", guest_crash=str(exc)); save_receipt(); raise
             live.terminate_child(proc); proc = None
             if (cancelled or terminal is None) and not fatal:
@@ -170,6 +172,7 @@ def main() -> None:
             receipt.update(status="completed", physical_measurement_taken=True,
                            telemetry_sha256=sha(out / "capture/telemetry.sav"), strict_report="strict.json")
             save_receipt()
+            session.record_result("OK")
             print(json.dumps({"status": receipt["status"], "build": meta["build"], "ffn": meta["ffn"], "rom_sha256": meta["rom_sha256"],
                               "evidence": str(out)}, indent=2), flush=True)
         except BaseException as exc:

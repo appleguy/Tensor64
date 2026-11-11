@@ -109,11 +109,12 @@ def main():
     require_rom_status(a.verify_rom)
     require_rom_status(rom)
     with sc64_session('G3 sustained synthetic bank verification and generation',wait_timeout=a.wait_timeout,hold_timeout=a.hold_timeout,preflight_ping=True,teardown_reboot=True,
-                      park_readback_path=a.park_readback, fail_closed_teardown=a.park_readback is not None):
+                      park_readback_path=a.park_readback, fail_closed_teardown=a.park_readback is not None) as session:
         ftdi, serial = discover_ports()
         verify = subprocess.run([str(DEPLOYER),'-p',ftdi,'upload','--reboot','--save-type','sram','--no-shadow',str(a.verify_rom)],capture_output=True,text=True,timeout=120)
         (out/'verify-upload.log').write_text(verify.stdout+verify.stderr)
         if verify.returncode: raise RuntimeError('verification ROM upload failed')
+        session.record_rom(a.verify_rom)
         proc = subprocess.Popen([str(DEPLOYER),'-p',serial,'debug','--no-writeback'],cwd=out,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,bufsize=0)
         try:
             data=b''; deadline=time.monotonic()+a.verify_timeout
@@ -139,6 +140,7 @@ def main():
         up=subprocess.run(upload_args+[str(rom)],capture_output=True,text=True,timeout=120)
         (out/'upload.log').write_text(up.stdout+up.stderr)
         if up.returncode: raise RuntimeError('decoder upload failed')
+        session.record_rom(rom)
         proc=live.debug_process(ftdi, cwd=out)
         try:
             with (out/'guest_usb.log').open('w') as log:
@@ -169,6 +171,7 @@ def main():
             result['runtime_guard']=guards[0]
         (out/'result.json').write_text(json.dumps(result,indent=2)+'\n')
         if mismatches: raise RuntimeError(f'CPU mismatch at token {mismatches[0]["index"]}; {len(mismatches)} mismatches saved in result.json')
+        session.record_result('OK')
         print('PASS: 128 physical autoregressive token IDs and logit CRCs match CPU',flush=True)
 
 

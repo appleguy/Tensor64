@@ -282,8 +282,16 @@ class SC64Session:
         self.last_run: tuple[str, str, str] | None = None
 
     def record_rom(self, path: Path, result: str = "UNKNOWN") -> None:
+        if result not in ("OK", "FAIL", "CRASH", "UNKNOWN"):
+            raise ValueError("invalid park result")
         path = Path(path)
         self.last_run = (path.stem, hashlib.sha256(path.read_bytes()).hexdigest()[:8], result)
+
+    def record_result(self, result: str) -> None:
+        if result not in ("OK", "FAIL", "CRASH", "UNKNOWN"):
+            raise ValueError("invalid park result")
+        if self.last_run is not None:
+            self.last_run = (*self.last_run[:2], result)
 
     def ping(self, timeout: float = 2.0) -> bool:
         aux_ctrl = SCRIPTS_DIR / "sc64_aux_control.py"
@@ -569,7 +577,12 @@ def sc64_session(
                 break
 
         entered = True
-        yield session
+        try:
+            yield session
+        except BaseException:
+            if session.last_run is not None and session.last_run[2] == "UNKNOWN":
+                session.record_result("FAIL")
+            raise
     finally:
         try:
             try:

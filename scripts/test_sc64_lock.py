@@ -18,6 +18,26 @@ sys.path.insert(0, str(SCRIPTS))
 
 
 class SharedSC64LockTests(unittest.TestCase):
+    def test_session_records_rom_and_failure_or_crash_for_teardown(self) -> None:
+        import hashlib, sc64_lock
+        with tempfile.TemporaryDirectory() as temp:
+            rom = Path(temp) / 'test.z64'
+            rom.write_bytes(b'ROM')
+            for explicit in (None, 'CRASH'):
+                with self.subTest(explicit=explicit), \
+                     mock.patch.object(sc64_lock, 'acquire_sc64_lock', return_value=object()), \
+                     mock.patch.object(sc64_lock, 'release_sc64_lock'), \
+                     mock.patch.object(sc64_lock, 'check_sc64_device', return_value='port'), \
+                     mock.patch.object(sc64_lock, 'teardown_console') as teardown:
+                    with self.assertRaises(RuntimeError):
+                        with sc64_lock.sc64_session('fixture', hold_timeout=0) as session:
+                            session.record_rom(rom)
+                            if explicit:
+                                session.record_result(explicit)
+                            raise RuntimeError('capture failed')
+                    self.assertEqual(teardown.call_args.kwargs['last_run'],
+                                     ('test', hashlib.sha256(b'ROM').hexdigest()[:8], explicit or 'FAIL'))
+
     def test_park_metadata_upload_and_readback_use_patched_copy(self) -> None:
         import hashlib, sc64_lock
         from t64_park_header import MAGIC, WIDTHS

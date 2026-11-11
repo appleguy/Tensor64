@@ -18,15 +18,15 @@ with tempfile.TemporaryDirectory() as d:
     root = Path(d)
     bank = b'x' * (512 * 3)
     (root/'bank').write_bytes(bank)
-    (root/'verify').write_bytes(b'verify')
+    (root/'verify').write_bytes(b'verify T64STATUS1')
     (root/'expected').write_text(''.join(f'{i} 0 0 00000000 0 0 0 0 0\n' for i in range(128)))
-    (root/'rom').write_bytes(b'rom')
+    (root/'rom').write_bytes(b'rom T64STATUS1')
     (root/'elf').write_bytes(b'elf')
     (root/'oracle').mkdir()
     (root/'oracle/weights_full.bin').write_bytes(b'weights')
     manifest = {'engram_layout': {'sector_extents': [[9000, 3]], 'sectors_needed': 3},
                 'rom_file': 'rom', 'elf_file': 'elf',
-                'rom_sha256': digest(b'rom'), 'elf_sha256': digest(b'elf')}
+                'rom_sha256': digest(b'rom T64STATUS1'), 'elf_sha256': digest(b'elf')}
     def invoke(extra, error):
         (root/'manifest.json').write_text(json.dumps(manifest))
         argv = ['test', '--build', str(root), '--bank', str(root/'bank'),

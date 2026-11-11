@@ -41,9 +41,9 @@ void t64_status_init(const char *rom, const char *sha8) {
     (void)marker[0];
     display_init(res, DEPTH_16_BPP, 1, GAMMA_NONE, FILTERS_RESAMPLE);
     screen = display_get();
-    graphics_fill_screen(screen, 0x000000ff);
+    graphics_fill_screen(screen, 0);
     graphics_set_default_font();
-    graphics_set_color(0xffffffff, 0x000000ff);
+    graphics_set_color(0xffffffff, 0);
     snprintf(heading, sizeof(heading), "%.10s %.8s", rom, sha8);
     line(0, heading);
     line(2, "BOOT");
