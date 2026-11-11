@@ -11,6 +11,7 @@ SOURCE_DIR = .
 N64_ROM_ELFCOMPRESS = 0
 N64_ROM_TITLE = "SOL5 RoPE Link Probe"
 CFLAGS += -I. -O2 -fno-fast-math -ffp-contract=off
+CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
 include $(N64_INST)/include/n64.mk
 # Route libdragon assertf() into crash_recovery.c's bounded AUX reboot path.
 LDFLAGS += --wrap=debug_assert_func_f
@@ -19,7 +20,10 @@ N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contra
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sol5_rope_rspq.o \
        $(BUILD_DIR)/sol5_rope_ref.o $(BUILD_DIR)/sc64aux.o \
        $(BUILD_DIR)/crash_recovery.o \
-       $(BUILD_DIR)/rsp_sol5_rope.o
+       $(BUILD_DIR)/rsp_sol5_rope.o $(BUILD_DIR)/t64_status.o
+
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c -o $@ $<
 
 .PHONY: all native host-test clean
 all: native
