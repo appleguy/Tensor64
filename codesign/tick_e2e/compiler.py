@@ -9,7 +9,11 @@ from .spec import Spec, UnpricedService, compile_inventory
 
 
 def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tuple[str, ...] = (), dma_overlap: bool = False, full_dma: bool = False,
-                        input_row: tuple[int, int] | None = None, sd_job: bool = False):
+                        input_row: tuple[int, int] | None = None, sd_job: bool = False, input_cache_hit: bool = False):
+    if type(input_cache_hit) is not bool:
+        raise TypeError('input_cache_hit must be boolean')
+    if input_cache_hit and input_row is not None:
+        raise ValueError('cache hit and cache miss are mutually exclusive')
     if type(sd_job) is not bool:
         raise TypeError('sd_job must be boolean')
     if input_row is not None and (not isinstance(input_row, tuple) or len(input_row) != 2):
@@ -73,6 +77,9 @@ def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tu
     if input_row is not None:
         from .input_row import expand_cache_miss
         graph = expand_cache_miss(graph, rom_base=input_row[0], token=input_row[1])
+    if input_cache_hit:
+        from .input_row import expand_cache_hit
+        graph = expand_cache_hit(graph)
     if sd_job:
         from .sd_job import expand_sd_job
         graph = expand_sd_job(graph)

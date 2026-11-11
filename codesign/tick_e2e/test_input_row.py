@@ -1,7 +1,7 @@
 import unittest
 from .codec import dumps, loads
 from .g3_recipe import compile_g3_reference
-from .input_row import chunks, expand_cache_miss
+from .input_row import chunks, expand_cache_miss, expand_cache_hit
 from .compiler import compile_token_graph
 from .spec import Spec
 from .test_compiler import supported
@@ -30,6 +30,21 @@ class InputRowTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             expand_cache_miss(graph, rom_base=0x1000fff0, token=0)
 
+    def test_primary_cache_hit_does_not_drain_sd_or_use_pi(self):
+        graph = expand_cache_hit(compile_g3_reference())
+        e = {x.id: x for x in graph.events}
+        self.assertEqual(('token.input_cached_row',), e['token.input_cache_prepare'].prerequisites)
+        for key in ('token.input_cache_prepare', 'token.input_pi', 'token.input_cache_invalidate'):
+            self.assertEqual('fence', e[key].operation)
+            self.assertFalse(e[key].resources)
+        self.assertIn('input.row@0', e['token.input_decode'].reads)
+        self.assertIn('token.sd_usb', e['token.engram_cpu'].prerequisites)
+        self.assertEqual(graph, loads(dumps(graph)))
+        self.assertEqual(graph, compile_token_graph(Spec.from_dict(supported()), input_cache_hit=True))
+        with self.assertRaises(ValueError):
+            compile_token_graph(Spec.from_dict(supported()), input_cache_hit=True, input_row=(0x10000000, 0))
+        with self.assertRaises(ValueError):
+            expand_cache_hit(graph)
 
 if __name__ == '__main__':
     unittest.main()

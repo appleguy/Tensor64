@@ -74,3 +74,35 @@ def expand_cache_miss(graph: Graph, *, rom_base: int, token: int) -> Graph:
                        'input row cache and SD/IRQ policy alternatives',
                        'input image address and successful PI/reset scenario certification',
                    ))))
+
+
+def expand_cache_hit(graph: Graph) -> Graph:
+    """Model a caller-certified hit in the primary row cache, not cache policy.
+
+    The cached row is an external state assumption; no SD drain or PI transfer
+    is imposed on the hit. The pending SD job remains required by Engram.
+    """
+    if not isinstance(graph, Graph):
+        raise TypeError('graph required')
+    by = {e.id: e for e in graph.events}
+    names = ('token.sd_usb', 'token.input_cache_prepare', 'token.input_pi',
+             'token.input_cache_invalidate', 'token.input_decode')
+    if (any(n not in by for n in names) or by['token.input_pi'].operation != 'input_pi'
+            or any(l.region == 'input.row' for l in graph.leases)):
+        raise ValueError('expected unexpanded G3 input path')
+    present = Event('token.input_cached_row', 'external_input',
+                    ('token.begin', 'token.input_id'), (), SOURCE)
+    ref = 'input.row@0'
+    prepare, pi, inv, decode = (by[n] for n in names[1:])
+    prepare = replace(prepare, operation='fence', prerequisites=(present.id,),
+                      resources=(), service_ref=None, size=None)
+    pi = replace(pi, operation='fence', resources=(), service_ref=None, size=None)
+    inv = replace(inv, operation='fence', resources=(), service_ref=None, size=None)
+    decode = replace(decode, reads=decode.reads + (ref,))
+    replacements = {e.id: e for e in (prepare, pi, inv, decode)}
+    return replace(graph, events=tuple(replacements.get(e.id, e) for e in graph.events) + (present,),
+                   leases=graph.leases + (Lease('input.row', 0, present.id, decode.id),),
+                   complete=False, omissions=tuple(dict.fromkeys(graph.omissions + (
+                       'input cache hit state and replacement policy certification',
+                       'input priority release and SD/IRQ policy alternatives',
+                   ))))
