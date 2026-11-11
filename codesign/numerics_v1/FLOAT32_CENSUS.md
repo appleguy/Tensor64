@@ -9,8 +9,8 @@ routing and requires DEV quality evaluation.
 
 | Class / source | Candidate (not implemented) | Range and error status |
 |---|---|---|
-| Router logits and selected softmax gate, `trained_router.h` | CPU or RSP signed Q8.8 logits, Q0.24 exponential lookup on nonpositive differences, Q0.16 reciprocal gate | See experiment below. This is not an end-to-end router: its input logits are float trainer logits. |
-| RMS normalization, `trained_router.h`, shared decoder | scaled signed 32-bit values, 64-bit sum of squares, integer reciprocal-square-root | Observed trainer RMS inputs -2215.231 to 2036.201; no whole-kernel error bound. Fixed Q8.8 input is inappropriate: 3,072 values saturated. |
+| Router logits and selected softmax gate, `trained_router.h` | CPU or RSP signed Q8.8 logits, Q0.24 exponential lookup on nonpositive differences, u32 Q16.16 reciprocal gate | See experiment below. This is not an end-to-end router: its input logits are float trainer logits. |
+| RMS normalization, `trained_router.h`, shared decoder | per-row power-of-two scale, signed 11-bit codes, s32 sum of squares and integer reciprocal-square-root | Observed trainer RMS inputs -2215.231 to 2036.201; fixed Q8.8 input is inappropriate: 3,072 values saturated. Preliminary block-scaled result below. |
 | Attention score/softmax/weights, `attention_pipeline.h` | scaled integer dot products, Q0.24 exp lookup and integer division | Range, whole-kernel error and clipping bound unmeasured. |
 | Q6 epilogue and requantization, `tile_epilogue.h`, `ffn_overlap.h`, `rank_head.h` | integer product with explicit scale and rounded shift | Range, overflow proof and whole-kernel error unmeasured. |
 | Input-row dequantization, `input_row.h` | signed integer code times Q0.15 scale; preserve scale into consumers | Input weights bounded by asset format, activation range and whole-pipeline error unmeasured. |
@@ -24,6 +24,34 @@ Private reproducible script and results: `/Volumes/NVM/Tensor64-Private/working/
 
 Router input range was [-10.868114, 11.773361], router logits [-10.665526, 1.947116], selected gate [0.1165165, 0.9988601]. RMS output range was [-13.188173, 12.350389]. Scalar Q8.8 roundtrip error for router logits was at most 0.001952887 on these samples with no clipping; this is a boundary error, not accumulated kernel error.
 
-The experimental router gate rounds each float logit to Q8.8, subtracts the quantized max, uses a nearest-integer Q0.24 table for exp(-k/256) up to k=4096 (zero past that), sums in int64 and rounds the quotient to Q0.16. Its maximum selected-gate absolute error versus trainer float softmax was **0.000684321** over 640 router vectors, with **one changed argmax** and no clipped logits. The changed case was router 4, DEV prompt `g1-1386911`, offset 7: float chose expert 6, quantized chose expert 4; the float top-two logit margin was 0.000026464462280273438. This is unacceptable as a route-exact replacement without further treatment. The table is generated using host `exp` in the experiment and is not yet a pinned ROM table.
+The experimental router gate rounds each float logit to Q8.8, subtracts the quantized max, uses a nearest-integer Q0.24 table for exp(-k/256) up to k=4096 (zero past that), sums in int64 and rounds the quotient to u32 Q16.16. Its maximum selected-gate absolute error versus trainer float softmax was **0.000684321** over 640 router vectors, with **one changed argmax** and no clipped logits. The changed case was router 4, DEV prompt `g1-1386911`, offset 7: float chose expert 6, quantized chose expert 4; the float top-two logit margin was 0.000026464462280273438. This is unacceptable as a route-exact replacement without further treatment. The table is generated using host `exp` in the experiment and is not yet a pinned ROM table.
 
 For real arithmetic, at most 10 logits, representable input logits and an exact table whose entry error is at most 2^-25, a conservative absolute gate error bound is `1/256 + 10*(exp(-16)+2^-25) + 2^-17`, about 0.00391531: logit quantization, omitted/rounded terms, and quotient rounding respectively. This is not a bound against all floating-point implementations, on upstream router dot errors, clipping, or on expert choice. No Tick cost has been attached.
+
+## Tick choice slice
+
+`router_gate.router_gate_slice()` models an isolated gate with CPU f32 and a
+prospective RSP fixed-point path, including conversion, cache operations,
+submission, input/output SP DMA and synchronization. Its graph is complete
+only for that hypothetical slice, not for the token. No services have measured
+or calibrated prices; CP-SAT requires the caller to supply every price and
+fails closed otherwise. `test_router_gate.py` uses synthetic prices solely to
+verify that all handoff and conversion costs influence selection. No numerical
+identity or achievable performance is implied by a selected alternative.
+
+## RMS block-scaled intermediate experiment
+
+The private `dev_stats.py` also tested a non-deployable reference: per 512-wide
+row, choose a power-of-two scale at least `max(abs(x))/2047`, round the scaled
+input to signed codes in [-2047, 2047], sum code squares, add a quantized
+epsilon term in s64, use integer square root, and emit a Q16 normalized value.
+It then multiplies by the **original float weight**, not an integer weight.
+The code sum cannot exceed `512*2047^2 = 2145387008`, below `INT32_MAX`;
+the implementation uses int64 to check this invariant. The epsilon correction
+and reciprocal intermediate require wider arithmetic.
+
+Across 2,688 trainer RMS vectors, no input saturated, the largest square sum
+was 112372157, and the largest output absolute error against trainer RMS was
+0.014155433. This covers neither integer weight quantization nor downstream
+argmax/top-1 changes. A complete s32/s64 error bound and a table/Newton
+implementation are still needed; no hardware price is claimed.
