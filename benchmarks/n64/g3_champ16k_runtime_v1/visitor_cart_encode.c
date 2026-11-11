@@ -47,6 +47,84 @@ static unsigned super_segment(const uint8_t *s, unsigned n) {
     for (unsigned i=1;i<n;i++) if (super_match(s+i,n-i)) return i;
     return n;
 }
+#ifdef VISITOR_SUPERBPE_HEAP
+/* Experimental until physical stack and timing validation.
+ * One live heap entry per left node. Position order breaks rank ties exactly
+ * as the original left-to-right scan; only neighbors change after a merge. */
+typedef struct {
+    uint32_t id, rank, merged;
+    uint16_t prev, next, pos;
+} merge_node;
+#define NONE 512u
+typedef struct { merge_node node[512]; uint16_t heap[512]; unsigned size; } merge_queue;
+static int earlier(merge_queue *q, unsigned a, unsigned b) {
+    return q->node[a].rank < q->node[b].rank ||
+        (q->node[a].rank == q->node[b].rank && a < b);
+}
+static void swap_heap(merge_queue *q, unsigned a, unsigned b) {
+    unsigned x=q->heap[a], y=q->heap[b]; q->heap[a]=y; q->heap[b]=x;
+    q->node[x].pos=(uint16_t)b; q->node[y].pos=(uint16_t)a;
+}
+static void remove_heap(merge_queue *q, unsigned node) {
+    unsigned i=q->node[node].pos;
+    if (i==NONE) return;
+    q->node[node].pos=NONE;
+    --q->size;
+    if (i==q->size) return;
+    q->heap[i]=q->heap[q->size]; q->node[q->heap[i]].pos=(uint16_t)i;
+    while (i && earlier(q,q->heap[i],q->heap[(i-1)/2])) {
+        unsigned p=(i-1)/2; swap_heap(q,i,p); i=p;
+    }
+    for (;;) {
+        unsigned l=2*i+1, r=l+1, best=i;
+        if (l<q->size && earlier(q,q->heap[l],q->heap[best])) best=l;
+        if (r<q->size && earlier(q,q->heap[r],q->heap[best])) best=r;
+        if (best==i) break;
+        swap_heap(q,i,best); i=best;
+    }
+}
+static int update_heap(visitor_cart *cart, merge_queue *q, unsigned i) {
+    remove_heap(q,i);
+    unsigned next=q->node[i].next;
+    if (next==NONE) return 1;
+    uint32_t id, rank;
+    int status=visitor_cart_pair(cart,q->node[i].id,q->node[next].id,&id,&rank);
+    if (status<0) return 0;
+    if (!status) return 1;
+    q->node[i].rank=rank; q->node[i].merged=id;
+    unsigned p=q->size++; q->heap[p]=(uint16_t)i; q->node[i].pos=(uint16_t)p;
+    while (p && earlier(q,q->heap[p],q->heap[(p-1)/2])) {
+        unsigned parent=(p-1)/2; swap_heap(q,p,parent); p=parent;
+    }
+    return 1;
+}
+static unsigned super_merge(visitor_cart *cart, const uint8_t *s, unsigned n,
+                            uint32_t *out, unsigned capacity) {
+    merge_queue q; q.size=0;
+    for (unsigned i=0;i<n;i++) {
+        q.node[i].prev=(uint16_t)(i ? i-1 : NONE);
+        q.node[i].next=(uint16_t)(i+1<n ? i+1 : NONE);
+        q.node[i].pos=NONE;
+        if (!visitor_cart_byte_id(cart,s[i],&q.node[i].id)) return 0;
+    }
+    for (unsigned i=0;i<n;i++) if (!update_heap(cart,&q,i)) return 0;
+    while (q.size) {
+        unsigned a=q.heap[0], b=q.node[a].next, prev=q.node[a].prev, next=q.node[b].next;
+        uint32_t id=q.node[a].merged;
+        remove_heap(&q,a); remove_heap(&q,b);
+        q.node[a].id=id; q.node[a].next=(uint16_t)next;
+        if (next!=NONE) q.node[next].prev=(uint16_t)a;
+        if (prev!=NONE && !update_heap(cart,&q,prev)) return 0;
+        if (!update_heap(cart,&q,a)) return 0;
+    }
+    unsigned count=0;
+    for (unsigned i=0;i!=NONE;i=q.node[i].next) {
+        if (count==capacity) return 0;
+        out[count++]=q.node[i].id;
+    }
+    return count;
+}
+#endif
 static unsigned encode_span_mode(visitor_cart *cart, const uint8_t *s, size_t n,
                                   uint32_t *out, unsigned capacity, int superbpe);
 unsigned visitor_cart_encode_span(visitor_cart *cart, const uint8_t *s, size_t n,
@@ -60,6 +138,13 @@ static unsigned encode_span_mode(visitor_cart *cart, const uint8_t *s, size_t n,
     unsigned count=0, off=0;
     while (off<n) {
         unsigned len=superbpe ? super_segment(s+off,(unsigned)n-off) : segment(s+off,(unsigned)n-off), used=len;
+#ifdef VISITOR_SUPERBPE_HEAP
+        if (superbpe) {
+            unsigned got=super_merge(cart,s+off,len,out+count,capacity-count);
+            if (!got) return 0;
+            count+=got; off+=len; continue;
+        }
+#endif
         uint32_t ids[512];
         for (unsigned j=0;j<len;j++)
             if (!visitor_cart_byte_id(cart,s[off+j],&ids[j])) return 0;

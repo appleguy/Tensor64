@@ -20,6 +20,7 @@ def main():
     with tempfile.TemporaryDirectory(dir='/Volumes/NVM/AI_Agent_Runtime/tmp') as tmp:
         lib = str(Path(tmp) / 'encoder.dylib')
         subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror', '-shared', '-fPIC',
+                        *(['-DVISITOR_SUPERBPE_HEAP'] if os.environ.get('T64_TEST_SUPERBPE_HEAP') else []),
                         str(HERE/'visitor_cart_reader.c'), str(HERE/'visitor_cart_encode.c'),
                         '-o', lib], check=True)
         dll = c.CDLL(lib)
