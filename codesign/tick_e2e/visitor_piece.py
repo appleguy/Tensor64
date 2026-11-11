@@ -68,6 +68,9 @@ def expand_piece(graph, transfers):
     prefix = 'visitor.piece_dma'
     if any(name.startswith(prefix + '.') for name in names):
         raise ValueError('piece DMA already expanded')
+    kinds = [t.get('kind') for t in transfers]
+    if ('index' not in kinds or kinds != sorted(kinds, key=lambda k: 0 if k == 'index' else 1)):
+        raise ValueError('invalid piece transfer order')
     acquire, release, lease_key = prefix + '.acquire', prefix + '.release', prefix + '.bounce@0'
     events = [Event(acquire, 'fence', target.prerequisites, (), SOURCE)]
     previous = acquire
@@ -92,6 +95,9 @@ def expand_piece(graph, transfers):
                             reads=(lease_key,),
                             writes=(output_key,) if transfer['kind'] == 'piece' else ()))
         previous = copy
+    if (sum(t['copy_bytes'] for t in transfers if t['kind'] == 'index') != 8 or
+            sum(t['copy_bytes'] for t in transfers if t['kind'] == 'piece') > 128):
+        raise ValueError('piece transfer exceeds destination capacity')
     events.append(Event(release, 'fence', (previous,), (), SOURCE))
     target = replace(target, operation='cart_piece_remainder_opaque', prerequisites=(release,))
     original = tuple(target if e.id == target.id else

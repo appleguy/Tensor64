@@ -385,6 +385,9 @@ class IntegrationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'inconsistent physical token trace'):
             piece_from_capture(root, Path(trace).parent, len(lines))
         g = attach_visitor(compile_g3_reference(), encode_prompt=False, eos=False, redraw=False)
+        oversized = record['transfers'] + tuple(t for t in record['transfers'] if t['kind'] == 'piece') * 128
+        with self.assertRaisesRegex(ValueError, 'destination capacity'):
+            expand_piece(g, oversized)
         g = expand_piece(g, record['transfers'])
         self.assertFalse(g.complete)
         events = {e.id: e for e in g.events}
