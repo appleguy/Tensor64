@@ -1,0 +1,951 @@
+{
+  "schema": "tensor64-sp-dma-count-spin-v1",
+  "label": "PHYSICAL-CONSOLE-CAPTURE; diagnostic",
+  "capture_path": "/Volumes/NVM/Tensor64-Private/working/numerics_bench_v1/dma-count-spin-console-1/",
+  "rom_sha256": "047c2f9f71d7ef6e33da71e57bca264fbe813d4f1b0bd339e38184e3e5485068",
+  "count_to_cpu_cycles": 2.0,
+  "method": "Each trial starts Count before DMA length write, spins exclusively on Count then reads SP_DMA_BUSY once; latest busy and earliest idle observations bound repeated transfers. Includes launch and observation overhead, and bounds variation across attempts. No idle subtraction or ROM readback.",
+  "fit_method": "Ordinary least squares on the midpoint of median lower and upper Count bounds at each of ten sizes.",
+  "directions": {
+    "to_dmem": {
+      "intercept_count": 24.284570394095525,
+      "count_per_byte": 0.11506039785667703,
+      "max_abs_midpoint_residual_count": 7.259967754595156,
+      "rows": [
+        {
+          "size": 8,
+          "direction": "to_dmem",
+          "median_lower_count": 17,
+          "median_upper_count": 33,
+          "min_lower_count": 16,
+          "max_upper_count": 34,
+          "samples": [
+            [
+              17,
+              34
+            ],
+            [
+              16,
+              33
+            ],
+            [
+              17,
+              33
+            ],
+            [
+              17,
+              33
+            ],
+            [
+              16,
+              33
+            ],
+            [
+              17,
+              34
+            ],
+            [
+              17,
+              33
+            ],
+            [
+              17,
+              33
+            ],
+            [
+              17,
+              33
+            ]
+          ]
+        },
+        {
+          "size": 16,
+          "direction": "to_dmem",
+          "median_lower_count": 17,
+          "median_upper_count": 33,
+          "min_lower_count": 16,
+          "max_upper_count": 34,
+          "samples": [
+            [
+              17,
+              33
+            ],
+            [
+              16,
+              33
+            ],
+            [
+              17,
+              33
+            ],
+            [
+              17,
+              33
+            ],
+            [
+              16,
+              33
+            ],
+            [
+              17,
+              34
+            ],
+            [
+              17,
+              33
+            ],
+            [
+              16,
+              33
+            ],
+            [
+              17,
+              34
+            ]
+          ]
+        },
+        {
+          "size": 32,
+          "direction": "to_dmem",
+          "median_lower_count": 17,
+          "median_upper_count": 33,
+          "min_lower_count": 16,
+          "max_upper_count": 34,
+          "samples": [
+            [
+              17,
+              33
+            ],
+            [
+              17,
+              33
+            ],
+            [
+              16,
+              33
+            ],
+            [
+              17,
+              33
+            ],
+            [
+              17,
+              33
+            ],
+            [
+              17,
+              33
+            ],
+            [
+              17,
+              34
+            ],
+            [
+              17,
+              33
+            ],
+            [
+              17,
+              34
+            ]
+          ]
+        },
+        {
+          "size": 64,
+          "direction": "to_dmem",
+          "median_lower_count": 20,
+          "median_upper_count": 36,
+          "min_lower_count": 19,
+          "max_upper_count": 37,
+          "samples": [
+            [
+              20,
+              37
+            ],
+            [
+              20,
+              36
+            ],
+            [
+              20,
+              36
+            ],
+            [
+              20,
+              36
+            ],
+            [
+              20,
+              36
+            ],
+            [
+              20,
+              36
+            ],
+            [
+              20,
+              37
+            ],
+            [
+              20,
+              36
+            ],
+            [
+              19,
+              36
+            ]
+          ]
+        },
+        {
+          "size": 128,
+          "direction": "to_dmem",
+          "median_lower_count": 26,
+          "median_upper_count": 42,
+          "min_lower_count": 25,
+          "max_upper_count": 43,
+          "samples": [
+            [
+              26,
+              43
+            ],
+            [
+              26,
+              42
+            ],
+            [
+              26,
+              42
+            ],
+            [
+              26,
+              42
+            ],
+            [
+              26,
+              42
+            ],
+            [
+              26,
+              43
+            ],
+            [
+              25,
+              42
+            ],
+            [
+              26,
+              42
+            ],
+            [
+              26,
+              42
+            ]
+          ]
+        },
+        {
+          "size": 256,
+          "direction": "to_dmem",
+          "median_lower_count": 53,
+          "median_upper_count": 69,
+          "min_lower_count": 52,
+          "max_upper_count": 70,
+          "samples": [
+            [
+              52,
+              69
+            ],
+            [
+              52,
+              69
+            ],
+            [
+              53,
+              70
+            ],
+            [
+              53,
+              70
+            ],
+            [
+              52,
+              69
+            ],
+            [
+              53,
+              69
+            ],
+            [
+              53,
+              69
+            ],
+            [
+              53,
+              69
+            ],
+            [
+              53,
+              69
+            ]
+          ]
+        },
+        {
+          "size": 512,
+          "direction": "to_dmem",
+          "median_lower_count": 80,
+          "median_upper_count": 96,
+          "min_lower_count": 80,
+          "max_upper_count": 96,
+          "samples": [
+            [
+              80,
+              96
+            ],
+            [
+              80,
+              96
+            ],
+            [
+              80,
+              96
+            ],
+            [
+              80,
+              96
+            ],
+            [
+              80,
+              96
+            ],
+            [
+              80,
+              96
+            ],
+            [
+              80,
+              96
+            ],
+            [
+              80,
+              96
+            ],
+            [
+              80,
+              96
+            ]
+          ]
+        },
+        {
+          "size": 1024,
+          "direction": "to_dmem",
+          "median_lower_count": 137,
+          "median_upper_count": 153,
+          "min_lower_count": 136,
+          "max_upper_count": 154,
+          "samples": [
+            [
+              140,
+              153
+            ],
+            [
+              137,
+              154
+            ],
+            [
+              137,
+              153
+            ],
+            [
+              137,
+              154
+            ],
+            [
+              137,
+              154
+            ],
+            [
+              137,
+              153
+            ],
+            [
+              137,
+              153
+            ],
+            [
+              136,
+              153
+            ],
+            [
+              137,
+              153
+            ]
+          ]
+        },
+        {
+          "size": 2048,
+          "direction": "to_dmem",
+          "median_lower_count": 251,
+          "median_upper_count": 267,
+          "min_lower_count": 250,
+          "max_upper_count": 268,
+          "samples": [
+            [
+              251,
+              268
+            ],
+            [
+              250,
+              267
+            ],
+            [
+              251,
+              267
+            ],
+            [
+              251,
+              268
+            ],
+            [
+              250,
+              267
+            ],
+            [
+              250,
+              267
+            ],
+            [
+              254,
+              268
+            ],
+            [
+              251,
+              267
+            ],
+            [
+              254,
+              267
+            ]
+          ]
+        },
+        {
+          "size": 4096,
+          "direction": "to_dmem",
+          "median_lower_count": 487,
+          "median_upper_count": 502,
+          "min_lower_count": 484,
+          "max_upper_count": 529,
+          "samples": [
+            [
+              514,
+              528
+            ],
+            [
+              485,
+              501
+            ],
+            [
+              514,
+              529
+            ],
+            [
+              485,
+              501
+            ],
+            [
+              485,
+              501
+            ],
+            [
+              487,
+              502
+            ],
+            [
+              487,
+              502
+            ],
+            [
+              514,
+              529
+            ],
+            [
+              484,
+              501
+            ]
+          ]
+        }
+      ]
+    },
+    "from_dmem": {
+      "intercept_count": 16.129647681381428,
+      "count_per_byte": 0.10877364652812632,
+      "max_abs_midpoint_residual_count": 4.5242988074182335,
+      "rows": [
+        {
+          "size": 8,
+          "direction": "from_dmem",
+          "median_lower_count": 7,
+          "median_upper_count": 24,
+          "min_lower_count": 7,
+          "max_upper_count": 25,
+          "samples": [
+            [
+              7,
+              25
+            ],
+            [
+              7,
+              24
+            ],
+            [
+              7,
+              25
+            ],
+            [
+              7,
+              24
+            ],
+            [
+              7,
+              24
+            ],
+            [
+              7,
+              24
+            ],
+            [
+              7,
+              24
+            ],
+            [
+              7,
+              25
+            ],
+            [
+              7,
+              25
+            ]
+          ]
+        },
+        {
+          "size": 16,
+          "direction": "from_dmem",
+          "median_lower_count": 7,
+          "median_upper_count": 25,
+          "min_lower_count": 7,
+          "max_upper_count": 25,
+          "samples": [
+            [
+              7,
+              25
+            ],
+            [
+              7,
+              24
+            ],
+            [
+              7,
+              25
+            ],
+            [
+              7,
+              25
+            ],
+            [
+              7,
+              25
+            ],
+            [
+              7,
+              24
+            ],
+            [
+              7,
+              24
+            ],
+            [
+              7,
+              25
+            ],
+            [
+              7,
+              25
+            ]
+          ]
+        },
+        {
+          "size": 32,
+          "direction": "from_dmem",
+          "median_lower_count": 10,
+          "median_upper_count": 27,
+          "min_lower_count": 10,
+          "max_upper_count": 28,
+          "samples": [
+            [
+              10,
+              28
+            ],
+            [
+              10,
+              27
+            ],
+            [
+              10,
+              27
+            ],
+            [
+              10,
+              27
+            ],
+            [
+              10,
+              27
+            ],
+            [
+              10,
+              27
+            ],
+            [
+              10,
+              27
+            ],
+            [
+              10,
+              27
+            ],
+            [
+              10,
+              27
+            ]
+          ]
+        },
+        {
+          "size": 64,
+          "direction": "from_dmem",
+          "median_lower_count": 13,
+          "median_upper_count": 30,
+          "min_lower_count": 13,
+          "max_upper_count": 31,
+          "samples": [
+            [
+              13,
+              31
+            ],
+            [
+              13,
+              30
+            ],
+            [
+              13,
+              30
+            ],
+            [
+              13,
+              30
+            ],
+            [
+              13,
+              30
+            ],
+            [
+              13,
+              30
+            ],
+            [
+              13,
+              31
+            ],
+            [
+              13,
+              30
+            ],
+            [
+              13,
+              30
+            ]
+          ]
+        },
+        {
+          "size": 128,
+          "direction": "from_dmem",
+          "median_lower_count": 19,
+          "median_upper_count": 36,
+          "min_lower_count": 19,
+          "max_upper_count": 37,
+          "samples": [
+            [
+              19,
+              36
+            ],
+            [
+              19,
+              36
+            ],
+            [
+              19,
+              37
+            ],
+            [
+              19,
+              37
+            ],
+            [
+              19,
+              36
+            ],
+            [
+              19,
+              36
+            ],
+            [
+              19,
+              36
+            ],
+            [
+              19,
+              36
+            ],
+            [
+              19,
+              36
+            ]
+          ]
+        },
+        {
+          "size": 256,
+          "direction": "from_dmem",
+          "median_lower_count": 40,
+          "median_upper_count": 57,
+          "min_lower_count": 40,
+          "max_upper_count": 60,
+          "samples": [
+            [
+              46,
+              60
+            ],
+            [
+              40,
+              57
+            ],
+            [
+              40,
+              57
+            ],
+            [
+              40,
+              56
+            ],
+            [
+              40,
+              57
+            ],
+            [
+              40,
+              57
+            ],
+            [
+              40,
+              58
+            ],
+            [
+              40,
+              58
+            ],
+            [
+              40,
+              58
+            ]
+          ]
+        },
+        {
+          "size": 512,
+          "direction": "from_dmem",
+          "median_lower_count": 67,
+          "median_upper_count": 84,
+          "min_lower_count": 67,
+          "max_upper_count": 111,
+          "samples": [
+            [
+              67,
+              84
+            ],
+            [
+              97,
+              111
+            ],
+            [
+              67,
+              85
+            ],
+            [
+              67,
+              84
+            ],
+            [
+              97,
+              111
+            ],
+            [
+              67,
+              84
+            ],
+            [
+              67,
+              85
+            ],
+            [
+              67,
+              84
+            ],
+            [
+              67,
+              84
+            ]
+          ]
+        },
+        {
+          "size": 1024,
+          "direction": "from_dmem",
+          "median_lower_count": 121,
+          "median_upper_count": 138,
+          "min_lower_count": 121,
+          "max_upper_count": 144,
+          "samples": [
+            [
+              121,
+              138
+            ],
+            [
+              121,
+              138
+            ],
+            [
+              124,
+              139
+            ],
+            [
+              121,
+              138
+            ],
+            [
+              121,
+              138
+            ],
+            [
+              121,
+              138
+            ],
+            [
+              130,
+              144
+            ],
+            [
+              124,
+              138
+            ],
+            [
+              121,
+              138
+            ]
+          ]
+        },
+        {
+          "size": 2048,
+          "direction": "from_dmem",
+          "median_lower_count": 229,
+          "median_upper_count": 247,
+          "min_lower_count": 229,
+          "max_upper_count": 273,
+          "samples": [
+            [
+              229,
+              246
+            ],
+            [
+              256,
+              273
+            ],
+            [
+              229,
+              246
+            ],
+            [
+              247,
+              262
+            ],
+            [
+              256,
+              273
+            ],
+            [
+              247,
+              261
+            ],
+            [
+              229,
+              246
+            ],
+            [
+              229,
+              247
+            ],
+            [
+              229,
+              246
+            ]
+          ]
+        },
+        {
+          "size": 4096,
+          "direction": "from_dmem",
+          "median_lower_count": 454,
+          "median_upper_count": 468,
+          "min_lower_count": 448,
+          "max_upper_count": 468,
+          "samples": [
+            [
+              454,
+              468
+            ],
+            [
+              454,
+              468
+            ],
+            [
+              448,
+              465
+            ],
+            [
+              454,
+              468
+            ],
+            [
+              448,
+              465
+            ],
+            [
+              454,
+              468
+            ],
+            [
+              454,
+              468
+            ],
+            [
+              454,
+              468
+            ],
+            [
+              448,
+              466
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "queue": {
+    "full_after_second": 31,
+    "trials": 31,
+    "median_full_poll_count": 151,
+    "scope": "2048-byte active plus 1024-byte pending RDRAM-to-DMEM transfers; third issued after FULL clears."
+  }
+}
