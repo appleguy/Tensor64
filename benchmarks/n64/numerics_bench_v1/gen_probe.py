@@ -30,7 +30,8 @@ def roles(rep, ci):
 
 
 def families():
-    return [f'fpu_{op}_{mode}' for op in ('add', 'mul', 'div', 'sqrt')
+    return [f'fpu_{op}_{mode}{suffix}' for suffix in ('', '_d')
+            for op in ('add', 'mul', 'div', 'sqrt')
             for mode in ('chain', 'independent')]
 
 
@@ -50,23 +51,27 @@ def kernel(family, n, role):
         emit(f'addu ${reg},$a2,$zero', reads=('a2',), writes=(reg,))
     emit('addiu $t1,$zero,3', writes=('t1',))
     # Exact 1.0 inputs avoid NaN/overflow and permit a bitwise result oracle.
-    emit('lui $t0,0x3f80', writes=('t0',))
+    double = family.endswith('_d')
+    emit('lui $t0,0x3ff0' if double else 'lui $t0,0x3f80', writes=('t0',))
+    if double:
+        emit('dsll32 $t0,$t0,0')
     for reg in (0, 2, 4, 6, 8):
-        emit(f'mtc1 $t0,$f{reg}')
-    emit('mtc1 $zero,$f10')
-    expected = 0x3f800000
+        emit(f'{"dmtc1" if double else "mtc1"} $t0,$f{reg}')
+    emit(f'{"dmtc1" if double else "mtc1"} $zero,$f10')
+    expected = 0x3ff00000 if double else 0x3f800000
     for i in range(n):
         if family.startswith('fpu_'):
-            _, op, mode = family.split('_')
+            _, op, mode = family.split('_')[:3]
+            fmt = 'd' if double else 's'
             for j in range(4):
                 reg = 0 if mode == 'chain' else (0, 2, 4, 6)[j]
                 if role == 'null':
                     emit('nop')
                 elif op == 'sqrt':
-                    emit(f'sqrt.s $f{reg},$f{reg}')
+                    emit(f'sqrt.{fmt} $f{reg},$f{reg}')
                 else:
                     operand = 10 if op == 'add' else 8
-                    emit(f'{op}.s $f{reg},$f{reg},$f{operand}')
+                    emit(f'{op}.{fmt} $f{reg},$f{reg},$f{operand}')
         elif family.startswith('alu_'):
             for j in range(4):
                 reg = 't0' if family == 'alu_chain' else ('t0', 't1', 't2', 't3')[j]
@@ -134,12 +139,17 @@ def kernel(family, n, role):
                 for _ in range(4): emit('nop')
         else: raise ValueError(family)
     if family.startswith('fpu_'):
-        emit('mfc1 $v0,$f0', writes=('v0',))
-        emit('addu $t2,$zero,$zero', writes=('t2',))
+        emit(f'{"dmfc1" if double else "mfc1"} $v0,$f0', writes=('v0',))
+        emit(f'{"dmfc1" if double else "mfc1"} $t3,$f8', writes=('t3',))
+        emit('xor $t2,$v0,$t3', reads=('v0', 't3'), writes=('t2',))
         for reg in (2, 4, 6):
-            emit(f'mfc1 $t1,$f{reg}', writes=('t1',))
-            emit('xor $t1,$t1,$v0', reads=('t1', 'v0'), writes=('t1',))
+            emit(f'{"dmfc1" if double else "mfc1"} $t1,$f{reg}', writes=('t1',))
+            emit('xor $t1,$t1,$t3', reads=('t1', 't3'), writes=('t1',))
             emit('or $t2,$t2,$t1', reads=('t2', 't1'), writes=('t2',))
+        if double:
+            emit('dsrl32 $t1,$t2,0')
+            emit('or $t2,$t2,$t1')
+            emit('dsrl32 $v0,$v0,0')
         emit('xor $v0,$v0,$t2', reads=('v0', 't2'), writes=('v0',))
     elif family.startswith('alu_'):
         emit('addu $v0,$t0,$zero', reads=('t0',), writes=('v0',))

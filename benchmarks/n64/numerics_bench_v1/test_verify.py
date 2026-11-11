@@ -34,7 +34,7 @@ class VerifyTest(unittest.TestCase):
 
     def test_valid_wrap_and_medians(self):
         result = verify(self.raw, self.spec, 'test')
-        self.assertEqual(result['samples'], 448)
+        self.assertEqual(result['samples'], 896)
         self.assertTrue(all(x['paired_count_ticks']['median'] == 0 for x in result['cases']))
 
     def test_rejects_corruption_and_missing_rows(self):
