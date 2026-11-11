@@ -26,6 +26,9 @@ NAMES = {1:'shared PI issue', 2:'logical PI complete', 3:'PI IRQ enter', 4:'PI I
          25:'SD job begin', 26:'SD job end', 65:'shared issue observed',
          66:'expert issue observed', 67:'shared completion observed',
          68:'expert completion observed', 69:'no-issue decision',
+         70:'phase-three enter', 71:'phase-three exit', 72:'shared eligible at decision',
+         73:'expert eligible at decision', 81:'shared last consumer retired',
+         82:'last consumer retired', 83:'token begin', 84:'token end',
          120:'GEMV enqueue observed', 121:'GEMV sync completion observed'}
 
 def parse_token_summary(text):

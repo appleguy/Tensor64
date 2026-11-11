@@ -9,11 +9,11 @@ static void ring_observed(unsigned event, uint32_t id);
 #include "x5v6_chain.h"
 #include <assert.h>
 #include <stdio.h>
-static unsigned phase_enter, phase_exit, shared_retired, retired;
+static unsigned phase_enter, phase_exit, shared_retired, retired, blocked_expert;
 static void chain_observed(unsigned event, uint32_t id, unsigned detail) {
-    (void)detail;
     if (event == W7_EDGE_PHASE3_ENTER) { assert(id == 3); ++phase_enter; }
     if (event == W7_EDGE_PHASE3_EXIT) { assert(id == 3); ++phase_exit; }
+    if (event == W7_EDGE_NO_ISSUE && detail == W7_NO_EXPERT_SLOT) ++blocked_expert;
 }
 static void ring_observed(unsigned event, uint32_t id) {
     assert(id == 0);
@@ -36,7 +36,7 @@ int main(void) {
     p.busy=false; w7_chain_isr(&c,&h);
     assert(c.pending && c.dma_phase==3 && !p.expert && c.finalized==3);
     for (int i=0;i<10;i++) { w7_chain_poll(&c,&h); assert(!p.expert && c.finalized==3); }
-    assert(phase_enter==1 && phase_exit==0 && shared_retired==1 && retired==0);
+    assert(phase_enter==1 && phase_exit==0 && shared_retired==1 && retired==0 && blocked_expert==10);
     ring_retire_prev(&c.ring); c.sd_hold=1; w7_chain_poll(&c,&h);
     assert(phase_enter==1 && phase_exit==1 && shared_retired==1 && retired==1);
     assert(p.expert==1 && p.busy && c.pending && c.finalized==3);

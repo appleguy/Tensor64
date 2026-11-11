@@ -105,6 +105,14 @@ ffn_tile = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=Fals
 assert '#define G3_FFN_TILE 1' in ffn_tile
 assert ffn_tile.index('#include "g3_tile_epilogue.h"') < ffn_tile.index('#include "g3_ffn_overlap.h"')
 builder.EDGE_TRACE = True
+builder.EDGE_RING_PROBE = True
+ring_trace = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
+assert 'W7_CHAIN_TRACE_EDGES 1' in ring_trace and 'W7_RING_OBSERVE' in ring_trace
+assert 'T64EDGE,RING_GEOMETRY,group=' in ring_trace
+assert 'pos>=126 && pos<=127' in ring_trace
+assert 'if (pos!=126) { g3_edge_active=false; g3_edge_capture=false; }' in ring_trace
+assert ring_trace.index('T64EDGE,RING_GEOMETRY,group=') > ring_trace.index('sustained_finish_quiesce')
+builder.EDGE_RING_PROBE = False
 builder.EDGE_GROUP_COUNT = True
 count_trace = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
 assert count_trace.count('g3_edge_group_observe(m, 1);') == 1

@@ -72,6 +72,7 @@ RING_REGIONS = False
 SD_VERIFY_REUSE = False
 RESOURCE_SAMPLE = False
 EDGE_TRACE = False
+EDGE_RING_PROBE = False
 EDGE_GROUP_COUNT = False
 RSP_GROUP_TRACE = False
 EDGE_TOKEN_SUMMARY = False
@@ -425,6 +426,8 @@ def staged(source, *args, **kwargs):
                 content = b'#define G3_EDGE_TOKEN_SUMMARY 1\n' + content
             if src == 'edge_capture.h' and EDGE_TOKEN_EVENTS:
                 content = b'#define G3_EDGE_TOKEN_EVENTS 1\n' + content
+            if src == 'edge_capture.h' and EDGE_RING_PROBE:
+                content = b'#define G3_EDGE_RING_PROBE 1\n' + content
             (cdir / dst).write_bytes(content)
             hashes['g3_source:' + src] = hashlib.sha256(content).hexdigest()
         path = cdir / 'x5v6_trace.h'
@@ -534,6 +537,7 @@ def write_json(path, data):
         data['g3_runtime']['edge_group_count_tile_sync_expert_second'] = EDGE_GROUP_COUNT
         data['g3_runtime']['edge_token_summary'] = EDGE_TOKEN_SUMMARY
         data['g3_runtime']['edge_token_events'] = EDGE_TOKEN_EVENTS
+        data['g3_runtime']['edge_ring_probe'] = EDGE_RING_PROBE
         data['g3_runtime']['attention_alignment_bytes'] = 1024 if EDGE_TRACE or ATTN_ALIGN_1024 else 4096
         data['g3_runtime']['resource_sample'] = RESOURCE_SAMPLE
         data['g3_runtime']['guard_profile'] = GUARD_PROFILE
@@ -749,16 +753,25 @@ def main_bytes(*args, **kwargs):
         if s.count(anchor) != 1: raise ValueError('edge start drift')
         token_begin = ('        if (g3_edge_enabled && pos>=127) g3_token_event_begin(pos-127);\n' if EDGE_TOKEN_EVENTS else
                        '        if (g3_edge_enabled && pos>=127) g3_token_begin(pos-127);\n' if EDGE_TOKEN_SUMMARY else '')
-        capture = '(pos>=127)' if EDGE_TOKEN_EVENTS else '(pos==127)'
-        s = s.replace(anchor, token_begin + f'        g3_edge_capture=g3_edge_enabled && {capture}; g3_edge_active=g3_edge_enabled && (pos>=127);\n' + anchor, 1)
+        capture = '(pos>=127)' if EDGE_TOKEN_EVENTS else '(pos>=126 && pos<=127)' if EDGE_RING_PROBE else '(pos==127)'
+        active = '(pos>=126)' if EDGE_RING_PROBE else '(pos>=127)'
+        boundary = '        if (g3_edge_capture) g3_edge_event(83,pos,0);\n' if EDGE_RING_PROBE else ''
+        s = s.replace(anchor, token_begin + f'        g3_edge_capture=g3_edge_enabled && {capture}; g3_edge_active=g3_edge_enabled && {active};\n' + boundary + anchor, 1)
         anchor = '        uint32_t elapsed=TICKS_READ()-t0;'
         if s.count(anchor) != 1: raise ValueError('edge stop drift')
         token_end = ('\n        if (g3_edge_enabled && pos>=127) g3_token_event_end(pos-127);' if EDGE_TOKEN_EVENTS else
                      '\n        if (g3_edge_enabled && pos>=127) g3_token_end(pos-127);' if EDGE_TOKEN_SUMMARY else '')
-        s = s.replace(anchor, anchor + '\n        g3_edge_active=false; g3_edge_capture=false;' + token_end, 1)
+        stop = ('\n        if (g3_edge_capture) g3_edge_event(84,pos,0);\n'
+                '        if (pos!=126) { g3_edge_active=false; g3_edge_capture=false; }'
+                if EDGE_RING_PROBE else '\n        g3_edge_active=false; g3_edge_capture=false;')
+        s = s.replace(anchor, anchor + stop + token_end, 1)
         anchor = '    for (unsigned j=0;j<128;j++)\n        w7_log("T64BENCH,G3_SUSTAINED_TOKEN,'
         if s.count(anchor) != 1: raise ValueError('edge dump drift')
-        s = s.replace(anchor, '    g3_edge_dump();\n' + anchor, 1)
+        ring_geometry = '''    for (unsigned g=0; g<X5_GROUPS; ++g) for (unsigned l=0; l<LAYERS_PER_GROUP; ++l)
+        debugf("T64EDGE,RING_GEOMETRY,group=%u,layer=%u,shared_bytes=%u,expert_bytes=%u,descriptors=2\\n",
+               g,l,(unsigned)stream.images[g].layer_bytes[l],(unsigned)stream.images[g].expert_bytes[l]);
+''' if EDGE_RING_PROBE else ''
+        s = s.replace(anchor, ring_geometry + '    g3_edge_dump();\n' + anchor, 1)
         anchor = '    debug_init_usblog(); sc64aux_init(NULL); t64_hwtelemetry_init();'
         if s.count(anchor) != 1: raise ValueError('edge timer drift')
         s = s.replace(anchor, '    debug_init_usblog(); sc64aux_init(NULL);\n'
@@ -886,6 +899,10 @@ if __name__ == '__main__':
     if INSITU_GROUP: sys.argv.remove('--g3-insitu-group')
     EDGE_TRACE = '--g3-edge-trace' in sys.argv[1:]
     if EDGE_TRACE: sys.argv.remove('--g3-edge-trace')
+    EDGE_RING_PROBE = '--g3-edge-ring-probe' in sys.argv[1:]
+    if EDGE_RING_PROBE: sys.argv.remove('--g3-edge-ring-probe')
+    if EDGE_RING_PROBE and not EDGE_TRACE:
+        raise SystemExit('--g3-edge-ring-probe requires --g3-edge-trace')
     RSP_GROUP_TRACE = '--g3-rsp-group-trace' in sys.argv[1:]
     if RSP_GROUP_TRACE: sys.argv.remove('--g3-rsp-group-trace')
     EDGE_GROUP_COUNT = '--g3-edge-group-count' in sys.argv[1:]
@@ -900,6 +917,8 @@ if __name__ == '__main__':
     if EDGE_TOKEN_EVENTS: sys.argv.remove('--g3-edge-token-events')
     if EDGE_TOKEN_EVENTS and (not EDGE_GROUP_COUNT or EDGE_TOKEN_SUMMARY):
         raise SystemExit('--g3-edge-token-events requires group count and excludes token summary')
+    if EDGE_RING_PROBE and (EDGE_GROUP_COUNT or EDGE_TOKEN_SUMMARY or EDGE_TOKEN_EVENTS):
+        raise SystemExit('--g3-edge-ring-probe excludes other edge modes')
     RESOURCE_SAMPLE = '--g3-resource-sample' in sys.argv[1:]
     if RESOURCE_SAMPLE: sys.argv.remove('--g3-resource-sample')
     GUARD_PROFILE = '--g3-guard-profile' in sys.argv[1:]

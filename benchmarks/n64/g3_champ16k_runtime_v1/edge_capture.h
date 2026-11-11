@@ -7,6 +7,9 @@ static uint32_t g3_edge_counts[2][128];
 static volatile bool g3_edge_active, g3_edge_capture;
 static unsigned g3_edge_timer_on, g3_edge_enabled;
 static uint32_t g3_edge_last_noissue=UINT32_MAX;
+#ifdef G3_EDGE_RING_PROBE
+static uint32_t g3_ring_last_shared=UINT32_MAX, g3_ring_last_expert=UINT32_MAX;
+#endif
 #ifdef G3_EDGE_TOKEN_EVENTS
 /* Do not drain through PI/USB while the decoder's interrupt chain is active.
  * Both producers get bounded storage for every token; overflow is reported. */
@@ -91,6 +94,25 @@ static void g3_edge_group_record(unsigned i, uint32_t groups) {
 #endif
 static void g3_edge_event(unsigned event, unsigned id, unsigned detail) {
     if (!g3_edge_active || event>=128) return;
+#ifdef G3_EDGE_RING_PROBE
+    /* Keep only bounded scheduler, pass, fence and SD observations. x5t is
+     * also called for every kernel/cache operation, which otherwise fills
+     * the ring before the first measured token finishes. */
+    if (!(event==EV_FENCE_BEG || event==EV_FENCE_END ||
+          event==EV_PASS_BEG || event==EV_PASS_END ||
+          event==EV_SD_JOB_BEG || event==EV_SD_JOB_END ||
+          event==EV_SD_PI_WAIT_BEG || event==EV_SD_PI_WAIT_END ||
+          (event>=64+W7_EDGE_SHARED_ISSUE && event<=64+W7_EDGE_EXPERT_ELIGIBLE) ||
+          event==80+W7_RING_SHARED_RETIRED || event==80+W7_RING_RETIRED ||
+          event==83 || event==84)) return;
+    if (event==64+W7_EDGE_SHARED_ELIGIBLE) {
+        if (g3_ring_last_shared==id) return;
+        g3_ring_last_shared=id;
+    } else if (event==64+W7_EDGE_EXPERT_ELIGIBLE) {
+        if (g3_ring_last_expert==id) return;
+        g3_ring_last_expert=id;
+    }
+#endif
     unsigned irq=x5t_in_isr != 0;
 #ifdef G3_EDGE_TOKEN_SUMMARY
     g3_token_observe(event,irq);

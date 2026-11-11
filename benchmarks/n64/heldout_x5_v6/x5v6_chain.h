@@ -16,9 +16,11 @@
  * Calls execute under the existing chain lock, including in the PI ISR. */
 enum { W7_EDGE_SHARED_ISSUE = 1, W7_EDGE_EXPERT_ISSUE,
        W7_EDGE_SHARED_COMPLETE, W7_EDGE_EXPERT_COMPLETE,
-       W7_EDGE_NO_ISSUE, W7_EDGE_PHASE3_ENTER, W7_EDGE_PHASE3_EXIT };
+       W7_EDGE_NO_ISSUE, W7_EDGE_PHASE3_ENTER, W7_EDGE_PHASE3_EXIT,
+       W7_EDGE_SHARED_ELIGIBLE, W7_EDGE_EXPERT_ELIGIBLE };
 enum { W7_NO_PENDING = 1, W7_NO_STOPPED, W7_NO_SD_HOLD,
-       W7_NO_ALL_ISSUED, W7_NO_SLOT, W7_NO_HW_REFUSED };
+       W7_NO_ALL_ISSUED, W7_NO_SLOT, W7_NO_HW_REFUSED,
+       W7_NO_EXPERT_DEFERRED, W7_NO_EXPERT_SLOT };
 #ifndef W7_CHAIN_OBSERVE
 #define W7_CHAIN_OBSERVE(event, id, detail) ((void)0)
 #endif
@@ -50,6 +52,9 @@ static inline void w7_chain_init(w7_chain *c, uint32_t total_loads) {
 }
 static inline bool w7_chain_issue(w7_chain *c, const w7_chain_hw *h) {
     uint32_t k = c->next_load;
+#ifdef W7_CHAIN_TRACE_EDGES
+    W7_CHAIN_OBSERVE(W7_EDGE_SHARED_ELIGIBLE, k, 0);
+#endif
     if (!h->dma_start(h->hw, k)) return false;
     W7_CHAIN_OBSERVE(W7_EDGE_SHARED_ISSUE, k, 0);
     c->pending_k = k; c->next_load = k + 1;
@@ -102,6 +107,9 @@ static inline bool w7_chain_advance(w7_chain *c, const w7_chain_hw *h) {
         }
 #endif
 #endif
+#ifdef W7_CHAIN_TRACE_EDGES
+        W7_CHAIN_OBSERVE(W7_EDGE_EXPERT_ELIGIBLE, c->pending_k, 0);
+#endif
         if (h->dma_second(h->hw, c->pending_k)) {
             W7_CHAIN_OBSERVE(W7_EDGE_EXPERT_ISSUE, c->pending_k, 0);
             c->dma_phase = 1;
@@ -117,7 +125,10 @@ static inline bool w7_chain_advance(w7_chain *c, const w7_chain_hw *h) {
 static inline void w7_chain_observe_no_issue(const w7_chain *c, bool refused) {
     (void)c; (void)refused;
     W7_CHAIN_OBSERVE(W7_EDGE_NO_ISSUE, c->next_load,
-        refused ? W7_NO_HW_REFUSED : c->pending ? W7_NO_PENDING :
+        refused ? W7_NO_HW_REFUSED :
+        c->pending && c->dma_phase == 3 ? W7_NO_EXPERT_SLOT :
+        c->pending && c->dma_phase == 2 ? W7_NO_EXPERT_DEFERRED :
+        c->pending ? W7_NO_PENDING :
         c->stopped ? W7_NO_STOPPED : c->sd_hold ? W7_NO_SD_HOLD :
         c->next_load >= c->total_loads ? W7_NO_ALL_ISSUED : W7_NO_SLOT);
 }
