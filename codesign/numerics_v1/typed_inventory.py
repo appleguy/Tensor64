@@ -10,7 +10,6 @@ from pathlib import Path
 import subprocess
 
 UNIT = Path('benchmarks/n64/e2e_decoder_v1/e2e_core.c')
-EXTRA_UNITS = tuple(Path('benchmarks/n64/g3_champ16k_runtime_v1') / x for x in ('trained_router.h', 'input_row.h', 't75_sampler.c'))
 NUMERICAL = ('float', 'double')
 KINDS = {'BinaryOperator', 'CompoundAssignOperator', 'UnaryOperator', 'CStyleCastExpr', 'ImplicitCastExpr', 'CallExpr'}
 CASTS = {'IntegralToFloating', 'FloatingToIntegral', 'FloatingCast'}
@@ -79,9 +78,25 @@ def scan(root, translation_unit=UNIT):
     return sorted(rows, key=lambda x: (x['file'], x['line'], x['column'], x['kind'], x['operation']))
 
 
+def scan_all_with_failures(root):
+    # Header translation units are an exploratory host view, not guest builds.
+    # Failed standalone compilations remain visible rather than vanishing.
+    runtime = Path('benchmarks/n64/g3_champ16k_runtime_v1')
+    units = [UNIT] + sorted(p.relative_to(root) for p in (root / runtime).iterdir()
+                            if p.suffix in ('.c', '.h') and not p.name.startswith('test_'))
+    rows, failures = [], []
+    for unit in units:
+        try:
+            found = scan(root, unit)
+        except subprocess.CalledProcessError as exc:
+            diagnostic = exc.stderr.splitlines()
+            failures.append({'translation_unit': str(unit),
+                             'diagnostic': diagnostic[0] if diagnostic else 'clang failed'})
+            continue
+        rows.extend(dict(row, translation_unit=str(unit)) for row in found)
+    return (sorted(rows, key=lambda x: (x['translation_unit'], x['file'], x['line'], x['column'], x['kind'], x['operation'])),
+            failures)
+
+
 def scan_all(root):
-    rows = []
-    for unit in (UNIT, *EXTRA_UNITS):
-        for row in scan(root, unit):
-            rows.append(dict(row, translation_unit=str(unit)))
-    return sorted(rows, key=lambda x: (x['translation_unit'], x['file'], x['line'], x['column'], x['kind'], x['operation']))
+    return scan_all_with_failures(root)[0]

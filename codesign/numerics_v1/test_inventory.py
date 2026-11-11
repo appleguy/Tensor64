@@ -30,6 +30,20 @@ class InventoryTest(unittest.TestCase):
             self.assertTrue(any(r['operation'] == '-' for r in second))
             self.assertNotEqual(first, second)
 
+    def test_host_scan_reports_uncompilable_units(self):
+        from codesign.numerics_v1.typed_inventory import scan_all_with_failures, UNIT
+        with tempfile.TemporaryDirectory(dir='/Volumes/NVM/AI_Agent_Runtime/tmp') as d:
+            root = Path(d)
+            (root / UNIT).parent.mkdir(parents=True)
+            (root / UNIT).write_text('float f(float x) { return x + 1; }\n')
+            runtime = root / inv.RUNTIME
+            runtime.mkdir(parents=True)
+            (runtime / 'bad.h').write_text('#include "missing.h"\n')
+            (runtime / 'new.c').write_text('double f(double x) { return x * 2; }\n')
+            rows, failures = scan_all_with_failures(root)
+            self.assertTrue(any(r['translation_unit'].endswith('new.c') and r['operation'] == '*' for r in rows))
+            self.assertEqual([Path(f['translation_unit']).name for f in failures], ['bad.h'])
+
     def test_rsp_static_inventory(self):
         from codesign.numerics_v1.rsp_inventory import scan
         rows = scan(inv.ROOT)

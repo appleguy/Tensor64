@@ -852,6 +852,27 @@ Host clang -x c -std=c11 preprocessing; translation unit shown in JSON. Not a st
 | benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:47:30 | g3_trained_route | BinaryOperator `=` | float | UNKNOWN | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:47:39 | g3_trained_route | BinaryOperator `/` | float | UNKNOWN | unknown | UNPRICED |
 
+### Standalone host translation units that did not compile
+
+- `benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h`: benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:5:8: error: unknown type name 'uint16_t'
+- `benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h`: benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:3:10: fatal error: 'g3_edge_ring.h' file not found
+- `benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h`: benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:7:25: error: use of undeclared identifier 'e_state'
+- `benchmarks/n64/g3_champ16k_runtime_v1/g3_cpu_split.h`: benchmarks/n64/g3_champ16k_runtime_v1/g3_cpu_split.h:3:8: error: unknown type name 'bool'
+- `benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h`: benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:2:10: fatal error: 'g3_input_row.h' file not found
+- `benchmarks/n64/g3_champ16k_runtime_v1/host_asset_check.c`: benchmarks/n64/g3_champ16k_runtime_v1/host_asset_check.c:3:10: fatal error: 't64_kernels.h' file not found
+- `benchmarks/n64/g3_champ16k_runtime_v1/host_binding.h`: benchmarks/n64/g3_champ16k_runtime_v1/host_binding.h:1:10: fatal error: 'g3_input_row.h' file not found
+- `benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h`: benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:6:10: fatal error: 'e2e_core.h' file not found
+- `benchmarks/n64/g3_champ16k_runtime_v1/resource_sample.h`: benchmarks/n64/g3_champ16k_runtime_v1/resource_sample.h:4:18: error: unknown type name 'uint32_t'
+- `benchmarks/n64/g3_champ16k_runtime_v1/runtime_guard.h`: benchmarks/n64/g3_champ16k_runtime_v1/runtime_guard.h:4:8: error: unknown type name 'uintptr_t'
+- `benchmarks/n64/g3_champ16k_runtime_v1/sd_bank_rows.c`: benchmarks/n64/g3_champ16k_runtime_v1/sd_bank_rows.c:6:10: fatal error: 'x5v6_engram_real.h' file not found
+- `benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h`: benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:6:8: error: unknown type name 'bool'
+- `benchmarks/n64/g3_champ16k_runtime_v1/visitor_assets.h`: benchmarks/n64/g3_champ16k_runtime_v1/visitor_assets.h:3:10: fatal error: 'demo.h' file not found
+- `benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c`: benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c:2:10: fatal error: 'libdragon.h' file not found
+- `benchmarks/n64/g3_champ16k_runtime_v1/visitor_demo_bridge.c`: benchmarks/n64/g3_champ16k_runtime_v1/visitor_demo_bridge.c:2:10: fatal error: 'demo.h' file not found
+- `benchmarks/n64/g3_champ16k_runtime_v1/visitor_keyboard.c`: In file included from benchmarks/n64/g3_champ16k_runtime_v1/visitor_keyboard.c:1:
+- `benchmarks/n64/g3_champ16k_runtime_v1/visitor_keyboard.h`: benchmarks/n64/g3_champ16k_runtime_v1/visitor_keyboard.h:4:10: fatal error: 'demo.h' file not found
+- `benchmarks/n64/g3_champ16k_runtime_v1/visitor_stack_paint.h`: benchmarks/n64/g3_champ16k_runtime_v1/visitor_stack_paint.h:4:8: error: unknown type name 'uintptr_t'
+
 ## RSP assembly source opcodes
 
 Static mnemonic occurrences only: macros, branches and runtime iterations are not expanded; no timing is inferred.

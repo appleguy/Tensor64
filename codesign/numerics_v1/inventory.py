@@ -72,7 +72,8 @@ def physical_profile(root=ROOT):
 def generate(root=ROOT):
     from codesign.numerics_v1.tick_inventory import summarize
     from codesign.numerics_v1.rsp_inventory import scan as scan_rsp
-    from codesign.numerics_v1.typed_inventory import scan_all as scan_typed
+    from codesign.numerics_v1.typed_inventory import scan_all_with_failures
+    typed, failures = scan_all_with_failures(root)
     tick = summarize()
     events = [{'operation': row['operation'], 'resources': row['resources'],
                'source': row['source'], 'count_per_token': row['unpriced_event_count'],
@@ -82,7 +83,7 @@ def generate(root=ROOT):
             'limitations': ['Lexical sightings are not runtime op counts; float expressions without lexical markers may be missed; included shared sources are not a complete dependency closure.',
                             'Test, host, dead and conditional code are not distinguished from active guest code.',
                             'Tick graph is incomplete; prices and physical trace linkage are not inferred.'],
-            'source_rows': scan(root), 'typed_host_operations': scan_typed(root), 'rsp_source_opcodes': scan_rsp(root), 'tick_unpriced_events': events,
+            'source_rows': scan(root), 'typed_host_operations': typed, 'typed_host_failed_units': failures, 'rsp_source_opcodes': scan_rsp(root), 'tick_unpriced_events': events,
             'tick_graph': tick, 'physical_stage_walls': physical_profile(root),
             'tick_omissions': tick['omissions']}
 
@@ -106,6 +107,8 @@ def markdown(doc):
             '| File:line:column | Function | Expression | Result | Unit | Count/token | Cost |', '|---|---|---|---|---|---|---|']
     for r in doc['typed_host_operations']:
         out.append(f"| {r['file']}:{r['line']}:{r['column']} | {r['function']} | {r['kind']} `{r['operation']}` | {r['result_type']} | {r['unit']} | unknown | UNPRICED |")
+    out += ['', '### Standalone host translation units that did not compile', '']
+    out += [f"- `{r['translation_unit']}`: {r['diagnostic']}" for r in doc['typed_host_failed_units']]
     out += ['', '## RSP assembly source opcodes', '',
             'Static mnemonic occurrences only: macros, branches and runtime iterations are not expanded; no timing is inferred.', '',
             '| File | Opcode | Class | Unit | Source occurrences | Count/token |', '|---|---|---|---|---:|---|']
