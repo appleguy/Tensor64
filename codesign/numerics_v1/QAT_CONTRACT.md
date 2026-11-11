@@ -62,3 +62,25 @@ not silently saturated. These Python row-loop adapters are training research
 primitives, not a performant kernel or an integrated trainer/guest contract.
 `test_qat_fake_quant.py` checks exact integer-forward values, mask behavior,
 invalid ranges and surrogate gradients.
+
+## Q6 epilogue candidate
+
+`epilogue_candidate.h` and `epilogue_reference.py` define an additional
+standalone conversion candidate for the `tile_epilogue.h` operation
+`(float)dot * (activation_scale/64)`. Dot is signed s32, scale is unsigned
+Q0.31 in [0, 1), and output is signed s32 Q16.16. The signed s64 product is
+rounded to nearest with ties away from zero after shifting 21 bits; overflow is
+rejected without modifying the C output. The product fits s64 for all allowed
+inputs. Scale quantization is external. The CPU float32 STE adapter converts
+a float32 scale with nearest-even rounding, rejects output overflow, and uses
+a float scale-multiply surrogate gradient. Converting an s32 Q16 code to f32
+can itself round for magnitudes above 2^24; use `epilogue_q16` for bit-exact
+integer codes. These are not deployed code or a guest oracle change.
+
+For a finite real scale in [0,1) rounded to a representable Q0.31 code and a
+non-overflowing output, absolute error against real `dot * scale / 64` is at
+most `abs(dot)/2^38 + 2^-17`: scale quantization and final Q16 rounding. This
+excludes f32 evaluation, scale outside the range, upstream dot error and the
+weight/requantization consumers. Randomized C/PyTorch agreement, exact tie and
+overflow cases, the rational bound, and STE gradient are covered by
+`test_epilogue_reference.py`.

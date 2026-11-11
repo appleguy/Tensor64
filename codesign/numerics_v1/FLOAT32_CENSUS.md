@@ -148,3 +148,16 @@ both teacher-forced and greedy hybrid evaluations there were 11,760 RMS,
 attention/router Q8.8 clipping. This experiment does not satisfy the requested
 all-integer end-to-end quality measurement; several components remain float,
 and no shared-C guest implementation or ROM comparison was run.
+
+## Q6 epilogue candidate
+
+`epilogue_candidate.h` and `epilogue_reference.py` specify a nondeployed s32
+Q6 dot × unsigned Q0.31 scale → signed Q16.16 conversion, with s64 product,
+nearest rounding ties away from zero, and explicit overflow rejection. For a
+representable rounded scale and output, the real-arithmetic absolute error is
+bounded by `abs(dot)/2^38 + 2^-17`. This excludes f32 arithmetic, upstream dot
+error and downstream requantization. `test_epilogue_reference.py` compares C
+and integer PyTorch and checks the bound on random values. **Real guest Q6 dot
+and activation scale ranges and observed DEV epilogue error have not been
+measured**; Q0.31 may not cover every scale, and no Tick or hardware price is
+claimed. This candidate does not establish whole-pipeline quality or exactness.
