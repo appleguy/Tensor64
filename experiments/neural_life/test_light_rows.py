@@ -1,0 +1,71 @@
+"""Bit-exact macro light interpolation across all supported tissue dimensions."""
+import shutil,subprocess,tempfile,unittest
+from pathlib import Path
+SRC=r"""
+#include <stdint.h>
+#include <stdio.h>
+#include "life_light_rows.h"
+static uint8_t light[1024];
+static uint16_t up[512],down[512];
+#define CHECK(x) do{if(!(x)){fprintf(stderr,"FAIL line %d: %s\n",__LINE__,#x);return 1;}}while(0)
+static int old_light(int x,int y,int w,int h){
+ const int mx=x*32/w,my=y*32/h;
+ const int nx=(mx+1)&31,ny=(my+1)&31;
+ const int fx=(x%(w/32))*256/(w/32);
+ const int fy=((y*32)%h)*256/h;
+ int a=light[my*32+mx],b=light[my*32+nx];
+ int c=light[ny*32+mx],d=light[ny*32+nx];
+ int top=(a*(256-fx)+b*fx)>>8;
+ int bot=(c*(256-fx)+d*fx)>>8;
+ return (top*(256-fy)+bot*fy)>>8;
+}
+int main(void){
+ uint32_t rand=0xf824ab30;
+ for(int seed=0;seed<25;seed++){
+  for(int i=0;i<1024;i++){
+   rand=rand*1664525u+1013904223u;light[i]=(uint8_t)(rand>>23);
+  }
+  for(int m=0;m<3;m++){
+   int w=m==0?128:(m==1?256:512);
+   int h=m==0?120:240;
+   int last_my=-1;
+   for(int y=0;y<h;y++){
+    int my=y*32/h,fy=((y*32)%h)*256/h;
+    if(my!=last_my){life_light_prepare_rows(light,my,w,up,down);last_my=my;}
+    for(int x=0;x<w;x++){
+     int got=life_light_interpolate_row(up,down,x,fy);
+     int want=old_light(x,y,w,h);
+     if(got!=want){
+      fprintf(stderr,"FAIL seed=%d world=%d x=%d y=%d got=%d want=%d\n",
+       seed,w,x,y,got,want);return 1;
+     }
+    }
+   }
+  }
+ }
+ int previous=-1;
+ for(int e=0;e<=255;e++){
+   int v=life_energy_ridge((uint8_t)e);
+   CHECK(v>=previous && v<=128);
+   previous=v;
+ }
+ CHECK(life_energy_ridge(0)==0);
+ CHECK(life_energy_ridge(255)==127);
+ puts("PASS exact 128x120/256x240/512x240 macro interpolation, 25 random worlds and monotone glow");
+ return 0;
+}
+"""
+class LightRowsTest(unittest.TestCase):
+ def test_exact_macro_rows_and_glow(self):
+  cc=shutil.which("clang") or shutil.which("cc")
+  if not cc:self.skipTest("C compiler unavailable")
+  with tempfile.TemporaryDirectory(prefix="life-light-rows-") as d:
+   path=Path(d)/"test.c";out=Path(d)/"test";path.write_text(SRC)
+   compile=subprocess.run([cc,"-std=c11","-O2","-Wall","-Wextra","-Werror",
+      "-pedantic","-I",str(Path(__file__).parent),str(path),"-o",str(out)],
+      capture_output=True,text=True,timeout=20)
+   self.assertEqual(compile.returncode,0,compile.stderr)
+   run=subprocess.run([str(out)],capture_output=True,text=True,timeout=25)
+   self.assertEqual(run.returncode,0,run.stderr)
+   self.assertIn("PASS exact",run.stdout)
+if __name__=="__main__":unittest.main()

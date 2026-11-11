@@ -1,3 +1,7 @@
+#include "life_interp.h"
+#include "life_light_rows.h"
+#include "life_mote_sparse.h"
+#include "life_seeding.h"
 /*
  * Tensor64 Neural Life alpha, standalone native N64 2D living chemistry.
  * Visual presentation follows the measured Dream Sculpture 2D-only technique:
@@ -11,9 +15,20 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include "weights.h"
+#include "life_neural_layout.h"
 #include "fine_world.h"
+#ifndef LIFE_INTERACTIVE
+#define LIFE_INTERACTIVE 0
+#endif
+#if LIFE_INTERACTIVE
+#include "life_controls.h"
+#include "life_cursor.h"
+#endif
 #if LIFE_RSP_FINE
 #include "rsp_fine.h"
+#endif
+#if LIFE_RSP_VEC2
+#include "rsp_fine_vec2.h"
 #endif
 #include "../../benchmarks/n64/crash_recovery.h"
 #include "../../benchmarks/n64/sc64aux.h"
@@ -87,8 +102,125 @@
 #ifndef LIFE_FINE_WORLD
 #define LIFE_FINE_WORLD 0
 #endif
+#ifndef LIFE_FINE_DOUBLE
+#define LIFE_FINE_DOUBLE 0
+#endif
+#ifndef LIFE_FINE_WIDE
+#define LIFE_FINE_WIDE 0
+#endif
+#ifndef LIFE_VIDEO_480I
+#define LIFE_VIDEO_480I 0
+#endif
+#ifndef LIFE_VIDEO_DOWNSAMPLE
+#define LIFE_VIDEO_DOWNSAMPLE 0
+#endif
+#if LIFE_VIDEO_DOWNSAMPLE && (!LIFE_FINE_WIDE || LIFE_VIDEO_480I || LIFE_RDP_PALETTE)
+#error "512x240 biology to 256x240 VI requires fine wide, no 480i/RDP"
+#endif
+#if LIFE_FINE_DOUBLE && !LIFE_FINE_WORLD
+#error "Native 256x240 tissue requires fine world"
+#endif
+#if LIFE_FINE_DOUBLE && LIFE_RSP_FINE
+#error "Current scalar RSP tile ABI is 128x120 only; do not silently run it at 256x240"
+#endif
 #ifndef LIFE_RSP_FINE
 #define LIFE_RSP_FINE 0
+#endif
+#ifndef LIFE_RSP_VEC2
+#define LIFE_RSP_VEC2 0
+#endif
+#ifndef LIFE_RDP_PALETTE
+#define LIFE_RDP_PALETTE 0
+#endif
+#ifndef LIFE_STATUS_ENABLE
+#define LIFE_STATUS_ENABLE 0
+#endif
+#if LIFE_STATUS_ENABLE
+#include "life_status.h"
+#define LIFE_STRING_IMPL(x) #x
+#define LIFE_STRING(x) LIFE_STRING_IMPL(x)
+#if LIFE_VIDEO_480I
+#define LIFE_VIDEO_STATUS "480I"
+#elif LIFE_VIDEO_DOWNSAMPLE
+#define LIFE_VIDEO_STATUS "256P 512BIO"
+#elif LIFE_FINE_WIDE
+#define LIFE_VIDEO_STATUS "512P"
+#else
+#define LIFE_VIDEO_STATUS "256P"
+#endif
+#define LIFE_STATUS_LINE "LIFE V" LIFE_STRING(LIFE_VERSION_TAG) " " LIFE_VIDEO_STATUS " LIVE"
+#endif
+#ifndef LIFE_FAST_INTERP
+#define LIFE_FAST_INTERP 0
+#endif
+#ifndef LIFE_LIGHT_ROW_CACHE
+#define LIFE_LIGHT_ROW_CACHE 0
+#endif
+#ifndef LIFE_SEED_PROFILE
+#define LIFE_SEED_PROFILE 0
+#endif
+#if LIFE_SEED_PROFILE < 0 || LIFE_SEED_PROFILE > 2
+#error "Seed profile must be historical=0, radial=1, or competing=2"
+#endif
+#ifndef LIFE_RIDGE_GLOW
+#define LIFE_RIDGE_GLOW 0
+#endif
+#ifndef LIFE_SKIP_DEAD_QUANT
+#define LIFE_SKIP_DEAD_QUANT 0
+#endif
+#ifndef LIFE_NEURAL_LAYOUT
+#define LIFE_NEURAL_LAYOUT 0
+#endif
+#if LIFE_NEURAL_LAYOUT<0 || LIFE_NEURAL_LAYOUT>2
+#error "Neural layout 0 baseline, 1 weight-major, 2 group-of-four"
+#endif
+#ifndef LIFE_MOTE_SPARSE_CLEAR
+#define LIFE_MOTE_SPARSE_CLEAR 0
+#endif
+#ifndef LIFE_MOTE_ACTIVE_LIST
+#define LIFE_MOTE_ACTIVE_LIST 0
+#endif
+#ifndef LIFE_CPU_PHASE_PROFILE
+#define LIFE_CPU_PHASE_PROFILE 0
+#endif
+#if LIFE_MOTE_ACTIVE_LIST && !LIFE_MOTE_SPARSE_CLEAR
+#error "Active mote list requires sparse touched-cell clearing"
+#endif
+
+
+#ifndef LIFE_TEX_CACHED
+#define LIFE_TEX_CACHED 0
+#endif
+#if LIFE_TEX_CACHED && LIFE_RDP_PALETTE
+#error "CI8 texture cached CPU alias requires explicit RDP source flush and fencing"
+#endif
+
+#ifndef LIFE_RDP_GROUP_BANDS
+#define LIFE_RDP_GROUP_BANDS 1
+#endif
+#ifndef LIFE_PIPELINE_PROFILE
+#define LIFE_PIPELINE_PROFILE 0
+#endif
+#if LIFE_RDP_GROUP_BANDS < 1 || (LIFE_FINE_BANDS % LIFE_RDP_GROUP_BANDS) != 0
+#error "RDP presentation group must divide the fine-band schedule"
+#endif
+#ifndef LIFE_RDP_SHARED_EXPERIMENT
+#define LIFE_RDP_SHARED_EXPERIMENT 0
+#endif
+#if LIFE_RDP_PALETTE && (LIFE_RSP_FINE || !LIFE_FINE_WORLD || !LIFE_FINE_WIDE)
+#error "CI8 RDP renderer only supports a 512x240 fine-world target"
+#endif
+#if LIFE_RDP_PALETTE && LIFE_RSP_VEC2 && !LIFE_RDP_SHARED_EXPERIMENT
+#error "RSPQ shared RDP/vector overlay needs explicit experimental opt-in"
+#endif
+#if LIFE_RSP_VEC2 && (!LIFE_FINE_WORLD || !LIFE_CPU_ART || !LIFE_CPU_CACHED_FB)
+#error "V20 vector RSP expects fine CPU cached display"
+#endif
+#if LIFE_RSP_VEC2 && LIFE_RSP_FINE
+#error "Choose one RSP cellular backend"
+#endif
+#if LIFE_INTERACTIVE && (!LIFE_FINE_WORLD || !LIFE_CPU_CACHED_FB || !LIFE_VERSION_CELLS)
+#error "Interactive fine world requires cached CPU video and fixed version cells"
 #endif
 #ifndef LIFE_RSP_VALIDATE
 #define LIFE_RSP_VALIDATE 0
@@ -132,7 +264,19 @@
 #if LIFE_FRAMEBUFFERS != 1
 #error "Neural Life deliberately uses a single framebuffer to reserve RDRAM for ML"
 #endif
-#if LIFE_INTERLACED
+#if LIFE_FINE_WIDE && LIFE_VIDEO_DOWNSAMPLE
+#define LIFE_SCREEN_W 256
+#define LIFE_SCREEN_H 240
+#define LIFE_RESOLUTION RESOLUTION_256x240
+#elif LIFE_FINE_WIDE && LIFE_VIDEO_480I
+#define LIFE_SCREEN_W 512
+#define LIFE_SCREEN_H 480
+#define LIFE_RESOLUTION RESOLUTION_512x480
+#elif LIFE_FINE_WIDE
+#define LIFE_SCREEN_W 512
+#define LIFE_SCREEN_H 240
+#define LIFE_RESOLUTION RESOLUTION_512x240
+#elif LIFE_INTERLACED
 #define LIFE_SCREEN_W 512
 #define LIFE_SCREEN_H 480
 #define LIFE_RESOLUTION RESOLUTION_512x480
@@ -145,8 +289,11 @@
 #define LIFE_SCREEN_H 240
 #define LIFE_RESOLUTION RESOLUTION_320x240
 #endif
-#if LIFE_FINE_WORLD && (LIFE_SCREEN_W != 256 || LIFE_SCREEN_H != 240)
-#error "Fine-world prototype requires 256x240 RGB5551 VI"
+#if LIFE_VIDEO_480I && (!LIFE_FINE_WIDE || LIFE_RDP_PALETTE)
+#error "480i proof arm requires 512x240 tissue and CPU-painted fields; RDP resampling separately"
+#endif
+#if LIFE_FINE_WORLD && !LIFE_VIDEO_DOWNSAMPLE && (LIFE_SCREEN_W != LIFE_FINE_W*(LIFE_FINE_W==128?2:1) || LIFE_SCREEN_H != (LIFE_VIDEO_480I?480:240))
+#error "Fine-world VI size must match the intrinsic image or 128x120 at 2x"
 #endif
 #if LIFE_FINE_WORLD
 #define TEX_W LIFE_FINE_W
@@ -208,6 +355,23 @@ static const uint32_t series_targets[LIFE_SERIES_FRAMES] = {
 #if LIFE_PARTICLES
 static uint16_t particle_x[LIFE_PARTICLE_COUNT], particle_y[LIFE_PARTICLE_COUNT];
 static uint8_t mote_density[TEX_CELLS], mote_trail[TEX_CELLS];
+#if LIFE_MOTE_SPARSE_CLEAR
+static uint32_t mote_touched[LIFE_PARTICLE_COUNT];
+static unsigned mote_touched_n;
+#endif
+#if LIFE_MOTE_ACTIVE_LIST
+/* Worst-case bounded: each fine pixel may have a still-live afterglow.
+ * Sparse list isn't automatically a memory/performance improvement. */
+static uint32_t mote_active_indices[TEX_CELLS];
+static uint8_t mote_active_flag[TEX_CELLS];
+static unsigned mote_active_n;
+#endif
+#if LIFE_CPU_PHASE_PROFILE
+static uint32_t prof_mote_clear,prof_mote_particle,prof_mote_trail;
+static uint32_t prof_neural,prof_snapshot,prof_other,prof_last_mote;
+static uint64_t prof_mote_active_sum;
+#endif
+
 #endif
 #if LIFE_MICRODOMAINS
 /* Cyclic excitable-medium tissue, independent of the 32x32 learned state.
@@ -223,6 +387,17 @@ static uint8_t macro_driver[CELLS], macro_light[CELLS];
 static uint8_t fine_driver_snapshot[CELLS],fine_light_snapshot[CELLS];
 static uint8_t fine_energy[TEX_CELLS];
 static uint32_t fine_generation;
+#if LIFE_INTERACTIVE
+static life_controls_t controller;
+#endif
+#if LIFE_RSP_VEC2
+static lf2_input_t lf2_stage[2] __attribute__((aligned(16)));
+static lf2_output_t lf2_result[2] __attribute__((aligned(16)));
+#if LIFE_RSP_VALIDATE
+static lf2_output_t lf2_expected __attribute__((aligned(16)));
+static unsigned lf2_validation_tiles;
+#endif
+#endif
 #if LIFE_RSP_FINE
 static life_rsp_input_t rsp_stage[2] __attribute__((aligned(16)));
 static life_rsp_output_t rsp_result[2] __attribute__((aligned(16)));
@@ -271,6 +446,14 @@ static void reset_world(void) {
 #endif
 #if LIFE_PARTICLES
     for(int k=0;k<TEX_CELLS;k++){mote_density[k]=0;mote_trail[k]=0;}
+#if LIFE_MOTE_SPARSE_CLEAR
+    mote_touched_n=0;
+#endif
+#if LIFE_MOTE_ACTIVE_LIST
+    mote_active_n=0;
+    memset(mote_active_flag,0,sizeof(mote_active_flag));
+#endif
+
     for(int k=0;k<LIFE_PARTICLE_COUNT;k++){
         particle_x[k]=(uint16_t)(next_rand()&8191);
         particle_y[k]=(uint16_t)(next_rand()&8191);
@@ -295,6 +478,12 @@ static void reset_world(void) {
     }
     memcpy(fine_driver_snapshot,macro_driver,sizeof(macro_driver));
     memcpy(fine_light_snapshot,macro_light,sizeof(macro_light));
+#if LIFE_SEED_PROFILE
+    /* Seed same deterministic coherent colonies in both generation planes;
+       restore fully resident energy before first SP tile can consume it. */
+    life_seed_colonies(micro_phase[0],micro_phase[1],fine_energy,
+        LIFE_FINE_W,LIFE_FINE_H,mode,LIFE_SEED_PROFILE);
+#endif
 #endif
 }
 static void disturbance(int type,int cx,int cy,int radius) {
@@ -315,7 +504,20 @@ static void disturbance(int type,int cx,int cy,int radius) {
 static void update_motes(void) {
     /* Fixed point Q8.8 motes, reaction gradients produce chemotaxis.
        This secondary velocity field is procedural, not part of the NCA. */
+#if LIFE_CPU_PHASE_PROFILE
+    uint32_t prof_t0=TICKS_READ();
+#endif
+#if LIFE_MOTE_SPARSE_CLEAR
+    /* Exactly the cells touched in the PREVIOUS macro step have
+     * nonzero density, so erase them without scanning the whole world. */
+    life_mote_sparse_clear(mote_density,mote_touched,mote_touched_n);
+    mote_touched_n=0;
+#else
     for(int i=0;i<TEX_CELLS;i++)mote_density[i]=0;
+#endif
+#if LIFE_CPU_PHASE_PROFILE
+    uint32_t prof_t1=TICKS_READ();
+#endif
     const Cell *src=state[current];
     for(int k=0;k<LIFE_PARTICLE_COUNT;k++) {
         int x=particle_x[k]>>8, y=particle_y[k]>>8;
@@ -334,12 +536,49 @@ static void update_motes(void) {
 #if LIFE_HIRES
         int idx=((particle_y[k]*TEX_H)>>13)*TEX_W+
                 ((particle_x[k]*TEX_W)>>13);
-        if(mote_density[idx]<224)mote_density[idx]+=28;
+        if(mote_density[idx]<224){
+#if LIFE_MOTE_SPARSE_CLEAR
+            if(mote_density[idx]==0){
+                /* A cell can be first-touched by at most one of
+                   LIFE_PARTICLE_COUNT particles this step. */
+#if LIFE_MOTE_ACTIVE_LIST
+                life_mote_sparse_record(mote_density,(uint32_t)idx,
+                    mote_touched,&mote_touched_n,mote_active_flag,
+                    mote_active_indices,&mote_active_n);
+#else
+                life_mote_sparse_record(mote_density,(uint32_t)idx,
+                    mote_touched,&mote_touched_n,NULL,NULL,NULL);
+#endif
+            }
+#endif
+            mote_density[idx]+=28;
+        }
 #else
         int idx=index_of(particle_x[k]>>8,particle_y[k]>>8);
-        if(mote_density[idx]<248)mote_density[idx]+=7;
+        if(mote_density[idx]<248){
+#if LIFE_MOTE_SPARSE_CLEAR
+            if(mote_density[idx]==0){
+#if LIFE_MOTE_ACTIVE_LIST
+                life_mote_sparse_record(mote_density,(uint32_t)idx,
+                    mote_touched,&mote_touched_n,mote_active_flag,
+                    mote_active_indices,&mote_active_n);
+#else
+                life_mote_sparse_record(mote_density,(uint32_t)idx,
+                    mote_touched,&mote_touched_n,NULL,NULL,NULL);
+#endif
+            }
+#endif
+            mote_density[idx]+=7;
+        }
 #endif
     }
+#if LIFE_CPU_PHASE_PROFILE
+    uint32_t prof_t2=TICKS_READ();
+#endif
+#if LIFE_MOTE_ACTIVE_LIST
+    mote_active_n=life_mote_sparse_decay(mote_trail,mote_density,
+        mote_active_indices,mote_active_flag,mote_active_n);
+#else
     for(int i=0;i<TEX_CELLS;i++) {
         /* Persistent visual memory gives each subcellular mote a visible path. */
 #if LIFE_HIRES
@@ -349,6 +588,19 @@ static void update_motes(void) {
 #endif
         mote_trail[i]=(uint8_t)(next>255?255:next);
     }
+#endif
+#if LIFE_CPU_PHASE_PROFILE
+    uint32_t prof_t3=TICKS_READ();
+    prof_mote_clear+=(uint32_t)(prof_t1-prof_t0);
+    prof_mote_particle+=(uint32_t)(prof_t2-prof_t1);
+    prof_mote_trail+=(uint32_t)(prof_t3-prof_t2);
+    prof_last_mote=(uint32_t)(prof_t3-prof_t0);
+#if LIFE_MOTE_ACTIVE_LIST
+    prof_mote_active_sum+=mote_active_n;
+#else
+    prof_mote_active_sum+=TEX_CELLS;
+#endif
+#endif
 }
 #endif
 
@@ -386,8 +638,14 @@ static void micro_step(void){
 static void sim_step(void) {
     const Cell *src=state[current];
     Cell *dst=state[!current];
-    float feat[LIFE_IN], hidden[LIFE_H], neural[LIFE_C], exact[LIFE_C];
+    float feat[LIFE_IN], neural[LIFE_C], exact[LIFE_C];
+#if LIFE_NEURAL_LAYOUT==0
+    float hidden[LIFE_H];
+#endif
     const float mix=(mode==1)? .12f : .02f;
+#if LIFE_CPU_PHASE_PROFILE
+    uint32_t prof_start=TICKS_READ();
+#endif
     for(int y=0;y<N;y++)for(int x=0;x<N;x++) {
         unsigned i=index_of(x,y);
         const float *s=src[i].a;
@@ -400,14 +658,33 @@ static void sim_step(void) {
         feat[16]=feed[mode];feat[17]=kill[mode];
         /* Q8-trained kernel: quantize 18 scaled inputs to signed Q7;
            INT8 weights and int32 accumulation; float activation/bias. */
+#if LIFE_SKIP_DEAD_QUANT
+        /* The scalar Gray-Scott teacher still needs feat[] every cell,
+           but INT8 quantization is only needed on neural-subset cells.
+           Both kernels consume identical inputs on selected cells. */
+        const bool neural_cell=((i+life_steps)%LIFE_NEURAL_STRIDE)==0;
         int16_t input[LIFE_IN];
+        if(neural_cell){
+#else
+        int16_t input[LIFE_IN];
+#endif
         for(int j=0;j<LIFE_IN;j++) {
             float v=feat[j]*life_scale[j]*128.f;
             if(v>32767.f)v=32767.f;
             if(v< -32768.f)v=-32768.f;
             input[j]=(int16_t)v;
         }
+#if LIFE_SKIP_DEAD_QUANT
+        } /* non-neural cells don't quantize */
+        if(neural_cell){
+#else
         if(((i+life_steps)%LIFE_NEURAL_STRIDE)==0) {
+#endif
+#if LIFE_NEURAL_LAYOUT==1
+        life_neural_weight_major(input,neural);
+#elif LIFE_NEURAL_LAYOUT==2
+        life_neural_group4(input,neural);
+#else
         for(int h=0;h<LIFE_H;h++) {
             int32_t acc=0;
             for(int j=0;j<LIFE_IN;j++)acc+=(int32_t)input[j]*life_w1[j][h];
@@ -419,6 +696,7 @@ static void sim_step(void) {
             for(int h=0;h<LIFE_H;h++)a+=hidden[h]*(float)life_w2[h][c]*LIFE_S2;
             neural[c]=a*.2f;
         }
+#endif /* LIFE_NEURAL_LAYOUT */
         } else {for(int c=0;c<LIFE_C;c++)neural[c]=0.f;}
         float u=s[0],v=s[1],uvv=u*v*v;
         exact[0]=.16f*feat[8]-uvv+feed[mode]*(1.f-u);
@@ -431,8 +709,15 @@ static void sim_step(void) {
         exact[7]=.009f*(v-s[7])+.012f*feat[15];
         for(int c=0;c<LIFE_C;c++)
             dst[i].a[c]=bound(s[c]+(neural[c]!=0.f?mix:0.f)*neural[c] +
+#if LIFE_SKIP_DEAD_QUANT
+                         (neural_cell?(1.f-mix):1.f)*exact[c]);
+#else
                          (((i+life_steps)%LIFE_NEURAL_STRIDE)==0?(1.f-mix):1.f)*exact[c]);
+#endif
     }
+#if LIFE_CPU_PHASE_PROFILE
+    uint32_t prof_neural_end=TICKS_READ();
+#endif
     current=!current;
     ++life_steps;
 #if LIFE_FINE_WORLD
@@ -444,6 +729,9 @@ static void sim_step(void) {
         macro_light[i]=(uint8_t)(q<0?0:(q>255?255:q));
     }
 #endif
+#if LIFE_CPU_PHASE_PROFILE
+    uint32_t prof_snapshot_end=TICKS_READ();
+#endif
 #if LIFE_MICRODOMAINS && !LIFE_SEPARATE_CADENCE
     micro_step();
 #endif
@@ -453,35 +741,164 @@ static void sim_step(void) {
     if(life_steps%109==0){
         disturbance(1,(int)(next_rand()&31),(int)(next_rand()&31),3);
     }
+#if LIFE_CPU_PHASE_PROFILE
+    uint32_t prof_finish=TICKS_READ();
+    prof_neural+=(uint32_t)(prof_neural_end-prof_start);
+    prof_snapshot+=(uint32_t)(prof_snapshot_end-prof_neural_end);
+    prof_other+=(uint32_t)(prof_finish-prof_snapshot_end)-prof_last_mote;
+    if((life_steps%16)==0){
+        debugf("LIFE,CPU_SPLIT,steps=16,neural=%lu,snapshot=%lu,clear=%lu,particle=%lu,trail=%lu,other=%lu,active_mean=%lu,flags=%d:%d\n",
+            (unsigned long)(prof_neural/16u),
+            (unsigned long)(prof_snapshot/16u),
+            (unsigned long)(prof_mote_clear/16u),
+            (unsigned long)(prof_mote_particle/16u),
+            (unsigned long)(prof_mote_trail/16u),
+            (unsigned long)(prof_other/16u),
+            (unsigned long)(prof_mote_active_sum/16u),
+            LIFE_MOTE_SPARSE_CLEAR,LIFE_MOTE_ACTIVE_LIST);
+        prof_neural=prof_snapshot=prof_mote_clear=prof_mote_particle=
+          prof_mote_trail=prof_other=0;
+        prof_mote_active_sum=0;
+    }
+#endif
 }
 #if LIFE_FINE_WORLD
 static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
     const uint8_t *light=fine_light_snapshot;
+#if LIFE_TEX_CACHED
+    uint8_t *pixels=CachedAddr(tex.buffer);
+#else
     uint8_t *pixels=(uint8_t*)tex.buffer;
+#endif
+#if LIFE_LIGHT_ROW_CACHE
+    uint16_t upper_row[TEX_W],lower_row[TEX_W];
+    int cached_macro_y=-1;
+#endif
     for(int y=first;y<first+rows;y++){
         uint8_t *dst=pixels+y*tex.stride;
         int macro_y=(y*32)/TEX_H;
+#if LIFE_LIGHT_ROW_CACHE
+        if(macro_y!=cached_macro_y){
+            life_light_prepare_rows(light,macro_y,TEX_W,upper_row,lower_row);
+            cached_macro_y=macro_y;
+        }
+#endif
         int fy=((y*32)%TEX_H)*256/TEX_H;
         int next_y=(macro_y+1)&31;
         for(int x=0;x<TEX_W;x++){
-            int macro_x=x>>2, next_x=(macro_x+1)&31;
-            int fx=(x&3)*64;
+#if LIFE_LIGHT_ROW_CACHE
+            int base=life_light_interpolate_row(upper_row,lower_row,x,fy);
+#else
+            int macro_x=(x*32)/TEX_W, next_x=(macro_x+1)&31;
+            int macro_sub=TEX_W/32;
+            int fx=(x%macro_sub)*256/macro_sub;
             int a=light[macro_y*32+macro_x];
             int b=light[macro_y*32+next_x];
             int c=light[next_y*32+macro_x];
             int d=light[next_y*32+next_x];
+#if LIFE_FAST_INTERP
+            int base=life_fast_light_interp(a,b,c,d,fx,fy);
+#else
             int upper=((a*(256-fx)+b*fx)>>8);
             int lower=((c*(256-fx)+d*fx)>>8);
             int base=((upper*(256-fy)+lower*fy)>>8);
+#endif
+#endif
             int idx=y*TEX_W+x;
             int level=base+((int)(phase[idx]&15)-7)*4+
-                (int)fine_energy[idx]/3+(int)mote_trail[idx]*2+
-                (int)mote_density[idx]/4;
+#if LIFE_RIDGE_GLOW
+                life_energy_ridge(fine_energy[idx])+
+#else
+                (int)fine_energy[idx]/3+
+#endif
+                (int)mote_trail[idx]*2+(int)mote_density[idx]/4;
             dst[x]=(uint8_t)(level<0?0:(level>255?255:level));
         }
     }
     /* CPU makes and consumes this texture; no RDP/PI/SP DMA reader.
        Avoid redundant cache writeback of its 15 KiB live working set. */
+}
+#endif
+#if LIFE_RSP_VEC2
+#if LIFE_PIPELINE_PROFILE
+static uint32_t life_pipe_submit,life_pipe_prepare,life_pipe_join,life_pipe_scatter,life_pipe_tiles;
+#endif
+/* V20: eight-lane RSP route, 64x8 cells, 128x120 or 256x240.
+   The next tile is prepared on CPU while current SP task runs. */
+static bool lf2_step_band(int first,int rows){
+    if(first%LF2_H || rows%LF2_H || LIFE_FINE_W%LF2_W)return false;
+    int cols=LIFE_FINE_W/LF2_W;
+    int total=cols*(rows/LF2_H);
+    const uint8_t *oldphase=micro_phase[micro_current];
+    uint8_t *nextphase=micro_phase[micro_current^1];
+#if LIFE_VEC2_FAST_PACK
+    lf2_pack_fast(&lf2_stage[0],oldphase,fine_energy,
+             fine_driver_snapshot,fine_generation,0,first);
+#else
+    lf2_pack(&lf2_stage[0],oldphase,fine_energy,
+             fine_driver_snapshot,fine_generation,0,first);
+#endif
+    for(int i=0;i<total;i++){
+        int slot=i&1;
+#if LIFE_PIPELINE_PROFILE
+        uint32_t stage0=TICKS_READ();
+#endif
+        if(!lf2_submit(&lf2_stage[slot],&lf2_result[slot]))return false;
+#if LIFE_PIPELINE_PROFILE
+        uint32_t stage1=TICKS_READ();
+#endif
+        if(i+1<total){
+            int ni=i+1;
+#if LIFE_VEC2_FAST_PACK
+            lf2_pack_fast(&lf2_stage[ni&1],oldphase,fine_energy,
+                     fine_driver_snapshot,fine_generation,
+                     (ni%cols)*LF2_W,first+(ni/cols)*LF2_H);
+#else
+            lf2_pack(&lf2_stage[ni&1],oldphase,fine_energy,
+                     fine_driver_snapshot,fine_generation,
+                     (ni%cols)*LF2_W,first+(ni/cols)*LF2_H);
+#endif
+        }
+#if LIFE_PIPELINE_PROFILE
+        uint32_t stage2=TICKS_READ();
+#endif
+        if(!lf2_wait(&lf2_result[slot]))return false;
+#if LIFE_PIPELINE_PROFILE
+        uint32_t stage3=TICKS_READ();
+#endif
+#if LIFE_RSP_VALIDATE
+        if(fine_generation<2){
+            lf2_oracle(&lf2_stage[slot],&lf2_expected);
+            for(int k=0;k<LF2_CELLS;k++){
+                if(lf2_result[slot].encoded[k]!=lf2_expected.encoded[k]){
+                    debugf("LIFE,V20_NUMERIC_FAIL,gen=%lu,tile=%d,cell=%d,value=%u,expected=%u\n",
+                        (unsigned long)fine_generation,i,k,
+                        lf2_result[slot].encoded[k],lf2_expected.encoded[k]);
+                    return false;
+                }
+            }
+            lf2_validation_tiles++;
+        }
+#endif
+        lf2_scatter(&lf2_result[slot],nextphase,fine_energy,
+                    (i%cols)*LF2_W,first+(i/cols)*LF2_H);
+#if LIFE_PIPELINE_PROFILE
+        uint32_t stage4=TICKS_READ();
+        life_pipe_submit+=(uint32_t)(stage1-stage0);
+        life_pipe_prepare+=(uint32_t)(stage2-stage1);
+        life_pipe_join+=(uint32_t)(stage3-stage2);
+        life_pipe_scatter+=(uint32_t)(stage4-stage3);
+        if(++life_pipe_tiles==480){
+            debugf("LIFE,PIPELINE,tiles=480,submit_ticks=%lu,prepare_overlap_ticks=%lu,post_prepare_join_ticks=%lu,scatter_ticks=%lu\n",
+                (unsigned long)(life_pipe_submit/480),
+                (unsigned long)(life_pipe_prepare/480),
+                (unsigned long)(life_pipe_join/480),
+                (unsigned long)(life_pipe_scatter/480));
+            life_pipe_submit=life_pipe_prepare=life_pipe_join=life_pipe_scatter=life_pipe_tiles=0;
+        }
+#endif
+    }
+    return true;
 }
 #endif
 #if LIFE_RSP_FINE
@@ -700,10 +1117,11 @@ static void init_version_cells(void){
     char tag[12];
     snprintf(tag,sizeof(tag),"V%d",LIFE_VERSION_TAG);
     int nch=(int)strlen(tag);
-    int width=4*nch+3;
-    int left=TEX_W-width,top=1;
-    if(left<0 || top+7>TEX_H)return;
-    for(int y=0;y<7;y++)for(int x=0;x<width;x++)
+    int scale=(LIFE_FINE_DOUBLE || LIFE_FINE_WIDE)?2:1;
+    int width=(4*nch+3)*scale;
+    int left=TEX_W-width,top=scale;
+    if(left<0 || top+7*scale>TEX_H)return;
+    for(int y=0;y<7*scale;y++)for(int x=0;x<width;x++)
         version_cells[(top+y)*TEX_W+left+x]=1; /* fixed navy cells */
     for(int i=0;i<nch;i++){
         const uint8_t *glyph=(tag[i]=='V')?v:
@@ -711,7 +1129,9 @@ static void init_version_cells(void){
         if(!glyph)continue;
         for(int y=0;y<5;y++)for(int x=0;x<3;x++)
             if(glyph[y]&(4>>x))
-                version_cells[(top+1+y)*TEX_W+left+2+4*i+x]=2;
+                for(int dy=0;dy<scale;dy++)for(int dx=0;dx<scale;dx++)
+                    version_cells[(top+(1+y)*scale+dy)*TEX_W+
+                                  left+(2+4*i+x)*scale+dx]=2;
     }
 }
 #endif
@@ -770,12 +1190,16 @@ static void cpu_draw_life(surface_t *visible) {
        Cached CPU stores with final writeback give the VI one permanent,
        physically contiguous 16-bit scanout surface. */
 #if LIFE_CPU_CACHED_FB
-    uint16_t *screen=(uint16_t*)visible->buffer;
+    uint16_t *screen=CachedAddr(visible->buffer);
 #else
     volatile uint16_t *screen=UncachedAddr(visible->buffer);
 #endif
     const int stride=visible->stride/2;
+#if LIFE_TEX_CACHED
+    const uint8_t *pixels=CachedAddr(tex.buffer);
+#else
     const uint8_t *pixels=(const uint8_t*)tex.buffer;
+#endif
 #if LIFE_HIRES
     /* Exactly 64x48 texels into 256x240 or 320x240: fixed 4x5/5x5
        pixel domains avoid per-pixel divide and floating point. */
@@ -834,20 +1258,119 @@ static void cpu_draw_life(surface_t *visible) {
     life_label(screen,stride);
 #endif
 #if LIFE_CPU_CACHED_FB
-    data_cache_hit_writeback(visible->buffer,visible->stride*LIFE_SCREEN_H);
+    data_cache_hit_writeback(CachedAddr(visible->buffer),visible->stride*LIFE_SCREEN_H);
 #endif
 }
+#if LIFE_RDP_PALETTE
+/* Experimental RDP CI8 palette expansion. RSPQ overlays cannot safely be
+   co-scheduled with the V20 vector microcode until separately qualified.
+   Each 64x32 CI8 tile fits the 2048-byte usable texture half of TMEM. */
+static void life_rdp_paint_band(surface_t *visible,int first,int rows,int fresh_palette){
+    if(fresh_palette){
+        data_cache_hit_writeback(palette,sizeof(palette));
+        rdpq_tex_upload_tlut(palette,0,256);
+    }
+    /* surface_alloc(FMT_CI8) is KSEG1/uncached: no cache op on it.
+       rdpq_tex_upload_sub reads the already-visible RDRAM bytes. */
+    for(int y=first;y<first+rows;y+=32){
+        int end_y=(y+32<first+rows)?y+32:first+rows;
+        for(int x=0;x<TEX_W;x+=64){
+            int end_x=(x+64<TEX_W)?x+64:TEX_W;
+            rdpq_tex_upload_sub(TILE0,&tex,NULL,x,y,end_x,end_y);
+            rdpq_texture_rectangle(TILE0,x,y,end_x,end_y,x,y);
+        }
+    }
+    rdpq_sync_full(NULL,NULL);
+    rspq_wait();
+    /* RDP writes RDRAM independently of CPU's 8 KiB D-cache. */
+    data_cache_hit_invalidate((uint8_t*)CachedAddr(visible->buffer)+
+        (size_t)first*visible->stride,(size_t)rows*visible->stride);
+#if LIFE_VERSION_TAG && LIFE_VERSION_CELLS
+    /* Fixed-cell version identifier: RDP palette expansion cannot see
+       version_cells, so restore exactly its tiny top-right cell mask.
+       Flush just badge rows, not the RDP-painted 24 KiB scanout band. */
+    for(int y=first;y<first+rows;y++){
+        if(y>=22)break;
+        uint16_t *pixel=(uint16_t*)CachedAddr(visible->buffer)+(size_t)y*(visible->stride/2);
+        int start=TEX_W-48;
+        for(int x=start;x<TEX_W;x++){
+            int c=version_cells[(size_t)y*TEX_W+x];
+            if(c)pixel[x]=(uint16_t)(c==2?0xd6ff:0x0843);
+        }
+        data_cache_hit_writeback(pixel+start,(size_t)48*2);
+    }
+#endif
+}
+#endif
+#if LIFE_INTERACTIVE
+/* Reticle is deliberately a tiny RGB5551 edit, not a second framebuffer
+   or a repeated full-screen refresh. Restore prior pixels from the CI8
+   simulation and flush only cache lines touched by old/new reticles. */
+static void life_flush_cursor_rect(surface_t *visible,int x,int y,int radius){
+    int r=life_cursor_radius_px(radius)+4;
+    int cx=life_cursor_display_x(x);
+    int cy=y*LIFE_CUR_YS+LIFE_CUR_YS/2;
+    int x0=cx-r<0?0:cx-r;
+    int x1=cx+r>=LIFE_SCREEN_W?LIFE_SCREEN_W-1:cx+r;
+    int y0=cy-r<0?0:cy-r;
+    int y1=cy+r>=LIFE_SCREEN_H?LIFE_SCREEN_H-1:cy+r;
+    for(int row=y0;row<=y1;row++){
+        uint8_t *start=(uint8_t*)CachedAddr(visible->buffer)+
+            (size_t)row*visible->stride+(size_t)x0*2;
+        data_cache_hit_writeback(start,(size_t)(x1-x0+1)*2);
+    }
+}
+static void life_draw_interactive_cursor(surface_t *visible,
+                            int prev_x,int prev_y,int prev_radius){
+    life_cursor_restore(CachedAddr(visible->buffer),visible->stride/2,
+#if LIFE_TEX_CACHED
+        (const uint8_t*)CachedAddr(tex.buffer),tex.stride,palette,version_cells,
+#else
+        (const uint8_t*)tex.buffer,tex.stride,palette,version_cells,
+#endif
+        prev_x,prev_y,prev_radius);
+    life_cursor_draw(CachedAddr(visible->buffer),visible->stride/2,&controller);
+    life_flush_cursor_rect(visible,prev_x,prev_y,prev_radius);
+    life_flush_cursor_rect(visible,controller.x,controller.y,controller.radius);
+}
+#endif
+#if LIFE_STATUS_ENABLE
+static void life_vi_status(surface_t *visible,const char *msg,
+                           unsigned frames,int severity) {
+    life_status_line(CachedAddr(visible->buffer),
+        LIFE_SCREEN_W,LIFE_SCREEN_H,visible->stride/2,msg,frames,severity);
+    data_cache_hit_writeback(CachedAddr(visible->buffer),visible->stride*13u);
+}
+#endif
 static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
+#if LIFE_RSP_VEC2
+    lf2_init();
+#endif
+#if LIFE_RDP_PALETTE
+    rdpq_set_color_image(visible);
+    rdpq_set_mode_standard();
+    rdpq_mode_tlut(TLUT_RGBA16);
+    rdpq_mode_filter(FILTER_POINT);
+    rdpq_mode_combiner(RDPQ_COMBINER_TEX);
+    rdpq_mode_dithering(DITHER_NONE_NONE);
+#endif
 #if LIFE_RSP_FINE
     life_rsp_init();
 #endif
 #if LIFE_VERSION_TAG && LIFE_VERSION_CELLS
     init_version_cells();
 #endif
+#if LIFE_INTERACTIVE
+    life_controls_init(&controller,mode);
+    uint32_t active_frame=0;
+#endif
     reset_world();
     write_texture();
     update_palette();
     cpu_draw_life(visible);
+#if LIFE_STATUS_ENABLE
+    life_vi_status(visible,LIFE_STATUS_LINE,0,LIFE_STATUS_OK);
+#endif
     display_show(visible);
     debugf("LIFE,CPU_ART_START,width=%d,height=%d,fb_count=1,depth=0,mode=%d,tex=%dx%d,micro=%d,cached=%d,clean=%d,decoupled=%d,macro_period=%d,micro_period=%d\n",
            LIFE_SCREEN_W,LIFE_SCREEN_H,mode,TEX_W,TEX_H,LIFE_MICRODOMAINS,LIFE_CPU_CACHED_FB,LIFE_CLEAN_ART,
@@ -858,7 +1381,12 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
     debugf("LIFE,FINE,bands=%d,rows_per_band=%d,simulation_cells=%d,phase_bytes=%d,energy_bytes=%d,screen_bytes=%d,dirty_bytes_per_frame=%d,wait_ms=%d,cpu=1,rsp=%d,rdp=0\n",
         LIFE_FINE_BANDS,TEX_H/LIFE_FINE_BANDS,TEX_CELLS,
         2*TEX_CELLS,TEX_CELLS,LIFE_SCREEN_W*LIFE_SCREEN_H*2,
-        (LIFE_SCREEN_W*LIFE_SCREEN_H*2)/LIFE_FINE_BANDS,LIFE_WAIT_MS,LIFE_RSP_FINE);
+        (LIFE_SCREEN_W*LIFE_SCREEN_H*2)/LIFE_FINE_BANDS,LIFE_WAIT_MS,(LIFE_RSP_FINE||LIFE_RSP_VEC2));
+#if LIFE_RSP_VEC2
+    debugf("LIFE,V20_RSP_ENABLED,tiles_per_generation=%d,tiles_per_band=%d,cells=%d,dmem=4040,vector_lanes=8,validated_physical=0\n",
+          (LIFE_FINE_W/LF2_W)*(LIFE_FINE_H/LF2_H),
+          (LIFE_FINE_W/LF2_W)*(TEX_H/LIFE_FINE_BANDS/LF2_H),TEX_CELLS);
+#endif
 #if LIFE_RSP_FINE
     debugf("LIFE,RSP_ENABLED,tiles_per_generation=30,tiles_per_band=6,phase_bytes=512,energy_bytes=512,cpu_pack_overlap=1,verified_physical=0\n");
 #endif
@@ -868,6 +1396,52 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
         joypad_poll();
         joypad_buttons_t pressed=joypad_get_buttons_pressed(JOYPAD_PORT_1);
         joypad_buttons_t held=joypad_get_buttons_held(JOYPAD_PORT_1);
+#if LIFE_INTERACTIVE
+        int prev_x=controller.x,prev_y=controller.y,prev_radius=controller.radius;
+        int prev_action=controller.action;
+        bool prev_paused=controller.paused;
+        joypad_inputs_t inputs=joypad_get_inputs(JOYPAD_PORT_1);
+        life_controls_input_t h={
+           .stick_x=inputs.stick_x,.stick_y=inputs.stick_y,
+           .d_left=held.d_left,.d_right=held.d_right,
+           .d_up=held.d_up,.d_down=held.d_down,
+           .a=held.a,.b=held.b
+        };
+        life_controls_input_t p={
+           .z=pressed.z,.l=pressed.l,.r=pressed.r,
+           .start=pressed.start,.c_up=pressed.c_up,
+           .c_down=pressed.c_down,.c_left=pressed.c_left,
+           .c_right=pressed.c_right
+        };
+        life_controls_step(&controller,h,p);
+        mode=controller.mode;
+        cursor_x=(controller.x*32)/LIFE_CTL_W;
+        cursor_y=(controller.y*32)/LIFE_FINE_H;
+        if(pressed.start){
+            reset_world();
+            active_frame=0;
+            debugf("LIFE,INPUT,reset=1\n");
+        }
+        if(pressed.l||pressed.r)
+            debugf("LIFE,INPUT,mode=%d\n",mode);
+        if(pressed.c_up||pressed.c_down||pressed.c_right)
+            debugf("LIFE,INPUT,brush_radius=%d\n",controller.radius);
+        if(pressed.c_left)
+            debugf("LIFE,INPUT,paused=%d\n",controller.paused);
+        if(pressed.z){
+            disturbance(2,cursor_x,cursor_y,2);
+            debugf("LIFE,INPUT,pulse=1,x=%d,y=%d\n",
+                   controller.x,controller.y);
+        }
+        if(controller.action==LIFE_CTL_PLANT ||
+           controller.action==LIFE_CTL_CLEAR){
+            life_controls_brush(&controller,micro_phase[0],
+                micro_phase[1],fine_energy);
+            if((frame%3u)==0u || pressed.a || pressed.b)
+                disturbance(controller.action==LIFE_CTL_PLANT?1:0,
+                            cursor_x,cursor_y,controller.radius>=4?2:1);
+        }
+#else
         if(pressed.r){mode=(mode+1)%3;reset_world();}
         if(pressed.start)reset_world();
         if(pressed.d_left)cursor_x=(cursor_x+31)&31;
@@ -877,22 +1451,50 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
         if(held.a)disturbance(1,cursor_x,cursor_y,3);
         if(held.b)disturbance(0,cursor_x,cursor_y,3);
         if(held.z)disturbance(2,cursor_x,cursor_y,3);
+#endif
 #if LIFE_FINE_WORLD
+#if LIFE_INTERACTIVE
+        int refreshed_band=-1;
+#if LIFE_RDP_PALETTE
+        int refreshed_first=-1,refreshed_last=-1;
+#endif
+        if(!controller.paused){
+            ++active_frame;
+#endif
         /* Only update + paint one contiguous VI band this iteration.
            The old phase buffer stays immutable until all bands finish;
            new phase rows can be rendered immediately from destination.
            No second 120 KiB screen and no mid-frame RDPQ synchronization. */
+#if LIFE_INTERACTIVE
+        int band=(int)((active_frame-1u)%LIFE_FINE_BANDS);
+        refreshed_band=band;
+#else
         int band=(int)((frame-1u)%LIFE_FINE_BANDS);
+#endif
         int first=band*(TEX_H/LIFE_FINE_BANDS);
         int rows=TEX_H/LIFE_FINE_BANDS;
         uint32_t t0=TICKS_READ();
+#if LIFE_INTERACTIVE
+        if(active_frame%LIFE_MACRO_PERIOD==0)sim_step();
+#else
         if(frame%LIFE_MACRO_PERIOD==0)sim_step();
+#endif
         if(band==0){
             memcpy(fine_driver_snapshot,macro_driver,sizeof(macro_driver));
             memcpy(fine_light_snapshot,macro_light,sizeof(macro_light));
         }
         uint32_t t1=TICKS_READ();
-#if LIFE_RSP_FINE
+#if LIFE_RSP_VEC2
+        if(!lf2_step_band(first,rows)){
+            debugf("LIFE,V20_RSP_FAILURE,frame=%lu,band=%d\n",
+                   (unsigned long)frame,band);
+#if LIFE_STATUS_ENABLE
+            life_vi_status(visible,"LIFE V" LIFE_STRING(LIFE_VERSION_TAG)
+                " RSP ERROR",(unsigned)frame,LIFE_STATUS_ERR);
+#endif
+            for(;;)wait_ms(250);
+        }
+#elif LIFE_RSP_FINE
         if(!life_rsp_step_band(first,rows)){
             debugf("LIFE,RSP_FAILURE,frame=%lu,band=%d\n",
                    (unsigned long)frame,band);
@@ -905,20 +1507,48 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
             first,rows,fine_generation);
 #endif
         uint32_t t2=TICKS_READ();
+#if LIFE_INTERACTIVE
+        life_controls_pulse_band(&controller,micro_phase[micro_current^1],
+                                 fine_energy,first,rows);
+#endif
         write_fine_texture_band(micro_phase[micro_current^1],first,rows);
         if(band==0)update_palette();
         uint32_t t3=TICKS_READ();
-        life_fine_paint_band((uint16_t*)visible->buffer,visible->stride/2,
-            (const uint8_t*)tex.buffer,tex.stride,palette,version_cells,
+#if LIFE_RDP_PALETTE
+        if((band+1)%LIFE_RDP_GROUP_BANDS==0){
+            int gfirst=first-(LIFE_RDP_GROUP_BANDS-1)*rows;
+            life_rdp_paint_band(visible,gfirst,rows*LIFE_RDP_GROUP_BANDS,
+                band==LIFE_RDP_GROUP_BANDS-1);
+#if LIFE_INTERACTIVE
+            refreshed_first=gfirst;
+            refreshed_last=first+rows;
+#endif
+        }
+#else
+        life_fine_paint_band(CachedAddr(visible->buffer),visible->stride/2,
+    #if LIFE_TEX_CACHED
+        (const uint8_t*)CachedAddr(tex.buffer),tex.stride,palette,version_cells,
+#else
+        (const uint8_t*)tex.buffer,tex.stride,palette,version_cells,
+#endif
             first,rows);
         /* Cached CPU pixel stores are not coherent with VI scanout;
            flush ONLY the dirty, contiguous output band (not full FB). */
         data_cache_hit_writeback(
-            (uint8_t*)visible->buffer+(first*2)*visible->stride,
-            (size_t)(rows*2)*visible->stride);
+            (uint8_t*)CachedAddr(visible->buffer)+(first*LIFE_CUR_YS)*visible->stride,
+            (size_t)(rows*LIFE_CUR_YS)*visible->stride);
+#endif
         uint32_t t4=TICKS_READ();
         if(band==LIFE_FINE_BANDS-1){
             micro_current^=1;
+#if LIFE_RSP_VEC2 && LIFE_RSP_VALIDATE
+            if(fine_generation<2){
+                debugf("LIFE,V20_CHECK,gen=%lu,tiles=%u,cells=%u,errors=0\n",
+                    (unsigned long)fine_generation,lf2_validation_tiles,
+                    lf2_validation_tiles*LF2_CELLS);
+                lf2_validation_tiles=0;
+            }
+#endif
 #if LIFE_RSP_FINE && LIFE_RSP_VALIDATE
             if(fine_generation<2){
                 debugf("LIFE,RSP_CHECK,gen=%lu,tiles=%u,cells=%u,errors=0\n",
@@ -928,6 +1558,9 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
             }
 #endif
             fine_generation++;
+#if LIFE_INTERACTIVE
+            life_controls_complete_generation(&controller);
+#endif
         }
 #if LIFE_PROFILE
         profile_macro+=t1-t0;
@@ -946,6 +1579,9 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
 #else
         (void)t0;(void)t1;(void)t2;(void)t3;(void)t4;
 #endif
+#if LIFE_INTERACTIVE
+        } /* unpaused: preserve band/generation state while paused */
+#endif
 #elif LIFE_SEPARATE_CADENCE && LIFE_MICRODOMAINS
         /* Expensive learned macrochemistry ticks 1/4 as often; fine tissue
            continues to propagate at 1/2 the display cadence. */
@@ -959,6 +1595,43 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
 #if !LIFE_FINE_WORLD
         update_palette();
         cpu_draw_life(visible);
+#endif
+#if LIFE_INTERACTIVE
+        /* A static reticle is already in VI memory unless its band was
+           overwritten, it moved, or tool/pause state changed. Avoid
+           redundant 20+ tiny D-cache flushes every display iteration. */
+        int pointed_band=(controller.y*LIFE_FINE_BANDS)/LIFE_FINE_H;
+        bool cursor_band_redrawn=(pointed_band==refreshed_band);
+#if LIFE_RDP_PALETTE
+        cursor_band_redrawn=(refreshed_first>=0 &&
+            controller.y>=refreshed_first && controller.y<refreshed_last);
+#endif
+        if(frame==1u || cursor_band_redrawn ||
+           controller.x!=prev_x || controller.y!=prev_y ||
+           controller.radius!=prev_radius ||
+           controller.action!=prev_action || controller.paused!=prev_paused)
+            life_draw_interactive_cursor(visible,prev_x,prev_y,prev_radius);
+        if(controller.paused)wait_ms(16);
+#endif
+#if LIFE_STATUS_ENABLE
+        /* Restore the status header whenever its band was repainted,
+           or update heartbeat independently of expensive world generations.
+           If simulation stalls, the VI keeps scanning the last completed
+           status line from the same framebuffer. */
+        if(frame==1u || frame%24u==0u
+#if LIFE_INTERACTIVE
+           || (refreshed_band==0 && !controller.paused)
+#endif
+           ){
+#if LIFE_INTERACTIVE
+            const char *state_line=controller.paused?
+                "LIFE V" LIFE_STRING(LIFE_VERSION_TAG) " PAUSED":
+                LIFE_STATUS_LINE;
+#else
+            const char *state_line=LIFE_STATUS_LINE;
+#endif
+            life_vi_status(visible,state_line,(unsigned)frame,LIFE_STATUS_OK);
+        }
 #endif
         if((frame%24)==0)debugf("LIFE,CPU_ART_FRAME,frames=%lu,steps=%lu,mode=%d,width=%d,height=%d\n",
                 (unsigned long)frame,(unsigned long)life_steps,mode,LIFE_SCREEN_W,LIFE_SCREEN_H);
@@ -1064,9 +1737,25 @@ int main(void) {
 #if LIFE_CPU_ART
     for(int i=0;i<256;i++)phase_sin[i]=sinf((float)i*(2.f*PI/256.f));
     tex=surface_alloc(FMT_CI8,TEX_W,TEX_H);
+#if LIFE_RDP_PALETTE
+    rdpq_init();
+#endif
     surface_t *visible=display_get();
     graphics_fill_screen(visible,0x000000ff);
-    data_cache_hit_writeback(visible->buffer,visible->stride*LIFE_SCREEN_H);
+#if LIFE_STATUS_ENABLE
+    /* Publish known-good video immediately, BEFORE RSPQ initialization,
+       model reset or neural computation. One framebuffer, no second copy.
+       display_show requires a matching display_get before next show. */
+    life_status_boot(CachedAddr(visible->buffer),
+        LIFE_SCREEN_W,LIFE_SCREEN_H,visible->stride/2,
+        "LIFE V" LIFE_STRING(LIFE_VERSION_TAG) " " LIFE_VIDEO_STATUS " BOOT");
+    data_cache_hit_writeback(CachedAddr(visible->buffer),
+        (size_t)visible->stride*LIFE_SCREEN_H);
+    display_show(visible);
+    visible=display_get();
+#endif
+    /* graphics_fill_screen already populated physical RDRAM through the
+       uncached alias. Subsequent CPU art accesses use KSEG0 + writeback. */
     cpu_art_loop(visible);
 #endif
     rdpq_init();

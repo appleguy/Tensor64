@@ -6,7 +6,14 @@
 #include <libdragon.h>
 #include <rspq.h>
 
+#ifndef LIFE_RSP_VEC
+#define LIFE_RSP_VEC 0
+#endif
+#if LIFE_RSP_VEC
+DEFINE_RSP_UCODE(rsp_fine_vec);
+#else
 DEFINE_RSP_UCODE(rsp_fine);
+#endif
 static uint32_t overlay;
 static bool active;
 static bool inflight;
@@ -15,7 +22,11 @@ static rspq_syncpoint_t syncpoint;
 void life_rsp_init(void){
     if(active)return;
     rspq_init();
+#if LIFE_RSP_VEC
+    overlay=rspq_overlay_register(&rsp_fine_vec);
+#else
     overlay=rspq_overlay_register(&rsp_fine);
+#endif
     active=true;
 }
 bool life_rsp_submit(const life_rsp_input_t *in,life_rsp_output_t *out){

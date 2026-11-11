@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Owner-authorized V23 physical 480i capture, then leave visual ROM running.
+SC64 lease must be explicitly available before --run. SHA-pinned upload,
+bounded two-stage raw USB collection, no canonical repo source writes.
+"""
+import argparse,datetime as dt,hashlib,json,queue,re,subprocess,sys,threading,time
+from pathlib import Path
+ROOT=Path(__file__).resolve().parent
+CANON=Path('/Volumes/NVM/AI Coding Projects/Tensor64')
+sys.path.insert(0,str(CANON/'scripts'))
+from sc64_lock import sc64_session,park_console
+import sc64_live as live
+
+ROMS={
+ 'checked':('neural_life_v23_macro_checked.z64',
+  '59a7990a3b71457faa46931c72543ba4da310e5990638882dcff554a4f6d81e8'),
+ 'art':('neural_life_v23_macro.z64',
+  'd792ef211749e052f7449a9c65f092a357287d338d377dd2e35e0e61181978b7')
+}
+CAPTURE=Path('/Volumes/NVM/Tensor64-Private/working/neural-life-v23-physical-480i-20261022')
+
+def reader(proc,events):
+    for line in proc.stdout:
+        events.put(line)
+    events.put(None)
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+def capture(port,out,seconds):
+    proc=live.debug_process(port)
+    events=queue.Queue()
+    threading.Thread(target=reader,args=(proc,events),daemon=True).start()
+    try:
+        end=time.monotonic()+seconds
+        with (out/'usb_log.txt').open('w') as log:
+            while time.monotonic()<end:
+                try:line=events.get(timeout=min(1.0,max(0.001,end-time.monotonic())))
+                except queue.Empty:continue
+                if line is None:break
+                log.write(dt.datetime.now(dt.timezone.utc).isoformat(timespec='milliseconds')+
+                          ' '+line)
+                log.flush()
+                if any(tag in line for tag in ('LIFE,V20_CHECK','LIFE,CPU_ART_FRAME',
+                            'LIFE,V20_NUMERIC_FAIL','T64BENCH,CRASH',
+                            'LIFE,V20_RSP_FAILURE')):
+                    print(line.rstrip(),flush=True)
+                if ('LIFE,V20_NUMERIC_FAIL' in line or 'T64BENCH,CRASH' in line
+                    or 'LIFE,V20_RSP_FAILURE' in line):
+                    break
+    finally:
+        live.terminate_child(proc)
+    text=(out/'usb_log.txt').read_text(errors='replace')
+    frames=[int(x) for x in re.findall(r'LIFE,CPU_ART_FRAME,frames=(\d+)',text)]
+    checks=re.findall(r'LIFE,V20_CHECK[^\n]+',text)
+    errors=re.findall(r'(?:LIFE,V20_NUMERIC_FAIL|T64BENCH,CRASH|LIFE,V20_RSP_FAILURE)[^\n]+',text)
+    return {'frames':frames,'checks':checks,'errors':errors,'usb_sha256':sha(out/'usb_log.txt')}
+
+def run():
+    p=argparse.ArgumentParser()
+    p.add_argument('--run',action='store_true')
+    args=p.parse_args()
+    for name,(file,want) in ROMS.items():
+        rom=ROOT/file
+        if not rom.exists() or sha(rom)!=want:
+            raise SystemExit(f'Missing/wrong ROM: {file}')
+    if not args.run:
+        print(json.dumps({'state':'dry-run','roms':ROMS,'capture':str(CAPTURE)},indent=2))
+        return
+    if CAPTURE.exists():raise SystemExit('Capture already exists, never overwrite')
+    live.guard()
+    CAPTURE.mkdir(parents=True)
+    metadata={'state':'starting','roms':ROMS,'start_utc':dt.datetime.now(dt.timezone.utc).isoformat()}
+    try:
+        with sc64_session('Owner Neural Life V23 480i art+oracle',
+                          wait_timeout=1.0,hold_timeout=200,
+                          preflight_ping=True,teardown_reboot=False) as session:
+            try:
+                metadata['identity']=session.identify()
+                port=live.choose_port()
+                for name,seconds in (('checked',36),('art',68)):
+                    file,want=ROMS[name]
+                    out=CAPTURE/name
+                    out.mkdir()
+                    result=live.deployer_cmd(port,['upload','--reboot','--save-type','sram',
+                                      '--no-shadow',str(ROOT/file)],timeout=120)
+                    (out/'upload.log').write_text(result.stdout+result.stderr)
+                    if result.returncode:raise RuntimeError(f'Upload {name} failed')
+                    data=capture(port,out,seconds)
+                    (out/'result.json').write_text(json.dumps(data,indent=2)+'\n')
+                    if data['errors']:raise RuntimeError(f'Guest failure in {name}: {data["errors"]}')
+                    if name=='checked' and len(data['checks'])<2:
+                        raise RuntimeError('Checked stage did not verify two full generations')
+                    if name=='art' and len(data['frames'])<3:
+                        raise RuntimeError('Art did not log three progressive frame markers')
+                    print('STAGE PASS',name,'checks',len(data['checks']),
+                          'frames',data['frames'][-3:],flush=True)
+                metadata['state']='captured_left_running'
+                metadata['end_utc']=dt.datetime.now(dt.timezone.utc).isoformat()
+                print('VISUAL_ROM_LEFT_RUNNING_SHA256='+ROMS['art'][1],flush=True)
+            except BaseException:
+                park_console(port=session.port)
+                metadata['state']='failed_parked'
+                raise
+    finally:
+        metadata['end_utc']=dt.datetime.now(dt.timezone.utc).isoformat()
+        (CAPTURE/'meta.json').write_text(json.dumps(metadata,indent=2)+'\n')
+if __name__=='__main__':
+    run()

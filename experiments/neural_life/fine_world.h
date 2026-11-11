@@ -5,12 +5,36 @@
  */
 #ifndef T64_NEURAL_LIFE_FINE_WORLD_H
 #define T64_NEURAL_LIFE_FINE_WORLD_H
+#include "life_downsample.h"
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>
 
+#ifndef LIFE_FINE_DOUBLE
+#define LIFE_FINE_DOUBLE 0
+#endif
+#ifndef LIFE_FINE_WIDE
+#define LIFE_FINE_WIDE 0
+#endif
+#ifndef LIFE_VIDEO_480I
+#define LIFE_VIDEO_480I 0
+#endif
+#ifndef LIFE_VIDEO_DOWNSAMPLE
+#define LIFE_VIDEO_DOWNSAMPLE 0
+#endif
+#if LIFE_FINE_DOUBLE && LIFE_FINE_WIDE
+#error "Select only one intrinsic resolution extension"
+#endif
+#if LIFE_FINE_WIDE
+#define LIFE_FINE_W 512
+#define LIFE_FINE_H 240
+#elif LIFE_FINE_DOUBLE
+#define LIFE_FINE_W 256
+#define LIFE_FINE_H 240
+#else
 #define LIFE_FINE_W 128
 #define LIFE_FINE_H 120
+#endif
 #define LIFE_FINE_CELLS (LIFE_FINE_W*LIFE_FINE_H)
 
 static inline int life_fine_clamp(int v,int lo,int hi){
@@ -43,7 +67,7 @@ static inline void life_fine_step_band(const uint8_t *oldphase,
                 (oldphase[ym*LIFE_FINE_W+xp]==ahead)+
                 (oldphase[yp*LIFE_FINE_W+xm]==ahead)+
                 (oldphase[yp*LIFE_FINE_W+xp]==ahead);
-            int driver=macro_driver[macro_y*32+(x>>2)];
+            int driver=macro_driver[macro_y*32+(x*32/LIFE_FINE_W)];
             /* Sparse chemical nucleation, reproducible under any band order;
                high-activity colonies produce more wavefronts. */
             uint32_t hash=((uint32_t)i*747796405u+
@@ -73,17 +97,31 @@ static inline void life_fine_paint_band(uint16_t *fb,size_t stride,
     const int last=life_fine_clamp(first_row+rows,0,LIFE_FINE_H);
     for(int y=first_row;y<last;y++){
         const uint8_t *src=indices+(size_t)y*texture_stride;
+#if LIFE_VIDEO_DOWNSAMPLE
+        /* Direct 2:1 horizontal gather, only 256 destination iterations.
+           Cell version badge remains fixed and cursor restores exactly. */
+        const uint8_t *badge_row=badge?badge+(size_t)y*LIFE_FINE_W:NULL;
+        for(int x=0;x<LIFE_FINE_W/2;x++)
+            fb[(size_t)y*stride+x]=life_downsample_pixel(src,badge_row,
+                                                 palette,0,x,LIFE_FINE_W);
+#else
         for(int x=0;x<LIFE_FINE_W;x++){
             unsigned cell=badge?(unsigned)badge[y*LIFE_FINE_W+x]:0u;
             uint16_t c=cell?(uint16_t)(cell==2?0xd6ff:0x0843):palette[src[x]];
+#if LIFE_VIDEO_480I
+            /* 512x480 interlaced presentation of 512x240 biological cells */
+            fb[(size_t)(y*2)*stride+x]=c;
+            fb[(size_t)(y*2+1)*stride+x]=c;
+#elif LIFE_FINE_DOUBLE || LIFE_FINE_WIDE
+            fb[(size_t)y*stride+x]=c;
+#else
             size_t offset=(size_t)(y*2)*stride+x*2;
-            /* Portable paired stores. Constant-size memcpy compiles to a
-               32-bit store on MIPS when the framebuffer is aligned, but
-               avoids type-punning a uint16_t surface through uint32_t*. */
             uint32_t pair=((uint32_t)c<<16)|(uint32_t)c;
             memcpy(fb+offset,&pair,sizeof(pair));
             memcpy(fb+offset+stride,&pair,sizeof(pair));
+#endif
         }
+#endif /* LIFE_VIDEO_DOWNSAMPLE */
     }
 }
 #endif
