@@ -1,0 +1,83 @@
+"""Replay a priced/unpriced token diagnostic without certifying an incomplete graph.
+
+Zero-duration unpriced services are a diagnostic assumption, not prices. Optional
+per-operation bounds must be supplied with their evidence and are conditional
+on both that evidence and graph coverage; no physical upper bound is inferred.
+"""
+import argparse
+from collections import defaultdict
+from dataclasses import replace
+import json
+
+from .event_ir import Graph
+from .g3_recipe import compile_g3_reference
+from .inventory import Quantity
+from .replay import replay
+from .service_catalog import price_graph
+
+TICKS_PER_MS = 46875
+MEASURED_MS = 777.092261
+
+
+def diagnose(graph: Graph, bounds: dict | None = None) -> dict:
+    if not isinstance(graph, Graph):
+        raise TypeError('graph required')
+    if bounds is None:
+        bounds = {}
+    if not isinstance(bounds, dict):
+        raise TypeError('bounds must be an object indexed by operation')
+    for op, bound in bounds.items():
+        if (not isinstance(op, str) or not op or not isinstance(bound, dict)
+                or set(bound) != {'ticks', 'source'} or type(bound['ticks']) is not int
+                or bound['ticks'] < 0 or not isinstance(bound['source'], str) or not bound['source'].strip()):
+            raise ValueError('each bound needs nonnegative integral ticks and a source')
+    pricing = price_graph(graph)
+    groups = defaultdict(lambda: {'priced': 0, 'unpriced': 0})
+    diagnostic_prices = dict(pricing.prices)
+    missing_ops = set()
+    upper_ticks = 0
+    for event in graph.events:
+        if event.service_ref is None:
+            continue
+        if event.id in pricing.prices:
+            groups[event.operation]['priced'] += 1
+            upper_ticks += pricing.prices[event.id].value
+        else:
+            groups[event.operation]['unpriced'] += 1
+            diagnostic_prices[event.id] = Quantity(0, 'cp0_tick', 'DIAGNOSTIC-ASSUMPTION',
+                                                    'token_triage:unpriced_zero')
+            bound = bounds.get(event.operation)
+            if bound is None:
+                missing_ops.add(event.operation)
+            else:
+                upper_ticks += bound['ticks']
+    # The real replay refuses incomplete graphs and unpriced services. The
+    # copy below is deliberately scoped to this labeled diagnostic, preserving
+    # the omissions in the result rather than asserting production readiness.
+    diagnostic_graph = replace(graph, complete=True, omissions=()) if not graph.complete else graph
+    spans = replay(diagnostic_graph, {}, event_prices=diagnostic_prices)
+    elapsed = max((span.end for span in spans), default=0)
+    return {'graph_complete': graph.complete, 'omissions': list(graph.omissions),
+            'reference_ms': MEASURED_MS, 'events': len(graph.events),
+            'priced_events': len(pricing.prices), 'unpriced_events': len(pricing.unpriced),
+            'groups': dict(sorted(groups.items())),
+            'priced_only_replay_ms': elapsed / TICKS_PER_MS,
+            'priced_only_warning': 'unpriced events set to zero for diagnostic replay; fitted prices and incomplete coverage prevent a certified lower bound',
+            'conditional_serial_upper_ms': None if missing_ops else upper_ticks / TICKS_PER_MS,
+            'upper_warning': 'not a full-token bound unless the graph is complete, prices and supplied bounds are valid upper bounds, and all relevant waits are represented',
+            'missing_bound_operations': sorted(missing_ops), 'supplied_bounds': bounds}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--bounds', help='JSON file mapping operation to {ticks, source}; caller asserts conditional bounds')
+    args = parser.parse_args()
+    bounds = None
+    if args.bounds:
+        with open(args.bounds) as stream:
+            bounds = json.load(stream)
+    print(json.dumps(diagnose(compile_g3_reference(), bounds), indent=2, sort_keys=True))
+
+
+if __name__ == '__main__':
+    main()
