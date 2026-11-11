@@ -32,9 +32,12 @@ static void life_usb_capture_frame(const surface_t *fb, unsigned width,
     /* Frame buffers may live in cached RDRAM (LIFE_CPU_CACHED_FB); write back
        before the DMA-visible USB read. */
     data_cache_hit_writeback((void *)CachedAddr(fb->buffer), bytes);
-    const uint32_t header[4] = { __builtin_bswap32(2u), 0u,
-                                 __builtin_bswap32(width),
-                                 __builtin_bswap32(height) };
+    const uint32_t header[4] = {
+        DATATYPE_SCREENSHOT,
+        2u,
+        (uint32_t)width,
+        (uint32_t)height
+    };
     usb_write(DATATYPE_HEADER, header, sizeof(header));
     usb_write(DATATYPE_SCREENSHOT, fb->buffer, bytes);
     wait_ms(100);

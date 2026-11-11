@@ -105,7 +105,7 @@ endif
 .PHONY: all clean
 all: $(ROM_NAME).z64
 $(ROM_NAME).z64: $(BUILD_DIR)/$(ROM_NAME).elf $(BUILD_DIR)/$(ROM_NAME).dfs
-$(BUILD_DIR)/main.o: main.c weights.h fine_world.h rsp_fine.h life_controls.h life_cursor.h ../../benchmarks/n64/crash_recovery.h life_status.h life_light_rows.h life_mote_sparse.h life_neural_layout.h life_downsample.h life_seeding.h
+$(BUILD_DIR)/main.o: main.c weights.h fine_world.h rsp_fine.h life_controls.h life_cursor.h ../../benchmarks/n64/crash_recovery.h life_status.h life_light_rows.h life_mote_sparse.h life_neural_layout.h life_downsample.h life_seeding.h life_usb_capture.h
 	@mkdir -p $(dir $@)
 	$(CC) -c $(CFLAGS) -o $@ $<
 $(BUILD_DIR)/sc64aux.o: ../../benchmarks/n64/sc64aux.c
