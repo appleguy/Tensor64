@@ -1,4 +1,4 @@
-// qa-s2-author sends the Lead-audited shard 2 prompts, unchanged, to the configured Sabi route.
+// qa-s2-author sends Lead-audited shard 2 or shard 3 prompts, unchanged, to the configured Sabi route.
 // Each prompt's SHA and its template's SHA are checked before any call; a persisted intent
 // without a receipt is held, never silently retried. The critic is deferred to a later pass.
 package main
@@ -40,7 +40,7 @@ type receipt struct {
 	Result        factory.ModelResult `json:"result"`
 }
 
-var safeID = regexp.MustCompile(`^s2-[rsp]-[a-z0-9-]+$`)
+var safeID = regexp.MustCompile(`^s[23]-[rsp]-[a-z0-9-]+$`)
 
 func load(path, factoryDir string) ([]request, string, error) {
 	b, e := os.ReadFile(path)

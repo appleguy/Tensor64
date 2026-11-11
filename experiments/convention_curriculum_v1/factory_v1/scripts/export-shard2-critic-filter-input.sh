@@ -20,9 +20,9 @@ for root in "$@"; do
 	while IFS= read -r -d '' receipt; do
 		unit=$(basename "$(dirname "$receipt")")
 		case "$unit" in
-			s2-r-*|s2-s-*) style=neutral ;;
-			s2-p-*) style=ultra ;;
-			*) echo "unknown shard 2 unit style: $unit" >&2; exit 1 ;;
+			s2-r-*|s2-s-*|s3-r-*|s3-s-*) style=neutral ;;
+			s2-p-*|s3-p-*) style=ultra ;;
+			*) echo "unknown shard 2/3 unit style: $unit" >&2; exit 1 ;;
 		esac
 		dir="$out/units/$unit/$style"
 		mkdir -p "$dir"

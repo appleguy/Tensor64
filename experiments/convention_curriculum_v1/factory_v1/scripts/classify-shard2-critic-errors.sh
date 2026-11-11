@@ -12,10 +12,11 @@ while IFS= read -r -d '' path; do
 	error=$(jq -r '.error // "unknown"' "$path")
 	case "$error" in
 		*"connection refused"*) cause=connection_refused; retryable=yes ;;
-		*"host is down"*) cause=host_unreachable; retryable=no ;;
+		*"host is down"*) cause=host_unreachable; retryable=yes ;;
+		*"connection reset by peer"*) cause=connection_reset; retryable=yes ;;
 		*"operation timed out"*)
 			if [[ "$error" == *"read tcp"* ]]; then cause=read_timeout; else cause=connect_timeout; fi
-			retryable=no
+			retryable=yes
 			;;
 		*"invalid review"*|*"candidate has no review"*) cause=review_validation; retryable=yes ;;
 		*"local HTTP non-retryable"*) cause=unknown_effect_http_failure; retryable=no ;;

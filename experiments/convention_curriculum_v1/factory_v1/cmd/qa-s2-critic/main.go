@@ -51,12 +51,14 @@ type unit struct {
 	Candidates       []candidate
 }
 type receipt struct {
-	UnitID     string              `json:"unit_id"`
-	AuthorRoot string              `json:"author_root"`
-	PromptSHA  string              `json:"prompt_sha256"`
-	Candidates []candidate         `json:"candidates"`
-	Reviews    []review            `json:"reviews"`
-	Result     factory.ModelResult `json:"result"`
+	UnitID                 string              `json:"unit_id"`
+	AuthorRoot             string              `json:"author_root"`
+	PromptSHA              string              `json:"prompt_sha256"`
+	Candidates             []candidate         `json:"candidates"`
+	Reviews                []review            `json:"reviews"`
+	Result                 factory.ModelResult `json:"result"`
+	RequestStartedUnixNano int64               `json:"request_started_unix_nano"`
+	RequestEndedUnixNano   int64               `json:"request_ended_unix_nano"`
 }
 
 var checks = []string{"grounded", "complete_claim_coverage", "answers_question", "short_and_clear", "persona_consistent", "public_safe", "no_hidden_context", "not_duplicate"}
@@ -208,19 +210,21 @@ func review1(out, header string, u unit, inv factory.ModelInvoker, timeout time.
 	req := factory.ModelRequest{Model: "local/w680-sabi-noema", Route: "local/w680-sabi", Family: "qwen", Role: "critic", AuthorFamily: "qwen", AuthorModel: "local/w680-sabi-noema", Prompt: prompt, WorkingDirectory: dir, SchemaPath: filepath.Join(dir, "schema.json"), ResponsePath: filepath.Join(dir, "response.json"), FreshContext: true, DynamicToolsDisabled: true, WebSearchDisabled: true, ReadOnlySandbox: true}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
+	requestStarted := time.Now().UnixNano()
 	result, e := inv.Invoke(ctx, req)
+	requestEnded := time.Now().UnixNano()
 	if e != nil {
-		msg, _ := json.Marshal(map[string]string{"error": e.Error(), "state": "held_unknown_or_failed"})
+		msg, _ := json.Marshal(map[string]any{"error": e.Error(), "state": "held_unknown_or_failed", "request_started_unix_nano": requestStarted, "request_ended_unix_nano": requestEnded})
 		_ = writeNew(filepath.Join(dir, "held.json"), append(msg, '\n'))
 		return nil, false, e
 	}
 	rs, e := parseReviews(result.Response, u.Candidates)
 	if e != nil {
-		raw, _ := json.Marshal(map[string]any{"error": e.Error(), "result": result})
+		raw, _ := json.Marshal(map[string]any{"error": e.Error(), "result": result, "request_started_unix_nano": requestStarted, "request_ended_unix_nano": requestEnded})
 		_ = writeNew(filepath.Join(dir, "invalid.json"), append(raw, '\n'))
 		return nil, false, fmt.Errorf("invalid review: %w", e)
 	}
-	x := receipt{u.ID, u.Root, sha, u.Candidates, rs, result}
+	x := receipt{UnitID: u.ID, AuthorRoot: u.Root, PromptSHA: sha, Candidates: u.Candidates, Reviews: rs, Result: result, RequestStartedUnixNano: requestStarted, RequestEndedUnixNano: requestEnded}
 	raw, _ := json.Marshal(x)
 	return &x, false, writeNew(done, append(raw, '\n'))
 }
