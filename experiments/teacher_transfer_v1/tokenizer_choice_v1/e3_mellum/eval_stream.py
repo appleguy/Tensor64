@@ -11,6 +11,8 @@ import torch
 import torch.nn.functional as F
 
 FAMILIES = ("fineweb", "tinystories", "instruct")
+FAMILY_WEIGHTS = {"fineweb": .45 / .98, "tinystories": .20 / .98,
+                  "instruct": .33 / .98}
 
 
 def sha(path):
@@ -21,14 +23,19 @@ def sha(path):
     return digest.hexdigest()
 
 
-def score_document(model, tokenizer, text, device, context=256):
-    """Score each content token once with BOS and at most context input tokens.
+def score_document(model, tokenizer, text, device, context=256, stride=None):
+    """Score every content target once in bounded, causal token windows.
 
-    EOS and padding are excluded from the numerator and denominator. Context is
-    reset at document boundaries. Bytes are the UTF-8 bytes of the exact text.
+    Default stride=context matches the trainer's non-overlapping windows and
+    avoids one 256-token forward per target on long documents. A smaller stride
+    provides a more expensive overlapping-context sensitivity analysis; stride=1
+    recovers exact sliding context. EOS and padding do not count toward NLL.
     """
     if not isinstance(text, str) or not text or context < 1:
         raise ValueError("nonempty text and positive context required")
+    stride = context if stride is None else stride
+    if not 1 <= stride <= context:
+        raise ValueError("stride must be between 1 and context")
     tokenizer.encode_special_tokens = True
     content = tokenizer.encode(text, add_special_tokens=False).ids
     if not content or any(token < 9 for token in content):
@@ -39,10 +46,11 @@ def score_document(model, tokenizer, text, device, context=256):
     t = 1
     nll = 0.0
     while t < len(ids):
-        start = max(0, t - context)
-        end = min(len(ids) - 1, start + context)
-        stop = min(len(ids), end + 1)
-        x = torch.tensor([ids[start:end]], dtype=torch.long, device=device)
+        # Retain at most context-stride preceding targets and score up to stride
+        # new targets. With stride=context this is identical to trainer windows.
+        start = max(0, t - 1 - (context - stride))
+        stop = min(len(ids), t + stride)
+        x = torch.tensor([ids[start:stop - 1]], dtype=torch.long, device=device)
         left = ([3] * max(0, 2 - start) + ids[max(0, start - 2):start])[-2:]
         with torch.no_grad():
             logits, _ = model(x, left_ctx=torch.tensor([left], dtype=torch.long, device=device))
@@ -70,6 +78,10 @@ def summarize(rows):
                           "tokens_per_byte": tokens / nbytes,
                           "val_nll_per_byte": nll / nbytes,
                           "val_bpb": nll / nbytes / math.log(2)}
+    # Standardize the family mix independent of document length and panel quotas.
+    mixed = sum(FAMILY_WEIGHTS[f] * result[f]["val_nll_per_byte"] for f in FAMILIES)
+    result["mixture"] = {"family_weights": FAMILY_WEIGHTS,
+                         "val_nll_per_byte": mixed, "val_bpb": mixed / math.log(2)}
     return result
 
 
@@ -80,6 +92,8 @@ def main():
     parser.add_argument("--panel-sha256", required=True)
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--context", type=int, default=256)
+    parser.add_argument("--stride", type=int, default=None,
+                        help="targets scored per forward; default=context matches training windows")
     args = parser.parse_args()
     if sha(args.panel) != args.panel_sha256:
         raise ValueError("held-out panel hash mismatch")
@@ -96,6 +110,7 @@ def main():
     model.to(args.device).eval()
     del ck
     rows = []
+    seen_hashes = set()
     with args.panel.open(encoding="utf-8") as f:
         for line in f:
             if not line.strip():
@@ -103,16 +118,23 @@ def main():
             row = json.loads(line)
             if row.get("family") not in FAMILIES:
                 raise ValueError("unknown held-out family")
-            scored = score_document(model, tok, row["text"], args.device, args.context)
-            scored["family"] = row["family"]
+            doc_sha = hashlib.sha256(row["text"].encode("utf-8")).hexdigest()
+            if row.get("sha256") != doc_sha or doc_sha in seen_hashes:
+                raise ValueError("held-out document hash mismatch or duplicate")
+            seen_hashes.add(doc_sha)
+            scored = score_document(model, tok, row["text"], args.device, args.context, args.stride)
+            scored.update(family=row["family"], sha256=doc_sha)
             rows.append(scored)
     result = {"panel_sha256": args.panel_sha256, "tokenizer_sha256": tokenizer_sha,
               "checkpoint_sha256": sha(args.checkpoint), "context": args.context,
-              "families": summarize(rows)}
+              "stride": args.context if args.stride is None else args.stride,
+              "scoring_protocol": "trainer_nonoverlap" if args.stride in (None, args.context) else "overlap",
+              "families": summarize(rows), "per_document": rows}
     with args.out.open("x", encoding="utf-8") as f:
         json.dump(result, f, indent=2)
         f.write("\n")
-    print(json.dumps(result))
+    # Keep per-document evidence in the JSON artifact, not in the queue log.
+    print(json.dumps({key: value for key, value in result.items() if key != "per_document"}))
 
 
 if __name__ == "__main__":

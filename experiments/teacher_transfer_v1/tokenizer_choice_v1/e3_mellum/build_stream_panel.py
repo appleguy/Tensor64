@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import heapq
 import json
 import mmap
 from pathlib import Path
@@ -19,22 +20,35 @@ def digest(text):
 def select(root, tokenizer, counts, modulus=10, seed=1996):
     if modulus < 1 or any(counts[f] < 1 for f in FAMILIES):
         raise ValueError("invalid panel selection")
+    # Hash-rank the WHOLE family, not just the first N modulo-matching rows.
+    # Shards may be sorted or clustered; an early stop biases held-out quality.
     seen = set()
     result = []
     for family in FAMILIES:
-        selected = 0
+        limit = counts[family]
+        heap = []  # worst (highest hash rank) on top: (-rank, sha, text)
+        selected = set()
         for text in documents(root / f"train_{family}.bin", tokenizer):
             sha = digest(text)
-            choice = hashlib.sha256(f"{seed}:{sha}".encode("ascii")).digest()
-            if sha in seen or int.from_bytes(choice[:8], "big") % modulus:
+            if sha in seen or sha in selected:
                 continue
-            seen.add(sha)
-            result.append({"family": family, "text": text, "sha256": sha})
-            selected += 1
-            if selected == counts[family]:
-                break
-        if selected != counts[family]:
+            choice = hashlib.sha256(f"{seed}:{sha}".encode("ascii")).digest()
+            rank = int.from_bytes(choice[:8], "big")
+            if rank % modulus:
+                continue
+            item = (-rank, sha, text)
+            if len(heap) < limit:
+                heapq.heappush(heap, item)
+                selected.add(sha)
+            elif item > heap[0]:
+                dropped = heapq.heapreplace(heap, item)
+                selected.remove(dropped[1])
+                selected.add(sha)
+        if len(heap) != limit:
             raise ValueError(f"not enough unique documents in {family}")
+        for _, sha, text in sorted(heap, reverse=True):
+            result.append({"family": family, "text": text, "sha256": sha})
+        seen.update(selected)
     return result
 
 
