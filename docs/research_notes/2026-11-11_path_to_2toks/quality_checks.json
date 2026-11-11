@@ -1,0 +1,210 @@
+{
+  "noise_planning": {
+    "class": "ESTIMATED analytical planning, not observed statistical power",
+    "limits": "Known-variance normal approximation; paired correlation unmeasured; tiny samples and repeated prompt bootstrap do not establish parity.",
+    "one_sided_alpha": 0.05,
+    "power": 0.8,
+    "rows": [
+      {
+        "assumed_correlation": 0,
+        "paired_delta_sd": 0.3818376618407357,
+        "paired_seeds_by_margin": {
+          "0.01": 9015,
+          "0.02": 2254,
+          "0.05": 361
+        }
+      },
+      {
+        "assumed_correlation": 0.5,
+        "paired_delta_sd": 0.27,
+        "paired_seeds_by_margin": {
+          "0.01": 4508,
+          "0.02": 1127,
+          "0.05": 181
+        }
+      },
+      {
+        "assumed_correlation": 0.9,
+        "paired_delta_sd": 0.12074767078498863,
+        "paired_seeds_by_margin": {
+          "0.01": 902,
+          "0.02": 226,
+          "0.05": 37
+        }
+      }
+    ],
+    "supplied_single_arm_sd": 0.27
+  },
+  "physical_exactness": {
+    "prompts": 16,
+    "receipts": [
+      {
+        "expected_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1079942/expected-t75.txt",
+        "expected_sha256": "34aad7950523c9a9290d5d663663ea07e89411b3faa523a634f90aedd9263645",
+        "inputs_sha256": "e2b43cd578ce4b55099b83c942dc7c3ba809f97d2b5b3452be180993a6ca60f2",
+        "mismatches": 0,
+        "receipt_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1079942/run1/result.json",
+        "receipt_sha256": "db67cb25c03be6e2cc71b8d9a22126a00368c6c0735c01f4d19ed1b0607aa9c3",
+        "records_compared": 128,
+        "rom_sha256": "475f6be6f09e15aa3404dbe7315503b953efa415ae0406bf22dc3786646e7eaf"
+      },
+      {
+        "expected_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1117920/expected-t75.txt",
+        "expected_sha256": "ab7bcf07ba26cf992d3e298a642e01f8af45fc58191e303c1c7641433fbc86d4",
+        "inputs_sha256": "22b184228b9119f561d692a5995797d807b5ae2579b716ddb38a7096e12e6538",
+        "mismatches": 0,
+        "receipt_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1117920/run1/result.json",
+        "receipt_sha256": "ae8dafa44c93a12c291c7491e6d975d8c392183236a06805d64b019dbf87876b",
+        "records_compared": 128,
+        "rom_sha256": "f8408f77d524db5c6b4c5255b7cb94c1bd7b00a35e5015685d7bc66ccc740006"
+      },
+      {
+        "expected_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1311448/expected-t75.txt",
+        "expected_sha256": "9eeee1ab403f1f112de132ce03b051c366aac1241173467630a0b82877575f40",
+        "inputs_sha256": "102bad82b6318aa8f11d799c10ff72ec67f2f0a37fa0609ce1eeca9a2e0db128",
+        "mismatches": 0,
+        "receipt_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1311448/run1/result.json",
+        "receipt_sha256": "0ed566e63df314830b25f90dca048c6ea9386099227313bc1307300840d3107a",
+        "records_compared": 128,
+        "rom_sha256": "615acc8f3a486b1f986c0a12ddcb8ecb034d95a9d22d885ace06fb3caf6cafc3"
+      },
+      {
+        "expected_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1318945/expected-t75.txt",
+        "expected_sha256": "6668210d0395ec4bb759823a81809336aeab89b184d7ddf2f11427381840c8e1",
+        "inputs_sha256": "8eb5fca8a94937c1cbaac222e8f5b6c88335073dde610cb57d329dd7a909e3c0",
+        "mismatches": 0,
+        "receipt_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1318945/run1/result.json",
+        "receipt_sha256": "aece631d3ea1879a86fd123c4d7d4963ba217fa7e0e56a4364e9f00dbd5b370d",
+        "records_compared": 128,
+        "rom_sha256": "73db800c94c2fac98dbc323964111001b65af270d1adf96549a96bc7f7b9426b"
+      },
+      {
+        "expected_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1347619/expected-t75.txt",
+        "expected_sha256": "e98aea5b944f9c3f2a32e0d60e2611b935b939925ab72503bc500a9d473745ae",
+        "inputs_sha256": "646f9f252edcc9c1202e979b33323094e2f2573d6de378e27c6372baa2723ef9",
+        "mismatches": 0,
+        "receipt_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1347619/run1/result.json",
+        "receipt_sha256": "d4f4ef69d30d188d128c6675ed17ac4b6fa356a85bab407cb8fe5ec41fd13773",
+        "records_compared": 128,
+        "rom_sha256": "efa4a5461242d74e84089f8da4f6c21fac10a9bbae49aae1edf3509cdadfb9eb"
+      },
+      {
+        "expected_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1386911/expected-t75.txt",
+        "expected_sha256": "70d3fa0ffb49dd8d63fb2e2c289ca4cc0d64e57916ddebb831685d2d62c7ab89",
+        "inputs_sha256": "52d53ae530986317d4362bdc4ff48a451078a435995f6aef60859a0ee6c9b6ef",
+        "mismatches": 0,
+        "receipt_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1386911/run1/result.json",
+        "receipt_sha256": "e1193ed2de9ab1f15037372b4f8a2bf09fecd27c5ee7adc215bb17c055570d8f",
+        "records_compared": 128,
+        "rom_sha256": "f385c713360c82a80c0da97eee58055b8aafdf00a4b8acf7f4af4785e3f0f16b"
+      },
+      {
+        "expected_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1398964/expected-t75.txt",
+        "expected_sha256": "bf114e10c4c31d6b37c8fc3cbf206af87451dd2406f33574bc9d1951af723f3c",
+        "inputs_sha256": "45ddaa03d50b4715eb57cff4a75e94ef2e287eb0d663b114d2394a1ca3b23f24",
+        "mismatches": 0,
+        "receipt_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1398964/run1/result.json",
+        "receipt_sha256": "f8f3d5eeda50339c67b82bbf084a286dc1330e12d6136ae514aa5d38c3b7849f",
+        "records_compared": 128,
+        "rom_sha256": "ed96b43b987d75d6e70a2c067f45a3566195bb2c130ab554de947175699f465f"
+      },
+      {
+        "expected_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1422543/expected-t75.txt",
+        "expected_sha256": "08b6f33e19c75f7d671cca05990f9d11bf73f7013d811e59cbab1f95769083e6",
+        "inputs_sha256": "2c419d6700204a4dec0d83d196f47f383d9e5c9931b9d816f78c134340999175",
+        "mismatches": 0,
+        "receipt_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1422543/run1/result.json",
+        "receipt_sha256": "f294a0a57a9958e246b3fc811348c2617fbc5ab286c5cb4d52e33c197fd9397f",
+        "records_compared": 128,
+        "rom_sha256": "18dbfa4c605b02e35bdb5a889111b41f3d221fbd8885f2652f912beff071596f"
+      },
+      {
+        "expected_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1489812/expected-t75.txt",
+        "expected_sha256": "2bd7e0b6a7e1ae7bd33074df2968be49cee4f2ddd35fa5e1fa162eedd7093a50",
+        "inputs_sha256": "fe2d834783afe6bf79b69bcca09cf943dde3e054a988ea7cbdd6a61affd3e3e7",
+        "mismatches": 0,
+        "receipt_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1489812/run1/result.json",
+        "receipt_sha256": "0efd39d6c59828c3b45a0ba91af8c792a0326a2a3cb4b8da32bdb591628954fa",
+        "records_compared": 128,
+        "rom_sha256": "c92cd6434925343b0135002992667f254771af05109618c622bf552b08dcd029"
+      },
+      {
+        "expected_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1710489/expected-t75.txt",
+        "expected_sha256": "a49f8e2817e455787ab3b688acfdc05076b53b378bc32f1aacbe7d297d2475bf",
+        "inputs_sha256": "a112f3081ae23dfeeeda5aa42770805f256356421c5f8fffded006e0ecd9b8bc",
+        "mismatches": 0,
+        "receipt_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1710489/run1/result.json",
+        "receipt_sha256": "f1587a291dcb96fe94c712e76d1502ddfd94d5a029bdac4d37ce452c35b9c555",
+        "records_compared": 128,
+        "rom_sha256": "d33d510d25429f3ca1f2585ad374b73382e9467d96f299a38b48ac133bdd7685"
+      },
+      {
+        "expected_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1728458/expected-t75.txt",
+        "expected_sha256": "fafab3850d4091ef37b71f73839492cd8ba7d810e5c661319111237939d9df80",
+        "inputs_sha256": "29648751f921d1c640b2cb5f6f08cfe68f07d7d2c36d7d2442791892c2fd7719",
+        "mismatches": 0,
+        "receipt_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1728458/run1/result.json",
+        "receipt_sha256": "f4aa5e62a639e437a2a4c8e82c5bee6bfc4d91b39210ba3f65e2cd6c53623798",
+        "records_compared": 128,
+        "rom_sha256": "1b13620c67146af3fc272aa0039f4e9c097ff51532aa466926a618064421737e"
+      },
+      {
+        "expected_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1743282/expected-t75.txt",
+        "expected_sha256": "870ed94f0500144c34555eb242ae6c353ff8c57a27e04c7dbbaa2761a90e2829",
+        "inputs_sha256": "2436f0bb71aea312531820472ac2edec37e8e66260d71debde1438453dd8aeb9",
+        "mismatches": 0,
+        "receipt_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1743282/run1/result.json",
+        "receipt_sha256": "c515608572b520422c27d7ce56228b068a2feb09951457b3cd02794297826313",
+        "records_compared": 128,
+        "rom_sha256": "ad006926e3e585d3d94e0910ec39644864c6ccaac5dfbfa84fea788cadc8bd95"
+      },
+      {
+        "expected_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1772471/expected-t75.txt",
+        "expected_sha256": "8d5cf3945ae6eda300ebec67c7f5ec31df948e5892c21b176df00029b016cd69",
+        "inputs_sha256": "429fdd5ce8a702f25d4537c2860a7804381c988944e58a92e617f6a2bfa1cf47",
+        "mismatches": 0,
+        "receipt_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-1772471/run1/result.json",
+        "receipt_sha256": "c49db05f32a20f1d867d096fcb0101ff08cdcf5e2e8a0494a6bac4ecf583a925",
+        "records_compared": 128,
+        "rom_sha256": "3a506e1d96ff3b7cff9d4b3015d7e1bef334979113e8adc499246e9cef055bab"
+      },
+      {
+        "expected_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-759271/expected-t75.txt",
+        "expected_sha256": "c85dff8cb9baee0132ea6e270ffd1dce214cc41b158d03ba49e868b431221bf2",
+        "inputs_sha256": "b254b26849e22419f284e5b18b3ccf581f8b3f8b22921a3ca3c8ee0b6d6be94d",
+        "mismatches": 0,
+        "receipt_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-759271/run1/result.json",
+        "receipt_sha256": "781b10af158b182a454f5bcaa79baefbd1563dc260629ce9664a85cc99462b99",
+        "records_compared": 128,
+        "rom_sha256": "b9924e7ffe54bf37860825f5230b24b7303c6e866857b37c9731cb76b8c3088d"
+      },
+      {
+        "expected_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-765153/expected-t75.txt",
+        "expected_sha256": "0ae32c1132d8e52ebdf158a87cbe43d4c059356ec30ef3f1c80bbfea7f45311c",
+        "inputs_sha256": "dfa0db21616280f9165470dadc738cd056bae63efd5068a2a710b74c0d5d2bed",
+        "mismatches": 0,
+        "receipt_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_dev_g1-765153/run1/result.json",
+        "receipt_sha256": "dd0990794dfa6036faf8784c3eb19b1b0bda233026dc67a34fca11cc11b94dbb",
+        "records_compared": 128,
+        "rom_sha256": "0aa385e0a93ab688712408c1b57c11021cd6cddccbf251af9921e31f9b99f10a"
+      },
+      {
+        "expected_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_dev_physical_v1/expected-t75-dev-g1-1140377.txt",
+        "expected_sha256": "8c7f1e35812dc9d9d06bda5c2f2347dbb17bd416bfa1a6ef7ac2d1c3a001337d",
+        "inputs_sha256": "8af4efdc56f5387fa5ce404d955d9fc1a1b16566dd53c869dfe68d4aba0d9a01",
+        "mismatches": 0,
+        "receipt_path": "/Volumes/NVM/Tensor64-Private/working/t64_gate_guest_fast_profile_run1/result.json",
+        "receipt_sha256": "d6045f49d5c8e48788b4023af29cf4f0657f68ced09b16acc55e1b48b1f0d55f",
+        "records_compared": 128,
+        "rom_sha256": "f0678839e34e079b73d3302139c7a671095fc46e55789f47219559c172da816e"
+      }
+    ],
+    "records": 2048,
+    "scope": "retained physical vs integer-host oracle; not an absolute quality result"
+  },
+  "proposed_training_budget_tokens": {
+    "three_pairs_200M_each": 1200000000,
+    "three_pairs_50M_each": 300000000
+  },
+  "schema": "path_2toks_quality_checks_v1"
+}

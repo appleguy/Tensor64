@@ -1,5 +1,5 @@
-Changed: Phases 1–3 landed the ledger, lever inventory, exact-weight packing screen and add-only Tick tools; 14 tests and 56,480 host tile round-trips passed; 81 replay cases recorded.
+Changed: Phases 1–4 landed the ledger, levers, tested Tick study and quality evidence; 14 tests, 56,480 host tile round-trips and 2,048/2,048 retained physical-oracle comparisons pass.
 Verify: cd /Volumes/NVM/AI_Coding_Projects/Tensor64 && /Volumes/NVM/AI_Agent_Runtime/python/default/bin/python3 -m unittest codesign.tick_e2e.test_analyze_path_2toks -v && /Volumes/NVM/AI_Agent_Runtime/python/default/bin/python3 -m codesign.tick_e2e.analyze_path_2toks --scenario baseline --scenario fast_pi --scenario pi_zero
 Measured: trained physical 778.213142 ms/token; 13,765,338 PI-window B/token; 17.885698 ms PI wait; 91.641346% software chain-window coverage, exclusive resource utilization unknown.
 Modeled: fast PI 656.060096 ms/token; lossless+cache+64-tick decode 553.802581; whole-Q-resident all-Q3 492.085867 before decode, 508.808469 at +32 ticks; 25,618 events/token unpriced, no validated 500 ms result.
-Next: finish quality-evidence integration and the ranked plan, including the first production-schedule codec/service probe.
+Next: commit the ranked Pareto plan and eight implementation slices, led by the production-schedule codec/service probe.
