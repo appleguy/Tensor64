@@ -221,7 +221,8 @@
       "line": 174,
       "source": "float v0 = (float)s->q6[r + 0] * f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -235,7 +236,8 @@
       "line": 175,
       "source": "float v1 = (float)s->q6[r + 1] * f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -249,7 +251,8 @@
       "line": 176,
       "source": "float v2 = (float)s->q6[r + 2] * f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -263,7 +266,8 @@
       "line": 177,
       "source": "float v3 = (float)s->q6[r + 3] * f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -277,7 +281,8 @@
       "line": 178,
       "source": "float v4 = (float)s->q6[r + 4] * f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -291,7 +296,8 @@
       "line": 179,
       "source": "float v5 = (float)s->q6[r + 5] * f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -305,7 +311,8 @@
       "line": 180,
       "source": "float v6 = (float)s->q6[r + 6] * f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -319,7 +326,8 @@
       "line": 181,
       "source": "float v7 = (float)s->q6[r + 7] * f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -333,7 +341,8 @@
       "line": 191,
       "source": "for (; r < m->rows; r++) out[r] = (float)s->q6[r] * f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -517,7 +526,8 @@
       "line": 247,
       "source": "float v = (float)s->kdots[h * E_CTX + t] * s->qscale[h];",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -644,7 +654,8 @@
       "line": 270,
       "source": "for (unsigned d = 0; d < E_HD; d++) s->a[h * 64 + d] = (float)s->vdots[h * E_HD + d] * s->wscale[h];",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -728,7 +739,8 @@
       "line": 353,
       "source": "float sc = (float)e_scale_q15(&m->emb, token, c / 64) / 32768.0f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -742,7 +754,8 @@
       "line": 354,
       "source": "s->x[c] = (float)e_code(&m->emb, token, c) * sc;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -826,7 +839,8 @@
       "line": 407,
       "source": "s->engram_mem[i * 64 + d] = (float)(int8_t)row[d] * sc;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -924,7 +938,8 @@
       "line": 437,
       "source": "for (unsigned d = 0; d < 128; d++) s->h_mid[d] = (float)s->q6_mid[d] * f_a;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -952,7 +967,8 @@
       "line": 454,
       "source": "s->logits[r + 0] = (float)q0 * f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -966,7 +982,8 @@
       "line": 455,
       "source": "s->logits[r + 1] = (float)q1 * f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -980,7 +997,8 @@
       "line": 456,
       "source": "s->logits[r + 2] = (float)q2 * f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -994,7 +1012,8 @@
       "line": 457,
       "source": "s->logits[r + 3] = (float)q3 * f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -1092,7 +1111,8 @@
       "line": 483,
       "source": "s->logits[r + 0] = (float)q0 * f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -1106,7 +1126,8 @@
       "line": 484,
       "source": "s->logits[r + 1] = (float)q1 * f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -1120,7 +1141,8 @@
       "line": 485,
       "source": "s->logits[r + 2] = (float)q2 * f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -1134,7 +1156,8 @@
       "line": 486,
       "source": "s->logits[r + 3] = (float)q3 * f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -1428,7 +1451,8 @@
       "line": 32,
       "source": "float v=(float)s->kdots[h*E_CTX+t]*s->qscale[h];",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -1695,7 +1719,8 @@
       "line": 33,
       "source": "for (unsigned i=0;i<E_F;i++) s->gate[i]=(float)s->q6[i]*f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -1709,7 +1734,8 @@
       "line": 35,
       "source": "for (unsigned i=0;i<E_F;i++) s->up[i]=(float)s->q6[i]*f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -1751,7 +1777,8 @@
       "line": 68,
       "source": "for (unsigned i=0;i<X5V6_MOE_EXPERT;i++) dst[i]=(float)s->q6[i]*f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -2017,7 +2044,8 @@
       "line": 36,
       "source": "for (unsigned i = 0; i < 512; ++i) input[i] = ((int)(i * 17 % 97) - 48) / 23.0f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "test_or_host",
       "unit": "UNKNOWN",
@@ -2045,7 +2073,8 @@
       "line": 41,
       "source": "for (unsigned i = 0; i < 128; ++i) reference_rank[i] = (float)ref[i] * (refq.scale / 64.0f);",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "test_or_host",
       "unit": "UNKNOWN",
@@ -2073,7 +2102,8 @@
       "line": 51,
       "source": "if (logits[i] != (float)ref[i] * (refq.scale / 64.0f)) return 0;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "test_or_host",
       "unit": "UNKNOWN",
@@ -2185,7 +2215,8 @@
       "line": 97,
       "source": "decoded[col] != (float)code * ((float)scale / 32768.0f)) {",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "test_or_host",
       "unit": "UNKNOWN",
@@ -2325,7 +2356,8 @@
       "line": 29,
       "source": "out[c] = (float)g3_input_code(row, c) * ((float)g3_input_scale(row, c / 64) / 32768.0f);",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -2367,7 +2399,8 @@
       "line": 19,
       "source": "for (unsigned i = 0; i < G3_HEAD_RANK; ++i) rank[i] = (float)q6[i] * f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -2409,7 +2442,8 @@
       "line": 27,
       "source": "logits[i] = (float)q6[i] * f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -3281,7 +3315,8 @@
       "line": 13,
       "source": "for (unsigned i = 0; i < E_D; ++i) out[i] = (float)((int)(i % 17) - 8) / 16.0f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "test_or_host",
       "unit": "UNKNOWN",
@@ -3379,7 +3414,8 @@
       "line": 12,
       "source": "for (unsigned i=0;i<m->rows;i++) out[i]=(float)dots[i]*f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -3421,7 +3457,8 @@
       "line": 38,
       "source": "for (unsigned j=0;j<32;j++) out[tile*32+j]=(float)dots[j]*f;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",
@@ -3536,6 +3573,7 @@
       "source": "float inv=1.0f/sqrtf(variance/(float)d+eps);",
       "classes": [
         "cast_candidate",
+        "float_sighting",
         "libm_call"
       ],
       "scope": "unresolved_build_path",
@@ -3665,7 +3703,8 @@
       "line": 47,
       "source": "ids[l]=(uint8_t)arg; gates[l]=1.0f/denom;",
       "classes": [
-        "cast_candidate"
+        "cast_candidate",
+        "float_sighting"
       ],
       "scope": "unresolved_build_path",
       "unit": "UNKNOWN",

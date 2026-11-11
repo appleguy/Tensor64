@@ -62,8 +62,9 @@ class InventoryTest(unittest.TestCase):
             root = Path(d)
             src = root / inv.RUNTIME
             src.mkdir(parents=True)
-            (src / 'new.c').write_text('/* float 1.0f */\nfloat x = sqrtf(1.0f);\nint y=(int)x;\n')
+            (src / 'new.c').write_text('/* float 1.0f */\nfloat x = sqrtf(1.0f);\nint y=(int)x;\nfloat z=(float)1;\n')
             rows = inv.scan(root)
-            self.assertEqual([row['line'] for row in rows], [2, 3])
+            self.assertEqual([row['line'] for row in rows], [2, 3, 4])
             self.assertIn('libm_call', rows[0]['classes'])
             self.assertIn('cast_candidate', rows[1]['classes'])
+            self.assertEqual(rows[2]['classes'], ['cast_candidate', 'float_sighting'])

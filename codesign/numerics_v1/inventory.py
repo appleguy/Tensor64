@@ -35,7 +35,8 @@ def scan(root=ROOT):
             # Integer casts are only float-conversion candidates; require manual typing.
             if not matches and not CAST.search(code):
                 continue
-            kinds = sorted({('cast_candidate' if CAST.search(code) else 'float_sighting'),
+            kinds = sorted({*(['float_sighting'] if matches else []),
+                            *(['cast_candidate'] if CAST.search(code) else []),
                             *(['libm_call'] if any('(' in m.group() for m in matches) else [])})
             rows.append({'file': str(path.relative_to(root)), 'line': no,
                          'source': line.strip(), 'classes': kinds,
