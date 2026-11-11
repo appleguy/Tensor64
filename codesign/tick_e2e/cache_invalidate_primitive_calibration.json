@@ -1,0 +1,126 @@
+{
+  "domain": "isolated data_cache_hit_invalidate, cached clean lines; synthetic aligned buffer",
+  "heldout": [
+    {
+      "bytes": 64,
+      "capture": "guest-0",
+      "measured_ticks": 111.0,
+      "pattern": 1,
+      "predicted_ticks": 111.0,
+      "relative_error": 0.0
+    },
+    {
+      "bytes": 128,
+      "capture": "guest-0",
+      "measured_ticks": 131.0,
+      "pattern": 0,
+      "predicted_ticks": 131.0,
+      "relative_error": 0.0
+    },
+    {
+      "bytes": 128,
+      "capture": "guest-0",
+      "measured_ticks": 131.0,
+      "pattern": 1,
+      "predicted_ticks": 131.0,
+      "relative_error": 0.0
+    },
+    {
+      "bytes": 256,
+      "capture": "guest-0",
+      "measured_ticks": 171.0,
+      "pattern": 1,
+      "predicted_ticks": 171.0,
+      "relative_error": 0.0
+    },
+    {
+      "bytes": 512,
+      "capture": "guest-0",
+      "measured_ticks": 251.0,
+      "pattern": 1,
+      "predicted_ticks": 251.0,
+      "relative_error": 0.0
+    },
+    {
+      "bytes": 64,
+      "capture": "guest-1",
+      "measured_ticks": 111.0,
+      "pattern": 0,
+      "predicted_ticks": 111.0,
+      "relative_error": 0.0
+    },
+    {
+      "bytes": 64,
+      "capture": "guest-1",
+      "measured_ticks": 111.0,
+      "pattern": 1,
+      "predicted_ticks": 111.0,
+      "relative_error": 0.0
+    },
+    {
+      "bytes": 128,
+      "capture": "guest-1",
+      "measured_ticks": 131.0,
+      "pattern": 0,
+      "predicted_ticks": 131.0,
+      "relative_error": 0.0
+    },
+    {
+      "bytes": 128,
+      "capture": "guest-1",
+      "measured_ticks": 131.0,
+      "pattern": 1,
+      "predicted_ticks": 131.0,
+      "relative_error": 0.0
+    },
+    {
+      "bytes": 256,
+      "capture": "guest-1",
+      "measured_ticks": 172.0,
+      "pattern": 0,
+      "predicted_ticks": 171.0,
+      "relative_error": 0.005813953488372093
+    },
+    {
+      "bytes": 256,
+      "capture": "guest-1",
+      "measured_ticks": 172.0,
+      "pattern": 1,
+      "predicted_ticks": 171.0,
+      "relative_error": 0.005813953488372093
+    },
+    {
+      "bytes": 512,
+      "capture": "guest-1",
+      "measured_ticks": 251.0,
+      "pattern": 0,
+      "predicted_ticks": 251.0,
+      "relative_error": 0.0
+    },
+    {
+      "bytes": 512,
+      "capture": "guest-1",
+      "measured_ticks": 251.0,
+      "pattern": 1,
+      "predicted_ticks": 251.0,
+      "relative_error": 0.0
+    }
+  ],
+  "heldout_log": "/Volumes/NVM/Tensor64-Private/working/g3_cache_tick_probe/run-1/guest-1.log",
+  "heldout_sha256": "80128624a4af2e19c1e1c0df168d6964232d1d4777c5eb1a706378f5851b17ab",
+  "heldout_size_bytes": 128,
+  "intercept_ticks": 91.0,
+  "limitation": "includes clock-read overhead; excludes kernel_cache_inv telemetry wrapper, ISR and concurrent RSP DMA; not a full event service price",
+  "max_relative_error": 0.005813953488372093,
+  "model": "affine least squares on warm per-size medians",
+  "operation": "cache_invalidate_primitive",
+  "slope_ticks_per_byte": 0.3125,
+  "train_log": "/Volumes/NVM/Tensor64-Private/working/g3_cache_tick_probe/run-1/guest-0.log",
+  "train_pattern": 0,
+  "train_sha256": "7199c6ee45d56acf92dfc6aad34bcc1c8f0229ef210dadd71d11e81441e95f3d",
+  "training_sizes_bytes": [
+    64,
+    256,
+    512
+  ]
+}
