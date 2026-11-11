@@ -4,7 +4,7 @@ from .cart_staging import stage
 from .codec import dumps, loads
 from .event_ir import Event, Graph
 from .g3_recipe import compile_g3_reference
-from .dma_expansion import expand_g3_gemv
+from .dma_expansion import expand_g3_gemv, expand_g3_expert, expand_g3_tiled
 
 
 class CartStagingTest(unittest.TestCase):
@@ -39,6 +39,27 @@ class CartStagingTest(unittest.TestCase):
                e.operation in ('sp_input_dma_weight', 'sp_input_dma_scales_2d')]
         self.assertTrue(dma)
         self.assertTrue(all('cart_stage.rank_a@0' in e.reads for e in dma))
+
+    def test_expert_and_tiled_dma_both_refinement_orders(self):
+        cases = ((expand_g3_expert, 'p00.eg', 'p00.eg.execute', 'p00.eg.execute'),
+                 (expand_g3_tiled, 'p00.wg', 'p00.wg.tile0.compute', 'p00.wg.complete'))
+        for expand, prefix, consumer, release in cases:
+            with self.subTest(prefix=prefix):
+                base = compile_g3_reference()
+                args = dict(name='weights', consumers=(consumer,), release=release,
+                            size=512, source='scenario source')
+                graphs = (stage(expand(base, prefix, overlap=True), **args),
+                          expand(stage(base, **args), prefix, overlap=True))
+                for graph in graphs:
+                    events = {e.id: e for e in graph.events}
+                    self.assertIn('cart_stage.weights.invalidate', events[prefix + '.sp.begin'].prerequisites)
+                    readers = [e for e in graph.events if e.id.startswith(prefix + '.sp.') and
+                               e.operation in ('sp_input_dma_weight', 'sp_input_dma_scales_2d')]
+                    self.assertTrue(readers)
+                    self.assertTrue(all('cart_stage.weights@0' in e.reads for e in readers))
+        with self.assertRaises(ValueError):
+            stage(compile_g3_reference(), name='bad', consumers=('p00.wg.tile1.compute',),
+                  release='p00.wg.complete', size=512, source='scenario source')
 
     def test_invalid_release_and_duplicate(self):
         e = (Event('a', 'compute', (), (), 'src'), Event('b', 'compute', (), (), 'src'))

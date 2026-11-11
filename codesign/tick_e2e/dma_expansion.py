@@ -85,7 +85,7 @@ def expand_g3_tiled(graph: Graph, prefix: str, *, overlap: bool = False) -> Grap
     activation = prefix + '.activation@0'
     if activation not in first.reads:
         raise ValueError('missing activation ownership')
-    weights = tuple(x for x in first.reads if x.startswith('ring'))
+    weights = tuple(x for x in first.reads if x.startswith(('ring', 'cart_stage.')))
     inner = (sp_gemv_overlap if overlap else sp_gemv).expand(prefix + '.sp', g3_sim.F, g3_sim.D)
     buckets = [[] for _ in range(chunks)]
     tile = 0
@@ -148,8 +148,8 @@ def expand_g3_expert(graph: Graph, prefix: str, *, overlap: bool = False) -> Gra
             or activation not in original.reads or raw not in original.writes):
         raise ValueError('missing or already expanded expert command')
     inner = (sp_gemv_overlap if overlap else sp_gemv).expand(prefix + '.sp', g3_sim.EXPERT_F, g3_sim.D)
-    weights = tuple(x for x in original.reads if x.startswith('ring'))
-    if len(weights) != 1:
+    weights = tuple(x for x in original.reads if x.startswith(('ring', 'cart_stage.')))
+    if sum(x.startswith('ring') for x in weights) != 1:
         raise ValueError('missing expert ring ownership')
     output_regions = tuple(x for x in original.writes if x == raw or x.startswith('scratch.kdots@'))
     nested = []

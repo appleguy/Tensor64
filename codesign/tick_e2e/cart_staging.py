@@ -5,6 +5,7 @@ resident head is cart-backed. The caller supplies source-backed transfer size,
 consumer set and a final-consumer fence. Resource services remain unpriced.
 """
 from dataclasses import replace
+import re
 
 from .event_ir import Event, Graph, Lease
 from .inventory import Quantity
@@ -33,13 +34,17 @@ def stage(graph: Graph, *, name: str, consumers: tuple[str, ...], release: str,
     gates = {}
     dma_readers = set()
     for consumer in consumers:
-        begin = consumer[:-len('.execute')] + '.sp.begin' if consumer.endswith('.execute') else None
+        tiled = re.fullmatch(r'(p\d+\.(?:wg|wu))\.tile(\d+)\.compute', consumer)
+        if tiled and tiled.group(2) != '0':
+            raise ValueError('select tile0 for whole-command staging')
+        command_prefix = tiled.group(1) if tiled else consumer[:-len('.execute')] if consumer.endswith('.execute') else None
+        begin = command_prefix + '.sp.begin' if command_prefix else None
         if begin and begin not in by and any(e.id.startswith(consumer + '.sp.') for e in graph.events):
             raise ValueError('unsupported expanded consumer; select actual DMA readers explicitly')
         gate = begin if begin in by else consumer
         gates[consumer] = gate
         if gate != consumer:
-            stem = consumer[:-len('.execute')] + '.sp.'
+            stem = command_prefix + '.sp.'
             readers = {e.id for e in graph.events if e.id.startswith(stem) and e.operation in
                        ('sp_input_dma_weight', 'sp_input_dma_scales_2d')}
             if not readers:
