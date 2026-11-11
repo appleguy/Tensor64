@@ -19,7 +19,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from sc64_lock import sc64_session
+from sc64_lock import sc64_session, require_rom_status
 from sd_tail_probe_capture import parse_and_verify_telemetry
 
 DEPLOYER = ROOT / "dist/summercart64_payload/host-tools/sc64deployer"
@@ -94,6 +94,7 @@ def run_once(run_index: int, output_dir: Path, timeout_s: float,
              wait_lock_s: float) -> dict:
     if not ROM.is_file():
         raise FileNotFoundError(f"ROM missing: {ROM}; build it before HIL")
+    require_rom_status(ROM)
     if not DEPLOYER.is_file():
         raise FileNotFoundError(f"SC64 deployer missing: {DEPLOYER}")
     run_dir = output_dir / f"run_{run_index:02d}"

@@ -24,7 +24,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from sc64_lock import sc64_session
+from sc64_lock import sc64_session, require_rom_status
 
 DEPLOYER = ROOT / "dist/summercart64_payload/host-tools/sc64deployer"
 EXTRACTOR = ROOT / "benchmarks/n64/extract_hardware_telemetry.py"
@@ -462,6 +462,7 @@ def run_mode(
     rom = ROM_DIR / f"sd_streaming_probe_{mode}.z64"
     if not rom.is_file():
         raise FileNotFoundError(f"Required mode ROM is missing: {rom}")
+    require_rom_status(rom)
     rom_sha = sha256(rom)
     rom_bytes = rom.stat().st_size
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
@@ -626,6 +627,8 @@ def main() -> int:
     RESULTS.mkdir(parents=True, exist_ok=True)
 
     if args.staged_chain:
+        for mode in ("pa", "pb", "pc"):
+            require_rom_status(ROM_DIR / f"sd_streaming_probe_{mode}.z64")
         receipts = []
         with sc64_session(
             "sd-streaming-staged-chain",

@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "experiments/t64_quality"))
 
-from sc64_lock import sc64_session  # noqa: E402
+from sc64_lock import sc64_session, require_rom_status  # noqa: E402
 from verify_pi_timing_sweep import verify as verify_sweep  # noqa: E402
 from verify_pi_timing_v2 import verify as verify_soak  # noqa: E402
 
@@ -136,6 +136,7 @@ def main() -> int:
     rom = a.rom.resolve()
     if not rom.is_file():
         raise SystemExit(f"ROM missing: {rom}; run make in {PROBE_DIR}")
+    require_rom_status(rom)
     if not DEPLOYER.is_file():
         raise SystemExit(f"SC64 deployer missing: {DEPLOYER}")
 

@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "experiments/t64_quality"))
 
-from sc64_lock import sc64_session  # noqa: E402
+from sc64_lock import sc64_session, require_rom_status  # noqa: E402
 from verify_sd_pi_overlap import verify  # noqa: E402
 
 DEPLOYER = ROOT / "dist/summercart64_payload/host-tools/sc64deployer"
@@ -99,6 +99,7 @@ def main() -> int:
     a = ap.parse_args()
     if not ROM.is_file():
         raise SystemExit(f"ROM missing: {ROM}; run make in {PROBE_DIR}")
+    require_rom_status(ROM)
     if not DEPLOYER.is_file():
         raise SystemExit(f"SC64 deployer missing: {DEPLOYER}")
 

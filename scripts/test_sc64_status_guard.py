@@ -15,6 +15,48 @@ import sc64_live
 
 
 class StatusGuardTest(unittest.TestCase):
+    def test_probe_direct_uploads_reject_before_session(self):
+        pi_runners = ('run_pi_timing_sweep_physical', 'run_pi_timing_v2_physical',
+                      'run_pi_timing_v2_warm_physical', 'run_pi_timing_v2_write_physical')
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {}, clear=True):
+            rom = Path(d) / 'probe.z64'
+            rom.write_bytes(b'unmarked')
+            for name in pi_runners:
+                with self.subTest(runner=name):
+                    runner = importlib.import_module(name)
+                    with mock.patch.object(sys, 'argv', [name, '--rom', str(rom)]), \
+                         mock.patch.object(runner, 'sc64_session') as session:
+                        with self.assertRaises(sc64_lock.SC64LockError):
+                            runner.main()
+                        session.assert_not_called()
+            for name in ('run_sd_pi_overlap_physical', 'run_sd_tail_probe_physical'):
+                with self.subTest(runner=name):
+                    runner = importlib.import_module(name)
+                    with mock.patch.object(runner, 'ROM', rom), \
+                         mock.patch.object(runner, 'sc64_session') as session, \
+                         mock.patch.object(sys, 'argv', [name]):
+                        with self.assertRaises(sc64_lock.SC64LockError):
+                            if name == 'run_sd_tail_probe_physical':
+                                runner.run_once(1, Path(d), 1, 1)
+                            else:
+                                runner.main()
+                        session.assert_not_called()
+
+    def test_staged_streaming_validates_all_roms_before_session(self):
+        runner = importlib.import_module('run_sd_streaming_probe_physical')
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {}, clear=True):
+            root = Path(d)
+            for mode in ('pa', 'pb', 'pc'):
+                (root / f'sd_streaming_probe_{mode}.z64').write_bytes(
+                    b'unmarked' if mode == 'pc' else b'T64STATUS1')
+            with mock.patch.object(runner, 'ROM_DIR', root), \
+                 mock.patch.object(runner, 'RESULTS', root / 'results'), \
+                 mock.patch.object(runner, 'sc64_session') as session, \
+                 mock.patch.object(sys, 'argv', ['runner', '--staged-chain']):
+                with self.assertRaises(sc64_lock.SC64LockError):
+                    runner.main()
+                session.assert_not_called()
+
     def test_heldout_direct_uploads_reject_before_session(self):
         runners = {
             'run_heldout_x5_v4_physical': 'v4.z64',
