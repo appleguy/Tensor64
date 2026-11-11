@@ -49,6 +49,17 @@ def attach(graph: Graph) -> Graph:
                 current = by[event.id]
                 by[event.id] = replace(current, reads=current.reads + (ref,))
         leases.append(Lease(region, 0, witness, end))
+    norms = 'resident.engram_norms'
+    norm_witness = 'token.asset_ready.engram_norms'
+    norm_consumer = 'token.engram_apply'
+    if norm_witness in by or norm_consumer not in by or any(l.region == norms for l in graph.leases):
+        raise ValueError('expected unannotated Engram norms')
+    extra.append(Event(norm_witness, 'external_input', (), (),
+                       'benchmarks/n64/heldout_x5_v6/x5v6_main.c:main'))
+    event = by[norm_consumer]
+    by[norm_consumer] = replace(event, prerequisites=event.prerequisites + (norm_witness,),
+                                reads=event.reads + (norms + '@0',))
+    leases.append(Lease(norms, 0, norm_witness, norm_consumer))
     # The trained router blob is CPU-read by both the optional first-token
     # initialization and the recurrent next-token route calculation.
     region = 'resident.router'

@@ -28,9 +28,10 @@ class ResidentAssetsTest(unittest.TestCase):
 
     def test_compiler_option(self):
         graph = compile_token_graph(Spec.from_dict(supported()), resident_assets=True)
-        self.assertEqual(4, sum(l.region.startswith('resident.') for l in graph.leases))
+        self.assertEqual(5, sum(l.region.startswith('resident.') for l in graph.leases))
         by = {e.id: e for e in graph.events}
         self.assertIn('resident.router@0', by['token.router_next'].reads)
+        self.assertIn('resident.engram_norms@0', by['token.engram_apply'].reads)
         initial = compile_token_graph(Spec.from_dict(supported()), first_token=True, resident_assets=True)
         by = {e.id: e for e in initial.events}
         self.assertIn('resident.router@0', by['token.initial_router'].reads)

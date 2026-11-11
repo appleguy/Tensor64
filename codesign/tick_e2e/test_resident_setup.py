@@ -2,7 +2,7 @@ import unittest
 from .codec import dumps, loads
 from .g3_recipe import compile_g3_reference
 from .resident_assets import attach
-from .resident_setup import stage_head, stage_engram, stage_router
+from .resident_setup import stage_head, stage_engram, stage_router, stage_engram_norms
 
 
 class ResidentSetupTest(unittest.TestCase):
@@ -44,6 +44,23 @@ class ResidentSetupTest(unittest.TestCase):
                 stage_engram(base, rom_base=bad)
         with self.assertRaises(ValueError):
             stage_engram(scenarios[0], rom_base=0x11000000)
+
+    def test_norms_load_and_native_conversion_in_both_orders(self):
+        base = stage_engram(attach(compile_g3_reference()), rom_base=0x1200fff0)
+        graphs = (stage_head(stage_engram_norms(base, rom_base=0x1300fff0), rom_base=0x1100fff0),
+                  stage_engram_norms(stage_head(base, rom_base=0x1100fff0), rom_base=0x1300fff0))
+        for graph in graphs:
+            events = {e.id: e for e in graph.events}
+            chunks = [e for e in graph.events if e.operation == 'norm_setup_pi_chunk']
+            self.assertEqual([16, 4080], [e.size.value for e in chunks])
+            self.assertEqual(('setup.engram_norms_raw@0',), chunks[0].writes)
+            self.assertIn('setup.engram_norms_raw@0', events['norm_setup.convert'].reads)
+            self.assertIn('resident.engram_norms@0', events['norm_setup.convert'].writes)
+            self.assertIn('norm_setup.convert', events['head_setup.dfs_lookup'].prerequisites)
+            self.assertIn('resident.engram_norms@0', events['token.engram_apply'].reads)
+            self.assertEqual(graph, loads(dumps(graph)))
+        with self.assertRaises(ValueError):
+            stage_engram_norms(attach(compile_g3_reference()), rom_base=0x13000000)
 
     def test_router_setup_load_native_and_initial_route(self):
         base = stage_head(attach(compile_g3_reference(first_token=True)), rom_base=0x1000fff0)

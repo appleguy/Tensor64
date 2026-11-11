@@ -6,7 +6,7 @@ allocation, DFS lookup, chunk setup and PI timing remain unpriced.
 """
 from dataclasses import replace
 
-from .event_ir import Event, Graph
+from .event_ir import Event, Graph, Lease
 from .inventory import Quantity
 from .resident_assets import ASSET_EXTENTS, ROUTER_BYTES
 
@@ -33,7 +33,8 @@ def stage_head(graph: Graph, *, rom_base: int) -> Graph:
     if any(e.id.startswith('head_setup.') for e in graph.events):
         raise ValueError('head setup already present')
     refs = tuple(f'{l.region}@{l.generation}' for l in leases)
-    prior_setup = ('engram_setup.invalidate',) if 'engram_setup.invalidate' in by else ()
+    prior_setup = (('norm_setup.convert',) if 'norm_setup.convert' in by else
+                   ('engram_setup.invalidate',) if 'engram_setup.invalidate' in by else ())
     lookup = Event('head_setup.dfs_lookup', 'setup_dfs_lookup', prior_setup, ('cpu',), SOURCE,
                    'g3.setup_dfs_lookup')
     alloc = Event('head_setup.allocation', 'setup_allocation', (lookup.id,), ('cpu',), SOURCE,
@@ -203,4 +204,70 @@ def stage_router(graph: Graph, *, rom_base: int) -> Graph:
                    complete=False, omissions=tuple(dict.fromkeys(graph.omissions + (
                        'router setup DFS address, allocator and successful PI scenario certification',
                        'router setup CPU, cache and PI service prices',
+                   ))))
+
+
+def stage_engram_norms(graph: Graph, *, rom_base: int) -> Graph:
+    """Load raw big-endian norms and convert into the distinct resident array."""
+    if not isinstance(graph, Graph):
+        raise TypeError('graph required')
+    size = 2 * 512 * 4
+    if type(rom_base) is not int or rom_base <= 0 or rom_base + size > 0x100000000:
+        raise ValueError('invalid Engram norms DFS image address')
+    by = {e.id: e for e in graph.events}
+    leases = [l for l in graph.leases if l.region == 'resident.engram_norms']
+    if len(leases) != 1 or 'engram_setup.invalidate' not in by:
+        raise ValueError('norm setup requires resident norms and staged Engram')
+    lease = leases[0]
+    witness = by[lease.acquire]
+    if (witness.operation != 'external_input' or witness.prerequisites or witness.resources
+            or any(e.id.startswith('norm_setup.') for e in graph.events)):
+        raise ValueError('expected unstaged norm setup witness')
+    source = 'benchmarks/n64/heldout_x5_v6/x5v6_main.c:main'
+    lookup = Event('norm_setup.dfs_lookup', 'setup_dfs_lookup', ('engram_setup.invalidate',),
+                   ('cpu',), SOURCE, 'g3.setup_dfs_lookup')
+    alloc = Event('norm_setup.raw_allocation', 'setup_allocation', (lookup.id,), ('cpu',), SOURCE,
+                  'g3.setup_allocation')
+    raw_ref = 'setup.engram_norms_raw@0'
+    dst_ref = f'{lease.region}@{lease.generation}'
+    previous = alloc.id
+    transfers = []
+    done = 0
+    while done < size:
+        chunk = min(size - done, 65536 - ((rom_base + done) & 65535))
+        index = len(transfers) // 2
+        prep = f'norm_setup.chunk_prepare{index}'
+        transfers.append(Event(prep, 'setup_chunk_prepare', (previous,), ('cpu',), SOURCE,
+                               'g3.setup_chunk_prepare'))
+        key = f'norm_setup.pi{index}'
+        transfers.append(Event(key, 'norm_setup_pi_chunk', (prep,), ('pi',), SOURCE,
+                               'g3.norm_setup_pi_chunk', Quantity(chunk, 'byte', 'SOURCE-CODE', SOURCE),
+                               writes=(raw_ref,)))
+        previous = key
+        done += chunk
+    inv = Event('norm_setup.invalidate', 'cache_invalidate', (previous,), ('cpu',), SOURCE,
+                'g3.norm_setup_cache_invalidate', Quantity(size, 'byte', 'SOURCE-CODE', source), reads=(raw_ref,))
+    dest = Event('norm_setup.native_allocation', 'setup_allocation', (inv.id,), ('cpu',), source,
+                 'g3.norm_setup_native_allocation')
+    convert = Event('norm_setup.convert', 'norms_native_conversion', (dest.id,), ('cpu',), source,
+                    'g3.norms_native_conversion', reads=(raw_ref,), writes=(dst_ref,))
+    suffix = 'token.asset_ready.engram_norms'
+    if not witness.id.endswith(suffix):
+        raise ValueError('unrecognized Engram norms witness')
+    begin_id = witness.id[:-len(suffix)] + 'token.begin'
+    if begin_id not in by:
+        raise ValueError('missing token start')
+    begin = by[begin_id]
+    changes = {witness.id: replace(witness, operation='fence', prerequisites=(convert.id,)),
+               begin_id: replace(begin, prerequisites=begin.prerequisites + (convert.id,))}
+    if 'head_setup.dfs_lookup' in by:
+        head = by['head_setup.dfs_lookup']
+        changes[head.id] = replace(head, prerequisites=head.prerequisites + (convert.id,))
+    return replace(graph, events=tuple(changes.get(e.id, e) for e in graph.events)
+                   + (lookup, alloc, *transfers, inv, dest, convert),
+                   leases=tuple(replace(l, acquire=dest.id) if l == lease else l for l in graph.leases)
+                   + (Lease('setup.engram_norms_raw', 0, alloc.id, convert.id),),
+                   complete=False, omissions=tuple(dict.fromkeys(graph.omissions + (
+                       'Engram norms setup DFS address, allocations and successful PI scenario certification',
+                       'Engram norms setup CPU, cache and PI service prices',
                    ))))

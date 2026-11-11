@@ -33,6 +33,8 @@ def main():
     parser.add_argument('--resident-assets', action='store_true', help='annotate resident matrix setup witnesses')
     parser.add_argument('--router-setup', type=lambda x: int(x, 0), metavar='ROM_BASE',
                         help='successful router setup; requires --head-setup')
+    parser.add_argument('--norms-setup', type=lambda x: int(x, 0), metavar='ROM_BASE',
+                        help='successful Engram norms setup; requires --engram-setup')
     parser.add_argument('--engram-setup', type=lambda x: int(x, 0), metavar='ROM_BASE',
                         help='successful Engram setup; requires --resident-assets')
     parser.add_argument('--head-setup', type=lambda x: int(x, 0), metavar='ROM_BASE',
@@ -42,6 +44,8 @@ def main():
     args = parser.parse_args()
     if args.overlap and not args.expanded:
         parser.error('--overlap requires --expanded')
+    if args.norms_setup is not None and args.engram_setup is None:
+        parser.error('--norms-setup requires --engram-setup')
     if args.router_setup is not None and args.head_setup is None:
         parser.error('--router-setup requires --head-setup')
     if (args.resident_stage or args.head_setup is not None or args.engram_setup is not None) and not args.resident_assets:
@@ -56,6 +60,8 @@ def main():
         images.append(('head', args.head_setup, ASSET_EXTENTS['head_a'][0] + ASSET_EXTENTS['head_b'][0]))
     if args.engram_setup is not None:
         images.append(('Engram', args.engram_setup, ASSET_EXTENTS['engram'][0]))
+    if args.norms_setup is not None:
+        images.append(('Engram norms', args.norms_setup, 2 * 512 * 4))
     if args.router_setup is not None:
         images.append(('router', args.router_setup, ROUTER_BYTES))
     for i, (name, start, size) in enumerate(images):
@@ -81,6 +87,9 @@ def main():
     if args.engram_setup is not None:
         from .resident_setup import stage_engram
         graph = stage_engram(graph, rom_base=args.engram_setup)
+    if args.norms_setup is not None:
+        from .resident_setup import stage_engram_norms
+        graph = stage_engram_norms(graph, rom_base=args.norms_setup)
     if args.head_setup is not None:
         from .resident_setup import stage_head
         graph = stage_head(graph, rom_base=args.head_setup)
