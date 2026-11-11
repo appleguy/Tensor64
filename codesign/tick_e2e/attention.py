@@ -48,8 +48,10 @@ def pipeline(b, prefix, dependency):
         cpu = add(f'value{h}.flush', 'cpu', (cpu,), 'rsp_flush')
     sync = add('value.syncpoint', 'cpu', (cpu,), 'rsp_syncpoint_issue')
     cpu = add('value.wait', (), (sync, values[-1][0]), 'rsp_syncpoint_wait')
-    cpu = add('value.first_invalidate', 'cpu', (cpu,), 'cache_invalidate', size=8 * 64 * 4)
-    cpu = add('value.second_invalidate', 'cpu', (cpu,), 'cache_invalidate', size=8 * 64 * 4)
+    cpu = add('value.first_invalidate', 'cpu', (cpu,), 'cache_invalidate', size=8 * 64 * 4,
+              reads=tuple(first for _, first, _, _ in values))
+    cpu = add('value.second_invalidate', 'cpu', (cpu,), 'cache_invalidate', size=8 * 64 * 4,
+              reads=tuple(second for _, _, second, _ in values))
     for h in range(8):
         done, first, second, issued = values[h]
         cpu = add(f'value{h}.unpack_first', 'cpu', (cpu,), 'unpack_dots', reads=(first,), size=64 * 4)
