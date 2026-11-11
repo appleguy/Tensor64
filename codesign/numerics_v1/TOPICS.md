@@ -30,3 +30,25 @@ These are measured aggregate transfers in that capture, not gate-kernel,
 handoff, cache-maintenance, or arbitrary-size service prices. In particular
 they cannot price the candidate's 1,032-byte transfer by rounding to 1 KiB or
 resolve overlap; the service catalog has no applicable calibrated gate model.
+
+## Numerics design A: IR proposals
+
+- **NumberFormat: adopt incrementally.** `FixedPointFormat` records dyadic storage,
+  zero point, quantization rounding and overflow; it is optional metadata, not
+  a complete kernel contract or a claim of numerical equivalence.
+- **TensorRep: defer.** Operand-specific packing, placement, alignment and
+  lifetime must be reconciled with existing region leases before they can be
+  authoritative; a single event format cannot describe all operands.
+- **KernelVariant: defer.** Existing alternatives and service references express
+  choice, but a typed kernel contract requires calibrated costs and explicit
+  input/output contracts, neither of which this metadata supplies.
+- **TransferEvent: defer.** Existing transfer/cache events retain their resource
+  and lease semantics; introducing a separate type without integrating the
+  compiler and ownership rules would suggest unsupported scheduling fidelity.
+- **Separate unit from resource: adopt existing approach.** Unit is descriptive;
+  shared physical resources, not unit labels, constrain overlap.
+- **Version the integer oracle: adopt.** A changed fixed-point algorithm cannot
+  claim bit identity to the historical float oracle; quality comparison is a
+  separate concern. No new whole-model integer oracle is implied here.
+- **27.1 ms/token savings estimate: do not treat as measured.** It depends on
+  unbound costs and overlap; current per-topic stakes remain unpriced.

@@ -6,7 +6,7 @@ coverage flag is a claim, not independent certification of runtime fidelity.
 from dataclasses import asdict
 import json
 
-from .event_ir import Event, Graph, Lease
+from .event_ir import Event, FixedPointFormat, Graph, Lease
 from .inventory import Quantity
 
 SCHEMA = 't64.tick.event.v1'
@@ -39,7 +39,7 @@ def loads(data: str) -> Graph:
             raise ValueError('invalid event graph envelope')
         events = []
         fields = set(Event.__dataclass_fields__)
-        optional = {'kind', 'triggered_by', 'interruptible_at', 'priority', 'alt_group', 'alt_choice', 'unit', 'number_format'}
+        optional = {'kind', 'triggered_by', 'interruptible_at', 'priority', 'alt_group', 'alt_choice', 'unit', 'number_format', 'fixed_point'}
         for row in doc['events']:
             if not isinstance(row, dict) or not (fields - optional <= set(row) <= fields):
                 raise ValueError('invalid event fields')
@@ -56,6 +56,8 @@ def loads(data: str) -> Graph:
                 raise ValueError('invalid event identity')
             if row['service_ref'] is not None and (not isinstance(row['service_ref'], str) or not row['service_ref'].strip()):
                 raise ValueError('invalid service reference')
+            if row.get('fixed_point') is not None:
+                row['fixed_point'] = FixedPointFormat(**row['fixed_point'])
             if row['size'] is not None:
                 row['size'] = Quantity(**row['size'])
             events.append(Event(**row))

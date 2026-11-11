@@ -17,6 +17,35 @@ class IncompleteGraphError(ValueError):
 
 
 @dataclass(frozen=True)
+class FixedPointFormat:
+    """Optional exact fixed-point storage/quantization metadata, not a cost.
+
+    Value is (code - zero_point) * 2**(-fraction_bits). This record does
+    not specify accumulator or kernel semantics; bind a separate contract for
+    those before claiming numerical equivalence.
+    """
+    signed: bool
+    storage_bits: int
+    fraction_bits: int
+    zero_point: int
+    rounding: str
+    overflow: str
+
+    def __post_init__(self):
+        if (type(self.signed) is not bool or type(self.storage_bits) is not int
+                or not 1 <= self.storage_bits <= 64
+                or type(self.fraction_bits) is not int or not 0 <= self.fraction_bits <= 64
+                or type(self.zero_point) is not int
+                or self.rounding not in ('nearest_ties_even', 'nearest_ties_away', 'floor', 'toward_zero')
+                or self.overflow not in ('saturate', 'wrap', 'error')):
+            raise ValueError('invalid fixed-point format')
+        low = -(1 << (self.storage_bits - 1)) if self.signed else 0
+        high = (1 << (self.storage_bits - int(self.signed))) - 1
+        if not low <= self.zero_point <= high:
+            raise ValueError('zero point outside storage range')
+
+
+@dataclass(frozen=True)
 class Event:
     id: str
     operation: str
@@ -35,6 +64,7 @@ class Event:
     alt_choice: str | None = None
     unit: str | None = None
     number_format: str | None = None
+    fixed_point: FixedPointFormat | None = None
 
 
 @dataclass(frozen=True)
@@ -90,6 +120,8 @@ class Graph:
                 raise ValueError('invalid alternative')
             if any(not isinstance(x, str) or not x.strip() for x in (event.unit, event.number_format) if x is not None):
                 raise ValueError('invalid unit or number format')
+            if event.fixed_point is not None and not isinstance(event.fixed_point, FixedPointFormat):
+                raise ValueError('invalid fixed-point metadata')
             if event.service_ref is not None and (not isinstance(event.service_ref, str) or not event.service_ref.strip()):
                 raise ValueError('invalid service reference')
             if event.size is not None and (not isinstance(event.size, Quantity) or event.size.unit != 'byte'):
