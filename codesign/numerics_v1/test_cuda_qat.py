@@ -60,6 +60,15 @@ class TestCandidate(unittest.TestCase):
         fn = torch.compile(cuda_qat.linear_batched_fp64_ste, backend='eager', fullgraph=True)
         self.assertTrue(torch.equal(fn(x, w), cuda_qat.linear_batched_fp64_ste(x, w)))
 
+    def test_inductor_cpu_fullgraph_against_reference(self):
+        torch.manual_seed(123)
+        x = torch.randn(7, 68)
+        w = torch.randn(16, 68) * .1
+        expected = shared_qat.linear_ste_from_weight(x, w)
+        for method in ('linear_fp64_ste', 'linear_batched_fp64_ste', 'linear_int8_ste', 'linear_chunk_ste'):
+            fn = torch.compile(getattr(cuda_qat, method), backend='inductor', fullgraph=True)
+            self.assertTrue(torch.equal(fn(x, w).view(torch.int32), expected.view(torch.int32)), method)
+
     def test_fullgraph(self):
         x = torch.randn(2, 68)
         w = torch.randn(16, 68) * .1

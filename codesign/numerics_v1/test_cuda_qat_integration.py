@@ -13,7 +13,8 @@ class TestIntegration(unittest.TestCase):
         f = SwiGLU(16, 16)
         x = torch.randn(2, 16, requires_grad=True)
         with shared_c_qat(f): expected = f(x, qat=True)
-        for linear in (cuda_qat.linear_fp64_ste, cuda_qat.linear_int8_ste):
+        for linear in (cuda_qat.linear_fp64_ste, cuda_qat.linear_int8_ste,
+                       cuda_qat.linear_batched_fp64_ste, cuda_qat.linear_chunk_ste):
             with _install(f, linear, cuda_qat.kv_ste):
                 out = f(x, qat=True)
                 self.assertTrue(torch.equal(out, expected))

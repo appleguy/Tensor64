@@ -66,9 +66,11 @@ def experimental_cuda_qat(model, method='fp64'):
     threads. The context must remain active for the entire compiled execution.
     The existing CPU shared_c_qat API is unchanged.
     """
-    if method not in ('fp64', 'int8'): raise ValueError('unknown CUDA QAT method')
+    methods = {'fp64': cuda_qat.linear_fp64_ste, 'int8': cuda_qat.linear_int8_ste,
+               'batched_fp64': cuda_qat.linear_batched_fp64_ste, 'chunk': cuda_qat.linear_chunk_ste}
+    if method not in methods: raise ValueError('unknown CUDA QAT method')
     if any(p.device.type != 'cuda' or p.dtype != torch.float32 for p in model.parameters()):
         raise ValueError('experimental CUDA QAT requires CUDA float32 parameters')
-    linear = cuda_qat.linear_fp64_ste if method == 'fp64' else cuda_qat.linear_int8_ste
+    linear = methods[method]
     with _install(model, linear, cuda_qat.kv_ste):
         yield model
