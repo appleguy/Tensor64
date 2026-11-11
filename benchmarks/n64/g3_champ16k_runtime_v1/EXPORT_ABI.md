@@ -11,6 +11,23 @@ synthetic-only build.
 
 Source of truth: frozen `architecture.json` SHA-256 `e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92`. All exports must bind the exact checkpoint SHA, architecture SHA, each source/asset SHA and quantization metadata. A SHA binding by itself does **not** prove that rows came from that checkpoint. Do not substitute synthetic weights or prompt-only rows. This describes the current staged consumer interface, not proof that its quantization reproduces the trainer; a trained checkpoint-to-runtime equivalence test is still required.
 
+## Trainer versus deployed activation/KV arithmetic
+
+The trainer's QAT forward fake-quantizes weights but feeds float activations to
+linear layers and uses float K/V in attention. The existing C/RSP ABI instead
+quantizes each activation vector to signed 13-bit (`amax/8191`), rounds each
+GEMV group to Q6, and stores per-token per-head K/V in signed int8. Therefore
+identical exported weights do not imply an exact trainer match. In the frozen
+16-DEV comparison, input rows match exactly; the first error above 1e-5 is the
+first attention activation quantization (up to 7.06e-5 at the sampled positions).
+At token zero, where softmax has one entry, int8 V storage alone changes the
+attention vector by up to 0.00267. Altering the trainer or only the host oracle
+to mask this would not make the guest match. Exact trainer semantics require a
+new shared runtime/kernel and KV representation, or a trainer trained with the
+runtime's actual activation and KV arithmetic. Neither is established here.
+`g3_layer0_trace.py` measures operation boundaries without changing arithmetic;
+`g3_cpu_equivalence.py` runs the frozen end-to-end comparison.
+
 ## Eight full Engram tables
 
 `--sol11-architecture architecture.json` uses trainer `next_prime`: four **separate full** `[1,179,649,64]` order-2 tables followed by four `[1,966,123,64]` order-3 tables; heads 0,1,2,3 in each order. Do not divide the row count among heads. For each table export one `tableN.rows34` file with exactly rows × 34 bytes in index order. Each row: 32 bytes offset-binary INT4 (code -8..7 stored as code+8; **high nibble is even element**, low nibble odd), followed by the row scale as 2-byte **big-endian IEEE-754 binary16**. Preserve scale bits exactly, including zero and subnormals; do not sanitize. The trained-geometry staged guest and sustained CPU replay use the same exact conversion. Nibble convention differs from the streamed-input row convention below.
