@@ -3,6 +3,8 @@
 #include <inttypes.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <stdio.h>
+#include <stdarg.h>
 #include "../../crash_recovery.h"
 #include "../../sc64aux.h"
 #include "images.h"
@@ -11,6 +13,13 @@
 enum { REPS=7, TIMEOUT=10000000, OUTPUT_WORDS=44 };
 typedef struct { uint32_t start,end,status,pc,load_ok,output[OUTPUT_WORDS]; } row;
 static row rows[REPS][VU_CASES][2];
+static uint32_t crc;
+static void emit(const char *fmt, ...) {
+ char line[600]; va_list ap; va_start(ap,fmt); int n=vsnprintf(line,sizeof(line),fmt,ap); va_end(ap);
+ if(n<0 || n >= (int)sizeof(line)) return;
+ uint32_t c=~crc; for(int i=0;i<n;i++){c^=(uint8_t)line[i]; for(int j=0;j<8;j++)c=(c>>1)^(0xedb88320u & (uint32_t)-(int32_t)(c&1));} crc=~c;
+ debugf("%s",line);
+}
 static uint32_t input(unsigned i) {
  if (i>=124 && i<128) return 0; /* v31: zero seed for accumulator */
  return i<128 ? ((i*109u+17u)&0xffffu)<<16 | ((i*43u+23u)&0xffffu) : 0;
@@ -41,13 +50,13 @@ int main(void) {
   unsigned role=(rep+id+order)&1; row *r=&rows[rep][id][role];
   if(!measure(id,role,r)){errors++;break;} done++;
  }
- debugf("T64VU,START,cases=%u,reps=%u,words=128,oracle=none\n",VU_CASES,REPS);
+ emit("T64VU,START,cases=%u,reps=%u,words=128,oracle=none\n",VU_CASES,REPS);
  for(unsigned rep=0;rep<REPS;rep++)for(unsigned id=0;id<VU_CASES;id++)for(unsigned role=0;role<2;role++) {
   row *r=&rows[rep][id][role]; if(!r->load_ok)continue;
-  debugf("T64VU,SAMPLE,rep=%u,id=%u,name=%s,role=%u,start=%" PRIu32 ",end=%" PRIu32 ",status=%" PRIx32 ",pc=%" PRIx32 ",out=",rep,id,vu_cases[id].name,role,r->start,r->end,r->status,r->pc);
-  for(unsigned i=0;i<OUTPUT_WORDS;i++) { debugf("%08" PRIx32,r->output[i]); }
-  debugf("\n");
+  char out[OUTPUT_WORDS*8+1];
+  for(unsigned i=0;i<OUTPUT_WORDS;i++) { snprintf(out+8*i,9,"%08" PRIx32,r->output[i]); }
+  emit("T64VU,SAMPLE,rep=%u,id=%u,name=%s,role=%u,start=%" PRIu32 ",end=%" PRIu32 ",status=%" PRIx32 ",pc=%" PRIx32 ",out=%s\n",rep,id,vu_cases[id].name,role,r->start,r->end,r->status,r->pc,out);
  }
- debugf("T64VU,DONE,rows=%u,errors=%u\n",done,errors);
+ debugf("T64VU,DONE,rows=%u,errors=%u,crc32=%08" PRIx32 "\n",done,errors,crc);
  for(;;){uint32_t m=sc64aux_poll();if(m==T64_AUX_REBOOT_ALT||m==SC64_AUX_REBOOT)sc64aux_reboot();wait_ms(5);}
 }
