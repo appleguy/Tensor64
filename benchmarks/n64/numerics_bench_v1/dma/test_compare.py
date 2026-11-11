@@ -11,6 +11,7 @@ class CompareTest(unittest.TestCase):
         rows = compare([log(), log()])
         self.assertEqual(len(rows), 20)
         self.assertEqual(rows[0]['median_counts'], [11, 11])
+        self.assertEqual(rows[0]['paired_idle_adjusted_median_counts'], [None, None])
         self.assertTrue(all(row['delta_vs_8b_median_counts'] == [0, 0] for row in rows))
         self.assertEqual((rows[0]['sample_min_count'], rows[0]['sample_max_count']), (11, 11))
 

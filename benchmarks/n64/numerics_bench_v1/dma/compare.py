@@ -2,6 +2,7 @@
 
 These are end-to-end CPU issue/poll timings, not isolated DMA service times.
 Differences from 8 bytes are differences of medians, not a zero-DMA baseline.
+Idle-adjusted medians are paired within each repetition and are not DMA service.
 """
 import json
 import re
@@ -22,6 +23,8 @@ def compare(raw_captures):
              'median_counts': [rows[i]['median_count'] for rows in captures],
              'delta_vs_8b_median_counts': [rows[i]['median_count'] - base[direction]
                                            for rows, base in zip(captures, baselines)],
+             'idle_control_median_counts': [rows[i]['baseline_median_count'] for rows in captures],
+             'paired_idle_adjusted_median_counts': [rows[i]['paired_idle_adjusted_median_count'] for rows in captures],
              'sample_min_count': min(rows[i]['min_count'] for rows in captures),
              'sample_max_count': max(rows[i]['max_count'] for rows in captures)}
             for i, (size, direction) in enumerate(keys)]
