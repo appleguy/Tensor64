@@ -81,6 +81,22 @@ class TokenSequenceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             compile_sequence(Spec.from_dict(supported()), 2, input_rows=((0x10000000, 0),))
 
+    def test_primary_cache_hit_follows_prior_row_and_repeated_hits(self):
+        rows = ((0x1000fff0, 0), (0x1000fff0, 0), (0x1000fff0, 0), (0x1000fff0, 1))
+        graph = compile_sequence(Spec.from_dict(supported()), 4, input_rows=rows,
+                                 reuse_input_cache=True, sd_job=True)
+        events = {e.id: e for e in graph.events}
+        for i in (1, 2):
+            cached = events[f't{i}.token.input_cached_row']
+            self.assertEqual('fence', cached.operation)
+            self.assertIn(f't{i-1}.token.input_decode', cached.prerequisites)
+            self.assertEqual('fence', events[f't{i}.token.input_pi'].operation)
+        self.assertEqual('input_pi_chunk', events['t3.token.input_pi_chunk0'].operation)
+        self.assertEqual([0, 1, 2, 3], [l.generation for l in graph.leases if l.region == 'input.row'])
+        self.assertIn('input priority release and SD/IRQ policy alternatives', graph.omissions)
+        with self.assertRaises(ValueError):
+            compile_sequence(Spec.from_dict(supported()), 2, reuse_input_cache=True)
+
     def test_invalid(self):
         spec = Spec.from_dict(supported())
         for count in (0, -1, True):

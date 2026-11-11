@@ -33,7 +33,8 @@ def _region(ref: str, token: int, scratch_base: dict[str, int]) -> str:
 
 def compile_sequence(spec: Spec, count: int, *, first_token: bool = True, sd_job: bool = False,
                      input_rows: tuple[tuple[int, int], ...] | None = None,
-                     full_dma: bool = False, dma_overlap: bool = False) -> Graph:
+                     full_dma: bool = False, dma_overlap: bool = False,
+                     reuse_input_cache: bool = False) -> Graph:
     if type(count) is not int or count < 1:
         raise ValueError('token count must be a positive integer')
     if type(first_token) is not bool:
@@ -43,6 +44,10 @@ def compile_sequence(spec: Spec, count: int, *, first_token: bool = True, sd_job
     if input_rows is not None and (not isinstance(input_rows, tuple) or len(input_rows) != count
                                    or any(not isinstance(row, tuple) or len(row) != 2 for row in input_rows)):
         raise ValueError('input_rows must provide one scenario per token')
+    if type(reuse_input_cache) is not bool:
+        raise TypeError('reuse_input_cache must be boolean')
+    if reuse_input_cache and input_rows is None:
+        raise ValueError('cache reuse requires concrete input rows')
     options = dict(sd_job=sd_job, full_dma=full_dma, dma_overlap=dma_overlap)
     if input_rows is None:
         graphs = [compile_token_graph(spec, first_token=first_token, **options)]
@@ -50,7 +55,9 @@ def compile_sequence(spec: Spec, count: int, *, first_token: bool = True, sd_job
             graphs.append(compile_token_graph(spec, first_token=False, **options))
     else:
         graphs = [compile_token_graph(spec, first_token=first_token if i == 0 else False,
-                                      input_row=row, **options)
+                                      input_row=None if reuse_input_cache and i > 0 and row == input_rows[i - 1] else row,
+                                      input_cache_hit=reuse_input_cache and i > 0 and row == input_rows[i - 1],
+                                      **options)
                   for i, row in enumerate(input_rows)]
     events = []; leases = []; scratch_base = {'scratch.raw': 0, 'scratch.kdots': 0, 'scratch.sp_dmem': 0}
     if input_rows is not None:
@@ -71,6 +78,9 @@ def compile_sequence(spec: Spec, count: int, *, first_token: bool = True, sd_job
                     'token.input_id': 'token.sample_t75',
                     'token.input_history': 'token.history_observe',
                 }
+                if event.id == 'token.input_cached_row':
+                    dependencies += (prior + 'token.input_decode',)
+                    operation = 'fence'
                 if event.id in boundary:
                     dependencies += (prior + boundary[event.id],)
                     if operation == 'external_input':
@@ -88,7 +98,8 @@ def compile_sequence(spec: Spec, count: int, *, first_token: bool = True, sd_job
             leases.append(Lease(region, int(gen), prefix + lease.acquire, prefix + lease.release))
         for name in scratch_base:
             scratch_base[name] += sum(lease.region == name for lease in graph.leases)
-    omissions = tuple(x for x in graphs[0].omissions if x != 'cross-token ring ownership and scheduling')
+    omissions = tuple(dict.fromkeys(x for graph in graphs for x in graph.omissions
+                                   if x != 'cross-token ring ownership and scheduling'))
     # The chosen serialized schedule is deliberately one legal conservative
     # scenario; it does not encode or optimize cross-token prefetch alternatives.
     omissions += ('cross-token prefetch alternatives',)
