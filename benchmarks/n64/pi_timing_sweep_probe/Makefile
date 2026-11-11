@@ -12,6 +12,7 @@ N64_ROM_SAVETYPE = sram256k
 N64_MKDFS_ROOT = $(BUILD_DIR)/fsroot
 
 CFLAGS += -I. -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math \
+	-DT64_BUILD_SHA='"$(shell git rev-parse --short=8 HEAD)"' \
 	-DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' \
 	-DT64_PI_SWEEP_SET=$(SWEEP_SET)
 
@@ -28,7 +29,8 @@ N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math
 
 OBJS = $(BUILD_DIR)/main.o \
 	$(BUILD_DIR)/sc64aux.o \
-	$(BUILD_DIR)/crash_recovery.o
+	$(BUILD_DIR)/crash_recovery.o \
+	$(BUILD_DIR)/t64_status.o
 
 .PHONY: all clean roms
 
@@ -58,6 +60,10 @@ $(BUILD_DIR)/sc64aux.o: $(PROJECT_ROOT)/benchmarks/n64/sc64aux.c $(PROJECT_ROOT)
 $(BUILD_DIR)/crash_recovery.o: $(PROJECT_ROOT)/benchmarks/n64/crash_recovery.c $(PROJECT_ROOT)/benchmarks/n64/crash_recovery.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/t64_status.o: $(PROJECT_ROOT)/benchmarks/n64/common/t64_status.c $(PROJECT_ROOT)/benchmarks/n64/common/t64_status.h
+	@mkdir -p $(dir $@)
+	$(CC) $(N64_CFLAGS) $(CFLAGS) -c $< -o $@
 
 roms:
 	$(MAKE) SWEEP_SET=A

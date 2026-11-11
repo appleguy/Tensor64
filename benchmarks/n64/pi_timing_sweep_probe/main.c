@@ -24,6 +24,7 @@
 #include <malloc.h>
 
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 
 #define TPS 46875000u
 #define TIMEOUT_TICKS (2u * TPS)
@@ -360,6 +361,7 @@ int main(void)
 {
     /* Requirement 1: main() first line t64_crash_recovery_install() */
     t64_crash_recovery_install();
+    t64_status_init("pi_timing_sweep_probe", T64_BUILD_SHA);
 
     if (!debug_init_usblog()) {
         return 1;
