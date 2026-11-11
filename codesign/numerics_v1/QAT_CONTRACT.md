@@ -153,3 +153,30 @@ and RMS, RoPE, expert SiLU/dispatch, router, head and other kernels still use tr
 arithmetic. The dequantized KV is not a bit-exact integer attention reduction.
 Whole-model parity is therefore not established and this must not be presented
 as a ROM-matching training forward. GPU support is not implemented.
+
+## Experimental CUDA projection and KV integration
+
+`cuda_qat.py` supplies experimental batched-FP64, per-group FP64, int8-limb
+and int32-chunk Q13/Q6 projection STEs, plus int8 KV STE. The separate
+`experimental_cuda_qat(model, method='batched_fp64')` context installs these
+only on hybrid attention, shared FFN and routed expert projections; the existing
+CPU API is unchanged. It must remain active around compiled execution and is
+not safe for concurrent use. Inputs and parameters must be finite float32,
+with matching devices and shared-C-compatible matrix geometry. Out-of-range
+Q6 accumulators trigger a device-side assertion that may invalidate the CUDA
+context; validate bounds before use.
+
+CUDA scalar float32 division differed from CPU on a sampled random case; the
+experimental path uses float64 division followed by float32 rounding. On a
+4090, GPU0 job 112 compared batched-FP64 eager and compiled projection and KV
+against the C-tested CPU reference on random input and 32 layer-0 DEV
+attention-norm rows (512-wide), and checked STE gradients within tolerance.
+It measured 0.272265 ms for the DEV 32x512-to-64 forward. This is not a
+whole-model or training throughput measurement; it does not validate all
+activation ranges, attention arithmetic, FFN nonlinearity, norms, routing,
+head or end-to-end ROM parity. CPU references define the supported finite
+input domain; CUDA data-dependent finiteness is not checked inside the graph.
+GPU0 job 111 measured 33,977 layer-tokens/s for a synthetic compiled single
+SwiGLU layer, batch 64, width 512, hidden 704, forward plus backward for ten
+steps after warmup, with no optimizer step. This is not decoder tokens/s and
+does not establish whether a three-hour continuation will be practical.
