@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 import sc64_live
 from sc64_lock import sc64_session
 from verify import verify
+from verify_cache import verify_cache
 
 
 def main():
@@ -53,7 +54,8 @@ def main():
                         elif child.poll() is not None: break
                 finally:
                     sc64_live.terminate_child(child)
-        result = verify((a.out / 'raw.log').read_bytes())
+        raw_bytes = (a.out / 'raw.log').read_bytes()
+        result = {'coord': verify(raw_bytes), 'cache_dma_4k': verify_cache(raw_bytes)}
         (a.out / 'verified.json').write_text(json.dumps(result, indent=2) + '\n')
         receipt['status'] = 'transcript_verified_no_crc'
     except Exception as exc:
