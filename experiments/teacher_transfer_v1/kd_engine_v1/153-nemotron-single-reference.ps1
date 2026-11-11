@@ -10,7 +10,7 @@ $native=Join-Path $root 'kd_engine_v1\batched_teacher_native.cpp'
 $text=[IO.File]::ReadAllText($native)
 $old='cp.n_ctx=uint32_t(max_prompt); cp.n_batch=uint32_t(max_prompt);'
 if (-not $text.Contains($old) -or -not $text.Contains('cp.n_seq_max=1; cp.kv_unified=true;')) { throw 'native context settings changed' }
-# Match job 152 at <=512 tokens; expand only for longer input windows.
+# Match job 152 if all prompts fit 512; otherwise expand for the longest prompt.
 $text=$text.Replace($old,'cp.n_ctx=uint32_t(std::max<size_t>(512,max_prompt)); cp.n_batch=uint32_t(std::max<size_t>(512,max_prompt));').Replace('cp.n_ubatch=uint32_t(max_prompt);','cp.n_ubatch=uint32_t(std::max<size_t>(512,max_prompt));').Replace('cp.n_seq_max=1; cp.kv_unified=true;','cp.n_seq_max=1; cp.kv_unified=false;')
 [IO.File]::WriteAllText($native,$text)
 & (Join-Path $source 'build-wrx.ps1') -Root $root
