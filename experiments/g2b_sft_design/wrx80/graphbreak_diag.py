@@ -160,21 +160,25 @@ def main():
                                     "self_cuda_us": cuda_us, "self_cpu_us": event.self_cpu_time_total})
         kernel_rows.sort(key=lambda row: -row["self_cuda_us"])
     reference_rates = _reference_rates(args.progress)
+    result_rate = args.steps * args.batch_size * args.seq_len * args.grad_accum / wall
     fixed_comparison = None
     if args.baseline_summary and args.baseline_summary.is_file():
         baseline = json.loads(args.baseline_summary.read_text(encoding="utf-8"))
+        baseline_rate = baseline.get("tokens_per_second")
+        pre_decay_rate = reference_rates.get("stable_mean_tok_s")
         fixed_comparison = {
-            "job115_tok_s": baseline.get("tokens_per_second"),
-            "seed1996_pre_decay_tok_s": reference_rates.get("stable_mean_tok_s"),
-            "ratio_to_job115": (result_rate / baseline["tokens_per_second"]
-                                if (result_rate := args.steps * args.batch_size * args.seq_len * args.grad_accum / wall)
-                                and baseline.get("tokens_per_second") else None),
-            "ratio_to_pre_decay": (result_rate / reference_rates["stable_mean_tok_s"]
-                                   if reference_rates.get("stable_mean_tok_s") else None),
+            "job115_tok_s": baseline_rate,
+            "seed1996_pre_decay_tok_s": pre_decay_rate,
+            "ratio_to_job115": result_rate / baseline_rate if baseline_rate else None,
+            "gain_pct_vs_job115": 100 * (result_rate / baseline_rate - 1) if baseline_rate else None,
+            "ratio_to_pre_decay": result_rate / pre_decay_rate if pre_decay_rate else None,
+            "gain_pct_vs_pre_decay": 100 * (result_rate / pre_decay_rate - 1) if pre_decay_rate else None,
         }
     result = {
         "steps": args.steps, "tokens_per_step": args.batch_size * args.seq_len * args.grad_accum,
-        "tokens_per_second": args.steps * args.batch_size * args.seq_len * args.grad_accum / wall,
+        "tokens_per_second": result_rate,
+        "compiled": True, "profiler_steps": args.profile_steps,
+        "p2_store_sha256": args.p2_sha,
         "wall_seconds": wall, "profile_window_seconds": profile_wall,
         "profile_trace": str(prof_path), "profile_key_averages": kernel_rows[:200],
         "graph_break_count": graph_break_count,
