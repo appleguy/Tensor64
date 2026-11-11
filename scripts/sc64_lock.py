@@ -40,6 +40,36 @@ class SC64DeviceError(RuntimeError):
     """Raised when the SummerCart64 device is inaccessible or non-responsive."""
 
 
+STATUS_MARKER = b"T64STATUS1"
+
+
+def require_rom_status(rom_path: Path) -> None:
+    """Reject an unmarked ROM, except the digest-pinned idle park image."""
+    rom_path = Path(rom_path)
+    digest = hashlib.sha256()
+    found = False
+    tail = b""
+    with rom_path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            digest.update(chunk)
+            data = tail + chunk
+            found |= STATUS_MARKER in data
+            tail = data[-(len(STATUS_MARKER) - 1):]
+    if found:
+        return
+    try:
+        pin = PARK_SHA256.read_text(encoding="ascii").strip().split()[0].lower()
+    except (OSError, UnicodeError, IndexError):
+        pin = ""
+    if len(pin) == 64 and digest.hexdigest() == pin:
+        return
+    if os.environ.get("T64_ALLOW_NO_STATUS") == "1":
+        print(f"[sc64_session] T64_ALLOW_NO_STATUS=1 override: {rom_path} sha256={digest.hexdigest()}",
+              file=sys.stderr, flush=True)
+        return
+    raise SC64LockError(f"ROM lacks T64STATUS1: {rom_path}; set T64_ALLOW_NO_STATUS=1 for an experiment")
+
+
 def is_pid_alive(pid: int) -> bool:
     """Check if a process with the given PID is currently alive on the system."""
     if pid <= 0:

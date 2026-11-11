@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[3]; sys.path.insert(0,str(ROOT/'scripts'))
 import sc64_aux_control as aux
 import sc64_live as live
-from sc64_lock import sc64_session
+from sc64_lock import sc64_session, require_rom_status
 from run_sustained_physical import discover_ports, stop_debug_process, validate_extents
 DEPLOYER=ROOT/'dist/summercart64_payload/host-tools/sc64deployer'
 
@@ -67,6 +67,8 @@ def main():
     out=a.output; out.mkdir(parents=True,exist_ok=False)
     (out/'inputs.json').write_text(json.dumps({'rom':sha(rom),'elf':sha(elf),'bank':a.bank_sha256,'extents':extents,'prompt':a.prompt,'synthetic':True},indent=2)+'\n')
     live.guard()
+    require_rom_status(a.verify_rom)
+    require_rom_status(rom)
     with sc64_session('synthetic visitor live demo',wait_timeout=a.wait_lock,hold_timeout=2400,preflight_ping=True,teardown_reboot=True):
         ftdi,serial=discover_ports()
         r=subprocess.run([str(DEPLOYER),'-p',ftdi,'upload','--reboot','--save-type','sram','--no-shadow',str(a.verify_rom)],capture_output=True,text=True,timeout=120)

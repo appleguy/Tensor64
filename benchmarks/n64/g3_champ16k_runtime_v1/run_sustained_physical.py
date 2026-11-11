@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT), str(ROOT / 'scripts')]
-from sc64_lock import sc64_session
+from sc64_lock import sc64_session, require_rom_status
 from run_sd_tail_probe_physical import discover_ports, stop_debug_process
 from run_e2e_decoder_v1_physical import wait_for_guest_save
 from scripts.verify_grouped_stream_physical import read_crc_checked_payload
@@ -105,6 +105,8 @@ def main():
         'verify_rom_sha256':sha(a.verify_rom),'bank_sha256':expected_sha, 'bank_bytes':bank_size, 'verify_timeout':a.verify_timeout,'expected_sha256':sha(a.expected),
         'extents':extents,'model_sha256':sha(build/'oracle/weights_full.bin'), 'synthetic':synthetic},indent=2)+'\n')
     live.guard()
+    require_rom_status(a.verify_rom)
+    require_rom_status(rom)
     with sc64_session('G3 sustained synthetic bank verification and generation',wait_timeout=a.wait_timeout,hold_timeout=a.hold_timeout,preflight_ping=True,teardown_reboot=True,
                       park_readback_path=a.park_readback, fail_closed_teardown=a.park_readback is not None):
         ftdi, serial = discover_ports()

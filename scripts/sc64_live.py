@@ -29,7 +29,7 @@ import sys
 import termios
 import time
 
-from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock
+from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock, require_rom_status
 
 ROOT = Path(__file__).resolve().parents[1]
 GUARD = ROOT / "scripts" / "check_upstream_main_only.sh"
@@ -675,6 +675,8 @@ def choose_serial_device(explicit: str | None = None) -> str:
 
 def deployer_cmd(port: str, args: list[str], *, timeout: float = 30,
                  check: bool = False) -> subprocess.CompletedProcess[str]:
+    if args and args[0] == "upload":
+        require_rom_status(Path(args[-1]))
     return repo_run(
         [str(DEPLOYER), "-p", port, *args],
         check=check,
