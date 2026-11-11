@@ -22,7 +22,7 @@ def fit(direction, edge):
     return pts[512] - 512 * b, b
 
 
-def make_pricer(edge):
+def make_pricer(edge, chunk_ticks=0):
     orig = ring.price_graph
     lines = {d: fit(d, edge) for d in ('read_to_sp', 'write_to_rdram')}
 
@@ -30,6 +30,10 @@ def make_pricer(edge):
         res = orig(graph, **kw)
         extra, still = {}, []
         for e in graph.events:
+            if chunk_ticks and e.operation == 'rsp_attention_chunk' and e.id not in res.prices:
+                extra[e.id] = Quantity(chunk_ticks, 'cp0_tick', 'DIAGNOSTIC-ASSUMPTION',
+                                       'ring_dma_bracket.py swept rsp_attention_chunk ticks (no probe)')
+                continue
             if e.id in res.prices or e.resources != ('sp_dma',) or e.size is None or e.size.unit != 'byte':
                 continue
             a, b = lines['write_to_rdram' if e.operation == 'sp_output_dma' else 'read_to_sp']
@@ -42,6 +46,7 @@ def make_pricer(edge):
 if __name__ == '__main__':
     import sys
     edge = sys.argv[1] if len(sys.argv) > 1 else 'lower'
-    ring.price_graph = make_pricer(edge)
-    print(json.dumps({'edge': edge, 'label': 'DIAGNOSTIC-ASSUMPTION/SIM-UNVALIDATED'}))
+    chunk = int(sys.argv[2]) if len(sys.argv) > 2 else 0
+    ring.price_graph = make_pricer(edge, chunk)
+    print(json.dumps({'edge': edge, 'chunk_ticks': chunk, 'label': 'DIAGNOSTIC-ASSUMPTION/SIM-UNVALIDATED'}))
     ring.main()
