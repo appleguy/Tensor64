@@ -8,7 +8,7 @@ from codesign.tick_e2e.compiler import compile_token_graph
 from codesign.tick_e2e.spec import Spec
 from codesign.tick_e2e.test_compiler import supported
 from codesign.tick_e2e.service_catalog import pi_v2_ticks, price_graph, join_edges, PI_SOURCE, SAMPLER_RECORD
-from codesign.tick_e2e.fit_sampler import predict
+from codesign.tick_e2e.fit_sampler import predict, leave_one_out_prediction
 
 
 class CatalogTest(unittest.TestCase):
@@ -46,6 +46,13 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(len(record['heldout']), 15)
         self.assertTrue(all(x['capture'] != 'guest-0' or x['pattern'] == 1 for x in record['heldout']))
         self.assertLess(record['max_relative_error'], 0.03)
+        self.assertEqual(len(record['leave_one_size_out']), 20)
+        self.assertGreater(record['leave_one_size_out_max_relative_error']['2048'], .03)
+        self.assertGreater(record['leave_one_size_out_max_relative_error']['4096'], .03)
+        for n in ('8192', '12288', '16384'):
+            self.assertLess(record['leave_one_size_out_max_relative_error'][n], .03)
+        self.assertEqual(leave_one_out_prediction({1: Fraction(1), 2: Fraction(2), 3: Fraction(3)}, 1), 1)
+        self.assertEqual(leave_one_out_prediction({1: Fraction(1), 2: Fraction(2), 3: Fraction(3)}, 2), 2)
         self.assertGreater(max(x['relative_error'] for x in record['prior_fit_heldout_sizes']
                                if x['vocab'] == 4096), 0.03)
         nodes = {2048: Fraction(10), 4096: Fraction(20)}

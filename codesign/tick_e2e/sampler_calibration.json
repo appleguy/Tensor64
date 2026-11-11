@@ -125,6 +125,195 @@
   "heldout_log": "/Volumes/NVM/Tensor64-Private/working/g3_sampler_tick_probe/run-2/guest-1.log",
   "heldout_sha256": "141b7df495666f7cad9a6910a2dfae78c2867c0d90f46fdfd8be491e51c462bc",
   "heldout_split": "pattern 1 in guest-0 and both patterns in guest-1; no sizes held out",
+  "leave_one_size_out": [
+    {
+      "capture": "guest-0",
+      "measured_ticks": 30694.0,
+      "mode": "extrapolation",
+      "pattern": 0,
+      "predicted_ticks": 37629.5,
+      "relative_error": 0.22595621294063986,
+      "vocab": 2048
+    },
+    {
+      "capture": "guest-0",
+      "measured_ticks": 30715.5,
+      "mode": "extrapolation",
+      "pattern": 1,
+      "predicted_ticks": 37629.5,
+      "relative_error": 0.22509807751786556,
+      "vocab": 2048
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 30701.5,
+      "mode": "extrapolation",
+      "pattern": 0,
+      "predicted_ticks": 37629.5,
+      "relative_error": 0.22565672687002264,
+      "vocab": 2048
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 30697.5,
+      "mode": "extrapolation",
+      "pattern": 1,
+      "predicted_ticks": 37629.5,
+      "relative_error": 0.22581643456307518,
+      "vocab": 2048
+    },
+    {
+      "capture": "guest-0",
+      "measured_ticks": 75096.5,
+      "mode": "interpolation",
+      "pattern": 0,
+      "predicted_ticks": 70472.83333333333,
+      "relative_error": 0.06156966924779007,
+      "vocab": 4096
+    },
+    {
+      "capture": "guest-0",
+      "measured_ticks": 75108.0,
+      "mode": "interpolation",
+      "pattern": 1,
+      "predicted_ticks": 70472.83333333333,
+      "relative_error": 0.061713354991035134,
+      "vocab": 4096
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 75096.0,
+      "mode": "interpolation",
+      "pattern": 0,
+      "predicted_ticks": 70472.83333333333,
+      "relative_error": 0.06156342104328681,
+      "vocab": 4096
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 75111.5,
+      "mode": "interpolation",
+      "pattern": 1,
+      "predicted_ticks": 70472.83333333333,
+      "relative_error": 0.061757076701525956,
+      "vocab": 4096
+    },
+    {
+      "capture": "guest-0",
+      "measured_ticks": 150030.5,
+      "mode": "interpolation",
+      "pattern": 0,
+      "predicted_ticks": 150037.5,
+      "relative_error": 4.6657179706792955e-05,
+      "vocab": 8192
+    },
+    {
+      "capture": "guest-0",
+      "measured_ticks": 150049.0,
+      "mode": "interpolation",
+      "pattern": 1,
+      "predicted_ticks": 150037.5,
+      "relative_error": 7.664163040073576e-05,
+      "vocab": 8192
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 150042.5,
+      "mode": "interpolation",
+      "pattern": 0,
+      "predicted_ticks": 150037.5,
+      "relative_error": 3.332389156405685e-05,
+      "vocab": 8192
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 150048.5,
+      "mode": "interpolation",
+      "pattern": 1,
+      "predicted_ticks": 150037.5,
+      "relative_error": 7.330962988633675e-05,
+      "vocab": 8192
+    },
+    {
+      "capture": "guest-0",
+      "measured_ticks": 224978.5,
+      "mode": "interpolation",
+      "pattern": 0,
+      "predicted_ticks": 224990.5,
+      "relative_error": 5.333843011665559e-05,
+      "vocab": 12288
+    },
+    {
+      "capture": "guest-0",
+      "measured_ticks": 224982.0,
+      "mode": "interpolation",
+      "pattern": 1,
+      "predicted_ticks": 224990.5,
+      "relative_error": 3.7780800241797124e-05,
+      "vocab": 12288
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 224991.5,
+      "mode": "interpolation",
+      "pattern": 0,
+      "predicted_ticks": 224990.5,
+      "relative_error": 4.444612352022188e-06,
+      "vocab": 12288
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 224987.0,
+      "mode": "interpolation",
+      "pattern": 1,
+      "predicted_ticks": 224990.5,
+      "relative_error": 1.5556454372919323e-05,
+      "vocab": 12288
+    },
+    {
+      "capture": "guest-0",
+      "measured_ticks": 299950.5,
+      "mode": "extrapolation",
+      "pattern": 0,
+      "predicted_ticks": 299926.5,
+      "relative_error": 8.001320217835943e-05,
+      "vocab": 16384
+    },
+    {
+      "capture": "guest-0",
+      "measured_ticks": 299949.5,
+      "mode": "extrapolation",
+      "pattern": 1,
+      "predicted_ticks": 299926.5,
+      "relative_error": 7.667957439502317e-05,
+      "vocab": 16384
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 299936.0,
+      "mode": "extrapolation",
+      "pattern": 0,
+      "predicted_ticks": 299926.5,
+      "relative_error": 3.167342366371492e-05,
+      "vocab": 16384
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 299926.0,
+      "mode": "extrapolation",
+      "pattern": 1,
+      "predicted_ticks": 299926.5,
+      "relative_error": 1.6670778792102052e-06,
+      "vocab": 16384
+    }
+  ],
+  "leave_one_size_out_max_relative_error": {
+    "12288": 5.333843011665559e-05,
+    "16384": 8.001320217835943e-05,
+    "2048": 0.22595621294063986,
+    "4096": 0.061757076701525956,
+    "8192": 7.664163040073576e-05
+  },
   "limitation": "all probed sizes used for fit; held-out input patterns are similar; data-dependent branches; not a bound or validation on real logits/history",
   "max_relative_error": 0.0006999723266754571,
   "model": "piecewise linear median, cold rep excluded",

@@ -58,8 +58,8 @@ def price_graph(graph: Graph, *, contention: str = 'none') -> Pricing:
             prices[e.id] = Quantity(-(-ticks.numerator // ticks.denominator), 'cp0_tick',
                                     'ANALYTIC-from-MEASURED-PHYS', SAMPLER_RECORD['training_log'],
                                     SAMPLER_RECORD['domain'],
-                                    'held-out max relative error %.6f; %s; held-out: %s' % (
-                                        SAMPLER_RECORD['max_relative_error'], SAMPLER_RECORD['limitation'],
+                                    'held-out input/run max relative error %.6f; leave-one-size-out at 16384 %.6f; %s; held-out: %s' % (
+                                        SAMPLER_RECORD['max_relative_error'], SAMPLER_RECORD['leave_one_size_out_max_relative_error']['16384'], SAMPLER_RECORD['limitation'],
                                         SAMPLER_RECORD['heldout_log']))
         else:
             missing.append({'event_id': e.id, 'service_ref': e.service_ref,

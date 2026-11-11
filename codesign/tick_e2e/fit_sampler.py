@@ -42,6 +42,20 @@ def predict(nodes, n):
     raise ValueError('outside measured range')
 
 
+def leave_one_out_prediction(nodes, n):
+    remaining = {size: value for size, value in nodes.items() if size != n}
+    sizes = sorted(remaining)
+    if len(sizes) < 2:
+        raise ValueError('leave-one-size-out needs at least two remaining nodes')
+    if n < sizes[0]:
+        lo, hi = sizes[:2]
+    elif n > sizes[-1]:
+        lo, hi = sizes[-2:]
+    else:
+        return predict(remaining, n)
+    return remaining[lo] + (remaining[hi] - remaining[lo]) * Fraction(n - lo, hi - lo)
+
+
 def main():
     first, sha0 = capture(ROOT / 'guest-0.log')
     second, sha1 = capture(ROOT / 'guest-1.log')
@@ -58,6 +72,19 @@ def main():
             heldout.append({'capture': capture_name, 'vocab': n, 'pattern': pattern,
                             'measured_ticks': float(measured), 'predicted_ticks': float(estimate),
                             'relative_error': float(abs(estimate - measured) / measured)})
+    # All patterns and both runs at the excluded size are validation-only.
+    # Endpoint sizes require extrapolation from the nearest two nodes.
+    size_cv = []
+    for n in TRAIN:
+        estimate = leave_one_out_prediction(nodes, n)
+        for capture_name, data in (('guest-0', first), ('guest-1', second)):
+            for pattern in (0, 1):
+                measured = data[n, pattern]
+                size_cv.append({'vocab': n, 'capture': capture_name, 'pattern': pattern,
+                                'mode': 'extrapolation' if n in (TRAIN[0], TRAIN[-1]) else 'interpolation',
+                                'measured_ticks': float(measured), 'predicted_ticks': float(estimate),
+                                'relative_error': float(abs(estimate - measured) / measured)})
+    size_cv_max = {str(n): max(x['relative_error'] for x in size_cv if x['vocab'] == n) for n in TRAIN}
     # Preserve the pre-refit out-of-size validation; these points now train
     # the replacement curve, so they cannot be presented as held out again.
     old_nodes = {n: first[n, 0] for n in (2048, 8192, 16384)}
@@ -72,7 +99,7 @@ def main():
            'training_log': str(ROOT / 'guest-0.log'), 'training_sha256': sha0,
            'heldout_log': str(ROOT / 'guest-1.log'), 'heldout_sha256': sha1,
            'train_pattern': 0, 'heldout_split': 'pattern 1 in guest-0 and both patterns in guest-1; no sizes held out', 'nodes': {str(n): float(nodes[n]) for n in TRAIN},
-           'heldout': heldout, 'prior_fit_heldout_sizes': prior_size_holdout, 'max_relative_error': max(x['relative_error'] for x in heldout),
+           'heldout': heldout, 'leave_one_size_out': size_cv, 'leave_one_size_out_max_relative_error': size_cv_max, 'prior_fit_heldout_sizes': prior_size_holdout, 'max_relative_error': max(x['relative_error'] for x in heldout),
            'domain': 'synthetic one positive winner, other logits nonpositive, approximately one-third seen; isolated CPU',
            'limitation': 'all probed sizes used for fit; held-out input patterns are similar; data-dependent branches; not a bound or validation on real logits/history'}
     print(json.dumps(out, indent=2, sort_keys=True))
