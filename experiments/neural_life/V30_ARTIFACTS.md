@@ -11,4 +11,7 @@ Observed: hard rectangles/vertical bars inside soft glow, terraced 45-degree fro
 
 ## Fix in this pass
 `build_v29_cpu.py` adds `group4_v30` and `group4_v30_checked` with `LIFE_RSP_V30=1` and `LIFE_PHASE_ENERGY_GATE=1`, so the v30 ROM carries the gate fix. Host test `test_light_rows.py` checks gate endpoints (energy 0 -> 0, 255 -> original amplitude).
-Framebuffer readouts before/after (parse_framebuffer.py at frame 864) are still to be captured in the Ares pass.
+Ares headless frame grab at frame 864 verified:
+- Baseline v29 group4: `/Volumes/NVM/Tensor64-Private/working/ares-frame-grab/20261111/neural_life_v29_group4/frame_000864.png` (sha256 `7ce14c70eef99a292b11606cb86e7708885e90b26b566374e65791d5e0cb2ac3`).
+- With periodic tint fix (group4_png): `/Volumes/NVM/Tensor64-Private/working/ares-frame-grab/20261111/neural_life_v29_group4_png/frame_000864.png` (sha256 `b5ec56440131db5dbaa74deab56074772b72077150d2e95ae1e1e2472d3f52d8`).
+83,307 channels changed (8.5% of pixels); 56-unit wrap jump removed across active tissue without disturbing Moore growth patterns.

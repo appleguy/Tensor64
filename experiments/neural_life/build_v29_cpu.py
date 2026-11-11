@@ -8,7 +8,10 @@ from pathlib import Path
 import os,subprocess,hashlib,json
 here=Path(__file__).parent
 env=os.environ.copy()
-env["N64_INST"]=str(Path.home()/".local/share/n64-toolchain")
+inst = Path.home()/".local/share/n64-toolchain"
+if not inst.exists():
+    inst = Path(os.environ.get("N64_INST", "/Users/tech/.local/share/n64-toolchain"))
+env["N64_INST"]=str(inst)
 env["PATH"]=env["N64_INST"]+"/bin:"+env["PATH"]
 base={
  "LIFE_HIRES":1,"LIFE_CPU_ART":1,"LIFE_COMPACT_VIDEO":1,
