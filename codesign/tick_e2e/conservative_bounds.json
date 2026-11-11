@@ -1,0 +1,190 @@
+{
+  "activation_quant": {
+    "ticks": 43554,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:activation"
+  },
+  "attention_finish": {
+    "ticks": 8117,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:attention_finish"
+  },
+  "cache_invalidate": {
+    "ticks": 200,
+    "source": "codesign/tick_e2e/cache_invalidate_primitive_calibration.json"
+  },
+  "cache_writeback": {
+    "ticks": 800,
+    "source": "codesign/tick_e2e/cache_wb_calibration.json"
+  },
+  "cache_writeback_invalidate": {
+    "ticks": 1000,
+    "source": "codesign/tick_e2e/cache_wb_calibration.json"
+  },
+  "checked_ordered_add": {
+    "ticks": 4688,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:attention"
+  },
+  "counter_init_complete": {
+    "ticks": 100,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:tile_counter"
+  },
+  "counter_init_issue": {
+    "ticks": 100,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:tile_counter"
+  },
+  "cpu": {
+    "ticks": 100,
+    "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_prepare_layer"
+  },
+  "engram_apply": {
+    "ticks": 123234,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:engram"
+  },
+  "expert_address": {
+    "ticks": 100,
+    "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize"
+  },
+  "input_pi": {
+    "ticks": 4349953,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:input_pi"
+  },
+  "kv_store": {
+    "ticks": 14109,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:kv_store"
+  },
+  "logits_conversion": {
+    "ticks": 1000,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:rank_head"
+  },
+  "norm_quant": {
+    "ticks": 85728,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:norm_quant"
+  },
+  "ordered_softmax_quant": {
+    "ticks": 37133,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:softmax_weight"
+  },
+  "q6_to_float": {
+    "ticks": 200,
+    "source": "codesign/event_sim/q6_calibration_prediction_v1.json"
+  },
+  "quantized_input_snapshot": {
+    "ticks": 100,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:ffn_overlap"
+  },
+  "residual_add": {
+    "ticks": 50523,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:activation"
+  },
+  "rope": {
+    "ticks": 27267,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:rope"
+  },
+  "route_publish": {
+    "ticks": 100,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:stage_trained_router"
+  },
+  "routed_residual_add": {
+    "ticks": 36586,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:activation"
+  },
+  "router_input": {
+    "ticks": 100,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:stage_trained_router"
+  },
+  "rsp_attention_chunk": {
+    "ticks": 400,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:attention_pipeline"
+  },
+  "rsp_attention_result_init": {
+    "ticks": 50,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:attention_pipeline"
+  },
+  "rsp_attention_vector_load": {
+    "ticks": 50,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:attention_pipeline"
+  },
+  "rsp_command_done": {
+    "ticks": 50,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:tile_epilogue"
+  },
+  "rsp_flush": {
+    "ticks": 50,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:attention_pipeline"
+  },
+  "rsp_scaled_i4_group": {
+    "ticks": 386,
+    "source": "codesign/event_sim/g3_sim.py:RSP_BODY_PAIR_CLK"
+  },
+  "rsp_submit": {
+    "ticks": 50,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:rsp_submit"
+  },
+  "rsp_syncpoint_issue": {
+    "ticks": 50,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:rsp_syncpoint"
+  },
+  "runtime_token_end": {
+    "ticks": 100,
+    "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_token_end"
+  },
+  "sampler_history": {
+    "ticks": 100,
+    "source": "codesign/tick_e2e/sampler_calibration.json"
+  },
+  "sd_usb": {
+    "ticks": 315093,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:sd_job"
+  },
+  "sp_input_dma_activation": {
+    "ticks": 89,
+    "source": "codesign/event_sim/g3_sim.py:SP_DMA_EXPOSED_CLK"
+  },
+  "sp_input_dma_attention_bank": {
+    "ticks": 89,
+    "source": "codesign/event_sim/g3_sim.py:SP_DMA_EXPOSED_CLK"
+  },
+  "sp_input_dma_attention_vector": {
+    "ticks": 89,
+    "source": "codesign/event_sim/g3_sim.py:SP_DMA_EXPOSED_CLK"
+  },
+  "sp_input_dma_scales_2d": {
+    "ticks": 89,
+    "source": "codesign/event_sim/g3_sim.py:SP_DMA_EXPOSED_CLK"
+  },
+  "sp_input_dma_sums": {
+    "ticks": 89,
+    "source": "codesign/event_sim/g3_sim.py:SP_DMA_EXPOSED_CLK"
+  },
+  "sp_input_dma_weight": {
+    "ticks": 89,
+    "source": "codesign/event_sim/g3_sim.py:SP_DMA_EXPOSED_CLK"
+  },
+  "sp_output_dma": {
+    "ticks": 89,
+    "source": "codesign/event_sim/g3_sim.py:SP_DMA_EXPOSED_CLK"
+  },
+  "step_embedding": {
+    "ticks": 223434,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:embed"
+  },
+  "tile_counter_publish": {
+    "ticks": 50,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md:tile_counter"
+  },
+  "tile_epilogue": {
+    "ticks": 1565,
+    "source": "codesign/tick_e2e/tile_epilogue_calibration.json"
+  },
+  "trained_router": {
+    "ticks": 500,
+    "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage"
+  },
+  "unpack_and_scale": {
+    "ticks": 200,
+    "source": "codesign/tick_e2e/unpack_calibration.json"
+  },
+  "unpack_dots": {
+    "ticks": 150,
+    "source": "codesign/tick_e2e/unpack_calibration.json"
+  }
+}

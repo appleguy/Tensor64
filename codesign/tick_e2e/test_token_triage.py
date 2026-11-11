@@ -1,6 +1,7 @@
 import unittest
 import json
 from io import StringIO
+from pathlib import Path
 from unittest.mock import patch
 from .event_ir import Event, Graph
 from .token_triage import diagnose, main
@@ -66,6 +67,30 @@ class TokenTriageTest(unittest.TestCase):
             diagnose(graph, {'unknown': {'ticks': True, 'source': 'bad'}})
         with self.assertRaisesRegex(ValueError, 'unknown operations'):
             diagnose(graph, {'typo': {'ticks': 1, 'source': 'scenario'}})
+
+    def test_conservative_bounds_coverage(self):
+        bounds_path = Path(__file__).parent / 'conservative_bounds.json'
+        self.assertTrue(bounds_path.is_file())
+        with bounds_path.open() as f:
+            bounds = json.load(f)
+        from .full_expansion import expand_all
+        graph = expand_all(compile_g3_reference(), overlap=True)
+        report = diagnose(graph, bounds)
+        self.assertEqual([], report['missing_bound_operations'])
+        self.assertIsNotNone(report['conditional_serial_upper_ms'])
+        self.assertGreater(report['conditional_serial_upper_ms'], report['reference_ms'])
+        self.assertGreater(report['conditional_serial_upper_gap_ms'], 0)
+
+    def test_conservative_cli_flag(self):
+        graph = Graph((Event('op', 'norm_quant', (), ('cpu',), 'source', 'service'),),
+                      (), False, ('missing',))
+        out = StringIO()
+        with patch('sys.argv', ['token_triage', '--conservative']), \
+             patch('sys.stdout', out), \
+             patch('codesign.tick_e2e.token_triage.compile_g3_reference', return_value=graph):
+            main()
+        report = json.loads(out.getvalue())
+        self.assertIsNotNone(report['conditional_serial_upper_ms'])
 
 
 if __name__ == '__main__':

@@ -8,6 +8,7 @@ import argparse
 from collections import defaultdict
 from dataclasses import replace
 import json
+from pathlib import Path
 
 from .event_ir import Graph
 from .g3_recipe import compile_g3_reference
@@ -87,17 +88,25 @@ def main():
     parser.add_argument('--require-bounds', action='store_true',
                         help='fail if graph completeness or conditional upper bounds are missing')
     parser.add_argument('--bounds', help='JSON file mapping operation to {ticks, source}; caller asserts conditional bounds')
+    parser.add_argument('--conservative', action='store_true',
+                        help='load labeled conservative bounds from physical evidence')
     args = parser.parse_args()
     if args.overlap and not args.expanded:
         parser.error('--overlap requires --expanded')
-    bounds = None
-    if args.bounds:
-        with open(args.bounds) as stream:
-            bounds = json.load(stream)
     graph = compile_g3_reference()
     if args.expanded:
         from .full_expansion import expand_all
         graph = expand_all(graph, overlap=args.overlap)
+    bounds = None
+    if args.bounds:
+        with open(args.bounds) as stream:
+            bounds = json.load(stream)
+    elif args.conservative:
+        bounds_path = Path(__file__).parent / 'conservative_bounds.json'
+        with bounds_path.open() as stream:
+            all_bounds = json.load(stream)
+        operations = {event.operation for event in graph.events if event.service_ref is not None}
+        bounds = {k: v for k, v in all_bounds.items() if k in operations}
     result = diagnose(graph, bounds)
     print(json.dumps(result, indent=2, sort_keys=True))
     if args.require_bounds and (not result['graph_complete'] or result['conditional_serial_upper_ms'] is None):
