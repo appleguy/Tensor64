@@ -8,6 +8,7 @@
 #include "../crash_recovery.h"
 #include "fixtures.h"
 #include "pi_manifest.h"
+#include "trained_oracle.h"
 #ifndef CODEC_FORMAT
 #define CODEC_FORMAT 0
 #endif
@@ -24,6 +25,7 @@ static int32_t command_sum[8] __attribute__((aligned(64)));
 enum { DMEM_SIZE = 4096, WEIGHT = 0x400, OUT = 0x0c0, NROWS = 32, NCOLS = 64 };
 static uint8_t dmem[DMEM_SIZE] __attribute__((aligned(16)));
 static uint8_t output[128] __attribute__((aligned(16)));
+static uint8_t trained_output[512] __attribute__((aligned(64)));
 static int16_t act[NCOLS];
 static uint8_t codes[NROWS][NCOLS];
 static int32_t expected[NROWS];
@@ -73,6 +75,11 @@ static void be32(unsigned off, uint32_t v)
 static uint16_t read16(const uint8_t *p)
 {
     return ((uint16_t)p[0] << 8) | p[1];
+}
+
+static uint32_t read32(const uint8_t *p)
+{
+    return ((uint32_t)p[0]<<24)|((uint32_t)p[1]<<16)|((uint32_t)p[2]<<8)|p[3];
 }
 
 static uint32_t hash32(const void *buf, unsigned count)
@@ -257,6 +264,90 @@ static bool check_pi_chain(void)
     return ok;
 }
 
+/* Fetch a complete record through PI, then marshal each 32-row stripe from
+ * its matrix directory into the command's bounded group slots. No PI write
+ * can reuse pi_buf while the CPU is marshalling or the RSP owns the slots. */
+static bool check_trained_record(unsigned record)
+{
+    const unsigned bytes=record ? PI_EXPERT : PI_BYTES;
+    const unsigned rows=record ? 640 : 512;
+    data_cache_hit_writeback_invalidate(pi_buf,bytes);
+    dma_read(pi_buf,0x10200000u+(record ? PI_EXPERT_OFFSET : 0),bytes);
+    data_cache_hit_invalidate(pi_buf,bytes);
+    if (hash32(pi_buf,bytes)!=pi_reference[record] || memcmp(pi_buf,"T64REC01",8)) return false;
+    /* Entry 1 is the first matrix; entry 2 starts at its scale span. */
+    const uint8_t *matrix_entry=pi_buf+16+20;
+    const uint8_t *scale_entry=pi_buf+16+40;
+    unsigned matrix_offset=read32(matrix_entry+12), matrix_bytes=read32(matrix_entry+16);
+    unsigned scale_offset=read32(scale_entry+12), scale_bytes=read32(scale_entry+16);
+    if (read32(matrix_entry)!=1 || read32(scale_entry)!=0 ||
+        matrix_offset>bytes || matrix_bytes>bytes-matrix_offset ||
+        scale_offset>bytes || scale_bytes>bytes-scale_offset || scale_bytes<8*(rows/8)*2) return false;
+    const uint8_t *matrix=pi_buf+matrix_offset, *scales=pi_buf+scale_offset;
+#if CODEC_FORMAT == 1
+    const unsigned tiles=rows*512/2/1024;
+#endif
+    for (unsigned g=0;g<8;g++) {
+        command_sum[g]=0;
+        for (unsigned c=0;c<64;c++) {
+            command_act[g*64+c]=(int16_t)((int)((c*173u+41u)%4093u)-2046);
+            command_sum[g]+=command_act[g*64+c];
+        }
+    }
+    data_cache_hit_writeback(command_act,sizeof(command_act));
+    data_cache_hit_writeback(command_sum,sizeof(command_sum));
+    data_cache_hit_writeback_invalidate(trained_output,sizeof(trained_output));
+    for (unsigned chunk=0;chunk<4;chunk++) {
+        memset(command_weights,0,sizeof(command_weights));
+        for (unsigned g=0;g<8;g++) {
+            unsigned tile=g*(rows/32)+chunk;
+#if CODEC_FORMAT == 0
+            unsigned off=tile*1024, len=1024;
+            if (off>matrix_bytes || len>matrix_bytes-off) return false;
+            memcpy(command_weights+g*1024,matrix+off,len);
+#elif CODEC_FORMAT == 1
+            unsigned index_bytes=((tiles+1)*4+63)&~63u;
+            if (matrix_bytes<64+index_bytes || tile>=tiles) return false;
+            uint32_t entry=read32(matrix+64+tile*4), next=read32(matrix+64+(tile+1)*4);
+            unsigned off=entry&0x7fffffffu, end=next&0x7fffffffu;
+            if (end<off || end>matrix_bytes-64-index_bytes || end-off>1024 || !((end-off)&~15u) || ((end-off)&15)) return false;
+            uint8_t *slot=command_weights+g*1040;
+            unsigned len=end-off;
+            slot[0]=len>>8; slot[1]=len; slot[2]=entry>>31;
+            if (slot[2] && len!=1024) return false;
+            memcpy(slot+3,matrix,7);
+            memcpy(slot+16,matrix+64+index_bytes+off,len);
+#else
+            unsigned off=tile*768, len=768;
+            if (off>matrix_bytes || len>matrix_bytes-off) return false;
+            uint8_t *slot=command_weights+g*1040;
+            slot[0]=len>>8; slot[1]=len;
+            memcpy(slot+16,matrix+off,len);
+#endif
+            for (unsigned i=0;i<4;i++)
+                command_scales[g*4+i]=read16(scales+2*(g*(rows/8)+chunk*4+i));
+        }
+        data_cache_hit_writeback(command_weights,sizeof(command_weights));
+        data_cache_hit_writeback(command_scales,sizeof(command_scales));
+        rspq_write(overlay,0,PhysicalAddr(command_weights),PhysicalAddr(command_act),
+                   PhysicalAddr(trained_output+chunk*128),NROWS,PhysicalAddr(command_scales),PhysicalAddr(command_sum),8,0);
+        rspq_wait(); /* Last reader must retire before the CPU rewrites the slots. */
+    }
+    data_cache_hit_invalidate(trained_output,sizeof(trained_output));
+    unsigned errors=0;
+    for (unsigned r=0;r<128;r++) {
+        unsigned chunk=r/32, tile=(r%32)/8, lane=r%8;
+        const uint8_t *p=trained_output+chunk*128+tile*32;
+        uint32_t value=((uint32_t)read16(p+16+lane*2)<<16)|read16(p+lane*2);
+        if ((int32_t)value!=trained_expected[record][r]) {
+            if (errors<3) debugf("T64IRQ,TRAINED_DIFF,record=%u,row=%u,got=%" PRId32 ",want=%" PRId32 "\n",record,r,(int32_t)value,trained_expected[record][r]);
+            errors++;
+        }
+    }
+    debugf("T64IRQ,TRAINED,record=%u,rows=128,groups=8,crc=%08" PRIx32 ",errors=%u\n",record,hash32(trained_output,sizeof(trained_output)),errors);
+    return errors==0;
+}
+
 int main(void)
 {
     t64_crash_recovery_install(); /* First executable line, mandatory. */
@@ -277,7 +368,10 @@ int main(void)
     register_PI_handler(pi_isr);
     debugf("T64IRQ,FORMAT,format=%u\n", (unsigned)CODEC_FORMAT);
     debugf("T64IRQ,START,shared_bytes=%u,expert_bytes=%u,shared_crc=%08" PRIx32 ",expert_crc=%08" PRIx32 ",lat=%lu,pwd=%lu,pgs=%lu,rls=%lu\n",(unsigned)PI_BYTES,(unsigned)PI_EXPERT,pi_reference[0],pi_reference[1],(unsigned long)PI_LAT,(unsigned long)PI_PWD,(unsigned long)PI_PGS,(unsigned long)PI_RLS);
-    bool ok=check_pi_chain(); const unsigned lens[]={2,4,8,16};
+    bool ok=check_pi_chain();
+    ok &= check_trained_record(0);
+    ok &= check_trained_record(1);
+    const unsigned lens[]={2,4,8,16};
     const unsigned group_counts[]={1,2,8};
     for (unsigned fixture=0;fixture<3;fixture++) {
         init_fixture(fixture);

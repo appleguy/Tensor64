@@ -1,7 +1,7 @@
 """Pack one trained shared/expert pair for the experimental PI probe.
 
 The directory is probe-local, not the production loader ABI. No trained data is
-written outside the ignored build directory and private probe ROMs.
+written outside the private build directory and private probe ROMs.
 """
 import hashlib
 import json
@@ -74,6 +74,30 @@ def pack_record(raw, shapes, fmt):
     return bytes(result)
 
 
+def trained_oracle(raw, rows, fmt):
+    """Independent scalar GEMV oracle from the original uncompressed codes."""
+    scales = align(rows*512//2)
+    out = []
+    for row in range(128):
+        chunk, lane = divmod(row, 32)
+        total = 0
+        for group in range(8):
+            base = group*rows*32 + chunk*1024
+            dot = 0
+            for col in range(64):
+                byte = raw[base+(lane//16)*512+col*8+(lane%8)]
+                code = (byte & 15) if lane%16 < 8 else ((byte >> 4) ^ 8)
+                if fmt == 2: code &= 14
+                x = (col*173+41)%4093-2046
+                dot += (code-8)*x
+            scale = struct.unpack_from('>H',raw,scales+2*(group*(rows//8)+row//8))[0]
+            assert scale <= 32767
+            total += dot*scale//512
+        assert -(1<<31) <= total < (1<<31)
+        out.append(total)
+    return out
+
+
 def main():
     fmt = int(sys.argv[1]); out = Path(sys.argv[2]); assert fmt in (0,1,2)
     manifest = json.loads((source.BUILD/'manifest.json').read_text())
@@ -85,8 +109,11 @@ def main():
     shared, shared_len, expert, expert_len = struct.unpack_from('>IIII',blob,16)
     a = pack_record(blob[shared:shared+shared_len], source.SHARED, fmt)
     b = pack_record(blob[expert:expert+expert_len], source.EXPERT, fmt)
+    oracle = [trained_oracle(blob[shared:shared+shared_len],512,fmt),
+              trained_oracle(blob[expert:expert+expert_len],640,fmt)]
     out.mkdir(parents=True, exist_ok=True)
     (out/'pi_payload.bin').write_bytes(a+b)
+    (out/'trained_oracle.h').write_text('static const int32_t trained_expected[2][128] = {\n'+''.join(' {'+','.join(map(str,row))+'},\n' for row in oracle)+'};\n')
     (out/'pi_manifest.h').write_text(f'#define PI_BYTES {len(a)}u\n#define PI_EXPERT {len(b)}u\n#define PI_EXPERT_OFFSET {len(a)}u\n#define PI_BUFFER_BYTES {max(len(a),len(b))}u\n')
     print(f'format={fmt} shared={len(a)} expert={len(b)}; directory/scale/code verification PASS')
 

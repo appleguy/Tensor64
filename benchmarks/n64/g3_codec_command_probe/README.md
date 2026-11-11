@@ -23,10 +23,14 @@ and 3984/4096 DMEM; removing Run here is not a production fit result. PI reads
 alternate SHA-bound layer-0 shared and expert-0 records packed into a probe-local
 directory format. Record sizes in bytes are 883648/495552 (Q4),
 742336/403840 (lossless), and 666560/372672 (Q3); they include directory and
-alignment overhead. The packer independently verifies all non-code bytes,
-lossless matrix roundtrips, and Q3 integer codes. PI data still does not feed
-the paired command; the current command uses separate synthetic group inputs.
-**Not console-ready**: production matrix-directory consumption, the
+alignment overhead. The packer verifies all non-code bytes, lossless matrix
+roundtrips, and Q3 integer codes. A separate check fetches each complete record
+through PI, reads its first matrix directory and scales, and marshals eight
+groups into four 32-row commands. All 128 outputs per record are compared to an
+independent integer oracle generated from the original Q4 codes and scales.
+The record is held until those commands finish; the compressed slot copies are
+serialized and the timed ABBA commands still use separate synthetic inputs.
+**Not console-ready**: production matrix scheduling and PI-to-GEMV overlap, the
 production overlapping multi-group pipeline and last-reader ring leases, SP
 DMA overlap observations, and physical acceptance remain open.
 
@@ -35,7 +39,8 @@ ROMs are in private `t64_codec_pi_build/formatN/`. Run Ares with
 `python3 run_ares.py --rom <private-ROM> --log <private-log>` for each format;
 `python3 verify_logs.py ares0.log ares1.log ares2.log probe0.z64 probe1.z64 probe2.z64`
 verifies 144 samples per format, Q4/lossless equality, Q3 against the guest
-integer oracle, and PI record CRCs against the corresponding ROM bytes. Ares is
+integer oracle, 128 trained outputs per record and PI record CRCs against the
+corresponding ROM bytes. Ares is
 functional evidence, not console timing. Keep ROMs, packed PI payloads and
 logs in private storage. `pack_pi_records.py` requires the SHA-bound private
 trained export and is not a general model exporter.

@@ -21,6 +21,15 @@ def read(path, expected_format, rom_path):
     chain = next(line for line in text.splitlines() if line.startswith("T64IRQ,CHAIN,"))
     chain_fields = dict(part.split("=",1) for part in chain.split(",")[2:])
     assert chain_fields == {"transfers":"2", "crc":fields["expert_crc"], "ok":"1"}
+    trained = {}
+    for line in text.splitlines():
+        if line.startswith("T64IRQ,TRAINED,"):
+            item = dict(part.split("=",1) for part in line.split(",")[2:])
+            record = int(item["record"])
+            assert record in (0,1) and record not in trained
+            assert item["rows"]=="128" and item["groups"]=="8" and item["errors"]=="0"
+            trained[record] = item["crc"]
+    assert len(trained)==2
     rows=[]
     for line in text.splitlines():
         if line.startswith('T64IRQ,SAMPLE,'):
@@ -46,10 +55,10 @@ def read(path, expected_format, rom_path):
             assert [r['mode'] for r in selected]==[0,1,1,0]
             assert [r['trial'] for r in selected]==[0,1,2,3]
             assert len({r['crc'] for r in selected})==1
-    return {(fixture,groups):{r['crc'] for r in rows if r['fixture']==fixture and r['groups']==groups} for fixture in range(3) for groups in (1,2,8)}
+    return ({(fixture,groups):{r['crc'] for r in rows if r['fixture']==fixture and r['groups']==groups} for fixture in range(3) for groups in (1,2,8)}, trained)
 
 assert len(sys.argv)==7, "usage: verify_logs.py log0 log1 log2 rom0 rom1 rom2"
 a,b,c=[read(sys.argv[i+1],i,sys.argv[i+4]) for i in range(3)]
 assert a==b, (a,b)
-assert all(len(x)==1 for x in c.values())
-print('PASS: 3 x 144 Ares samples; Q4/lossless CRCs equal; Q3 matches guest integer oracle; PI record CRCs and event geometry valid')
+assert all(len(x)==1 for x in c[0].values())
+print('PASS: 3 x 144 Ares samples; Q4/lossless CRCs equal; Q3 matches integer oracle; 2 x 128 trained outputs per format; PI record CRCs and event geometry valid')
