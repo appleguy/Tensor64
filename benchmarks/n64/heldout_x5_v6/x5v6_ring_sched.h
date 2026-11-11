@@ -12,6 +12,13 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/* Optional observations occur at the software retirement decision, not at
+ * an RSP hardware edge. The default expands to nothing. */
+enum { W7_RING_SHARED_RETIRED = 1, W7_RING_RETIRED };
+#ifndef W7_RING_OBSERVE
+#define W7_RING_OBSERVE(event, id) ((void)0)
+#endif
+
 #ifndef X5V6_G
 #define X5V6_G 3
 #endif
@@ -49,7 +56,10 @@ static inline unsigned ring_slot(uint64_t load) { return (unsigned)(load % RING_
 static inline void ring_retire_shared(ring_sched *r) {
     if (r->prev_valid && r->prev_last) {
         volatile int32_t *f = &r->shared_finished[ring_slot(r->prev_load)];
-        if ((int64_t)r->prev_load > (int64_t)*f) *f = (int32_t)r->prev_load;
+        if ((int64_t)r->prev_load > (int64_t)*f) {
+            *f = (int32_t)r->prev_load;
+            W7_RING_OBSERVE(W7_RING_SHARED_RETIRED, r->prev_load);
+        }
     }
 }
 #endif
@@ -57,7 +67,10 @@ static inline void ring_retire_shared(ring_sched *r) {
 static inline void ring_retire_prev(ring_sched *r) {
     if (r->prev_valid && r->prev_last) {
         volatile int32_t *f = &r->finished[ring_slot(r->prev_load)];
-        if ((int64_t)r->prev_load > (int64_t)*f) *f = (int32_t)r->prev_load;
+        if ((int64_t)r->prev_load > (int64_t)*f) {
+            *f = (int32_t)r->prev_load;
+            W7_RING_OBSERVE(W7_RING_RETIRED, r->prev_load);
+        }
 #ifdef G3_RING_REGIONS
         ring_retire_shared(r);
 #endif

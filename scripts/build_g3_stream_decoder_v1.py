@@ -739,6 +739,8 @@ def main_bytes(*args, **kwargs):
         anchor = '#include "x5v6_chain.h"'
         if s.count(anchor) != 1: raise ValueError('edge chain include drift')
         s = s.replace(anchor, 'static void g3_edge_event(unsigned event, unsigned id, unsigned detail);\n'
+            '#define W7_CHAIN_TRACE_EDGES 1\n'
+            '#define W7_RING_OBSERVE(event,id) g3_edge_event(80+(event),(id),0)\n'
             '#define W7_CHAIN_OBSERVE(event,id,detail) g3_edge_event(64+(event),(id),(detail))\n' + anchor, 1)
         anchor = '#include "x5v6_trace.h"'
         if s.count(anchor) != 1: raise ValueError('edge trace include drift')

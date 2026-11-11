@@ -16,7 +16,7 @@
  * Calls execute under the existing chain lock, including in the PI ISR. */
 enum { W7_EDGE_SHARED_ISSUE = 1, W7_EDGE_EXPERT_ISSUE,
        W7_EDGE_SHARED_COMPLETE, W7_EDGE_EXPERT_COMPLETE,
-       W7_EDGE_NO_ISSUE };
+       W7_EDGE_NO_ISSUE, W7_EDGE_PHASE3_ENTER, W7_EDGE_PHASE3_EXIT };
 enum { W7_NO_PENDING = 1, W7_NO_STOPPED, W7_NO_SD_HOLD,
        W7_NO_ALL_ISSUED, W7_NO_SLOT, W7_NO_HW_REFUSED };
 #ifndef W7_CHAIN_OBSERVE
@@ -89,9 +89,18 @@ static inline bool w7_chain_advance(w7_chain *c, const w7_chain_hw *h) {
         /* A finished shared transfer may have reused the front while the old
          * expert still runs. Keep the load pending and do not expose it. */
         if (!ring_slot_free(&c->ring, c->pending_k)) {
+#ifdef W7_CHAIN_TRACE_EDGES
+            if (c->dma_phase != 3)
+                W7_CHAIN_OBSERVE(W7_EDGE_PHASE3_ENTER, c->pending_k, 0);
+#endif
             c->dma_phase = 3;
             return false;
         }
+#ifdef W7_CHAIN_TRACE_EDGES
+        if (c->dma_phase == 3) {
+            W7_CHAIN_OBSERVE(W7_EDGE_PHASE3_EXIT, c->pending_k, 0);
+        }
+#endif
 #endif
         if (h->dma_second(h->hw, c->pending_k)) {
             W7_CHAIN_OBSERVE(W7_EDGE_EXPERT_ISSUE, c->pending_k, 0);
