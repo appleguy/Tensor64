@@ -78,6 +78,9 @@ def expand_half(graph: Graph, command: str, *, overlap: bool = False) -> Graph:
             inner_leases.append(Lease(f'{command}.sp.bank{i % 2}', i // 2, bank[i], prev))
         output = emit('output', 'sp_output_dma', (prev, bank[-1]), 'sp_dma', output_bytes,
                       writes=original.writes)
+    input_id = command + '.sp.input'
+    dmem = tuple(x for x in original.writes if x.startswith('scratch.sp_dmem@'))
+    nested = [replace(e, writes=e.writes + dmem) if e.id == input_id else e for e in nested]
     done = replace(original, operation='fence', prerequisites=(output,), resources=(), service_ref=None)
     events = []
     for e in graph.events:
@@ -86,8 +89,9 @@ def expand_half(graph: Graph, command: str, *, overlap: bool = False) -> Graph:
             events.append(done)
         else:
             events.append(e)
-    leases = tuple(replace(l, acquire=output) if l.region == 'scratch.raw' and l.acquire == command else l
-                   for l in graph.leases)
+    leases = tuple(replace(l, acquire=output) if l.region == 'scratch.raw' and l.acquire == command
+                   else replace(l, acquire=input_id) if l.region == 'scratch.sp_dmem' and l.acquire == command
+                   else l for l in graph.leases)
     return replace(graph, events=tuple(events), leases=leases + tuple(inner_leases), complete=False,
                    omissions=tuple(dict.fromkeys(graph.omissions + (
                        'actual asynchronous DMA and compute overlap',

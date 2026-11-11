@@ -39,7 +39,7 @@ def compile_sequence(spec: Spec, count: int, *, first_token: bool = True) -> Gra
     graphs = [compile_token_graph(spec, first_token=first_token)]
     if count > 1:
         graphs.append(compile_token_graph(spec, first_token=False))
-    events = []; leases = []; scratch_base = {'scratch.raw': 0, 'scratch.kdots': 0}
+    events = []; leases = []; scratch_base = {'scratch.raw': 0, 'scratch.kdots': 0, 'scratch.sp_dmem': 0}
     for token in range(count):
         graph = graphs[0] if token == 0 else graphs[1]
         prefix = f't{token}.'

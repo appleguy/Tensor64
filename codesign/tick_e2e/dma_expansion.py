@@ -41,7 +41,8 @@ def expand_g3_gemv(graph: Graph, prefix: str, *, overlap: bool = False) -> Graph
     nested = []
     for e in inner.events:
         if e.id == prefix + '.sp.begin':
-            e = replace(e, operation='fence', prerequisites=original.prerequisites)
+            e = replace(e, operation='fence', prerequisites=original.prerequisites,
+                        writes=e.writes + tuple(x for x in original.writes if x.startswith('scratch.sp_dmem@')))
         if e.operation in ('sp_input_dma_activation', 'sp_input_dma_sums'):
             e = replace(e, reads=e.reads + (activation,))
         if e.operation in ('sp_input_dma_weight', 'sp_input_dma_scales_2d'):
@@ -62,6 +63,7 @@ def expand_g3_gemv(graph: Graph, prefix: str, *, overlap: bool = False) -> Graph
             events.append(e)
     leases = tuple(replace(l, acquire=first_output)
                    if l.acquire == target and (l.region == prefix + '.raw' or l.region == 'scratch.raw')
+                   else replace(l, acquire=prefix + '.sp.begin') if l.acquire == target and l.region == 'scratch.sp_dmem'
                    else l for l in graph.leases)
     return replace(graph, events=tuple(events), leases=leases + inner.leases, complete=False,
                    omissions=tuple(dict.fromkeys(graph.omissions + inner.omissions)))
@@ -149,7 +151,8 @@ def expand_g3_expert(graph: Graph, prefix: str) -> Graph:
     nested = []
     for e in inner.events:
         if e.id == prefix + '.sp.begin':
-            e = replace(e, operation='fence', prerequisites=original.prerequisites)
+            e = replace(e, operation='fence', prerequisites=original.prerequisites,
+                        writes=e.writes + tuple(x for x in original.writes if x.startswith('scratch.sp_dmem@')))
         if e.operation in ('sp_input_dma_activation', 'sp_input_dma_sums'):
             e = replace(e, reads=(activation,))
         if e.operation in ('sp_input_dma_weight', 'sp_input_dma_scales_2d'):
@@ -166,5 +169,7 @@ def expand_g3_expert(graph: Graph, prefix: str) -> Graph:
             events.append(done)
         else:
             events.append(e)
-    return replace(graph, events=tuple(events), complete=False,
+    leases = tuple(replace(l, acquire=prefix + '.sp.begin')
+                   if l.acquire == target and l.region == 'scratch.sp_dmem' else l for l in graph.leases)
+    return replace(graph, events=tuple(events), leases=leases, complete=False,
                    omissions=tuple(dict.fromkeys(graph.omissions + inner.omissions)))
