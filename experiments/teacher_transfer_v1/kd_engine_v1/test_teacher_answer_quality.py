@@ -45,11 +45,25 @@ class QualityTest(unittest.TestCase):
         singles = list(single_requests([answer_only(window)]))
         self.assertEqual([tokens[start] for tokens, start, _ in singles], [ord(char) for char in answer])
 
+    def test_generic_template_accepts_answer_at_end_of_tokenized_input(self):
+        answer = 'done'
+        prompt = '<|turn>user\nQ<turn|>\n<|turn>model\n'
+        full = prompt + answer
+
+        def call(path, body):
+            if path == '/apply-template':
+                return {'prompt': prompt if body['add_generation_prompt'] else full}
+            return {'tokens': [ord(char) for char in body['content']]}
+
+        window = prepare_generic([{'role': 'user', 'content': 'Q'}, {'role': 'assistant', 'content': answer}], call)
+        singles = list(single_requests([answer_only(window)]))
+        self.assertEqual([tokens[start] for tokens, start, _ in singles], [ord(char) for char in answer])
+
     def test_cpu_mode_disables_gpu_and_sets_thread_counts(self):
         from types import SimpleNamespace
         args = SimpleNamespace(cpu=True, threads=4, gpu_index=1, server_exe='llama-server.exe',
                                native='native.exe', model='granite.gguf', port=19763,
-                               chat_template_check='generic')
+                               chat_template_check='generic', cpu_backend_dir='cpu-backends')
         server = server_command(args)
         self.assertEqual(server[server.index('--n-gpu-layers')+1], '0')
         self.assertEqual(server[server.index('--threads')+1], '4')
@@ -57,6 +71,7 @@ class QualityTest(unittest.TestCase):
         self.assertEqual(server[server.index('--device')+1], 'none')
         self.assertEqual(runtime_env(args)['CUDA_VISIBLE_DEVICES'], '-1')
         self.assertEqual(runtime_env(args)['GGML_CUDA_VISIBLE_DEVICES'], '-1')
+        self.assertEqual(runtime_env(args)['T64_GGML_BACKEND_DIR'], 'cpu-backends')
         self.assertEqual(native_command(args, 'requests.bin'), ['native.exe', 'granite.gguf',
                                                                'requests.bin', '4', '--cpu'])
 

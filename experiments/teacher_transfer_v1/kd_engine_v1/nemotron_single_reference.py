@@ -50,7 +50,16 @@ def prepare_generic(messages, call):
 
     tokens = tokenize(full)
     start = token_boundary(tokenize(full[:start_char]), tokens)
-    end = token_boundary(tokenize(full[:start_char + len(text)]), tokens)
+    answer_end = tokenize(full[:start_char + len(text)])
+    try:
+        end = token_boundary(answer_end, tokens)
+    except ValueError as exc:
+        # Some templates encode no assistant stop token after the answer. In
+        # that case the answer's token prefix is the complete rendered input.
+        if str(exc) == 'no answer token after template prefix' and answer_end == tokens:
+            end = len(tokens)
+        else:
+            raise
     if end <= start:
         raise ValueError('empty token-aligned assistant answer')
     # Keep one trailing-prefix sentinel; answer_only drops it, excluding all turn-stop tokens.
@@ -63,6 +72,7 @@ def runtime_env(args):
     if args.cpu:
         env['CUDA_VISIBLE_DEVICES'] = '-1'
         env['GGML_CUDA_VISIBLE_DEVICES'] = '-1'
+        env['T64_GGML_BACKEND_DIR'] = str(Path(args.cpu_backend_dir))
     else:
         env['CUDA_VISIBLE_DEVICES'] = str(args.gpu_index)
     env['PATH'] = str(Path(args.server_exe).parent) + os.pathsep + env['PATH']
@@ -98,8 +108,10 @@ def main():
     p.add_argument('--gpu-index', type=int, choices=(0, 1), default=1)
     p.add_argument('--cpu', action='store_true', help='run template server and native scoring on CPU only')
     p.add_argument('--threads', type=int, default=4, help='CPU thread count when --cpu is set')
+    p.add_argument('--cpu-backend-dir', help='directory containing only the approved CPU ggml backend DLL')
     args = p.parse_args()
     if args.threads < 1: p.error('--threads must be positive')
+    if args.cpu and not args.cpu_backend_dir: p.error('--cpu requires --cpu-backend-dir')
     env = runtime_env(args)
     base = 'http://127.0.0.1:%d' % args.port
     server = subprocess.Popen(server_command(args), env=env)
