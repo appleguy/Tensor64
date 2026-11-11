@@ -24,6 +24,7 @@ PI_MIN_BYTES, PI_MAX_BYTES = 512, 1048576
 SAMPLER_RECORD = json.loads(Path(__file__).with_name('sampler_calibration.json').read_text())
 SAMPLER_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select'
 CACHE_RECORD = json.loads(Path(__file__).with_name('cache_wrapper_calibration.json').read_text())
+ATTENTION_CACHE_RECORD = json.loads(Path(__file__).with_name('attention_cache_calibration.json').read_text())
 UNPACK_RECORD = json.loads(Path(__file__).with_name('unpack_calibration.json').read_text())
 ATTENTION_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline'
 TILE_EPI_RECORD = json.loads(Path(__file__).with_name('tile_epilogue_calibration.json').read_text())
@@ -107,6 +108,19 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
                                     'held-out max relative error %.6f; %s; held-out: %s' % (
                                         TILE_EPI_RECORD['max_relative_error'], TILE_EPI_RECORD['limitation'],
                                         TILE_EPI_RECORD['heldout_log']))
+        elif (cache_profile is not None and e.operation == 'cache_invalidate' and
+              e.source == ATTENTION_SOURCE and e.resources == ('cpu',) and e.size is not None and
+              e.size.unit == 'byte' and
+              ((e.size.value == 1024 and re.fullmatch(r'.+\.attention\.key[0-7]\.invalidate', e.id)) or
+               (e.size.value == 2048 and re.fullmatch(r'.+\.attention\.value\.(first|second)_invalidate', e.id)))):
+            model = ATTENTION_CACHE_RECORD['models']['1:0' if cache_profile == 'cold-traced' else '1:1']
+            ticks = Fraction(str(model['intercept_ticks'])) + e.size.value * Fraction(str(model['slope_ticks_per_byte']))
+            prices[e.id] = Quantity(-(-ticks.numerator // ticks.denominator), 'cp0_tick',
+                                    'ANALYTIC-from-MEASURED-PHYS', ATTENTION_CACHE_RECORD['train_log'],
+                                    ATTENTION_CACHE_RECORD['domain'] + '; explicit profile=' + cache_profile,
+                                    'held-out max relative error %.6f; %s; held-out: %s' % (
+                                        model['max_relative_error'], ATTENTION_CACHE_RECORD['limitation'],
+                                        ATTENTION_CACHE_RECORD['heldout_log']))
         elif (unpack_profile is not None and e.operation == 'unpack_dots' and
               e.source == ATTENTION_SOURCE and e.resources == ('cpu',) and e.size is not None and
               e.size.unit == 'byte' and

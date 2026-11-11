@@ -28,7 +28,7 @@ def pipeline(b, prefix, dependency):
     for h in range(8):
         sync, done, raw, issued = keys[h]
         wait = add(f'key{h}.wait', (), (cpu, sync, done), 'rsp_syncpoint_wait')
-        inv = add(f'key{h}.invalidate', 'cpu', (wait,), 'cache_invalidate', reads=(raw,))
+        inv = add(f'key{h}.invalidate', 'cpu', (wait,), 'cache_invalidate', reads=(raw,), size=256 * 4)
         unpack = add(f'key{h}.unpack', 'cpu', (inv,), 'unpack_dots', reads=(raw,), size=256 * 4)
         b.extra_leases.append(Lease(f'{prefix}.key{h}.raw', 0, issued, unpack))
         cpu = unpack
@@ -48,8 +48,8 @@ def pipeline(b, prefix, dependency):
         cpu = add(f'value{h}.flush', 'cpu', (cpu,), 'rsp_flush')
     sync = add('value.syncpoint', 'cpu', (cpu,), 'rsp_syncpoint_issue')
     cpu = add('value.wait', (), (sync, values[-1][0]), 'rsp_syncpoint_wait')
-    cpu = add('value.first_invalidate', 'cpu', (cpu,), 'cache_invalidate')
-    cpu = add('value.second_invalidate', 'cpu', (cpu,), 'cache_invalidate')
+    cpu = add('value.first_invalidate', 'cpu', (cpu,), 'cache_invalidate', size=8 * 64 * 4)
+    cpu = add('value.second_invalidate', 'cpu', (cpu,), 'cache_invalidate', size=8 * 64 * 4)
     for h in range(8):
         done, first, second, issued = values[h]
         cpu = add(f'value{h}.unpack_first', 'cpu', (cpu,), 'unpack_dots', reads=(first,), size=64 * 4)

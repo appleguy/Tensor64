@@ -79,8 +79,8 @@ class CatalogTest(unittest.TestCase):
         self.assertNotIn('p00.wg.tile0.invalidate', base.prices)
         for profile, ticks in (('cold-traced', 143), ('hot-traced', 152)):
             priced = price_graph(self.graph, cache_profile=profile)
-            self.assertEqual(len(priced.prices) - len(base.prices), 880)
-            self.assertEqual(len(base.unpriced) - len(priced.unpriced), 880)
+            self.assertEqual(len(priced.prices) - len(base.prices), 1080)
+            self.assertEqual(len(base.unpriced) - len(priced.unpriced), 1080)
             q = priced.prices['p00.wg.tile0.invalidate']
             self.assertEqual(q.value, ticks)
             self.assertIn(profile, q.calibration_domain)
@@ -108,13 +108,26 @@ class CatalogTest(unittest.TestCase):
         self.assertIn('guest-1.log', q.uncertainty)
         self.assertIn('synthetic', q.uncertainty)
         both = price_graph(self.graph, tile_profile='synthetic-cold', cache_profile='cold-traced')
-        self.assertEqual(len(base.unpriced) - len(both.unpriced), 1760)
+        self.assertEqual(len(base.unpriced) - len(both.unpriced), 1960)
         with self.assertRaisesRegex(ValueError, 'tile profile'):
             price_graph(self.graph, tile_profile='guessed')
         for changed in (replace(event, source='other'), replace(event, size=None),
                         replace(event, size=Quantity(64, 'byte', 'test', 'fixture'))):
             graph = replace(self.graph, events=tuple(changed if e.id == event.id else e for e in self.graph.events))
             self.assertNotIn(event.id, price_graph(graph, tile_profile='synthetic-cold').prices)
+
+    def test_attention_cache_profile_and_geometry(self):
+        priced = price_graph(self.graph, cache_profile='cold-traced')
+        for event_id, ticks in (('p00.attention.key0.invalidate', 367),
+                                ('p00.attention.value.first_invalidate', 623)):
+            q = priced.prices[event_id]
+            self.assertEqual(q.value, ticks)
+            self.assertIn('guest-1.log', q.uncertainty)
+            event = next(e for e in self.graph.events if e.id == event_id)
+            for changed in (replace(event, size=None), replace(event, source='unknown'),
+                            replace(event, size=Quantity(128, 'byte', 'test', 'test'))):
+                graph = replace(self.graph, events=tuple(changed if e.id == event.id else e for e in self.graph.events))
+                self.assertNotIn(event_id, price_graph(graph, cache_profile='cold-traced').prices)
 
     def test_attention_unpack_profile_requires_geometry(self):
         base = price_graph(self.graph)
