@@ -8,24 +8,24 @@ from __future__ import annotations
 
 from collections import defaultdict
 from .event_ir import Graph
-from .service_catalog import price_graph
+from .service_catalog import PI_SOURCE, price_graph
 
 
-def _unpriced_reason(op: str, resources: tuple[str, ...], source: str) -> tuple[str, str]:
-    """Return the nearest candidate and the reason it cannot price this event."""
+def _unpriced_reason(op: str, resources: tuple[str, ...], source: str) -> tuple[str, str, str | None, str | None]:
+    """Return candidate, inapplicability, evidence source and evidence class."""
     if op == 'input_pi' and resources == ('pi',):
-        return ('PI-v2 raw transfer', '272-byte row can split at 64KiB; chunks and sub-512-byte domain are not represented or validated')
+        return ('PI-v2 raw transfer', '272-byte row can split at 64KiB; chunks and sub-512-byte domain are not represented or validated', PI_SOURCE, 'ANALYTIC-from-MEASURED-PHYS')
     if 'sp_dma' in resources or op.startswith('sp_'):
-        return ('event_sim.sp_dma_term', 'calibrated tile exposure includes overlap and is not an exclusive DMA occupancy')
+        return ('event_sim.sp_dma_term', 'calibrated tile exposure includes overlap and is not an exclusive DMA occupancy', 'codesign/event_sim/sp_dma_term.py', 'SIM-TICK-PHYS-CALIBRATED')
     if 'rsp' in resources:
-        return ('event_sim.g3_sim RSP proxy', 'Ares body cycles or aggregate wall do not establish exclusive physical RSP service for this event')
+        return ('event_sim.g3_sim RSP proxy', 'Ares body cycles or aggregate wall do not establish exclusive physical RSP service for this event', 'codesign/event_sim/g3_sim.py', 'ARES-OR-SIM-PROXY')
     if 'sd_usb' in resources:
-        return ('event_sim.g3_sim SD_JOB_MS', 'aggregate SD stage is not isolated exclusive multi-resource service')
+        return ('event_sim.g3_sim SD_JOB_MS', 'aggregate SD stage is not isolated exclusive multi-resource service', 'codesign/event_sim/g3_sim.py', 'AGGREGATE-PHYS-STAGE')
     if 'g3_sim.py' in source:
-        return ('event_sim.g3_sim CPU proxy', 'inclusive scaled CPU stage wall is not isolated service for this operation')
+        return ('event_sim.g3_sim CPU proxy', 'inclusive scaled CPU stage wall is not isolated service for this operation', 'codesign/event_sim/g3_sim.py', 'INCLUSIVE-PHYS-WALL-PROXY')
     if op.startswith('cache_'):
-        return ('cache operation probe', 'no matched physical exclusive cache price with this source, length, and cache state')
-    return ('physical microbenchmark needed', 'no matching isolated physical service with this source and shape')
+        return ('cache operation probe', 'no matched physical exclusive cache price with this source, length, and cache state', None, None)
+    return ('physical microbenchmark needed', 'no matching isolated physical service with this source and shape', None, None)
 
 
 def group_services(graph: Graph) -> tuple[dict, ...]:
@@ -44,19 +44,24 @@ def group_services(graph: Graph) -> tuple[dict, ...]:
         if q is None:
             if event.id not in missing:
                 raise ValueError('pricing omitted resource event: ' + event.id)
-            status, candidate, reason = 'UNPRICED', *_unpriced_reason(event.operation, event.resources, event.source)
-            evidence = None
+            status = 'UNPRICED'
+            candidate, reason, candidate_source, candidate_evidence = _unpriced_reason(event.operation, event.resources, event.source)
+            evidence, uncertainty = None, None
         else:
             # Both catalog entries are analytic fits from measurements, not
             # direct exclusive measurements of the graph event itself.
             status = 'REUSED'
             candidate, reason, evidence = q.source, q.calibration_domain, q.evidence_class
-        key = (event.operation, event.resources, event.source, status, candidate, reason, evidence)
+            candidate_source, candidate_evidence, uncertainty = q.source, q.evidence_class, q.uncertainty
+        key = (event.operation, event.resources, event.source, status, candidate, reason, evidence,
+               candidate_source, candidate_evidence, uncertainty)
         groups[key].append(event.id)
     result = []
-    for (operation, resources, source, status, candidate, reason, evidence), ids in groups.items():
+    for (operation, resources, source, status, candidate, reason, evidence, candidate_source, candidate_evidence, uncertainty), ids in groups.items():
         result.append({'operation': operation, 'resources': list(resources), 'source': source,
                        'status': status, 'evidence_class': evidence, 'candidate': candidate,
+                       'candidate_source': candidate_source, 'candidate_evidence_class': candidate_evidence,
+                       'price_uncertainty': uncertainty, 'probe_required': status == 'UNPRICED',
                        'reason': reason, 'count': len(ids), 'event_ids': sorted(ids),
                        'estimated_total_ticks': (sum(priced.prices[event_id].value for event_id in ids)
                                                  if status != 'UNPRICED' else None)})
@@ -65,10 +70,16 @@ def group_services(graph: Graph) -> tuple[dict, ...]:
 
 
 def main() -> None:
+    import argparse
     import json
     from .g3_recipe import compile_g3_reference
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--summary', action='store_true', help='omit individual event IDs')
+    args = parser.parse_args()
     graph = compile_g3_reference()
     groups = group_services(graph)
+    if args.summary:
+        groups = tuple({k: v for k, v in group.items() if k != 'event_ids'} for group in groups)
     print(json.dumps({'graph_complete': graph.complete,
                       'ranking': 'unpriced event count only; no unmeasured tick estimates',
                       'unpriced_event_count': sum(g['count'] for g in groups if g['status'] == 'UNPRICED'),

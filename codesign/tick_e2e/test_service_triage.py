@@ -22,9 +22,17 @@ class ServiceTriageTest(unittest.TestCase):
         self.assertTrue(all(g['estimated_total_ticks'] is None for g in missing))
         self.assertTrue(all(g['estimated_total_ticks'] > 0 for g in groups if g['status'] != 'UNPRICED'))
         self.assertTrue(all(g['reason'] and g['candidate'] for g in groups))
+        self.assertTrue(all(g['probe_required'] == (g['status'] == 'UNPRICED') for g in groups))
+        self.assertTrue(all(g['candidate_source'] and g['candidate_evidence_class']
+                            for g in groups if g['status'] != 'UNPRICED'))
+        self.assertTrue(all(g['evidence_class'] is None for g in missing))
         self.assertTrue(all(g['evidence_class'] for g in groups if g['status'] != 'UNPRICED'))
         dma = next(g for g in missing if g['operation'] == 'sp_output_dma')
         self.assertIn('not an exclusive DMA occupancy', dma['reason'])
+        self.assertEqual(dma['candidate_evidence_class'], 'SIM-TICK-PHYS-CALIBRATED')
+        self.assertEqual(dma['candidate_source'], 'codesign/event_sim/sp_dma_term.py')
+        sampler = next(g for g in groups if g['operation'] == 'sampler')
+        self.assertIn('real logits/history', sampler['price_uncertainty'])
         self.assertTrue(any(g['status'] == 'REUSED' and g['operation'] == 'pi_weight' for g in groups))
         self.assertTrue(any(g['status'] == 'REUSED' and g['operation'] == 'sampler' for g in groups))
 
