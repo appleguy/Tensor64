@@ -36,3 +36,6 @@ Cache = 12 B per teacher token + 24 B per span (decision-aid section 2).
 Tokenizer files for Mellum2, Gemma4 and Xing4.0 come from the vendors' official HF repos (none gated); repo, revision and SHA-256 are in /Volumes/NVM/Tensor64-Private/working/teacher_tokenizers_20261110/MANIFEST.md. Teacher-side normalizers beyond the NFKD-ASCII rule are not applied; ASCII input only.
 
 Reading: with ASCII-normalized text every teacher gives short spans (p95 1-2 tokens per side), none exceeds 16 tokens, and N_T/N_S is 0.86-0.95 for p1 and BPE-12K (the student emits more tokens than the teacher) and about 1.0-1.05 for SuperBPE-16K. ALM spans are cheap and nearly 1:1 or 1:2 for every pair, so teacher choice does not change the E2 alignment cost; it changes only teacher-pass cost and head size.
+
+## Caveats (Web XH review 2026-11-10, accepted by t64-tok-sonnet)
+100% byte coverage holds by construction (spans end at the common end of the same string); `byte_equal_offsets` is set True, not independently verified against decoded teacher bytes or chat/control contexts; the ">16-token share 0.0" is rounded to 4 decimals; cache MB figures are the 12 B/native + 24 B/span formula, not measured bytes. E2a shows alignment feasibility, not event-probability equality.
