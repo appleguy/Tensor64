@@ -55,3 +55,34 @@ class TestReplayWriter(unittest.TestCase):
                 path=out/arm; info=json.loads((path/'summary.json').read_text())
                 verify(path,info['replay_manifest_sha256'],tok,arch,batch_size=2,seq_len=256,grad_accum=1)
                 self.assertEqual(np.load(path/'x.npy').shape,(1,2,256))
+
+class TestRetry(unittest.TestCase):
+    def test_only_capped_rows_retry_and_bind_context(self):
+        from experiments.teacher_transfer_v1.tokenizer_choice_v1.e3_mellum.generate_seqkd_retry import retry_plan
+        t=TestE3(); t.setUp()
+        capped={**t.gen,'stop_type':'limit','tokens':[45]*256,'status':'truncated_or_non_native_stop'}
+        self.assertEqual(retry_plan([t.row],[capped]),[True])
+        self.assertEqual(retry_plan([t.row],[t.gen]),[False])
+        with self.assertRaises(ValueError): retry_plan([t.row],[{**capped,'context_sha256':'0'*64}])
+        with self.assertRaises(ValueError): retry_plan([t.row],[{**capped,'candidate_id':'wrong'}])
+
+class TestWebReview(unittest.TestCase):
+    def test_briefs_and_strict_ingestion(self):
+        import json, tempfile
+        from pathlib import Path
+        from experiments.teacher_transfer_v1.tokenizer_choice_v1.e3_mellum.web_review import write_briefs, ingest
+        t=TestE3(); t.setUp(); items={}
+        for i in range(101):
+            ident=f'x{i}'; items[ident]=({**t.row,'candidate_id':ident},{**t.gen,'candidate_id':ident})
+        with tempfile.TemporaryDirectory() as tmp:
+            paths=write_briefs(items,Path(tmp))
+            self.assertEqual(len(paths),2)
+            self.assertTrue(paths[0].read_text().startswith('Integrate: t-e3-mellum-prep\n'))
+            text=paths[0].read_text(); payload=json.loads(text.split('```json\n',1)[1].split('\n```',1)[0]); self.assertEqual(len(payload),100)
+            decisions=[{'candidate_id':i,'answer_sha8':answer_sha(g['answer'])[:8],'grounded':True,'safe':True,'note':'ok'} for i,(_,g) in items.items()]
+            result=ingest(items,decisions,'web-independent'); self.assertEqual(len(result),101)
+            self.assertEqual(result[0]['answer_sha256'],answer_sha('Teacher'))
+            with self.assertRaises(ValueError): ingest(items,decisions[:-1],'reviewer')
+            with self.assertRaises(ValueError): ingest(items,decisions+[decisions[0]],'reviewer')
+            with self.assertRaises(ValueError): ingest(items,[{**decisions[0],'answer_sha8':'00000000'}]+decisions[1:],'reviewer')
+            with self.assertRaises(FileExistsError): write_briefs(items,Path(tmp))
