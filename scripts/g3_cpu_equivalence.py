@@ -10,6 +10,7 @@ import contextlib
 import hashlib
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -132,9 +133,24 @@ def cpu_qat_context(model, enabled, export=None):
         yield model
 
 
+
+def verify_checkpoint_export_binding(checkpoint, export, build, architecture, checkpoint_sha, export_sha):
+    """Fail closed unless the selected checkpoint, export and oracle agree."""
+    if not all(re.fullmatch(r'[0-9a-f]{64}', value or '') for value in (checkpoint_sha, export_sha)):
+        raise ValueError('checkpoint and export SHA256 must be lowercase hexadecimal')
+    if exp.sha(checkpoint) != checkpoint_sha or exp.sha(export / 'manifest.json') != export_sha:
+        raise ValueError('checkpoint/export binding')
+    meta = json.loads((build / 'manifest.json').read_text())['g3_runtime']['trained_export']
+    if (meta['checkpoint_sha256'] != checkpoint_sha or meta['export_manifest_sha256'] != export_sha
+            or meta['architecture_sha256'] != exp.sha(architecture)):
+        raise ValueError('oracle binding mismatch')
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for n in ('build','export','checkpoint','architecture','prompts','dev-root','tokenizer','out'): p.add_argument('--'+n,type=Path,required=True)
+    p.add_argument('--checkpoint-sha', default=CK, help='Expected checkpoint SHA256 (default: original seed-1996 final)')
+    p.add_argument('--export-sha', default=EXPORT, help='Expected export manifest SHA256 (default: original export)')
     p.add_argument('--threads',type=int,default=8)
     p.add_argument('--cpu-g3-qat-reference', action='store_true', help='slow partial CPU QAT arithmetic reference; not full ROM parity')
     a=p.parse_args()
@@ -162,13 +178,9 @@ def main():
         raise ValueError('prompt data do not match receipt-pinned selection')
     if any(len(x['tokens'])!=128 or any(type(t)!=int or not 0<=t<16384 for t in x['tokens']) for x in rows):
         raise ValueError('prompt token geometry')
-    if exp.sha(a.checkpoint)!=CK or exp.sha(a.export/'manifest.json')!=EXPORT:
-        raise ValueError('checkpoint/export binding')
+    verify_checkpoint_export_binding(a.checkpoint, a.export, a.build, a.architecture, a.checkpoint_sha, a.export_sha)
     from benchmarks.n64.g3_champ16k_runtime_v1.validate_export import validate
     validate(a.export,a.checkpoint,a.architecture)
-    meta=json.loads((a.build/'manifest.json').read_text())['g3_runtime']['trained_export']
-    if meta['checkpoint_sha256']!=CK or meta['export_manifest_sha256']!=EXPORT or meta['architecture_sha256']!=exp.sha(a.architecture):
-        raise ValueError('oracle binding mismatch')
     bank=a.export/'sol11_bank.bin'
     if exp.sha(bank)!=json.loads((a.export/'manifest.json').read_text())['files']['sol11_bank.bin']['sha256']:
         raise ValueError('bank SHA mismatch')
@@ -196,7 +208,7 @@ def main():
         og[i]=run_oracle(exe,a.build,bank,row['tokens'],a.out,greedy=True)
         print('oracle',i,flush=True)
     oracle.flush(); og.flush()
-    model=exp.read_checkpoint(a.checkpoint,CK,json.loads(a.architecture.read_text()))
+    model=exp.read_checkpoint(a.checkpoint,a.checkpoint_sha,json.loads(a.architecture.read_text()))
     model.s2_no_sync=True; model.eval()
     ref=np.lib.format.open_memmap(a.out/'trainer_teacher.npy',mode='w+',dtype='float32',shape=(16,128,16384))
     with cpu_qat_context(model, a.cpu_g3_qat_reference, a.export), torch.inference_mode():
@@ -232,7 +244,7 @@ def main():
     match=rg.argmax(-1)==og.argmax(-1)
     greedy['sequence_agreement']=float(np.mean(np.all(match,axis=1)))
     result={'schema':'g3-cpu-equivalence-v1','cpu_g3_qat_reference':a.cpu_g3_qat_reference,'teacher':teacher,'greedy':greedy,
-            'checkpoint_sha256':CK,'export_manifest_sha256':EXPORT,'dev_sha256':DEV}
+            'checkpoint_sha256':a.checkpoint_sha,'export_manifest_sha256':a.export_sha,'dev_sha256':DEV}
     (a.out/'result.json').write_text(json.dumps(result,indent=2)+'\n')
     print(json.dumps({k:{kk:v for kk,v in val.items() if kk!='divergences'} for k,val in [('teacher',teacher),('greedy',greedy)]}),flush=True)
 

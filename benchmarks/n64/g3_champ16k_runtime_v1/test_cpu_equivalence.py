@@ -2,10 +2,12 @@
 """Numerical comparison contract: divergences, margins and invalid outputs."""
 import unittest
 import tempfile
+import hashlib
+import json
 import struct
 from pathlib import Path
 import numpy as np
-from scripts.g3_cpu_equivalence import compare, cpu_qat_context
+from scripts.g3_cpu_equivalence import compare, cpu_qat_context, verify_checkpoint_export_binding
 
 class ContractTest(unittest.TestCase):
     def test_cpu_qat_context_opt_in_and_restore(self):
@@ -36,6 +38,27 @@ class ContractTest(unittest.TestCase):
             self.assertIs(model.rope.cos_cached, original)
         self.assertNotIn('_shared_c_head_linear', model.__dict__)
         self.assertNotIn('_opt_attention', model.blocks[0].attn.__dict__)
+
+    def test_checkpoint_export_binding_allows_new_checkpoint_and_rejects_mismatch(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            checkpoint, architecture = root / 'checkpoint.pt', root / 'architecture.json'
+            checkpoint.write_bytes(b'new checkpoint')
+            architecture.write_bytes(b'architecture')
+            export, build = root / 'export', root / 'build'
+            export.mkdir(); build.mkdir()
+            (export / 'manifest.json').write_text('{"schema":"export"}')
+            sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
+            ck_sha, export_sha, arch_sha = sha(checkpoint), sha(export / 'manifest.json'), sha(architecture)
+            meta = {'checkpoint_sha256': ck_sha, 'export_manifest_sha256': export_sha, 'architecture_sha256': arch_sha}
+            (build / 'manifest.json').write_text(json.dumps({'g3_runtime': {'trained_export': meta}}))
+            verify_checkpoint_export_binding(checkpoint, export, build, architecture, ck_sha, export_sha)
+            with self.assertRaisesRegex(ValueError, 'checkpoint/export binding'):
+                verify_checkpoint_export_binding(checkpoint, export, build, architecture, '0' * 64, export_sha)
+            meta['checkpoint_sha256'] = '0' * 64
+            (build / 'manifest.json').write_text(json.dumps({'g3_runtime': {'trained_export': meta}}))
+            with self.assertRaisesRegex(ValueError, 'oracle binding'):
+                verify_checkpoint_export_binding(checkpoint, export, build, architecture, ck_sha, export_sha)
 
     def test_teacher_divergences_and_margin(self):
         a=np.array([[[1.,3.,2.],[0.,4.,2.]]],dtype=np.float32)
