@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from build_eval_e0 import add_source, export, inventory, persona_cards, kept_exclusions, candidate, build_candidates
+from build_eval_e0 import add_source, export, inventory, persona_cards, kept_exclusions, candidate, build_candidates, containment_rows
 
 
 class FactoryInventoryTest(unittest.TestCase):
@@ -101,6 +101,14 @@ class FactoryInventoryTest(unittest.TestCase):
             p.write_text('not the pinned bytes')
             with self.assertRaises(ValueError):
                 build_candidates(p, p, p)
+
+    def test_containment_excludes_fixed_prompt_template(self):
+        q = candidate('qa', '1', 'Question: What is it?\nAnswer:', 'A thing.', 'sciq')
+        rows = containment_rows(q)
+        self.assertEqual(rows[0]['text'], 'What is it?')
+        self.assertEqual(rows[1]['text'], 'What is it? A thing.')
+        story = candidate('story', '1', 'Continue this story: One day.', 'It rained.', 'tinystories')
+        self.assertEqual(containment_rows(story)[0]['text'], 'One day.')
 
     def test_missing_inventory_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:

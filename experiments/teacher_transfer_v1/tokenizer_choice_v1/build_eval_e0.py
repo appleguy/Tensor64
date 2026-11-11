@@ -214,8 +214,33 @@ def export_candidates(sciq, empathy, tiny, out):
     return len(rows)
 
 
+def containment_rows(row):
+    stem = row['prompt']
+    if row['kind'] == 'qa':
+        if not stem.startswith('Question: ') or not stem.endswith('\nAnswer:'):
+            raise ValueError('unexpected QA prompt template')
+        stem = stem.removeprefix('Question: ').removesuffix('\nAnswer:')
+    elif row['kind'] == 'story':
+        if not stem.startswith('Continue this story: '):
+            raise ValueError('unexpected story prompt template')
+        stem = stem.removeprefix('Continue this story: ')
+    elif row['kind'] != 'chat':
+        raise ValueError('unknown candidate kind')
+    return [{'id': row['id'] + '#stem', 'text': stem},
+            {'id': row['id'] + '#gold', 'text': stem + ' ' + row['reference']}]
+
+
+def export_containment_input(candidates, out):
+    with candidates.open(encoding='utf-8') as inp, out.open('x', encoding='utf-8') as dest:
+        for line in inp:
+            for row in containment_rows(json.loads(line)):
+                dest.write(json.dumps(row, ensure_ascii=False) + '\n')
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--contain-candidates', type=Path)
+    p.add_argument('--contain-out', type=Path)
     p.add_argument('--candidate-out', type=Path)
     p.add_argument('--sciq', type=Path)
     p.add_argument('--empathy', type=Path)
@@ -226,6 +251,11 @@ def main():
     p.add_argument('--persona-out', type=Path)
     p.add_argument('--exclusions-out', type=Path)
     args = p.parse_args()
+    if args.contain_candidates:
+        if not args.contain_out:
+            p.error('contain mode requires --contain-out')
+        export_containment_input(args.contain_candidates, args.contain_out)
+        return
     if args.candidate_out:
         if not all((args.sciq, args.empathy, args.tiny)):
             p.error('candidate mode requires --sciq, --empathy and --tiny')
