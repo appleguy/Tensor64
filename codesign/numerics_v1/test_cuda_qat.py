@@ -4,6 +4,15 @@ from codesign.numerics_v1 import cuda_qat, shared_qat
 
 
 class TestCandidate(unittest.TestCase):
+    def test_div32_rounds_like_cpu_float(self):
+        torch.manual_seed(16)
+        x = torch.rand(20000, dtype=torch.float32) * 10 + 1e-7
+        for denom in (7.0, 127.0, 8191.0):
+            self.assertTrue(torch.equal(cuda_qat._div32(x, denom), x / denom))
+        y = torch.rand_like(x) * 5 + 1e-6
+        self.assertTrue(torch.equal(cuda_qat._div32(x, y), x / y))
+        self.assertTrue(torch.equal(cuda_qat._div32(torch.ones_like(y), y), 1.0 / y))
+
     def test_cpu_exact_and_gradients(self):
         torch.manual_seed(17)
         for cols in (4, 64, 68, 128):

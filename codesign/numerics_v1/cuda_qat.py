@@ -9,16 +9,25 @@ import torch
 import torch.nn.functional as F
 
 
+def _div32(a, b):
+    """Round a float32 division via float64 to avoid device reciprocal shortcuts.
+
+    Only finite, nonzero-normal denominators in the QAT contract are supported;
+    CUDA/compiled bit parity still requires physical validation.
+    """
+    return (a.to(torch.float64) / (b.to(torch.float64) if isinstance(b, torch.Tensor) else b)).to(torch.float32)
+
+
 def linear_fp64_ste(x, weight):
     rows, cols = weight.shape
     groups = (cols + 63) // 64
     tiles = F.pad(weight.detach(), (0, groups * 64 - cols)).reshape(rows // 8, 8, groups, 64).permute(0, 2, 1, 3)
-    source = (tiles.abs().amax((-1, -2), keepdim=True) / 7.0).clamp_min(1e-8)
-    codes = torch.round(tiles / source).clamp(-8, 7).permute(0, 2, 1, 3).reshape(rows, groups * 64)[:, :cols]
+    source = (_div32(tiles.abs().amax((-1, -2), keepdim=True), 7.0)).clamp_min(1e-8)
+    codes = torch.round(_div32(tiles, source)).clamp(-8, 7).permute(0, 2, 1, 3).reshape(rows, groups * 64)[:, :cols]
     scales = torch.round(source.squeeze(-1).squeeze(-1) * 32768).clamp(1, 32767).to(torch.int64)
     flat = x.detach().reshape(-1, cols)
-    scale = flat.abs().amax(-1).clamp_min(1e-8) / 8191.0
-    act = torch.round(flat * (1.0 / scale)[:, None]).clamp(-8191, 8191)
+    scale = _div32(flat.abs().amax(-1).clamp_min(1e-8), 8191.0)
+    act = torch.round(flat * _div32(torch.ones_like(scale), scale)[:, None]).clamp(-8191, 8191)
     total = torch.zeros((flat.shape[0], rows), dtype=torch.int64, device=x.device)
     for g in range(groups):
         start, end = g * 64, min((g + 1) * 64, cols)
@@ -32,8 +41,8 @@ def linear_fp64_ste(x, weight):
 
 def kv_ste(x):
     peak = x.detach().abs().amax(-1).clamp_min(1e-8)
-    scale = peak / 127.0
-    code = torch.round(x.detach() * (1.0 / scale)[..., None]).clamp(-127, 127)
+    scale = _div32(peak, 127.0)
+    code = torch.round(x.detach() * _div32(torch.ones_like(scale), scale)[..., None]).clamp(-127, 127)
     return code * scale[..., None] + (x - x.detach())
 
 
@@ -46,12 +55,12 @@ def linear_int8_ste(x, weight):
     rows, cols = weight.shape
     groups = (cols + 63) // 64
     tiles = F.pad(weight.detach(), (0, groups * 64 - cols)).reshape(rows // 8, 8, groups, 64).permute(0, 2, 1, 3)
-    source = (tiles.abs().amax((-1, -2), keepdim=True) / 7.0).clamp_min(1e-8)
-    codes = torch.round(tiles / source).clamp(-8, 7).permute(0, 2, 1, 3).reshape(rows, groups * 64).to(torch.int8)
+    source = (_div32(tiles.abs().amax((-1, -2), keepdim=True), 7.0)).clamp_min(1e-8)
+    codes = torch.round(_div32(tiles, source)).clamp(-8, 7).permute(0, 2, 1, 3).reshape(rows, groups * 64).to(torch.int8)
     scales = torch.round(source.squeeze(-1).squeeze(-1) * 32768).clamp(1, 32767).to(torch.int64)
     flat = x.detach().reshape(-1, cols)
-    scale = flat.abs().amax(-1).clamp_min(1e-8) / 8191.0
-    act = torch.round(flat * (1.0 / scale)[:, None]).clamp(-8191, 8191).to(torch.int32)
+    scale = _div32(flat.abs().amax(-1).clamp_min(1e-8), 8191.0)
+    act = torch.round(flat * _div32(torch.ones_like(scale), scale)[:, None]).clamp(-8191, 8191).to(torch.int32)
     hi = torch.div(act + 64, 128, rounding_mode='floor')
     lo = act - 128 * hi
     pad_m = (-flat.shape[0]) % 16
@@ -78,12 +87,12 @@ def linear_batched_fp64_ste(x, weight):
     rows, cols = weight.shape
     groups = (cols + 63) // 64
     tiles = F.pad(weight.detach(), (0, groups * 64 - cols)).reshape(rows // 8, 8, groups, 64).permute(0, 2, 1, 3)
-    source = (tiles.abs().amax((-1, -2), keepdim=True) / 7.0).clamp_min(1e-8)
-    codes = torch.round(tiles / source).clamp(-8, 7).permute(1, 0, 2, 3).reshape(groups, rows, 64)
+    source = (_div32(tiles.abs().amax((-1, -2), keepdim=True), 7.0)).clamp_min(1e-8)
+    codes = torch.round(_div32(tiles, source)).clamp(-8, 7).permute(1, 0, 2, 3).reshape(groups, rows, 64)
     scales = torch.round(source.squeeze(-1).squeeze(-1) * 32768).clamp(1, 32767).to(torch.int64).T.repeat_interleave(8, dim=1)
     flat = x.detach().reshape(-1, cols)
-    scale = flat.abs().amax(-1).clamp_min(1e-8) / 8191.0
-    act = torch.round(flat * (1.0 / scale)[:, None]).clamp(-8191, 8191)
+    scale = _div32(flat.abs().amax(-1).clamp_min(1e-8), 8191.0)
+    act = torch.round(flat * _div32(torch.ones_like(scale), scale)[:, None]).clamp(-8191, 8191)
     act = F.pad(act, (0, groups * 64 - cols)).reshape(-1, groups, 64).permute(1, 0, 2)
     dots = torch.bmm(act.to(torch.float64), codes.to(torch.float64).transpose(1, 2)).to(torch.int64)
     total = torch.div(dots * scales[:, None, :], 512, rounding_mode='floor').sum(0, dtype=torch.int64)
@@ -98,12 +107,12 @@ def linear_chunk_ste(x, weight):
     rows, cols = weight.shape
     groups = (cols + 63) // 64
     tiles = F.pad(weight.detach(), (0, groups * 64 - cols)).reshape(rows // 8, 8, groups, 64).permute(0, 2, 1, 3)
-    source = (tiles.abs().amax((-1, -2), keepdim=True) / 7.0).clamp_min(1e-8)
-    codes = torch.round(tiles / source).clamp(-8, 7).permute(0, 2, 1, 3).reshape(rows, groups * 64).to(torch.int32)
+    source = (_div32(tiles.abs().amax((-1, -2), keepdim=True), 7.0)).clamp_min(1e-8)
+    codes = torch.round(_div32(tiles, source)).clamp(-8, 7).permute(0, 2, 1, 3).reshape(rows, groups * 64).to(torch.int32)
     scales = torch.round(source.squeeze(-1).squeeze(-1) * 32768).clamp(1, 32767).to(torch.int64)
     flat = x.detach().reshape(-1, cols)
-    scale = flat.abs().amax(-1).clamp_min(1e-8) / 8191.0
-    act = torch.round(flat * (1.0 / scale)[:, None]).clamp(-8191, 8191).to(torch.int32)
+    scale = _div32(flat.abs().amax(-1).clamp_min(1e-8), 8191.0)
+    act = torch.round(flat * _div32(torch.ones_like(scale), scale)[:, None]).clamp(-8191, 8191).to(torch.int32)
     act = F.pad(act, (0, groups * 64 - cols))
     total = torch.zeros((flat.shape[0], rows), dtype=torch.int64, device=x.device)
     for g in range(groups):
