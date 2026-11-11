@@ -168,5 +168,49 @@ class IntegrationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'dependency violation'):
             verify_timed_placement(g, prices, serial, order, b, 8, p)
 
+    def test_real_linked_code_requires_matching_elf_map_and_address(self):
+        import hashlib, os
+        from pathlib import Path
+        from codesign.tick_e2e.placement import linked_code_buffer
+        root = os.environ.get('T64_VISITOR_BUILD')
+        if not root:
+            self.skipTest('set T64_VISITOR_BUILD to captured visitor build')
+        obj = Path(root) / 'build/obj'
+        elf, mp = obj / 'e2e_decoder_v1.elf', obj / 'e2e_decoder_v1.map'
+        sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+        args = dict(elf=elf, map_file=mp, elf_sha256=sha(elf), map_sha256=sha(mp),
+                    tool_prefix='/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-',
+                    symbol='demo_token_bytes', expected_address=0x80027040, birth='0', last_use='3')
+        code = linked_code_buffer(**args)
+        self.assertTrue(code.code)
+        g = graph(); p = solve(g, ['0', '1', '2', '3'], [code], 8388608)
+        self.assertEqual(p[code.name], code.fixed_address)
+        with self.assertRaisesRegex(ValueError, 'expected RDRAM location'):
+            linked_code_buffer(**dict(args, expected_address=args['expected_address'] + 32))
+        with self.assertRaisesRegex(ValueError, 'hash mismatch'):
+            linked_code_buffer(**dict(args, map_sha256='0' * 64))
+        with self.assertRaisesRegex(ValueError, 'missing or ambiguous'):
+            linked_code_buffer(**dict(args, symbol='definitely_missing'))
+
+    def test_real_visitor_move_bindings(self):
+        import json, os
+        from codesign.tick_e2e.g3_recipe import compile_g3_reference
+        from codesign.tick_e2e.visitor import attach_visitor
+        from codesign.tick_e2e.placement import visitor_move_bindings
+        path = os.environ.get('T64_VISITOR_LEDGER')
+        if not path:
+            self.skipTest('set T64_VISITOR_LEDGER to regenerated visitor ledger')
+        with open(path) as f:
+            ledger = json.load(f)
+        g = attach_visitor(compile_g3_reference(), encode_prompt=True, eos=False, redraw=False)
+        bindings = {b['ledger_row']: b for b in visitor_move_bindings(g, ledger)}
+        self.assertEqual(sum(b['legacy_bytes'] for b in bindings.values()), ledger['move_candidate_bytes'])
+        self.assertEqual(bindings['.rodata.demo_merges']['events'], ('visitor.prompt_encode',))
+        self.assertIn('cart.block[512]', bindings['.rodata.demo_merges']['staging'])
+        self.assertEqual(bindings['.rodata.demo_token_pool']['events'], ('visitor.prompt_encode', 'visitor.piece_lookup'))
+        self.assertIn('piece[128]', bindings['.rodata.demo_token_pool']['staging'])
+        self.assertIsNone(bindings['.rodata.demo_token_pool']['transfer_bytes'])
+        self.assertEqual(bindings['.bss.hw_log']['transfer_bytes'], 0)
+
 
 if __name__ == '__main__': unittest.main()

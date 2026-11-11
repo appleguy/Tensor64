@@ -261,3 +261,101 @@ def verify_residency_choices(graph, buffers, placement, choices):
     groups = {e.alt_group for e in graph.events if e.alt_group and e.alt_group.startswith('placement.')}
     if groups != set(expected):
         raise ValueError('unbound placement alternative')
+
+
+def linked_code_buffer(*, elf, map_file, tool_prefix, elf_sha256, map_sha256,
+                       symbol, expected_address, birth, last_use):
+    """Bind code to an already linked, hash-pinned ELF and GNU ld map.
+
+    A new code location is admissible only after relinking; this does not model
+    copying code, relocations, cache maintenance, or certify the I-cache hotset.
+    Addresses are KSEG0 virtual addresses on input and RDRAM-relative on output.
+    """
+    import hashlib
+    import re
+    import subprocess
+    from pathlib import Path
+    from benchmarks.n64.g3_champ16k_runtime_v1.rdram_ledger import sections, contributions
+
+    elf, map_file = Path(elf), Path(map_file)
+    def digest(path):
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    if digest(elf) != elf_sha256 or digest(map_file) != map_sha256:
+        raise ValueError('ELF or map hash mismatch')
+    if not isinstance(symbol, str) or not symbol or type(expected_address) is not int:
+        raise ValueError('invalid code identity')
+    section_text = subprocess.check_output([tool_prefix + 'readelf', '-W', '-S', str(elf)], text=True)
+    allocated = sections(section_text)
+    executable = set()
+    pattern = re.compile(r'^\s*\[\s*\d+\]\s+(\S+)\s+\S+\s+[0-9a-fA-F]+\s+[0-9a-fA-F]+\s+[0-9a-fA-F]+\s+[0-9a-fA-F]+\s+(\S+)')
+    for line in section_text.splitlines():
+        match = pattern.match(line)
+        if match and 'A' in match[2] and 'X' in match[2]:
+            executable.add(match[1])
+    rows = contributions(map_file.read_text(), allocated)
+    nm = subprocess.check_output([tool_prefix + 'nm', '-S', '--defined-only', str(elf)], text=True)
+    matches = []
+    for line in nm.splitlines():
+        fields = line.split()
+        if len(fields) == 4 and fields[3] == symbol and fields[2] in ('t', 'T', 'w', 'W'):
+            matches.append((int(fields[0], 16), int(fields[1], 16)))
+    if len(matches) != 1:
+        raise ValueError('missing or ambiguous code symbol')
+    address, size = matches[0]
+    if address != expected_address or size <= 0 or not 0x80000000 <= address < 0x80800000:
+        raise ValueError('code symbol does not match expected RDRAM location')
+    covering = [row for row in rows if row['section'] in executable and
+                row['start'] <= address and address + size <= row['end']]
+    if len(covering) != 1:
+        raise ValueError('map lacks unique executable contribution covering symbol')
+    return Buffer('code.' + symbol, size, 1, birth, last_use,
+                  fixed_address=address - 0x80000000, code=True)
+
+
+def visitor_move_bindings(graph, ledger):
+    """Bind legacy visitor MOVE rows to source-backed cart consumer boundaries.
+
+    These are mappings, not transfer events: the cart format changes table
+    representation and the number and size of lookups are data dependent.
+    Bounce, hash cache, output and stack scratch addresses are not inferred.
+    """
+    from codesign.rdram_placer.check_ledger import check_ledger
+    if check_ledger(ledger)['verdict'] != 'PASS_PARTITION_ONLY':
+        raise ValueError('invalid visitor ledger')
+    ids = {e.id for e in graph.events}
+    definitions = {
+        '.rodata.demo_merges': (('visitor.prompt_encode',), 'visitor_cart_pair',
+                                ('bounce[512]', 'cart.block[512]')),
+        '.rodata.demo_byte_ids': (('visitor.prompt_encode',), 'visitor_cart_byte_id',
+                                 ('bounce[512]', 'stack.raw[4]')),
+        '.rodata.demo_token_offsets': (('visitor.prompt_encode', 'visitor.piece_lookup'), 'visitor_cart_piece',
+                                      ('bounce[512]', 'stack.raw[8]', 'stack.special[512]', 'piece[128]')),
+        '.rodata.demo_token_pool': (('visitor.prompt_encode', 'visitor.piece_lookup'), 'visitor_cart_piece',
+                                   ('bounce[512]', 'stack.raw[8]', 'stack.special[512]', 'piece[128]')),
+    }
+    by_name = {}
+    for row in ledger['rows']:
+        if row['name'] in definitions:
+            if row['name'] in by_name or not row.get('criterion', '').startswith('MOVE:'):
+                raise ValueError('ambiguous or non-movable visitor ledger row')
+            by_name[row['name']] = row
+    if set(by_name) != set(definitions):
+        raise ValueError('visitor legacy tokenizer MOVE inventory incomplete')
+    result = []
+    for name, (events, consumer, buffers) in definitions.items():
+        row = by_name[name]
+        result.append({'ledger_row': name, 'legacy_bytes': row['size_bytes'],
+                       'events': tuple(event for event in events if event in ids),
+                       'consumer': consumer, 'staging': buffers,
+                       'source': ('benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_reader.c',
+                                  'benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c'),
+                       'transfer_bytes': None,
+                       'reason': 'cart layout and lookup counts are data dependent'})
+    # Diagnostic logging is dropped, not fetched; it has no cart transfer.
+    logs = [r for r in ledger['rows'] if r['name'] == '.bss.hw_log']
+    if len(logs) != 1 or logs[0].get('criterion') != 'MOVE:drop-in-production':
+        raise ValueError('missing diagnostic MOVE row')
+    result.append({'ledger_row': '.bss.hw_log', 'legacy_bytes': logs[0]['size_bytes'],
+                   'events': (), 'consumer': None, 'staging': (), 'transfer_bytes': 0,
+                   'reason': 'proposed removal; no fetch'})
+    return tuple(result)
