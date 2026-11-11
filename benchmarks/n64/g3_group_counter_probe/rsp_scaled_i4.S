@@ -403,6 +403,8 @@ ScaledGemv_Run:
 ScaledGemv_Batch:
  move s7, ra
  li t0, GV_PARAM
+ lw t1, 40(t0)
+ sw t1, 44(t0)
  sw zero, 40(t0)
  lw v0, CMD_ADDR(16, 32)
  lw t0, CMD_ADDR(20, 32)

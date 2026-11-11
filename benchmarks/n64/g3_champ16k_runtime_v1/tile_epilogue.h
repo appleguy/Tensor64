@@ -4,7 +4,7 @@
  * unambiguous even after a different overlay ran. */
 #define G3_TILE_COUNTER ((volatile uint32_t *)0xA4000F24u)
 #ifdef G3_EDGE_GROUP_COUNT
-static void g3_edge_group_observe(const e_mat *m, unsigned path) {
+static void g3_edge_group_observe_value(const e_mat *m, unsigned path, uint32_t groups) {
     if (!g3_edge_capture) return;
     unsigned matrix=13, layer=UINT32_MAX;
     for (unsigned l=0;l<E_LAYERS;l++) {
@@ -14,7 +14,10 @@ static void g3_edge_group_observe(const e_mat *m, unsigned path) {
     if (m==&model.g3_head_a) matrix=10;
     else if (m==&model.g3_head_b) matrix=11;
     else if (m==&engram_mat) matrix=12;
-    g3_edge_group_record(matrix,layer,path,m->rows,m->cols,*(volatile uint32_t *)0xA4000F28u);
+    g3_edge_group_record(matrix,layer,path,m->rows,m->cols,groups);
+}
+static void g3_edge_group_observe(const e_mat *m, unsigned path) {
+    g3_edge_group_observe_value(m,path,*(volatile uint32_t *)0xA4000F28u);
 }
 #endif
 static bool g3_tile_epilogue(void *ctx, const e_mat *m, const e_quant *q, float *out) {

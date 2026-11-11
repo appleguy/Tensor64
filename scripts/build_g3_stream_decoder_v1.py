@@ -197,7 +197,7 @@ def instrument_group_counter(asm):
     group_done = '\n move t0, s3\n move s3, k0\n'
     if asm.count(start) != 1 or asm.count(group_done) != 1:
         raise ValueError('group counter assembly drift')
-    asm = asm.replace(start, start + ' li t0, GV_PARAM\n sw zero, 40(t0)\n', 1)
+    asm = asm.replace(start, start + ' li t0, GV_PARAM\n lw t1, 40(t0)\n sw t1, 44(t0)\n sw zero, 40(t0)\n', 1)
     return asm.replace(group_done, '\n li t0, GV_PARAM\n lw t1, 40(t0)\n addiu t1, t1, 1\n sw t1, 40(t0)\n' + group_done, 1)
 
 def staged(source, *args, **kwargs):
@@ -244,7 +244,7 @@ def staged(source, *args, **kwargs):
         asm = asm.replace(old, ' jal DMAWaitIdle\n nop\n li t4, GV_PARAM\n sw s2, 36(t4)\n move ra, s7\n jr ra\n nop', 1)
         asm += '\nScaledGemv_FenceInit:\n li t0, GV_PARAM\n sw zero, 36(t0)\n jr ra\n nop\n'
         if EDGE_GROUP_COUNT:
-            # GV_PARAM+36 belongs to the tile fence; +40 is otherwise unused.
+            # GV_PARAM+36 belongs to the tile fence; +40/+44 hold current/previous counts.
             # s5 is the live next-weight pointer, so count in saved DMEM.
             asm = instrument_group_counter(asm)
         target.write_text(asm)

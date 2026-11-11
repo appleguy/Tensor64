@@ -10,8 +10,8 @@ static uint32_t g3_edge_last_noissue=UINT32_MAX;
 #ifdef G3_EDGE_GROUP_COUNT
 /* First traced token. IDs 0..6 are WQ..WD, 7..9 routed EG/EU/ED,
  * 10/11 rank factors, 12 Engram, 13 other; layer 255 is global.
- * Path 0 is completed-tile, 1 is synchronous rsp_gemv, and 2 is the
- * second of two queued expert commands. The first queued expert is missing. */
+ * Path 0 is completed-tile, 1 is synchronous rsp_gemv, and 2/3 are
+ * the first/second of two queued expert commands. */
 typedef struct { uint8_t matrix, layer, path, reserved; uint16_t rows, cols; uint32_t commands, groups; } g3_group_shape;
 static g3_group_shape g3_group_shapes[128];
 static unsigned g3_group_shape_count, g3_group_lost;
@@ -65,7 +65,7 @@ static bool g3_edge_startup(void) {
 }
 static void g3_edge_dump(void) {
 #ifdef G3_EDGE_GROUP_COUNT
-    debugf("T64EDGE,GROUP_META,shapes=%u,lost=%u,coverage=tile_sync_expert_second\n",g3_group_shape_count,g3_group_lost);
+    debugf("T64EDGE,GROUP_META,shapes=%u,lost=%u,coverage=tile_sync_expert_pair\n",g3_group_shape_count,g3_group_lost);
     for (unsigned j=0;j<g3_group_shape_count;j++) {
         const g3_group_shape *s=&g3_group_shapes[j];
         debugf("T64EDGE,GROUP_MATRIX,matrix=%u,layer=%u,path=%u,rows=%u,cols=%u,commands=%u,groups=%u\n",(unsigned)s->matrix,(unsigned)s->layer,(unsigned)s->path,(unsigned)s->rows,(unsigned)s->cols,(unsigned)s->commands,(unsigned)s->groups);

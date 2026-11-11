@@ -49,9 +49,9 @@ static bool g3_ffn_overlap(void *ctx, const void *model_ptr, void *state_ptr, un
     uint64_t ticks=0;
     if (!G3_FFN_SP_WAIT(done,&ticks)) return false;
 #ifdef G3_EDGE_GROUP_COUNT
-    /* Both expert commands share this wait; DMEM holds only the second one's
-     * count. Never attribute that count to the first command. */
-    g3_edge_group_observe(&ex[1], 2);
+    /* Two consecutive batch commands leave their completed counts in DMEM. */
+    g3_edge_group_observe_value(&ex[0], 2, *(volatile uint32_t *)0xA4000F2Cu);
+    g3_edge_group_observe(&ex[1], 3);
 #endif
     g3_expert_pending=true;
     return true;

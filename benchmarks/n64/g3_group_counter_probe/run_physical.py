@@ -3,7 +3,7 @@ root=pathlib.Path(__file__).resolve().parents[3]; sys.path.insert(0,str(root/'sc
 import sc64_live as live
 from sc64_lock import sc64_session
 rom=root/'benchmarks/n64/g3_group_counter_probe/g3_group_counter_probe.z64'
-out=pathlib.Path('/Volumes/NVM/Tensor64-Private/working/g3_group_counter_probe/t64-probe-console-20261111-full-command-final')
+out=pathlib.Path('/Volumes/NVM/Tensor64-Private/working/g3_group_counter_probe/t64-probe-console-20261111-command-pair')
 out.mkdir(parents=True,exist_ok=True)
 run=int(sys.argv[1]); log=out/f'guest-{run}.log'
 if log.exists(): raise SystemExit('capture exists')

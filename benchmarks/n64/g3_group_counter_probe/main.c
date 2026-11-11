@@ -15,6 +15,7 @@ static uint32_t overlay;
 
 enum { DMEM_SIZE = 4096, WEIGHT = 0x400, OUT = 0x0c0, NROWS = 32, NCOLS = 64 };
 static uint8_t dmem[DMEM_SIZE] __attribute__((aligned(16)));
+static uint8_t output_prev[128] __attribute__((aligned(64)));
 static uint8_t output[128] __attribute__((aligned(64)));
 static uint8_t weights[16*1024] __attribute__((aligned(64)));
 static int16_t inputs[16*64] __attribute__((aligned(64)));
@@ -103,22 +104,29 @@ static bool sample(unsigned groups)
 {
     int32_t sum=0;
     for (unsigned c=0;c<64;c++) sum+=act[c];
-    for (unsigned g=0;g<groups;g++) {
+    for (unsigned g=0;g<(groups == 1 ? 2 : groups);g++) {
         memcpy(weights+g*1024, dmem+WEIGHT, 1024);
         memcpy(inputs+g*64, act, 128);
         for (unsigned i=0;i<4;i++) scales[g*4+i]=read16(&dmem[0x80+i*2]);
         sums[g]=sum;
     }
+    unsigned previous_groups = groups == 1 ? 2 : 1;
+    memset(output_prev,0,sizeof output_prev);
     memset(output,0,sizeof output);
-    data_cache_hit_writeback(weights,groups*1024);
-    data_cache_hit_writeback(inputs,groups*128);
+    data_cache_hit_writeback(weights,(groups == 1 ? 2 : groups)*1024);
+    data_cache_hit_writeback(inputs,(groups == 1 ? 2 : groups)*128);
     data_cache_hit_writeback(scales,sizeof scales);
     data_cache_hit_writeback(sums,sizeof sums);
+    data_cache_hit_writeback_invalidate(output_prev,sizeof output_prev);
     data_cache_hit_writeback_invalidate(output,sizeof output);
+    rspq_write(overlay,1,PhysicalAddr(weights),PhysicalAddr(inputs),PhysicalAddr(output_prev),
+               NROWS,PhysicalAddr(scales),PhysicalAddr(sums),previous_groups,0);
     rspq_write(overlay,1,PhysicalAddr(weights),PhysicalAddr(inputs),PhysicalAddr(output),
                NROWS,PhysicalAddr(scales),PhysicalAddr(sums),groups,0);
     rspq_flush(); rspq_wait();
+    uint32_t previous=*(volatile uint32_t *)0xA4000F2Cu;
     uint32_t observed=*(volatile uint32_t *)0xA4000F28u;
+    data_cache_hit_invalidate(output_prev,sizeof output_prev);
     data_cache_hit_invalidate(output,sizeof output);
     unsigned errors=0;
     for (unsigned r=0;r<NROWS;r++) {
@@ -126,9 +134,12 @@ static bool sample(unsigned groups)
         uint32_t raw=((uint32_t)read16(output+tile*32+16+lane*2)<<16)|read16(output+tile*32+lane*2);
         int32_t actual; memcpy(&actual,&raw,sizeof actual);
         if ((int64_t)actual!=(int64_t)expected[r]*groups) errors++;
+        raw=((uint32_t)read16(output_prev+tile*32+16+lane*2)<<16)|read16(output_prev+tile*32+lane*2);
+        memcpy(&actual,&raw,sizeof actual);
+        if ((int64_t)actual!=(int64_t)expected[r]*previous_groups) errors++;
     }
-    if (observed!=groups) errors++;
-    debugf("T64COUNT,SAMPLE,fixture=%u,groups=%u,observed=%lu,crc=%08lx,errors=%u\n",fixture_id,groups,(unsigned long)observed,(unsigned long)hash32(output,sizeof output),errors);
+    if (observed!=groups || previous!=previous_groups) errors++;
+    debugf("T64COUNT,SAMPLE,fixture=%u,groups=%u,observed=%lu,crc=%08lx,errors=%u,previous_groups=%u,previous=%lu,previous_crc=%08lx\n",fixture_id,groups,(unsigned long)observed,(unsigned long)hash32(output,sizeof output),errors,previous_groups,(unsigned long)previous,(unsigned long)hash32(output_prev,sizeof output_prev));
     return errors==0;
 }
 int main(void)
