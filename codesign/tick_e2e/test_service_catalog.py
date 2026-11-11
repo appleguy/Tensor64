@@ -10,12 +10,27 @@ from codesign.tick_e2e.test_compiler import supported
 from codesign.tick_e2e.service_catalog import pi_v2_ticks, price_graph, join_edges, PI_SOURCE, SAMPLER_RECORD
 from codesign.tick_e2e.fit_sampler import predict, leave_one_out_prediction
 from codesign.tick_e2e.inventory import Quantity
+from codesign.tick_e2e.sp_gemv_overlap import expand
 
 
 class CatalogTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.graph = compile_token_graph(Spec.from_dict(supported()))
+
+    def test_scaled_group_profile_and_scope(self):
+        graph = expand('kernel', 32, 128)
+        event = next(e for e in graph.events if e.operation == 'rsp_scaled_i4_group')
+        self.assertNotIn(event.id, price_graph(graph).prices)
+        priced = price_graph(graph, scaled_group_profile='synthetic-resident')
+        self.assertEqual(priced.prices[event.id].value, 608)
+        self.assertIn('611.5', priced.prices[event.id].uncertainty)
+        for changed in (replace(event, source='other'), replace(event, resources=('cpu',)),
+                        replace(event, size=Quantity(1, 'byte', 'test', 'test'))):
+            changed_graph = replace(graph, events=tuple(changed if e.id == event.id else e for e in graph.events))
+            self.assertNotIn(event.id, price_graph(changed_graph, scaled_group_profile='synthetic-resident').prices)
+        with self.assertRaisesRegex(ValueError, 'scaled group profile'):
+            price_graph(graph, scaled_group_profile='unknown')
 
     def test_source_points(self):
         points = [(512,1286),(1024,2511),(2048,4990),(4096,9932),

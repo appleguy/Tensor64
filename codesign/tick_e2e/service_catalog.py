@@ -31,6 +31,8 @@ SP_ATTENTION_SOURCE = 'benchmarks/n64/kernels/rsp_attention_kv.S:KeyDot_Run,Valu
 ATTENTION_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline'
 TILE_EPI_RECORD = json.loads(Path(__file__).with_name('tile_epilogue_calibration.json').read_text())
 TILE_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue'
+SCALED_GROUP_RECORD = json.loads(Path(__file__).with_name('scaled_group_calibration.json').read_text())
+SCALED_GROUP_SOURCE = 'benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch'
 
 
 def missing_attention_probe(event):
@@ -66,7 +68,8 @@ class Pricing:
 
 
 def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | None = None,
-                tile_profile: str | None = None, unpack_profile: str | None = None, wb_profile: str | None = None) -> Pricing:
+                tile_profile: str | None = None, unpack_profile: str | None = None, wb_profile: str | None = None,
+                scaled_group_profile: str | None = None) -> Pricing:
     if contention != 'none':
         raise ValueError('unsupported contention: no calibrated runtime model')
     if cache_profile not in (None, 'cold-traced', 'hot-traced'):
@@ -77,6 +80,8 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
         raise ValueError('unsupported unpack profile')
     if wb_profile not in (None, 'clean-traced', 'dirty-traced'):
         raise ValueError('unsupported writeback profile')
+    if scaled_group_profile not in (None, 'synthetic-resident'):
+        raise ValueError('unsupported scaled group profile')
     prices, missing = {}, []
     for e in graph.events:
         if e.service_ref is None:
@@ -165,6 +170,19 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
                                     'held-out max relative error %.6f; %s; held-out: %s' % (
                                         UNPACK_RECORD['max_relative_error'], UNPACK_RECORD['limitation'],
                                         UNPACK_RECORD['heldout_log']))
+        elif (scaled_group_profile is not None and e.operation == 'rsp_scaled_i4_group' and
+              e.source == SCALED_GROUP_SOURCE and e.resources == ('rsp',) and e.size is None and
+              re.fullmatch(r'.+\.chunk[0-9]+\.compute[0-9]+', e.id)):
+            # Each event represents one four-tile group. The intercept is a
+            # stopwatch-run overhead, not a per-group cost.
+            ticks = Fraction(str(SCALED_GROUP_RECORD['ticks_per_group']))
+            prices[e.id] = Quantity(-(-ticks.numerator // ticks.denominator), 'cp0_tick',
+                                    'ANALYTIC-from-MEASURED-PHYS',
+                                    'codesign/tick_e2e/scaled_group_calibration.json',
+                                    'four 8-row tiles; explicit profile=' + scaled_group_profile,
+                                    'held-out max absolute run error %.1f ticks; %s' % (
+                                        SCALED_GROUP_RECORD['max_heldout_absolute_error_ticks'],
+                                        SCALED_GROUP_RECORD['limitation']))
         else:
             item = {'event_id': e.id, 'service_ref': e.service_ref,
                     'operation': e.operation, 'resources': list(e.resources),

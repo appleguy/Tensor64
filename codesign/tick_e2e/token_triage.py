@@ -15,7 +15,7 @@ from .g3_recipe import compile_g3_reference
 from .inventory import Quantity
 from .replay import replay
 from .service_catalog import (price_graph, CACHE_RECORD, ATTENTION_CACHE_RECORD,
-                              WB_RECORD, UNPACK_RECORD, TILE_EPI_RECORD)
+                              WB_RECORD, UNPACK_RECORD, TILE_EPI_RECORD, SCALED_GROUP_RECORD)
 
 TICKS_PER_MS = 46875
 MEASURED_MS = 777.092261
@@ -110,11 +110,15 @@ def main():
         operations = {event.operation for event in graph.events if event.service_ref is not None}
         bounds = {k: v for k, v in all_bounds.items() if k in operations}
     profiles = (dict(cache_profile='hot-traced', tile_profile='synthetic-cold',
-                     unpack_profile='synthetic-cold', wb_profile='dirty-traced')
+                     unpack_profile='synthetic-cold', wb_profile='dirty-traced',
+                     scaled_group_profile='synthetic-resident')
                 if args.conservative else None)
     result = diagnose(graph, bounds, pricing_profiles=profiles)
     if profiles:
+        result['scaled_group_heldout_max_absolute_error_ticks'] = SCALED_GROUP_RECORD['max_heldout_absolute_error_ticks']
         result['pricing_heldout_max_relative_error'] = {
+            'rsp_scaled_i4_group': max(x['absolute_error_ticks'] / x['measured_delta_ticks']
+                                       for x in SCALED_GROUP_RECORD['heldout']),
             'tile_cache_invalidate': CACHE_RECORD['models']['1:1']['max_relative_error'],
             'attention_cache_invalidate': ATTENTION_CACHE_RECORD['models']['1:1']['max_relative_error'],
             'attention_cache_writeback': WB_RECORD['models']['1:1']['max_relative_error'],
