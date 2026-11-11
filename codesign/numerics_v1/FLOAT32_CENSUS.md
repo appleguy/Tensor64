@@ -229,3 +229,35 @@ original winner is not a quantized maximum. Its caller owns quantization and
 clipping policy. Randomized C/Python tests compare ID and gate exactly and
 check failure leaves outputs intact. It does not prove the RSP implementation
 or the numerical equivalence of the approximate gate.
+
+### Conditional RMS worst-case bound
+
+For a 512-element row, assume positive block scale `s`, input codes `q_i`
+rounded to nearest from `u_i=x_i/s` without clipping, and integer correction
+`e` rounded to nearest from `delta=512*epsilon/s²` with nonnegative epsilon.
+Let `T=sum(q_i²)+e`. For `T>0`, a conservative real-arithmetic bound on each
+**unweighted** output is
+
+`min(2*sqrt(512), 2*sqrt(512)*sqrt(512/4+0.5)/sqrt(T)) + E_int`,
+
+where `E_int=sqrt(512)/65535 + 1/(2*65535*65536) + 2^-17` bounds the
+candidate's floor-square-root, multiplier and Q16 rounding. For `T=0`, the
+candidate is zero and the bound is `sqrt(512)`. Multiplying by the largest
+absolute float RMS weight bounds the corresponding weighted difference in
+real arithmetic. The certificate excludes float arithmetic/scale construction,
+weight quantization and all downstream error; its numeric evaluation uses
+ordinary host f64 and is not a directed-rounding interval proof.
+
+The estimate follows by viewing RMS as the first 512 coordinates of the
+normalized augmented vector `(u,sqrt(delta))`: its perturbation from
+`(q,sqrt(e))` has norm at most `sqrt(512/4+0.5)`, and normalized vectors differ
+by at most twice their distance divided by the larger norm. The other term
+bounds the integer normalization. Randomized and extreme tests are in
+`test_rms_bounds.py`.
+
+Private `rms_bound_stats.py/json` checks the preconditions on 2,688 original
+DEV trainer RMS vectors. With original float weights and real-arithmetic
+comparison evaluated in f64, per-vector bounds ranged **0.03444845 to
+0.74431497**; maximum observed weighted error was **0.01415545**, and the
+largest observed error-to-bound ratio was **0.024918**. This conservative
+bound is input-dependent, not a model-wide quality or guest parity guarantee.

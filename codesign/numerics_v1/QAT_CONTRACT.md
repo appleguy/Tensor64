@@ -93,3 +93,9 @@ writing outputs; the caller owns float-to-fixed conversion. Python's helper
 rounds nearest-even and rejects clipping. C/Python randomized tests are in
 `test_route_preserving.py`. This preserves the ID for the same input logits,
 not the float gate bits or upstream logits, and is not a shared guest oracle.
+
+`rms_bounds.py` gives a conditional real-arithmetic, per-row L-infinity error
+bound against ideal RMS normalization given nearest code/epsilon rounding and
+no clipping. It includes candidate integer root/multiplier/Q16 errors but not
+floating-point arithmetic or integer weight quantization; see the derivation,
+DEV scope and numerical limitations in `FLOAT32_CENSUS.md`.
