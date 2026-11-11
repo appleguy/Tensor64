@@ -1,0 +1,44 @@
+import json
+import math
+import os
+from pathlib import Path
+import struct
+import subprocess
+import tempfile
+import unittest
+from batched_teacher_scorer import prepare, write_requests
+
+class BatchedTeacherTest(unittest.TestCase):
+    def test_mellum_chat_and_request_targets(self):
+        messages = [{'role': 'user', 'content': 'Q'}, {'role': 'assistant', 'content': 'AB'}]
+        prompt = '<|im_start|>user\nQ<|im_end|>\n<|im_start|>assistant\n'
+        full = prompt + 'AB<|im_end|>'
+        ids = {prompt: [1, 2], full: [1, 2, 7, 8, 28]}
+        def call(path, data):
+            if path == '/apply-template': return {'prompt': prompt if len(data['messages']) == 1 else full}
+            return {'tokens': ids[data['content']]}
+        window = prepare(messages, 'mellum', call)
+        self.assertEqual([len(p) for p in window[2]], [2, 3, 4])
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)/'input.bin'; write_requests(path, [window]); raw = path.read_bytes()
+        self.assertEqual(raw[:8], b'T64RQ002')
+        self.assertEqual(struct.unpack_from('<III', raw, 16), (1, 4, 3))
+        offset = 16+12+1+4*4
+        self.assertEqual([struct.unpack_from('<IIiI', raw, offset+16*i)[:3] for i in range(3)],
+                         [(1, 0, 7), (2, 1, 8), (3, 2, 28)])
+    def test_bad_template_rejected(self):
+        def call(path, data): return {'prompt': 'wrong'}
+        with self.assertRaises(ValueError):
+            prepare([{'role':'user','content':'a'}, {'role':'assistant','content':'b'}], 'nemotron', call)
+    def test_full_vocab_normalization(self):
+        binary = os.environ.get('T64_BATCHED_TEST_BINARY')
+        if not binary: self.skipTest('set T64_BATCHED_TEST_BINARY to compiled native scorer')
+        row = json.loads(subprocess.check_output([binary, '--math-test'], text=True))
+        z = math.exp(2) + 255
+        self.assertAlmostEqual(row['logZ'], math.log(z), places=9)
+        self.assertAlmostEqual(row['observed_logp'], 2-math.log(z), places=9)
+        self.assertAlmostEqual(row['captured_mass'], (math.exp(2)+127)/z, places=9)
+        self.assertAlmostEqual(row['other_mass'], 128/z, places=9)
+        self.assertEqual([x['id'] for x in row['top128']], list(range(128)))
+
+if __name__ == '__main__': unittest.main()

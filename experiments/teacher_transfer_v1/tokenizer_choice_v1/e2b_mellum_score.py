@@ -480,4 +480,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # The batched scorer replaces the legacy bare-prompt CLI.
+    import runpy
+    import sys
+    scorer = Path(__file__).resolve().parents[1] / "kd_engine_v1" / "batched_teacher_scorer.py"
+    sys.path.insert(0, str(scorer.parent))
+    runpy.run_path(str(scorer), run_name="__main__")
