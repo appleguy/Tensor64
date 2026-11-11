@@ -2,8 +2,8 @@
 
 This experimental probe executes the production paired batch GEMV body for
 32 output rows and 1, 2, 8, 10, or 11 K groups per command, alongside an
-interrupt-chained PI stream of trained records. Its overlay removes the legacy
-Run command and is not a drop-in production overlay or a full ring schedule.
+interrupt-chained PI stream of trained records. Its overlay retains the legacy
+Run command, but is not a drop-in production overlay or a full ring schedule.
 
 Q4 retains the production 1024-byte ping-pong input prefetch. Lossless and Q3
 use immutable 1040-byte RDRAM slots per group: a 16-byte header contains a
@@ -17,9 +17,11 @@ experimental and is not the production matrix directory. Actual command words,
 DMA setup, CPU enqueue, Count polling and PI ISR are included in wall
 observations, which are not exclusive RSP service measurements.
 
-The reduced overlays use IMEM 2336/2560/2472 bytes and DMEM 3984 bytes for
-Q4/lossless/Q3. The trained overlay before decoder changes uses 3840/4096 IMEM
-and 3984/4096 DMEM; removing Run here is not a production fit result. PI reads
+The linked overlays, including legacy Run and RSPQ state, use IMEM
+3808/4040/3952 bytes and DMEM 3984 bytes for Q4/lossless/Q3. This establishes
+fit for the experimental slot ABI, not for a completed production pipeline.
+The trained overlay before decoder changes uses 3840/4096 IMEM and 3984/4096
+DMEM. PI reads
 alternate SHA-bound layer-0 shared and expert-0 records packed into a probe-local
 directory format. Record sizes in bytes are 883648/495552 (Q4),
 742336/403840 (lossless), and 666560/372672 (Q3); they include directory and
@@ -45,7 +47,8 @@ Build with `make FORMAT=0`, `make FORMAT=1`, `make FORMAT=2`. The resulting
 ROMs are in private `t64_codec_pi_build/formatN/`. Run Ares with
 `python3 run_ares.py --rom <private-ROM> --log <private-log>` for each format;
 `python3 verify_logs.py ares0.log ares1.log ares2.log probe0.z64 probe1.z64 probe2.z64`
-verifies 144 samples per format, Q4/lossless equality, Q3 against the guest
+verifies legacy Run initialization and accumulation, 144 samples per format,
+Q4/lossless equality, Q3 against the guest
 integer oracle, 128 trained outputs per matrix and PI record CRCs against the
 corresponding ROM bytes. Ares is
 functional evidence, not console timing. Keep ROMs, packed PI payloads and

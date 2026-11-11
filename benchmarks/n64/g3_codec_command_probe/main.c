@@ -95,6 +95,30 @@ static unsigned compare_output(void)
     return errors;
 }
 
+/* Exercise the production single-group command, including its accumulation
+ * flag, in the same overlay as the experimental paired command. */
+static bool check_legacy_run(void)
+{
+    memset(command_weights, 0x99, 1024); /* 32 x 64 signed weights of +1 */
+    for (unsigned i=0;i<64;i++) command_act[i]=1;
+    for (unsigned i=0;i<4;i++) command_scales[i]=512;
+    data_cache_hit_writeback(command_weights,1024);
+    data_cache_hit_writeback(command_act,128);
+    data_cache_hit_writeback(command_scales,8);
+    data_cache_hit_writeback_invalidate(output,sizeof(output));
+    unsigned errors=0;
+    for (unsigned pass=0;pass<2;pass++) {
+        rspq_write(overlay,0,PhysicalAddr(command_weights),PhysicalAddr(command_act),
+                   PhysicalAddr(output),NROWS,PhysicalAddr(command_scales),64,pass,0);
+        rspq_wait();
+        data_cache_hit_invalidate(output,sizeof(output));
+        for (unsigned r=0;r<NROWS;r++) expected_sum[r]=64*(pass+1);
+        errors+=compare_output();
+    }
+    debugf("T64IRQ,LEGACY,passes=2,rows=32,errors=%u\n",errors);
+    return errors==0;
+}
+
 static const unsigned matrix_counts[2]={7,3};
 static const unsigned matrix_rows[2][7]={{512,128,128,512,704,704,512},{640,640,512,0,0,0,0}};
 static const unsigned matrix_cols[2][7]={{512,512,512,512,512,512,704},{512,512,640,0,0,0,0}};
@@ -118,7 +142,7 @@ static bool sample(unsigned mode, unsigned commands, unsigned trial, unsigned gr
     enable_interrupts();
     data_cache_hit_writeback(command_sum,sizeof(command_sum));
     for (unsigned i=0;i<commands;i++)
-        rspq_write(overlay,0,PhysicalAddr(command_weights),PhysicalAddr(command_act),
+        rspq_write(overlay,1,PhysicalAddr(command_weights),PhysicalAddr(command_act),
                    PhysicalAddr(output),NROWS,PhysicalAddr(command_scales),PhysicalAddr(command_sum),groups,
                    0);
     rspq_syncpoint_t done=rspq_syncpoint_new(); rspq_flush();
@@ -239,7 +263,7 @@ static bool check_trained_record(unsigned record, unsigned matrix)
     data_cache_hit_writeback_invalidate(trained_output,sizeof(trained_output));
     for (unsigned chunk=0;chunk<4;chunk++) {
         if (!prepare_trained_chunk(record,matrix,chunk,groups)) return false;
-        rspq_write(overlay,0,PhysicalAddr(command_weights),PhysicalAddr(command_act),
+        rspq_write(overlay,1,PhysicalAddr(command_weights),PhysicalAddr(command_act),
                    PhysicalAddr(trained_output+chunk*128),NROWS,PhysicalAddr(command_scales),PhysicalAddr(command_sum),groups,0);
         rspq_wait();
     }
@@ -279,7 +303,8 @@ int main(void)
     register_PI_handler(pi_isr);
     debugf("T64IRQ,FORMAT,format=%u\n", (unsigned)CODEC_FORMAT);
     debugf("T64IRQ,START,shared_bytes=%u,expert_bytes=%u,shared_crc=%08" PRIx32 ",expert_crc=%08" PRIx32 ",lat=%lu,pwd=%lu,pgs=%lu,rls=%lu\n",(unsigned)PI_BYTES,(unsigned)PI_EXPERT,pi_reference[0],pi_reference[1],(unsigned long)PI_LAT,(unsigned long)PI_PWD,(unsigned long)PI_PGS,(unsigned long)PI_RLS);
-    bool ok=check_pi_chain();
+    bool ok=check_legacy_run();
+    ok &= check_pi_chain();
     for (unsigned record=0;record<2;record++)
         for (unsigned matrix=0;matrix<matrix_counts[record];matrix++)
             ok &= check_trained_record(record,matrix);
