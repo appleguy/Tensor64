@@ -621,10 +621,17 @@ def verify_static_subleases(graph, order, buffers, capacity, placement, bindings
                 raise ValueError('static sublease overlap: ' + key + ', ' + other_key)
 
 
-def verify_joint_placement(graph, prices, witness, buffers, capacity, placement):
+def verify_joint_placement(graph, prices, witness, buffers, capacity, placement, *, event_prices=None):
     """Verify a fixed-choice schedule and address leases without solver state."""
     from graphlib import TopologicalSorter
     from .verify_schedule import verify_schedule
+    if event_prices is not None:
+        if prices:
+            raise ValueError('provide service-ref or event-id prices, not both')
+        from dataclasses import replace
+        graph = replace(graph, events=tuple(replace(e, service_ref=e.id)
+                        if e.service_ref is not None else e for e in graph.events))
+        prices = event_prices
     order = tuple(TopologicalSorter({e.id: e.prerequisites for e in graph.events}).static_order())
     _validate(graph, order, buffers, capacity)
     if any(e.alt_group is not None for e in graph.events) or any(b.movable for b in buffers):

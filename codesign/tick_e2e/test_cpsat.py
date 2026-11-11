@@ -52,7 +52,7 @@ class CPSATTest(unittest.TestCase):
         from dataclasses import replace
         from .g3_recipe import compile_g3_reference
         from .service_catalog import price_graph
-        from .placement import Buffer
+        from .placement import Buffer, verify_joint_placement
         from .event_ir import Lease
         graph = compile_g3_reference()
         catalog = price_graph(graph, cache_profile='cold-traced', tile_profile='synthetic-cold')
@@ -75,6 +75,11 @@ class CPSATTest(unittest.TestCase):
         self.assertEqual(result.makespan, max(s.end for s in baseline))
         self.assertEqual(result.makespan, sum(q.value for q in event_prices.values()))
         self.assertEqual(len(result.placement), 2)
+        self.assertEqual(verify_joint_placement(subset, {}, result.witness, buffers, 256,
+                                                result.placement, event_prices=event_prices), result.makespan)
+        with self.assertRaises(UnpricedService):
+            verify_joint_placement(subset, {}, result.witness, buffers, 256,
+                                   result.placement, event_prices={})
 
     def test_interrupts_fail_closed(self):
         graph = Graph((Event('pi', 'transfer', (), ('pi',), 'test', 'pi'),
