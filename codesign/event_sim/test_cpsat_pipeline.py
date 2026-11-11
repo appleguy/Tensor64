@@ -29,3 +29,36 @@ def test_reject_cycle_and_handle_empty():
     with pytest.raises(ScheduleError, match='cycle'):
         solve_pipeline([Task('a', 1, depends_on=('a',))], {})
     assert solve_pipeline([], {}).makespan_ticks == 0
+
+
+def test_buffer_lifetime_limits_prefetch_and_candidate_search():
+    from .cpsat_pipeline import BufferLease, PipelineCase, search_pipelines
+
+    tasks = [Task('load0', 2, ('pi',)), Task('compute0', 5, ('rsp',), ('load0',)),
+             Task('load1', 2, ('pi',)), Task('compute1', 5, ('rsp',), ('load1',))]
+    leases = [BufferLease('load0', 'compute0', 4), BufferLease('load1', 'compute1', 4)]
+    cases = [PipelineCase('single', tasks, {'pi': 1, 'rsp': 1}, leases, 4),
+             PipelineCase('double', tasks, {'pi': 1, 'rsp': 1}, leases, 8)]
+    ranked = search_pipelines(cases)
+    assert [(case.name, result.makespan_ticks) for case, result in ranked] == [
+        ('double', 12), ('single', 14)]
+    assert all(result.optimal and result.replay.makespan_ticks == result.makespan_ticks
+               for _, result in ranked)
+    with pytest.raises(ScheduleError, match='buffer lease'):
+        search_pipelines([PipelineCase('too-small', tasks, {'pi': 1, 'rsp': 1}, leases, 3)])
+
+
+def test_profile_calibration_uses_independent_capture(tmp_path):
+    from .life_profile_calibration import evaluate
+
+    template = ('LIFE,PROFILE,frames=48,bands=10,macro_ticks_per_frame={},'
+                'fine_ticks_per_frame=2,texture_ticks_per_frame=3,paint_flush_ticks_per_frame=4\n')
+    train = tmp_path / 'train'
+    heldout = tmp_path / 'heldout'
+    train.write_text(template.format(1))
+    heldout.write_text(template.format(3))
+    result = evaluate(train, heldout)
+    assert result['tick_profiled_ticks_per_frame'] == 10
+    assert result['heldout_median_ticks_per_frame'] == 12
+    with pytest.raises(ValueError, match='must differ'):
+        evaluate(train, train)

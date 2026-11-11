@@ -12,6 +12,28 @@ from ortools.sat.python import cp_model
 from .resource_dag import Task, Schedule, ScheduleError, _validate, schedule_tasks
 
 
+class InfeasiblePipeline(ScheduleError):
+    """The supplied constraints cannot be satisfied."""
+
+
+@dataclass(frozen=True)
+class BufferLease:
+    """Bytes reserved from issue start until release end, inclusive of use."""
+    issue: str
+    release: str
+    bytes: int
+
+
+@dataclass(frozen=True)
+class PipelineCase:
+    """A priced candidate; callers supply the DAG implied by its knobs."""
+    name: str
+    tasks: Sequence[Task]
+    capacities: Mapping[str, int]
+    leases: Sequence[BufferLease] = ()
+    memory_bytes: int = 0
+
+
 @dataclass(frozen=True)
 class PipelineResult:
     makespan_ticks: int
@@ -24,17 +46,27 @@ class PipelineResult:
 
 
 def solve_pipeline(tasks: Sequence[Task], capacities: Mapping[str, int], *,
-                   time_limit_s: float = 10.0) -> PipelineResult:
+                   time_limit_s: float = 10.0,
+                   leases: Sequence[BufferLease] = (),
+                   memory_bytes: int = 0) -> PipelineResult:
     """Minimize makespan; replay selected release times in Tick's DAG engine.
 
-    Each task claims one unit of every named resource. Buffer lifetime must be
-    expressed as dependencies or modeled separately; this API does not infer it.
+    Each task claims one unit of every named resource. Leases reserve bytes
+    from issue start to release end; dependencies must describe actual use.
     Replay pins solver start times, so it verifies the schedule under the same
     abstract resources, not unmodeled cache, queueing, or arbitration effects.
     """
     _validate(tasks, capacities)
     if time_limit_s <= 0:
         raise ScheduleError("time limit must be positive")
+    if type(memory_bytes) is not int or memory_bytes < 0:
+        raise ScheduleError("memory_bytes must be a nonnegative integer")
+    names = {t.name for t in tasks}
+    for lease in leases:
+        if (not isinstance(lease, BufferLease) or lease.issue not in names or
+                lease.release not in names or type(lease.bytes) is not int or
+                lease.bytes <= 0 or lease.bytes > memory_bytes):
+            raise ScheduleError("invalid buffer lease or memory capacity")
     if not tasks:
         replay = schedule_tasks(tasks, capacities)
         return PipelineResult(0, 0, True, {}, replay.resource_utilization, replay)
@@ -57,6 +89,15 @@ def solve_pipeline(tasks: Sequence[Task], capacities: Mapping[str, int], *,
     for task in tasks:
         for dep in task.depends_on:
             model.Add(starts[task.name] >= ends[dep])
+    lease_intervals, lease_demands = [], []
+    for i, lease in enumerate(leases):
+        duration = model.NewIntVar(0, horizon, f'lease_{i}_duration')
+        model.Add(duration == ends[lease.release] - starts[lease.issue])
+        lease_intervals.append(model.NewIntervalVar(
+            starts[lease.issue], duration, ends[lease.release], f'lease_{i}'))
+        lease_demands.append(lease.bytes)
+    if lease_intervals:
+        model.AddCumulative(lease_intervals, lease_demands, memory_bytes)
     makespan = model.NewIntVar(0, horizon, 'makespan')
     model.AddMaxEquality(makespan, list(ends.values()))
     model.Minimize(makespan)
@@ -64,6 +105,8 @@ def solve_pipeline(tasks: Sequence[Task], capacities: Mapping[str, int], *,
     solver.parameters.max_time_in_seconds = time_limit_s
     solver.parameters.num_search_workers = 1
     status = solver.Solve(model)
+    if status == cp_model.INFEASIBLE:
+        raise InfeasiblePipeline('CP-SAT: INFEASIBLE')
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         raise ScheduleError('CP-SAT: ' + solver.StatusName(status))
     selected = {t.name: solver.Value(starts[t.name]) for t in tasks}
@@ -73,3 +116,26 @@ def solve_pipeline(tasks: Sequence[Task], capacities: Mapping[str, int], *,
     return PipelineResult(solver.Value(makespan), solver.BestObjectiveBound(),
                           status == cp_model.OPTIMAL, selected,
                           replay.resource_utilization, replay)
+
+
+def search_pipelines(cases: Sequence[PipelineCase], *, time_limit_s: float = 10.0):
+    """Solve explicitly priced candidates; return (case, result) in finish order.
+
+    A candidate's name can encode tile size, buffer depth, split or prefetch
+    distance. Durations and dependencies are caller-provided; no interpolation
+    or claim of global optimality across unlisted candidates is implied.
+    """
+    if not cases or len({case.name for case in cases}) != len(cases):
+        raise ScheduleError("nonempty uniquely named candidates required")
+    results = []
+    for case in cases:
+        try:
+            result = solve_pipeline(case.tasks, case.capacities,
+                     time_limit_s=time_limit_s, leases=case.leases,
+                     memory_bytes=case.memory_bytes)
+        except InfeasiblePipeline:
+            continue
+        results.append((case, result))
+    if not results:
+        raise InfeasiblePipeline("all candidates infeasible")
+    return sorted(results, key=lambda pair: (pair[1].makespan_ticks, pair[0].name))
