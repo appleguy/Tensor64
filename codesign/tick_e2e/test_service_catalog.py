@@ -74,6 +74,26 @@ class CatalogTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             predict(nodes, 4097)
 
+    def test_cache_wrapper_pricing_requires_explicit_profile(self):
+        base = price_graph(self.graph)
+        self.assertNotIn('p00.wg.tile0.invalidate', base.prices)
+        for profile, ticks in (('cold-traced', 143), ('hot-traced', 152)):
+            priced = price_graph(self.graph, cache_profile=profile)
+            self.assertEqual(len(priced.prices) - len(base.prices), 880)
+            self.assertEqual(len(base.unpriced) - len(priced.unpriced), 880)
+            q = priced.prices['p00.wg.tile0.invalidate']
+            self.assertEqual(q.value, ticks)
+            self.assertIn(profile, q.calibration_domain)
+            self.assertIn('guest-0.log', q.source)
+            self.assertIn('guest-1.log', q.uncertainty)
+            self.assertIn('excludes concurrent RSP DMA', q.uncertainty)
+        with self.assertRaisesRegex(ValueError, 'cache profile'):
+            price_graph(self.graph, cache_profile='guessed')
+        event = next(e for e in self.graph.events if e.id == 'p00.wg.tile0.invalidate')
+        changed = replace(event, source='other')
+        graph = replace(self.graph, events=tuple(changed if e.id == event.id else e for e in self.graph.events))
+        self.assertNotIn(event.id, price_graph(graph, cache_profile='cold-traced').prices)
+
     def test_sampler_binding_is_strict(self):
         event = next(e for e in self.graph.events if e.id == 'token.sample_t75')
         for changed in (replace(event, size=None), replace(event, source='other'),

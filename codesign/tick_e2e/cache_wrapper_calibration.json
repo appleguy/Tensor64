@@ -1,0 +1,198 @@
+{
+  "domain": "isolated production kernel_cache_inv code, synthetic aligned buffer and trace state",
+  "heldout_log": "/Volumes/NVM/Tensor64-Private/working/g3_cache_wrapper_probe/run-1/guest-1.log",
+  "heldout_sha256": "5bebae9b863ea79b8b991f6e8172828f847b1fdf0a62956660eb80d905b32785",
+  "heldout_size_bytes": 128,
+  "limitation": "includes clock-read overhead; synthetic buffer/trace layout; excludes concurrent RSP DMA and ISR; cache state must be selected explicitly",
+  "model": "affine least squares on warm per-size medians; independent mode/cache-state models",
+  "models": {
+    "0:0": {
+      "heldout": [
+        {
+          "bytes": 128,
+          "capture": "guest-0",
+          "measured_ticks": 124.0,
+          "predicted_ticks": 123.64864864864865,
+          "relative_error": 0.002833478639930253
+        },
+        {
+          "bytes": 64,
+          "capture": "guest-1",
+          "measured_ticks": 107.0,
+          "predicted_ticks": 107.78378378378379,
+          "relative_error": 0.007325082091437232
+        },
+        {
+          "bytes": 128,
+          "capture": "guest-1",
+          "measured_ticks": 123.0,
+          "predicted_ticks": 123.64864864864865,
+          "relative_error": 0.005273566249176005
+        },
+        {
+          "bytes": 256,
+          "capture": "guest-1",
+          "measured_ticks": 155.0,
+          "predicted_ticks": 155.3783783783784,
+          "relative_error": 0.0024411508282476025
+        },
+        {
+          "bytes": 512,
+          "capture": "guest-1",
+          "measured_ticks": 220.0,
+          "predicted_ticks": 218.83783783783784,
+          "relative_error": 0.0052825552825552825
+        }
+      ],
+      "intercept_ticks": 91.91891891891892,
+      "max_relative_error": 0.007325082091437232,
+      "slope_ticks_per_byte": 0.24788851351351351
+    },
+    "0:1": {
+      "heldout": [
+        {
+          "bytes": 128,
+          "capture": "guest-0",
+          "measured_ticks": 131.0,
+          "predicted_ticks": 131.0,
+          "relative_error": 0.0
+        },
+        {
+          "bytes": 64,
+          "capture": "guest-1",
+          "measured_ticks": 111.0,
+          "predicted_ticks": 111.0,
+          "relative_error": 0.0
+        },
+        {
+          "bytes": 128,
+          "capture": "guest-1",
+          "measured_ticks": 131.0,
+          "predicted_ticks": 131.0,
+          "relative_error": 0.0
+        },
+        {
+          "bytes": 256,
+          "capture": "guest-1",
+          "measured_ticks": 171.0,
+          "predicted_ticks": 171.0,
+          "relative_error": 0.0
+        },
+        {
+          "bytes": 512,
+          "capture": "guest-1",
+          "measured_ticks": 251.0,
+          "predicted_ticks": 251.0,
+          "relative_error": 0.0
+        }
+      ],
+      "intercept_ticks": 91.0,
+      "max_relative_error": 0.0,
+      "slope_ticks_per_byte": 0.3125
+    },
+    "1:0": {
+      "heldout": [
+        {
+          "bytes": 128,
+          "capture": "guest-0",
+          "measured_ticks": 143.0,
+          "predicted_ticks": 143.0,
+          "relative_error": 0.0
+        },
+        {
+          "bytes": 64,
+          "capture": "guest-1",
+          "measured_ticks": 127.0,
+          "predicted_ticks": 127.0,
+          "relative_error": 0.0
+        },
+        {
+          "bytes": 128,
+          "capture": "guest-1",
+          "measured_ticks": 143.0,
+          "predicted_ticks": 143.0,
+          "relative_error": 0.0
+        },
+        {
+          "bytes": 256,
+          "capture": "guest-1",
+          "measured_ticks": 175.0,
+          "predicted_ticks": 175.0,
+          "relative_error": 0.0
+        },
+        {
+          "bytes": 512,
+          "capture": "guest-1",
+          "measured_ticks": 239.0,
+          "predicted_ticks": 239.0,
+          "relative_error": 0.0
+        }
+      ],
+      "intercept_ticks": 111.0,
+      "max_relative_error": 0.0,
+      "slope_ticks_per_byte": 0.25
+    },
+    "1:1": {
+      "heldout": [
+        {
+          "bytes": 128,
+          "capture": "guest-0",
+          "measured_ticks": 150.0,
+          "predicted_ticks": 151.00675675675674,
+          "relative_error": 0.006711711711711712
+        },
+        {
+          "bytes": 64,
+          "capture": "guest-1",
+          "measured_ticks": 131.0,
+          "predicted_ticks": 131.0810810810811,
+          "relative_error": 0.0006189395502372602
+        },
+        {
+          "bytes": 128,
+          "capture": "guest-1",
+          "measured_ticks": 151.0,
+          "predicted_ticks": 151.00675675675674,
+          "relative_error": 4.4746733488455345e-05
+        },
+        {
+          "bytes": 256,
+          "capture": "guest-1",
+          "measured_ticks": 191.0,
+          "predicted_ticks": 190.8581081081081,
+          "relative_error": 0.0007428894863449838
+        },
+        {
+          "bytes": 512,
+          "capture": "guest-1",
+          "measured_ticks": 270.5,
+          "predicted_ticks": 270.56081081081084,
+          "relative_error": 0.00022480891242443923
+        }
+      ],
+      "intercept_ticks": 111.1554054054054,
+      "max_relative_error": 0.006711711711711712,
+      "slope_ticks_per_byte": 0.31133868243243246
+    }
+  },
+  "modes": {
+    "0": "x5t off",
+    "1": "x5t on"
+  },
+  "operation": "kernel_cache_inv",
+  "patterns": {
+    "0": "clean lines invalid before call",
+    "1": "clean lines present before call"
+  },
+  "rom_path": "/Volumes/NVM/Tensor64-Private/working/g3_cache_wrapper_probe/run-1/g3_cache_wrapper_probe.z64",
+  "rom_sha256": "61146a467070081f5bb174b336fff8dbc6eb01cd7b0f01a24003c44d9a1c906d",
+  "train_log": "/Volumes/NVM/Tensor64-Private/working/g3_cache_wrapper_probe/run-1/guest-0.log",
+  "train_sha256": "66387e3a50f7df0c490632fba9c6e2c9ebf26e6b51985fe84f068e7a6b6ff807",
+  "training_sizes_bytes": [
+    64,
+    256,
+    512
+  ],
+  "wrapper_source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c",
+  "wrapper_source_sha256": "85b6a95b05dbf33d8b8e03c9d7cdaa6d87e1ac1169ef55b0a36d2a0cd3af9f52"
+}

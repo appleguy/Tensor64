@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 import json
+import re
 from pathlib import Path
 from typing import Mapping
 
@@ -22,6 +23,8 @@ G3_PI_SOURCE = 'codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention'
 PI_MIN_BYTES, PI_MAX_BYTES = 512, 1048576
 SAMPLER_RECORD = json.loads(Path(__file__).with_name('sampler_calibration.json').read_text())
 SAMPLER_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select'
+CACHE_RECORD = json.loads(Path(__file__).with_name('cache_wrapper_calibration.json').read_text())
+TILE_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue'
 
 
 def pi_v2_ticks(size: int) -> int:
@@ -40,9 +43,11 @@ class Pricing:
     omissions: tuple[str, ...]
 
 
-def price_graph(graph: Graph, *, contention: str = 'none') -> Pricing:
+def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | None = None) -> Pricing:
     if contention != 'none':
         raise ValueError('unsupported contention: no calibrated runtime model')
+    if cache_profile not in (None, 'cold-traced', 'hot-traced'):
+        raise ValueError('unsupported cache profile')
     prices, missing = {}, []
     for e in graph.events:
         if e.service_ref is None:
@@ -65,6 +70,20 @@ def price_graph(graph: Graph, *, contention: str = 'none') -> Pricing:
                                     'held-out input/run max relative error %.6f; leave-one-size-out at 16384 %.6f; %s; held-out: %s' % (
                                         SAMPLER_RECORD['max_relative_error'], SAMPLER_RECORD['leave_one_size_out_max_relative_error']['16384'], SAMPLER_RECORD['limitation'],
                                         SAMPLER_RECORD['heldout_log']))
+        elif (cache_profile is not None and e.operation == 'cache_invalidate' and
+              e.source == TILE_SOURCE and e.resources == ('cpu',) and
+              re.fullmatch(r'.+\.tile[0-9]+\.invalidate', e.id)):
+            # The tile epilogue always invalidates one 32-row, 128-byte tile.
+            # The caller must explicitly select the unobserved cache state.
+            model = CACHE_RECORD['models']['1:0' if cache_profile == 'cold-traced' else '1:1']
+            ticks = (Fraction(str(model['intercept_ticks'])) +
+                     128 * Fraction(str(model['slope_ticks_per_byte'])))
+            prices[e.id] = Quantity(-(-ticks.numerator // ticks.denominator), 'cp0_tick',
+                                    'ANALYTIC-from-MEASURED-PHYS', CACHE_RECORD['train_log'],
+                                    CACHE_RECORD['domain'] + '; explicit profile=' + cache_profile,
+                                    'held-out max relative error %.6f; %s; held-out: %s' % (
+                                        model['max_relative_error'], CACHE_RECORD['limitation'],
+                                        CACHE_RECORD['heldout_log']))
         else:
             missing.append({'event_id': e.id, 'service_ref': e.service_ref,
                             'operation': e.operation, 'resources': list(e.resources),
@@ -110,9 +129,13 @@ def join_edges(graph: Graph, data: bytes, provenance: g3_edges.Provenance,
 
 def main() -> None:
     """Emit a machine-readable calibration brief for the current G3 IR."""
+    import argparse
     import json
     from .g3_recipe import compile_g3_reference
-    result = price_graph(compile_g3_reference())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--cache-profile', choices=('cold-traced', 'hot-traced'))
+    args = parser.parse_args()
+    result = price_graph(compile_g3_reference(), cache_profile=args.cache_profile)
     groups = {}
     for item in result.unpriced:
         key = (item['operation'], tuple(item['resources']), item['source'])
