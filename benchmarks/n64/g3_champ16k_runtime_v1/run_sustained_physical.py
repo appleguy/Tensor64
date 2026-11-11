@@ -102,7 +102,7 @@ def main():
     out.mkdir(parents=True, exist_ok=False)
     (out/'inputs.json').write_text(json.dumps({'rom_sha256':sha(rom),'elf_sha256':sha(elf),
         'verify_rom_sha256':sha(a.verify_rom),'bank_sha256':expected_sha, 'bank_bytes':bank_size, 'verify_timeout':a.verify_timeout,'expected_sha256':sha(a.expected),
-        'extents':extents,'model_sha256':sha(build/'oracle/weights_full.bin'), 'synthetic':True},indent=2)+'\n')
+        'extents':extents,'model_sha256':sha(build/'oracle/weights_full.bin'), 'synthetic':meta['g3_runtime']['synthetic']},indent=2)+'\n')
     live.guard()
     with sc64_session('G3 sustained synthetic bank verification and generation',wait_timeout=a.wait_timeout,hold_timeout=a.hold_timeout,preflight_ping=True,teardown_reboot=True,
                       park_readback_path=a.park_readback, fail_closed_teardown=a.park_readback is not None):
@@ -147,7 +147,7 @@ def main():
         lines=[line for line in payload.splitlines() if line.startswith('T64BENCH,G3_SUSTAINED_TOKEN,')]
         done=[line for line in payload.splitlines() if line.startswith('T64BENCH,G3_SUSTAINED_DONE,')]
         errors=[line for line in payload.splitlines() if line.startswith('ERROR,')]
-        result={'passed':False,'errors':errors,'sram':sram,'tokens':[],'physical':True,'synthetic_untrained':True}
+        result={'passed':False,'errors':errors,'sram':sram,'tokens':[],'physical':True,'synthetic_untrained':meta['g3_runtime']['synthetic']}
         if len(lines)!=128 or len(done)!=1 or errors: raise RuntimeError(f'guest telemetry incomplete/errors: {len(lines)} tokens, {len(done)} done, {errors}')
         result['tokens'], mismatches = compare_tokens(lines, expected)
         result['done']=done[0];result['mismatches']=mismatches;result['passed']=not mismatches

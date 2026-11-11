@@ -539,7 +539,7 @@ def main_bytes(*args, **kwargs):
         body = body.replace(old, '            /* Input read owns the handoff; leave weight issues held. */', 1)
         s = left + start + body + end + right
     if SUSTAINED:
-        s = sustained_guest.stage(s, diagnostic=SUSTAINED_DEBUG, profiler=sustained_profile if SUSTAINED_PROFILE else None, compact_profile=NO_TRACE_BUFFER)
+        s = sustained_guest.stage(s, diagnostic=SUSTAINED_DEBUG, profiler=sustained_profile if SUSTAINED_PROFILE else None, compact_profile=NO_TRACE_BUFFER, synthetic=TRAINED_EXPORT is None)
     if T75 and SUSTAINED: s = t75_stage.guest(s)
     if RUNTIME_GUARD:
         marker = 'static case_result run_case('

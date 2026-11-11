@@ -1,7 +1,7 @@
 """Fail-closed staging of the 128-prompt/128-output real SD decoder loop."""
 
 
-def stage(s: str, diagnostic: bool = False, profiler=None, compact_profile: bool = False) -> str:
+def stage(s: str, diagnostic: bool = False, profiler=None, compact_profile: bool = False, synthetic: bool = True) -> str:
     before = '    unsigned traffic_steps = 0;\n'
     after = '\nfail:\n'
     if s.count(before) != 1 or s.count(after) != 1:
@@ -131,6 +131,10 @@ static void stage_hook(unsigned stage, unsigned begin) {
     free_case_memory(&resident);
     return CASE_OK;
 '''
+    if not synthetic:
+        marker = 'synthetic=1\\n",state.pos'
+        if body.count(marker) != 1: raise ValueError('sustained synthetic marker drift')
+        body = body.replace(marker, 'synthetic=0\\n",state.pos')
     if diagnostic:
         body = body.replace('pos<255', 'pos<137').replace('j<128;j++', 'j<10;j++').replace('tokens=128,prompt=128', 'tokens=10,prompt=128')
         body = body.replace('stream.model_pass_index=pos; stream.tok_pass=0;',
