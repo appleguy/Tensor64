@@ -71,11 +71,14 @@ static void stage_hook(unsigned stage, unsigned begin) {
     memset(g3_val_second,0,sizeof g3_val_second); kernel_cache_wbi(g3_val_second,sizeof g3_val_second);
     memcpy(history,prompt_ids,256); sd_ids=history;
     eng_timed=false; eng_apply=true; e_stage_hook=stage_hook;
+    uint64_t screen_pi_start=stream.pi_bytes;
+    x5_screen.total_ticks=0; x5_screen.measured_tokens=0;
     for (unsigned pos=0; pos<255; ++pos) {
         unsigned id=((unsigned)history[2*pos]<<8)|history[2*pos+1];
         stream.model_pass_index=pos; stream.tok_pass=0;
         sd_stats_reset(); g3_stage_sd_overlap=0; g3_stage_eng_overlap=0; memset(state.ticks,0,sizeof state.ticks);
         uint64_t eng_begin=stream.engram_ticks;
+        if (pos==127) screen_pi_start=stream.pi_bytes;
         uint32_t t0=TICKS_READ();
 #if X5V6_PI_FAST
         /* Include both timing switches in committed latency; AUX polling stays
@@ -111,6 +114,13 @@ static void stage_hook(unsigned stage, unsigned begin) {
             rec[j].model_stages=(uint32_t)stages; rec[j].engram=(uint32_t)eng;
             history[2*(pos+1)]=(uint8_t)((unsigned)next>>8); history[2*(pos+1)+1]=(uint8_t)next;
         }
+        x5_screen.phase=pos<127 ? "PREFILL" : "DECODE";
+        x5_screen.token=pos<127 ? pos+1 : pos-126; x5_screen.tokens=128;
+        if (pos>=127) {
+            x5_screen.measured_tokens++; x5_screen.last_ticks=elapsed; x5_screen.total_ticks+=elapsed;
+            x5_screen.pi_bytes=stream.pi_bytes-screen_pi_start; x5_screen.verification="host pending";
+        }
+        t64_status_update(&x5_screen);
         sample_heap(); sc64aux_poll();
         if (sc64aux_halted()) { X5_STEP_FAIL("sustained_aux_halted", "pos=%u",pos); goto fail; }
         if ((pos+1)%16==0 && pos<127) {

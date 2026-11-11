@@ -37,6 +37,8 @@ def stage(main, driver):
     if main.count(start)!=1 or main.count(end)!=1: raise ValueError('guest prologue drift')
     body=main.split(start,1)[1].split(end,1)[0]
     body=start+'\n'+body
+    # The visitor owns a separate interactive display after bootstrap.
+    body=once(body, '    x5_screen.phase="PREFILL"; x5_screen.token=0; x5_screen.tokens=prompt_len; t64_status_update(&x5_screen);\n', '')
     body=once(body,'stream.total_loads = (uint64_t)LOADS_PER_STEP * 255u;',
                     'stream.total_loads = (uint64_t)LOADS_PER_STEP * VISITOR_CONTEXT;')
     # BRAM is not enabled on this driver. This block cannot be compiled into
@@ -47,14 +49,14 @@ def stage(main, driver):
     body=body.replace('bram_prompt_len=prompt_len;', 'bram_prompt_len=0;')
     driver=once(driver,'    /* VISITOR_RESET_BODY */',body.rstrip())
     main=once(main,'int main(void) {',driver+'\nvoid visitor_ui_run(void);\nint main(void) {')
-    main=once(main,'debug_init_usblog(); sc64aux_init(NULL); t64_hwtelemetry_init(); sol5_video_init();',
-                   'debug_init_usblog(); sc64aux_init(NULL); t64_hwtelemetry_init();')
     start='    wait_ms(5000); sample_heap();'
-    end='failed:\n    sol5_video_finish(false);'
+    end='failed:\n    x5_screen.phase="FAILED"; x5_screen.reason="RUNTIME"; t64_status_update(&x5_screen);'
     if main.count(start)!=1 or main.count(end)!=1: raise ValueError('guest bootstrap drift')
     left,rest=main.split(start,1); _,right=rest.split(end,1)
     main=left+'''    if (!visitor_guest_configure()) goto failed;
+    t64_status_close();
     visitor_ui_run();
+    t64_status_init("visitor", T64_SOURCE_SHA);
     goto failed;
 failed:
 '''+right

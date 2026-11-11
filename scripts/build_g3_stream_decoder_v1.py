@@ -757,11 +757,11 @@ def main_bytes(*args, **kwargs):
         anchor = '    for (unsigned j=0;j<128;j++)\n        w7_log("T64BENCH,G3_SUSTAINED_TOKEN,'
         if s.count(anchor) != 1: raise ValueError('edge dump drift')
         s = s.replace(anchor, '    g3_edge_dump();\n' + anchor, 1)
-        anchor = '    debug_init_usblog(); sc64aux_init(NULL); t64_hwtelemetry_init(); sol5_video_init();'
+        anchor = '    debug_init_usblog(); sc64aux_init(NULL); t64_hwtelemetry_init();'
         if s.count(anchor) != 1: raise ValueError('edge timer drift')
         s = s.replace(anchor, '    debug_init_usblog(); sc64aux_init(NULL);\n'
             '    if (!g3_edge_startup()) goto failed;\n'
-            '    t64_hwtelemetry_init(); sol5_video_init();', 1)
+            '    t64_hwtelemetry_init();', 1)
     if RSP_GROUP_TRACE:
         marker = 'static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) {'
         if s.count(marker) != 1: raise ValueError('RSP trace include drift')
@@ -805,7 +805,7 @@ def main_bytes(*args, **kwargs):
         marker = '    for (unsigned j=0;j<128;j++)\n        w7_log("T64BENCH,G3_SUSTAINED_TOKEN,'
         if s.count(marker) != 1: raise ValueError('resource sample dump drift')
         s = s.replace(marker, '    g3_stack_paint_dump();\n    g3_sample_dump();\n' + marker, 1)
-        marker = '    debug_init_usblog(); sc64aux_init(NULL); t64_hwtelemetry_init(); sol5_video_init();'
+        marker = '    debug_init_usblog(); sc64aux_init(NULL); t64_hwtelemetry_init();'
         if s.count(marker) != 1: raise ValueError('resource sample timer drift')
         s = s.replace(marker, marker + '\n    timer_init(); if (!new_timer(TIMER_TICKS(G3_SAMPLE_PERIOD_US), TF_CONTINUOUS, g3_sample_tick)) goto failed;', 1)
     return s.encode()

@@ -9,7 +9,8 @@
 #include "x5v6_common.h"
 #include "../kernels/t64_kernels.h"
 #include "crash_recovery.h"
-#include "sol5_video.h"
+#include "common/t64_status.h"
+static t64_status_data x5_screen = {.phase="BOOT"};
 #include "sd_probe_geometry.h"
 #include "x5v6_chain.h"
 #include "x5v6_trace.h"
@@ -1526,6 +1527,7 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     }
     e_state_reset(&state); state.clock = clock_read;
     kernel_cache_wb(state.kc, sizeof(state.kc)); kernel_cache_wb(state.vc, sizeof(state.vc));
+    x5_screen.phase="PREFILL"; x5_screen.token=0; x5_screen.tokens=prompt_len; t64_status_update(&x5_screen);
     unsigned traffic_steps = 0;
     unsigned prefill_limit = cfg->steady ? (prompt_len - 4) : (prompt_len - 1);
     for (unsigned i = 0; i < prefill_limit; ++i) {
@@ -1548,6 +1550,7 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
         if ((i + 1) % 16 == 0) {
             if (irq && !chain_quiesce()) { X5_STEP_FAIL("p5_quiesce", "case=%s,rep=%u,i=%u", name, rep, i); goto fail; }
             x5_progress(name, rep, i + 1);
+            x5_screen.token=i+1; t64_status_update(&x5_screen);
             if (irq) chain_resume();
         }
         sample_heap(); sc64aux_poll();
@@ -1570,6 +1573,8 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     unsigned num_timed = cfg->steady ? 4 : 1;
     unsigned first_timed_pos = cfg->steady ? (prompt_len - 4) : (prompt_len - 1);
 
+    uint64_t x5_pi_decode_start=stream.pi_bytes;
+    x5_screen.phase="DECODE"; x5_screen.token=0; x5_screen.tokens=num_timed; t64_status_update(&x5_screen);
     memset(state.ticks, 0, sizeof(state.ticks));
     sd_stats_reset(); memset(rsp_cnt, 0, sizeof rsp_cnt); x5t_reset();
     stream.engram_ticks = 0;
@@ -1705,6 +1710,13 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
         }
     }
 
+    x5_screen.phase="VERIFY"; x5_screen.token=num_timed; x5_screen.measured_tokens=num_timed;
+    x5_screen.total_ticks=0;
+    for (unsigned j=0; j<num_timed; ++j) x5_screen.total_ticks += (uint32_t)(tok_t1[j]-tok_t0[j]);
+    x5_screen.last_ticks=(uint32_t)(tok_t1[num_timed-1]-tok_t0[num_timed-1]);
+    x5_screen.pi_bytes=stream.pi_bytes-x5_pi_decode_start;
+    x5_screen.verification=(X5V6_ENGRAM_REAL && sd) ? "host pending" : "IDs CRC match";
+    t64_status_update(&x5_screen);
     log_boundaries(name, rep, traffic_steps - 1);
 
     for (unsigned j = 0; j < num_timed; ++j) {
@@ -1890,7 +1902,9 @@ fail:
 
 int main(void) {
     t64_crash_recovery_install();
-    debug_init_usblog(); sc64aux_init(NULL); t64_hwtelemetry_init(); sol5_video_init();
+    t64_status_init("X5v6", T64_SOURCE_SHA);
+    x5_screen.phase="LOAD"; t64_status_update(&x5_screen);
+    debug_init_usblog(); sc64aux_init(NULL); t64_hwtelemetry_init();
 #if X5V6_EMU
     debug_init_isviewer();   /* ares prints IS-Viewer output; no SC64 USB */
 #endif
@@ -1962,7 +1976,7 @@ int main(void) {
 #if X5V6_EMU
         if (cfg->policy != POL_P5 || rep) continue;   /* no SD card in ares */
 #endif
-        sol5_video_progress(c + 1, rep + 1, T64_X5V6_REPS);
+        x5_screen.prompt=rep*N_CASES+c+1; x5_screen.prompts=T64_X5V6_REPS*N_CASES; t64_status_update(&x5_screen);
         w7_log("T64BENCH,X5_CASE_START,case=%s,rep=%u,policy=%s,cache=cpu_read_ranges,trace=1,steady=%u\n",
                cfg->name, rep, cfg->policy_name, (unsigned)cfg->steady);
         debugf("X5P,case=%s,rep=%u,phase=start,ticks=%u\n", cfg->name, rep, (unsigned)TICKS_READ());
@@ -1972,14 +1986,14 @@ int main(void) {
         sc64aux_poll(); if (sc64aux_halted()) goto failed;
     }
     sample_heap();
-    sol5_video_log(); sol5_video_finish(true);
+    x5_screen.phase="DONE"; t64_status_update(&x5_screen);
     w7_log("T64BENCH,X5_FINAL,rdram_highwater_bytes=%u,heap_peak_used_bytes=%u,heap_total_bytes=%u,samples=%u,guards=%u,stub_cases=0\n",
            rdram_global_peak, heap_peak, heap_total, heap_samples, guards_ok());
     w7_log("STATUS,heldout_x5_v6,passed\n");
     w7_log("T64BENCH,X5V6_DONE,1\n");
     t64_hwtelemetry_flush(true); for (;;) { sc64aux_poll(); wait_ms(10); }
 failed:
-    sol5_video_finish(false);
+    x5_screen.phase="FAILED"; x5_screen.reason="RUNTIME"; t64_status_update(&x5_screen);
     w7_log("ERROR,heldout_x5_v6,failure\nSTATUS,heldout_x5_v6,failed\n");
     t64_hwtelemetry_flush(false); for (;;) { sc64aux_poll(); wait_ms(10); }
     return 1;

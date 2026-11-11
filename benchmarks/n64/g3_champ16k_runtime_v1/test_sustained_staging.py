@@ -156,3 +156,14 @@ assert insitu.count('#include "g3_insitu_group_probe.h"') == 1
 assert insitu.count('if (!g3_insitu_sample(m,q)) return false;') == 1
 assert insitu.count('g3_insitu_dump();') == 1
 assert insitu.index('g3_insitu_dump();') > insitu.index('sustained_finish_quiesce')
+
+# Visitor releases the diagnostic display before creating its own display;
+# guest reset must never write to the released framebuffer.
+from stage_visitor_guest import stage as stage_visitor
+builder.INSITU_GROUP = False
+builder.RUNTIME_GUARD = False
+visitor_base = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
+visitor = stage_visitor(visitor_base, (Path(__file__).parent / 'visitor_guest_driver.inc').read_text())
+reset = visitor.split('static bool visitor_guest_reset', 1)[1].split('static bool visitor_guest_step', 1)[0]
+assert 't64_status_update' not in reset
+assert 't64_status_close();\n    visitor_ui_run();' in visitor

@@ -5,6 +5,7 @@
 /* Referenced from init so the upload guard can identify the linked module. */
 static volatile const char marker[] __attribute__((used)) = "T64STATUS1";
 static surface_t *screen;
+static timer_link_t *beat_timer;
 static volatile unsigned heartbeat;
 static char heading[21];
 
@@ -38,7 +39,7 @@ void t64_status_init(const char *rom, const char *sha8) {
     line(2, "BOOT");
     display_show(screen);
     timer_init();
-    new_timer(TIMER_TICKS(1000000), TF_CONTINUOUS, beat);
+    beat_timer = new_timer(TIMER_TICKS(1000000), TF_CONTINUOUS, beat);
 }
 
 void t64_status_update(const t64_status_data *d) {
@@ -59,4 +60,11 @@ void t64_status_update(const t64_status_data *d) {
     } else { line(7, "ms -- avg --"); line(8, "tok/s --"); line(9, "PI MB/t --"); }
     snprintf(s, sizeof(s), "Verify %.12s", d->verification ? d->verification : "--"); line(11, s);
     snprintf(s, sizeof(s), "Elapsed %llus", (unsigned long long)heartbeat); line(13, s);
+}
+
+void t64_status_close(void) {
+    if (beat_timer) { delete_timer(beat_timer); beat_timer = NULL; }
+    timer_close();
+    display_close();
+    screen = NULL;
 }

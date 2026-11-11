@@ -2,10 +2,9 @@
 import ast,hashlib,pathlib,unittest
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 class TestFlag(unittest.TestCase):
-    def test_default_off_legacy_guest_source_exact(self):
+    def test_default_on_screen_and_opt_in_vi_off(self):
         from scripts.build_heldout_x5_v6 import staged_main_bytes
-        historical=pathlib.Path('/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/builds_standin_v2/g3l2/source/benchmarks/n64/e2e_decoder_v1/main.c')
-        self.assertEqual(staged_main_bytes(vi_off=False),historical.read_bytes())
+        self.assertIn(b't64_status_init("X5v6", T64_SOURCE_SHA)', staged_main_bytes(vi_off=False))
         self.assertIn(b'X5V6_VI_OFF',staged_main_bytes(vi_off=True))
         self.assertNotIn(b'X5V6_VI_OFF',staged_main_bytes(vi_off=False))
     def test_builder_flag_defaults_false(self):

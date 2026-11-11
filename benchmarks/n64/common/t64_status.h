@@ -16,5 +16,6 @@ typedef struct {
 
 void t64_status_init(const char *rom, const char *sha8);
 void t64_status_update(const t64_status_data *data);
+void t64_status_close(void);
 
 #endif
