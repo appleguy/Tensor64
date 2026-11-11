@@ -19,6 +19,16 @@ class CoverageTest(unittest.TestCase):
         self.assertEqual(report['service_events'], sum(report['service_bindings'].values()))
         self.assertEqual(report['leases'], sum(report['lease_regions'].values()))
 
+    def test_source_head_setup_scenario(self):
+        out = StringIO()
+        with patch('sys.argv', ['coverage', '--resident-assets', '--head-setup', '0x1000fff0']), \
+             patch('sys.stdout', out):
+            main()
+        report = json.loads(out.getvalue())
+        self.assertGreater(report['operations']['head_setup_pi_chunk'], 1)
+        self.assertEqual(1, report['lease_regions']['resident.head_a'])
+        self.assertFalse(report['complete'])
+
     def test_resident_staging_scenario(self):
         out = StringIO()
         contract = json.dumps(dict(asset='head_a', size=33024, source='scenario'))

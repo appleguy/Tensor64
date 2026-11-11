@@ -1,0 +1,69 @@
+"""Successful source-backed setup load of the combined G3 head asset.
+
+The ROM address is scenario input from DFS, not placement certification. This
+models the head's actual load_asset DMA chunk boundaries and cache invalidate;
+allocation/DFS lookup and PI timing remain unpriced and outside this recipe.
+"""
+from dataclasses import replace
+
+from .event_ir import Event, Graph
+from .inventory import Quantity
+from .resident_assets import ASSET_EXTENTS
+
+SOURCE = 'benchmarks/n64/heldout_x5_v6/x5v6_common.h:load_asset'
+
+
+def stage_head(graph: Graph, *, rom_base: int) -> Graph:
+    if not isinstance(graph, Graph):
+        raise TypeError('graph required')
+    a, b = ASSET_EXTENTS['head_a'][0], ASSET_EXTENTS['head_b'][0]
+    total = a + b
+    if (type(rom_base) is not int or rom_base % 16 or rom_base < 0x10000000
+            or rom_base + total > 0x13fe0000
+            or (rom_base < 0x13900000 and rom_base + total > 0x13800000)):
+        raise ValueError('invalid G3 head image address')
+    by = {e.id: e for e in graph.events}
+    leases = [l for l in graph.leases if l.region in ('resident.head_a', 'resident.head_b')]
+    if len(leases) != 2 or len({l.region for l in leases}) != 2:
+        raise ValueError('expected both resident head slices')
+    leases.sort(key=lambda l: l.region)
+    witnesses = [by[l.acquire] for l in leases]
+    if any(e.operation != 'external_input' or e.prerequisites or e.resources for e in witnesses):
+        raise ValueError('expected unstaged resident setup witnesses')
+    if any(e.id.startswith('head_setup.') for e in graph.events):
+        raise ValueError('head setup already present')
+    refs = tuple(f'{l.region}@{l.generation}' for l in leases)
+    alloc = Event('head_setup.allocation', 'external_input', (), (), SOURCE)
+    previous = alloc.id
+    transfers = []
+    done = 0
+    while done < total:
+        size = min(total - done, 65536 - ((rom_base + done) & 65535))
+        writes = tuple(ref for ref, start, end in ((refs[0], 0, a), (refs[1], a, total))
+                       if done < end and done + size > start)
+        key = f'head_setup.pi{len(transfers)}'
+        transfers.append(Event(key, 'head_setup_pi_chunk', (previous,), ('pi',), SOURCE,
+                               'g3.head_setup_pi_chunk', Quantity(size, 'byte', 'SOURCE-CODE', SOURCE),
+                               writes=writes))
+        previous = key
+        done += size
+    inv = Event('head_setup.invalidate', 'cache_invalidate', (previous,), ('cpu',), SOURCE,
+                'g3.head_setup_cache_invalidate',
+                Quantity((total + 63) & ~63, 'byte', 'SOURCE-CODE', SOURCE), reads=refs)
+    replacements = {e.id: replace(e, operation='fence', prerequisites=(inv.id,)) for e in witnesses}
+    head_a = next(l for l in leases if l.region == 'resident.head_a')
+    suffix = 'token.asset_ready.head_a'
+    if not head_a.acquire.endswith(suffix):
+        raise ValueError('unrecognized resident witness')
+    begin_id = head_a.acquire[:-len(suffix)] + 'token.begin'
+    if begin_id not in by:
+        raise ValueError('missing token start')
+    begin = by[begin_id]
+    replacements[begin_id] = replace(begin, prerequisites=begin.prerequisites + (inv.id,))
+    return replace(graph, events=tuple(replacements.get(e.id, e) for e in graph.events)
+                   + (alloc, *transfers, inv),
+                   leases=tuple(replace(l, acquire=alloc.id) if l in leases else l for l in graph.leases),
+                   complete=False, omissions=tuple(dict.fromkeys(graph.omissions + (
+                       'head setup DFS address, allocator and successful PI scenario certification',
+                       'head setup cache and PI service prices',
+                   ))))

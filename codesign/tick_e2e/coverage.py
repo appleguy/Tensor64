@@ -31,13 +31,15 @@ def main():
                        type=lambda x: int(x, 0), help='successful cache-miss scenario')
     group.add_argument('--input-cache-hit', action='store_true', help='caller-certified primary cache hit')
     parser.add_argument('--resident-assets', action='store_true', help='annotate resident matrix setup witnesses')
+    parser.add_argument('--head-setup', type=lambda x: int(x, 0), metavar='ROM_BASE',
+                        help='successful actual combined head setup; requires --resident-assets')
     parser.add_argument('--resident-stage', metavar='JSON', help='JSON object: asset, size, source; requires --resident-assets')
     parser.add_argument('--cart-stage', metavar='JSON', help='JSON object: name, consumers, release, size, source')
     args = parser.parse_args()
     if args.overlap and not args.expanded:
         parser.error('--overlap requires --expanded')
-    if args.resident_stage and not args.resident_assets:
-        parser.error('--resident-stage requires --resident-assets')
+    if (args.resident_stage or args.head_setup is not None) and not args.resident_assets:
+        parser.error('--resident-stage and --head-setup require --resident-assets')
     graph = compile_g3_reference()
     if args.expanded:
         from .full_expansion import expand_all
@@ -54,6 +56,9 @@ def main():
     if args.resident_assets:
         from .resident_assets import attach
         graph = attach(graph)
+    if args.head_setup is not None:
+        from .resident_setup import stage_head
+        graph = stage_head(graph, rom_base=args.head_setup)
     if args.resident_stage:
         from .cart_staging import stage_resident
         contract = json.loads(args.resident_stage)
