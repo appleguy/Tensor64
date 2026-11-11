@@ -1,0 +1,52 @@
+{
+  "scenarios": [
+    {
+      "name": "fast_q3_whole_q_decode0",
+      "mechanism": "All streamed Q3; pin complete Q matrix for each layer, no encoded-prefix split; unimplemented memory ABI",
+      "pi_slope": "5/6",
+      "attention_bits": 3,
+      "shared_bits": 3,
+      "expert_bits": 3,
+      "encoded_ring": true,
+      "resident_budget_bytes": 993280,
+      "decode_scratch_bytes": 8192,
+      "decode_extra_group_ticks": 0
+    },
+    {
+      "name": "fast_q3_whole_q_decode15",
+      "mechanism": "All streamed Q3; pin complete Q matrix for each layer, no encoded-prefix split; unimplemented memory ABI",
+      "pi_slope": "5/6",
+      "attention_bits": 3,
+      "shared_bits": 3,
+      "expert_bits": 3,
+      "encoded_ring": true,
+      "resident_budget_bytes": 993280,
+      "decode_scratch_bytes": 8192,
+      "decode_extra_group_ticks": 15
+    },
+    {
+      "name": "fast_q3_whole_q_decode32",
+      "mechanism": "All streamed Q3; pin complete Q matrix for each layer, no encoded-prefix split; unimplemented memory ABI",
+      "pi_slope": "5/6",
+      "attention_bits": 3,
+      "shared_bits": 3,
+      "expert_bits": 3,
+      "encoded_ring": true,
+      "resident_budget_bytes": 993280,
+      "decode_scratch_bytes": 8192,
+      "decode_extra_group_ticks": 32
+    },
+    {
+      "name": "fast_q3_whole_q_decode64",
+      "mechanism": "All streamed Q3; pin complete Q matrix for each layer, no encoded-prefix split; unimplemented memory ABI",
+      "pi_slope": "5/6",
+      "attention_bits": 3,
+      "shared_bits": 3,
+      "expert_bits": 3,
+      "encoded_ring": true,
+      "resident_budget_bytes": 993280,
+      "decode_scratch_bytes": 8192,
+      "decode_extra_group_ticks": 64
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "scenarios": [
+    {
+      "attention_bits": 3,
+      "decode_extra_group_ticks": 0,
+      "decode_scratch_bytes": 8192,
+      "encoded_ring": true,
+      "expert_bits": 3,
+      "mechanism": "Q3 all streamed matrices; encoded ring and stable shared cache; quality and decoder cost unvalidated",
+      "name": "q3_ring_cache_decode0",
+      "pi_slope": "5/6",
+      "resident_budget_bytes": 1000000,
+      "shared_bits": 3
+    },
+    {
+      "attention_bits": 3,
+      "decode_extra_group_ticks": 32,
+      "decode_scratch_bytes": 8192,
+      "encoded_ring": true,
+      "expert_bits": 3,
+      "mechanism": "Q3 all streamed matrices; encoded ring and stable shared cache; quality and decoder cost unvalidated",
+      "name": "q3_ring_cache_decode32",
+      "pi_slope": "5/6",
+      "resident_budget_bytes": 1000000,
+      "shared_bits": 3
+    },
+    {
+      "attention_bits": 3,
+      "decode_extra_group_ticks": 64,
+      "decode_scratch_bytes": 8192,
+      "encoded_ring": true,
+      "expert_bits": 3,
+      "mechanism": "Q3 all streamed matrices; encoded ring and stable shared cache; quality and decoder cost unvalidated",
+      "name": "q3_ring_cache_decode64",
+      "pi_slope": "5/6",
+      "resident_budget_bytes": 1000000,
+      "shared_bits": 3
+    },
+    {
+      "attention_bits": 3,
+      "decode_extra_group_ticks": 128,
+      "decode_scratch_bytes": 8192,
+      "encoded_ring": true,
+      "expert_bits": 3,
+      "mechanism": "Q3 all streamed matrices; encoded ring and stable shared cache; quality and decoder cost unvalidated",
+      "name": "q3_ring_cache_decode128",
+      "pi_slope": "5/6",
+      "resident_budget_bytes": 1000000,
+      "shared_bits": 3
+    },
+    {
+      "attention_bits": 3,
+      "decode_extra_group_ticks": 64,
+      "decode_scratch_bytes": 8192,
+      "encoded_ring": true,
+      "expert_bits": 3,
+      "group_ticks": 435,
+      "mechanism": "Q3 all streamed matrices; encoded ring and stable shared cache; quality and decoder cost unvalidated",
+      "name": "q3_ring_cache_paired_decode64",
+      "pi_slope": "5/6",
+      "resident_budget_bytes": 1000000,
+      "shared_bits": 3
+    }
+  ],
+  "schema": "tensor64-path-2toks-scenarios-v1"
+}

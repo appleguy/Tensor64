@@ -1,0 +1,36 @@
+{
+  "scenarios": [
+    {
+      "decode_extra_group_ticks": 64,
+      "decode_scratch_bytes": 8192,
+      "encoded_ring": true,
+      "encoded_transfer_bytes": {
+        "load00.expert": 393152,
+        "load00.shared": 731456,
+        "load01.expert": 428608,
+        "load01.shared": 734912,
+        "load02.expert": 434432,
+        "load02.shared": 752704,
+        "load03.expert": 433280,
+        "load03.shared": 756224,
+        "load04.expert": 434880,
+        "load04.shared": 758336,
+        "load05.expert": 435200,
+        "load05.shared": 753344,
+        "load06.expert": 435008,
+        "load06.shared": 758336,
+        "load07.expert": 435008,
+        "load07.shared": 753600,
+        "load08.expert": 434944,
+        "load08.shared": 757376,
+        "load09.expert": 433792,
+        "load09.shared": 747584
+      },
+      "mechanism": "Current trained INT4 exact lossless host screen; largest encoded expert record per layer; decode cost unvalidated",
+      "name": "zlib_stock_cache_decode64",
+      "pi_slope": "1",
+      "resident_budget_bytes": 524288
+    }
+  ],
+  "schema": "tensor64-path-2toks-scenarios-v1"
+}

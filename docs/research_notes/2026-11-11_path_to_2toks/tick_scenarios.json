@@ -1,0 +1,4072 @@
+{
+  "calibration_mutation": false,
+  "caveats": [
+    "Unknown events are explicit diagnostic-zero prices, never measured zero.",
+    "RDRAM contention, SD/input handoff and UI/tokenizer work remain incomplete.",
+    "Canonical graph is a synthetic source-geometry reference, not a trained trace.",
+    "Compression is hypothetical: ratio and decode cost must be measured on current export.",
+    "Encoded ring/cache scenarios require a new decoder, layout and verified memory leases.",
+    "Q3/Q2/shape-A change model quality; this tool says nothing about equal quality.",
+    "435-tick paired body is a different-kernel standalone calibration, not an in-situ exclusive service.",
+    "Head/router/Engram projection are already resident: no per-token PI byte reduction is credited.",
+    "SP DMA sizes stay decoded; traffic savings never silently reduce compute or SP DMA.",
+    "No graph for MTP/causal speculative verification or new architecture is implemented; no latency is claimed for them."
+  ],
+  "command": "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/tick_e2e/analyze_path_2toks.py --scenario-file docs/research_notes/2026-11-11_path_to_2toks/milestone_scenarios.json --output docs/research_notes/2026-11-11_path_to_2toks/tick_scenarios.json",
+  "evidence_class": "MODELED, priced-only parameter sensitivity; not a bound",
+  "original_graph_omissions": [
+    "GEMV and attention internal SP DMA and shared scratch ownership",
+    "expert queued-command internal SP DMA",
+    "optional UI and tokenizer execution",
+    "SP DMA/DMEM contention and physical service durations",
+    "other DMEM regions and cross-kernel buffer ownership",
+    "guest cache and interrupt interactions",
+    "actual asynchronous DMA and compute overlap",
+    "attention query and KV bank buffer ownership",
+    "cross-token prefetch timing / runtime arbitration not captured"
+  ],
+  "priced_events_per_token": 66219,
+  "profiles": {
+    "cache_profile": "hot-traced",
+    "dma_profile": "pi_idle_lower",
+    "numerics_profile": "synthetic-warm",
+    "scaled_group_profile": "synthetic-resident",
+    "tile_profile": "synthetic-cold",
+    "unpack_profile": "synthetic-cold",
+    "wb_profile": "dirty-traced"
+  },
+  "scenario_file_sha256": {
+    "docs/research_notes/2026-11-11_path_to_2toks/milestone_scenarios.json": "0f47320b35df6dec99af0a2c2deef265b3144e871f789211101a7d3f78b8d069"
+  },
+  "scenarios": [
+    {
+      "cadence_ms": 774.088896,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 793.594325,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Current priced-only cross-token FIFO ring sensitivity",
+        "name": "baseline",
+        "pi_setup": "1",
+        "pi_slope": "1",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 14.044626,
+        "pi": 80.455865,
+        "rsp": 45.642182,
+        "sd_usb": 0.0,
+        "sp_dma": 7.060947
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 14.044626,
+        "pi": 91.487828,
+        "rsp": 45.642182,
+        "sd_usb": 0.0,
+        "sp_dma": 7.060947
+      },
+      "name": "baseline",
+      "remaining_to_500_ms": 274.088896,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 622.799915,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 708.19712,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1567.683221,
+      "token_intervals_ms": [
+        774.088896
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 13786880,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 495360,
+          "shared": 883328
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 495360,
+          "load00.shared": 883328,
+          "load01.expert": 495360,
+          "load01.shared": 883328,
+          "load02.expert": 495360,
+          "load02.shared": 883328,
+          "load03.expert": 495360,
+          "load03.shared": 883328,
+          "load04.expert": 495360,
+          "load04.shared": 883328,
+          "load05.expert": 495360,
+          "load05.shared": 883328,
+          "load06.expert": 495360,
+          "load06.shared": 883328,
+          "load07.expert": 495360,
+          "load07.shared": 883328,
+          "load08.expert": 495360,
+          "load08.shared": 883328,
+          "load09.expert": 495360,
+          "load09.shared": 883328
+        },
+        "transferred_bytes": 13786880
+      }
+    },
+    {
+      "cadence_ms": 456.607936,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 456.607936,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Counterfactual: all logical chain PI prices zero; decoded work unchanged",
+        "name": "pi_zero",
+        "pi_setup": "1",
+        "pi_slope": "1",
+        "pi_zero": true,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 23.809899,
+        "pi": 0.0,
+        "rsp": 77.377337,
+        "sd_usb": 0.0,
+        "sp_dma": 11.970446
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 23.809899,
+        "pi": 0.0,
+        "rsp": 77.377337,
+        "sd_usb": 0.0,
+        "sp_dma": 11.970446
+      },
+      "name": "pi_zero",
+      "remaining_to_500_ms": -43.392064,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 0.0,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 0.0,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 913.215872,
+      "token_intervals_ms": [
+        456.607936
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 13786880,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 495360,
+          "shared": 883328
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 495360,
+          "load00.shared": 883328,
+          "load01.expert": 495360,
+          "load01.shared": 883328,
+          "load02.expert": 495360,
+          "load02.shared": 883328,
+          "load03.expert": 495360,
+          "load03.shared": 883328,
+          "load04.expert": 495360,
+          "load04.shared": 883328,
+          "load05.expert": 495360,
+          "load05.shared": 883328,
+          "load06.expert": 495360,
+          "load06.shared": 883328,
+          "load07.expert": 495360,
+          "load07.shared": 883328,
+          "load08.expert": 495360,
+          "load08.shared": 883328,
+          "load09.expert": 495360,
+          "load09.shared": 883328
+        },
+        "transferred_bytes": 13786880
+      }
+    },
+    {
+      "cadence_ms": 774.064149,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 793.569579,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Impossible best case: remove every fitted request intercept",
+        "name": "setup_zero",
+        "pi_setup": "0",
+        "pi_slope": "1",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 14.045075,
+        "pi": 80.45524,
+        "rsp": 45.643641,
+        "sd_usb": 0.0,
+        "sp_dma": 7.061173
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 14.045075,
+        "pi": 91.487556,
+        "rsp": 45.643641,
+        "sd_usb": 0.0,
+        "sp_dma": 7.061173
+      },
+      "name": "setup_zero",
+      "remaining_to_500_ms": 274.064149,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 622.775168,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 708.172373,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1567.633728,
+      "token_intervals_ms": [
+        774.064149
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 13786880,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 495360,
+          "shared": 883328
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 495360,
+          "load00.shared": 883328,
+          "load01.expert": 495360,
+          "load01.shared": 883328,
+          "load02.expert": 495360,
+          "load02.shared": 883328,
+          "load03.expert": 495360,
+          "load03.shared": 883328,
+          "load04.expert": 495360,
+          "load04.shared": 883328,
+          "load05.expert": 495360,
+          "load05.shared": 883328,
+          "load06.expert": 495360,
+          "load06.shared": 883328,
+          "load07.expert": 495360,
+          "load07.shared": 883328,
+          "load08.expert": 495360,
+          "load08.shared": 883328,
+          "load09.expert": 495360,
+          "load09.shared": 883328
+        },
+        "transferred_bytes": 13786880
+      }
+    },
+    {
+      "cadence_ms": 656.060096,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 675.565525,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Five vs six PI cycles/word; data slope 5/6, setup retained",
+        "name": "fast_pi",
+        "pi_setup": "1",
+        "pi_slope": "5/6",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 16.571331,
+        "pi": 76.939768,
+        "rsp": 53.85346,
+        "sd_usb": 0.0,
+        "sp_dma": 8.33125
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 16.571331,
+        "pi": 89.956442,
+        "rsp": 53.85346,
+        "sd_usb": 0.0,
+        "sp_dma": 8.33125
+      },
+      "name": "fast_pi",
+      "remaining_to_500_ms": 156.060096,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 504.771115,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 590.16832,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1331.625621,
+      "token_intervals_ms": [
+        656.060096
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 13786880,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 495360,
+          "shared": 883328
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 495360,
+          "load00.shared": 883328,
+          "load01.expert": 495360,
+          "load01.shared": 883328,
+          "load02.expert": 495360,
+          "load02.shared": 883328,
+          "load03.expert": 495360,
+          "load03.shared": 883328,
+          "load04.expert": 495360,
+          "load04.shared": 883328,
+          "load05.expert": 495360,
+          "load05.shared": 883328,
+          "load06.expert": 495360,
+          "load06.shared": 883328,
+          "load07.expert": 495360,
+          "load07.shared": 883328,
+          "load08.expert": 495360,
+          "load08.shared": 883328,
+          "load09.expert": 495360,
+          "load09.shared": 883328
+        },
+        "transferred_bytes": 13786880
+      }
+    },
+    {
+      "cadence_ms": 773.102656,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 792.608085,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Current free plus scratch cut; stable shared prefixes only",
+        "name": "resident_19600",
+        "pi_setup": "1",
+        "pi_slope": "1",
+        "pi_zero": false,
+        "resident_budget_bytes": 19600,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 14.062542,
+        "pi": 80.430932,
+        "rsp": 45.700407,
+        "sd_usb": 0.0,
+        "sp_dma": 7.069954
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 14.062542,
+        "pi": 91.476969,
+        "rsp": 45.700407,
+        "sd_usb": 0.0,
+        "sp_dma": 7.069954
+      },
+      "name": "resident_19600",
+      "remaining_to_500_ms": 273.102656,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 621.813675,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 707.21088,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1565.710741,
+      "token_intervals_ms": [
+        773.102656
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 19200,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 13786880,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 495360,
+          "shared": 883328
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 495360,
+          "load00.shared": 881408,
+          "load01.expert": 495360,
+          "load01.shared": 881408,
+          "load02.expert": 495360,
+          "load02.shared": 881408,
+          "load03.expert": 495360,
+          "load03.shared": 881408,
+          "load04.expert": 495360,
+          "load04.shared": 881408,
+          "load05.expert": 495360,
+          "load05.shared": 881408,
+          "load06.expert": 495360,
+          "load06.shared": 881408,
+          "load07.expert": 495360,
+          "load07.shared": 881408,
+          "load08.expert": 495360,
+          "load08.shared": 881408,
+          "load09.expert": 495360,
+          "load09.shared": 881408
+        },
+        "transferred_bytes": 13767680
+      }
+    },
+    {
+      "cadence_ms": 759.267179,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 775.465771,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": 435,
+        "mechanism": "Different resident paired-kernel body calibration, not in-situ replacement",
+        "name": "paired_body",
+        "pi_setup": "1",
+        "pi_slope": "1",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 14.318792,
+        "pi": 84.414089,
+        "rsp": 33.296162,
+        "sd_usb": 0.0,
+        "sp_dma": 7.198784
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 14.318792,
+        "pi": 93.27377,
+        "rsp": 33.296162,
+        "sd_usb": 0.0,
+        "sp_dma": 7.198784
+      },
+      "name": "paired_body",
+      "remaining_to_500_ms": 259.267179,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 640.928469,
+        "rsp": 252.806827,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 708.19712,
+        "rsp": 252.806827,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1534.732949,
+      "token_intervals_ms": [
+        759.267179
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 13786880,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 495360,
+          "shared": 883328
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 495360,
+          "load00.shared": 883328,
+          "load01.expert": 495360,
+          "load01.shared": 883328,
+          "load02.expert": 495360,
+          "load02.shared": 883328,
+          "load03.expert": 495360,
+          "load03.shared": 883328,
+          "load04.expert": 495360,
+          "load04.shared": 883328,
+          "load05.expert": 495360,
+          "load05.shared": 883328,
+          "load06.expert": 495360,
+          "load06.shared": 883328,
+          "load07.expert": 495360,
+          "load07.shared": 883328,
+          "load08.expert": 495360,
+          "load08.shared": 883328,
+          "load09.expert": 495360,
+          "load09.shared": 883328
+        },
+        "transferred_bytes": 13786880
+      }
+    },
+    {
+      "cadence_ms": 767.970283,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 783.941867,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1/2",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Sensitivity: halve only currently priced CPU services",
+        "name": "cpu_half",
+        "pi_setup": "1",
+        "pi_slope": "1",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 7.079763,
+        "pi": 82.353756,
+        "rsp": 46.005825,
+        "sd_usb": 0.0,
+        "sp_dma": 7.117203
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 7.079763,
+        "pi": 92.216735,
+        "rsp": 46.005825,
+        "sd_usb": 0.0,
+        "sp_dma": 7.117203
+      },
+      "name": "cpu_half",
+      "remaining_to_500_ms": 267.970283,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 54.370475,
+        "pi": 632.452373,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 54.370475,
+        "pi": 708.19712,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1551.912149,
+      "token_intervals_ms": [
+        767.970283
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 13786880,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 495360,
+          "shared": 883328
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 495360,
+          "load00.shared": 883328,
+          "load01.expert": 495360,
+          "load01.shared": 883328,
+          "load02.expert": 495360,
+          "load02.shared": 883328,
+          "load03.expert": 495360,
+          "load03.shared": 883328,
+          "load04.expert": 495360,
+          "load04.shared": 883328,
+          "load05.expert": 495360,
+          "load05.shared": 883328,
+          "load06.expert": 495360,
+          "load06.shared": 883328,
+          "load07.expert": 495360,
+          "load07.shared": 883328,
+          "load08.expert": 495360,
+          "load08.shared": 883328,
+          "load09.expert": 495360,
+          "load09.shared": 883328
+        },
+        "transferred_bytes": 13786880
+      }
+    },
+    {
+      "cadence_ms": 773.05856,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 791.747989,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Diagnostic: remove only currently priced SP DMA service",
+        "name": "sp_dma_zero",
+        "pi_setup": "1",
+        "pi_slope": "1",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "0",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 14.063344,
+        "pi": 80.801932,
+        "rsp": 45.703014,
+        "sd_usb": 0.0,
+        "sp_dma": 0.0
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 14.063344,
+        "pi": 91.609764,
+        "rsp": 45.703014,
+        "sd_usb": 0.0,
+        "sp_dma": 0.0
+      },
+      "name": "sp_dma_zero",
+      "remaining_to_500_ms": 273.05856,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 624.646251,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 0.0
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 708.19712,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 0.0
+      },
+      "sequence_ms": 1564.806549,
+      "token_intervals_ms": [
+        773.05856
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 13786880,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 495360,
+          "shared": 883328
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 495360,
+          "load00.shared": 883328,
+          "load01.expert": 495360,
+          "load01.shared": 883328,
+          "load02.expert": 495360,
+          "load02.shared": 883328,
+          "load03.expert": 495360,
+          "load03.shared": 883328,
+          "load04.expert": 495360,
+          "load04.shared": 883328,
+          "load05.expert": 495360,
+          "load05.shared": 883328,
+          "load06.expert": 495360,
+          "load06.shared": 883328,
+          "load07.expert": 495360,
+          "load07.shared": 883328,
+          "load08.expert": 495360,
+          "load08.shared": 883328,
+          "load09.expert": 495360,
+          "load09.shared": 883328
+        },
+        "transferred_bytes": 13786880
+      }
+    },
+    {
+      "cadence_ms": 710.970816,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 730.476245,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 3,
+        "group_ticks": null,
+        "mechanism": "Three-bit routed expert codes, preserve scale metadata",
+        "name": "q3_expert",
+        "pi_setup": "1",
+        "pi_slope": "1",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 15.29147,
+        "pi": 78.720789,
+        "rsp": 49.694172,
+        "sd_usb": 0.0,
+        "sp_dma": 7.687799
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 15.29147,
+        "pi": 90.732141,
+        "rsp": 49.694172,
+        "sd_usb": 0.0,
+        "sp_dma": 7.687799
+      },
+      "name": "q3_expert",
+      "remaining_to_500_ms": 210.970816,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 559.681835,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 645.07904,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1441.447061,
+      "token_intervals_ms": [
+        710.970816
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 12558080,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 372480,
+          "shared": 883328
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 372480,
+          "load00.shared": 883328,
+          "load01.expert": 372480,
+          "load01.shared": 883328,
+          "load02.expert": 372480,
+          "load02.shared": 883328,
+          "load03.expert": 372480,
+          "load03.shared": 883328,
+          "load04.expert": 372480,
+          "load04.shared": 883328,
+          "load05.expert": 372480,
+          "load05.shared": 883328,
+          "load06.expert": 372480,
+          "load06.shared": 883328,
+          "load07.expert": 372480,
+          "load07.shared": 883328,
+          "load08.expert": 372480,
+          "load08.shared": 883328,
+          "load09.expert": 372480,
+          "load09.shared": 883328
+        },
+        "transferred_bytes": 12558080
+      }
+    },
+    {
+      "cadence_ms": 641.540843,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 661.046272,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 3,
+        "group_ticks": null,
+        "mechanism": "Three-bit shared and routed FFN codes, preserve attention and metadata",
+        "name": "q3_ffn",
+        "pi_setup": "1",
+        "pi_slope": "1",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 3,
+        "sp_dma_factor": "1",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 16.94637,
+        "pi": 76.417872,
+        "rsp": 55.072263,
+        "sd_usb": 0.0,
+        "sp_dma": 8.519801
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 16.94637,
+        "pi": 89.729138,
+        "rsp": 55.072263,
+        "sd_usb": 0.0,
+        "sp_dma": 8.519801
+      },
+      "name": "q3_ffn",
+      "remaining_to_500_ms": 141.540843,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 490.251861,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 575.649067,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1302.587115,
+      "token_intervals_ms": [
+        641.540843
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 11206400,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 372480,
+          "shared": 748160
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 372480,
+          "load00.shared": 748160,
+          "load01.expert": 372480,
+          "load01.shared": 748160,
+          "load02.expert": 372480,
+          "load02.shared": 748160,
+          "load03.expert": 372480,
+          "load03.shared": 748160,
+          "load04.expert": 372480,
+          "load04.shared": 748160,
+          "load05.expert": 372480,
+          "load05.shared": 748160,
+          "load06.expert": 372480,
+          "load06.shared": 748160,
+          "load07.expert": 372480,
+          "load07.shared": 748160,
+          "load08.expert": 372480,
+          "load08.shared": 748160,
+          "load09.expert": 372480,
+          "load09.shared": 748160
+        },
+        "transferred_bytes": 11206400
+      }
+    },
+    {
+      "cadence_ms": 599.462123,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 618.967552,
+      "inputs": {
+        "attention_bits": 3,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 3,
+        "group_ticks": null,
+        "mechanism": "Three-bit streamed matrix codes; metadata/norms unchanged",
+        "name": "q3_all",
+        "pi_setup": "1",
+        "pi_slope": "1",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 3,
+        "sp_dma_factor": "1",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 18.135906,
+        "pi": 74.762545,
+        "rsp": 58.938013,
+        "sd_usb": 0.0,
+        "sp_dma": 9.117841
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 18.135906,
+        "pi": 89.008184,
+        "rsp": 58.938013,
+        "sd_usb": 0.0,
+        "sp_dma": 9.117841
+      },
+      "name": "q3_all",
+      "remaining_to_500_ms": 99.462123,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 448.173141,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 533.570347,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1218.429675,
+      "token_intervals_ms": [
+        599.462123
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 10387200,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 372480,
+          "shared": 666240
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 372480,
+          "load00.shared": 666240,
+          "load01.expert": 372480,
+          "load01.shared": 666240,
+          "load02.expert": 372480,
+          "load02.shared": 666240,
+          "load03.expert": 372480,
+          "load03.shared": 666240,
+          "load04.expert": 372480,
+          "load04.shared": 666240,
+          "load05.expert": 372480,
+          "load05.shared": 666240,
+          "load06.expert": 372480,
+          "load06.shared": 666240,
+          "load07.expert": 372480,
+          "load07.shared": 666240,
+          "load08.expert": 372480,
+          "load08.shared": 666240,
+          "load09.expert": 372480,
+          "load09.shared": 666240
+        },
+        "transferred_bytes": 10387200
+      }
+    },
+    {
+      "cadence_ms": 483.448768,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 502.954197,
+      "inputs": {
+        "attention_bits": 2,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 2,
+        "group_ticks": null,
+        "mechanism": "Two-bit streamed matrix codes; metadata/norms unchanged",
+        "name": "q2_all",
+        "pi_setup": "1",
+        "pi_slope": "1",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 2,
+        "sp_dma_factor": "1",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 22.487985,
+        "pi": 57.524468,
+        "rsp": 73.081386,
+        "sd_usb": 0.0,
+        "sp_dma": 11.305853
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 22.487985,
+        "pi": 74.246455,
+        "rsp": 73.081386,
+        "sd_usb": 0.0,
+        "sp_dma": 11.305853
+      },
+      "name": "q2_all",
+      "remaining_to_500_ms": -16.551232,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 278.101333,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 358.943573,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 986.402965,
+      "token_intervals_ms": [
+        483.448768
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 6987520,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 249600,
+          "shared": 449152
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 249600,
+          "load00.shared": 449152,
+          "load01.expert": 249600,
+          "load01.shared": 449152,
+          "load02.expert": 249600,
+          "load02.shared": 449152,
+          "load03.expert": 249600,
+          "load03.shared": 449152,
+          "load04.expert": 249600,
+          "load04.shared": 449152,
+          "load05.expert": 249600,
+          "load05.shared": 449152,
+          "load06.expert": 249600,
+          "load06.shared": 449152,
+          "load07.expert": 249600,
+          "load07.shared": 449152,
+          "load08.expert": 249600,
+          "load08.shared": 449152,
+          "load09.expert": 249600,
+          "load09.shared": 449152
+        },
+        "transferred_bytes": 6987520
+      }
+    },
+    {
+      "cadence_ms": 510.537963,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 530.043392,
+      "inputs": {
+        "attention_bits": 3,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 3,
+        "group_ticks": null,
+        "mechanism": "Five-cycle PI plus three-bit matrix codes",
+        "name": "fast_q3_all",
+        "pi_setup": "1",
+        "pi_slope": "5/6",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 3,
+        "sp_dma_factor": "1",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 21.294771,
+        "pi": 70.366752,
+        "rsp": 69.203681,
+        "sd_usb": 0.0,
+        "sp_dma": 10.705963
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 21.294771,
+        "pi": 87.093658,
+        "rsp": 69.203681,
+        "sd_usb": 0.0,
+        "sp_dma": 10.705963
+      },
+      "name": "fast_q3_all",
+      "remaining_to_500_ms": 10.537963,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 359.248981,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 444.646187,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1040.581355,
+      "token_intervals_ms": [
+        510.537963
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 10387200,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 372480,
+          "shared": 666240
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 372480,
+          "load00.shared": 666240,
+          "load01.expert": 372480,
+          "load01.shared": 666240,
+          "load02.expert": 372480,
+          "load02.shared": 666240,
+          "load03.expert": 372480,
+          "load03.shared": 666240,
+          "load04.expert": 372480,
+          "load04.shared": 666240,
+          "load05.expert": 372480,
+          "load05.shared": 666240,
+          "load06.expert": 372480,
+          "load06.shared": 666240,
+          "load07.expert": 372480,
+          "load07.shared": 666240,
+          "load08.expert": 372480,
+          "load08.shared": 666240,
+          "load09.expert": 372480,
+          "load09.shared": 666240
+        },
+        "transferred_bytes": 10387200
+      }
+    },
+    {
+      "cadence_ms": 471.484821,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 490.990251,
+      "inputs": {
+        "attention_bits": 2,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 2,
+        "group_ticks": null,
+        "mechanism": "Five-cycle PI plus two-bit matrix codes",
+        "name": "fast_q2_all",
+        "pi_setup": "1",
+        "pi_slope": "5/6",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 2,
+        "sp_dma_factor": "1",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 23.058619,
+        "pi": 47.565386,
+        "rsp": 74.935829,
+        "sd_usb": 0.0,
+        "sp_dma": 11.592739
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 23.058619,
+        "pi": 63.442942,
+        "rsp": 74.935829,
+        "sd_usb": 0.0,
+        "sp_dma": 11.592739
+      },
+      "name": "fast_q2_all",
+      "remaining_to_500_ms": -28.515179,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 224.263573,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 299.12384,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 962.475072,
+      "token_intervals_ms": [
+        471.484821
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 6987520,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 249600,
+          "shared": 449152
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 249600,
+          "load00.shared": 449152,
+          "load01.expert": 249600,
+          "load01.shared": 449152,
+          "load02.expert": 249600,
+          "load02.shared": 449152,
+          "load03.expert": 249600,
+          "load03.shared": 449152,
+          "load04.expert": 249600,
+          "load04.shared": 449152,
+          "load05.expert": 249600,
+          "load05.shared": 449152,
+          "load06.expert": 249600,
+          "load06.shared": 449152,
+          "load07.expert": 249600,
+          "load07.shared": 449152,
+          "load08.expert": 249600,
+          "load08.shared": 449152,
+          "load09.expert": 249600,
+          "load09.shared": 449152
+        },
+        "transferred_bytes": 6987520
+      }
+    },
+    {
+      "cadence_ms": 570.533056,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 590.038485,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Shared448/expert384 bytes only; old compute retained, not a new architecture graph",
+        "name": "shape_a_traffic",
+        "pi_setup": "1",
+        "pi_slope": "1",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": true,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 19.055493,
+        "pi": 73.482872,
+        "rsp": 61.926484,
+        "sd_usb": 0.0,
+        "sp_dma": 9.580165
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 19.055493,
+        "pi": 88.45084,
+        "rsp": 61.926484,
+        "sd_usb": 0.0,
+        "sp_dma": 9.580165
+      },
+      "name": "shape_a_traffic",
+      "remaining_to_500_ms": 70.533056,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 419.244075,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 504.64128,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1160.571541,
+      "token_intervals_ms": [
+        570.533056
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 9824000,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 297216,
+          "shared": 685184
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 297216,
+          "load00.shared": 685184,
+          "load01.expert": 297216,
+          "load01.shared": 685184,
+          "load02.expert": 297216,
+          "load02.shared": 685184,
+          "load03.expert": 297216,
+          "load03.shared": 685184,
+          "load04.expert": 297216,
+          "load04.shared": 685184,
+          "load05.expert": 297216,
+          "load05.shared": 685184,
+          "load06.expert": 297216,
+          "load06.shared": 685184,
+          "load07.expert": 297216,
+          "load07.shared": 685184,
+          "load08.expert": 297216,
+          "load08.shared": 685184,
+          "load09.expert": 297216,
+          "load09.shared": 685184
+        },
+        "transferred_bytes": 9824000
+      }
+    },
+    {
+      "cadence_ms": 495.767744,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 515.273173,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Shape-A traffic-only plus five-cycle PI",
+        "name": "fast_shape_a_traffic",
+        "pi_setup": "1",
+        "pi_slope": "5/6",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": true,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 21.929198,
+        "pi": 67.27681,
+        "rsp": 71.265439,
+        "sd_usb": 0.0,
+        "sp_dma": 11.024922
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 21.929198,
+        "pi": 84.825699,
+        "rsp": 71.265439,
+        "sd_usb": 0.0,
+        "sp_dma": 11.024922
+      },
+      "name": "fast_shape_a_traffic",
+      "remaining_to_500_ms": -4.232256,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 333.536725,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 420.538453,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1011.040917,
+      "token_intervals_ms": [
+        495.767744
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 9824000,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 297216,
+          "shared": 685184
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 297216,
+          "load00.shared": 685184,
+          "load01.expert": 297216,
+          "load01.shared": 685184,
+          "load02.expert": 297216,
+          "load02.shared": 685184,
+          "load03.expert": 297216,
+          "load03.shared": 685184,
+          "load04.expert": 297216,
+          "load04.shared": 685184,
+          "load05.expert": 297216,
+          "load05.shared": 685184,
+          "load06.expert": 297216,
+          "load06.shared": 685184,
+          "load07.expert": 297216,
+          "load07.shared": 685184,
+          "load08.expert": 297216,
+          "load08.shared": 685184,
+          "load09.expert": 297216,
+          "load09.shared": 685184
+        },
+        "transferred_bytes": 9824000
+      }
+    },
+    {
+      "cadence_ms": 641.238379,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 657.436971,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": 435,
+        "mechanism": "Five-cycle PI plus separate paired-body sensitivity",
+        "name": "fast_paired",
+        "pi_setup": "1",
+        "pi_slope": "5/6",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 16.954364,
+        "pi": 81.545286,
+        "rsp": 39.424781,
+        "sd_usb": 0.0,
+        "sp_dma": 8.52382
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 16.954364,
+        "pi": 92.035714,
+        "rsp": 39.424781,
+        "sd_usb": 0.0,
+        "sp_dma": 8.52382
+      },
+      "name": "fast_paired",
+      "remaining_to_500_ms": 141.238379,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 522.899669,
+        "rsp": 252.806827,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 590.16832,
+        "rsp": 252.806827,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1298.675349,
+      "token_intervals_ms": [
+        641.238379
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 13786880,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 495360,
+          "shared": 883328
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 495360,
+          "load00.shared": 883328,
+          "load01.expert": 495360,
+          "load01.shared": 883328,
+          "load02.expert": 495360,
+          "load02.shared": 883328,
+          "load03.expert": 495360,
+          "load03.shared": 883328,
+          "load04.expert": 495360,
+          "load04.shared": 883328,
+          "load05.expert": 495360,
+          "load05.shared": 883328,
+          "load06.expert": 495360,
+          "load06.shared": 883328,
+          "load07.expert": 495360,
+          "load07.shared": 883328,
+          "load08.expert": 495360,
+          "load08.shared": 883328,
+          "load09.expert": 495360,
+          "load09.shared": 883328
+        },
+        "transferred_bytes": 13786880
+      }
+    },
+    {
+      "cadence_ms": 495.716245,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 511.914837,
+      "inputs": {
+        "attention_bits": 3,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 3,
+        "group_ticks": 435,
+        "mechanism": "Five-cycle PI, Q3 payload, paired-body sensitivity",
+        "name": "fast_q3_paired",
+        "pi_setup": "1",
+        "pi_slope": "5/6",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 3,
+        "sp_dma_factor": "1",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 21.931476,
+        "pi": 76.127732,
+        "rsp": 50.998294,
+        "sd_usb": 0.0,
+        "sp_dma": 11.026067
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 21.931476,
+        "pi": 89.697723,
+        "rsp": 50.998294,
+        "sd_usb": 0.0,
+        "sp_dma": 11.026067
+      },
+      "name": "fast_q3_paired",
+      "remaining_to_500_ms": -4.283755,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 377.377536,
+        "rsp": 252.806827,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 444.646187,
+        "rsp": 252.806827,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1007.631083,
+      "token_intervals_ms": [
+        495.716245
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 10387200,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 372480,
+          "shared": 666240
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 372480,
+          "load00.shared": 666240,
+          "load01.expert": 372480,
+          "load01.shared": 666240,
+          "load02.expert": 372480,
+          "load02.shared": 666240,
+          "load03.expert": 372480,
+          "load03.shared": 666240,
+          "load04.expert": 372480,
+          "load04.shared": 666240,
+          "load05.expert": 372480,
+          "load05.shared": 666240,
+          "load06.expert": 372480,
+          "load06.shared": 666240,
+          "load07.expert": 372480,
+          "load07.shared": 666240,
+          "load08.expert": 372480,
+          "load08.shared": 666240,
+          "load09.expert": 372480,
+          "load09.shared": 666240
+        },
+        "transferred_bytes": 10387200
+      }
+    },
+    {
+      "cadence_ms": 738.683456,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 758.188885,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Hypothetical lossless encoded chain; unchanged decoded work",
+        "name": "bytes_0p95",
+        "pi_setup": "1",
+        "pi_slope": "1",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "0.95"
+      },
+      "interval_utilization_percent": {
+        "cpu": 14.717791,
+        "pi": 79.519105,
+        "rsp": 47.829833,
+        "sd_usb": 0.0,
+        "sp_dma": 7.399381
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 14.717791,
+        "pi": 91.079836,
+        "rsp": 47.829833,
+        "sd_usb": 0.0,
+        "sp_dma": 7.399381
+      },
+      "name": "bytes_0p95",
+      "remaining_to_500_ms": 238.683456,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 587.394475,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 672.79168,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1496.872341,
+      "token_intervals_ms": [
+        738.683456
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 13097600,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 470592,
+          "shared": 839168
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 470592,
+          "load00.shared": 839168,
+          "load01.expert": 470592,
+          "load01.shared": 839168,
+          "load02.expert": 470592,
+          "load02.shared": 839168,
+          "load03.expert": 470592,
+          "load03.shared": 839168,
+          "load04.expert": 470592,
+          "load04.shared": 839168,
+          "load05.expert": 470592,
+          "load05.shared": 839168,
+          "load06.expert": 470592,
+          "load06.shared": 839168,
+          "load07.expert": 470592,
+          "load07.shared": 839168,
+          "load08.expert": 470592,
+          "load08.shared": 839168,
+          "load09.expert": 470592,
+          "load09.shared": 839168
+        },
+        "transferred_bytes": 13097600
+      }
+    },
+    {
+      "cadence_ms": 703.278229,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 722.783659,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Hypothetical lossless encoded chain; unchanged decoded work",
+        "name": "bytes_0p9",
+        "pi_setup": "1",
+        "pi_slope": "1",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "0.9"
+      },
+      "interval_utilization_percent": {
+        "cpu": 15.458731,
+        "pi": 78.488033,
+        "rsp": 50.237736,
+        "sd_usb": 0.0,
+        "sp_dma": 7.771889
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 15.458731,
+        "pi": 90.630767,
+        "rsp": 50.237736,
+        "sd_usb": 0.0,
+        "sp_dma": 7.771889
+      },
+      "name": "bytes_0p9",
+      "remaining_to_500_ms": 203.278229,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 551.989248,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 637.386453,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1426.061888,
+      "token_intervals_ms": [
+        703.278229
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 12408320,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 445824,
+          "shared": 795008
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 445824,
+          "load00.shared": 795008,
+          "load01.expert": 445824,
+          "load01.shared": 795008,
+          "load02.expert": 445824,
+          "load02.shared": 795008,
+          "load03.expert": 445824,
+          "load03.shared": 795008,
+          "load04.expert": 445824,
+          "load04.shared": 795008,
+          "load05.expert": 445824,
+          "load05.shared": 795008,
+          "load06.expert": 445824,
+          "load06.shared": 795008,
+          "load07.expert": 445824,
+          "load07.shared": 795008,
+          "load08.expert": 445824,
+          "load08.shared": 795008,
+          "load09.expert": 445824,
+          "load09.shared": 795008
+        },
+        "transferred_bytes": 12408320
+      }
+    },
+    {
+      "cadence_ms": 685.567296,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 705.072725,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Hypothetical lossless encoded chain; unchanged decoded work",
+        "name": "bytes_0p875",
+        "pi_setup": "1",
+        "pi_slope": "1",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "0.875"
+      },
+      "interval_utilization_percent": {
+        "cpu": 15.858091,
+        "pi": 77.932293,
+        "rsp": 51.535577,
+        "sd_usb": 0.0,
+        "sp_dma": 7.972668
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 15.858091,
+        "pi": 90.388722,
+        "rsp": 51.535577,
+        "sd_usb": 0.0,
+        "sp_dma": 7.972668
+      },
+      "name": "bytes_0p875",
+      "remaining_to_500_ms": 185.567296,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 534.278315,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 619.67552,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1390.640021,
+      "token_intervals_ms": [
+        685.567296
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 12063520,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 433440,
+          "shared": 772912
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 433440,
+          "load00.shared": 772912,
+          "load01.expert": 433440,
+          "load01.shared": 772912,
+          "load02.expert": 433440,
+          "load02.shared": 772912,
+          "load03.expert": 433440,
+          "load03.shared": 772912,
+          "load04.expert": 433440,
+          "load04.shared": 772912,
+          "load05.expert": 433440,
+          "load05.shared": 772912,
+          "load06.expert": 433440,
+          "load06.shared": 772912,
+          "load07.expert": 433440,
+          "load07.shared": 772912,
+          "load08.expert": 433440,
+          "load08.shared": 772912,
+          "load09.expert": 433440,
+          "load09.shared": 772912
+        },
+        "transferred_bytes": 12063520
+      }
+    },
+    {
+      "cadence_ms": 632.459456,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 651.964885,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Hypothetical lossless encoded chain; unchanged decoded work",
+        "name": "bytes_0p8",
+        "pi_setup": "1",
+        "pi_slope": "1",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "0.8"
+      },
+      "interval_utilization_percent": {
+        "cpu": 17.189701,
+        "pi": 76.07926,
+        "rsp": 55.863037,
+        "sd_usb": 0.0,
+        "sp_dma": 8.642136
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 17.189701,
+        "pi": 89.58166,
+        "rsp": 55.863037,
+        "sd_usb": 0.0,
+        "sp_dma": 8.642136
+      },
+      "name": "bytes_0p8",
+      "remaining_to_500_ms": 132.459456,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 481.170475,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 566.56768,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1284.424341,
+      "token_intervals_ms": [
+        632.459456
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 11029600,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 396288,
+          "shared": 706672
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 396288,
+          "load00.shared": 706672,
+          "load01.expert": 396288,
+          "load01.shared": 706672,
+          "load02.expert": 396288,
+          "load02.shared": 706672,
+          "load03.expert": 396288,
+          "load03.shared": 706672,
+          "load04.expert": 396288,
+          "load04.shared": 706672,
+          "load05.expert": 396288,
+          "load05.shared": 706672,
+          "load06.expert": 396288,
+          "load06.shared": 706672,
+          "load07.expert": 396288,
+          "load07.shared": 706672,
+          "load08.expert": 396288,
+          "load08.shared": 706672,
+          "load09.expert": 396288,
+          "load09.shared": 706672
+        },
+        "transferred_bytes": 11029600
+      }
+    },
+    {
+      "cadence_ms": 597.045696,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 616.551125,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Hypothetical lossless encoded chain; unchanged decoded work",
+        "name": "bytes_0p75",
+        "pi_setup": "1",
+        "pi_slope": "1",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "0.75"
+      },
+      "interval_utilization_percent": {
+        "cpu": 18.209308,
+        "pi": 74.660402,
+        "rsp": 59.176553,
+        "sd_usb": 0.0,
+        "sp_dma": 9.154744
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 18.209308,
+        "pi": 88.963696,
+        "rsp": 59.176553,
+        "sd_usb": 0.0,
+        "sp_dma": 9.154744
+      },
+      "name": "bytes_0p75",
+      "remaining_to_500_ms": 97.045696,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 445.756715,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 531.15392,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1213.596821,
+      "token_intervals_ms": [
+        597.045696
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 10340160,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 371520,
+          "shared": 662496
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 371520,
+          "load00.shared": 662496,
+          "load01.expert": 371520,
+          "load01.shared": 662496,
+          "load02.expert": 371520,
+          "load02.shared": 662496,
+          "load03.expert": 371520,
+          "load03.shared": 662496,
+          "load04.expert": 371520,
+          "load04.shared": 662496,
+          "load05.expert": 371520,
+          "load05.shared": 662496,
+          "load06.expert": 371520,
+          "load06.shared": 662496,
+          "load07.expert": 371520,
+          "load07.shared": 662496,
+          "load08.expert": 371520,
+          "load08.shared": 662496,
+          "load09.expert": 371520,
+          "load09.shared": 662496
+        },
+        "transferred_bytes": 10340160
+      }
+    },
+    {
+      "cadence_ms": 538.037056,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 557.542485,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Hypothetical lossless encoded chain; unchanged decoded work",
+        "name": "bytes_2of3",
+        "pi_setup": "1",
+        "pi_slope": "1",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "2/3"
+      },
+      "interval_utilization_percent": {
+        "cpu": 20.206394,
+        "pi": 71.881308,
+        "rsp": 65.666678,
+        "sd_usb": 0.0,
+        "sp_dma": 10.158781
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 20.206394,
+        "pi": 87.753302,
+        "rsp": 65.666678,
+        "sd_usb": 0.0,
+        "sp_dma": 10.158781
+      },
+      "name": "bytes_2of3",
+      "remaining_to_500_ms": 38.037056,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 386.748075,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 472.14528,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1095.579541,
+      "token_intervals_ms": [
+        538.037056
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 9191360,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 330240,
+          "shared": 588896
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 330240,
+          "load00.shared": 588896,
+          "load01.expert": 330240,
+          "load01.shared": 588896,
+          "load02.expert": 330240,
+          "load02.shared": 588896,
+          "load03.expert": 330240,
+          "load03.shared": 588896,
+          "load04.expert": 330240,
+          "load04.shared": 588896,
+          "load05.expert": 330240,
+          "load05.shared": 588896,
+          "load06.expert": 330240,
+          "load06.shared": 588896,
+          "load07.expert": 330240,
+          "load07.shared": 588896,
+          "load08.expert": 330240,
+          "load08.shared": 588896,
+          "load09.expert": 330240,
+          "load09.shared": 588896
+        },
+        "transferred_bytes": 9191360
+      }
+    },
+    {
+      "cadence_ms": 482.482283,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 501.987712,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Hypothetical lossless encoded chain; unchanged decoded work",
+        "name": "bytes_0p5",
+        "pi_setup": "1",
+        "pi_slope": "1",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "0.5"
+      },
+      "interval_utilization_percent": {
+        "cpu": 22.533032,
+        "pi": 56.73828,
+        "rsp": 73.227779,
+        "sd_usb": 0.0,
+        "sp_dma": 11.3285
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 22.533032,
+        "pi": 73.393606,
+        "rsp": 73.227779,
+        "sd_usb": 0.0,
+        "sp_dma": 11.3285
+      },
+      "name": "bytes_0p5",
+      "remaining_to_500_ms": -17.517717,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 273.752149,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 354.111147,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 984.469995,
+      "token_intervals_ms": [
+        482.482283
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 6893440,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 247680,
+          "shared": 441664
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 247680,
+          "load00.shared": 441664,
+          "load01.expert": 247680,
+          "load01.shared": 441664,
+          "load02.expert": 247680,
+          "load02.shared": 441664,
+          "load03.expert": 247680,
+          "load03.shared": 441664,
+          "load04.expert": 247680,
+          "load04.shared": 441664,
+          "load05.expert": 247680,
+          "load05.shared": 441664,
+          "load06.expert": 247680,
+          "load06.shared": 441664,
+          "load07.expert": 247680,
+          "load07.shared": 441664,
+          "load08.expert": 247680,
+          "load08.shared": 441664,
+          "load09.expert": 247680,
+          "load09.shared": 441664
+        },
+        "transferred_bytes": 6893440
+      }
+    },
+    {
+      "cadence_ms": 538.035563,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 557.540992,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Five-cycle PI plus hypothetical lossless encoded chain",
+        "name": "fast_bytes_0p8",
+        "pi_setup": "1",
+        "pi_slope": "5/6",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "0.8"
+      },
+      "interval_utilization_percent": {
+        "cpu": 20.20645,
+        "pi": 71.88123,
+        "rsp": 65.66686,
+        "sd_usb": 0.0,
+        "sp_dma": 10.158809
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 20.20645,
+        "pi": 87.753268,
+        "rsp": 65.66686,
+        "sd_usb": 0.0,
+        "sp_dma": 10.158809
+      },
+      "name": "fast_bytes_0p8",
+      "remaining_to_500_ms": 38.035563,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 386.746581,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 472.143787,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1095.576555,
+      "token_intervals_ms": [
+        538.035563
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 11029600,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 396288,
+          "shared": 706672
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 396288,
+          "load00.shared": 706672,
+          "load01.expert": 396288,
+          "load01.shared": 706672,
+          "load02.expert": 396288,
+          "load02.shared": 706672,
+          "load03.expert": 396288,
+          "load03.shared": 706672,
+          "load04.expert": 396288,
+          "load04.shared": 706672,
+          "load05.expert": 396288,
+          "load05.shared": 706672,
+          "load06.expert": 396288,
+          "load06.shared": 706672,
+          "load07.expert": 396288,
+          "load07.shared": 706672,
+          "load08.expert": 396288,
+          "load08.shared": 706672,
+          "load09.expert": 396288,
+          "load09.shared": 706672
+        },
+        "transferred_bytes": 11029600
+      }
+    },
+    {
+      "cadence_ms": 508.524309,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 528.029739,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Five-cycle PI plus hypothetical lossless encoded chain",
+        "name": "fast_bytes_0p75",
+        "pi_setup": "1",
+        "pi_slope": "5/6",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "0.75"
+      },
+      "interval_utilization_percent": {
+        "cpu": 21.379094,
+        "pi": 70.24941,
+        "rsp": 69.477713,
+        "sd_usb": 0.0,
+        "sp_dma": 10.748356
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 21.379094,
+        "pi": 87.042551,
+        "rsp": 69.477713,
+        "sd_usb": 0.0,
+        "sp_dma": 10.748356
+      },
+      "name": "fast_bytes_0p75",
+      "remaining_to_500_ms": 8.524309,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 357.235328,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 442.632533,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1036.554048,
+      "token_intervals_ms": [
+        508.524309
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 10340160,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 371520,
+          "shared": 662496
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 371520,
+          "load00.shared": 662496,
+          "load01.expert": 371520,
+          "load01.shared": 662496,
+          "load02.expert": 371520,
+          "load02.shared": 662496,
+          "load03.expert": 371520,
+          "load03.shared": 662496,
+          "load04.expert": 371520,
+          "load04.shared": 662496,
+          "load05.expert": 371520,
+          "load05.shared": 662496,
+          "load06.expert": 371520,
+          "load06.shared": 662496,
+          "load07.expert": 371520,
+          "load07.shared": 662496,
+          "load08.expert": 371520,
+          "load08.shared": 662496,
+          "load09.expert": 371520,
+          "load09.shared": 662496
+        },
+        "transferred_bytes": 10340160
+      }
+    },
+    {
+      "cadence_ms": 490.351723,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 509.857152,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Five-cycle PI plus hypothetical lossless encoded chain",
+        "name": "fast_bytes_2of3",
+        "pi_setup": "1",
+        "pi_slope": "5/6",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "2/3"
+      },
+      "interval_utilization_percent": {
+        "cpu": 22.171409,
+        "pi": 63.049565,
+        "rsp": 72.052579,
+        "sd_usb": 0.0,
+        "sp_dma": 11.146694
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 22.171409,
+        "pi": 80.240025,
+        "rsp": 72.052579,
+        "sd_usb": 0.0,
+        "sp_dma": 11.146694
+      },
+      "name": "fast_bytes_2of3",
+      "remaining_to_500_ms": -9.648277,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 309.164629,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 393.458347,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1000.208875,
+      "token_intervals_ms": [
+        490.351723
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 9191360,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 330240,
+          "shared": 588896
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 330240,
+          "load00.shared": 588896,
+          "load01.expert": 330240,
+          "load01.shared": 588896,
+          "load02.expert": 330240,
+          "load02.shared": 588896,
+          "load03.expert": 330240,
+          "load03.shared": 588896,
+          "load04.expert": 330240,
+          "load04.shared": 588896,
+          "load05.expert": 330240,
+          "load05.shared": 588896,
+          "load06.expert": 330240,
+          "load06.shared": 588896,
+          "load07.expert": 330240,
+          "load07.shared": 588896,
+          "load08.expert": 330240,
+          "load08.shared": 588896,
+          "load09.expert": 330240,
+          "load09.shared": 588896
+        },
+        "transferred_bytes": 9191360
+      }
+    },
+    {
+      "cadence_ms": 470.67936,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 490.184789,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Five-cycle PI plus hypothetical lossless encoded chain",
+        "name": "fast_bytes_0p5",
+        "pi_setup": "1",
+        "pi_slope": "5/6",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "0.5"
+      },
+      "interval_utilization_percent": {
+        "cpu": 23.098078,
+        "pi": 46.87671,
+        "rsp": 75.064065,
+        "sd_usb": 0.0,
+        "sp_dma": 11.612577
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 23.098078,
+        "pi": 62.695873,
+        "rsp": 75.064065,
+        "sd_usb": 0.0,
+        "sp_dma": 11.612577
+      },
+      "name": "fast_bytes_0p5",
+      "remaining_to_500_ms": -29.32064,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 220.638997,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 295.096533,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 960.864149,
+      "token_intervals_ms": [
+        470.67936
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 6893440,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 247680,
+          "shared": 441664
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 247680,
+          "load00.shared": 441664,
+          "load01.expert": 247680,
+          "load01.shared": 441664,
+          "load02.expert": 247680,
+          "load02.shared": 441664,
+          "load03.expert": 247680,
+          "load03.shared": 441664,
+          "load04.expert": 247680,
+          "load04.shared": 441664,
+          "load05.expert": 247680,
+          "load05.shared": 441664,
+          "load06.expert": 247680,
+          "load06.shared": 441664,
+          "load07.expert": 247680,
+          "load07.shared": 441664,
+          "load08.expert": 247680,
+          "load08.shared": 441664,
+          "load09.expert": 247680,
+          "load09.shared": 441664
+        },
+        "transferred_bytes": 6893440
+      }
+    },
+    {
+      "cadence_ms": 490.214763,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 509.720192,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 8192,
+        "encoded_ring": true,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Compressed ring retained; stable shared prefix cache; 8KiB decode scratch",
+        "name": "fast_bytes_2of3_cache16384",
+        "pi_setup": "1",
+        "pi_slope": "5/6",
+        "pi_zero": false,
+        "resident_budget_bytes": 16384,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "2/3"
+      },
+      "interval_utilization_percent": {
+        "cpu": 22.177604,
+        "pi": 62.941456,
+        "rsp": 72.072709,
+        "sd_usb": 0.0,
+        "sp_dma": 11.149808
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 22.177604,
+        "pi": 80.12275,
+        "rsp": 72.072709,
+        "sd_usb": 0.0,
+        "sp_dma": 11.149808
+      },
+      "name": "fast_bytes_2of3_cache16384",
+      "remaining_to_500_ms": -9.785237,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 308.548309,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 392.773547,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 999.934955,
+      "token_intervals_ms": [
+        490.214763
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 16000,
+        "decode_scratch_bytes": 8192,
+        "encoded_before_cache_bytes": 9191360,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 330240,
+          "shared": 588896
+        },
+        "rdram_available_for_cache_bytes": 1390064,
+        "ring_freed_bytes": 1378656,
+        "transfer_bytes": {
+          "load00.expert": 330240,
+          "load00.shared": 587296,
+          "load01.expert": 330240,
+          "load01.shared": 587296,
+          "load02.expert": 330240,
+          "load02.shared": 587296,
+          "load03.expert": 330240,
+          "load03.shared": 587296,
+          "load04.expert": 330240,
+          "load04.shared": 587296,
+          "load05.expert": 330240,
+          "load05.shared": 587296,
+          "load06.expert": 330240,
+          "load06.shared": 587296,
+          "load07.expert": 330240,
+          "load07.shared": 587296,
+          "load08.expert": 330240,
+          "load08.shared": 587296,
+          "load09.expert": 330240,
+          "load09.shared": 587296
+        },
+        "transferred_bytes": 9175360
+      }
+    },
+    {
+      "cadence_ms": 485.864427,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 505.369856,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 8192,
+        "encoded_ring": true,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Compressed ring retained; stable shared prefix cache; 8KiB decode scratch",
+        "name": "fast_bytes_2of3_cache524288",
+        "pi_setup": "1",
+        "pi_slope": "5/6",
+        "pi_zero": false,
+        "resident_budget_bytes": 524288,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "2/3"
+      },
+      "interval_utilization_percent": {
+        "cpu": 22.376178,
+        "pi": 59.475809,
+        "rsp": 72.718034,
+        "sd_usb": 0.0,
+        "sp_dma": 11.249641
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 22.376178,
+        "pi": 76.36325,
+        "rsp": 72.718034,
+        "sd_usb": 0.0,
+        "sp_dma": 11.249641
+      },
+      "name": "fast_bytes_2of3_cache524288",
+      "remaining_to_500_ms": -14.135573,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 288.971797,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 371.021867,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 991.234283,
+      "token_intervals_ms": [
+        485.864427
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 524160,
+        "decode_scratch_bytes": 8192,
+        "encoded_before_cache_bytes": 9191360,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 330240,
+          "shared": 588896
+        },
+        "rdram_available_for_cache_bytes": 1390064,
+        "ring_freed_bytes": 1378656,
+        "transfer_bytes": {
+          "load00.expert": 330240,
+          "load00.shared": 536480,
+          "load01.expert": 330240,
+          "load01.shared": 536480,
+          "load02.expert": 330240,
+          "load02.shared": 536480,
+          "load03.expert": 330240,
+          "load03.shared": 536480,
+          "load04.expert": 330240,
+          "load04.shared": 536480,
+          "load05.expert": 330240,
+          "load05.shared": 536480,
+          "load06.expert": 330240,
+          "load06.shared": 536480,
+          "load07.expert": 330240,
+          "load07.shared": 536480,
+          "load08.expert": 330240,
+          "load08.shared": 536480,
+          "load09.expert": 330240,
+          "load09.shared": 536480
+        },
+        "transferred_bytes": 8667200
+      }
+    },
+    {
+      "cadence_ms": 481.377131,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 500.88256,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 8192,
+        "encoded_ring": true,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Compressed ring retained; stable shared prefix cache; 8KiB decode scratch",
+        "name": "fast_bytes_2of3_cache1048576",
+        "pi_setup": "1",
+        "pi_slope": "5/6",
+        "pi_zero": false,
+        "resident_budget_bytes": 1048576,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "2/3"
+      },
+      "interval_utilization_percent": {
+        "cpu": 22.584764,
+        "pi": 55.835425,
+        "rsp": 73.395897,
+        "sd_usb": 0.0,
+        "sp_dma": 11.354508
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 22.584764,
+        "pi": 72.414198,
+        "rsp": 73.395897,
+        "sd_usb": 0.0,
+        "sp_dma": 11.354508
+      },
+      "name": "fast_bytes_2of3_cache1048576",
+      "remaining_to_500_ms": -18.622869,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 268.778965,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 348.585387,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 982.259691,
+      "token_intervals_ms": [
+        481.377131
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 1048320,
+        "decode_scratch_bytes": 8192,
+        "encoded_before_cache_bytes": 9191360,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 330240,
+          "shared": 588896
+        },
+        "rdram_available_for_cache_bytes": 1390064,
+        "ring_freed_bytes": 1378656,
+        "transfer_bytes": {
+          "load00.expert": 330240,
+          "load00.shared": 484064,
+          "load01.expert": 330240,
+          "load01.shared": 484064,
+          "load02.expert": 330240,
+          "load02.shared": 484064,
+          "load03.expert": 330240,
+          "load03.shared": 484064,
+          "load04.expert": 330240,
+          "load04.shared": 484064,
+          "load05.expert": 330240,
+          "load05.shared": 484064,
+          "load06.expert": 330240,
+          "load06.shared": 484064,
+          "load07.expert": 330240,
+          "load07.shared": 484064,
+          "load08.expert": 330240,
+          "load08.shared": 484064,
+          "load09.expert": 330240,
+          "load09.shared": 484064
+        },
+        "transferred_bytes": 8143040
+      }
+    },
+    {
+      "cadence_ms": 490.351723,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 487.415168,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 0,
+        "decode_scratch_bytes": 8192,
+        "encoded_ring": true,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Same capacity, cache earliest shared prefix",
+        "name": "fast_bytes_2of3_cache524288_early",
+        "pi_setup": "1",
+        "pi_slope": "5/6",
+        "pi_zero": false,
+        "resident_budget_bytes": 524288,
+        "resident_policy": "early",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "2/3"
+      },
+      "interval_utilization_percent": {
+        "cpu": 22.171409,
+        "pi": 63.049565,
+        "rsp": 72.052579,
+        "sd_usb": 0.0,
+        "sp_dma": 11.146694
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 22.171409,
+        "pi": 75.663314,
+        "rsp": 72.052579,
+        "sd_usb": 0.0,
+        "sp_dma": 11.146694
+      },
+      "name": "fast_bytes_2of3_cache524288_early",
+      "remaining_to_500_ms": -9.648277,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 309.164629,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 371.016363,
+        "rsp": 353.311061,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 977.766891,
+      "token_intervals_ms": [
+        490.351723
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 524288,
+        "decode_scratch_bytes": 8192,
+        "encoded_before_cache_bytes": 9191360,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 330240,
+          "shared": 588896
+        },
+        "rdram_available_for_cache_bytes": 1390064,
+        "ring_freed_bytes": 1378656,
+        "transfer_bytes": {
+          "load00.expert": 330240,
+          "load00.shared": 64608,
+          "load01.expert": 330240,
+          "load01.shared": 588896,
+          "load02.expert": 330240,
+          "load02.shared": 588896,
+          "load03.expert": 330240,
+          "load03.shared": 588896,
+          "load04.expert": 330240,
+          "load04.shared": 588896,
+          "load05.expert": 330240,
+          "load05.shared": 588896,
+          "load06.expert": 330240,
+          "load06.shared": 588896,
+          "load07.expert": 330240,
+          "load07.shared": 588896,
+          "load08.expert": 330240,
+          "load08.shared": 588896,
+          "load09.expert": 330240,
+          "load09.shared": 588896
+        },
+        "transferred_bytes": 8667072
+      }
+    },
+    {
+      "cadence_ms": 498.283072,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 514.5472,
+      "inputs": {
+        "attention_bits": 3,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 32,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 3,
+        "group_ticks": 435,
+        "mechanism": "Q3 paired-body sensitivity plus explicit extra decode ticks per streamed RSP group",
+        "name": "fast_q3_paired_decode32",
+        "pi_setup": "1",
+        "pi_slope": "5/6",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 3,
+        "sp_dma_factor": "1",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 21.818499,
+        "pi": 75.207286,
+        "rsp": 54.286722,
+        "sd_usb": 0.0,
+        "sp_dma": 10.969268
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 21.818499,
+        "pi": 89.23566,
+        "rsp": 54.286722,
+        "sd_usb": 0.0,
+        "sp_dma": 10.969268
+      },
+      "name": "fast_q3_paired_decode32",
+      "remaining_to_500_ms": -1.716928,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 374.745173,
+        "rsp": 270.501547,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 444.646187,
+        "rsp": 270.501547,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1012.830272,
+      "token_intervals_ms": [
+        498.283072
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 10387200,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 372480,
+          "shared": 666240
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 372480,
+          "load00.shared": 666240,
+          "load01.expert": 372480,
+          "load01.shared": 666240,
+          "load02.expert": 372480,
+          "load02.shared": 666240,
+          "load03.expert": 372480,
+          "load03.shared": 666240,
+          "load04.expert": 372480,
+          "load04.shared": 666240,
+          "load05.expert": 372480,
+          "load05.shared": 666240,
+          "load06.expert": 372480,
+          "load06.shared": 666240,
+          "load07.expert": 372480,
+          "load07.shared": 666240,
+          "load08.expert": 372480,
+          "load08.shared": 666240,
+          "load09.expert": 372480,
+          "load09.shared": 666240
+        },
+        "transferred_bytes": 10387200
+      }
+    },
+    {
+      "cadence_ms": 502.587029,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 522.157995,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 32,
+        "decode_scratch_bytes": 8192,
+        "encoded_ring": true,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Lossless compressed ring/cache with explicit unvalidated decode overhead",
+        "name": "fast_bytes_2of3_cache524288_decode32",
+        "pi_setup": "1",
+        "pi_slope": "5/6",
+        "pi_zero": false,
+        "resident_budget_bytes": 524288,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "2/3"
+      },
+      "interval_utilization_percent": {
+        "cpu": 21.631654,
+        "pi": 57.303445,
+        "rsp": 73.819211,
+        "sd_usb": 0.0,
+        "sp_dma": 10.875331
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 21.631654,
+        "pi": 73.822412,
+        "rsp": 73.819211,
+        "sd_usb": 0.0,
+        "sp_dma": 10.875331
+      },
+      "name": "fast_bytes_2of3_cache524288_decode32",
+      "remaining_to_500_ms": 2.587029,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 287.99968,
+        "rsp": 371.005781,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 371.021867,
+        "rsp": 371.005781,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1024.745024,
+      "token_intervals_ms": [
+        502.587029
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 524160,
+        "decode_scratch_bytes": 8192,
+        "encoded_before_cache_bytes": 9191360,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 330240,
+          "shared": 588896
+        },
+        "rdram_available_for_cache_bytes": 1390064,
+        "ring_freed_bytes": 1378656,
+        "transfer_bytes": {
+          "load00.expert": 330240,
+          "load00.shared": 536480,
+          "load01.expert": 330240,
+          "load01.shared": 536480,
+          "load02.expert": 330240,
+          "load02.shared": 536480,
+          "load03.expert": 330240,
+          "load03.shared": 536480,
+          "load04.expert": 330240,
+          "load04.shared": 536480,
+          "load05.expert": 330240,
+          "load05.shared": 536480,
+          "load06.expert": 330240,
+          "load06.shared": 536480,
+          "load07.expert": 330240,
+          "load07.shared": 536480,
+          "load08.expert": 330240,
+          "load08.shared": 536480,
+          "load09.expert": 330240,
+          "load09.shared": 536480
+        },
+        "transferred_bytes": 8667200
+      }
+    },
+    {
+      "cadence_ms": 500.849899,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 517.179563,
+      "inputs": {
+        "attention_bits": 3,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 64,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 3,
+        "group_ticks": 435,
+        "mechanism": "Q3 paired-body sensitivity plus explicit extra decode ticks per streamed RSP group",
+        "name": "fast_q3_paired_decode64",
+        "pi_setup": "1",
+        "pi_slope": "5/6",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 3,
+        "sp_dma_factor": "1",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 21.706681,
+        "pi": 74.296274,
+        "rsp": 57.541445,
+        "sd_usb": 0.0,
+        "sp_dma": 10.913051
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 21.706681,
+        "pi": 88.778332,
+        "rsp": 57.541445,
+        "sd_usb": 0.0,
+        "sp_dma": 10.913051
+      },
+      "name": "fast_q3_paired_decode64",
+      "remaining_to_500_ms": 0.849899,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 372.112811,
+        "rsp": 288.196267,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 444.646187,
+        "rsp": 288.196267,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1018.029461,
+      "token_intervals_ms": [
+        500.849899
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 10387200,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 372480,
+          "shared": 666240
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 372480,
+          "load00.shared": 666240,
+          "load01.expert": 372480,
+          "load01.shared": 666240,
+          "load02.expert": 372480,
+          "load02.shared": 666240,
+          "load03.expert": 372480,
+          "load03.shared": 666240,
+          "load04.expert": 372480,
+          "load04.shared": 666240,
+          "load05.expert": 372480,
+          "load05.shared": 666240,
+          "load06.expert": 372480,
+          "load06.shared": 666240,
+          "load07.expert": 372480,
+          "load07.shared": 666240,
+          "load08.expert": 372480,
+          "load08.shared": 666240,
+          "load09.expert": 372480,
+          "load09.shared": 666240
+        },
+        "transferred_bytes": 10387200
+      }
+    },
+    {
+      "cadence_ms": 519.309632,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 538.946133,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 64,
+        "decode_scratch_bytes": 8192,
+        "encoded_ring": true,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Lossless compressed ring/cache with explicit unvalidated decode overhead",
+        "name": "fast_bytes_2of3_cache524288_decode64",
+        "pi_setup": "1",
+        "pi_slope": "5/6",
+        "pi_zero": false,
+        "resident_budget_bytes": 524288,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "2/3"
+      },
+      "interval_utilization_percent": {
+        "cpu": 20.93508,
+        "pi": 55.270988,
+        "rsp": 74.849469,
+        "sd_usb": 0.0,
+        "sp_dma": 10.525128
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 20.93508,
+        "pi": 71.445212,
+        "rsp": 74.849469,
+        "sd_usb": 0.0,
+        "sp_dma": 10.525128
+      },
+      "name": "fast_bytes_2of3_cache524288_decode64",
+      "remaining_to_500_ms": 19.309632,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 287.027563,
+        "rsp": 388.700501,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 371.021867,
+        "rsp": 388.700501,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1058.255765,
+      "token_intervals_ms": [
+        519.309632
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 524160,
+        "decode_scratch_bytes": 8192,
+        "encoded_before_cache_bytes": 9191360,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 330240,
+          "shared": 588896
+        },
+        "rdram_available_for_cache_bytes": 1390064,
+        "ring_freed_bytes": 1378656,
+        "transfer_bytes": {
+          "load00.expert": 330240,
+          "load00.shared": 536480,
+          "load01.expert": 330240,
+          "load01.shared": 536480,
+          "load02.expert": 330240,
+          "load02.shared": 536480,
+          "load03.expert": 330240,
+          "load03.shared": 536480,
+          "load04.expert": 330240,
+          "load04.shared": 536480,
+          "load05.expert": 330240,
+          "load05.shared": 536480,
+          "load06.expert": 330240,
+          "load06.shared": 536480,
+          "load07.expert": 330240,
+          "load07.shared": 536480,
+          "load08.expert": 330240,
+          "load08.shared": 536480,
+          "load09.expert": 330240,
+          "load09.shared": 536480
+        },
+        "transferred_bytes": 8667200
+      }
+    },
+    {
+      "cadence_ms": 505.983552,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 522.444288,
+      "inputs": {
+        "attention_bits": 3,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 128,
+        "decode_scratch_bytes": 0,
+        "encoded_ring": false,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 3,
+        "group_ticks": 435,
+        "mechanism": "Q3 paired-body sensitivity plus explicit extra decode ticks per streamed RSP group",
+        "name": "fast_q3_paired_decode128",
+        "pi_setup": "1",
+        "pi_slope": "5/6",
+        "pi_zero": false,
+        "resident_budget_bytes": 0,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 3,
+        "sp_dma_factor": "1",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 21.486447,
+        "pi": 72.501978,
+        "rsp": 63.951823,
+        "sd_usb": 0.0,
+        "sp_dma": 10.802328
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 21.486447,
+        "pi": 87.877597,
+        "rsp": 63.951823,
+        "sd_usb": 0.0,
+        "sp_dma": 10.802328
+      },
+      "name": "fast_q3_paired_decode128",
+      "remaining_to_500_ms": 5.983552,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 366.848085,
+        "rsp": 323.585707,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 444.646187,
+        "rsp": 323.585707,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1028.42784,
+      "token_intervals_ms": [
+        505.983552
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 0,
+        "decode_scratch_bytes": 0,
+        "encoded_before_cache_bytes": 10387200,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 372480,
+          "shared": 666240
+        },
+        "rdram_available_for_cache_bytes": 19600,
+        "ring_freed_bytes": 0,
+        "transfer_bytes": {
+          "load00.expert": 372480,
+          "load00.shared": 666240,
+          "load01.expert": 372480,
+          "load01.shared": 666240,
+          "load02.expert": 372480,
+          "load02.shared": 666240,
+          "load03.expert": 372480,
+          "load03.shared": 666240,
+          "load04.expert": 372480,
+          "load04.shared": 666240,
+          "load05.expert": 372480,
+          "load05.shared": 666240,
+          "load06.expert": 372480,
+          "load06.shared": 666240,
+          "load07.expert": 372480,
+          "load07.shared": 666240,
+          "load08.expert": 372480,
+          "load08.shared": 666240,
+          "load09.expert": 372480,
+          "load09.shared": 666240
+        },
+        "transferred_bytes": 10387200
+      }
+    },
+    {
+      "cadence_ms": 552.754837,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 572.522411,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 128,
+        "decode_scratch_bytes": 8192,
+        "encoded_ring": true,
+        "encoded_transfer_bytes": [],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Lossless compressed ring/cache with explicit unvalidated decode overhead",
+        "name": "fast_bytes_2of3_cache524288_decode128",
+        "pi_setup": "1",
+        "pi_slope": "5/6",
+        "pi_zero": false,
+        "resident_budget_bytes": 524288,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "2/3"
+      },
+      "interval_utilization_percent": {
+        "cpu": 19.668374,
+        "pi": 51.575004,
+        "rsp": 76.722972,
+        "sd_usb": 0.0,
+        "sp_dma": 9.888291
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 19.668374,
+        "pi": 67.122319,
+        "rsp": 76.722972,
+        "sd_usb": 0.0,
+        "sp_dma": 9.888291
+      },
+      "name": "fast_bytes_2of3_cache524288_decode128",
+      "remaining_to_500_ms": 52.754837,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 285.083328,
+        "rsp": 424.089941,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 371.021867,
+        "rsp": 424.089941,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1125.277248,
+      "token_intervals_ms": [
+        552.754837
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 524160,
+        "decode_scratch_bytes": 8192,
+        "encoded_before_cache_bytes": 9191360,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 330240,
+          "shared": 588896
+        },
+        "rdram_available_for_cache_bytes": 1390064,
+        "ring_freed_bytes": 1378656,
+        "transfer_bytes": {
+          "load00.expert": 330240,
+          "load00.shared": 536480,
+          "load01.expert": 330240,
+          "load01.shared": 536480,
+          "load02.expert": 330240,
+          "load02.shared": 536480,
+          "load03.expert": 330240,
+          "load03.shared": 536480,
+          "load04.expert": 330240,
+          "load04.shared": 536480,
+          "load05.expert": 330240,
+          "load05.shared": 536480,
+          "load06.expert": 330240,
+          "load06.shared": 536480,
+          "load07.expert": 330240,
+          "load07.shared": 536480,
+          "load08.expert": 330240,
+          "load08.shared": 536480,
+          "load09.expert": 330240,
+          "load09.shared": 536480
+        },
+        "transferred_bytes": 8667200
+      }
+    },
+    {
+      "cadence_ms": 650.353045,
+      "evidence_class": "MODELED, priced-only sensitivity",
+      "first_token_ms": 669.989547,
+      "inputs": {
+        "attention_bits": 4,
+        "cpu_factor": "1",
+        "decode_extra_group_ticks": 64,
+        "decode_scratch_bytes": 8192,
+        "encoded_ring": true,
+        "encoded_transfer_bytes": [
+          [
+            "load00.expert",
+            393152
+          ],
+          [
+            "load00.shared",
+            731456
+          ],
+          [
+            "load01.expert",
+            428608
+          ],
+          [
+            "load01.shared",
+            734912
+          ],
+          [
+            "load02.expert",
+            434432
+          ],
+          [
+            "load02.shared",
+            752704
+          ],
+          [
+            "load03.expert",
+            433280
+          ],
+          [
+            "load03.shared",
+            756224
+          ],
+          [
+            "load04.expert",
+            434880
+          ],
+          [
+            "load04.shared",
+            758336
+          ],
+          [
+            "load05.expert",
+            435200
+          ],
+          [
+            "load05.shared",
+            753344
+          ],
+          [
+            "load06.expert",
+            435008
+          ],
+          [
+            "load06.shared",
+            758336
+          ],
+          [
+            "load07.expert",
+            435008
+          ],
+          [
+            "load07.shared",
+            753600
+          ],
+          [
+            "load08.expert",
+            434944
+          ],
+          [
+            "load08.shared",
+            757376
+          ],
+          [
+            "load09.expert",
+            433792
+          ],
+          [
+            "load09.shared",
+            747584
+          ]
+        ],
+        "expert_bits": 4,
+        "group_ticks": null,
+        "mechanism": "Current trained INT4 exact lossless host screen; largest encoded expert record per layer; decode cost unvalidated",
+        "name": "zlib_stock_cache_decode64",
+        "pi_setup": "1",
+        "pi_slope": "1",
+        "pi_zero": false,
+        "resident_budget_bytes": 524288,
+        "resident_policy": "distributed",
+        "shape_a_traffic_only": false,
+        "shared_bits": 4,
+        "sp_dma_factor": "1",
+        "traffic_factor": "1"
+      },
+      "interval_utilization_percent": {
+        "cpu": 16.716749,
+        "pi": 75.138525,
+        "rsp": 59.767615,
+        "sd_usb": 0.0,
+        "sp_dma": 8.404359
+      },
+      "load_divided_by_cadence_percent": {
+        "cpu": 16.716749,
+        "pi": 89.078943,
+        "rsp": 59.767615,
+        "sd_usb": 0.0,
+        "sp_dma": 8.404359
+      },
+      "name": "zlib_stock_cache_decode64",
+      "remaining_to_500_ms": 150.353045,
+      "resource_busy_in_last_interval_ms": {
+        "cpu": 108.717888,
+        "pi": 488.665685,
+        "rsp": 388.700501,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "resource_load_ms_per_token": {
+        "cpu": 108.717888,
+        "pi": 579.327616,
+        "rsp": 388.700501,
+        "sd_usb": 0.0,
+        "sp_dma": 54.658005
+      },
+      "sequence_ms": 1320.342592,
+      "token_intervals_ms": [
+        650.353045
+      ],
+      "traffic": {
+        "actual_requests": 20,
+        "cached_bytes": 524160,
+        "decode_scratch_bytes": 8192,
+        "encoded_before_cache_bytes": 11802176,
+        "original_logical_bytes": 13786880,
+        "phase_encoded_bytes": {
+          "expert": 435200,
+          "shared": 758336
+        },
+        "rdram_available_for_cache_bytes": 566864,
+        "ring_freed_bytes": 555456,
+        "transfer_bytes": {
+          "load00.expert": 393152,
+          "load00.shared": 679040,
+          "load01.expert": 428608,
+          "load01.shared": 682496,
+          "load02.expert": 434432,
+          "load02.shared": 700288,
+          "load03.expert": 433280,
+          "load03.shared": 703808,
+          "load04.expert": 434880,
+          "load04.shared": 705920,
+          "load05.expert": 435200,
+          "load05.shared": 700928,
+          "load06.expert": 435008,
+          "load06.shared": 705920,
+          "load07.expert": 435008,
+          "load07.shared": 701184,
+          "load08.expert": 434944,
+          "load08.shared": 704960,
+          "load09.expert": 433792,
+          "load09.shared": 695168
+        },
+        "transferred_bytes": 11278016
+      }
+    }
+  ],
+  "schema": "tensor64-path-2toks-v1",
+  "source_changed_during_run": [],
+  "source_sha256": {
+    "benchmarks/n64/g3_champ16k_runtime_v1/validate_export.py": "f1d22bd5f705a1e04bfdd7e4ae363d804ca314a569f8e3f8622e2c73bdb1abc4",
+    "codesign/event_sim/__init__.py": "e02fab20c5da80cc15c542765d7202fd7adacb7debdbc2c407247b8e1de50138",
+    "codesign/event_sim/engine.py": "ab3a91b4ad7078674bd337caa20670f75284a223c675faf2cb85bf2797ebb6b3",
+    "codesign/event_sim/g3_edges.py": "e0a346e2062249496b71c173c42033fc2518305241c2445fae61c09978a10f90",
+    "codesign/event_sim/g3_runtime.py": "182d536fd21de4e935dd12bcdc08de0f0302494c16e0736477bd91897749ffa0",
+    "codesign/event_sim/g3_sim.py": "fea948e180db239924298975c791663888bdd676f9d4e6c082a5c022b085949c",
+    "codesign/event_sim/trace.py": "2978c58ff1faca056ab56c37ca698cf4a9b0615fbc080b6be9642687e319cafb",
+    "codesign/tick_e2e/__init__.py": "0c403d309cc6807cc3e2d20971407f65192c5d6758cad6d00500c5dfc39461d9",
+    "codesign/tick_e2e/analyze_path_2toks.py": "af64ee92954f5a3d46d30448e481ccf49bfbf092c5b70584b22bf7167faf49c6",
+    "codesign/tick_e2e/attention.py": "d5376eac1b8084579e0f8be7851c9e3600926e51ee5c4ca2b41725510f0643ac",
+    "codesign/tick_e2e/attention_cache_calibration.json": "ad4ee3ff216a715a29c0b92cd864fb9542df3fd7ac863d503cdf0cfdf4d132d9",
+    "codesign/tick_e2e/attention_service_calibration.json": "946956fe3ea71226a7795855431466f4bf0bbf358e85bae5b5b61e8403e49b0a",
+    "codesign/tick_e2e/cache_invalidate_primitive_calibration.json": "b4ae7f43436f07221aae654f45916c7b1cfd02cc4c728e0d1e1ba0240a72d19f",
+    "codesign/tick_e2e/cache_wb_calibration.json": "c89b921dfa0da508ebe77c2b7d5ef9f2c526537ed1692e2922d67debabe5bd44",
+    "codesign/tick_e2e/cache_wrapper_calibration.json": "c3eceeb426f2b2ae6b20ae8b072b3f79a43bfc51f7a0d001628d98e5704f0bb3",
+    "codesign/tick_e2e/compiler.py": "7d10237cafd24cda56d48d8680a7d99ce052e7e9418e73d80737e3898598d978",
+    "codesign/tick_e2e/coord_memory_calibration.json": "1e4df597c5c134e821dc979f578457ed9d2bbfbce365e187a8b39e269c15c1a2",
+    "codesign/tick_e2e/cpu_numerics_stream_calibration.json": "b0e78a50bda6db47bb3660d94609b8e4de46288d098311fec1e23ab239822815",
+    "codesign/tick_e2e/cpu_whole_numerics_calibration.json": "7e90fce202ee48938080f864a951e10a7fbccc9763f155fbb52b2fc0396a3bc9",
+    "codesign/tick_e2e/cycle_base_calibration.json": "3aaee654fe64bd0e434c0932f0c148d8e3c4172aeaec70afc561ebcee31a0723",
+    "codesign/tick_e2e/dma_expansion.py": "ca2ebadfa077358af6dc724170cb2b2308bb4f5bfa944216830ff5961fbe5e2a",
+    "codesign/tick_e2e/dmem_ownership.py": "579e340c7ad852ad1bb015c43f946cd326f018c642e4b9b5fed6c24aa57a0f24",
+    "codesign/tick_e2e/event_ir.py": "afa2cc6815fefd5ca5006e2344e768d45034d24998f2cdbe1ed1d761410309d7",
+    "codesign/tick_e2e/ffn_overlap.py": "7679b10763fa2371940ddff328881916462422376986fd091d59cd6027cfea05",
+    "codesign/tick_e2e/full_expansion.py": "1e836558c9ee2c13c2f0044ffc017c09e6d9ef3f3c34726be5479b6478d829d1",
+    "codesign/tick_e2e/g3_paired_pi_irq_calibration.json": "50e893c9cfea6eb876211d699c38f9959c2a20fa179855903c3d1caf10f8dd07",
+    "codesign/tick_e2e/g3_recipe.py": "dd554def0c669050e909d5553b8c774b7d17fdbf37ed2827fe5019e30efd62ac",
+    "codesign/tick_e2e/g3_rsp_pi_chain_calibration.json": "c30d55c5ec059e829f26f7e93b7d578bcbe6f9cd9ff0e45e3ced4373c8805460",
+    "codesign/tick_e2e/g3_rsp_pi_stream_calibration.json": "9e18aa8ffd761a507ff02d908c6c45ab445886aecf564803b9b07cd2e3ea9941",
+    "codesign/tick_e2e/g3_sp_dma_geometry_calibration.json": "bacb13f1dbc2a339bb736b978126261c1d9d6c382ae3eaba8ebb29c152a85b78",
+    "codesign/tick_e2e/g3_sp_dma_occupancy_calibration.json": "df9dae51ceab2fd31f29c922e72a0efd690727fc2807a8e8978256ba15f24e67",
+    "codesign/tick_e2e/gemv_kernel.py": "52fe6d073c7892fcdfe364e1f0722f372fe173ec9bf010db857e9af8a3fb6907",
+    "codesign/tick_e2e/inventory.py": "c867fd22efecd258b70a7d7939109ffc1c2c33e97c33441f298dfc2a8b442b74",
+    "codesign/tick_e2e/kernels.py": "1203da44da4b80fa737ad3265398a11111f9edcbee5171afac14e9ffe6c3ad19",
+    "codesign/tick_e2e/replay.py": "623320466b1587687b8cf71a5dff2932d39277a78d23b0c0e94e0bf5739d9807",
+    "codesign/tick_e2e/rsp_numerics_stream_calibration.json": "6bad49ec1a57e9c7413c931d2c2ea7bbf4e89e771a1eb5aa757786e0ccd2b4d4",
+    "codesign/tick_e2e/rsp_paired_group_counter_calibration.json": "5cba2f547012f825c8b727fa24a897e4b0a9074349c1451ec9e1a0ef3453c9a0",
+    "codesign/tick_e2e/rsp_pi_group_calibration.json": "0516ab3873d6a4779d110f57988213dfcf38e8f0c1464dadf339abec22bc7a3b",
+    "codesign/tick_e2e/rsp_pi_paired_group_calibration.json": "04adec4826c72c1920ee1cdfb83cdfb487b45e5e342b329b4be58e941d8255e5",
+    "codesign/tick_e2e/rsp_tile_counter_calibration.json": "057b6e7883bdd154b65a1b3ae8c51d6c72e99f3916de968de3f1ce2a2bfec413",
+    "codesign/tick_e2e/sampler_calibration.json": "607c51575e1a9f2f4c4e852bf44b7e14d5fda9430ae8ed9c00a71693251f8a28",
+    "codesign/tick_e2e/scaled_group_calibration.json": "76383dac7ca4668ed3000f97da065179c0d1e3c39e1c3ad601c4fbe55d641ed2",
+    "codesign/tick_e2e/service_catalog.py": "723f7dc0e2aa7763b9410500afdca1173e396402f94df01f5341a4492a929049",
+    "codesign/tick_e2e/shared_scratch.py": "fd3d1c785ec799d5c8d98dfc3b9edd94b2800541a30c8dd348083903a1e6bce2",
+    "codesign/tick_e2e/sp_attention.py": "33c535b0a1649dedd51d47f19beabf4f4f11ec70c2e31162609417c8ddad8208",
+    "codesign/tick_e2e/sp_dma_count_spin_calibration.json": "c8465ed4cc1fefd511ed8cbf551fc9894391ec4eaeb5205556d5f8c0b7e1a469",
+    "codesign/tick_e2e/sp_gemv.py": "1ed16cac0d876fbf754523c793dffb5fa839f5cae7c4a6cd86f1dd4d843c661c",
+    "codesign/tick_e2e/sp_gemv_overlap.py": "5a6c879a64668bcc8b23f5acbccb72f5c72d4236d2508e42e042e87a098cf7ea",
+    "codesign/tick_e2e/spec.py": "14d906bace090748c3341ddc4ebbf550a0b009840cbbe9b8ae3617d144fa51ed",
+    "codesign/tick_e2e/strided_dma_calibration.json": "6039d58005ec334fcc9d4cf74d8daa516acf4676ed8a6de53169e7c58f199b6d",
+    "codesign/tick_e2e/test_compiler.py": "6af71e1e18cad7f0f684ee13414d69142006210b9a922f5fdb87444f6c20b841",
+    "codesign/tick_e2e/test_spec.py": "bd728951b5df2a02545e6d9b1230846f5b4e4e10e75a3c9c11567161a440f47a",
+    "codesign/tick_e2e/tile_epilogue_calibration.json": "ffce190e39a352938ede675b2ae70ff6bbdfe82f68b647eed0839b56167f6bb2",
+    "codesign/tick_e2e/tile_kernel.py": "aa19e2620b83c6952cda975c4059ba3a1f80c7c8ae0865b9e7c435ee47bc33b8",
+    "codesign/tick_e2e/token_sequence.py": "11e680611600c7b1d5b4d556230d1038d24c879f3049c56d94e53708f54757b7",
+    "codesign/tick_e2e/unpack_calibration.json": "67c1be28dd2e52d48db55b90902e043ff29d9ed39a60b3d0d8296d8ad6783bae",
+    "experiments/t64_quality/export_real_G3_group_int4_v1.py": "b398c002b9dd7bfeefdc0512bbc2d40d1faade671c26a9204a4e4a4d513e8d0a"
+  },
+  "sp_dma_inventory_bytes": 35186264,
+  "tokens": 2,
+  "unpriced_by_operation": {
+    "activation_quant": 40,
+    "attention_finish": 20,
+    "cache_invalidate": 154,
+    "cache_writeback": 326,
+    "cache_writeback_invalidate": 21,
+    "checked_ordered_add": 160,
+    "counter_init_complete": 40,
+    "counter_init_issue": 40,
+    "cpu": 53,
+    "engram_apply": 1,
+    "expert_address": 10,
+    "input_pi": 1,
+    "kv_store": 10,
+    "logits_conversion": 1,
+    "norm_quant": 1,
+    "ordered_softmax_quant": 160,
+    "q6_to_float": 100,
+    "quantized_input_snapshot": 20,
+    "residual_add": 20,
+    "rope": 20,
+    "route_publish": 1,
+    "routed_residual_add": 20,
+    "router_input": 1,
+    "rsp_attention_chunk": 7680,
+    "rsp_attention_result_init": 320,
+    "rsp_attention_vector_load": 320,
+    "rsp_command_done": 40,
+    "rsp_flush": 160,
+    "rsp_submit": 503,
+    "rsp_syncpoint_issue": 200,
+    "runtime_token_end": 1,
+    "sampler_history": 1,
+    "sd_usb": 1,
+    "sp_input_dma_activation": 6721,
+    "sp_input_dma_attention_vector": 640,
+    "sp_input_dma_scales_2d": 3556,
+    "sp_input_dma_sums": 183,
+    "sp_output_dma": 3908,
+    "step_embedding": 20,
+    "trained_router": 1,
+    "unpack_and_scale": 40,
+    "unpack_dots": 103
+  },
+  "unpriced_events_per_token": 25618
+}
