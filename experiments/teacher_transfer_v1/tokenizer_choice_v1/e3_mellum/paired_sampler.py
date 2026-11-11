@@ -22,7 +22,7 @@ def sha(path):
 
 
 class PairedSampler:
-    def __init__(self, spec_file, expected_sha, arm, tokenizer_file, arch_file, batch_size, grad_accum, seq_len, seed, *, prefetch=False, planned_steps=None):
+    def __init__(self, spec_file, expected_sha, arm, tokenizer_file, arch_file, batch_size, grad_accum, seq_len, seed, *, prefetch=False, planned_steps=None, global_target_ce=False):
         spec_file = Path(spec_file)
         if sha(spec_file) != expected_sha:
             raise ValueError("E3 v2 spec hash mismatch")
@@ -69,6 +69,8 @@ class PairedSampler:
             from experiments.teacher_transfer_v1.tokenizer_choice_v1.e3_mellum.one_ahead import OneAhead
             self.generator = OneAhead(self.generator, planned_steps)
         self.prefetch = prefetch
+        self.global_target_ce = global_target_ce
+        self.total_valid_targets = None
         self.arm = arm
         self.batch_size = batch_size
         self.grad_accum = grad_accum
@@ -77,6 +79,7 @@ class PairedSampler:
         self.val = {}
         self.total_bytes = self.total_real_tokens = self.total_padded_positions = 0
         self.stats = {}
+        self.stream_digest = hashlib.sha256()
 
     def batch(self, batch_size, device):
         if batch_size != self.batch_size:
@@ -87,10 +90,21 @@ class PairedSampler:
             elapsed = time.perf_counter() - started
             wait_s = self.generator.last_wait_s if self.prefetch else elapsed
             build_s = self.generator.last_build_s if self.prefetch else elapsed
+            if self.global_target_ce:
+                self.total_valid_targets = int(np.count_nonzero(self.current["arms"][self.arm]["y"] != 65535))
+                if not self.total_valid_targets:
+                    raise ValueError("E3 v2 update contains no labelled targets")
+            update_digest = hashlib.sha256()
+            for doc_sha in self.current["document_sha256"]:
+                digest_bytes = bytes.fromhex(doc_sha)
+                update_digest.update(digest_bytes)
+                self.stream_digest.update(digest_bytes)
             self.total_bytes += self.current["bytes"]
             self.total_real_tokens += self.current["arms"][self.arm]["real_tokens"]
             self.total_padded_positions += self.current["arms"][self.arm]["padded_positions"]
-            self.stats = {"update_ready_wait_s": wait_s, "update_build_s": build_s,
+            self.stats = {"document_stream_sha256": self.stream_digest.hexdigest(),
+                          "update_document_sha256": update_digest.hexdigest(),
+                          "update_ready_wait_s": wait_s, "update_build_s": build_s,
                           "bytes": self.current["bytes"], "documents": self.current["documents"],
                           "real_tokens": self.current["arms"][self.arm]["real_tokens"],
                           "padded_positions": self.current["arms"][self.arm]["padded_positions"],

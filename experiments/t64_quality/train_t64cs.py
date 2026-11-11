@@ -860,6 +860,7 @@ def main() -> None:
                     help="Validation split general view *_doc_ordinals.npy index")
     ap.add_argument("--save-dir", type=Path, required=True, help="Persistent output directory (mandatory)")
     ap.add_argument("--tokenizer", type=str, default=None, help="Defaults to <data-dir>/tokenizer")
+    ap.add_argument("--e3v2-global-target-ce", action="store_true", help="Weight E3 v2 CE by all valid targets in each update")
     ap.add_argument("--e3v2-prefetch", action="store_true", help="Prepare one future E3 v2 update in a CPU worker thread")
     ap.add_argument("--e3v2-spec", type=Path, default=None)
     ap.add_argument("--e3v2-spec-sha", default=None)
@@ -1046,8 +1047,8 @@ def main() -> None:
     ap.add_argument("--adamw-capturable", action="store_true",
                     help="Opt-in: set capturable=True on fused CUDA AdamW (default off)")
     args = ap.parse_args()
-    if args.e3v2_prefetch and args.e3v2_spec is None:
-        ap.error("--e3v2-prefetch requires --e3v2-spec")
+    if (args.e3v2_prefetch or args.e3v2_global_target_ce) and args.e3v2_spec is None:
+        ap.error("E3 v2 options require --e3v2-spec")
     sdpa_env = os.environ.get("T64_SDPA_BACKEND")
     if sdpa_env is not None:
         from experiments.t64_quality.sdpa_override import apply_sdpa_override, parse_sdpa_override
@@ -1667,7 +1668,8 @@ def main() -> None:
         from experiments.teacher_transfer_v1.tokenizer_choice_v1.e3_mellum.paired_sampler import PairedSampler
         sampler = PairedSampler(args.e3v2_spec, args.e3v2_spec_sha, args.e3v2_arm, tokenizer_file, args.arch_file,
                                 args.batch_size, args.grad_accum, args.seq_len, args.seed,
-                                prefetch=args.e3v2_prefetch, planned_steps=args.steps)
+                                prefetch=args.e3v2_prefetch, planned_steps=args.steps,
+                                global_target_ce=args.e3v2_global_target_ce)
     elif args.window_replay is not None:
         if args.v2_corpus_root is not None or is_distributed:
             ap.error("--window-replay is corpus-free and single-process: omit --v2-corpus-root and DDP")
@@ -2326,7 +2328,12 @@ def main() -> None:
                             kd_step_stats += torch.stack((nll.detach() * labelled, kd.detach() * usable,
                                                           usable, labelled, mixed.detach() * labelled))
                         else:
-                            loss = (nll + args.aux_coef * aux) / eff_accum
+                            if args.e3v2_global_target_ce:
+                                from experiments.teacher_transfer_v1.tokenizer_choice_v1.e3_mellum.global_target_ce import global_target_loss
+                                loss = global_target_loss(nll, aux, (y != -100).sum(),
+                                                          sampler.total_valid_targets, eff_accum, args.aux_coef)
+                            else:
+                                loss = (nll + args.aux_coef * aux) / eff_accum
                 if args.finite_guard != "off":  # counts each micro-batch once if nll or the combined (aux/KD) loss is non-finite
                     nf_dev += (~(torch.isfinite(nll.detach()) & torch.isfinite(loss.detach()))).long()
                 if (fixture or production or canary) and not (torch.isfinite(nll.detach()).item() and torch.isfinite(loss.detach()).item()):
