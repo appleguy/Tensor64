@@ -69,8 +69,8 @@ is `unknown` until such a build is defined. No framebuffer allocation is
 established by this ledger. Fixed-layout `codesign/include/rdram_memory_map.h`
 is a different configuration and is not evidence for this linked image.
 
-2026-11-11 guarded synthetic 128-token physical comparisons, one run per arm:
-- Default `3ceabcfb`: ring 4,136,064 B; `sd_buf`/`sd_buf2` 4,096/4,096 B; sampled RDRAM 7,581,464 B; 777.544 ms/token.
-- Verification scratch `d1946c0b`: `sd_buf2` 512 B; sampled RDRAM 7,577,880 B (3,584 B lower); 777.545 ms/token; repeat pending.
+2026-11-11 guarded synthetic 128-token physical comparisons, baseline/scratch ABBA (split between scratch runs):
+- Default `3ceabcfb`: ring 4,136,064 B; `sd_buf`/`sd_buf2` 4,096/4,096 B; sampled RDRAM 7,581,464 B; 777.544/777.548 ms/token.
+- Verification scratch `d1946c0b`: `sd_buf2` 512 B; sampled RDRAM 7,577,880 B (3,584 B lower); 777.545/777.541 ms/token; mean 0.003 ms/token faster than the fresh baseline mean.
 - Split ring `d3e3065e`: 3 x 883,328 + 2 x 495,360 = 3,640,704 B; sampled RDRAM 7,086,184 B (495,280 B lower); 894.050 ms/token; rejected.
-- Each: 128/128 IDs/full-logit CRCs, 255/255 guards, bank SHA/extents verified. Split timing is 116.506 ms/token slower than the interleaved default; its I-cache conflict change is not isolated from the layout change.
+- Each run: 128/128 IDs/full-logit CRCs, 255/255 guards, bank SHA/extents verified; fresh baseline mean is 0.454 ms/token above the historical 777.092. Split timing is 116.506 ms/token slower than the interleaved default; its I-cache conflict change is not isolated from the layout change.
