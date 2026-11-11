@@ -1,0 +1,329 @@
+{
+  "schema": "tensor64-rsp-numerics-stream-v1",
+  "label": "PHYSICAL-CONSOLE-CAPTURE; diagnostic",
+  "capture_path": "/Volumes/NVM/Tensor64-Private/working/numerics_bench_v1/rsp-stream-console-1/",
+  "raw_sha256": "b29a73af7309ad6e9ce0131b2fecb954707f9aacd72779672d197ffec69254de",
+  "rom_sha256": "f2c22baa1713e929c15efd0523dcebce5a0a14dc27e06f597cb5d655cbfd40cd",
+  "cycles_per_count": 2.0,
+  "vector_lanes": 8,
+  "vector_instruction_difference": 128,
+  "method": "Per repetition, compare Count-spin launch-to-halt brackets for 128 versus 256 vector instructions. Midpoint difference estimates elapsed cycles per vector element; bounds propagate both observations. Setup and halt overhead assumed equal; the CPU observes HALT once after each Count spin. Seven repetitions and fixed fixture only. Arithmetic checked against existing interpreter/fixture model, not independent conformance; no ROM readback.",
+  "cases": {
+    "vmudh_e0_stream": {
+      "samples": [
+        {
+          "short": [
+            152,
+            169
+          ],
+          "long": [
+            248,
+            265
+          ]
+        },
+        {
+          "short": [
+            152,
+            169
+          ],
+          "long": [
+            248,
+            265
+          ]
+        },
+        {
+          "short": [
+            152,
+            169
+          ],
+          "long": [
+            248,
+            265
+          ]
+        },
+        {
+          "short": [
+            152,
+            170
+          ],
+          "long": [
+            248,
+            265
+          ]
+        },
+        {
+          "short": [
+            152,
+            169
+          ],
+          "long": [
+            248,
+            265
+          ]
+        },
+        {
+          "short": [
+            152,
+            169
+          ],
+          "long": [
+            248,
+            265
+          ]
+        },
+        {
+          "short": [
+            152,
+            169
+          ],
+          "long": [
+            248,
+            265
+          ]
+        }
+      ],
+      "cycles_per_element": 0.1875,
+      "observed_bounds_cycles_per_element": [
+        0.15234375,
+        0.220703125
+      ]
+    },
+    "vmudh_e0_dependent": {
+      "samples": [
+        {
+          "short": [
+            437,
+            454
+          ],
+          "long": [
+            821,
+            838
+          ]
+        },
+        {
+          "short": [
+            437,
+            454
+          ],
+          "long": [
+            821,
+            838
+          ]
+        },
+        {
+          "short": [
+            437,
+            454
+          ],
+          "long": [
+            821,
+            838
+          ]
+        },
+        {
+          "short": [
+            437,
+            454
+          ],
+          "long": [
+            821,
+            838
+          ]
+        },
+        {
+          "short": [
+            437,
+            454
+          ],
+          "long": [
+            821,
+            838
+          ]
+        },
+        {
+          "short": [
+            437,
+            454
+          ],
+          "long": [
+            821,
+            838
+          ]
+        },
+        {
+          "short": [
+            437,
+            454
+          ],
+          "long": [
+            821,
+            838
+          ]
+        }
+      ],
+      "cycles_per_element": 0.75,
+      "observed_bounds_cycles_per_element": [
+        0.716796875,
+        0.783203125
+      ]
+    },
+    "vmadn_e0_stream": {
+      "samples": [
+        {
+          "short": [
+            152,
+            169
+          ],
+          "long": [
+            248,
+            265
+          ]
+        },
+        {
+          "short": [
+            152,
+            169
+          ],
+          "long": [
+            248,
+            265
+          ]
+        },
+        {
+          "short": [
+            152,
+            169
+          ],
+          "long": [
+            248,
+            265
+          ]
+        },
+        {
+          "short": [
+            152,
+            169
+          ],
+          "long": [
+            248,
+            265
+          ]
+        },
+        {
+          "short": [
+            152,
+            169
+          ],
+          "long": [
+            248,
+            265
+          ]
+        },
+        {
+          "short": [
+            152,
+            169
+          ],
+          "long": [
+            248,
+            265
+          ]
+        },
+        {
+          "short": [
+            152,
+            169
+          ],
+          "long": [
+            248,
+            265
+          ]
+        }
+      ],
+      "cycles_per_element": 0.1875,
+      "observed_bounds_cycles_per_element": [
+        0.154296875,
+        0.220703125
+      ]
+    },
+    "vmadn_e0_dependent": {
+      "samples": [
+        {
+          "short": [
+            437,
+            454
+          ],
+          "long": [
+            821,
+            838
+          ]
+        },
+        {
+          "short": [
+            437,
+            454
+          ],
+          "long": [
+            821,
+            838
+          ]
+        },
+        {
+          "short": [
+            437,
+            454
+          ],
+          "long": [
+            821,
+            838
+          ]
+        },
+        {
+          "short": [
+            437,
+            454
+          ],
+          "long": [
+            821,
+            838
+          ]
+        },
+        {
+          "short": [
+            437,
+            454
+          ],
+          "long": [
+            821,
+            838
+          ]
+        },
+        {
+          "short": [
+            437,
+            455
+          ],
+          "long": [
+            821,
+            838
+          ]
+        },
+        {
+          "short": [
+            437,
+            454
+          ],
+          "long": [
+            821,
+            838
+          ]
+        }
+      ],
+      "cycles_per_element": 0.75,
+      "observed_bounds_cycles_per_element": [
+        0.71484375,
+        0.783203125
+      ]
+    }
+  }
+}
