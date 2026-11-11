@@ -3,8 +3,8 @@ $ErrorActionPreference='Stop'
 $env:CUDA_DEVICE_ORDER='PCI_BUS_ID'
 $env:CUDA_VISIBLE_DEVICES='0'
 $env:PYTHONDONTWRITEBYTECODE='1'
-$code='C:\Tensor64\e3v2-resume-code'
-$oldcode='C:\Tensor64\e3v2-run-code'
+$code='E:\Tensor64\e3v2-resume-code'
+$oldcode='E:\Tensor64\e3v2-run-code'
 $repo='E:\z-src\tensor64-g2b-canary'
 $env:PYTHONPATH="$code;$oldcode;$repo"
 $py='T:\z-scratch\t64q1\torch_upgrade_20261020\venv\Scripts\python.exe'
@@ -25,8 +25,7 @@ $checks=@{
 }
 foreach($path in $checks.Keys) { if((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() -ne $checks[$path]) { throw "hash mismatch: $path" } }
 if((Get-PSDrive E).Free -lt 20GB) { throw 'E: reserve unavailable' }
-if((Get-PSDrive C).Free -lt 20GB) { throw 'C: reserve unavailable' }
-$save='C:\Tensor64\e3v2-relaunch-1996-p16'
+$save='E:\Tensor64\e3v2-relaunch-1996-p16'
 $final=Join-Path $save 'final.pt'
 if(Test-Path -LiteralPath $final -PathType Leaf) {
  & $py -c 'import sys,torch; c=torch.load(sys.argv[1],map_location="cpu",weights_only=False); assert c["step"]==2000 and c["e3v2_spec_sha256"]==sys.argv[2] and c["e3v2_arm"]==sys.argv[3] and c["model_state_dict"]' $final $sha 'p16'
