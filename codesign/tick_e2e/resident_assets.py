@@ -48,6 +48,21 @@ def attach(graph: Graph) -> Graph:
                 current = by[event.id]
                 by[event.id] = replace(current, reads=current.reads + (ref,))
         leases.append(Lease(region, 0, witness, end))
+    # The trained router blob is CPU-read by both the optional first-token
+    # initialization and the recurrent next-token route calculation.
+    region = 'resident.router'
+    witness = 'token.asset_ready.router'
+    end = 'token.router_next'
+    if witness in by or end not in by or any(l.region == region for l in graph.leases):
+        raise ValueError('expected unannotated trained router asset')
+    source = 'benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_setup'
+    extra.append(Event(witness, 'external_input', (), (), source))
+    for name in ('token.initial_router', end):
+        if name in by:
+            event = by[name]
+            by[name] = replace(event, prerequisites=event.prerequisites + (witness,),
+                               reads=event.reads + (region + '@0',))
+    leases.append(Lease(region, 0, witness, end))
     return replace(graph, events=tuple(by[e.id] for e in graph.events) + tuple(extra),
                    leases=graph.leases + tuple(leases), complete=False,
                    omissions=tuple(dict.fromkeys(graph.omissions + (

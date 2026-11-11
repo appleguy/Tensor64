@@ -28,6 +28,12 @@ class ResidentAssetsTest(unittest.TestCase):
 
     def test_compiler_option(self):
         graph = compile_token_graph(Spec.from_dict(supported()), resident_assets=True)
-        self.assertEqual(3, sum(l.region.startswith('resident.') for l in graph.leases))
+        self.assertEqual(4, sum(l.region.startswith('resident.') for l in graph.leases))
+        by = {e.id: e for e in graph.events}
+        self.assertIn('resident.router@0', by['token.router_next'].reads)
+        initial = compile_token_graph(Spec.from_dict(supported()), first_token=True, resident_assets=True)
+        by = {e.id: e for e in initial.events}
+        self.assertIn('resident.router@0', by['token.initial_router'].reads)
+        self.assertIn('token.asset_ready.router', by['token.initial_router'].prerequisites)
         with self.assertRaises(TypeError):
             compile_token_graph(Spec.from_dict(supported()), resident_assets=1)
