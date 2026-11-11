@@ -207,3 +207,57 @@ def residency_choices(buffers, placement):
         raise ValueError('placement buffer set mismatch')
     return {'placement.' + b.name: 'cart' if placement[b.name] is None else 'resident'
             for b in buffers if b.movable}
+
+
+def verify_timed_placement(graph, prices, witness, order, buffers, capacity, placement):
+    """Check a static placement against an independently verified timed schedule.
+
+    Event-order placement alone does not serialize independent graph branches.
+    If addresses alias, the previous release must finish before the next
+    acquisition starts in the actual schedule. Alternative presence and cart
+    staging are not handled here and are rejected rather than assumed safe.
+    """
+    from .verify_schedule import verify_schedule
+    verify(graph, order, buffers, capacity, placement)
+    if any(e.alt_group is not None for e in graph.events):
+        raise ValueError('timed placement requires a fixed graph without alternatives')
+    if any(placement[b.name] is None for b in buffers):
+        raise ValueError('cart placement requires a verified staging lease')
+    makespan = verify_schedule(graph, prices, witness)
+    for i, a in enumerate(buffers):
+        x = placement[a.name]
+        for b in buffers[:i]:
+            y = placement[b.name]
+            if x < y + b.size and y < x + a.size:
+                # Half-open time intervals; each release event must have
+                # completed before the other acquisition begins.
+                if not (witness[a.last_use].end <= witness[b.birth].start or
+                        witness[b.last_use].end <= witness[a.birth].start):
+                    raise ValueError('timed live address alias: ' + a.name + ', ' + b.name)
+    return makespan
+
+
+def verify_residency_choices(graph, buffers, placement, choices):
+    """Check that placement alternatives match the graph and witness.
+
+    This validates only the selection and transfer byte count, not the
+    unresolved consumer mapping or an RDRAM destination for the transfer.
+    """
+    expected = residency_choices(buffers, placement)
+    if choices != expected:
+        raise ValueError('residency choices disagree with placement')
+    for b in buffers:
+        if not b.movable:
+            continue
+        group = 'placement.' + b.name
+        events = [e for e in graph.events if e.alt_group == group]
+        resident = [e for e in events if e.alt_choice == 'resident']
+        cart = [e for e in events if e.alt_choice == 'cart']
+        if (len(events) != 2 or len(resident) != 1 or len(cart) != 1 or
+                resident[0].resources or cart[0].resources != ('pi',) or
+                cart[0].size is None or cart[0].size.unit != 'byte' or
+                cart[0].size.value != b.size):
+            raise ValueError('invalid graph residency alternatives: ' + group)
+    groups = {e.alt_group for e in graph.events if e.alt_group and e.alt_group.startswith('placement.')}
+    if groups != set(expected):
+        raise ValueError('unbound placement alternative')

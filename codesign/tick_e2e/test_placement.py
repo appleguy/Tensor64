@@ -62,8 +62,15 @@ class IntegrationTests(unittest.TestCase):
         self.assertIn('placement.weights.cart', events['2'].prerequisites)
         self.assertIn('placement.weights.resident', events['2'].prerequisites)
         self.assertTrue(any(x['event_id'] == 'placement.weights.cart' for x in price_graph(g).unpriced))
-        self.assertEqual(residency_choices([Buffer('weights', 32, 1, '0', '3', True)], {'weights': None}),
-                         {'placement.weights': 'cart'})
+        from codesign.tick_e2e.placement import verify_residency_choices
+        buffers = [Buffer('weights', 32, 1, '0', '3', True)]
+        choices = residency_choices(buffers, {'weights': None})
+        self.assertEqual(choices, {'placement.weights': 'cart'})
+        verify_residency_choices(g, buffers, {'weights': None}, choices)
+        with self.assertRaisesRegex(ValueError, 'disagree'):
+            verify_residency_choices(g, buffers, {'weights': None}, {'placement.weights': 'resident'})
+        with self.assertRaisesRegex(ValueError, 'invalid graph'):
+            verify_residency_choices(g, [Buffer('weights', 16, 1, '0', '3', True)], {'weights': None}, choices)
 
     def test_g3_reference_static_ledger(self):
         import json
@@ -136,6 +143,30 @@ class IntegrationTests(unittest.TestCase):
         solve(g, order, buffers, ledger['total_bytes'])
         with self.assertRaisesRegex(ValueError, 'not proven optimal'):
             solve(g, order, buffers + [Buffer('unknown_arena', 1, 1, '0', '3')], ledger['total_bytes'])
+
+    def test_timed_schedule_must_respect_aliased_leases(self):
+        from codesign.tick_e2e.inventory import Quantity
+        from codesign.tick_e2e.placement import verify_timed_placement
+        from codesign.tick_e2e.verify_schedule import Interval
+        # Two independent pipelines have a safe chosen topological order, but
+        # dependency-valid schedules may overlap their lifetimes in real time.
+        g = Graph((Event('a0', 'load', (), ('pi',), 'test', 'a0'),
+                   Event('a1', 'use', ('a0',), ('cpu',), 'test', 'a1'),
+                   Event('b0', 'load', (), ('sp_dma',), 'test', 'b0'),
+                   Event('b1', 'use', ('b0',), ('rsp',), 'test', 'b1')), complete=True)
+        order = ['a0', 'a1', 'b0', 'b1']
+        b = [Buffer('a', 8, 8, 'a0', 'a1'), Buffer('b', 8, 8, 'b0', 'b1')]
+        p = solve(g, order, b, 8)
+        prices = {e.id: Quantity(2, 'cp0_tick', 'STATIC', 'test') for e in g.events}
+        concurrent = {'a0': Interval(0, 2), 'a1': Interval(2, 4),
+                      'b0': Interval(0, 2), 'b1': Interval(2, 4)}
+        with self.assertRaisesRegex(ValueError, 'timed live address alias'):
+            verify_timed_placement(g, prices, concurrent, order, b, 8, p)
+        serial = dict(concurrent, b0=Interval(4, 6), b1=Interval(6, 8))
+        self.assertEqual(verify_timed_placement(g, prices, serial, order, b, 8, p), 8)
+        serial['b1'] = Interval(5, 7)
+        with self.assertRaisesRegex(ValueError, 'dependency violation'):
+            verify_timed_placement(g, prices, serial, order, b, 8, p)
 
 
 if __name__ == '__main__': unittest.main()
