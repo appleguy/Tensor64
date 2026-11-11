@@ -115,26 +115,40 @@ static inline uint16_t blend_pixel(uint16_t bg, uint16_t fg, unsigned alpha15) {
     return (uint16_t)((r << 11) | (g << 6) | (b << 1) | 1);
 }
 
+/* Flicker-free redraw: each frame is composed in 16-row strips in cached RAM
+ * and copied whole into the single scanned-out framebuffer, so the VI never
+ * scans a cleared (blank) region mid-redraw. 10 KB instead of a second buffer. */
+#define STRIP_ROWS 16
+static uint16_t strip_buf[STRIP_ROWS * 320] __attribute__((aligned(16)));
+static int strip_y0 = -1; /* -1: draw straight into the framebuffer */
+static int strip_h;
+
+static inline volatile uint16_t *pix(int x, int y) {
+    if (x < 0 || x >= (int)screen_w || y < 0 || y >= (int)screen_h) return NULL;
+    if (strip_y0 >= 0) {
+        if (y < strip_y0 || y >= strip_y0 + strip_h) return NULL;
+        return &strip_buf[(y - strip_y0) * screen_w + x];
+    }
+    return (volatile uint16_t *)UncachedAddr(screen->buffer) + y * (screen->stride / 2) + x;
+}
+
 static void draw_glyph(int x, int y, char c, uint16_t color, const t64_font_t *font) {
     if (c < font->hdr.first_char || c >= font->hdr.first_char + font->hdr.num_chars)
         c = ' ';
     unsigned idx = (unsigned)(c - font->hdr.first_char);
     const uint8_t *glyph_src = font->data + idx * font->hdr.cell_height * font->hdr.bytes_per_row;
-    volatile uint16_t *buf = UncachedAddr(screen->buffer);
-    unsigned stride = screen->stride / 2;
-    
+    if (strip_y0 >= 0 && (y >= strip_y0 + strip_h || y + (int)font->hdr.cell_height <= strip_y0))
+        return;
     for (unsigned r = 0; r < font->hdr.cell_height; ++r) {
         int py = y + r;
         if (py < 0 || py >= (int)screen_h) continue;
         const uint8_t *row_src = glyph_src + r * font->hdr.bytes_per_row;
         for (unsigned col = 0; col < font->hdr.cell_width; ++col) {
-            int px = x + col;
-            if (px < 0 || px >= (int)screen_w) continue;
             unsigned b = row_src[col / 2];
             unsigned a = (col % 2 == 0) ? (b >> 4) : (b & 0x0f);
             if (a > 0) {
-                unsigned offset = py * stride + px;
-                buf[offset] = blend_pixel(buf[offset], color, a);
+                volatile uint16_t *d = pix(x + col, py);
+                if (d) *d = blend_pixel(*d, color, a);
             }
         }
     }
@@ -174,15 +188,10 @@ static void draw_text(int x, int y, const char *str, uint16_t color, bool bold) 
 }
 
 static void draw_rect(int x, int y, int w, int h, uint16_t color) {
-    volatile uint16_t *buf = UncachedAddr(screen->buffer);
-    unsigned stride = screen->stride / 2;
     for (int r = 0; r < h; ++r) {
-        int py = y + r;
-        if (py < 0 || py >= (int)screen_h) continue;
         for (int c = 0; c < w; ++c) {
-            int px = x + c;
-            if (px < 0 || px >= (int)screen_w) continue;
-            buf[py * stride + px] = color;
+            volatile uint16_t *d = pix(x + c, y + r);
+            if (d) *d = color;
         }
     }
 }
@@ -207,8 +216,6 @@ static uint16_t get_phase_color(const char *ph) {
 
 static void draw_beat(void) {
     if (!screen) return;
-    volatile uint16_t *pixels = UncachedAddr(screen->buffer);
-    unsigned stride = screen->stride / 2;
     unsigned n = heartbeat;
     unsigned bsz = mode_is_park ? 8 : 6;
     unsigned bx = 294 - bsz;
@@ -216,8 +223,8 @@ static void draw_beat(void) {
     uint16_t col = (n & 1u) ? ACCENT_PASS : COLOR_TRACK_BG;
     for (unsigned y = 0; y < bsz; ++y) {
         for (unsigned x = 0; x < bsz; ++x) {
-            pixels[(by + y) * stride + bx + x] =
-                (y == 0 || y == bsz - 1 || x == 0 || x == bsz - 1 || (n & 1u)) ? col : COLOR_BG;
+            volatile uint16_t *d = pix(bx + x, by + y);
+            if (d) *d = (y == 0 || y == bsz - 1 || x == 0 || x == bsz - 1 || (n & 1u)) ? col : COLOR_BG;
         }
     }
 }
@@ -226,9 +233,36 @@ unsigned t64_status_framebuffer_bytes(void) {
     return screen ? (screen->stride * screen_h) : (mode_is_park ? (320 * 240 * 2) : (320 * 64 * 2));
 }
 
-static void draw_park_full(const char *park_time, const char *rom, const char *sha8, const char *result) {
+/* Run layout() once per strip and copy each finished strip into the frame.
+ * The ROM 8x8 fallback font draws through libdragon graphics, so it keeps the
+ * old direct path. */
+static void compose(void (*layout)(const void *), const void *arg) {
     screen = display_get();
-    draw_rect(0, 0, screen_w, screen_h, COLOR_BG);
+    if (!font_loaded) {
+        draw_rect(0, 0, screen_w, screen_h, COLOR_BG);
+        layout(arg);
+        display_show(screen);
+        return;
+    }
+    volatile uint16_t *fb = UncachedAddr(screen->buffer);
+    unsigned stride = screen->stride / 2;
+    for (int y0 = 0; y0 < (int)screen_h; y0 += STRIP_ROWS) {
+        strip_y0 = y0;
+        strip_h = ((int)screen_h - y0 < STRIP_ROWS) ? (int)screen_h - y0 : STRIP_ROWS;
+        for (int i = 0; i < strip_h * (int)screen_w; ++i) strip_buf[i] = COLOR_BG;
+        layout(arg);
+        strip_y0 = -1;
+        for (int r = 0; r < strip_h; ++r)
+            memcpy((void *)(fb + (y0 + r) * stride), &strip_buf[r * screen_w], screen_w * 2);
+    }
+    display_show(screen);
+}
+
+typedef struct { const char *park_time, *rom, *sha8, *result; } park_args_t;
+
+static void park_layout(const void *arg) {
+    const park_args_t *a = arg;
+    const char *park_time = a->park_time, *rom = a->rom, *sha8 = a->sha8, *result = a->result;
     
     int margin_x = 26;
     /* Header (inside title safe area): Line 1 = Name + SHA8, Line 2 = Full Deploy Date/Time */
@@ -299,7 +333,21 @@ static void draw_park_full(const char *park_time, const char *rom, const char *s
     draw_text(margin_x + 160, 210, "FB: 153.6KB", COLOR_TEXT_DIM, false);
     
     draw_beat();
-    display_show(screen);
+}
+
+static void draw_park_full(const char *park_time, const char *rom, const char *sha8, const char *result) {
+    park_args_t a = {park_time, rom, sha8, result};
+    compose(park_layout, &a);
+}
+
+static void boot_layout(const void *arg) {
+    (void)arg;
+    int margin_x = 26;
+    draw_text(margin_x, 5, heading, COLOR_TEXT_WHITE, true);
+    const char *time_part = (strlen(deploy_stamp) >= 19) ? deploy_stamp + 11 : deploy_stamp;
+    draw_text(margin_x + 195, 5, time_part, COLOR_TEXT_DIM, false);
+    draw_text(margin_x, 20, "BOOT", COLOR_TEXT_WHITE, true);
+    draw_beat();
 }
 
 void t64_status_init_mode(const char *rom, const char *sha8, bool is_park) {
@@ -346,18 +394,10 @@ void t64_status_init_mode(const char *rom, const char *sha8, bool is_park) {
     snprintf(heading, sizeof(heading), "%.14s  %.8s", rom ? rom : "t64", sha8 ? sha8 : "00000000");
     snprintf(phase_str, sizeof(phase_str), "BOOT");
     
-    int margin_x = 26;
     if (is_park) {
         draw_park_full(deploy_stamp, rom, sha8, "BOOT");
     } else {
-        screen = display_get();
-        draw_rect(0, 0, screen_w, screen_h, COLOR_BG);
-        draw_text(margin_x, 5, heading, COLOR_TEXT_WHITE, true);
-        const char *time_part = (strlen(deploy_stamp) >= 19) ? deploy_stamp + 11 : deploy_stamp;
-        draw_text(margin_x + 195, 5, time_part, COLOR_TEXT_DIM, false);
-        draw_text(margin_x, 20, "BOOT", COLOR_TEXT_WHITE, true);
-        draw_beat();
-        display_show(screen);
+        compose(boot_layout, NULL);
     }
     
     screen_ready = 1;
@@ -403,66 +443,65 @@ int t64_status_screenshot(void) {
 #endif
 }
 
+/* Workload 320x64 strip: non-overlapping fixed pitch with dedicated bar row */
+static void workload_layout(const void *arg) {
+    const t64_status_data *d = arg;
+    uint16_t ph_color = get_phase_color(d->phase);
+    int margin_x = 26;
+    /* Row 1 (y = 5): Heading (Name + SHA8) + Deploy time (HH:MM:SS) */
+    draw_text(margin_x, 5, heading, COLOR_TEXT_WHITE, true);
+    const char *time_part = (strlen(deploy_stamp) >= 19) ? deploy_stamp + 11 : deploy_stamp;
+    draw_text(margin_x + 195, 5, time_part, COLOR_TEXT_DIM, false);
+    
+    /* Row 2 (y = 20): Phase + Tokens */
+    char s[64];
+    draw_text(margin_x, 20, phase_str, ph_color, true);
+    snprintf(s, sizeof(s), "Tokens: %u / %u", d->token, d->tokens);
+    draw_text(margin_x + 75, 20, s, COLOR_TEXT_MUTED, false);
+    
+    /* Row 3 (y = 35): Dedicated full-width progress bar */
+    draw_bar(margin_x, 35, 268, 6, d->token, d->tokens, ph_color, COLOR_TRACK_BG);
+    
+    /* Row 4 (y = 47): Metrics row (ms/t, PI MB/t, Verification) */
+    if (d->prompts > 0) {
+        char col_p[16];
+        snprintf(col_p, sizeof(col_p), "P:%u/%u", d->prompt, d->prompts);
+        draw_text(26, 47, col_p, COLOR_TEXT_MUTED, false);
+    }
+    
+    char col_ms[16], col_pi[16];
+    if (d->measured_tokens > 0 && d->total_ticks > 0) {
+        double ms_tok = (double)d->total_ticks / (d->measured_tokens * (TICKS_PER_SECOND / 1000.0));
+        snprintf(col_ms, sizeof(col_ms), "%.1f ms/t", ms_tok);
+    } else {
+        snprintf(col_ms, sizeof(col_ms), "-- ms/t");
+    }
+    int ms_x = (d->prompts > 0) ? 74 : 26;
+    int pi_x = (d->prompts > 0) ? 166 : 135;
+    draw_text(ms_x, 47, col_ms, COLOR_TEXT_MUTED, false);
+    
+    if (d->pi_bytes > 0 && d->measured_tokens > 0) {
+        double pi_mb = (double)d->pi_bytes / (d->measured_tokens * (1024.0 * 1024.0));
+        snprintf(col_pi, sizeof(col_pi), "PI:%.1fM", pi_mb);
+    } else {
+        snprintf(col_pi, sizeof(col_pi), "PI:--");
+    }
+    draw_text(pi_x, 47, col_pi, COLOR_TEXT_MUTED, false);
+    
+    const char *ver = d->verification ? d->verification : "PENDING";
+    draw_text(245, 47, ver, get_phase_color(ver), true);
+    
+    draw_beat();
+}
+
 void t64_status_update(const t64_status_data *d) {
     if (!screen_ready) return;
     
     snprintf(phase_str, sizeof(phase_str), "%.16s", d->phase ? d->phase : "RUN");
-    uint16_t ph_color = get_phase_color(d->phase);
-    
-    int margin_x = 26;
-    
     if (mode_is_park) {
         draw_park_full(deploy_stamp, heading, phase_str, d->reason ? d->reason : phase_str);
     } else {
-        screen = display_get();
-        /* Workload 320x64 strip: non-overlapping fixed pitch with dedicated bar row */
-        draw_rect(0, 0, screen_w, screen_h, COLOR_BG);
-        
-        /* Row 1 (y = 5): Heading (Name + SHA8) + Deploy time (HH:MM:SS) */
-        draw_text(margin_x, 5, heading, COLOR_TEXT_WHITE, true);
-        const char *time_part = (strlen(deploy_stamp) >= 19) ? deploy_stamp + 11 : deploy_stamp;
-        draw_text(margin_x + 195, 5, time_part, COLOR_TEXT_DIM, false);
-        
-        /* Row 2 (y = 20): Phase + Tokens */
-        char s[64];
-        draw_text(margin_x, 20, phase_str, ph_color, true);
-        snprintf(s, sizeof(s), "Tokens: %u / %u", d->token, d->tokens);
-        draw_text(margin_x + 75, 20, s, COLOR_TEXT_MUTED, false);
-        
-        /* Row 3 (y = 35): Dedicated full-width progress bar */
-        draw_bar(margin_x, 35, 268, 6, d->token, d->tokens, ph_color, COLOR_TRACK_BG);
-        
-        /* Row 4 (y = 47): Metrics row (ms/t, PI MB/t, Verification) */
-        if (d->prompts > 0) {
-            char col_p[16];
-            snprintf(col_p, sizeof(col_p), "P:%u/%u", d->prompt, d->prompts);
-            draw_text(26, 47, col_p, COLOR_TEXT_MUTED, false);
-        }
-        
-        char col_ms[16], col_pi[16];
-        if (d->measured_tokens > 0 && d->total_ticks > 0) {
-            double ms_tok = (double)d->total_ticks / (d->measured_tokens * (TICKS_PER_SECOND / 1000.0));
-            snprintf(col_ms, sizeof(col_ms), "%.1f ms/t", ms_tok);
-        } else {
-            snprintf(col_ms, sizeof(col_ms), "-- ms/t");
-        }
-        int ms_x = (d->prompts > 0) ? 74 : 26;
-        int pi_x = (d->prompts > 0) ? 166 : 135;
-        draw_text(ms_x, 47, col_ms, COLOR_TEXT_MUTED, false);
-        
-        if (d->pi_bytes > 0 && d->measured_tokens > 0) {
-            double pi_mb = (double)d->pi_bytes / (d->measured_tokens * (1024.0 * 1024.0));
-            snprintf(col_pi, sizeof(col_pi), "PI:%.1fM", pi_mb);
-        } else {
-            snprintf(col_pi, sizeof(col_pi), "PI:--");
-        }
-        draw_text(pi_x, 47, col_pi, COLOR_TEXT_MUTED, false);
-        
-        const char *ver = d->verification ? d->verification : "PENDING";
-        draw_text(245, 47, ver, get_phase_color(ver), true);
-        
-        draw_beat();
-        display_show(screen);
+        compose(workload_layout, d);
 
 #ifndef T64_STATUS_NO_SCREENSHOTS
         static int snap_mid_taken = 0;
