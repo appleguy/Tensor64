@@ -53,6 +53,22 @@ class TokenSequenceTest(unittest.TestCase):
         self.assertIn('scratch.kdots@40', self.events['t1.p00.attention.key0.unpack'].writes)
         self.assertIn('scratch.kdots@41', self.events['t1.p00.eg.execute'].writes)
 
+    def test_sd_rows_reused_only_after_prior_token(self):
+        graph = compile_sequence(Spec.from_dict(supported()), 2, sd_job=True)
+        events = {e.id: e for e in graph.events}
+        for i in range(8):
+            leases = [l for l in graph.leases if l.region == f'sd.row{i}']
+            self.assertEqual([0, 1], [l.generation for l in leases])
+            self.assertEqual(f't0.token.engram_apply', leases[0].release)
+            self.assertEqual((f'sd.row{i}@1',), events[f't1.token.sd_read{i}'].writes)
+        events = tuple(replace(e, prerequisites=()) if e.id in
+                       ('t1.token.begin', 't1.token.input_id', 't1.token.input_history',
+                        't1.token.prior_routes_published') else e for e in graph.events)
+        with self.assertRaisesRegex(ValueError, 'region reused before prior release'):
+            Graph(events, graph.leases, omissions=graph.omissions)
+        with self.assertRaises(TypeError):
+            compile_sequence(Spec.from_dict(supported()), 1, sd_job=1)
+
     def test_invalid(self):
         spec = Spec.from_dict(supported())
         for count in (0, -1, True):

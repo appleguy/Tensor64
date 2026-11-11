@@ -31,15 +31,19 @@ def _region(ref: str, token: int, scratch_base: dict[str, int]) -> str:
     return f'ring{absolute_load % 3}.{phase}@{absolute_load // 3}'
 
 
-def compile_sequence(spec: Spec, count: int, *, first_token: bool = True) -> Graph:
+def compile_sequence(spec: Spec, count: int, *, first_token: bool = True, sd_job: bool = False) -> Graph:
     if type(count) is not int or count < 1:
         raise ValueError('token count must be a positive integer')
     if type(first_token) is not bool:
         raise ValueError('first_token must be boolean')
-    graphs = [compile_token_graph(spec, first_token=first_token)]
+    if type(sd_job) is not bool:
+        raise TypeError('sd_job must be boolean')
+    graphs = [compile_token_graph(spec, first_token=first_token, sd_job=sd_job)]
     if count > 1:
-        graphs.append(compile_token_graph(spec, first_token=False))
+        graphs.append(compile_token_graph(spec, first_token=False, sd_job=sd_job))
     events = []; leases = []; scratch_base = {'scratch.raw': 0, 'scratch.kdots': 0, 'scratch.sp_dmem': 0}
+    if sd_job:
+        scratch_base.update({f'sd.row{i}': 0 for i in range(8)})
     for token in range(count):
         graph = graphs[0] if token == 0 else graphs[1]
         prefix = f't{token}.'
