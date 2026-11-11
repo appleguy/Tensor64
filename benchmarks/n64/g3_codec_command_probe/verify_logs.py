@@ -8,6 +8,8 @@ def read(path, expected_format, rom_path):
     text=Path(path).read_text(errors='replace')
     assert f'T64IRQ,FORMAT,format={expected_format}' in text and 'T64IRQ,DONE,ok=1' in text
     assert text.splitlines().count('T64IRQ,LEGACY,passes=2,rows=32,errors=0') == 1
+    if expected_format == 1:
+        assert text.splitlines().count('T64IRQ,MIXED,groups=4,errors=0') == 1
     start = next(line for line in text.splitlines() if line.startswith("T64IRQ,START,"))
     fields = dict(part.split("=",1) for part in start.split(",")[2:])
     sizes = (int(fields["shared_bytes"]), int(fields["expert_bytes"]))
@@ -65,4 +67,4 @@ assert len(sys.argv)==7, "usage: verify_logs.py log0 log1 log2 rom0 rom1 rom2"
 a,b,c=[read(sys.argv[i+1],i,sys.argv[i+4]) for i in range(3)]
 assert a==b, (a,b)
 assert all(len(x)==1 for x in c[0].values())
-print('PASS: legacy Run initialize/accumulate; 3 x 144 Ares samples; Q4/lossless CRCs equal; Q3 matches integer oracle; 10 x 128 trained outputs per format; PI record CRCs and event geometry valid')
+print('PASS: legacy Run initialize/accumulate; mixed raw/compressed lossless; 3 x 144 Ares samples; Q4/lossless CRCs equal; Q3 matches integer oracle; 10 x 128 trained outputs per format; PI record CRCs and event geometry valid')

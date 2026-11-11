@@ -515,6 +515,15 @@ ScaledGemv_Batch:
 #if CODEC_FORMAT == 0
  lw t2, 16(t4)
  addu s5, s5, t2
+#else
+ # Prime the first header. Subsequent headers are prefetched after decode,
+ # while the current group's GEMV reads only W0.
+ move s0,s5
+ li s4,GV_W1
+ li t0,15
+ move t1,zero
+ jal DMAInAsync
+ nop
 #endif
 
  li s3, GV_W0
@@ -564,13 +573,7 @@ ScaledGemv_Batch:
 .Lbatch_no_prefetch:
 #else
  # Fixed 1040-byte slots: 16-byte header, then a padded variable payload.
- # The header survives payload DMA in W1; raw payload DMA goes directly to W0.
- move s0,s5
- li s4,GV_W1
- li t0,15
- move t1,zero
- jal DMAIn
- nop
+ # The prefetched header survives payload DMA in W1; raw goes to W0.
  li t4,GV_W1
  lhu t0,0(t4)
  lbu t2,2(t4)
@@ -606,6 +609,17 @@ ScaledGemv_Batch:
  bne s4,t7,.Lcodec_pair
  nop
 .Lcodec_done:
+ # W1 is dead after decode, so issue the next header before GEMV. The next
+ # group waits for it before reading; never fetch past the final slot.
+ addiu t0,s6,-1
+ beqz t0,.Lcodec_no_prefetch
+ move s0,s5
+ li s4,GV_W1
+ li t0,15
+ move t1,zero
+ jal DMAInAsync
+ nop
+.Lcodec_no_prefetch:
 #endif
  lw t2, 0(k1)
  addiu k1, 4

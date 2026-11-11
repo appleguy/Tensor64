@@ -119,6 +119,38 @@ static bool check_legacy_run(void)
     return errors==0;
 }
 
+#if CODEC_FORMAT == 1
+/* Alternate raw and compressed slots to exercise header prefetch across both
+ * decoder paths, including the final-group no-prefetch boundary. */
+static bool check_mixed_slots(void)
+{
+    memset(command_weights,0,4*1040);
+    for (unsigned g=0;g<4;g++) {
+        uint8_t *slot=command_weights+g*1040;
+        bool raw=(g==0 || g==3);
+        unsigned len=raw ? 1024 : 768;
+        slot[0]=len>>8; slot[1]=len; slot[2]=raw; slot[3]=9;
+        if (raw) memset(slot+16,0x19,1024); /* paired +1 weights */
+        for (unsigned i=0;i<64;i++) command_act[g*64+i]=1;
+        for (unsigned i=0;i<4;i++) command_scales[g*4+i]=512;
+        command_sum[g]=64;
+    }
+    data_cache_hit_writeback(command_weights,4*1040);
+    data_cache_hit_writeback(command_act,4*128);
+    data_cache_hit_writeback(command_scales,4*8);
+    data_cache_hit_writeback(command_sum,4*4);
+    data_cache_hit_writeback_invalidate(output,sizeof(output));
+    rspq_write(overlay,1,PhysicalAddr(command_weights),PhysicalAddr(command_act),
+               PhysicalAddr(output),NROWS,PhysicalAddr(command_scales),PhysicalAddr(command_sum),4,0);
+    rspq_wait();
+    data_cache_hit_invalidate(output,sizeof(output));
+    for (unsigned r=0;r<NROWS;r++) expected_sum[r]=256;
+    unsigned errors=compare_output();
+    debugf("T64IRQ,MIXED,groups=4,errors=%u\n",errors);
+    return errors==0;
+}
+#endif
+
 static const unsigned matrix_counts[2]={7,3};
 static const unsigned matrix_rows[2][7]={{512,128,128,512,704,704,512},{640,640,512,0,0,0,0}};
 static const unsigned matrix_cols[2][7]={{512,512,512,512,512,512,704},{512,512,640,0,0,0,0}};
@@ -304,6 +336,9 @@ int main(void)
     debugf("T64IRQ,FORMAT,format=%u\n", (unsigned)CODEC_FORMAT);
     debugf("T64IRQ,START,shared_bytes=%u,expert_bytes=%u,shared_crc=%08" PRIx32 ",expert_crc=%08" PRIx32 ",lat=%lu,pwd=%lu,pgs=%lu,rls=%lu\n",(unsigned)PI_BYTES,(unsigned)PI_EXPERT,pi_reference[0],pi_reference[1],(unsigned long)PI_LAT,(unsigned long)PI_PWD,(unsigned long)PI_PGS,(unsigned long)PI_RLS);
     bool ok=check_legacy_run();
+#if CODEC_FORMAT == 1
+    ok &= check_mixed_slots();
+#endif
     ok &= check_pi_chain();
     for (unsigned record=0;record<2;record++)
         for (unsigned matrix=0;matrix<matrix_counts[record];matrix++)

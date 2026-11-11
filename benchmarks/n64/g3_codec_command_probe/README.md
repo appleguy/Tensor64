@@ -10,15 +10,17 @@ use immutable 1040-byte RDRAM slots per group: a 16-byte header contains a
 big-endian payload length, raw flag and seven-byte codebook; the payload is
 16-byte padded. The RSP DMAs the header into W1, then DMAs the variable-length
 payload into W1+16 and decodes into W0. A raw fallback instead DMAs 1024 bytes
-directly to W0. A group completes its GEMV before either buffer is reused;
-compressed transfers are serialized, not overlapped with GEMV. Earlier
+directly to W0. Once decode is complete, W1 is reused for the next group's
+16-byte header DMA while the current GEMV reads W0; the next group waits for
+DMA completion before reading the header. Payload transfer and decode remain
+serialized with GEMV, so this is not the production overlapping pipeline. Earlier
 synthetic runs covered two codebooks and raw fallback. This slot ABI is
 experimental and is not the production matrix directory. Actual command words,
 DMA setup, CPU enqueue, Count polling and PI ISR are included in wall
 observations, which are not exclusive RSP service measurements.
 
 The linked overlays, including legacy Run and RSPQ state, use IMEM
-3808/4040/3952 bytes and DMEM 3984 bytes for Q4/lossless/Q3. This establishes
+3808/4072/3984 bytes and DMEM 3984 bytes for Q4/lossless/Q3. This establishes
 fit for the experimental slot ABI, not for a completed production pipeline.
 The trained overlay before decoder changes uses 3840/4096 IMEM and 3984/4096
 DMEM. PI reads
@@ -47,7 +49,8 @@ Build with `make FORMAT=0`, `make FORMAT=1`, `make FORMAT=2`. The resulting
 ROMs are in private `t64_codec_pi_build/formatN/`. Run Ares with
 `python3 run_ares.py --rom <private-ROM> --log <private-log>` for each format;
 `python3 verify_logs.py ares0.log ares1.log ares2.log probe0.z64 probe1.z64 probe2.z64`
-verifies legacy Run initialization and accumulation, 144 samples per format,
+verifies legacy Run initialization and accumulation, mixed raw/compressed
+lossless groups, 144 samples per format,
 Q4/lossless equality, Q3 against the guest
 integer oracle, 128 trained outputs per matrix and PI record CRCs against the
 corresponding ROM bytes. Ares is
