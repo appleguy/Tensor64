@@ -684,3 +684,39 @@ def verify_joint_placement(graph, prices, witness, buffers, capacity, placement,
                     witness[b.birth].start <= witness[a.last_use].end):
                 raise ValueError('timed live address alias: ' + a.name + ', ' + b.name)
     return makespan
+
+
+def reserved_bytes(buffers, *, memory_spaces=None):
+    """Count explicit allocation capacities once per physical storage identity.
+
+    This is a static reservation ledger, not the peak of a dynamically packed
+    schedule. Each allocation includes its alignment padding. Distinct named
+    allocations are reserved separately even when CP-SAT can alias their timed
+    lifetimes; actual placement address extents are reported separately.
+    """
+    buffers = tuple(buffers)
+    if any(not isinstance(b, Buffer) for b in buffers):
+        raise ValueError('reservation requires Buffer objects')
+    names = {b.name for b in buffers}
+    if len(names) != len(buffers):
+        raise ValueError('duplicate buffer name')
+    spaces = ({name: 'rdram' for name in names} if memory_spaces is None
+              else dict(memory_spaces))
+    if set(spaces) != names or any(s not in ('rdram', 'dmem', 'imem') for s in spaces.values()):
+        raise ValueError('invalid reservation memory spaces')
+    allocations = {}
+    for b in buffers:
+        if (not isinstance(b, Buffer) or b.movable or type(b.size) is not int or b.size <= 0
+                or type(b.align) is not int or b.align <= 0):
+            raise ValueError('reservation requires fixed resident buffer geometry')
+        key = ('storage', b.storage) if b.storage is not None else ('buffer', b.name)
+        geometry = (spaces[b.name], b.size, b.align, b.fixed_address)
+        if key in allocations and allocations[key] != geometry:
+            raise ValueError('storage reservation geometry changes between generations')
+        allocations[key] = geometry
+    result = {space: 0 for space in set(spaces.values())}
+    for space, size, align, address in allocations.values():
+        if address is not None and (type(address) is not int or address < 0 or address % align):
+            raise ValueError('invalid fixed reservation address')
+        result[space] += ((size + align - 1) // align) * align
+    return result

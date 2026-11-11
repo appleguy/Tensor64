@@ -3,7 +3,7 @@
 Supports at most one interruptible main-line operation and one ISR. Larger
 interrupt sets fail closed rather than relaxing interrupt priority.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Mapping
 
 from ortools.sat.python import cp_model
@@ -27,12 +27,19 @@ class InterruptResult:
 
 def solve_interrupts(graph: Graph, prices: Mapping[str, Quantity], *,
                      choices: Mapping[str, str] | None = None,
-                     time_limit_seconds: float | None = None) -> InterruptResult:
+                     time_limit_seconds: float | None = None,
+                     event_prices: Mapping[str, Quantity] | None = None) -> InterruptResult:
     """Solve fixed-choice schedules with exact mid-operation ISR preemption.
 
     The bound covers this fixed graph only, not unselected alternatives. A
     witness contains zero-time pass-through nodes for absent alternatives.
     """
+    if event_prices is not None:
+        if prices:
+            raise ValueError('provide service-ref or event-id prices, not both')
+        graph = replace(graph, events=tuple(replace(e, service_ref=e.id)
+                        if e.service_ref is not None else e for e in graph.events))
+        prices = event_prices
     graph = project_fixed_choices(graph, choices)
     isrs = [e for e in graph.events if e.kind == 'isr']
     preemptible = [e for e in graph.events if e.interruptible_at]

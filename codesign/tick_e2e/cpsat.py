@@ -180,3 +180,172 @@ def project_fixed_choices(graph: Graph, choices: Mapping[str, str] | None = None
                    if e.id not in present else replace(e, alt_group=None, alt_choice=None)
                    for e in graph.events)
     return Graph(events, graph.leases, graph.complete, graph.omissions)
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """One explicit, equivalently priced workload for the existing solver.
+
+    work_id is the caller's work-equivalence contract, not a numerical proof.
+    Structural choices such as ring depth, chunks and resident tensors must
+    already be represented by this graph and its physical buffer geometry.
+    """
+    name: str
+    graph: Graph
+    event_prices: Mapping[str, Quantity]
+    buffers: tuple
+    capacity: int | dict
+    work_id: str
+    memory_spaces: Mapping[str, str] | None = None
+
+
+def replay_solution(graph, event_prices, result, *, buffers, capacity, memory_spaces=None):
+    """Replay the solver's resource order and independently check its placement.
+
+    Native Tick arbitration is a different schedule. This bridge freezes each
+    positive-duration unary resource order, then preserves the solver's closed
+    memory-lifetime convention with explicit one-tick alias-reuse gaps. These
+    gaps are modelling constraints, never measured cache or DMA service costs.
+    The returned spans contain only original events.
+    """
+    from .event_ir import Event
+    from .placement import verify_joint_placement
+    from .replay import replay
+
+    if result.witness is None or result.placement is None:
+        raise ValueError('a feasible schedule with checked placement is required')
+    buffers = tuple(buffers)
+    verify_joint_placement(graph, {}, result.witness, buffers, capacity, result.placement,
+                           event_prices=event_prices, memory_spaces=memory_spaces)
+    deps = {e.id: set(e.prerequisites) for e in graph.events}
+    resources = {}
+    for event in graph.events:
+        interval = result.witness[event.id]
+        if interval.end > interval.start:
+            for resource in event.resources:
+                resources.setdefault(resource, []).append((interval.start, interval.end, event.id))
+    for claims in resources.values():
+        claims.sort()
+        for previous, current in zip(claims, claims[1:]):
+            deps[current[2]].add(previous[2])
+    spaces = ({b.name: 'rdram' for b in buffers} if memory_spaces is None else memory_spaces)
+    gaps = {}
+    for i, a in enumerate(buffers):
+        x = result.placement[a.name]
+        for b in buffers[:i]:
+            y = result.placement[b.name]
+            if spaces[a.name] != spaces[b.name] or x >= y + b.size or y >= x + a.size:
+                continue
+            first, second = ((a, b) if result.witness[a.last_use].end < result.witness[b.birth].start
+                             else (b, a))
+            pair = (first.last_use, second.birth)
+            if pair not in gaps:
+                name = f'__cpsat_replay_gap_{len(gaps)}'
+                if name in deps:
+                    raise ValueError('reserved replay-gap event name')
+                gaps[pair] = name
+            deps[second.birth].add(gaps[pair])
+    events = [replace(e, prerequisites=tuple(sorted(deps[e.id]))) for e in graph.events]
+    prices = dict(event_prices)
+    for (release, acquire), name in gaps.items():
+        events.append(Event(name, 'placement_tick_gap', (release,), (),
+                            'cpsat.py:closed_placement_lifetime', service_ref=name))
+        prices[name] = Quantity(1, 'cp0_tick', 'DIAGNOSTIC-ASSUMPTION',
+                                'closed placement lifetime requires strict release before reuse')
+    ordered = Graph(tuple(events), graph.leases, graph.complete, graph.omissions)
+    spans = tuple(span for span in replay(ordered, {}, event_prices=prices)
+                  if span.event_id in deps)
+    witness = {span.event_id: Interval(span.start, span.end) for span in spans}
+    verify_joint_placement(graph, {}, witness, buffers, capacity, result.placement,
+                           event_prices=event_prices, memory_spaces=memory_spaces)
+    return spans
+
+
+def compare_candidates(candidates, *, baseline_name, ticks_per_ms=46875,
+                       time_limit_seconds=10.0):
+    """Search an explicit candidate set using existing CP-SAT, Tick and placement.
+
+    Pareto membership concerns chosen-order Tick replays and static reservation
+    bytes within this input set only. Solver optimality certifies each fixed
+    graph, never hardware timing or completeness of the candidate family.
+    Native Tick is reported separately and may violate solver-selected aliases.
+    """
+    from .placement import reserved_bytes, verify_joint_placement
+    from .replay import replay
+
+    candidates = tuple(candidates)
+    if (not candidates or any(not isinstance(c, Candidate) for c in candidates)
+            or any(not isinstance(c.name, str) or not c.name.strip() for c in candidates)
+            or len({c.name for c in candidates}) != len(candidates)
+            or baseline_name not in {c.name for c in candidates}):
+        raise ValueError('unique named candidates and an included baseline are required')
+    if (any(not isinstance(c.work_id, str) or not c.work_id.strip() for c in candidates)
+            or len({c.work_id for c in candidates}) != 1):
+        raise ValueError('candidates require the same explicit work-equivalence contract')
+    if isinstance(ticks_per_ms, bool) or not isinstance(ticks_per_ms, (int, float)) or not 0 < ticks_per_ms < float('inf'):
+        raise ValueError('ticks_per_ms must be finite and positive')
+    reports = []
+    for candidate in candidates:
+        reservations = reserved_bytes(candidate.buffers, memory_spaces=candidate.memory_spaces)
+        result = solve(candidate.graph, {}, event_prices=candidate.event_prices,
+                       buffers=candidate.buffers, capacity=candidate.capacity,
+                       memory_spaces=candidate.memory_spaces, time_limit_seconds=time_limit_seconds)
+        row = dict(name=candidate.name, work_id=candidate.work_id,
+                   evidence='SIM-UNVALIDATED', status=result.status,
+                   reservation_bytes=reservations, rdram_reserved_bytes=reservations.get('rdram', 0),
+                   cpsat_makespan_ticks=result.makespan, cpsat_bound_ticks=result.objective_bound,
+                   cpsat_optimal=result.optimal, pareto=False,
+                   scope='explicit candidate family; fixed graph costs and unary resources')
+        if result.witness is not None:
+            native = replay(candidate.graph, {}, event_prices=candidate.event_prices)
+            native_witness = {s.event_id: Interval(s.start, s.end) for s in native}
+            try:
+                verify_joint_placement(candidate.graph, {}, native_witness, candidate.buffers,
+                                       candidate.capacity, result.placement,
+                                       event_prices=candidate.event_prices,
+                                       memory_spaces=candidate.memory_spaces)
+                native_error = None
+            except ValueError as error:
+                native_error = str(error)
+            spans = replay_solution(candidate.graph, candidate.event_prices, result,
+                                    buffers=candidate.buffers, capacity=candidate.capacity,
+                                    memory_spaces=candidate.memory_spaces)
+            end = max((s.end for s in spans), default=0)
+            busy = {}
+            for span in spans:
+                for resource in span.resources:
+                    busy[resource] = busy.get(resource, 0) + span.end - span.start
+            spaces = ({b.name: 'rdram' for b in candidate.buffers}
+                      if candidate.memory_spaces is None else candidate.memory_spaces)
+            extents = {}
+            for buffer in candidate.buffers:
+                space = spaces[buffer.name]
+                extents[space] = max(extents.get(space, 0), result.placement[buffer.name] + buffer.size)
+            row.update(native_tick_makespan_ticks=max((s.end for s in native), default=0),
+                       native_tick_placement_valid=native_error is None,
+                       native_tick_placement_error=native_error,
+                       tick_makespan_ticks=end, tick_ms=end / ticks_per_ms,
+                       tick_busy_ticks=busy,
+                       tick_utilization={r: n / end if end else 0.0 for r, n in busy.items()},
+                       placement_extent_bytes=extents,
+                       tick_gap_to_cpsat_bound_ticks=end-result.objective_bound)
+        reports.append(row)
+    baseline = next(r for r in reports if r['name'] == baseline_name)
+    family_solved = all(r['status'] in ('OPTIMAL', 'INFEASIBLE') for r in reports)
+    for row in reports:
+        row['candidate_family_solved'] = family_solved
+        row['frontier_scope'] = 'feasible chosen-order replays in the explicit candidate set'
+        freed = baseline['rdram_reserved_bytes'] - row['rdram_reserved_bytes']
+        delta = (row['tick_ms'] - baseline['tick_ms']
+                 if 'tick_ms' in row and 'tick_ms' in baseline else None)
+        row.update(rdram_freed_bytes=freed, delta_ms=delta,
+                   ms_per_MiB_freed=delta * (1 << 20) / freed if delta is not None and freed > 0 else None)
+        if 'tick_makespan_ticks' in row:
+            row['pareto'] = not any(
+                other is not row and 'tick_makespan_ticks' in other
+                and other['rdram_reserved_bytes'] <= row['rdram_reserved_bytes']
+                and other['tick_makespan_ticks'] <= row['tick_makespan_ticks']
+                and (other['rdram_reserved_bytes'] < row['rdram_reserved_bytes']
+                     or other['tick_makespan_ticks'] < row['tick_makespan_ticks'])
+                for other in reports)
+    return reports

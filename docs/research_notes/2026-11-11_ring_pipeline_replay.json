@@ -1,0 +1,770 @@
+{
+  "analyzer_working_file_sha256_prefix": "3503cb63",
+  "assumptions": {
+    "attention_backsolved_from_physical_wall": false,
+    "attention_chunk_ticks": 0,
+    "complete_physical_model": false,
+    "cross_token_prefetch": true,
+    "dma_edge": "upper",
+    "dma_price_method": "ring_dma_bracket.make_pricer: byte-linear interpolation/extrapolation from 512/1024 B pi_idle issue-to-observed-idle upper occupancy rows",
+    "evidence": "DIAGNOSTIC-ASSUMPTION",
+    "expanded_g3": true,
+    "first_token": false,
+    "profiles": {
+      "cache": "hot-traced",
+      "dma_catalog": "pi_idle_lower",
+      "numerics": "synthetic-warm",
+      "scaled_group": "synthetic-resident",
+      "tile": "synthetic-cold",
+      "unpack": "synthetic-cold",
+      "writeback": "dirty-traced"
+    },
+    "remaining_unpriced_services": "zero placeholders; not a bound",
+    "tokens": 2
+  },
+  "capture_sources": [
+    {
+      "description": "Sequential global RING_SLOTS 2,3,4 sweep using make_pricer(upper,0), existing analyze_ring_prefetch.main(); captured before residual-count/output-label reporting improvements.",
+      "process": 93482
+    },
+    {
+      "description": "Canonical Graph transforms for N2 full-retire and split 3 shared/2 expert, same service prices; both policies passed Graph lease validation.",
+      "process": 25178
+    },
+    {
+      "description": "Actual split CLI verification; matched independently transformed capture exactly.",
+      "process": 43060
+    }
+  ],
+  "cli_integration": {
+    "command": "/Volumes/NVM/AI_Agent_Runtime/venvs/t64-tick-cpsat/bin/python -m codesign.tick_e2e.analyze_ring_prefetch --ring-slots 3 --expert-slots 2 --dma-edge upper",
+    "elapsed_seconds": 101.09,
+    "source_process": 43060,
+    "status": "PASS"
+  },
+  "clock": {
+    "source": "codesign/tick_e2e/token_triage.py:TICKS_PER_MS",
+    "ticks_per_ms": 46875
+  },
+  "code_sha256_prefixes": {
+    "codesign/tick_e2e/analyze_ring_prefetch.py": "3503cb63",
+    "codesign/tick_e2e/cpsat.py": "a6b05739",
+    "codesign/tick_e2e/cpsat_interrupt.py": "fec913d7",
+    "codesign/tick_e2e/placement.py": "636174d5",
+    "codesign/tick_e2e/ring_physical_rows.py": "cdbb4957",
+    "codesign/tick_e2e/ring_pipeline.py": "0ebf188a",
+    "codesign/tick_e2e/test_ring_cpsat.py": "5c8406cd",
+    "codesign/tick_e2e/test_ring_pipeline.py": "7b82c097",
+    "codesign/tick_e2e/test_ring_recipe.py": "91ab1271"
+  },
+  "configurations": [
+    {
+      "capture_process": 93482,
+      "expert_slots": 3,
+      "id": "current",
+      "reproduce_command": "/Volumes/NVM/AI_Agent_Runtime/venvs/t64-tick-cpsat/bin/python -m codesign.tick_e2e.analyze_ring_prefetch --ring-slots 3 --dma-edge upper",
+      "ring_prefetch_fifo": {
+        "cadence_ms": 776.690624,
+        "cadence_ticks": 36407373,
+        "captured_cadence_ms_decimal": "776.690624",
+        "captured_resource_utilization_two_token_pct": null,
+        "captured_two_token_ms_decimal": "1574.4137813333334",
+        "derived_resource_utilization_two_token_pct": {
+          "cpu": 13.8105864276581,
+          "pi": 89.96327755721813,
+          "rsp": 44.881601713892856,
+          "sd_usb": 0.0,
+          "sp_dma": 9.698538411167837
+        },
+        "evidence": "SIM-UNVALIDATED",
+        "resource_busy_ticks": {
+          "cpu": 10192302,
+          "pi": 66393480,
+          "rsp": 33122912,
+          "sd_usb": 0,
+          "sp_dma": 7157584
+        },
+        "resource_busy_ticks_basis": "same source event/service work sums reconstructed independently from split and full-retire captures; not emitted by the original sweep",
+        "two_token_makespan_ticks": 73800646,
+        "two_token_ms": 1574.4137813333334,
+        "utilization_denominator": "two_token_makespan_ticks; never cadence_ticks"
+      },
+      "serialized": {
+        "cadence_ms": 797.7231573333333,
+        "cadence_ticks": 37393273,
+        "captured_cadence_ms_decimal": "797.7231573333333",
+        "captured_resource_utilization_two_token_pct": null,
+        "captured_two_token_ms_decimal": "1595.4463146666667",
+        "derived_resource_utilization_two_token_pct": {
+          "cpu": 13.628523504749102,
+          "pi": 88.7773049446621,
+          "rsp": 44.28993418147697,
+          "sd_usb": 0.0,
+          "sp_dma": 9.570684010463593
+        },
+        "evidence": "SIM-UNVALIDATED",
+        "resource_busy_ticks": {
+          "cpu": 10192302,
+          "pi": 66393480,
+          "rsp": 33122912,
+          "sd_usb": 0,
+          "sp_dma": 7157584
+        },
+        "resource_busy_ticks_basis": "same source event/service work sums reconstructed independently from split and full-retire captures; not emitted by the original sweep",
+        "two_token_makespan_ticks": 74786546,
+        "two_token_ms": 1595.4463146666667,
+        "utilization_denominator": "two_token_makespan_ticks; never cadence_ticks"
+      },
+      "shared_slots": 3,
+      "whole_slot_release": false
+    },
+    {
+      "capture_process": 93482,
+      "expert_slots": 4,
+      "id": "four_slot",
+      "reproduce_command": "/Volumes/NVM/AI_Agent_Runtime/venvs/t64-tick-cpsat/bin/python -m codesign.tick_e2e.analyze_ring_prefetch --ring-slots 4 --dma-edge upper",
+      "ring_prefetch_fifo": {
+        "cadence_ms": 776.690624,
+        "cadence_ticks": 36407373,
+        "captured_cadence_ms_decimal": "776.690624",
+        "captured_resource_utilization_two_token_pct": null,
+        "captured_two_token_ms_decimal": "1574.4137813333334",
+        "derived_resource_utilization_two_token_pct": {
+          "cpu": 13.8105864276581,
+          "pi": 89.96327755721813,
+          "rsp": 44.881601713892856,
+          "sd_usb": 0.0,
+          "sp_dma": 9.698538411167837
+        },
+        "evidence": "SIM-UNVALIDATED",
+        "resource_busy_ticks": {
+          "cpu": 10192302,
+          "pi": 66393480,
+          "rsp": 33122912,
+          "sd_usb": 0,
+          "sp_dma": 7157584
+        },
+        "resource_busy_ticks_basis": "same source event/service work sums reconstructed independently from split and full-retire captures; not emitted by the original sweep",
+        "two_token_makespan_ticks": 73800646,
+        "two_token_ms": 1574.4137813333334,
+        "utilization_denominator": "two_token_makespan_ticks; never cadence_ticks"
+      },
+      "serialized": {
+        "cadence_ms": 797.7231573333333,
+        "cadence_ticks": 37393273,
+        "captured_cadence_ms_decimal": "797.7231573333333",
+        "captured_resource_utilization_two_token_pct": null,
+        "captured_two_token_ms_decimal": "1595.4463146666667",
+        "derived_resource_utilization_two_token_pct": {
+          "cpu": 13.628523504749102,
+          "pi": 88.7773049446621,
+          "rsp": 44.28993418147697,
+          "sd_usb": 0.0,
+          "sp_dma": 9.570684010463593
+        },
+        "evidence": "SIM-UNVALIDATED",
+        "resource_busy_ticks": {
+          "cpu": 10192302,
+          "pi": 66393480,
+          "rsp": 33122912,
+          "sd_usb": 0,
+          "sp_dma": 7157584
+        },
+        "resource_busy_ticks_basis": "same source event/service work sums reconstructed independently from split and full-retire captures; not emitted by the original sweep",
+        "two_token_makespan_ticks": 74786546,
+        "two_token_ms": 1595.4463146666667,
+        "utilization_denominator": "two_token_makespan_ticks; never cadence_ticks"
+      },
+      "shared_slots": 4,
+      "whole_slot_release": false
+    },
+    {
+      "capture_processes": [
+        25178,
+        43060
+      ],
+      "cli_reproduction_verified": true,
+      "expert_slots": 2,
+      "id": "split",
+      "reproduce_command": "/Volumes/NVM/AI_Agent_Runtime/venvs/t64-tick-cpsat/bin/python -m codesign.tick_e2e.analyze_ring_prefetch --ring-slots 3 --expert-slots 2 --dma-edge upper",
+      "ring_prefetch_fifo": {
+        "cadence_ms": 779.7582933333333,
+        "cadence_ticks": 36551170,
+        "captured_cadence_ms_decimal": "779.7582933333333",
+        "captured_resource_utilization_two_token_pct": {
+          "cpu": 13.783729495399674,
+          "pi": 89.78832932719502,
+          "rsp": 44.794322137229436,
+          "sd_usb": 0.0,
+          "sp_dma": 9.679678025297992
+        },
+        "captured_two_token_ms_decimal": "1577.4814506666667",
+        "derived_resource_utilization_two_token_pct": {
+          "cpu": 13.783729495399674,
+          "pi": 89.78832932719502,
+          "rsp": 44.794322137229436,
+          "sd_usb": 0.0,
+          "sp_dma": 9.679678025297992
+        },
+        "evidence": "SIM-UNVALIDATED",
+        "resource_busy_ticks": {
+          "cpu": 10192302,
+          "pi": 66393480,
+          "rsp": 33122912,
+          "sd_usb": 0,
+          "sp_dma": 7157584
+        },
+        "resource_busy_ticks_basis": "reconstructed from this captured utilization and total",
+        "two_token_makespan_ticks": 73944443,
+        "two_token_ms": 1577.4814506666667,
+        "utilization_denominator": "two_token_makespan_ticks; never cadence_ticks"
+      },
+      "serialized": {
+        "cadence_ms": 797.7231573333333,
+        "cadence_ticks": 37393273,
+        "captured_cadence_ms_decimal": "797.7231573333333",
+        "captured_resource_utilization_two_token_pct": {
+          "cpu": 13.628523504749102,
+          "pi": 88.7773049446621,
+          "rsp": 44.28993418147697,
+          "sd_usb": 0.0,
+          "sp_dma": 9.570684010463593
+        },
+        "captured_two_token_ms_decimal": "1595.4463146666667",
+        "derived_resource_utilization_two_token_pct": {
+          "cpu": 13.628523504749102,
+          "pi": 88.7773049446621,
+          "rsp": 44.28993418147697,
+          "sd_usb": 0.0,
+          "sp_dma": 9.570684010463593
+        },
+        "evidence": "SIM-UNVALIDATED",
+        "resource_busy_ticks": {
+          "cpu": 10192302,
+          "pi": 66393480,
+          "rsp": 33122912,
+          "sd_usb": 0,
+          "sp_dma": 7157584
+        },
+        "resource_busy_ticks_basis": "reconstructed from this captured utilization and total",
+        "two_token_makespan_ticks": 74786546,
+        "two_token_ms": 1595.4463146666667,
+        "utilization_denominator": "two_token_makespan_ticks; never cadence_ticks"
+      },
+      "shared_slots": 3,
+      "whole_slot_release": false
+    },
+    {
+      "capture_process": 93482,
+      "expert_slots": 2,
+      "id": "two_slot_early",
+      "reproduce_command": "/Volumes/NVM/AI_Agent_Runtime/venvs/t64-tick-cpsat/bin/python -m codesign.tick_e2e.analyze_ring_prefetch --ring-slots 2 --dma-edge upper",
+      "ring_prefetch_fifo": {
+        "cadence_ms": 944.8978986666667,
+        "cadence_ticks": 44292089,
+        "captured_cadence_ms_decimal": "944.8978986666667",
+        "captured_resource_utilization_two_token_pct": null,
+        "captured_two_token_ms_decimal": "1910.8283306666667",
+        "derived_resource_utilization_two_token_pct": {
+          "cpu": 11.379137126574792,
+          "pi": 74.12462005447846,
+          "rsp": 36.97988517995932,
+          "sd_usb": 0.0,
+          "sp_dma": 7.991043616150474
+        },
+        "evidence": "SIM-UNVALIDATED",
+        "resource_busy_ticks": {
+          "cpu": 10192302,
+          "pi": 66393480,
+          "rsp": 33122912,
+          "sd_usb": 0,
+          "sp_dma": 7157584
+        },
+        "resource_busy_ticks_basis": "same source event/service work sums reconstructed independently from split and full-retire captures; not emitted by the original sweep",
+        "two_token_makespan_ticks": 89570078,
+        "two_token_ms": 1910.8283306666667,
+        "utilization_denominator": "two_token_makespan_ticks; never cadence_ticks"
+      },
+      "serialized": {
+        "cadence_ms": 965.930432,
+        "cadence_ticks": 45277989,
+        "captured_cadence_ms_decimal": "965.930432",
+        "captured_resource_utilization_two_token_pct": null,
+        "captured_two_token_ms_decimal": "1931.860864",
+        "derived_resource_utilization_two_token_pct": {
+          "cpu": 11.255250315997912,
+          "pi": 73.3176113453272,
+          "rsp": 36.57727820023102,
+          "sd_usb": 0.0,
+          "sp_dma": 7.904043618191611
+        },
+        "evidence": "SIM-UNVALIDATED",
+        "resource_busy_ticks": {
+          "cpu": 10192302,
+          "pi": 66393480,
+          "rsp": 33122912,
+          "sd_usb": 0,
+          "sp_dma": 7157584
+        },
+        "resource_busy_ticks_basis": "same source event/service work sums reconstructed independently from split and full-retire captures; not emitted by the original sweep",
+        "two_token_makespan_ticks": 90555978,
+        "two_token_ms": 1931.860864,
+        "utilization_denominator": "two_token_makespan_ticks; never cadence_ticks"
+      },
+      "shared_slots": 2,
+      "source_caveat": "Counterfactual early shared release; physical two-slot control disabled G3_RING_REGIONS.",
+      "whole_slot_release": false
+    },
+    {
+      "capture_process": 25178,
+      "expert_slots": 2,
+      "id": "two_slot_full",
+      "reproduce_command": "/Volumes/NVM/AI_Agent_Runtime/venvs/t64-tick-cpsat/bin/python -m codesign.tick_e2e.analyze_ring_prefetch --ring-slots 2 --whole-slot-release --dma-edge upper",
+      "ring_prefetch_fifo": {
+        "cadence_ms": 960.2362453333334,
+        "cadence_ticks": 45011074,
+        "captured_cadence_ms_decimal": "960.2362453333334",
+        "captured_resource_utilization_two_token_pct": {
+          "cpu": 11.217064893871187,
+          "pi": 73.06886841558844,
+          "rsp": 36.45318333169334,
+          "sd_usb": 0.0,
+          "sp_dma": 7.877227755941113
+        },
+        "captured_two_token_ms_decimal": "1938.4373546666666",
+        "derived_resource_utilization_two_token_pct": {
+          "cpu": 11.217064893871187,
+          "pi": 73.06886841558844,
+          "rsp": 36.45318333169334,
+          "sd_usb": 0.0,
+          "sp_dma": 7.877227755941113
+        },
+        "evidence": "SIM-UNVALIDATED",
+        "resource_busy_ticks": {
+          "cpu": 10192302,
+          "pi": 66393480,
+          "rsp": 33122912,
+          "sd_usb": 0,
+          "sp_dma": 7157584
+        },
+        "resource_busy_ticks_basis": "reconstructed from this captured utilization and total",
+        "two_token_makespan_ticks": 90864251,
+        "two_token_ms": 1938.4373546666666,
+        "utilization_denominator": "two_token_makespan_ticks; never cadence_ticks"
+      },
+      "serialized": null,
+      "serialized_note": "Not captured for this policy; no value inferred.",
+      "shared_slots": 2,
+      "source_caveat": "Models full-retire refill gating with unchanged two PI phase prices; omitted runtime/cache/contention behavior remains unpriced.",
+      "whole_slot_release": true
+    }
+  ],
+  "counts_per_token": {
+    "evidence": "SIM-UNVALIDATED",
+    "legacy_report_caveat": "Old wrapper retained catalog missing list even after supplying extra prices; 10610 is the actual remaining-zero count, confirmed by direct event/service membership.",
+    "legacy_sweep_unpriced_report": 25618,
+    "priced": 81227,
+    "unpriced_zero": 10610
+  },
+  "diagnostic_deltas": {
+    "evidence": "SIM-UNVALIDATED",
+    "full_retire_gate_added_ms": 15.3383466666667,
+    "full_retire_gate_fraction_of_physical_loss_percent": 4.6235490820230964,
+    "split_fraction_of_physical_loss_explained_percent": 2.633056952717714,
+    "two_slot_fraction_of_physical_loss_explained_percent": 55.32748786212664
+  },
+  "diagnostic_fixture": {
+    "label": "DIAGNOSTIC-ASSUMPTION",
+    "rows": [
+      {
+        "candidate_family_solved": true,
+        "cpsat_bound_ticks": 59.0,
+        "cpsat_makespan_ticks": 59,
+        "cpsat_optimal": true,
+        "delta_ms": 0.0,
+        "evidence": "SIM-UNVALIDATED",
+        "frontier_scope": "feasible chosen-order replays in the explicit candidate set",
+        "manifest": {
+          "encoded_staging_bytes": 0,
+          "evidence": "SIM-UNVALIDATED",
+          "pi_bytes": 32,
+          "pi_descriptors": 2,
+          "resident_tensor_bytes": 0,
+          "ring_array_bytes": 32,
+          "scope": "explicit consumer manifest; descriptor chunking retains block capacity",
+          "transform_read_write_bytes": 0
+        },
+        "ms_per_MiB_freed": null,
+        "name": "retained",
+        "native_tick_makespan_ticks": 59,
+        "native_tick_placement_error": null,
+        "native_tick_placement_valid": true,
+        "pareto": true,
+        "placement_extent_bytes": {
+          "rdram": 32
+        },
+        "rdram_freed_bytes": 0,
+        "rdram_reserved_bytes": 32,
+        "reservation_bytes": {
+          "rdram": 32
+        },
+        "scope": "explicit candidate family; fixed graph costs and unary resources",
+        "status": "OPTIMAL",
+        "tick_busy_ticks": {
+          "cpu": 6,
+          "pi": 32,
+          "rsp": 28
+        },
+        "tick_gap_to_cpsat_bound_ticks": 0.0,
+        "tick_makespan_ticks": 59,
+        "tick_ms": 0.0012586666666666666,
+        "tick_utilization": {
+          "cpu": 0.1016949152542373,
+          "pi": 0.5423728813559322,
+          "rsp": 0.4745762711864407
+        },
+        "work_id": "four ordered recurrent reads"
+      },
+      {
+        "candidate_family_solved": true,
+        "cpsat_bound_ticks": 104.0,
+        "cpsat_makespan_ticks": 104,
+        "cpsat_optimal": true,
+        "delta_ms": 0.0009599999999999999,
+        "evidence": "SIM-UNVALIDATED",
+        "frontier_scope": "feasible chosen-order replays in the explicit candidate set",
+        "manifest": {
+          "encoded_staging_bytes": 0,
+          "evidence": "SIM-UNVALIDATED",
+          "pi_bytes": 64,
+          "pi_descriptors": 4,
+          "resident_tensor_bytes": 0,
+          "ring_array_bytes": 16,
+          "scope": "explicit consumer manifest; descriptor chunking retains block capacity",
+          "transform_read_write_bytes": 0
+        },
+        "ms_per_MiB_freed": 62.914559999999994,
+        "name": "evict-and-reload",
+        "native_tick_makespan_ticks": 104,
+        "native_tick_placement_error": null,
+        "native_tick_placement_valid": true,
+        "pareto": true,
+        "placement_extent_bytes": {
+          "rdram": 16
+        },
+        "rdram_freed_bytes": 16,
+        "rdram_reserved_bytes": 16,
+        "reservation_bytes": {
+          "rdram": 16
+        },
+        "scope": "explicit candidate family; fixed graph costs and unary resources",
+        "status": "OPTIMAL",
+        "tick_busy_ticks": {
+          "cpu": 12,
+          "pi": 64,
+          "rsp": 28
+        },
+        "tick_gap_to_cpsat_bound_ticks": 0.0,
+        "tick_makespan_ticks": 104,
+        "tick_ms": 0.0022186666666666665,
+        "tick_utilization": {
+          "cpu": 0.11538461538461539,
+          "pi": 0.6153846153846154,
+          "rsp": 0.2692307692307692
+        },
+        "work_id": "four ordered recurrent reads"
+      },
+      {
+        "candidate_family_solved": true,
+        "cpsat_bound_ticks": 63.0,
+        "cpsat_makespan_ticks": 63,
+        "cpsat_optimal": true,
+        "delta_ms": 8.533333333333331e-05,
+        "evidence": "SIM-UNVALIDATED",
+        "frontier_scope": "feasible chosen-order replays in the explicit candidate set",
+        "manifest": {
+          "encoded_staging_bytes": 0,
+          "evidence": "SIM-UNVALIDATED",
+          "pi_bytes": 32,
+          "pi_descriptors": 4,
+          "resident_tensor_bytes": 0,
+          "ring_array_bytes": 32,
+          "scope": "explicit consumer manifest; descriptor chunking retains block capacity",
+          "transform_read_write_bytes": 0
+        },
+        "ms_per_MiB_freed": null,
+        "name": "smaller-descriptors",
+        "native_tick_makespan_ticks": 63,
+        "native_tick_placement_error": null,
+        "native_tick_placement_valid": true,
+        "pareto": false,
+        "placement_extent_bytes": {
+          "rdram": 32
+        },
+        "rdram_freed_bytes": 0,
+        "rdram_reserved_bytes": 32,
+        "reservation_bytes": {
+          "rdram": 32
+        },
+        "scope": "explicit candidate family; fixed graph costs and unary resources",
+        "status": "OPTIMAL",
+        "tick_busy_ticks": {
+          "cpu": 10,
+          "pi": 32,
+          "rsp": 28
+        },
+        "tick_gap_to_cpsat_bound_ticks": 0.0,
+        "tick_makespan_ticks": 63,
+        "tick_ms": 0.001344,
+        "tick_utilization": {
+          "cpu": 0.15873015873015872,
+          "pi": 0.5079365079365079,
+          "rsp": 0.4444444444444444
+        },
+        "work_id": "four ordered recurrent reads"
+      },
+      {
+        "candidate_family_solved": true,
+        "cpsat_bound_ticks": 40.0,
+        "cpsat_makespan_ticks": 40,
+        "cpsat_optimal": true,
+        "delta_ms": -0.0004053333333333333,
+        "evidence": "SIM-UNVALIDATED",
+        "frontier_scope": "feasible chosen-order replays in the explicit candidate set",
+        "manifest": {
+          "encoded_staging_bytes": 0,
+          "evidence": "SIM-UNVALIDATED",
+          "pi_bytes": 16,
+          "pi_descriptors": 1,
+          "resident_tensor_bytes": 16,
+          "ring_array_bytes": 32,
+          "scope": "explicit consumer manifest; descriptor chunking retains block capacity",
+          "transform_read_write_bytes": 0
+        },
+        "ms_per_MiB_freed": null,
+        "name": "resident-a",
+        "native_tick_makespan_ticks": 40,
+        "native_tick_placement_error": null,
+        "native_tick_placement_valid": true,
+        "pareto": true,
+        "placement_extent_bytes": {
+          "rdram": 48
+        },
+        "rdram_freed_bytes": -16,
+        "rdram_reserved_bytes": 48,
+        "reservation_bytes": {
+          "rdram": 48
+        },
+        "scope": "explicit candidate family; fixed graph costs and unary resources",
+        "status": "OPTIMAL",
+        "tick_busy_ticks": {
+          "cpu": 3,
+          "pi": 16,
+          "rsp": 28
+        },
+        "tick_gap_to_cpsat_bound_ticks": 0.0,
+        "tick_makespan_ticks": 40,
+        "tick_ms": 0.0008533333333333333,
+        "tick_utilization": {
+          "cpu": 0.075,
+          "pi": 0.4,
+          "rsp": 0.7
+        },
+        "work_id": "four ordered recurrent reads"
+      },
+      {
+        "candidate_family_solved": true,
+        "cpsat_bound_ticks": 75.0,
+        "cpsat_makespan_ticks": 75,
+        "cpsat_optimal": true,
+        "delta_ms": 0.00034133333333333346,
+        "evidence": "SIM-UNVALIDATED",
+        "frontier_scope": "feasible chosen-order replays in the explicit candidate set",
+        "manifest": {
+          "encoded_staging_bytes": 16,
+          "evidence": "SIM-UNVALIDATED",
+          "pi_bytes": 16,
+          "pi_descriptors": 2,
+          "resident_tensor_bytes": 0,
+          "ring_array_bytes": 32,
+          "scope": "explicit consumer manifest; descriptor chunking retains block capacity",
+          "transform_read_write_bytes": 48
+        },
+        "ms_per_MiB_freed": null,
+        "name": "cpu-decode",
+        "native_tick_makespan_ticks": 75,
+        "native_tick_placement_error": null,
+        "native_tick_placement_valid": true,
+        "pareto": false,
+        "placement_extent_bytes": {
+          "rdram": 48
+        },
+        "rdram_freed_bytes": -16,
+        "rdram_reserved_bytes": 48,
+        "reservation_bytes": {
+          "rdram": 48
+        },
+        "scope": "explicit candidate family; fixed graph costs and unary resources",
+        "status": "OPTIMAL",
+        "tick_busy_ticks": {
+          "cpu": 38,
+          "pi": 16,
+          "rsp": 28
+        },
+        "tick_gap_to_cpsat_bound_ticks": 0.0,
+        "tick_makespan_ticks": 75,
+        "tick_ms": 0.0016,
+        "tick_utilization": {
+          "cpu": 0.5066666666666667,
+          "pi": 0.21333333333333335,
+          "rsp": 0.37333333333333335
+        },
+        "work_id": "four ordered recurrent reads"
+      }
+    ],
+    "scope": "implementation regression fixture, not a physical N64 prediction"
+  },
+  "evidence": "SIM-UNVALIDATED",
+  "first_principles_arithmetic": {
+    "byte_only_ms": 708.1720986282667,
+    "chunks": [
+      {
+        "chunk_bytes": 4096,
+        "descriptors": 3370,
+        "intercept_ms": 4.167440853333334,
+        "raw_chunk_ms": 0.21039371605333332
+      },
+      {
+        "chunk_bytes": 8192,
+        "descriptors": 1690,
+        "intercept_ms": 2.0899035733333333,
+        "raw_chunk_ms": 0.42078743210666664
+      },
+      {
+        "chunk_bytes": 16384,
+        "descriptors": 850,
+        "intercept_ms": 1.0511349333333333,
+        "raw_chunk_ms": 0.8415748642133333
+      },
+      {
+        "chunk_bytes": 32768,
+        "descriptors": 430,
+        "intercept_ms": 0.5317506133333333,
+        "raw_chunk_ms": 1.6831497284266665
+      },
+      {
+        "chunk_bytes": 65536,
+        "descriptors": 220,
+        "intercept_ms": 0.27205845333333334,
+        "raw_chunk_ms": 3.366299456853333
+      }
+    ],
+    "copy_roof_read_write_ms_per_MiB": 4.194304000000001,
+    "evidence": "DIAGNOSTIC-ASSUMPTION",
+    "fit_MBps": 19.46826206045856,
+    "fit_source": "2026-11-10_pi_timing_v2_physical_results.md",
+    "five_expert_refills_ms": 127.222450176,
+    "five_full_refills_ms": 354.08604931413333,
+    "four_32K": 131072,
+    "four_full_excess_threshold": 1362672,
+    "four_full_ring_bytes": 5514752,
+    "four_full_total_default_bytes": 8960152,
+    "gross_saving_three_32K": 4037760,
+    "ms_per_MiB_avoided": 53.86079130965333,
+    "split_ms_per_MiB": 246.65925427233074,
+    "three_32K": 98304,
+    "twenty_descriptor_fit_ms": 708.1968312149334,
+    "two_brief_ms_per_MiB": 253.0544699295816,
+    "two_corrected_ms_per_MiB": 252.39641491078376,
+    "weight_bytes": 13786880
+  },
+  "focused_tests": {
+    "command": "/Volumes/NVM/AI_Agent_Runtime/venvs/t64-tick-cpsat/bin/python -m unittest codesign.tick_e2e.test_ring_recipe codesign.tick_e2e.test_token_sequence -q",
+    "elapsed_seconds": 18.824,
+    "source_process": 38843,
+    "status": "PASS",
+    "tests": 14
+  },
+  "full_focused_verification": {
+    "command": "cd /Volumes/NVM/AI_Coding_Projects/Tensor64 && /Volumes/NVM/AI_Agent_Runtime/venvs/t64-tick-cpsat/bin/python -m unittest codesign.tick_e2e.test_{ring_pipeline,ring_cpsat,ring_recipe,cpsat,cpsat_interrupt,placement,token_sequence} -q",
+    "elapsed_seconds": 19.933,
+    "git_diff_check": "PASS",
+    "skip_reason": "existing visitor/linker fixtures require environment variables",
+    "status": "PASS",
+    "tests_passed": 53,
+    "tests_run": 59,
+    "tests_skipped": 6
+  },
+  "head_at_receipt": "f39c74cc",
+  "normalized_two_slot_saved_vs_default_bytes": 1378224,
+  "physical_caveats": [
+    "Default physical run 777.544 ms differs from historical 777.092; do not mix baselines.",
+    "Split physical run also changed linked I-cache layout; ring topology alone is not isolated.",
+    "Physical two-slot control disables region scheduling; compare to two_slot_full, not two_slot_early.",
+    "Reported two-slot savings 1374640 B are relative to scratch three-slot sampled RDRAM 7577880 B; current default sampled RDRAM 7581464 B differs. Two-slot sampled RDRAM is 6203240 B.",
+    "G3 source-based graph omits unpriced runtime, cache and shared-fabric effects; close default agreement is not held-out validation."
+  ],
+  "physical_comparisons": [
+    {
+      "error_ms": -0.853376,
+      "error_percent": -0.10975275997242599,
+      "id": "current",
+      "physical_delta_ms": 0.0,
+      "physical_evidence": "MEASURED-PHYS",
+      "physical_ms": 777.544,
+      "physical_ms_per_reported_mib_freed": null,
+      "reported_saved_bytes": 0,
+      "sim_delta_ms": 0.0,
+      "sim_evidence": "SIM-UNVALIDATED",
+      "sim_ms": 776.690624,
+      "sim_ms_per_reported_mib_freed": null
+    },
+    {
+      "error_ms": -114.2917066666667,
+      "error_percent": -12.783592267397427,
+      "id": "split",
+      "physical_delta_ms": 116.506,
+      "physical_evidence": "MEASURED-PHYS",
+      "physical_ms": 894.05,
+      "physical_ms_per_reported_mib_freed": 246.6592542723308,
+      "reported_saved_bytes": 495280,
+      "sim_delta_ms": 3.0676693333333,
+      "sim_evidence": "SIM-UNVALIDATED",
+      "sim_ms": 779.7582933333333,
+      "sim_ms_per_reported_mib_freed": 6.494678644139271
+    },
+    {
+      "error_ms": -149.0517546666666,
+      "error_percent": -13.43670486534305,
+      "id": "two_slot_full",
+      "physical_delta_ms": 331.744,
+      "physical_evidence": "MEASURED-PHYS",
+      "physical_ms": 1109.288,
+      "physical_ms_per_reported_mib_freed": 253.05446992958156,
+      "reported_saved_bytes": 1374640,
+      "sim_delta_ms": 183.5456213333334,
+      "sim_evidence": "SIM-UNVALIDATED",
+      "sim_ms": 960.2362453333334,
+      "sim_ms_per_reported_mib_freed": 140.00868113485814
+    }
+  ],
+  "physical_source": "docs/research_notes/2026-11-10_rdram_ledger_v1.md:72-77",
+  "purpose": "Retained source-graph ring replays; no new run performed while creating this receipt.",
+  "recorded_date": "2026-11-11",
+  "repo": "/Volumes/NVM/AI_Coding_Projects/Tensor64",
+  "resource_occupancy": {
+    "busy_ticks_reconstruction": "Round(captured two_token_ms * 46875 * captured utilization_pct / 100); split and N2 full-retire independently agree to the integer tick.",
+    "cadence_warning": "Cadence is token1 completion minus token0 completion; it is not the utilization denominator.",
+    "definition": "Sum of replay span durations claiming each resource, divided by max span end over the full two-token replay. Resources can overlap each other; percentages need not sum to 100.",
+    "evidence": "SIM-UNVALIDATED",
+    "source_busy_ticks": {
+      "cpu": 10192302,
+      "pi": 66393480,
+      "rsp": 33122912,
+      "sd_usb": 0,
+      "sp_dma": 7157584
+    },
+    "unrecorded_utilization_warning": "Original baseline/4-slot/N2-early sweep emitted no utilization. Those entries retain null captured utilization and explicitly derived percentages from invariant event-work sums."
+  },
+  "schema": 1
+}
