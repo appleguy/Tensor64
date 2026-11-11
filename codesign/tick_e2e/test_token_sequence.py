@@ -46,6 +46,13 @@ class TokenSequenceTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'region reused before prior release'):
             Graph(events, self.graph.leases, omissions=self.graph.omissions)
 
+    def test_kdots_reuse_across_tokens(self):
+        leases = [l for l in self.graph.leases if l.region == 'scratch.kdots']
+        self.assertEqual(80, len(leases))
+        self.assertEqual(list(range(80)), [l.generation for l in leases])
+        self.assertIn('scratch.kdots@40', self.events['t1.p00.attention.key0.unpack'].writes)
+        self.assertIn('scratch.kdots@41', self.events['t1.p00.eg.execute'].writes)
+
     def test_invalid(self):
         spec = Spec.from_dict(supported())
         for count in (0, -1, True):

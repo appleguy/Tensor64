@@ -1,4 +1,4 @@
-"""Validate physical reuse of the guest's global raw RSP output buffer.
+"""Validate reuse of the guest's raw output and attention/expert scratch buffers.
 
 Per-kernel leases describe slices, but the guest's `raw` pointer is shared by
 GEMV, tiled GEMV, and attention key output. Whole-operation leases are a
@@ -41,5 +41,27 @@ def attach(graph: Graph) -> Graph:
         events[start] = replace(events[start], writes=events[start].writes + (key,))
         events[end] = replace(events[end], reads=events[end].reads + (key,))
         extra.append(Lease(region, generation, start, end))
+    # The queued expert results are stored inside state.kdots after attention
+    # has consumed its last key dot. Track the enclosing physical region in
+    # addition to the already tracked per-head and per-expert slices.
+    for index in range(20):
+        p = f'p{index:02d}'
+        for generation, phase in ((index * 2, 'attention'), (index * 2 + 1, 'expert')):
+            key = f'scratch.kdots@{generation}'
+            if phase == 'attention':
+                start, end = p + '.attention.key0.unpack', p + '.attention.softmax7'
+                writes = [p + f'.attention.key{h}.unpack' for h in range(8)]
+                reads = [p + f'.attention.softmax{h}' for h in range(8)]
+            else:
+                start, end = p + '.expert_raw_prepare', p + '.eu.unpack'
+                writes = [start, p + '.eg.execute', p + '.eu.execute']
+                reads = [p + f'.{n}.{op}' for n in ('eg', 'eu') for op in ('invalidate', 'unpack')]
+            if any(name not in events for name in writes + reads):
+                raise ValueError('incomplete kdots ownership recipe')
+            for name in writes:
+                events[name] = replace(events[name], writes=events[name].writes + (key,))
+            for name in reads:
+                events[name] = replace(events[name], reads=events[name].reads + (key,))
+            extra.append(Lease('scratch.kdots', generation, start, end))
     return replace(graph, events=tuple(events[event.id] for event in graph.events),
                    leases=graph.leases + tuple(extra))

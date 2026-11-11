@@ -145,6 +145,7 @@ def expand_g3_expert(graph: Graph, prefix: str) -> Graph:
     weights = tuple(x for x in original.reads if x.startswith('ring'))
     if len(weights) != 1:
         raise ValueError('missing expert ring ownership')
+    output_regions = tuple(x for x in original.writes if x == raw or x.startswith('scratch.kdots@'))
     nested = []
     for e in inner.events:
         if e.id == prefix + '.sp.begin':
@@ -154,7 +155,7 @@ def expand_g3_expert(graph: Graph, prefix: str) -> Graph:
         if e.operation in ('sp_input_dma_weight', 'sp_input_dma_scales_2d'):
             e = replace(e, reads=weights)
         if e.operation == 'sp_output_dma':
-            e = replace(e, writes=(raw,))
+            e = replace(e, writes=output_regions)
         nested.append(e)
     done = replace(original, operation='fence', prerequisites=(prefix + '.sp.complete',),
                    resources=(), service_ref=None)
