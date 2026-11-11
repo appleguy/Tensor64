@@ -94,6 +94,60 @@
     "updated_image_note": "Current tracked profiler.z64 includes the status-screen update; used as checked in, without rebuilding or flashing.",
     "used_sha256": "ea7c4bb0c953f8ed2070d95505596b095c27ebcd2891a7c72cf43b53f1f92fab"
   },
+  "post_power_cycle_recheck": {
+    "firmware_readback_sha256": "8f08565dc2b9822e7dd47a9eb1189894b5a472b12fe6093fdf3c5419451ecc08",
+    "modes": [
+      {
+        "mode": "4k",
+        "output_dir": "/Volumes/NVM/Tensor64-Private/working/profiler-4k-POSTCYCLE-20261111T193125Z-t64-hw-sonnet",
+        "rom_sha256": "ea7c4bb0c953f8ed2070d95505596b095c27ebcd2891a7c72cf43b53f1f92fab",
+        "guest_usb_bytes": 17,
+        "guest_usb_text": "[Debug]: Started\n",
+        "upload_completed": true,
+        "t64prof_done": false,
+        "t64prof_error_lines": [],
+        "decoded_records": null,
+        "bandwidth_bytes_per_second": null
+      },
+      {
+        "mode": "64k",
+        "output_dir": "/Volumes/NVM/Tensor64-Private/working/profiler-64k-POSTCYCLE-20261111T193232Z-t64-hw-sonnet",
+        "rom_sha256": "ee92b244488ab25a3f068fde3041609d1aeeb1be008f71410992c704dcc47779",
+        "guest_usb_bytes": 17,
+        "guest_usb_text": "[Debug]: Started\n",
+        "upload_completed": true,
+        "t64prof_done": false,
+        "t64prof_error_lines": [],
+        "decoded_records": null,
+        "bandwidth_bytes_per_second": null
+      },
+      {
+        "mode": "small",
+        "output_dir": "/Volumes/NVM/Tensor64-Private/working/profiler-small-POSTCYCLE-20261111T193322Z-t64-hw-sonnet",
+        "rom_sha256": "2cf504cd7e811a3ba380b3a734742258dd2a6374fac6ed3e660b8e1e61eafc04",
+        "guest_usb_bytes": 17,
+        "guest_usb_text": "[Debug]: Started\n",
+        "upload_completed": true,
+        "t64prof_done": false,
+        "t64prof_error_lines": [],
+        "decoded_records": null,
+        "bandwidth_bytes_per_second": null
+      }
+    ],
+    "status": "incomplete_guest_start_only_after_power_cycle",
+    "note": "The same 17-byte host-start-only log recurred in each mode after the owner power cycle; no record or bandwidth claim is available."
+  },
+  "stock_control": {
+    "firmware_readback_sha256": "a18e37fa61f89293e0b71ba3f245ba79164c651238d77a0ed1ef46615e1f412a",
+    "rom_sha256": "ea7c4bb0c953f8ed2070d95505596b095c27ebcd2891a7c72cf43b53f1f92fab",
+    "output_dir": "/Volumes/NVM/Tensor64-Private/working/profiler-4k-ONSTOCK-20261111T192426Z-t64-hw-sonnet",
+    "guest_usb_bytes": 54,
+    "guest_usb_text": "[Debug]: Started\nT64PROF,ERROR,reason=arm,status=0001\n",
+    "advanced_beyond_started": true,
+    "expected_error": "reason=arm,status=0001 (stock firmware has no profiler)",
+    "power_cycle_after_stock_restore_requested": true,
+    "note": "Stock control proves this probe guest reaches the profiler-arm check on stock. The profiler-image stall persisted after a separate owner power cycle; exact RTL cause remains unisolated."
+  },
   "schema": "sc64_profiler_console_capture_v1",
   "sd_diagnostic": {
     "info_only_guarded_attempt": {
