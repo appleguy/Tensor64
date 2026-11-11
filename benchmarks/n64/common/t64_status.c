@@ -1,6 +1,8 @@
 #include "t64_status.h"
 #include <libdragon.h>
+#include <usb.h>
 #include <stdio.h>
+#include <string.h>
 
 /* Referenced from init so the upload guard can identify the linked module. */
 static volatile const char marker[] __attribute__((used)) = "T64STATUS1";
@@ -8,6 +10,8 @@ static surface_t *screen;
 static timer_link_t *beat_timer;
 static volatile unsigned heartbeat;
 static char heading[21];
+static char phase[21];
+static int usb_ready;
 
 static void beat(int overflow) {
     (void)overflow;
@@ -46,6 +50,29 @@ void t64_status_init(const char *rom, const char *sha8) {
     display_show(screen);
     timer_init();
     beat_timer = new_timer(TIMER_TICKS(1000000), TF_CONTINUOUS, beat);
+    snprintf(phase, sizeof(phase), "BOOT");
+#ifndef T64_STATUS_NO_SCREENSHOTS
+    usb_ready = debug_init_usblog();
+    t64_status_screenshot();
+#endif
+}
+
+int t64_status_screenshot(void) {
+#ifdef T64_STATUS_NO_SCREENSHOTS
+    return 0;
+#else
+    if (!screen || !usb_ready || screen->stride != 160 * 2) return 0;
+    /* SC64 deployer debug.rs: four big-endian u32s (datatype, bpp, width, height). */
+    static const uint8_t header[16] = {0,0,0,DATATYPE_SCREENSHOT, 0,0,0,2,
+                                       0,0,0,160, 0,0,0,120};
+    data_cache_hit_writeback(screen->buffer, screen->stride * 120);
+    uint32_t start = TICKS_READ();
+    usb_write(DATATYPE_HEADER, header, sizeof(header));
+    usb_write(DATATYPE_SCREENSHOT, screen->buffer, screen->stride * 120);
+    debugf("T64STATUS,SCREEN,phase=%s,ticks=%u,ticks_per_sec=%u\n",
+           phase, (unsigned)(TICKS_READ() - start), (unsigned)TICKS_PER_SECOND);
+    return 1;
+#endif
 }
 
 void t64_status_update(const t64_status_data *d) {
@@ -67,6 +94,10 @@ void t64_status_update(const t64_status_data *d) {
     } else { line(7, "ms -- avg --"); line(8, "tok/s --"); line(9, "PI MB/t --"); }
     snprintf(s, sizeof(s), "Verify %.12s", d->verification ? d->verification : "--"); line(11, s);
     snprintf(s, sizeof(s), "Elapsed %llus", (unsigned long long)heartbeat); line(13, s);
+    if (strncmp(phase, d->phase, sizeof(phase) - 1) != 0) {
+        snprintf(phase, sizeof(phase), "%.20s", d->phase);
+        t64_status_screenshot();
+    }
 }
 
 void t64_status_close(void) {
@@ -74,4 +105,5 @@ void t64_status_close(void) {
     timer_close();
     display_close();
     screen = NULL;
+    usb_ready = 0;
 }

@@ -24,6 +24,7 @@ typedef struct { int unused; } timer_link_t;
 #define TIMER_TICKS(n) (n)
 #define TICKS_PER_SECOND 1000000
 #define UncachedAddr(p) (p)
+#define TICKS_READ() 123u
 void display_init(resolution_t, int, int, int, int);
 surface_t *display_get(void);
 void display_show(surface_t *);
@@ -36,6 +37,14 @@ void timer_init(void);
 timer_link_t *new_timer(int, int, void (*)(int));
 void delete_timer(timer_link_t *);
 void timer_close(void);
+int debug_init_usblog(void);
+void debugf(const char *, ...);
+void data_cache_hit_writeback(void *, unsigned);
+''')
+            (tmp / 'usb.h').write_text('''
+#define DATATYPE_HEADER 3
+#define DATATYPE_SCREENSHOT 4
+void usb_write(int, const void *, int);
 ''')
             (tmp / 'harness.c').write_text('''
 #include <assert.h>
@@ -46,6 +55,20 @@ static uint16_t pixels[160 * 120];
 static surface_t screen = { pixels, 160 * 2 };
 static timer_link_t timer;
 static void (*tick)(int);
+static int packets;
+void usb_write(int datatype, const void *data, int size) {
+    static const unsigned char expected[] = {0,0,0,4, 0,0,0,2, 0,0,0,160, 0,0,0,120};
+    if (packets % 2 == 0) {
+        assert(datatype == 3 && size == sizeof expected);
+        assert(memcmp(data, expected, sizeof expected) == 0);
+    } else {
+        assert(datatype == 4 && data == pixels && size == sizeof pixels);
+    }
+    packets++;
+}
+int debug_init_usblog(void) {return 1;}
+void debugf(const char *fmt, ...) {(void)fmt;}
+void data_cache_hit_writeback(void *p, unsigned n) {(void)p; assert(n == sizeof pixels);}
 void display_init(resolution_t r,int d,int n,int g,int f) {(void)r;(void)d;(void)n;(void)g;(void)f;}
 surface_t *display_get(void) {return &screen;}
 void display_show(surface_t *s) {(void)s;}
@@ -61,16 +84,19 @@ void timer_close(void) {}
 int main(void) {
     t64_status_data data = {.phase="DECODE"};
     t64_status_init("test", "12345678");
+    assert(packets == 2);
     uint16_t before[160 * 120];
     memcpy(before, pixels, sizeof before);
     tick(0);
     assert(memcmp(before, pixels, sizeof before) == 0);
     t64_status_update(&data);
+    assert(packets == 4);
     assert(memcmp(before, pixels, sizeof before) != 0);
     memcpy(before, pixels, sizeof before);
     tick(0);
     assert(memcmp(before, pixels, sizeof before) == 0);
     t64_status_update(&data);
+    assert(packets == 4);
     assert(memcmp(before, pixels, sizeof before) != 0);
     t64_status_close();
 }
