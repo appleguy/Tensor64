@@ -24,7 +24,9 @@ page timing and real bus turnarounds are not modeled.
 
 The bench also models 10 ns extra delay on both /RD edges (a digital sensitivity
 case, not an analog metastability model), and a single stalled-prefetch wait and
-recovery followed by eight words, and four register-bank reads. The two-flop synchronizer is unchanged. Digital simulation cannot
+recovery followed by eight words, and four register-bank reads. It checks that
+an ideal /RD edge first passes through both synchronizer stages before the read
+event and early output capture. The two-flop synchronizer is unchanged. Digital simulation cannot
 represent metastability: the first flop is assumed to resolve before the second
 samples it, and phase or delay coverage does not establish MTBF. Overlapping
 pending waits with new strobes/flushes, real N64 setup and multiple memory-bank
@@ -72,7 +74,14 @@ The routed timing report gives **+0.035 ns** worst setup slack for the
 errors. Map uses 3158/3432 slices and 26/26 block RAMs. This is a very small
 margin, not a safety qualification: the report lists 47 unconstrained input
 setup and 75 unconstrained output paths, including relevant asynchronous I/O;
-PI input/output timing is not established. The `.jed` and timing report are
+PI input/output timing is not established. The same report lists an
+unconstrained /RD input path with 1.461 ns pad-to-register delay (1.644 ns
+including setup), and an unconstrained `n64_pi_ad[8]` clock-to-pad path of
+3.332 ns. The testbench separately sweeps phases with illustrative rounded
+2 ns input and 4 ns output/enable delays; this is not post-route simulation,
+a worst-case bound across pads/corners, or a PI setup/hold constraint. Both
+paths pass that test at the assumed 1 ns pre-rise sample point; it does not
+reproduce the physical stock failures. The `.jed` and timing report are
 in the copy's `fw/project/lcmxo2/impl1/`; the `.jed` SHA-256 begins
 `bdf48f6b`. This is a Diamond result, **not** the originally requested open-flow
 nextpnr result. No console was accessed and the image is not cleared for use.

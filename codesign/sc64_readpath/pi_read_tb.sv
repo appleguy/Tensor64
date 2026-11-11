@@ -2,9 +2,13 @@
 module pi_integration_tb;
  reg clk=0; always #5 clk=~clk;
  reg reset=1,nreset=0,nmi=1,alel=0,aleh=1,rd=1,wr=1,drive=1;
- reg delay_rd=0; wire rd_delayed; assign #10 rd_delayed=rd;
- wire dut_rd = delay_rd ? rd_delayed : rd;
- reg [15:0] val=0; tri [15:0] ad0,ad1; wire oe0,oe1; wire [15:0] o0,o1; assign ad0=oe0?o0:16'hzzzz; assign ad1=oe1?o1:16'hzzzz;
+ reg delay_rd=0, pad_timing=0;
+ wire rd_delayed, rd_pad; assign #10 rd_delayed=rd; assign #2 rd_pad=rd;
+ wire dut_rd = delay_rd ? rd_delayed : (pad_timing ? rd_pad : rd);
+ reg [15:0] val=0; tri [15:0] ad0,ad1; wire oe0,oe1; wire [15:0] o0,o1, po0,po1; wire pe0,pe1;
+ assign #4 po0=o0; assign #4 po1=o1; assign #4 pe0=oe0; assign #4 pe1=oe1;
+ assign ad0=(pad_timing?pe0:oe0)?(pad_timing?po0:o0):16'hzzzz;
+ assign ad1=(pad_timing?pe1:oe1)?(pad_timing?po1:o1):16'hzzzz;
  assign ad0=drive?val:16'hzzzz; assign ad1=drive?val:16'hzzzz;
  mem_bus m0(); mem_bus m1(); n64_reg_bus r0(); n64_reg_bus r1(); n64_scb s0(); n64_scb s1();
  reg mem_enable=1;
@@ -21,7 +25,7 @@ module pi_integration_tb;
   aleh=0; alel=0; clocks(8);
  end endtask
  task done_window; begin rd=1;wr=1; aleh=1;alel=0;drive=0;clocks(10); end endtask
- integer fast_bad=0, stock_bad=0, samples=0;
+ integer fast_bad=0, stock_bad=0, samples=0; reg [15:0] prev_output;
  task read_block(input [31:0] a, input integer phase, input integer low_ns, input integer high_ns, input integer setup_ns);
  integer i; reg [15:0] expected; reg [16:0] word_address;
  begin
@@ -88,6 +92,16 @@ module pi_integration_tb;
   $display("PWD3 delayed-RD samples=%0d fast_bad=%0d stock_bad=%0d",samples,fast_bad,stock_bad);
   if(fast_bad!=0) $fatal(1,"late sampled RD output error");
   delay_rd=0; clocks(4);
+  // Rounded illustrative pad delays: 2 ns /RD input, 4 ns output and OE.
+  // The output-enable path and external sample aperture remain uncalibrated.
+  pad_timing=1; clocks(4);
+  fast_bad=0; stock_bad=0; samples=0;
+  for(integer p=0;p<10;p=p+1) begin
+   read_block(32'h10001234,p,64,16,1); read_block(32'h10005678,p,64,16,1);
+  end
+  $display("PWD3 illustrative pads samples=%0d fast_bad=%0d stock_bad=%0d",samples,fast_bad,stock_bad);
+  if(fast_bad!=0) $fatal(1,"padded read data error");
+  pad_timing=0; clocks(4);
   // Starve initial prefetch, assert /RD and then permit the first response.
   // There is no PI READY signal; output correctness is checked only after
   // the delayed FIFO wait has actually resolved.
@@ -116,6 +130,25 @@ module pi_integration_tb;
   end
   done_window();
   $display("register port PASS");
+  // Resolve the first stage deterministically before each second-stage edge.
+  // Check the synchronous chain and event timing, not analog metastability.
+  address(32'h10003500); drive=0; clocks(16);
+  if(dut.n64_pi_read_ff !== 2'b11 || base.n64_pi_read_ff !== 2'b11)
+   $fatal(1,"RD synchronizer not idle");
+  prev_output=o0; rd=0; @(posedge clk); #1;
+  if(o0 !== prev_output) $fatal(1,"first stage affected output");
+  if(dut.n64_pi_read_ff !== 2'b10 || dut.read_op !== 0 || base.read_op !== 0)
+   $fatal(1,"RD first-stage isolation failed");
+  @(posedge clk); #1;
+  if(o0 !== prev_output) $fatal(1,"second stage affected output before clocked decode");
+  if(dut.n64_pi_read_ff !== 2'b00 || dut.read_op !== 0 || base.read_op !== 0)
+   $fatal(1,"RD second-stage event arrived early");
+  @(posedge clk); #1;
+  if(o0 !== (16'h3500 ^ 16'h95a7)) $fatal(1,"early output capture missing");
+  if(dut.read_op !== 1 || base.read_op !== 1)
+   $fatal(1,"RD event not registered after two stages");
+  rd=1; clocks(10); done_window();
+  $display("two-stage RD synchronization PASS");
   $finish;
  end
 endmodule
