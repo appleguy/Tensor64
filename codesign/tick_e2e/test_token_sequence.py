@@ -97,6 +97,24 @@ class TokenSequenceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             compile_sequence(Spec.from_dict(supported()), 2, reuse_input_cache=True)
 
+    def test_priority_release_across_hits_and_misses(self):
+        rows = ((0x1000fff0, 0), (0x1000fff0, 0), (0x1000fff0, 1), (0x1000fff0, 1))
+        graph = compile_sequence(Spec.from_dict(supported()), 4, input_rows=rows,
+                                 reuse_input_cache=True, cache_hit_priority=True, sd_job=True)
+        events = {e.id: e for e in graph.events}
+        for i in (1, 3):
+            release = f't{i}.token.input_priority_release'
+            self.assertEqual((f't{i}.token.input_decode',), events[release].prerequisites)
+            self.assertIn(release, events[f't{i}.token.sd_job_begin'].prerequisites)
+            self.assertIn(release, events[f't{i}.load00.shared'].prerequisites)
+        for i in (0, 2):
+            self.assertNotIn(f't{i}.token.input_priority_release', events)
+        self.assertIn('input priority behavior on cache misses and alternate policies', graph.omissions)
+        with self.assertRaises(ValueError):
+            compile_sequence(Spec.from_dict(supported()), 1, cache_hit_priority=True)
+        with self.assertRaises(TypeError):
+            compile_sequence(Spec.from_dict(supported()), 1, cache_hit_priority=1)
+
     def test_resident_assets_span_the_sequence_without_reload(self):
         graph = compile_sequence(Spec.from_dict(supported()), 2, resident_assets=True)
         events = {e.id: e for e in graph.events}
