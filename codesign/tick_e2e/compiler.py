@@ -14,11 +14,11 @@ def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tu
         raise TypeError('input_row must be a (ROM base, token) tuple')
     if type(full_dma) is not bool:
         raise TypeError('full_dma must be boolean')
-    if full_dma and (expand_dma or dma_overlap):
+    if full_dma and expand_dma:
         raise ValueError('full_dma cannot be combined with selective DMA options')
     if type(dma_overlap) is not bool:
         raise TypeError('dma_overlap must be boolean')
-    if dma_overlap and not expand_dma:
+    if dma_overlap and not (expand_dma or full_dma):
         raise ValueError('dma_overlap requires expanded kernels')
     if not isinstance(expand_dma, tuple) or any(not isinstance(x, str) for x in expand_dma):
         raise TypeError('expand_dma must be a tuple of kernel ids')
@@ -55,19 +55,17 @@ def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tu
         raise ValueError('inventory and graph transfer geometry disagree')
     if full_dma:
         from .full_expansion import expand_all
-        graph = expand_all(graph)
+        graph = expand_all(graph, overlap=dma_overlap)
     if expand_dma:
         from .dma_expansion import expand_g3_gemv, expand_g3_tiled, expand_g3_expert
         for prefix in expand_dma:
-            if dma_overlap and prefix.endswith(('.wg', '.wu', '.eg', '.eu')):
-                raise ValueError('overlap expansion supports non-tiled GEMV and attention')
             if '.attention.' in prefix:
                 from .sp_attention import expand_half
                 graph = expand_half(graph, prefix, overlap=dma_overlap)
             elif prefix.endswith(('.wg', '.wu')):
-                graph = expand_g3_tiled(graph, prefix)
+                graph = expand_g3_tiled(graph, prefix, overlap=dma_overlap)
             elif prefix.endswith(('.eg', '.eu')):
-                graph = expand_g3_expert(graph, prefix)
+                graph = expand_g3_expert(graph, prefix, overlap=dma_overlap)
             else:
                 graph = expand_g3_gemv(graph, prefix, overlap=dma_overlap)
     if input_row is not None:

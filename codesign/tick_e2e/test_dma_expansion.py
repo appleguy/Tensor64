@@ -81,8 +81,20 @@ class DmaExpansionTest(unittest.TestCase):
         self.assertIn('p00.q.raw@0', events['p00.q.sp.chunk0.output'].writes)
         self.assertEqual(128, len([l for l in graph.leases if l.region.startswith('p00.q.sp.weight')]))
         self.assertEqual(graph, loads(dumps(graph)))
-        with self.assertRaises(ValueError):
-            compile_token_graph(spec, expand_dma=('p00.wg',), dma_overlap=True)
+
+    def test_expert_and_tiled_prefetch_overlap(self):
+        from .test_sp_gemv_overlap import precedes
+        spec = Spec.from_dict(supported())
+        graph = compile_token_graph(spec, expand_dma=('p00.eg', 'p00.wg'), dma_overlap=True)
+        events = {e.id: e for e in graph.events}
+        for prefix in ('p00.eg', 'p00.wg'):
+            base = prefix + '.sp.chunk0.'
+            self.assertFalse(precedes(events, base + 'weight1', base + 'compute0'))
+            self.assertFalse(precedes(events, base + 'compute0', base + 'weight1'))
+            self.assertTrue(precedes(events, base + 'compute0', base + 'weight2'))
+            self.assertTrue(any(l.region.startswith(prefix + '.sp.weight') for l in graph.leases))
+        self.assertIn('p00.wg.tile0.dma', events['p00.wg.tile0.counter'].prerequisites)
+        self.assertEqual(graph, loads(dumps(graph)))
 
     def test_refuses_unknown_or_duplicate_expansion(self):
         for graph, name in ((self.original, 'p00.wg'), (self.original, 'p00.eg'),

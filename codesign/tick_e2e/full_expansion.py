@@ -1,6 +1,6 @@
 """Batch-expand the source-backed G3 kernel classes, validating at the end.
 
-This is an explicitly partial, conservative serialized scenario. Expansion is
+This is an explicitly partial scenario, with optional source-order overlap. Expansion is
 not evidence that every guest operation, placement or resource is modelled.
 The private draft only avoids repeatedly validating the entire growing graph;
 the public result is always reconstructed and checked as a normal Graph.
@@ -19,8 +19,8 @@ class _Draft(Graph):
         pass
 
 
-def expand_all(graph: Graph, *, tiled: bool = True) -> Graph:
-    if not isinstance(graph, Graph) or type(tiled) is not bool:
+def expand_all(graph: Graph, *, tiled: bool = True, overlap: bool = False) -> Graph:
+    if not isinstance(graph, Graph) or type(tiled) is not bool or type(overlap) is not bool:
         raise TypeError('graph and boolean tiled flag required')
     targets = []
     for e in graph.events:
@@ -39,5 +39,5 @@ def expand_all(graph: Graph, *, tiled: bool = True) -> Graph:
     funcs = {'attention': expand_half, 'expert': expand_g3_expert,
              'gemv': expand_g3_gemv, 'tiled': expand_g3_tiled}
     for kind, name in targets:
-        draft = funcs[kind](draft, name)
+        draft = funcs[kind](draft, name, overlap=overlap)
     return Graph(draft.events, draft.leases, draft.complete, draft.omissions)

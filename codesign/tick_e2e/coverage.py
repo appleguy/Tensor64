@@ -20,11 +20,14 @@ def summarize(graph: Graph) -> dict:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--expanded', action='store_true', help='expand all supported SP kernel classes')
+    parser.add_argument('--overlap', action='store_true', help='show source-order DMA prefetch DAG')
     args = parser.parse_args()
+    if args.overlap and not args.expanded:
+        parser.error('--overlap requires --expanded')
     graph = compile_g3_reference()
     if args.expanded:
         from .full_expansion import expand_all
-        graph = expand_all(graph)
+        graph = expand_all(graph, overlap=args.overlap)
     print(json.dumps(summarize(graph), sort_keys=True, indent=2))
 
 

@@ -1,7 +1,7 @@
 """Opt-in replacement of a canonical G3 GEMV command with SP DMA events.
 
-The default is a conservative serialized scenario. Non-tiled GEMV optionally
-exposes the source prefetch partial order without pricing DMEM contention.
+The default is a conservative serialized scenario. GEMV classes optionally expose the source prefetch partial order without
+pricing DMEM contention.
 Only source-known G3 geometries are accepted; fenced tiles retain their
 output DMA and counter ordering.
 """
@@ -69,8 +69,10 @@ def expand_g3_gemv(graph: Graph, prefix: str, *, overlap: bool = False) -> Graph
                    omissions=tuple(dict.fromkeys(graph.omissions + inner.omissions)))
 
 
-def expand_g3_tiled(graph: Graph, prefix: str) -> Graph:
+def expand_g3_tiled(graph: Graph, prefix: str, *, overlap: bool = False) -> Graph:
     """Expand fenced gate/up tiles without moving output/counter fences."""
+    if type(overlap) is not bool:
+        raise TypeError('overlap must be boolean')
     if not isinstance(graph, Graph) or not isinstance(prefix, str):
         raise TypeError('graph and kernel prefix required')
     if not re.fullmatch(r'p(?:0[0-9]|1[0-9])\.(wg|wu)', prefix):
@@ -84,7 +86,7 @@ def expand_g3_tiled(graph: Graph, prefix: str) -> Graph:
     if activation not in first.reads:
         raise ValueError('missing activation ownership')
     weights = tuple(x for x in first.reads if x.startswith('ring'))
-    inner = sp_gemv.expand(prefix + '.sp', g3_sim.F, g3_sim.D)
+    inner = (sp_gemv_overlap if overlap else sp_gemv).expand(prefix + '.sp', g3_sim.F, g3_sim.D)
     buckets = [[] for _ in range(chunks)]
     tile = 0
     last_compute = {}
@@ -97,7 +99,7 @@ def expand_g3_tiled(graph: Graph, prefix: str) -> Graph:
         if e.operation == 'sp_output_dma':
             if not e.prerequisites:
                 raise ValueError('missing tile computation')
-            last_compute[tile] = e.prerequisites[0]
+            last_compute[tile] = e.prerequisites
             continue
         deps = []
         for dep in e.prerequisites:
@@ -122,14 +124,16 @@ def expand_g3_tiled(graph: Graph, prefix: str) -> Graph:
         if tile >= chunks or e.operation != 'rsp_tile_compute' or tile not in last_compute:
             raise ValueError('invalid tile command geometry')
         result.extend(buckets[tile])
-        result.append(replace(e, operation='fence', prerequisites=(last_compute[tile],),
+        result.append(replace(e, operation='fence', prerequisites=last_compute[tile],
                               resources=(), service_ref=None))
-    return replace(graph, events=tuple(result), complete=False,
+    return replace(graph, events=tuple(result), leases=graph.leases + inner.leases, complete=False,
                    omissions=tuple(dict.fromkeys(graph.omissions + inner.omissions)))
 
 
-def expand_g3_expert(graph: Graph, prefix: str) -> Graph:
+def expand_g3_expert(graph: Graph, prefix: str, *, overlap: bool = False) -> Graph:
     """Expand either queued expert command, preserving the CPU/RSP overlap."""
+    if type(overlap) is not bool:
+        raise TypeError('overlap must be boolean')
     if not isinstance(graph, Graph) or not isinstance(prefix, str):
         raise TypeError('graph and kernel prefix required')
     if not re.fullmatch(r'p(?:0[0-9]|1[0-9])\.(eg|eu)', prefix):
@@ -143,7 +147,7 @@ def expand_g3_expert(graph: Graph, prefix: str) -> Graph:
     if (original is None or original.operation != 'rsp_command_opaque'
             or activation not in original.reads or raw not in original.writes):
         raise ValueError('missing or already expanded expert command')
-    inner = sp_gemv.expand(prefix + '.sp', g3_sim.EXPERT_F, g3_sim.D)
+    inner = (sp_gemv_overlap if overlap else sp_gemv).expand(prefix + '.sp', g3_sim.EXPERT_F, g3_sim.D)
     weights = tuple(x for x in original.reads if x.startswith('ring'))
     if len(weights) != 1:
         raise ValueError('missing expert ring ownership')
@@ -171,5 +175,5 @@ def expand_g3_expert(graph: Graph, prefix: str) -> Graph:
             events.append(e)
     leases = tuple(replace(l, acquire=prefix + '.sp.begin')
                    if l.acquire == target and l.region == 'scratch.sp_dmem' else l for l in graph.leases)
-    return replace(graph, events=tuple(events), leases=leases, complete=False,
+    return replace(graph, events=tuple(events), leases=leases + inner.leases, complete=False,
                    omissions=tuple(dict.fromkeys(graph.omissions + inner.omissions)))
