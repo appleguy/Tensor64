@@ -293,6 +293,27 @@
 | benchmarks/n64/g3_champ16k_runtime_v1/visitor_stack_paint.h:31 | cast_candidate | `(unsigned)(top-(first<visitor_paint_hi ? first : visitor_paint_sp)),` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/visitor_stack_paint.h:32 | cast_candidate | `(unsigned)(first<visitor_paint_hi));` | unknown | UNPRICED |
 
+## Physical stage walls (synthetic, inclusive, overlapping)
+
+Context and capture are identified in JSON; these are not Tick event prices and must not be summed.
+
+| Stage | ms/token | Evidence |
+|---|---:|---|
+| embed | 95.332 | MEASURED-PHYS inclusive stage wall |
+| norm | 34.756 | MEASURED-PHYS inclusive stage wall |
+| quant | 38.399 | MEASURED-PHYS inclusive stage wall |
+| GEMV | 444.453 | MEASURED-PHYS inclusive stage wall |
+| epilogue | 29.381 | MEASURED-PHYS inclusive stage wall |
+| RoPE | 8.627 | MEASURED-PHYS inclusive stage wall |
+| KV store | 3.007 | MEASURED-PHYS inclusive stage wall |
+| attention quant | 13.770 | MEASURED-PHYS inclusive stage wall |
+| key | 42.244 | MEASURED-PHYS inclusive stage wall |
+| softmax/weight | 126.750 | MEASURED-PHYS inclusive stage wall |
+| value | 36.491 | MEASURED-PHYS inclusive stage wall |
+| attention finish | 3.463 | MEASURED-PHYS inclusive stage wall |
+| activation | 74.333 | MEASURED-PHYS inclusive stage wall |
+| rank-head stage | 44.152 | MEASURED-PHYS inclusive stage wall |
+
 ## Unpriced Tick operation groups
 
 | Operation | Resources | Events/token in partial graph | Cost |

@@ -18776,6 +18776,134 @@
       }
     ]
   },
+  "physical_stage_walls": [
+    {
+      "stage": "embed",
+      "value": 95.332,
+      "unit": "ms/token",
+      "evidence_class": "MEASURED-PHYS inclusive stage wall",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md",
+      "session": "g3_sustained_profile_ctx256_run_v3",
+      "scope": "synthetic/untrained ctx256 diagnostic; stage and GEMV walls overlap; sampler excluded"
+    },
+    {
+      "stage": "norm",
+      "value": 34.756,
+      "unit": "ms/token",
+      "evidence_class": "MEASURED-PHYS inclusive stage wall",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md",
+      "session": "g3_sustained_profile_ctx256_run_v3",
+      "scope": "synthetic/untrained ctx256 diagnostic; stage and GEMV walls overlap; sampler excluded"
+    },
+    {
+      "stage": "quant",
+      "value": 38.399,
+      "unit": "ms/token",
+      "evidence_class": "MEASURED-PHYS inclusive stage wall",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md",
+      "session": "g3_sustained_profile_ctx256_run_v3",
+      "scope": "synthetic/untrained ctx256 diagnostic; stage and GEMV walls overlap; sampler excluded"
+    },
+    {
+      "stage": "GEMV",
+      "value": 444.453,
+      "unit": "ms/token",
+      "evidence_class": "MEASURED-PHYS inclusive stage wall",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md",
+      "session": "g3_sustained_profile_ctx256_run_v3",
+      "scope": "synthetic/untrained ctx256 diagnostic; stage and GEMV walls overlap; sampler excluded"
+    },
+    {
+      "stage": "epilogue",
+      "value": 29.381,
+      "unit": "ms/token",
+      "evidence_class": "MEASURED-PHYS inclusive stage wall",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md",
+      "session": "g3_sustained_profile_ctx256_run_v3",
+      "scope": "synthetic/untrained ctx256 diagnostic; stage and GEMV walls overlap; sampler excluded"
+    },
+    {
+      "stage": "RoPE",
+      "value": 8.627,
+      "unit": "ms/token",
+      "evidence_class": "MEASURED-PHYS inclusive stage wall",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md",
+      "session": "g3_sustained_profile_ctx256_run_v3",
+      "scope": "synthetic/untrained ctx256 diagnostic; stage and GEMV walls overlap; sampler excluded"
+    },
+    {
+      "stage": "KV store",
+      "value": 3.007,
+      "unit": "ms/token",
+      "evidence_class": "MEASURED-PHYS inclusive stage wall",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md",
+      "session": "g3_sustained_profile_ctx256_run_v3",
+      "scope": "synthetic/untrained ctx256 diagnostic; stage and GEMV walls overlap; sampler excluded"
+    },
+    {
+      "stage": "attention quant",
+      "value": 13.77,
+      "unit": "ms/token",
+      "evidence_class": "MEASURED-PHYS inclusive stage wall",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md",
+      "session": "g3_sustained_profile_ctx256_run_v3",
+      "scope": "synthetic/untrained ctx256 diagnostic; stage and GEMV walls overlap; sampler excluded"
+    },
+    {
+      "stage": "key",
+      "value": 42.244,
+      "unit": "ms/token",
+      "evidence_class": "MEASURED-PHYS inclusive stage wall",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md",
+      "session": "g3_sustained_profile_ctx256_run_v3",
+      "scope": "synthetic/untrained ctx256 diagnostic; stage and GEMV walls overlap; sampler excluded"
+    },
+    {
+      "stage": "softmax/weight",
+      "value": 126.75,
+      "unit": "ms/token",
+      "evidence_class": "MEASURED-PHYS inclusive stage wall",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md",
+      "session": "g3_sustained_profile_ctx256_run_v3",
+      "scope": "synthetic/untrained ctx256 diagnostic; stage and GEMV walls overlap; sampler excluded"
+    },
+    {
+      "stage": "value",
+      "value": 36.491,
+      "unit": "ms/token",
+      "evidence_class": "MEASURED-PHYS inclusive stage wall",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md",
+      "session": "g3_sustained_profile_ctx256_run_v3",
+      "scope": "synthetic/untrained ctx256 diagnostic; stage and GEMV walls overlap; sampler excluded"
+    },
+    {
+      "stage": "attention finish",
+      "value": 3.463,
+      "unit": "ms/token",
+      "evidence_class": "MEASURED-PHYS inclusive stage wall",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md",
+      "session": "g3_sustained_profile_ctx256_run_v3",
+      "scope": "synthetic/untrained ctx256 diagnostic; stage and GEMV walls overlap; sampler excluded"
+    },
+    {
+      "stage": "activation",
+      "value": 74.333,
+      "unit": "ms/token",
+      "evidence_class": "MEASURED-PHYS inclusive stage wall",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md",
+      "session": "g3_sustained_profile_ctx256_run_v3",
+      "scope": "synthetic/untrained ctx256 diagnostic; stage and GEMV walls overlap; sampler excluded"
+    },
+    {
+      "stage": "rank-head stage",
+      "value": 44.152,
+      "unit": "ms/token",
+      "evidence_class": "MEASURED-PHYS inclusive stage wall",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md",
+      "session": "g3_sustained_profile_ctx256_run_v3",
+      "scope": "synthetic/untrained ctx256 diagnostic; stage and GEMV walls overlap; sampler excluded"
+    }
+  ],
   "tick_omissions": [
     "GEMV and attention internal SP DMA and shared scratch ownership",
     "expert queued-command internal SP DMA",

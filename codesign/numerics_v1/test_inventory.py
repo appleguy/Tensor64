@@ -37,6 +37,13 @@ class InventoryTest(unittest.TestCase):
         self.assertTrue(any(r['opcode'] == 'lqv' and r['class'] == 'vector memory' for r in rows))
         self.assertTrue(all(r['count_per_token'] is None for r in rows))
 
+    def test_physical_stage_is_not_service_price(self):
+        stages = inv.physical_profile()
+        softmax = next(x for x in stages if x['stage'] == 'softmax/weight')
+        self.assertEqual(softmax['value'], 126.750)
+        self.assertIn('inclusive', softmax['evidence_class'])
+        self.assertIn('synthetic', softmax['scope'])
+
     def test_tick_counts_and_pricing(self):
         tick = inv.generate()['tick_graph']
         self.assertEqual(sum(g['count_per_token'] for g in tick['groups']), tick['total_events'])

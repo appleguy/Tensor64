@@ -45,6 +45,29 @@ def scan(root=ROOT):
     return rows
 
 
+PROFILE = Path('benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md')
+
+
+def physical_profile(root=ROOT):
+    # This capture is synthetic and includes overlap; it is not a per-event
+    # service calibration and is not joined to the Tick DAG by stage name.
+    text = (root / PROFILE).read_text()
+    line = next((x for x in text.splitlines() if x.startswith('GEMV operation wall and stage wall overlap:')), None)
+    if not line or 'Total stages: ' not in line:
+        raise ValueError('unrecognized physical profile summary')
+    stages = line.split('Total stages: ', 1)[1].split('. Global streamed-input', 1)[0]
+    rows = []
+    for entry in stages.split(', '):
+        match = re.fullmatch(r'(.+) ([0-9]+\.[0-9]+)', entry)
+        if not match:
+            raise ValueError('invalid profile stage: ' + entry)
+        rows.append({'stage': match.group(1), 'value': float(match.group(2)), 'unit': 'ms/token',
+                     'evidence_class': 'MEASURED-PHYS inclusive stage wall',
+                     'source': str(PROFILE), 'session': 'g3_sustained_profile_ctx256_run_v3',
+                     'scope': 'synthetic/untrained ctx256 diagnostic; stage and GEMV walls overlap; sampler excluded'})
+    return rows
+
+
 def generate(root=ROOT):
     from codesign.numerics_v1.tick_inventory import summarize
     from codesign.numerics_v1.rsp_inventory import scan as scan_rsp
@@ -59,7 +82,7 @@ def generate(root=ROOT):
                             'Test, host, dead and conditional code are not distinguished from active guest code.',
                             'Tick graph is incomplete; prices and physical trace linkage are not inferred.'],
             'source_rows': scan(root), 'typed_host_operations': scan_typed(root), 'rsp_source_opcodes': scan_rsp(root), 'tick_unpriced_events': events,
-            'tick_graph': tick,
+            'tick_graph': tick, 'physical_stage_walls': physical_profile(root),
             'tick_omissions': tick['omissions']}
 
 
@@ -69,6 +92,11 @@ def markdown(doc):
     for r in doc['source_rows']:
         code = r['source'].replace('|', '&#124;').replace('`', "'")
         out.append(f"| {r['file']}:{r['line']} | {', '.join(r['classes'])} | `{code}` | unknown | UNPRICED |")
+    out += ['', '## Physical stage walls (synthetic, inclusive, overlapping)', '',
+            'Context and capture are identified in JSON; these are not Tick event prices and must not be summed.', '',
+            '| Stage | ms/token | Evidence |', '|---|---:|---|']
+    for r in doc['physical_stage_walls']:
+        out.append(f"| {r['stage']} | {r['value']:.3f} | {r['evidence_class']} |")
     out += ['', '## Unpriced Tick operation groups', '', '| Operation | Resources | Events/token in partial graph | Cost |', '|---|---|---:|---|']
     for e in doc['tick_unpriced_events']:
         out.append(f"| {e['operation']} | {', '.join(e['resources'])} | {e['count_per_token']} | UNPRICED |")
