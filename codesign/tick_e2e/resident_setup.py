@@ -33,7 +33,8 @@ def stage_head(graph: Graph, *, rom_base: int) -> Graph:
     if any(e.id.startswith('head_setup.') for e in graph.events):
         raise ValueError('head setup already present')
     refs = tuple(f'{l.region}@{l.generation}' for l in leases)
-    alloc = Event('head_setup.allocation', 'external_input', (), (), SOURCE)
+    prior_setup = ('engram_setup.invalidate',) if 'engram_setup.invalidate' in by else ()
+    alloc = Event('head_setup.allocation', 'external_input', prior_setup, (), SOURCE)
     previous = alloc.id
     transfers = []
     done = 0
@@ -66,4 +67,58 @@ def stage_head(graph: Graph, *, rom_base: int) -> Graph:
                    complete=False, omissions=tuple(dict.fromkeys(graph.omissions + (
                        'head setup DFS address, allocator and successful PI scenario certification',
                        'head setup cache and PI service prices',
+                   ))))
+
+
+def stage_engram(graph: Graph, *, rom_base: int) -> Graph:
+    """Model successful main() load_asset of engram_kv_fused.bin before cases."""
+    if not isinstance(graph, Graph):
+        raise TypeError('graph required')
+    size = ASSET_EXTENTS['engram'][0]
+    # DFS provides a nonzero uint32 address; this load has no G3-specific ROM
+    # aperture/alignment checks. Overflow cannot describe a valid image.
+    if type(rom_base) is not int or rom_base <= 0 or rom_base + size > 0x100000000:
+        raise ValueError('invalid Engram DFS image address')
+    by = {e.id: e for e in graph.events}
+    leases = [l for l in graph.leases if l.region == 'resident.engram']
+    if len(leases) != 1:
+        raise ValueError('expected resident Engram matrix')
+    lease = leases[0]
+    witness = by[lease.acquire]
+    if (witness.operation != 'external_input' or witness.prerequisites or witness.resources
+            or any(e.id.startswith('engram_setup.') for e in graph.events)):
+        raise ValueError('expected unstaged Engram setup witness')
+    ref = f'{lease.region}@{lease.generation}'
+    alloc = Event('engram_setup.allocation', 'external_input', (), (), SOURCE)
+    previous = alloc.id
+    transfers = []
+    done = 0
+    while done < size:
+        chunk = min(size - done, 65536 - ((rom_base + done) & 65535))
+        key = f'engram_setup.pi{len(transfers)}'
+        transfers.append(Event(key, 'engram_setup_pi_chunk', (previous,), ('pi',), SOURCE,
+                               'g3.engram_setup_pi_chunk', Quantity(chunk, 'byte', 'SOURCE-CODE', SOURCE),
+                               writes=(ref,)))
+        previous = key
+        done += chunk
+    inv = Event('engram_setup.invalidate', 'cache_invalidate', (previous,), ('cpu',), SOURCE,
+                'g3.engram_setup_cache_invalidate',
+                Quantity((size + 63) & ~63, 'byte', 'SOURCE-CODE', SOURCE), reads=(ref,))
+    suffix = 'token.asset_ready.engram'
+    if not witness.id.endswith(suffix):
+        raise ValueError('unrecognized Engram witness')
+    begin_id = witness.id[:-len(suffix)] + 'token.begin'
+    if begin_id not in by:
+        raise ValueError('missing token start')
+    begin = by[begin_id]
+    changes = {witness.id: replace(witness, operation='fence', prerequisites=(inv.id,)),
+               begin_id: replace(begin, prerequisites=begin.prerequisites + (inv.id,))}
+    if 'head_setup.allocation' in by:
+        head = by['head_setup.allocation']
+        changes[head.id] = replace(head, prerequisites=head.prerequisites + (inv.id,))
+    return replace(graph, events=tuple(changes.get(e.id, e) for e in graph.events) + (alloc, *transfers, inv),
+                   leases=tuple(replace(l, acquire=alloc.id) if l == lease else l for l in graph.leases),
+                   complete=False, omissions=tuple(dict.fromkeys(graph.omissions + (
+                       'Engram setup DFS address, allocator and successful PI scenario certification',
+                       'Engram setup cache and PI service prices',
                    ))))

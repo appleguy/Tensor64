@@ -2,7 +2,7 @@ import unittest
 from .codec import dumps, loads
 from .g3_recipe import compile_g3_reference
 from .resident_assets import attach
-from .resident_setup import stage_head
+from .resident_setup import stage_head, stage_engram
 
 
 class ResidentSetupTest(unittest.TestCase):
@@ -22,6 +22,26 @@ class ResidentSetupTest(unittest.TestCase):
         self.assertFalse(graph.complete)
         with self.assertRaises(ValueError):
             stage_head(graph, rom_base=0x10000000)
+
+    def test_engram_and_head_load_in_source_order_either_refinement_order(self):
+        base = attach(compile_g3_reference())
+        scenarios = (stage_engram(stage_head(base, rom_base=0x1000fff0), rom_base=0x1100fff0),
+                     stage_head(stage_engram(base, rom_base=0x1100fff0), rom_base=0x1000fff0))
+        for graph in scenarios:
+            events = {e.id: e for e in graph.events}
+            chunks = [e for e in graph.events if e.operation == 'engram_setup_pi_chunk']
+            self.assertEqual(16, chunks[0].size.value)
+            self.assertEqual(264192, sum(e.size.value for e in chunks))
+            self.assertTrue(all(e.writes == ('resident.engram@0',) for e in chunks))
+            self.assertIn('engram_setup.invalidate', events['head_setup.allocation'].prerequisites)
+            self.assertIn('engram_setup.invalidate', events['token.begin'].prerequisites)
+            self.assertIn('head_setup.invalidate', events['token.begin'].prerequisites)
+            self.assertEqual(graph, loads(dumps(graph)))
+        for bad in (0, -1, True, 0xfffffff0):
+            with self.assertRaises(ValueError):
+                stage_engram(base, rom_base=bad)
+        with self.assertRaises(ValueError):
+            stage_engram(scenarios[0], rom_base=0x11000000)
 
     def test_invalid_addresses_and_missing_residency(self):
         graph = attach(compile_g3_reference())
