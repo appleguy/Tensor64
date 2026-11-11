@@ -1,0 +1,38 @@
+import unittest
+from collections import Counter
+
+from codesign.tick_e2e.g3_recipe import compile_g3_reference
+from codesign.tick_e2e.event_ir import IncompleteGraphError
+from codesign.tick_e2e.replay import replay
+from codesign.tick_e2e.service_catalog import price_graph
+from codesign.tick_e2e.service_triage import group_services
+
+
+class ServiceTriageTest(unittest.TestCase):
+    def test_partition_and_evidence(self):
+        graph = compile_g3_reference()
+        prices = price_graph(graph)
+        groups = group_services(graph)
+        ids = [event for group in groups for event in group['event_ids']]
+        expected = [e.id for e in graph.events if e.service_ref is not None]
+        self.assertEqual(Counter(ids), Counter(expected))
+        missing = [g for g in groups if g['status'] == 'UNPRICED']
+        self.assertEqual(sum(g['count'] for g in missing), len(prices.unpriced))
+        self.assertEqual([g['count'] for g in missing], sorted((g['count'] for g in missing), reverse=True))
+        self.assertTrue(all(g['estimated_total_ticks'] is None for g in missing))
+        self.assertTrue(all(g['estimated_total_ticks'] > 0 for g in groups if g['status'] != 'UNPRICED'))
+        self.assertTrue(all(g['reason'] and g['candidate'] for g in groups))
+        self.assertTrue(all(g['evidence_class'] for g in groups if g['status'] != 'UNPRICED'))
+        dma = next(g for g in missing if g['operation'] == 'sp_output_dma')
+        self.assertIn('not an exclusive DMA occupancy', dma['reason'])
+        self.assertTrue(any(g['status'] == 'REUSED' and g['operation'] == 'pi_weight' for g in groups))
+        self.assertTrue(any(g['status'] == 'REUSED' and g['operation'] == 'sampler' for g in groups))
+
+    def test_partial_graph_refuses_full_replay(self):
+        graph = compile_g3_reference()
+        with self.assertRaises(IncompleteGraphError):
+            replay(graph, price_graph(graph).prices)
+
+
+if __name__ == '__main__':
+    unittest.main()
