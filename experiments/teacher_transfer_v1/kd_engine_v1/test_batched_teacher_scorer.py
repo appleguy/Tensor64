@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from batched_teacher_scorer import prepare, run_native, write_requests
 from verify_batched_teacher import compare_heads
+from nemotron_single_reference import single_requests
 
 class BatchedTeacherTest(unittest.TestCase):
     def test_mellum_chat_and_request_targets(self):
@@ -67,6 +68,14 @@ class BatchedTeacherTest(unittest.TestCase):
             return {'tokens': [1, 2, 7, 8, 28]}
         tokens, start, prefixes = prepare(messages, 'mellum', call)
         self.assertEqual((tokens[-1], start, len(prefixes)), (28, 2, 3))
+
+    def test_single_requests_keep_each_prefix_and_target(self):
+        windows = [([1, 2, 7, 8, 11], 2, [[1, 2], [1, 2, 7], [1, 2, 7, 8]])]
+        requests = list(single_requests(windows))
+        self.assertEqual([(tokens[:start], tokens[start], prefixes[0])
+                          for tokens, start, prefixes in requests],
+                         [([1, 2], 7, [1, 2]), ([1, 2, 7], 8, [1, 2, 7]),
+                          ([1, 2, 7, 8], 11, [1, 2, 7, 8])])
 
     def test_native_failure_shows_diagnostics(self):
         stderr = io.StringIO()
