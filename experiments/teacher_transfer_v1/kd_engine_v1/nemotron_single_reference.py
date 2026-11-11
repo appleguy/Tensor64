@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Score chat-answer prefixes independently using the native scorer."""
+"""Score chat-answer prefixes independently on a selected GPU or CPU."""
 import argparse
 import hashlib
 import json
@@ -55,6 +55,37 @@ def prepare_generic(messages, call):
     return tokens, start, [tokens[:i] for i in range(start, end + 1)]
 
 
+def runtime_env(args):
+    env = os.environ.copy()
+    env['CUDA_DEVICE_ORDER'] = 'PCI_BUS_ID'
+    if args.cpu:
+        env['CUDA_VISIBLE_DEVICES'] = '-1'
+        env['GGML_CUDA_VISIBLE_DEVICES'] = '-1'
+    else:
+        env['CUDA_VISIBLE_DEVICES'] = str(args.gpu_index)
+    env['PATH'] = str(Path(args.server_exe).parent) + os.pathsep + env['PATH']
+    return env
+
+
+def server_command(args):
+    cmd = [args.server_exe, '--model', args.model, '--host', '127.0.0.1', '--port', str(args.port)]
+    if args.cpu:
+        cmd += ['--device', 'none', '--n-gpu-layers', '0', '--threads', str(args.threads),
+                '--threads-batch', str(args.threads)]
+    else:
+        cmd += ['--device', 'CUDA0', '--n-gpu-layers', '99']
+    cmd += ['--split-mode', 'none', '--fit', 'off', '--ctx-size', '512',
+            '--batch-size', '512', '--ubatch-size', '512', '--parallel', '1', '--jinja']
+    if args.chat_template_check == 'mellum': cmd.append('--no-prefill-assistant')
+    return cmd
+
+
+def native_command(args, request_path):
+    cmd = [args.native, args.model, str(request_path), str(args.threads if args.cpu else 8)]
+    if args.cpu: cmd.append('--cpu')
+    return cmd
+
+
 def main():
     p = argparse.ArgumentParser()
     for name in ('server-exe', 'native', 'model', 'input', 'out'):
@@ -63,17 +94,13 @@ def main():
     p.add_argument('--port', type=int, default=19693)
     p.add_argument('--chat-template-check', choices=('nemotron', 'mellum', 'qwen', 'generic'), default='nemotron')
     p.add_argument('--gpu-index', type=int, choices=(0, 1), default=1)
+    p.add_argument('--cpu', action='store_true', help='run template server and native scoring on CPU only')
+    p.add_argument('--threads', type=int, default=4, help='CPU thread count when --cpu is set')
     args = p.parse_args()
-    env = os.environ.copy()
-    env['CUDA_DEVICE_ORDER'] = 'PCI_BUS_ID'
-    env['CUDA_VISIBLE_DEVICES'] = str(args.gpu_index)
-    env['PATH'] = str(Path(args.server_exe).parent) + os.pathsep + env['PATH']
+    if args.threads < 1: p.error('--threads must be positive')
+    env = runtime_env(args)
     base = 'http://127.0.0.1:%d' % args.port
-    cmd = [args.server_exe, '--model', args.model, '--host', '127.0.0.1', '--port', str(args.port),
-           '--device', 'CUDA0', '--n-gpu-layers', '99', '--split-mode', 'none', '--fit', 'off',
-           '--ctx-size', '512', '--batch-size', '512', '--ubatch-size', '512', '--parallel', '1', '--jinja']
-    if args.chat_template_check == 'mellum': cmd.append('--no-prefill-assistant')
-    server = subprocess.Popen(cmd, env=env)
+    server = subprocess.Popen(server_command(args), env=env)
     try:
         for _ in range(480):
             if server.poll() is not None: raise RuntimeError('template server exited')
@@ -130,7 +157,7 @@ def main():
         raw = Path(tmp)/'native.jsonl'
         write_requests(req, singles)
         with raw.open('w', encoding='utf8') as f:
-            subprocess.run([args.native, args.model, str(req), '8'], env=env, stdout=f, check=True)
+            subprocess.run(native_command(args, req), env=env, stdout=f, check=True)
         with raw.open(encoding='utf8') as source, out.open('x', encoding='utf8') as dest:
             dest.write('{"mode":"single_prefix_cache_off","targets":' + json.dumps('answer_only' if args.answer_panel else 'answer_and_eot') + ',"input":' + json.dumps(args.input) + ',"windows":[')
             n = 0

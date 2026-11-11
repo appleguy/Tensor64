@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from teacher_answer_quality import score, compare
-from nemotron_single_reference import answer_only, prepare_generic, single_requests
+from nemotron_single_reference import answer_only, native_command, prepare_generic, runtime_env, server_command, single_requests
 
 
 class QualityTest(unittest.TestCase):
@@ -30,6 +30,33 @@ class QualityTest(unittest.TestCase):
         window = prepare_generic([{'role': 'user', 'content': 'Q'}, {'role': 'assistant', 'content': answer}], call)
         singles = list(single_requests([answer_only(window)]))
         self.assertEqual([tokens[start] for tokens, start, _ in singles], [ord('o'), ord('k')])
+
+    def test_cpu_mode_disables_gpu_and_sets_thread_counts(self):
+        from types import SimpleNamespace
+        args = SimpleNamespace(cpu=True, threads=4, gpu_index=1, server_exe='llama-server.exe',
+                               native='native.exe', model='granite.gguf', port=19763,
+                               chat_template_check='generic')
+        server = server_command(args)
+        self.assertEqual(server[server.index('--n-gpu-layers')+1], '0')
+        self.assertEqual(server[server.index('--threads')+1], '4')
+        self.assertEqual(server[server.index('--threads-batch')+1], '4')
+        self.assertEqual(server[server.index('--device')+1], 'none')
+        self.assertEqual(runtime_env(args)['CUDA_VISIBLE_DEVICES'], '-1')
+        self.assertEqual(runtime_env(args)['GGML_CUDA_VISIBLE_DEVICES'], '-1')
+        self.assertEqual(native_command(args, 'requests.bin'), ['native.exe', 'granite.gguf',
+                                                               'requests.bin', '4', '--cpu'])
+
+    def test_gpu_mode_keeps_existing_device_and_thread_arguments(self):
+        from types import SimpleNamespace
+        args = SimpleNamespace(cpu=False, threads=4, gpu_index=1, server_exe='llama-server.exe',
+                               native='native.exe', model='granite.gguf', port=19763,
+                               chat_template_check='generic')
+        server = server_command(args)
+        self.assertEqual(server[server.index('--device')+1], 'CUDA0')
+        self.assertEqual(server[server.index('--n-gpu-layers')+1], '99')
+        self.assertEqual(runtime_env(args)['CUDA_VISIBLE_DEVICES'], '1')
+        self.assertEqual(native_command(args, 'requests.bin'), ['native.exe', 'granite.gguf',
+                                                               'requests.bin', '8'])
 
     def test_observed_token_outside_top128_and_paired_bpb(self):
         panel = [{'answer': 'ab'}, {'answer': 'é'}]

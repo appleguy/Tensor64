@@ -9,6 +9,7 @@
 #include <iostream>
 #include <numeric>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 static void head(const float * logits, size_t n, int gold) {
@@ -37,13 +38,18 @@ int main(int argc,char **argv) try {
     if (argc==2 && std::string(argv[1])=="--math-test") {
         std::vector<float> l(256,0); l[0]=2; std::cout << '{'; head(l.data(),l.size(),0); std::cout << "}\n"; return 0;
     }
-    if(argc!=4) throw std::runtime_error("usage: batched_teacher_native MODEL REQUESTS THREADS");
+    const bool cpu = argc==5 && std::string(argv[4])=="--cpu";
+    if(argc!=4 && !cpu) throw std::runtime_error("usage: batched_teacher_native MODEL REQUESTS THREADS [--cpu]");
     const auto requests=t64::read_requests(argv[2]); size_t max_prompt=0,max_rows=0;
     for(const auto &r:requests) { max_prompt=std::max(max_prompt,r.prompt_ids.size()); max_rows=std::max(max_rows,r.rows.size()); }
-    t64::backend_init(); auto mp=llama_model_default_params(); mp.n_gpu_layers=99;
+    t64::backend_init(); auto mp=llama_model_default_params(); mp.n_gpu_layers=cpu ? 0 : 99;
     ggml_backend_dev_t devices[] = {ggml_backend_dev_by_name("CUDA0"), nullptr};
-    if (!devices[0]) throw std::runtime_error("visible CUDA0 device unavailable");
-    mp.devices=devices;
+    if (!cpu) {
+        if (!devices[0]) throw std::runtime_error("visible CUDA0 device unavailable");
+        mp.devices=devices;
+    } else {
+        mp.devices=nullptr;
+    }
     llama_model *model=llama_model_load_from_file(argv[1],mp); if(!model) throw std::runtime_error("model load failed");
     size_t nv=llama_vocab_n_tokens(llama_model_get_vocab(model));
     auto cp=llama_context_default_params(); cp.n_ctx=uint32_t(max_prompt); cp.n_batch=uint32_t(max_prompt);
