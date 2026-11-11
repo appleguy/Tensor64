@@ -529,7 +529,7 @@ def write_json(path, data):
         data['g3_runtime']['runtime_guard'] = RUNTIME_GUARD
         data['g3_runtime']['rsp_group_trace_experimental'] = RSP_GROUP_TRACE
         if RSP_GROUP_TRACE:
-            data['g3_runtime']['rsp_group_trace_status'] = ('INCOMPLETE: only last weight prefetch per chunk; '
+            data['g3_runtime']['rsp_group_trace_status'] = ('INCOMPLETE: Ares functional probe did not capture trace DMA; only last weight prefetch per chunk; '
                 'CPU windows and DP clock continuity unverified; guest A/B exactness unverified; not console-ready')
         data['g3_runtime']['edge_group_count_tile_sync_expert_second'] = EDGE_GROUP_COUNT
         data['g3_runtime']['edge_token_summary'] = EDGE_TOKEN_SUMMARY
