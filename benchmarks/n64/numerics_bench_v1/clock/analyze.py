@@ -20,5 +20,10 @@ def analyze(raw,arrivals):
     if not den:raise ValueError('zero span')
     fit=sum((a-xm)*(b-ym) for a,b in zip(x,y))/den
     rates=[(y[j]-y[i])/(x[j]-x[i]) for i,j in ((0,20),(0,10),(10,20))]
-    return {'count_hz_ols':fit,'count_hz_spans':rates,'host_span_seconds':x[-1],
+    residual_ns=[(t-(xm+(v-ym)/fit))*1e9 for t,v in zip(x,y)]
+    gaps=[(b-a)/1e6 for a,b in zip(arrivals,arrivals[1:])]
+    return {'max_abs_fit_residual_ns':max(abs(r) for r in residual_ns),
+            'arrival_gap_ms_range':[min(gaps),max(gaps)],
+            'adjacent_samples_with_identical_timestamp':sum(a==b for a,b in zip(arrivals,arrivals[1:])),
+            'count_hz_ols':fit,'count_hz_spans':rates,'host_span_seconds':x[-1],
             'note':'host USB arrival timing has unbounded transport and scheduling jitter; not cycles per Count'}
