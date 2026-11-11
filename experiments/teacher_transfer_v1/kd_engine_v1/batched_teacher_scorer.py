@@ -36,7 +36,10 @@ def prepare(messages, template_check, call):
         raise ValueError('empty assistant answer')
     opts = {'chat_template_kwargs': {'enable_thinking': False}}
     prompt = call('/apply-template', dict(opts, messages=messages[:-1]))['prompt']
-    full = call('/apply-template', dict(opts, messages=messages))['prompt']
+    full_opts = dict(opts, messages=messages)
+    if template_check == 'mellum':
+        full_opts['add_generation_prompt'] = False
+    full = call('/apply-template', full_opts)['prompt']
     if template_check == 'nemotron':
         if not prompt.endswith('<think></think>'):
             raise ValueError('Nemotron thinking-off generation template not selected')
@@ -44,8 +47,12 @@ def prepare(messages, template_check, call):
     elif template_check == 'mellum':
         if not prompt.endswith('<|im_start|>assistant\n') or '<|im_start|>user\n' not in prompt:
             raise ValueError('Mellum instruct generation template not selected')
-        # The Mellum template terminates a completed turn with EOT and newline.
-        # Score the native EOT itself, without tokenizing the following separator.
+        # llama-server can prefill the final assistant, omitting its EOT.
+        # Restore it only when the entire rendered message exactly matches the
+        # checked generation prompt plus the requested answer.
+        if full == prompt + text:
+            full += '<|im_end|>'
+        # The completed template adds a newline after EOT; do not score it.
         full = full.removesuffix('\n')
         if not full.endswith('<|im_end|>'):
             raise ValueError('Mellum assistant EOT missing')

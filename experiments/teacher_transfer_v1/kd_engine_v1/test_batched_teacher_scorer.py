@@ -46,9 +46,24 @@ class BatchedTeacherTest(unittest.TestCase):
         prompt = '<|im_start|>user\nQ<|im_end|>\n<|im_start|>assistant\n'
         full = prompt + 'AB<|im_end|>\n'
         def call(path, data):
-            if path == '/apply-template': return {'prompt': prompt if len(data['messages']) == 1 else full}
+            if path == '/apply-template':
+                if len(data['messages']) == 1: return {'prompt': prompt}
+                # llama-server defaults to adding another assistant generation header.
+                return {'prompt': full if data.get('add_generation_prompt') is False else full + '<|im_start|>assistant\n'}
             if data['content'] == prompt: return {'tokens': [1, 2]}
             self.assertEqual(data['content'], full[:-1])
+            return {'tokens': [1, 2, 7, 8, 28]}
+        tokens, start, prefixes = prepare(messages, 'mellum', call)
+        self.assertEqual((tokens[-1], start, len(prefixes)), (28, 2, 3))
+
+    def test_mellum_prefill_restores_native_eot(self):
+        messages = [{'role': 'user', 'content': 'Q'}, {'role': 'assistant', 'content': 'AB'}]
+        prompt = '<|im_start|>user\nQ<|im_end|>\n<|im_start|>assistant\n'
+        def call(path, data):
+            if path == '/apply-template':
+                return {'prompt': prompt if len(data['messages']) == 1 else prompt + 'AB'}
+            if data['content'] == prompt: return {'tokens': [1, 2]}
+            self.assertEqual(data['content'], prompt + 'AB<|im_end|>')
             return {'tokens': [1, 2, 7, 8, 28]}
         tokens, start, prefixes = prepare(messages, 'mellum', call)
         self.assertEqual((tokens[-1], start, len(prefixes)), (28, 2, 3))
