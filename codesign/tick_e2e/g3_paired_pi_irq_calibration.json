@@ -1,0 +1,1764 @@
+{
+  "ares_log_sha256": "d8ce7ad309180bb3e00cd05381ce8306eef5a7fc2c2d3eb96e25f4d346490f20",
+  "capture_path": "/Volumes/NVM/Tensor64-Private/working/g3_paired_pi_irq_probe/t64-probe-console-20261111-irq-v2",
+  "evidence": "PHYSICAL-CONSOLE-CAPTURE",
+  "heldout": [
+    {
+      "fixture": 0,
+      "groups": 1024,
+      "measured": 445133,
+      "mode": 0,
+      "predicted": 445959.4409448819,
+      "run": 0,
+      "trial": 0
+    },
+    {
+      "fixture": 0,
+      "groups": 4096,
+      "measured": 1779149,
+      "mode": 0,
+      "predicted": 1779615.251968504,
+      "run": 0,
+      "trial": 0
+    },
+    {
+      "fixture": 0,
+      "groups": 1024,
+      "measured": 445295,
+      "mode": 0,
+      "predicted": 445292.89763779525,
+      "run": 0,
+      "trial": 3
+    },
+    {
+      "fixture": 0,
+      "groups": 4096,
+      "measured": 1779314,
+      "mode": 0,
+      "predicted": 1779321.3700787402,
+      "run": 0,
+      "trial": 3
+    },
+    {
+      "fixture": 0,
+      "groups": 1024,
+      "measured": 445136,
+      "mode": 1,
+      "predicted": 445123.4803149606,
+      "run": 0,
+      "trial": 1
+    },
+    {
+      "fixture": 0,
+      "groups": 4096,
+      "measured": 1779149,
+      "mode": 1,
+      "predicted": 1779099.4173228345,
+      "run": 0,
+      "trial": 1
+    },
+    {
+      "fixture": 0,
+      "groups": 1024,
+      "measured": 445303,
+      "mode": 1,
+      "predicted": 445276.7716535433,
+      "run": 0,
+      "trial": 2
+    },
+    {
+      "fixture": 0,
+      "groups": 4096,
+      "measured": 1779362,
+      "mode": 1,
+      "predicted": 1779202.4409448819,
+      "run": 0,
+      "trial": 2
+    },
+    {
+      "fixture": 3,
+      "groups": 1024,
+      "measured": 445119,
+      "mode": 0,
+      "predicted": 445397.6771653543,
+      "run": 0,
+      "trial": 0
+    },
+    {
+      "fixture": 3,
+      "groups": 4096,
+      "measured": 1779147,
+      "mode": 0,
+      "predicted": 1779294.2440944882,
+      "run": 0,
+      "trial": 0
+    },
+    {
+      "fixture": 3,
+      "groups": 1024,
+      "measured": 445292,
+      "mode": 0,
+      "predicted": 445313.76377952757,
+      "run": 0,
+      "trial": 3
+    },
+    {
+      "fixture": 3,
+      "groups": 4096,
+      "measured": 1779312,
+      "mode": 0,
+      "predicted": 1779329.0078740157,
+      "run": 0,
+      "trial": 3
+    },
+    {
+      "fixture": 3,
+      "groups": 1024,
+      "measured": 445145,
+      "mode": 1,
+      "predicted": 445143.0,
+      "run": 0,
+      "trial": 1
+    },
+    {
+      "fixture": 3,
+      "groups": 4096,
+      "measured": 1779163,
+      "mode": 1,
+      "predicted": 1779111.0,
+      "run": 0,
+      "trial": 1
+    },
+    {
+      "fixture": 3,
+      "groups": 1024,
+      "measured": 445328,
+      "mode": 1,
+      "predicted": 445276.07086614176,
+      "run": 0,
+      "trial": 2
+    },
+    {
+      "fixture": 3,
+      "groups": 4096,
+      "measured": 1779329,
+      "mode": 1,
+      "predicted": 1779205.8976377954,
+      "run": 0,
+      "trial": 2
+    },
+    {
+      "fixture": 0,
+      "groups": 1024,
+      "measured": 445160,
+      "mode": 0,
+      "predicted": 445951.5039370079,
+      "run": 1,
+      "trial": 0
+    },
+    {
+      "fixture": 0,
+      "groups": 4096,
+      "measured": 1779135,
+      "mode": 0,
+      "predicted": 1779610.7165354332,
+      "run": 1,
+      "trial": 0
+    },
+    {
+      "fixture": 0,
+      "groups": 1024,
+      "measured": 445297,
+      "mode": 0,
+      "predicted": 445306.81102362205,
+      "run": 1,
+      "trial": 3
+    },
+    {
+      "fixture": 0,
+      "groups": 4096,
+      "measured": 1779314,
+      "mode": 0,
+      "predicted": 1779312.6062992124,
+      "run": 1,
+      "trial": 3
+    },
+    {
+      "fixture": 0,
+      "groups": 1024,
+      "measured": 445146,
+      "mode": 1,
+      "predicted": 445127.6535433071,
+      "run": 1,
+      "trial": 1
+    },
+    {
+      "fixture": 0,
+      "groups": 4096,
+      "measured": 1779177,
+      "mode": 1,
+      "predicted": 1779100.9448818897,
+      "run": 1,
+      "trial": 1
+    },
+    {
+      "fixture": 0,
+      "groups": 1024,
+      "measured": 445331,
+      "mode": 1,
+      "predicted": 445282.7716535433,
+      "run": 1,
+      "trial": 2
+    },
+    {
+      "fixture": 0,
+      "groups": 4096,
+      "measured": 1779323,
+      "mode": 1,
+      "predicted": 1779208.4409448819,
+      "run": 1,
+      "trial": 2
+    },
+    {
+      "fixture": 3,
+      "groups": 1024,
+      "measured": 445116,
+      "mode": 0,
+      "predicted": 445408.14173228346,
+      "run": 1,
+      "trial": 0
+    },
+    {
+      "fixture": 3,
+      "groups": 4096,
+      "measured": 1779148,
+      "mode": 0,
+      "predicted": 1779299.7952755904,
+      "run": 1,
+      "trial": 0
+    },
+    {
+      "fixture": 3,
+      "groups": 1024,
+      "measured": 445333,
+      "mode": 0,
+      "predicted": 445284.88188976375,
+      "run": 1,
+      "trial": 3
+    },
+    {
+      "fixture": 3,
+      "groups": 4096,
+      "measured": 1779312,
+      "mode": 0,
+      "predicted": 1779300.5039370079,
+      "run": 1,
+      "trial": 3
+    },
+    {
+      "fixture": 3,
+      "groups": 1024,
+      "measured": 445145,
+      "mode": 1,
+      "predicted": 445146.88188976375,
+      "run": 1,
+      "trial": 1
+    },
+    {
+      "fixture": 3,
+      "groups": 4096,
+      "measured": 1779154,
+      "mode": 1,
+      "predicted": 1779114.5039370079,
+      "run": 1,
+      "trial": 1
+    },
+    {
+      "fixture": 3,
+      "groups": 1024,
+      "measured": 445368,
+      "mode": 1,
+      "predicted": 445280.07086614176,
+      "run": 1,
+      "trial": 2
+    },
+    {
+      "fixture": 3,
+      "groups": 4096,
+      "measured": 1779360,
+      "mode": 1,
+      "predicted": 1779209.8976377954,
+      "run": 1,
+      "trial": 2
+    }
+  ],
+  "individual_slopes": {
+    "idle": [
+      434.13275098425197,
+      434.2540600393701,
+      434.2111220472441,
+      434.2497539370079,
+      434.13385826771656,
+      434.2466781496063,
+      434.20952263779526,
+      434.24987696850394
+    ],
+    "stream": [
+      434.2369586614173,
+      434.22059547244095,
+      434.234375,
+      434.22194881889766,
+      434.2360974409449,
+      434.22059547244095,
+      434.23425196850394,
+      434.22194881889766
+    ]
+  },
+  "mean_slope_ticks_per_group": {
+    "idle": 434.210952878937,
+    "stream": 434.2283464566929
+  },
+  "overlay_sha256": "173ce2d87bb07e53f5449e30101f1ac0df92ed9684f0e37c0ea612cb581af335",
+  "physical_log_sha256": [
+    "fd4e6499d1d644a20f64d39b21b658846168d6fcb3772d3bf74aba7f5336ee8d",
+    "a839b7527e9402bf8e641d14267ca98d346d8e7bded1f3a7f1493da19a67685e"
+  ],
+  "physical_samples": [
+    [
+      {
+        "commands": 64,
+        "crc": "3f45aabf",
+        "end": 199689957,
+        "errors": 0,
+        "events": 0,
+        "fixture": 0,
+        "groups": 64,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 199660765,
+        "ticks": 29192,
+        "tiles": 64,
+        "transfers": 0,
+        "trial": 0
+      },
+      {
+        "commands": 64,
+        "crc": "3f45aabf",
+        "end": 200007802,
+        "errors": 0,
+        "events": 1,
+        "fixture": 0,
+        "groups": 64,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 202106497,
+            "index": 0,
+            "start": 199979490
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 199979546,
+        "ticks": 28256,
+        "tiles": 64,
+        "transfers": 1,
+        "trial": 1
+      },
+      {
+        "commands": 64,
+        "crc": "3f45aabf",
+        "end": 230602669,
+        "errors": 0,
+        "events": 1,
+        "fixture": 0,
+        "groups": 64,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 232701187,
+            "index": 0,
+            "start": 230574210
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 230574244,
+        "ticks": 28425,
+        "tiles": 64,
+        "transfers": 1,
+        "trial": 2
+      },
+      {
+        "commands": 64,
+        "crc": "3f45aabf",
+        "end": 260954922,
+        "errors": 0,
+        "events": 0,
+        "fixture": 0,
+        "groups": 64,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 260926513,
+        "ticks": 28409,
+        "tiles": 64,
+        "transfers": 0,
+        "trial": 3
+      },
+      {
+        "commands": 1024,
+        "crc": "3f45aabf",
+        "end": 261468426,
+        "errors": 0,
+        "events": 0,
+        "fixture": 0,
+        "groups": 1024,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 261023293,
+        "ticks": 445133,
+        "tiles": 1024,
+        "transfers": 0,
+        "trial": 0
+      },
+      {
+        "commands": 1024,
+        "crc": "3f45aabf",
+        "end": 262204804,
+        "errors": 0,
+        "events": 1,
+        "fixture": 0,
+        "groups": 1024,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 263886584,
+            "index": 0,
+            "start": 261759635
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 261759668,
+        "ticks": 445136,
+        "tiles": 1024,
+        "transfers": 1,
+        "trial": 1
+      },
+      {
+        "commands": 1024,
+        "crc": "3f45aabf",
+        "end": 292782390,
+        "errors": 0,
+        "events": 1,
+        "fixture": 0,
+        "groups": 1024,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 294464021,
+            "index": 0,
+            "start": 292337054
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 292337087,
+        "ticks": 445303,
+        "tiles": 1024,
+        "transfers": 1,
+        "trial": 2
+      },
+      {
+        "commands": 1024,
+        "crc": "3f45aabf",
+        "end": 323135281,
+        "errors": 0,
+        "events": 0,
+        "fixture": 0,
+        "groups": 1024,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 322689986,
+        "ticks": 445295,
+        "tiles": 1024,
+        "transfers": 0,
+        "trial": 3
+      },
+      {
+        "commands": 4096,
+        "crc": "3f45aabf",
+        "end": 324984447,
+        "errors": 0,
+        "events": 0,
+        "fixture": 0,
+        "groups": 4096,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 323205298,
+        "ticks": 1779149,
+        "tiles": 4096,
+        "transfers": 0,
+        "trial": 0
+      },
+      {
+        "commands": 4096,
+        "crc": "3f45aabf",
+        "end": 327052684,
+        "errors": 0,
+        "events": 1,
+        "fixture": 0,
+        "groups": 4096,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 327400474,
+            "index": 0,
+            "start": 325273502
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 325273535,
+        "ticks": 1779149,
+        "tiles": 4096,
+        "transfers": 1,
+        "trial": 1
+      },
+      {
+        "commands": 4096,
+        "crc": "3f45aabf",
+        "end": 357628693,
+        "errors": 0,
+        "events": 1,
+        "fixture": 0,
+        "groups": 4096,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 357976267,
+            "index": 0,
+            "start": 355849298
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 355849331,
+        "ticks": 1779362,
+        "tiles": 4096,
+        "transfers": 1,
+        "trial": 2
+      },
+      {
+        "commands": 4096,
+        "crc": "3f45aabf",
+        "end": 387984144,
+        "errors": 0,
+        "events": 0,
+        "fixture": 0,
+        "groups": 4096,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 386204830,
+        "ticks": 1779314,
+        "tiles": 4096,
+        "transfers": 0,
+        "trial": 3
+      },
+      {
+        "commands": 8192,
+        "crc": "3f45aabf",
+        "end": 391610863,
+        "errors": 0,
+        "events": 0,
+        "fixture": 0,
+        "groups": 8192,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 388053040,
+        "ticks": 3557823,
+        "tiles": 8192,
+        "transfers": 0,
+        "trial": 0
+      },
+      {
+        "commands": 8192,
+        "crc": "3f45aabf",
+        "end": 395456904,
+        "errors": 0,
+        "events": 3,
+        "fixture": 0,
+        "groups": 8192,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 394026358,
+            "index": 0,
+            "start": 391899137
+          },
+          {
+            "bytes": 495360,
+            "end": 395219336,
+            "index": 1,
+            "start": 394026416
+          },
+          {
+            "bytes": 883328,
+            "end": 397346339,
+            "index": 2,
+            "start": 395219351
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 391899170,
+        "ticks": 3557734,
+        "tiles": 8192,
+        "transfers": 3,
+        "trial": 1
+      },
+      {
+        "commands": 8192,
+        "crc": "3f45aabf",
+        "end": 429468651,
+        "errors": 0,
+        "events": 3,
+        "fixture": 0,
+        "groups": 8192,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 428038147,
+            "index": 0,
+            "start": 425910848
+          },
+          {
+            "bytes": 495360,
+            "end": 429231071,
+            "index": 1,
+            "start": 428038205
+          },
+          {
+            "bytes": 883328,
+            "end": 431358059,
+            "index": 2,
+            "start": 429231086
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 425910881,
+        "ticks": 3557770,
+        "tiles": 8192,
+        "transfers": 3,
+        "trial": 2
+      },
+      {
+        "commands": 8192,
+        "crc": "3f45aabf",
+        "end": 463256682,
+        "errors": 0,
+        "events": 0,
+        "fixture": 0,
+        "groups": 8192,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 459698656,
+        "ticks": 3558026,
+        "tiles": 8192,
+        "transfers": 0,
+        "trial": 3
+      },
+      {
+        "commands": 64,
+        "crc": "c318619c",
+        "end": 463406899,
+        "errors": 0,
+        "events": 0,
+        "fixture": 3,
+        "groups": 64,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 463378344,
+        "ticks": 28555,
+        "tiles": 64,
+        "transfers": 0,
+        "trial": 0
+      },
+      {
+        "commands": 64,
+        "crc": "c318619c",
+        "end": 463727369,
+        "errors": 0,
+        "events": 1,
+        "fixture": 3,
+        "groups": 64,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 465826031,
+            "index": 0,
+            "start": 463699035
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 463699091,
+        "ticks": 28278,
+        "tiles": 64,
+        "transfers": 1,
+        "trial": 1
+      },
+      {
+        "commands": 64,
+        "crc": "c318619c",
+        "end": 494301558,
+        "errors": 0,
+        "events": 1,
+        "fixture": 3,
+        "groups": 64,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 496400069,
+            "index": 0,
+            "start": 494273102
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 494273135,
+        "ticks": 28423,
+        "tiles": 64,
+        "transfers": 1,
+        "trial": 2
+      },
+      {
+        "commands": 64,
+        "crc": "c318619c",
+        "end": 524654161,
+        "errors": 0,
+        "events": 0,
+        "fixture": 3,
+        "groups": 64,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 524625727,
+        "ticks": 28434,
+        "tiles": 64,
+        "transfers": 0,
+        "trial": 3
+      },
+      {
+        "commands": 1024,
+        "crc": "c318619c",
+        "end": 525167916,
+        "errors": 0,
+        "events": 0,
+        "fixture": 3,
+        "groups": 1024,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 524722797,
+        "ticks": 445119,
+        "tiles": 1024,
+        "transfers": 0,
+        "trial": 0
+      },
+      {
+        "commands": 1024,
+        "crc": "c318619c",
+        "end": 525904410,
+        "errors": 0,
+        "events": 1,
+        "fixture": 3,
+        "groups": 1024,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 527586194,
+            "index": 0,
+            "start": 525459231
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 525459265,
+        "ticks": 445145,
+        "tiles": 1024,
+        "transfers": 1,
+        "trial": 1
+      },
+      {
+        "commands": 1024,
+        "crc": "c318619c",
+        "end": 556480600,
+        "errors": 0,
+        "events": 1,
+        "fixture": 3,
+        "groups": 1024,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 558162188,
+            "index": 0,
+            "start": 556035239
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 556035272,
+        "ticks": 445328,
+        "tiles": 1024,
+        "transfers": 1,
+        "trial": 2
+      },
+      {
+        "commands": 1024,
+        "crc": "c318619c",
+        "end": 586836652,
+        "errors": 0,
+        "events": 0,
+        "fixture": 3,
+        "groups": 1024,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 586391360,
+        "ticks": 445292,
+        "tiles": 1024,
+        "transfers": 0,
+        "trial": 3
+      },
+      {
+        "commands": 4096,
+        "crc": "c318619c",
+        "end": 588685884,
+        "errors": 0,
+        "events": 0,
+        "fixture": 3,
+        "groups": 4096,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 586906737,
+        "ticks": 1779147,
+        "tiles": 4096,
+        "transfers": 0,
+        "trial": 0
+      },
+      {
+        "commands": 4096,
+        "crc": "c318619c",
+        "end": 590755509,
+        "errors": 0,
+        "events": 1,
+        "fixture": 3,
+        "groups": 4096,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 591103252,
+            "index": 0,
+            "start": 588976313
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 588976346,
+        "ticks": 1779163,
+        "tiles": 4096,
+        "transfers": 1,
+        "trial": 1
+      },
+      {
+        "commands": 4096,
+        "crc": "c318619c",
+        "end": 621331384,
+        "errors": 0,
+        "events": 1,
+        "fixture": 3,
+        "groups": 4096,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 621678952,
+            "index": 0,
+            "start": 619552022
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 619552055,
+        "ticks": 1779329,
+        "tiles": 4096,
+        "transfers": 1,
+        "trial": 2
+      },
+      {
+        "commands": 4096,
+        "crc": "c318619c",
+        "end": 651685060,
+        "errors": 0,
+        "events": 0,
+        "fixture": 3,
+        "groups": 4096,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 649905748,
+        "ticks": 1779312,
+        "tiles": 4096,
+        "transfers": 0,
+        "trial": 3
+      },
+      {
+        "commands": 8192,
+        "crc": "c318619c",
+        "end": 655312564,
+        "errors": 0,
+        "events": 0,
+        "fixture": 3,
+        "groups": 8192,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 651754741,
+        "ticks": 3557823,
+        "tiles": 8192,
+        "transfers": 0,
+        "trial": 0
+      },
+      {
+        "commands": 8192,
+        "crc": "c318619c",
+        "end": 659162140,
+        "errors": 0,
+        "events": 3,
+        "fixture": 3,
+        "groups": 8192,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 657731547,
+            "index": 0,
+            "start": 655604372
+          },
+          {
+            "bytes": 495360,
+            "end": 658924484,
+            "index": 1,
+            "start": 657731604
+          },
+          {
+            "bytes": 883328,
+            "end": 661051475,
+            "index": 2,
+            "start": 658924499
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 655604405,
+        "ticks": 3557735,
+        "tiles": 8192,
+        "transfers": 3,
+        "trial": 1
+      },
+      {
+        "commands": 8192,
+        "crc": "c318619c",
+        "end": 693175617,
+        "errors": 0,
+        "events": 3,
+        "fixture": 3,
+        "groups": 8192,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 691745143,
+            "index": 0,
+            "start": 689617805
+          },
+          {
+            "bytes": 495360,
+            "end": 692938061,
+            "index": 1,
+            "start": 691745201
+          },
+          {
+            "bytes": 883328,
+            "end": 695065066,
+            "index": 2,
+            "start": 692938075
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 689617838,
+        "ticks": 3557779,
+        "tiles": 8192,
+        "transfers": 3,
+        "trial": 2
+      },
+      {
+        "commands": 8192,
+        "crc": "c318619c",
+        "end": 726966147,
+        "errors": 0,
+        "events": 0,
+        "fixture": 3,
+        "groups": 8192,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 723408131,
+        "ticks": 3558016,
+        "tiles": 8192,
+        "transfers": 0,
+        "trial": 3
+      }
+    ],
+    [
+      {
+        "commands": 64,
+        "crc": "3f45aabf",
+        "end": 199686108,
+        "errors": 0,
+        "events": 0,
+        "fixture": 0,
+        "groups": 64,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 199656925,
+        "ticks": 29183,
+        "tiles": 64,
+        "transfers": 0,
+        "trial": 0
+      },
+      {
+        "commands": 64,
+        "crc": "3f45aabf",
+        "end": 200003986,
+        "errors": 0,
+        "events": 1,
+        "fixture": 0,
+        "groups": 64,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 202102619,
+            "index": 0,
+            "start": 199975670
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 199975725,
+        "ticks": 28261,
+        "tiles": 64,
+        "transfers": 1,
+        "trial": 1
+      },
+      {
+        "commands": 64,
+        "crc": "3f45aabf",
+        "end": 230577946,
+        "errors": 0,
+        "events": 1,
+        "fixture": 0,
+        "groups": 64,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 232676477,
+            "index": 0,
+            "start": 230549481
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 230549515,
+        "ticks": 28431,
+        "tiles": 64,
+        "transfers": 1,
+        "trial": 2
+      },
+      {
+        "commands": 64,
+        "crc": "3f45aabf",
+        "end": 260929492,
+        "errors": 0,
+        "events": 0,
+        "fixture": 0,
+        "groups": 64,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 260901062,
+        "ticks": 28430,
+        "tiles": 64,
+        "transfers": 0,
+        "trial": 3
+      },
+      {
+        "commands": 1024,
+        "crc": "3f45aabf",
+        "end": 261443025,
+        "errors": 0,
+        "events": 0,
+        "fixture": 0,
+        "groups": 1024,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 260997865,
+        "ticks": 445160,
+        "tiles": 1024,
+        "transfers": 0,
+        "trial": 0
+      },
+      {
+        "commands": 1024,
+        "crc": "3f45aabf",
+        "end": 262179640,
+        "errors": 0,
+        "events": 1,
+        "fixture": 0,
+        "groups": 1024,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 263861458,
+            "index": 0,
+            "start": 261734460
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 261734494,
+        "ticks": 445146,
+        "tiles": 1024,
+        "transfers": 1,
+        "trial": 1
+      },
+      {
+        "commands": 1024,
+        "crc": "3f45aabf",
+        "end": 292756075,
+        "errors": 0,
+        "events": 1,
+        "fixture": 0,
+        "groups": 1024,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 294437666,
+            "index": 0,
+            "start": 292310711
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 292310744,
+        "ticks": 445331,
+        "tiles": 1024,
+        "transfers": 1,
+        "trial": 2
+      },
+      {
+        "commands": 1024,
+        "crc": "3f45aabf",
+        "end": 323110518,
+        "errors": 0,
+        "events": 0,
+        "fixture": 0,
+        "groups": 1024,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 322665221,
+        "ticks": 445297,
+        "tiles": 1024,
+        "transfers": 0,
+        "trial": 3
+      },
+      {
+        "commands": 4096,
+        "crc": "3f45aabf",
+        "end": 324959656,
+        "errors": 0,
+        "events": 0,
+        "fixture": 0,
+        "groups": 4096,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 323180521,
+        "ticks": 1779135,
+        "tiles": 4096,
+        "transfers": 0,
+        "trial": 0
+      },
+      {
+        "commands": 4096,
+        "crc": "3f45aabf",
+        "end": 327029185,
+        "errors": 0,
+        "events": 1,
+        "fixture": 0,
+        "groups": 4096,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 327376976,
+            "index": 0,
+            "start": 325249974
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 325250008,
+        "ticks": 1779177,
+        "tiles": 4096,
+        "transfers": 1,
+        "trial": 1
+      },
+      {
+        "commands": 4096,
+        "crc": "3f45aabf",
+        "end": 357606400,
+        "errors": 0,
+        "events": 1,
+        "fixture": 0,
+        "groups": 4096,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 357954014,
+            "index": 0,
+            "start": 355827044
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 355827077,
+        "ticks": 1779323,
+        "tiles": 4096,
+        "transfers": 1,
+        "trial": 2
+      },
+      {
+        "commands": 4096,
+        "crc": "3f45aabf",
+        "end": 387958461,
+        "errors": 0,
+        "events": 0,
+        "fixture": 0,
+        "groups": 4096,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 386179147,
+        "ticks": 1779314,
+        "tiles": 4096,
+        "transfers": 0,
+        "trial": 3
+      },
+      {
+        "commands": 8192,
+        "crc": "3f45aabf",
+        "end": 391584540,
+        "errors": 0,
+        "events": 0,
+        "fixture": 0,
+        "groups": 8192,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 388026717,
+        "ticks": 3557823,
+        "tiles": 8192,
+        "transfers": 0,
+        "trial": 0
+      },
+      {
+        "commands": 8192,
+        "crc": "3f45aabf",
+        "end": 395434570,
+        "errors": 0,
+        "events": 3,
+        "fixture": 0,
+        "groups": 8192,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 394004114,
+            "index": 0,
+            "start": 391876805
+          },
+          {
+            "bytes": 495360,
+            "end": 395197075,
+            "index": 1,
+            "start": 394004172
+          },
+          {
+            "bytes": 883328,
+            "end": 397324073,
+            "index": 2,
+            "start": 395197089
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 391876838,
+        "ticks": 3557732,
+        "tiles": 8192,
+        "transfers": 3,
+        "trial": 1
+      },
+      {
+        "commands": 8192,
+        "crc": "3f45aabf",
+        "end": 429448266,
+        "errors": 0,
+        "events": 3,
+        "fixture": 0,
+        "groups": 8192,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 428017758,
+            "index": 0,
+            "start": 425890457
+          },
+          {
+            "bytes": 495360,
+            "end": 429210652,
+            "index": 1,
+            "start": 428017815
+          },
+          {
+            "bytes": 883328,
+            "end": 431337662,
+            "index": 2,
+            "start": 429210666
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 425890490,
+        "ticks": 3557776,
+        "tiles": 8192,
+        "transfers": 3,
+        "trial": 2
+      },
+      {
+        "commands": 8192,
+        "crc": "3f45aabf",
+        "end": 463240365,
+        "errors": 0,
+        "events": 0,
+        "fixture": 0,
+        "groups": 8192,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 459682378,
+        "ticks": 3557987,
+        "tiles": 8192,
+        "transfers": 0,
+        "trial": 3
+      },
+      {
+        "commands": 64,
+        "crc": "c318619c",
+        "end": 463389667,
+        "errors": 0,
+        "events": 0,
+        "fixture": 3,
+        "groups": 64,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 463361100,
+        "ticks": 28567,
+        "tiles": 64,
+        "transfers": 0,
+        "trial": 0
+      },
+      {
+        "commands": 64,
+        "crc": "c318619c",
+        "end": 463710135,
+        "errors": 0,
+        "events": 1,
+        "fixture": 3,
+        "groups": 64,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 465808799,
+            "index": 0,
+            "start": 463681797
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 463681853,
+        "ticks": 28282,
+        "tiles": 64,
+        "transfers": 1,
+        "trial": 1
+      },
+      {
+        "commands": 64,
+        "crc": "c318619c",
+        "end": 494285049,
+        "errors": 0,
+        "events": 1,
+        "fixture": 3,
+        "groups": 64,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 496383563,
+            "index": 0,
+            "start": 494256588
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 494256622,
+        "ticks": 28427,
+        "tiles": 64,
+        "transfers": 1,
+        "trial": 2
+      },
+      {
+        "commands": 64,
+        "crc": "c318619c",
+        "end": 524638602,
+        "errors": 0,
+        "events": 0,
+        "fixture": 3,
+        "groups": 64,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 524610197,
+        "ticks": 28405,
+        "tiles": 64,
+        "transfers": 0,
+        "trial": 3
+      },
+      {
+        "commands": 1024,
+        "crc": "c318619c",
+        "end": 525152128,
+        "errors": 0,
+        "events": 0,
+        "fixture": 3,
+        "groups": 1024,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 524707012,
+        "ticks": 445116,
+        "tiles": 1024,
+        "transfers": 0,
+        "trial": 0
+      },
+      {
+        "commands": 1024,
+        "crc": "c318619c",
+        "end": 525888498,
+        "errors": 0,
+        "events": 1,
+        "fixture": 3,
+        "groups": 1024,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 527570288,
+            "index": 0,
+            "start": 525443319
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 525443353,
+        "ticks": 445145,
+        "tiles": 1024,
+        "transfers": 1,
+        "trial": 1
+      },
+      {
+        "commands": 1024,
+        "crc": "c318619c",
+        "end": 556462957,
+        "errors": 0,
+        "events": 1,
+        "fixture": 3,
+        "groups": 1024,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 558144545,
+            "index": 0,
+            "start": 556017555
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 556017589,
+        "ticks": 445368,
+        "tiles": 1024,
+        "transfers": 1,
+        "trial": 2
+      },
+      {
+        "commands": 1024,
+        "crc": "c318619c",
+        "end": 586818075,
+        "errors": 0,
+        "events": 0,
+        "fixture": 3,
+        "groups": 1024,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 586372742,
+        "ticks": 445333,
+        "tiles": 1024,
+        "transfers": 0,
+        "trial": 3
+      },
+      {
+        "commands": 4096,
+        "crc": "c318619c",
+        "end": 588666871,
+        "errors": 0,
+        "events": 0,
+        "fixture": 3,
+        "groups": 4096,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 586887723,
+        "ticks": 1779148,
+        "tiles": 4096,
+        "transfers": 0,
+        "trial": 0
+      },
+      {
+        "commands": 4096,
+        "crc": "c318619c",
+        "end": 590736162,
+        "errors": 0,
+        "events": 1,
+        "fixture": 3,
+        "groups": 4096,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 591083977,
+            "index": 0,
+            "start": 588956975
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 588957008,
+        "ticks": 1779154,
+        "tiles": 4096,
+        "transfers": 1,
+        "trial": 1
+      },
+      {
+        "commands": 4096,
+        "crc": "c318619c",
+        "end": 621313900,
+        "errors": 0,
+        "events": 1,
+        "fixture": 3,
+        "groups": 4096,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 621661516,
+            "index": 0,
+            "start": 619534506
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 619534540,
+        "ticks": 1779360,
+        "tiles": 4096,
+        "transfers": 1,
+        "trial": 2
+      },
+      {
+        "commands": 4096,
+        "crc": "c318619c",
+        "end": 651666805,
+        "errors": 0,
+        "events": 0,
+        "fixture": 3,
+        "groups": 4096,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 649887493,
+        "ticks": 1779312,
+        "tiles": 4096,
+        "transfers": 0,
+        "trial": 3
+      },
+      {
+        "commands": 8192,
+        "crc": "c318619c",
+        "end": 655293312,
+        "errors": 0,
+        "events": 0,
+        "fixture": 3,
+        "groups": 8192,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 651735490,
+        "ticks": 3557822,
+        "tiles": 8192,
+        "transfers": 0,
+        "trial": 0
+      },
+      {
+        "commands": 8192,
+        "crc": "c318619c",
+        "end": 659143489,
+        "errors": 0,
+        "events": 3,
+        "fixture": 3,
+        "groups": 8192,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 657712893,
+            "index": 0,
+            "start": 655585718
+          },
+          {
+            "bytes": 495360,
+            "end": 658905824,
+            "index": 1,
+            "start": 657712950
+          },
+          {
+            "bytes": 883328,
+            "end": 661032803,
+            "index": 2,
+            "start": 658905838
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 655585751,
+        "ticks": 3557738,
+        "tiles": 8192,
+        "transfers": 3,
+        "trial": 1
+      },
+      {
+        "commands": 8192,
+        "crc": "c318619c",
+        "end": 693152296,
+        "errors": 0,
+        "events": 3,
+        "fixture": 3,
+        "groups": 8192,
+        "mode": 1,
+        "pi": [
+          {
+            "bytes": 883328,
+            "end": 691721757,
+            "index": 0,
+            "start": 689594480
+          },
+          {
+            "bytes": 495360,
+            "end": 692914674,
+            "index": 1,
+            "start": 691721814
+          },
+          {
+            "bytes": 883328,
+            "end": 695041678,
+            "index": 2,
+            "start": 692914689
+          }
+        ],
+        "pi_crc": "138f3f99",
+        "start": 689594513,
+        "ticks": 3557783,
+        "tiles": 8192,
+        "transfers": 3,
+        "trial": 2
+      },
+      {
+        "commands": 8192,
+        "crc": "c318619c",
+        "end": 726942148,
+        "errors": 0,
+        "events": 0,
+        "fixture": 3,
+        "groups": 8192,
+        "mode": 0,
+        "pi": [],
+        "pi_crc": "00000000",
+        "start": 723384160,
+        "ticks": 3557988,
+        "tiles": 8192,
+        "transfers": 0,
+        "trial": 3
+      }
+    ]
+  ],
+  "pi_bytes": [
+    883328,
+    495360
+  ],
+  "pi_crc32": [
+    "138f3f99",
+    "445aa01f"
+  ],
+  "pi_dom1": {
+    "lat": 5,
+    "pgs": 15,
+    "pwd": 4,
+    "rls": 0
+  },
+  "rom_sha256": "28769cbc60c9fd50757464a625971d573398bbf67e386fe88f87583ec06934a5",
+  "schema": "tensor64-g3-paired-pi-irq-body-v1",
+  "scope": "Standalone resident production paired group instruction body with interrupt-chained alternating G3-sized PI DMAs. CPU Count wall includes halt polling and PI interrupt overhead, excluding command DMA. This is not executed inside the real G3 runtime or its ring scheduler; comparison to the 607.45-tick legacy instruction body is across different kernels.",
+  "sizes_commands": [
+    64,
+    1024,
+    4096,
+    8192
+  ],
+  "stream_minus_idle_ticks_per_group": 0.017393577755910883
+}
