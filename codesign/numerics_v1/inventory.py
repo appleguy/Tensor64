@@ -12,7 +12,6 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 RUNTIME = Path('benchmarks/n64/g3_champ16k_runtime_v1')
 OUT = Path('codesign/numerics_v1')
-TICK = Path('codesign/tick_e2e/g3_unpriced_services.json')
 SHARED = tuple(Path('benchmarks/n64/e2e_decoder_v1') / n for n in ('e2e_core.c', 'e2e_core.h', 'g3_trained_router.h'))
 # Preserve newlines so source locators survive comment and string masking.
 MASK = re.compile(r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', re.S)
@@ -50,20 +49,18 @@ def generate(root=ROOT):
     from codesign.numerics_v1.tick_inventory import summarize
     from codesign.numerics_v1.rsp_inventory import scan as scan_rsp
     from codesign.numerics_v1.typed_inventory import scan_all as scan_typed
-    data = json.loads((root / TICK).read_text())
-    events = []
-    for entry in data['unpriced']:
-        events.append({'operation': entry['operation'], 'resources': entry['resources'],
-                       'source': entry['source'], 'count_per_token': len(entry['events']),
-                       'cost': 'UNPRICED', 'scope': 'partial steady-state Tick graph'})
-    events.sort(key=lambda x: (x['operation'], x['resources'], x['source']))
+    tick = summarize()
+    events = [{'operation': row['operation'], 'resources': row['resources'],
+               'source': row['source'], 'count_per_token': row['unpriced_event_count'],
+               'cost': 'UNPRICED', 'scope': 'partial steady-state Tick graph'}
+              for row in tick['groups'] if row['unpriced_event_count']]
     return {'schema': 'tensor64.numerics.inventory.v1',
             'limitations': ['Lexical sightings are not runtime op counts; float expressions without lexical markers may be missed; included shared sources are not a complete dependency closure.',
                             'Test, host, dead and conditional code are not distinguished from active guest code.',
                             'Tick graph is incomplete; prices and physical trace linkage are not inferred.'],
             'source_rows': scan(root), 'typed_host_operations': scan_typed(root), 'rsp_source_opcodes': scan_rsp(root), 'tick_unpriced_events': events,
-            'tick_graph': summarize(),
-            'tick_omissions': data['omissions']}
+            'tick_graph': tick,
+            'tick_omissions': tick['omissions']}
 
 
 def markdown(doc):

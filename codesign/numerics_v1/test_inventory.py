@@ -42,6 +42,9 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual(sum(g['count_per_token'] for g in tick['groups']), tick['total_events'])
         self.assertEqual(sum(g['priced_event_count'] for g in tick['groups']), tick['priced_events'])
         self.assertFalse(tick['graph_complete'])
+        doc = inv.generate()
+        self.assertEqual(sum(e['count_per_token'] for e in doc['tick_unpriced_events']),
+                         sum(e['unpriced_event_count'] for e in tick['groups']))
         sampler = next(g for g in tick['groups'] if g['operation'] == 'sampler')
         self.assertEqual(sampler['count_per_token'], 1)
         self.assertEqual(sampler['priced_event_count'], 1)
