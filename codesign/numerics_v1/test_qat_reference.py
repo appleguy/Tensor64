@@ -62,6 +62,21 @@ int sampler(const int32_t *q,const uint8_t *seen,unsigned n,unsigned *out) {
             self.assertTrue(self.lib.sampler(q,s,n,ctypes.byref(winner)))
             self.assertEqual(winner.value,ref.sampler(torch.tensor(logits,dtype=torch.int32),torch.tensor(seen,dtype=torch.bool)))
 
+    def test_extreme_accumulators_and_ties(self):
+        for codes, eps in [([2047]*512, 0x7fffffff), ([-2047]*512, 0),
+                           ([1]+[0]*511, 0), ([0]*512, 0x7fffffff)]:
+            arr=(ctypes.c_int16*512)(*codes); out=(ctypes.c_int32*512)()
+            self.assertTrue(self.lib.rms(arr,eps,out))
+            self.assertEqual(list(out),ref.rms512(torch.tensor(codes,dtype=torch.int16),eps).tolist())
+        for values in [[-32768,32767], [32767]*255, [-32768]*255, [0,0,-1]]:
+            n=len(values); arr=(ctypes.c_int16*n)(*values); output=(ctypes.c_uint32*n)()
+            self.assertTrue(self.lib.attention(arr,n,output))
+            self.assertEqual(list(output),ref.attention_softmax(torch.tensor(values,dtype=torch.int16)).tolist())
+        for values,seen in [([2147483647,2147483647],[1,1]), ([-2147483648,-2147483648],[0,1]), ([0,0],[0,1])]:
+            n=len(values); q=(ctypes.c_int32*n)(*values); flags=(ctypes.c_uint8*n)(*seen); winner=ctypes.c_uint()
+            self.assertTrue(self.lib.sampler(q,flags,n,ctypes.byref(winner)))
+            self.assertEqual(winner.value,ref.sampler(torch.tensor(values,dtype=torch.int32),torch.tensor(seen,dtype=torch.bool)))
+
     def test_invalid(self):
         with self.assertRaises(ValueError): ref.router_gate(torch.tensor([],dtype=torch.int16))
         with self.assertRaises(ValueError): ref.rms512(torch.zeros(512,dtype=torch.int16),-1)

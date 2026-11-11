@@ -124,3 +124,27 @@ unclipped input using nearest rounding and the sampler's factors 100, 130 and
 for these scales), even when rounding changes the sign at zero. A float top
 margin greater than `169*scale` guarantees unchanged integer top-1 for that
 vector. This is a quantization-boundary result, not an end-to-end quality bound.
+
+## CPU hybrid forward and three-step greedy experiment
+
+`/Volumes/NVM/Tensor64-Private/working/numerics_v1/hybrid_quality.py` and
+`hybrid_quality.json` contain a reproducible **hybrid**, not all-integer or
+ROM, experiment on the same eight eight-token DEV windows and checkpoint. In
+trainer QAT eval it actually substitutes integer-emulated router selection and
+gate, block-s11 RMS intermediate, Q8.8 interpolated attention softmax and
+block-s16 sampler input, rather than merely observing them. It still performs
+float router and Q/K dots, float RMS weights, float V aggregation, residuals,
+other nonlinearities and float head. Sampler inputs are not guest Q6. One
+vector from each substituted component is checked against `qat_reference.py`;
+the C/PyTorch contract is separately covered by `test_qat_reference.py`.
+
+At the last position of the eight teacher-forced windows, max absolute logit
+error was **0.129923344**, with **0/8 raw top-1 changes** and **0/8
+repetition-penalized sampler top-1 changes**. Three independently generated
+greedy tokens matched at every step for **8/8 windows** (24/24 token
+positions); these are short sequences, not a long-context quality claim. Across
+both teacher-forced and greedy hybrid evaluations there were 11,760 RMS,
+44,800 attention and 2,800 router vectors, with no observed RMS saturation or
+attention/router Q8.8 clipping. This experiment does not satisfy the requested
+all-integer end-to-end quality measurement; several components remain float,
+and no shared-C guest implementation or ROM comparison was run.
