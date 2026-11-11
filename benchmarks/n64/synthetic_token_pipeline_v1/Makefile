@@ -8,7 +8,7 @@ N64_ROM_ELFCOMPRESS = 0
 N64_ROM_TITLE = "T64 synthetic token"
 LDFLAGS += --wrap=debug_assert_func_f -e,t64_stack_entry
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
-OBJS = obj/main.o obj/t64_stack_entry.o obj/rsp_multipos_q6.o obj/crash_recovery.o obj/sc64aux.o
+OBJS = obj/main.o obj/t64_stack_entry.o obj/rsp_multipos_q6.o obj/crash_recovery.o obj/sc64aux.o obj/t64_status.o
 .PHONY: all
 all: synthetic_token_base.z64
 obj/main.o: $(SOURCE_DIR)/main.c $(SOURCE_DIR)/cpu_contract.h obj/stp_plan.h obj/stp_expected.h obj/stp_build_id.h
@@ -18,6 +18,8 @@ obj/crash_recovery.o: $(SOURCE_DIR)/../crash_recovery.c
 obj/crash_recovery.o: ; @mkdir -p obj; $(CC) $(CFLAGS) -c $< -o $@
 obj/sc64aux.o: $(SOURCE_DIR)/../sc64aux.c
 obj/sc64aux.o: ; @mkdir -p obj; $(CC) $(CFLAGS) -c $< -o $@
+obj/t64_status.o: $(SOURCE_DIR)/../common/t64_status.c $(SOURCE_DIR)/../common/t64_status.h
+obj/t64_status.o: ; @mkdir -p obj; $(CC) $(CFLAGS) -c $< -o $@
 obj/rsp_multipos_q6.o: $(SOURCE_DIR)/rsp_multipos_q6.S
 obj/synthetic_token_base.elf: $(OBJS)
 synthetic_token_base.z64: obj/synthetic_token_base.elf

@@ -8,6 +8,7 @@
 #include <stp_plan.h>
 #include <stp_expected.h>
 #include <stp_build_id.h>
+#include "../common/t64_status.h"
 static stp_cpu cpu;
 static qi_case events;
 static uint32_t boot_state[45],end_state[45];
@@ -75,16 +76,21 @@ static bool stp_token(unsigned family,unsigned rep,unsigned mode,uint32_t *resul
         rsp_total==((mode==1||mode==2)?compute_total:0);
 }
 int main(void){
-    t64_crash_recovery_install();debug_init_usblog();sc64aux_init(NULL);__heap_top=(char*)0x80180000;
+    t64_crash_recovery_install();
+    t64_status_init("synthetic", STP_BUILD_ID);
+    t64_status_data status = {.phase="LOAD", .tokens=STP_REPS*8};
+    t64_status_update(&status);
+    debug_init_usblog();sc64aux_init(NULL);__heap_top=(char*)0x80180000;
     capture.magic=QI_MAGIC;capture.version=QI_VERSION;capture.bytes=512;capture.complete=0;
     if(get_memory_size()<8*1024*1024||!begin_generation())goto finish;
     wait_ms(3000);debugf("T64STP,START,build=%s,token=%08" PRIx32 "%08" PRIx32 ",context=256,dim=384,mode=synthetic_envelope\n",STP_BUILD_ID,capture.token_hi,capture.token_lo);
-    rspq_init();overlay=rspq_overlay_register(&rsp_multipos_q6);V32(0xA4400000)=0;
+    rspq_init();overlay=rspq_overlay_register(&rsp_multipos_q6);
     fixture(0,1);
     for(unsigned b=0;b<STP_BANKS;b++)memcpy(pinned_weights+b*8192,resident[b&15u],8192);
     data_cache_hit_writeback(pinned_weights,STP_PINNED_ARENA);
     state(boot_state);stp_state_line("boot",boot_state);
     if(boot_state[35]!=64||boot_state[36]!=18||boot_state[37]!=7||boot_state[38]!=3)goto finish;
+    status.phase="DECODE"; t64_status_update(&status);
     if(!pi_dom1_set(5,4,15,0)){pi_dom1_set(boot_state[35],boot_state[36],boot_state[37],boot_state[38]);goto finish;}g_pi_fast=true;
     debugf("T64STP,CONFIG,pi=5:4:15:0,pinned_arena=%u,kv_bytes=%u,route_experts=4,cpu_attention=linear_integer,weight_bank_replay=16\n",STP_PINNED_ARENA,(unsigned)(sizeof(cpu.key)+sizeof(cpu.value)));
     for(unsigned rep=0;rep<STP_REPS;rep++)for(unsigned order=0;order<8;order++){
@@ -92,6 +98,9 @@ int main(void){
         bool ok=stp_token(family,rep,mode,&result);
         debugf("T64STP,ROW,rep=%u,family=%u,mode=%u,start=%" PRIu32 ",end=%" PRIu32 ",start_end_ticks=%" PRIu32 ",route_ticks=%" PRIu32 ",state_ticks=%" PRIu32 ",pi_wait_ticks=%" PRIu32 ",rsp_span_ticks=%" PRIu32 ",pi_tiles=%" PRIu32 ",rsp_tiles=%" PRIu32 ",pi_bytes=%" PRIu32 ",result=%08" PRIx32 ",route_hash=%08" PRIx32 ",ok=%u\n",rep,family,mode,token_start,token_end,token_ticks,route_ticks,state_ticks,pi_wait_ticks,rsp_ticks,pi_total,rsp_total,pi_total*8192,result,route_hash,ok);
         if(!ok){error_total++;goto finish;}capture.cases++;
+        status.token=capture.cases; status.last_ticks=token_ticks; status.total_ticks+=token_ticks;
+        status.measured_tokens++; status.pi_bytes+=(uint64_t)pi_total*8192; status.verification="MATCH";
+        t64_status_update(&status);
     }
     capture.complete=1;
 finish:
@@ -99,6 +108,9 @@ finish:
     state(end_state);stp_state_line("end",end_state);
     capture.checksum=error_total;capture.bytes=512;
     bool saved=write_capture(512)&&mailbox_write();
+    status.phase=(capture.complete && !error_total && saved)?"DONE":"FAILED";
+    status.reason=saved?"":"SAVE"; status.verification=capture.complete&&!error_total?"MATCH":"FAIL";
+    t64_status_update(&status);
     debugf("T64STP,DONE,build=%s,token=%08" PRIx32 "%08" PRIx32 ",ok=%u,cases=%u,errors=%u,saved=%u,restore=%u\n",STP_BUILD_ID,capture.token_hi,capture.token_lo,(unsigned)(capture.complete&&!error_total),(unsigned)capture.cases,(unsigned)error_total,(unsigned)saved,(unsigned)(end_state[35]==boot_state[35]&&end_state[36]==boot_state[36]&&end_state[37]==boot_state[37]&&end_state[38]==boot_state[38]));
-    for(;;){sc64aux_poll();wait_ms(10);}
+    for(unsigned idle=0;;){sc64aux_poll();wait_ms(10);if(++idle==100){idle=0;t64_status_update(&status);}}
 }

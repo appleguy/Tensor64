@@ -8,6 +8,7 @@ TOOL=Path('/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain')
 QI=ROOT/'benchmarks/n64/q6_integrated_probe'
 SHARED=[QI/n for n in ('main.c','contract.h','q6_contract.h','rsp_multipos_q6.S','oracle.json','oracle_generated.h','build_id.h','generate_inputs.c')]
 SHARED += [ROOT/'benchmarks/n64'/n for n in ('crash_recovery.c','crash_recovery.h','sc64aux.c','sc64aux.h','rdram_ras_probe/t64_stack_entry.S')]
+SHARED += [ROOT/'benchmarks/n64/common'/n for n in ('t64_status.c','t64_status.h')]
 SHARED += [ROOT/'scripts'/n for n in ('run_rdram_probe_physical.py','sc64_live.py','sc64_lock.py','sc64_aux_control.py','check_upstream_main_only.sh')]
 SHARED += [QI/'state_comparator.py']
 

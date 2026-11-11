@@ -14,6 +14,7 @@ SOURCES = (
     'g3_champ16k_runtime_v1/sd_free/main.c',
     'g3_champ16k_runtime_v1/sd_release/main.c',
     'g3_codec_command_probe/main.c',
+    'synthetic_token_pipeline_v1/main.c',
 )
 
 
