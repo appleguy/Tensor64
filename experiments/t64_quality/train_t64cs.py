@@ -862,6 +862,8 @@ def main() -> None:
     ap.add_argument("--tokenizer", type=str, default=None, help="Defaults to <data-dir>/tokenizer")
     ap.add_argument("--e3v2-global-target-ce", action="store_true", help="Weight E3 v2 CE by all valid targets in each update")
     ap.add_argument("--e3v2-prefetch", action="store_true", help="Prepare one future E3 v2 update in a CPU worker thread")
+    ap.add_argument("--e3v2-resume", action="store_true", help="Enable exact E3 v2 checkpoint and resume")
+    ap.add_argument("--e3v2-checkpoint-every", type=int, default=250)
     ap.add_argument("--e3v2-spec", type=Path, default=None)
     ap.add_argument("--e3v2-spec-sha", default=None)
     ap.add_argument("--e3v2-arm", choices=("p16", "c16"), default=None)
@@ -1047,8 +1049,15 @@ def main() -> None:
     ap.add_argument("--adamw-capturable", action="store_true",
                     help="Opt-in: set capturable=True on fused CUDA AdamW (default off)")
     args = ap.parse_args()
-    if (args.e3v2_prefetch or args.e3v2_global_target_ce) and args.e3v2_spec is None:
+    if (args.e3v2_prefetch or args.e3v2_global_target_ce or args.e3v2_resume) and args.e3v2_spec is None:
         ap.error("E3 v2 options require --e3v2-spec")
+    if args.e3v2_resume and (args.no_resume or args.reset_optimizer or args.rewarm_steps or
+                              args.e3v2_checkpoint_every < 1 or args.kd_record is not None or
+                              args.val_record is not None or args.log_every != 1 or args.ckpt_every_minutes or
+                              args.extra_ckpt_steps or args.ckpt_at_tokens):
+        ap.error("E3 v2 resume requires an unchanged optimizer and the E3 checkpoint cadence")
+    if args.e3v2_resume:
+        args.latest_generations = 2
     sdpa_env = os.environ.get("T64_SDPA_BACKEND")
     if sdpa_env is not None:
         from experiments.t64_quality.sdpa_override import apply_sdpa_override, parse_sdpa_override
@@ -1303,7 +1312,7 @@ def main() -> None:
                    batch_size=args.batch_size, seq_len=args.seq_len, grad_accum=args.grad_accum)
             print("[G2-B REPLAY] SHA-bound UNCLEAN diagnostic; not production admission", flush=True)
         if args.e3v2_spec is not None:
-            if (not is_g2b_tokenizer or not args.e3v2_spec_sha or not args.e3v2_arm or not args.no_resume
+            if (not is_g2b_tokenizer or not args.e3v2_spec_sha or not args.e3v2_arm or (not args.no_resume and not args.e3v2_resume)
                     or not args.no_persona_eval or args.mix != "general=1" or is_distributed
                     or fixture or production or canary or replay_binding or sft
                     or args.v2_corpus_root is not None or args.accum_ramp is not None
@@ -1669,7 +1678,7 @@ def main() -> None:
         sampler = PairedSampler(args.e3v2_spec, args.e3v2_spec_sha, args.e3v2_arm, tokenizer_file, args.arch_file,
                                 args.batch_size, args.grad_accum, args.seq_len, args.seed,
                                 prefetch=args.e3v2_prefetch, planned_steps=args.steps,
-                                global_target_ce=args.e3v2_global_target_ce)
+                                global_target_ce=args.e3v2_global_target_ce, resumable=args.e3v2_resume)
     elif args.window_replay is not None:
         if args.v2_corpus_root is not None or is_distributed:
             ap.error("--window-replay is corpus-free and single-process: omit --v2-corpus-root and DDP")
@@ -1778,7 +1787,8 @@ def main() -> None:
             "sampler_schema": DDP_SAMPLER_SCHEMA,
         }
     if is_main:
-        (save / "run_meta.json").write_text(json.dumps(run_meta, indent=2), encoding="utf-8")
+        if not args.e3v2_resume:
+            (save / "run_meta.json").write_text(json.dumps(run_meta, indent=2), encoding="utf-8")
         print(f"[*] T64-CS Hybrid: {n_params / 1e6:.1f}M params (incl. {fp['params']['engram_tables_sd'] / 1e6:.1f}M engram), "
               f"{fp['pi_stream']['bytes_per_token'] / 1e6:.2f} MB/token streamed, bus-bound {fp['pi_stream']['bus_bound_tok_s']:.2f} tok/s")
 
@@ -1791,7 +1801,11 @@ def main() -> None:
                                            ("latest.pt", "latest.pt.tmp", "latest.prev.pt",
                                             "g2b_fixture_branch.pt", "g2b_fixture_unique.pt", "g2b_production_branch.pt", "g2b_production_unique.pt")):
         raise RuntimeError("fixture checkpoints already exist; use a new save directory for a fresh run")
+    e3_checkpoint_seen = args.e3v2_resume and any(q.exists() for q in
+        (latest, latest.with_suffix(latest.suffix + ".tmp"), prev_generation_path(latest), corrupt_path(latest), save / "final.pt"))
     ck, resume_path = (None, None) if args.no_resume else load_resume_checkpoint(latest)
+    if args.e3v2_resume and ck is None and e3_checkpoint_seen:
+        raise RuntimeError("E3 v2 checkpoint exists but no resumable generation is readable")
     if not args.no_resume and ck is None and any(
             q.exists() for q in (latest, latest.with_suffix(latest.suffix + ".tmp"), prev_generation_path(latest))):
         raise RuntimeError(f"no readable checkpoint among {latest}, its .tmp and {prev_generation_path(latest)}: refusing to restart from step 0")
@@ -1825,8 +1839,23 @@ def main() -> None:
         from experiments.g2b_sft_design.trajectory import validate_state
         trajectory_state = ck.get("g2b_trajectory_state")
         validate_state(trajectory_state, ck["tokens_seen"])
+    e3_contract = None
+    if args.e3v2_resume:
+        # Pin every parsed option other than the save directory and operational cadence.
+        # Identical paths are required deliberately: the spec pins the data bytes.
+        e3_contract = {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()
+                       if k not in {"save_dir", "e3v2_checkpoint_every", "pause_file"}}
+        e3_contract["active_opt_flags"] = sorted(active_opt_flags)
+        e3_contract["tokenizer_identities"] = sampler.tokenizer_identities
     saved_kd_cache_state = None
     if ck is not None:
+        if args.e3v2_resume:
+            if ck.get("e3v2_resume_contract") != e3_contract:
+                raise ValueError("E3 v2 checkpoint contract, spec, arm, seed or tokenizer identities differ")
+            if ck.get("sampler_state", {}).get("cursor", {}).get("next_update") != ck.get("step"):
+                raise ValueError("E3 v2 checkpoint step and sampler cursor differ")
+            if not 0 <= ck["step"] <= args.steps or "python_rng" not in ck or "numpy_rng" not in ck:
+                raise ValueError("invalid E3 v2 checkpoint progress or RNG state")
         saved_kd_cache_state = ck.get("kd_cache_state")
         if saved_kd_cache_state is not None and args.kd_cache is None:
             raise ValueError("cannot resume a sharded KD checkpoint without its cache")
@@ -1924,6 +1953,8 @@ def main() -> None:
                     sampler.transition_sft(branch_binding["sft"], tokenizer._t, branch_binding["sft_store"], ordered=scaled is not None)
             if not main_to_replay:
                 sampler.set_state(ck["sampler_state"])
+            if args.e3v2_resume and ck.get("qat_enabled"):
+                model.enable_qat(True)
             if main_to_replay and ck.get("qat_enabled"):
                 model.enable_qat(True)
             if main_to_sft:
@@ -1984,6 +2015,12 @@ def main() -> None:
                         sampler.transition("decay", decay_manifest, dev_manifest, tokenizer._t)
                     else:
                         sampler.transition("decay", decay_manifest, dev_manifest, tokenizer._t, store=decay_chat_store)
+            if args.e3v2_resume:
+                np.random.set_state(ck["numpy_rng"])
+                if device.type == "cuda":
+                    if "cuda_rng" not in ck:
+                        raise ValueError("E3 v2 checkpoint lacks CUDA RNG")
+                    torch.cuda.set_rng_state(ck["cuda_rng"].cpu(), device)
             if canary and device.type == "cuda":
                 if "cuda_rng" not in ck:
                     raise ValueError("canary checkpoint lacks CUDA RNG")
@@ -2003,6 +2040,8 @@ def main() -> None:
         if ck.get("g3_cuda_qat_rope_sha256") is not None and ck["g3_cuda_qat_rope_sha256"] != g3_rope_sha:
             raise ValueError("G3 CUDA QAT resident binding changed on resume")
         del ck  # Release temporary model weights and any discarded optimizer state.
+    if is_main and args.e3v2_resume and not (save / "run_meta.json").exists():
+        (save / "run_meta.json").write_text(json.dumps(run_meta, indent=2), encoding="utf-8")
     if production and sft and scaled is not None and scaled["plan"]["status"] == "skipped":
         (save / "g2b_sft_skipped.json").write_text(json.dumps({
             "branch_bundle_sha256": branch_binding["sha256"],
@@ -2035,6 +2074,12 @@ def main() -> None:
         }
         if g3_rope_sha is not None:
             d["g3_cuda_qat_rope_sha256"] = g3_rope_sha
+        if args.e3v2_resume and with_opt:
+            d["e3v2_resume_contract"] = e3_contract
+            d["python_rng"] = random.getstate()
+            d["numpy_rng"] = np.random.get_state()
+            if device.type == "cuda":
+                d["cuda_rng"] = torch.cuda.get_rng_state(device)
         if args.e3v2_spec is not None:
             from experiments.teacher_transfer_v1.tokenizer_choice_v1.e3_mellum.paired_sampler import sha as e3v2_sha
             d["g2b_replay_tokenizer_sha256"] = e3v2_sha(tokenizer_file)
@@ -2197,6 +2242,9 @@ def main() -> None:
         elif start_step and hasattr(kd_cache, "state_at"):
             raise ValueError("sharded KD resume requires a checkpoint with a pinned cache cursor")
 
+    if args.e3v2_resume and (start_step or (save / "progress.jsonl").exists()):
+        from experiments.teacher_transfer_v1.tokenizer_choice_v1.e3_mellum.resume_log import rewind_progress
+        rewind_progress(save / "progress.jsonl", start_step)
     log_f = (save / "progress.jsonl").open("a", encoding="utf-8") if is_main else None
     qat_step = (0 if sft else fixture_boundaries.branch_step) if (fixture or production) else int(args.steps * args.qat_start_frac)
     if g3_qat_context is not None and not model.qat_enabled and start_step < qat_step:
@@ -2210,6 +2258,9 @@ def main() -> None:
     def save_latest(step_done: int) -> None:
         nonlocal last_latest_step, last_latest_t
         began = time.monotonic()
+        if args.e3v2_resume:
+            log_f.flush()
+            os.fsync(log_f.fileno())
         payload = checkpoint_payload(step_done, with_opt=True)
         if args.latest_generations > 1:
             atomic_save(payload, latest, generations=args.latest_generations)
@@ -2444,7 +2495,7 @@ def main() -> None:
         if is_main and (done % args.val_every == 0 or done == args.steps):
             rec = rec or {"step": done, "tokens_seen": tokens_seen}
             rec.update(validate(model, sampler, device, args.val_seqs, 16))
-        if is_main and checkpoint_due(done, args.steps, args.ckpt_every, args.extra_ckpt_steps):
+        if is_main and not args.e3v2_resume and checkpoint_due(done, args.steps, args.ckpt_every, args.extra_ckpt_steps):
             save_latest(done)
             name = "final.pt" if done == args.steps else f"ckpt_step_{done}.pt"
             atomic_save(checkpoint_payload(done, with_opt=False), save / name)
@@ -2463,6 +2514,9 @@ def main() -> None:
                 removed = prune_checkpoints(save, args.keep_ckpts, args.extra_ckpt_steps)
                 if removed:
                     rec["pruned"] = removed
+        if args.e3v2_resume and done == args.steps:
+            rec = rec or {"step": done}
+            rec["checkpoint"] = "final.pt"
         if is_main and rec is not None:
             rec.update(kd_evidence)
             if fixture or production:
@@ -2489,6 +2543,13 @@ def main() -> None:
             snap = dict(rec, total_steps=args.steps, eta_h=round((args.steps - done) * tok_per_step / max(1, rec.get("tok_s", 1) or 1) / 3600, 2))
             (save / "progress.json").write_text(json.dumps(snap, indent=2), encoding="utf-8")
             print(line, flush=True)
+        if args.e3v2_resume and is_main:
+            if done == args.steps:
+                log_f.flush()
+                os.fsync(log_f.fileno())
+                atomic_save(checkpoint_payload(done, with_opt=False), save / "final.pt")
+            elif done % args.e3v2_checkpoint_every == 0:
+                save_latest(done)
         if fixture_hold:
             print(f"[hold] G2-B branch checkpoint at step {done}", flush=True)
             paused = True
