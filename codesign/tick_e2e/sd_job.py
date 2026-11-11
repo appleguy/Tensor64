@@ -36,7 +36,7 @@ def expand_sd_job(graph: Graph) -> Graph:
     refs = tuple(f'sd.row{i}@0' for i in range(LOOKUPS))
     # sd_token_start computes the lookup addresses before e_step calls the
     # input callback; on a miss the callback subsequently quiesces the chain.
-    quiesce = by.get('token.input_chain_quiesce')
+    quiesce = by.get('token.input_chain_quiesce') or by.get('token.input_polled_idle_check')
     lookup_deps = quiesce.prerequisites if quiesce else old.prerequisites
     lookup = Event('token.sd_compute_lbas', 'sd_compute_lbas', lookup_deps,
                    ('cpu',), LOOKUP_SOURCE, 'g3.sd_compute_lbas')

@@ -29,6 +29,8 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--input-row', nargs=2, metavar=('ROM_BASE', 'TOKEN'),
                        type=lambda x: int(x, 0), help='successful cache-miss scenario')
+    parser.add_argument('--input-handoff', choices=('irq', 'polled_idle'), default='irq',
+                        help='successful input miss handoff scenario')
     group.add_argument('--input-cache-hit', action='store_true', help='caller-certified primary cache hit')
     parser.add_argument('--input-priority', action='store_true', help='model priority release on a primary cache hit')
     parser.add_argument('--resident-assets', action='store_true', help='annotate resident matrix setup witnesses')
@@ -43,6 +45,8 @@ def main():
     parser.add_argument('--resident-stage', metavar='JSON', help='JSON object: asset, size, source; requires --resident-assets')
     parser.add_argument('--cart-stage', metavar='JSON', help='JSON object: name, consumers, release, size, source')
     args = parser.parse_args()
+    if args.input_handoff != 'irq' and not args.input_row:
+        parser.error('--input-handoff polled_idle requires --input-row')
     if args.input_priority and not args.input_cache_hit:
         parser.error('--input-priority requires --input-cache-hit')
     if args.overlap and not args.expanded:
@@ -77,7 +81,7 @@ def main():
         graph = expand_all(graph, overlap=args.overlap)
     if args.input_row:
         from .input_row import expand_cache_miss
-        graph = expand_cache_miss(graph, rom_base=args.input_row[0], token=args.input_row[1])
+        graph = expand_cache_miss(graph, rom_base=args.input_row[0], token=args.input_row[1], handoff=args.input_handoff)
     if args.input_cache_hit:
         from .input_row import expand_cache_hit
         graph = expand_cache_hit(graph, input_priority=args.input_priority)

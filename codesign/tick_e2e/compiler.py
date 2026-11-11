@@ -9,7 +9,11 @@ from .spec import Spec, UnpricedService, compile_inventory
 
 
 def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tuple[str, ...] = (), dma_overlap: bool = False, full_dma: bool = False,
-                        input_row: tuple[int, int] | None = None, sd_job: bool = False, input_cache_hit: bool = False, resident_assets: bool = False, input_priority: bool = False):
+                        input_row: tuple[int, int] | None = None, sd_job: bool = False, input_cache_hit: bool = False, resident_assets: bool = False, input_priority: bool = False, input_handoff: str = 'irq'):
+    if input_handoff not in ('irq', 'polled_idle'):
+        raise ValueError('invalid input handoff')
+    if input_handoff != 'irq' and input_row is None:
+        raise ValueError('input handoff scenario requires a cache miss')
     if type(input_priority) is not bool:
         raise TypeError('input_priority must be boolean')
     if input_priority and not input_cache_hit:
@@ -82,7 +86,7 @@ def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tu
                 graph = expand_g3_gemv(graph, prefix, overlap=dma_overlap)
     if input_row is not None:
         from .input_row import expand_cache_miss
-        graph = expand_cache_miss(graph, rom_base=input_row[0], token=input_row[1])
+        graph = expand_cache_miss(graph, rom_base=input_row[0], token=input_row[1], handoff=input_handoff)
     if input_cache_hit:
         from .input_row import expand_cache_hit
         graph = expand_cache_hit(graph, input_priority=input_priority)

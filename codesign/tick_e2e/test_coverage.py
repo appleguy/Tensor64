@@ -40,6 +40,19 @@ class CoverageTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 main()
 
+    def test_polled_idle_handoff_scenario(self):
+        out = StringIO()
+        with patch('sys.argv', ['coverage', '--input-row', '0x1000fff0', '0',
+                                '--input-handoff', 'polled_idle', '--sd-job']), \
+             patch('sys.stdout', out):
+            main()
+        report = json.loads(out.getvalue())
+        self.assertEqual(1, report['operations']['input_polled_idle_check'])
+        self.assertNotIn('chain_quiesce', report['operations'])
+        with patch('sys.argv', ['coverage', '--input-handoff', 'polled_idle']), patch('sys.stderr', StringIO()):
+            with self.assertRaises(SystemExit):
+                main()
+
     def test_priority_hit_scenario(self):
         out = StringIO()
         with patch('sys.argv', ['coverage', '--input-cache-hit', '--input-priority', '--sd-job']), \

@@ -26,9 +26,11 @@ def chunks(rom_base: int, token: int) -> tuple[int, ...]:
     return (first,) if first == ROW_BYTES else (first, ROW_BYTES - first)
 
 
-def expand_cache_miss(graph: Graph, *, rom_base: int, token: int) -> Graph:
+def expand_cache_miss(graph: Graph, *, rom_base: int, token: int, handoff: str = 'irq') -> Graph:
     if not isinstance(graph, Graph):
         raise TypeError('graph required')
+    if handoff not in ('irq', 'polled_idle'):
+        raise ValueError('handoff must be irq or polled_idle')
     sizes = chunks(rom_base, token)
     by = {e.id: e for e in graph.events}
     names = ('token.sd_usb', 'token.input_cache_prepare', 'token.input_pi',
@@ -43,8 +45,10 @@ def expand_cache_miss(graph: Graph, *, rom_base: int, token: int) -> Graph:
     ref = region + '@0'
     if any(l.region == region for l in graph.leases):
         raise ValueError('duplicate input row ownership')
-    quiesce = Event('token.input_chain_quiesce', 'chain_quiesce', by['token.sd_usb'].prerequisites,
-                    ('cpu',), SOURCE, 'g3.token.input_chain_quiesce')
+    handoff_id = 'token.input_chain_quiesce' if handoff == 'irq' else 'token.input_polled_idle_check'
+    operation = 'chain_quiesce' if handoff == 'irq' else 'input_polled_idle_check'
+    quiesce = Event(handoff_id, operation, by['token.sd_usb'].prerequisites,
+                    ('cpu',), SOURCE, 'g3.' + handoff_id)
     by['token.sd_usb'] = replace(by['token.sd_usb'], prerequisites=(quiesce.id,))
     prepare = by['token.input_cache_prepare']
     by[prepare.id] = replace(prepare, reads=prepare.reads + (ref,),
@@ -73,15 +77,18 @@ def expand_cache_miss(graph: Graph, *, rom_base: int, token: int) -> Graph:
     result = []
     for e in graph.events:
         e = by[e.id]
-        if e.id not in names and decode.id in e.prerequisites:
+        if handoff == 'irq' and e.id not in names and decode.id in e.prerequisites:
             e = replace(e, prerequisites=tuple(restore.id if d == decode.id else d for d in e.prerequisites))
         result.append(e)
-    result.extend((quiesce, reset_snapshot, *transfers, restore))
+    result.extend((quiesce, reset_snapshot, *transfers))
+    if handoff == 'irq':
+        result.append(restore)
     lease = Lease(region, 0, prepare.id, decode.id)
     return replace(graph, events=tuple(result), leases=graph.leases + (lease,), complete=False,
                    omissions=tuple(dict.fromkeys(graph.omissions + (
                        'input row cache and SD/IRQ policy alternatives',
                        'input image address and successful PI/reset scenario certification',
+                       'selected input handoff policy and idle or quiescent state certification',
                    ))))
 
 

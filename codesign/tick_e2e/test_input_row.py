@@ -37,6 +37,22 @@ class InputRowTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             expand_cache_miss(graph, rom_base=0x1000fff0, token=0)
 
+    def test_polled_idle_miss_with_deferred_sd(self):
+        graph = compile_token_graph(Spec.from_dict(supported()), input_row=(0x1000fff0, 0),
+                                    input_handoff='polled_idle', sd_job=True)
+        e = {x.id: x for x in graph.events}
+        self.assertEqual(('token.sd_compute_lbas',), e['token.input_polled_idle_check'].prerequisites)
+        self.assertEqual(('token.input_polled_idle_check',), e['token.sd_job_begin'].prerequisites)
+        self.assertIn('token.input_decode', e['load00.shared'].prerequisites)
+        self.assertNotIn('token.input_chain_quiesce', e)
+        self.assertNotIn('token.input_chain_restore', e)
+        self.assertFalse(graph.complete)
+        self.assertEqual(graph, loads(dumps(graph)))
+        with self.assertRaises(ValueError):
+            compile_token_graph(Spec.from_dict(supported()), input_handoff='polled_idle')
+        with self.assertRaises(ValueError):
+            expand_cache_miss(compile_g3_reference(), rom_base=0x10000000, token=0, handoff='polled_pending')
+
     def test_priority_hit_finishes_callback_before_load_and_sd_job(self):
         graph = compile_token_graph(Spec.from_dict(supported()), input_cache_hit=True,
                                     input_priority=True, sd_job=True)
