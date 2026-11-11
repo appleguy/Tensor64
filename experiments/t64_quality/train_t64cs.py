@@ -860,6 +860,9 @@ def main() -> None:
                     help="Validation split general view *_doc_ordinals.npy index")
     ap.add_argument("--save-dir", type=Path, required=True, help="Persistent output directory (mandatory)")
     ap.add_argument("--tokenizer", type=str, default=None, help="Defaults to <data-dir>/tokenizer")
+    ap.add_argument("--e3v2-spec", type=Path, default=None)
+    ap.add_argument("--e3v2-spec-sha", default=None)
+    ap.add_argument("--e3v2-arm", choices=("p16", "c16"), default=None)
     ap.add_argument("--steps", type=int, default=50000)
     ap.add_argument("--batch-size", type=int, default=32)
     ap.add_argument("--seq-len", type=int, default=256)
@@ -1295,7 +1298,14 @@ def main() -> None:
             verify(args.window_replay, args.g2b_window_replay_sha, tokenizer_file, args.arch_file,
                    batch_size=args.batch_size, seq_len=args.seq_len, grad_accum=args.grad_accum)
             print("[G2-B REPLAY] SHA-bound UNCLEAN diagnostic; not production admission", flush=True)
-        if is_g2b_tokenizer and not fixture and not production and not canary and not replay_binding:
+        if args.e3v2_spec is not None:
+            if (not is_g2b_tokenizer or not args.e3v2_spec_sha or not args.e3v2_arm or not args.no_resume
+                    or not args.no_persona_eval or args.mix != "general=1" or is_distributed
+                    or fixture or production or canary or replay_binding or sft
+                    or args.v2_corpus_root is not None or args.accum_ramp is not None
+                    or args.kd_cache is not None or args.window_replay is not None):
+                ap.error("E3 v2 requires a SHA-bound single-process fresh run with --no-resume --no-persona-eval --mix general=1")
+        if is_g2b_tokenizer and not fixture and not production and not canary and not replay_binding and args.e3v2_spec is None:
             raise RuntimeError("G2-B missing stable-chat admission binding; production replay, DEV and resume path is not yet wired; refusing training")
         if (fixture or production or canary) and not is_g2b_tokenizer:
             raise ValueError("G2-B CPU fixture requires the G2-B tokenizer ABI")
@@ -1650,6 +1660,10 @@ def main() -> None:
             sampler.val_batches = admitted_dev.val_batches
         fixture_boundaries = Boundaries(branch_step=args.g2b_cpu_fixture_branch_step,
                                         unique_target=args.g2b_cpu_fixture_unique_target)
+    elif args.e3v2_spec is not None:
+        from experiments.teacher_transfer_v1.tokenizer_choice_v1.e3_mellum.paired_sampler import PairedSampler
+        sampler = PairedSampler(args.e3v2_spec, args.e3v2_spec_sha, args.e3v2_arm, tokenizer_file, args.arch_file,
+                                args.batch_size, args.grad_accum, args.seq_len, args.seed)
     elif args.window_replay is not None:
         if args.v2_corpus_root is not None or is_distributed:
             ap.error("--window-replay is corpus-free and single-process: omit --v2-corpus-root and DDP")
@@ -2012,6 +2026,11 @@ def main() -> None:
         }
         if g3_rope_sha is not None:
             d["g3_cuda_qat_rope_sha256"] = g3_rope_sha
+        if args.e3v2_spec is not None:
+            from experiments.teacher_transfer_v1.tokenizer_choice_v1.e3_mellum.paired_sampler import sha as e3v2_sha
+            d["g2b_replay_tokenizer_sha256"] = e3v2_sha(tokenizer_file)
+            d["e3v2_spec_sha256"] = args.e3v2_spec_sha
+            d["e3v2_arm"] = args.e3v2_arm
         if args.g2b_window_replay_sha is not None:
             from experiments.g2b_sft_design.g2b_window_replay_binding import sha as replay_file_sha
             d["g2b_replay_binding_sha256"] = args.g2b_window_replay_sha
@@ -2400,6 +2419,11 @@ def main() -> None:
                 "host_mem": host_mem_gib(),
                 **{k: round(v, 4) for k, v in model.stats_for_log().items()},
             }
+        if rec is not None and args.e3v2_spec is not None:
+            rec["e3v2"] = sampler.stats.copy()
+            forward_flops = 2 * fp["compute"]["macs_per_token"]
+            rec["e3v2"]["estimated_forward_flops_per_byte"] = (forward_flops * sampler.stats["padded_positions"] / sampler.stats["bytes"])
+            rec["e3v2"]["total_estimated_forward_flops_per_byte"] = (forward_flops * sampler.stats["total_padded_positions"] / sampler.stats["total_bytes"])
         if rec is not None and args.finite_guard == "abort" and rec.get("nonfinite_total", 0) > 0:
             raise FloatingPointError(f"non-finite loss or grad-norm seen (total {rec['nonfinite_total']}) by step {done}: aborting (--finite-guard abort)")
         if is_main and (done % args.val_every == 0 or done == args.steps):
