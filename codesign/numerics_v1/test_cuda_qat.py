@@ -84,6 +84,19 @@ class TestCandidate(unittest.TestCase):
             fn = torch.compile(getattr(cuda_qat, method), backend='inductor', fullgraph=True)
             self.assertTrue(torch.equal(fn(x, w).view(torch.int32), expected.view(torch.int32)), method)
 
+    def test_training_ffn_forward_backward(self):
+        from codesign.numerics_v1.benchmark_cuda_qat_ffn import ffn_forward
+        torch.manual_seed(6)
+        tensors = [torch.randn(2, 16, requires_grad=True)]
+        tensors += [(torch.randn(16, 16) * .1).requires_grad_() for _ in range(3)]
+        def forward(*args): return ffn_forward(*args, cuda_qat.linear_batched_fp64_ste)
+        out = torch.compile(forward, backend='eager', fullgraph=True)(*tensors)
+        ref = ffn_forward(*tensors, shared_qat.linear_ste_from_weight)
+        self.assertTrue(torch.equal(out, ref))
+        for a, b in zip(torch.autograd.grad(out.sum(), tensors, retain_graph=True),
+                        torch.autograd.grad(ref.sum(), tensors)):
+            self.assertTrue(torch.equal(a, b))
+
     def test_fullgraph(self):
         x = torch.randn(2, 68)
         w = torch.randn(16, 68) * .1
