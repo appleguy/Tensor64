@@ -28,10 +28,25 @@ def stage(graph: Graph, *, name: str, consumers: tuple[str, ...], release: str,
     ids = tuple(prefix + '.' + x for x in ('prepare', 'transfer', 'invalidate'))
     if any(x in by for x in ids) or any(l.region == prefix for l in graph.leases):
         raise ValueError('duplicate staging name')
-    # Issue after the first consumer's original prerequisites. Every consumer
-    # waits for invalidate; Graph validation proves the declared release is
-    # downstream of all accesses (including the other consumers).
-    deps = by[consumers[0]].prerequisites
+    # An expanded GEMV's execute is a completion fence, not the first read.
+    # Gate its SP begin and annotate the actual weight/scales DMA accesses.
+    gates = {}
+    dma_readers = set()
+    for consumer in consumers:
+        begin = consumer[:-len('.execute')] + '.sp.begin' if consumer.endswith('.execute') else None
+        if begin and begin not in by and any(e.id.startswith(consumer + '.sp.') for e in graph.events):
+            raise ValueError('unsupported expanded consumer; select actual DMA readers explicitly')
+        gate = begin if begin in by else consumer
+        gates[consumer] = gate
+        if gate != consumer:
+            stem = consumer[:-len('.execute')] + '.sp.'
+            readers = {e.id for e in graph.events if e.id.startswith(stem) and e.operation in
+                       ('sp_input_dma_weight', 'sp_input_dma_scales_2d')}
+            if not readers:
+                raise ValueError('expanded consumer missing weight DMA')
+            dma_readers.update(readers)
+    # Graph validation proves the declared release follows every access.
+    deps = by[gates[consumers[0]]].prerequisites
     ref = prefix + '@0'
     prep = Event(ids[0], 'cache_writeback_invalidate', deps, ('cpu',), source,
                  ids[0], reads=(ref,))
@@ -41,8 +56,10 @@ def stage(graph: Graph, *, name: str, consumers: tuple[str, ...], release: str,
                        ids[2], reads=(ref,))
     events = []
     for e in graph.events:
-        if e.id in consumers:
-            e = replace(e, prerequisites=e.prerequisites + (ids[2],), reads=e.reads + (ref,))
+        if e.id in gates.values():
+            e = replace(e, prerequisites=e.prerequisites + (ids[2],))
+        if e.id in consumers or e.id in dma_readers:
+            e = replace(e, reads=e.reads + (ref,))
         events.append(e)
     events.extend((prep, dma, invalidate))
     lease = Lease(prefix, 0, ids[0], release)

@@ -4,6 +4,7 @@ from .cart_staging import stage
 from .codec import dumps, loads
 from .event_ir import Event, Graph
 from .g3_recipe import compile_g3_reference
+from .dma_expansion import expand_g3_gemv
 
 
 class CartStagingTest(unittest.TestCase):
@@ -18,6 +19,26 @@ class CartStagingTest(unittest.TestCase):
         self.assertEqual(1056768, events['cart_stage.rank_b.transfer'].size.value)
         self.assertEqual(g, loads(dumps(g)))
         self.assertFalse(g.complete)
+
+    def test_expanded_gemv_stages_before_dma_not_after_it(self):
+        original = expand_g3_gemv(compile_g3_reference(), 'token.rank_a', overlap=True)
+        graph = stage(original, name='rank_a', consumers=('token.rank_a.execute',),
+                      release='token.rank_a.execute', size=33024, source='asset source')
+        events = {e.id: e for e in graph.events}
+        self.assertIn('cart_stage.rank_a.invalidate', events['token.rank_a.sp.begin'].prerequisites)
+        self.assertNotIn('cart_stage.rank_a.invalidate', events['token.rank_a.execute'].prerequisites)
+        readers = [e for e in graph.events if e.id.startswith('token.rank_a.sp.') and
+                   e.operation in ('sp_input_dma_weight', 'sp_input_dma_scales_2d')]
+        self.assertTrue(readers)
+        self.assertTrue(all('cart_stage.rank_a@0' in e.reads for e in readers))
+        self.assertEqual(graph, loads(dumps(graph)))
+        staged_first = stage(compile_g3_reference(), name='rank_a', consumers=('token.rank_a.execute',),
+                             release='token.rank_a.execute', size=33024, source='asset source')
+        expanded = expand_g3_gemv(staged_first, 'token.rank_a', overlap=True)
+        dma = [e for e in expanded.events if e.id.startswith('token.rank_a.sp.') and
+               e.operation in ('sp_input_dma_weight', 'sp_input_dma_scales_2d')]
+        self.assertTrue(dma)
+        self.assertTrue(all('cart_stage.rank_a@0' in e.reads for e in dma))
 
     def test_invalid_release_and_duplicate(self):
         e = (Event('a', 'compute', (), (), 'src'), Event('b', 'compute', (), (), 'src'))

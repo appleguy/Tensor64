@@ -35,7 +35,7 @@ def expand_g3_gemv(graph: Graph, prefix: str, *, overlap: bool = False) -> Graph
     raw = prefix + '.raw@0'
     if activation not in original.reads or raw not in original.writes:
         raise ValueError('missing GEMV buffer ownership')
-    weights = tuple(x for x in original.reads if x.startswith(('ring', 'resident.')))
+    weights = tuple(x for x in original.reads if x.startswith(('ring', 'resident.', 'cart_stage.')))
     outputs = tuple(x for x in original.writes if x == raw or x.startswith('scratch.raw@'))
     first_output = next(e.id for e in inner.events if e.operation == 'sp_output_dma')
     nested = []
