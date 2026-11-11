@@ -25,6 +25,19 @@ class VisitorBaselineTests(unittest.TestCase):
         self.assertIsNone(out['predicted_ms_per_token'])
         self.assertEqual(out['known_fixed_placements'][-1]['offset_bytes'], 0x7f0000)
         self.assertNotIn('HEAP', [p['id'] for p in out['known_fixed_placements']])
+    def test_framebuffer_hypothesis_is_not_a_captured_address(self):
+        self.ledger['heap_arena_descriptors'] = [dict(name='framebuffer pixel plane',
+            size_bytes=32, alignment_bytes=64, address=None, criterion='1')]
+        out = baseline(self.ledger, 'abc', self.inputs, self.capture)
+        placed = out['hypothetical_framebuffer_placement']
+        self.assertEqual(placed['tier'], 'rdram')
+        self.assertEqual(placed['size_bytes'], 32)
+        self.assertEqual(placed['offset_bytes'] % 64, 0)
+        self.assertIn('Hypothetical only', out['framebuffer_placement_note'])
+        self.assertIsNone(self.ledger['heap_arena_descriptors'][0]['address'])
+        self.ledger['heap_arena_descriptors'][0]['size_bytes'] = 43
+        with self.assertRaises(ValueError): baseline(self.ledger, 'abc', self.inputs, self.capture)
+
     def test_mismatched_inputs_rejected(self):
         with self.assertRaises(ValueError): baseline(self.ledger, 'other', self.inputs, self.capture)
         cap = copy.deepcopy(self.capture); cap['rdram_highwater'] += 1

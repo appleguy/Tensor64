@@ -11,6 +11,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from status_resolutions import bytes_for
+
 BASE, END = 0x80000000, 0x80800000
 
 
@@ -95,6 +97,22 @@ def ledger(allocated, parts, heap_used, heap_total, guarded=True):
 
 
 
+def framebuffer_descriptor(width, height, source):
+    """Describe one live RGBA16 pixel plane within the aggregate heap."""
+    return dict(name='framebuffer pixel plane', size_bytes=bytes_for(width, height),
+                address=None, alignment_bytes=64, source=source, criterion='1',
+                criterion_reason='architecturally required live display scanout',
+                touches_per_token='source-derived: display scanout, continuous')
+
+
+def framebuffer_comparison():
+    baseline = framebuffer_descriptor(256, 240, 'legacy 256x240 RGBA16 single buffer')
+    candidate = framebuffer_descriptor(160, 120, 'proposed 160x120 RGBA16 single buffer')
+    return dict(baseline=baseline, candidate=candidate,
+                freed_bytes=baseline['size_bytes'] - candidate['size_bytes'],
+                note='Pixel planes only; candidate is not evidence of visitor migration or TV legibility.')
+
+
 def classify_visitor(row):
     """Conservative linked-image residency proposals, not measured access counts."""
     name, section = row['name'], row.get('section', '')
@@ -137,12 +155,20 @@ def annotate_visitor(rows):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('build', type=Path, help='g5l2 build directory')
-    p.add_argument('--physical-run', type=Path, required=True)
+    p.add_argument('build', nargs='?', type=Path, help='g5l2 build directory')
+    p.add_argument('--physical-run', type=Path)
+    p.add_argument('--framebuffer-comparison', action='store_true', help='compare legacy and candidate pixel-plane bytes')
     p.add_argument('--tool-prefix', default='mips64-elf-')
     p.add_argument('--visitor', action='store_true', help='visitor build and its visitor-run receipt')
     p.add_argument('--base', type=Path, help='visitor source base build (for runtime arena sizes)')
     a = p.parse_args()
+    if a.framebuffer_comparison:
+        if a.build is not None or a.physical_run is not None:
+            p.error('--framebuffer-comparison does not take a build or capture')
+        print(json.dumps(framebuffer_comparison(), indent=2))
+        return 0
+    if a.build is None or a.physical_run is None:
+        p.error('build and --physical-run are required')
     elf = a.build/'build/obj/e2e_decoder_v1.elf'
     mp = a.build/'build/obj/e2e_decoder_v1.map'
     inputs = json.loads((a.physical_run/'inputs.json').read_text())
@@ -171,10 +197,8 @@ def main():
             stack_row['criterion_reason'] = 'CPU and interrupt stack; paint observed post-startup writes'
         missing = sum(r['size_bytes'] for r in rows if r['name'] == 'UNACCOUNTED')
         move = sum(r['size_bytes'] for r in rows if r['criterion'].startswith('MOVE:'))
-        arenas = [dict(name='framebuffer pixel plane', size_bytes=256*240*2, address=None,
-                       source='visitor_ui.c: display_init(256x240, 16bpp, 1)',
-                       criterion='1', criterion_reason='live display scanout',
-                       touches_per_token='source-derived: display scanout, continuous')]
+        arenas = [framebuffer_descriptor(256, 240,
+                    'visitor_ui.c: display_init(256x240, 16bpp, 1)')]
         if a.base:
             manifest = json.loads((a.base/'manifest.json').read_text())
             if manifest['rom_sha256'] != identity['base_rom_sha256']:

@@ -35,6 +35,17 @@ Linker script and memory map
         with self.assertRaises(ValueError): l.annotate_visitor([dict(name='unclassified')])
         with self.assertRaises(ValueError): l.annotate_visitor([dict(name='UNACCOUNTED')])
 
+    def test_framebuffer_descriptors_and_comparison(self):
+        result = l.framebuffer_comparison()
+        self.assertEqual(result['baseline']['size_bytes'], 122880)
+        self.assertEqual(result['candidate']['size_bytes'], 38400)
+        self.assertEqual(result['freed_bytes'], 84480)
+        for row in (result['baseline'], result['candidate']):
+            self.assertEqual(row['criterion'], '1')
+            self.assertEqual(row['alignment_bytes'], 64)
+            self.assertIsNone(row['address'])
+        with self.assertRaises(ValueError): l.framebuffer_descriptor(161, 120, 'invalid')
+
     def test_missing_and_overlap_fail_closed(self):
         parts = l.contributions(self.map, self.sec)
         total = l.END-65536-64-0x80000420
