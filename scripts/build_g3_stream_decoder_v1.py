@@ -19,6 +19,7 @@ from scripts import build_heldout_x5_v6 as upstream
 from scripts import build_g3_champ16k_runtime_v1 as assets
 import numpy as np
 from codesign.tools.sol11_sd_bank import architecture_geometry
+from scripts.g3_pi_timing import FAST, SLOW, check_timing, manifest_timing
 
 HERE = ROOT / 'benchmarks/n64/g3_champ16k_runtime_v1'
 spec = importlib.util.spec_from_file_location('g3_stage', HERE / 'stage_decoder.py')
@@ -74,6 +75,8 @@ ATTN_ALIGN_1024 = False
 ROUTER_PAYLOAD = None
 TRAINED_EXPORT = None
 TRAINED_MANIFEST = None
+PI_BASELINE = FAST
+ALLOW_PI_DRIFT = False
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
 # manifest before it is serialized so the build records its actual SD ABI.
@@ -458,6 +461,11 @@ def write_json(path, data):
                               'physical_fit': 'not established', 'physical_sd_case_only': PHYSICAL}
         if TRAINED_MANIFEST is not None:
             data['g3_runtime']['trained_export'] = TRAINED_MANIFEST
+            actual = manifest_timing(data)
+            check_timing(actual, PI_BASELINE, ALLOW_PI_DRIFT)
+            data['g3_runtime']['dom1_timing'] = actual
+            data['g3_runtime']['dom1_baseline'] = PI_BASELINE
+            data['g3_runtime']['dom1_drift_override'] = ALLOW_PI_DRIFT
         data['g3_runtime']['sampler'] = 't75-q6-rep13-full-history-v1' if T75 and SUSTAINED else 'greedy-q6'
         data['g3_runtime']['host_replay_sampler'] = 't75-q6-rep13-full-history-v1' if T75 else 'greedy-q6'
         data['g3_runtime']['runtime_guard'] = RUNTIME_GUARD
@@ -693,6 +701,22 @@ if __name__ == '__main__':
         return value
     trained = take_option('--trained-export')
     checkpoint = take_option('--trained-checkpoint')
+    baseline = take_option('--g3-pi-baseline')
+    ALLOW_PI_DRIFT = '--g3-allow-pi-timing-drift' in sys.argv
+    if ALLOW_PI_DRIFT: sys.argv.remove('--g3-allow-pi-timing-drift')
+    no_pi_fast = '--g3-no-pi-fast' in sys.argv
+    if no_pi_fast: sys.argv.remove('--g3-no-pi-fast')
+    if (baseline or ALLOW_PI_DRIFT or no_pi_fast) and not trained:
+        raise SystemExit('G3 PI timing options require a trained export')
+    if no_pi_fast and '--pi-fast' in sys.argv:
+        raise SystemExit('choose only one PI timing')
+    if trained:
+        import json
+        if baseline:
+            PI_BASELINE = manifest_timing(json.loads(baseline.read_text()))
+        check_timing(SLOW if no_pi_fast else FAST, PI_BASELINE, ALLOW_PI_DRIFT)
+        if not no_pi_fast and '--pi-fast' not in sys.argv:
+            sys.argv.append('--pi-fast')
     if bool(trained) != bool(checkpoint):
         raise SystemExit('--trained-export and --trained-checkpoint are required together')
     if trained:
