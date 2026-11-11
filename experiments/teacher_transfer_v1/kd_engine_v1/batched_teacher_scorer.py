@@ -37,9 +37,13 @@ def prepare(messages, template_check, call):
     opts = {'chat_template_kwargs': {'enable_thinking': False}}
     prompt = call('/apply-template', dict(opts, messages=messages[:-1]))['prompt']
     full_opts = dict(opts, messages=messages)
-    if template_check == 'mellum':
+    if template_check in ('mellum', 'qwen'):
         full_opts['add_generation_prompt'] = False
     full = call('/apply-template', full_opts)['prompt']
+
+    def tokenize(s):
+        return call('/tokenize', {'content': s, 'parse_special': True, 'add_special': False})['tokens']
+
     if template_check == 'nemotron':
         if not prompt.endswith('<think></think>'):
             raise ValueError('Nemotron thinking-off generation template not selected')
@@ -57,20 +61,28 @@ def prepare(messages, template_check, call):
         if not full.endswith('<|im_end|>'):
             raise ValueError('Mellum assistant EOT missing')
         eot = 28
+    elif template_check == 'qwen':
+        if not prompt.endswith('<|im_start|>assistant\n<think>\n\n</think>\n\n'):
+            raise ValueError('Qwen thinking-off generation template not selected')
+        full = full.removesuffix('\n')
+        if not full.endswith('<|im_end|>'):
+            raise ValueError('Qwen assistant EOT missing')
+        eot_tokens = tokenize('<|im_end|>')
+        if len(eot_tokens) != 1:
+            raise ValueError('Qwen assistant EOT is not one token')
+        eot = eot_tokens[0]
     else:
         raise ValueError('unknown template check')
-    # Exclude the Mellum EOT spelling: short answers can occur inside it.
-    search_end = full.rfind('<|im_end|>') if template_check == 'mellum' else len(full)
+    # Exclude EOT spellings: short answers can occur inside them.
+    search_end = full.rfind('<|im_end|>') if template_check in ('mellum', 'qwen') else len(full)
     start_char = full.rfind(text, 0, search_end)
     if start_char < 0:
         raise ValueError('assistant text missing from template')
-    def tokenize(s):
-        return call('/tokenize', {'content': s, 'parse_special': True, 'add_special': False})['tokens']
     tokens = tokenize(full)
     prefix = tokenize(full[:start_char])
     if not tokens or tokens[-1] != eot:
-        if template_check == 'mellum':
-            raise ValueError('Mellum EOT token mismatch')
+        if template_check in ('mellum', 'qwen'):
+            raise ValueError('%s EOT token mismatch' % template_check.capitalize())
         tokens.append(eot)
     start = token_boundary(prefix, tokens)
     prefixes = answer_prefixes(tokens, start, eos=eot)
@@ -123,7 +135,7 @@ def main():
     p.add_argument('--server', required=True, help='CPU-only llama-server URL using the same model')
     p.add_argument('--api-key', default='')
     p.add_argument('--gpu-index', type=int, required=True, choices=(0, 1))
-    p.add_argument('--chat-template-check', choices=('nemotron', 'mellum'), required=True)
+    p.add_argument('--chat-template-check', choices=('nemotron', 'mellum', 'qwen'), required=True)
     p.add_argument('--threads', type=int, default=8)
     args = p.parse_args()
     from tokenizers import Tokenizer

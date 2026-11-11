@@ -23,7 +23,7 @@ def main():
     for name in ('server-exe', 'native', 'model', 'input', 'out'):
         p.add_argument('--'+name, required=True)
     p.add_argument('--port', type=int, default=19693)
-    p.add_argument('--chat-template-check', choices=('nemotron', 'mellum'), default='nemotron')
+    p.add_argument('--chat-template-check', choices=('nemotron', 'mellum', 'qwen'), default='nemotron')
     args = p.parse_args()
     env = os.environ.copy()
     env['CUDA_DEVICE_ORDER'] = 'PCI_BUS_ID'

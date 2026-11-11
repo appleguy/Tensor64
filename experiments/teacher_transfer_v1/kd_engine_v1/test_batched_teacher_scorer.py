@@ -69,6 +69,22 @@ class BatchedTeacherTest(unittest.TestCase):
         tokens, start, prefixes = prepare(messages, 'mellum', call)
         self.assertEqual((tokens[-1], start, len(prefixes)), (28, 2, 3))
 
+    def test_qwen_thinking_off_template_and_eot(self):
+        messages = [{'role': 'user', 'content': 'Q'}, {'role': 'assistant', 'content': 'AB'}]
+        prompt = '<|im_start|>user\nQ<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n'
+        full = prompt + 'AB<|im_end|>\n'
+        ids = {prompt: [1, 2, 3], full[:-1]: [1, 2, 3, 7, 8, 248046], '<|im_end|>': [248046]}
+        def call(path, data):
+            if path == '/apply-template':
+                self.assertEqual(data['chat_template_kwargs'], {'enable_thinking': False})
+                if len(data['messages']) == 1:
+                    return {'prompt': prompt}
+                self.assertIs(data.get('add_generation_prompt'), False)
+                return {'prompt': full}
+            return {'tokens': ids[data['content']]}
+        tokens, start, prefixes = prepare(messages, 'qwen', call)
+        self.assertEqual((tokens[-1], start, len(prefixes)), (248046, 3, 3))
+
     def test_single_requests_keep_each_prefix_and_target(self):
         windows = [([1, 2, 7, 8, 11], 2, [[1, 2], [1, 2, 7], [1, 2, 7, 8]])]
         requests = list(single_requests(windows))
