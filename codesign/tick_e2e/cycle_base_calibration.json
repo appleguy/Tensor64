@@ -1,0 +1,16 @@
+{
+  "schema": "tensor64-cycle-base-v1",
+  "label": "PHYSICAL-CONSOLE-CAPTURE; diagnostic",
+  "cycles_per_count_tick": 2.0,
+  "observed_paired_spread_cycles_per_count": [2.0, 2.0],
+  "short_stream_count_ticks": [132, 132, 132, 132, 132, 132, 132, 132, 132, 132, 132],
+  "long_stream_count_ticks": [260, 260, 260, 260, 260, 260, 260, 260, 260, 260, 260],
+  "instruction_count_difference": 256,
+  "assumptions": "One dependent ADDIU issued per VR4300 pipeline cycle; identical overhead in paired streams. No ROM readback; spread does not include systematic error.",
+  "vi_count_ticks_120_fields": 94023326,
+  "nominal_field_hz_assumed": 59.94,
+  "count_hz_against_nominal_vi": 46964651.337,
+  "vi_caveat": "VI timing is configured by display mode; nominal 59.94 Hz is not a measured or traceable wall clock. VI cross-check and fixed stream are sequential, not simultaneous.",
+  "capture_path": "/Volumes/NVM/Tensor64-Private/working/numerics_bench_v1/cycle-base-console-1/",
+  "rom_sha256": "66f90f0e84d0a430e1575b905b128db43d6ad615fab919095b67fea237904e4b"
+}
