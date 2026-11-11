@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT), str(ROOT / 'scripts')]
 from sc64_lock import sc64_session, require_rom_status
+from t64_screens import collect_screens, write_screens
 from run_sd_tail_probe_physical import discover_ports, stop_debug_process
 from run_e2e_decoder_v1_physical import wait_for_guest_save
 from scripts.verify_grouped_stream_physical import read_crc_checked_payload
@@ -113,14 +114,16 @@ def main():
         verify = subprocess.run([str(DEPLOYER),'-p',ftdi,'upload','--reboot','--save-type','sram','--no-shadow',str(a.verify_rom)],capture_output=True,text=True,timeout=120)
         (out/'verify-upload.log').write_text(verify.stdout+verify.stderr)
         if verify.returncode: raise RuntimeError('verification ROM upload failed')
-        proc = subprocess.Popen([str(DEPLOYER),'-p',serial,'debug','--no-writeback'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,bufsize=0)
+        proc = subprocess.Popen([str(DEPLOYER),'-p',serial,'debug','--no-writeback'],cwd=out,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,bufsize=0)
         try:
             data=b''; deadline=time.monotonic()+a.verify_timeout
             while time.monotonic()<deadline and b'T64BENCH,G3_SD_FILE_DONE,' not in data:
                 r,_,_=select.select([proc.stdout.fileno()],[],[],.25)
                 if r: data+=os.read(proc.stdout.fileno(),65536)
             (out/'bank-verify.log').write_bytes(data)
-        finally: stop_debug_process(proc)
+        finally:
+            stop_debug_process(proc)
+            write_screens(out, collect_screens(out, data.decode(errors='replace')))
         text=data.decode(errors='replace')
         found=[(int(x),int(y)) for x,y in re.findall(r'T64BENCH,G3_SD_EXTENT,index=\d+,lba=(\d+),sectors=(\d+)',text)]
         if found!=extents or f'T64BENCH,G3_SD_FILE_SHA256,{expected_sha}' not in text or 'T64BENCH,G3_SD_FILE_DONE,release=0,reopen=0' not in text:
@@ -136,11 +139,15 @@ def main():
         up=subprocess.run(upload_args+[str(rom)],capture_output=True,text=True,timeout=120)
         (out/'upload.log').write_text(up.stdout+up.stderr)
         if up.returncode: raise RuntimeError('decoder upload failed')
-        proc=live.debug_process(ftdi)
+        proc=live.debug_process(ftdi, cwd=out)
         try:
             with (out/'guest_usb.log').open('w') as log:
                 terminal,cancelled=wait_for_guest_save(proc,650,None,log,emit=print)
-        finally: live.terminate_child(proc)
+        finally:
+            live.terminate_child(proc)
+            log_path=out/'guest_usb.log'
+            if log_path.is_file():
+                write_screens(out, collect_screens(out, log_path.read_text(errors='replace')))
         if cancelled or terminal is None: raise RuntimeError('guest did not complete telemetry save')
         with (out/'capture.log').open('w') as log, contextlib.redirect_stdout(log), contextlib.redirect_stderr(log):
             rc=live.capture(ftdi,out/'capture',elf)

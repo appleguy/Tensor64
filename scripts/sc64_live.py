@@ -847,11 +847,11 @@ def capture(port: str, out_dir: Path, elf: Path | None = None) -> int:
     return 0
 
 
-def debug_process(port: str) -> subprocess.Popen[str]:
+def debug_process(port: str, *, cwd: Path | None = None) -> subprocess.Popen[str]:
     guard()
     return subprocess.Popen(
         [str(DEPLOYER), "-p", port, "debug", "--no-writeback"],
-        cwd=ROOT,
+        cwd=cwd or ROOT,
         text=True,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
@@ -860,12 +860,12 @@ def debug_process(port: str) -> subprocess.Popen[str]:
     )
 
 
-def debug_process_bytes(port: str) -> subprocess.Popen[bytes]:
+def debug_process_bytes(port: str, *, cwd: Path | None = None) -> subprocess.Popen[bytes]:
     """Start the SC64 debug listener without text decoding or newline translation."""
     guard()
     return subprocess.Popen(
         [str(DEPLOYER), "-p", port, "debug", "--no-writeback"],
-        cwd=ROOT,
+        cwd=cwd or ROOT,
         text=False,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,

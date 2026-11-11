@@ -13,6 +13,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from sc64_lock import sc64_session
+from t64_screens import collect_screens, write_screens
 import sc64_live as live
 from decode import decode
 
@@ -32,7 +33,7 @@ def main():
         cp = live.deployer_cmd(port, ['upload', '--reboot', '--no-shadow', str(rom.resolve())], timeout=120)
         (args.out / 'upload.log').write_text(cp.stdout + cp.stderr)
         cp.check_returncode()
-        proc = live.debug_process_bytes(port)
+        proc = live.debug_process_bytes(port, cwd=args.out.resolve())
         data = bytearray()
         try:
             deadline = time.monotonic() + 45
@@ -47,6 +48,7 @@ def main():
         finally:
             live.terminate_child(proc)
             (args.out / 'guest_usb.log').write_bytes(data)
+            write_screens(args.out, collect_screens(args.out, data.decode(errors='replace')))
     import json
     rows = decode(data.decode(errors='replace'))
     (args.out / 'records.jsonl').write_text(''.join(json.dumps(row, sort_keys=True) + '\n' for row in rows))

@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "scripts"))
 import sc64_live as live
 from sc64_lock import sc64_session, require_rom_status
+from t64_screens import collect_screens, write_screens
 from run_e2e_decoder_v1_physical import GuestCrash, Tee, wait_for_guest_save
 from experiments.t64_quality.verify_heldout_x5_v6 import load_prompt_ids, validate_capture
 from scripts.verify_grouped_stream_physical import read_crc_checked_payload
@@ -110,7 +111,7 @@ def main() -> None:
             if cp.returncode:
                 raise RuntimeError(f"sc64deployer upload failed ({cp.returncode})")
             receipt["physical_upload_performed"] = True; receipt["status"] = "uploaded"; save_receipt()
-            proc = live.debug_process(port)
+            proc = live.debug_process(port, cwd=out.resolve())
             budget = min(780.0, a.session_limit - (time.monotonic() - start) - 30.0)
             if budget <= 0:
                 raise TimeoutError("no capture budget remains inside session limit")
@@ -176,6 +177,12 @@ def main() -> None:
         finally:
             if proc:
                 live.terminate_child(proc)
+            log_path = out / 'guest_usb.log'
+            if log_path.is_file():
+                screens = collect_screens(out, log_path.read_text(errors='replace'))
+                write_screens(out, screens)
+                receipt['screenshots'] = screens
+                save_receipt()
 
 
 if __name__ == "__main__":
