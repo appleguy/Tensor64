@@ -619,3 +619,35 @@ def verify_static_subleases(graph, order, buffers, capacity, placement, bindings
             if (birth <= other_end and other_birth <= end and addr < other_addr + other_size and
                     other_addr < addr + size):
                 raise ValueError('static sublease overlap: ' + key + ', ' + other_key)
+
+
+def verify_joint_placement(graph, prices, witness, buffers, capacity, placement):
+    """Verify a fixed-choice schedule and address leases without solver state."""
+    from graphlib import TopologicalSorter
+    from .verify_schedule import verify_schedule
+    order = tuple(TopologicalSorter({e.id: e.prerequisites for e in graph.events}).static_order())
+    _validate(graph, order, buffers, capacity)
+    if any(e.alt_group is not None for e in graph.events) or any(b.movable for b in buffers):
+        raise ValueError('joint verification requires fixed choices and resident buffers')
+    if set(placement) != {b.name for b in buffers}:
+        raise ValueError('placement buffer set mismatch')
+    makespan = verify_schedule(graph, prices, witness)
+    storage = {}
+    for i, a in enumerate(buffers):
+        x = placement[a.name]
+        if (type(x) is not int or x < 0 or x % a.align or x + a.size > capacity or
+                (a.fixed_address is not None and x != a.fixed_address)):
+            raise ValueError('invalid address: ' + a.name)
+        if witness[a.birth].start > witness[a.last_use].end:
+            raise ValueError('invalid timed lifetime: ' + a.name)
+        if a.storage is not None:
+            if a.storage in storage and storage[a.storage] != x:
+                raise ValueError('storage address changes between generations: ' + a.storage)
+            storage[a.storage] = x
+        for b in buffers[:i]:
+            y = placement[b.name]
+            if (x < y + b.size and y < x + a.size and
+                    witness[a.birth].start <= witness[b.last_use].end and
+                    witness[b.birth].start <= witness[a.last_use].end):
+                raise ValueError('timed live address alias: ' + a.name + ', ' + b.name)
+    return makespan

@@ -33,6 +33,21 @@ class CPSATTest(unittest.TestCase):
         with self.assertRaises(UnpricedService):
             solve(graph, {'cpu': prices['cpu'], 'rsp': prices['rsp']})
 
+    def test_joint_timed_placement_serializes_shared_capacity(self):
+        from .placement import Buffer, verify_joint_placement
+        g = Graph((Event('a', 'work', (), ('cpu',), 'test', 'a'),
+                   Event('b', 'work', (), ('pi',), 'test', 'b')), complete=True)
+        prices = {k: Quantity(3, 'cp0_tick', 'test', 'test') for k in ('a', 'b')}
+        buffers = [Buffer('a', 8, 8, 'a', 'a'), Buffer('b', 8, 8, 'b', 'b')]
+        concurrent = solve(g, prices, buffers=buffers, capacity=16)
+        self.assertEqual(concurrent.makespan, 3)
+        serialized = solve(g, prices, buffers=buffers, capacity=8)
+        self.assertEqual(serialized.makespan, 7)  # closed release/acquire boundary
+        self.assertEqual(serialized.placement, {'a': 0, 'b': 0})
+        with self.assertRaisesRegex(ValueError, 'timed live address alias'):
+            verify_joint_placement(g, prices, concurrent.witness, buffers, 8, {'a': 0, 'b': 0})
+        self.assertEqual(solve(g, prices, buffers=buffers, capacity=7).status, 'INFEASIBLE')
+
     def test_interrupts_fail_closed(self):
         graph = Graph((Event('pi', 'transfer', (), ('pi',), 'test', 'pi'),
                        Event('irq', 'isr', ('pi',), ('cpu',), 'test', 'irq', kind='isr', triggered_by='pi', priority=1)), complete=True)

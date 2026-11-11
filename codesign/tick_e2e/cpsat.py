@@ -22,11 +22,13 @@ class ScheduleResult:
     objective_bound: float | None
     optimal: bool
     choices: Mapping[str, str] | None = None
+    placement: Mapping[str, int] | None = None
 
 
 def solve(graph: Graph, prices: Mapping[str, Quantity], *,
           choices: Mapping[str, str] | None = None,
-          time_limit_seconds: float | None = None) -> ScheduleResult:
+          time_limit_seconds: float | None = None,
+          buffers=None, capacity=None) -> ScheduleResult:
     """Optimize alternatives, optionally fixing a subset; reject ISR semantics.
 
     Absent events remain zero-duration dependency pass-throughs. The witness
@@ -53,7 +55,16 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
         if not isinstance(price, Quantity) or price.unit != 'cp0_tick':
             raise UnpricedService(e.service_ref)
         lengths[e.id] = price.value
-    horizon = sum(lengths.values())
+    if buffers is not None:
+        from graphlib import TopologicalSorter
+        from .placement import _validate
+        if groups or any(b.movable for b in buffers):
+            raise ValueError('joint placement requires fixed choices and resident buffers')
+        order = tuple(TopologicalSorter({e.id: e.prerequisites for e in graph.events}).static_order())
+        _validate(graph, order, buffers, capacity)
+    elif capacity is not None:
+        raise ValueError('capacity requires buffers')
+    horizon = sum(lengths.values()) + (len(buffers) if buffers is not None else 0)
     model = cp_model.CpModel()
     literals = {}
     for group, options in groups.items():
@@ -85,6 +96,29 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
             model.add(starts[e.id] >= ends[dep])
     for intervals in claims.values():
         model.add_no_overlap(intervals)
+    addresses = {}
+    if buffers is not None:
+        xs, ys, storage = [], [], {}
+        for i, b in enumerate(buffers):
+            address = model.new_int_var(0, capacity, f'address:{i}')
+            q = model.new_int_var(0, capacity // b.align, f'alignment:{i}')
+            model.add(address == q * b.align)
+            model.add(address + b.size <= capacity)
+            if b.fixed_address is not None:
+                model.add(address == b.fixed_address)
+            if b.storage in storage:
+                model.add(address == storage[b.storage])
+            elif b.storage is not None:
+                storage[b.storage] = address
+            duration = model.new_int_var(1, horizon + 1, f'lifetime:{i}')
+            end = model.new_int_var(1, horizon + 1, f'life-end:{i}')
+            model.add(end == ends[b.last_use] + 1)
+            model.add(duration == end - starts[b.birth])
+            xs.append(model.new_fixed_size_interval_var(address, b.size, f'addr-interval:{i}'))
+            ys.append(model.new_interval_var(starts[b.birth], duration, end, f'life-interval:{i}'))
+            addresses[b.name] = address
+        if xs:
+            model.add_no_overlap_2d(xs, ys)
     makespan = model.new_int_var(0, horizon, 'makespan')
     if ends:
         model.add_max_equality(makespan, list(ends.values()))
@@ -106,8 +140,12 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
     witness = {e.id: Interval(solver.value(starts[e.id]), solver.value(ends[e.id]))
                for e in graph.events}
     value = verify_schedule(selected, prices, witness)
+    placement = {k: solver.value(v) for k, v in addresses.items()} if buffers is not None else None
+    if buffers is not None:
+        from .placement import verify_joint_placement
+        verify_joint_placement(graph, prices, witness, buffers, capacity, placement)
     return ScheduleResult(name, witness, value, solver.best_objective_bound,
-                          status == cp_model.OPTIMAL, picked)
+                          status == cp_model.OPTIMAL, picked, placement)
 
 
 def project_fixed_choices(graph: Graph, choices: Mapping[str, str] | None = None) -> Graph:
