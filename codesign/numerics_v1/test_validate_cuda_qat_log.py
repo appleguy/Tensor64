@@ -16,6 +16,7 @@ class TestValidation(unittest.TestCase):
             path.write_text('\n'.join(map(json.dumps, events)))
             self.assertEqual(validate(path, ['dev'], ['m'], True), summary)
             with self.assertRaises(ValueError): validate(path, ['dev'], ['other'], True)
+            with self.assertRaises(ValueError): validate(path, ['dev'], ['m'], True, True)
             path.write_text('\n'.join(map(json.dumps, [events[0], summary])))
             with self.assertRaises(ValueError): validate(path, ['dev'], ['m'], True)
 

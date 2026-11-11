@@ -18,9 +18,11 @@ def same(a, b):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--dev-rows')
+    parser.add_argument('--dev-weight', help='optional float32 matrix paired with DEV rows')
     parser.add_argument('--methods', nargs='+', choices=('linear_fp64_ste', 'linear_int8_ste', 'linear_batched_fp64_ste', 'linear_chunk_ste'), default=['linear_fp64_ste', 'linear_int8_ste', 'linear_batched_fp64_ste', 'linear_chunk_ste'])
     parser.add_argument('--cols', nargs='+', type=int, default=[64, 68, 512, 704])
     args = parser.parse_args()
+    if args.dev_weight and not args.dev_rows: parser.error('--dev-weight requires --dev-rows')
     if not torch.cuda.is_available(): raise RuntimeError('CUDA unavailable')
     torch.manual_seed(1996)
     cases = [(f'random-{cols}', torch.randn(32, cols)) for cols in args.cols]
@@ -31,7 +33,12 @@ def main():
     records = []
     for name, x in cases:
         cols = x.shape[-1]
-        w = torch.randn(64, cols) * 0.1
+        if name == 'dev' and args.dev_weight:
+            w = torch.load(args.dev_weight, map_location='cpu', weights_only=True)
+            if w.ndim != 2 or w.dtype != torch.float32 or w.shape[1] != cols:
+                raise ValueError('expected compatible 2D f32 DEV weight')
+        else:
+            w = torch.randn(64, cols) * 0.1
         expected = shared_qat.linear_ste_from_weight(x, w)
         gx = x.cuda().requires_grad_()
         gw = w.cuda().requires_grad_()
@@ -60,7 +67,7 @@ def main():
         if not same(torch.compile(cuda_qat.kv_ste, fullgraph=True)(gx), shared_qat.kv_ste(x)):
             raise AssertionError(f'{name} KV compiled bit mismatch')
         print(json.dumps(dict(event='pass', case=name, method='kv')), flush=True)
-    print(json.dumps(dict(device=torch.cuda.get_device_name(0), dev_rows=bool(args.dev_rows), records=records)), flush=True)
+    print(json.dumps(dict(device=torch.cuda.get_device_name(0), dev_rows=bool(args.dev_rows), dev_weight=bool(args.dev_weight), records=records)), flush=True)
 
 
 if __name__ == '__main__': main()

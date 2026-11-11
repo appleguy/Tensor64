@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 
-def validate(path, expected_cases, expected_methods, require_dev=False):
+def validate(path, expected_cases, expected_methods, require_dev=False, require_dev_weight=False):
     events = []
     for line in Path(path).read_text(encoding='utf-8-sig').splitlines():
         try: item = json.loads(line)
@@ -13,7 +13,8 @@ def validate(path, expected_cases, expected_methods, require_dev=False):
     summaries = [x for x in events if 'device' in x and 'records' in x]
     if len(summaries) != 1: raise ValueError('missing or ambiguous benchmark summary')
     summary = summaries[0]
-    if not summary['device'] or (require_dev and summary.get('dev_rows') is not True):
+    if (not summary['device'] or (require_dev and summary.get('dev_rows') is not True)
+            or (require_dev_weight and summary.get('dev_weight') is not True)):
         raise ValueError('missing device or DEV evidence')
     passes = {(x.get('case'), x.get('method')) for x in events if x.get('event') == 'pass'}
     records = {(x.get('case'), x.get('method')) for x in summary['records']
@@ -32,8 +33,9 @@ def main():
     p.add_argument('--cases', nargs='+', required=True)
     p.add_argument('--methods', nargs='+', required=True)
     p.add_argument('--require-dev', action='store_true')
+    p.add_argument('--require-dev-weight', action='store_true')
     a = p.parse_args()
-    validate(a.log, a.cases, a.methods, a.require_dev)
+    validate(a.log, a.cases, a.methods, a.require_dev, a.require_dev_weight)
 
 
 if __name__ == '__main__': main()
