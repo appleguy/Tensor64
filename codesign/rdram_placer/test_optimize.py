@@ -1,6 +1,6 @@
 import copy
 import unittest
-from optimize import solve
+from optimize import solve, InfeasiblePlacement
 
 class OptimizerTests(unittest.TestCase):
     def setUp(self):
@@ -28,6 +28,44 @@ class OptimizerTests(unittest.TestCase):
     def test_bad_assumptions_rejected(self):
         self.spec['objects'][1]['access_evidence']='unknown'
         with self.assertRaises(ValueError): solve(self.spec)
+
+    def test_excluded_ranges_pack_around_persistent_hole(self):
+        def cart(name):
+            return dict(id=name, size_bytes=64, alignment_bytes=64,
+                        live_phases=['decode'], bytes_per_token=100,
+                        requests_per_token=1, access_evidence='STATIC',
+                        fixed_tier='cart_rom')
+        spec = dict(phases=['decode'], capacities={'rdram':64, 'cart_rom':256},
+                    objects=[cart('a'), cart('b')],
+                    excluded_ranges=[dict(id='usb', tier='cart_rom',
+                                          offset_bytes=64, size_bytes=64)])
+        result = solve(spec)
+        self.assertEqual({p['offset_bytes'] for p in result['placements']}, {0, 128})
+        self.assertEqual(result, solve(spec))  # same input, same addresses
+        self.assertGreater(result['pi_ms_per_token'], 0)
+
+        fixed = copy.deepcopy(spec)
+        fixed['objects'][0]['fixed_offset'] = 64
+        with self.assertRaises(InfeasiblePlacement):
+            solve(fixed)  # fixed allocation overlaps the USB reservation
+        full = copy.deepcopy(spec)
+        full['capacities']['cart_rom'] = 128
+        with self.assertRaises(InfeasiblePlacement):
+            solve(full)  # live footprint fits, but contiguous slots do not
+
+    def test_excluded_ranges_validate_type_and_bounds(self):
+        for excluded in ('bad', [dict(id='usb', tier='cart_rom',
+                                     offset_bytes=1024, size_bytes=1)],
+                         [dict(id='usb', tier='cart_rom',
+                               offset_bytes=0, size_bytes=0)],
+                         [dict(id='usb', tier='wrong',
+                               offset_bytes=0, size_bytes=64)],
+                         [dict(id='usb', tier='rdram',
+                               offset_bytes=True, size_bytes=64)]):
+            spec = copy.deepcopy(self.spec)
+            spec['excluded_ranges'] = excluded
+            with self.subTest(excluded=excluded), self.assertRaises(ValueError):
+                solve(spec)
 
     def test_fixed_stack_above_policy_extent_and_alias_collision(self):
         def obj(name, addr, size):

@@ -24,6 +24,8 @@ def solve(spec):
 
     Fixed assignments and phase sets are input facts, not inferred from a heap
     sample. Addresses are tier-relative; no runtime relocation is implied.
+    Optional excluded_ranges are v2-style named, tier-relative address windows
+    that no object (including a phase-exclusive alias) may occupy.
     """
     objects = spec['objects']
     phase_order = spec['phases']
@@ -41,6 +43,17 @@ def solve(spec):
         not 0 < capacities['rdram'] <= (PHYSICAL if 'rdram_policy_bytes' in spec else POLICY) or
         not 0 < capacities['cart_rom'] <= 67108864):
         raise ValueError('invalid physical capacities or strict RDRAM policy')
+    excluded = spec.get('excluded_ranges', [])
+    if not isinstance(excluded, list):
+        raise ValueError('excluded_ranges must be a list')
+    for r in excluded:
+        if (not isinstance(r, dict) or r.get('tier') not in TIERS or
+            not isinstance(r.get('id'), str) or not r['id'] or
+            any(isinstance(r.get(k), bool) or not isinstance(r.get(k), int)
+                for k in ('offset_bytes', 'size_bytes')) or
+            r['offset_bytes'] < 0 or r['size_bytes'] <= 0 or
+            r['offset_bytes'] + r['size_bytes'] > capacities[r['tier']]):
+            raise ValueError('invalid excluded range')
     def fixed_offset(obj):
         value = obj['fixed_offset']
         if obj.get('fixed_tier') == 'rdram' and 0x80000000 <= value < 0xc0000000:
@@ -80,7 +93,18 @@ def solve(spec):
             h.addConstr(x[i, o['fixed_tier']] == 1)
         if 'fixed_offset' in o:
             h.addConstr(address[i, o['fixed_tier']] == fixed_offset(o))
-    for phase in phases:
+        for j, r in enumerate(excluded):
+            tier = r['tier']
+            before = h.addBinary(name=f'before_excluded_{i}_{j}')
+            # Selected objects must lie entirely before OR after the window.
+            # For unselected tiers the existing address==0 constraint makes
+            # both branches inactive. The window is never lifetime-reusable.
+            M = capacities[tier] + o['size_bytes']
+            h.addConstr(address[i, tier] + o['size_bytes'] <=
+                        r['offset_bytes'] + M * (2 - x[i, tier] - before))
+            h.addConstr(address[i, tier] >= r['offset_bytes'] + r['size_bytes'] -
+                        M * (1 - x[i, tier] + before))
+    for phase in phase_order:
         active = [i for i, o in enumerate(objects) if phase in o['live_phases']]
         if active:
             h.addConstr(sum(objects[i]['size_bytes'] * x[i, 'rdram'] for i in active) <= policy)

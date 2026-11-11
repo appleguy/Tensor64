@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 from check_layout import check
 from export_layout import generate
+from optimize import InfeasiblePlacement
 
 FIXTURE = Path(__file__).resolve().parents[1] / 'layout_v2_fixtures/good_l110.json'
 
@@ -30,6 +31,28 @@ class ExportTests(unittest.TestCase):
         self.assertIn('ASSERT(0,', result['linker_fragment'])
         self.assertIn('#error', result['arena_header'])
         self.assertIn('T64_LOGITS_ADDR 0x80000000u', result['arena_header'])
+
+    def test_smaller_cart_capacity_ignores_out_of_range_holes(self):
+        spec = copy.deepcopy(self.spec)
+        spec['capacities']['cart_rom'] = 3 * 1024 * 1024
+        result = generate(spec, self.template)
+        self.assertEqual(result['layout']['regions'], self.template['regions'])
+
+    def test_export_inherits_cart_exclusions_from_template(self):
+        # A formerly legal MILP placement in the SC64 USB reservation must
+        # fail in the solver itself, not after an unusable map is emitted.
+        spec = copy.deepcopy(self.spec)
+        usb = next(r for t in self.template['tiers'] if t['id'] == 'cart_rom'
+                   for r in t['excluded_ranges'] if r['id'] == 'usb')
+        cart = min((o for o in spec['objects'] if o['fixed_tier'] == 'cart_rom'),
+                   key=lambda o: o['size_bytes'])
+        cart['fixed_offset'] = usb['offset_bytes']
+        with self.assertRaises(InfeasiblePlacement):
+            generate(spec, self.template)
+        spec = copy.deepcopy(self.spec)
+        spec['excluded_ranges'] = []  # cannot silently drop template holes
+        with self.assertRaisesRegex(ValueError, 'excluded ranges'):
+            generate(spec, self.template)
 
     def test_incomplete_or_mismatched_models_fail(self):
         spec = copy.deepcopy(self.spec); spec['objects'].pop()

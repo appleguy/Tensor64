@@ -44,7 +44,20 @@ def generate(spec, template):
         if (o['size_bytes'] != r['reserved_bytes'] or
             o['alignment_bytes'] % r['alignment_bytes'] or set(o['live_phases']) != live):
             raise ValueError(rid + ': reservation, alignment or lifetime mismatch')
-    solved = solve(spec)
+    # The template's reserved cart/RDRAM holes must be solver constraints,
+    # not merely a post-solve checker failure. Never allow a spec override to
+    # silently weaken these physical reservations.
+    declared = [dict(tier=t['id'], **r) for t in template['tiers']
+                if t['id'] in ('rdram', 'cart_rom') for r in t['excluded_ranges']]
+    if 'excluded_ranges' in spec and spec['excluded_ranges'] != declared:
+        raise ValueError('solver excluded ranges differ from template')
+    # A preview can solve a smaller tier than the template's full physical
+    # address space. Windows beyond its upper bound impose no constraints;
+    # truncate any crossing that bound rather than rejecting a safe prefix.
+    excluded = [{**r, 'size_bytes': min(r['size_bytes'],
+                                        spec['capacities'][r['tier']] - r['offset_bytes'])}
+                for r in declared if r['offset_bytes'] < spec['capacities'][r['tier']]]
+    solved = solve({**spec, 'excluded_ranges': excluded})
     updated = copy.deepcopy(template)
     updated['label'] += ' (EXPERIMENTAL PREVIEW)'
     updated['limitations'].append('Unverified solver preview: not deployable; runtime relocation and scheduling are not established.')
