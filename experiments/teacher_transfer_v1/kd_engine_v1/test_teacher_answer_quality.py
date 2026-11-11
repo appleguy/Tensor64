@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from teacher_answer_quality import score, compare
-from nemotron_single_reference import answer_only, single_requests
+from nemotron_single_reference import answer_only, prepare_generic, single_requests
 
 
 class QualityTest(unittest.TestCase):
@@ -14,6 +14,22 @@ class QualityTest(unittest.TestCase):
         self.assertEqual([tokens[start] for tokens, start, _ in singles], [7, 8])
         with self.assertRaisesRegex(ValueError, 'no token targets'):
             answer_only(([1, 99], 1, [[1]]))
+
+    def test_generic_template_scores_only_reference_answer(self):
+        answer = 'ok'
+        prompt = '<|turn>user\nQ<turn|>\n<|turn>model\n<|channel>thought\n<channel|>'
+        full = prompt + answer + '<turn|>'
+
+        def call(path, body):
+            if path == '/apply-template':
+                if body['chat_template_kwargs'] != {'enable_thinking': False}:
+                    raise AssertionError('thinking-off setting missing')
+                return {'prompt': prompt if body['add_generation_prompt'] else full}
+            return {'tokens': [ord(char) for char in body['content']]}
+
+        window = prepare_generic([{'role': 'user', 'content': 'Q'}, {'role': 'assistant', 'content': answer}], call)
+        singles = list(single_requests([answer_only(window)]))
+        self.assertEqual([tokens[start] for tokens, start, _ in singles], [ord('o'), ord('k')])
 
     def test_observed_token_outside_top128_and_paired_bpb(self):
         panel = [{'answer': 'ab'}, {'answer': 'é'}]

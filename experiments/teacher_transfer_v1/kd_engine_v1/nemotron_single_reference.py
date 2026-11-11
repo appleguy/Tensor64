@@ -10,7 +10,7 @@ import tempfile
 import time
 from urllib.error import URLError
 from urllib.request import urlopen
-from batched_teacher_scorer import api, prepare, write_requests
+from batched_teacher_scorer import api, prepare, token_boundary, write_requests
 
 
 def single_requests(windows):
@@ -26,17 +26,47 @@ def answer_only(window):
     return tokens, start, prefixes
 
 
+def prepare_generic(messages, call):
+    """Prepare answer targets from the model's own template without fixed token IDs."""
+    if (len(messages) < 2 or len(messages) % 2 or
+            [m['role'] for m in messages] != ['user', 'assistant'] * (len(messages)//2)):
+        raise ValueError('expected alternating user and assistant messages')
+    text = messages[-1]['content']
+    if not text:
+        raise ValueError('empty assistant answer')
+    opts = {'chat_template_kwargs': {'enable_thinking': False}}
+    prompt = call('/apply-template', dict(opts, messages=messages[:-1], add_generation_prompt=True))['prompt']
+    full = call('/apply-template', dict(opts, messages=messages, add_generation_prompt=False))['prompt']
+    if not full.startswith(prompt):
+        raise ValueError('full template does not start with the thinking-off generation prompt')
+    start_char = full.rfind(text)
+    if start_char < len(prompt):
+        raise ValueError('assistant answer missing after generation prompt')
+
+    def tokenize(s):
+        return call('/tokenize', {'content': s, 'parse_special': True, 'add_special': False})['tokens']
+
+    tokens = tokenize(full)
+    start = token_boundary(tokenize(full[:start_char]), tokens)
+    end = token_boundary(tokenize(full[:start_char + len(text)]), tokens)
+    if end <= start:
+        raise ValueError('empty token-aligned assistant answer')
+    # Keep one trailing-prefix sentinel; answer_only drops it, excluding all turn-stop tokens.
+    return tokens, start, [tokens[:i] for i in range(start, end + 1)]
+
+
 def main():
     p = argparse.ArgumentParser()
     for name in ('server-exe', 'native', 'model', 'input', 'out'):
         p.add_argument('--'+name, required=True)
     p.add_argument('--answer-panel', action='store_true', help='score frozen E3 answer panel, excluding EOT')
     p.add_argument('--port', type=int, default=19693)
-    p.add_argument('--chat-template-check', choices=('nemotron', 'mellum', 'qwen'), default='nemotron')
+    p.add_argument('--chat-template-check', choices=('nemotron', 'mellum', 'qwen', 'generic'), default='nemotron')
+    p.add_argument('--gpu-index', type=int, choices=(0, 1), default=1)
     args = p.parse_args()
     env = os.environ.copy()
     env['CUDA_DEVICE_ORDER'] = 'PCI_BUS_ID'
-    env['CUDA_VISIBLE_DEVICES'] = '1'
+    env['CUDA_VISIBLE_DEVICES'] = str(args.gpu_index)
     env['PATH'] = str(Path(args.server_exe).parent) + os.pathsep + env['PATH']
     base = 'http://127.0.0.1:%d' % args.port
     cmd = [args.server_exe, '--model', args.model, '--host', '127.0.0.1', '--port', str(args.port),
@@ -80,7 +110,10 @@ def main():
                     plain = call('/tokenize', {'content': answer, 'parse_special': False, 'add_special': False})['tokens']
                     special = call('/tokenize', {'content': answer, 'parse_special': True, 'add_special': False})['tokens']
                     if plain != special: raise ValueError('answer contains special control tokens')
-                tokens, start, prefixes = prepare(row['messages'], args.chat_template_check, call)
+                if args.chat_template_check == 'generic':
+                    tokens, start, prefixes = prepare_generic(row['messages'], call)
+                else:
+                    tokens, start, prefixes = prepare(row['messages'], args.chat_template_check, call)
                 window = (tokens, start, prefixes)
                 windows.append(answer_only(window) if args.answer_panel else window)
             except (ValueError, KeyError) as exc: raise ValueError('input window %d: %s' % (i, exc)) from exc

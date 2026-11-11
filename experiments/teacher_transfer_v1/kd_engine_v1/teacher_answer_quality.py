@@ -61,7 +61,7 @@ def main():
     p.add_argument('--nemotron', type=Path)
     p.add_argument('--mellum', type=Path)
     p.add_argument('--qwen', type=Path)
-    p.add_argument('--teacher', choices=('nemotron', 'mellum', 'qwen'))
+    p.add_argument('--teacher', choices=('nemotron', 'mellum', 'qwen', 'ling', 'gemma', 'xing', 'granite'))
     p.add_argument('--result', type=Path)
     p.add_argument('--out', type=Path, required=True)
     a = p.parse_args()
