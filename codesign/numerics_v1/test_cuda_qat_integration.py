@@ -90,6 +90,10 @@ class TestIntegration(unittest.TestCase):
             compiled_output.sum().backward()
             self.assertTrue(all(torch.isfinite(p.grad).all() for p in model.parameters() if p.grad is not None))
 
+    def test_default_uses_batched_candidate(self):
+        import inspect
+        self.assertEqual(inspect.signature(experimental_cuda_qat).parameters['method'].default, 'batched_fp64')
+
     def test_rejects_cpu(self):
         with self.assertRaisesRegex(ValueError, 'CUDA float32'):
             with experimental_cuda_qat(SwiGLU(16, 16)): pass

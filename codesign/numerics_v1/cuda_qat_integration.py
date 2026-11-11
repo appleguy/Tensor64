@@ -59,10 +59,12 @@ def _install(model, linear, kv_fake):
 
 
 @contextmanager
-def experimental_cuda_qat(model, method='fp64'):
+def experimental_cuda_qat(model, method='batched_fp64'):
     """Install experimental CUDA hooks; no ROM parity/performance guarantee.
 
-    Call outside torch.compile, and do not share the mutated model between
+    The default is the fastest measured K=512/704 candidate for the tested
+    batch-32 projection; other sizes may differ. Call outside torch.compile,
+    and do not share the mutated model between
     threads. The context must remain active for the entire compiled execution.
     The existing CPU shared_c_qat API is unchanged.
     """
