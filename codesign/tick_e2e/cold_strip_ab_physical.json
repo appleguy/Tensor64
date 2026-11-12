@@ -1,0 +1,2786 @@
+{
+  "probe": "b-7bk.5.4 cold-strip visitor physical A/B",
+  "order": "A-B-B-A",
+  "prompt": "Hello",
+  "token_cap": 128,
+  "pins": {
+    "A_rom_path": "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-ab-build/A/out5/build/e2e_decoder_v1.z64",
+    "A_rom_sha256": "b684ab15b0dbc47d41edb040b4b7fd7c806b6c8db04edc5cd4f1379dc818d685",
+    "B_rom_path": "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-ab-build/B/out5/build/e2e_decoder_v1.z64",
+    "B_rom_sha256": "494f0b9f0c8eecc3e6f015188da92b4f0c2a709a2c0fd7633918bcef0321e458",
+    "A_bss_bytes": 1131176,
+    "B_bss_bytes": 1068392,
+    "bss_freed_bytes": 62784,
+    "base_rom_sha256": "3ceabcfba7370b635c4b6bb438931f76129ce6db16fb37bcef1cf98a8a25447c",
+    "bank_sha256": "eec4461d0aec979620e6cfa4a7cf65fbfc768ba791dbf90b6495dd967ae44f5e",
+    "verify_rom_sha256": "59b72281c7b5184390413bcbf2f3e04d53cd3f2b2c8a7eb0c519a47c59660740",
+    "bank_extent": [
+      414208,
+      838876
+    ]
+  },
+  "runner": "/Volumes/NVM/AI_Coding_Projects/.lane-worktrees/Tensor64/t64-probe-console/benchmarks/n64/g3_champ16k_runtime_v1/run_visitor_physical.py",
+  "runner_sha256": "ef81c6f13fbd878fa6c670e2294c023014de419be1a34f5d7d74db3e0996e155",
+  "exactness_authority": "128 ordered token IDs and 128 per-position logit CRC32s; all four captures match exactly; PINS explicitly waives Ares visitor check.",
+  "all_runs_match": true,
+  "id_mismatches": 0,
+  "logit_crc_mismatches": 0,
+  "guard_step_error_count": 0,
+  "arm_summary": {
+    "A": {
+      "runs": [
+        "A1_run",
+        "A2_retry_run"
+      ],
+      "bss_bytes": 1131176,
+      "mean_ms_per_token": 874.7671781666667,
+      "rdram_highwater_bytes_each": [
+        7711288,
+        7711288
+      ],
+      "mean_rdram_highwater_bytes": 7711288,
+      "stack_observed_bytes_each": [
+        14760,
+        14760
+      ],
+      "heap_highwater_bytes": null
+    },
+    "B": {
+      "runs": [
+        "B1_run",
+        "B2_run"
+      ],
+      "bss_bytes": 1068392,
+      "mean_ms_per_token": 874.6466266666666,
+      "rdram_highwater_bytes_each": [
+        7648632,
+        7648632
+      ],
+      "mean_rdram_highwater_bytes": 7648632,
+      "stack_observed_bytes_each": [
+        14752,
+        14752
+      ],
+      "heap_highwater_bytes": null
+    }
+  },
+  "comparison": {
+    "B_mean_faster_ms_per_token": 0.12055150000003323,
+    "RDRAM_highwater_reduction_bytes_each": [
+      62656,
+      62656
+    ],
+    "RDRAM_highwater_reduction_vs_BSS_delta_bytes": 128,
+    "interpretation": "B RDRAM high-water is 62,656 bytes lower than A; BSS delta is 62,784 bytes. Two runs per arm show only a small timing shift."
+  },
+  "runs": [
+    {
+      "run": "A1_run",
+      "arm": "A",
+      "physical_order": 1,
+      "artifact_dir": "/Volumes/NVM/Tensor64-Private/working/t64_prod_cold_ab_20261111/A1_run",
+      "rom_sha256": "b684ab15b0dbc47d41edb040b4b7fd7c806b6c8db04edc5cd4f1379dc818d685",
+      "elf_sha256": "2a3f838074e20a6c56422231bf8a48aeb8e26c16bbae73d65f06d5510e5bb770",
+      "bank_sha256": "eec4461d0aec979620e6cfa4a7cf65fbfc768ba791dbf90b6495dd967ae44f5e",
+      "bank_extents": [
+        [
+          414208,
+          838876
+        ]
+      ],
+      "passed": true,
+      "tokens": 128,
+      "wall_ticks": 5248624535,
+      "ticks_per_sec": 46875000,
+      "ms_per_token": 874.7707558333333,
+      "rdram_highwater_bytes": 7711288,
+      "stack": {
+        "initial_bytes": 544,
+        "painted_bytes": 62848,
+        "observed_bytes": 14760,
+        "paint_hit": 1
+      },
+      "heap_highwater_bytes": null,
+      "heap_highwater_note": "No heap high-water counter is emitted by this pinned visitor ROM/runner.",
+      "token_ids_by_index": [
+        9059,
+        7726,
+        435,
+        4281,
+        7010,
+        6988,
+        11367,
+        12659,
+        2269,
+        9634,
+        6733,
+        14841,
+        10856,
+        16300,
+        8138,
+        8768,
+        1236,
+        6575,
+        7185,
+        14768,
+        1745,
+        11907,
+        3597,
+        2242,
+        2180,
+        13802,
+        12810,
+        3628,
+        4027,
+        11274,
+        2476,
+        781,
+        202,
+        5857,
+        12822,
+        9221,
+        7593,
+        11582,
+        5449,
+        3555,
+        4832,
+        7406,
+        15024,
+        9920,
+        15997,
+        15668,
+        13708,
+        10441,
+        14044,
+        3403,
+        2320,
+        7092,
+        13643,
+        3409,
+        13003,
+        884,
+        14686,
+        1647,
+        11310,
+        1741,
+        14724,
+        7125,
+        7108,
+        8889,
+        5474,
+        15383,
+        2671,
+        1912,
+        12332,
+        14075,
+        10668,
+        9937,
+        2267,
+        5716,
+        8768,
+        15695,
+        6988,
+        10247,
+        9494,
+        15594,
+        12840,
+        2651,
+        5107,
+        8368,
+        4460,
+        2231,
+        11019,
+        5140,
+        8768,
+        6988,
+        5591,
+        2752,
+        11580,
+        9533,
+        15367,
+        742,
+        8768,
+        287,
+        4783,
+        12068,
+        12463,
+        9059,
+        4281,
+        8768,
+        8768,
+        6138,
+        11367,
+        9369,
+        13153,
+        9059,
+        8168,
+        5145,
+        4281,
+        7726,
+        6988,
+        6988,
+        9059,
+        9059,
+        6988,
+        6988,
+        4936,
+        3917,
+        13046,
+        8768,
+        2064,
+        4281,
+        4281,
+        4281
+      ],
+      "logit_crc32_by_position": [
+        {
+          "position": 5,
+          "crc32": "539925d2"
+        },
+        {
+          "position": 6,
+          "crc32": "59f1c53e"
+        },
+        {
+          "position": 7,
+          "crc32": "000b0a2f"
+        },
+        {
+          "position": 8,
+          "crc32": "b28896a3"
+        },
+        {
+          "position": 9,
+          "crc32": "48978200"
+        },
+        {
+          "position": 10,
+          "crc32": "3e9220b1"
+        },
+        {
+          "position": 11,
+          "crc32": "d79350f8"
+        },
+        {
+          "position": 12,
+          "crc32": "b65dc4d0"
+        },
+        {
+          "position": 13,
+          "crc32": "428c57c3"
+        },
+        {
+          "position": 14,
+          "crc32": "085bbf56"
+        },
+        {
+          "position": 15,
+          "crc32": "e1b36658"
+        },
+        {
+          "position": 16,
+          "crc32": "3ec67929"
+        },
+        {
+          "position": 17,
+          "crc32": "ec392357"
+        },
+        {
+          "position": 18,
+          "crc32": "1e7ccb15"
+        },
+        {
+          "position": 19,
+          "crc32": "0c24b125"
+        },
+        {
+          "position": 20,
+          "crc32": "5e3de818"
+        },
+        {
+          "position": 21,
+          "crc32": "56861584"
+        },
+        {
+          "position": 22,
+          "crc32": "9d93b2f3"
+        },
+        {
+          "position": 23,
+          "crc32": "b2f8303f"
+        },
+        {
+          "position": 24,
+          "crc32": "48305265"
+        },
+        {
+          "position": 25,
+          "crc32": "d019a05c"
+        },
+        {
+          "position": 26,
+          "crc32": "cd74e613"
+        },
+        {
+          "position": 27,
+          "crc32": "39f16e94"
+        },
+        {
+          "position": 28,
+          "crc32": "116fc074"
+        },
+        {
+          "position": 29,
+          "crc32": "b4f67226"
+        },
+        {
+          "position": 30,
+          "crc32": "22a960bf"
+        },
+        {
+          "position": 31,
+          "crc32": "95b41120"
+        },
+        {
+          "position": 32,
+          "crc32": "813e8ea8"
+        },
+        {
+          "position": 33,
+          "crc32": "e2c249dc"
+        },
+        {
+          "position": 34,
+          "crc32": "ba6ce022"
+        },
+        {
+          "position": 35,
+          "crc32": "61e836ec"
+        },
+        {
+          "position": 36,
+          "crc32": "cfab38d3"
+        },
+        {
+          "position": 37,
+          "crc32": "36ea4cbc"
+        },
+        {
+          "position": 38,
+          "crc32": "8cc6590d"
+        },
+        {
+          "position": 39,
+          "crc32": "c4efa160"
+        },
+        {
+          "position": 40,
+          "crc32": "225030be"
+        },
+        {
+          "position": 41,
+          "crc32": "91bee1f6"
+        },
+        {
+          "position": 42,
+          "crc32": "cac37f14"
+        },
+        {
+          "position": 43,
+          "crc32": "d30beb3c"
+        },
+        {
+          "position": 44,
+          "crc32": "615bf187"
+        },
+        {
+          "position": 45,
+          "crc32": "00702fed"
+        },
+        {
+          "position": 46,
+          "crc32": "cb671b9e"
+        },
+        {
+          "position": 47,
+          "crc32": "ef4a9793"
+        },
+        {
+          "position": 48,
+          "crc32": "295ee91f"
+        },
+        {
+          "position": 49,
+          "crc32": "79332a3d"
+        },
+        {
+          "position": 50,
+          "crc32": "0748b00f"
+        },
+        {
+          "position": 51,
+          "crc32": "611cfe3f"
+        },
+        {
+          "position": 52,
+          "crc32": "e5918247"
+        },
+        {
+          "position": 53,
+          "crc32": "b46f4dcd"
+        },
+        {
+          "position": 54,
+          "crc32": "cc5daa2c"
+        },
+        {
+          "position": 55,
+          "crc32": "2d6a56c1"
+        },
+        {
+          "position": 56,
+          "crc32": "8322fa80"
+        },
+        {
+          "position": 57,
+          "crc32": "5ec56246"
+        },
+        {
+          "position": 58,
+          "crc32": "8ce0460b"
+        },
+        {
+          "position": 59,
+          "crc32": "79d08c05"
+        },
+        {
+          "position": 60,
+          "crc32": "88822c70"
+        },
+        {
+          "position": 61,
+          "crc32": "ec6ad129"
+        },
+        {
+          "position": 62,
+          "crc32": "4de5a047"
+        },
+        {
+          "position": 63,
+          "crc32": "ee2bce0e"
+        },
+        {
+          "position": 64,
+          "crc32": "f6e61362"
+        },
+        {
+          "position": 65,
+          "crc32": "e6bab5a2"
+        },
+        {
+          "position": 66,
+          "crc32": "11e7b0cd"
+        },
+        {
+          "position": 67,
+          "crc32": "2fbc8995"
+        },
+        {
+          "position": 68,
+          "crc32": "a157e46c"
+        },
+        {
+          "position": 69,
+          "crc32": "9f2ba65c"
+        },
+        {
+          "position": 70,
+          "crc32": "a7c5437d"
+        },
+        {
+          "position": 71,
+          "crc32": "78b81a7b"
+        },
+        {
+          "position": 72,
+          "crc32": "1d1f379e"
+        },
+        {
+          "position": 73,
+          "crc32": "17a18f98"
+        },
+        {
+          "position": 74,
+          "crc32": "8e8493b8"
+        },
+        {
+          "position": 75,
+          "crc32": "2eaf930d"
+        },
+        {
+          "position": 76,
+          "crc32": "04c24b28"
+        },
+        {
+          "position": 77,
+          "crc32": "9ebf37eb"
+        },
+        {
+          "position": 78,
+          "crc32": "8ccb7813"
+        },
+        {
+          "position": 79,
+          "crc32": "9a57117d"
+        },
+        {
+          "position": 80,
+          "crc32": "c68f2c7e"
+        },
+        {
+          "position": 81,
+          "crc32": "51eff9dd"
+        },
+        {
+          "position": 82,
+          "crc32": "3f3ce9bc"
+        },
+        {
+          "position": 83,
+          "crc32": "29e9b61b"
+        },
+        {
+          "position": 84,
+          "crc32": "b4c4bdb0"
+        },
+        {
+          "position": 85,
+          "crc32": "bfc42a1e"
+        },
+        {
+          "position": 86,
+          "crc32": "93b5baf1"
+        },
+        {
+          "position": 87,
+          "crc32": "6e365450"
+        },
+        {
+          "position": 88,
+          "crc32": "30b36fa0"
+        },
+        {
+          "position": 89,
+          "crc32": "0975661b"
+        },
+        {
+          "position": 90,
+          "crc32": "566811fe"
+        },
+        {
+          "position": 91,
+          "crc32": "af163729"
+        },
+        {
+          "position": 92,
+          "crc32": "c0fe5f48"
+        },
+        {
+          "position": 93,
+          "crc32": "d14f1dc3"
+        },
+        {
+          "position": 94,
+          "crc32": "cb82c499"
+        },
+        {
+          "position": 95,
+          "crc32": "7807bdf1"
+        },
+        {
+          "position": 96,
+          "crc32": "e649023c"
+        },
+        {
+          "position": 97,
+          "crc32": "afc89b6a"
+        },
+        {
+          "position": 98,
+          "crc32": "94b9872b"
+        },
+        {
+          "position": 99,
+          "crc32": "86f8c086"
+        },
+        {
+          "position": 100,
+          "crc32": "5b7c7897"
+        },
+        {
+          "position": 101,
+          "crc32": "c10b2443"
+        },
+        {
+          "position": 102,
+          "crc32": "6ed859c7"
+        },
+        {
+          "position": 103,
+          "crc32": "ba2ddf3b"
+        },
+        {
+          "position": 104,
+          "crc32": "64ab19e3"
+        },
+        {
+          "position": 105,
+          "crc32": "2b9aa1cd"
+        },
+        {
+          "position": 106,
+          "crc32": "c9285c1e"
+        },
+        {
+          "position": 107,
+          "crc32": "2006325a"
+        },
+        {
+          "position": 108,
+          "crc32": "c5929f97"
+        },
+        {
+          "position": 109,
+          "crc32": "42565cf5"
+        },
+        {
+          "position": 110,
+          "crc32": "8cb09bc1"
+        },
+        {
+          "position": 111,
+          "crc32": "00e43be6"
+        },
+        {
+          "position": 112,
+          "crc32": "6f089266"
+        },
+        {
+          "position": 113,
+          "crc32": "5f25fbcc"
+        },
+        {
+          "position": 114,
+          "crc32": "37e6fe2c"
+        },
+        {
+          "position": 115,
+          "crc32": "f6bbe0f0"
+        },
+        {
+          "position": 116,
+          "crc32": "24f0f109"
+        },
+        {
+          "position": 117,
+          "crc32": "d6fe6d2c"
+        },
+        {
+          "position": 118,
+          "crc32": "97963843"
+        },
+        {
+          "position": 119,
+          "crc32": "a069da5e"
+        },
+        {
+          "position": 120,
+          "crc32": "65fab9e4"
+        },
+        {
+          "position": 121,
+          "crc32": "fbacd9f9"
+        },
+        {
+          "position": 122,
+          "crc32": "12e08de1"
+        },
+        {
+          "position": 123,
+          "crc32": "833f7cbe"
+        },
+        {
+          "position": 124,
+          "crc32": "cf5d0395"
+        },
+        {
+          "position": 125,
+          "crc32": "3616c39d"
+        },
+        {
+          "position": 126,
+          "crc32": "305ca7c9"
+        },
+        {
+          "position": 127,
+          "crc32": "d447d8fb"
+        },
+        {
+          "position": 128,
+          "crc32": "d00f06da"
+        },
+        {
+          "position": 129,
+          "crc32": "67de482a"
+        },
+        {
+          "position": 130,
+          "crc32": "d026895b"
+        },
+        {
+          "position": 131,
+          "crc32": "df9825dc"
+        },
+        {
+          "position": 132,
+          "crc32": "713900e5"
+        }
+      ],
+      "guard_or_step_error_lines": [],
+      "guest_usb_log": "/Volumes/NVM/Tensor64-Private/working/t64_prod_cold_ab_20261111/A1_run/guest_usb.log",
+      "bank_verify_log": "/Volumes/NVM/Tensor64-Private/working/t64_prod_cold_ab_20261111/A1_run/bank-verify.log"
+    },
+    {
+      "run": "B1_run",
+      "arm": "B",
+      "physical_order": 2,
+      "artifact_dir": "/Volumes/NVM/Tensor64-Private/working/t64_prod_cold_ab_20261111/B1_run",
+      "rom_sha256": "494f0b9f0c8eecc3e6f015188da92b4f0c2a709a2c0fd7633918bcef0321e458",
+      "elf_sha256": "639ad69f1df8b7414aa53e5338054476f31af30d2e1951d5a6c94aa71b4be6d5",
+      "bank_sha256": "eec4461d0aec979620e6cfa4a7cf65fbfc768ba791dbf90b6495dd967ae44f5e",
+      "bank_extents": [
+        [
+          414208,
+          838876
+        ]
+      ],
+      "passed": true,
+      "tokens": 128,
+      "wall_ticks": 5247860942,
+      "ticks_per_sec": 46875000,
+      "ms_per_token": 874.6434903333334,
+      "rdram_highwater_bytes": 7648632,
+      "stack": {
+        "initial_bytes": 544,
+        "painted_bytes": 62848,
+        "observed_bytes": 14752,
+        "paint_hit": 1
+      },
+      "heap_highwater_bytes": null,
+      "heap_highwater_note": "No heap high-water counter is emitted by this pinned visitor ROM/runner.",
+      "token_ids_by_index": [
+        9059,
+        7726,
+        435,
+        4281,
+        7010,
+        6988,
+        11367,
+        12659,
+        2269,
+        9634,
+        6733,
+        14841,
+        10856,
+        16300,
+        8138,
+        8768,
+        1236,
+        6575,
+        7185,
+        14768,
+        1745,
+        11907,
+        3597,
+        2242,
+        2180,
+        13802,
+        12810,
+        3628,
+        4027,
+        11274,
+        2476,
+        781,
+        202,
+        5857,
+        12822,
+        9221,
+        7593,
+        11582,
+        5449,
+        3555,
+        4832,
+        7406,
+        15024,
+        9920,
+        15997,
+        15668,
+        13708,
+        10441,
+        14044,
+        3403,
+        2320,
+        7092,
+        13643,
+        3409,
+        13003,
+        884,
+        14686,
+        1647,
+        11310,
+        1741,
+        14724,
+        7125,
+        7108,
+        8889,
+        5474,
+        15383,
+        2671,
+        1912,
+        12332,
+        14075,
+        10668,
+        9937,
+        2267,
+        5716,
+        8768,
+        15695,
+        6988,
+        10247,
+        9494,
+        15594,
+        12840,
+        2651,
+        5107,
+        8368,
+        4460,
+        2231,
+        11019,
+        5140,
+        8768,
+        6988,
+        5591,
+        2752,
+        11580,
+        9533,
+        15367,
+        742,
+        8768,
+        287,
+        4783,
+        12068,
+        12463,
+        9059,
+        4281,
+        8768,
+        8768,
+        6138,
+        11367,
+        9369,
+        13153,
+        9059,
+        8168,
+        5145,
+        4281,
+        7726,
+        6988,
+        6988,
+        9059,
+        9059,
+        6988,
+        6988,
+        4936,
+        3917,
+        13046,
+        8768,
+        2064,
+        4281,
+        4281,
+        4281
+      ],
+      "logit_crc32_by_position": [
+        {
+          "position": 5,
+          "crc32": "539925d2"
+        },
+        {
+          "position": 6,
+          "crc32": "59f1c53e"
+        },
+        {
+          "position": 7,
+          "crc32": "000b0a2f"
+        },
+        {
+          "position": 8,
+          "crc32": "b28896a3"
+        },
+        {
+          "position": 9,
+          "crc32": "48978200"
+        },
+        {
+          "position": 10,
+          "crc32": "3e9220b1"
+        },
+        {
+          "position": 11,
+          "crc32": "d79350f8"
+        },
+        {
+          "position": 12,
+          "crc32": "b65dc4d0"
+        },
+        {
+          "position": 13,
+          "crc32": "428c57c3"
+        },
+        {
+          "position": 14,
+          "crc32": "085bbf56"
+        },
+        {
+          "position": 15,
+          "crc32": "e1b36658"
+        },
+        {
+          "position": 16,
+          "crc32": "3ec67929"
+        },
+        {
+          "position": 17,
+          "crc32": "ec392357"
+        },
+        {
+          "position": 18,
+          "crc32": "1e7ccb15"
+        },
+        {
+          "position": 19,
+          "crc32": "0c24b125"
+        },
+        {
+          "position": 20,
+          "crc32": "5e3de818"
+        },
+        {
+          "position": 21,
+          "crc32": "56861584"
+        },
+        {
+          "position": 22,
+          "crc32": "9d93b2f3"
+        },
+        {
+          "position": 23,
+          "crc32": "b2f8303f"
+        },
+        {
+          "position": 24,
+          "crc32": "48305265"
+        },
+        {
+          "position": 25,
+          "crc32": "d019a05c"
+        },
+        {
+          "position": 26,
+          "crc32": "cd74e613"
+        },
+        {
+          "position": 27,
+          "crc32": "39f16e94"
+        },
+        {
+          "position": 28,
+          "crc32": "116fc074"
+        },
+        {
+          "position": 29,
+          "crc32": "b4f67226"
+        },
+        {
+          "position": 30,
+          "crc32": "22a960bf"
+        },
+        {
+          "position": 31,
+          "crc32": "95b41120"
+        },
+        {
+          "position": 32,
+          "crc32": "813e8ea8"
+        },
+        {
+          "position": 33,
+          "crc32": "e2c249dc"
+        },
+        {
+          "position": 34,
+          "crc32": "ba6ce022"
+        },
+        {
+          "position": 35,
+          "crc32": "61e836ec"
+        },
+        {
+          "position": 36,
+          "crc32": "cfab38d3"
+        },
+        {
+          "position": 37,
+          "crc32": "36ea4cbc"
+        },
+        {
+          "position": 38,
+          "crc32": "8cc6590d"
+        },
+        {
+          "position": 39,
+          "crc32": "c4efa160"
+        },
+        {
+          "position": 40,
+          "crc32": "225030be"
+        },
+        {
+          "position": 41,
+          "crc32": "91bee1f6"
+        },
+        {
+          "position": 42,
+          "crc32": "cac37f14"
+        },
+        {
+          "position": 43,
+          "crc32": "d30beb3c"
+        },
+        {
+          "position": 44,
+          "crc32": "615bf187"
+        },
+        {
+          "position": 45,
+          "crc32": "00702fed"
+        },
+        {
+          "position": 46,
+          "crc32": "cb671b9e"
+        },
+        {
+          "position": 47,
+          "crc32": "ef4a9793"
+        },
+        {
+          "position": 48,
+          "crc32": "295ee91f"
+        },
+        {
+          "position": 49,
+          "crc32": "79332a3d"
+        },
+        {
+          "position": 50,
+          "crc32": "0748b00f"
+        },
+        {
+          "position": 51,
+          "crc32": "611cfe3f"
+        },
+        {
+          "position": 52,
+          "crc32": "e5918247"
+        },
+        {
+          "position": 53,
+          "crc32": "b46f4dcd"
+        },
+        {
+          "position": 54,
+          "crc32": "cc5daa2c"
+        },
+        {
+          "position": 55,
+          "crc32": "2d6a56c1"
+        },
+        {
+          "position": 56,
+          "crc32": "8322fa80"
+        },
+        {
+          "position": 57,
+          "crc32": "5ec56246"
+        },
+        {
+          "position": 58,
+          "crc32": "8ce0460b"
+        },
+        {
+          "position": 59,
+          "crc32": "79d08c05"
+        },
+        {
+          "position": 60,
+          "crc32": "88822c70"
+        },
+        {
+          "position": 61,
+          "crc32": "ec6ad129"
+        },
+        {
+          "position": 62,
+          "crc32": "4de5a047"
+        },
+        {
+          "position": 63,
+          "crc32": "ee2bce0e"
+        },
+        {
+          "position": 64,
+          "crc32": "f6e61362"
+        },
+        {
+          "position": 65,
+          "crc32": "e6bab5a2"
+        },
+        {
+          "position": 66,
+          "crc32": "11e7b0cd"
+        },
+        {
+          "position": 67,
+          "crc32": "2fbc8995"
+        },
+        {
+          "position": 68,
+          "crc32": "a157e46c"
+        },
+        {
+          "position": 69,
+          "crc32": "9f2ba65c"
+        },
+        {
+          "position": 70,
+          "crc32": "a7c5437d"
+        },
+        {
+          "position": 71,
+          "crc32": "78b81a7b"
+        },
+        {
+          "position": 72,
+          "crc32": "1d1f379e"
+        },
+        {
+          "position": 73,
+          "crc32": "17a18f98"
+        },
+        {
+          "position": 74,
+          "crc32": "8e8493b8"
+        },
+        {
+          "position": 75,
+          "crc32": "2eaf930d"
+        },
+        {
+          "position": 76,
+          "crc32": "04c24b28"
+        },
+        {
+          "position": 77,
+          "crc32": "9ebf37eb"
+        },
+        {
+          "position": 78,
+          "crc32": "8ccb7813"
+        },
+        {
+          "position": 79,
+          "crc32": "9a57117d"
+        },
+        {
+          "position": 80,
+          "crc32": "c68f2c7e"
+        },
+        {
+          "position": 81,
+          "crc32": "51eff9dd"
+        },
+        {
+          "position": 82,
+          "crc32": "3f3ce9bc"
+        },
+        {
+          "position": 83,
+          "crc32": "29e9b61b"
+        },
+        {
+          "position": 84,
+          "crc32": "b4c4bdb0"
+        },
+        {
+          "position": 85,
+          "crc32": "bfc42a1e"
+        },
+        {
+          "position": 86,
+          "crc32": "93b5baf1"
+        },
+        {
+          "position": 87,
+          "crc32": "6e365450"
+        },
+        {
+          "position": 88,
+          "crc32": "30b36fa0"
+        },
+        {
+          "position": 89,
+          "crc32": "0975661b"
+        },
+        {
+          "position": 90,
+          "crc32": "566811fe"
+        },
+        {
+          "position": 91,
+          "crc32": "af163729"
+        },
+        {
+          "position": 92,
+          "crc32": "c0fe5f48"
+        },
+        {
+          "position": 93,
+          "crc32": "d14f1dc3"
+        },
+        {
+          "position": 94,
+          "crc32": "cb82c499"
+        },
+        {
+          "position": 95,
+          "crc32": "7807bdf1"
+        },
+        {
+          "position": 96,
+          "crc32": "e649023c"
+        },
+        {
+          "position": 97,
+          "crc32": "afc89b6a"
+        },
+        {
+          "position": 98,
+          "crc32": "94b9872b"
+        },
+        {
+          "position": 99,
+          "crc32": "86f8c086"
+        },
+        {
+          "position": 100,
+          "crc32": "5b7c7897"
+        },
+        {
+          "position": 101,
+          "crc32": "c10b2443"
+        },
+        {
+          "position": 102,
+          "crc32": "6ed859c7"
+        },
+        {
+          "position": 103,
+          "crc32": "ba2ddf3b"
+        },
+        {
+          "position": 104,
+          "crc32": "64ab19e3"
+        },
+        {
+          "position": 105,
+          "crc32": "2b9aa1cd"
+        },
+        {
+          "position": 106,
+          "crc32": "c9285c1e"
+        },
+        {
+          "position": 107,
+          "crc32": "2006325a"
+        },
+        {
+          "position": 108,
+          "crc32": "c5929f97"
+        },
+        {
+          "position": 109,
+          "crc32": "42565cf5"
+        },
+        {
+          "position": 110,
+          "crc32": "8cb09bc1"
+        },
+        {
+          "position": 111,
+          "crc32": "00e43be6"
+        },
+        {
+          "position": 112,
+          "crc32": "6f089266"
+        },
+        {
+          "position": 113,
+          "crc32": "5f25fbcc"
+        },
+        {
+          "position": 114,
+          "crc32": "37e6fe2c"
+        },
+        {
+          "position": 115,
+          "crc32": "f6bbe0f0"
+        },
+        {
+          "position": 116,
+          "crc32": "24f0f109"
+        },
+        {
+          "position": 117,
+          "crc32": "d6fe6d2c"
+        },
+        {
+          "position": 118,
+          "crc32": "97963843"
+        },
+        {
+          "position": 119,
+          "crc32": "a069da5e"
+        },
+        {
+          "position": 120,
+          "crc32": "65fab9e4"
+        },
+        {
+          "position": 121,
+          "crc32": "fbacd9f9"
+        },
+        {
+          "position": 122,
+          "crc32": "12e08de1"
+        },
+        {
+          "position": 123,
+          "crc32": "833f7cbe"
+        },
+        {
+          "position": 124,
+          "crc32": "cf5d0395"
+        },
+        {
+          "position": 125,
+          "crc32": "3616c39d"
+        },
+        {
+          "position": 126,
+          "crc32": "305ca7c9"
+        },
+        {
+          "position": 127,
+          "crc32": "d447d8fb"
+        },
+        {
+          "position": 128,
+          "crc32": "d00f06da"
+        },
+        {
+          "position": 129,
+          "crc32": "67de482a"
+        },
+        {
+          "position": 130,
+          "crc32": "d026895b"
+        },
+        {
+          "position": 131,
+          "crc32": "df9825dc"
+        },
+        {
+          "position": 132,
+          "crc32": "713900e5"
+        }
+      ],
+      "guard_or_step_error_lines": [],
+      "guest_usb_log": "/Volumes/NVM/Tensor64-Private/working/t64_prod_cold_ab_20261111/B1_run/guest_usb.log",
+      "bank_verify_log": "/Volumes/NVM/Tensor64-Private/working/t64_prod_cold_ab_20261111/B1_run/bank-verify.log"
+    },
+    {
+      "run": "B2_run",
+      "arm": "B",
+      "physical_order": 3,
+      "artifact_dir": "/Volumes/NVM/Tensor64-Private/working/t64_prod_cold_ab_20261111/B2_run",
+      "rom_sha256": "494f0b9f0c8eecc3e6f015188da92b4f0c2a709a2c0fd7633918bcef0321e458",
+      "elf_sha256": "639ad69f1df8b7414aa53e5338054476f31af30d2e1951d5a6c94aa71b4be6d5",
+      "bank_sha256": "eec4461d0aec979620e6cfa4a7cf65fbfc768ba791dbf90b6495dd967ae44f5e",
+      "bank_extents": [
+        [
+          414208,
+          838876
+        ]
+      ],
+      "passed": true,
+      "tokens": 128,
+      "wall_ticks": 5247898578,
+      "ticks_per_sec": 46875000,
+      "ms_per_token": 874.649763,
+      "rdram_highwater_bytes": 7648632,
+      "stack": {
+        "initial_bytes": 544,
+        "painted_bytes": 62848,
+        "observed_bytes": 14752,
+        "paint_hit": 1
+      },
+      "heap_highwater_bytes": null,
+      "heap_highwater_note": "No heap high-water counter is emitted by this pinned visitor ROM/runner.",
+      "token_ids_by_index": [
+        9059,
+        7726,
+        435,
+        4281,
+        7010,
+        6988,
+        11367,
+        12659,
+        2269,
+        9634,
+        6733,
+        14841,
+        10856,
+        16300,
+        8138,
+        8768,
+        1236,
+        6575,
+        7185,
+        14768,
+        1745,
+        11907,
+        3597,
+        2242,
+        2180,
+        13802,
+        12810,
+        3628,
+        4027,
+        11274,
+        2476,
+        781,
+        202,
+        5857,
+        12822,
+        9221,
+        7593,
+        11582,
+        5449,
+        3555,
+        4832,
+        7406,
+        15024,
+        9920,
+        15997,
+        15668,
+        13708,
+        10441,
+        14044,
+        3403,
+        2320,
+        7092,
+        13643,
+        3409,
+        13003,
+        884,
+        14686,
+        1647,
+        11310,
+        1741,
+        14724,
+        7125,
+        7108,
+        8889,
+        5474,
+        15383,
+        2671,
+        1912,
+        12332,
+        14075,
+        10668,
+        9937,
+        2267,
+        5716,
+        8768,
+        15695,
+        6988,
+        10247,
+        9494,
+        15594,
+        12840,
+        2651,
+        5107,
+        8368,
+        4460,
+        2231,
+        11019,
+        5140,
+        8768,
+        6988,
+        5591,
+        2752,
+        11580,
+        9533,
+        15367,
+        742,
+        8768,
+        287,
+        4783,
+        12068,
+        12463,
+        9059,
+        4281,
+        8768,
+        8768,
+        6138,
+        11367,
+        9369,
+        13153,
+        9059,
+        8168,
+        5145,
+        4281,
+        7726,
+        6988,
+        6988,
+        9059,
+        9059,
+        6988,
+        6988,
+        4936,
+        3917,
+        13046,
+        8768,
+        2064,
+        4281,
+        4281,
+        4281
+      ],
+      "logit_crc32_by_position": [
+        {
+          "position": 5,
+          "crc32": "539925d2"
+        },
+        {
+          "position": 6,
+          "crc32": "59f1c53e"
+        },
+        {
+          "position": 7,
+          "crc32": "000b0a2f"
+        },
+        {
+          "position": 8,
+          "crc32": "b28896a3"
+        },
+        {
+          "position": 9,
+          "crc32": "48978200"
+        },
+        {
+          "position": 10,
+          "crc32": "3e9220b1"
+        },
+        {
+          "position": 11,
+          "crc32": "d79350f8"
+        },
+        {
+          "position": 12,
+          "crc32": "b65dc4d0"
+        },
+        {
+          "position": 13,
+          "crc32": "428c57c3"
+        },
+        {
+          "position": 14,
+          "crc32": "085bbf56"
+        },
+        {
+          "position": 15,
+          "crc32": "e1b36658"
+        },
+        {
+          "position": 16,
+          "crc32": "3ec67929"
+        },
+        {
+          "position": 17,
+          "crc32": "ec392357"
+        },
+        {
+          "position": 18,
+          "crc32": "1e7ccb15"
+        },
+        {
+          "position": 19,
+          "crc32": "0c24b125"
+        },
+        {
+          "position": 20,
+          "crc32": "5e3de818"
+        },
+        {
+          "position": 21,
+          "crc32": "56861584"
+        },
+        {
+          "position": 22,
+          "crc32": "9d93b2f3"
+        },
+        {
+          "position": 23,
+          "crc32": "b2f8303f"
+        },
+        {
+          "position": 24,
+          "crc32": "48305265"
+        },
+        {
+          "position": 25,
+          "crc32": "d019a05c"
+        },
+        {
+          "position": 26,
+          "crc32": "cd74e613"
+        },
+        {
+          "position": 27,
+          "crc32": "39f16e94"
+        },
+        {
+          "position": 28,
+          "crc32": "116fc074"
+        },
+        {
+          "position": 29,
+          "crc32": "b4f67226"
+        },
+        {
+          "position": 30,
+          "crc32": "22a960bf"
+        },
+        {
+          "position": 31,
+          "crc32": "95b41120"
+        },
+        {
+          "position": 32,
+          "crc32": "813e8ea8"
+        },
+        {
+          "position": 33,
+          "crc32": "e2c249dc"
+        },
+        {
+          "position": 34,
+          "crc32": "ba6ce022"
+        },
+        {
+          "position": 35,
+          "crc32": "61e836ec"
+        },
+        {
+          "position": 36,
+          "crc32": "cfab38d3"
+        },
+        {
+          "position": 37,
+          "crc32": "36ea4cbc"
+        },
+        {
+          "position": 38,
+          "crc32": "8cc6590d"
+        },
+        {
+          "position": 39,
+          "crc32": "c4efa160"
+        },
+        {
+          "position": 40,
+          "crc32": "225030be"
+        },
+        {
+          "position": 41,
+          "crc32": "91bee1f6"
+        },
+        {
+          "position": 42,
+          "crc32": "cac37f14"
+        },
+        {
+          "position": 43,
+          "crc32": "d30beb3c"
+        },
+        {
+          "position": 44,
+          "crc32": "615bf187"
+        },
+        {
+          "position": 45,
+          "crc32": "00702fed"
+        },
+        {
+          "position": 46,
+          "crc32": "cb671b9e"
+        },
+        {
+          "position": 47,
+          "crc32": "ef4a9793"
+        },
+        {
+          "position": 48,
+          "crc32": "295ee91f"
+        },
+        {
+          "position": 49,
+          "crc32": "79332a3d"
+        },
+        {
+          "position": 50,
+          "crc32": "0748b00f"
+        },
+        {
+          "position": 51,
+          "crc32": "611cfe3f"
+        },
+        {
+          "position": 52,
+          "crc32": "e5918247"
+        },
+        {
+          "position": 53,
+          "crc32": "b46f4dcd"
+        },
+        {
+          "position": 54,
+          "crc32": "cc5daa2c"
+        },
+        {
+          "position": 55,
+          "crc32": "2d6a56c1"
+        },
+        {
+          "position": 56,
+          "crc32": "8322fa80"
+        },
+        {
+          "position": 57,
+          "crc32": "5ec56246"
+        },
+        {
+          "position": 58,
+          "crc32": "8ce0460b"
+        },
+        {
+          "position": 59,
+          "crc32": "79d08c05"
+        },
+        {
+          "position": 60,
+          "crc32": "88822c70"
+        },
+        {
+          "position": 61,
+          "crc32": "ec6ad129"
+        },
+        {
+          "position": 62,
+          "crc32": "4de5a047"
+        },
+        {
+          "position": 63,
+          "crc32": "ee2bce0e"
+        },
+        {
+          "position": 64,
+          "crc32": "f6e61362"
+        },
+        {
+          "position": 65,
+          "crc32": "e6bab5a2"
+        },
+        {
+          "position": 66,
+          "crc32": "11e7b0cd"
+        },
+        {
+          "position": 67,
+          "crc32": "2fbc8995"
+        },
+        {
+          "position": 68,
+          "crc32": "a157e46c"
+        },
+        {
+          "position": 69,
+          "crc32": "9f2ba65c"
+        },
+        {
+          "position": 70,
+          "crc32": "a7c5437d"
+        },
+        {
+          "position": 71,
+          "crc32": "78b81a7b"
+        },
+        {
+          "position": 72,
+          "crc32": "1d1f379e"
+        },
+        {
+          "position": 73,
+          "crc32": "17a18f98"
+        },
+        {
+          "position": 74,
+          "crc32": "8e8493b8"
+        },
+        {
+          "position": 75,
+          "crc32": "2eaf930d"
+        },
+        {
+          "position": 76,
+          "crc32": "04c24b28"
+        },
+        {
+          "position": 77,
+          "crc32": "9ebf37eb"
+        },
+        {
+          "position": 78,
+          "crc32": "8ccb7813"
+        },
+        {
+          "position": 79,
+          "crc32": "9a57117d"
+        },
+        {
+          "position": 80,
+          "crc32": "c68f2c7e"
+        },
+        {
+          "position": 81,
+          "crc32": "51eff9dd"
+        },
+        {
+          "position": 82,
+          "crc32": "3f3ce9bc"
+        },
+        {
+          "position": 83,
+          "crc32": "29e9b61b"
+        },
+        {
+          "position": 84,
+          "crc32": "b4c4bdb0"
+        },
+        {
+          "position": 85,
+          "crc32": "bfc42a1e"
+        },
+        {
+          "position": 86,
+          "crc32": "93b5baf1"
+        },
+        {
+          "position": 87,
+          "crc32": "6e365450"
+        },
+        {
+          "position": 88,
+          "crc32": "30b36fa0"
+        },
+        {
+          "position": 89,
+          "crc32": "0975661b"
+        },
+        {
+          "position": 90,
+          "crc32": "566811fe"
+        },
+        {
+          "position": 91,
+          "crc32": "af163729"
+        },
+        {
+          "position": 92,
+          "crc32": "c0fe5f48"
+        },
+        {
+          "position": 93,
+          "crc32": "d14f1dc3"
+        },
+        {
+          "position": 94,
+          "crc32": "cb82c499"
+        },
+        {
+          "position": 95,
+          "crc32": "7807bdf1"
+        },
+        {
+          "position": 96,
+          "crc32": "e649023c"
+        },
+        {
+          "position": 97,
+          "crc32": "afc89b6a"
+        },
+        {
+          "position": 98,
+          "crc32": "94b9872b"
+        },
+        {
+          "position": 99,
+          "crc32": "86f8c086"
+        },
+        {
+          "position": 100,
+          "crc32": "5b7c7897"
+        },
+        {
+          "position": 101,
+          "crc32": "c10b2443"
+        },
+        {
+          "position": 102,
+          "crc32": "6ed859c7"
+        },
+        {
+          "position": 103,
+          "crc32": "ba2ddf3b"
+        },
+        {
+          "position": 104,
+          "crc32": "64ab19e3"
+        },
+        {
+          "position": 105,
+          "crc32": "2b9aa1cd"
+        },
+        {
+          "position": 106,
+          "crc32": "c9285c1e"
+        },
+        {
+          "position": 107,
+          "crc32": "2006325a"
+        },
+        {
+          "position": 108,
+          "crc32": "c5929f97"
+        },
+        {
+          "position": 109,
+          "crc32": "42565cf5"
+        },
+        {
+          "position": 110,
+          "crc32": "8cb09bc1"
+        },
+        {
+          "position": 111,
+          "crc32": "00e43be6"
+        },
+        {
+          "position": 112,
+          "crc32": "6f089266"
+        },
+        {
+          "position": 113,
+          "crc32": "5f25fbcc"
+        },
+        {
+          "position": 114,
+          "crc32": "37e6fe2c"
+        },
+        {
+          "position": 115,
+          "crc32": "f6bbe0f0"
+        },
+        {
+          "position": 116,
+          "crc32": "24f0f109"
+        },
+        {
+          "position": 117,
+          "crc32": "d6fe6d2c"
+        },
+        {
+          "position": 118,
+          "crc32": "97963843"
+        },
+        {
+          "position": 119,
+          "crc32": "a069da5e"
+        },
+        {
+          "position": 120,
+          "crc32": "65fab9e4"
+        },
+        {
+          "position": 121,
+          "crc32": "fbacd9f9"
+        },
+        {
+          "position": 122,
+          "crc32": "12e08de1"
+        },
+        {
+          "position": 123,
+          "crc32": "833f7cbe"
+        },
+        {
+          "position": 124,
+          "crc32": "cf5d0395"
+        },
+        {
+          "position": 125,
+          "crc32": "3616c39d"
+        },
+        {
+          "position": 126,
+          "crc32": "305ca7c9"
+        },
+        {
+          "position": 127,
+          "crc32": "d447d8fb"
+        },
+        {
+          "position": 128,
+          "crc32": "d00f06da"
+        },
+        {
+          "position": 129,
+          "crc32": "67de482a"
+        },
+        {
+          "position": 130,
+          "crc32": "d026895b"
+        },
+        {
+          "position": 131,
+          "crc32": "df9825dc"
+        },
+        {
+          "position": 132,
+          "crc32": "713900e5"
+        }
+      ],
+      "guard_or_step_error_lines": [],
+      "guest_usb_log": "/Volumes/NVM/Tensor64-Private/working/t64_prod_cold_ab_20261111/B2_run/guest_usb.log",
+      "bank_verify_log": "/Volumes/NVM/Tensor64-Private/working/t64_prod_cold_ab_20261111/B2_run/bank-verify.log"
+    },
+    {
+      "run": "A2_retry_run",
+      "arm": "A",
+      "physical_order": 4,
+      "artifact_dir": "/Volumes/NVM/Tensor64-Private/working/t64_prod_cold_ab_20261111/A2_retry_run",
+      "rom_sha256": "b684ab15b0dbc47d41edb040b4b7fd7c806b6c8db04edc5cd4f1379dc818d685",
+      "elf_sha256": "2a3f838074e20a6c56422231bf8a48aeb8e26c16bbae73d65f06d5510e5bb770",
+      "bank_sha256": "eec4461d0aec979620e6cfa4a7cf65fbfc768ba791dbf90b6495dd967ae44f5e",
+      "bank_extents": [
+        [
+          414208,
+          838876
+        ]
+      ],
+      "passed": true,
+      "tokens": 128,
+      "wall_ticks": 5248581603,
+      "ticks_per_sec": 46875000,
+      "ms_per_token": 874.7636005,
+      "rdram_highwater_bytes": 7711288,
+      "stack": {
+        "initial_bytes": 544,
+        "painted_bytes": 62848,
+        "observed_bytes": 14760,
+        "paint_hit": 1
+      },
+      "heap_highwater_bytes": null,
+      "heap_highwater_note": "No heap high-water counter is emitted by this pinned visitor ROM/runner.",
+      "token_ids_by_index": [
+        9059,
+        7726,
+        435,
+        4281,
+        7010,
+        6988,
+        11367,
+        12659,
+        2269,
+        9634,
+        6733,
+        14841,
+        10856,
+        16300,
+        8138,
+        8768,
+        1236,
+        6575,
+        7185,
+        14768,
+        1745,
+        11907,
+        3597,
+        2242,
+        2180,
+        13802,
+        12810,
+        3628,
+        4027,
+        11274,
+        2476,
+        781,
+        202,
+        5857,
+        12822,
+        9221,
+        7593,
+        11582,
+        5449,
+        3555,
+        4832,
+        7406,
+        15024,
+        9920,
+        15997,
+        15668,
+        13708,
+        10441,
+        14044,
+        3403,
+        2320,
+        7092,
+        13643,
+        3409,
+        13003,
+        884,
+        14686,
+        1647,
+        11310,
+        1741,
+        14724,
+        7125,
+        7108,
+        8889,
+        5474,
+        15383,
+        2671,
+        1912,
+        12332,
+        14075,
+        10668,
+        9937,
+        2267,
+        5716,
+        8768,
+        15695,
+        6988,
+        10247,
+        9494,
+        15594,
+        12840,
+        2651,
+        5107,
+        8368,
+        4460,
+        2231,
+        11019,
+        5140,
+        8768,
+        6988,
+        5591,
+        2752,
+        11580,
+        9533,
+        15367,
+        742,
+        8768,
+        287,
+        4783,
+        12068,
+        12463,
+        9059,
+        4281,
+        8768,
+        8768,
+        6138,
+        11367,
+        9369,
+        13153,
+        9059,
+        8168,
+        5145,
+        4281,
+        7726,
+        6988,
+        6988,
+        9059,
+        9059,
+        6988,
+        6988,
+        4936,
+        3917,
+        13046,
+        8768,
+        2064,
+        4281,
+        4281,
+        4281
+      ],
+      "logit_crc32_by_position": [
+        {
+          "position": 5,
+          "crc32": "539925d2"
+        },
+        {
+          "position": 6,
+          "crc32": "59f1c53e"
+        },
+        {
+          "position": 7,
+          "crc32": "000b0a2f"
+        },
+        {
+          "position": 8,
+          "crc32": "b28896a3"
+        },
+        {
+          "position": 9,
+          "crc32": "48978200"
+        },
+        {
+          "position": 10,
+          "crc32": "3e9220b1"
+        },
+        {
+          "position": 11,
+          "crc32": "d79350f8"
+        },
+        {
+          "position": 12,
+          "crc32": "b65dc4d0"
+        },
+        {
+          "position": 13,
+          "crc32": "428c57c3"
+        },
+        {
+          "position": 14,
+          "crc32": "085bbf56"
+        },
+        {
+          "position": 15,
+          "crc32": "e1b36658"
+        },
+        {
+          "position": 16,
+          "crc32": "3ec67929"
+        },
+        {
+          "position": 17,
+          "crc32": "ec392357"
+        },
+        {
+          "position": 18,
+          "crc32": "1e7ccb15"
+        },
+        {
+          "position": 19,
+          "crc32": "0c24b125"
+        },
+        {
+          "position": 20,
+          "crc32": "5e3de818"
+        },
+        {
+          "position": 21,
+          "crc32": "56861584"
+        },
+        {
+          "position": 22,
+          "crc32": "9d93b2f3"
+        },
+        {
+          "position": 23,
+          "crc32": "b2f8303f"
+        },
+        {
+          "position": 24,
+          "crc32": "48305265"
+        },
+        {
+          "position": 25,
+          "crc32": "d019a05c"
+        },
+        {
+          "position": 26,
+          "crc32": "cd74e613"
+        },
+        {
+          "position": 27,
+          "crc32": "39f16e94"
+        },
+        {
+          "position": 28,
+          "crc32": "116fc074"
+        },
+        {
+          "position": 29,
+          "crc32": "b4f67226"
+        },
+        {
+          "position": 30,
+          "crc32": "22a960bf"
+        },
+        {
+          "position": 31,
+          "crc32": "95b41120"
+        },
+        {
+          "position": 32,
+          "crc32": "813e8ea8"
+        },
+        {
+          "position": 33,
+          "crc32": "e2c249dc"
+        },
+        {
+          "position": 34,
+          "crc32": "ba6ce022"
+        },
+        {
+          "position": 35,
+          "crc32": "61e836ec"
+        },
+        {
+          "position": 36,
+          "crc32": "cfab38d3"
+        },
+        {
+          "position": 37,
+          "crc32": "36ea4cbc"
+        },
+        {
+          "position": 38,
+          "crc32": "8cc6590d"
+        },
+        {
+          "position": 39,
+          "crc32": "c4efa160"
+        },
+        {
+          "position": 40,
+          "crc32": "225030be"
+        },
+        {
+          "position": 41,
+          "crc32": "91bee1f6"
+        },
+        {
+          "position": 42,
+          "crc32": "cac37f14"
+        },
+        {
+          "position": 43,
+          "crc32": "d30beb3c"
+        },
+        {
+          "position": 44,
+          "crc32": "615bf187"
+        },
+        {
+          "position": 45,
+          "crc32": "00702fed"
+        },
+        {
+          "position": 46,
+          "crc32": "cb671b9e"
+        },
+        {
+          "position": 47,
+          "crc32": "ef4a9793"
+        },
+        {
+          "position": 48,
+          "crc32": "295ee91f"
+        },
+        {
+          "position": 49,
+          "crc32": "79332a3d"
+        },
+        {
+          "position": 50,
+          "crc32": "0748b00f"
+        },
+        {
+          "position": 51,
+          "crc32": "611cfe3f"
+        },
+        {
+          "position": 52,
+          "crc32": "e5918247"
+        },
+        {
+          "position": 53,
+          "crc32": "b46f4dcd"
+        },
+        {
+          "position": 54,
+          "crc32": "cc5daa2c"
+        },
+        {
+          "position": 55,
+          "crc32": "2d6a56c1"
+        },
+        {
+          "position": 56,
+          "crc32": "8322fa80"
+        },
+        {
+          "position": 57,
+          "crc32": "5ec56246"
+        },
+        {
+          "position": 58,
+          "crc32": "8ce0460b"
+        },
+        {
+          "position": 59,
+          "crc32": "79d08c05"
+        },
+        {
+          "position": 60,
+          "crc32": "88822c70"
+        },
+        {
+          "position": 61,
+          "crc32": "ec6ad129"
+        },
+        {
+          "position": 62,
+          "crc32": "4de5a047"
+        },
+        {
+          "position": 63,
+          "crc32": "ee2bce0e"
+        },
+        {
+          "position": 64,
+          "crc32": "f6e61362"
+        },
+        {
+          "position": 65,
+          "crc32": "e6bab5a2"
+        },
+        {
+          "position": 66,
+          "crc32": "11e7b0cd"
+        },
+        {
+          "position": 67,
+          "crc32": "2fbc8995"
+        },
+        {
+          "position": 68,
+          "crc32": "a157e46c"
+        },
+        {
+          "position": 69,
+          "crc32": "9f2ba65c"
+        },
+        {
+          "position": 70,
+          "crc32": "a7c5437d"
+        },
+        {
+          "position": 71,
+          "crc32": "78b81a7b"
+        },
+        {
+          "position": 72,
+          "crc32": "1d1f379e"
+        },
+        {
+          "position": 73,
+          "crc32": "17a18f98"
+        },
+        {
+          "position": 74,
+          "crc32": "8e8493b8"
+        },
+        {
+          "position": 75,
+          "crc32": "2eaf930d"
+        },
+        {
+          "position": 76,
+          "crc32": "04c24b28"
+        },
+        {
+          "position": 77,
+          "crc32": "9ebf37eb"
+        },
+        {
+          "position": 78,
+          "crc32": "8ccb7813"
+        },
+        {
+          "position": 79,
+          "crc32": "9a57117d"
+        },
+        {
+          "position": 80,
+          "crc32": "c68f2c7e"
+        },
+        {
+          "position": 81,
+          "crc32": "51eff9dd"
+        },
+        {
+          "position": 82,
+          "crc32": "3f3ce9bc"
+        },
+        {
+          "position": 83,
+          "crc32": "29e9b61b"
+        },
+        {
+          "position": 84,
+          "crc32": "b4c4bdb0"
+        },
+        {
+          "position": 85,
+          "crc32": "bfc42a1e"
+        },
+        {
+          "position": 86,
+          "crc32": "93b5baf1"
+        },
+        {
+          "position": 87,
+          "crc32": "6e365450"
+        },
+        {
+          "position": 88,
+          "crc32": "30b36fa0"
+        },
+        {
+          "position": 89,
+          "crc32": "0975661b"
+        },
+        {
+          "position": 90,
+          "crc32": "566811fe"
+        },
+        {
+          "position": 91,
+          "crc32": "af163729"
+        },
+        {
+          "position": 92,
+          "crc32": "c0fe5f48"
+        },
+        {
+          "position": 93,
+          "crc32": "d14f1dc3"
+        },
+        {
+          "position": 94,
+          "crc32": "cb82c499"
+        },
+        {
+          "position": 95,
+          "crc32": "7807bdf1"
+        },
+        {
+          "position": 96,
+          "crc32": "e649023c"
+        },
+        {
+          "position": 97,
+          "crc32": "afc89b6a"
+        },
+        {
+          "position": 98,
+          "crc32": "94b9872b"
+        },
+        {
+          "position": 99,
+          "crc32": "86f8c086"
+        },
+        {
+          "position": 100,
+          "crc32": "5b7c7897"
+        },
+        {
+          "position": 101,
+          "crc32": "c10b2443"
+        },
+        {
+          "position": 102,
+          "crc32": "6ed859c7"
+        },
+        {
+          "position": 103,
+          "crc32": "ba2ddf3b"
+        },
+        {
+          "position": 104,
+          "crc32": "64ab19e3"
+        },
+        {
+          "position": 105,
+          "crc32": "2b9aa1cd"
+        },
+        {
+          "position": 106,
+          "crc32": "c9285c1e"
+        },
+        {
+          "position": 107,
+          "crc32": "2006325a"
+        },
+        {
+          "position": 108,
+          "crc32": "c5929f97"
+        },
+        {
+          "position": 109,
+          "crc32": "42565cf5"
+        },
+        {
+          "position": 110,
+          "crc32": "8cb09bc1"
+        },
+        {
+          "position": 111,
+          "crc32": "00e43be6"
+        },
+        {
+          "position": 112,
+          "crc32": "6f089266"
+        },
+        {
+          "position": 113,
+          "crc32": "5f25fbcc"
+        },
+        {
+          "position": 114,
+          "crc32": "37e6fe2c"
+        },
+        {
+          "position": 115,
+          "crc32": "f6bbe0f0"
+        },
+        {
+          "position": 116,
+          "crc32": "24f0f109"
+        },
+        {
+          "position": 117,
+          "crc32": "d6fe6d2c"
+        },
+        {
+          "position": 118,
+          "crc32": "97963843"
+        },
+        {
+          "position": 119,
+          "crc32": "a069da5e"
+        },
+        {
+          "position": 120,
+          "crc32": "65fab9e4"
+        },
+        {
+          "position": 121,
+          "crc32": "fbacd9f9"
+        },
+        {
+          "position": 122,
+          "crc32": "12e08de1"
+        },
+        {
+          "position": 123,
+          "crc32": "833f7cbe"
+        },
+        {
+          "position": 124,
+          "crc32": "cf5d0395"
+        },
+        {
+          "position": 125,
+          "crc32": "3616c39d"
+        },
+        {
+          "position": 126,
+          "crc32": "305ca7c9"
+        },
+        {
+          "position": 127,
+          "crc32": "d447d8fb"
+        },
+        {
+          "position": 128,
+          "crc32": "d00f06da"
+        },
+        {
+          "position": 129,
+          "crc32": "67de482a"
+        },
+        {
+          "position": 130,
+          "crc32": "d026895b"
+        },
+        {
+          "position": 131,
+          "crc32": "df9825dc"
+        },
+        {
+          "position": 132,
+          "crc32": "713900e5"
+        }
+      ],
+      "guard_or_step_error_lines": [],
+      "guest_usb_log": "/Volumes/NVM/Tensor64-Private/working/t64_prod_cold_ab_20261111/A2_retry_run/guest_usb.log",
+      "bank_verify_log": "/Volumes/NVM/Tensor64-Private/working/t64_prod_cold_ab_20261111/A2_retry_run/bank-verify.log"
+    }
+  ],
+  "infrastructure_attempt": {
+    "path": "/Volumes/NVM/Tensor64-Private/working/t64_prod_cold_ab_20261111/A2_run",
+    "status": "pre-token failure; bank verified, visitor upload failed because worktree deployer link disappeared; no guest exactness data; retried successfully as A2_retry_run."
+  }
+}
