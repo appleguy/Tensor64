@@ -6,21 +6,32 @@
 #include "sc64aux.h"
 #include "common/t64_status.h"
 
-#define REG16(o) (*(volatile uint16_t *)(0xBFFF0100u + (o)))
+#define REG16W(o) (*(volatile uint16_t *)(0xBFFF0100u + (o)))
+/* Read through the 32-bit PI word the CPU really fetches, then pick the halfword. */
+static inline uint16_t reg16_read(unsigned o) {
+    uint32_t w = *(volatile uint32_t *)(0xBFFF0100u + (o & ~3u));
+    return (o & 2u) ? (uint16_t)w : (uint16_t)(w >> 16);
+}
+
 /* A posted CPU write to cart space can still be in flight when the next PI read issues; the read then
  * returns the written value from the floating AD bus (status 0001 echo). Drain the PI before reading. */
-static inline void reg16_write(unsigned o, uint16_t v) { REG16(o) = v; while (*(volatile uint32_t *)0xA4600010u & 3u) {} }
+/* A halfword store is replicated onto both PI halves (0x100 and 0x102), so an index write would also hit the status
+ * register. Use 32-bit stores: upper half = reg 0x100 (status), lower half = reg 0x102 (record index). */
+static inline void reg16_write(unsigned o, uint16_t v) {
+    *(volatile uint32_t *)0xBFFF0100u = o == 0 ? (uint32_t)v << 16 : (uint32_t)v;
+    while (*(volatile uint32_t *)0xA4600010u & 3u) {}
+}
 #define PARAM_ADDR 0x10200000u
 #define DATA_ADDR 0x10210000u
 static uint8_t buf[65536] __attribute__((aligned(16)));
 static uint32_t param[4] __attribute__((aligned(16)));
 
 static unsigned wait_idle(void) {
-    for (unsigned i = 0; i < 100000; ++i) if (!(REG16(0) & 12)) return 1;
+    for (unsigned i = 0; i < 100000; ++i) if (!(reg16_read(0) & 12)) return 1;
     return 0;
 }
 static uint32_t reg32(unsigned off) {
-    uint32_t lo = REG16(off), hi = REG16(off+2);
+    uint32_t lo = reg16_read(off), hi = reg16_read(off+2);
     return lo | (hi << 16);
 }
 static uint64_t reg64(unsigned off) {
@@ -51,12 +62,12 @@ int main(void) {
     }
     screen_status.phase = "DECODE"; screen_status.reason = "DMA"; t64_status_update(&screen_status);
     reg16_write(0, 1);
-    unsigned armed = REG16(0);
+    unsigned armed = reg16_read(0);
     if (!(armed & 2)) { debugf("T64PROF,ERROR,reason=arm,status=%04x\n", armed); screen_status.phase="FAILED"; screen_status.reason="ARM"; t64_status_update(&screen_status); goto done; }
     for (unsigned i = 0; i < count; ++i) dma_read(buf, DATA_ADDR + i * 64, len);
     reg16_write(0, 2);
     if (!wait_idle()) { debugf("T64PROF,ERROR,reason=drain_busy\n"); screen_status.phase="FAILED"; screen_status.reason="DRAIN"; t64_status_update(&screen_status); goto done; }
-    unsigned status = REG16(0), records = REG16(6);
+    unsigned status = reg16_read(0), records = reg16_read(6);
     uint32_t loss = reg32(8), waits = reg32(12), failures = reg32(16);
     uint64_t first_loss = reg64(0x20), last_loss = reg64(0x28);
     debugf("T64PROF,META,mode=%u,len=%u,count=%u,status=%u,records=%u,loss=%" PRIu32 ",waits=%" PRIu32 ",failures=%" PRIu32 ",first_loss=%" PRIu64 ",last_loss=%" PRIu64 "\n", mode, len, count, status, records, loss, waits, failures, first_loss, last_loss);
@@ -66,7 +77,7 @@ int main(void) {
         for (unsigned j = 0; j < 16; ++j) {
             reg16_write(2, i * 16 + j);
             /* The PI transaction itself gives the synchronous RAM time to settle. */
-            w[j] = REG16(4);
+            w[j] = reg16_read(4);
         }
         char line[128];
         int pos = snprintf(line, sizeof(line), "T64PROF,REC,%u", i);
