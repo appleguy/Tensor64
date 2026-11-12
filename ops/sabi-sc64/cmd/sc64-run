@@ -14,7 +14,9 @@ import time
 import urllib.error
 import urllib.request
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+# The deployed copy lives outside the repo (sabi-sc64-bin), so parents[3] only works from the checkout.
+_HERE = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(os.environ.get("T64_ROOT") or (_HERE if (_HERE / "scripts" / "sc64_live.py").exists() else "/Volumes/NVM/AI_Coding_Projects/Tensor64"))
 OPENCODE_INFO_URL = os.environ.get("T64_OPENCODE_INFO_URL", "http://127.0.0.1:19595/api/info")
 SABI_SLOTS_URL = os.environ.get("T64_SABI_SLOTS_URL", "http://10.0.0.101:19129/slots")
 LOCK_PATH = Path(os.environ.get("T64_SC64_LOCK_PATH", "/tmp/tensor64-sc64-supervisor.lock"))
