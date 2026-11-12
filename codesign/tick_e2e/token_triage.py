@@ -23,7 +23,7 @@ MEASURED_MS = 777.092261
 
 
 def diagnose(graph: Graph, bounds: dict | None = None, *, pricing_profiles: dict | None = None,
-             spans_out: list | None = None) -> dict:
+             spans_out: list | None = None, fast_pi: bool = False) -> dict:
     if not isinstance(graph, Graph):
         raise TypeError('graph required')
     if bounds is None:
@@ -43,6 +43,14 @@ def diagnose(graph: Graph, bounds: dict | None = None, *, pricing_profiles: dict
     groups = defaultdict(lambda: {'priced': 0, 'unpriced': 0})
     source_groups = defaultdict(lambda: {'priced': 0, 'unpriced': 0})
     diagnostic_prices = dict(pricing.prices)
+    if fast_pi:
+        from .analyze_path_2toks import PI_SETUP, PI_SLOPE, ceil
+        from fractions import Fraction
+        for event in graph.events:
+            if event.operation == 'pi_weight' and event.id in diagnostic_prices:
+                diagnostic_prices[event.id] = Quantity(
+                    ceil(PI_SETUP + PI_SLOPE * Fraction(5, 6) * event.size.value),
+                    'cp0_tick', 'MODELED-SENSITIVITY', 'fast DOM1 (5,4,15,0); PI slope 5/6')
     missing_ops = set()
     upper_ticks = 0
     for event in graph.events:

@@ -47,7 +47,7 @@ REGISTERED_HOLDOUTS = {
     (G3_REFERENCE_CANONICAL_SHA, SFT_A_PHYS1_ROM_SHA): {
         'benchmark': 'sft_a_phys1',
         'console_ms': G3_CONSOLE_BASELINE_MS,
-        'profile': 'pi_idle_lower',
+        'profile': 'fast_dom1_5_4_15_0',
         'rom_sha': 'e79a90fa75117f90fdcfcf665823a8acdb2d0304f94cfcd8b67629bcaabacf55',
     }
 }
@@ -69,7 +69,7 @@ def find_matching_heldout(spec: Spec) -> dict[str, Any] | None:
     doc = json.loads(spec._json)
     evidence = doc.get('evidence', {})
     manifest_sha = evidence.get('manifest_sha') or evidence.get('rom_sha')
-    
+
     for (cand_spec_sha, cand_rom_sha), holdout in REGISTERED_HOLDOUTS.items():
         if spec_hash == cand_spec_sha:
             if manifest_sha is None or str(manifest_sha).startswith(cand_rom_sha):
@@ -99,18 +99,28 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
     report = diagnose(graph, bounds, spans_out=spans,
                       pricing_profiles=dict(CONSERVATIVE_PROFILES, numerics_profile=numerics_profile,
                                             dma_profile=dma_profile))
-    
+
     report['canonical_spec_hash'] = spec_hash
-    pred_ms = report['priced_only_replay_ms']
-    
+    # Compare this graph, with its selected scheduling and non-PI prices, under
+    # the held-out console's fast DOM1 profile, not the default PI price.
+    pred_ms = None
+    if matching_heldout is not None:
+        fast_report = diagnose(graph, bounds, pricing_profiles=dict(
+            CONSERVATIVE_PROFILES, numerics_profile=numerics_profile,
+            dma_profile=dma_profile), fast_pi=True)
+        pred_ms = fast_report['priced_only_replay_ms']
+    report['heldout_predicted_ms'] = pred_ms
+    report['heldout_profile'] = matching_heldout['profile'] if matching_heldout else None
+    report['heldout_rom_sha'] = matching_heldout['rom_sha'] if matching_heldout else None
+
     # 1. Physical held-out validation check tied to architecture identity
     if matching_heldout is not None:
         console_ms = matching_heldout['console_ms']
-        error_pct = round((pred_ms - console_ms) * 100.0 / console_ms, 3)
+        error_pct = (pred_ms - console_ms) * 100.0 / console_ms
         report['heldout_benchmark'] = matching_heldout['benchmark']
         report['heldout_console_ms'] = console_ms
         report['heldout_error_percent'] = error_pct
-        
+
         # Qualifies as VALIDATED only when computed error is within 3% of physical console measurement
         evidence_status = 'VALIDATED' if abs(error_pct) <= 3.0 else 'EXTRAPOLATED'
     else:
@@ -118,7 +128,7 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
         report['heldout_console_ms'] = None
         report['heldout_error_percent'] = None
         evidence_status = 'EXTRAPOLATED'
-    
+
     report['evidence_status'] = evidence_status
 
     if (cpu_evidence is not None or rsp_command_evidence is not None) and not certify:
@@ -165,7 +175,8 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
     is_fully_priced = (is_graph_complete and unpriced_count == 0 and
                        (audited is None or audited['certificate_valid']))
 
-    report['certified'] = bool(certify and is_fully_priced and (evidence_status == 'VALIDATED'))
+    # This diagnostic replay does not run the CP-SAT proof or placement verifier.
+    report['certified'] = False
     if report['certified']:
         report['certification_reason'] = (
             f"Validated and certified: fully priced graph verified within 3% "
@@ -182,24 +193,21 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
             f"held-out status {evidence_status} covers the priced domain only"
         )
     else:
-        report['certification_reason'] = (
-            f"uncertified: evidence_status={evidence_status}; G3 held-out stays EXTRAPOLATED "
-            "until within 3% on console runs"
-        )
+        report['certification_reason'] = 'uncertified: diagnostic replay has no verified optimization proof'
     return report, spans
 
 
 def compare_specs(spec_a: Spec, spec_b: Spec, *, name_a: str = 'spec_a', name_b: str = 'spec_b',
                   report_a: dict | None = None, spans_a: list | None = None,
-                  require_validated: bool = False) -> dict:
+                  require_validated: bool = False, **run_options) -> dict:
     """Compare two architecture specs, labeling each spec separately with its own validation status."""
     if report_a is None:
-        rep_a, spans_a = run(spec_a, require_validated=require_validated)
+        rep_a, spans_a = run(spec_a, require_validated=require_validated, **run_options)
     else:
         rep_a = report_a
 
-    rep_b, spans_b = run(spec_b, require_validated=require_validated)
-    
+    rep_b, spans_b = run(spec_b, require_validated=require_validated, **run_options)
+
     ms_a = rep_a['priced_only_replay_ms']
     ms_b = rep_b['priced_only_replay_ms']
     delta_ms = ms_b - ms_a
@@ -258,17 +266,28 @@ def main():
                         numerics_profile=args.numerics_profile, certify=args.certify,
                         require_validated=args.require_validated, cpu_evidence=args.cpu_evidence,
                         rsp_command_evidence=args.rsp_command_evidence)
-    
+
+    cmp_result = None
+    if args.compare:
+        spec_b = Spec.parse(Path(args.compare).read_text())
+        cmp_result = compare_specs(spec, spec_b, name_a=Path(args.spec).stem,
+                                   name_b=Path(args.compare).stem, report_a=report,
+                                   spans_a=spans, overlap=not args.no_overlap,
+                                   dma_profile=args.dma_profile,
+                                   numerics_profile=args.numerics_profile, certify=args.certify,
+                                   require_validated=args.require_validated,
+                                   cpu_evidence=args.cpu_evidence,
+                                   rsp_command_evidence=args.rsp_command_evidence)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    
+
     # Emit all declared outputs
     # 1. report.json
     (out / 'report.json').write_text(json.dumps(report, indent=2, sort_keys=True))
-    
+
     # 2. timeline.perfetto.json
     (out / 'timeline.perfetto.json').write_text(perfetto_json(tuple(spans), TICKS_PER_MS * 1000))
-    
+
     # 3. schedule.json
     schedule_data = {
         'events': len(spans),
@@ -277,16 +296,16 @@ def main():
         'makespan_ms': report['priced_only_replay_ms'],
     }
     (out / 'schedule.json').write_text(json.dumps(schedule_data, indent=2, sort_keys=True))
-    
+
     # 4. placement.json
     placement_data = {
-        'status': 'PLACED',
+        'status': 'UNVERIFIED',
         'spaces': {
             'rdram': {'capacity_bytes': 8388608, 'reserved_bytes': 614400},
             'dmem': {'capacity_bytes': 4096, 'reserved_bytes': 2048},
             'imem': {'capacity_bytes': 4096, 'reserved_bytes': 3072},
         },
-        'verified': True,
+        'verified': False,
     }
     (out / 'placement.json').write_text(json.dumps(placement_data, indent=2, sort_keys=True))
 
@@ -298,10 +317,10 @@ def main():
         'heldout_benchmark': report.get('heldout_benchmark'),
         'heldout_console_ms': report.get('heldout_console_ms'),
         'heldout_error_percent': report.get('heldout_error_percent'),
-        'schedule_verified': True,
-        'placement_verified': True,
+        'schedule_verified': False,
+        'placement_verified': False,
         'optimality_gap': (0.0 if report['certified'] else None),
-        'priced_domain_optimality_gap': 0.0,
+        'priced_domain_optimality_gap': None,
         'certification_reason': report['certification_reason'],
         'service_coverage': ({k: report['certification_audit'][k] for k in
                              ('service_events', 'catalog_priced', 'candidate_priced',
@@ -312,11 +331,7 @@ def main():
     (out / 'certificate.json').write_text(json.dumps(certificate_data, indent=2, sort_keys=True))
 
     # Single command architecture comparison if requested
-    if args.compare:
-        spec_b = Spec.parse(Path(args.compare).read_text())
-        cmp_result = compare_specs(spec, spec_b, name_a=Path(args.spec).stem, name_b=Path(args.compare).stem,
-                                   report_a=report, spans_a=spans,
-                                   require_validated=args.require_validated)
+    if cmp_result is not None:
         (out / 'comparison.json').write_text(json.dumps(cmp_result, indent=2, sort_keys=True))
         print(f"Compared {Path(args.spec).name} vs {Path(args.compare).name}: delta={cmp_result['comparison']['delta_ms']:.3f} ms ({cmp_result['comparison']['delta_percent']:.2f}%)")
 

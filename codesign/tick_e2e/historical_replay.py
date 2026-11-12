@@ -403,7 +403,7 @@ def generate_sft_a_markdown_report(report_data: dict, out_path: Path | str | Non
         '',
         '## Findings',
         '',
-        '1. **Sequence replay predictions validate within 3%:** The fast-PI 2-token sequence replays (774.089 to 776.991 ms) fall within **-1.24% to -0.87%** of the 783.779 ms console measurement.',
+        f"1. **Fast-PI priced-only sensitivity:** {c[0]['predicted_ms']:.3f} ms, error {c[0]['error_pct']:+.3f}% against console; incomplete graph.",
         '2. **Active PI window alignment:** The modeled 712.873 ms weight PI matches the observed 715.658 ms active chain within 2.785 ms (-0.39%).',
         '3. **Report-only discipline:** No physical SFT-A numbers were used to fit, tune, or re-calibrate the replay model.',
     ])
