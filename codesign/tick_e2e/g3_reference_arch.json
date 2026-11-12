@@ -1,0 +1,73 @@
+{
+ "engram": {
+  "geometry": {},
+  "implementation": "g3-sd-v1",
+  "sd_layout": {}
+ },
+ "evidence": {
+  "calibration_manifest": "none",
+  "route_scenarios": [],
+  "source_manifest": "fixture.json"
+ },
+ "execution": {
+  "geometry_contract": "g3-layer-v1",
+  "kernel_variants": [
+   "g3-pass26-v1"
+  ],
+  "numeric_order": "strict",
+  "output_mode": "t75-q6-v1",
+  "prefetch_policy": "g3-ring3-v1",
+  "ring_modes": [
+   "split3"
+  ],
+  "routing_policy": "g3-trained-prior-token-v1",
+  "tokenizer_mode": "external-token-id"
+ },
+ "hardware": {
+  "profile_id": "fixture",
+  "rdram_policy": {},
+  "resource_capacities": {},
+  "rom_reserved_ranges": {}
+ },
+ "layers": [
+  {
+   "dimensions": {
+    "expert_ffn": 640,
+    "hidden": 512,
+    "kv": 128,
+    "shared_ffn": 704
+   },
+   "kernels": [
+    "g3"
+   ],
+   "kind": "custom",
+   "recurrence": {},
+   "routing": {}
+  }
+ ],
+ "model": {
+  "context_length": 256,
+  "groups": 5,
+  "head": {
+   "kind": "rank",
+   "packing": "g3-int4-fp16",
+   "rank": 128
+  },
+  "hidden_width": 512,
+  "kv_share_visits": true,
+  "layers_per_group": 2,
+  "quantization": {
+   "format": "g3-int4-fp16"
+  },
+  "visits": 2,
+  "vocab_size": 16384
+ },
+ "schema": "t64.tick.arch.v1",
+ "storage": {
+  "backing_assets": [],
+  "layout_candidates": [],
+  "pinned_runtime": [],
+  "residence_candidates": [],
+  "transfer_buffers": []
+ }
+}

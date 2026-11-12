@@ -22,7 +22,8 @@ TICKS_PER_MS = 46875
 MEASURED_MS = 777.092261
 
 
-def diagnose(graph: Graph, bounds: dict | None = None, *, pricing_profiles: dict | None = None) -> dict:
+def diagnose(graph: Graph, bounds: dict | None = None, *, pricing_profiles: dict | None = None,
+             spans_out: list | None = None) -> dict:
     if not isinstance(graph, Graph):
         raise TypeError('graph required')
     if bounds is None:
@@ -66,6 +67,8 @@ def diagnose(graph: Graph, bounds: dict | None = None, *, pricing_profiles: dict
     # the omissions in the result rather than asserting production readiness.
     diagnostic_graph = replace(graph, complete=True, omissions=()) if not graph.complete else graph
     spans = replay(diagnostic_graph, {}, event_prices=diagnostic_prices)
+    if spans_out is not None:
+        spans_out.extend(spans)
     elapsed = max((span.end for span in spans), default=0)
     return {'graph_complete': graph.complete, 'omissions': list(graph.omissions),
             'reference_ms': MEASURED_MS, 'events': len(graph.events),
