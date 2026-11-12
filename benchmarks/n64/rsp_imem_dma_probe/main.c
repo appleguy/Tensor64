@@ -1,0 +1,250 @@
+#include <libdragon.h>
+#include <inttypes.h>
+#include <stdint.h>
+#include <string.h>
+#include "../crash_recovery.h"
+#include "../sc64aux.h"
+#include "../common/t64_status.h"
+
+DEFINE_RSP_UCODE(rsp_loader);
+
+enum {
+    PAGE_MAX_SIZE = 4096,
+    DMEM_SIZE = 4096,
+    N_WARMUPS = 8,
+    N_TRIALS = 32
+};
+
+static uint8_t dmem[DMEM_SIZE] __attribute__((aligned(16)));
+static uint8_t page_buf[PAGE_MAX_SIZE] __attribute__((aligned(16)));
+static uint8_t verify_buf[PAGE_MAX_SIZE] __attribute__((aligned(16)));
+static uint8_t dmem_traffic[1024] __attribute__((aligned(16)));
+static uint8_t pi_traffic_dst[1024] __attribute__((aligned(16)));
+
+static void be32(unsigned off, uint32_t v) {
+    dmem[off] = (uint8_t)(v >> 24);
+    dmem[off + 1] = (uint8_t)(v >> 16);
+    dmem[off + 2] = (uint8_t)(v >> 8);
+    dmem[off + 3] = (uint8_t)v;
+}
+
+static uint32_t get_be32(const uint8_t *p) {
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+}
+
+/* Generate page binary with marker write and break */
+static void make_page(uint8_t *dst, unsigned size, uint32_t marker) {
+    memset(dst, 0, size);
+    uint32_t *code = (uint32_t*)dst;
+    if (size == 8) {
+        code[0] = 0xAC000020u; /* sw $zero, 0x20($zero) */
+        code[1] = 0x0000000Du; /* break */
+    } else {
+        code[0] = 0x3C080000u | ((marker >> 16) & 0xFFFFu); /* lui $t0, hi */
+        code[1] = 0x35080000u | (marker & 0xFFFFu);         /* ori $t0, $t0, lo */
+        code[2] = 0xAC080020u;                             /* sw $t0, 0x20($zero) */
+        code[3] = 0x0000000Du;                             /* break */
+    }
+}
+
+/* 1. Empty control */
+static void test_empty_control(void) {
+    for (unsigned t = 0; t < N_WARMUPS + N_TRIALS; ++t) {
+        uint32_t t0 = TICKS_READ();
+        uint32_t t1 = TICKS_READ();
+        if (t >= N_WARMUPS) {
+            debugf("T64IMEM,SAMPLE,cell=empty_control,size=0,trial=%u,ticks=%" PRIu32 ",ok=1\n",
+                   t - N_WARMUPS, t1 - t0);
+        }
+    }
+}
+
+/* 2. Halted upload: CPU transfers to IMEM while SP is halted */
+static int test_halted_upload(unsigned size) {
+    int ok = 1;
+    /* Fill source buffer with test pattern */
+    for (unsigned i = 0; i < size; ++i) page_buf[i] = (uint8_t)(i * 31u + 7u);
+    data_cache_hit_writeback(page_buf, size);
+
+    for (unsigned t = 0; t < N_WARMUPS + N_TRIALS; ++t) {
+        /* Ensure SP is halted */
+        *SP_STATUS = SP_WSTATUS_SET_HALT;
+        uint32_t t0 = TICKS_READ();
+        rsp_load_code(page_buf, size, 0);
+        uint32_t t1 = TICKS_READ();
+
+        /* Verify content on last trial */
+        if (t == N_WARMUPS + N_TRIALS - 1) {
+            memset(verify_buf, 0, size);
+            rsp_read_code(verify_buf, size, 0);
+            if (memcmp(verify_buf, page_buf, size) != 0) ok = 0;
+        }
+
+        if (t >= N_WARMUPS) {
+            debugf("T64IMEM,SAMPLE,cell=halted_upload,size=%u,trial=%u,ticks=%" PRIu32 ",ok=%d\n",
+                   size, t - N_WARMUPS, t1 - t0, ok);
+        }
+    }
+    return ok;
+}
+
+/* 3. Running resident loader: SP executes loader, fetches page, enters and breaks */
+static int test_running_loader(unsigned size, uint32_t marker) {
+    int ok = 1;
+    make_page(page_buf, size, marker);
+    data_cache_hit_writeback(page_buf, size);
+
+    for (unsigned t = 0; t < N_WARMUPS + N_TRIALS; ++t) {
+        /* Pre-load resident loader at 0x000 in IMEM */
+        rsp_load(&rsp_loader);
+        memset(dmem, 0, sizeof(dmem));
+        be32(0, PhysicalAddr(page_buf));
+        be32(4, size - 1);
+        be32(0x20, 0xdeadbeefu); /* detect failure to execute, including 8-byte page */
+        data_cache_hit_writeback(dmem, sizeof(dmem));
+        rsp_load_data(dmem, 40, 0);
+
+        uint32_t t0 = TICKS_READ();
+        rsp_run_async();
+        rsp_wait();
+        uint32_t t1 = TICKS_READ();
+
+        uint8_t out_marker[8] __attribute__((aligned(16))) = {0};
+        rsp_read_data(out_marker, sizeof(out_marker), 0x20);
+        uint32_t expected_m = (size == 8) ? 0 : marker;
+        if (get_be32(out_marker) != expected_m) ok = 0;
+
+        if (t >= N_WARMUPS) {
+            debugf("T64IMEM,SAMPLE,cell=running_loader,size=%u,trial=%u,ticks=%" PRIu32 ",ok=%d\n",
+                   size, t - N_WARMUPS, t1 - t0, ok);
+        }
+    }
+    return ok;
+}
+
+/* 4. DMEM competition: simultaneous/queued DMEM and IMEM transfer */
+static int test_dmem_competition(unsigned size) {
+    int ok = 1;
+    for (unsigned i = 0; i < size; ++i) page_buf[i] = (uint8_t)(i * 17u + 3u);
+    for (unsigned i = 0; i < sizeof(dmem_traffic); ++i) dmem_traffic[i] = (uint8_t)(i * 13u + 1u);
+    data_cache_hit_writeback(page_buf, size);
+    data_cache_hit_writeback(dmem_traffic, sizeof(dmem_traffic));
+
+    for (unsigned t = 0; t < N_WARMUPS + N_TRIALS; ++t) {
+        *SP_STATUS = SP_WSTATUS_SET_HALT;
+        uint32_t t0 = TICKS_READ();
+        /* Queue the second transfer without libdragon's synchronous DMA helper. */
+        *SP_DMA_SPADDR = 0;
+        *SP_DMA_RAMADDR = PhysicalAddr(dmem_traffic);
+        *SP_DMA_RDLEN = sizeof(dmem_traffic) - 1;
+        *SP_DMA_SPADDR = 0x1000;
+        *SP_DMA_RAMADDR = PhysicalAddr(page_buf);
+        *SP_DMA_RDLEN = size - 1;
+        while (*SP_STATUS & (SP_STATUS_DMA_BUSY | SP_STATUS_DMA_FULL)) {
+            if ((uint32_t)(TICKS_READ() - t0) > TICKS_PER_SECOND / 2) return 0;
+        }
+        uint32_t t1 = TICKS_READ();
+
+        if (t == N_WARMUPS + N_TRIALS - 1) {
+            memset(verify_buf, 0, size);
+            rsp_read_code(verify_buf, size, 0);
+            if (memcmp(verify_buf, page_buf, size) != 0) ok = 0;
+            uint8_t dmem_verify[sizeof(dmem_traffic)];
+            rsp_read_data(dmem_verify, sizeof(dmem_verify), 0);
+            if (memcmp(dmem_verify, dmem_traffic, sizeof(dmem_traffic)) != 0) ok = 0;
+        }
+
+        if (t >= N_WARMUPS) {
+            debugf("T64IMEM,SAMPLE,cell=dmem_competition,size=%u,trial=%u,ticks=%" PRIu32 ",ok=%d\n",
+                   size, t - N_WARMUPS, t1 - t0, ok);
+        }
+    }
+    return ok;
+}
+
+/* 5. PI competition: Cartridge PI transfer concurrent with IMEM transfer */
+static int test_pi_competition(unsigned size) {
+    int ok = 1;
+    for (unsigned i = 0; i < size; ++i) page_buf[i] = (uint8_t)(i * 19u + 5u);
+    data_cache_hit_writeback(page_buf, size);
+    data_cache_hit_writeback_invalidate(pi_traffic_dst, sizeof(pi_traffic_dst));
+
+    for (unsigned t = 0; t < N_WARMUPS + N_TRIALS; ++t) {
+        *SP_STATUS = SP_WSTATUS_SET_HALT;
+        uint32_t t0 = TICKS_READ();
+        /* Issue Cartridge read via DMA from ROM header (address 0x10000000) */
+        dma_read_async(pi_traffic_dst, 0x10000000, sizeof(pi_traffic_dst));
+        /* Issue IMEM load */
+        rsp_load_code(page_buf, size, 0);
+        uint32_t t1 = TICKS_READ();
+        dma_wait();
+
+        if (t == N_WARMUPS + N_TRIALS - 1) {
+            memset(verify_buf, 0, size);
+            rsp_read_code(verify_buf, size, 0);
+            if (memcmp(verify_buf, page_buf, size) != 0) ok = 0;
+        }
+
+        if (t >= N_WARMUPS) {
+            debugf("T64IMEM,SAMPLE,cell=pi_competition,size=%u,trial=%u,ticks=%" PRIu32 ",ok=%d\n",
+                   size, t - N_WARMUPS, t1 - t0, ok);
+        }
+    }
+    return ok;
+}
+
+/* 6. Page protocol A/B/A reload test */
+static int test_page_protocol_aba(void) {
+    int ok = 1;
+    uint32_t markers[] = {0x0000000Au, 0x0000000Bu, 0x0000000Au};
+    for (unsigned phase = 0; phase < 3; ++phase) {
+        if (!test_running_loader(2304, markers[phase])) ok = 0;
+    }
+    return ok;
+}
+
+int main(void) {
+    t64_crash_recovery_install(); /* Mandatory first executable line */
+    t64_status_init("rsp_imem_dma_probe", T64_BUILD_SHA);
+    debug_init_usblog();
+    debug_init_emulog();
+    sc64aux_init(NULL);
+
+    int all_ok = 1;
+    test_empty_control();
+
+    /* Halted upload matrix: 8..4096 B + actual suffix sizes (80, 2304 B) */
+    static const unsigned halted_sizes[] = {8, 16, 32, 64, 80, 128, 256, 512, 1024, 2048, 2304, 4096};
+    for (unsigned i = 0; i < sizeof(halted_sizes)/sizeof(halted_sizes[0]); ++i) {
+        if (!test_halted_upload(halted_sizes[i])) all_ok = 0;
+        sc64aux_poll();
+    }
+
+    /* Running resident loader: sizes up to 3840 B */
+    static const unsigned running_sizes[] = {8, 32, 80, 256, 512, 1024, 2048, 2304, 3840};
+    for (unsigned i = 0; i < sizeof(running_sizes)/sizeof(running_sizes[0]); ++i) {
+        if (!test_running_loader(running_sizes[i], 0x0A000000u | running_sizes[i])) all_ok = 0;
+        sc64aux_poll();
+    }
+
+    /* DMEM and PI competition cells */
+    if (!test_dmem_competition(512)) all_ok = 0;
+    sc64aux_poll();
+    if (!test_dmem_competition(2048)) all_ok = 0;
+    sc64aux_poll();
+
+    if (!test_pi_competition(512)) all_ok = 0;
+    sc64aux_poll();
+    if (!test_pi_competition(2048)) all_ok = 0;
+    sc64aux_poll();
+
+    /* Page protocol A/B/A */
+    if (!test_page_protocol_aba()) all_ok = 0;
+    sc64aux_poll();
+
+    debugf("T64IMEM,DONE,ok=%d\n", all_ok);
+    for (;;) {
+        sc64aux_poll();
+        wait_ms(10);
+    }
+}
