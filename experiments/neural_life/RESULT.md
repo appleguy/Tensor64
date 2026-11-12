@@ -1,3 +1,40 @@
+Done: V31 texture uses a 4 KiB exact phase/energy lookup and one-multiply vertical interpolation; macro apply skips zero-ReLU second-layer work while preserving float accumulation order. Both source paths committed and the RSP overlays remain within 4 KiB each.
+Commit: 19b36a6c (source and tests, main, not pushed); this RESULT.md is a separate scoped commit.
+ARES: checked 64 macro generations, 655,360 first-layer int32 sums (errors=0), 2,482,176 per-pixel texture comparisons (errors=0), quantization errors=0, float-blend errors=0, V20 fine generations 0/1 errors=0. Ares-only stage Count reductions: texture -19.900%, macro -13.237%, apply -29.673%.
+ROMs: /Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/neural_life/neural_life_v29_480i_group4_v31.z64 SHA256 1100bf6e98c63cbea812b31172dced2dd33925118f23dfbddbc0b49974de2f24; ..._group4_v31_checked.z64 SHA256 3db47f69ffcbd315b6c84fd7bf39f852e76b3fb497630743026c9eaf2ed5fcf8; ..._group4_v31_png.z64 SHA256 759dc41b0bc68b1c298bd9a39a3cb89674f44c09fe30b844cb6dc59314a8cedf.
+Next: tensor64-lead physical A/B V30 vs new V31 release/checked/PNG; capture software frames 64/256/864, compare PNG bytes to V30, and record LIFE,PROFILE, CPU_SPLIT, RSP_NEURAL_PIPE and TEXTURE_ORACLE. No console or SC64 operated in this lane.
+
+## Turn 3: source graph, optimizations and evidence
+
+**Critical path from `main.c:cpu_art_loop` and physical receipts.** Each display iteration executes: (1) `sim_step` macro chemistry at the configured cadence (LIFE_MACRO_PERIOD=3), (2) RSP fine `lf2_step_band` (CPU packs each next tile while the RSP processes the previous tile, then waits/scatters before returning), (3) `write_fine_texture_band` CPU texture (plus palette update on band 0), (4) `life_fine_paint_band` CPU RGBA16 paint and dirty-band D-cache writeback. These four top-level stages are sequential and measured by t0,t1,t2,t3,t4. Within macro, RSP neural DMA/compute runs concurrently with CPU scalar teacher after `ln_submit` until `ln_wait`; CPU float apply then runs serially. `LIFE_RDP_PALETTE=0` and `LIFE_CPU_ART=1`, so DP/RDP is not processing these bands. The VI scans the single display buffer asynchronously; there is no separate CPU/RSP or RDP stage overlap across the four top-level boundaries.
+
+**MEASURED-PHYS before these optimizations:** /Volumes/NVM/Tensor64-Private/working/neural-life-v31gate-ab-20261112T033319Z/SUMMARY.json, with reproduce/aggregation in analyze.py and raw per-arm usb_log.txt. V31 had 22.014 ms texture, 19.316 ms macro, 11.627 ms fine, 9.245 ms CPU paint+flush per display iteration (sum ~62.201 ms); same owner physical A/B confirmed gate-restored V31 visual PNGs at software frames 64,256,864 byte-identical to V30, and checked to step 239 with 2,457,600 sums exact. The new turn-3 ROMs have **not yet been tested on physical N64**.
+
+**Texture implementation:** `life_light_rows.h` builds once a 16×256=4096-byte CPU RDRAM lookup from the exact existing `life_phase_energy_light` plus energy/3 (or optional ridge glow), biased by 28 to fit uint8. The runtime texture combines the two original integer contributions in one table lookup and retains mote trail/density, clamp and band painting unchanged. Vertical bilinear interpolation uses `upper + (((lower-upper)*fy)>>8)`, exactly equal to the original positive weighted sum for every 8-bit upper/lower value and fy 0..255, with one multiplier rather than two. Opt-in `LIFE_TEXTURE_LUT=1` only on V31 variants; V30 untouched.
+
+**Macro apply implementation:** `LIFE_APPLY_SPARSE=1` skips h-neuron second-layer operations whenever the ReLU output is zero, preserving the iteration and float addition order of each active hidden contribution. The checked CPU oracle compares all eight output channels bitwise against `life_neural_group4`. No approximate RSP floating point or additional IMEM paging: RSP neural .text 1056 B, fine .text 1248 B, separate overlays; each linked DMEM high-water 4048/4096 B. The RSP has no native floating-point unit; replacing this exact float second layer with integer RSP arithmetic would alter the result, so it was not attempted. A future per-batch RSP completion protocol could overlap CPU float apply with remaining RSP batches, but it requires separate DMA/cache coherence and physical timing gates.
+
+**ARES-only steady CPU Count (not a console speedup):** texture 1,119,078 -> 896,383 per frame (-19.900%); macro 1,161,498 -> 1,007,754 per frame (-13.237%); neural CPU apply 1,488,709 -> 1,046,967 per macro update (-29.673%). Four-stage Ares Count sum roughly 3,212,286 -> 2,837,654 per frame (-11.662%). Timing evidence at `build/v31-t3/baseline/ares.log`, `build/v31-t3/lut/no-sparse-release-ares.log`, and `build/ares-v31/group4_v31/ares.log`. DCache/table effects and physical arbitration are unmeasured; do not transpose these percentages to physical FPS.
+
+**Exactness and screenshot qualification:** Native exhaustive test exercises all 16,777,216 upper/lower/fy interpolation combinations and every 16-phase/256-energy LUT value (including high phase bits), against original C plus clamped mote blends; 50,000 random Q7 vectors compare original/group4/zero-ReLU-skip second-layer float bits. Seven focused host tests pass (`test_light_rows.py`, `test_v29_neural.py`, `test_fine_world.py`, `test_rsp_vec2.py`, `test_rsp_neural_l1.py`, `test_v28_motes.py`, `test_usb_capture.py`). `benchmark_v31_ares.py` requires and passed 64 generations/655,360 int32 sums and 2,482,176 texture pixels with zero mismatches. Ares headless VI grabs at *VI fields* 64,256,864 are not aligned by software `frame` or `life_steps` when performance changes; by VI field 864 the earlier baseline had 192 life steps while the faster texture candidate had 211. Therefore these VI-field PNGs cannot establish byte identity at matching simulation states. Use the on-console USB **software-frame** capture 64/256/864 for the required byte equality to V30; this has not yet been rerun for turn-3 ROMs.
+
+**Exact verification:**
+```sh
+cd /Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/neural_life
+for t in test_light_rows.py test_v29_neural.py test_fine_world.py test_rsp_vec2.py test_rsp_neural_l1.py test_v28_motes.py test_usb_capture.py; do python3 -I "$t" || exit 1; done
+V29_ONLY=group4_v31_checked python3 -I build_v29_cpu.py
+V29_ONLY=group4_v31 python3 -I build_v29_cpu.py
+V29_ONLY=group4_v31_png python3 -I build_v29_cpu.py
+python3 -I benchmark_v31_ares.py
+shasum -a 256 neural_life_v29_480i_group4_v{31,31_checked,31_png}.z64
+```
+
+Next owner action: physical A/B, including the exact screenshot comparison and newly separated CPU Count measurements. Build logs are retained under ignored `build/v31-t3/final-logs/`; source paths are committed without build-log churn.
+
+---
+
+## Turn 2 historical result
+
 # V31 RSP Neural Life: turn-2 artifact fix and CPU apply optimization
 
 Done: V31 once again uses V30's diagonal-gated *fine RSP* microcode (not just energy tint); the earlier square/axis-aligned trails came from the V31 variants leaving LIFE_RSP_V30=0. Neural RSP double-buffer DMA and CPU/RSP overlap are unchanged. Fused HI/MD decoding, bias/ReLU and ordered 8-channel output accumulation into one CPU apply pass, without intermediate hidden[40] writes.
