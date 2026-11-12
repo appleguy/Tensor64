@@ -33,7 +33,14 @@ PAGE_RECEIPT_REL = f"codesign/tick_e2e/{PAGE_RECEIPT_NAME}"
 DMA_RECEIPT_REL = f"codesign/tick_e2e/{DMA_RECEIPT_NAME}"
 EVIDENCE = "SIM calibrated on MEASURED-PHYS"
 
-MODES = ("halted", "running")
+PAGER_RECEIPT_NAME = "imem_paging_console_20261111.json"
+PAGER_RECEIPT = _DIR / PAGER_RECEIPT_NAME
+PAGER_RECEIPT_REL = f"codesign/tick_e2e/{PAGER_RECEIPT_NAME}"
+# Raw CLOCK line of that run (T64PAGE,CLOCK): dpc_delta=7615 over count_delta=5754,
+# so one Count tick is 1.3235 DPC cycles (nominal 62.5 MHz / 46.875 MHz = 1.3333).
+DPC_PER_TICK = 7615 / 5754
+
+MODES = ("halted", "running", "pager")
 
 
 class ImemPageError(ValueError):
@@ -188,6 +195,25 @@ def _page_measurements() -> list[Measurement]:
     return out
 
 
+def _pager_measurements() -> list[Measurement]:
+    """Resident-pager loads (b-rx1p.3): issue->entry DPC converted to Count ticks."""
+    data = _load_receipt(PAGER_RECEIPT)
+    out = []
+    for key, cell in data["per_size_dpc"].items():
+        stat = cell["load_dpc"]
+        out.append(
+            Measurement(
+                mode="pager",
+                size_bytes=round_up_8(int(key.rstrip("B"))),
+                median_ticks=float(stat["median"]) / DPC_PER_TICK,
+                min_ticks=float(stat["min"]) / DPC_PER_TICK,
+                max_ticks=float(stat["max"]) / DPC_PER_TICK,
+                receipt=PAGER_RECEIPT_REL,
+            )
+        )
+    return out
+
+
 def _dma_measurements() -> list[Measurement]:
     data = _load_receipt(DMA_RECEIPT)
     out = []
@@ -274,7 +300,10 @@ class ImemPageModel:
         self.measurements = tuple(page) + tuple(_dma_measurements())
         self.halted: ModeFit = _make_fit("halted", page)
         self.running: ModeFit = _make_fit("running", self.measurements)
-        self.receipts = (PAGE_RECEIPT_REL, DMA_RECEIPT_REL)
+        pager = _pager_measurements()
+        self.measurements = self.measurements + tuple(pager)
+        self.pager: ModeFit = _make_fit("pager", pager)
+        self.receipts = (PAGE_RECEIPT_REL, DMA_RECEIPT_REL, PAGER_RECEIPT_REL)
         self._competition = self._competition_points()
 
     def fit(self, mode: str) -> ModeFit:
@@ -282,6 +311,8 @@ class ImemPageModel:
             return self.halted
         if mode == "running":
             return self.running
+        if mode == "pager":
+            return self.pager
         raise ImemPageError(f"unknown mode {mode!r}")
 
     def measurements_for(self, mode: str) -> tuple[Measurement, ...]:
@@ -343,6 +374,8 @@ class ImemPageModel:
         dmem_label = "SIM none"
         pi_pen = 0.0
         pi_label = "SIM none"
+        if mode == "pager" and (concurrent_dmem_dma or concurrent_pi):
+            raise ImemPageError("pager mode has no measured competition penalty")
         if concurrent_dmem_dma:
             dmem_pen, dmem_label = self._penalty("dmem", padded)
         if concurrent_pi:
@@ -361,7 +394,7 @@ class ImemPageModel:
             dmem_label=dmem_label,
             pi_label=pi_label,
             evidence=EVIDENCE,
-            receipts=(PAGE_RECEIPT_REL, DMA_RECEIPT_REL),
+            receipts=(PAGER_RECEIPT_REL,) if mode == "pager" else (PAGE_RECEIPT_REL, DMA_RECEIPT_REL),
         )
 
 

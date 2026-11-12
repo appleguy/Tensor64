@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Mapping
 
 from codesign.event_sim import g3_edges
+from . import imem_paging
 from .event_ir import Graph
 from .inventory import Quantity
 
@@ -73,7 +74,7 @@ class Pricing:
 def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | None = None,
                 tile_profile: str | None = None, unpack_profile: str | None = None, wb_profile: str | None = None,
                 scaled_group_profile: str | None = None, numerics_profile: str | None = None,
-                dma_profile: str | None = None) -> Pricing:
+                dma_profile: str | None = None, imem_profile: str | None = None) -> Pricing:
     if contention != 'none':
         raise ValueError('unsupported contention: no calibrated runtime model')
     if cache_profile not in (None, 'cold-traced', 'hot-traced'):
@@ -90,6 +91,8 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
         raise ValueError('unsupported numerics profile')
     if dma_profile not in (None, 'pi_idle_lower', 'pi_stream_lower', 'pi_idle_upper', 'pi_stream_upper'):
         raise ValueError('unsupported DMA profile')
+    if imem_profile not in (None, 'resident-pager'):
+        raise ValueError('unsupported IMEM profile')
     prices, missing = {}, []
     for e in graph.events:
         if e.service_ref is None:
@@ -250,6 +253,18 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
                                     'held-out max absolute run error %.1f ticks; %s' % (
                                         SCALED_GROUP_RECORD['max_heldout_absolute_error_ticks'],
                                         SCALED_GROUP_RECORD['limitation']))
+        elif (imem_profile is not None and e.operation == 'imem_page_load' and
+              e.resources == ('rsp',) and e.size is not None and e.size.unit == 'byte' and
+              0 < e.size.value <= 4096):
+            # One resident-pager page load, issue to entry. Excludes DMEM/PI
+            # contention (no pager-mode measurement) and any overlap with compute.
+            cost = imem_paging.default_model().load_cost(e.size.value, 'pager')
+            ticks = Fraction(cost.total_ticks).limit_denominator(1000)
+            prices[e.id] = Quantity(-(-ticks.numerator // ticks.denominator), 'cp0_tick',
+                                    'ANALYTIC-from-MEASURED-PHYS', imem_paging.PAGER_RECEIPT_REL,
+                                    'resident pager, issue->entry, 1-3 KiB measured; explicit profile=' + imem_profile,
+                                    'median fit; interval %.0f..%.0f ticks; single console run, no contention' % (
+                                        cost.low_ticks, cost.high_ticks))
         else:
             item = {'event_id': e.id, 'service_ref': e.service_ref,
                     'operation': e.operation, 'resources': list(e.resources),

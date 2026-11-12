@@ -13,7 +13,7 @@
   "reject_errors": 0,
   "timing_invalid": 0
  },
- "dpc_clock": "46.875 MHz",
+ "dpc_clock": "RCP DPC, nominal 62.5 MHz; raw CLOCK line dpc_delta=7615 per count_delta=5754 (1.3235 DPC per 46.875 MHz Count tick); values below are raw DPC, not Count ticks",
  "out": "/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-rsp-imem-paging-20261111/turn2/console",
  "pass": "DONE ok=1, mismatches=0, guard_errors=0, all REJECT errors=0, timing_invalid=0",
  "per_size_dpc": {

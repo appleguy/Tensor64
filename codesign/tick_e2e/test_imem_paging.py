@@ -110,3 +110,26 @@ def test_code_size_net(model):
     assert result.net_ms_per_token == pytest.approx((100 * 100 - paging) * ip.TICK_MS)
     slow = ip.code_size_net(900, 1000, segments, calls_per_token=100, model=model)
     assert slow.net_ms_per_token < 0
+
+
+def test_price_graph_prices_pager_loads_against_raw_dpc_run():
+    import json
+    from codesign.tick_e2e.event_ir import Event, Graph
+    from codesign.tick_e2e.inventory import Quantity
+    from codesign.tick_e2e.service_catalog import price_graph
+
+    def ev(i, size):
+        return Event(i, 'imem_page_load', (), ('rsp',), 'benchmarks/n64/rsp_imem_paging/rsp_pages.S',
+                     service_ref='imem_page_load', size=Quantity(size, 'byte', 'DECLARED', 'test'))
+
+    sizes = (1024, 2048, 3072)
+    graph = Graph(tuple(ev('page%d' % s, s) for s in sizes))
+    # Without the explicit profile the load stays unpriced.
+    assert len(price_graph(graph).unpriced) == 3
+    pricing = price_graph(graph, imem_profile='resident-pager')
+    assert not pricing.unpriced
+    raw = json.loads(open('codesign/tick_e2e/imem_paging_console_20261111.json').read())['per_size_dpc']
+    for s in sizes:
+        measured_ticks = raw['%dB' % s]['load_dpc']['median'] * 5754 / 7615
+        predicted = pricing.prices['page%d' % s].value
+        assert abs(predicted - measured_ticks) / measured_ticks < 0.03, (s, predicted, measured_ticks)
