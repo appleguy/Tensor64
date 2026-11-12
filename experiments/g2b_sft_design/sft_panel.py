@@ -30,6 +30,7 @@ GENERAL = [
 
 
 _matmul = torch.matmul
+CHUNK = 16  # sequences per forward; lower it when the GPU is shared
 MAXABS = [0.0]  # largest |integer attention sum| seen
 
 
@@ -102,8 +103,8 @@ def generate(model, left_len, prompts, max_new=None, device='cuda', sampler='gre
         active = [i for i in range(B) if done[i] is None and len(seqs[i]) < SEQ]
         if not active:
             break
-        for c in range(0, len(active), 16):
-            idx = active[c:c + 16]
+        for c in range(0, len(active), CHUNK):
+            idx = active[c:c + CHUNK]
             x = torch.tensor([s + [PAD] * (SEQ - len(s)) for s in (seqs[i] for i in idx)], device=device)
             left = torch.full((len(idx), left_len), PAD, device=device)
             logits, _ = model(x, left_ctx=left)
@@ -127,7 +128,10 @@ def main():
     ap.add_argument('--n-history', type=int, default=8)
     ap.add_argument('--device', default='cuda:0')
     ap.add_argument('--sampler', choices=('greedy', 't75'), default='greedy')
+    ap.add_argument('--chunk', type=int, default=16)
     a = ap.parse_args()
+    global CHUNK
+    CHUNK = a.chunk
     from codesign.numerics_v1.g3_cuda_qat import g3_cuda_qat
     tok = load_tokenizer(a.tokenizer)
     rows = [json.loads(l) for l in a.records.read_text(encoding='utf8').splitlines() if l.strip()]
