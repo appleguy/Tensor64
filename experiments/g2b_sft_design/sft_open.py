@@ -66,6 +66,32 @@ def tensors(batch, left_len, device):
     return x, y, left
 
 
+def load_kd(path):
+    import gzip
+    out = {}
+    with gzip.open(path, 'rt', encoding='utf8') as f:
+        for l in f:
+            r = json.loads(l)
+            out[r['id']] = r['kd']
+    return out
+
+
+def kd_targets(mb, kd, device, keep=24):
+    """Sparse teacher targets for a micro-batch: (rows, cols, ids [N,keep], probs [N,keep]) restricted to supervised y."""
+    rows, cols, ids, probs = [], [], [], []
+    for b, w in enumerate(mb):
+        for y_idx, tid, p in kd.get(w['id'], ()):
+            if w['y'][y_idx] == IGNORE:
+                continue
+            m = sum(p)
+            rows.append(b); cols.append(y_idx)
+            ids.append(tid + [0] * (keep - len(tid))); probs.append([x / m for x in p] + [0.0] * (keep - len(p)))
+    if not rows:
+        return None
+    t = lambda v, dt: torch.tensor(v, dtype=dt, device=device)
+    return t(rows, torch.long), t(cols, torch.long), t(ids, torch.long), t(probs, torch.float32)
+
+
 def lr_at(step, total, warmup, peak, floor_frac, cooldown_frac):
     if step < warmup:
         return peak * (step + 1) / warmup
@@ -113,6 +139,8 @@ def main():
     ap.add_argument('--device', default='cuda:0')
     ap.add_argument('--compile', action='store_true')
     ap.add_argument('--profile', action='store_true', help='torch profiler over updates 3-4')
+    ap.add_argument('--kd-cache', type=Path, default=None, help='Qwen->P16 first-token KD cache (kd_cache_qwen.py)')
+    ap.add_argument('--kd-weight', type=float, default=0.5, help='loss = (1-w)*CE + w*KD on aligned positions')
     ap.add_argument('--smoke', action='store_true', help='tiny random model on CPU; no base checkpoint')
     a = ap.parse_args()
     device = torch.device(a.device)
@@ -121,6 +149,7 @@ def main():
     from experiments.t64_quality.qat_bits_v1 import apply_qat_bits
     from experiments.t64_quality.train_t64cs import param_groups
     tok = load_tokenizer(a.tokenizer)
+    kd = load_kd(a.kd_cache) if a.kd_cache else None
     windows = load_windows(a.records, tok)
     train, val = split(windows, a.holdout_frac)
     if a.extra_records:
@@ -180,6 +209,8 @@ def main():
                 prof = torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CPU, torch.profiler.ProfilerActivity.CUDA]); prof.__enter__()
             t0 = time.time()
             nlab = sum(w['labels'] for w in batch)
+            nkd = sum(1 for w in batch for r in (kd.get(w['id'], ()) if kd else ()) if w['y'][r[0]] != IGNORE) if kd else 0
+            kd_tot = 0.0
             tot_nll = 0.0
             for i in range(0, a.batch, a.micro):
                 mb = batch[i:i + a.micro]
@@ -188,6 +219,15 @@ def main():
                     logits, aux = fwd(x, left_ctx=left)
                 nll_sum = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1), ignore_index=IGNORE, reduction='sum')
                 loss = nll_sum / nlab + a.aux_coef * aux / accum  # global-target CE over the update's labelled tokens
+                if kd is not None and nkd:
+                    tg = kd_targets(mb, kd, device)
+                    loss = (1 - a.kd_weight) * nll_sum / nlab + a.aux_coef * aux / accum
+                    if tg is not None:
+                        rr, cc, ii, pp = tg
+                        lp = F.log_softmax(logits.float()[rr, cc], dim=-1).gather(1, ii)
+                        kd_sum = -(pp * lp).sum()
+                        kd_tot += kd_sum.item()
+                        loss = (1 - a.kd_weight) * nll_sum / nlab + a.kd_weight * kd_sum / nkd + a.aux_coef * aux / accum
                 loss.backward()
                 tot_nll += nll_sum.item()
             gn = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -200,7 +240,7 @@ def main():
                 prof.export_chrome_trace(str(a.out / 'profile_trace.json'))
                 (a.out / 'profile_top.txt').write_text(prof.key_averages().table(sort_by='cuda_time_total' if device.type == 'cuda' else 'cpu_time_total', row_limit=25))
                 prof = None
-            rec = {'step': step, 'epoch': epoch, 'lr': lr, 'train_ce': tot_nll / nlab, 'gnorm': float(gn), 'sec': round(time.time() - t0, 2)}
+            rec = {'step': step, 'epoch': epoch, 'lr': lr, 'train_ce': tot_nll / nlab, 'kd_ce': (kd_tot / nkd if nkd else None), 'kd_pos': nkd, 'gnorm': float(gn), 'sec': round(time.time() - t0, 2)}
             log.write(json.dumps(rec) + '\n'); log.flush()
             if step % 5 == 0 or step == total:
                 print(json.dumps(rec), flush=True)
