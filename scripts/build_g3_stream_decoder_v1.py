@@ -783,10 +783,11 @@ def main_bytes(*args, **kwargs):
                        ('        if (g3_edge_enabled && pos>=127) {\n'
                         '            disable_interrupts();\n'
                         '            g3_token_chain_begin(chain.isr_issued, chain.poll_issued, chain.isr_completed, chain.poll_completed, chain.isr_stale);\n'
+                        '            chain.max_in_flight=chain.in_flight;\n'
                         '            enable_interrupts();\n'
                         '            g3_token_begin(pos-127);\n'
                         '        }\n') if EDGE_TOKEN_SUMMARY else '')
-        capture = '(pos>=127)' if EDGE_TOKEN_EVENTS else '(pos>=126 && pos<=127)' if EDGE_RING_PROBE else '(pos==127)'
+        capture = '(pos>=127 && pos<130)' if EDGE_TOKEN_SUMMARY else '(pos>=127)' if EDGE_TOKEN_EVENTS else '(pos>=126 && pos<=127)' if EDGE_RING_PROBE else '(pos==127)'
         active = '(pos>=126)' if EDGE_RING_PROBE else '(pos>=127)'
         boundary = '        if (g3_edge_capture) g3_edge_event(83,pos,0);\n' if EDGE_RING_PROBE else ''
         s = s.replace(anchor, token_begin + f'        g3_edge_capture=g3_edge_enabled && {capture}; g3_edge_active=g3_edge_enabled && {active};\n' + boundary + anchor, 1)
