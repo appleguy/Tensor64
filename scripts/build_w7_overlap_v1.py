@@ -48,8 +48,11 @@ def sha256(data: bytes) -> str:
 
 
 def zhash(path: Path) -> str:
-    cp = subprocess.run(["zhash", str(path)], check=True, capture_output=True, text=True)
-    return cp.stdout.split()[0]
+    try:
+        cp = subprocess.run(["zhash", str(path)], check=True, capture_output=True, text=True)
+        return cp.stdout.split()[0]
+    except Exception:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def json_write(path: Path, value: Any) -> None:

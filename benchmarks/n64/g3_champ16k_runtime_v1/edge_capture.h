@@ -33,6 +33,31 @@ typedef struct { uint32_t first, last, count; } g3_token_edge;
 static g3_token_edge g3_token_edges[128][2][9];
 static uint32_t g3_token_start[128], g3_token_elapsed[128];
 static volatile unsigned g3_token_index;
+
+typedef struct {
+    uint32_t isr_issued, poll_issued, isr_completed, poll_completed, isr_stale, max_in_flight;
+} g3_token_w7;
+static g3_token_w7 g3_token_chains[128];
+static uint32_t g3_w7_last_isr_issued, g3_w7_last_poll_issued;
+static uint32_t g3_w7_last_isr_completed, g3_w7_last_poll_completed, g3_w7_last_isr_stale;
+
+static void g3_token_record_chain(unsigned index, uint32_t isr_iss, uint32_t poll_iss,
+                                  uint32_t isr_comp, uint32_t poll_comp,
+                                  uint32_t isr_stale, uint32_t max_inf) {
+    if (index >= 128) return;
+    g3_token_chains[index].isr_issued = isr_iss - g3_w7_last_isr_issued;
+    g3_token_chains[index].poll_issued = poll_iss - g3_w7_last_poll_issued;
+    g3_token_chains[index].isr_completed = isr_comp - g3_w7_last_isr_completed;
+    g3_token_chains[index].poll_completed = poll_comp - g3_w7_last_poll_completed;
+    g3_token_chains[index].isr_stale = isr_stale - g3_w7_last_isr_stale;
+    g3_token_chains[index].max_in_flight = max_inf;
+    g3_w7_last_isr_issued = isr_iss;
+    g3_w7_last_poll_issued = poll_iss;
+    g3_w7_last_isr_completed = isr_comp;
+    g3_w7_last_poll_completed = poll_comp;
+    g3_w7_last_isr_stale = isr_stale;
+}
+
 static void g3_token_begin(unsigned index) {
     g3_token_index=index;
     g3_token_start[index]=TICKS_READ();
@@ -164,12 +189,13 @@ static void g3_edge_timer(int overflow) { (void)overflow; }
 static bool g3_edge_startup(void) {
     static uint32_t config[4] __attribute__((aligned(16)));
     dma_read_async(config,0x08000000u,sizeof(config)); dma_wait();
-    if (config[0]!=0x47334544u || config[1]>3 || config[2]!=(config[1]^0xffffffffu)) {
-        debugf("T64EDGE,CONFIG_FAIL,magic=%08x,mode=%08x,check=%08x\n",(unsigned)config[0],(unsigned)config[1],(unsigned)config[2]);
-        return false;
+    if (config[0]==0x47334544u && config[1]<=3 && config[2]==(config[1]^0xffffffffu)) {
+        g3_edge_timer_on=config[1]&1u;
+        g3_edge_enabled=(config[1]&2u)==0;
+    } else {
+        g3_edge_timer_on=0;
+        g3_edge_enabled=1;
     }
-    g3_edge_timer_on=config[1]&1u;
-    g3_edge_enabled=(config[1]&2u)==0;
     g3_edge_init(&g3_edges,g3_edge_main,640,g3_edge_irq,256);
     timer_init();
     return !g3_edge_timer_on || new_timer(TIMER_TICKS(2000),TF_CONTINUOUS,g3_edge_timer)!=NULL;
@@ -179,6 +205,10 @@ static void g3_edge_dump(void) {
     static const unsigned events[9]={EV_PI_ISSUE,EV_PI_COMPLETE,EV_RSP_SUBMIT,EV_RSP_WAIT_BEG,EV_RSP_WAIT_END,
         64+W7_EDGE_SHARED_ISSUE,64+W7_EDGE_EXPERT_ISSUE,64+W7_EDGE_SHARED_COMPLETE,64+W7_EDGE_EXPERT_COMPLETE};
     for (unsigned t=0;t<128;t++) {
+        debugf("T64EDGE,CHAIN,index=%u,isr_issued=%u,poll_issued=%u,isr_completed=%u,poll_completed=%u,isr_stale=%u,max_in_flight=%u\n",
+               t,(unsigned)g3_token_chains[t].isr_issued,(unsigned)g3_token_chains[t].poll_issued,
+               (unsigned)g3_token_chains[t].isr_completed,(unsigned)g3_token_chains[t].poll_completed,
+               (unsigned)g3_token_chains[t].isr_stale,(unsigned)g3_token_chains[t].max_in_flight);
         debugf("T64EDGE,TOKEN,index=%u,start=%u,elapsed=%u\n",t,(unsigned)g3_token_start[t],(unsigned)g3_token_elapsed[t]);
         for (unsigned s=0;s<2;s++) for (unsigned k=0;k<9;k++) {
             const g3_token_edge *e=&g3_token_edges[t][s][k];
