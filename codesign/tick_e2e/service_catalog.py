@@ -181,8 +181,12 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
         elif (dma_profile is not None and e.resources == ('sp_dma',) and e.size is not None and
               e.size.unit == 'byte' and e.size.value == 64 and e.source == SCALED_GROUP_SOURCE and
               e.operation == 'sp_input_dma_scales_2d' and
-              re.fullmatch(r'token\.engram_projection\.sp\.chunk[0-9]+\.scales', e.id)):
-            # This command has 1024 rows and 512 columns: width 8, height 8, pitch 256.
+              re.fullmatch(r'.*\.sp\.chunk[0-9]+\.scales', e.id)):
+            # Every 512-column GEMV chunk (all q/k/v/o and tiled/expert
+            # 512-column slices, plus the 1024-row engram projection) emits the
+            # same 64-byte strided scales transfer: width 8, height 8, pitch
+            # 256. Wider matrices (640/704 columns) produce 80/88-byte
+            # transfers that this 512-column row does not calibrate.
             mode, edge = dma_profile.rsplit('_', 1)
             row = next(x for x in DMA_OCCUPANCY_RECORD['occupancy'] if x['direction'] == 'read_to_sp'
                        and x['mode'] == mode and x['width'] == 8 and x['height'] == 8 and x['pitch'] == 256)
