@@ -1,0 +1,10 @@
+# Local outputs are reproducible; keep the trace ledger and source reports tracked.
+/build-*/
+/build-*.log
+/host-*t75.txt
+/tick-ring*.err
+/test_chain_edges
+/test_ring_regions
+/test_x5v6_sched
+/__pycache__/
+/cause-capture/
