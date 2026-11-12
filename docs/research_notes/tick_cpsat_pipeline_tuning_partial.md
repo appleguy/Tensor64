@@ -38,3 +38,6 @@ Price cache/submit/chunk events (needs key-dot probe); split-ring model; CP-SAT 
 - Order, chunk size and prefetch distance can recover at most 69.3 ms/token; per-transfer setup (58 ticks x 20) is 0.025 ms. Slots beyond 3 gain 0 in Tick (SIM-UNVALIDATED).
 - Making a MiB resident instead of streamed saves at most 53.9 ms/token. Ring MiB freed cost 246.7 (split) to 253.1 (two-slot) ms/MiB measured, 4.6x to 4.7x the gain, so shrinking the ring to enlarge the resident core loses unless the ring loss is a code-layout artefact (split: Tick +1.47 ms vs physical +116.5; two-slot: Tick +183 vs +306).
 - Split ring (expert 2-deep, 495,360 B) in Tick: 782.403 vs 780.929 ms/token (SIM-UNVALIDATED).
+
+## Highest-leverage knob: PI timing (PWD/LAT/PGS/RLS)
+Streaming is 13,786,880 B/token, so PI-busy ms/token = 13,786,880 / rate: 19.47 MB/s 708.2 (model), 20 689.3, 21 656.5, 22 626.7, 24 574.5 (arithmetic only; rates above the model are not measured). Each +1 MB/s sustained saves about 33-36 ms/token. Timed decode already uses X5_PI_FAST (lat=5,pwd=4,rls=0). Documented PWD=5 runs: 13.99 MB/s peak raw / 14.76 MB/s G3 stream (MEASURED-PHYS, n64-pi-dma-analysis SKILL.md:72). A PWD/LAT/PGS/RLS sweep on the G3 stream (SC64 and PI-bus stability gated) is the only knob with a bound above the 69.3 ms overlap ceiling.
