@@ -34,8 +34,8 @@ int main(void) {
     g3_token_begin(3); g3_edge_event(EV_PI_ISSUE, 99, 0); g3_token_end(3);
     assert(g3_stall_rings[2].main.used==2);
     g3_token_begin(0); x5t_in_isr=1;
-    for (unsigned n=0;n<65;n++) g3_edge_event(EV_PI_COMPLETE,n,0);
-    assert(g3_stall_rings[0].irq.used==64 && g3_stall_rings[0].irq.lost==1);
+    for (unsigned n=0;n<G3_STALL_IRQ_CAP+1;n++) g3_edge_event(EV_PI_COMPLETE,n,0);
+    assert(g3_stall_rings[0].irq.used==G3_STALL_IRQ_CAP && g3_stall_rings[0].irq.lost==1);
     g3_token_chain_begin(9,10,11,12,13);
     g3_token_record_chain(0,12,14,16,18,20,1);
     assert(g3_token_chains[0].isr_issued==3 && g3_token_chains[0].poll_issued==4);

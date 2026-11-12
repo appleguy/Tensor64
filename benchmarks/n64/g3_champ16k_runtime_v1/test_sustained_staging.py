@@ -115,6 +115,36 @@ assert 'pos>=126 && pos<=127' in ring_trace
 assert 'if (pos!=126) { g3_edge_active=false; g3_edge_capture=false; }' in ring_trace
 assert ring_trace.index('T64EDGE,RING_GEOMETRY,group=') > ring_trace.index('sustained_finish_quiesce')
 builder.EDGE_RING_PROBE = False
+# The emulator surrogate must surround the existing four-token loop; it does
+# not use the physical SRAM configuration or claim an SD-path check.
+builder.SUSTAINED = False
+builder.RUNTIME_GUARD = False
+builder.NO_TRACE_BUFFER = False
+builder.SUSTAINED_PROFILE = False
+builder.FFN_OVERLAP = False
+builder.FFN_TILE = False
+builder.TILE_EPILOGUE = False
+builder.EDGE_TOKEN_SUMMARY = True
+builder.EDGE_STALL_PROBE = True
+builder.EDGE_STALL_EMU = True
+emu_trace = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=True).decode()
+assert emu_trace.index('g3_token_begin(j)') < emu_trace.index('tok_id[j] = sd_ok ? e_step')
+assert emu_trace.index('g3_token_record_chain(j,') > emu_trace.index('tok_id[j] = sd_ok ? e_step')
+assert 'g3_edge_enabled=1; g3_edge_init(' in emu_trace and 'g3_edge_startup()' not in emu_trace
+builder.TWO_SLOT_RING = True
+two_emu_trace = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=True).decode()
+assert '(int)chain.ring.finished[2]' not in two_emu_trace
+builder.TWO_SLOT_RING = False
+builder.SUSTAINED = True
+builder.RUNTIME_GUARD = True
+builder.NO_TRACE_BUFFER = True
+builder.SUSTAINED_PROFILE = True
+builder.FFN_OVERLAP = True
+builder.FFN_TILE = True
+builder.TILE_EPILOGUE = True
+builder.EDGE_TOKEN_SUMMARY = False
+builder.EDGE_STALL_PROBE = False
+builder.EDGE_STALL_EMU = False
 builder.EDGE_GROUP_COUNT = True
 count_trace = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
 assert count_trace.count('g3_edge_group_observe(m, 1);') == 1

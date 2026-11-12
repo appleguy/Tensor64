@@ -77,6 +77,7 @@ EDGE_GROUP_COUNT = False
 RSP_GROUP_TRACE = False
 EDGE_TOKEN_SUMMARY = False
 EDGE_STALL_PROBE = False
+EDGE_STALL_EMU = False
 EDGE_TOKEN_EVENTS = False
 INSITU_GROUP = False
 ATTN_ALIGN_1024 = False
@@ -538,6 +539,7 @@ def write_json(path, data):
             data['g3_runtime']['rsp_group_trace_status'] = ('INCOMPLETE: Ares functional probe did not capture trace DMA; only last weight prefetch per chunk; '
                 'CPU windows and DP clock continuity unverified; guest A/B exactness unverified; not console-ready')
         data['g3_runtime']['edge_group_count_tile_sync_expert_second'] = EDGE_GROUP_COUNT
+        data['g3_runtime']['stall_emu_check'] = EDGE_STALL_EMU
         data['g3_runtime']['stall_probe'] = EDGE_STALL_PROBE
         data['g3_runtime']['edge_token_summary'] = EDGE_TOKEN_SUMMARY
         data['g3_runtime']['edge_token_events'] = EDGE_TOKEN_EVENTS
@@ -622,6 +624,10 @@ def main_bytes(*args, **kwargs):
         s = left + start + body + end + right
     if SUSTAINED:
         s = sustained_guest.stage(s, diagnostic=SUSTAINED_DEBUG, profiler=sustained_profile if SUSTAINED_PROFILE else None, compact_profile=NO_TRACE_BUFFER, synthetic=TRAINED_EXPORT is None)
+    if EDGE_STALL_EMU and TWO_SLOT_RING:
+        old = '(int)chain.ring.finished[2]'
+        if s.count(old) != 1: raise ValueError('stall emu two-slot diagnostic drift')
+        s = s.replace(old, '-1', 1)
     if SD_VERIFY_REUSE:
         marker = '#ifndef X5V6_SD_VERIFY_REUSE\n'
         if s.count(marker) != 1: raise ValueError('SD verification scratch source drift')
@@ -781,45 +787,66 @@ def main_bytes(*args, **kwargs):
         anchor = '#include "x5v6_trace.h"'
         if s.count(anchor) != 1: raise ValueError('edge trace include drift')
         s = s.replace(anchor, anchor + '\n#include "g3_edge_capture.h"', 1)
-        anchor = '        uint32_t t0=TICKS_READ();'
-        if s.count(anchor) != 1: raise ValueError('edge start drift')
-        token_begin = ('        if (g3_edge_enabled && pos>=127) g3_token_event_begin(pos-127);\n' if EDGE_TOKEN_EVENTS else
-                       ('        if (g3_edge_enabled && pos>=127) {\n'
-                        '            disable_interrupts();\n'
-                        '            g3_token_chain_begin(chain.isr_issued, chain.poll_issued, chain.isr_completed, chain.poll_completed, chain.isr_stale);\n'
-                        '            chain.max_in_flight=chain.in_flight;\n'
-                        '            enable_interrupts();\n'
-                        '            g3_token_begin(pos-127);\n'
-                        '        }\n') if EDGE_TOKEN_SUMMARY else '')
-        capture = '(pos>=127 && pos<130)' if EDGE_STALL_PROBE else '(pos>=127)' if EDGE_TOKEN_EVENTS else '(pos>=126 && pos<=127)' if EDGE_RING_PROBE else '(pos==127)'
-        active = '(pos>=126)' if EDGE_RING_PROBE else '(pos>=127)'
-        boundary = '        if (g3_edge_capture) g3_edge_event(83,pos,0);\n' if EDGE_RING_PROBE else ''
-        s = s.replace(anchor, token_begin + f'        g3_edge_capture=g3_edge_enabled && {capture}; g3_edge_active=g3_edge_enabled && {active};\n' + boundary + anchor, 1)
-        anchor = '        uint32_t elapsed=TICKS_READ()-t0;'
-        if s.count(anchor) != 1: raise ValueError('edge stop drift')
-        token_end = ('\n        if (g3_edge_enabled && pos>=127) g3_token_event_end(pos-127);' if EDGE_TOKEN_EVENTS else
-                     ('\n        if (g3_edge_enabled && pos>=127) {\n'
-                      '            g3_token_end(pos-127);\n'
-                      '            disable_interrupts();\n'
-                      '            g3_token_record_chain(pos-127, chain.isr_issued, chain.poll_issued, chain.isr_completed, chain.poll_completed, chain.isr_stale, chain.max_in_flight);\n'
-                      '            enable_interrupts();\n'
-                      '        }') if EDGE_TOKEN_SUMMARY else '')
-        stop = ('\n        if (g3_edge_capture) g3_edge_event(84,pos,0);\n'
-                '        if (pos!=126) { g3_edge_active=false; g3_edge_capture=false; }'
-                if EDGE_RING_PROBE else '\n        g3_edge_active=false; g3_edge_capture=false;')
-        s = s.replace(anchor, anchor + stop + token_end, 1)
-        anchor = '    for (unsigned j=0;j<128;j++)\n        w7_log("T64BENCH,G3_SUSTAINED_TOKEN,'
-        if s.count(anchor) != 1: raise ValueError('edge dump drift')
-        ring_geometry = '''    for (unsigned g=0; g<X5_GROUPS; ++g) for (unsigned l=0; l<LAYERS_PER_GROUP; ++l)
-        debugf("T64EDGE,RING_GEOMETRY,group=%u,layer=%u,shared_bytes=%u,expert_bytes=%u,descriptors=2\\n",
-               g,l,(unsigned)stream.images[g].layer_bytes[l],(unsigned)stream.images[g].expert_bytes[l]);
-''' if EDGE_RING_PROBE else ''
-        s = s.replace(anchor, ring_geometry + '    g3_edge_dump();\n' + anchor, 1)
-        anchor = '    debug_init_usblog(); sc64aux_init(NULL); t64_hwtelemetry_init();'
-        if s.count(anchor) != 1: raise ValueError('edge timer drift')
-        s = s.replace(anchor, '    debug_init_usblog(); sc64aux_init(NULL);\n'
-            '    if (!g3_edge_startup()) goto failed;\n'
-            '    t64_hwtelemetry_init();', 1)
+        if EDGE_STALL_EMU:
+            anchor = '        w7_window_begin();'
+            if s.count(anchor) != 1: raise ValueError('stall emu begin drift')
+            s = s.replace(anchor, '        disable_interrupts();\n'
+                '        g3_token_chain_begin(chain.isr_issued,chain.poll_issued,chain.isr_completed,chain.poll_completed,chain.isr_stale);\n'
+                '        chain.max_in_flight=chain.in_flight;\n'
+                '        enable_interrupts();\n'
+                '        g3_token_begin(j); g3_edge_capture=(j<3); g3_edge_active=true;\n' + anchor, 1)
+            anchor = '        w7_window_close_p5();'
+            if s.count(anchor) != 1: raise ValueError('stall emu end drift')
+            s = s.replace(anchor, anchor + '\n        g3_edge_active=false; g3_edge_capture=false; g3_token_end(j);\n'
+                '        disable_interrupts();\n'
+                '        g3_token_record_chain(j,chain.isr_issued,chain.poll_issued,chain.isr_completed,chain.poll_completed,chain.isr_stale,chain.max_in_flight);\n'
+                '        enable_interrupts();', 1)
+            anchor = '    if (!irq && stream.pending) { dma_wait(); stream.pending = false; stream.in_flight--; }'
+            if s.count(anchor) != 1: raise ValueError('stall emu dump drift')
+            s = s.replace(anchor, anchor + '\n    g3_edge_dump();', 1)
+            anchor = '    debug_init_usblog(); sc64aux_init(NULL); t64_hwtelemetry_init();'
+            if s.count(anchor) != 1: raise ValueError('stall emu init drift')
+            s = s.replace(anchor, anchor + '\n    g3_edge_enabled=1; g3_edge_init(&g3_edges,g3_edge_main,640,g3_edge_irq,256);', 1)
+        else:
+            anchor = '        uint32_t t0=TICKS_READ();'
+            if s.count(anchor) != 1: raise ValueError('edge start drift')
+            token_begin = ('        if (g3_edge_enabled && pos>=127) g3_token_event_begin(pos-127);\n' if EDGE_TOKEN_EVENTS else
+                           ('        if (g3_edge_enabled && pos>=127) {\n'
+                            '            disable_interrupts();\n'
+                            '            g3_token_chain_begin(chain.isr_issued, chain.poll_issued, chain.isr_completed, chain.poll_completed, chain.isr_stale);\n'
+                            '            chain.max_in_flight=chain.in_flight;\n'
+                            '            enable_interrupts();\n'
+                            '            g3_token_begin(pos-127);\n'
+                            '        }\n') if EDGE_TOKEN_SUMMARY else '')
+            capture = '(pos>=127 && pos<130)' if EDGE_STALL_PROBE else '(pos>=127)' if EDGE_TOKEN_EVENTS else '(pos>=126 && pos<=127)' if EDGE_RING_PROBE else '(pos==127)'
+            active = '(pos>=126)' if EDGE_RING_PROBE else '(pos>=127)'
+            boundary = '        if (g3_edge_capture) g3_edge_event(83,pos,0);\n' if EDGE_RING_PROBE else ''
+            s = s.replace(anchor, token_begin + f'        g3_edge_capture=g3_edge_enabled && {capture}; g3_edge_active=g3_edge_enabled && {active};\n' + boundary + anchor, 1)
+            anchor = '        uint32_t elapsed=TICKS_READ()-t0;'
+            if s.count(anchor) != 1: raise ValueError('edge stop drift')
+            token_end = ('\n        if (g3_edge_enabled && pos>=127) g3_token_event_end(pos-127);' if EDGE_TOKEN_EVENTS else
+                         ('\n        if (g3_edge_enabled && pos>=127) {\n'
+                          '            g3_token_end(pos-127);\n'
+                          '            disable_interrupts();\n'
+                          '            g3_token_record_chain(pos-127, chain.isr_issued, chain.poll_issued, chain.isr_completed, chain.poll_completed, chain.isr_stale, chain.max_in_flight);\n'
+                          '            enable_interrupts();\n'
+                          '        }') if EDGE_TOKEN_SUMMARY else '')
+            stop = ('\n        if (g3_edge_capture) g3_edge_event(84,pos,0);\n'
+                    '        if (pos!=126) { g3_edge_active=false; g3_edge_capture=false; }'
+                    if EDGE_RING_PROBE else '\n        g3_edge_active=false; g3_edge_capture=false;')
+            s = s.replace(anchor, anchor + stop + token_end, 1)
+            anchor = '    for (unsigned j=0;j<128;j++)\n        w7_log("T64BENCH,G3_SUSTAINED_TOKEN,'
+            if s.count(anchor) != 1: raise ValueError('edge dump drift')
+            ring_geometry = '''    for (unsigned g=0; g<X5_GROUPS; ++g) for (unsigned l=0; l<LAYERS_PER_GROUP; ++l)
+            debugf("T64EDGE,RING_GEOMETRY,group=%u,layer=%u,shared_bytes=%u,expert_bytes=%u,descriptors=2\\n",
+                   g,l,(unsigned)stream.images[g].layer_bytes[l],(unsigned)stream.images[g].expert_bytes[l]);
+    ''' if EDGE_RING_PROBE else ''
+            s = s.replace(anchor, ring_geometry + '    g3_edge_dump();\n' + anchor, 1)
+            anchor = '    debug_init_usblog(); sc64aux_init(NULL); t64_hwtelemetry_init();'
+            if s.count(anchor) != 1: raise ValueError('edge timer drift')
+            s = s.replace(anchor, '    debug_init_usblog(); sc64aux_init(NULL);\n'
+                '    if (!g3_edge_startup()) goto failed;\n'
+                '    t64_hwtelemetry_init();', 1)
     if RSP_GROUP_TRACE:
         marker = 'static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) {'
         if s.count(marker) != 1: raise ValueError('RSP trace include drift')
@@ -952,10 +979,14 @@ if __name__ == '__main__':
     if EDGE_GROUP_COUNT: sys.argv.remove('--g3-edge-group-count')
     if EDGE_GROUP_COUNT and not EDGE_TRACE:
         raise SystemExit('--g3-edge-group-count requires --g3-edge-trace')
+    EDGE_STALL_EMU = '--g3-stall-emu' in sys.argv[1:]
+    if EDGE_STALL_EMU: sys.argv.remove('--g3-stall-emu')
     EDGE_STALL_PROBE = '--g3-stall-probe' in sys.argv[1:]
     if EDGE_STALL_PROBE: sys.argv.remove('--g3-stall-probe')
     EDGE_TOKEN_SUMMARY = '--g3-edge-token-summary' in sys.argv[1:]
     if EDGE_TOKEN_SUMMARY: sys.argv.remove('--g3-edge-token-summary')
+    if EDGE_STALL_EMU and not EDGE_STALL_PROBE:
+        raise SystemExit('--g3-stall-emu requires --g3-stall-probe')
     if EDGE_STALL_PROBE and not (EDGE_TRACE and EDGE_TOKEN_SUMMARY):
         raise SystemExit('--g3-stall-probe requires --g3-edge-trace --g3-edge-token-summary')
     if EDGE_TOKEN_SUMMARY and not EDGE_TRACE:
@@ -1001,7 +1032,7 @@ if __name__ == '__main__':
     if RSP_GROUP_TRACE and (not RUNTIME_GUARD or EDGE_GROUP_COUNT or RESOURCE_SAMPLE):
         raise SystemExit('--g3-rsp-group-trace requires guarded mode without group count or resource sampling')
     if INSITU_GROUP and (not RUNTIME_GUARD or EDGE_TRACE or RESOURCE_SAMPLE): raise SystemExit('--g3-insitu-group requires guarded sustained mode without edge or resource sampling')
-    if EDGE_TRACE and (not RUNTIME_GUARD or RESOURCE_SAMPLE): raise SystemExit('--g3-edge-trace requires guarded sustained mode without resource sampling')
+    if EDGE_TRACE and ((not RUNTIME_GUARD and not EDGE_STALL_EMU) or RESOURCE_SAMPLE): raise SystemExit('--g3-edge-trace requires guarded sustained mode or stall emulator check, without resource sampling')
     if RESOURCE_SAMPLE and not RUNTIME_GUARD: raise SystemExit('--g3-resource-sample requires guarded physical sustained mode')
     INPUT_PRIORITY = '--g3-input-priority' in sys.argv[1:]
     if INPUT_PRIORITY: sys.argv.remove('--g3-input-priority')
@@ -1145,8 +1176,10 @@ if __name__ == '__main__':
         raise SystemExit('--g3-ffn-expert-overlap requires sustained physical mode')
     if ATTN_PIPELINE and not SUSTAINED:
         raise SystemExit('--g3-attention-pipeline requires sustained physical mode')
-    if TWO_SLOT_RING and not SUSTAINED:
-        raise SystemExit('--g3-two-slot-ring requires sustained physical mode')
+    if EDGE_STALL_EMU and (SUSTAINED or PHYSICAL):
+        raise SystemExit('--g3-stall-emu is a non-sustained emulator-only check')
+    if TWO_SLOT_RING and not (SUSTAINED or EDGE_STALL_EMU):
+        raise SystemExit('--g3-two-slot-ring requires sustained physical mode or stall emulator check')
     if SD_VERIFY_REUSE and not SUSTAINED:
         raise SystemExit('--g3-sd-verify-reuse requires sustained physical mode')
     if PHYSICAL:

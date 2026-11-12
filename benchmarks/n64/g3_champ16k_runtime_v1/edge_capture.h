@@ -33,7 +33,8 @@ typedef struct { uint32_t first, last, count; } g3_token_edge;
 #ifdef G3_EDGE_STALL_PROBE
 #define G3_TOKEN_EDGE_COUNT 3
 /* Separate producers; loss is reported, never silently overwritten. */
-static g3_edge g3_stall_main[3][128], g3_stall_irq[3][64];
+enum { G3_STALL_MAIN_CAP = 640, G3_STALL_IRQ_CAP = 128 };
+static g3_edge g3_stall_main[3][G3_STALL_MAIN_CAP], g3_stall_irq[3][G3_STALL_IRQ_CAP];
 static g3_edge_ring g3_stall_rings[3];
 #else
 #define G3_TOKEN_EDGE_COUNT 128
@@ -78,7 +79,7 @@ static void g3_token_record_chain(unsigned index, uint32_t isr_iss, uint32_t pol
 static void g3_token_begin(unsigned index) {
     g3_token_index=index;
 #ifdef G3_EDGE_STALL_PROBE
-    if (index<3) g3_edge_init(&g3_stall_rings[index],g3_stall_main[index],128,g3_stall_irq[index],64);
+    if (index<3) g3_edge_init(&g3_stall_rings[index],g3_stall_main[index],G3_STALL_MAIN_CAP,g3_stall_irq[index],G3_STALL_IRQ_CAP);
 #endif
     g3_token_start[index]=TICKS_READ();
 }
