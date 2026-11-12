@@ -55,6 +55,6 @@ $(BUILD_DIR)/oracle.o: ../kernels/gemv_i4.c ../kernels/t64_kernels.h
 	$(CC) $(CFLAGS) -c $< -o $@
 -include $(wildcard $(BUILD_DIR)/*.d)
 host-test:
-	GO111MODULE=off go test ./gen ./runner ../rsp_imem_paging/pack
+	GO111MODULE=off go test ./gen ./runner ./analyze ../rsp_imem_paging/pack
 	python3 -m unittest test_estimate.py
 test: all host-test
