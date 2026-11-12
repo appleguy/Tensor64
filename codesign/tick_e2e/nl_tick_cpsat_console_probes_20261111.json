@@ -1,0 +1,810 @@
+{
+  "schema": "nl-tick-cpsat-console-probes-v1",
+  "evidence": "PHYSICAL-CONSOLE-CAPTURE",
+  "capture_date": "2026-11-11",
+  "console_interface": "sc64_session",
+  "console_parked": true,
+  "park_confirmation": "scripts/sc64_console_reset.py: AUX reboot verified SCv2; pinned idle ROM upload succeeded (digest prefix 774b8f25).",
+  "tick_rate_hz": 46875000,
+  "rsp_attention_chunk": {
+    "status": "BLOCKED_MISSING_FULL_CHUNK_ROM",
+    "missing_case": "A console probe ROM that executes and times one complete production rsp_attention_chunk event (full instruction mix).",
+    "available_component_probe": {
+      "name": "rsp_attention_service_probe",
+      "rom_path": "/Volumes/NVM/AI_Coding_Projects/.lane-worktrees/Tensor64/t64-probe-console/benchmarks/n64/rsp_attention_service_probe/rsp_attention_service_probe.z64",
+      "rom_sha256": "152d1bdb70a5de63f4831dce0d4593644b9da33630157c90c7e78dd0caff6ebe",
+      "runner_path": "benchmarks/n64/rsp_attention_service_probe/run_physical.py",
+      "runner_sha256": "582068bcea50c1d872356ccfbad3938c98b4d50c94626f021da4b0d14a388444",
+      "capture_path": "/Volumes/NVM/Tensor64-Private/working/rsp_attention_service_probe/t64-probe-console-20261111-r3",
+      "captures": [
+        {
+          "guest_log": "/Volumes/NVM/Tensor64-Private/working/rsp_attention_service_probe/t64-probe-console-20261111-r3/guest-0.log",
+          "guest_log_sha256": "bddeab1a3c4a54184896b84aea5c8650a66efd7f86cbadcc9390df033e502ae3",
+          "samples": 720,
+          "done_ok": true
+        },
+        {
+          "guest_log": "/Volumes/NVM/Tensor64-Private/working/rsp_attention_service_probe/t64-probe-console-20261111-r3/guest-1.log",
+          "guest_log_sha256": "923f008a8e11860100a7dd707ab584bcec72467fdae99df369a02594680298f5",
+          "samples": 720,
+          "done_ok": true
+        }
+      ],
+      "samples_per_guest": 720,
+      "component_arms": [
+        "control",
+        "ka_vector_load",
+        "ko_result_init",
+        "output_dma_256",
+        "output_dma_512"
+      ],
+      "component_medians": [
+        {
+          "block": 0,
+          "iterations": 32,
+          "arm": "control",
+          "sample_count": 36,
+          "median_ticks": 190.0,
+          "median_microseconds": 4.053333333333333,
+          "output_crc32_by_pattern": {
+            "0": "b2aa7578",
+            "1": "b2aa7578"
+          }
+        },
+        {
+          "block": 0,
+          "iterations": 32,
+          "arm": "ka_vector_load",
+          "sample_count": 36,
+          "median_ticks": 347.0,
+          "median_microseconds": 7.402666666666667,
+          "output_crc32_by_pattern": {
+            "0": "0d871051",
+            "1": "13966e58"
+          },
+          "median_delta_over_control_ticks": 158.0,
+          "median_delta_over_control_microseconds": 3.3706666666666667
+        },
+        {
+          "block": 0,
+          "iterations": 32,
+          "arm": "ko_result_init",
+          "sample_count": 36,
+          "median_ticks": 674.0,
+          "median_microseconds": 14.378666666666666,
+          "output_crc32_by_pattern": {
+            "0": "0d968558",
+            "1": "0d968558"
+          },
+          "median_delta_over_control_ticks": 484.0,
+          "median_delta_over_control_microseconds": 10.325333333333333
+        },
+        {
+          "block": 0,
+          "iterations": 32,
+          "arm": "output_dma_256",
+          "sample_count": 36,
+          "median_ticks": 2088.0,
+          "median_microseconds": 44.544,
+          "output_crc32_by_pattern": {
+            "0": "78825239",
+            "1": "f77f3b9c"
+          },
+          "median_delta_over_control_ticks": 1898.0,
+          "median_delta_over_control_microseconds": 40.49066666666667
+        },
+        {
+          "block": 0,
+          "iterations": 32,
+          "arm": "output_dma_512",
+          "sample_count": 36,
+          "median_ticks": 2948.0,
+          "median_microseconds": 62.89066666666667,
+          "output_crc32_by_pattern": {
+            "0": "0f498b0e",
+            "1": "76ca9fdc"
+          },
+          "median_delta_over_control_ticks": 2758.0,
+          "median_delta_over_control_microseconds": 58.83733333333333
+        },
+        {
+          "block": 1,
+          "iterations": 64,
+          "arm": "control",
+          "sample_count": 36,
+          "median_ticks": 234.0,
+          "median_microseconds": 4.992,
+          "output_crc32_by_pattern": {
+            "0": "b2aa7578",
+            "1": "b2aa7578"
+          }
+        },
+        {
+          "block": 1,
+          "iterations": 64,
+          "arm": "ka_vector_load",
+          "sample_count": 36,
+          "median_ticks": 661.0,
+          "median_microseconds": 14.101333333333333,
+          "output_crc32_by_pattern": {
+            "0": "0d871051",
+            "1": "13966e58"
+          },
+          "median_delta_over_control_ticks": 427.0,
+          "median_delta_over_control_microseconds": 9.109333333333332
+        },
+        {
+          "block": 1,
+          "iterations": 64,
+          "arm": "ko_result_init",
+          "sample_count": 36,
+          "median_ticks": 1244.0,
+          "median_microseconds": 26.538666666666668,
+          "output_crc32_by_pattern": {
+            "0": "0d968558",
+            "1": "0d968558"
+          },
+          "median_delta_over_control_ticks": 1010.0,
+          "median_delta_over_control_microseconds": 21.546666666666667
+        },
+        {
+          "block": 1,
+          "iterations": 64,
+          "arm": "output_dma_256",
+          "sample_count": 36,
+          "median_ticks": 4125.5,
+          "median_microseconds": 88.01066666666667,
+          "output_crc32_by_pattern": {
+            "0": "78825239",
+            "1": "f77f3b9c"
+          },
+          "median_delta_over_control_ticks": 3891.5,
+          "median_delta_over_control_microseconds": 83.01866666666666
+        },
+        {
+          "block": 1,
+          "iterations": 64,
+          "arm": "output_dma_512",
+          "sample_count": 36,
+          "median_ticks": 5860.0,
+          "median_microseconds": 125.01333333333334,
+          "output_crc32_by_pattern": {
+            "0": "0f498b0e",
+            "1": "76ca9fdc"
+          },
+          "median_delta_over_control_ticks": 5626.0,
+          "median_delta_over_control_microseconds": 120.02133333333333
+        },
+        {
+          "block": 2,
+          "iterations": 128,
+          "arm": "control",
+          "sample_count": 36,
+          "median_ticks": 475.0,
+          "median_microseconds": 10.133333333333333,
+          "output_crc32_by_pattern": {
+            "0": "b2aa7578",
+            "1": "b2aa7578"
+          }
+        },
+        {
+          "block": 2,
+          "iterations": 128,
+          "arm": "ka_vector_load",
+          "sample_count": 36,
+          "median_ticks": 1288.0,
+          "median_microseconds": 27.47733333333333,
+          "output_crc32_by_pattern": {
+            "0": "0d871051",
+            "1": "13966e58"
+          },
+          "median_delta_over_control_ticks": 813.5,
+          "median_delta_over_control_microseconds": 17.354666666666667
+        },
+        {
+          "block": 2,
+          "iterations": 128,
+          "arm": "ko_result_init",
+          "sample_count": 36,
+          "median_ticks": 2342.5,
+          "median_microseconds": 49.97333333333333,
+          "output_crc32_by_pattern": {
+            "0": "0d968558",
+            "1": "0d968558"
+          },
+          "median_delta_over_control_ticks": 1868.0,
+          "median_delta_over_control_microseconds": 39.85066666666667
+        },
+        {
+          "block": 2,
+          "iterations": 128,
+          "arm": "output_dma_256",
+          "sample_count": 36,
+          "median_ticks": 8153.0,
+          "median_microseconds": 173.93066666666667,
+          "output_crc32_by_pattern": {
+            "0": "78825239",
+            "1": "f77f3b9c"
+          },
+          "median_delta_over_control_ticks": 7678.5,
+          "median_delta_over_control_microseconds": 163.808
+        },
+        {
+          "block": 2,
+          "iterations": 128,
+          "arm": "output_dma_512",
+          "sample_count": 36,
+          "median_ticks": 11642.0,
+          "median_microseconds": 248.36266666666666,
+          "output_crc32_by_pattern": {
+            "0": "0f498b0e",
+            "1": "76ca9fdc"
+          },
+          "median_delta_over_control_ticks": 11167.0,
+          "median_delta_over_control_microseconds": 238.22933333333333
+        },
+        {
+          "block": 3,
+          "iterations": 256,
+          "arm": "control",
+          "sample_count": 36,
+          "median_ticks": 804.0,
+          "median_microseconds": 17.152,
+          "output_crc32_by_pattern": {
+            "0": "b2aa7578",
+            "1": "b2aa7578"
+          }
+        },
+        {
+          "block": 3,
+          "iterations": 256,
+          "arm": "ka_vector_load",
+          "sample_count": 36,
+          "median_ticks": 2542.0,
+          "median_microseconds": 54.22933333333333,
+          "output_crc32_by_pattern": {
+            "0": "0d871051",
+            "1": "13966e58"
+          },
+          "median_delta_over_control_ticks": 1738.5,
+          "median_delta_over_control_microseconds": 37.088
+        },
+        {
+          "block": 3,
+          "iterations": 256,
+          "arm": "ko_result_init",
+          "sample_count": 36,
+          "median_ticks": 4651.0,
+          "median_microseconds": 99.22133333333333,
+          "output_crc32_by_pattern": {
+            "0": "0d968558",
+            "1": "0d968558"
+          },
+          "median_delta_over_control_ticks": 3848.0,
+          "median_delta_over_control_microseconds": 82.09066666666666
+        },
+        {
+          "block": 3,
+          "iterations": 256,
+          "arm": "output_dma_256",
+          "sample_count": 36,
+          "median_ticks": 16285.0,
+          "median_microseconds": 347.41333333333336,
+          "output_crc32_by_pattern": {
+            "0": "78825239",
+            "1": "f77f3b9c"
+          },
+          "median_delta_over_control_ticks": 15480.5,
+          "median_delta_over_control_microseconds": 330.2506666666667
+        },
+        {
+          "block": 3,
+          "iterations": 256,
+          "arm": "output_dma_512",
+          "sample_count": 36,
+          "median_ticks": 23193.5,
+          "median_microseconds": 494.79466666666667,
+          "output_crc32_by_pattern": {
+            "0": "0f498b0e",
+            "1": "76ca9fdc"
+          },
+          "median_delta_over_control_ticks": 22390.5,
+          "median_delta_over_control_microseconds": 477.664
+        },
+        {
+          "block": 4,
+          "iterations": 256,
+          "arm": "control",
+          "sample_count": 36,
+          "median_ticks": 804.0,
+          "median_microseconds": 17.152,
+          "output_crc32_by_pattern": {
+            "0": "b2aa7578",
+            "1": "b2aa7578"
+          }
+        },
+        {
+          "block": 4,
+          "iterations": 256,
+          "arm": "ka_vector_load",
+          "sample_count": 36,
+          "median_ticks": 2542.0,
+          "median_microseconds": 54.22933333333333,
+          "output_crc32_by_pattern": {
+            "0": "0d871051",
+            "1": "13966e58"
+          },
+          "median_delta_over_control_ticks": 1739.0,
+          "median_delta_over_control_microseconds": 37.09866666666667
+        },
+        {
+          "block": 4,
+          "iterations": 256,
+          "arm": "ko_result_init",
+          "sample_count": 36,
+          "median_ticks": 4651.0,
+          "median_microseconds": 99.22133333333333,
+          "output_crc32_by_pattern": {
+            "0": "0d968558",
+            "1": "0d968558"
+          },
+          "median_delta_over_control_ticks": 3848.0,
+          "median_delta_over_control_microseconds": 82.09066666666666
+        },
+        {
+          "block": 4,
+          "iterations": 256,
+          "arm": "output_dma_256",
+          "sample_count": 36,
+          "median_ticks": 16277.5,
+          "median_microseconds": 347.25333333333333,
+          "output_crc32_by_pattern": {
+            "0": "78825239",
+            "1": "f77f3b9c"
+          },
+          "median_delta_over_control_ticks": 15474.5,
+          "median_delta_over_control_microseconds": 330.12266666666665
+        },
+        {
+          "block": 4,
+          "iterations": 256,
+          "arm": "output_dma_512",
+          "sample_count": 36,
+          "median_ticks": 23190.0,
+          "median_microseconds": 494.72,
+          "output_crc32_by_pattern": {
+            "0": "0f498b0e",
+            "1": "76ca9fdc"
+          },
+          "median_delta_over_control_ticks": 22386.5,
+          "median_delta_over_control_microseconds": 477.57866666666666
+        },
+        {
+          "block": 5,
+          "iterations": 128,
+          "arm": "control",
+          "sample_count": 36,
+          "median_ticks": 474.0,
+          "median_microseconds": 10.112,
+          "output_crc32_by_pattern": {
+            "0": "b2aa7578",
+            "1": "b2aa7578"
+          }
+        },
+        {
+          "block": 5,
+          "iterations": 128,
+          "arm": "ka_vector_load",
+          "sample_count": 36,
+          "median_ticks": 1288.0,
+          "median_microseconds": 27.47733333333333,
+          "output_crc32_by_pattern": {
+            "0": "0d871051",
+            "1": "13966e58"
+          },
+          "median_delta_over_control_ticks": 814.0,
+          "median_delta_over_control_microseconds": 17.365333333333336
+        },
+        {
+          "block": 5,
+          "iterations": 128,
+          "arm": "ko_result_init",
+          "sample_count": 36,
+          "median_ticks": 2343.0,
+          "median_microseconds": 49.984,
+          "output_crc32_by_pattern": {
+            "0": "0d968558",
+            "1": "0d968558"
+          },
+          "median_delta_over_control_ticks": 1868.5,
+          "median_delta_over_control_microseconds": 39.86133333333333
+        },
+        {
+          "block": 5,
+          "iterations": 128,
+          "arm": "output_dma_256",
+          "sample_count": 36,
+          "median_ticks": 8168.0,
+          "median_microseconds": 174.2506666666667,
+          "output_crc32_by_pattern": {
+            "0": "78825239",
+            "1": "f77f3b9c"
+          },
+          "median_delta_over_control_ticks": 7694.0,
+          "median_delta_over_control_microseconds": 164.13866666666667
+        },
+        {
+          "block": 5,
+          "iterations": 128,
+          "arm": "output_dma_512",
+          "sample_count": 36,
+          "median_ticks": 11636.0,
+          "median_microseconds": 248.23466666666664,
+          "output_crc32_by_pattern": {
+            "0": "0f498b0e",
+            "1": "76ca9fdc"
+          },
+          "median_delta_over_control_ticks": 11161.5,
+          "median_delta_over_control_microseconds": 238.11200000000002
+        },
+        {
+          "block": 6,
+          "iterations": 64,
+          "arm": "control",
+          "sample_count": 36,
+          "median_ticks": 233.0,
+          "median_microseconds": 4.970666666666666,
+          "output_crc32_by_pattern": {
+            "0": "b2aa7578",
+            "1": "b2aa7578"
+          }
+        },
+        {
+          "block": 6,
+          "iterations": 64,
+          "arm": "ka_vector_load",
+          "sample_count": 36,
+          "median_ticks": 661.0,
+          "median_microseconds": 14.101333333333333,
+          "output_crc32_by_pattern": {
+            "0": "0d871051",
+            "1": "13966e58"
+          },
+          "median_delta_over_control_ticks": 428.0,
+          "median_delta_over_control_microseconds": 9.130666666666666
+        },
+        {
+          "block": 6,
+          "iterations": 64,
+          "arm": "ko_result_init",
+          "sample_count": 36,
+          "median_ticks": 1244.0,
+          "median_microseconds": 26.538666666666668,
+          "output_crc32_by_pattern": {
+            "0": "0d968558",
+            "1": "0d968558"
+          },
+          "median_delta_over_control_ticks": 1011.0,
+          "median_delta_over_control_microseconds": 21.568
+        },
+        {
+          "block": 6,
+          "iterations": 64,
+          "arm": "output_dma_256",
+          "sample_count": 36,
+          "median_ticks": 4127.0,
+          "median_microseconds": 88.04266666666666,
+          "output_crc32_by_pattern": {
+            "0": "78825239",
+            "1": "f77f3b9c"
+          },
+          "median_delta_over_control_ticks": 3892.5,
+          "median_delta_over_control_microseconds": 83.04
+        },
+        {
+          "block": 6,
+          "iterations": 64,
+          "arm": "output_dma_512",
+          "sample_count": 36,
+          "median_ticks": 5854.0,
+          "median_microseconds": 124.88533333333334,
+          "output_crc32_by_pattern": {
+            "0": "0f498b0e",
+            "1": "76ca9fdc"
+          },
+          "median_delta_over_control_ticks": 5620.5,
+          "median_delta_over_control_microseconds": 119.904
+        },
+        {
+          "block": 7,
+          "iterations": 32,
+          "arm": "control",
+          "sample_count": 36,
+          "median_ticks": 189.5,
+          "median_microseconds": 4.042666666666667,
+          "output_crc32_by_pattern": {
+            "0": "b2aa7578",
+            "1": "b2aa7578"
+          }
+        },
+        {
+          "block": 7,
+          "iterations": 32,
+          "arm": "ka_vector_load",
+          "sample_count": 36,
+          "median_ticks": 347.0,
+          "median_microseconds": 7.402666666666667,
+          "output_crc32_by_pattern": {
+            "0": "0d871051",
+            "1": "13966e58"
+          },
+          "median_delta_over_control_ticks": 158.0,
+          "median_delta_over_control_microseconds": 3.3706666666666667
+        },
+        {
+          "block": 7,
+          "iterations": 32,
+          "arm": "ko_result_init",
+          "sample_count": 36,
+          "median_ticks": 674.0,
+          "median_microseconds": 14.378666666666666,
+          "output_crc32_by_pattern": {
+            "0": "0d968558",
+            "1": "0d968558"
+          },
+          "median_delta_over_control_ticks": 484.0,
+          "median_delta_over_control_microseconds": 10.325333333333333
+        },
+        {
+          "block": 7,
+          "iterations": 32,
+          "arm": "output_dma_256",
+          "sample_count": 36,
+          "median_ticks": 2088.0,
+          "median_microseconds": 44.544,
+          "output_crc32_by_pattern": {
+            "0": "78825239",
+            "1": "f77f3b9c"
+          },
+          "median_delta_over_control_ticks": 1899.0,
+          "median_delta_over_control_microseconds": 40.512
+        },
+        {
+          "block": 7,
+          "iterations": 32,
+          "arm": "output_dma_512",
+          "sample_count": 36,
+          "median_ticks": 2948.5,
+          "median_microseconds": 62.90133333333333,
+          "output_crc32_by_pattern": {
+            "0": "0f498b0e",
+            "1": "76ca9fdc"
+          },
+          "median_delta_over_control_ticks": 2759.0,
+          "median_delta_over_control_microseconds": 58.858666666666664
+        }
+      ],
+      "output_checks": "Both guest passes ended ATTNSVC_DONE,1; the guest checked KA data, KO zero initialization, and DMA output contents.",
+      "scope_limit": "Isolated instruction-sequence stopwatches only; these arms do not execute the complete rsp_attention_chunk body and cannot price that event."
+    },
+    "next_build": "Terra: build and Ares-verify a complete rsp_attention_chunk probe ROM, then provide a physical runner recipe."
+  },
+  "sp_dma": {
+    "method": "SP busy polling brackets each issue: first observed busy through last busy is a lower bound; issue through first observed idle is an upper bound and includes polling/CPU overhead. pi_busy_streaming rows retain only SP events bracketed by the same active PI transfer.",
+    "pi_stream_payload_bytes": [
+      883328,
+      495360
+    ],
+    "pi_stream_validation": "interrupt-chained PI transfer CRCs and counters passed existing analyzer checks.",
+    "per_size_cases": [
+      {
+        "case": "256B contiguous",
+        "transfer_bytes": 256,
+        "shape": {
+          "width": 256,
+          "height": 1,
+          "pitch": 256
+        },
+        "rom_path": "/Volumes/NVM/Tensor64-Private/working/g3_sp_dma_occupancy_probe/t64-probe-console-20261111-sp-geometry/g3_sp_dma_geometry_probe.z64",
+        "rom_sha256": "0249fe71b114fc20f79340d2902df0521dd7570f03606ac946a802d98856dbe4",
+        "ares_log_path": "/Volumes/NVM/Tensor64-Private/working/g3_sp_dma_occupancy_probe/t64-probe-console-20261111-sp-geometry/ares_geometry_run.log",
+        "ares_log_sha256": "bc5cb38c8fd08a4cf22ac53220cfff572544b93e57c6ab43e804ecd1bb1259ab",
+        "runner_path": "benchmarks/n64/g3_sp_dma_occupancy_probe/run_physical.py",
+        "runner_sha256": "920f7a4a45f232d9a39713376f6d1a5117e979747fce3b61833004fe5bc3ddc6",
+        "analyzer_path": "benchmarks/n64/g3_sp_dma_occupancy_probe/analyze.py",
+        "capture_path": "/Volumes/NVM/Tensor64-Private/working/g3_sp_dma_occupancy_probe/t64-probe-console-20261111-sp-geometry",
+        "physical_captures": [
+          {
+            "run_index": 0,
+            "log_path": "/Volumes/NVM/Tensor64-Private/working/g3_sp_dma_occupancy_probe/t64-probe-console-20261111-sp-geometry/guest-0.log",
+            "log_sha256": "3518980665c7d48bca1ec0a93dba8e619240c0bf73ca3a313fdbd62e6ba52a65",
+            "samples": 80,
+            "numeric_samples": 0,
+            "done_ok": true
+          },
+          {
+            "run_index": 1,
+            "log_path": "/Volumes/NVM/Tensor64-Private/working/g3_sp_dma_occupancy_probe/t64-probe-console-20261111-sp-geometry/guest-1.log",
+            "log_sha256": "d2047d8be2f2a3e5bd035cf5ccfc7fccaba2d2cad87ee2d629bc9776d6bd848a",
+            "samples": 80,
+            "numeric_samples": 0,
+            "done_ok": true
+          },
+          {
+            "run_index": 2,
+            "log_path": "/Volumes/NVM/Tensor64-Private/working/g3_sp_dma_occupancy_probe/t64-probe-console-20261111-sp-geometry/guest-2.log",
+            "log_sha256": "339bb08ae115969fc746e41045f47a2d32b2f4ed55dc47b549aea16458971e6a",
+            "samples": 80,
+            "numeric_samples": 0,
+            "done_ok": true
+          }
+        ],
+        "all_three_parse_ok": true,
+        "ares_crosscheck": "Ares reference parsed; all captures passed fixed output CRC and error checks.",
+        "output_crc32": "3f45aabf",
+        "metrics": [
+          {
+            "direction": "read_to_sp",
+            "condition": "pi_idle",
+            "physical_runs": 3,
+            "sample_rows": 6,
+            "dma_events": 192,
+            "busy_seen_events": 192,
+            "median_busy_lower_bound_ticks": 7.0,
+            "median_issue_to_observed_idle_upper_bound_ticks": 78.0,
+            "heldout_half_median_busy_lower_bound_ticks": 7.0,
+            "pi_transfer_indices_during_events": []
+          },
+          {
+            "direction": "read_to_sp",
+            "condition": "pi_busy_streaming",
+            "physical_runs": 3,
+            "sample_rows": 6,
+            "dma_events": 192,
+            "busy_seen_events": 192,
+            "median_busy_lower_bound_ticks": 7.0,
+            "median_issue_to_observed_idle_upper_bound_ticks": 79.0,
+            "heldout_half_median_busy_lower_bound_ticks": 7.0,
+            "pi_transfer_indices_during_events": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "direction": "write_to_rdram",
+            "condition": "pi_idle",
+            "physical_runs": 3,
+            "sample_rows": 6,
+            "dma_events": 192,
+            "busy_seen_events": 186,
+            "median_busy_lower_bound_ticks": 0.0,
+            "median_issue_to_observed_idle_upper_bound_ticks": 76.0,
+            "heldout_half_median_busy_lower_bound_ticks": 3.5,
+            "pi_transfer_indices_during_events": []
+          },
+          {
+            "direction": "write_to_rdram",
+            "condition": "pi_busy_streaming",
+            "physical_runs": 3,
+            "sample_rows": 6,
+            "dma_events": 192,
+            "busy_seen_events": 185,
+            "median_busy_lower_bound_ticks": 3.5,
+            "median_issue_to_observed_idle_upper_bound_ticks": 77.0,
+            "heldout_half_median_busy_lower_bound_ticks": 7.0,
+            "pi_transfer_indices_during_events": [
+              1,
+              2,
+              3
+            ]
+          }
+        ]
+      },
+      {
+        "case": "512B contiguous",
+        "transfer_bytes": 512,
+        "shape": {
+          "width": 512,
+          "height": 1,
+          "pitch": 512
+        },
+        "rom_path": "/Volumes/NVM/Tensor64-Private/working/g3_sp_dma_occupancy_probe/t64-probe-console-20261111-sp-occupancy/probe.z64",
+        "rom_sha256": "61db3573fb7c0c1ce8550c7c1f44df5b0b3af60d9b8e589de178ef52f83276d4",
+        "ares_log_path": "/Volumes/NVM/Tensor64-Private/working/g3_sp_dma_occupancy_probe/t64-probe-console-20261111-sp-occupancy/ares.log",
+        "ares_log_sha256": "7c36171089b01a53bf6400bdf4694bc77208fb1f59fb30a783876602ebfeff05",
+        "runner_path": "benchmarks/n64/g3_sp_dma_occupancy_probe/run_physical.py",
+        "runner_sha256": "920f7a4a45f232d9a39713376f6d1a5117e979747fce3b61833004fe5bc3ddc6",
+        "analyzer_path": "benchmarks/n64/g3_sp_dma_occupancy_probe/analyze.py",
+        "capture_path": "/Volumes/NVM/Tensor64-Private/working/g3_sp_dma_occupancy_probe/t64-probe-console-20261111-sp-occupancy",
+        "physical_captures": [
+          {
+            "run_index": 0,
+            "log_path": "/Volumes/NVM/Tensor64-Private/working/g3_sp_dma_occupancy_probe/t64-probe-console-20261111-sp-occupancy/guest-0.log",
+            "log_sha256": "801c3bd5e38fd7b26b86e23b3ed9bed4ad7d72a25f37c6329d1c78c72ea00732",
+            "samples": 48,
+            "numeric_samples": 32,
+            "done_ok": true
+          },
+          {
+            "run_index": 1,
+            "log_path": "/Volumes/NVM/Tensor64-Private/working/g3_sp_dma_occupancy_probe/t64-probe-console-20261111-sp-occupancy/guest-1.log",
+            "log_sha256": "7c627da774b34b30e8e5e84aaef7292ef2ec69d4b39488b9f15409fdc5d1a0b8",
+            "samples": 48,
+            "numeric_samples": 32,
+            "done_ok": true
+          },
+          {
+            "run_index": 2,
+            "log_path": "/Volumes/NVM/Tensor64-Private/working/g3_sp_dma_occupancy_probe/t64-probe-console-20261111-sp-occupancy/guest-2.log",
+            "log_sha256": "a472fee58f16a3f3f7b06238fddd0d63f9c19466fef52a339539d9a2364dc683",
+            "samples": 48,
+            "numeric_samples": 32,
+            "done_ok": true
+          }
+        ],
+        "all_three_parse_ok": true,
+        "ares_crosscheck": "Ares reference parsed; all captures passed source CRC/error checks; occupancy numerics in all physical captures match Ares CRCs.",
+        "output_crc32": "3f45aabf",
+        "metrics": [
+          {
+            "direction": "read_to_sp",
+            "condition": "pi_idle",
+            "physical_runs": 3,
+            "sample_rows": 6,
+            "dma_events": 192,
+            "busy_seen_events": 192,
+            "median_busy_lower_bound_ticks": 25.0,
+            "median_issue_to_observed_idle_upper_bound_ticks": 111.0,
+            "heldout_half_median_busy_lower_bound_ticks": 33.0,
+            "pi_transfer_indices_during_events": []
+          },
+          {
+            "direction": "read_to_sp",
+            "condition": "pi_busy_streaming",
+            "physical_runs": 3,
+            "sample_rows": 6,
+            "dma_events": 192,
+            "busy_seen_events": 192,
+            "median_busy_lower_bound_ticks": 42.0,
+            "median_issue_to_observed_idle_upper_bound_ticks": 113.0,
+            "heldout_half_median_busy_lower_bound_ticks": 42.0,
+            "pi_transfer_indices_during_events": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "direction": "write_to_rdram",
+            "condition": "pi_idle",
+            "physical_runs": 3,
+            "sample_rows": 6,
+            "dma_events": 192,
+            "busy_seen_events": 192,
+            "median_busy_lower_bound_ticks": 25.0,
+            "median_issue_to_observed_idle_upper_bound_ticks": 96.0,
+            "heldout_half_median_busy_lower_bound_ticks": 25.0,
+            "pi_transfer_indices_during_events": []
+          },
+          {
+            "direction": "write_to_rdram",
+            "condition": "pi_busy_streaming",
+            "physical_runs": 3,
+            "sample_rows": 6,
+            "dma_events": 192,
+            "busy_seen_events": 192,
+            "median_busy_lower_bound_ticks": 25.0,
+            "median_issue_to_observed_idle_upper_bound_ticks": 97.0,
+            "heldout_half_median_busy_lower_bound_ticks": 25.0,
+            "pi_transfer_indices_during_events": [
+              1,
+              2,
+              3
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
