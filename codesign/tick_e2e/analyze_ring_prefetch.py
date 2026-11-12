@@ -127,6 +127,13 @@ def main(*, expert_slots: int | None = None, whole_slot_release: bool = False,
                       'zero_placeholder_label': 'DIAGNOSTIC-ASSUMPTION'}), flush=True)
     for name, candidate in [('serialized', baseline), ('ring_prefetch_fifo', graph)]:
         spans = replay(replace(candidate, complete=True, omissions=()), {}, event_prices=prices)
+        util = {}
+        for res in ('pi', 'rsp', 'cpu', 'sp_dma'):
+            util[res] = round(sum(x.end - x.start for x in spans if res in x.resources) / max(x.end for x in spans), 4)
+        pi = sorted((x for x in spans if 'pi' in x.resources), key=lambda x: x.start)
+        gap = sum(max(0, b.start - a.end) for a, b in zip(pi, pi[1:]))
+        print(json.dumps({'scenario': name, 'busy_fraction': util, 'pi_idle_gap_ms': gap / TICKS_PER_MS,
+                          'pi_wait_reasons': dict(Counter(x.wait_reason for x in pi))}), flush=True)
         ends = {s.event_id: s.end for s in spans if s.event_id in
                 ('t0.token.bookkeeping_and_sync', 't1.token.bookkeeping_and_sync')}
         total = max(s.end for s in spans)
