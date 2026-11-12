@@ -41,6 +41,7 @@ type fixtureIdentity struct {
 type trace struct {
 	romHash, variant, provenance, source, dataset          string
 	header, started, clockSeen, done                       bool
+	version, legacyLoadOneTickShort                        uint64
 	expected, fixtureCount, reloads, cached, wide, invalid uint64
 	checksum                                               uint32
 	clock                                                  map[string]uint64
@@ -48,6 +49,21 @@ type trace struct {
 	fixtures                                               map[uint64]fixtureIdentity
 	pageBytes                                              map[uint64]uint64
 	err                                                    error
+}
+
+// These exact v1 binaries have the captured one-tick-short derived duration.
+// main.c uses one Count snapshot, but its final ELF consumes MFC0 immediately
+// in SUBU. The silicon mechanism is unresolved; this is a compatibility rule
+// for preserved physical evidence, not a general timer tolerance. New v2
+// binaries separate Count reads from their consumers and remain strict.
+func legacyLoadCounterROM(hash string) bool {
+	switch hash {
+	case "6c9ee2c6e25b8fbd7e55daa92acc87c339e82de914e4f932825fce19c001f031", // frozen source ROM
+		"df3dcd1a871e687f8f44cc6caf8fd8bcd541b7f74b58d68d680df5f54dfa9ad6", // console/deployed.z64
+		"ff16804ee8803a8ae401589d844c71c8164a58f15c1e94fee9d604a76f300832": // console2/deployed.z64
+		return true
+	}
+	return false
 }
 
 func newTrace(hash, variant string) *trace {
@@ -162,12 +178,12 @@ func (t *trace) line(line string) {
 		if t.err != nil {
 			return
 		}
-		if version != 1 || calls != callsV1 || fixtures != fixturesV1 || kv["variant"] != t.variant ||
+		if (version != 1 && version != 2) || calls != callsV1 || fixtures != fixturesV1 || kv["variant"] != t.variant ||
 			!validID(kv["source_sha"]) || !validID(kv["dataset"]) {
 			t.fail("unsupported START identity/counts")
 			return
 		}
-		t.started, t.expected, t.fixtureCount = true, calls, fixtures
+		t.started, t.expected, t.fixtureCount, t.version = true, calls, fixtures, version
 		t.source, t.dataset = strings.ToLower(kv["source_sha"]), strings.ToLower(kv["dataset"])
 	case "CLOCK":
 		if !t.started || t.clockSeen || len(t.samples) != 0 {
@@ -263,8 +279,11 @@ func (t *trace) line(line string) {
 			}
 		} else {
 			size := n["page_bytes"]
+			endpointDelta := uint64(uint32(n["load_ready_count"] - n["load_issue_count"]))
+			legacyShort := t.version == 1 && t.provenance == "PHYSICAL-CONSOLE-CAPTURE; UNREVIEWED" &&
+				legacyLoadCounterROM(t.romHash) && endpointDelta > 0 && n["load_observed_count"] == endpointDelta-1
 			if size == 0 || size%8 != 0 || size > 3584 ||
-				uint64(uint32(n["load_ready_count"]-n["load_issue_count"])) != n["load_observed_count"] ||
+				(endpointDelta != n["load_observed_count"] && !legacyShort) ||
 				n["load_wait_count"] > n["load_observed_count"] || n["load_enqueue_count"] > n["load_observed_count"] {
 				t.fail("invalid reload size/counts at %d", index)
 				return
@@ -275,6 +294,9 @@ func (t *trace) line(line string) {
 			}
 			t.pageBytes[wantPage] = size
 			t.reloads++
+			if legacyShort {
+				t.legacyLoadOneTickShort++
+			}
 		}
 		t.fixtures[n["fixture"]] = id
 		if n["cols"] <= 512 {
@@ -486,6 +508,9 @@ type runReceipt struct {
 	SettingsTemplateSHA256 string                       `json:"settings_template_sha256,omitempty"`
 	Command                []string                     `json:"command,omitempty"`
 	Timeout                string                       `json:"timeout"`
+	LogVersion             uint64                       `json:"log_version"`
+	LoadCounterPolicy      string                       `json:"load_counter_policy"`
+	LegacyLoadOneTickShort uint64                       `json:"legacy_load_one_tick_short_samples"`
 	SourceSHA              string                       `json:"source_sha"`
 	Dataset                string                       `json:"dataset"`
 	Clock                  map[string]uint64            `json:"uncalibrated_clock_observation,omitempty"`
@@ -532,6 +557,9 @@ func addTotals(totals map[string]uint64, s sample) {
 	totals["calls"]++
 	totals["reloads"] += s["reload"]
 	totals["timing_invalid"] += 1 - s["timing_valid"]
+	// Preserve the guest-derived observation verbatim; expose a separate,
+	// reproducible duration from its immutable uint32 endpoints.
+	totals["load_endpoint_count_sum"] += uint64(uint32(s["load_ready_count"] - s["load_issue_count"]))
 	for _, key := range strings.Fields("wall_count prep_count compute_dpc kernel_dpc load_observed_count load_wait_count load_enqueue_count") {
 		totals[key+"_sum"] += s[key]
 	}
@@ -544,6 +572,11 @@ func addTotals(totals map[string]uint64, s sample) {
 func summarize(r *runReceipt, t *trace) {
 	if t == nil {
 		return
+	}
+	r.LogVersion, r.LegacyLoadOneTickShort = t.version, t.legacyLoadOneTickShort
+	r.LoadCounterPolicy = "strict uint32 endpoint difference"
+	if t.version == 1 && t.provenance == "PHYSICAL-CONSOLE-CAPTURE; UNREVIEWED" && legacyLoadCounterROM(t.romHash) {
+		r.LoadCounterPolicy = "pinned v1 physical ROM: guest duration equals endpoint difference or is one tick short; raw observations retained; use load_endpoint_count_sum"
 	}
 	r.SourceSHA, r.Dataset, r.Clock, r.PageBytes = t.source, t.dataset, t.clock, t.pageBytes
 	r.Samples, r.Checksum = t.samples, t.checksum
@@ -714,8 +747,8 @@ func compare(a, b *trace, receipt *pairReceipt) error {
 		return err
 	}
 	if a.variant != "generic" || b.variant != "paged" || a.provenance != b.provenance ||
-		a.source != b.source || a.dataset != b.dataset || a.expected != b.expected || len(a.samples) != len(b.samples) {
-		return errors.New("baseline/paged provenance, source, dataset or counts differ")
+		a.version != b.version || a.source != b.source || a.dataset != b.dataset || a.expected != b.expected || len(a.samples) != len(b.samples) {
+		return errors.New("baseline/paged provenance, version, source, dataset or counts differ")
 	}
 	var aw, bw, ak, bk, ac, bc uint64
 	for i, left := range a.samples {

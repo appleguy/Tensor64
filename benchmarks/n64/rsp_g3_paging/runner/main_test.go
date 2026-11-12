@@ -75,7 +75,10 @@ func fixture(hash, variant string, zeroDPC bool) string {
 	return b.String()
 }
 func parse(log, variant string) (*trace, error) {
-	t := newTrace(fixtureHash, variant)
+	return parseWithHash(log, variant, fixtureHash)
+}
+func parseWithHash(log, variant, hash string) (*trace, error) {
+	t := newTrace(hash, variant)
 	w := &captureWriter{raw: &bytes.Buffer{}, trace: t}
 	_, err := w.Write([]byte(log))
 	if err != nil {
@@ -287,5 +290,79 @@ func TestPinRejectsStaleSource(t *testing.T) {
 	}
 	if err := pinROM(source, filepath.Join(dir, "pinned.z64"), hash); err == nil {
 		t.Fatal("accepted stale source hash")
+	}
+}
+
+func TestPinnedLegacyPhysicalLoadCounter(t *testing.T) {
+	hashes := []string{
+		"6c9ee2c6e25b8fbd7e55daa92acc87c339e82de914e4f932825fce19c001f031",
+		"df3dcd1a871e687f8f44cc6caf8fd8bcd541b7f74b58d68d680df5f54dfa9ad6",
+		"ff16804ee8803a8ae401589d844c71c8164a58f15c1e94fee9d604a76f300832",
+	}
+	for _, hash := range hashes {
+		good := strings.Replace(fixture(hash, "paged", false), "ARES; FUNCTIONAL-ONLY", "PHYSICAL-CONSOLE-CAPTURE; UNREVIEWED", 1)
+		short := strings.Replace(good, "load_observed_count=200,", "load_observed_count=199,", 1)
+		for _, wrap := range []bool{false, true} {
+			log := short
+			if wrap {
+				log = strings.Replace(log, "load_issue_count=1000,load_ready_count=1200,", "load_issue_count=4294967196,load_ready_count=100,", 1)
+			}
+			trace, err := parseWithHash(log, "paged", hash)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var receipt runReceipt
+			summarize(&receipt, trace)
+			if receipt.LogVersion != 1 || receipt.LegacyLoadOneTickShort != 1 || trace.samples[0]["load_observed_count"] != 199 {
+				t.Fatal("legacy adapter lost evidence or rewrote raw sample")
+			}
+			if receipt.Totals["load_endpoint_count_sum"] != trace.reloads*200 ||
+				receipt.Totals["load_observed_count_sum"] != trace.reloads*200-1 ||
+				!strings.Contains(receipt.LoadCounterPolicy, "pinned v1 physical ROM") {
+				t.Fatal("legacy duration policy or endpoint totals missing")
+			}
+		}
+		cases := map[string]string{
+			"ares":              strings.Replace(short, "PHYSICAL-CONSOLE-CAPTURE; UNREVIEWED", "ARES; FUNCTIONAL-ONLY", 1),
+			"v2":                strings.Replace(short, "version=1,", "version=2,", 1),
+			"opposite_sign":     strings.Replace(good, "load_observed_count=200,", "load_observed_count=201,", 1),
+			"two_ticks_short":   strings.Replace(good, "load_observed_count=200,", "load_observed_count=198,", 1),
+			"unsigned_rollover": strings.Replace(strings.Replace(good, "load_ready_count=1200,", "load_ready_count=1000,", 1), "load_observed_count=200,", "load_observed_count=4294967295,", 1),
+		}
+		for name, log := range cases {
+			t.Run(hash[:8]+"/"+name, func(t *testing.T) {
+				if _, err := parseWithHash(log, "paged", hash); err == nil {
+					t.Fatal("accepted counter discrepancy outside pinned legacy contract")
+				}
+			})
+		}
+		unknown := strings.Replace(short, hash, fixtureHash, 1)
+		if _, err := parse(unknown, "paged"); err == nil {
+			t.Fatal("accepted discrepancy from unrecognized ROM")
+		}
+	}
+}
+
+func TestV2CountersRemainStrictAndVersionPairsMatch(t *testing.T) {
+	var traces [2]*trace
+	for i, variant := range []string{"generic", "paged"} {
+		log := strings.Replace(fixture(fixtureHash, variant, false), "version=1,", "version=2,", 1)
+		var err error
+		traces[i], err = parse(log, variant)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var receipt runReceipt
+		summarize(&receipt, traces[i])
+		if receipt.LogVersion != 2 || receipt.LegacyLoadOneTickShort != 0 || receipt.LoadCounterPolicy != "strict uint32 endpoint difference" {
+			t.Fatal("v2 did not retain strict snapshot contract")
+		}
+	}
+	if err := compare(traces[0], traces[1], &pairReceipt{}); err != nil {
+		t.Fatal(err)
+	}
+	traces[0].version = 1
+	if err := compare(traces[0], traces[1], &pairReceipt{}); err == nil {
+		t.Fatal("accepted mixed instrumentation versions")
 	}
 }

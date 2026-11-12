@@ -171,27 +171,39 @@ static unsigned guards(const fixture *f) {
     return bad;
 }
 
+/* Version 1's compiled ready snapshot immediately fed SUBU. The two preserved
+ * physical captures report either the endpoint difference or one tick less.
+ * Keep the Count result away from its first use and order memory operations
+ * around each snapshot. This hardens the apparatus; the suspected forwarding
+ * explanation still needs an isolated physical check. Version 2 is strict. */
+static inline uint32_t count_snapshot(void) {
+    uint32_t value;
+    __asm__ volatile(".set push\n.set noreorder\nmfc0 %0,$9\nnop\nnop\nnop\n.set pop"
+                     : "=r"(value) : : "memory");
+    return value;
+}
+
 typedef struct { uint32_t issue,ready,observed,wait,enqueue,bytes; } load_timing;
 static void issue_page(unsigned page, load_timing *t) {
     const uint8_t *d=paging_descriptors+page*16;
     assert((G3_SP_STATUS&1u) && !(G3_SP_STATUS&G3_DMA_PENDING));
     t->bytes=get16(d+6)+1;
-    t->issue=TICKS_READ();
+    t->issue=count_snapshot();
     G3_SP_ADDR=get16(d+4);
     G3_DRAM_ADDR=PhysicalAddr(paging_blob+get32(d));
     __asm__ volatile("sync" ::: "memory");
     G3_RD_LEN=t->bytes-1;
-    t->enqueue=TICKS_READ()-t->issue;
+    t->enqueue=count_snapshot()-t->issue;
 }
 static void finish_page(load_timing *t) {
     if (G3_SP_STATUS&G3_DMA_PENDING) {
-        uint32_t start=TICKS_READ();
+        uint32_t start=count_snapshot();
         while (G3_SP_STATUS&G3_DMA_PENDING) {
-            assert((uint32_t)(TICKS_READ()-start)<TICKS_PER_SECOND/2u);
+            assert((uint32_t)(count_snapshot()-start)<TICKS_PER_SECOND/2u);
         }
-        t->wait=TICKS_READ()-start;
+        t->wait=count_snapshot()-start;
     }
-    t->ready=TICKS_READ();
+    t->ready=count_snapshot();
     t->observed=t->ready-t->issue;
 }
 
@@ -215,11 +227,11 @@ int main(void) {
         rsp_load_code((void *)(paging_blob+get32(paging_descriptors)),get16(paging_descriptors+6)+1,G3_WINDOW_OFFSET);
     init_dmem();
     wait_ms(3000);
-    uint32_t dpc_before=G3_DP_CLOCK, count_before=TICKS_READ();
+    uint32_t dpc_before=G3_DP_CLOCK, count_before=count_snapshot();
     for (volatile unsigned i=0;i<1024;++i) __asm__ volatile("nop");
     uint32_t dpc_delta=(G3_DP_CLOCK-dpc_before)&0x00ffffffu;
-    uint32_t count_delta=TICKS_READ()-count_before;
-    debugf("T64G3,START,version=1,variant=%s,calls=%u,fixtures=%u,source_sha=%s,dataset=%08" PRIx32 "\n",
+    uint32_t count_delta=count_snapshot()-count_before;
+    debugf("T64G3,START,version=2,variant=%s,calls=%u,fixtures=%u,source_sha=%s,dataset=%08" PRIx32 "\n",
            variant,G3_CALLS,G3_FIXTURES,G3_SOURCE_SHA,dataset);
     debugf("T64G3,CLOCK,dp_status=%" PRIu32 ",dpc_delta=%" PRIu32 ",count_delta=%" PRIu32
            ",nominal_count_hz=46875000,nominal_rcp_hz=62500000,scope=uncalibrated\n",G3_DP_STATUS,dpc_delta,count_delta);
@@ -242,18 +254,18 @@ int main(void) {
         put32(command+G3_COMMAND+20,PhysicalAddr(sums));
         put32(command+G3_COMMAND+24,f->cols/64);
         load_timing load={0};
-        uint32_t begin=TICKS_READ();
+        uint32_t begin=count_snapshot();
         if (reload) { issue_page(page,&load); ++reloads; }
-        uint32_t prep_start=TICKS_READ();
+        uint32_t prep_start=count_snapshot();
         /* Useful CPU work from the GEMV ABI; no oracle/fixture generation is
          * credited as overlap. Both arms perform this identical preparation. */
         group_sums(f);
-        uint32_t prep=TICKS_READ()-prep_start;
+        uint32_t prep=count_snapshot()-prep_start;
         if (reload) { finish_page(&load); resident_page=page; }
         data_cache_hit_writeback(command,sizeof(command));
         rsp_load_data(command,sizeof(command),0);
         rsp_run_async(); rsp_wait();
-        uint32_t wall=TICKS_READ()-begin;
+        uint32_t wall=count_snapshot()-begin;
         data_cache_hit_invalidate(output,sizeof(output));
         rsp_read_data(readback,sizeof(readback),0);
         data_cache_hit_invalidate(readback,sizeof(readback));
