@@ -1,0 +1,1220 @@
+{
+  "bead": "b-rx1p.2",
+  "probe": "RSP IMEM page-cost physical console sweep",
+  "probe_source_commit": "796cd432",
+  "rom": {
+    "path": "/Volumes/NVM/Tensor64-Private/working/rsp_imem_page_probe/rsp_imem_page_probe.z64",
+    "sha256": "299e8bee7a5e17e66b02493164ddc3f9f8ce870115a8653ee60b8b380f84d418"
+  },
+  "tick_rate_hz": 46875000,
+  "runs": [
+    {
+      "run": 1,
+      "log_path": "/Volumes/NVM/Tensor64-Private/working/t64_imem_page_probe_20261111/run1/guest.log",
+      "log_sha256": "c9bbbe20f23c010f79345ff666ba88c20b30cf98584823b6d516f10ec1d203ca",
+      "runner_summary_path": "/Volumes/NVM/Tensor64-Private/working/t64_imem_page_probe_20261111/run1/guest.summary.json",
+      "sample_count": 928,
+      "failed_samples": 0,
+      "done": "T64IMEM,DONE,ok=1",
+      "cell_summaries": [
+        {
+          "cell": "empty_control",
+          "phase": "default",
+          "size_bytes": 0,
+          "sample_count": 32,
+          "median_ticks": 0.0,
+          "min_ticks": 0,
+          "max_ticks": 1,
+          "median_us_at_46_875_mhz": 0.0
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 8,
+          "sample_count": 32,
+          "median_ticks": 86.0,
+          "min_ticks": 85,
+          "max_ticks": 112,
+          "median_us_at_46_875_mhz": 1.834667
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 16,
+          "sample_count": 32,
+          "median_ticks": 86.0,
+          "min_ticks": 85,
+          "max_ticks": 112,
+          "median_us_at_46_875_mhz": 1.834667
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 32,
+          "sample_count": 32,
+          "median_ticks": 99.0,
+          "min_ticks": 87,
+          "max_ticks": 99,
+          "median_us_at_46_875_mhz": 2.112
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 64,
+          "sample_count": 32,
+          "median_ticks": 99.0,
+          "min_ticks": 86,
+          "max_ticks": 125,
+          "median_us_at_46_875_mhz": 2.112
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 80,
+          "sample_count": 32,
+          "median_ticks": 99.0,
+          "min_ticks": 98,
+          "max_ticks": 101,
+          "median_us_at_46_875_mhz": 2.112
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 128,
+          "sample_count": 32,
+          "median_ticks": 99.0,
+          "min_ticks": 98,
+          "max_ticks": 125,
+          "median_us_at_46_875_mhz": 2.112
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 256,
+          "sample_count": 32,
+          "median_ticks": 113.0,
+          "min_ticks": 111,
+          "max_ticks": 140,
+          "median_us_at_46_875_mhz": 2.410667
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 512,
+          "sample_count": 32,
+          "median_ticks": 142.0,
+          "min_ticks": 139,
+          "max_ticks": 207,
+          "median_us_at_46_875_mhz": 3.029333
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 1024,
+          "sample_count": 32,
+          "median_ticks": 199.5,
+          "min_ticks": 198,
+          "max_ticks": 265,
+          "median_us_at_46_875_mhz": 4.256
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 2048,
+          "sample_count": 32,
+          "median_ticks": 346.0,
+          "min_ticks": 321,
+          "max_ticks": 387,
+          "median_us_at_46_875_mhz": 7.381333
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 2304,
+          "sample_count": 32,
+          "median_ticks": 374.0,
+          "min_ticks": 346,
+          "max_ticks": 414,
+          "median_us_at_46_875_mhz": 7.978667
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 4096,
+          "sample_count": 32,
+          "median_ticks": 602.0,
+          "min_ticks": 554,
+          "max_ticks": 644,
+          "median_us_at_46_875_mhz": 12.842667
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 8,
+          "sample_count": 32,
+          "median_ticks": 134.0,
+          "min_ticks": 132,
+          "max_ticks": 190,
+          "median_us_at_46_875_mhz": 2.858667
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 32,
+          "sample_count": 32,
+          "median_ticks": 134.0,
+          "min_ticks": 133,
+          "max_ticks": 194,
+          "median_us_at_46_875_mhz": 2.858667
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 80,
+          "sample_count": 32,
+          "median_ticks": 133.0,
+          "min_ticks": 92,
+          "max_ticks": 156,
+          "median_us_at_46_875_mhz": 2.837333
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 256,
+          "sample_count": 32,
+          "median_ticks": 147.0,
+          "min_ticks": 146,
+          "max_ticks": 207,
+          "median_us_at_46_875_mhz": 3.136
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 512,
+          "sample_count": 32,
+          "median_ticks": 214.0,
+          "min_ticks": 190,
+          "max_ticks": 259,
+          "median_us_at_46_875_mhz": 4.565333
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 1024,
+          "sample_count": 32,
+          "median_ticks": 323.5,
+          "min_ticks": 208,
+          "max_ticks": 376,
+          "median_us_at_46_875_mhz": 6.901333
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 2048,
+          "sample_count": 32,
+          "median_ticks": 459.5,
+          "min_ticks": 390,
+          "max_ticks": 499,
+          "median_us_at_46_875_mhz": 9.802667
+        },
+        {
+          "cell": "running_loader",
+          "phase": "base",
+          "size_bytes": 2304,
+          "sample_count": 32,
+          "median_ticks": 488.5,
+          "min_ticks": 418,
+          "max_ticks": 534,
+          "median_us_at_46_875_mhz": 10.421333
+        },
+        {
+          "cell": "page_protocol_aba",
+          "phase": "page_protocol_A1",
+          "size_bytes": 2304,
+          "sample_count": 32,
+          "median_ticks": 477.5,
+          "min_ticks": 418,
+          "max_ticks": 520,
+          "median_us_at_46_875_mhz": 10.186667
+        },
+        {
+          "cell": "page_protocol_aba",
+          "phase": "page_protocol_B",
+          "size_bytes": 2304,
+          "sample_count": 32,
+          "median_ticks": 490.0,
+          "min_ticks": 417,
+          "max_ticks": 529,
+          "median_us_at_46_875_mhz": 10.453333
+        },
+        {
+          "cell": "page_protocol_aba",
+          "phase": "page_protocol_A2",
+          "size_bytes": 2304,
+          "sample_count": 32,
+          "median_ticks": 490.5,
+          "min_ticks": 418,
+          "max_ticks": 533,
+          "median_us_at_46_875_mhz": 10.464
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 3840,
+          "sample_count": 32,
+          "median_ticks": 664.5,
+          "min_ticks": 617,
+          "max_ticks": 732,
+          "median_us_at_46_875_mhz": 14.176
+        },
+        {
+          "cell": "dmem_competition",
+          "phase": "default",
+          "size_bytes": 512,
+          "sample_count": 32,
+          "median_ticks": 363.0,
+          "min_ticks": 345,
+          "max_ticks": 422,
+          "median_us_at_46_875_mhz": 7.744
+        },
+        {
+          "cell": "dmem_competition",
+          "phase": "default",
+          "size_bytes": 2048,
+          "sample_count": 32,
+          "median_ticks": 552.5,
+          "min_ticks": 524,
+          "max_ticks": 616,
+          "median_us_at_46_875_mhz": 11.786667
+        },
+        {
+          "cell": "pi_competition",
+          "phase": "default",
+          "size_bytes": 512,
+          "sample_count": 32,
+          "median_ticks": 294.0,
+          "min_ticks": 214,
+          "max_ticks": 350,
+          "median_us_at_46_875_mhz": 6.272
+        },
+        {
+          "cell": "pi_competition",
+          "phase": "default",
+          "size_bytes": 2048,
+          "sample_count": 32,
+          "median_ticks": 493.0,
+          "min_ticks": 396,
+          "max_ticks": 552,
+          "median_us_at_46_875_mhz": 10.517333
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "log_path": "/Volumes/NVM/Tensor64-Private/working/t64_imem_page_probe_20261111/run2/guest.log",
+      "log_sha256": "5d3aa1742de5b12c97b7d39e5f6a12b196ea3858e4762488e662a6694de3b6fe",
+      "runner_summary_path": "/Volumes/NVM/Tensor64-Private/working/t64_imem_page_probe_20261111/run2/guest.summary.json",
+      "sample_count": 928,
+      "failed_samples": 0,
+      "done": "T64IMEM,DONE,ok=1",
+      "cell_summaries": [
+        {
+          "cell": "empty_control",
+          "phase": "default",
+          "size_bytes": 0,
+          "sample_count": 32,
+          "median_ticks": 1.0,
+          "min_ticks": 0,
+          "max_ticks": 1,
+          "median_us_at_46_875_mhz": 0.021333
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 8,
+          "sample_count": 32,
+          "median_ticks": 86.0,
+          "min_ticks": 85,
+          "max_ticks": 112,
+          "median_us_at_46_875_mhz": 1.834667
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 16,
+          "sample_count": 32,
+          "median_ticks": 86.0,
+          "min_ticks": 85,
+          "max_ticks": 111,
+          "median_us_at_46_875_mhz": 1.834667
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 32,
+          "sample_count": 32,
+          "median_ticks": 99.0,
+          "min_ticks": 88,
+          "max_ticks": 112,
+          "median_us_at_46_875_mhz": 2.112
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 64,
+          "sample_count": 32,
+          "median_ticks": 99.0,
+          "min_ticks": 85,
+          "max_ticks": 113,
+          "median_us_at_46_875_mhz": 2.112
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 80,
+          "sample_count": 32,
+          "median_ticks": 99.0,
+          "min_ticks": 99,
+          "max_ticks": 152,
+          "median_us_at_46_875_mhz": 2.112
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 128,
+          "sample_count": 32,
+          "median_ticks": 99.0,
+          "min_ticks": 98,
+          "max_ticks": 113,
+          "median_us_at_46_875_mhz": 2.112
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 256,
+          "sample_count": 32,
+          "median_ticks": 113.0,
+          "min_ticks": 111,
+          "max_ticks": 139,
+          "median_us_at_46_875_mhz": 2.410667
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 512,
+          "sample_count": 32,
+          "median_ticks": 141.0,
+          "min_ticks": 140,
+          "max_ticks": 169,
+          "median_us_at_46_875_mhz": 3.008
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 1024,
+          "sample_count": 32,
+          "median_ticks": 199.0,
+          "min_ticks": 197,
+          "max_ticks": 264,
+          "median_us_at_46_875_mhz": 4.245333
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 2048,
+          "sample_count": 32,
+          "median_ticks": 346.0,
+          "min_ticks": 321,
+          "max_ticks": 387,
+          "median_us_at_46_875_mhz": 7.381333
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 2304,
+          "sample_count": 32,
+          "median_ticks": 372.0,
+          "min_ticks": 346,
+          "max_ticks": 412,
+          "median_us_at_46_875_mhz": 7.936
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 4096,
+          "sample_count": 32,
+          "median_ticks": 604.5,
+          "min_ticks": 554,
+          "max_ticks": 647,
+          "median_us_at_46_875_mhz": 12.896
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 8,
+          "sample_count": 32,
+          "median_ticks": 134.0,
+          "min_ticks": 132,
+          "max_ticks": 233,
+          "median_us_at_46_875_mhz": 2.858667
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 32,
+          "sample_count": 32,
+          "median_ticks": 134.5,
+          "min_ticks": 131,
+          "max_ticks": 192,
+          "median_us_at_46_875_mhz": 2.869333
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 80,
+          "sample_count": 32,
+          "median_ticks": 134.0,
+          "min_ticks": 92,
+          "max_ticks": 198,
+          "median_us_at_46_875_mhz": 2.858667
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 256,
+          "sample_count": 32,
+          "median_ticks": 147.0,
+          "min_ticks": 146,
+          "max_ticks": 207,
+          "median_us_at_46_875_mhz": 3.136
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 512,
+          "sample_count": 32,
+          "median_ticks": 213.5,
+          "min_ticks": 189,
+          "max_ticks": 255,
+          "median_us_at_46_875_mhz": 4.554667
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 1024,
+          "sample_count": 32,
+          "median_ticks": 322.0,
+          "min_ticks": 246,
+          "max_ticks": 350,
+          "median_us_at_46_875_mhz": 6.869333
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 2048,
+          "sample_count": 32,
+          "median_ticks": 459.0,
+          "min_ticks": 323,
+          "max_ticks": 488,
+          "median_us_at_46_875_mhz": 9.792
+        },
+        {
+          "cell": "running_loader",
+          "phase": "base",
+          "size_bytes": 2304,
+          "sample_count": 32,
+          "median_ticks": 489.0,
+          "min_ticks": 390,
+          "max_ticks": 526,
+          "median_us_at_46_875_mhz": 10.432
+        },
+        {
+          "cell": "page_protocol_aba",
+          "phase": "page_protocol_A1",
+          "size_bytes": 2304,
+          "sample_count": 32,
+          "median_ticks": 491.0,
+          "min_ticks": 418,
+          "max_ticks": 529,
+          "median_us_at_46_875_mhz": 10.474667
+        },
+        {
+          "cell": "page_protocol_aba",
+          "phase": "page_protocol_B",
+          "size_bytes": 2304,
+          "sample_count": 32,
+          "median_ticks": 461.0,
+          "min_ticks": 418,
+          "max_ticks": 531,
+          "median_us_at_46_875_mhz": 9.834667
+        },
+        {
+          "cell": "page_protocol_aba",
+          "phase": "page_protocol_A2",
+          "size_bytes": 2304,
+          "sample_count": 32,
+          "median_ticks": 459.0,
+          "min_ticks": 357,
+          "max_ticks": 520,
+          "median_us_at_46_875_mhz": 9.792
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 3840,
+          "sample_count": 32,
+          "median_ticks": 689.0,
+          "min_ticks": 549,
+          "max_ticks": 734,
+          "median_us_at_46_875_mhz": 14.698667
+        },
+        {
+          "cell": "dmem_competition",
+          "phase": "default",
+          "size_bytes": 512,
+          "sample_count": 32,
+          "median_ticks": 363.0,
+          "min_ticks": 344,
+          "max_ticks": 411,
+          "median_us_at_46_875_mhz": 7.744
+        },
+        {
+          "cell": "dmem_competition",
+          "phase": "default",
+          "size_bytes": 2048,
+          "sample_count": 32,
+          "median_ticks": 552.0,
+          "min_ticks": 524,
+          "max_ticks": 616,
+          "median_us_at_46_875_mhz": 11.776
+        },
+        {
+          "cell": "pi_competition",
+          "phase": "default",
+          "size_bytes": 512,
+          "sample_count": 32,
+          "median_ticks": 291.5,
+          "min_ticks": 213,
+          "max_ticks": 354,
+          "median_us_at_46_875_mhz": 6.218667
+        },
+        {
+          "cell": "pi_competition",
+          "phase": "default",
+          "size_bytes": 2048,
+          "sample_count": 32,
+          "median_ticks": 497.0,
+          "min_ticks": 421,
+          "max_ticks": 542,
+          "median_us_at_46_875_mhz": 10.602667
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "log_path": "/Volumes/NVM/Tensor64-Private/working/t64_imem_page_probe_20261111/run3/guest.log",
+      "log_sha256": "4f40d4955b17cc29bcb1e9b21e1c1e031e5bca13cd882a4a8a4d4dd42723aa06",
+      "runner_summary_path": "/Volumes/NVM/Tensor64-Private/working/t64_imem_page_probe_20261111/run3/guest.summary.json",
+      "sample_count": 928,
+      "failed_samples": 0,
+      "done": "T64IMEM,DONE,ok=1",
+      "cell_summaries": [
+        {
+          "cell": "empty_control",
+          "phase": "default",
+          "size_bytes": 0,
+          "sample_count": 32,
+          "median_ticks": 1.0,
+          "min_ticks": 0,
+          "max_ticks": 1,
+          "median_us_at_46_875_mhz": 0.021333
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 8,
+          "sample_count": 32,
+          "median_ticks": 86.0,
+          "min_ticks": 85,
+          "max_ticks": 100,
+          "median_us_at_46_875_mhz": 1.834667
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 16,
+          "sample_count": 32,
+          "median_ticks": 86.0,
+          "min_ticks": 85,
+          "max_ticks": 112,
+          "median_us_at_46_875_mhz": 1.834667
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 32,
+          "sample_count": 32,
+          "median_ticks": 99.0,
+          "min_ticks": 86,
+          "max_ticks": 99,
+          "median_us_at_46_875_mhz": 2.112
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 64,
+          "sample_count": 32,
+          "median_ticks": 99.0,
+          "min_ticks": 85,
+          "max_ticks": 110,
+          "median_us_at_46_875_mhz": 2.112
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 80,
+          "sample_count": 32,
+          "median_ticks": 99.0,
+          "min_ticks": 98,
+          "max_ticks": 101,
+          "median_us_at_46_875_mhz": 2.112
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 128,
+          "sample_count": 32,
+          "median_ticks": 99.0,
+          "min_ticks": 98,
+          "max_ticks": 163,
+          "median_us_at_46_875_mhz": 2.112
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 256,
+          "sample_count": 32,
+          "median_ticks": 113.0,
+          "min_ticks": 111,
+          "max_ticks": 140,
+          "median_us_at_46_875_mhz": 2.410667
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 512,
+          "sample_count": 32,
+          "median_ticks": 142.5,
+          "min_ticks": 140,
+          "max_ticks": 168,
+          "median_us_at_46_875_mhz": 3.04
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 1024,
+          "sample_count": 32,
+          "median_ticks": 199.0,
+          "min_ticks": 198,
+          "max_ticks": 264,
+          "median_us_at_46_875_mhz": 4.245333
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 2048,
+          "sample_count": 32,
+          "median_ticks": 346.5,
+          "min_ticks": 320,
+          "max_ticks": 391,
+          "median_us_at_46_875_mhz": 7.392
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 2304,
+          "sample_count": 32,
+          "median_ticks": 374.0,
+          "min_ticks": 346,
+          "max_ticks": 413,
+          "median_us_at_46_875_mhz": 7.978667
+        },
+        {
+          "cell": "halted_upload",
+          "phase": "default",
+          "size_bytes": 4096,
+          "sample_count": 32,
+          "median_ticks": 603.5,
+          "min_ticks": 554,
+          "max_ticks": 647,
+          "median_us_at_46_875_mhz": 12.874667
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 8,
+          "sample_count": 32,
+          "median_ticks": 134.0,
+          "min_ticks": 132,
+          "max_ticks": 234,
+          "median_us_at_46_875_mhz": 2.858667
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 32,
+          "sample_count": 32,
+          "median_ticks": 134.0,
+          "min_ticks": 133,
+          "max_ticks": 193,
+          "median_us_at_46_875_mhz": 2.858667
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 80,
+          "sample_count": 32,
+          "median_ticks": 133.5,
+          "min_ticks": 93,
+          "max_ticks": 156,
+          "median_us_at_46_875_mhz": 2.848
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 256,
+          "sample_count": 32,
+          "median_ticks": 147.0,
+          "min_ticks": 146,
+          "max_ticks": 208,
+          "median_us_at_46_875_mhz": 3.136
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 512,
+          "sample_count": 32,
+          "median_ticks": 212.0,
+          "min_ticks": 202,
+          "max_ticks": 269,
+          "median_us_at_46_875_mhz": 4.522667
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 1024,
+          "sample_count": 32,
+          "median_ticks": 327.5,
+          "min_ticks": 246,
+          "max_ticks": 378,
+          "median_us_at_46_875_mhz": 6.986667
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 2048,
+          "sample_count": 32,
+          "median_ticks": 455.5,
+          "min_ticks": 388,
+          "max_ticks": 489,
+          "median_us_at_46_875_mhz": 9.717333
+        },
+        {
+          "cell": "running_loader",
+          "phase": "base",
+          "size_bytes": 2304,
+          "sample_count": 32,
+          "median_ticks": 493.0,
+          "min_ticks": 416,
+          "max_ticks": 532,
+          "median_us_at_46_875_mhz": 10.517333
+        },
+        {
+          "cell": "page_protocol_aba",
+          "phase": "page_protocol_A1",
+          "size_bytes": 2304,
+          "sample_count": 32,
+          "median_ticks": 484.0,
+          "min_ticks": 350,
+          "max_ticks": 523,
+          "median_us_at_46_875_mhz": 10.325333
+        },
+        {
+          "cell": "page_protocol_aba",
+          "phase": "page_protocol_B",
+          "size_bytes": 2304,
+          "sample_count": 32,
+          "median_ticks": 490.5,
+          "min_ticks": 414,
+          "max_ticks": 544,
+          "median_us_at_46_875_mhz": 10.464
+        },
+        {
+          "cell": "page_protocol_aba",
+          "phase": "page_protocol_A2",
+          "size_bytes": 2304,
+          "sample_count": 32,
+          "median_ticks": 488.0,
+          "min_ticks": 418,
+          "max_ticks": 532,
+          "median_us_at_46_875_mhz": 10.410667
+        },
+        {
+          "cell": "running_loader",
+          "phase": "default",
+          "size_bytes": 3840,
+          "sample_count": 32,
+          "median_ticks": 660.0,
+          "min_ticks": 552,
+          "max_ticks": 738,
+          "median_us_at_46_875_mhz": 14.08
+        },
+        {
+          "cell": "dmem_competition",
+          "phase": "default",
+          "size_bytes": 512,
+          "sample_count": 32,
+          "median_ticks": 360.5,
+          "min_ticks": 344,
+          "max_ticks": 411,
+          "median_us_at_46_875_mhz": 7.690667
+        },
+        {
+          "cell": "dmem_competition",
+          "phase": "default",
+          "size_bytes": 2048,
+          "sample_count": 32,
+          "median_ticks": 565.0,
+          "min_ticks": 524,
+          "max_ticks": 613,
+          "median_us_at_46_875_mhz": 12.053333
+        },
+        {
+          "cell": "pi_competition",
+          "phase": "default",
+          "size_bytes": 512,
+          "sample_count": 32,
+          "median_ticks": 292.5,
+          "min_ticks": 242,
+          "max_ticks": 352,
+          "median_us_at_46_875_mhz": 6.24
+        },
+        {
+          "cell": "pi_competition",
+          "phase": "default",
+          "size_bytes": 2048,
+          "sample_count": 32,
+          "median_ticks": 493.5,
+          "min_ticks": 412,
+          "max_ticks": 513,
+          "median_us_at_46_875_mhz": 10.528
+        }
+      ]
+    }
+  ],
+  "pooled_cell_summaries": [
+    {
+      "cell": "empty_control",
+      "phase": "default",
+      "size_bytes": 0,
+      "sample_count": 96,
+      "median_ticks": 1.0,
+      "min_ticks": 0,
+      "max_ticks": 1,
+      "median_us_at_46_875_mhz": 0.021333
+    },
+    {
+      "cell": "halted_upload",
+      "phase": "default",
+      "size_bytes": 8,
+      "sample_count": 96,
+      "median_ticks": 86.0,
+      "min_ticks": 85,
+      "max_ticks": 112,
+      "median_us_at_46_875_mhz": 1.834667
+    },
+    {
+      "cell": "halted_upload",
+      "phase": "default",
+      "size_bytes": 16,
+      "sample_count": 96,
+      "median_ticks": 86.0,
+      "min_ticks": 85,
+      "max_ticks": 112,
+      "median_us_at_46_875_mhz": 1.834667
+    },
+    {
+      "cell": "halted_upload",
+      "phase": "default",
+      "size_bytes": 32,
+      "sample_count": 96,
+      "median_ticks": 99.0,
+      "min_ticks": 86,
+      "max_ticks": 112,
+      "median_us_at_46_875_mhz": 2.112
+    },
+    {
+      "cell": "halted_upload",
+      "phase": "default",
+      "size_bytes": 64,
+      "sample_count": 96,
+      "median_ticks": 99.0,
+      "min_ticks": 85,
+      "max_ticks": 125,
+      "median_us_at_46_875_mhz": 2.112
+    },
+    {
+      "cell": "halted_upload",
+      "phase": "default",
+      "size_bytes": 80,
+      "sample_count": 96,
+      "median_ticks": 99.0,
+      "min_ticks": 98,
+      "max_ticks": 152,
+      "median_us_at_46_875_mhz": 2.112
+    },
+    {
+      "cell": "halted_upload",
+      "phase": "default",
+      "size_bytes": 128,
+      "sample_count": 96,
+      "median_ticks": 99.0,
+      "min_ticks": 98,
+      "max_ticks": 163,
+      "median_us_at_46_875_mhz": 2.112
+    },
+    {
+      "cell": "halted_upload",
+      "phase": "default",
+      "size_bytes": 256,
+      "sample_count": 96,
+      "median_ticks": 113.0,
+      "min_ticks": 111,
+      "max_ticks": 140,
+      "median_us_at_46_875_mhz": 2.410667
+    },
+    {
+      "cell": "halted_upload",
+      "phase": "default",
+      "size_bytes": 512,
+      "sample_count": 96,
+      "median_ticks": 142.0,
+      "min_ticks": 139,
+      "max_ticks": 207,
+      "median_us_at_46_875_mhz": 3.029333
+    },
+    {
+      "cell": "halted_upload",
+      "phase": "default",
+      "size_bytes": 1024,
+      "sample_count": 96,
+      "median_ticks": 199.0,
+      "min_ticks": 197,
+      "max_ticks": 265,
+      "median_us_at_46_875_mhz": 4.245333
+    },
+    {
+      "cell": "halted_upload",
+      "phase": "default",
+      "size_bytes": 2048,
+      "sample_count": 96,
+      "median_ticks": 346.0,
+      "min_ticks": 320,
+      "max_ticks": 391,
+      "median_us_at_46_875_mhz": 7.381333
+    },
+    {
+      "cell": "halted_upload",
+      "phase": "default",
+      "size_bytes": 2304,
+      "sample_count": 96,
+      "median_ticks": 373.0,
+      "min_ticks": 346,
+      "max_ticks": 414,
+      "median_us_at_46_875_mhz": 7.957333
+    },
+    {
+      "cell": "halted_upload",
+      "phase": "default",
+      "size_bytes": 4096,
+      "sample_count": 96,
+      "median_ticks": 603.0,
+      "min_ticks": 554,
+      "max_ticks": 647,
+      "median_us_at_46_875_mhz": 12.864
+    },
+    {
+      "cell": "running_loader",
+      "phase": "default",
+      "size_bytes": 8,
+      "sample_count": 96,
+      "median_ticks": 134.0,
+      "min_ticks": 132,
+      "max_ticks": 234,
+      "median_us_at_46_875_mhz": 2.858667
+    },
+    {
+      "cell": "running_loader",
+      "phase": "default",
+      "size_bytes": 32,
+      "sample_count": 96,
+      "median_ticks": 134.0,
+      "min_ticks": 131,
+      "max_ticks": 194,
+      "median_us_at_46_875_mhz": 2.858667
+    },
+    {
+      "cell": "running_loader",
+      "phase": "default",
+      "size_bytes": 80,
+      "sample_count": 96,
+      "median_ticks": 133.0,
+      "min_ticks": 92,
+      "max_ticks": 198,
+      "median_us_at_46_875_mhz": 2.837333
+    },
+    {
+      "cell": "running_loader",
+      "phase": "default",
+      "size_bytes": 256,
+      "sample_count": 96,
+      "median_ticks": 147.0,
+      "min_ticks": 146,
+      "max_ticks": 208,
+      "median_us_at_46_875_mhz": 3.136
+    },
+    {
+      "cell": "running_loader",
+      "phase": "default",
+      "size_bytes": 512,
+      "sample_count": 96,
+      "median_ticks": 213.5,
+      "min_ticks": 189,
+      "max_ticks": 269,
+      "median_us_at_46_875_mhz": 4.554667
+    },
+    {
+      "cell": "running_loader",
+      "phase": "default",
+      "size_bytes": 1024,
+      "sample_count": 96,
+      "median_ticks": 325.5,
+      "min_ticks": 208,
+      "max_ticks": 378,
+      "median_us_at_46_875_mhz": 6.944
+    },
+    {
+      "cell": "running_loader",
+      "phase": "default",
+      "size_bytes": 2048,
+      "sample_count": 96,
+      "median_ticks": 458.5,
+      "min_ticks": 323,
+      "max_ticks": 499,
+      "median_us_at_46_875_mhz": 9.781333
+    },
+    {
+      "cell": "running_loader",
+      "phase": "base",
+      "size_bytes": 2304,
+      "sample_count": 96,
+      "median_ticks": 490.0,
+      "min_ticks": 390,
+      "max_ticks": 534,
+      "median_us_at_46_875_mhz": 10.453333
+    },
+    {
+      "cell": "page_protocol_aba",
+      "phase": "page_protocol_A1",
+      "size_bytes": 2304,
+      "sample_count": 96,
+      "median_ticks": 488.0,
+      "min_ticks": 350,
+      "max_ticks": 529,
+      "median_us_at_46_875_mhz": 10.410667
+    },
+    {
+      "cell": "page_protocol_aba",
+      "phase": "page_protocol_B",
+      "size_bytes": 2304,
+      "sample_count": 96,
+      "median_ticks": 486.0,
+      "min_ticks": 414,
+      "max_ticks": 544,
+      "median_us_at_46_875_mhz": 10.368
+    },
+    {
+      "cell": "page_protocol_aba",
+      "phase": "page_protocol_A2",
+      "size_bytes": 2304,
+      "sample_count": 96,
+      "median_ticks": 474.0,
+      "min_ticks": 357,
+      "max_ticks": 533,
+      "median_us_at_46_875_mhz": 10.112
+    },
+    {
+      "cell": "running_loader",
+      "phase": "default",
+      "size_bytes": 3840,
+      "sample_count": 96,
+      "median_ticks": 668.0,
+      "min_ticks": 549,
+      "max_ticks": 738,
+      "median_us_at_46_875_mhz": 14.250667
+    },
+    {
+      "cell": "dmem_competition",
+      "phase": "default",
+      "size_bytes": 512,
+      "sample_count": 96,
+      "median_ticks": 363.0,
+      "min_ticks": 344,
+      "max_ticks": 422,
+      "median_us_at_46_875_mhz": 7.744
+    },
+    {
+      "cell": "dmem_competition",
+      "phase": "default",
+      "size_bytes": 2048,
+      "sample_count": 96,
+      "median_ticks": 552.0,
+      "min_ticks": 524,
+      "max_ticks": 616,
+      "median_us_at_46_875_mhz": 11.776
+    },
+    {
+      "cell": "pi_competition",
+      "phase": "default",
+      "size_bytes": 512,
+      "sample_count": 96,
+      "median_ticks": 293.0,
+      "min_ticks": 213,
+      "max_ticks": 354,
+      "median_us_at_46_875_mhz": 6.250667
+    },
+    {
+      "cell": "pi_competition",
+      "phase": "default",
+      "size_bytes": 2048,
+      "sample_count": 96,
+      "median_ticks": 494.0,
+      "min_ticks": 396,
+      "max_ticks": 552,
+      "median_us_at_46_875_mhz": 10.538667
+    }
+  ],
+  "verification": {
+    "runs_done_ok": 3,
+    "samples_per_run": [
+      928,
+      928,
+      928
+    ],
+    "sample_failures": 0,
+    "reported_guard_or_data_error_lines": 0,
+    "guest_output_note": "The ROM emits per-sample ok and final DONE status; it does not emit separate guard counters. All sample checks and final status passed."
+  },
+  "analysis_note": "running_loader size=2304 emits four trial batches: baseline then page-protocol A/B/A. The latter three are split by trial counter reset and source call order.",
+  "runner_note": "Executed the pinned runner from the t64-hw-build lane with --wait-lock 3600; used the existing canonical dist sc64deployer because the build worktree has no dist directory. sc64_session parked the console after each run."
+}
