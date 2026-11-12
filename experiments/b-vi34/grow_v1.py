@@ -111,13 +111,42 @@ def select(limit):
     return picked
 
 
+HOLD_PATHS = (
+    Path('/Volumes/NVM/AI_Agent_Runtime/tmp/dz3-qa-grow/HOLD'),
+    Path('/Volumes/NVM/Paperclip/workspaces/platform-lead-outside/lanes/dz3-qa-grow/HOLD-OWNER-PREEMPT'),
+)
+
+
+def is_held():
+    return any(h.exists() for h in HOLD_PATHS)
+
+
+def wait_if_held():
+    while is_held():
+        time.sleep(2)
+
+
 def call(prompt, seed=SEED, effort=100, timeout=1800):
+    wait_if_held()
     body = {'model': MODEL,
             'messages': [{'role': 'system', 'content': SYSTEM}, {'role': 'user', 'content': USER.format(doc=prompt)}],
             'reasoning_effort': effort, 'seed': seed, 'max_tokens': 32000, 'temperature': 0}
     req = Request(BASE + '/chat/completions', json.dumps(body).encode(), {'Content-Type': 'application/json'})
     with urlopen(req, timeout=timeout) as r:
-        d = json.load(r)
+        done_evt = __import__('threading').Event()
+        def _watch():
+            while not done_evt.wait(1.0):
+                if is_held():
+                    try:
+                        r.close()
+                    except Exception:
+                        pass
+                    break
+        __import__('threading').Thread(target=_watch, daemon=True).start()
+        try:
+            d = json.load(r)
+        finally:
+            done_evt.set()
     return THINK.sub('', d['choices'][0]['message']['content'] or '').strip()
 
 
@@ -162,6 +191,7 @@ def author(docs, workers):
         err = None
         pairs = None
         for attempt in range(6):
+            wait_if_held()
             try:
                 pairs = parse_pairs(call(text, seed=SEED + attempt))
                 break
@@ -217,11 +247,20 @@ def defects(pairs):
 
 def filt(docs):
     raw = [json.loads(l) for l in open(OUT / 'candidates.raw.jsonl', encoding='utf8') if l.strip()]
-    by_id = {d['doc_id']: d for d in docs}
+    by_doc = {}
+    for row in raw:
+        cur = by_doc.get(row['doc_id'])
+        if len(row['pairs']) == 3 and not row.get('error'):
+            by_doc[row['doc_id']] = row  # latest success wins
+        elif cur is None:
+            by_doc[row['doc_id']] = row  # keep an error row only if no success
     kept, drops = [], {}
     seen_q, seen_a = set(), set()
     sec = []
-    for row in raw:
+    for d in docs:
+        row = by_doc.get(d['doc_id'])
+        if row is None:
+            continue
         sec.append(row['seconds'])
         base = {
             'source_family': row['source_family'],
@@ -255,7 +294,9 @@ def filt(docs):
         for r in kept:
             f.write(json.dumps(r, ensure_ascii=False, sort_keys=True) + '\n')
     stats = {
-        'docs': len(docs), 'raw_docs': len(raw), 'doc_errors': sum(1 for r in raw if r['error']),
+        'docs': len(docs), 'raw_rows': len(raw),
+        'doc_errors': sum(1 for d in docs if d['doc_id'] not in by_doc or by_doc[d['doc_id']].get('error')),
+        'docs_authored': sum(1 for r in by_doc.values() if len(r['pairs']) == 3 and not r.get('error')),
         'pairs_raw': sum(len(r['pairs']) for r in raw), 'candidates': len(kept),
         'dropped': sum(drops.values()), 'drop_reasons': dict(sorted(drops.items())),
         'docs_with_kept': len({r['p2_doc_ids'][0] for r in kept}),
