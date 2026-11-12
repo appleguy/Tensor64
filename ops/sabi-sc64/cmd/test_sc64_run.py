@@ -197,7 +197,7 @@ class Sc64RunnerTests(unittest.TestCase):
                 self.assertEqual(cm.exception.code, 75)
 
     def test_dry_run_calls_check_build_without_console_lock(self):
-        with mock.patch("subprocess.run") as mock_run:
+        with mock.patch("subprocess.run") as mock_run, mock.patch("sc64_run.canary_service_checks", return_value=[]):
             mock_run.return_value = subprocess.CompletedProcess(
                 ["python3", "sc64_run_g3_pilot.py", "--check-build"], 0, stdout="PASS", stderr=""
             )
@@ -207,7 +207,8 @@ class Sc64RunnerTests(unittest.TestCase):
             self.assertIn("--check-build", mock_run.call_args[0][0])
 
     def test_dry_run_failure_mails_lead(self):
-        with mock.patch("subprocess.run") as mock_run, mock.patch("sc64_run.mail_failure") as mock_mail:
+        with mock.patch("subprocess.run") as mock_run, mock.patch("sc64_run.mail_failure") as mock_mail, \
+                mock.patch("sc64_run.canary_service_checks", return_value=[]):
             mock_run.return_value = subprocess.CompletedProcess(
                 ["python3", "sc64_run_g3_pilot.py", "--check-build"], 1, stdout="", stderr="verification failed"
             )
@@ -216,6 +217,24 @@ class Sc64RunnerTests(unittest.TestCase):
             mock_mail.assert_called_once()
             self.assertEqual(mock_mail.call_args[0][0], "tensor64-lead")
             self.assertIn("nightly canary failed", mock_mail.call_args[0][1])
+
+    def test_dry_run_runs_service_checks_first(self):
+        with mock.patch("subprocess.run") as mock_run, mock.patch("sc64_run.mail_failure") as mock_mail, \
+                mock.patch("sc64_run.check_opencode_server", return_value=(False, "HTTP 401: Unauthorized")), \
+                mock.patch("sc64_run.check_sabi_slots", return_value=(False, "no Sabi lane slot free (slots [1, 2, 3] busy) at x")), \
+                mock.patch("sc64_run.check_park_rom", return_value=(True, None)):
+            rc = sc64_run.run_dry_run()
+        self.assertEqual(rc, 75)
+        mock_run.assert_not_called()
+        self.assertIn("401", mock_mail.call_args[0][1])
+        self.assertNotIn("busy", mock_mail.call_args[0][1])
+
+    def test_opencode_auth_header_reads_password_file(self):
+        with tempfile.NamedTemporaryFile("w", delete=False) as f:
+            f.write("pw\n")
+        with mock.patch.object(sc64_run, "OPENCODE_PASSWORD_FILE", Path(f.name)):
+            self.assertEqual(sc64_run.opencode_auth_header(), {"Authorization": "Basic b3BlbmNvZGU6cHc="})
+        os.unlink(f.name)
 
 
 if __name__ == "__main__":

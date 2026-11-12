@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import fcntl
 import json
 import os
@@ -18,6 +19,7 @@ import urllib.request
 _HERE = Path(__file__).resolve().parents[3]
 REPO_ROOT = Path(os.environ.get("T64_ROOT") or (_HERE if (_HERE / "scripts" / "sc64_live.py").exists() else "/Volumes/NVM/AI_Coding_Projects/Tensor64"))
 OPENCODE_INFO_URL = os.environ.get("T64_OPENCODE_INFO_URL", "http://127.0.0.1:19595/api/info")
+OPENCODE_PASSWORD_FILE = Path(os.environ.get("T64_OPENCODE_PASSWORD_FILE", "/Volumes/NVM/Tensor64-Private/working/sabi-sc64-runtime/password"))
 SABI_SLOTS_URL = os.environ.get("T64_SABI_SLOTS_URL", "http://10.0.0.101:19129/slots")
 LOCK_PATH = Path(os.environ.get("T64_SC64_LOCK_PATH", "/tmp/tensor64-sc64-supervisor.lock"))
 PARK_ROM = Path(os.environ.get("T64_SC64_PARK_ROM", "/Volumes/NVM/Tensor64-Private/working/sc64_park/current.z64"))
@@ -36,12 +38,12 @@ def is_pid_alive(pid: int) -> bool:
         return True
 
 
-def http_get_with_retry(url: str, timeout: float = 3.0, max_retries: int = 1) -> tuple[bool, int | None, bytes, str | None]:
+def http_get_with_retry(url: str, timeout: float = 3.0, max_retries: int = 1, headers: dict | None = None) -> tuple[bool, int | None, bytes, str | None]:
     """Execute GET request with 1 automatic retry on transport failure (unreachable, timeout, 5xx)."""
     last_err = None
     for attempt in range(max_retries + 1):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "sc64-run/1.0"})
+            req = urllib.request.Request(url, headers={"User-Agent": "sc64-run/1.0", **(headers or {})})
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 status = resp.getcode()
                 body = resp.read()
@@ -67,9 +69,18 @@ def http_get_with_retry(url: str, timeout: float = 3.0, max_retries: int = 1) ->
     return False, None, b"", last_err
 
 
+def opencode_auth_header() -> dict:
+    """Basic auth for the isolated server: serve.zsh always sets OPENCODE_SERVER_PASSWORD (user opencode)."""
+    try:
+        pw = OPENCODE_PASSWORD_FILE.read_text().strip()
+    except OSError:
+        return {}
+    return {"Authorization": "Basic " + base64.b64encode(f"opencode:{pw}".encode()).decode()}
+
+
 def check_opencode_server(url: str | None = None) -> tuple[bool, str | None]:
     url = url or OPENCODE_INFO_URL
-    ok, _, _, err = http_get_with_retry(url, timeout=3.0)
+    ok, _, _, err = http_get_with_retry(url, timeout=3.0, headers=opencode_auth_header())
     if not ok:
         return False, f"OpenCode server unreachable on 19595: GET {url} failed ({err})"
     return True, None
@@ -220,8 +231,24 @@ def mail_failure(target: str, message: str) -> None:
             pass
 
 
+def canary_service_checks() -> list[str]:
+    """The preflight's service checks, minus busy-is-fine states (a held console or busy Sabi slots at night is not a defect)."""
+    problems = []
+    for check in (check_opencode_server, check_sabi_slots, check_park_rom):
+        ok, msg = check()
+        if not ok and not (msg or "").startswith("no Sabi lane slot free"):
+            problems.append(msg or check.__name__)
+    return problems
+
+
 def run_dry_run() -> int:
-    """Nightly canary: build and verify ROM and bank checksums without uploading or taking console lock."""
+    """Nightly canary: the preflight's service checks, then build and verify ROM and bank checksums without uploading or taking console lock."""
+    problems = canary_service_checks()
+    for msg in problems:
+        print(f"canary check failed: {msg}", file=sys.stderr)
+    if problems:
+        mail_failure("tensor64-lead", "sc64-run nightly canary: " + "; ".join(problems))
+        return 75
     pilot_script = REPO_ROOT / "scripts" / "sc64_run_g3_pilot.py"
     cmd = [sys.executable, str(pilot_script), "--check-build"]
     res = subprocess.run(cmd, capture_output=True, text=True)
