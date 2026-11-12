@@ -37,13 +37,18 @@ def main():
     if a.mode == "train":
         for rel, w in c["code_checks"].items(): check(os.path.join(code, rel.replace("\\", os.sep)), w)
         check_spec(P, c, sha, a)
-        cmd = [py, os.path.join(code, "experiments", "t64_quality", "train_t64cs.py"), "--data-dir", P(c["data_dir"]), "--save-dir", save,
-               "--tokenizer", P(arm["tokenizer"]), "--arch-file", P(arm["arch"]), "--e3v2-spec", P(c["spec"]), "--e3v2-spec-sha", c["spec_sha"],
+        # The resume contract pins every option string except --save-dir, so Linux passes the exact
+        # Windows-style strings and link_dir() makes them resolvable (symlink names == those strings).
+        wsave = arm["save"] if not a.save else a.save
+        wprofile = wsave + "\\profile" if not a.save else os.path.join(save, "profile")
+        cmd = [py, os.path.join(code, "experiments", "t64_quality", "train_t64cs.py"), "--data-dir", c["data_dir"], "--save-dir", wsave,
+               "--tokenizer", arm["tokenizer"], "--arch-file", arm["arch"], "--e3v2-spec", c["spec"], "--e3v2-spec-sha", c["spec_sha"],
                "--e3v2-arm", a.arm] + ([] if a.no_resume else ["--e3v2-resume"]) + ["--e3v2-checkpoint-every", "250", "--e3v2-prefetch", "--e3v2-global-target-ce"]
         args = list(c["train_args"])
         if a.steps: args[args.index("--steps") + 1] = a.steps
-        cmd += args + ["--torch-profile-dir", os.path.join(save, "profile")] + a.extra
-        cwd = repo if win else link_dir(P, c)
+        cmd += args + ["--torch-profile-dir", wprofile] + a.extra
+        if not win and not a.dry: os.makedirs(os.path.join(save, "profile"), exist_ok=True)
+        cwd = repo if win else link_dir(P, c, [c["data_dir"], arm["save"], arm["save"] + "\\profile", arm["tokenizer"], arm["arch"], c["spec"]])
     else:
         e = c["eval"]
         check(e["scorer"], e["scorer_sha"]); check(e["answer_scorer"], e["answer_scorer_sha"])
@@ -59,7 +64,7 @@ def main():
         rc = subprocess.call(r, cwd=cwd, env=env)
         if rc: sys.exit(rc)
 
-def link_dir(P, c):
+def link_dir(P, c, extra):
     """Linux: spec.json embeds Windows paths that the SHA-bound code opens verbatim (relative names on
     Linux). Make a cwd holding symlinks named with those exact strings, pointing at the mapped files."""
     d = c.get("linux_cwd", "/home/tech/t64-cwd"); os.makedirs(d, exist_ok=True)
@@ -69,7 +74,7 @@ def link_dir(P, c):
         elif isinstance(o, list):
             for v in o: yield from walk(v)
         elif isinstance(o, str) and len(o) > 3 and o[1:3] == ":\\": yield o
-    for w in set(walk(json.load(open(P(c["spec"]))))):
+    for w in set(walk(json.load(open(P(c["spec"]))))) | set(extra):
         l = os.path.join(d, w)
         tgt = P(w)
         if w.startswith("C:") and not os.path.exists(tgt): tgt = P("E:" + w[2:])  # panel was moved C: -> E:
