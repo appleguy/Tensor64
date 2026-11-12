@@ -4,6 +4,10 @@ Status: draft written 2026-11-12 while the e3v2 held-out evals and the DeepSeek-
 picked yet: the owner rule (b-tox, 2026-11-12) is to pick only from the family-neutral arms below. Numbers marked
 OLD come from the 391-answer panel whose reference author is unresolved (family-biased); do not decide on them.
 
+## Pick (2026-11-12)
+
+KD teacher = Qwen (post-trained, thinking off); student tokenizer P16. Justification in the evidence table below and in tensor64-lead por.md. Provisional on Ling, Nemotron, Mellum2, Gemma4, Granite and Xing: their DS/human arms need the Windows llama.cpp path (WRX is on Linux).
+
 ## Evidence so far
 
 | Teacher | OLD ref BPB (391, T=1) | DeepSeek-ref BPB | Human-ref BPB (E0 v2 dev) | Temp-fit BPB | Notes |
@@ -34,11 +38,11 @@ Inputs on disk: DeepSeek refs `Tensor64-Private/working/b-tox-dsref/dsref391.jso
 |---|---|---|
 | Nemotron | P16 | existing frozen P16 route |
 | Gemma4 | P16 | |
-| Qwen | C16 | closure route |
+| Qwen | P16 | measured on 1,251 panel answers: 98.4% of Qwen token boundaries are P16 boundaries (span-sum alignment near exact), P16 +8.5% tokens; C16 not needed. Picked KD teacher |
 | Ling | C16 | |
 | Mellum2 | C16 | E2b: one fp32-logZ score cache (64-128 positions) replayed against P16, I12, C16 |
 | LFM2.5 | P16 | final-answer SeqKD only; no faked no-think soft labels |
-| Xing4.0, Granite | undecided | no data yet |
+| Xing4.0, Granite | P16 (default) | no distinct-tokenizer evidence; follow the P16 decision, revisit only if either beats Qwen at T* on both arms |
 
 Candidates: P16, I12, C16, T16/T8/T4, S16 (S16 gated on b-7bk.10). Rank experiments to run, not winners; re-rank on one
 predeclared measurement: two-seed paired held-out answer BPB at matched FLOPs, factual and EOT non-regression as a hard
