@@ -624,6 +624,8 @@ def write_json(path, data):
         data['g3_runtime']['sampler'] = 't75-q6-rep13-full-history-v1' if T75 and SUSTAINED else 'greedy-q6'
         data['g3_runtime']['host_replay_sampler'] = 't75-q6-rep13-full-history-v1' if T75 else 'greedy-q6'
         data['g3_runtime']['runtime_guard'] = RUNTIME_GUARD
+        data['g3_runtime']['rsp_gemv_schedule'] = RSP_GEMV_SCHED
+        data['g3_runtime']['rsp_gemv_paired'] = RSP_GEMV_PAIRED
         data['g3_runtime']['rsp_group_trace_experimental'] = RSP_GROUP_TRACE
         if RSP_GROUP_TRACE:
             data['g3_runtime']['rsp_group_trace_status'] = ('INCOMPLETE: Ares functional probe did not capture trace DMA; only last weight prefetch per chunk; '
@@ -1149,7 +1151,8 @@ if __name__ == '__main__':
     # Explicit opt-outs suppress the corresponding guarded default. Reject
     # contradictory requests rather than silently changing an experiment.
     optional = ('--g3-input-priority', '--g3-tile-epilogue',
-                '--g3-ffn-expert-overlap', '--g3-ffn-tile', '--g3-ring-regions')
+                '--g3-ffn-expert-overlap', '--g3-ffn-tile', '--g3-ring-regions',
+                '--g3-rsp-gemv-sched')
     disabled = set()
     for flag in optional:
         off = flag.replace('--g3-', '--g3-no-', 1)
