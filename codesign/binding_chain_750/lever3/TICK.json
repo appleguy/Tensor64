@@ -1,0 +1,51 @@
+{
+  "certified": false,
+  "graph_complete": false,
+  "off_occupancy_model_pct": {
+    "cpu": 4.724251,
+    "pi": 90.682846,
+    "rsp": 45.228566,
+    "sp_dma": 0.0
+  },
+  "on_occupancy_model_pct": {
+    "cpu": 4.054009,
+    "pi": 90.774666,
+    "rsp": 45.274362,
+    "sp_dma": 0.0
+  },
+  "physical_baseline_ms": 783.77452,
+  "priced_events_initial": 29853,
+  "rungs": {
+    "a_vsum": {
+      "additional_rsp_mac": 0,
+      "delta_tick_ms": -0.789952,
+      "extra_rsp_bank_data_bytes": 256,
+      "off_tick_ms": 780.960405,
+      "on_tick_ms": 780.170453,
+      "physical_anchor_conditional_ms": 782.984568,
+      "rsp_work_assumption": "same 16 V chunks; one header, zero and result DMA instead of two"
+    },
+    "b_rsp_fixed_softmax": {
+      "new_rsp_body_single_cycle_lower_ms": 75.0528,
+      "prior_lane_tick_nominal_ms": 805.305,
+      "status": "NO-GO pending RSP/C parity and path improvement"
+    },
+    "c_fused_head": {
+      "prior_lane_tick_nominal_ms": 804.411,
+      "status": "STOP: b not positive or RSP/C validated"
+    }
+  },
+  "schema": "g3-lever3-vsum-tick-conditional-v1",
+  "stage_acc_cpu_only_ms": 308.100586,
+  "stage_acc_instrumented_total_ms": 806.3410825,
+  "target_ms": 750.0,
+  "uncertainty": "Tick omits unpriced SP DMA and RSP chunks; fitted checked add from an 806ms hook-instrumented run; no physical CPU/RSP utilization; sign and magnitude not guaranteed",
+  "unchanged_first_unpack_ms": 2.13632,
+  "unmodeled_delta": "V command/KO reset/output DMA fewer; SP DMA timing not calibrated",
+  "unpriced_events_original": 61984,
+  "unpriced_events_zero_diagnostic": 61824,
+  "v_cpu_work_removed_if_exposed_ms": 5.266347,
+  "v_stage_catalog_known_ms": 4.27264,
+  "v_stage_cpu_only_ms": 7.40235,
+  "v_stage_unpriced_check_fit_ms": 3.12971
+}

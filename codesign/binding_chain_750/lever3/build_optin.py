@@ -14,6 +14,7 @@ import runpy
 import sys
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT))
 BUILDER = ROOT / "scripts/build_g3_stream_decoder_v1.py"
 CORE = ROOT / "benchmarks/n64/g3_champ16k_runtime_v1"
 SRC = {
@@ -29,6 +30,11 @@ def main() -> None:
         raise SystemExit(enabled[0] + " blocked: uncertified RSP-vs-C numerics; "
                          "existing Tick prices a regression, see lever3/RESULT.md")
     args = [arg for arg in sys.argv[1:] if arg not in flags]
+    if args.count("--output-root") != 1 or args.index("--output-root") + 1 >= len(args):
+        raise SystemExit("pass exactly one --output-root under lever3")
+    out = Path(args[args.index("--output-root") + 1]).resolve()
+    if not out.is_relative_to(Path(__file__).resolve().parent):
+        raise SystemExit("output-root must be inside lever3 before build")
     if not enabled:
         sys.argv = [str(BUILDER), *args]
         runpy.run_path(str(BUILDER), run_name="__main__")
@@ -58,11 +64,6 @@ def main() -> None:
         Path.read_bytes = original
     if not all(counts.values()):
         raise SystemExit("builder did not stage both required RSP/CPU files")
-    if "--output-root" not in args:
-        raise SystemExit("pass --output-root under lever3 to pin provenance")
-    out = Path(args[args.index("--output-root") + 1]).resolve()
-    if not out.is_relative_to(Path(__file__).resolve().parent):
-        raise SystemExit("output-root must be inside lever3")
     (out / "vsum-staging.json").write_text(json.dumps({
         "flag": "--g3-rsp-vector-vsum",
         "modified_templates": hashes,

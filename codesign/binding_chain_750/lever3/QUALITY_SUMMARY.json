@@ -1,0 +1,73 @@
+{
+  "baseline_t75_sha": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd",
+  "c_ref_only": true,
+  "fixed_t75_sha": "1664db7fabfd409d402d0848ae97c4636a4a82ec11099ba08dd909246d7a4892",
+  "heldout_quality": {
+    "attention_weight_error": {
+      "by_head": {
+        "0": {
+          "max": 0.024337053298950195,
+          "mean": 0.0001545708766151331
+        },
+        "1": {
+          "max": 0.028711795806884766,
+          "mean": 0.00017787362684211331
+        },
+        "2": {
+          "max": 0.02618694305419922,
+          "mean": 0.00018560363927822628
+        },
+        "3": {
+          "max": 0.02694755792617798,
+          "mean": 0.0001865978404701113
+        },
+        "4": {
+          "max": 0.03389808535575867,
+          "mean": 0.00016205999068079327
+        },
+        "5": {
+          "max": 0.02248591184616089,
+          "mean": 0.00017378781120220345
+        },
+        "6": {
+          "max": 0.026723265647888184,
+          "mean": 0.0001644712426507299
+        },
+        "7": {
+          "max": 0.028326988220214844,
+          "mean": 0.0001793017178595423
+        }
+      },
+      "max_abs_probability_error": 0.03389808535575867,
+      "mean_abs_probability_error": 0.00017303334444225904,
+      "samples": 2672000
+    },
+    "checkpoint": "/Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom/final-e1.pt",
+    "delta_cross_entropy": 0.0005865581965043276,
+    "fixed": {
+      "cross_entropy": 2.4706573486328125,
+      "labels": 118,
+      "nll_total": 291.5375671386719,
+      "perplexity": 11.830220875762917
+    },
+    "fp32": {
+      "cross_entropy": 2.470070790436308,
+      "labels": 118,
+      "nll_total": 291.4683532714844,
+      "perplexity": 11.823283797440748
+    },
+    "heldout_source": "/Volumes/NVM/Tensor64-Private/working/t64-instruct-english-20261015/s3_screened_v3/heldout_clean_sft.jsonl",
+    "max_tokens": 128,
+    "qualifier": "tiny heldout subset, PyTorch emulates fixed RSP quant; not bit-exact overlay proof",
+    "windows": 4
+  },
+  "overlay_rsp_vs_c_proven": false,
+  "reference": "g3_fixed_attention.h",
+  "source": "codesign/rsp_resident_attention_750",
+  "t75_autoregressive_chosen_token_agreement": 7,
+  "t75_full_logit_crc_exact_lines": 0,
+  "t75_input_token_agreement": 8,
+  "t75_is_autoregressive_and_diverges_after_first_changed_token": true,
+  "t75_total": 128,
+  "teacher_forced_greedy_agreement": null
+}

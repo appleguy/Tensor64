@@ -1,0 +1,42 @@
+{
+  "arms": {
+    "off": {
+      "bytes": 66715648,
+      "manifest_sha": "9e17ef60fc56fe6ed68ca59971ca4611522d61c835d5faf1828f3fb6a09081d5",
+      "overlay": {
+        "data": 3376,
+        "text": 2336
+      },
+      "sha256": "9e17ef60fc56fe6ed68ca59971ca4611522d61c835d5faf1828f3fb6a09081d5"
+    },
+    "on": {
+      "bytes": 66715648,
+      "manifest_sha": "45a6fffc94e526fb1ad3fa78ba125b73a2450aeaf29c72ed183cdc0cd2d524c5",
+      "overlay": {
+        "data": 3632,
+        "text": 2336
+      },
+      "sha256": "45a6fffc94e526fb1ad3fa78ba125b73a2450aeaf29c72ed183cdc0cd2d524c5",
+      "staging": {
+        "builder": "/Volumes/NVM/AI_Coding_Projects/Tensor64/scripts/build_g3_stream_decoder_v1.py",
+        "flag": "--g3-rsp-vector-vsum",
+        "modified_templates": {
+          "pipeline": "9bcde77f0a15d6cf4dd8349bbccd358f5760b902bae587e4c02477194b5e6d2a",
+          "rsp": "beef2ecbef7db7f5ab9983faa12c261119e5ac01b05ff5563d0f695a512e3a60"
+        },
+        "stager_sha256": "3480cf77126b68916071ddecd0d184574b36061c3f94b1d608c23e7cabaeced2",
+        "staging_reads": {
+          "pipeline": 1,
+          "rsp": 1
+        }
+      }
+    }
+  },
+  "flags": {
+    "off": [],
+    "on": [
+      "--g3-rsp-vector-vsum"
+    ]
+  },
+  "schema": "g3-vsum-pair-v1"
+}

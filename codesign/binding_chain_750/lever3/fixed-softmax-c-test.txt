@@ -1,0 +1,1 @@
+PASS: 100256 VMULF and softmax vectors, 4096 LUT monotonic points, 256 softmax widths
