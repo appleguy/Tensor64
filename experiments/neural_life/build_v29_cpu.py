@@ -37,6 +37,7 @@ for name,layout,oracle,extra in [
  ("group4_v30",2,0,{"LIFE_RSP_V30":1,"LIFE_PHASE_ENERGY_GATE":1}),
  ("group4_v30_checked",2,1,{"LIFE_RSP_V30":1,"LIFE_PHASE_ENERGY_GATE":1}),
  ("group4_png",2,0,{"LIFE_USB_CAPTURE":1}),
+ ("group4_v30_png",2,0,{"LIFE_RSP_V30":1,"LIFE_PHASE_ENERGY_GATE":1,"LIFE_USB_CAPTURE":1}),
  ]:
  if ONLY and name!=ONLY: continue
  rom=f"neural_life_v29_480i_{name}"

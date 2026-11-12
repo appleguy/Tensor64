@@ -27,3 +27,10 @@ Confirms square fronts from the Moore rule. Recommended physics fix: orthogonal 
 
 ## Result: diagonal gate (ca6964bb) in Ares
 group4_v30_checked (sha256 df36cd015c1d71c9e07a7188e1326e9ae0eed88af38f38601d79e4c853a525cd, LIFE_RSP_VALIDATE oracle build) ran to frame 864 with no halt. Frame 864 shows smooth round fronts: the rectangles, vertical bars and terraces are gone (/Volumes/NVM/AI_Agent_Runtime/tmp/nl_v30/frame_000864.png). Look change: background is more uniform magenta; tune gate p / kick if the owner wants more texture.
+
+## Texture stage timing (+13.1% in v30)
+In physical run `neural-life-v30-png-20261112T001046Z`, texture ticks rose from 962,944 to 1,089,034 (+126,090 ticks, +13.09%).
+Cause: `LIFE_PHASE_ENERGY_GATE=1` scales tint by energy per cell in `main.c:812-818`:
+`(int16_t)energy[y * W + x] * (int16_t)tint >> 8` across all 512x240 = 122,880 texture cells.
+126,090 ticks / 122,880 cells = 1.026 CPU COUNT ticks (~2 cycles) per cell.
+This is entirely CPU per-cell math in the artifact-fix energy gate, not RSP fine-kernel regression.
