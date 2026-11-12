@@ -20,7 +20,7 @@ from decode import decode
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--mode', choices=('4k', '64k', 'small'), default='4k')
+    p.add_argument('--mode', choices=('4k', '64k', 'small', 'token', 'token-noprof'), default='4k')
     p.add_argument('--out', type=Path, required=True, help='new output directory')
     args = p.parse_args()
     args.out.mkdir(parents=True, exist_ok=False)

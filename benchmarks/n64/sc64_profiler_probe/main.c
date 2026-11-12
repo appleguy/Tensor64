@@ -49,9 +49,9 @@ int main(void) {
     data_cache_hit_writeback_invalidate(param, sizeof(param));
     dma_read(param, PARAM_ADDR, sizeof(param));
     data_cache_hit_invalidate(param, sizeof(param));
-    unsigned mode = param[0] == 0x54363450u && param[1] <= 2 ? param[1] : 0;
-    unsigned len = mode == 1 ? 65536 : mode == 2 ? 64 : 4096;
-    unsigned count = mode == 2 ? 8 : 1;
+    unsigned mode = param[0] == 0x54363450u && param[1] <= 4 ? param[1] : 0;
+    unsigned len = mode >= 3 ? 65536 : mode == 1 ? 65536 : mode == 2 ? 64 : 4096;
+    unsigned count = mode >= 3 ? 16 : mode == 2 ? 8 : 1;
     data_cache_hit_writeback_invalidate(buf, sizeof(buf));
     io_write(0x1fff0010, 0); io_write(0x1fff0010, 0x5f554e4c); io_write(0x1fff0010, 0x4f434b5f);
     unsigned id = io_read(0x1fff000c);
@@ -61,10 +61,28 @@ int main(void) {
         goto done;
     }
     screen_status.phase = "DECODE"; screen_status.reason = "DMA"; t64_status_update(&screen_status);
+    /* Modes 3/4 mimic the decoder token path: the fast DOM1 timing (5,4,15,0) and back-to-back large DMA reads.
+     * Mode 3 arms the profiler; mode 4 leaves it off so the Count-timed throughput shows its cost. */
+    if (mode >= 3) {
+        *(volatile uint32_t *)0xA4600014u = 5; *(volatile uint32_t *)0xA4600018u = 4;
+        *(volatile uint32_t *)0xA460001Cu = 15; *(volatile uint32_t *)0xA4600020u = 0;
+    }
+    if (mode == 4) {
+        uint32_t t0 = TICKS_READ();
+        for (unsigned i = 0; i < count; ++i) dma_read(buf, DATA_ADDR + i * 65536, len);
+        uint32_t t1 = TICKS_READ();
+        debugf("T64PROF,TIME,mode=4,bytes=%u,ticks=%" PRIu32 ",ticks_per_sec=%u\n", len * count, t1 - t0, (unsigned)TICKS_PER_SECOND);
+        screen_status.phase = "DONE"; screen_status.reason = ""; t64_status_update(&screen_status);
+        debugf("T64PROF,DONE\n");
+        goto done;
+    }
     reg16_write(0, 1);
     unsigned armed = reg16_read(0);
     if (!(armed & 2)) { debugf("T64PROF,ERROR,reason=arm,status=%04x\n", armed); screen_status.phase="FAILED"; screen_status.reason="ARM"; t64_status_update(&screen_status); goto done; }
-    for (unsigned i = 0; i < count; ++i) dma_read(buf, DATA_ADDR + i * 64, len);
+    uint32_t t0 = TICKS_READ();
+    for (unsigned i = 0; i < count; ++i) dma_read(buf, DATA_ADDR + (mode >= 3 ? i * 65536 : i * 64), len);
+    uint32_t t1 = TICKS_READ();
+    debugf("T64PROF,TIME,mode=%u,bytes=%u,ticks=%" PRIu32 ",ticks_per_sec=%u\n", mode, len * count, t1 - t0, (unsigned)TICKS_PER_SECOND);
     reg16_write(0, 2);
     if (!wait_idle()) { debugf("T64PROF,ERROR,reason=drain_busy\n"); screen_status.phase="FAILED"; screen_status.reason="DRAIN"; t64_status_update(&screen_status); goto done; }
     unsigned status = reg16_read(0), records = reg16_read(6);
