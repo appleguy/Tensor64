@@ -80,6 +80,7 @@ GUARD_PROFILE = False
 RING_REGIONS = False
 SD_VERIFY_REUSE = False
 RESOURCE_SAMPLE = False
+STACK_PAINT = False
 EDGE_TRACE = False
 EDGE_RING_PROBE = False
 EDGE_GROUP_COUNT = False
@@ -484,6 +485,10 @@ def staged(source, *args, **kwargs):
         content = (HERE / 'resource_sample.h').read_bytes()
         (cdir / 'g3_resource_sample.h').write_bytes(content)
         hashes['g3_source:resource_sample'] = hashlib.sha256(content).hexdigest()
+    if STACK_PAINT:
+        content = (HERE / 'stack_paint.h').read_bytes()
+        (cdir / 'g3_stack_paint.h').write_bytes(content)
+        hashes['g3_source:stack_paint'] = hashlib.sha256(content).hexdigest()
     if RUNTIME_GUARD:
         content = (HERE / 'runtime_guard.h').read_bytes()
         (cdir / 'g3_runtime_guard.h').write_bytes(content)
@@ -583,6 +588,7 @@ def write_json(path, data):
         data['g3_runtime']['edge_ring_probe'] = EDGE_RING_PROBE
         data['g3_runtime']['attention_alignment_bytes'] = 1024 if EDGE_TRACE or ATTN_ALIGN_1024 else 4096
         data['g3_runtime']['resource_sample'] = RESOURCE_SAMPLE
+        data['g3_runtime']['stack_paint'] = STACK_PAINT
         data['g3_runtime']['guard_profile'] = GUARD_PROFILE
         data['g3_runtime']['ring_regions'] = RING_REGIONS
         data['g3_runtime']['sd_verify_reuse'] = SD_VERIFY_REUSE
@@ -933,6 +939,16 @@ def main_bytes(*args, **kwargs):
         marker = '    debug_init_usblog(); sc64aux_init(NULL); t64_hwtelemetry_init();'
         if s.count(marker) != 1: raise ValueError('resource sample timer drift')
         s = s.replace(marker, marker + '\n    timer_init(); if (!new_timer(TIMER_TICKS(G3_SAMPLE_PERIOD_US), TF_CONTINUOUS, g3_sample_tick)) goto failed;', 1)
+    if STACK_PAINT:
+        marker = 'static case_result run_case('
+        if s.count(marker) != 1: raise ValueError('stack paint include drift')
+        s = s.replace(marker, '#include "g3_stack_paint.h"\n' + marker, 1)
+        marker = '    for (unsigned pos=0; pos<255; ++pos) {'
+        if s.count(marker) != 1: raise ValueError('stack paint start drift')
+        s = s.replace(marker, '    if (!g3_stack_paint()) { X5_STEP_FAIL("stack_paint", "range=invalid"); goto fail; }\n' + marker, 1)
+        marker = '    for (unsigned j=0;j<128;j++)\n        w7_log("T64BENCH,G3_SUSTAINED_TOKEN,'
+        if s.count(marker) != 1: raise ValueError('stack paint dump drift')
+        s = s.replace(marker, '    g3_stack_paint_dump();\n' + marker, 1)
     if RESIDENT_PREFIX:
         s = resident_prefix.stage(s)
     return s.encode()
@@ -1041,6 +1057,8 @@ if __name__ == '__main__':
         raise SystemExit('--g3-edge-ring-probe excludes other edge modes')
     RESOURCE_SAMPLE = '--g3-resource-sample' in sys.argv[1:]
     if RESOURCE_SAMPLE: sys.argv.remove('--g3-resource-sample')
+    STACK_PAINT = '--g3-stack-paint' in sys.argv[1:]
+    if STACK_PAINT: sys.argv.remove('--g3-stack-paint')
     GUARD_PROFILE = '--g3-guard-profile' in sys.argv[1:]
     if GUARD_PROFILE: sys.argv.remove('--g3-guard-profile')
     RESIDENT_PREFIX = '--g3-resident-prefix' in sys.argv[1:]
@@ -1083,6 +1101,7 @@ if __name__ == '__main__':
     if RING_REGIONS: sys.argv.remove('--g3-ring-regions')
     if RING_REGIONS and not RUNTIME_GUARD: raise SystemExit('--g3-ring-regions requires guarded physical sustained mode')
     if GUARD_PROFILE and not RUNTIME_GUARD: raise SystemExit('--g3-guard-profile requires guarded physical sustained mode')
+    if STACK_PAINT and (not RUNTIME_GUARD or RESOURCE_SAMPLE): raise SystemExit('--g3-stack-paint requires guarded sustained mode without resource sampling')
     if RSP_GROUP_TRACE and (not RUNTIME_GUARD or EDGE_GROUP_COUNT or RESOURCE_SAMPLE):
         raise SystemExit('--g3-rsp-group-trace requires guarded mode without group count or resource sampling')
     if INSITU_GROUP and (not RUNTIME_GUARD or EDGE_TRACE or RESOURCE_SAMPLE): raise SystemExit('--g3-insitu-group requires guarded sustained mode without edge or resource sampling')
