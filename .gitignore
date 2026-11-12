@@ -56,3 +56,6 @@ experiments/t64_quality/go/decontam/decontam
 /benchmarks/n64/pi_dom1_soak_probe/*.z64
 /benchmarks/n64/pi_timing_sweep_probe/build_*/
 /benchmarks/n64/pi_timing_sweep_probe/*.z64
+
+# sc64deployer debug screenshots saved into the cwd during console runs
+/screenshot-*.png
