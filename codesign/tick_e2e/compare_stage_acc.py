@@ -65,7 +65,7 @@ def _span_report(spans, graph):
                 by_operation_ms={k: round(v / TICKS_PER_MS, 3) for k, v in sorted(by_op.items(), key=lambda x: -x[1])})
 
 
-def run(stage_acc):
+def run(stage_acc, softmax_scale=1.0):
     stages = _stages(stage_acc)
     graph = expand_all(compile_g3_reference(attention_depth=2), overlap=True)
     base = price_graph(graph, **CONSERVATIVE_PROFILES)
@@ -99,7 +99,7 @@ def run(stage_acc):
         ms = stages.get(key, {}).get('ms')
         if not ids or ms is None:
             continue
-        ticks = round(ms * TICKS_PER_MS / len(ids))
+        ticks = round(ms * (softmax_scale if op == 'ordered_softmax_quant' else 1.0) * TICKS_PER_MS / len(ids))
         for i in ids:
             p_c[i] = Quantity(ticks, 'cp0_tick', 'FIT-TO-CONSOLE-STAGE-ACC', key)
         fitted[op] = dict(events=len(ids), console_stage=key, console_ms=ms, ticks_each=ticks)
@@ -110,7 +110,8 @@ def run(stage_acc):
 
 if __name__ == '__main__':
     acc = json.load(open(sys.argv[1]))
-    result = run(acc)
+    scale = float(sys.argv[3]) if len(sys.argv) > 3 else 1.0
+    result = run(acc, scale)
     json.dump(result, open(sys.argv[2], 'w'), indent=2, sort_keys=True)
     for k in ('a_priced_only', 'b_plus_attention_dma_overlay', 'c_plus_console_cpu_fit'):
         r = result[k]
