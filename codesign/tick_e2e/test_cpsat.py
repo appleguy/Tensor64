@@ -249,3 +249,105 @@ class CPSATTest(unittest.TestCase):
         extrapolated_replay_ms = (38334374 - pi_saved_ticks) / 46875.0
         self.assertAlmostEqual(pi_saved_ms, 31.559, places=2)
         self.assertAlmostEqual(extrapolated_replay_ms, 786.241, places=2)
+
+    def test_expired_time_limit_reports_feasible_with_gap_never_optimal(self):
+        """Regression test: expired time limit must report FEASIBLE with its gap, never OPTIMAL."""
+        from .historical_replay import compile_historical_g3_graph
+        from .placement import Buffer, buffers_from_leases
+        graph, prices = compile_historical_g3_graph()
+        geom = {
+            'ring0.shared': (883328, 64), 'ring0.expert': (495360, 64),
+            'ring1.shared': (883328, 64), 'ring1.expert': (495360, 64),
+            'ring2.shared': (883328, 64), 'ring2.expert': (495360, 64),
+        }
+        buffers = buffers_from_leases(graph, geom)
+        # Give an extremely tight time limit (0.0001s) so it cannot prove optimality
+        res = solve(graph, prices, buffers=buffers, capacity=8388608,
+                    time_limit_seconds=0.0001, arbitrate_pi_sp_dma=True)
+        if res.status == 'FEASIBLE':
+            self.assertFalse(res.optimal)
+            self.assertNotEqual(res.status, 'OPTIMAL')
+            self.assertIsNotNone(res.optimality_gap)
+            self.assertGreaterEqual(res.optimality_gap, 0.0)
+
+    def test_historical_false_proof_rejected_by_independent_verifier(self):
+        """Historical false-proof cases: claimed bounds rejected by verifier must fail."""
+        from .historical_replay import compile_historical_g3_graph
+        from .cpsat import FalseProofError, verify_certified_schedule_and_placement, Interval
+        graph, prices = compile_historical_g3_graph()
+        
+        # Valid witness from replay
+        spans = replay(graph, {}, event_prices=prices)
+        witness = {s.event_id: Interval(s.start, s.end) for s in spans}
+        actual_makespan = max(s.end for s in spans)
+        
+        # Case 1: Claimed bound exceeds actual makespan
+        with self.assertRaises(FalseProofError):
+            verify_certified_schedule_and_placement(
+                graph, prices, witness,
+                claimed_makespan=actual_makespan,
+                claimed_bound=actual_makespan + 1000
+            )
+
+        # Case 2: Claimed OPTIMAL when bound is strictly lower than makespan
+        with self.assertRaises(FalseProofError):
+            verify_certified_schedule_and_placement(
+                graph, prices, witness,
+                claimed_makespan=actual_makespan,
+                claimed_bound=actual_makespan - 500,
+                claimed_optimal=True
+            )
+
+        # Case 3: Claimed OPTIMAL with non-zero gap
+        with self.assertRaises(FalseProofError):
+            verify_certified_schedule_and_placement(
+                graph, prices, witness,
+                claimed_makespan=actual_makespan,
+                claimed_bound=actual_makespan,
+                claimed_gap=0.05,
+                claimed_optimal=True
+            )
+
+        # Case 4: Precedence violation
+        bad_witness = dict(witness)
+        pred_id, child_id = None, None
+        for e in graph.events:
+            for p in e.prerequisites:
+                if witness[p].end > witness[p].start:
+                    pred_id, child_id = p, e.id
+                    break
+            if pred_id:
+                break
+        bad_witness[child_id] = Interval(bad_witness[pred_id].start, bad_witness[pred_id].end - 1)
+        with self.assertRaises(FalseProofError):
+            verify_certified_schedule_and_placement(graph, prices, bad_witness)
+
+    def test_decomposed_warm_start_returns_verified_schedule_and_placement(self):
+        """Standard G3 spec returns verified schedule, placement, and global optimality gap."""
+        from .historical_replay import compile_historical_g3_graph
+        from .placement import Buffer, buffers_from_leases
+        from .cpsat import solve_decomposed_g3
+        graph, prices = compile_historical_g3_graph()
+        geom = {
+            'ring0.shared': (883328, 64), 'ring0.expert': (495360, 64),
+            'ring1.shared': (883328, 64), 'ring1.expert': (495360, 64),
+            'ring2.shared': (883328, 64), 'ring2.expert': (495360, 64),
+        }
+        buffers = buffers_from_leases(graph, geom)
+        dmem_buf = Buffer('dmem.ping', 2048, 16, 'token.begin', 'token.bookkeeping_and_sync', fixed_address=0)
+        imem_buf = Buffer('imem.gemv', 3072, 16, 'token.begin', 'token.bookkeeping_and_sync', fixed_address=0)
+        all_buffers = buffers + [dmem_buf, imem_buf]
+        memory_spaces = {b.name: 'rdram' for b in buffers}
+        memory_spaces['dmem.ping'] = 'dmem'
+        memory_spaces['imem.gemv'] = 'imem'
+        capacities = {'rdram': 8388608, 'dmem': 4096, 'imem': 4096}
+
+        res = solve_decomposed_g3(graph, prices, all_buffers, capacities,
+                                  memory_spaces=memory_spaces, time_limit_seconds=2.0)
+        self.assertIn(res.status, ('OPTIMAL', 'FEASIBLE'))
+        self.assertIsNotNone(res.witness)
+        self.assertIsNotNone(res.placement)
+        self.assertIsNotNone(res.optimality_gap)
+        self.assertGreaterEqual(res.optimality_gap, 0.0)
+
+

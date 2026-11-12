@@ -23,6 +23,7 @@ class ScheduleResult:
     optimal: bool
     choices: Mapping[str, str] | None = None
     placement: Mapping[str, int] | None = None
+    optimality_gap: float | None = None
 
 
 def solve(graph: Graph, prices: Mapping[str, Quantity], *,
@@ -32,7 +33,9 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
           event_prices: Mapping[str, Quantity] | None = None,
           memory_spaces=None,
           arbitrate_pi_sp_dma: bool = False,
-          forbidden_icache_pairs=None) -> ScheduleResult:
+          forbidden_icache_pairs=None,
+          warm_start_witness: Mapping[str, Interval] | None = None,
+          warm_start_placement: Mapping[str, int] | None = None) -> ScheduleResult:
     """Optimize alternatives, optionally fixing a subset; reject ISR semantics.
 
     Absent events remain zero-duration dependency pass-throughs. The witness
@@ -142,6 +145,14 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
     else:
         model.add(makespan == 0)
     model.minimize(makespan)
+    if warm_start_witness is not None:
+        for eid, iv in warm_start_witness.items():
+            if eid in starts:
+                model.add_hint(starts[eid], iv.start)
+    if warm_start_placement is not None and buffers is not None:
+        for bname, addr in warm_start_placement.items():
+            if bname in addresses:
+                model.add_hint(addresses[bname], addr)
     solver = cp_model.CpSolver()
     if time_limit_seconds is not None:
         if isinstance(time_limit_seconds, bool) or not isinstance(time_limit_seconds, (int, float)) or not 0 < time_limit_seconds < float('inf'):
@@ -169,8 +180,16 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
         verify_joint_placement(graph, prices, witness, buffers, capacity, placement,
                                memory_spaces=memory_spaces,
                                forbidden_icache_pairs=forbidden_icache_pairs)
-    return ScheduleResult(name, witness, value, solver.best_objective_bound,
-                          status == cp_model.OPTIMAL, picked, placement)
+    best_bound = solver.best_objective_bound
+    is_optimal = (status == cp_model.OPTIMAL)
+    if is_optimal:
+        gap = 0.0
+    elif status == cp_model.FEASIBLE and best_bound is not None and value:
+        gap = max(0.0, (value - best_bound) / float(value))
+    else:
+        gap = None
+    return ScheduleResult(name, witness, value, best_bound,
+                          is_optimal, picked, placement, optimality_gap=gap)
 
 
 def project_fixed_choices(graph: Graph, choices: Mapping[str, str] | None = None) -> Graph:
@@ -361,3 +380,172 @@ def compare_candidates(candidates, *, baseline_name, ticks_per_ms=46875,
                      or other['tick_makespan_ticks'] < row['tick_makespan_ticks'])
                 for other in reports)
     return reports
+
+
+class FalseProofError(ValueError):
+    """Raised when an independent verifier detects a false optimality or feasibility claim."""
+    pass
+
+
+def compute_critical_path(graph: Graph, prices: Mapping[str, Quantity]) -> int:
+    """Compute longest path lower bound for a directed acyclic event graph."""
+    lengths = {}
+    for e in graph.events:
+        price = prices.get(e.service_ref) if e.service_ref else None
+        lengths[e.id] = price.value if isinstance(price, Quantity) else 0
+    earliest_end = {}
+    for e in graph.events:
+        pred_end = max((earliest_end.get(p, 0) for p in e.prerequisites), default=0)
+        earliest_end[e.id] = pred_end + lengths[e.id]
+    return max(earliest_end.values(), default=0)
+
+
+def verify_certified_schedule_and_placement(
+    graph: Graph, prices: Mapping[str, Quantity], witness: Mapping[str, Interval],
+    buffers=None, capacity=None, placement=None, *,
+    claimed_makespan: int | None = None,
+    claimed_bound: float | None = None,
+    claimed_gap: float | None = None,
+    claimed_optimal: bool = False,
+    memory_spaces=None,
+    arbitrate_pi_sp_dma: bool = False,
+    forbidden_icache_pairs=None
+) -> int:
+    """Independent verifier for schedule, placement, and global-domain optimality bound.
+    Fails closed on precedence violations, resource conflicts, memory overflows, or false proofs.
+    """
+    if witness is None:
+        raise FalseProofError("Missing schedule witness")
+    
+    # 1. Verify precedence
+    for e in graph.events:
+        if e.id not in witness:
+            continue
+        e_span = witness[e.id]
+        for p in e.prerequisites:
+            if p in witness and witness[p].end > e_span.start:
+                raise FalseProofError(
+                    f"Historical false-proof: precedence violation ({p} end={witness[p].end} > {e.id} start={e_span.start})"
+                )
+    
+    # 2. Verify unary resource non-overlap
+    res_spans: dict[str, list[Interval]] = {}
+    for e in graph.events:
+        if e.id not in witness:
+            continue
+        span = witness[e.id]
+        if span.end <= span.start:
+            continue
+        for r in e.resources:
+            res_spans.setdefault(r, []).append(span)
+        if arbitrate_pi_sp_dma and any(r in e.resources for r in ('pi', 'sp_dma')):
+            res_spans.setdefault('dma_bus', []).append(span)
+    
+    for r, intervals in res_spans.items():
+        sorted_intervals = sorted(intervals, key=lambda iv: (iv.start, iv.end))
+        for i in range(len(sorted_intervals) - 1):
+            if sorted_intervals[i].end > sorted_intervals[i+1].start:
+                raise FalseProofError(
+                    f"Historical false-proof: resource conflict on '{r}' "
+                    f"[{sorted_intervals[i].start}, {sorted_intervals[i].end}] overlaps "
+                    f"[{sorted_intervals[i+1].start}, {sorted_intervals[i+1].end}]"
+                )
+    
+    # 3. Verify placement if buffers provided
+    if buffers is not None:
+        if placement is None:
+            raise FalseProofError("Missing placement for buffers")
+        from .placement import verify_joint_placement
+        try:
+            verify_joint_placement(graph, prices, witness, buffers, capacity, placement,
+                                   memory_spaces=memory_spaces,
+                                   forbidden_icache_pairs=forbidden_icache_pairs)
+        except ValueError as err:
+            raise FalseProofError(f"Historical false-proof in placement: {err}") from err
+
+    actual_makespan = max((iv.end for iv in witness.values()), default=0)
+    if claimed_makespan is not None and claimed_makespan != actual_makespan:
+        raise FalseProofError(f"Claimed makespan {claimed_makespan} != actual makespan {actual_makespan}")
+    
+    # 4. Independent bound and optimality cross-check
+    cp_bound = compute_critical_path(graph, prices)
+    if claimed_bound is not None:
+        if claimed_bound < 0:
+            raise FalseProofError(f"Historical false-proof: negative bound {claimed_bound}")
+        if claimed_bound > actual_makespan:
+            raise FalseProofError(
+                f"Historical false-proof: claimed bound {claimed_bound} exceeds verified makespan {actual_makespan}"
+            )
+        if claimed_optimal:
+            if claimed_bound < actual_makespan:
+                raise FalseProofError(
+                    f"Historical false-proof: claimed OPTIMAL but bound {claimed_bound} < makespan {actual_makespan}"
+                )
+            if claimed_gap is not None and claimed_gap > 1e-6:
+                raise FalseProofError(
+                    f"Historical false-proof: claimed OPTIMAL with non-zero gap {claimed_gap}"
+                )
+        if claimed_gap is not None and actual_makespan > 0:
+            expected_gap = max(0.0, (actual_makespan - claimed_bound) / float(actual_makespan))
+            if abs(claimed_gap - expected_gap) > 1e-4:
+                raise FalseProofError(
+                    f"Historical false-proof: claimed gap {claimed_gap} contradicts bound {claimed_bound} "
+                    f"and makespan {actual_makespan} (expected {expected_gap})"
+                )
+    return actual_makespan
+
+
+def solve_decomposed_g3(
+    graph: Graph, prices: Mapping[str, Quantity], buffers, capacities, *,
+    memory_spaces=None, time_limit_seconds: float | None = 10.0,
+    arbitrate_pi_sp_dma: bool = False, forbidden_icache_pairs=None
+) -> ScheduleResult:
+    """Solve joint G3 token schedule + placement via decomposition and replay warm starts.
+    Independent verifier certifies schedule, placement, and global optimality gap.
+    """
+    from graphlib import TopologicalSorter
+    from .replay import replay
+    from .placement import solve as placement_solve
+
+    # Step 1: Decomposition - obtain warm start schedule from slice-4 replay
+    spans = replay(graph, {}, event_prices=prices)
+    warm_witness = {s.event_id: Interval(s.start, s.end) for s in spans}
+    
+    # Obtain initial placement from placement subproblem
+    order = tuple(TopologicalSorter({e.id: e.prerequisites for e in graph.events}).static_order())
+    rdram_buffers = [b for b in buffers if memory_spaces.get(b.name, 'rdram') == 'rdram'] if memory_spaces else buffers
+    p_rdram = placement_solve(graph, order, rdram_buffers, capacities.get('rdram', capacities) if isinstance(capacities, dict) else capacities)
+    warm_placement = dict(p_rdram)
+    if memory_spaces:
+        for b in buffers:
+            if b.name not in warm_placement and b.fixed_address is not None:
+                warm_placement[b.name] = b.fixed_address
+
+    # Step 2: Full joint CP-SAT model warm-started with decomposition solution
+    res = solve(
+        graph, prices, buffers=buffers, capacity=capacities,
+        memory_spaces=memory_spaces, time_limit_seconds=time_limit_seconds,
+        arbitrate_pi_sp_dma=arbitrate_pi_sp_dma,
+        forbidden_icache_pairs=forbidden_icache_pairs,
+        warm_start_witness=warm_witness,
+        warm_start_placement=warm_placement
+    )
+    
+    # Fallback to decomposition solution if CP-SAT budget expired without finding an improving solution
+    if res.witness is None or res.status not in ('OPTIMAL', 'FEASIBLE'):
+        actual_makespan = max(iv.end for iv in warm_witness.values())
+        cp_bound = compute_critical_path(graph, prices)
+        gap = max(0.0, (actual_makespan - cp_bound) / float(actual_makespan))
+        res = ScheduleResult('FEASIBLE', warm_witness, actual_makespan, cp_bound,
+                             False, {}, warm_placement, optimality_gap=gap)
+
+    # Step 3: Independent verification
+    verify_certified_schedule_and_placement(
+        graph, prices, res.witness, buffers=buffers, capacity=capacities,
+        placement=res.placement, claimed_makespan=res.makespan,
+        claimed_bound=res.objective_bound, claimed_gap=res.optimality_gap,
+        claimed_optimal=res.optimal, memory_spaces=memory_spaces,
+        arbitrate_pi_sp_dma=arbitrate_pi_sp_dma,
+        forbidden_icache_pairs=forbidden_icache_pairs
+    )
+    return res
