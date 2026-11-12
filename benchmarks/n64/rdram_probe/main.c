@@ -1,3 +1,4 @@
+#include "../common/t64_status.h"
 #include <libdragon.h>
 
 #include <inttypes.h>
@@ -581,6 +582,7 @@ static bool run_latency_sweep(volatile uint32_t *buffer, size_t words,
 int main(void)
 {
     t64_crash_recovery_install();
+    t64_status_init("rdram_probe", T64_BUILD_SHA);
     console_init();
     console_set_render_mode(RENDER_MANUAL);
     console_set_debug(false);
