@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "imem_base": "0xA4001000",
+  "abi_version": 1,
+  "resident": {"section": ".resident", "reserved_bytes": 768},
+  "window": {"offset": 768, "size": 3328},
+  "protected_ranges": [{"name": "resident", "offset": 0, "size": 768}],
+  "executing_ranges": [{"name": "resident_loader_and_continuation", "offset": 0, "size": 768}],
+  "pages": [
+    {"id": 1, "section": ".page_a", "entry": "page_a_entry"},
+    {"id": 2, "section": ".page_b", "entry": "page_b_entry"},
+    {"id": 3, "section": ".page_c", "entry": "page_c_entry"}
+  ]
+}
