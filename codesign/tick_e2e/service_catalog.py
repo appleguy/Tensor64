@@ -203,12 +203,17 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
                 note = ('poll observations, not exact edges; held-out half median lower %.1f ticks'
                         % rows[size]['heldout_half_median_lower_ticks'])
             elif size < min(rows):
-                base = min(rows)
-                ticks = Fraction(str(rows[base][key])) * Fraction(size, base)
+                # Linear in rows through the two smallest measured sizes: the
+                # DMA has a large fixed term, so proportional scaling from the
+                # smallest row underprices small transfers (upper edge ~2x).
+                lo_s, hi_s = sorted(rows)[:2]
+                lo, hi = rows[lo_s][key], rows[hi_s][key]
+                ticks = max(Fraction(0), Fraction(str(lo)) + Fraction(size - lo_s, hi_s - lo_s) *
+                            (Fraction(str(hi)) - Fraction(str(lo))))
                 label = 'EXTRAPOLATED-from-MEASURED-PHYS'
-                note = ('proportional scaling below the smallest measured %d B row (%.1f ticks); '
-                        'not a measurement; a console row for %d B would replace it; '
-                        'poll observations, not exact edges' % (base, rows[base][key], size))
+                note = ('linear extrapolation below the smallest measured row from %d B (%.1f ticks) and '
+                        '%d B (%.1f ticks); not a measurement; a console row for %d B would replace it; '
+                        'poll observations, not exact edges' % (lo_s, lo, hi_s, hi, size))
             else:
                 below = max(s for s in rows if s < size)
                 above = min(s for s in rows if s > size)
