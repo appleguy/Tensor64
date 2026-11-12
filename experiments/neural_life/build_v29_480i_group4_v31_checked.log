@@ -1,0 +1,11 @@
+    [RSP] rsp_fine_vec2.S
+      text       data        bss      total filename
+      1216        552       3488       5256 build/v29_480i_group4_v31_checked/rsp_fine_vec2.elf
+    [RSP] rsp_neural_l1.S
+    [DFS] build/v29_480i_group4_v31_checked/neural_life_v29_480i_group4_v31_checked.dfs
+      text       data        bss      total filename
+      1000        552       3104       4656 build/v29_480i_group4_v31_checked/rsp_neural_l1.elf
+    [LD] build/v29_480i_group4_v31_checked/neural_life_v29_480i_group4_v31_checked.elf
+      text       data        bss      total filename
+    149944      33412    1495812    1679168 build/v29_480i_group4_v31_checked/neural_life_v29_480i_group4_v31_checked.elf
+    [Z64] neural_life_v29_480i_group4_v31_checked.z64

@@ -1,0 +1,17 @@
+    [RSP] rsp_fine_vec2.S
+      text       data        bss      total filename
+      1216        552       3488       5256 build/v29_480i_group4_v31/rsp_fine_vec2.elf
+    [RSP] rsp_neural_l1.S
+      text       data        bss      total filename
+      1000        552       3104       4656 build/v29_480i_group4_v31/rsp_neural_l1.elf
+    [DFS] build/v29_480i_group4_v31/neural_life_v29_480i_group4_v31.dfs
+    [LD] build/v29_480i_group4_v31/neural_life_v29_480i_group4_v31.elf
+      text       data        bss      total filename
+    149080      33220    1494772    1677072 build/v29_480i_group4_v31/neural_life_v29_480i_group4_v31.elf
+    [Z64] neural_life_v29_480i_group4_v31.z64
+[01m[Kmain.c:650:32:[m[K [01;35m[Kwarning: [m[K'[01m[Kln_checked[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+  650 | static unsigned long ln_errors,[01;35m[Kln_checked[m[K;
+      |                                [01;35m[K^~~~~~~~~~[m[K
+[01m[Kmain.c:650:22:[m[K [01;35m[Kwarning: [m[K'[01m[Kln_errors[m[K' defined but not used [[01;35m[K-Wunused-variable[m[K]
+  650 | static unsigned long [01;35m[Kln_errors[m[K,ln_checked;
+      |                      [01;35m[K^~~~~~~~~[m[K

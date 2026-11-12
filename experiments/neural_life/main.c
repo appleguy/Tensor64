@@ -321,6 +321,9 @@
 #ifndef LIFE_NEURAL_STRIDE
 #define LIFE_NEURAL_STRIDE 4
 #endif
+#ifndef LIFE_RSP_NEURAL
+#define LIFE_RSP_NEURAL 0
+#endif
 #ifndef LIFE_VIEW_WORLD
 #define LIFE_VIEW_WORLD 1
 #endif
@@ -636,6 +639,44 @@ static void micro_step(void){
 }
 #endif
 
+#if LIFE_RSP_NEURAL
+#include "rsp_neural_l1.h"
+#if !LIFE_SKIP_DEAD_QUANT || (N*N/LIFE_NEURAL_STRIDE)!=LN_CELLS
+#error "LIFE_RSP_NEURAL needs LIFE_SKIP_DEAD_QUANT=1 and 256 neural cells/step"
+#endif
+static ln_input_t ln_in __attribute__((aligned(16)));
+static ln_output_t ln_out __attribute__((aligned(16)));
+static bool ln_ok,ln_ready;
+static unsigned long ln_errors,ln_checked;
+/* Gather the quantized inputs of every neural cell in sim_step order, run
+ * the RSP first layer, leave exact int32 sums in ln_out (ln_ok on success). */
+static void ln_run(const Cell *src){
+    if(!ln_ready){
+        for(int j=0;j<LN_IN;j++)for(int h=0;h<LN_H;h++)ln_in.w1[j*LN_H+h]=life_w1[j][h];
+        ln_ready=ln_init();
+    }
+    int k=0;
+    for(int y=0;y<N;y++)for(int x=0;x<N;x++){
+        unsigned i=index_of(x,y);
+        if(((i+life_steps)%LIFE_NEURAL_STRIDE)!=0)continue;
+        const float *s=src[i].a;
+        const float *up=src[index_of(x,y-1)].a,*down=src[index_of(x,y+1)].a;
+        const float *left=src[index_of(x-1,y)].a,*right=src[index_of(x+1,y)].a;
+        for(int j=0;j<LIFE_IN;j++){
+            float f;
+            if(j<8)f=s[j];
+            else if(j<16)f=up[j-8]+down[j-8]+left[j-8]+right[j-8]-4.f*s[j-8];
+            else f=(j==16)?feed[mode]:kill[mode];
+            float v=f*life_scale[j]*128.f;
+            if(v>32767.f)v=32767.f;
+            if(v< -32768.f)v=-32768.f;
+            ln_in.in[k*LN_INP+j]=(int16_t)v;
+        }
+        k++;
+    }
+    ln_ok=ln_ready&&ln_submit(&ln_in,&ln_out)&&ln_wait(&ln_out);
+}
+#endif
 static void sim_step(void) {
     const Cell *src=state[current];
     Cell *dst=state[!current];
@@ -646,6 +687,10 @@ static void sim_step(void) {
     const float mix=(mode==1)? .12f : .02f;
 #if LIFE_CPU_PHASE_PROFILE
     uint32_t prof_start=TICKS_READ();
+#endif
+#if LIFE_RSP_NEURAL
+    ln_run(src);
+    int ln_rank=0;
 #endif
     for(int y=0;y<N;y++)for(int x=0;x<N;x++) {
         unsigned i=index_of(x,y);
@@ -681,7 +726,24 @@ static void sim_step(void) {
 #else
         if(((i+life_steps)%LIFE_NEURAL_STRIDE)==0) {
 #endif
-#if LIFE_NEURAL_LAYOUT==1
+#if LIFE_RSP_NEURAL
+        if(ln_ok){
+            float hid[LIFE_H];
+            for(int h=0;h<LIFE_H;h++){
+                int32_t acc=ln_acc(&ln_out,ln_rank,h);
+#if LIFE_RSP_VALIDATE
+                int32_t ref=0;
+                for(int j=0;j<LIFE_IN;j++)ref+=(int32_t)input[j]*life_w1[j][h];
+                ln_checked++;
+                if(ref!=acc)ln_errors++;
+#endif
+                float v=acc*(LIFE_S1/128.f)+life_b1[h];
+                hid[h]=v>0.f?v:0.f;
+            }
+            ln_rank++;
+            life_neural_output_from_hidden(hid,neural);
+        } else life_neural_group4(input,neural);
+#elif LIFE_NEURAL_LAYOUT==1
         life_neural_weight_major(input,neural);
 #elif LIFE_NEURAL_LAYOUT==2
         life_neural_group4(input,neural);
@@ -718,6 +780,10 @@ static void sim_step(void) {
     }
 #if LIFE_CPU_PHASE_PROFILE
     uint32_t prof_neural_end=TICKS_READ();
+#endif
+#if LIFE_RSP_NEURAL && LIFE_RSP_VALIDATE
+    if(life_steps<4)debugf("LIFE,RSP_NEURAL_CHECK,step=%lu,ok=%d,checked=%lu,errors=%lu\n",
+        (unsigned long)life_steps,(int)ln_ok,ln_checked,ln_errors);
 #endif
     current=!current;
     ++life_steps;
