@@ -18,18 +18,18 @@ seeds = sorted(set(ce) & set(kd))
 print('seeds paired:', seeds, 'sampler', smp)
 if not seeds: sys.exit(0)
 def metrics(g):
-    f1 = np.array([r['f1'] for r in g]); eos = np.array([r['stop'] == 'eos' for r in g], float)
+    f1 = np.array([r['f1'] if r['f1'] is not None else np.nan for r in g], float); eos = np.array([r['stop'] == 'eos' for r in g], float)
     loop = np.array([r['max_4gram'] >= 4 for r in g], float)  # proxy; see summary.json loop_rate for official
     return {'f1': f1, 'eos': eos, 'loop': loop}
 rng = np.random.default_rng(0)
 for m in ('f1', 'eos', 'loop'):
     # per-prompt diff averaged over seeds (prompts same order across runs)
     sg = -1.0 if m == 'loop' else 1.0  # loops: lower is better, report KD-better as positive
-    diffs = sg * np.mean([metrics(kd[s])[m] - metrics(ce[s])[m] for s in seeds], axis=0)
-    n = len(diffs); mean = diffs.mean()
+    diffs = sg * np.nanmean([metrics(kd[s])[m] - metrics(ce[s])[m] for s in seeds], axis=0)
+    diffs = diffs[~np.isnan(diffs)]; n = len(diffs); mean = diffs.mean()
     boot = np.array([diffs[rng.integers(0, n, n)].mean() for _ in range(5000)])
     lo, hi = np.percentile(boot, [2.5, 97.5])
-    per_seed = [sg * float((metrics(kd[s])[m] - metrics(ce[s])[m]).mean()) for s in seeds]
+    per_seed = [sg * float(np.nanmean(metrics(kd[s])[m] - metrics(ce[s])[m])) for s in seeds]
     b = BAND[m]
     verdict = 'EQUIVALENT' if (-b <= lo and hi <= b) else ('KD-BETTER' if lo > b else ('KD-WORSE' if hi < -b else 'UNRESOLVED'))
     print(f'{m} (+ = KD better): KD-CE mean {mean:+.4f} CI95 [{lo:+.4f},{hi:+.4f}] band +-{b} per-seed {np.round(per_seed,4).tolist()} -> {verdict}')
