@@ -28,3 +28,32 @@ vs console 783.78 and Tick upper cadence 781.33.
 
 ## Not delivered
 A true per-unit CPU/RSP/SP timeline needs profiler windows on SP/RSP DMA or software stage stamps; the PI-only RTL cannot produce it.
+
+## Software stage stamps (CPU<->RSP edges), 2026-11-12
+Existing default-off edge trace (`--g3-edge-trace --g3-edge-group-count --g3-edge-token-events`, run with
+`run_sustained_physical.py --edge-timer off --edge-capture on`) on SFT-A T75 ROM f8093c36; console PASS 128/128,
+54,902 events, 0 lost, 128 token rings. Reducer: `benchmarks/n64/g3_champ16k_runtime_v1/edge_unit_table.py`
+(data: working/b-7bk-edge-stamps-run2/unit_table.json). Instrumented token 795.4 ms (vs 785.2 unarmed FPGA run: stamps cost ~1.3%).
+
+span = GEMV enqueue -> sync completion as the CPU sees it; gap_after = sync completion -> next enqueue (CPU-only time
+before the next command). Sums overlap where commands pipeline, so span+gap (815 ms) > token (795 ms).
+
+| matrix | shape | cmds/token | span ms | gap after ms |
+|---|---|---|---|---|
+| 0 (Q?) | 512x512 | 20 | 31.6 | 107.5 |
+| 1 (K) | 128x512 | 10 | 4.3 | 0.5 |
+| 2 (V) | 128x512 | 10 | 4.3 | 110.8 |
+| 3 (O) | 512x512 | 20 | 31.7 | 23.0 |
+| 4 | 704x512 | 20 | 43.1 | 1.7 |
+| 5 | 704x512 | 20 | 43.2 | 7.8 |
+| 6 (FFN down) | 512x704 | 20 | 46.5 | 101.9 |
+| 7 expert up (p2) | 640x512 | 20 | 74.5 | 0.0 |
+| 8 expert gate (p3) | 640x512 | 20 | 74.4 | 18.4 |
+| 9 expert down | 512x640 | 20 | 42.4 | 47.7 |
+Total span 395.9 ms, total CPU gaps 419.3 ms per token. Head/engram (path 1, matrices 10-12) are not GEMV-stamped.
+
+Reading: roughly half the token is CPU-only gaps, concentrated after Q (107.5), V (110.8), FFN down (101.9) and expert
+down (47.7) = attention core (softmax/K/V work), residual/norm, router and sampler-side work. These are the exposed CPU
+edges between RSP commands; labels are by shape (matrix ids are not named in the capture). The per-gap CPU phase tags
+(norm/softmax/head) the lead asked for are not in the existing stamps: only GEMV enqueue/sync are stamped in token events.
+Matrix ids 0..9 map by rows/cols above; confirm Q/K/V/O naming against the architecture before quoting.
