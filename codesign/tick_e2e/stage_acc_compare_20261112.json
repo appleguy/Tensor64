@@ -1,0 +1,137 @@
+{
+  "a_priced_only": {
+    "by_operation_ms": {
+      "cache_invalidate": 4.966,
+      "cache_writeback": 1.345,
+      "pi_weight": 708.197,
+      "rsp_scaled_i4_group": 353.217,
+      "sampler": 6.399,
+      "tile_epilogue": 10.569,
+      "unpack_dots": 10.486
+    },
+    "makespan_ms": 780.491,
+    "resources": {
+      "cpu": {
+        "busy_ms": 33.765,
+        "pct": 4.33
+      },
+      "pi": {
+        "busy_ms": 708.197,
+        "pct": 90.74
+      },
+      "rsp": {
+        "busy_ms": 353.217,
+        "pct": 45.26
+      },
+      "sp_dma": {
+        "busy_ms": 0.0,
+        "pct": 0.0
+      }
+    }
+  },
+  "b_plus_attention_dma_overlay": {
+    "by_operation_ms": {
+      "cache_invalidate": 4.966,
+      "cache_writeback": 1.345,
+      "pi_weight": 708.197,
+      "rsp_attention_chunk": 41.779,
+      "rsp_attention_result_init": 0.109,
+      "rsp_attention_vector_load": 0.048,
+      "rsp_scaled_i4_group": 353.217,
+      "sampler": 6.399,
+      "sp_input_dma_activation": 9.259,
+      "sp_input_dma_attention_bank": 21.791,
+      "sp_input_dma_attention_vector": 0.963,
+      "sp_input_dma_scales_2d": 8.055,
+      "sp_input_dma_sums": 0.001,
+      "sp_input_dma_weight": 98.18,
+      "sp_output_dma": 5.78,
+      "tile_epilogue": 10.569,
+      "unpack_dots": 10.486
+    },
+    "makespan_ms": 793.258,
+    "resources": {
+      "cpu": {
+        "busy_ms": 33.765,
+        "pct": 4.26
+      },
+      "pi": {
+        "busy_ms": 708.197,
+        "pct": 89.28
+      },
+      "rsp": {
+        "busy_ms": 395.153,
+        "pct": 49.81
+      },
+      "sp_dma": {
+        "busy_ms": 144.029,
+        "pct": 18.16
+      }
+    }
+  },
+  "b_priced_new": 87893,
+  "c_fitted": {
+    "attention_finish": {
+      "console_ms": 7.40235,
+      "console_stage": "attn_V_unpack_sum",
+      "events": 20,
+      "ticks_each": 17349
+    },
+    "ordered_softmax_quant": {
+      "console_ms": 138.37142183333333,
+      "console_stage": "attn_softmax_wcodes",
+      "events": 160,
+      "ticks_each": 40539
+    },
+    "q6_to_float": {
+      "console_ms": 52.712154,
+      "console_stage": "expert_ffn_backend",
+      "events": 100,
+      "ticks_each": 24709
+    }
+  },
+  "c_plus_console_cpu_fit": {
+    "by_operation_ms": {
+      "attention_finish": 7.402,
+      "cache_invalidate": 4.966,
+      "cache_writeback": 1.345,
+      "ordered_softmax_quant": 138.373,
+      "pi_weight": 708.197,
+      "q6_to_float": 52.713,
+      "rsp_attention_chunk": 41.779,
+      "rsp_attention_result_init": 0.109,
+      "rsp_attention_vector_load": 0.048,
+      "rsp_scaled_i4_group": 353.217,
+      "sampler": 6.399,
+      "sp_input_dma_activation": 9.259,
+      "sp_input_dma_attention_bank": 21.791,
+      "sp_input_dma_attention_vector": 0.963,
+      "sp_input_dma_scales_2d": 8.055,
+      "sp_input_dma_sums": 0.001,
+      "sp_input_dma_weight": 98.18,
+      "sp_output_dma": 5.78,
+      "tile_epilogue": 10.569,
+      "unpack_dots": 10.486
+    },
+    "makespan_ms": 817.914,
+    "resources": {
+      "cpu": {
+        "busy_ms": 232.252,
+        "pct": 28.4
+      },
+      "pi": {
+        "busy_ms": 708.197,
+        "pct": 86.59
+      },
+      "rsp": {
+        "busy_ms": 395.153,
+        "pct": 48.31
+      },
+      "sp_dma": {
+        "busy_ms": 144.029,
+        "pct": 17.61
+      }
+    }
+  },
+  "console_ms": 783.779
+}
