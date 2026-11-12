@@ -1,11 +1,11 @@
 import unittest
 from collections import Counter
 
-from codesign.tick_e2e.g3_recipe import compile_g3_reference
-from codesign.tick_e2e.event_ir import IncompleteGraphError
-from codesign.tick_e2e.replay import replay
-from codesign.tick_e2e.service_catalog import price_graph
-from codesign.tick_e2e.service_triage import group_services, unpriced_source_families
+from .g3_recipe import compile_g3_reference
+from .event_ir import IncompleteGraphError
+from .replay import replay
+from .service_catalog import price_graph
+from .service_triage import group_services, unpriced_source_families
 
 
 class ServiceTriageTest(unittest.TestCase):

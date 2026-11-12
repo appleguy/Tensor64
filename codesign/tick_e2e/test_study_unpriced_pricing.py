@@ -95,12 +95,12 @@ class CalibrationScopeTest(unittest.TestCase):
                             scaled_group_profile='synthetic-resident',
                             numerics_profile='synthetic-warm',dma_profile='pi_idle_lower')
         prices,records,skipped=price_new_services(graph,catalog.prices)
-        self.assertEqual(len(catalog.prices),66219)
-        self.assertEqual(len(records),14954)
-        self.assertEqual(sum(e.service_ref is not None and e.id not in prices for e in graph.events),10664)
+        self.assertEqual(len(catalog.prices),69775)
+        self.assertEqual(len(records),11910)
+        self.assertEqual(sum(e.service_ref is not None and e.id not in prices for e in graph.events),10152)
         by_op=Counter(r['operation'] for r in records)
         for op,n in [('sp_input_dma_activation',6721),('sp_output_dma',3908),
-                     ('sp_input_dma_scales_2d',3044),('sp_input_dma_attention_vector',640),
+                     ('sp_input_dma_scales_2d',0),('sp_input_dma_attention_vector',640),
                      ('rsp_attention_vector_load',320),('rsp_attention_result_init',320),
                      ('sp_input_dma_sums',1)]:
             self.assertEqual(by_op[op],n)

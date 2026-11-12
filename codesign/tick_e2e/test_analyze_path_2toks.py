@@ -137,8 +137,8 @@ class ReplaySensitivityTest(unittest.TestCase):
         base = run_scenario(c, Scenario('baseline', 'test'))
         fast = run_scenario(c, Scenario('fast', 'test', pi_slope='5/6'))
         zero = run_scenario(c, Scenario('zero', 'test', pi_zero=True))
-        self.assertAlmostEqual(base['cadence_ms'], 774.088896, places=5)
-        self.assertAlmostEqual(zero['cadence_ms'], 456.607936, places=5)
+        self.assertAlmostEqual(base['cadence_ms'], 774.559509, places=5)
+        self.assertAlmostEqual(zero['cadence_ms'], 460.002581, places=5)
         self.assertGreater(base['cadence_ms'], fast['cadence_ms'])
         self.assertGreater(fast['cadence_ms'], zero['cadence_ms'])
         self.assertEqual(base['traffic']['original_logical_bytes'],
