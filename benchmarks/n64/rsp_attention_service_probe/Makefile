@@ -9,7 +9,7 @@ CFLAGS += -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -ffp-contract=off
 include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
-UCODES = rsp_attn_control rsp_attn_ka rsp_attn_ko rsp_attn_out256 rsp_attn_out512
+UCODES = rsp_attn_control rsp_attn_ka rsp_attn_ko rsp_attn_out256 rsp_attn_out512 rsp_attn_chunk
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(UCODES)))
 OBJS += $(BUILD_DIR)/t64_status.o
 CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"

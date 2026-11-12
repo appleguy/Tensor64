@@ -80,13 +80,13 @@ def main():
                 block, n, variant, arm, rep, ticks = map(int, match.groups())
                 key = (block, variant, arm, rep)
                 if (block >= len(expected_sizes) or n != expected_sizes[block] or
-                        variant not in range(2) or arm not in range(5) or rep not in range(9) or ticks <= 0 or
+                        variant not in range(2) or arm not in range(6) or rep not in range(9) or ticks <= 0 or
                         key in seen):
                     raise RuntimeError(f'invalid sample: {line}')
                 seen.add(key)
-            if len(seen) != 720:
+            if len(seen) != 864:
                 raise RuntimeError(f'incomplete sample set: {len(seen)}')
-        (out / 'receipt.json').write_text(json.dumps({'rom_sha256': digest, 'port': port, 'repeats': 2, 'samples_per_repeat': 720}, indent=2) + '\n')
+        (out / 'receipt.json').write_text(json.dumps({'rom_sha256': digest, 'port': port, 'repeats': 2, 'samples_per_repeat': 864}, indent=2) + '\n')
 
 if __name__ == '__main__':
     main()
