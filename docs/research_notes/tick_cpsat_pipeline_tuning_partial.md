@@ -25,3 +25,16 @@ Chunk sensitivity (3 slots, ms/token): 50t 776.932, 150t 779.129, 400t 785.273, 
 
 ## Open
 Price cache/submit/chunk events (needs key-dot probe); split-ring model; CP-SAT search over slots, chunk, order; Pareto of ms/token vs MiB freed; physical ROM requests for the best 2-3 configs.
+
+## PI bound and cost of RDRAM (computed by tool; PI law pi_v2_ticks = 57.967 + 2.407765 x bytes CP0 ticks, 46.875 MHz)
+| Quantity | Value | Label |
+|---|---:|---|
+| PI ms per MiB streamed | 53.862 (19.47 MB/s) | SIM-CALIBRATED (pi_v2 fit) |
+| Bytes streamed per token (10 loads x 1,378,688) | 13,786,880 | source geometry |
+| PI busy per token | 708.2 ms (equals Tick PI busy) | SIM-CALIBRATED |
+| Physical token, current ring | 777.544 ms | MEASURED-PHYS |
+| Exposed non-PI time (ceiling for any overlap/prefetch/order gain) | 69.3 ms (8.9%) | derived |
+
+- Order, chunk size and prefetch distance can recover at most 69.3 ms/token; per-transfer setup (58 ticks x 20) is 0.025 ms. Slots beyond 3 gain 0 in Tick (SIM-UNVALIDATED).
+- Making a MiB resident instead of streamed saves at most 53.9 ms/token. Ring MiB freed cost 246.7 (split) to 253.1 (two-slot) ms/MiB measured, 4.6x to 4.7x the gain, so shrinking the ring to enlarge the resident core loses unless the ring loss is a code-layout artefact (split: Tick +1.47 ms vs physical +116.5; two-slot: Tick +183 vs +306).
+- Split ring (expert 2-deep, 495,360 B) in Tick: 782.403 vs 780.929 ms/token (SIM-UNVALIDATED).
