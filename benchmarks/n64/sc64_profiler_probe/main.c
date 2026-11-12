@@ -64,7 +64,7 @@ int main(void) {
     for (unsigned i = 0; i < records; ++i) {
         uint16_t w[16];
         for (unsigned j = 0; j < 16; ++j) {
-            REG16(2) = i * 16 + j;
+            reg16_write(2, i * 16 + j);
             /* The PI transaction itself gives the synchronous RAM time to settle. */
             w[j] = REG16(4);
         }
