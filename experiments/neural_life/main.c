@@ -684,6 +684,40 @@ static void ln_run(const Cell *src){
      * the RSP computes the neural first layer from this immutable packet. */
     ln_ok=ln_ready&&ln_submit(&ln_in,&ln_out);
 }
+/* Fuse HI/MD recombination, bias/ReLU and second-layer accumulation. The
+ * eight channels retain the original h=0..39 float addition order; row-major
+ * w2 loads and the absent 40-float hidden scratch reduce CPU apply work. */
+static inline void ln_apply_hidden(int k,const int16_t *input,float neural[LIFE_C]){
+#if !LIFE_RSP_VALIDATE
+    (void)input;
+#endif
+    float a0=life_b2[0],a1=life_b2[1],a2=life_b2[2],a3=life_b2[3];
+    float a4=life_b2[4],a5=life_b2[5],a6=life_b2[6],a7=life_b2[7];
+    for(int h=0;h<LIFE_H;h++){
+        int32_t acc=ln_acc(&ln_out,k,h);
+#if LIFE_RSP_VALIDATE
+        int32_t ref=0;
+        for(int j=0;j<LIFE_IN;j++)ref+=(int32_t)input[j]*life_w1[j][h];
+        ln_checked++;
+        if(ref!=acc)ln_errors++;
+#endif
+        float v=acc*(LIFE_S1/128.f)+life_b1[h];
+        float hidden=v>0.f?v:0.f;
+        const int8_t *w=life_w2[h];
+        a0+=hidden*(float)w[0]*LIFE_S2;
+        a1+=hidden*(float)w[1]*LIFE_S2;
+        a2+=hidden*(float)w[2]*LIFE_S2;
+        a3+=hidden*(float)w[3]*LIFE_S2;
+        a4+=hidden*(float)w[4]*LIFE_S2;
+        a5+=hidden*(float)w[5]*LIFE_S2;
+        a6+=hidden*(float)w[6]*LIFE_S2;
+        a7+=hidden*(float)w[7]*LIFE_S2;
+    }
+    neural[0]=a0*.2f;neural[1]=a1*.2f;
+    neural[2]=a2*.2f;neural[3]=a3*.2f;
+    neural[4]=a4*.2f;neural[5]=a5*.2f;
+    neural[6]=a6*.2f;neural[7]=a7*.2f;
+}
 #endif
 static void sim_step(void) {
     const Cell *src=state[current];
@@ -815,21 +849,8 @@ static void sim_step(void) {
         unsigned i=(unsigned)(ln_first+k*LIFE_NEURAL_STRIDE);
         const int16_t *input=&ln_in.in[k*LN_INP];
         const float *s=src[i].a;
-        if(ln_ok){
-            float hid[LIFE_H];
-            for(int h=0;h<LIFE_H;h++){
-                int32_t acc=ln_acc(&ln_out,k,h);
-#if LIFE_RSP_VALIDATE
-                int32_t ref=0;
-                for(int j=0;j<LIFE_IN;j++)ref+=(int32_t)input[j]*life_w1[j][h];
-                ln_checked++;
-                if(ref!=acc)ln_errors++;
-#endif
-                float v=acc*(LIFE_S1/128.f)+life_b1[h];
-                hid[h]=v>0.f?v:0.f;
-            }
-            life_neural_output_from_hidden(hid,neural);
-        } else life_neural_group4(input,neural);
+        if(ln_ok) ln_apply_hidden(k,input,neural);
+        else life_neural_group4(input,neural);
 #if LIFE_RSP_VALIDATE
         float ref_neural[LIFE_C];
         life_neural_group4(input,ref_neural);

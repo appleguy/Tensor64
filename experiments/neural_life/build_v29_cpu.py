@@ -37,19 +37,26 @@ for name,layout,oracle,extra in [
  ("group4_v30",2,0,{"LIFE_RSP_V30":1,"LIFE_PHASE_ENERGY_GATE":1}),
  ("group4_v30_checked",2,1,{"LIFE_RSP_V30":1,"LIFE_PHASE_ENERGY_GATE":1}),
  ("group4_png",2,0,{"LIFE_USB_CAPTURE":1}),
- ("group4_v31",2,0,{"LIFE_RSP_NEURAL":1,"LIFE_PHASE_ENERGY_GATE":1}),
- ("group4_v31_checked",2,1,{"LIFE_RSP_NEURAL":1,"LIFE_PHASE_ENERGY_GATE":1}),
- ("group4_v31_png",2,0,{"LIFE_RSP_NEURAL":1,"LIFE_PHASE_ENERGY_GATE":1,"LIFE_USB_CAPTURE":1}),
- ("group4_v31_probe",2,0,{"LIFE_RSP_NEURAL":1,"LIFE_PHASE_ENERGY_GATE":1}),
+ # V31 must retain V30's diagonal-gated fine RSP kernel, not just tint.
+ # Otherwise the original eight-neighbor square fronts return (v31 web A/B).
+ ("group4_v31",2,0,{"LIFE_RSP_NEURAL":1,"LIFE_RSP_V30":1,"LIFE_PHASE_ENERGY_GATE":1}),
+ ("group4_v31_checked",2,1,{"LIFE_RSP_NEURAL":1,"LIFE_RSP_V30":1,"LIFE_PHASE_ENERGY_GATE":1}),
+ ("group4_v31_png",2,0,{"LIFE_RSP_NEURAL":1,"LIFE_RSP_V30":1,"LIFE_PHASE_ENERGY_GATE":1,"LIFE_USB_CAPTURE":1}),
+ ("group4_v31_probe",2,0,{"LIFE_RSP_NEURAL":1,"LIFE_RSP_V30":1,"LIFE_PHASE_ENERGY_GATE":1}),
  ("group4_v30_png",2,0,{"LIFE_RSP_V30":1,"LIFE_PHASE_ENERGY_GATE":1,"LIFE_USB_CAPTURE":1}),
  ]:
  if ONLY and name!=ONLY: continue
+ if name.startswith("group4_v31"):
+  assert extra.get("LIFE_RSP_NEURAL")==1 and extra.get("LIFE_RSP_V30")==1, "V31 must retain V30 isotropic fine-world microcode"
  rom=f"neural_life_v29_480i_{name}"
  args=["make",f"BUILD_DIR=build/v29_480i_{name}",
        f"ROM_NAME={rom}","LIFE_SEED_PROFILE=1",
        f"LIFE_RSP_VALIDATE={oracle}","LIFE_PIPELINE_PROFILE=0",
        "LIFE_MOTE_SPARSE_CLEAR=1","LIFE_MOTE_ACTIVE_LIST=1",f"LIFE_NEURAL_LAYOUT={layout}","LIFE_CPU_PHASE_PROFILE=1","-j3"]
  args += [f"{k}={v}" for k,v in {**base,**extra}.items()]
+ # Make does not track command-line CFLAGS. Force the V31 overlays and
+ # CPU oracle to rebuild when changing the fine-kernel/diagonal gate flags.
+ if name.startswith("group4_v31"): args.append("-B")
  result=subprocess.run(args,cwd=here,env=env,capture_output=True,text=True)
  (here/f"build_v29_480i_{name}.log").write_text(result.stdout+result.stderr)
  if result.returncode:
