@@ -1,0 +1,28 @@
+{
+  "probe": "g3 park A/B, new-park arm (rerun-only; old-park arm = existing g3_default_regression 3c3c4211)",
+  "passed": true,
+  "arm": "new park sha256 48a21021f24de639432c2e8043047d3f2864583007294f895745c74d9587d222 (commit 1d2ffdea blanks VI_CTRL in sc64aux_reboot and quiesce_for_halt)",
+  "ms_per_token": 777.220287,
+  "old_park_ms_per_token": 779.175774,
+  "old_park_source": "/Volumes/NVM/Tensor64-Private/working/t64_probe_console_postflash_20261111/g3_default_regression/result.json (park v2-e721b55d)",
+  "delta_ms": -1.955487,
+  "stock_ref_ms_per_token": 777.092261,
+  "exactness": "PASS: 128/128 token IDs + logit CRCs match CPU; 0 mismatches; runtime guard 255/255 heap ok stack ok; SRAM DONE seq 1",
+  "rdram_highwater_bytes": 7581464,
+  "heap_peak_used_bytes": 6101392,
+  "transfers": 5100,
+  "tokens": 128,
+  "ticks_per_second": 46875000,
+  "run_dir": "/Volumes/NVM/Tensor64-Private/working/t64_probe_console_parkab_20261111/new_park_v1",
+  "runner_log": "/Volumes/NVM/Tensor64-Private/working/t64_probe_console_parkab_20261111/new_park_v1_runner.log",
+  "park_digests": {"pre_run_park": "135d35c2", "teardown_park": "15e8e260", "note": "both patched variants of the new park template (stamp header per run)"},
+  "roms": {
+    "build": "/Volumes/NVM/Tensor64-Private/working/g3_synth_champion_v1/runtime_binding/t75_pass28c_default_v1/g5l2 (x5v6_g5l2.z64 3ceabcfba7370b635c4b6bb438931f76129ce6db16fb37bcef1cf98a8a25447c)",
+    "verify_rom": "/Volumes/NVM/Tensor64-Private/working/g3_synth_champion_v1/runtime_binding/sd_verify_ffna_trainedgeom_v1/sd_file_verify.z64 (59b72281c7b5184390413bcbf2f3e04d53cd3f2b2c8a7eb0c519a47c59660740)",
+    "bank": "/Volumes/NVM/Tensor64-Private/working/g3_synth_champion_v1/runtime_binding/export_validator_smoke_v1/sol11_bank.bin (eec4461d0aec979620e6cfa4a7cf65fbfc768ba791dbf90b6495dd967ae44f5e, 429504512 B)",
+    "expected_replay": "expected_replay.log (7c62667256026cbb663b3ea1f6e90ebda78fc140336dbd103f1a6f5e35b47ad5, 128 indexed 9-field records)"
+  },
+  "recipe": "T64_ALLOW_NO_STATUS=1 python3 benchmarks/n64/g3_champ16k_runtime_v1/run_sustained_physical.py --build <g5l2> --verify-rom <sd_file_verify.z64> --bank <sol11_bank.bin> --bank-sha256 eec4461d... --expected <expected_replay.log> --output <fresh dir> --verify-timeout 1200 --hold-timeout 2400 --wait-timeout 3600; park on the new park before the run (park_console via sc64_lock); end parked on the new park",
+  "tv_state": "not-observed (owner look pending; no status PNGs in run dir)",
+  "conclusion": "new park recovers ~1.96 ms vs old park (779.176 -> 777.220 ms/token), matching the ~777.09 expectation; old-park VI scanout contention hypothesis confirmed"
+}
