@@ -1,0 +1,7 @@
+obj/
+*.elf
+*.stripped
+*.sym
+*.map
+*.log
+*.summary.json
