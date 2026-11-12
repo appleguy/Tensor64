@@ -2,6 +2,14 @@
  * cache-line-aligned raw slice; the value outputs use separate buffers so the
  * CPU never races a later key DMA. FP operations preserve the scalar order. */
 #include <math.h>
+#ifndef G3SA_B
+#define G3SA_B(id)
+#define G3SA_E(id)
+#define G3SA_OUT(n)
+#define G3SA_DONE(n)
+#define G3SA_KRET(x) (x)
+#endif
+#line 5
 static uint16_t g3_val_first[E_NH * E_HD * 2] __attribute__((aligned(64)));
 
 static rspq_syncpoint_t g3_key_submit(e_state *s, unsigned l, unsigned h) {
