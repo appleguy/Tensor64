@@ -1,0 +1,69 @@
+{
+  "containment_scan": {
+    "candidates_total": 3400,
+    "dedup_dropped_count": 0,
+    "exact_reports": [
+      "/Volumes/NVM/Tensor64-Private/working/tokenizer_eval_e0_v2/scan_reports/exact-fit.json",
+      "/Volumes/NVM/Tensor64-Private/working/tokenizer_eval_e0_v2/scan_reports/exact-g2.json"
+    ],
+    "final_panel_count": 2582,
+    "flagged_count": 818,
+    "kept_after_containment": 2582,
+    "shingle_reports": [
+      "/Volumes/NVM/Tensor64-Private/working/tokenizer_eval_e0_v2/scan_reports/shingle-fit.json",
+      "/Volumes/NVM/Tensor64-Private/working/tokenizer_eval_e0_v2/scan_reports/shingle-g2.json"
+    ]
+  },
+  "counts_by_kind": {
+    "chat": 1185,
+    "qa": 856,
+    "story": 541
+  },
+  "counts_by_kind_split": {
+    "chat_dev": 395,
+    "chat_lockbox": 790,
+    "qa_dev": 285,
+    "qa_lockbox": 571,
+    "story_dev": 180,
+    "story_lockbox": 361
+  },
+  "counts_by_provenance": {
+    "human": 2582
+  },
+  "counts_by_split": {
+    "dev": 860,
+    "lockbox": 1722
+  },
+  "files_sha256": {
+    "containment_flags.json": "ce35afbe576fff4e1aa6c99eb0cc8795cb5f94142130599a9201442625c3365f",
+    "exclusions.json": "1a4f927b6fdfb7babfb13b9115cea1ce323a9be323555fc0d756c5209b474bad",
+    "panel.jsonl": "3ee795b7e13d83e42273042f49b86e613b2e1309a6a6e24750cc180c1e5c89fc"
+  },
+  "panel_file": "panel.jsonl",
+  "panel_sha256": "3ee795b7e13d83e42273042f49b86e613b2e1309a6a6e24750cc180c1e5c89fc",
+  "schema": "t64-tokenizer-e0-evalset-v1",
+  "source_licenses": {
+    "empathy": "CC-BY-NC-4.0",
+    "gutenberg": "Project Gutenberg public domain (US), human-written pre-1929 texts",
+    "sciq": "CC-BY-NC-3.0"
+  },
+  "source_pins": {
+    "empathy": "56f234d77b7dd1f005fd365bb17769cfe346c3c84295b69bc069c8ccb83be03d",
+    "gutenberg": {
+      "1597": "f886b6c92c0c7884cb64059d84363f10977cfb12d0bc0b120c2207ce2f57b2f2",
+      "1661": "922e2a12ccb43a4c9544c260b2166c6ad2097aeb5957faeee113f173bb857cd0",
+      "17208": "841dcb2c23952a39319351258bd8d64aaaebeb39d177f4d6ef5f8547fecb3220",
+      "2148": "159989d413c3240447627d0964a15ad10e4535ba1d25e0468c02f9ecdab9e12e",
+      "236": "571353c4c69d127020fb16cd6a566f1d80101bc0fc3cf2b0c2ea5678bf4c769f",
+      "2591": "377ebb8ca06cd8bc0b1015ddb54766c44f50dece731c53bb030f1cc00f54092a",
+      "2781": "92de2f58f18955871b7be4c162e17bf7724aeb42f3e995af1fdb0d19333a8744",
+      "503": "212bd64fbd8d2f15312c90cd20f17f851186721804d00b187c7282a532075c3a",
+      "540": "408fcb26a442a10bb6094dc453031a8b0a90ecbe8c3780c71097e14cca406199",
+      "7871": "7631b11c6547e2d035168a510d0f2b858a3b875c4a518aebf35e636acb6e64f7",
+      "902": "77ae1b3c7be77aea82b1f935e531e53f4df43db572cbc14af39d6cd0d5ba50da"
+    },
+    "sciq": "283d2d3605a1e9e58640a3eaa125086136ebcb79a6b8bfa69f82ebb57481a9af"
+  },
+  "story_fraction": 0.2095,
+  "total_items": 2582
+}

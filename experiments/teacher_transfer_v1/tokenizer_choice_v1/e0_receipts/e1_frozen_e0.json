@@ -1,0 +1,247 @@
+{
+  "e0_panel_sha256": "3ee795b7e13d83e42273042f49b86e613b2e1309a6a6e24750cc180c1e5c89fc",
+  "dev_items": 860,
+  "dev_ref_bytes": 69459,
+  "rows": {
+    "P16": {
+      "vocab": 16384,
+      "tokenizer_sha256": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c",
+      "bytes_per_tok": 3.9105,
+      "vocab_use": 0.2032,
+      "vs_teacher": {
+        "Gemma4": {
+          "nt_ns": 0.9314,
+          "spans_per_stok": 0.9167,
+          "teacher_student_p95": "1/2",
+          "classes": {
+            "1:1": 32298,
+            "1:many": 2495,
+            "many:1": 359,
+            "many:many": 167
+          }
+        },
+        "Xing4.0": {
+          "nt_ns": 0.9478,
+          "spans_per_stok": 0.9299,
+          "teacher_student_p95": "1/2",
+          "classes": {
+            "1:1": 33122,
+            "1:many": 2078,
+            "many:1": 391,
+            "many:many": 239
+          }
+        }
+      }
+    },
+    "I12": {
+      "vocab": 12288,
+      "tokenizer_sha256": "173f8d532cc04412e4158bb53ad8e9af0571ba7db13bb2ebf981ca9b2b1b3895",
+      "bytes_per_tok": 3.8039,
+      "vocab_use": 0.2596,
+      "vs_teacher": {
+        "Gemma4": {
+          "nt_ns": 0.8973,
+          "spans_per_stok": 0.883,
+          "teacher_student_p95": "1/2",
+          "classes": {
+            "1:1": 31095,
+            "1:many": 3690,
+            "many:1": 362,
+            "many:many": 168
+          }
+        },
+        "Xing4.0": {
+          "nt_ns": 0.9131,
+          "spans_per_stok": 0.896,
+          "teacher_student_p95": "1/2",
+          "classes": {
+            "1:1": 31909,
+            "1:many": 3299,
+            "many:1": 387,
+            "many:many": 241
+          }
+        }
+      }
+    },
+    "Gemma4-TC4096": {
+      "vocab": 4096,
+      "tokenizer_sha256": "2b3d261b2802a0b64d17d0abdbbe43ec4297fe91bb393fb43edfd1b1af41d269",
+      "bytes_per_tok": 3.3386,
+      "vocab_use": 0.5395,
+      "vs_teacher": {
+        "Gemma4": {
+          "nt_ns": 0.7587,
+          "spans_per_stok": 0.7559,
+          "teacher_student_p95": "1/3",
+          "classes": {
+            "1:1": 28150,
+            "1:many": 7478,
+            "many:1": 0,
+            "many:many": 128
+          }
+        },
+        "Xing4.0": {
+          "nt_ns": 0.7721,
+          "spans_per_stok": 0.768,
+          "teacher_student_p95": "1/3",
+          "classes": {
+            "1:1": 28889,
+            "1:many": 7255,
+            "many:1": 4,
+            "many:many": 179
+          }
+        }
+      }
+    },
+    "Gemma4-TC8192": {
+      "vocab": 8192,
+      "tokenizer_sha256": "64fb04e7efedcb1eeaaf900190b732809393d62655d7d94bdba41b2fa5e8e91c",
+      "bytes_per_tok": 3.6358,
+      "vocab_use": 0.3556,
+      "vs_teacher": {
+        "Gemma4": {
+          "nt_ns": 0.841,
+          "spans_per_stok": 0.8373,
+          "teacher_student_p95": "1/2",
+          "classes": {
+            "1:1": 30522,
+            "1:many": 5060,
+            "many:1": 0,
+            "many:many": 149
+          }
+        },
+        "Xing4.0": {
+          "nt_ns": 0.8558,
+          "spans_per_stok": 0.8501,
+          "teacher_student_p95": "1/2",
+          "classes": {
+            "1:1": 31333,
+            "1:many": 4717,
+            "many:1": 14,
+            "many:many": 212
+          }
+        }
+      }
+    },
+    "Gemma4-TC16384": {
+      "vocab": 16384,
+      "tokenizer_sha256": "bdebba4bad2184f4cacc527fe7785c7a2eb89a89eefccff89c385e98ecb4eeee",
+      "bytes_per_tok": 3.8974,
+      "vocab_use": 0.2036,
+      "vs_teacher": {
+        "Gemma4": {
+          "nt_ns": 0.9246,
+          "spans_per_stok": 0.9201,
+          "teacher_student_p95": "1/2",
+          "classes": {
+            "1:1": 33182,
+            "1:many": 2367,
+            "many:1": 0,
+            "many:many": 165
+          }
+        },
+        "Xing4.0": {
+          "nt_ns": 0.9409,
+          "spans_per_stok": 0.9331,
+          "teacher_student_p95": "1/2",
+          "classes": {
+            "1:1": 33984,
+            "1:many": 1962,
+            "many:1": 42,
+            "many:many": 231
+          }
+        }
+      }
+    },
+    "Xing4.0-TC4096": {
+      "vocab": 4096,
+      "tokenizer_sha256": "c4da74f5577bb301f053122f0b9ca3490d3823a3091102a11d53a57afaa950ea",
+      "bytes_per_tok": 3.3384,
+      "vocab_use": 0.5395,
+      "vs_teacher": {
+        "Gemma4": {
+          "nt_ns": 0.7586,
+          "spans_per_stok": 0.756,
+          "teacher_student_p95": "1/3",
+          "classes": {
+            "1:1": 28170,
+            "1:many": 7468,
+            "many:1": 0,
+            "many:many": 123
+          }
+        },
+        "Xing4.0": {
+          "nt_ns": 0.772,
+          "spans_per_stok": 0.7682,
+          "teacher_student_p95": "1/3",
+          "classes": {
+            "1:1": 28925,
+            "1:many": 7245,
+            "many:1": 2,
+            "many:many": 167
+          }
+        }
+      }
+    },
+    "Xing4.0-TC8192": {
+      "vocab": 8192,
+      "tokenizer_sha256": "dddc7ad3fc89e89171648028f5b20fd96d63c8c49fe697b5f4645f8ebaa5060e",
+      "bytes_per_tok": 3.6311,
+      "vocab_use": 0.3556,
+      "vs_teacher": {
+        "Gemma4": {
+          "nt_ns": 0.8403,
+          "spans_per_stok": 0.8369,
+          "teacher_student_p95": "1/2",
+          "classes": {
+            "1:1": 30528,
+            "1:many": 5071,
+            "many:1": 0,
+            "many:many": 142
+          }
+        },
+        "Xing4.0": {
+          "nt_ns": 0.8552,
+          "spans_per_stok": 0.8503,
+          "teacher_student_p95": "1/2",
+          "classes": {
+            "1:1": 31407,
+            "1:many": 4717,
+            "many:1": 2,
+            "many:many": 187
+          }
+        }
+      }
+    },
+    "Xing4.0-TC16384": {
+      "vocab": 16384,
+      "tokenizer_sha256": "b25a4883ca8aeaf3bbd6e53b1db07ef4ab2430f9e921391161d6848b9bbddace",
+      "bytes_per_tok": 3.8941,
+      "vocab_use": 0.2036,
+      "vs_teacher": {
+        "Gemma4": {
+          "nt_ns": 0.9241,
+          "spans_per_stok": 0.9197,
+          "teacher_student_p95": "1/2",
+          "classes": {
+            "1:1": 33161,
+            "1:many": 2385,
+            "many:1": 0,
+            "many:many": 167
+          }
+        },
+        "Xing4.0": {
+          "nt_ns": 0.9404,
+          "spans_per_stok": 0.9344,
+          "teacher_student_p95": "1/2",
+          "classes": {
+            "1:1": 34132,
+            "1:many": 1940,
+            "many:1": 3,
+            "many:many": 210
+          }
+        }
+      }
+    }
+  }
+}

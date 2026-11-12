@@ -150,7 +150,22 @@ def export(sources, store, out):
 CANDIDATE_PINS = {
     'sciq': '283d2d3605a1e9e58640a3eaa125086136ebcb79a6b8bfa69f82ebb57481a9af',
     'empathy': '56f234d77b7dd1f005fd365bb17769cfe346c3c84295b69bc069c8ccb83be03d',
-    'tiny': '94e431816c4cce81ff71e4408ff8d3bda9a42e8d2663986697c3954288cb38b4',
+}
+
+# Human-written short stories: Project Gutenberg plain-text editions of public-domain fairy-tale and short-story
+# collections (https://www.gutenberg.org/cache/epub/<id>/pg<id>.txt), pinned by SHA-256. Replaces the model-written TinyStories.
+GUTENBERG_PINS = {
+        '2591': '377ebb8ca06cd8bc0b1015ddb54766c44f50dece731c53bb030f1cc00f54092a',
+        '1597': 'f886b6c92c0c7884cb64059d84363f10977cfb12d0bc0b120c2207ce2f57b2f2',
+        '17208': '841dcb2c23952a39319351258bd8d64aaaebeb39d177f4d6ef5f8547fecb3220',
+        '236': '571353c4c69d127020fb16cd6a566f1d80101bc0fc3cf2b0c2ea5678bf4c769f',
+        '2781': '92de2f58f18955871b7be4c162e17bf7724aeb42f3e995af1fdb0d19333a8744',
+        '503': '212bd64fbd8d2f15312c90cd20f17f851186721804d00b187c7282a532075c3a',
+        '540': '408fcb26a442a10bb6094dc453031a8b0a90ecbe8c3780c71097e14cca406199',
+        '7871': '7631b11c6547e2d035168a510d0f2b858a3b875c4a518aebf35e636acb6e64f7',
+        '902': '77ae1b3c7be77aea82b1f935e531e53f4df43db572cbc14af39d6cd0d5ba50da',
+        '1661': '922e2a12ccb43a4c9544c260b2166c6ad2097aeb5957faeee113f173bb857cd0',
+        '2148': '159989d413c3240447627d0964a15ad10e4535ba1d25e0468c02f9ecdab9e12e',
 }
 
 
@@ -162,14 +177,23 @@ def candidate(kind, key, prompt, reference, source):
     if not prompt.strip() or not reference.strip():
         raise ValueError('empty candidate text')
     return {'id': f'{source}/{key}', 'kind': kind, 'source_family': source,
-            'provenance': 'synthetic-story' if source == 'tinystories' else 'human',
+            'provenance': 'human',
             'raw_prompt': prompt, 'raw_reference': reference,
             'prompt': normalized(prompt), 'reference': normalized(reference)}
 
 
-def build_candidates(sciq, empathy, tiny):
-    paths = {'sciq': sciq, 'empathy': empathy, 'tiny': tiny}
-    for name, path in paths.items():
+def gutenberg_paragraphs(text):
+    start = re.search(r'\*\*\* ?START OF (?:THE|THIS) PROJECT GUTENBERG EBOOK[^\n]*\n', text)
+    end = re.search(r'\*\*\* ?END OF (?:THE|THIS) PROJECT GUTENBERG EBOOK', text)
+    body = text[start.end():end.start()] if start and end else text
+    for paragraph in re.split(r'\n\s*\n', body.replace('\r\n', '\n')):
+        paragraph = ' '.join(paragraph.split())
+        if paragraph and not paragraph.isupper() and not re.search(r'\d|\[|\]|_|Illustration', paragraph):
+            yield paragraph
+
+
+def build_candidates(sciq, empathy, gutenberg):
+    for name, path in (('sciq', sciq), ('empathy', empathy)):
         if hashlib.sha256(path.read_bytes()).hexdigest() != CANDIDATE_PINS[name]:
             raise ValueError(f'candidate source pin mismatch: {name}')
     rows = []
@@ -189,14 +213,17 @@ def build_candidates(sciq, empathy, tiny):
                 reply = row['utterance'].replace('_comma_', ',')
                 if len(prompt.split()) >= 4 and len(reply.split()) >= 4:
                     rows.append(candidate('chat', conv, prompt, reply, 'empathetic_dialogues'))
-    for index, story in enumerate(tiny.read_text().split('<|endoftext|>')):
-        story = story.strip()
-        match = re.search(r'[.!?](?:["\']?)(?:\s+)', story)
-        if not match:
-            continue
-        prefix, continuation = story[:match.end()].strip(), story[match.end():].strip()
-        if 24 <= len(continuation.split()) <= 96 and len(prefix.split()) >= 4:
-            rows.append(candidate('story', str(index), 'Continue this story: ' + prefix, continuation, 'tinystories'))
+    for book, digest in sorted(GUTENBERG_PINS.items()):
+        data = (gutenberg / f'pg{book}.txt').read_bytes()
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise ValueError(f'gutenberg pin mismatch: {book}')
+        for index, story in enumerate(gutenberg_paragraphs(data.decode('utf-8-sig'))):
+            match = re.search(r'[.!?](?:["\'\u201d]?)(?:\s+)', story)
+            if not match:
+                continue
+            prefix, continuation = story[:match.end()].strip(), story[match.end():].strip()
+            if 24 <= len(continuation.split()) <= 96 and len(prefix.split()) >= 4:
+                rows.append(candidate('story', f'{book}-{index}', 'Continue this story: ' + prefix, continuation, 'gutenberg'))
     # A fixed id-hash ordering (not quality selection), bounded per family.
     result = []
     for kind in ('qa', 'chat', 'story'):
@@ -206,8 +233,8 @@ def build_candidates(sciq, empathy, tiny):
     return result
 
 
-def export_candidates(sciq, empathy, tiny, out):
-    rows = build_candidates(sciq, empathy, tiny)
+def export_candidates(sciq, empathy, gutenberg, out):
+    rows = build_candidates(sciq, empathy, gutenberg)
     with out.open('x', encoding='utf-8') as f:
         for row in rows:
             f.write(json.dumps(row, ensure_ascii=False) + '\n')
@@ -373,11 +400,11 @@ def freeze_eval_set(candidates_path, exact_paths, shingle_paths, exclusions_path
         'counts_by_split': counts_by_split,
         'counts_by_kind_split': counts_by_kind_split,
         'counts_by_provenance': counts_by_provenance,
-        'source_pins': CANDIDATE_PINS,
+        'source_pins': {**CANDIDATE_PINS, 'gutenberg': GUTENBERG_PINS},
         'source_licenses': {
             'sciq': 'CC-BY-NC-3.0',
             'empathy': 'CC-BY-NC-4.0',
-            'tiny': 'CDLA-Sharing-1.0',
+            'gutenberg': 'Project Gutenberg public domain (US), human-written pre-1929 texts',
         },
         'containment_scan': {
             'exact_reports': [str(p) for p in exact_paths],
@@ -409,7 +436,7 @@ def main():
     p.add_argument('--candidate-out', type=Path)
     p.add_argument('--sciq', type=Path)
     p.add_argument('--empathy', type=Path)
-    p.add_argument('--tiny', type=Path)
+    p.add_argument('--gutenberg', type=Path, help='directory with the pinned pg<id>.txt books')
     p.add_argument('--qa', type=Path, default=QA)
     p.add_argument('--store', type=Path, default=STORE)
     p.add_argument('--out', type=Path)
@@ -428,9 +455,9 @@ def main():
         export_containment_input(args.contain_candidates, args.contain_out)
         return
     if args.candidate_out:
-        if not all((args.sciq, args.empathy, args.tiny)):
-            p.error('candidate mode requires --sciq, --empathy and --tiny')
-        print(f'exported {export_candidates(args.sciq, args.empathy, args.tiny, args.candidate_out)} candidates (not a frozen set)')
+        if not all((args.sciq, args.empathy, args.gutenberg)):
+            p.error('candidate mode requires --sciq, --empathy and --gutenberg')
+        print(f'exported {export_candidates(args.sciq, args.empathy, args.gutenberg, args.candidate_out)} candidates (not a frozen set)')
         return
     if not all((args.out, args.persona_out, args.exclusions_out)):
         p.error('inventory mode requires all three output paths')

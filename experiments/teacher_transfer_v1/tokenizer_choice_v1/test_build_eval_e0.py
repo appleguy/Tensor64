@@ -99,7 +99,7 @@ class FactoryInventoryTest(unittest.TestCase):
         self.assertEqual(row['prompt'], 'Cafe?')
         self.assertEqual(row['raw_reference'], 'Déjà vu.')
         self.assertEqual(row['provenance'], 'human')
-        self.assertEqual(candidate('story', '0', 'x', 'y', 'tinystories')['provenance'], 'synthetic-story')
+        self.assertEqual(candidate('story', '0', 'x', 'y', 'gutenberg')['provenance'], 'human')
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / 'source'
             p.write_text('not the pinned bytes')
@@ -111,7 +111,7 @@ class FactoryInventoryTest(unittest.TestCase):
         rows = containment_rows(q)
         self.assertEqual(rows[0]['text'], 'What is it?')
         self.assertEqual(rows[1]['text'], 'What is it? A thing.')
-        story = candidate('story', '1', 'Continue this story: One day.', 'It rained.', 'tinystories')
+        story = candidate('story', '1', 'Continue this story: One day.', 'It rained.', 'gutenberg')
         self.assertEqual(containment_rows(story)[0]['text'], 'One day.')
 
     def test_missing_inventory_fails_closed(self):
