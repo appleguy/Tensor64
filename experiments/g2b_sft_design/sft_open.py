@@ -204,8 +204,9 @@ def main():
         v = evaluate(model, fwd, val, left_len, device)
         print('epoch', epoch, 'val_ce', v, flush=True)
         log.write(json.dumps({'epoch': epoch, 'val_ce': v}) + '\n'); log.flush()
-        torch.save({'model_state_dict': model.state_dict(), 'step': step, 'epoch': epoch, 'sft_meta': meta,
-                    'arch_config': ck.get('arch_config') if ck else None}, a.out / f'epoch{epoch}.pt')
+        if epoch < a.epochs:  # one rolling checkpoint: E: has little free space
+            torch.save({'model_state_dict': model.state_dict(), 'step': step, 'epoch': epoch, 'sft_meta': meta,
+                        'arch_config': ck.get('arch_config') if ck else None}, a.out / 'latest.pt')
     out = ck if ck is not None else {}
     out = {k: v for k, v in out.items() if k not in ('optimizer', 'model_state_dict')}
     out.update({'model_state_dict': model.state_dict(), 'sft_meta': meta, 'sft_parent_sha256': a.base_sha, 'step': step})
