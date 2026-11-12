@@ -182,23 +182,46 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
                                         UNPACK_RECORD['max_relative_error'], UNPACK_RECORD['limitation'],
                                         UNPACK_RECORD['heldout_log']))
         elif (dma_profile is not None and e.resources == ('sp_dma',) and e.size is not None and
-              e.size.unit == 'byte' and e.size.value == 64 and e.source == SCALED_GROUP_SOURCE and
+              e.size.unit == 'byte' and 0 < e.size.value <= 128 and e.source == SCALED_GROUP_SOURCE and
               e.operation == 'sp_input_dma_scales_2d' and
               re.fullmatch(r'.*\.sp\.chunk[0-9]+\.scales', e.id)):
-            # Every 512-column GEMV chunk (all q/k/v/o and tiled/expert
-            # 512-column slices, plus the 1024-row engram projection) emits the
-            # same 64-byte strided scales transfer: width 8, height 8, pitch
-            # 256. Wider matrices (640/704 columns) produce 80/88-byte
-            # transfers that this 512-column row does not calibrate.
+            # Every GEMV chunk emits a strided scales transfer: width 8, pitch
+            # 256. 512-column chunks are 8 rows (64 B); 640/704-column chunks
+            # are 10/11 rows (80/88 B). Probes measure 8/12/16-row transfers;
+            # in-between byte sizes are linearly interpolated between the
+            # bracketing measured rows, clearly labelled as interpolation.
             mode, edge = dma_profile.rsplit('_', 1)
-            row = next(x for x in DMA_OCCUPANCY_RECORD['occupancy'] if x['direction'] == 'read_to_sp'
-                       and x['mode'] == mode and x['width'] == 8 and x['height'] == 8 and x['pitch'] == 256)
-            key = 'median_busy_lower_ticks' if edge == 'lower' else 'median_issue_to_observed_idle_upper_ticks'
-            ticks = Fraction(str(row[key]))
+            key = ('median_busy_lower_ticks' if edge == 'lower'
+                   else 'median_issue_to_observed_idle_upper_ticks')
+            rows = {x['height'] * 8: x for x in DMA_OCCUPANCY_RECORD['occupancy']
+                    if x['direction'] == 'read_to_sp' and x['mode'] == mode and
+                    x['width'] == 8 and x['pitch'] == 256 and x['height'] in (8, 12, 16)}
+            size = e.size.value
+            if size in rows:
+                ticks = Fraction(str(rows[size][key]))
+                label = 'ANALYTIC-from-MEASURED-PHYS'
+                note = ('poll observations, not exact edges; held-out half median lower %.1f ticks'
+                        % rows[size]['heldout_half_median_lower_ticks'])
+            elif size < min(rows):
+                base = min(rows)
+                ticks = Fraction(str(rows[base][key])) * Fraction(size, base)
+                label = 'EXTRAPOLATED-from-MEASURED-PHYS'
+                note = ('proportional scaling below the smallest measured %d B row (%.1f ticks); '
+                        'not a measurement; a console row for %d B would replace it; '
+                        'poll observations, not exact edges' % (base, rows[base][key], size))
+            else:
+                below = max(s for s in rows if s < size)
+                above = min(s for s in rows if s > size)
+                lo, hi = rows[below][key], rows[above][key]
+                ticks = (Fraction(str(lo)) + Fraction(size - below, above - below) *
+                         (Fraction(str(hi)) - Fraction(str(lo))))
+                label = 'INTERPOLATED-from-MEASURED-PHYS'
+                note = ('linear interpolation between measured %d B (%.1f ticks) and %d B (%.1f ticks) rows; '
+                        'not a measurement; a console row for %d B would replace it; '
+                        'poll observations, not exact edges' % (below, lo, above, hi, size))
             prices[e.id] = Quantity(-(-ticks.numerator // ticks.denominator), 'cp0_tick',
-                                    'ANALYTIC-from-MEASURED-PHYS', 'codesign/tick_e2e/g3_sp_dma_occupancy_calibration.json',
-                                    'conditional strided synthetic CPU-issued DMA, ' + dma_profile,
-                                    'poll observations, not exact edges; held-out half median lower %.1f ticks' % row['heldout_half_median_lower_ticks'])
+                                    label, 'codesign/tick_e2e/g3_sp_dma_occupancy_calibration.json',
+                                    'conditional strided synthetic CPU-issued DMA, ' + dma_profile, note)
         elif (dma_profile is not None and e.resources == ('sp_dma',) and e.size is not None and
               e.size.unit == 'byte' and e.size.value in (512, 1024) and
               ((e.source == SCALED_GROUP_SOURCE and e.operation in ('sp_input_dma_weight', 'sp_input_dma_activation')) or
@@ -273,6 +296,13 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
             if probe:
                 item.update(missing_probe=probe[0], detail=probe[1])
             missing.append(item)
+    if dma_profile is not None:
+        silent = [e.id for e in graph.events if e.service_ref is not None and
+                  e.resources == ('sp_dma',) and e.id not in prices and
+                  e.operation == 'sp_input_dma_scales_2d' and
+                  re.fullmatch(r'.*\.sp\.chunk[0-9]+\.scales', e.id)]
+        if silent:
+            raise ValueError('unpriced sp_dma events: ' + ', '.join(silent))
     return Pricing(prices, tuple(missing), graph.complete, graph.omissions)
 
 

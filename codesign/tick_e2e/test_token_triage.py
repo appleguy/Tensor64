@@ -40,20 +40,27 @@ class TokenTriageTest(unittest.TestCase):
         q = lambda n: Quantity(n, 'byte', 'SOURCE-CODE', 'test')
         graph = Graph((Event('a', 'sp_input_dma_weight', (), ('sp_dma',), SCALED_GROUP_SOURCE, 'a', q(1024)),
                        Event('b', 'sp_output_dma', (), ('sp_dma',), SP_ATTENTION_SOURCE, 'b', q(512)),
-                       Event('c', 'sp_input_dma_scales_2d', (), ('sp_dma',), SCALED_GROUP_SOURCE, 'c', q(128)),
                        Event('p00.q.sp.chunk0.scales', 'sp_input_dma_scales_2d', (), ('sp_dma',), SCALED_GROUP_SOURCE, 'd', q(64)),
                        Event('p00.wg.sp.chunk0.scales', 'sp_input_dma_scales_2d', (), ('sp_dma',), SCALED_GROUP_SOURCE, 'f', q(64)),
                        Event('p00.wd.sp.chunk0.scales', 'sp_input_dma_scales_2d', (), ('sp_dma',), SCALED_GROUP_SOURCE, 'e', q(88))), (), False, ('partial',))
         lower = price_graph(graph, dma_profile='pi_idle_lower')
         upper = price_graph(graph, dma_profile='pi_idle_upper')
-        self.assertEqual({'a', 'b', 'p00.q.sp.chunk0.scales', 'p00.wg.sp.chunk0.scales'}, set(lower.prices))
-        self.assertEqual({'c', 'p00.wd.sp.chunk0.scales'}, {x['event_id'] for x in lower.unpriced})
+        self.assertEqual({'a', 'b', 'p00.q.sp.chunk0.scales', 'p00.wg.sp.chunk0.scales',
+                          'p00.wd.sp.chunk0.scales'}, set(lower.prices))
+        self.assertEqual(set(), {x['event_id'] for x in lower.unpriced})
         self.assertGreater(upper.prices['a'].value, lower.prices['a'].value)
         self.assertGreater(upper.prices['b'].value, lower.prices['b'].value)
         # 64-byte 8x8 pitch-256 row: 45 busy-lower ticks, 119 issue-to-idle-upper.
         self.assertEqual(45, lower.prices['p00.q.sp.chunk0.scales'].value)
         self.assertEqual(119, upper.prices['p00.q.sp.chunk0.scales'].value)
         self.assertEqual(lower.prices['p00.q.sp.chunk0.scales'], lower.prices['p00.wg.sp.chunk0.scales'])
+        self.assertIn('INTERPOLATED', repr(lower.prices['p00.wd.sp.chunk0.scales']))
+        self.assertGreater(lower.prices['p00.wd.sp.chunk0.scales'].value,
+                           lower.prices['p00.q.sp.chunk0.scales'].value)
+        with self.assertRaisesRegex(ValueError, 'unpriced sp_dma'):
+            price_graph(Graph((Event('p00.wd.sp.chunk0.scales', 'sp_input_dma_scales_2d', (), ('sp_dma',),
+                                      SCALED_GROUP_SOURCE, 'c', q(256)),),
+                              (), False, ('partial',)), dma_profile='pi_idle_lower')
 
     def test_command_expands_and_reports_gap(self):
         graph = Graph((Event('op', 'unknown', (), ('cpu',), 'source', 'service'),),
