@@ -1,0 +1,532 @@
+{
+  "baseline_physical_ms": 783.78,
+  "baseline_tick_upper_ms": 781.333312,
+  "graph_event_count": 319966,
+  "limitation": "Original DMA topology reused. Catalog uses 512B K-bank 25-tick busy-lower; optional 512B upper uses 115-tick observed-upper; new 1KiB busy-lower=81 and observed-upper=169. PI-size scenarios unrealistically scale total raw PI time with ZERO decompression cost or traffic changes elsewhere. K-bank issue/wait rewiring and PI/RSP/SP DMA contention are NOT modeled. Other unpriced services are diagnostic-zero, not proven zero. No real trained routing, I-cache or console result.",
+  "provenance": "Tick graph, measured PI, conditional SP DMA poll envelopes and in-situ K/V body prices",
+  "remaining_unpriced_count_per_token": 2472,
+  "rows": [
+    {
+      "cadence_ms": 781.333312,
+      "comparison_baseline_ms": 781.333312,
+      "modified_events_per_token": {},
+      "name": "baseline_upper",
+      "price_edge": "upper",
+      "resource_load_ms": {
+        "cpu": 108.717888,
+        "pi": 708.19712,
+        "rsp": 395.247275,
+        "sd_usb": 0.0,
+        "sp_dma": 72.757205
+      },
+      "resource_load_over_cadence_pct": {
+        "cpu": 13.914,
+        "pi": 90.64,
+        "rsp": 50.586,
+        "sd_usb": 0.0,
+        "sp_dma": 9.312
+      },
+      "saving_vs_upper_ms": 0.0
+    },
+    {
+      "cadence_ms": 781.425472,
+      "comparison_baseline_ms": 781.333312,
+      "modified_events_per_token": {
+        "sp_input_dma_attention_bank": 5120
+      },
+      "name": "kbank512_observed_upper",
+      "price_edge": "upper",
+      "resource_load_ms": {
+        "cpu": 108.717888,
+        "pi": 708.19712,
+        "rsp": 395.247275,
+        "sd_usb": 0.0,
+        "sp_dma": 82.587605
+      },
+      "resource_load_over_cadence_pct": {
+        "cpu": 13.913,
+        "pi": 90.629,
+        "rsp": 50.58,
+        "sd_usb": 0.0,
+        "sp_dma": 10.569
+      },
+      "saving_vs_upper_ms": -0.09216
+    },
+    {
+      "cadence_ms": 781.480768,
+      "comparison_baseline_ms": 781.425472,
+      "modified_events_per_token": {
+        "sp_input_dma_attention_bank": 5120
+      },
+      "name": "kbank1024_upper",
+      "price_edge": "upper",
+      "resource_load_ms": {
+        "cpu": 108.717888,
+        "pi": 708.19712,
+        "rsp": 395.247275,
+        "sd_usb": 0.0,
+        "sp_dma": 79.256192
+      },
+      "resource_load_over_cadence_pct": {
+        "cpu": 13.912,
+        "pi": 90.622,
+        "rsp": 50.577,
+        "sd_usb": 0.0,
+        "sp_dma": 10.142
+      },
+      "saving_vs_upper_ms": -0.055296
+    },
+    {
+      "cadence_ms": 781.390656,
+      "comparison_baseline_ms": 781.333312,
+      "modified_events_per_token": {
+        "sp_input_dma_attention_bank": 5120
+      },
+      "name": "kbank1024_lower",
+      "price_edge": "upper",
+      "resource_load_ms": {
+        "cpu": 108.717888,
+        "pi": 708.19712,
+        "rsp": 395.247275,
+        "sd_usb": 0.0,
+        "sp_dma": 74.450219
+      },
+      "resource_load_over_cadence_pct": {
+        "cpu": 13.913,
+        "pi": 90.633,
+        "rsp": 50.583,
+        "sd_usb": 0.0,
+        "sp_dma": 9.528
+      },
+      "saving_vs_upper_ms": -0.057344
+    },
+    {
+      "cadence_ms": 745.923605,
+      "comparison_baseline_ms": 781.333312,
+      "modified_events_per_token": {
+        "pi_weight": 20
+      },
+      "name": "pi_traffic_95pct",
+      "price_edge": "upper",
+      "resource_load_ms": {
+        "cpu": 108.717888,
+        "pi": 672.787413,
+        "rsp": 395.247275,
+        "sd_usb": 0.0,
+        "sp_dma": 72.757205
+      },
+      "resource_load_over_cadence_pct": {
+        "cpu": 14.575,
+        "pi": 90.195,
+        "rsp": 52.988,
+        "sd_usb": 0.0,
+        "sp_dma": 9.754
+      },
+      "saving_vs_upper_ms": 35.409707
+    },
+    {
+      "cadence_ms": 710.513899,
+      "comparison_baseline_ms": 781.333312,
+      "modified_events_per_token": {
+        "pi_weight": 20
+      },
+      "name": "pi_traffic_90pct",
+      "price_edge": "upper",
+      "resource_load_ms": {
+        "cpu": 108.717888,
+        "pi": 637.377707,
+        "rsp": 395.247275,
+        "sd_usb": 0.0,
+        "sp_dma": 72.757205
+      },
+      "resource_load_over_cadence_pct": {
+        "cpu": 15.301,
+        "pi": 89.707,
+        "rsp": 55.628,
+        "sd_usb": 0.0,
+        "sp_dma": 10.24
+      },
+      "saving_vs_upper_ms": 70.819413
+    },
+    {
+      "cadence_ms": 675.103979,
+      "comparison_baseline_ms": 781.333312,
+      "modified_events_per_token": {
+        "pi_weight": 20
+      },
+      "name": "pi_traffic_85pct",
+      "price_edge": "upper",
+      "resource_load_ms": {
+        "cpu": 108.717888,
+        "pi": 601.967787,
+        "rsp": 395.247275,
+        "sd_usb": 0.0,
+        "sp_dma": 72.757205
+      },
+      "resource_load_over_cadence_pct": {
+        "cpu": 16.104,
+        "pi": 89.167,
+        "rsp": 58.546,
+        "sd_usb": 0.0,
+        "sp_dma": 10.777
+      },
+      "saving_vs_upper_ms": 106.229333
+    },
+    {
+      "cadence_ms": 639.694059,
+      "comparison_baseline_ms": 781.333312,
+      "modified_events_per_token": {
+        "pi_weight": 20
+      },
+      "name": "pi_traffic_80pct",
+      "price_edge": "upper",
+      "resource_load_ms": {
+        "cpu": 108.717888,
+        "pi": 566.557867,
+        "rsp": 395.247275,
+        "sd_usb": 0.0,
+        "sp_dma": 72.757205
+      },
+      "resource_load_over_cadence_pct": {
+        "cpu": 16.995,
+        "pi": 88.567,
+        "rsp": 61.787,
+        "sd_usb": 0.0,
+        "sp_dma": 11.374
+      },
+      "saving_vs_upper_ms": 141.639253
+    },
+    {
+      "cadence_ms": 604.284139,
+      "comparison_baseline_ms": 781.333312,
+      "modified_events_per_token": {
+        "pi_weight": 20
+      },
+      "name": "pi_traffic_75pct",
+      "price_edge": "upper",
+      "resource_load_ms": {
+        "cpu": 108.717888,
+        "pi": 531.147947,
+        "rsp": 395.247275,
+        "sd_usb": 0.0,
+        "sp_dma": 72.757205
+      },
+      "resource_load_over_cadence_pct": {
+        "cpu": 17.991,
+        "pi": 87.897,
+        "rsp": 65.408,
+        "sd_usb": 0.0,
+        "sp_dma": 12.04
+      },
+      "saving_vs_upper_ms": 177.049173
+    },
+    {
+      "cadence_ms": 778.955392,
+      "comparison_baseline_ms": 781.333312,
+      "modified_events_per_token": {
+        "rsp_attention_chunk": 5120
+      },
+      "name": "key_body_zero",
+      "price_edge": "upper",
+      "resource_load_ms": {
+        "cpu": 108.717888,
+        "pi": 708.19712,
+        "rsp": 376.214528,
+        "sd_usb": 0.0,
+        "sp_dma": 72.757205
+      },
+      "resource_load_over_cadence_pct": {
+        "cpu": 13.957,
+        "pi": 90.916,
+        "rsp": 48.297,
+        "sd_usb": 0.0,
+        "sp_dma": 9.34
+      },
+      "saving_vs_upper_ms": 2.37792
+    },
+    {
+      "cadence_ms": 778.501952,
+      "comparison_baseline_ms": 781.333312,
+      "modified_events_per_token": {
+        "rsp_attention_chunk": 2560
+      },
+      "name": "value_body_zero",
+      "price_edge": "upper",
+      "resource_load_ms": {
+        "cpu": 108.717888,
+        "pi": 708.19712,
+        "rsp": 372.500821,
+        "sd_usb": 0.0,
+        "sp_dma": 72.757205
+      },
+      "resource_load_over_cadence_pct": {
+        "cpu": 13.965,
+        "pi": 90.969,
+        "rsp": 47.848,
+        "sd_usb": 0.0,
+        "sp_dma": 9.346
+      },
+      "saving_vs_upper_ms": 2.83136
+    },
+    {
+      "cadence_ms": 776.303296,
+      "comparison_baseline_ms": 781.333312,
+      "modified_events_per_token": {
+        "rsp_attention_chunk": 7680
+      },
+      "name": "attention_body_zero",
+      "price_edge": "upper",
+      "resource_load_ms": {
+        "cpu": 108.717888,
+        "pi": 708.19712,
+        "rsp": 353.468075,
+        "sd_usb": 0.0,
+        "sp_dma": 72.757205
+      },
+      "resource_load_over_cadence_pct": {
+        "cpu": 14.005,
+        "pi": 91.227,
+        "rsp": 45.532,
+        "sd_usb": 0.0,
+        "sp_dma": 9.372
+      },
+      "saving_vs_upper_ms": 5.030016
+    },
+    {
+      "cadence_ms": 781.333312,
+      "comparison_baseline_ms": 781.333312,
+      "modified_events_per_token": {
+        "ordered_softmax_quant": 160
+      },
+      "name": "softmax_zero",
+      "price_edge": "upper",
+      "resource_load_ms": {
+        "cpu": 108.717888,
+        "pi": 708.19712,
+        "rsp": 395.247275,
+        "sd_usb": 0.0,
+        "sp_dma": 72.757205
+      },
+      "resource_load_over_cadence_pct": {
+        "cpu": 13.914,
+        "pi": 90.64,
+        "rsp": 50.586,
+        "sd_usb": 0.0,
+        "sp_dma": 9.312
+      },
+      "saving_vs_upper_ms": 0.0
+    },
+    {
+      "cadence_ms": 776.192832,
+      "comparison_baseline_ms": 781.333312,
+      "modified_events_per_token": {
+        "rsp_scaled_i4_group": 27232
+      },
+      "name": "rsp_group_10pct",
+      "price_edge": "upper",
+      "resource_load_ms": {
+        "cpu": 108.717888,
+        "pi": 708.19712,
+        "rsp": 360.390315,
+        "sd_usb": 0.0,
+        "sp_dma": 72.757205
+      },
+      "resource_load_over_cadence_pct": {
+        "cpu": 14.007,
+        "pi": 91.24,
+        "rsp": 46.431,
+        "sd_usb": 0.0,
+        "sp_dma": 9.374
+      },
+      "saving_vs_upper_ms": 5.14048
+    },
+    {
+      "cadence_ms": 755.288213,
+      "comparison_baseline_ms": 781.333312,
+      "modified_events_per_token": {
+        "rsp_scaled_i4_group": 27232
+      },
+      "name": "rsp_group_50pct",
+      "price_edge": "upper",
+      "resource_load_ms": {
+        "cpu": 108.717888,
+        "pi": 708.19712,
+        "rsp": 218.638677,
+        "sd_usb": 0.0,
+        "sp_dma": 72.757205
+      },
+      "resource_load_over_cadence_pct": {
+        "cpu": 14.394,
+        "pi": 93.765,
+        "rsp": 28.948,
+        "sd_usb": 0.0,
+        "sp_dma": 9.633
+      },
+      "saving_vs_upper_ms": 26.045099
+    },
+    {
+      "cadence_ms": 742.265664,
+      "comparison_baseline_ms": 781.333312,
+      "modified_events_per_token": {
+        "rsp_scaled_i4_group": 27232
+      },
+      "name": "rsp_group_75pct",
+      "price_edge": "upper",
+      "resource_load_ms": {
+        "cpu": 108.717888,
+        "pi": 708.19712,
+        "rsp": 130.334379,
+        "sd_usb": 0.0,
+        "sp_dma": 72.757205
+      },
+      "resource_load_over_cadence_pct": {
+        "cpu": 14.647,
+        "pi": 95.41,
+        "rsp": 17.559,
+        "sd_usb": 0.0,
+        "sp_dma": 9.802
+      },
+      "saving_vs_upper_ms": 39.067648
+    },
+    {
+      "cadence_ms": 775.680107,
+      "comparison_baseline_ms": 781.333312,
+      "modified_events_per_token": {
+        "activation_quant": 80,
+        "attention_finish": 20,
+        "cache_invalidate": 1234,
+        "cache_writeback": 486,
+        "cache_writeback_invalidate": 21,
+        "checked_ordered_add": 160,
+        "counter_init_issue": 40,
+        "cpu": 53,
+        "engram_apply": 1,
+        "expert_address": 10,
+        "kv_store": 10,
+        "logits_conversion": 1,
+        "norm_quant": 41,
+        "ordered_softmax_quant": 160,
+        "q6_to_float": 100,
+        "quantized_input_snapshot": 20,
+        "residual_add": 20,
+        "rope": 20,
+        "route_publish": 1,
+        "routed_residual_add": 20,
+        "router_input": 1,
+        "rsp_flush": 160,
+        "rsp_submit": 503,
+        "rsp_syncpoint_issue": 200,
+        "runtime_token_end": 1,
+        "sampler": 1,
+        "sampler_history": 1,
+        "step_embedding": 20,
+        "tile_epilogue": 880,
+        "trained_router": 1,
+        "unpack_and_scale": 40,
+        "unpack_dots": 583
+      },
+      "name": "cpu_half",
+      "price_edge": "upper",
+      "resource_load_ms": {
+        "cpu": 54.370475,
+        "pi": 708.19712,
+        "rsp": 395.247275,
+        "sd_usb": 0.0,
+        "sp_dma": 72.757205
+      },
+      "resource_load_over_cadence_pct": {
+        "cpu": 7.009,
+        "pi": 91.3,
+        "rsp": 50.955,
+        "sd_usb": 0.0,
+        "sp_dma": 9.38
+      },
+      "saving_vs_upper_ms": 5.653205
+    },
+    {
+      "cadence_ms": 777.898496,
+      "comparison_baseline_ms": 781.333312,
+      "modified_events_per_token": {
+        "sp_input_dma_activation": 6863,
+        "sp_input_dma_attention_bank": 7680,
+        "sp_input_dma_attention_vector": 640,
+        "sp_input_dma_scales_2d": 3588,
+        "sp_input_dma_sums": 183,
+        "sp_input_dma_weight": 27232,
+        "sp_output_dma": 4228
+      },
+      "name": "sp_dma_zero",
+      "price_edge": "upper",
+      "resource_load_ms": {
+        "cpu": 108.717888,
+        "pi": 708.19712,
+        "rsp": 395.247275,
+        "sd_usb": 0.0,
+        "sp_dma": 0.0
+      },
+      "resource_load_over_cadence_pct": {
+        "cpu": 13.976,
+        "pi": 91.04,
+        "rsp": 50.81,
+        "sd_usb": 0.0,
+        "sp_dma": 0.0
+      },
+      "saving_vs_upper_ms": 3.434816
+    }
+  ],
+  "schema": "t64_kbank1024_tick_sensitivity_v1",
+  "unpriced_operation_shapes": {
+    "('activation_quant', None, 'no_exclusive_calibration')": 40,
+    "('attention_finish', None, 'no_exclusive_calibration')": 20,
+    "('cache_invalidate', 2048, 'no_exclusive_calibration')": 80,
+    "('cache_invalidate', 4096, 'no_exclusive_calibration')": 1,
+    "('cache_invalidate', 512, 'no_exclusive_calibration')": 21,
+    "('cache_invalidate', 65536, 'no_exclusive_calibration')": 1,
+    "('cache_invalidate', None, 'no_exclusive_calibration')": 51,
+    "('cache_writeback', 1024, 'no_exclusive_calibration')": 102,
+    "('cache_writeback', 1280, 'no_exclusive_calibration')": 20,
+    "('cache_writeback', 1408, 'no_exclusive_calibration')": 20,
+    "('cache_writeback', 256, 'no_exclusive_calibration')": 1,
+    "('cache_writeback', 32, 'no_exclusive_calibration')": 102,
+    "('cache_writeback', 40, 'no_exclusive_calibration')": 20,
+    "('cache_writeback', 44, 'no_exclusive_calibration')": 20,
+    "('cache_writeback', 8, 'no_exclusive_calibration')": 1,
+    "('cache_writeback', None, 'no_exclusive_calibration')": 40,
+    "('cache_writeback_invalidate', None, 'no_exclusive_calibration')": 21,
+    "('checked_ordered_add', None, 'no_exclusive_calibration')": 160,
+    "('counter_init_complete', None, 'no_exclusive_calibration')": 40,
+    "('counter_init_issue', None, 'no_exclusive_calibration')": 40,
+    "('cpu', None, 'no_exclusive_calibration')": 53,
+    "('engram_apply', None, 'no_exclusive_calibration')": 1,
+    "('expert_address', None, 'no_exclusive_calibration')": 10,
+    "('input_pi', 272, 'no_exclusive_calibration')": 1,
+    "('kv_store', None, 'no_exclusive_calibration')": 10,
+    "('logits_conversion', None, 'no_exclusive_calibration')": 1,
+    "('norm_quant', None, 'no_exclusive_calibration')": 1,
+    "('ordered_softmax_quant', None, 'no_exclusive_calibration')": 160,
+    "('q6_to_float', None, 'no_exclusive_calibration')": 100,
+    "('quantized_input_snapshot', None, 'no_exclusive_calibration')": 20,
+    "('residual_add', None, 'no_exclusive_calibration')": 20,
+    "('rope', None, 'no_exclusive_calibration')": 20,
+    "('route_publish', None, 'no_exclusive_calibration')": 1,
+    "('routed_residual_add', None, 'no_exclusive_calibration')": 20,
+    "('router_input', None, 'no_exclusive_calibration')": 1,
+    "('rsp_command_done', None, 'no_exclusive_calibration')": 40,
+    "('rsp_flush', None, 'no_exclusive_calibration')": 160,
+    "('rsp_submit', None, 'no_exclusive_calibration')": 503,
+    "('rsp_syncpoint_issue', None, 'no_exclusive_calibration')": 200,
+    "('runtime_token_end', None, 'no_exclusive_calibration')": 1,
+    "('sampler_history', None, 'no_exclusive_calibration')": 1,
+    "('sd_usb', 4096, 'no_exclusive_calibration')": 1,
+    "('sp_input_dma_sums', 32, 'no_exact_geometry')": 142,
+    "('sp_input_dma_sums', 40, 'no_exact_geometry')": 20,
+    "('sp_input_dma_sums', 44, 'no_exact_geometry')": 20,
+    "('step_embedding', None, 'no_exclusive_calibration')": 20,
+    "('trained_router', None, 'no_exclusive_calibration')": 1,
+    "('unpack_and_scale', None, 'no_exclusive_calibration')": 40,
+    "('unpack_dots', 2048, 'no_exclusive_calibration')": 80,
+    "('unpack_dots', 4096, 'no_exclusive_calibration')": 1,
+    "('unpack_dots', 512, 'no_exclusive_calibration')": 21,
+    "('unpack_dots', 65536, 'no_exclusive_calibration')": 1
+  }
+}

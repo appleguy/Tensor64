@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Hardware seat only: one outer sc64_session, four guarded G3 runs in ABBA order.
+
+Default is a pure local preflight/plan. --execute is required to contact SC64.
+NEVER run --execute in the coding lane. The underlying sustained runner nests
+reentrantly into the outer session, so the hardware lock is held once for all
+four runs and teardown parks on either success or failure.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+ROOT=Path(__file__).resolve().parents[3]
+HERE=Path(__file__).resolve().parent
+PRIVATE=Path("/Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom")
+BANK=PRIVATE/"exp-e1/sol11_bank.bin"
+EXPECTED=PRIVATE/"expected-t75.txt"
+VERIFY_ROM=PRIVATE/"sd_verify_build/sd_file_verify.z64"
+BANK_SHA="ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc"
+EXPECTED_SHA="b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd"
+ARMS=(
+ ("A1","rom-off","23f1b9e5ebff7b739eef6d3ce4a9ec204ae06b289da55a546080caad72f0a8b7"),
+ ("B1","rom-on","d5bffebfeb6fc87064b987a3691020673fe99890d911544533d3fd11b7098304"),
+ ("B2","rom-on","d5bffebfeb6fc87064b987a3691020673fe99890d911544533d3fd11b7098304"),
+ ("A2","rom-off","23f1b9e5ebff7b739eef6d3ce4a9ec204ae06b289da55a546080caad72f0a8b7"),
+)
+
+
+def sha256(path):
+    h=hashlib.sha256()
+    with path.open("rb") as f:
+        for piece in iter(lambda:f.read(1 << 20), b""):
+            h.update(piece)
+    return h.hexdigest()
+
+
+def preflight(out):
+    if out.exists():
+        raise ValueError(f"output root exists, choose a fresh path: {out}")
+    for path,expected in ((BANK,BANK_SHA),(EXPECTED,EXPECTED_SHA)):
+        if sha256(path)!=expected:
+            raise ValueError(f"SHA-256 mismatch for {path}")
+    if not VERIFY_ROM.is_file():
+        raise FileNotFoundError(VERIFY_ROM)
+    builds=[]
+    for run,arm,sha in ARMS:
+        build=HERE/arm/"g5l2"
+        rom=build/"x5v6_g5l2.z64"
+        if sha256(rom)!=sha:
+            raise ValueError(f"ROM SHA mismatch {run}: {rom}")
+        meta=json.loads((build/"manifest.json").read_text())
+        if meta["rom_sha256"]!=sha:
+            raise ValueError(f"ROM manifest mismatch {run}")
+        if meta["g3_runtime"].get("attention_kbank1024",False)!=(arm=="rom-on"):
+            raise ValueError(f"flag mismatch {run}")
+        builds.append((run,build))
+    return builds
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-root",type=Path,required=True,
+                        help="new private result root; must not already exist")
+    parser.add_argument("--execute",action="store_true",
+                        help="HARDWARE-OWNER ONLY: upload/reboot/execute/park console")
+    args=parser.parse_args()
+    out=args.output_root.resolve()
+    builds=preflight(out)
+    for run,build in builds:
+        print(f"{run}: {build.relative_to(ROOT)} -> {out/run}")
+    if not args.execute:
+        print("PREFLIGHT PASS: console untouched; rerun with --execute only in hardware-owner seat")
+        return
+
+    # Import hardware interfaces only once explicitly authorized.
+    sys.path.insert(0,str(ROOT/"scripts"))
+    sys.path.insert(0,str(ROOT/"benchmarks/n64/g3_champ16k_runtime_v1"))
+    from sc64_lock import sc64_session
+    import run_sustained_physical as runner
+
+    # The sustained runner calls sc64_session itself, which enters a reentrant
+    # nested session in the same process; there is only one outer lock/park.
+    results=[]
+    out.mkdir(parents=True,exist_ok=False)
+    with sc64_session("b-7bk-lever2-ABBA",wait_timeout=3600,hold_timeout=9600,
+                      preflight_ping=True,teardown_reboot=True) as session:
+        for run,build in builds:
+            print(f"START {run}, one outer session, physical SC64",flush=True)
+            runner_args=[
+                str(runner.__file__),
+                "--build",str(build),
+                "--verify-rom",str(VERIFY_ROM),
+                "--bank",str(BANK),
+                "--bank-sha256",BANK_SHA,
+                "--expected",str(EXPECTED),
+                "--output",str(out/run),
+                "--verify-timeout","1200",
+                "--hold-timeout","3600",
+                "--wait-timeout","60",
+            ]
+            old=sys.argv
+            try:
+                sys.argv=runner_args
+                runner.main()
+            finally:
+                sys.argv=old
+            row=json.loads((out/run/"result.json").read_text())
+            if not row.get("passed") or len(row.get("tokens",[]))!=128:
+                raise RuntimeError(f"ABBA stop: {run} not 128/128 exact")
+            if row.get("runtime_guard")!="T64BENCH,G3_MEMORY_GUARD,checks=255,heap=ok,stack=ok":
+                raise RuntimeError(f"ABBA stop: {run} guard mismatch")
+            summary=row.get("t75_sampler") or {}
+            hz=summary.get("ticks_per_sec")
+            n=summary.get("count")
+            token_ms=round(1000*summary["total_ticks"]/hz/n,6) if n==128 and hz else None
+            results.append(dict(run=run,rom_sha256=sha256(build/"x5v6_g5l2.z64"),
+                                ms_per_token=token_ms,
+                                token_count=128,crc_exact=True,guards=255))
+            print(f"FINISH {run}: ms_per_token={token_ms} exact=128/128 guards=255/255",flush=True)
+        (out/"ABBA_SUMMARY.json").write_text(json.dumps({"order":"ABBA","runs":results,
+               "session":"one outer sc64_session", "physical":True},indent=2)+"\n")
+    print(f"ABBA COMPLETE parked session; results in {out}",flush=True)
+
+
+if __name__=="__main__":
+    main()

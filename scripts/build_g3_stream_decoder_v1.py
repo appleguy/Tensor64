@@ -21,6 +21,7 @@ import numpy as np
 from codesign.tools.sol11_sd_bank import architecture_geometry
 from scripts.g3_pi_timing import FAST, SLOW, check_extra_flags, check_timing, manifest_timing
 from codesign.binding_chain_750 import stage_attention_fusion as fused_attn
+from codesign.binding_chain_750.lever2 import stage_kbank1024
 from codesign.tick_e2e.probe_attn_chunk import stage_probe
 
 HERE = ROOT / 'benchmarks/n64/g3_champ16k_runtime_v1'
@@ -51,6 +52,7 @@ T75 = False
 ATTN_TAIL_CLEAR = False
 ATTN_PIPELINE = False
 ATTN_FUSED = False
+ATTN_KBANK_1024 = False
 ATTN_CHUNK_PROBE = False
 ATTN_CHUNK_STUB = False
 FPGA_PROF = False
@@ -300,9 +302,12 @@ def staged(source, *args, **kwargs):
             raise ValueError('pinned attention overlay drift')
         blob = (HERE / 'rsp_attention_kv_sched.S').read_bytes()
         if ATTN_FUSED: blob = fused_attn.patch_rsp(blob)
+        if ATTN_KBANK_1024: blob = stage_kbank1024.patch_rsp(blob)
         if ATTN_CHUNK_PROBE: blob = stage_probe.patch_rsp(blob.decode(), stub=ATTN_CHUNK_STUB).encode()
         target.write_bytes(blob)
         hashes['g3_source:rsp_attention_kv_sched.S'] = hashlib.sha256(blob).hexdigest()
+        if ATTN_KBANK_1024:
+            hashes['g3_source:attention_kbank1024'] = hashlib.sha256(Path(stage_kbank1024.__file__).read_bytes()).hexdigest()
     stage.stage(source)
     if ATTN_CHUNK_PROBE or FPGA_PROF:
         probe_dir = ROOT / 'codesign/tick_e2e/probe_attn_chunk'
@@ -603,6 +608,8 @@ def write_json(path, data):
             data['engram_layout']['host_kv_layout'] = 'legacy-group-major'
         data['g3_runtime']['attention_pipeline'] = ATTN_PIPELINE
         data['g3_runtime']['attention_fused_halves'] = ATTN_FUSED
+        if ATTN_KBANK_1024:
+            data['g3_runtime']['attention_kbank1024'] = True
         data['g3_runtime']['attention_tail_clear'] = ATTN_TAIL_CLEAR
         data['g3_runtime']['trace_buffer_omitted'] = NO_TRACE_BUFFER
         data['g3_runtime']['ring_slots'] = 2 if TWO_SLOT_RING else 3
@@ -1065,6 +1072,8 @@ if __name__ == '__main__':
     if RESIDENT_PREFIX: sys.argv.remove('--g3-resident-prefix')
     ATTN_FUSED = '--g3-attention-fused-halves' in sys.argv[1:]
     if ATTN_FUSED: sys.argv.remove('--g3-attention-fused-halves')
+    ATTN_KBANK_1024 = '--g3-attention-kbank1024' in sys.argv[1:]
+    if ATTN_KBANK_1024: sys.argv.remove('--g3-attention-kbank1024')
     ATTN_CHUNK_PROBE = '--g3-attn-chunk-probe' in sys.argv[1:]
     if ATTN_CHUNK_PROBE: sys.argv.remove('--g3-attn-chunk-probe')
     ATTN_CHUNK_STUB = '--g3-attn-chunk-stub' in sys.argv[1:]
@@ -1157,6 +1166,10 @@ if __name__ == '__main__':
     if ATTN_PIPELINE: sys.argv.remove('--g3-attention-pipeline')
     if ATTN_FUSED and not (RUNTIME_GUARD and RSP_ATTN_SCHED and ATTN_PIPELINE):
         raise SystemExit('--g3-attention-fused-halves requires guarded physical sustained, scheduled attention and attention pipeline')
+    if ATTN_KBANK_1024 and not (RUNTIME_GUARD and RSP_ATTN_SCHED and ATTN_PIPELINE and '--g3-t75' in sys.argv[1:]):
+        raise SystemExit('--g3-attention-kbank1024 requires guarded physical sustained, T75, scheduled attention and attention pipeline')
+    if ATTN_KBANK_1024 and (ATTN_FUSED or ATTN_CHUNK_PROBE or FPGA_PROF):
+        raise SystemExit('--g3-attention-kbank1024 excludes fused halves and attention/FPGA probes')
     ATTN_TAIL_CLEAR = '--g3-attn-tail-clear' in sys.argv[1:]
     if ATTN_TAIL_CLEAR: sys.argv.remove('--g3-attn-tail-clear')
     T75 = '--g3-t75' in sys.argv[1:]

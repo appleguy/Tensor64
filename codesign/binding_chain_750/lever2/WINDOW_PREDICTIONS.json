@@ -1,0 +1,39 @@
+{
+  "schema": "t64_lookahead_tick_v1",
+  "rows": [
+    {
+      "width": 2,
+      "cadence_ms": 781.333312,
+      "graph_events": 319966,
+      "new_priced_per_token": 19590,
+      "remaining_unpriced_per_token": 2472,
+      "saving_vs_width2_ms": 0.0
+    },
+    {
+      "width": 3,
+      "cadence_ms": 781.333312,
+      "graph_events": 319966,
+      "new_priced_per_token": 19590,
+      "remaining_unpriced_per_token": 2472,
+      "saving_vs_width2_ms": 0.0
+    },
+    {
+      "width": 4,
+      "cadence_ms": 781.333312,
+      "graph_events": 319966,
+      "new_priced_per_token": 19590,
+      "remaining_unpriced_per_token": 2472,
+      "saving_vs_width2_ms": 0.0
+    },
+    {
+      "width": 8,
+      "cadence_ms": 781.333312,
+      "graph_events": 319966,
+      "new_priced_per_token": 19590,
+      "remaining_unpriced_per_token": 2472,
+      "saving_vs_width2_ms": 0.0
+    }
+  ],
+  "limitation": "Priced-only two-token synthetic graph, no real RSPQ saturation, CPU cache-layout, or real trained weight sequence. Not a physical prediction.",
+  "source": "codesign/tick_e2e/attention.py with only matching initial/deferred Key submit topology edits"
+}
