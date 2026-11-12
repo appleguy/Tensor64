@@ -141,7 +141,8 @@ def main(out):
             tok = Tokenizer.from_file(str(tpath))
             tok.encode_special_tokens = True
             n_ans = sum(len(tok.encode(norm(r['answer']), add_special_tokens=False).ids) for r in e2a_rows)
-            ids = {i for t in e0_refs for i in tok.encode(t, add_special_tokens=False).ids}
+            e0_ids = [tok.encode(t, add_special_tokens=False).ids for t in e0_refs]
+            ids = {i for x in e0_ids for i in x}
             al = E.audit(teacher, tok, e2a_texts)
             receipt = dict(teacher=name, teacher_file=str(TEACHERS[name]), teacher_sha256=sha(TEACHERS[name]), target_size=size,
                            vocab=len(doc['model']['vocab']), merges=len(doc['model']['merges']), tokenizer_sha256=sha(tpath),
@@ -150,13 +151,14 @@ def main(out):
                            tokenizers=tokenizers.__version__, sentencepiece=sentencepiece.__version__,
                            train_seconds=round(time.time() - t0, 1), corpus=stats, abi_checks=checks)
             (d / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
-            metrics[label] = dict(bytes_per_tok=round(ans_bytes / n_ans, 4), vocab_use=round(len(ids) / (len(doc['model']['vocab']) - len(CONTROLS)), 4),
+            metrics[label] = dict(e0_bytes_per_tok=round(sum(len(t.encode()) for t in e0_refs) / sum(map(len, e0_ids)), 4),
+                                  e2a_answer_bytes_per_tok=round(ans_bytes / n_ans, 4), vocab_use=round(len(ids) / (len(doc['model']['vocab']) - len(CONTROLS)), 4),
                                   vocab=len(doc['model']['vocab']), abi_passed=checks['passed'], receipt=str(d / 'receipt.json'),
                                   nt_ns=al['NT_over_NS'], spans_per_stok=al['spans_per_student_token'],
                                   span_bytes_p95=al['span_bytes_p50_p95_p99'][1],
                                   teacher_student_p95=f"{al['span_teacher_tok_p50_p95_p99'][1]}/{al['span_student_tok_p50_p95_p99'][1]}",
                                   cache_mb=round(al['cache_bytes_per_1M_student_tokens'] / 1e6, 2), classes=al['classes'])
-            print(label, metrics[label]['vocab'], metrics[label]['bytes_per_tok'], 'ABI', checks['passed'], flush=True)
+            print(label, metrics[label]['vocab'], metrics[label]['e0_bytes_per_tok'], 'ABI', checks['passed'], flush=True)
     (out / 'tc_metrics.json').write_text(json.dumps(metrics, indent=2) + '\n')
 
 
