@@ -182,6 +182,10 @@ E1 bytes/token = normalized ASCII reference bytes / student tokens. Vocab use = 
 - **LFM2.5-8B-A1B** — HF ByteLevel BPE, 124,893 model vocab / 293,320 merges, no normalizer, full byte alphabet; source SHA `695be7802a0e4b8a81048f0ff5ebb7fc811a0ba5a6be63dbb24deb5a81096f41`. Existing C4/C8/C16 receipts match. LFM remains reasoning-only; these text-only E1/E2a numbers do not remove its thinking-conditioned answer path.
 - **Mellum2-12B-A2.5B-Instruct** — HF ByteLevel BPE, 98,304 model vocab / 98,013 merges, no normalizer, `Digits(individual_digits=true)` then ByteLevel, full byte alphabet; source SHA `58548a346eb073e5132bf7d8ad17dc6971bca36ade378ca4d2bfbc49bf60da2a`. Rechecked existing C4/C8/C16 receipts, including C16.
 
+### Correction: Gemma4 and Xing4.0 TC results unverified (2026-11-11)
+
+The previously listed TC4/TC8/TC16 E1 and E2a values have no supporting measurement receipt: `tc_metrics.json` contains zero values, and the build provenance and ABI validation for the six tokenizer files are absent. Those rows are withdrawn. The teacher-conditioned build and measured E1/E2a remain outstanding; do not use the existing files as validated candidates. The other rows below are unaffected.
+
 ### E1 on E0 dev references
 
 | Teacher | Student | Vocab | Bytes/token | Vocab use |
@@ -190,10 +194,8 @@ E1 bytes/token = normalized ASCII reference bytes / student tokens. Vocab use = 
 | Ling3.0 | C4 / C8 / C16 | 4,096 / 8,192 / 16,384 | 3.2314 / 3.5697 / 3.8719 | 47.13% / 30.84% / 18.15% |
 | Gemma4 | native teacher tokenizer | 262,144 | 4.1831 | 1.20% |
 | Gemma4 | P16 / I12 (common baselines) | 16,384 / 12,288 | 3.8697 / 3.7561 | 18.37% / 23.44% |
-| Gemma4 | TC4 / TC8 / TC16 (teacher-conditioned BPE) | 4,096 / 8,192 / 16,384 | 2.5658 / 2.8051 / 2.8343 | 65.45% / 38.32% / 34.72% |
 | Xing4.0 | native teacher tokenizer | 131,072 | 4.1338 | 2.36% |
 | Xing4.0 | P16 / I12 (common baselines) | 16,384 / 12,288 | 3.8697 / 3.7561 | 18.37% / 23.44% |
-| Xing4.0 | TC4 / TC8 / TC16 (teacher-conditioned BPE) | 4,096 / 8,192 / 16,384 | 2.5640 / 2.7957 / 2.7966 | 65.72% / 37.88% / 37.76% |
 | Granite4.1-3B | native teacher tokenizer | 100,352 | 4.2256 | 3.20% |
 | Granite4.1-3B | C4 / C8 / C16 | 4,096 / 8,192 / 16,384 | 3.2622 / 3.5991 / 3.9088 | 46.27% / 30.62% / 18.08% |
 | LFM2.5 | native teacher tokenizer | 125,017 | 4.1409 | 2.57% |
@@ -207,9 +209,7 @@ E1 bytes/token = normalized ASCII reference bytes / student tokens. Vocab use = 
 |---|---|---:|---:|---:|---:|---:|
 | Ling3.0 | C4 / C8 / C16 | 0.6918 / 0.7902 / 0.9024 | 0.6912 / 0.7896 / 0.9015 | 10 / 10 / 10 | 1/4, 1/3, 1/2 | 24.9 / 28.4 / 32.5 |
 | Gemma4 | P16 / I12 | 0.9020 / 0.8588 | 0.8704 / 0.8292 | 10 / 10 | 1/2, 1/2 | 31.7 / 30.2 |
-| Gemma4 | TC4 / TC8 / TC16 | 0.5143 / 0.5623 / 0.5682 | 1.0000 / 1.0000 / 1.0000 | 10 / 10 / 10 | 1/2, 1/2, 1/2 | 28.5 / 29.8 / 31.0 |
 | Xing4.0 | P16 / I12 | 0.9452 / 0.8998 | 0.9061 / 0.8641 | 10 / 10 | 1/2, 1/2 | 33.1 / 31.5 |
-| Xing4.0 | TC4 / TC8 / TC16 | 0.5250 / 0.5725 / 0.5727 | 1.0000 / 1.0000 / 1.0000 | 10 / 10 / 10 | 1/2, 1/2, 1/2 | 29.1 / 30.4 / 31.8 |
 | Granite4.1-3B | C4 / C8 / C16 | 0.6869 / 0.7881 / 0.9050 | 0.6863 / 0.7875 / 0.9042 | 10 / 10 / 10 | 1/4, 1/3, 1/2 | 24.7 / 28.4 / 32.6 |
 | LFM2.5 | C4 / C8 / C16 | 0.7000 / 0.8031 / 0.9184 | 0.6993 / 0.8022 / 0.9174 | 10 / 10 / 10 | 1/3, 1/3, 1/2 | 25.2 / 28.9 / 33.0 |
 | Mellum2 | C4 / C8 / C16 | 0.6829 / 0.7899 / 0.8916 | 0.6825 / 0.7894 / 0.8908 | 10 / 10 / 10 | 1/4, 1/3, 1/2 | 24.6 / 28.4 / 32.1 |
