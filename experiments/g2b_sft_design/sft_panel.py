@@ -80,7 +80,20 @@ def rep_stats(ws):
 
 
 @torch.no_grad()
-def generate(model, left_len, prompts, max_new=None, device='cuda'):
+def pick(row, seen, sampler):
+    if sampler == 'greedy':
+        return int(row.argmax())
+    # C sampler t75 (t75_sampler.c): Q6 head output, rank = q*factor, factor by whether the token is in the full history
+    q = torch.round(row.float() * 64)
+    f = torch.full_like(q, 130.0)
+    m = torch.zeros_like(q, dtype=torch.bool)
+    m[list(seen)] = True
+    f = torch.where(m, torch.where(q > 0, torch.full_like(q, 100.0), torch.full_like(q, 169.0)), f)
+    r = q * f
+    return int((r == r.max()).nonzero()[0])  # ties to lowest index
+
+
+def generate(model, left_len, prompts, max_new=None, device='cuda', sampler='greedy'):
     B = len(prompts)
     seqs = [list(p) for p in prompts]
     done = [None] * B
@@ -95,7 +108,7 @@ def generate(model, left_len, prompts, max_new=None, device='cuda'):
             left = torch.full((len(idx), left_len), PAD, device=device)
             logits, _ = model(x, left_ctx=left)
             for j, i in enumerate(idx):
-                t = int(logits[j, len(seqs[i]) - 1].argmax())
+                t = pick(logits[j, len(seqs[i]) - 1], set(seqs[i]), sampler)
                 seqs[i].append(t)
                 if t in (EOS, EOT):
                     done[i] = True
@@ -113,6 +126,7 @@ def main():
     ap.add_argument('--n-heldout', type=int, default=40)
     ap.add_argument('--n-history', type=int, default=8)
     ap.add_argument('--device', default='cuda:0')
+    ap.add_argument('--sampler', choices=('greedy', 't75'), default='greedy')
     a = ap.parse_args()
     from codesign.numerics_v1.g3_cuda_qat import g3_cuda_qat
     tok = load_tokenizer(a.tokenizer)
@@ -152,7 +166,7 @@ def main():
     cfg = model.cfg
     left_len = max(2, max(cfg.engram_v2.get('orders', (2, 3))) - 1) if cfg.engram_v2 else 2
     with g3_cuda_qat(model, a.export):
-        seqs, stop = generate(model, left_len, prompts, device=a.device)
+        seqs, stop = generate(model, left_len, prompts, device=a.device, sampler=a.sampler)
     out, agg = [], {}
     for (kind, turns, ref), p, s, st in zip(items, prompts, seqs, stop):
         gen = s[len(p):]
@@ -172,6 +186,7 @@ def main():
                          'loop_rate': round(sum(r['max_4gram'] >= 3 for r in rs) / n, 3),
                          'mean_distinct2': round(sum(r['distinct2'] for r in rs) / n, 3),
                          'mean_f1': round(sum(r['f1'] for r in rs if r['f1'] is not None) / max(1, sum(r['f1'] is not None for r in rs)), 3)}
+    summary['sampler'] = a.sampler
     summary['int_attention_max_abs'] = MAXABS[0]
     summary['int_attention_int32_headroom_x'] = round(2.0 ** 31 / max(MAXABS[0], 1.0), 2)
     a.out.mkdir(parents=True, exist_ok=True)
