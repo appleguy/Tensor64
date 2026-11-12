@@ -30,12 +30,17 @@ GENERAL = [
 
 
 _matmul = torch.matmul
+MAXABS = [0.0]  # largest |integer attention sum| seen
 
 
 def _exact_matmul(a, b):
     # CUDA has no int64 matmul; float64 is exact here (|sum| < 2^53 for 14-bit x 8-bit codes over 64 terms).
     if a.dtype == torch.int64 and b.dtype == torch.int64 and a.is_cuda:
-        return _matmul(a.double(), b.double()).round().long()
+        out = _matmul(a.double(), b.double())
+        MAXABS[0] = max(MAXABS[0], float(out.abs().max()))
+        if MAXABS[0] >= 2.0 ** 31:  # also the C int32 bound; float64 itself is exact below 2^53
+            raise OverflowError('integer attention partial sum exceeds int32: %g' % MAXABS[0])
+        return out.round().long()
     return _matmul(a, b)
 
 
@@ -157,6 +162,8 @@ def main():
                          'loop_rate': round(sum(r['max_4gram'] >= 3 for r in rs) / n, 3),
                          'mean_distinct2': round(sum(r['distinct2'] for r in rs) / n, 3),
                          'mean_f1': round(sum(r['f1'] for r in rs if r['f1'] is not None) / max(1, sum(r['f1'] is not None for r in rs)), 3)}
+    summary['int_attention_max_abs'] = MAXABS[0]
+    summary['int_attention_int32_headroom_x'] = round(2.0 ** 31 / max(MAXABS[0], 1.0), 2)
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / 'generations.jsonl').write_text('\n'.join(json.dumps(r) for r in out) + '\n', encoding='utf8')
     (a.out / 'summary.json').write_text(json.dumps(summary, indent=1))
