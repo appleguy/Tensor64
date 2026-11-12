@@ -1,3 +1,5 @@
+> Superseded in part (2026-11-12 audit): the 774.560 row is the analyze_path_2toks baseline (standard PI price), not a fast-DOM1 prediction; the 774.089/776.991 rows are unverified constants; BLIND_PREDICTIONS.json does not exist. Tick priced-domain held-out is now computed live: 794.083 vs 783.779 ms (+1.315%), with 22,062 events still unpriced, so the replay is uncertified.
+
 # Held-out comparison: Tick replay vs physical SFT-A console PI split
 
 **Target run:** `/Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom/run-phys1` (128 CRC-exact tokens on SummerCart64 / N64).

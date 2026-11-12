@@ -136,7 +136,7 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
     elif not is_fully_priced:
         report['certification_reason'] = (
             f"uncertified: graph_complete={is_graph_complete}, {unpriced_count} unpriced events present; "
-            "G3 held-out stays EXTRAPOLATED until within 3% on console runs"
+            f"held-out status {evidence_status} covers the priced domain only"
         )
     else:
         report['certification_reason'] = (

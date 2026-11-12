@@ -270,9 +270,15 @@ def compare_sft_a_console_pi_split(run_path: Path | str | None = None) -> dict:
     hist_wall = round(hist_sim.total_ms, 3)
     hist_pi = round(hist_sim.busy_ms['pi_weight'], 3)
 
-    # 2. Fast-PI 2-token sequence replay predictions
-    # Reference values from BLIND_PREDICTIONS.json / test_analyze_path_2toks
-    fast_busy_lower = 774.560
+    # 2. 2-token sequence replay, computed live: the analyze_path_2toks
+    # baseline cadence (standard PI price, the profile SFT-A ran on). The
+    # pi_slope 5/6 scenario is a faster-PI counterfactual, not a held-out
+    # prediction; it is reported separately below.
+    from .analyze_path_2toks import make_context, run_scenario, Scenario
+    _ctx = make_context()
+    fast_busy_lower = round(run_scenario(_ctx, Scenario('baseline', 'heldout'))['cadence_ms'], 3)
+    pi_counterfactual = round(run_scenario(_ctx, Scenario('fast', 'heldout', pi_slope='5/6'))['cadence_ms'], 3)
+    # Unverified reference constants: no source file found (2026-11-12 audit).
     fast_catalog = 774.089
     fast_observed_upper = 776.991
 
@@ -281,16 +287,25 @@ def compare_sft_a_console_pi_split(run_path: Path | str | None = None) -> dict:
 
     comparisons = [
         {
-            'model': 'Fast-PI sequence replay (busy lower)',
+            'model': '2-token sequence replay (analyze_path_2toks baseline, live)',
             'predicted_ms': fast_busy_lower,
             'observed_ms': obs_wall,
             'delta_ms': round(fast_busy_lower - obs_wall, 3),
             'error_pct': err_pct(fast_busy_lower, obs_wall),
             'within_3pct': abs(err_pct(fast_busy_lower, obs_wall)) <= 3.0,
-            'scope': '2-token steady cadence on fast DOM1 (5,4,15,0) schedule',
+            'scope': '2-token steady cadence, standard PI price (run_scenario baseline)',
         },
         {
-            'model': 'Fast-PI sequence replay (catalog baseline)',
+            'model': 'PI slope 5/6 counterfactual (not a held-out prediction)',
+            'predicted_ms': pi_counterfactual,
+            'observed_ms': obs_wall,
+            'delta_ms': round(pi_counterfactual - obs_wall, 3),
+            'error_pct': err_pct(pi_counterfactual, obs_wall),
+            'within_3pct': abs(err_pct(pi_counterfactual, obs_wall)) <= 3.0,
+            'scope': 'what-if faster PI; excluded from validation claims',
+        },
+        {
+            'model': 'Sequence replay (catalog baseline, unverified constant)',
             'predicted_ms': fast_catalog,
             'observed_ms': obs_wall,
             'delta_ms': round(fast_catalog - obs_wall, 3),
@@ -299,7 +314,7 @@ def compare_sft_a_console_pi_split(run_path: Path | str | None = None) -> dict:
             'scope': 'catalog-priced 2-token sequence, unpriced=0',
         },
         {
-            'model': 'Fast-PI sequence replay (observed upper)',
+            'model': 'Sequence replay (observed upper, unverified constant)',
             'predicted_ms': fast_observed_upper,
             'observed_ms': obs_wall,
             'delta_ms': round(fast_observed_upper - obs_wall, 3),
@@ -341,7 +356,7 @@ def compare_sft_a_console_pi_split(run_path: Path | str | None = None) -> dict:
         'physical_run': phys,
         'comparisons': comparisons,
         'pi_split_analysis': pi_split_comparison,
-        'all_sequence_predictions_within_3pct': all(c['within_3pct'] for c in comparisons[:3]),
+        'all_sequence_predictions_within_3pct': all(c['within_3pct'] for c in comparisons[:4] if 'counterfactual' not in c['model']),
     }
 
 
