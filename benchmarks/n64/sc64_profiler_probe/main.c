@@ -49,8 +49,8 @@ int main(void) {
     data_cache_hit_writeback_invalidate(param, sizeof(param));
     dma_read(param, PARAM_ADDR, sizeof(param));
     data_cache_hit_invalidate(param, sizeof(param));
-    unsigned mode = param[0] == 0x54363450u && param[1] <= 4 ? param[1] : 0;
-    unsigned len = mode >= 3 ? 65536 : mode == 1 ? 65536 : mode == 2 ? 64 : 4096;
+    unsigned mode = param[0] == 0x54363450u && param[1] <= 5 ? param[1] : 0;
+    unsigned len = mode == 5 ? 65536 : mode >= 3 ? 65536 : mode == 1 ? 65536 : mode == 2 ? 64 : 4096;
     unsigned count = mode >= 3 ? 16 : mode == 2 ? 8 : 1;
     data_cache_hit_writeback_invalidate(buf, sizeof(buf));
     io_write(0x1fff0010, 0); io_write(0x1fff0010, 0x5f554e4c); io_write(0x1fff0010, 0x4f434b5f);
@@ -72,6 +72,37 @@ int main(void) {
         for (unsigned i = 0; i < count; ++i) dma_read(buf, DATA_ADDR + i * 65536, len);
         uint32_t t1 = TICKS_READ();
         debugf("T64PROF,TIME,mode=4,bytes=%u,ticks=%" PRIu32 ",ticks_per_sec=%u\n", len * count, t1 - t0, (unsigned)TICKS_PER_SECOND);
+        screen_status.phase = "DONE"; screen_status.reason = ""; t64_status_update(&screen_status);
+        debugf("T64PROF,DONE\n");
+        goto done;
+    }
+
+    if (mode == 5) {
+        /* Arm-under-load: the profiler MMIO lives in cart space; test it while a PI DMA is in flight.
+         * Cases: 0 arm write issued mid-DMA, 1 no arm (control), 2 idle arm then reads mid-DMA. */
+        volatile uint32_t *pi = (volatile uint32_t *)0xA4600000u;
+        *(volatile uint32_t *)0xA4600014u = 5; *(volatile uint32_t *)0xA4600018u = 4;
+        *(volatile uint32_t *)0xA460001Cu = 15; *(volatile uint32_t *)0xA4600020u = 0;
+        for (unsigned c = 0; c < 3; ++c) {
+            reg16_write(0, 2); wait_idle();
+            if (c == 2) reg16_write(0, 1);
+            unsigned pre = reg16_read(0);
+            data_cache_hit_writeback_invalidate(buf, sizeof(buf));
+            pi[0] = (uint32_t)buf & 0x1fffffffu; pi[1] = DATA_ADDR & 0x1fffffffu; pi[3] = len - 1;
+            unsigned busy = 0;
+            uint32_t mid[8];
+            for (unsigned k = 0; k < 8; ++k) {
+                uint32_t pis = pi[4];
+                if (c == 0 && k == 2) *(volatile uint32_t *)0xBFFF0100u = (uint32_t)1 << 16; /* undrained arm write mid-DMA */
+                mid[k] = ((uint32_t)reg16_read(0) << 16) | (pis & 0xffffu);
+                busy += (pis & 1u);
+            }
+            while (pi[4] & 3u) {}
+            unsigned post = reg16_read(0), cnt = reg16_read(6);
+            debugf("T64PROF,ARMLOAD,case=%u,pre=%04x,busy_samples=%u,post=%04x,records=%u,mid=%08x/%08x/%08x/%08x/%08x/%08x/%08x/%08x\n",
+                   c, pre, busy, post, cnt, (unsigned)mid[0], (unsigned)mid[1], (unsigned)mid[2], (unsigned)mid[3], (unsigned)mid[4], (unsigned)mid[5], (unsigned)mid[6], (unsigned)mid[7]);
+        }
+        reg16_write(0, 2); wait_idle();
         screen_status.phase = "DONE"; screen_status.reason = ""; t64_status_update(&screen_status);
         debugf("T64PROF,DONE\n");
         goto done;
