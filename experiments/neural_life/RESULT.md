@@ -153,3 +153,27 @@ All commands passed. All four ROMs are 245,760 bytes. Builds reported no compile
 ## Single next step
 
 Tensor64 lead performs the physical matched A/B and reports per-stage Count, ms, complete generations/s, display iterations/s and 64/256/864 USB framebuffer visual comparisons. The screenshot arm was built specifically for this request.
+
+## Turn 5: exact opt-in RSP prefetch, not promoted
+
+Source commit `9ad21dfb` on main, not pushed. The `V31_EXPERIMENT_OVERLAP=1` switch enables the extra 24-tile, next-band RSPQ queue; default `LIFE_FINE_PREFETCH=0` keeps the established serial stage schedule. An immutable packet array plus a single syncpoint fences RSP DMA before scatter/reuse; speculative work is discarded on START/reset/brush edits, and no speculation crosses the band-9 generation boundary. The baseline V31 release, checked, and PNG ROMs on disk were restored to the physically adopted SHAs `1b0963ce`, `749408f9`, `6cb3a518`. The changed source rebuild shifts diagnostic source-line metadata, so do not use newly generated default ROM hashes as a substitute for the saved physical baseline without requalification.
+
+**Ares steady Count/display-frame (mean of the final three 48-frame reports, CPU Count 46.875 MHz):**
+
+| Stage | Adopted V31 | Opt-in prefetch | Delta Count |
+|---|---:|---:|---:|
+| Macro | 1,007,581 | 1,033,766 | +26,185 |
+| Fine | 665,879 | 221,176 | -444,703 |
+| Texture, including future tile packing | 896,161 | 1,349,918 | +453,757 |
+| Paint/flush | 227,094 | 227,532 | +438 |
+| **Total** | **2,796,715** | **2,832,392** | **+35,677 (+0.761 ms)** |
+
+The steady `LIFE,FINE_OVERLAP` logs report 43 queued, 43 used, 0 discarded per 48-frame window (24 tiles per queued band; generation boundaries intentionally skipped), with 455,717 Count/frame spent packing/submitting future tiles. The apparent fine-stage gain is largely a reclassification into texture work. No >=3 ms/frame speedup, so **not promoted**. The measured physical turn-4 baseline remains **56.213 ms/frame, 17.79 iterations/s** (macro 17.509, fine 11.574, texture 18.700, paint 8.430 ms). A *nonphysical*, conditional extrapolation assuming Ares nonpaint deltas transfer 1:1 and the measured physical/Ares paint saving ratio `0.824/1.374 = 0.5997` is **56.970 ms/frame (17.55/s)**. Ares overestimated the previous paint improvement, plausibly because its RDRAM store/dirty-line flush/VI contention costs differ from hardware; that cause has not been isolated.
+
+**Exactness:** All nine host test scripts pass. `test_fine_prefetch.py` checks two 110-frame 256/512-wide simulation series against serial with resets, brush edits, pauses, snapshots, and generation barriers. Both the opt-in and default Ares 64-generation gates pass: 655,360 exact neural int32 sums, 2,482,176 texture oracle comparisons, quantization/float/texture errors 0, V20 fine oracle errors 0, cache errors 0. Opt-in release, checked and PNG ROMs and receipts are under ignored `build/v31-t5/candidate-overlap/`: SHA-256 prefixes `b3f8e0a3`, `66a6d18f`, `8d6629d5` (see `reply-turn5.md` in the Web run for full hashes).
+
+**Other fallbacks tested but not adopted:** CPU fused paint +1.381 ms/frame Ares; saturation LUT +0.361 ms/frame; exact fast pack -0.740 ms/frame (under 3 ms threshold). The 480i RDP palette experiment appeared -3.424 ms/frame but was **invalid**: its independent framebuffer oracle found 4,470,580 mismatches of 4,718,592 comparisons, and a solid-color RDP fill failed to change an offscreen buffer in that Ares setup (`0x1235` unchanged versus requested `0xF801`). Do not promote that no-write result or assume hardware behaves identically. Patch files and Ares diagnostics are retained in ignored `build/v31-t5/rejected/`.
+
+**Verification:** `cd /Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/neural_life; python3 -I test_fine_prefetch.py` and the eight existing host scripts named in the Web run `reply-turn5.md`. To rebuild experimental ROMs: `V31_EXPERIMENT_OVERLAP=1 V29_ONLY=group4_v31_checked python3 -I build_v29_cpu.py`, similarly for `group4_v31` and `group4_v31_png`, then `python3 -I benchmark_v31_ares.py`. **These commands overwrite the root filenames: restore the physically adopted V31 binaries from `build/v31-t5/baseline/` afterward.** No console or SC64 was operated in this turn.
+
+**Console A/B request to tensor64-lead:** If the physical overlap uncertainty warrants testing, do two repeats of adopted V31 release versus the candidate-overlap release on original N64; record `LIFE,PROFILE`, `LIFE,FINE_OVERLAP`, `LIFE,CPU_SPLIT`, `LIFE,RSP_NEURAL_PIPE`, and checked numerical/texture errors. Compare USB software-frame PNG hashes at frames 64/256/864 to unchanged V30 comparator. Promote only if exact and a real >=3 ms/frame hardware benefit, otherwise leave turn-4 V31 as baseline. The Web agent did not access hardware.
