@@ -71,10 +71,11 @@ def link_dir(P, c):
         elif isinstance(o, str) and len(o) > 3 and o[1:3] == ":\\": yield o
     for w in set(walk(json.load(open(P(c["spec"]))))):
         l = os.path.join(d, w)
-        if os.path.lexists(l): os.remove(l)
         tgt = P(w)
         if w.startswith("C:") and not os.path.exists(tgt): tgt = P("E:" + w[2:])  # panel was moved C: -> E:
-        os.symlink(tgt, l)
+        if os.path.islink(l) and os.readlink(l) == tgt: continue  # both arms share this dir: no remove/create race
+        tmp = f"{l}.{os.getpid()}"
+        os.symlink(tgt, tmp); os.replace(tmp, l)
     return d
 
 def check_spec(P, c, sha, a):
