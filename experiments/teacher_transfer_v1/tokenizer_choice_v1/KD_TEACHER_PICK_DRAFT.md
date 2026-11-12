@@ -6,7 +6,7 @@ OLD come from the 391-answer panel whose reference author is unresolved (family-
 
 ## Pick (2026-11-12)
 
-KD teacher = Qwen (post-trained, thinking off); student tokenizer P16. Justification in the evidence table below and in tensor64-lead por.md. Provisional on Ling, Nemotron, Mellum2, Gemma4, Granite and Xing: their DS/human arms need the Windows llama.cpp path (WRX is on Linux).
+KD teacher = Qwen (post-trained, thinking off); student tokenizer P16. Justification in the evidence table below and in tensor64-lead por.md. PROVISIONAL (D01: the Qwen lead over Nemotron/Mellum is a BPB ranking, not a demonstrated quality win; quality equivalence UNRESOLVED until the 512+ panel). Provisional on Ling, Nemotron, Mellum2, Gemma4, Granite and Xing: their DS/human arms need the Windows llama.cpp path (WRX is on Linux).
 
 ## Evidence so far
 
@@ -30,7 +30,7 @@ Inputs on disk: DeepSeek refs `Tensor64-Private/working/b-tox-dsref/dsref391.jso
    top three on both arms. Disagreement between arms is reported, not averaged away.
 2. Hard gates: factual non-regression and EOT/stop behaviour (teacher must end answers), and a tokenizer route
    (below) that gives exact or cheap KD.
-3. Ties: lower teacher cost per position (b-rd6e batched scorer, ~3,000 tok/s measured on a shared 4090 with top-32).
+3. Ties (only when equivalence is demonstrated: paired CI wholly inside a preset band, ±5 pp or a declared nats/byte; a failed superiority test is UNRESOLVED, not a tie): lower teacher cost per position (b-rd6e batched scorer, ~3,000 tok/s measured on a shared 4090 with top-32).
 
 ## Per-teacher student tokenizer (from the 11-10 Web design review; the 11-11 kd-teacher-selection review wins on overlap)
 
@@ -46,4 +46,4 @@ Inputs on disk: DeepSeek refs `Tensor64-Private/working/b-tox-dsref/dsref391.jso
 
 Candidates: P16, I12, C16, T16/T8/T4, S16 (S16 gated on b-7bk.10). Rank experiments to run, not winners; re-rank on one
 predeclared measurement: two-seed paired held-out answer BPB at matched FLOPs, factual and EOT non-regression as a hard
-gate, console ms per completed answer as tiebreak. Status of the e3v2 P16 vs C16 held-out numbers: landed (RESULT.md); lead leans P16 (gap 0.06% vs C16's 8% more tokens). Ling, Nemotron, Mellum, Gemma4, Granite and Xing still unscored on the DS/human arms (no HF weights; llama.cpp path).
+gate, console ms per completed answer as tiebreak. Status of the e3v2 P16 vs C16 held-out numbers: landed (RESULT.md); lead leans P16 (gap 0.06% vs C16's 8% more tokens); the P16/C16 result is UNRESOLVED/provisional, not a demonstrated tie, and P16 stays the operating default. Ling, Nemotron, Mellum, Gemma4, Granite and Xing still unscored on the DS/human arms (no HF weights; llama.cpp path).
