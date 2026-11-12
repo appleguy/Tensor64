@@ -96,6 +96,7 @@ def main():
     ap.add_argument('--base-sha', required=True)
     ap.add_argument('--tokenizer', type=Path, required=True)
     ap.add_argument('--records', type=Path, required=True)
+    ap.add_argument('--extra-records', type=Path, default=None, help='extra records, always train (val stays that of --records)')
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--epochs', type=int, default=6)
     ap.add_argument('--batch', type=int, default=32, help='windows per update (micro-batch x accum)')
@@ -122,6 +123,8 @@ def main():
     tok = load_tokenizer(a.tokenizer)
     windows = load_windows(a.records, tok)
     train, val = split(windows, a.holdout_frac)
+    if a.extra_records:
+        train += load_windows(a.extra_records, tok)
     if a.smoke:
         cfg = T64CSConfig(vocab_size=tok.get_vocab_size(), d_model=64, n_heads=2, n_kv_heads=1, head_dim=32, max_seq_len=SEQ,
                           n_physical_layers=1, loops=1, shared_ffn_hidden=64, num_experts=2, expert_ffn_hidden=64, top_k=1,
