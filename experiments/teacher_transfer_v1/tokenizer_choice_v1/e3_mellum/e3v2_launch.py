@@ -43,7 +43,7 @@ def main():
         args = list(c["train_args"])
         if a.steps: args[args.index("--steps") + 1] = a.steps
         cmd += args + ["--torch-profile-dir", os.path.join(save, "profile")] + a.extra
-        cwd = repo
+        cwd = repo if win else link_dir(P, c)
     else:
         e = c["eval"]
         check(e["scorer"], e["scorer_sha"]); check(e["answer_scorer"], e["answer_scorer_sha"])
@@ -58,6 +58,24 @@ def main():
         if a.dry and a.mode == "eval": continue
         rc = subprocess.call(r, cwd=cwd, env=env)
         if rc: sys.exit(rc)
+
+def link_dir(P, c):
+    """Linux: spec.json embeds Windows paths that the SHA-bound code opens verbatim (relative names on
+    Linux). Make a cwd holding symlinks named with those exact strings, pointing at the mapped files."""
+    d = c.get("linux_cwd", "/home/tech/t64-cwd"); os.makedirs(d, exist_ok=True)
+    def walk(o):
+        if isinstance(o, dict):
+            for v in o.values(): yield from walk(v)
+        elif isinstance(o, list):
+            for v in o: yield from walk(v)
+        elif isinstance(o, str) and len(o) > 3 and o[1:3] == ":\\": yield o
+    for w in set(walk(json.load(open(P(c["spec"]))))):
+        l = os.path.join(d, w)
+        if os.path.lexists(l): os.remove(l)
+        tgt = P(w)
+        if w.startswith("C:") and not os.path.exists(tgt): tgt = P("E:" + w[2:])  # panel was moved C: -> E:
+        os.symlink(tgt, l)
+    return d
 
 def check_spec(P, c, sha, a):
     if a.skip_hash: return
