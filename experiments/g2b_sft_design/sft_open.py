@@ -84,6 +84,8 @@ def kd_targets(mb, kd, device, keep=24):
             if w['y'][y_idx] == IGNORE:
                 continue
             m = sum(p)
+            if m <= 0:
+                continue
             rows.append(b); cols.append(y_idx)
             ids.append(tid + [0] * (keep - len(tid))); probs.append([x / m for x in p] + [0.0] * (keep - len(p)))
     if not rows:
