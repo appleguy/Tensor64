@@ -1,0 +1,73 @@
+{
+ "probe": "nl-tick-cpsat rsp_attention_chunk physical x3 (re-derived from raw logs by t64-hw-sonnet; the lane-claimed receipt file was never written)",
+ "rom_sha256": "a6270c56f060a5e7241cab06866556214dc7c1fb6c11eed6691acb057b898620",
+ "ticks_per_sec": 46875000,
+ "runs": [
+  "/Volumes/NVM/Tensor64-Private/working/rsp_attention_service_probe/t64-probe-console-chunk-r1",
+  "/Volumes/NVM/Tensor64-Private/working/rsp_attention_service_probe/t64-probe-console-chunk-r2",
+  "/Volumes/NVM/Tensor64-Private/working/rsp_attention_service_probe/t64-probe-console-chunk-r3"
+ ],
+ "samples_note": "6 arms x iteration counts n=32/64/128/256; median ticks per n over 3 runs x 2 passes",
+ "median_ticks": {
+  "control": {
+   "32": 131.0,
+   "64": 286.0,
+   "128": 417.5,
+   "256": 858.0
+  },
+  "ka": {
+   "32": 360.0,
+   "64": 674.5,
+   "128": 1344.0,
+   "256": 2536.0
+  },
+  "ko": {
+   "32": 617.0,
+   "64": 1189.0,
+   "128": 2340.0,
+   "256": 4650.0
+  },
+  "out256": {
+   "32": 2135.0,
+   "64": 4226.0,
+   "128": 8373.5,
+   "256": 16654.0
+  },
+  "out512": {
+   "32": 3134.5,
+   "64": 6169.5,
+   "128": 12254.0,
+   "256": 24427.0
+  },
+  "chunk": {
+   "32": 2591.0,
+   "64": 5136.0,
+   "128": 10226.0,
+   "256": 20403.0
+  }
+ },
+ "distinct_crcs_per_arm": {
+  "control": [
+   "b2aa7578"
+  ],
+  "ka": [
+   "0d871051",
+   "13966e58"
+  ],
+  "ko": [
+   "0d968558"
+  ],
+  "out256": [
+   "78825239",
+   "f77f3b9c"
+  ],
+  "out512": [
+   "0f498b0e",
+   "76ca9fdc"
+  ],
+  "chunk": [
+   "190a55ad"
+  ]
+ },
+ "caveat": "lane-reported pooled medians (control 352 ... chunk 7705) mix iteration counts and are not comparable; use per-n values. chunk ~80 ticks/iteration (1.7 us)"
+}
