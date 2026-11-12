@@ -7,6 +7,7 @@
 #include "../common/t64_status.h"
 
 DEFINE_RSP_UCODE(rsp_loader);
+DEFINE_RSP_UCODE(rsp_compute);
 
 enum {
     PAGE_MAX_SIZE = 4096,
@@ -294,6 +295,96 @@ static int test_page_protocol_aba(void) {
     return ok;
 }
 
+/* 6. Compute overlap: register-only scalar loop, vector MAC chain and GEMV
+ * body, each under no DMA, a serialized disjoint IMEM DMA, and an RSP-issued
+ * disjoint IMEM prefetch that overlaps the compute. Page binaries come from
+ * the rsp_compute ucode blob (128 B at offsets 0/0x80/0x100). */
+static unsigned char compute_dmem_img[256] __attribute__((aligned(16)));
+
+static void be32at(unsigned char *img, unsigned off, uint32_t v) {
+    img[off] = (uint8_t)(v >> 24);
+    img[off + 1] = (uint8_t)(v >> 16);
+    img[off + 2] = (uint8_t)(v >> 8);
+    img[off + 3] = (uint8_t)v;
+}
+
+static void fill_compute_data(void) {
+    static const unsigned row_offs[] = {0x40, 0x60, 0x80, 0xA0};
+    for (unsigned r = 0; r < 4; ++r)
+        for (unsigned i = 0; i < 8; ++i) {
+            compute_dmem_img[row_offs[r] + 2 * i] = 0x00;
+            compute_dmem_img[row_offs[r] + 2 * i + 1] = 0x03;
+        }
+    for (unsigned i = 0; i < 8; ++i) {
+        compute_dmem_img[0x50 + 2 * i] = 0x00;
+        compute_dmem_img[0x50 + 2 * i + 1] = 0x05;
+    }
+}
+
+/* Conditions: 0 no DMA; 1 serialized disjoint IMEM DMA finished before the
+ * interval; 2 RSP-issued disjoint IMEM prefetch overlapping the compute. */
+static int run_compute_page(unsigned page_off, int cond, uint32_t *ticks) {
+    data_cache_hit_writeback((void *)(rsp_compute.code + page_off), 128);
+    rsp_load(&rsp_loader);
+    rsp_load_code(rsp_compute.code + page_off, 128, 0x100);
+    if (cond == 1) {
+        *SP_STATUS = SP_WSTATUS_SET_HALT;
+        *SP_DMA_SPADDR = 0x1800;
+        *SP_DMA_RAMADDR = PhysicalAddr(dmem_traffic);
+        *SP_DMA_RDLEN = 1023;
+        while (*SP_STATUS & (SP_STATUS_DMA_BUSY | SP_STATUS_DMA_FULL)) { }
+    }
+    memset(compute_dmem_img, 0, sizeof(compute_dmem_img));
+    be32at(compute_dmem_img, 4, UINT32_MAX); /* loader control path: jump to 0x100, no DMA */
+    compute_dmem_img[0x30] = cond == 2 ? 1 : 0;
+    be32at(compute_dmem_img, 0x34, PhysicalAddr(dmem_traffic));
+    fill_compute_data();
+    data_cache_hit_writeback(compute_dmem_img, sizeof(compute_dmem_img));
+    rsp_load_data(compute_dmem_img, sizeof(compute_dmem_img), 0);
+    uint32_t t0 = TICKS_READ();
+    rsp_run_async();
+    rsp_wait();
+    uint32_t t1 = TICKS_READ();
+    uint8_t out[32] __attribute__((aligned(16))) = {0};
+    rsp_read_data(out, sizeof(out), 0x20);
+    *ticks = t1 - t0;
+    return get_be32(out + 24);
+}
+
+static int test_compute_overlap(void) {
+    static const unsigned page_offs[] = {0, 0x80, 0x100};
+    static const char *names[] = {"scalar_reg", "vector_mac", "gemv_body"};
+    static const uint32_t expect_result[] = {4096, 0x2D2D2D2Du, 0x3C3C3C3Cu};
+    static const uint32_t expect_progress[] = {4096, 2048, 1024};
+    static const uint8_t vec_expect[16] = {
+        0x00, 0x3C, 0x00, 0x3C, 0x00, 0x3C, 0x00, 0x3C,
+        0x00, 0x3C, 0x00, 0x3C, 0x00, 0x3C, 0x00, 0x3C};
+    static const uint8_t gemv_expect[16] = {
+        0x00, 0x4B, 0x00, 0x4B, 0x00, 0x4B, 0x00, 0x4B,
+        0x00, 0x4B, 0x00, 0x4B, 0x00, 0x4B, 0x00, 0x4B};
+    int ok = 1;
+    for (unsigned w = 0; w < 3; ++w) {
+      for (unsigned t = 0; t < N_WARMUPS + N_TRIALS; ++t) {
+        for (unsigned k = 0; k < 3; ++k) {
+            unsigned cond = (k + (t & 1)) % 3;
+            uint32_t ticks = 0;
+            int trial_ok = run_compute_page(page_offs[w], cond, &ticks) == expect_progress[w];
+            uint8_t res[32] __attribute__((aligned(16))) = {0};
+            rsp_read_data(res, sizeof(res), 0x20);
+            if (w == 0) trial_ok &= get_be32(res) == expect_result[0];
+            else if (w == 1) trial_ok &= memcmp(res, vec_expect, 16) == 0;
+            else trial_ok &= memcmp(res, gemv_expect, 16) == 0;
+            ok &= trial_ok;
+            if (t >= N_WARMUPS)
+                debugf("T64IMEM,SAMPLE,cell=%s,cond=%u,trial=%u,ticks=%" PRIu32 ",ok=%d\n",
+                       names[w], cond, t - N_WARMUPS, ticks, trial_ok);
+        }
+        sc64aux_poll();
+      }
+    }
+    return ok;
+}
+
 int main(void) {
     t64_crash_recovery_install(); /* Mandatory first executable line */
     t64_status_init("rsp_imem_dma_probe", T64_BUILD_SHA);
@@ -336,6 +427,11 @@ int main(void) {
 
     /* Page protocol A/B/A */
     if (!test_page_protocol_aba()) all_ok = 0;
+    sc64aux_poll();
+
+    /* Compute overlap: register/vector/GEMV under no-DMA, serialized DMA,
+     * and RSP-issued disjoint IMEM prefetch */
+    if (!test_compute_overlap()) all_ok = 0;
     sc64aux_poll();
 
     debugf("T64IMEM,DONE,ok=%d\n", all_ok);

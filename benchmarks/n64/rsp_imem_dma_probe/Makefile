@@ -10,7 +10,7 @@ include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
 
-UCODES = rsp_loader
+UCODES = rsp_loader rsp_compute
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o        $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(UCODES)))
 OBJS += $(BUILD_DIR)/t64_status.o
 CFLAGS += -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD)\"
