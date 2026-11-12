@@ -128,6 +128,22 @@ def price_new_services(single, baseline, side='upper'):
                                 ticks=ticks,source='attention_service_calibration.json',
                                 arm=arm,heldout_max_abs_run_error_ticks=r['max_heldout_absolute_error_ticks'],
                                 run_error_not_per_event=True))
+        elif e.operation=='rsp_attention_chunk' and e.resources==('rsp',) and 'rsp_attention_chunk_in_situ' in ATTENTION:
+            insitu=ATTENTION['rsp_attention_chunk_in_situ']
+            m=re.search(r'\.attention\.(key|value)\d+\..*\.compute(\d+)$',e.id)
+            if not m:
+                skipped[(e.operation, None, 'unparsed_chunk_id')]+=1
+                continue
+            arm=insitu['arms']['K' if m.group(1)=='key' else 'V']
+            fit=arm['affine_fit']
+            dp=fit['intercept_dp_clocks']+fit['slope_dp_clocks_per_chunk_index']*int(m.group(2))
+            ticks=math.ceil(dp*46875000.0/insitu['dp_clock_hz'])
+            result[e.id]=Quantity(ticks,'cp0_tick','MEASURED-PHYS-INSITU-CANDIDATE',
+                                  'attention_service_calibration.json',
+                                  'RSP body incl. stalls, DP clock bridged to Count; null-bracket/perturbation pending')
+            records.append(dict(id=e.id,operation=e.operation,price_kind='insitu_affine_'+arm['shape'],
+                                ticks=ticks,source='attention_service_calibration.json',arm=arm['shape'],
+                                heldout_max_abs_run_error_ticks=arm['heldout']['max_abs_dp_clocks']*46875000.0/insitu['dp_clock_hz']))
         else:
             skipped[(e.operation, e.size.value if e.size else None, 'no_exclusive_calibration')]+=1
     return result,records,skipped

@@ -455,6 +455,75 @@
   ],
   "method": "Affine fit of warm medians after subtracting control medians, run 0 pattern 0; run 1 and other pattern held out.",
   "rom_sha256": "152d1bdb70a5de63f4831dce0d4593644b9da33630157c90c7e78dd0caff6ebe",
+  "rsp_attention_chunk_in_situ": {
+    "arms": {
+      "K": {
+        "affine_fit": {
+          "intercept_dp_clocks": 234.69117647058823,
+          "slope_dp_clocks_per_chunk_index": -0.4056985294117647,
+          "train_samples": 128
+        },
+        "chunk_positions": 16,
+        "clock_wrap": "masked_mod_2^24; reject intervals >= 2^23",
+        "heldout": {
+          "mae_dp_clocks": 4.31353687959559,
+          "max_abs_dp_clocks": 15.582904411764702,
+          "rmse_dp_clocks": 5.857927885025395,
+          "samples": 128
+        },
+        "mean_body_dp_clocks": 231.6484375,
+        "mean_body_ms": 0.0037063750118604003,
+        "operation": "rsp_attention_chunk",
+        "shape": "key",
+        "train": {
+          "mae_dp_clocks": 3.9916360294117657,
+          "max_abs_dp_clocks": 13.771507352941171,
+          "rmse_dp_clocks": 5.458287391874653,
+          "samples": 128
+        }
+      },
+      "V": {
+        "affine_fit": {
+          "intercept_dp_clocks": 563.3645833333334,
+          "slope_dp_clocks_per_chunk_index": -2.4613095238095237,
+          "train_samples": 128
+        },
+        "chunk_positions": 8,
+        "clock_wrap": "masked_mod_2^24; reject intervals >= 2^23",
+        "heldout": {
+          "mae_dp_clocks": 7.974655877976186,
+          "max_abs_dp_clocks": 21.480654761904702,
+          "rmse_dp_clocks": 9.984512979708343,
+          "samples": 128
+        },
+        "mean_body_dp_clocks": 554.75,
+        "mean_body_ms": 0.0088760000284032,
+        "operation": "rsp_attention_chunk",
+        "shape": "value",
+        "train": {
+          "mae_dp_clocks": 8.396530877976181,
+          "max_abs_dp_clocks": 19.40327380952374,
+          "rmse_dp_clocks": 10.377632966964278,
+          "samples": 128
+        }
+      }
+    },
+    "clock_frequency_source": "operator-supplied; must be validated on physical N64",
+    "dp_clock_hz": 62499999.8,
+    "heldout_capture_sha256": "ba008ed9701f4e4f3955d095ff344bbae62ea2dcbf19e72b1605e4b264af0562",
+    "heldout_t75_exact": true,
+    "price_caveat": "not an exclusive RSP utilization measure; no subtraction of timestamp self-cost",
+    "projected_sum_body_ms_not_wall": 41.699200133437444,
+    "scheduled_token_counts": {
+      "K": 5120,
+      "V": 2560
+    },
+    "schema": "g3_attention_chunk_in_situ_v1",
+    "scope": "RSP compute body incl. stalls; separately priced SP DMA excluded",
+    "status": "physical_candidate_requires_null_bracket_and_wall_validation",
+    "train_capture_sha256": "5a176c77996c849dfb16c0d6a9589875ee79ad6ddd201874a15a5820f0ca2ab1",
+    "train_t75_exact": true
+  },
   "schema": "tensor64-attention-service-v1",
   "training_iterations": [
     32,

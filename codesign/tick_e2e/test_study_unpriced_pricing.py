@@ -46,13 +46,14 @@ class CalibrationScopeTest(unittest.TestCase):
         self.assertEqual(sample_ticks(r,'lower'),0)
         self.assertEqual(sample_ticks(r,'upper'),60)
 
-    def test_cannot_price_attention_chunk_from_dma(self):
+    def test_attention_chunk_priced_only_from_insitu_fit_not_dma(self):
         chunk=fake('p00.attention.key0.half0.sp.compute0','rsp_attention_chunk',resource='rsp')
-        single=SimpleNamespace(events=(chunk,))
-        new,record,skipped=price_new_services(single,{})
-        self.assertFalse(new)
-        self.assertFalse(record)
-        self.assertIn(('rsp_attention_chunk',None,'no_exclusive_calibration'),skipped)
+        bank=fake('p00.attention.key0.half0.sp.bank0','sp_input_dma_attention_bank',resource='sp_dma')
+        new,record,skipped=price_new_services(SimpleNamespace(events=(chunk,bank)),{})
+        self.assertEqual(set(new),{chunk.id})
+        self.assertEqual(new[chunk.id].evidence_class,'MEASURED-PHYS-INSITU-CANDIDATE')
+        self.assertTrue(150<new[chunk.id].value<200)
+        self.assertEqual(record[0]['price_kind'],'insitu_affine_key')
 
     def test_attention_vector_is_incremental_isolated_point(self):
         events=(fake('p00.attention.key0.half0.sp.vector_load','rsp_attention_vector_load',resource='rsp'),
@@ -96,16 +97,16 @@ class CalibrationScopeTest(unittest.TestCase):
                             numerics_profile='synthetic-warm',dma_profile='pi_idle_lower')
         prices,records,skipped=price_new_services(graph,catalog.prices)
         self.assertEqual(len(catalog.prices),69775)
-        self.assertEqual(len(records),11910)
-        self.assertEqual(sum(e.service_ref is not None and e.id not in prices for e in graph.events),10152)
+        self.assertEqual(len(records),19590)
+        self.assertEqual(sum(e.service_ref is not None and e.id not in prices for e in graph.events),2472)
         by_op=Counter(r['operation'] for r in records)
         for op,n in [('sp_input_dma_activation',6721),('sp_output_dma',3908),
                      ('sp_input_dma_scales_2d',0),('sp_input_dma_attention_vector',640),
                      ('rsp_attention_vector_load',320),('rsp_attention_result_init',320),
                      ('sp_input_dma_sums',1)]:
             self.assertEqual(by_op[op],n)
-        for op in ('rsp_attention_chunk','sp_input_dma_attention_bank'):
-            self.assertEqual(by_op[op],0)
+        self.assertEqual(by_op['rsp_attention_chunk'],7680)
+        self.assertEqual(by_op['sp_input_dma_attention_bank'],0)
         for k,v in catalog.prices.items():
             self.assertIs(prices[k],v)
 
