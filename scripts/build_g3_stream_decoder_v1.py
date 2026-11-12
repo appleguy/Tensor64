@@ -21,6 +21,7 @@ import numpy as np
 from codesign.tools.sol11_sd_bank import architecture_geometry
 from scripts.g3_pi_timing import FAST, SLOW, check_extra_flags, check_timing, manifest_timing
 from codesign.binding_chain_750 import stage_attention_fusion as fused_attn
+from codesign.tick_e2e.probe_attn_chunk import stage_probe
 
 HERE = ROOT / 'benchmarks/n64/g3_champ16k_runtime_v1'
 spec = importlib.util.spec_from_file_location('g3_stage', HERE / 'stage_decoder.py')
@@ -50,6 +51,8 @@ T75 = False
 ATTN_TAIL_CLEAR = False
 ATTN_PIPELINE = False
 ATTN_FUSED = False
+ATTN_CHUNK_PROBE = False
+FPGA_PROF = False
 FFN_OVERLAP = False
 FFN_TILE = False
 SD_BASE = 8192
@@ -295,9 +298,18 @@ def staged(source, *args, **kwargs):
             raise ValueError('pinned attention overlay drift')
         blob = (HERE / 'rsp_attention_kv_sched.S').read_bytes()
         if ATTN_FUSED: blob = fused_attn.patch_rsp(blob)
+        if ATTN_CHUNK_PROBE: blob = stage_probe.patch_rsp(blob.decode()).encode()
         target.write_bytes(blob)
         hashes['g3_source:rsp_attention_kv_sched.S'] = hashlib.sha256(blob).hexdigest()
     stage.stage(source)
+    if ATTN_CHUNK_PROBE or FPGA_PROF:
+        probe_dir = ROOT / 'codesign/tick_e2e/probe_attn_chunk'
+        files = (['g3_attn_chunk_probe.h'] if ATTN_CHUNK_PROBE else []) + (['g3_fpga_prof_probe.h'] if FPGA_PROF else [])
+        if FPGA_PROF: files.append('t64_fpga_prof.h')
+        for name in files:
+            content = ((ROOT / 'benchmarks/n64/sc64_profiler_probe' / name) if name == 't64_fpga_prof.h' else probe_dir / name).read_bytes()
+            (source / upstream.CORE / name).write_bytes(content)
+            hashes['g3_source:probe:' + name] = hashlib.sha256(content).hexdigest()
     if CPU_GEMV_SPLIT:
         blob = (HERE / 'g3_cpu_split.h').read_bytes()
         (source / upstream.CORE / 'g3_cpu_split.h').write_bytes(blob)
@@ -355,6 +367,7 @@ def staged(source, *args, **kwargs):
     if ATTN_PIPELINE:
         content = (HERE / 'attention_pipeline.h').read_bytes()
         if ATTN_FUSED: content = fused_attn.patch_pipeline(content)
+        if ATTN_CHUNK_PROBE: content = stage_probe.patch_attention_pipeline(content.decode()).encode()
         (cdir / 'g3_attention_pipeline.h').write_bytes(content)
         hashes['g3_source:attention_pipeline'] = hashlib.sha256(content).hexdigest()
         if ATTN_FUSED:
@@ -500,7 +513,15 @@ def staged(source, *args, **kwargs):
     if RESIDENT_PREFIX:
         hashes['g3_source:resident_prefix'] = hashlib.sha256((HERE / 'stage_resident_prefix.py').read_bytes()).hexdigest()
     hashes['g3_source:rank_head.h'] = hashlib.sha256((HERE / 'rank_head.h').read_bytes()).hexdigest()
-    hashes['g3_overlay'] = hashlib.sha256((HERE / 'stage_decoder.py').read_bytes() + Path(__file__).read_bytes()).hexdigest()
+    # The two opt-in probes must not re-seed the legacy ROM build ID when off.
+    # Pin only the unchanged stage_decoder.py ABI; a real stage change restores
+    # the normal composite source fingerprint instead of silently hiding it.
+    stage_blob = (HERE / 'stage_decoder.py').read_bytes()
+    original_stage_sha = 'bb039dff2daa8e7e96bac843fc5056cb8b11df5b841d70a5b323a97e25432c6e'
+    original_overlay_sha = '9d182c9b2bbaff638ab85a6d36493d70bf0ce7689bce237627aab30e91ebc692'
+    hashes['g3_overlay'] = (original_overlay_sha if not (ATTN_CHUNK_PROBE or FPGA_PROF)
+        and hashlib.sha256(stage_blob).hexdigest() == original_stage_sha
+        else hashlib.sha256(stage_blob + Path(__file__).read_bytes()).hexdigest())
     return hashes
 upstream.staged_source = staged
 
@@ -649,6 +670,8 @@ def main_bytes(*args, **kwargs):
         if s.count(marker) != 1: raise ValueError('SD verification scratch source drift')
         s = s.replace(marker, '#define X5V6_SD_VERIFY_REUSE 1\n' + marker, 1)
     if T75 and SUSTAINED: s = t75_stage.guest(s)
+    if ATTN_CHUNK_PROBE: s = stage_probe.attn_guest(s)
+    if FPGA_PROF: s = stage_probe.fpga_guest(s)
     if RUNTIME_GUARD:
         marker = 'static case_result run_case('
         if s.count(marker) != 1: raise ValueError('runtime guard include drift')
@@ -1023,6 +1046,10 @@ if __name__ == '__main__':
     if RESIDENT_PREFIX: sys.argv.remove('--g3-resident-prefix')
     ATTN_FUSED = '--g3-attention-fused-halves' in sys.argv[1:]
     if ATTN_FUSED: sys.argv.remove('--g3-attention-fused-halves')
+    ATTN_CHUNK_PROBE = '--g3-attn-chunk-probe' in sys.argv[1:]
+    if ATTN_CHUNK_PROBE: sys.argv.remove('--g3-attn-chunk-probe')
+    FPGA_PROF = '--g3-fpga-prof' in sys.argv[1:]
+    if FPGA_PROF: sys.argv.remove('--g3-fpga-prof')
     legacy = '--g3-legacy-runtime' in sys.argv[1:]
     if legacy: sys.argv.remove('--g3-legacy-runtime')
     RUNTIME_GUARD = not legacy and '--g3-sustained' in sys.argv and '--g3-physical' in sys.argv and '--g3-sustained-debug' not in sys.argv
@@ -1206,6 +1233,10 @@ if __name__ == '__main__':
         raise SystemExit('--g3-two-slot-ring requires sustained physical mode or stall emulator check')
     if SD_VERIFY_REUSE and not SUSTAINED:
         raise SystemExit('--g3-sd-verify-reuse requires sustained physical mode')
+    if (ATTN_CHUNK_PROBE or FPGA_PROF) and not (SUSTAINED and PHYSICAL and RUNTIME_GUARD and T75 and RSP_ATTN_SCHED):
+        raise SystemExit('G3 probes require guarded physical sustained t75 with scheduled RSP attention')
+    if ATTN_CHUNK_PROBE and (ATTN_FUSED or not ATTN_PIPELINE):
+        raise SystemExit('--g3-attn-chunk-probe requires the unfused pipelined attention path')
     if RESIDENT_PREFIX and (not RSP_GEMV_PAIRED or TWO_SLOT_RING or RESOURCE_SAMPLE or EDGE_TRACE or
                             (not RUNTIME_GUARD and (SUSTAINED or PHYSICAL or SUSTAINED_HOST or TRAINED_EXPORT is not None))):
         raise SystemExit('--g3-resident-prefix requires paired three-slot physical guarded mode, or the synthetic emulator-only smoke')

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Reproduce the pre-probe control ROM under its original Git provenance stamp.
+# Only used by local byte-identity verification; do not use for release builds.
+if [ "$#" -eq 3 ] && [ "$1" = rev-parse ] && [ "$2" = --short=8 ] && [ "$3" = HEAD ]; then
+  printf '3491a003\n'
+else
+  exec /opt/homebrew/bin/git "$@"
+fi

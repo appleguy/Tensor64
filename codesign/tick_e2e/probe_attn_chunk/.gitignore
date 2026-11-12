@@ -1,0 +1,8 @@
+# Generated console ROM builds, captures and local verification outputs.
+/control*/
+/attention*/
+/fpga*/
+/__pycache__/
+*.log
+*-host-t75.txt
+*-timeline.json
