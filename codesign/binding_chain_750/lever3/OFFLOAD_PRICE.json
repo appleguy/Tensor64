@@ -1,0 +1,126 @@
+{
+  "baseline_tick_ms": 799.695957,
+  "baseline_tick_util_diagnostic_pct": {
+    "cpu": 20.232465415922874,
+    "pi": 88.55829687592201,
+    "rsp": 44.16893588464608,
+    "sp_dma": 0.0
+  },
+  "cannot_derive_actual_rsp_service_from_514_cycles_per_2048_gemv_macs": true,
+  "certified": false,
+  "diagnostic_zeroed_events": 61984,
+  "measured_cpu_only_stage_ms": {
+    "expert_ffn_backend": 52.712154,
+    "norm_plus_activation_quant": 75.3219515
+  },
+  "originally_unpriced_events": 61984,
+  "physical_ref_ms": 783.77452,
+  "scenarios": {
+    "expert_ffn_backend": {
+      "0": {
+        "cpu_stage_removed_ms": 52.712154,
+        "critical_path_total_ms": 791.789205,
+        "delta_wall_ms": -7.906752,
+        "physical_anchor_scenario_ms": 775.867768,
+        "rsp_service_assumption": "fraction of observed CPU service, no DMA or IMEM overhead",
+        "rsp_util_diagnostic_pct": 44.61,
+        "saved_wall_ms": 7.906752
+      },
+      "0.5": {
+        "cpu_stage_removed_ms": 52.712154,
+        "critical_path_total_ms": 795.742485,
+        "delta_wall_ms": -3.953472,
+        "physical_anchor_scenario_ms": 779.821048,
+        "rsp_service_assumption": "fraction of observed CPU service, no DMA or IMEM overhead",
+        "rsp_util_diagnostic_pct": 47.70041,
+        "saved_wall_ms": 3.953472
+      },
+      "1.0": {
+        "cpu_stage_removed_ms": 52.712154,
+        "critical_path_total_ms": 799.695957,
+        "delta_wall_ms": 0.0,
+        "physical_anchor_scenario_ms": 783.77452,
+        "rsp_service_assumption": "fraction of observed CPU service, no DMA or IMEM overhead",
+        "rsp_util_diagnostic_pct": 50.7604,
+        "saved_wall_ms": 0.0
+      },
+      "1.5": {
+        "cpu_stage_removed_ms": 52.712154,
+        "critical_path_total_ms": 803.649429,
+        "delta_wall_ms": 3.953472,
+        "physical_anchor_scenario_ms": 787.727992,
+        "rsp_service_assumption": "fraction of observed CPU service, no DMA or IMEM overhead",
+        "rsp_util_diagnostic_pct": 53.79029,
+        "saved_wall_ms": -3.953472
+      }
+    },
+    "norm_plus_activation_quant": {
+      "0": {
+        "cpu_stage_removed_ms": 75.3219515,
+        "critical_path_total_ms": 788.397653,
+        "delta_wall_ms": -11.298304,
+        "physical_anchor_scenario_ms": 772.476216,
+        "rsp_service_assumption": "fraction of observed CPU service, no DMA or IMEM overhead",
+        "rsp_util_diagnostic_pct": 44.80191,
+        "saved_wall_ms": 11.298304
+      },
+      "0.5": {
+        "cpu_stage_removed_ms": 75.3219515,
+        "critical_path_total_ms": 794.046805,
+        "delta_wall_ms": -5.649152,
+        "physical_anchor_scenario_ms": 778.125368,
+        "rsp_service_assumption": "fraction of observed CPU service, no DMA or IMEM overhead",
+        "rsp_util_diagnostic_pct": 49.22609,
+        "saved_wall_ms": 5.649152
+      },
+      "1.0": {
+        "cpu_stage_removed_ms": 75.3219515,
+        "critical_path_total_ms": 799.695957,
+        "delta_wall_ms": 0.0,
+        "physical_anchor_scenario_ms": 783.77452,
+        "rsp_service_assumption": "fraction of observed CPU service, no DMA or IMEM overhead",
+        "rsp_util_diagnostic_pct": 53.58777,
+        "saved_wall_ms": 0.0
+      },
+      "1.5": {
+        "cpu_stage_removed_ms": 75.3219515,
+        "critical_path_total_ms": 805.345109,
+        "delta_wall_ms": 5.649152,
+        "physical_anchor_scenario_ms": 789.423672,
+        "rsp_service_assumption": "fraction of observed CPU service, no DMA or IMEM overhead",
+        "rsp_util_diagnostic_pct": 57.88826,
+        "saved_wall_ms": -5.649152
+      }
+    }
+  },
+  "schema": "lever3-cpu-to-rsp-stage-tick-v1",
+  "selected_event_coverage": {
+    "expert_ffn_backend": {
+      "anchor_operations": [
+        "p00.eg.unpack",
+        "p00.eu.unpack",
+        "p00.swiglu_expert",
+        "p01.eg.unpack",
+        "p01.eu.unpack",
+        "p01.swiglu_expert"
+      ],
+      "cpu_only_stage_ms": 52.712154,
+      "each_price_ticks": 41181,
+      "events": 60
+    },
+    "norm_plus_activation_quant": {
+      "anchor_operations": [
+        "p00.norm_q",
+        "p00.norm_ffn",
+        "p01.norm_q",
+        "p01.norm_ffn",
+        "p02.norm_q",
+        "p02.norm_ffn"
+      ],
+      "cpu_only_stage_ms": 75.3219515,
+      "each_price_ticks": 88268,
+      "events": 40
+    }
+  },
+  "warning": "CPU stage bins from hook-instrumented 806ms run, no measured RSP implementation for these FP32 operators; 0.0x is impossible lower bound, 0.5x speculation, 1.0x identical wall service, 1.5x same-op CPU 93.75MHz/RSP 62.5MHz clock ratio only. Unpriced DMA is not free."
+}
