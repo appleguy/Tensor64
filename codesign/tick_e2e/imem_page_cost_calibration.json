@@ -1,0 +1,81 @@
+{
+ "schema": "tensor64-imem-page-cost-calibration-v1",
+ "source": "b-rx1p.2 v4 physical console probe, ROM sha256 4482c11729e007fd0a1039924ad0e33148275da85b6d0a37c783a1804714c26e",
+ "receipt": "codesign/tick_e2e/imem_dma_probe_console_20261111.json (commit 3cb7210e, lane branch)",
+ "tick_rate_hz": 46875000,
+ "running_loader_median_ticks": {
+  "8": 133.0,
+  "32": 133.0,
+  "80": 91.0,
+  "256": 183.0,
+  "512": 211.0,
+  "1024": 270.5,
+  "2048": 404.5,
+  "2304": 433.0,
+  "3840": 625.0
+ },
+ "running_loader_min_max": {
+  "8": [
+   91,
+   190
+  ],
+  "32": [
+   90,
+   161
+  ],
+  "80": [
+   91,
+   163
+  ],
+  "256": [
+   142,
+   217
+  ],
+  "512": [
+   170,
+   271
+  ],
+  "1024": [
+   226,
+   332
+  ],
+  "2048": [
+   331,
+   462
+  ],
+  "2304": [
+   359,
+   488
+  ],
+  "3840": [
+   530,
+   649
+  ]
+ },
+ "launch_control_median_ticks": 57,
+ "unaligned_halted_median_ticks": 49,
+ "pager_resident_loader": {
+  "source": "b-rx1p.3 ROM 73f20d2c, web-runs/t64-rsp-imem-paging-20261111/turn2/console/raw.log",
+  "clock": "RCP DPC, nominal 62.5 MHz, uncalibrated (dpc/count 1.32)",
+  "load_dpc_median": {
+   "1024": 276,
+   "2048": 443,
+   "3072": 622
+  },
+  "load_dpc_min_max": {
+   "1024": [
+    228,
+    340
+   ],
+   "2048": [
+    384,
+    518
+   ],
+   "3072": [
+    568,
+    690
+   ]
+  }
+ },
+ "scope": "Cost of one IMEM page load in an isolated probe (ISR/poll overhead included for the running loader). Excludes PI/DMEM contention (dmem_competition 2048B median 551). Not yet wired into price_graph: the event IR has no paging op."
+}
