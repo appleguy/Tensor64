@@ -53,13 +53,13 @@ class V20NativeTests(unittest.TestCase):
         cc=shutil.which("clang") or shutil.which("cc")
         if not cc: self.skipTest("No C compiler")
         with tempfile.TemporaryDirectory(prefix="lf20-") as td:
-            for is_full,mix in ((0,0),(1,0),(2,0),(0,1),(1,1),(2,1)):
+            for is_full,mix in ((0,0),(1,0),(2,0),(0,1),(1,1),(2,1),(0,2),(2,2)):  # mix 2 = diag gate on, no mix
                 source=Path(td)/f"source{is_full}_{mix}.c";binary=Path(td)/f"binary{is_full}_{mix}"
                 source.write_text(SRC)
                 args=[cc,"-std=c11","-O2","-Wall","-Wextra","-Werror","-pedantic",
                       "-DLIFE_FINE_DOUBLE="+str(int(is_full==1)),
                       "-DLIFE_FINE_WIDE="+str(int(is_full==2)),
-                      "-DLIFE_MIX_NUCLEATION="+str(mix)]
+                      "-DLIFE_MIX_NUCLEATION="+str(mix&1),"-DLIFE_DIAG_GATE="+str(mix>>1)]
                 if "clang" in Path(cc).name:args+=["-fno-vectorize","-fno-slp-vectorize"]
                 args+=["-I",str(Path(__file__).parent),str(source),"-o",str(binary)]
                 p=subprocess.run(args,capture_output=True,text=True,timeout=25)

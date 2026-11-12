@@ -42,6 +42,14 @@
 #endif
 /* Mix high coordinate bits into the tested low bits before thresholding.
  * The original linear hash repeats every 1024 cells, i.e. two 512-wide rows. */
+#ifndef LIFE_DIAG_GATE
+#define LIFE_DIAG_GATE 0
+#endif
+/* V30: diagonal neighbours count only when hash bits 10..12 are zero (p=1/8),
+ * making fronts isotropic (front_sim.py: diag/axis radius 1.41 -> ~1.0). */
+static inline unsigned life_fine_diag_gate(uint32_t hash){
+    return LIFE_DIAG_GATE?(((hash>>10)&7u)==0u):1u;
+}
 static inline uint32_t life_fine_nucleation_hash(uint32_t value){
     value^=0xa70c0a1du;
 #if LIFE_MIX_NUCLEATION
@@ -79,8 +87,8 @@ static inline void life_fine_step_band(const uint8_t *oldphase,
             int matches=(oldphase[ym*LIFE_FINE_W+x]==ahead)+
                 (oldphase[yp*LIFE_FINE_W+x]==ahead)+
                 (oldphase[y*LIFE_FINE_W+xm]==ahead)+
-                (oldphase[y*LIFE_FINE_W+xp]==ahead)+
-                (oldphase[ym*LIFE_FINE_W+xm]==ahead)+
+                (oldphase[y*LIFE_FINE_W+xp]==ahead);
+            int diag=(oldphase[ym*LIFE_FINE_W+xm]==ahead)+
                 (oldphase[ym*LIFE_FINE_W+xp]==ahead)+
                 (oldphase[yp*LIFE_FINE_W+xm]==ahead)+
                 (oldphase[yp*LIFE_FINE_W+xp]==ahead);
@@ -90,6 +98,7 @@ static inline void life_fine_step_band(const uint8_t *oldphase,
             uint32_t hash=life_fine_nucleation_hash((uint32_t)i*747796405u+
                            generation*2891336453u);
             int nucleate=(driver>56 && (hash&1023u)<(unsigned)(driver>>5));
+            if(life_fine_diag_gate(hash))matches+=diag;
             newphase[i]=(uint8_t)((matches||nucleate)?ahead:phase);
             /* Local wavefront intensity, not an arbitrary pixel-edge line.
                A slow afterglow makes branching tendrils and repair visible. */

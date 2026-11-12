@@ -66,6 +66,9 @@ LifeFineVec2_Run:
     li a0,4096
     mtc2 a0,$v30.e0
     vadd $v30,$v00,$v30.e0
+    li a0,512
+    mtc2 a0,$v31.e0
+    vadd $v31,$v00,$v31.e0  # diagonal-gate meta bit 9
     li t2,%lo(LF2_HALO)
     addiu t2,t2,146  # one whole 72-word row + left halo word
     li t3,%lo(LF2_META)
@@ -80,13 +83,14 @@ LF2_Group:
     vadd $v02,$v01,$v20.e0
     vand $v02,$v02,$v21.e0
     vxor $v03,$v03,$v03
+    vxor $v07,$v07,$v07
     addiu t9,t2,-146
     lqv $v04,0,0,t9
     lrv $v04,0,16,t9
     addiu t9,t2,-144
     veq $v05,$v04,$v02
     vmrg $v06,$v20,$v00
-    vadd $v03,$v03,$v06
+    vadd $v07,$v07,$v06
     lqv $v04,0,0,t9
     lrv $v04,0,16,t9
     addiu t9,t2,-142
@@ -98,7 +102,7 @@ LF2_Group:
     addiu t9,t2,-2
     veq $v05,$v04,$v02
     vmrg $v06,$v20,$v00
-    vadd $v03,$v03,$v06
+    vadd $v07,$v07,$v06
     lqv $v04,0,0,t9
     lrv $v04,0,16,t9
     addiu t9,t2,2
@@ -116,7 +120,7 @@ LF2_Group:
     addiu t9,t2,144
     veq $v05,$v04,$v02
     vmrg $v06,$v20,$v00
-    vadd $v03,$v03,$v06
+    vadd $v07,$v07,$v06
     lqv $v04,0,0,t9
     lrv $v04,0,16,t9
     addiu t9,t2,146
@@ -127,12 +131,16 @@ LF2_Group:
     lrv $v04,0,16,t9
     veq $v05,$v04,$v02
     vmrg $v06,$v20,$v00
-    vadd $v03,$v03,$v06
+    vadd $v07,$v07,$v06
     # Metadata: hi byte seed (0/1), low byte last excitation (0..255).
     lqv $v08,0,0,t3
     addiu t2,t2,16
     vand $v09,$v08,$v23.e0
     addiu t3,t3,16
+    vand $v14,$v08,$v31.e0   # diagonal gate
+    vlt $v14,$v00,$v14
+    vmrg $v07,$v07,$v00
+    vadd $v03,$v03,$v07
     vadd $v10,$v03,$v09
     addiu s2,s2,-1
     vlt $v11,$v00,$v10

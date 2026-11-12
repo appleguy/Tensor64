@@ -41,7 +41,7 @@ static inline void lf2_pack(lf2_input_t *dst,
         uint32_t hash=life_fine_nucleation_hash((uint32_t)i*747796405u +
                        generation*2891336453u);
         unsigned seed=(drv>56 && (hash&1023u)<(drv>>5));
-        dst->meta[y*LF2_W+x]=(uint16_t)((seed<<8)|energy[i]);
+        dst->meta[y*LF2_W+x]=(uint16_t)((life_fine_diag_gate(hash)<<9)|(seed<<8)|energy[i]);
     }
 }
 /* Efficient CPU packet producer: 66 live halo words per 72-word row,
@@ -67,8 +67,9 @@ static inline void lf2_pack_fast(lf2_input_t *dst,
         uint32_t hash=(uint32_t)base*747796405u+genbase;
         for(int x=0;x<LF2_W;x++){
             unsigned drv=macrorow[(tx+x)*32/LIFE_FINE_W];
-            unsigned seed=(drv>56 && (life_fine_nucleation_hash(hash)&1023u)<(drv>>5));
-            dst->meta[y*LF2_W+x]=(uint16_t)((seed<<8)|energy[base+x]);
+            uint32_t nh=life_fine_nucleation_hash(hash);
+            unsigned seed=(drv>56 && (nh&1023u)<(drv>>5));
+            dst->meta[y*LF2_W+x]=(uint16_t)((life_fine_diag_gate(nh)<<9)|(seed<<8)|energy[base+x]);
             hash+=747796405u;
         }
     }
@@ -78,8 +79,9 @@ static inline void lf2_oracle(const lf2_input_t *src,lf2_output_t *dst){
         int base=(y+1)*LF2_STRIDE+x+1;
         unsigned phase=src->halo[base]&15u,ahead=(phase+1u)&15u;
         unsigned count=0;
+        const unsigned gate=(src->meta[y*LF2_W+x]&512u)!=0u;
         for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++)
-            if(dy||dx)count+=(src->halo[base+dy*LF2_STRIDE+dx]==ahead);
+            if((dy||dx)&&((dy&&dx)?gate:1u))count+=(src->halo[base+dy*LF2_STRIDE+dx]==ahead);
         int i=y*LF2_W+x;
         int seed=(src->meta[i]&256u)!=0u;
         unsigned kick=count?(45+count*20):0u;
