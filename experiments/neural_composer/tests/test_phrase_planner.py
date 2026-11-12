@@ -34,6 +34,22 @@ class PhrasePlannerTests(unittest.TestCase):
         variants = {tuple(pp.build_score(seed=s, bars=16)) for s in range(4)}
         self.assertGreater(len(variants), 1)
 
+    def test_export_deterministic_for_fixed_seed(self):
+        from experiments.neural_composer.n64 import make_demo
+        with tempfile.TemporaryDirectory() as temp:
+            headers = set()
+            scores = set()
+            for run in range(2):
+                out_score = Path(temp) / f"planner-{run}.t64s"
+                out_header = Path(temp) / f"demo_score-{run}.h"
+                make_demo.write_score(out_score, "planner", seed=7, bars=16)
+                make_demo.write_header(out_score, out_header)
+                scores.add(hashlib.sha256(out_score.read_bytes()).hexdigest())
+                headers.add(hashlib.sha256(out_header.read_bytes()).hexdigest())
+                self.assertIn(b"t64s_demo", out_header.read_bytes())
+            self.assertEqual(len(scores), 1)
+            self.assertEqual(len(headers), 1)
+
     def test_section_repetition_visible(self):
         rows = pp.build_score(seed=11, bars=16)
         self.assertEqual(len(rows), 16 * pp.STEPS_PER_BAR)

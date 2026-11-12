@@ -6,10 +6,14 @@ N64_ROM_ELFCOMPRESS = 0
 T64_SHAPE_STEPS_PER_SECOND ?= 0
 NC_RSP_ENABLE ?= 0
 SYNTH_VOICES ?= 4
+SCORE ?= demo
+SEED ?= 0
+BARS ?= 16
 NC_VOICE_TAG := $(if $(filter 4,$(SYNTH_VOICES)),,_v$(SYNTH_VOICES))
-BUILD_DIR := build/shape$(T64_SHAPE_STEPS_PER_SECOND)_rsp$(NC_RSP_ENABLE)$(NC_VOICE_TAG)
+SCORE_TAG := $(if $(filter planner,$(SCORE)),_planner_s$(SEED)_b$(BARS))
+BUILD_DIR := build/shape$(T64_SHAPE_STEPS_PER_SECOND)_rsp$(NC_RSP_ENABLE)$(NC_VOICE_TAG)$(SCORE_TAG)
 N64_MKDFS_ROOT := build/fsroot
-TARGET := neural_composer_audio_s$(T64_SHAPE_STEPS_PER_SECOND)_rsp$(NC_RSP_ENABLE)$(NC_VOICE_TAG)
+TARGET := neural_composer_audio_s$(T64_SHAPE_STEPS_PER_SECOND)_rsp$(NC_RSP_ENABLE)$(NC_VOICE_TAG)$(SCORE_TAG)
 ROOT := ../../..
 CFLAGS += -DNC_RSP_ENABLE=$(NC_RSP_ENABLE) -DT64_SHAPE_STEPS_PER_SECOND=$(T64_SHAPE_STEPS_PER_SECOND) -DSYNTH_VOICES=$(SYNTH_VOICES) -O2 -I. -I$(BUILD_DIR) -I$(ROOT)/benchmarks/n64 -fno-fast-math -ffp-contract=off
 include $(N64_INST)/include/n64.mk
@@ -30,8 +34,9 @@ variants: native
 	done
 
 $(BUILD_DIR)/main.o: $(BUILD_DIR)/demo_score.h
-$(BUILD_DIR)/demo_score.h: make_demo.py ../score.py
+$(BUILD_DIR)/demo_score.h: make_demo.py ../score.py ../phrase_planner.py
 	cd $(ROOT) && python3 -m experiments.neural_composer.n64.make_demo \
+	    --score $(SCORE) --seed $(SEED) --bars $(BARS) \
 	    experiments/neural_composer/n64/$(BUILD_DIR)/demo.t64s \
 	    experiments/neural_composer/n64/$(BUILD_DIR)/demo_score.h
 

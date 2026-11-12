@@ -270,7 +270,15 @@ Generate a T64S audition score in scratch with:
 
 ```sh
 python3 -m experiments.neural_composer.phrase_planner \
-  /Volumes/NVM/AI_Agent_Runtime/tmp/t64-lanes/neural-composer/phrase_demo.t64s
+  --seed 0 --bars 16 \
+  --out /Volumes/NVM/AI_Agent_Runtime/tmp/t64-lanes/neural-composer/phrase_demo.t64s
+```
+
+Build a ROM that plays that planner score (the default `SCORE=demo` build is
+unchanged):
+
+```sh
+make -C experiments/neural_composer/n64 SCORE=planner SEED=7 BARS=16 native
 ```
 
 A private blind A/B listening pack comparing this planner with the existing
