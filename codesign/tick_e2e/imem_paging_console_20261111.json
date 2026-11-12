@@ -1,0 +1,133 @@
+{
+ "bead": "b-rx1p.3",
+ "done": {
+  "checksum": 2196769955,
+  "dispatches": 1200,
+  "guard_errors": 0,
+  "mismatches": 0,
+  "ok": 1,
+  "page1": 393,
+  "page2": 420,
+  "page3": 387,
+  "reject_cases": 6,
+  "reject_errors": 0,
+  "timing_invalid": 0
+ },
+ "dpc_clock": "46.875 MHz",
+ "out": "/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-rsp-imem-paging-20261111/turn2/console",
+ "pass": "DONE ok=1, mismatches=0, guard_errors=0, all REJECT errors=0, timing_invalid=0",
+ "per_size_dpc": {
+  "1024B": {
+   "entry_minus_issue_dpc": {
+    "max": 340,
+    "median": 276,
+    "min": 228,
+    "n": 393
+   },
+   "load_dpc": {
+    "max": 340,
+    "median": 276,
+    "min": 228,
+    "n": 393
+   }
+  },
+  "2048B": {
+   "entry_minus_issue_dpc": {
+    "max": 518,
+    "median": 443.0,
+    "min": 384,
+    "n": 420
+   },
+   "load_dpc": {
+    "max": 518,
+    "median": 443.0,
+    "min": 384,
+    "n": 420
+   }
+  },
+  "3072B": {
+   "entry_minus_issue_dpc": {
+    "max": 690,
+    "median": 622,
+    "min": 568,
+    "n": 387
+   },
+   "load_dpc": {
+    "max": 690,
+    "median": 622,
+    "min": 568,
+    "n": 387
+   }
+  }
+ },
+ "rom": "/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-rsp-imem-paging-20261111/turn2/rsp_imem_paging.z64",
+ "rom_sha256": "73f20d2c9a2cc3d6ecfd29687efa08f9b6fe770e541a5e5861b6fe75d3bb1ef9",
+ "run": "single console run 20261111, no retry policy",
+ "runner": "benchmarks/n64/rsp_imem_paging/run_console.py --seconds 90 --wait-lock 300 --execute from canonical checkout",
+ "session": {
+  "capture_seconds": 90.0,
+  "deployed_sha256": "489ec27fe0afd0b4d53037e87e283bb663149e7a99d02147aaa00d08ab782738",
+  "evidence": "MEASURED-PHYS; UNREVIEWED",
+  "park_readback": "/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-rsp-imem-paging-20261111/turn2/console/park.sram",
+  "park_verified": true,
+  "passed": true,
+  "pin": {
+   "all_modules_match": true,
+   "commit": "02d148ca4305068c8d960a747ccd1a58fcce988b",
+   "guard": "error: local branch refs/heads/ao/hw-sonnet-seat-2/root has no worktree lease (only main and leased agent/<lane>-<task> worktrees are allowed; adopt or rescue it)\nwarning: repository status check failed (advisory only, continuing)",
+   "helpers_sha256": {
+    "benchmarks/n64/extract_hardware_telemetry.py": "d4b45c1e485f56d511723e42da6bf9d9ceedb6bdcae0dafab68a06f74c4f19d8"
+   },
+   "modules": {
+    "benchmarks/n64/rsp_imem_paging/run_console.py": {
+     "loaded_after_pin": false,
+     "matches_pinned_commit": true
+    },
+    "scripts/rom_readback_verify_v1.py": {
+     "loaded_after_pin": false,
+     "matches_pinned_commit": true
+    },
+    "scripts/sc64_live.py": {
+     "loaded_after_pin": false,
+     "matches_pinned_commit": true
+    },
+    "scripts/sc64_lock.py": {
+     "loaded_after_pin": false,
+     "matches_pinned_commit": true
+    },
+    "scripts/t64_park_header.py": {
+     "loaded_after_pin": false,
+     "matches_pinned_commit": true
+    }
+   },
+   "pinned_utc": "2026-11-12T03:45:32.028655+00:00",
+   "schema": "tensor64-sc64-pin-v1"
+  },
+  "pinned_rom": "/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-rsp-imem-paging-20261111/turn2/console/deployed.z64",
+  "pinned_source_rom": "/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-rsp-imem-paging-20261111/turn2/console/source.z64",
+  "port": "ftdi://s:0x0403:0x6014:SC64A9NQ69",
+  "rom_readback_verified": false,
+  "rom_sha256": "489ec27fe0afd0b4d53037e87e283bb663149e7a99d02147aaa00d08ab782738",
+  "schema": "tensor64-rsp-imem-paging-session-v1",
+  "session_device": "/dev/cu.usbserial-SC64A9NQ69",
+  "source_rom": "/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-rsp-imem-paging-20261111/turn2/rsp_imem_paging.z64",
+  "source_sha256": "73f20d2c9a2cc3d6ecfd29687efa08f9b6fe770e541a5e5861b6fe75d3bb1ef9",
+  "stamp_header_bytes": 72,
+  "stamp_header_offset": 224800,
+  "stamp_only_difference_verified": true,
+  "upload_command": [
+   "/Volumes/NVM/AI_Coding_Projects/Tensor64/dist/summercart64_payload/host-tools/sc64deployer",
+   "-p",
+   "ftdi://s:0x0403:0x6014:SC64A9NQ69",
+   "upload",
+   "--reboot",
+   "--save-type",
+   "sram",
+   "--no-shadow",
+   "/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-rsp-imem-paging-20261111/turn2/console/deployed.z64"
+  ],
+  "validator_sha256": "69c942e4acc67b602e0ab29ea0071ce7b6a9a68f92f5dd42e2e9971e185ec10e",
+  "wait_lock_seconds": 300.0
+ },
+ "timing_invalid_samples": 0
+}
