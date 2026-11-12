@@ -59,6 +59,14 @@ static void test_empty_control(void) {
     }
 }
 
+/* This baseline includes interrupt masking and two idle polls, but no DMA. */
+static void halted_control(void) {
+    disable_interrupts();
+    while (*SP_STATUS & (SP_STATUS_DMA_BUSY | SP_STATUS_IO_BUSY)) { }
+    while (*SP_STATUS & (SP_STATUS_DMA_BUSY | SP_STATUS_IO_BUSY)) { }
+    enable_interrupts();
+}
+
 /* 2. Halted upload: CPU transfers to IMEM while SP is halted */
 static int test_halted_upload(unsigned size) {
     int ok = 1;
@@ -67,23 +75,27 @@ static int test_halted_upload(unsigned size) {
     data_cache_hit_writeback(page_buf, size);
 
     for (unsigned t = 0; t < N_WARMUPS + N_TRIALS; ++t) {
+      for (unsigned order = 0; order < 2; ++order) {
+        int control = (order ^ (t & 1)) == 0;
         /* Ensure SP is halted */
         *SP_STATUS = SP_WSTATUS_SET_HALT;
         uint32_t t0 = TICKS_READ();
-        rsp_load_code(page_buf, size, 0);
+        if (control) halted_control();
+        else rsp_load_code(page_buf, size, 0);
         uint32_t t1 = TICKS_READ();
 
         /* Verify content on last trial */
-        if (t == N_WARMUPS + N_TRIALS - 1) {
+        if (!control && t == N_WARMUPS + N_TRIALS - 1) {
             memset(verify_buf, 0, size);
             rsp_read_code(verify_buf, size, 0);
             if (memcmp(verify_buf, page_buf, size) != 0) ok = 0;
         }
 
         if (t >= N_WARMUPS) {
-            debugf("T64IMEM,SAMPLE,cell=halted_upload,size=%u,trial=%u,ticks=%" PRIu32 ",ok=%d\n",
-                   size, t - N_WARMUPS, t1 - t0, ok);
+            debugf("T64IMEM,SAMPLE,cell=%s,size=%u,trial=%u,order=%u,ticks=%" PRIu32 ",ok=%d\n",
+                   control ? "halted_control" : "halted_upload", size, t - N_WARMUPS, order, t1 - t0, ok);
         }
+      }
     }
     return ok;
 }
@@ -152,33 +164,40 @@ static int test_dmem_competition(unsigned size) {
     data_cache_hit_writeback(dmem_traffic, sizeof(dmem_traffic));
 
     for (unsigned t = 0; t < N_WARMUPS + N_TRIALS; ++t) {
+      for (unsigned order = 0; order < 2; ++order) {
+        int imem_first = (order ^ (t & 1)) != 0;
+        /* Poison both destinations so readback detects a missed transfer. */
+        for (unsigned i = 0; i < size; ++i) verify_buf[i] = (uint8_t)~page_buf[i];
+        data_cache_hit_writeback(verify_buf, size);
+        rsp_load_code(verify_buf, size, 0);
+        for (unsigned i = 0; i < sizeof(dmem_traffic); ++i) verify_buf[i] = (uint8_t)~dmem_traffic[i];
+        data_cache_hit_writeback(verify_buf, sizeof(dmem_traffic));
+        rsp_load_data(verify_buf, sizeof(dmem_traffic), 0);
         *SP_STATUS = SP_WSTATUS_SET_HALT;
         uint32_t t0 = TICKS_READ();
-        /* Queue the second transfer without libdragon's synchronous DMA helper. */
-        *SP_DMA_SPADDR = 0;
-        *SP_DMA_RAMADDR = PhysicalAddr(dmem_traffic);
-        *SP_DMA_RDLEN = sizeof(dmem_traffic) - 1;
-        *SP_DMA_SPADDR = 0x1000;
-        *SP_DMA_RAMADDR = PhysicalAddr(page_buf);
-        *SP_DMA_RDLEN = size - 1;
+        for (unsigned j = 0; j < 2; ++j) {
+            int imem = (j == 0) == imem_first;
+            *SP_DMA_SPADDR = imem ? 0x1000 : 0;
+            *SP_DMA_RAMADDR = imem ? PhysicalAddr(page_buf) : PhysicalAddr(dmem_traffic);
+            *SP_DMA_RDLEN = (imem ? size : sizeof(dmem_traffic)) - 1;
+        }
         while (*SP_STATUS & (SP_STATUS_DMA_BUSY | SP_STATUS_DMA_FULL)) {
             if ((uint32_t)(TICKS_READ() - t0) > TICKS_PER_SECOND / 2) return 0;
         }
         uint32_t t1 = TICKS_READ();
 
-        if (t == N_WARMUPS + N_TRIALS - 1) {
-            memset(verify_buf, 0, size);
-            rsp_read_code(verify_buf, size, 0);
-            if (memcmp(verify_buf, page_buf, size) != 0) ok = 0;
-            uint8_t dmem_verify[sizeof(dmem_traffic)];
-            rsp_read_data(dmem_verify, sizeof(dmem_verify), 0);
-            if (memcmp(dmem_verify, dmem_traffic, sizeof(dmem_traffic)) != 0) ok = 0;
-        }
+        rsp_read_code(verify_buf, size, 0);
+        int trial_ok = memcmp(verify_buf, page_buf, size) == 0;
+        rsp_read_data(verify_buf, sizeof(dmem_traffic), 0);
+        trial_ok &= memcmp(verify_buf, dmem_traffic, sizeof(dmem_traffic)) == 0;
+        ok &= trial_ok;
 
         if (t >= N_WARMUPS) {
-            debugf("T64IMEM,SAMPLE,cell=dmem_competition,size=%u,trial=%u,ticks=%" PRIu32 ",ok=%d\n",
-                   size, t - N_WARMUPS, t1 - t0, ok);
+            debugf("T64IMEM,SAMPLE,cell=dmem_competition,size=%u,trial=%u,order=%u,first=%s,ticks=%" PRIu32 ",ok=%d\n",
+                   size, t - N_WARMUPS, order, imem_first ? "imem" : "dmem", t1 - t0, trial_ok);
         }
+      }
+      sc64aux_poll();
     }
     return ok;
 }

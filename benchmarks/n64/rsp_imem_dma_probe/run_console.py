@@ -113,8 +113,8 @@ def main(argv=None) -> int:
                         help="required with --execute; choose a path outside the checkout")
     parser.add_argument("--seconds", type=float, default=60)
     parser.add_argument("--wait-lock", type=float, default=300)
-    parser.add_argument("--expected-samples", type=int, default=992,
-                        help="use 928 for the earlier 21126dff ROM")
+    parser.add_argument("--expected-samples", type=int, default=1440,
+                        help="use 928 for 21126dff, 992 for cdf892e9")
     parser.add_argument("--rom", type=Path, default=ROM)
     args = parser.parse_args(argv)
 
