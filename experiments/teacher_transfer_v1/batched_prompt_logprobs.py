@@ -21,12 +21,13 @@ def main():
     a.add_argument("--max-seqs", type=int, default=32)
     a.add_argument("--batched-tokens", type=int, default=16384)
     a.add_argument("--eager", action="store_true")
+    a.add_argument("--quant", help="vLLM online quantization, e.g. fp8")
     a.add_argument("--skip-tokenizer", action="store_true", help="token-id prompts only; fails for multimodal processors")
     a = a.parse_args()
     from vllm import LLM, SamplingParams
     llm = LLM(model=a.model, skip_tokenizer_init=a.skip_tokenizer, max_model_len=a.seq_len + 8, gpu_memory_utilization=a.gmu,
               max_num_seqs=a.max_seqs, max_num_batched_tokens=a.batched_tokens, max_logprobs=a.k,
-              enable_prefix_caching=False, enforce_eager=a.eager)
+              enable_prefix_caching=False, enforce_eager=a.eager, quantization=a.quant)
     if a.ids:
         seqs = [json.loads(l)["ids"] for l in open(a.ids)]
     else:
