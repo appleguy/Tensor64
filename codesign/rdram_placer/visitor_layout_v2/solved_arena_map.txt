@@ -1,0 +1,5 @@
+# solved: source-bound static map, no heap suballocations placed
+linked_prefix        tier=rdram    addr=0x80000000 size=1377624
+stack_reserve        tier=rdram    addr=0x807f0000 size=65536
+tokenizer_cart       tier=cart_rom addr=0x10518820 size=756776
+HEAP unplaced          tier=rdram    addr=0x80150558 capacity=6945448 sampled_used=6096984

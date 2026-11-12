@@ -51,6 +51,15 @@ int visitor_tokenizer_init(void) {
     int size=dfs_rom_size("visitor_tok.bin");
     if (!alias || size<=0) return 0;
     asset_base=alias&0x1fffffffu; asset_size=(uint32_t)size;
+#ifdef T64_VISITOR_ASSERT_LAYOUT
+#ifndef T64_VISITOR_TOKENIZER_ROM_OFFSET
+#error "solver header required for source-bound visitor tokenizer"
+#endif
+    /* The DFS index and emitted HiGHS address map must describe the same ROM.
+       A linker-only assertion cannot verify the cartridge DFS asset offset. */
+    if (asset_base != CART_BASE + T64_VISITOR_TOKENIZER_ROM_OFFSET ||
+        asset_size != T64_VISITOR_TOKENIZER_BYTES) return 0;
+#endif
     if (asset_base<CART_BASE || (uint64_t)asset_base+asset_size>CART_END ||
         (asset_base<USB_END && (uint64_t)asset_base+asset_size>USB_BEGIN)) return 0;
     return visitor_cart_init(&cart,cart_read,NULL,asset_size);

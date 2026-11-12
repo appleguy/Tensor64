@@ -114,41 +114,63 @@ def framebuffer_comparison():
 
 
 def classify_visitor(row):
-    """Conservative linked-image residency proposals, not measured access counts."""
+    """Unproven linked residency is MOVE:review, never a blanket 1 or 3."""
     name, section = row['name'], row.get('section', '')
     tokenizer = {
-        '.rodata.demo_merges': 'prompt encoding only; variable binary searches per prompt',
-        '.rodata.demo_byte_ids': 'prompt encoding only; once per input byte',
-        '.rodata.demo_token_offsets': 'two offsets per emitted token plus prompt encoding',
-        '.rodata.demo_token_pool': 'one variable-length piece per emitted token',
+        '.rodata.demo_merges': 'prompt-only merge/rank search',
+        '.rodata.demo_byte_ids': 'one lookup per ASCII prompt byte',
+        '.rodata.demo_token_offsets': 'one offset lookup per decoded token',
+        '.rodata.demo_token_pool': 'one variable-length piece per decoded token',
     }
     if name in tokenizer:
-        return 'MOVE:cart-sdram', 'owner requires tokenizer tables on SC64', 'source-derived: '+tokenizer[name]
-    if name == '.bss.hw_log':
-        return 'MOVE:drop-in-production', 'telemetry capture ring; production replacement needed', 'source-derived: diagnostic writes; count varies'
-    if name.startswith(('.bss.g3_prof_', '.bss.g3_busy_')):
-        return 'MOVE:drop-in-production', 'profiling counters, not model state', 'source-derived: instrumentation-dependent'
+        return ('MOVE:cart-sdram', 'SC64 tokenizer asset replaces linked table: '+tokenizer[name],
+                'source-derived: '+tokenizer[name])
+    if name == '.bss.hw_log' or name.startswith(('.bss.g3_prof_', '.bss.g3_busy_')):
+        return ('MOVE:drop-in-production', 'diagnostic-only telemetry, not model state; remove after capsule audit',
+                'source-derived: instrumentation-dependent')
     if name == 'UNACCOUNTED':
         raise ValueError('unaccounted memory cannot be classified')
     if name == 'HEAP':
-        return '2', 'address reservation for mixed dynamic working and transfer allocations; not an individual residency decision', 'source-derived: mixed and unmeasured'
+        return ('MOVE:split-heap', 'allocator reserve mixes working arrays, transient DMA and free bytes; per-allocation map required',
+                'source-derived: sampled aggregate used/free; per-object liveness unknown')
     if name == 'stack reserve':
-        return '3', 'CPU and interrupt stack reservation', 'source-derived: every call/interrupt; peak unmeasured'
+        return ('3', 'CPU and interrupt ABI needs a stack; 64 KiB reservation is not a measured requirement',
+                'source-derived: per-call writes; post-startup paint separately measured')
     if name in ('heap guard', 'reserved low memory', 'inter-section alignment') or name == '*fill*':
-        return '3', 'ABI, guard, or linker alignment; no movable object', 'source-derived: not directly accessed'
-    if section in ('.intvectors', '.text'):
-        return '3', 'linked CPU/RSP dispatch or exception code; pageable refactoring not established', 'source-derived: varies; unmeasured'
-    if section in ('.bss', '.sbss', '.data', '.sdata'):
-        return '1', 'linked live runtime state or RSP image; individual cold objects require further analysis', 'source-derived: varies; unmeasured'
-    if section in ('.rodata', '.ctors', '.MIPS.abiflags', '.eh_frame'):
-        return '3', 'linked code constants or ABI metadata; safe paging not established', 'source-derived: varies; unmeasured'
+        return ('3', 'ELF/ABI guard or linker padding, not a relocatable payload',
+                'source-derived: no independent accesses')
+    if section in ('.intvectors', '.ctors', '.MIPS.abiflags', '.eh_frame'):
+        return ('3', 'startup/exception vector or mandatory linker/ABI metadata',
+                'source-derived: startup or exception only')
+    if name in ('.bss.state', '.bss.model', '.bss.shell', '.bss.backend', '.bss.stream',
+                '.bss.eng_q6', '.bss.eng_q6_pre', '.bss.eng_xa', '.bss.eng_xb',
+                '.bss.eng_xtmp', '.bss.eng_x', '.bss.eng_q', '.bss.eng_rows'):
+        return ('1', 'named active model execution or visitor UI mutable state',
+                'source-derived: recurring live decode/UI accesses; per-token count unmeasured')
+    if name in ('.bss.sd_buf', '.bss.sd_buf2', '.bss.__cart_buf', '.bss.usb_buffer_align'):
+        return ('2', 'named SD/PI staging; buffer size still subject to minimum-ring audit',
+                'source-derived: transfer staging, exact frequency unmeasured')
+    if section == '.data' and ('rsp_scaled_i4.o' in row['source'] or 'rsp_attention_kv.o' in row['source']):
+        return ('1', 'RSP microcode staging for active G3 kernel',
+                'source-derived: GEMV or attention RSP image loads')
+    if name.startswith(('.text.visitor_ui_run', '.text.visitor_guest_reset',
+                        '.text.stream_prepare_layer', '.text.e_step', '.text.attention')):
+        return ('1', 'named visitor dispatch or active decode function',
+                'source-derived: execution in decode/frame loop; counts unmeasured')
+    if name == '.text.x5v6_text_pad':
+        return ('MOVE:drop-in-production', 'I-cache alias experimental pad, no executed instructions',
+                'source-derived: linker pad')
+    if section in ('.text', '.rodata', '.bss', '.sbss', '.data', '.sdata'):
+        return ('MOVE:review', 'no symbol-level hotness, minimal buffer, or mandatory-residency proof: '
+                +name+' from '+row['source'],
+                'source-derived: profile and overlay safety proof required')
     raise ValueError('unclassified visitor row: '+name+' '+section)
 
 
 def annotate_visitor(rows):
     for row in rows:
         criterion, reason, touches = classify_visitor(row)
-        if criterion not in ('1', '2', '3', 'MOVE:cart-sdram', 'MOVE:flash', 'MOVE:drop-in-production') or not reason or not touches:
+        if criterion not in ('1', '2', '3', 'MOVE:cart-sdram', 'MOVE:flash', 'MOVE:drop-in-production', 'MOVE:review', 'MOVE:split-heap') or not reason or not touches:
             raise ValueError('missing residency decision')
         row.update(criterion=criterion, criterion_reason=reason, touches_per_token=touches)
     return rows
@@ -161,6 +183,8 @@ def main():
     p.add_argument('--tool-prefix', default='mips64-elf-')
     p.add_argument('--visitor', action='store_true', help='visitor build and its visitor-run receipt')
     p.add_argument('--base', type=Path, help='visitor source base build (for runtime arena sizes)')
+    p.add_argument('--stack-proxy-build', type=Path, help='separately linked painted visitor ELF')
+    p.add_argument('--stack-proxy-run', type=Path, help='matching physical stack-paint receipt; proxy only')
     a = p.parse_args()
     if a.framebuffer_comparison:
         if a.build is not None or a.physical_run is not None:
@@ -187,16 +211,70 @@ def main():
         high = result['rdram_highwater']
         used = high - (END-BASE-total)
         rows = annotate_visitor(ledger(sec, parts, used, total, guarded=False))
+        stack_row = next(r for r in rows if r['name'] == 'stack reserve')
+        stack_evidence = None
         if identity.get('stack_paint'):
             sample = result.get('stack_paint')
             if not sample or not 0 < sample['observed_bytes'] <= 65536:
-                raise ValueError('missing or invalid measured stack paint')
-            stack_row = next(r for r in rows if r['name'] == 'stack reserve')
-            stack_row['measured_highwater_bytes'] = sample['observed_bytes']
-            stack_row['measurement_scope'] = 'painted writes after startup, not a worst-case bound'
-            stack_row['criterion_reason'] = 'CPU and interrupt stack; paint observed post-startup writes'
+                raise ValueError('missing or invalid matching measured stack paint')
+            stack_evidence = dict(evidence_class='MEASURED-PHYS', matched_elf=True,
+                                  elf_sha256=sha, rom_sha256=identity['rom_sha256'],
+                                  capture=str(a.physical_run), observed_bytes=sample['observed_bytes'])
+        if a.stack_proxy_build and not a.stack_proxy_run:
+            raise ValueError('stack proxy build requires a matching run')
+        if a.stack_proxy_run:
+            proxy_inputs = json.loads((a.stack_proxy_run/'inputs.json').read_text())
+            proxy_result = json.loads((a.stack_proxy_run/'result.json').read_text())
+            proxy_sha = proxy_inputs.get('elf')
+            proxy_rom = proxy_inputs.get('rom')
+            binary_verified = False
+            if a.stack_proxy_build:
+                proxy_identity = json.loads((a.stack_proxy_build/'build_identity.json').read_text())
+                proxy_elf = a.stack_proxy_build/'build/obj/e2e_decoder_v1.elf'
+                binary_verified = hashlib.sha256(proxy_elf.read_bytes()).hexdigest() == proxy_sha
+                if (not proxy_identity.get('stack_paint') or not binary_verified or
+                    proxy_sha != proxy_identity['elf_sha256'] or
+                    proxy_rom != proxy_identity['rom_sha256']):
+                    raise ValueError('stack proxy ELF/hash identity mismatch')
+            if (not isinstance(proxy_sha, str) or len(proxy_sha) != 64 or
+                not isinstance(proxy_rom, str) or len(proxy_rom) != 64 or
+                not proxy_result.get('passed') or
+                proxy_result.get('rom_sha256') != proxy_rom or
+                proxy_result.get('prompt') != proxy_inputs.get('prompt')):
+                raise ValueError('stack proxy receipt mismatch')
+            sample = proxy_result.get('stack_paint')
+            if (not isinstance(sample, dict) or
+                type(sample.get('observed_bytes')) is not int or
+                not 0 < sample['observed_bytes'] <= 65536 or
+                not sample.get('paint_hit')):
+                raise ValueError('missing or invalid proxy stack paint')
+            if stack_evidence:
+                raise ValueError('matched stack paint must not be replaced by proxy')
+            stack_evidence = dict(evidence_class='MEASURED-PHYS', matched_elf=False,
+                                  binary_sha_verified=binary_verified,
+                                  elf_sha256=proxy_sha, rom_sha256=proxy_rom,
+                                  capture=str(a.stack_proxy_run), observed_bytes=sample['observed_bytes'])
+            stack_row['measured_highwater_bytes'] = stack_evidence['observed_bytes']
+            stack_row['measurement_scope'] = ('painted writes after startup, matched ELF, not worst case'
+                                               if stack_evidence['matched_elf'] else
+                                               'separate linked diagnostic ROM, post-startup lower bound only')
+            stack_row['criterion_reason'] += '; '+stack_row['measurement_scope']
+        cart_asset = identity.get('cart_layout', {}).get('visitor_tok.bin')
+        linked_names = {r['name'] for r in rows}
+        table_names = {'.rodata.demo_merges', '.rodata.demo_byte_ids',
+                       '.rodata.demo_token_offsets', '.rodata.demo_token_pool'}
+        if cart_asset:
+            if linked_names & table_names:
+                raise ValueError('SC64 tokenizer and linked tables coexist')
+            tokenizer_location = 'cart_sdram'
+        else:
+            if not table_names <= linked_names:
+                raise ValueError('legacy visitor tokenizer tables missing')
+            tokenizer_location = 'rdram'
         missing = sum(r['size_bytes'] for r in rows if r['name'] == 'UNACCOUNTED')
-        move = sum(r['size_bytes'] for r in rows if r['criterion'].startswith('MOVE:'))
+        move = sum(r['size_bytes'] for r in rows if r['criterion'] in
+                   ('MOVE:cart-sdram', 'MOVE:drop-in-production'))
+        review = sum(r['size_bytes'] for r in rows if r['criterion'] == 'MOVE:review')
         arenas = [framebuffer_descriptor(256, 240,
                     'visitor_ui.c: display_init(256x240, 16bpp, 1)')]
         if a.base:
@@ -218,7 +296,13 @@ def main():
                                    source=source, criterion='1',
                                    criterion_reason='used by model execution; alternative streaming cost remains open',
                                    touches_per_token='source-derived: model-dependent; unmeasured'))
-        print(json.dumps(dict(elf_sha256=sha, capture=str(a.physical_run), rows=rows,
+        print(json.dumps(dict(ledger_version='visitor-v2', tokenizer_location=tokenizer_location,
+                              tokenizer_cart_asset=cart_asset, stack_measurement=stack_evidence,
+                              tokenizer_sha256=identity['tokenizer_sha256'],
+                              id_map_sha256=identity['id_map_sha256'],
+                              base_rom_sha256=identity['base_rom_sha256'],
+                              review_required_bytes=review, rom_sha256=identity['rom_sha256'],
+                              elf_sha256=sha, capture=str(a.physical_run), rows=rows,
                               total_bytes=END-BASE, unaccounted_bytes=missing,
                               sampled_heap_used_bytes=used, sampled_heap_free_bytes=total-used,
                               sampled_rdram_highwater_bytes=high, move_candidate_bytes=move,

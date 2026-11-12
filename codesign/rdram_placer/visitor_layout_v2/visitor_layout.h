@@ -1,0 +1,8 @@
+/* Generated source-bound constants; no allocator reservation implied. */
+#ifndef T64_VISITOR_RDRAM_LAYOUT_V2_H
+#define T64_VISITOR_RDRAM_LAYOUT_V2_H
+#define T64_VISITOR_STATIC_END 0x80150558u
+#define T64_VISITOR_STACK_BASE 0x807f0000u
+#define T64_VISITOR_TOKENIZER_ROM_OFFSET 5343264u
+#define T64_VISITOR_TOKENIZER_BYTES 756776u
+#endif

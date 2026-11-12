@@ -1,0 +1,4 @@
+# baseline: source-bound static map, no heap suballocations placed
+linked_prefix        tier=rdram    addr=0x80000000 size=1668488
+stack_reserve        tier=rdram    addr=0x807f0000 size=65536
+HEAP unplaced          tier=rdram    addr=0x80197588 capacity=6654584 sampled_used=6096968

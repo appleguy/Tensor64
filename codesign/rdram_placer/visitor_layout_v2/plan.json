@@ -1,0 +1,147 @@
+{
+  "status": "STATIC_PINNED_SOLVER_REPRODUCED_HEAP_UNPLACED",
+  "tokenizer_residency_decision": {
+    "choice": "cart_sdram",
+    "objective": "minimize measured-trace PI decode ticks with strict peak-memory policy",
+    "baseline_highwater_bytes": 7830992,
+    "cart_highwater_bytes": 7540144,
+    "limit_bytes": 7597480,
+    "cart_pi_decode_ticks_per_trace": 135737,
+    "evaluated_arm": "complete paired physical visitor ROMs",
+    "selection": "HiGHS deterministic binary MILP; not a relocation proof"
+  },
+  "evidence": "MEASURED-PHYS receipts plus source-bound ELF/map; HiGHS and SIM estimates",
+  "baseline": {
+    "rom_sha256": "dd64ccd544dd7a9d1c5c98e765a6d20831b14601f73fcafbdb716361e4992842",
+    "elf_sha256": "9ba8be337d74c7882917b155ae261de565f5f30e51cc0fbcd352922b238cfa64",
+    "pinned_placements": [
+      {
+        "id": "linked_prefix",
+        "tier": "rdram",
+        "offset_bytes": 0,
+        "size_bytes": 1668488,
+        "live_phases": [
+          "boot",
+          "decode"
+        ],
+        "access_evidence": "STATIC"
+      },
+      {
+        "id": "stack_reserve",
+        "tier": "rdram",
+        "offset_bytes": 8323072,
+        "size_bytes": 65536,
+        "live_phases": [
+          "boot",
+          "decode"
+        ],
+        "access_evidence": "STATIC"
+      }
+    ],
+    "linker_prefix_end": 2149152136,
+    "heap_envelope": {
+      "start": 2149152136,
+      "end": 2155806720,
+      "aggregate_used_bytes": 6096968,
+      "free_bytes": 557616,
+      "address_ownership": "libdragon allocator; NOT solver-placed"
+    },
+    "stack_reserve_bytes": 65536,
+    "stack_painted_proxy_bytes": 14704,
+    "highwater_measured_bytes": 7830992,
+    "highwater_margin_to_policy_bytes": -233512,
+    "physical_demo_inclusive_ms_per_token": 851.6848883333333
+  },
+  "solved": {
+    "rom_sha256": "57e20485ec7eb92518f84397af4535d164d390f2f5709282cd5e85d89dbaeec4",
+    "elf_sha256": "d41877f06d40dee7f05c8fa714b5557e1b41644969a0895888100c6c989bce3e",
+    "pinned_placements": [
+      {
+        "id": "linked_prefix",
+        "tier": "rdram",
+        "offset_bytes": 0,
+        "size_bytes": 1377624,
+        "live_phases": [
+          "boot",
+          "decode"
+        ],
+        "access_evidence": "STATIC"
+      },
+      {
+        "id": "stack_reserve",
+        "tier": "rdram",
+        "offset_bytes": 8323072,
+        "size_bytes": 65536,
+        "live_phases": [
+          "boot",
+          "decode"
+        ],
+        "access_evidence": "STATIC"
+      },
+      {
+        "id": "tokenizer_cart",
+        "tier": "cart_rom",
+        "offset_bytes": 5343264,
+        "size_bytes": 756776,
+        "live_phases": [
+          "boot",
+          "decode"
+        ],
+        "access_evidence": "MEASURED"
+      }
+    ],
+    "linker_prefix_end": 2148861272,
+    "heap_envelope": {
+      "start": 2148861272,
+      "end": 2155806720,
+      "aggregate_used_bytes": 6096984,
+      "free_bytes": 848464,
+      "address_ownership": "libdragon allocator; NOT solver-placed"
+    },
+    "stack_reserve_bytes": 65536,
+    "stack_painted_proxy_bytes": 14704,
+    "highwater_measured_bytes": 7540144,
+    "highwater_margin_to_policy_bytes": 57336,
+    "physical_demo_inclusive_ms_per_token": 852.2008193333334
+  },
+  "measured_rdram_highwater_freed_bytes": 290848,
+  "linked_prefix_freed_bytes": 290864,
+  "cart_tokenizer_bytes": 756776,
+  "tokenizer_trace": {
+    "tokens": 64,
+    "pi_ticks": 135737,
+    "pi_requests": 128,
+    "pi_bytes": 984,
+    "evidence_class": "MEASURED-PHYS",
+    "valid_for": "traced decoded token IDs/lengths; not other output distributions"
+  },
+  "pi_cost": {
+    "predicted_sim_trace_replay_ms_per_token": 0.04524566666666666,
+    "predicted_sim_out_of_domain_bulk_fit_ms_per_token": 0.0032630055866666664,
+    "bulk_fit_undershoots_trace_factor": 13.866254735066978,
+    "physical_trace_source": "/Volumes/NVM/Tensor64-Private/working/t64_tok_sc64_visitor_trace_v1",
+    "pi_v2_calibration": "docs/research_notes/2026-11-10_pi_timing_v2_physical_results.md",
+    "pi_v2_validity": "isolated 512..1048576 B; observed tokenizer reads 8..22 B, INVALID extrapolation",
+    "description": "Trace-shape replay of PI service, not a new hardware timing or full-token forecast",
+    "hypothetical_freed_bytes_weight_streamed_each_token": {
+      "freed_bytes": 290848,
+      "bulk_chunks": [
+        65536,
+        65536,
+        65536,
+        65536,
+        28704
+      ],
+      "predicted_saved_ms_per_token_sim": 14.945780687360001,
+      "confidence": "SIM what-if only; actual weight address, access count and allocator not verified"
+    }
+  },
+  "v2_validation": "region sub-schema and hard liveness/overlap/exclusion geometry only; full check_layout source_bound deliberately unavailable",
+  "limits": [
+    "Heap arena addresses, fragmentation, transfer slot retirement, and last-consumer phases not captured.",
+    "Legacy baseline physical high-water exceeds historical strict policy.",
+    "SC64 token-table fetches already implemented in prior visitor ROM; solver does not relink tokenizer symbols.",
+    "Proposed resident weights must not be linked at a speculative heap address.",
+    "Paired ROMs already validated on console; no new physical tests in this pass."
+  ]
+}
