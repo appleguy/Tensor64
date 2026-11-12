@@ -58,6 +58,10 @@ for name,layout,oracle,extra in [
  # texture path. Force rebuild because make does not track CFLAGS changes.
  if name.startswith("group4_v31"):
   args.extend(("LIFE_PAINT_UNBADGED_FAST=1","-B"))
+  # Exact cross-frame RSP prefetch experiment. Not promoted: steady Ares was
+  # 0.76 ms/frame slower. Defaults remain byte-for-byte the physical V31 ROMs.
+  if os.environ.get("V31_EXPERIMENT_OVERLAP") == "1":
+   args.append("LIFE_FINE_PREFETCH=1")
  result=subprocess.run(args,cwd=here,env=env,capture_output=True,text=True)
  (here/f"build_v29_480i_{name}.log").write_text(result.stdout+result.stderr)
  if result.returncode:

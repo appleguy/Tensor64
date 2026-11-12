@@ -45,6 +45,36 @@ bool lf2_wait(lf2_output_t *out){
     inflight=false;
     return true;
 }
+#if LIFE_FINE_PREFETCH
+/* The caller owns the full tile array and may do unrelated CPU texture/VI
+ * work while the RSP consumes immutable, writeback-complete packets. Only
+ * the final syncpoint and invalidation authorize CPU scatter/reuse. */
+bool lf2_submit_batch(const lf2_input_t *in,lf2_output_t *out,unsigned count){
+    if(!active||inflight||!in||!out||count==0||count>64u||
+       (((uintptr_t)in|(uintptr_t)out)&15u))return false;
+    for(unsigned i=0;i<count;i++){
+        data_cache_hit_writeback((void*)&in[i],sizeof(in[i]));
+        data_cache_hit_writeback_invalidate(&out[i],sizeof(out[i]));
+        rspq_write(overlay,0,PhysicalAddr(&in[i])&0xffffffu,
+                   PhysicalAddr(&out[i])&0xffffffu);
+    }
+    checkpoint=rspq_syncpoint_new();
+    rspq_flush();
+    inflight=true;
+    return true;
+}
+bool lf2_wait_batch(lf2_output_t *out,unsigned count){
+    if(!inflight||!out||count==0||count>64u)return false;
+    uint32_t begin=TICKS_READ();
+    while(!rspq_syncpoint_check(checkpoint)){
+        if((uint32_t)(TICKS_READ()-begin)>TICKS_PER_SECOND/2u)return false;
+    }
+    for(unsigned i=0;i<count;i++)
+        data_cache_hit_invalidate(&out[i],sizeof(out[i]));
+    inflight=false;
+    return true;
+}
+#endif /* LIFE_FINE_PREFETCH */
 void lf2_close(void){
     if(!active||inflight)return;
     rspq_overlay_unregister(overlay);

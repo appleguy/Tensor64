@@ -103,6 +103,11 @@ static inline void lf2_scatter(const lf2_output_t *src,
 void lf2_init(void);
 bool lf2_submit(const lf2_input_t *in,lf2_output_t *out);
 bool lf2_wait(lf2_output_t *out);
+#if LIFE_FINE_PREFETCH
+/* Submit a whole band to one RSPQ fence; packets remain immutable until wait. */
+bool lf2_submit_batch(const lf2_input_t *in,lf2_output_t *out,unsigned count);
+bool lf2_wait_batch(lf2_output_t *out,unsigned count);
+#endif /* LIFE_FINE_PREFETCH */
 void lf2_close(void);
 #endif
 #endif

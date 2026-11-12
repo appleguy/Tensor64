@@ -131,6 +131,9 @@
 #ifndef LIFE_RSP_VEC2
 #define LIFE_RSP_VEC2 0
 #endif
+#ifndef LIFE_FINE_PREFETCH
+#define LIFE_FINE_PREFETCH 0
+#endif
 #ifndef LIFE_RDP_PALETTE
 #define LIFE_RDP_PALETTE 0
 #endif
@@ -220,6 +223,9 @@
 #endif
 #if LIFE_RSP_VEC2 && LIFE_RSP_FINE
 #error "Choose one RSP cellular backend"
+#endif
+#if LIFE_FINE_PREFETCH && (!LIFE_RSP_VEC2 || !LIFE_FINE_WORLD || LIFE_RDP_PALETTE)
+#error "Cross-frame fine prefetch requires CPU 480i fine RSP path"
 #endif
 #if LIFE_INTERACTIVE && (!LIFE_FINE_WORLD || !LIFE_CPU_CACHED_FB || !LIFE_VERSION_CELLS)
 #error "Interactive fine world requires cached CPU video and fixed version cells"
@@ -398,6 +404,19 @@ static life_controls_t controller;
 #if LIFE_RSP_VEC2
 static lf2_input_t lf2_stage[2] __attribute__((aligned(16)));
 static lf2_output_t lf2_result[2] __attribute__((aligned(16)));
+#if LIFE_FINE_PREFETCH
+/* A single speculative band, not another mutable world. The RSP only owns
+ * these immutable input packets and its private output array until fenced. */
+#define LF2_FUTURE_TILES ((LIFE_FINE_W/LF2_W)*(LIFE_FINE_H/LIFE_FINE_BANDS/LF2_H))
+static lf2_input_t lf2_future_input[LF2_FUTURE_TILES] __attribute__((aligned(16)));
+static lf2_output_t lf2_future_output[LF2_FUTURE_TILES] __attribute__((aligned(16)));
+static bool lf2_future_pending,lf2_future_stale;
+static int lf2_future_band;
+static uint32_t lf2_future_generation;
+#if LIFE_PROFILE
+static uint32_t lf2_future_queued,lf2_future_used,lf2_future_discarded,lf2_future_pack_ticks;
+#endif
+#endif
 #if LIFE_RSP_VALIDATE
 static lf2_output_t lf2_expected __attribute__((aligned(16)));
 static unsigned lf2_validation_tiles;
@@ -1117,6 +1136,81 @@ static bool lf2_step_band(int first,int rows){
     }
     return true;
 }
+#if LIFE_FINE_PREFETCH
+/* Fine band N+1 reads only the immutable OLD phase, the frozen generation
+ * driver, and its own untouched energy rows. It is safe to run on the RSP
+ * while the CPU textures/paints band N. Never speculate across band 9->0:
+ * that boundary swaps the phase plane, generation, and driver snapshot. */
+static bool lf2_future_schedule(int next_band){
+    if(next_band>=LIFE_FINE_BANDS)return true;
+    if(lf2_future_pending)return false;
+    const int first=next_band*(LIFE_FINE_H/LIFE_FINE_BANDS);
+    const int cols=LIFE_FINE_W/LF2_W;
+    const uint8_t *phase=micro_phase[micro_current];
+    for(int i=0;i<LF2_FUTURE_TILES;i++){
+        int x=(i%cols)*LF2_W,y=first+(i/cols)*LF2_H;
+#if LIFE_VEC2_FAST_PACK
+        lf2_pack_fast(&lf2_future_input[i],phase,fine_energy,
+                      fine_driver_snapshot,fine_generation,x,y);
+#else
+        lf2_pack(&lf2_future_input[i],phase,fine_energy,
+                 fine_driver_snapshot,fine_generation,x,y);
+#endif
+    }
+    if(!lf2_submit_batch(lf2_future_input,lf2_future_output,LF2_FUTURE_TILES))return false;
+    lf2_future_pending=true;
+    lf2_future_stale=false;
+    lf2_future_band=next_band;
+    lf2_future_generation=fine_generation;
+#if LIFE_PROFILE
+    lf2_future_queued++;
+#endif
+    return true;
+}
+/* The input loop can change both phase planes (START or a held brush).
+ * We do not cancel DMA or mutate an in-flight packet. Drain its own fence,
+ * discard its output, and run the normal single-tile algorithm instead.
+ * Pausing without a brush leaves the prefetched result valid. */
+static bool lf2_future_finish(int band,int first,int rows){
+    if(!lf2_future_pending)return lf2_step_band(first,rows);
+    if(!lf2_wait_batch(lf2_future_output,LF2_FUTURE_TILES))return false;
+    bool valid=!lf2_future_stale && lf2_future_band==band &&
+               lf2_future_generation==fine_generation &&
+               rows==(LIFE_FINE_H/LIFE_FINE_BANDS);
+    lf2_future_pending=false;
+    lf2_future_stale=false;
+    if(!valid){
+#if LIFE_PROFILE
+        lf2_future_discarded++;
+#endif
+        return lf2_step_band(first,rows);
+    }
+    int cols=LIFE_FINE_W/LF2_W;
+    uint8_t *nextphase=micro_phase[micro_current^1];
+    for(int i=0;i<LF2_FUTURE_TILES;i++){
+#if LIFE_RSP_VALIDATE
+        if(fine_generation<2){
+            lf2_oracle(&lf2_future_input[i],&lf2_expected);
+            for(int k=0;k<LF2_CELLS;k++){
+                if(lf2_future_output[i].encoded[k]!=lf2_expected.encoded[k]){
+                    debugf("LIFE,V20_NUMERIC_FAIL,gen=%lu,tile=%d,cell=%d,value=%u,expected=%u\n",
+                        (unsigned long)fine_generation,i,k,
+                        lf2_future_output[i].encoded[k],lf2_expected.encoded[k]);
+                    return false;
+                }
+            }
+            lf2_validation_tiles++;
+        }
+#endif
+        lf2_scatter(&lf2_future_output[i],nextphase,fine_energy,
+                    (i%cols)*LF2_W,first+(i/cols)*LF2_H);
+    }
+#if LIFE_PROFILE
+    lf2_future_used++;
+#endif
+    return true;
+}
+#endif /* LIFE_FINE_PREFETCH */
 #endif
 #if LIFE_RSP_FINE
 /* Single RSPQ task outstanding; CPU packs the NEXT 64x8 tile while
@@ -1660,6 +1754,12 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
             debugf("LIFE,INPUT,pulse=1,x=%d,y=%d\n",
                    controller.x,controller.y);
         }
+#if LIFE_RSP_VEC2 && LIFE_FINE_PREFETCH
+        /* Controller edits can alter the input state after RSP submission.
+         * A pending, self-contained tile batch is drained but not applied. */
+        if(pressed.start || controller.action==LIFE_CTL_PLANT ||
+           controller.action==LIFE_CTL_CLEAR)lf2_future_stale=true;
+#endif
         if(controller.action==LIFE_CTL_PLANT ||
            controller.action==LIFE_CTL_CLEAR){
             life_controls_brush(&controller,micro_phase[0],
@@ -1712,7 +1812,11 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
         }
         uint32_t t1=TICKS_READ();
 #if LIFE_RSP_VEC2
+#if LIFE_FINE_PREFETCH
+        if(!lf2_future_finish(band,first,rows)){
+#else
         if(!lf2_step_band(first,rows)){
+#endif
             debugf("LIFE,V20_RSP_FAILURE,frame=%lu,band=%d\n",
                    (unsigned long)frame,band);
 #if LIFE_STATUS_ENABLE
@@ -1737,6 +1841,21 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
 #if LIFE_INTERACTIVE
         life_controls_pulse_band(&controller,micro_phase[micro_current^1],
                                  fine_energy,first,rows);
+#endif
+#if LIFE_RSP_VEC2 && LIFE_FINE_PREFETCH
+        /* Pack/queue the next immutable fine band BEFORE the CPU-only
+         * texture and paint work, exposing that work to the queued RSP. */
+        uint32_t tp0=TICKS_READ();
+        if(!lf2_future_schedule(band+1)){
+            debugf("LIFE,V20_RSP_FAILURE,frame=%lu,prefetch_band=%d\n",
+                   (unsigned long)frame,band+1);
+            for(;;)wait_ms(250);
+        }
+#if LIFE_PROFILE
+        lf2_future_pack_ticks+=(uint32_t)(TICKS_READ()-tp0);
+#else
+        (void)tp0;
+#endif
 #endif
         write_fine_texture_band(micro_phase[micro_current^1],first,rows);
         if(band==0)update_palette();
@@ -1813,6 +1932,13 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
             debugf("LIFE,TEXTURE_ORACLE,frame=%lu,checked=%lu,errors=%lu\n",
                 (unsigned long)frame,(unsigned long)life_texture_oracle_checked,
                 (unsigned long)life_texture_oracle_errors);
+#endif
+#if LIFE_RSP_VEC2 && LIFE_FINE_PREFETCH
+            debugf("LIFE,FINE_OVERLAP,frames=48,queued=%lu,used=%lu,discarded=%lu,prefetch_ticks_per_frame=%lu\n",
+                (unsigned long)lf2_future_queued,(unsigned long)lf2_future_used,
+                (unsigned long)lf2_future_discarded,
+                (unsigned long)(lf2_future_pack_ticks/48));
+            lf2_future_queued=lf2_future_used=lf2_future_discarded=lf2_future_pack_ticks=0;
 #endif
             profile_macro=profile_fine=profile_tex=profile_paint=0;
         }
