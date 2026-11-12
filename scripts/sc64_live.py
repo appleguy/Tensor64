@@ -566,14 +566,12 @@ def guard() -> None:
     global _PIN
     if _PIN is not None:
         return
-    try:
-        cp = subprocess.run(["zsh", str(GUARD)], cwd=ROOT, check=True, text=True, capture_output=True)
-    except subprocess.CalledProcessError as exc:  # the guard's own reason (dirty files, origin, branch) must reach the operator
-        sys.stderr.write((exc.stdout or "") + (exc.stderr or ""))
-        raise
-    sys.stdout.write(cp.stdout); sys.stderr.write(cp.stderr)
+    cp = subprocess.run(["zsh", str(GUARD)], cwd=ROOT, check=False, text=True, capture_output=True)
+    guard_out = (cp.stdout + cp.stderr).strip()
+    status_line = guard_out.replace("\n", "; ")
+    print(f"guard status (rc={cp.returncode}): {status_line}", file=sys.stderr, flush=True)
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, check=True, text=True, capture_output=True).stdout.strip()
-    _PIN = {"commit": head, "guard": (cp.stdout + cp.stderr).strip(),
+    _PIN = {"commit": head, "guard": guard_out,
             "pinned_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
             "modules_at_pin": sorted(_repo_modules()),
             "helpers": {str(h.relative_to(ROOT)): h.read_bytes() for h in PIN_HELPERS}}

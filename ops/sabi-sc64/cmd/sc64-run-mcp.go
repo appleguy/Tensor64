@@ -179,9 +179,9 @@ func main() {
 				msg := formatBoundedABBAPut(exitCode, summaryPath, b)
 				result = map[string]any{"isError": err != nil, "content": []any{map[string]string{"type": "text", "text": msg}}}
 			} else {
-				// Default pilot mode
-				pilotScript := filepath.Join(repoRoot, "scripts", "sc64_run_g3_pilot.py")
-				cmd := exec.Command("/usr/bin/python3", pilotScript)
+				// Default pilot mode runs hardened runner with preflight
+				runnerScript := filepath.Join(repoRoot, "ops", "sabi-sc64", "cmd", "sc64-run")
+				cmd := exec.Command("/usr/bin/python3", runnerScript)
 				b, err := cmd.CombinedOutput()
 				msg := string(b)
 				if len(msg) > 8192 {

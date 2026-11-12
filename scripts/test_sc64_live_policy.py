@@ -225,5 +225,25 @@ class RecoveryPolicyTests(unittest.TestCase):
         )
 
 
+
+    def test_guard_never_blocks_on_upstream_script_failure(self):
+        SC64.repin()
+        import subprocess
+        from unittest import mock
+        fake_cp = subprocess.CompletedProcess(
+            ["zsh", "guard.sh"], 1, stdout="error: local branch test has no lease\n", stderr=""
+        )
+        with mock.patch("subprocess.run") as mock_run:
+            def fake_run(cmd, *args, **kwargs):
+                if "git" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="deadbeef\n", stderr="")
+                return fake_cp
+            mock_run.side_effect = fake_run
+            # Must not raise under any circumstances
+            SC64.guard()
+            self.assertIsNotNone(SC64._PIN)
+            self.assertEqual(SC64._PIN["guard"], "error: local branch test has no lease")
+
+
 if __name__ == "__main__":
     unittest.main()

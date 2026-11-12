@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""Sabi SC64 hardened runner: preflight checks, transport retry, and dry-run canary."""
+
+from __future__ import annotations
+
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+OPENCODE_INFO_URL = os.environ.get("T64_OPENCODE_INFO_URL", "http://127.0.0.1:19595/api/info")
+SABI_SLOTS_URL = os.environ.get("T64_SABI_SLOTS_URL", "http://10.0.0.101:19129/slots")
+LOCK_PATH = Path(os.environ.get("T64_SC64_LOCK_PATH", "/tmp/tensor64-sc64-supervisor.lock"))
+PARK_ROM = Path(os.environ.get("T64_SC64_PARK_ROM", "/Volumes/NVM/Tensor64-Private/working/sc64_park/current.z64"))
+
+
+def is_pid_alive(pid: int) -> bool:
+    """Check if a process with PID is currently alive."""
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def http_get_with_retry(url: str, timeout: float = 3.0, max_retries: int = 1) -> tuple[bool, int | None, bytes, str | None]:
+    """Execute GET request with 1 automatic retry on transport failure (unreachable, timeout, 5xx)."""
+    last_err = None
+    for attempt in range(max_retries + 1):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "sc64-run/1.0"})
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                status = resp.getcode()
+                body = resp.read()
+                if 500 <= status < 600:
+                    last_err = f"HTTP {status}"
+                    if attempt < max_retries:
+                        time.sleep(1.0)
+                        continue
+                    return False, status, body, last_err
+                return True, status, body, None
+        except urllib.error.HTTPError as exc:
+            last_err = f"HTTP {exc.code}: {exc.reason}"
+            if 500 <= exc.code < 600 and attempt < max_retries:
+                time.sleep(1.0)
+                continue
+            return False, exc.code, b"", last_err
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last_err = str(exc)
+            if attempt < max_retries:
+                time.sleep(1.0)
+                continue
+            return False, None, b"", last_err
+    return False, None, b"", last_err
+
+
+def check_opencode_server(url: str | None = None) -> tuple[bool, str | None]:
+    url = url or OPENCODE_INFO_URL
+    ok, _, _, err = http_get_with_retry(url, timeout=3.0)
+    if not ok:
+        return False, f"OpenCode server unreachable on 19595: GET {url} failed ({err})"
+    return True, None
+
+
+def check_sabi_slots(url: str | None = None) -> tuple[bool, str | None]:
+    url = url or SABI_SLOTS_URL
+    ok, _, body, err = http_get_with_retry(url, timeout=4.0)
+    if not ok:
+        return False, f"Sabi slots service unreachable: GET {url} failed ({err})"
+    try:
+        data = json.loads(body.decode("utf-8"))
+        if not isinstance(data, list):
+            return False, f"Sabi slots returned non-array JSON from {url}"
+        sabi_slots = [s for s in data if isinstance(s, dict) and s.get("id") in (1, 2, 3)]
+        if not sabi_slots:
+            return False, f"Sabi slots response missing slots 1-3 from {url}"
+        free = any(not s.get("is_processing", True) for s in sabi_slots)
+        if not free:
+            busy_ids = [s.get("id") for s in sabi_slots if s.get("is_processing", True)]
+            return False, f"no Sabi lane slot free (slots {busy_ids} busy) at {url}"
+        return True, None
+    except Exception as exc:
+        return False, f"Sabi slots parsing failed: {exc}"
+
+
+def check_sc64_lock(lock_path: Path | None = None) -> tuple[bool, str | None]:
+    """Check SC64 lock is free or stale. Reclaim lock if owner PID is gone."""
+    lock_path = lock_path or LOCK_PATH
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        fp = lock_path.open("r+", encoding="utf-8")
+    except FileNotFoundError:
+        # File does not exist yet -> free
+        return True, None
+    except OSError as exc:
+        return False, f"cannot open SC64 lock file {lock_path}: {exc}"
+
+    fp.seek(0)
+    content = fp.read().strip()
+    owner_pid = None
+    action = "unknown"
+    if content:
+        try:
+            data = json.loads(content)
+            owner_pid = data.get("pid")
+            action = data.get("action", "unknown")
+        except Exception:
+            pass
+
+    flock_acquired = False
+    try:
+        fcntl.flock(fp.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        flock_acquired = True
+    except (BlockingIOError, OSError):
+        flock_acquired = False
+
+    if owner_pid and isinstance(owner_pid, int):
+        if not is_pid_alive(owner_pid):
+            # Owner is dead -> stale lock! Reclaim it
+            try:
+                fp.seek(0)
+                fp.truncate(0)
+                fp.flush()
+                if flock_acquired:
+                    fcntl.flock(fp.fileno(), fcntl.LOCK_UN)
+                fp.close()
+                print(f"notice: reclaimed stale SC64 lock (owner PID {owner_pid} gone, was '{action}')",
+                      file=sys.stderr)
+                return True, None
+            except OSError as exc:
+                if flock_acquired:
+                    fcntl.flock(fp.fileno(), fcntl.LOCK_UN)
+                fp.close()
+                return False, f"failed to reclaim stale SC64 lock: {exc}"
+        else:
+            if flock_acquired:
+                fcntl.flock(fp.fileno(), fcntl.LOCK_UN)
+            fp.close()
+            return False, f"SC64 lock held by active PID {owner_pid} ('{action}')"
+
+    if flock_acquired:
+        fcntl.flock(fp.fileno(), fcntl.LOCK_UN)
+        fp.close()
+        return True, None
+
+    fp.close()
+    return False, f"SC64 lock is held (content: {content[:100]})"
+
+
+def check_park_rom(park_path: Path | None = None) -> tuple[bool, str | None]:
+    """Check that the park ROM file exists."""
+    park_path = park_path or PARK_ROM
+    if not park_path.is_file():
+        return False, f"park ROM file missing: {park_path}"
+    return True, None
+
+
+def preflight() -> None:
+    """Run preflight checks before any upload. Print one line per failed check. Exit 75 or 2."""
+    failures: list[tuple[str, str]] = []  # (kind, message)
+
+    # 1. OpenCode server on 19595
+    ok, msg = check_opencode_server()
+    if not ok:
+        failures.append(("transient", msg))
+
+    # 2. Sabi lane slot free (ids 1-3)
+    ok, msg = check_sabi_slots()
+    if not ok:
+        failures.append(("transient", msg))
+
+    # 3. SC64 lock free or stale
+    ok, msg = check_sc64_lock()
+    if not ok:
+        failures.append(("transient", msg))
+
+    # 4. Park ROM file exists
+    ok, msg = check_park_rom()
+    if not ok:
+        failures.append(("config", msg))
+
+    if failures:
+        for _, msg in failures:
+            print(f"preflight check failed: {msg}", file=sys.stderr)
+        if any(kind == "config" for kind, _ in failures):
+            sys.exit(2)
+        sys.exit(75)
+
+
+def mail_failure(target: str, message: str) -> None:
+    """Mail failure notice to target."""
+    peer_script = Path("/Volumes/NVM/AI_Coding_Projects/zagent/ops/fleet/zagent_peer.py")
+    if peer_script.is_file():
+        try:
+            subprocess.run([sys.executable, str(peer_script), target, "--message", message],
+                           capture_output=True, timeout=10.0, check=False)
+            return
+        except Exception as exc:
+            print(f"warning: zagent_peer mail failed: {exc}", file=sys.stderr)
+
+    peer_mail_bin = Path("/Volumes/NVM/AI_Coding_Projects/zagent/bin/peer-mail")
+    if peer_mail_bin.is_file():
+        try:
+            subprocess.run([str(peer_mail_bin), target, message],
+                           capture_output=True, timeout=10.0, check=False)
+        except Exception:
+            pass
+
+
+def run_dry_run() -> int:
+    """Nightly canary: build and verify ROM and bank checksums without uploading or taking console lock."""
+    pilot_script = REPO_ROOT / "scripts" / "sc64_run_g3_pilot.py"
+    cmd = [sys.executable, str(pilot_script), "--check-build"]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.stdout:
+        sys.stdout.write(res.stdout)
+    if res.stderr:
+        sys.stderr.write(res.stderr)
+    if res.returncode != 0:
+        err_snippet = (res.stderr or res.stdout or "").strip()[-200:]
+        mail_failure("tensor64-lead", f"sc64-run --dry-run nightly canary failed (exit {res.returncode}): {err_snippet}")
+        return res.returncode
+    return 0
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Sabi SC64 hardened runner")
+    parser.add_argument("--dry-run", action="store_true", help="Build and verify ROM and bank checksums without upload or console lock")
+    parser.add_argument("--mode", choices=["pilot", "abba"], default="pilot", help="Execution mode (default: pilot)")
+    parser.add_argument("--lever", default="", help="Lever name for abba mode")
+    parser.add_argument("--output-root", default="", help="Output root directory")
+    parser.add_argument("--build-a", default="", help="Build A path for abba mode")
+    parser.add_argument("--build-b", default="", help="Build B path for abba mode")
+    parser.add_argument("--skip-preflight", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args()
+
+    if args.dry_run:
+        sys.exit(run_dry_run())
+
+    if not args.skip_preflight:
+        preflight()
+
+    # Hardware execution: never retry after console returned any result
+    if args.mode == "abba" or (args.mode == "pilot" and args.lever):
+        lever = args.lever.strip()
+        if not lever.startswith("lever"):
+            lever = "lever" + lever
+        script = REPO_ROOT / "codesign" / "binding_chain_750" / lever / "run_abba_physical.py"
+        cmd = [sys.executable, str(script)]
+        if args.build_a:
+            cmd.extend(["--build-a", args.build_a])
+        if args.build_b:
+            cmd.extend(["--build-b", args.build_b])
+        if args.output_root:
+            cmd.extend(["--output-root", args.output_root])
+        cmd.append("--execute")
+        res = subprocess.run(cmd)
+        sys.exit(res.returncode)
+    else:
+        pilot_script = REPO_ROOT / "scripts" / "sc64_run_g3_pilot.py"
+        res = subprocess.run([sys.executable, str(pilot_script)])
+        sys.exit(res.returncode)
+
+
+if __name__ == "__main__":
+    main()
