@@ -1,11 +1,15 @@
-"""Deterministic, rights-clean phrase planner for four-voice T64S scores.
+"""Seeded, deterministic hierarchical bar/phrase planner for four-voice T64S scores.
 
-This CPU-only prototype explores a small motif bank and section plan. It is
-separate from the established S0 audio fixture until it has been auditioned.
+A section plan of two-bar phrases (A / A' / B / B' / C / C' / A / A') selects
+variants from a small motif bank, with transposition, inversion, rhythmic
+augmentation and sequencing applied per phrase. Each bar gets a chord hint;
+the four voices are lead (P1), counter-line (P2), bass on chord roots (TR) and
+a symbolic percussion lane (NO). Rights-clean: no external samples or corpus.
 """
 from __future__ import annotations
 
 import argparse
+import random
 from pathlib import Path
 
 from .score import save, validate
@@ -13,6 +17,7 @@ from .score import save, validate
 STEPS_PER_BAR = 48
 STEPS_PER_EIGHTH = 6
 STEPS_PER_PHRASE = 2 * STEPS_PER_BAR
+MAX_BARS = 300  # 4-byte T64S length limit in score.py (24 Hz * 600 s)
 SCALE = (0, 2, 4, 5, 7, 9, 11)  # C major
 CHORDS = (
     (0, 2, 4),   # I
@@ -20,9 +25,17 @@ CHORDS = (
     (3, 5, 0),   # IV
     (4, 6, 1),   # V
 )
-MOTIF = (0, 2, 4, 2, 3, 4, 2, 0, 2, 4, 5, 4, 3, 2, 1, None)
-# A / A' / B / B' / C / C' / A / A'
-SECTION_PLAN = (0, 1, 2, 3, 4, 5, 0, 1)
+# Symbolic lane-3 codes. They are deliberately outside the pitched register so
+# a percussion hit can never be confused with a melody note.
+PERCUSSION_CODES = (1, 2, 3)
+PERCUSSION_PATTERN = ((0, 1), (12, 2), (24, 1), (36, 3))
+
+MOTIF_A = (0, 2, 4, 2, 3, 4, 2, 0, 2, 4, 5, 4, 3, 2, 1, None)
+MOTIF_B = (4, 2, 0, 2, 4, 6, 4, 2, 0, 2, 3, 2, 0, None, None, None)
+MOTIF_C = (7, 6, 4, 6, 7, 9, 7, 4, 2, 4, 6, 4, 2, 0, None, None)
+# Section plan in two-bar phrases. Phrase 6 reprises phrase 0 exactly so the
+# tonic section returns at the boundary between the B/C middle and the close.
+SECTION_PLAN = ("A", "A'", "B", "B'", "C", "C'", "A", "A'")
 
 
 def _pitch(scale_degree: int, tonic: int = 60) -> int:
@@ -30,55 +43,107 @@ def _pitch(scale_degree: int, tonic: int = 60) -> int:
     return tonic + SCALE[degree] + 12 * octave
 
 
-def _motif_variant(variant: int) -> tuple[int | None, ...]:
-    if variant == 0:
-        return MOTIF
-    if variant == 1:  # answer the theme a scale step higher, with a new cadence
-        return tuple(None if note is None else note + 1 for note in MOTIF[:-1]) + (0,)
-    if variant == 2:  # invert the opening contour around scale degree three
-        return tuple(None if note is None else 6 - note for note in MOTIF)
-    if variant == 3:
-        return tuple(None if note is None else 7 - note for note in MOTIF[:-1]) + (2,)
-    if variant == 4:  # lower-register bridge
-        return tuple(None if note is None else note - 2 for note in MOTIF)
-    if variant == 5:
-        return tuple(None if note is None else 5 - note for note in MOTIF[:-1]) + (0,)
-    raise ValueError(f"unknown motif variant: {variant}")
+def chord_for_bar(bar: int) -> tuple[int, int, int]:
+    """Scale-degree chord hint (root, third, fifth) for a zero-based bar."""
+    return CHORDS[bar % len(CHORDS)]
 
 
-def build_score() -> list[tuple[int, int, int, int]]:
-    """Build a 16-bar C-major score with an A/A'/B/C plan and A reprise."""
-    rows = [[0, 0, 0, 0] for _ in range(16 * STEPS_PER_BAR)]
-    for phrase, variant in enumerate(SECTION_PLAN):
-        phrase_start = phrase * STEPS_PER_PHRASE
-        for index, degree in enumerate(_motif_variant(variant)):
+def section_plan(bars: int) -> tuple[str, ...]:
+    """Phrase letters covering `bars` bars, tiling the eight-phrase section."""
+    phrases = (bars + 1) // 2
+    plan = list(SECTION_PLAN)
+    while len(plan) < phrases:
+        plan.extend(SECTION_PLAN)
+    return tuple(plan[:phrases])
+
+
+def _apply(motif, kind: str, amount: int = 0):
+    if kind == "identity":
+        return motif
+    if kind == "transpose":
+        return tuple(None if note is None else note + amount for note in motif)
+    if kind == "invert":
+        return tuple(None if note is None else 6 - note for note in motif)
+    if kind == "augment":  # rhythmic augmentation: every onset lasts twice as long
+        stretched = tuple(x for note in motif for x in (note, note))
+        return stretched[:len(motif)]
+    if kind == "sequence":  # keep the head, answer the tail higher
+        half = len(motif) // 2
+        return motif[:half] + tuple(
+            None if note is None else note + amount for note in motif[half:])
+    raise ValueError(f"unknown transformation: {kind}")
+
+
+def _cadence(motif, degree: int):
+    return motif[:-1] + (degree,)
+
+
+def _variant(letter: str, rng: random.Random):
+    """Return a 16-eighth motif for a section letter; A is the exact reprise."""
+    if letter == "A":
+        return MOTIF_A
+    if letter == "A'":
+        return _cadence(_apply(MOTIF_A, "transpose", 1), 0)
+    if letter == "B":
+        kind, amount = rng.choice(
+            (("identity", 0), ("invert", 0), ("sequence", 2)))
+        return _apply(MOTIF_B, kind, amount)
+    if letter == "B'":
+        kind, amount = rng.choice(
+            (("transpose", 1), ("invert", 0), ("augment", 0)))
+        return _cadence(_apply(MOTIF_B, kind, amount), 0)
+    if letter == "C":
+        kind, amount = rng.choice(
+            (("identity", 0), ("invert", 0), ("transpose", -2)))
+        return _apply(MOTIF_C, kind, amount)
+    if letter == "C'":
+        kind, amount = rng.choice(
+            (("sequence", 3), ("invert", 0), ("transpose", 2)))
+        return _cadence(_apply(MOTIF_C, kind, amount), 2)
+    raise ValueError(f"unknown section letter: {letter}")
+
+
+def _write(rows, start: int, frames: int, voice: int, value: int) -> None:
+    end = min(start + frames, len(rows))
+    for frame in range(start, end):
+        rows[frame][voice] = value
+
+
+def build_score(seed: int = 0, bars: int = 16) -> list[tuple[int, int, int, int]]:
+    """Build a seeded, deterministic four-voice score of `bars` bars."""
+    if not 1 <= bars <= MAX_BARS:
+        raise ValueError("bars must be between 1 and 300")
+    rng = random.Random(seed)
+    plan = section_plan(bars)
+    rows = [[0, 0, 0, 0] for _ in range(bars * STEPS_PER_BAR)]
+
+    # Lead: section plan -> seeded motif variant -> one-eighth articulation gaps.
+    for index, letter in enumerate(plan):
+        phrase_start = index * STEPS_PER_PHRASE
+        for step, degree in enumerate(_variant(letter, rng)):
             if degree is None:
                 continue
-            start = phrase_start + index * STEPS_PER_EIGHTH
-            pitch = _pitch(degree)
-            # A one-frame articulation gap makes the eighth-note pulse clear.
-            for frame in range(start, start + STEPS_PER_EIGHTH - 1):
-                rows[frame][0] = pitch
+            start = phrase_start + step * STEPS_PER_EIGHTH
+            if start >= len(rows):
+                break
+            _write(rows, start, STEPS_PER_EIGHTH - 1, 0,
+                   _pitch(degree, tonic=60))
 
-    for bar in range(16):
+    for bar in range(bars):
         start = bar * STEPS_PER_BAR
-        root, third, fifth = CHORDS[bar % len(CHORDS)]
+        root, third, fifth = chord_for_bar(bar)
+        # Bass (TR): two chord-root pulses per bar.
         bass = _pitch(root, tonic=36)
-        harmony_a = _pitch(third, tonic=60)
-        harmony_b = _pitch(fifth, tonic=60)
-        # Two separated bass pulses and two half-bar chord tones.
-        for frame in range(start, start + 18):
-            rows[frame][1] = bass
-        for frame in range(start + 24, start + 42):
-            rows[frame][1] = bass
-        for frame in range(start, start + 20):
-            rows[frame][2] = harmony_a
-        for frame in range(start + 24, start + 44):
-            rows[frame][2] = harmony_b
-        # Distinct downbeat/backbeat noise codes; no external samples are used.
-        for offset, code in ((0, 40), (12, 46), (24, 40), (36, 46)):
-            rows[start + offset][3] = code
-            rows[start + offset + 1][3] = code
+        _write(rows, start, 18, 2, bass)
+        _write(rows, start + 24, 18, 2, bass)
+        # Counter-line (P2): arpeggiated chord tones on eighth-note offbeats.
+        for beat in range(4):
+            degree = third if beat % 2 == 0 else fifth
+            _write(rows, start + beat * STEPS_PER_EIGHTH,
+                   STEPS_PER_EIGHTH - 1, 1, _pitch(degree, tonic=60))
+        # Percussion (NO): symbolic downbeat/backbeat codes, never pitched.
+        for offset, code in PERCUSSION_PATTERN:
+            _write(rows, start + offset, 2, 3, code)
 
     result = [tuple(row) for row in rows]
     validate(result)
@@ -87,11 +152,15 @@ def build_score() -> list[tuple[int, int, int, int]]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("out_score", type=Path, help="output T64S score path")
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--bars", type=int, default=16)
+    parser.add_argument("--out", type=Path, required=True,
+                        help="output T64S score path")
     args = parser.parse_args()
-    args.out_score.parent.mkdir(parents=True, exist_ok=True)
-    save(args.out_score, build_score())
-    print(f"wrote deterministic 16-bar rights-clean T64S score: {args.out_score}")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    save(args.out, build_score(seed=args.seed, bars=args.bars))
+    print(f"wrote deterministic {args.bars}-bar rights-clean T64S score: "
+          f"{args.out}")
 
 
 if __name__ == "__main__":
