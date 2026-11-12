@@ -1,8 +1,0 @@
-    [RSP] rsp_fine_vec2.S
-      text       data        bss      total filename
-      1216        552       3488       5256 build/v29_480i_weight_major/rsp_fine_vec2.elf
-    [DFS] build/v29_480i_weight_major/neural_life_v29_480i_weight_major.dfs
-    [LD] build/v29_480i_weight_major/neural_life_v29_480i_weight_major.elf
-      text       data        bss      total filename
-    147256      31620    1440076    1618952 build/v29_480i_weight_major/neural_life_v29_480i_weight_major.elf
-    [Z64] neural_life_v29_480i_weight_major.z64

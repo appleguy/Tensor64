@@ -1,8 +1,0 @@
-    [RSP] rsp_fine_vec2.S
-      text       data        bss      total filename
-      1216        552       3488       5256 build/v29_480i_group4/rsp_fine_vec2.elf
-    [DFS] build/v29_480i_group4/neural_life_v29_480i_group4.dfs
-    [LD] build/v29_480i_group4/neural_life_v29_480i_group4.elf
-      text       data        bss      total filename
-    147640      31620    1440076    1619336 build/v29_480i_group4/neural_life_v29_480i_group4.elf
-    [Z64] neural_life_v29_480i_group4.z64
