@@ -133,3 +133,10 @@ def test_price_graph_prices_pager_loads_against_raw_dpc_run():
         measured_ticks = raw['%dB' % s]['load_dpc']['median'] * 5754 / 7615
         predicted = pricing.prices['page%d' % s].value
         assert abs(predicted - measured_ticks) / measured_ticks < 0.03, (s, predicted, measured_ticks)
+
+
+def test_exposed_stall_accepts_pager_mode():
+    from codesign.tick_e2e.imem_paging import PageLoad, Window, default_model, predict_exposed_stall
+    layout = [Window('w0', 0, 3072)]
+    res = predict_exposed_stall({'seg': 2048}, layout, [PageLoad('seg', 'w0', mode='pager')])
+    assert abs(res.exposed_ticks - default_model().load_cost(2048, 'pager').total_ticks) < 1e-6
