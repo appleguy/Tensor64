@@ -29,6 +29,19 @@ GENERAL = [
     "What is a prime number?", "Who was the first president of the United States?"]
 
 
+_matmul = torch.matmul
+
+
+def _exact_matmul(a, b):
+    # CUDA has no int64 matmul; float64 is exact here (|sum| < 2^53 for 14-bit x 8-bit codes over 64 terms).
+    if a.dtype == torch.int64 and b.dtype == torch.int64 and a.is_cuda:
+        return _matmul(a.double(), b.double()).round().long()
+    return _matmul(a, b)
+
+
+torch.matmul = _exact_matmul
+
+
 def words(t):
     return re.findall(r"[a-z0-9']+", t.lower())
 
