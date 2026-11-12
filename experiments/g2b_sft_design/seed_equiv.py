@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""b-tox equivalence test: KD vs CE-only over continuation seeds. Usage: seed_equiv.py <seeds_dir> [sampler: t75|g]
+"""b-tox equivalence test: KD vs CE-only over continuation seeds. Usage: seed_equiv.py <seeds_dir> [sampler: t75|g [base_arm test_arm]] (default ce kd; reports test-base)
 Band pre-set 2026-11-12: F1 diff +-0.03, EOS-rate diff +-0.05, loop-rate diff +-0.05 (paired CI must lie inside to call equivalence;
 KD wins only if F1 lower CI > +0.03 and no EOS/loop regression; else UNRESOLVED; default keep CE)."""
 import json, sys, glob, os
 import numpy as np
 d, smp = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else 't75')
+BASE_ARM, TEST_ARM = (sys.argv[3], sys.argv[4]) if len(sys.argv) > 4 else ('ce', 'kd')  # test minus base
 BAND = {'f1': 0.03, 'eos': 0.05, 'loop': 0.05}
 def load(arm):
     runs = {}
@@ -13,7 +14,7 @@ def load(arm):
         g = [json.loads(l) for l in open(p + '/generations.jsonl')]
         runs[s] = g
     return runs
-ce, kd = load('ce'), load('kd')
+ce, kd = load(BASE_ARM), load(TEST_ARM)
 seeds = sorted(set(ce) & set(kd))
 print('seeds paired:', seeds, 'sampler', smp)
 if not seeds: sys.exit(0)
