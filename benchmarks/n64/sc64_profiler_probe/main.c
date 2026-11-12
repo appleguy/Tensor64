@@ -7,6 +7,9 @@
 #include "common/t64_status.h"
 
 #define REG16(o) (*(volatile uint16_t *)(0xBFFF0100u + (o)))
+/* A posted CPU write to cart space can still be in flight when the next PI read issues; the read then
+ * returns the written value from the floating AD bus (status 0001 echo). Drain the PI before reading. */
+static inline void reg16_write(unsigned o, uint16_t v) { REG16(o) = v; while (*(volatile uint32_t *)0xA4600010u & 3u) {} }
 #define PARAM_ADDR 0x10200000u
 #define DATA_ADDR 0x10210000u
 static uint8_t buf[65536] __attribute__((aligned(16)));
@@ -47,11 +50,11 @@ int main(void) {
         goto done;
     }
     screen_status.phase = "DECODE"; screen_status.reason = "DMA"; t64_status_update(&screen_status);
-    REG16(0) = 1;
+    reg16_write(0, 1);
     unsigned armed = REG16(0);
     if (!(armed & 2)) { debugf("T64PROF,ERROR,reason=arm,status=%04x\n", armed); screen_status.phase="FAILED"; screen_status.reason="ARM"; t64_status_update(&screen_status); goto done; }
     for (unsigned i = 0; i < count; ++i) dma_read(buf, DATA_ADDR + i * 64, len);
-    REG16(0) = 2;
+    reg16_write(0, 2);
     if (!wait_idle()) { debugf("T64PROF,ERROR,reason=drain_busy\n"); screen_status.phase="FAILED"; screen_status.reason="DRAIN"; t64_status_update(&screen_status); goto done; }
     unsigned status = REG16(0), records = REG16(6);
     uint32_t loss = reg32(8), waits = reg32(12), failures = reg32(16);
