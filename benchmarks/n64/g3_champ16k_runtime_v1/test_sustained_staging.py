@@ -123,6 +123,9 @@ builder.EDGE_TOKEN_SUMMARY = True
 token_trace = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
 assert token_trace.count('g3_token_begin(pos-127)') == 1
 assert token_trace.count('g3_token_end(pos-127)') == 1
+assert token_trace.index('g3_token_chain_begin(') < token_trace.index('sd_token_start(&stream,pos)')
+assert token_trace.index('g3_token_record_chain(') > token_trace.index('sd_token_start(&stream,pos)')
+assert 'T64BENCH,W7_CHAIN_TOKEN' not in token_trace
 builder.EDGE_TOKEN_SUMMARY = False
 builder.EDGE_TOKEN_EVENTS = True
 event_trace = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()

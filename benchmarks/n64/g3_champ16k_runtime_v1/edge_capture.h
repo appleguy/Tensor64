@@ -41,6 +41,15 @@ static g3_token_w7 g3_token_chains[128];
 static uint32_t g3_w7_last_isr_issued, g3_w7_last_poll_issued;
 static uint32_t g3_w7_last_isr_completed, g3_w7_last_poll_completed, g3_w7_last_isr_stale;
 
+static void g3_token_chain_begin(uint32_t isr_iss, uint32_t poll_iss,
+                                 uint32_t isr_comp, uint32_t poll_comp, uint32_t isr_stale) {
+    g3_w7_last_isr_issued = isr_iss;
+    g3_w7_last_poll_issued = poll_iss;
+    g3_w7_last_isr_completed = isr_comp;
+    g3_w7_last_poll_completed = poll_comp;
+    g3_w7_last_isr_stale = isr_stale;
+}
+
 static void g3_token_record_chain(unsigned index, uint32_t isr_iss, uint32_t poll_iss,
                                   uint32_t isr_comp, uint32_t poll_comp,
                                   uint32_t isr_stale, uint32_t max_inf) {
@@ -189,13 +198,12 @@ static void g3_edge_timer(int overflow) { (void)overflow; }
 static bool g3_edge_startup(void) {
     static uint32_t config[4] __attribute__((aligned(16)));
     dma_read_async(config,0x08000000u,sizeof(config)); dma_wait();
-    if (config[0]==0x47334544u && config[1]<=3 && config[2]==(config[1]^0xffffffffu)) {
-        g3_edge_timer_on=config[1]&1u;
-        g3_edge_enabled=(config[1]&2u)==0;
-    } else {
-        g3_edge_timer_on=0;
-        g3_edge_enabled=1;
+    if (config[0]!=0x47334544u || config[1]>3 || config[2]!=(config[1]^0xffffffffu)) {
+        debugf("T64EDGE,CONFIG_FAIL,magic=%08x,mode=%08x,check=%08x\n",(unsigned)config[0],(unsigned)config[1],(unsigned)config[2]);
+        return false;
     }
+    g3_edge_timer_on=config[1]&1u;
+    g3_edge_enabled=(config[1]&2u)==0;
     g3_edge_init(&g3_edges,g3_edge_main,640,g3_edge_irq,256);
     timer_init();
     return !g3_edge_timer_on || new_timer(TIMER_TICKS(2000),TF_CONTINUOUS,g3_edge_timer)!=NULL;

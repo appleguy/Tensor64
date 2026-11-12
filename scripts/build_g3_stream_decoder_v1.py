@@ -780,7 +780,12 @@ def main_bytes(*args, **kwargs):
         anchor = '        uint32_t t0=TICKS_READ();'
         if s.count(anchor) != 1: raise ValueError('edge start drift')
         token_begin = ('        if (g3_edge_enabled && pos>=127) g3_token_event_begin(pos-127);\n' if EDGE_TOKEN_EVENTS else
-                       '        if (g3_edge_enabled && pos>=127) g3_token_begin(pos-127);\n' if EDGE_TOKEN_SUMMARY else '')
+                       ('        if (g3_edge_enabled && pos>=127) {\n'
+                        '            disable_interrupts();\n'
+                        '            g3_token_chain_begin(chain.isr_issued, chain.poll_issued, chain.isr_completed, chain.poll_completed, chain.isr_stale);\n'
+                        '            enable_interrupts();\n'
+                        '            g3_token_begin(pos-127);\n'
+                        '        }\n') if EDGE_TOKEN_SUMMARY else '')
         capture = '(pos>=127)' if EDGE_TOKEN_EVENTS else '(pos>=126 && pos<=127)' if EDGE_RING_PROBE else '(pos==127)'
         active = '(pos>=126)' if EDGE_RING_PROBE else '(pos>=127)'
         boundary = '        if (g3_edge_capture) g3_edge_event(83,pos,0);\n' if EDGE_RING_PROBE else ''
@@ -790,11 +795,9 @@ def main_bytes(*args, **kwargs):
         token_end = ('\n        if (g3_edge_enabled && pos>=127) g3_token_event_end(pos-127);' if EDGE_TOKEN_EVENTS else
                      ('\n        if (g3_edge_enabled && pos>=127) {\n'
                       '            g3_token_end(pos-127);\n'
+                      '            disable_interrupts();\n'
                       '            g3_token_record_chain(pos-127, chain.isr_issued, chain.poll_issued, chain.isr_completed, chain.poll_completed, chain.isr_stale, chain.max_in_flight);\n'
-                      '            debugf("T64BENCH,W7_CHAIN_TOKEN,index=%u,isr_issued=%u,poll_issued=%u,isr_completed=%u,poll_completed=%u,isr_stale=%u,max_in_flight=%u\\n",\n'
-                      '                   (unsigned)(pos-127), (unsigned)g3_token_chains[pos-127].isr_issued, (unsigned)g3_token_chains[pos-127].poll_issued,\n'
-                      '                   (unsigned)g3_token_chains[pos-127].isr_completed, (unsigned)g3_token_chains[pos-127].poll_completed,\n'
-                      '                   (unsigned)g3_token_chains[pos-127].isr_stale, (unsigned)g3_token_chains[pos-127].max_in_flight);\n'
+                      '            enable_interrupts();\n'
                       '        }') if EDGE_TOKEN_SUMMARY else '')
         stop = ('\n        if (g3_edge_capture) g3_edge_event(84,pos,0);\n'
                 '        if (pos!=126) { g3_edge_active=false; g3_edge_capture=false; }'
