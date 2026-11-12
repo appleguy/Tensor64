@@ -26,7 +26,17 @@
 #define NC_RSP_ENABLE 0
 #endif
 #define WAVE_PERIOD 32u
-#define SYNTH_VOICES 4u
+#ifndef SYNTH_VOICES
+#define SYNTH_VOICES 4
+#endif
+#if SYNTH_VOICES != 4 && SYNTH_VOICES != 8 && SYNTH_VOICES != 16 && SYNTH_VOICES != 24
+#error "SYNTH_VOICES must be 4, 8, 16 or 24"
+#endif
+#define SYNTH_LAYERS (SYNTH_VOICES / 4)
+/* Layering rule: synth voice v reads score lane base=v%4. Voices above the
+ * original four duplicate that lane at fixed semitone offsets (0, +12, -12,
+ * +7, -5, +19). Percussion lane 3 stays unpitched noise. */
+static const int layer_semitones[6] = {0, 12, -12, 7, -5, 19};
 
 #if NC_RSP_ENABLE
 static int8_t rsp_x[NC_RSP_K], rsp_w[NC_RSP_WEIGHTS];
@@ -82,10 +92,12 @@ static void wave_read(void *ctx, samplebuffer_t *sbuf, int wpos, int wlen, bool 
 static void init_synth(void)
 {
     unsigned lfsr = 0xACE1u;
+    const float layer_gain = 0.18f / (float)SYNTH_LAYERS;
     for (unsigned v = 0; v < SYNTH_VOICES; ++v) {
+        const unsigned base = v % 4u;
         for (unsigned i = 0; i < WAVE_PERIOD; ++i) {
             int sample = 0;
-            switch (v) {
+            switch (base) {
                 case 0: sample = i < 8 ? 10000 : -10000; break;
                 case 1: sample = i < 16 ? 9000 : -9000; break;
                 case 2: sample = (int)i < 16 ? -9000 + (int)i * 1125 : 9000 - ((int)i-16)*1125; break;
@@ -102,7 +114,10 @@ static void init_synth(void)
             .loop_len = WAVE_PERIOD,
             .read = wave_read, .ctx = (void *)(uintptr_t)v
         };
-        mixer_ch_set_vol(v, v == 2 ? 0.14f : 0.18f, v == 0 ? 0.13f : 0.18f);
+        /* Keep summed 4..24-channel gain comparable to the original 4-voice mix. */
+        mixer_ch_set_vol(v,
+            v == 2 ? 0.14f / (float)SYNTH_LAYERS : layer_gain,
+            v == 0 ? 0.13f / (float)SYNTH_LAYERS : layer_gain);
         /* Allow sample rate > DAC rate when transposing high notes. */
         mixer_ch_set_limits(v, 16, 64000.0f, 0);
     }
@@ -113,19 +128,26 @@ static void init_synth(void)
 static void apply_row(const uint8_t *row)
 {
     for (unsigned v = 0; v < SYNTH_VOICES; ++v) {
-        const uint8_t pitch = row[v];
-        if (pitch == last_note[v]) continue;
+        const unsigned base = v % 4u;
+        const unsigned layer = v / 4u;
+        int pitch = row[base];
+        if (pitch != 0 && base != 3u && layer != 0u) {
+            pitch += layer_semitones[layer];
+            if (pitch < 1) pitch = 1;
+            if (pitch > 127) pitch = 127;
+        }
+        if ((uint8_t)pitch == last_note[v]) continue;
         if (pitch == 0) {
             mixer_ch_stop(v);
         } else {
             if (!last_note[v])
                 mixer_ch_play(v, &synth_wave[v]);
             /* Noise codes represent percussion, not equal-tempered pitch. */
-            float frequency = v == 3 ? 8000.0f : midi_frequency[pitch] * WAVE_PERIOD;
+            float frequency = base == 3u ? 8000.0f : midi_frequency[pitch] * WAVE_PERIOD;
             if (frequency > 63000.0f) frequency = 63000.0f;
             mixer_ch_set_freq(v, frequency);
         }
-        last_note[v] = pitch;
+        last_note[v] = (uint8_t)pitch;
     }
 }
 
@@ -182,8 +204,9 @@ int main(void)
     const uint32_t ticks_per_buffer = (uint32_t)
         (((uint64_t)TICKS_PER_SECOND * samples_per_buffer) / sample_rate);
 
-    debugf("T64COMPOSER,READY,rate=%lu,buffer_frames=%d,steps=%lu\n",
-           (unsigned long)sample_rate, samples_per_buffer, (unsigned long)score.nsteps);
+    debugf("T64COMPOSER,READY,rate=%lu,buffer_frames=%d,steps=%lu,voices=%u\n",
+           (unsigned long)sample_rate, samples_per_buffer, (unsigned long)score.nsteps,
+           SYNTH_VOICES);
     for (;;) {
         sc64aux_poll();
         if (!audio_can_write()) {

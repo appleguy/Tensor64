@@ -5,11 +5,13 @@ N64_ROM_TITLE = "Tensor64 Neural Composer S$(T64_SHAPE_STEPS_PER_SECOND)"
 N64_ROM_ELFCOMPRESS = 0
 T64_SHAPE_STEPS_PER_SECOND ?= 0
 NC_RSP_ENABLE ?= 0
-BUILD_DIR := build/shape$(T64_SHAPE_STEPS_PER_SECOND)_rsp$(NC_RSP_ENABLE)
+SYNTH_VOICES ?= 4
+NC_VOICE_TAG := $(if $(filter 4,$(SYNTH_VOICES)),,_v$(SYNTH_VOICES))
+BUILD_DIR := build/shape$(T64_SHAPE_STEPS_PER_SECOND)_rsp$(NC_RSP_ENABLE)$(NC_VOICE_TAG)
 N64_MKDFS_ROOT := build/fsroot
-TARGET := neural_composer_audio_s$(T64_SHAPE_STEPS_PER_SECOND)_rsp$(NC_RSP_ENABLE)
+TARGET := neural_composer_audio_s$(T64_SHAPE_STEPS_PER_SECOND)_rsp$(NC_RSP_ENABLE)$(NC_VOICE_TAG)
 ROOT := ../../..
-CFLAGS += -DNC_RSP_ENABLE=$(NC_RSP_ENABLE) -DT64_SHAPE_STEPS_PER_SECOND=$(T64_SHAPE_STEPS_PER_SECOND) -O2 -I. -I$(BUILD_DIR) -I$(ROOT)/benchmarks/n64 -fno-fast-math -ffp-contract=off
+CFLAGS += -DNC_RSP_ENABLE=$(NC_RSP_ENABLE) -DT64_SHAPE_STEPS_PER_SECOND=$(T64_SHAPE_STEPS_PER_SECOND) -DSYNTH_VOICES=$(SYNTH_VOICES) -O2 -I. -I$(BUILD_DIR) -I$(ROOT)/benchmarks/n64 -fno-fast-math -ffp-contract=off
 include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
 
@@ -17,9 +19,15 @@ OBJECTS = $(BUILD_DIR)/main.o $(BUILD_DIR)/t64s.o $(BUILD_DIR)/gru_shape.o \
     $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/sc64aux.o \
     $(BUILD_DIR)/rsp_gemv_i8.o $(BUILD_DIR)/rsp_i8.o $(BUILD_DIR)/rsp_i8_ref.o
 
-.PHONY: all test native clean
+.PHONY: all test native clean variants
 all: test native
 native: $(TARGET).z64
+
+variants: native
+	@for v in 8 16 24; do \
+	    $(MAKE) --no-print-directory SYNTH_VOICES=$$v native || exit 1; \
+	    cp neural_composer_audio_s$(T64_SHAPE_STEPS_PER_SECOND)_rsp$(NC_RSP_ENABLE)_v$$v.z64 neural_composer_audio_v$$v.z64; \
+	done
 
 $(BUILD_DIR)/main.o: $(BUILD_DIR)/demo_score.h
 $(BUILD_DIR)/demo_score.h: make_demo.py ../score.py
@@ -65,4 +73,4 @@ $(BUILD_DIR)/test_sha256: test_sha256.c sha256.c sha256.h
 
 HOST_CC ?= cc
 clean:
-	rm -rf build neural_composer_audio_s*.z64 neural_composer_audio.z64
+	rm -rf build neural_composer_audio_s*.z64 neural_composer_audio_v*.z64 neural_composer_audio.z64

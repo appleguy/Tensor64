@@ -88,6 +88,12 @@ work per second, not RSP GEMV frequency. RSP GEMV frequency is one
 512-MAC tile per 32 output buffers. Actual frequency and timing require
 console evidence.
 
+`SYNTH_VOICES=4|8|16|24` (default 4) sets real mixer channels at build
+time. Voices above four reuse score lane `v%4` at fixed semitone offsets
+0/+12/-12/+7/-5/+19, and channel gain scales by layer count. `make
+variants` builds `neural_composer_audio_v8/v16/v24.z64` next to the
+default ROM. Ares captures only; timing is not physical-console evidence.
+
 
 ## Numeric GRU acceptance guest (T64NCG2)
 
