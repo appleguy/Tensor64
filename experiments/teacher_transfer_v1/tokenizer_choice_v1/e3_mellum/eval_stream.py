@@ -23,7 +23,7 @@ def sha(path):
     return digest.hexdigest()
 
 
-def score_document(model, tokenizer, text, device, context=256, stride=None):
+def plan_document(tokenizer, text, context=256, stride=None):
     """Score every content target once in bounded, causal token windows.
 
     Default stride=context matches the trainer's non-overlapping windows and
@@ -43,24 +43,41 @@ def score_document(model, tokenizer, text, device, context=256, stride=None):
     if tokenizer.decode(content, skip_special_tokens=False) != text:
         raise ValueError("tokenizer cannot reconstruct input text")
     ids = [0, *content]
+    windows = []
     t = 1
-    nll = 0.0
     while t < len(ids):
         # Retain at most context-stride preceding targets and score up to stride
         # new targets. With stride=context this is identical to trainer windows.
         start = max(0, t - 1 - (context - stride))
         stop = min(len(ids), t + stride)
-        x = torch.tensor([ids[start:stop - 1]], dtype=torch.long, device=device)
         left = ([3] * max(0, 2 - start) + ids[max(0, start - 2):start])[-2:]
-        with torch.no_grad():
-            logits, _ = model(x, left_ctx=torch.tensor([left], dtype=torch.long, device=device))
-            scores = logits[0, t - 1 - start:stop - 1 - start, :].float()
-            targets = torch.tensor(ids[t:stop], dtype=torch.long, device=device)
-            nll += F.cross_entropy(scores, targets, reduction="sum").item()
+        windows.append((ids[start:stop - 1], left, ids[t:stop], t - 1 - start))
         t = stop
-    if not math.isfinite(nll):
-        raise ValueError("nonfinite NLL")
-    return {"bytes": len(text.encode("utf-8")), "tokens": len(content), "nll_nats": nll}
+    return {"bytes": len(text.encode("utf-8")), "tokens": len(content), "windows": windows}
+
+
+def run_windows(model, plans, device, batch):
+    """NLL per plan; windows of equal input length are batched (no padding, so numerics match batch 1)."""
+    nll = [0.0] * len(plans)
+    buckets = {}
+    for i, plan in enumerate(plans):
+        for w in plan["windows"]:
+            buckets.setdefault(len(w[0]), []).append((i, w))
+    for items in buckets.values():
+        for b in range(0, len(items), batch):
+            chunk = items[b:b + batch]
+            x = torch.tensor([w[0] for _, w in chunk], dtype=torch.long, device=device)
+            left = torch.tensor([w[1] for _, w in chunk], dtype=torch.long, device=device)
+            with torch.no_grad():
+                logits, _ = model(x, left_ctx=left)
+                for k, (i, w) in enumerate(chunk):
+                    scores = logits[k, w[3]:w[3] + len(w[2]), :].float()
+                    targets = torch.tensor(w[2], dtype=torch.long, device=device)
+                    nll[i] += F.cross_entropy(scores, targets, reduction="sum").item()
+    for v in nll:
+        if not math.isfinite(v):
+            raise ValueError("nonfinite NLL")
+    return nll
 
 
 def summarize(rows):
@@ -94,6 +111,7 @@ def main():
     parser.add_argument("--context", type=int, default=256)
     parser.add_argument("--stride", type=int, default=None,
                         help="targets scored per forward; default=context matches training windows")
+    parser.add_argument("--batch", type=int, default=16, help="equal-length windows per forward")
     args = parser.parse_args()
     if sha(args.panel) != args.panel_sha256:
         raise ValueError("held-out panel hash mismatch")
@@ -109,7 +127,7 @@ def main():
     model.enable_qat(bool(ck.get("qat_enabled")))
     model.to(args.device).eval()
     del ck
-    rows = []
+    rows, plans, metas = [], [], []
     seen_hashes = set()
     with args.panel.open(encoding="utf-8") as f:
         for line in f:
@@ -122,9 +140,11 @@ def main():
             if row.get("sha256") != doc_sha or doc_sha in seen_hashes:
                 raise ValueError("held-out document hash mismatch or duplicate")
             seen_hashes.add(doc_sha)
-            scored = score_document(model, tok, row["text"], args.device, args.context, args.stride)
-            scored.update(family=row["family"], sha256=doc_sha)
-            rows.append(scored)
+            plans.append(plan_document(tok, row["text"], args.context, args.stride))
+            metas.append({"family": row["family"], "sha256": doc_sha})
+    nlls = run_windows(model, plans, args.device, args.batch)
+    for p, n, meta in zip(plans, nlls, metas):
+        rows.append({"bytes": p["bytes"], "tokens": p["tokens"], "nll_nats": n, **meta})
     result = {"panel_sha256": args.panel_sha256, "tokenizer_sha256": tokenizer_sha,
               "checkpoint_sha256": sha(args.checkpoint), "context": args.context,
               "stride": args.context if args.stride is None else args.stride,
