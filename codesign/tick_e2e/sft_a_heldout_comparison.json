@@ -1,0 +1,82 @@
+{
+  "schema": "tick_sft_a_heldout_comparison_v1",
+  "report_scope": "report-only comparison; no model fitting or re-calibration performed",
+  "physical_run": {
+    "run_path": "/Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom/run-phys1",
+    "tokens": 128,
+    "passed": true,
+    "mean_ms_per_token": 783.779,
+    "steady_ms_per_token": 783.595,
+    "first_token_ms": 807.213,
+    "min_token_ms": 773.664,
+    "max_token_ms": 807.213,
+    "pi_bytes_per_token": 13765338.0,
+    "pi_active_window_ms": 715.658,
+    "pi_active_nonqueue_ms": 482.018,
+    "pi_active_queue_ms": 233.64,
+    "pi_inactive_interval_ms": 68.129,
+    "pi_inactive_nonqueue_ms": 47.34,
+    "pi_inactive_queue_ms": 20.789,
+    "pi_wait_ms": 15.691,
+    "pi_window_ms": 716.378,
+    "sd_job_ms": 6.786,
+    "engram_ms": 6.061,
+    "model_stages_ms": 155.664,
+    "t75_sampler_ms": 6.44
+  },
+  "comparisons": [
+    {
+      "model": "Fast-PI sequence replay (busy lower)",
+      "predicted_ms": 774.56,
+      "observed_ms": 783.779,
+      "delta_ms": -9.219,
+      "error_pct": -1.176,
+      "within_3pct": true,
+      "scope": "2-token steady cadence on fast DOM1 (5,4,15,0) schedule"
+    },
+    {
+      "model": "Fast-PI sequence replay (catalog baseline)",
+      "predicted_ms": 774.089,
+      "observed_ms": 783.779,
+      "delta_ms": -9.69,
+      "error_pct": -1.236,
+      "within_3pct": true,
+      "scope": "catalog-priced 2-token sequence, unpriced=0"
+    },
+    {
+      "model": "Fast-PI sequence replay (observed upper)",
+      "predicted_ms": 776.991,
+      "observed_ms": 783.779,
+      "delta_ms": -6.788,
+      "error_pct": -0.866,
+      "within_3pct": true,
+      "scope": "observed upper bound with contention model"
+    },
+    {
+      "model": "Historical G3 Pass 26 (frozen model)",
+      "predicted_ms": 817.8,
+      "observed_ms": 783.779,
+      "delta_ms": 34.021,
+      "error_pct": 4.341,
+      "within_3pct": false,
+      "scope": "historical pass-26 calibration anchor (synthetic weights)"
+    }
+  ],
+  "pi_split_analysis": {
+    "observed_pi_bytes_per_token": 13765338.0,
+    "modeled_logical_pi_bytes": 13786880,
+    "observed_chain_active_ms": 715.658,
+    "modeled_weight_pi_ms": 712.873,
+    "active_window_delta_ms": -2.785,
+    "active_window_gap_pct": -0.389,
+    "observed_chain_inactive_ms": 68.129,
+    "observed_pi_wait_ms": 15.691,
+    "observed_sd_job_ms": 6.786,
+    "modeled_sd_job_ms": 6.722,
+    "sd_gap_pct": -0.943,
+    "observed_t75_ms": 6.44,
+    "modeled_t75_ms": 6.369,
+    "t75_gap_pct": -1.102
+  },
+  "all_sequence_predictions_within_3pct": true
+}
