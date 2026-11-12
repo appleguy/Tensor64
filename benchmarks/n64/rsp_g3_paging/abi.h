@@ -1,0 +1,23 @@
+#ifndef T64_G3_PAGING_ABI_H
+#define T64_G3_PAGING_ABI_H
+#define G3_WINDOW_OFFSET 0x200
+#define G3_WINDOW_SIZE 0xe00
+#define G3_COMMAND 0x80
+#define G3_KERNEL_START 0x00
+#define G3_KERNEL_END 0x04
+#define G3_KERNEL_TICKS 0x08
+#define G3_COMPUTE_TICKS 0x0c
+#define G3_COMPUTE_START 0x10
+#define G3_STATUS 0x14
+#define G3_SIGNATURE 0x18
+#define G3_GROUPS_SEEN 0x1c
+#define G3_STATE 0x220
+#define G3_CONSTS 0xf30
+#define G3_DMEM_BYTES 4096
+#define G3_CALLS 1024
+#define G3_FIXTURES 10
+#define G3_MAX_ROWS 704
+#define G3_MAX_COLS 1024
+#define G3_MAX_WEIGHT_BYTES (704 * 512 / 2)
+#define G3_MAX_SCALE_BYTES (704 / 8 * 512 / 64 * 2)
+#endif
