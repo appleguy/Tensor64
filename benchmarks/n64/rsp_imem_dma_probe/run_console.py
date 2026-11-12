@@ -51,7 +51,7 @@ def capture_lines(proc, fp, seconds: float) -> bool:
     return False
 
 
-def run_physical(rom: Path, capture: Path, seconds: float, wait_lock: float) -> dict:
+def run_physical(rom: Path, capture: Path, seconds: float, wait_lock: float, expected_samples: int) -> dict:
     try:
         capture.expanduser().resolve().relative_to(ROOT.resolve())
     except ValueError:
@@ -91,8 +91,8 @@ def run_physical(rom: Path, capture: Path, seconds: float, wait_lock: float) -> 
     # Process and summarize
     lines = capture.read_text().splitlines()
     samples = [line for line in lines if line.startswith("T64IMEM,SAMPLE,")]
-    if len(samples) != 928 or any(",ok=1" not in line for line in samples):
-        raise RuntimeError(f"incomplete or failed sample capture: {len(samples)}/928; raw log retained")
+    if len(samples) != expected_samples or any(",ok=1" not in line for line in samples):
+        raise RuntimeError(f"incomplete or failed sample capture: {len(samples)}/{expected_samples}; raw log retained")
     done_ok = any(line.strip() == "T64IMEM,DONE,ok=1" for line in lines)
     summary = {
         "evidence": "PHYSICAL-CONSOLE-CAPTURE",
@@ -113,6 +113,8 @@ def main(argv=None) -> int:
                         help="required with --execute; choose a path outside the checkout")
     parser.add_argument("--seconds", type=float, default=60)
     parser.add_argument("--wait-lock", type=float, default=300)
+    parser.add_argument("--expected-samples", type=int, default=992,
+                        help="use 928 for the earlier 21126dff ROM")
     parser.add_argument("--rom", type=Path, default=ROM)
     args = parser.parse_args(argv)
 
@@ -121,7 +123,7 @@ def main(argv=None) -> int:
         return 0
     if args.capture is None:
         raise ValueError("--capture is required when --execute is given")
-    run_physical(args.rom, args.capture, args.seconds, args.wait_lock)
+    run_physical(args.rom, args.capture, args.seconds, args.wait_lock, args.expected_samples)
     return 0
 
 

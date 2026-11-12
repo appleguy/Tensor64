@@ -88,36 +88,57 @@ static int test_halted_upload(unsigned size) {
     return ok;
 }
 
-/* 3. Running resident loader: SP executes loader, fetches page, enters and breaks */
-static int test_running_loader(unsigned size, uint32_t marker) {
-    int ok = 1;
+/* Each invocation clears the marker, executes a page and checks its signature.
+ * The control preloads that page outside the interval and takes the no-DMA path. */
+static int run_page(unsigned size, uint32_t marker, int control, uint32_t *ticks) {
     make_page(page_buf, size, marker);
     data_cache_hit_writeback(page_buf, size);
+    rsp_load(&rsp_loader);
+    if (control) rsp_load_code(page_buf, size, 0x100);
+    memset(dmem, 0, sizeof(dmem));
+    be32(0, PhysicalAddr(page_buf));
+    be32(4, control ? UINT32_MAX : size - 1);
+    be32(0x20, 0xdeadbeefu);
+    data_cache_hit_writeback(dmem, sizeof(dmem));
+    rsp_load_data(dmem, 40, 0);
+    uint32_t t0 = TICKS_READ();
+    rsp_run_async();
+    rsp_wait();
+    uint32_t t1 = TICKS_READ();
+    uint8_t out_marker[8] __attribute__((aligned(16))) = {0};
+    rsp_read_data(out_marker, sizeof(out_marker), 0x20);
+    *ticks = t1 - t0;
+    return get_be32(out_marker) == (size == 8 ? 0 : marker);
+}
 
+static int test_running_loader(unsigned size, uint32_t marker) {
+    int ok = 1;
     for (unsigned t = 0; t < N_WARMUPS + N_TRIALS; ++t) {
-        /* Pre-load resident loader at 0x000 in IMEM */
-        rsp_load(&rsp_loader);
-        memset(dmem, 0, sizeof(dmem));
-        be32(0, PhysicalAddr(page_buf));
-        be32(4, size - 1);
-        be32(0x20, 0xdeadbeefu); /* detect failure to execute, including 8-byte page */
-        data_cache_hit_writeback(dmem, sizeof(dmem));
-        rsp_load_data(dmem, 40, 0);
-
-        uint32_t t0 = TICKS_READ();
-        rsp_run_async();
-        rsp_wait();
-        uint32_t t1 = TICKS_READ();
-
-        uint8_t out_marker[8] __attribute__((aligned(16))) = {0};
-        rsp_read_data(out_marker, sizeof(out_marker), 0x20);
-        uint32_t expected_m = (size == 8) ? 0 : marker;
-        if (get_be32(out_marker) != expected_m) ok = 0;
-
-        if (t >= N_WARMUPS) {
+        uint32_t ticks;
+        int trial_ok = run_page(size, marker, 0, &ticks);
+        ok &= trial_ok;
+        if (t >= N_WARMUPS)
             debugf("T64IMEM,SAMPLE,cell=running_loader,size=%u,trial=%u,ticks=%" PRIu32 ",ok=%d\n",
-                   size, t - N_WARMUPS, t1 - t0, ok);
+                   size, t - N_WARMUPS, ticks, trial_ok);
+    }
+    return ok;
+}
+
+/* Interleave launch/poll-only and DMA paths, reversing order on odd trials. */
+static int test_launch_control(unsigned size) {
+    int ok = 1;
+    for (unsigned t = 0; t < N_WARMUPS + N_TRIALS; ++t) {
+        for (unsigned i = 0; i < 2; ++i) {
+            int control = (i ^ (t & 1)) == 0;
+            uint32_t ticks;
+            int trial_ok = run_page(size, 0x13579bdfu, control, &ticks);
+            ok &= trial_ok;
+            if (t >= N_WARMUPS)
+                debugf("T64IMEM,SAMPLE,cell=%s,size=%u,trial=%u,order=%u,ticks=%" PRIu32 ",ok=%d\n",
+                       control ? "launch_control" : "launch_dma", size,
+                       t - N_WARMUPS, i, ticks, trial_ok);
         }
+        sc64aux_poll();
     }
     return ok;
 }
@@ -193,12 +214,20 @@ static int test_pi_competition(unsigned size) {
     return ok;
 }
 
-/* 6. Page protocol A/B/A reload test */
+/* Exercise A/B/A consecutively at the same entry for every trial. */
 static int test_page_protocol_aba(void) {
     int ok = 1;
-    uint32_t markers[] = {0x0000000Au, 0x0000000Bu, 0x0000000Au};
-    for (unsigned phase = 0; phase < 3; ++phase) {
-        if (!test_running_loader(2304, markers[phase])) ok = 0;
+    static const uint32_t markers[] = {0x0a123456u, 0x0b654321u, 0x0a123456u};
+    for (unsigned t = 0; t < N_WARMUPS + N_TRIALS; ++t) {
+        for (unsigned phase = 0; phase < 3; ++phase) {
+            uint32_t ticks;
+            int trial_ok = run_page(2304, markers[phase], 0, &ticks);
+            ok &= trial_ok;
+            if (t >= N_WARMUPS)
+                debugf("T64IMEM,SAMPLE,cell=page_aba,size=2304,trial=%u,phase=%u,ticks=%" PRIu32 ",ok=%d\n",
+                       t - N_WARMUPS, phase, ticks, trial_ok);
+        }
+        sc64aux_poll();
     }
     return ok;
 }
@@ -226,6 +255,9 @@ int main(void) {
         if (!test_running_loader(running_sizes[i], 0x0A000000u | running_sizes[i])) all_ok = 0;
         sc64aux_poll();
     }
+
+    if (!test_launch_control(2304)) all_ok = 0;
+    sc64aux_poll();
 
     /* DMEM and PI competition cells */
     if (!test_dmem_competition(512)) all_ok = 0;
