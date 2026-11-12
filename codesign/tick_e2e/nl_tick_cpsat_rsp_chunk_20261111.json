@@ -1,73 +1,284 @@
 {
- "probe": "nl-tick-cpsat rsp_attention_chunk physical x3 (re-derived from raw logs by t64-hw-sonnet; the lane-claimed receipt file was never written)",
- "rom_sha256": "a6270c56f060a5e7241cab06866556214dc7c1fb6c11eed6691acb057b898620",
- "ticks_per_sec": 46875000,
- "runs": [
-  "/Volumes/NVM/Tensor64-Private/working/rsp_attention_service_probe/t64-probe-console-chunk-r1",
-  "/Volumes/NVM/Tensor64-Private/working/rsp_attention_service_probe/t64-probe-console-chunk-r2",
-  "/Volumes/NVM/Tensor64-Private/working/rsp_attention_service_probe/t64-probe-console-chunk-r3"
- ],
- "samples_note": "6 arms x iteration counts n=32/64/128/256; median ticks per n over 3 runs x 2 passes",
- "median_ticks": {
-  "control": {
-   "32": 131.0,
-   "64": 286.0,
-   "128": 417.5,
-   "256": 858.0
+  "probe": "nl-tick-cpsat rsp_attention_chunk physical x3",
+  "rom_sha256": "a6270c56f060a5e7241cab06866556214dc7c1fb6c11eed6691acb057b898620",
+  "ticks_per_sec": 46875000,
+  "runs": [
+    "/Volumes/NVM/Tensor64-Private/working/rsp_attention_service_probe/t64-probe-console-chunk-r1",
+    "/Volumes/NVM/Tensor64-Private/working/rsp_attention_service_probe/t64-probe-console-chunk-r2",
+    "/Volumes/NVM/Tensor64-Private/working/rsp_attention_service_probe/t64-probe-console-chunk-r3"
+  ],
+  "samples_note": "6 arms x iteration counts n=32/64/128/256; median ticks per n over 3 runs x 2 passes",
+  "median_ticks": {
+    "control": {
+      "32": 131.0,
+      "64": 286.0,
+      "128": 417.5,
+      "256": 858.0
+    },
+    "ka": {
+      "32": 360.0,
+      "64": 674.5,
+      "128": 1344.0,
+      "256": 2536.0
+    },
+    "ko": {
+      "32": 617.0,
+      "64": 1189.0,
+      "128": 2340.0,
+      "256": 4650.0
+    },
+    "out256": {
+      "32": 2135.0,
+      "64": 4226.0,
+      "128": 8373.5,
+      "256": 16654.0
+    },
+    "out512": {
+      "32": 3134.5,
+      "64": 6169.5,
+      "128": 12254.0,
+      "256": 24427.0
+    },
+    "chunk": {
+      "32": 2591.0,
+      "64": 5136.0,
+      "128": 10226.0,
+      "256": 20403.0
+    }
   },
-  "ka": {
-   "32": 360.0,
-   "64": 674.5,
-   "128": 1344.0,
-   "256": 2536.0
+  "distinct_crcs_per_arm": {
+    "control": [
+      "b2aa7578"
+    ],
+    "ka": [
+      "0d871051",
+      "13966e58"
+    ],
+    "ko": [
+      "0d968558"
+    ],
+    "out256": [
+      "78825239",
+      "f77f3b9c"
+    ],
+    "out512": [
+      "0f498b0e",
+      "76ca9fdc"
+    ],
+    "chunk": [
+      "190a55ad"
+    ]
   },
-  "ko": {
-   "32": 617.0,
-   "64": 1189.0,
-   "128": 2340.0,
-   "256": 4650.0
-  },
-  "out256": {
-   "32": 2135.0,
-   "64": 4226.0,
-   "128": 8373.5,
-   "256": 16654.0
-  },
-  "out512": {
-   "32": 3134.5,
-   "64": 6169.5,
-   "128": 12254.0,
-   "256": 24427.0
-  },
-  "chunk": {
-   "32": 2591.0,
-   "64": 5136.0,
-   "128": 10226.0,
-   "256": 20403.0
+  "caveat": "lane-reported pooled medians (control 352 ... chunk 7705) mix iteration counts and are not comparable; use per-n values. chunk ~80 ticks/iteration (1.7 us)",
+  "service_capture": {
+    "rom": {
+      "path": "/Volumes/NVM/Tensor64-Private/working/rsp_attention_chunk_probe/rsp_attention_service_probe.z64",
+      "sha256": "a6270c56f060a5e7241cab06866556214dc7c1fb6c11eed6691acb057b898620",
+      "sha_matches_pins": true
+    },
+    "port": "ftdi://s:0x0403:0x6014:SC64A9NQ69",
+    "repeats_per_run": 2,
+    "samples_per_repeat": 864,
+    "arms_pooled_median_ticks": {
+      "0:control": 352.0,
+      "1:ka_vector_load": 1006.5,
+      "2:ko_result_init": 1790.5,
+      "3:output_dma_256": 6236.5,
+      "4:output_dma_512": 8977.5,
+      "5:attention_chunk": 7705.5
+    },
+    "crc_stable_across_runs": true,
+    "note": "guest CRC per arm identical across all 3 runs; 6 arms x 8 blocks x 2 patterns x 9 reps; console ended parked",
+    "runs": {
+      "r1": {
+        "dir": "/Volumes/NVM/Tensor64-Private/working/rsp_attention_service_probe/t64-probe-console-chunk-r1",
+        "rows": 1728,
+        "arms": {
+          "0:control": {
+            "samples": 288,
+            "median_ticks": 352.0,
+            "min_ticks": 126,
+            "max_ticks": 867,
+            "crcs": [
+              "b2aa7578"
+            ]
+          },
+          "1:ka_vector_load": {
+            "samples": 288,
+            "median_ticks": 1007.0,
+            "min_ticks": 351,
+            "max_ticks": 2601,
+            "crcs": [
+              "0d871051",
+              "13966e58"
+            ]
+          },
+          "2:ko_result_init": {
+            "samples": 288,
+            "median_ticks": 1790.5,
+            "min_ticks": 606,
+            "max_ticks": 4706,
+            "crcs": [
+              "0d968558"
+            ]
+          },
+          "3:output_dma_256": {
+            "samples": 288,
+            "median_ticks": 6236.5,
+            "min_ticks": 2070,
+            "max_ticks": 16804,
+            "crcs": [
+              "78825239",
+              "f77f3b9c"
+            ]
+          },
+          "4:output_dma_512": {
+            "samples": 288,
+            "median_ticks": 8977.5,
+            "min_ticks": 2995,
+            "max_ticks": 24616,
+            "crcs": [
+              "0f498b0e",
+              "76ca9fdc"
+            ]
+          },
+          "5:attention_chunk": {
+            "samples": 288,
+            "median_ticks": 7704.5,
+            "min_ticks": 2583,
+            "max_ticks": 20458,
+            "crcs": [
+              "190a55ad"
+            ]
+          }
+        }
+      },
+      "r2": {
+        "dir": "/Volumes/NVM/Tensor64-Private/working/rsp_attention_service_probe/t64-probe-console-chunk-r2",
+        "rows": 1728,
+        "arms": {
+          "0:control": {
+            "samples": 288,
+            "median_ticks": 352.0,
+            "min_ticks": 128,
+            "max_ticks": 867,
+            "crcs": [
+              "b2aa7578"
+            ]
+          },
+          "1:ka_vector_load": {
+            "samples": 288,
+            "median_ticks": 1006.5,
+            "min_ticks": 347,
+            "max_ticks": 2601,
+            "crcs": [
+              "0d871051",
+              "13966e58"
+            ]
+          },
+          "2:ko_result_init": {
+            "samples": 288,
+            "median_ticks": 1791.5,
+            "min_ticks": 606,
+            "max_ticks": 4705,
+            "crcs": [
+              "0d968558"
+            ]
+          },
+          "3:output_dma_256": {
+            "samples": 288,
+            "median_ticks": 6249.0,
+            "min_ticks": 2070,
+            "max_ticks": 16791,
+            "crcs": [
+              "78825239",
+              "f77f3b9c"
+            ]
+          },
+          "4:output_dma_512": {
+            "samples": 288,
+            "median_ticks": 8982.5,
+            "min_ticks": 2966,
+            "max_ticks": 24625,
+            "crcs": [
+              "0f498b0e",
+              "76ca9fdc"
+            ]
+          },
+          "5:attention_chunk": {
+            "samples": 288,
+            "median_ticks": 7706.5,
+            "min_ticks": 2582,
+            "max_ticks": 20459,
+            "crcs": [
+              "190a55ad"
+            ]
+          }
+        }
+      },
+      "r3": {
+        "dir": "/Volumes/NVM/Tensor64-Private/working/rsp_attention_service_probe/t64-probe-console-chunk-r3",
+        "rows": 1728,
+        "arms": {
+          "0:control": {
+            "samples": 288,
+            "median_ticks": 352.5,
+            "min_ticks": 130,
+            "max_ticks": 867,
+            "crcs": [
+              "b2aa7578"
+            ]
+          },
+          "1:ka_vector_load": {
+            "samples": 288,
+            "median_ticks": 1006.0,
+            "min_ticks": 349,
+            "max_ticks": 2601,
+            "crcs": [
+              "0d871051",
+              "13966e58"
+            ]
+          },
+          "2:ko_result_init": {
+            "samples": 288,
+            "median_ticks": 1790.5,
+            "min_ticks": 604,
+            "max_ticks": 4705,
+            "crcs": [
+              "0d968558"
+            ]
+          },
+          "3:output_dma_256": {
+            "samples": 288,
+            "median_ticks": 6232.0,
+            "min_ticks": 2070,
+            "max_ticks": 16771,
+            "crcs": [
+              "78825239",
+              "f77f3b9c"
+            ]
+          },
+          "4:output_dma_512": {
+            "samples": 288,
+            "median_ticks": 8948.5,
+            "min_ticks": 2943,
+            "max_ticks": 24611,
+            "crcs": [
+              "0f498b0e",
+              "76ca9fdc"
+            ]
+          },
+          "5:attention_chunk": {
+            "samples": 288,
+            "median_ticks": 7705.5,
+            "min_ticks": 2583,
+            "max_ticks": 20460,
+            "crcs": [
+              "190a55ad"
+            ]
+          }
+        }
+      }
+    }
   }
- },
- "distinct_crcs_per_arm": {
-  "control": [
-   "b2aa7578"
-  ],
-  "ka": [
-   "0d871051",
-   "13966e58"
-  ],
-  "ko": [
-   "0d968558"
-  ],
-  "out256": [
-   "78825239",
-   "f77f3b9c"
-  ],
-  "out512": [
-   "0f498b0e",
-   "76ca9fdc"
-  ],
-  "chunk": [
-   "190a55ad"
-  ]
- },
- "caveat": "lane-reported pooled medians (control 352 ... chunk 7705) mix iteration counts and are not comparable; use per-n values. chunk ~80 ticks/iteration (1.7 us)"
 }
