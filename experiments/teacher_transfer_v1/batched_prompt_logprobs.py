@@ -21,9 +21,10 @@ def main():
     a.add_argument("--max-seqs", type=int, default=32)
     a.add_argument("--batched-tokens", type=int, default=16384)
     a.add_argument("--eager", action="store_true")
+    a.add_argument("--skip-tokenizer", action="store_true", help="token-id prompts only; fails for multimodal processors")
     a = a.parse_args()
     from vllm import LLM, SamplingParams
-    llm = LLM(model=a.model, skip_tokenizer_init=True, max_model_len=a.seq_len + 8, gpu_memory_utilization=a.gmu,
+    llm = LLM(model=a.model, skip_tokenizer_init=a.skip_tokenizer, max_model_len=a.seq_len + 8, gpu_memory_utilization=a.gmu,
               max_num_seqs=a.max_seqs, max_num_batched_tokens=a.batched_tokens, max_logprobs=a.k,
               enable_prefix_caching=False, enforce_eager=a.eager)
     if a.ids:
