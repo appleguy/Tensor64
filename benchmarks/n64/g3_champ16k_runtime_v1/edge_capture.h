@@ -11,6 +11,33 @@ static uint32_t g3_edge_last_noissue=UINT32_MAX;
 static uint32_t g3_ring_last_shared=UINT32_MAX, g3_ring_last_expert=UINT32_MAX;
 static uint32_t g3_ring_last_refusal[2]={UINT32_MAX,UINT32_MAX};
 #endif
+#ifdef G3_EDGE_STAGE_ACC
+/* Per-token CPU time by SOL5 stage (16 = outside any stage) and how much of it ran
+ * with a GEMV command outstanding (RSP busy). CPU observations, main thread only. */
+enum { G3_SA_OTHER=16, G3_SA_N=17, G3_SA_SHAPES=128 };
+static uint64_t g3_sa_shape_ticks[G3_SA_SHAPES], g3_sa_shape_busy[G3_SA_SHAPES]; /* outside any stage, by last GEMV shape (+1) */
+static uint32_t g3_sa_ticks[128][G3_SA_N], g3_sa_busy[128][G3_SA_N];
+static uint32_t g3_sa_last, g3_sa_out, g3_sa_shape, g3_sa_tok=UINT32_MAX;
+static uint8_t g3_sa_stack[8]; static unsigned g3_sa_depth;
+static __attribute__((noinline)) void g3_sa_step(uint32_t now) {
+    if (g3_sa_tok>=128) return;
+    unsigned b=g3_sa_depth ? g3_sa_stack[g3_sa_depth-1] : G3_SA_OTHER;
+    uint32_t dt=now-g3_sa_last;
+    g3_sa_ticks[g3_sa_tok][b]+=dt;
+    if (g3_sa_out) g3_sa_busy[g3_sa_tok][b]+=dt;
+    if (!g3_sa_depth) { g3_sa_shape_ticks[g3_sa_shape]+=dt; if (g3_sa_out) g3_sa_shape_busy[g3_sa_shape]+=dt; }
+    g3_sa_last=now;
+}
+static void g3_sa_begin(unsigned t) { g3_sa_tok=t; g3_sa_last=TICKS_READ(); g3_sa_out=0; g3_sa_depth=0; g3_sa_shape=0; }
+static void g3_sa_end(void) { g3_sa_step(TICKS_READ()); g3_sa_tok=UINT32_MAX; }
+static void g3_sa_event(unsigned event, unsigned id, unsigned detail) {
+    if (event!=EV_STAGE_BEG && event!=EV_STAGE_END && event!=120 && event!=121) return;
+    g3_sa_step(TICKS_READ());
+    if (event==EV_STAGE_BEG) { if (g3_sa_depth<8) g3_sa_stack[g3_sa_depth++]=(uint8_t)(id<16 ? id : G3_SA_OTHER); }
+    else if (event==EV_STAGE_END) { if (g3_sa_depth) --g3_sa_depth; }
+    else { g3_sa_shape=detail<G3_SA_SHAPES-1 ? 1+detail : G3_SA_SHAPES-1; if (event==120) ++g3_sa_out; else if (g3_sa_out) --g3_sa_out; }
+}
+#endif
 #ifdef G3_EDGE_TOKEN_EVENTS
 /* Do not drain through PI/USB while the decoder's interrupt chain is active.
  * Both producers get bounded storage for every token; overflow is reported. */
@@ -20,8 +47,14 @@ static uint32_t g3_token_event_start[128], g3_token_event_elapsed[128];
 static void g3_token_event_begin(unsigned index) {
     g3_edge_init(&g3_edges,g3_token_main[index],480,g3_token_irq[index],80);
     g3_token_event_start[index]=TICKS_READ();
+#ifdef G3_EDGE_STAGE_ACC
+    g3_sa_begin(index);
+#endif
 }
 static void g3_token_event_end(unsigned index) {
+#ifdef G3_EDGE_STAGE_ACC
+    g3_sa_end();
+#endif
     g3_token_event_elapsed[index]=TICKS_READ()-g3_token_event_start[index];
     g3_token_rings[index]=g3_edges;
 }
@@ -183,6 +216,9 @@ static void g3_edge_event(unsigned event, unsigned id, unsigned detail) {
 #endif
     if (g3_edge_counts[irq][event]!=UINT32_MAX) ++g3_edge_counts[irq][event];
     if (!g3_edge_capture || event==EV_CACHE_BEG || event==EV_CACHE_END) return;
+#ifdef G3_EDGE_STAGE_ACC
+    if (!irq) g3_sa_event(event,id,detail);
+#endif
 #ifdef G3_EDGE_GROUP_COUNT
     /* Preserve the requested PI and GEMV observations within the fixed ring. */
     if (event!=EV_PI_ISSUE && event!=EV_PI_COMPLETE &&
@@ -277,7 +313,15 @@ static void g3_edge_dump(void) {
         debugf("T64EDGE,TOKEN_BOUNDARY,index=%u,start=%u,elapsed=%u,main=%u,irq=%u,lost_main=%u,lost_irq=%u\n",t,(unsigned)g3_token_event_start[t],(unsigned)g3_token_event_elapsed[t],(unsigned)g3_edges.main.used,(unsigned)g3_edges.irq.used,(unsigned)g3_edges.main.lost,(unsigned)g3_edges.irq.lost);
         while (g3_edge_next(&g3_edges,&m,&i,&e,&irq))
             debugf("T64EDGE,EVENT,tick=%u,event=%u,id=%u,detail=%u,irq=%u\n",(unsigned)e.count,(unsigned)e.event,(unsigned)e.id,(unsigned)e.detail,(unsigned)irq);
+#ifdef G3_EDGE_STAGE_ACC
+        for (unsigned st=0;st<G3_SA_N;st++)
+            if (g3_sa_ticks[t][st]) debugf("T64EDGE,STAGEACC,index=%u,stage=%u,ticks=%u,rsp_busy_ticks=%u\n",t,st,(unsigned)g3_sa_ticks[t][st],(unsigned)g3_sa_busy[t][st]);
+#endif
     }
+#ifdef G3_EDGE_STAGE_ACC
+    for (unsigned k=0;k<G3_SA_SHAPES;k++)
+        if (g3_sa_shape_ticks[k]) debugf("T64EDGE,SHAPEACC,shape=%d,ticks=%u,rsp_busy_ticks=%u\n",(int)k-1,(unsigned)g3_sa_shape_ticks[k],(unsigned)g3_sa_shape_busy[k]);
+#endif
 #else
     while (g3_edge_next(&g3_edges,&m,&i,&e,&irq))
         debugf("T64EDGE,EVENT,tick=%u,event=%u,id=%u,detail=%u,irq=%u\n",(unsigned)e.count,(unsigned)e.event,(unsigned)e.id,(unsigned)e.detail,(unsigned)irq);

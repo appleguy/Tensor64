@@ -93,6 +93,7 @@ EDGE_TOKEN_SUMMARY = False
 EDGE_STALL_PROBE = False
 EDGE_STALL_EMU = False
 EDGE_TOKEN_EVENTS = False
+EDGE_STAGE_ACC = False
 INSITU_GROUP = False
 ATTN_ALIGN_1024 = False
 ROUTER_PAYLOAD = None
@@ -448,7 +449,7 @@ def staged(source, *args, **kwargs):
     if EDGE_TRACE or ATTN_ALIGN_1024:
         path = cdir / 'e2e_core.c'
         stage.replace_once(path, 'static bool __attribute__((aligned(4096), noinline)) attention(',
-                           'static bool __attribute__((aligned(1024), noinline)) attention(')
+                           'static bool __attribute__((aligned(%d), noinline)) attention(' % 1024)
         hashes['g3_source:edge_attention_alignment'] = hashlib.sha256(path.read_bytes()).hexdigest()
     if INSITU_GROUP:
         content = (HERE / 'insitu_group_probe.h').read_bytes()
@@ -472,6 +473,8 @@ def staged(source, *args, **kwargs):
                 content = b'#define G3_EDGE_STALL_PROBE 1\n' + content
             if src == 'edge_capture.h' and EDGE_TOKEN_EVENTS:
                 content = b'#define G3_EDGE_TOKEN_EVENTS 1\n' + content
+            if src == 'edge_capture.h' and EDGE_STAGE_ACC:
+                content = b'#define G3_EDGE_STAGE_ACC 1\n' + content
             if src == 'edge_capture.h' and EDGE_RING_PROBE:
                 content = b'#define G3_EDGE_RING_PROBE 1\n' + content
             (cdir / dst).write_bytes(content)
@@ -603,6 +606,7 @@ def write_json(path, data):
         data['g3_runtime']['stall_probe'] = EDGE_STALL_PROBE
         data['g3_runtime']['edge_token_summary'] = EDGE_TOKEN_SUMMARY
         data['g3_runtime']['edge_token_events'] = EDGE_TOKEN_EVENTS
+        if EDGE_STAGE_ACC: data['g3_runtime']['edge_stage_acc'] = True
         data['g3_runtime']['edge_ring_probe'] = EDGE_RING_PROBE
         data['g3_runtime']['attention_alignment_bytes'] = 1024 if EDGE_TRACE or ATTN_ALIGN_1024 else 4096
         data['g3_runtime']['resource_sample'] = RESOURCE_SAMPLE
@@ -1075,6 +1079,9 @@ if __name__ == '__main__':
         raise SystemExit('--g3-edge-token-summary requires --g3-edge-trace')
     EDGE_TOKEN_EVENTS = '--g3-edge-token-events' in sys.argv[1:]
     if EDGE_TOKEN_EVENTS: sys.argv.remove('--g3-edge-token-events')
+    EDGE_STAGE_ACC = '--g3-edge-stage-acc' in sys.argv[1:]
+    if EDGE_STAGE_ACC: sys.argv.remove('--g3-edge-stage-acc')
+    if EDGE_STAGE_ACC and not EDGE_TOKEN_EVENTS: raise SystemExit('--g3-edge-stage-acc requires --g3-edge-token-events')
     if EDGE_TOKEN_EVENTS and (not EDGE_GROUP_COUNT or EDGE_TOKEN_SUMMARY):
         raise SystemExit('--g3-edge-token-events requires group count and excludes token summary')
     if EDGE_RING_PROBE and (EDGE_GROUP_COUNT or EDGE_TOKEN_SUMMARY or EDGE_TOKEN_EVENTS):
