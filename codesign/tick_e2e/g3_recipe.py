@@ -21,6 +21,7 @@ from . import ffn_overlap, attention, shared_scratch, dmem_ownership
 
 # Firmware ring_sched.h frees a slot only after the whole previous occupant (shared+expert) finished its last pass.
 WHOLE_SLOT_RELEASE = False
+REAR_BYTES = 0  # split ring: this many bytes of each expert load use a 2-deep buffer (hardware split: 495,360)
 LAZY_RETIRE = False  # with WHOLE_SLOT_RELEASE: load k+N issues at the start of the next pass
 RING_SLOTS = 3  # weight ring slot count; the 4-slot/2-slot sweeps set this before compiling
 
@@ -160,14 +161,24 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
     invalidate = b.add('token.input_cache_invalidate', 'cpu', deps=(row,), kind='cache_invalidate', source=INPUT_SOURCE)
     inp = b.add('token.input_decode', 'cpu', deps=(invalidate,), kind='cpu')
     load = {}
+    pending_rear = {}
 
     def schedule_load(k, shared_release, full_release):
         addr = b.add(f'load{k:02d}.expert_address', 'cpu', deps=(routes,), kind='expert_address', source=STREAM_SOURCE)
         shared = b.add(f'load{k:02d}.shared', 'pi', deps=(shared_release, addr),
                        kind='pi_weight', size=g3.SHARED_BYTES)
         allowed = b.add(f'load{k:02d}.expert_allowed', (), deps=(shared, full_release, addr), kind='ring_fence')
-        expert = b.add(f'load{k:02d}.expert', 'pi', deps=(allowed,),
-                       kind='pi_weight', size=g3.EXPERT_BYTES)
+        if g3.EXPERT_BYTES - REAR_BYTES > 0:
+            expert = b.add(f'load{k:02d}.expert', 'pi', deps=(allowed,),
+                           kind='pi_weight', size=g3.EXPERT_BYTES - REAR_BYTES)
+        else:  # the whole expert phase is the 2-deep rear (hardware split ring: 495,360 B)
+            expert = allowed
+        if REAR_BYTES and k >= 2:
+            pending_rear[k] = expert  # rear transfer + finalize are created when load k-2 retires
+            return
+        if REAR_BYTES:
+            expert = b.add(f'load{k:02d}.{"expert" if g3.EXPERT_BYTES - REAR_BYTES <= 0 else "rear"}', 'pi',
+                           deps=(expert,), kind='pi_weight', size=REAR_BYTES)
         load[k] = b.add(f'load{k:02d}.cache_finalize', 'cpu', deps=(expert,),
                         kind='cache_invalidate', source=STREAM_SOURCE)
 
@@ -192,6 +203,14 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
                 if visit == 0:
                     ready = b.add(f'pass{idx:02d}.map', 'cpu', deps=(ready,), kind='cpu')
                 shared, prior = registry.expand('g3.pass', b, idx, ready, cfg)
+                if REAR_BYTES and visit == 1 and k + 2 < g3.GROUPS * 2:
+                    # Split ring: the rear part of load k+2 has only two buffers, so it waits for load k to retire.
+                    # (A rear transfer for loads 0-1 of the next token is not tied to the previous token here.)
+                    whole = g3.EXPERT_BYTES - REAR_BYTES <= 0
+                    rear = b.add(f'load{k + 2:02d}.{"expert" if whole else "rear"}', 'pi',
+                                 deps=(pending_rear[k + 2], prior), kind='pi_weight', size=REAR_BYTES)
+                    load[k + 2] = b.add(f'load{k + 2:02d}.cache_finalize', 'cpu', deps=(rear,),
+                                        kind='cache_invalidate', source=STREAM_SOURCE)
                 if visit == 1 and k + RING_SLOTS < g3.GROUPS * 2:
                     if LAZY_RETIRE:
                         deferred.append(k + RING_SLOTS)
