@@ -61,8 +61,8 @@ class TokenTriageTest(unittest.TestCase):
         out = StringIO()
         with patch('sys.argv', ['token_triage', '--expanded', '--overlap']), \
              patch('sys.stdout', out), \
-             patch('codesign.tick_e2e.token_triage.compile_g3_reference', return_value=graph), \
-             patch('codesign.tick_e2e.full_expansion.expand_all', return_value=graph) as expand:
+             patch(f'{__package__}.token_triage.compile_g3_reference', return_value=graph), \
+             patch(f'{__package__}.full_expansion.expand_all', return_value=graph) as expand:
             main()
         expand.assert_called_once_with(graph, overlap=True)
         report = json.loads(out.getvalue())
@@ -76,7 +76,7 @@ class TokenTriageTest(unittest.TestCase):
         graph = Graph((Event('op', 'unknown', (), ('cpu',), 'source', 'service'),),
                       (), False, ('missing',))
         with patch('sys.argv', ['token_triage', '--require-bounds']), patch('sys.stdout', StringIO()), \
-             patch('codesign.tick_e2e.token_triage.compile_g3_reference', return_value=graph):
+             patch(f'{__package__}.token_triage.compile_g3_reference', return_value=graph):
             with self.assertRaises(SystemExit) as result:
                 main()
         self.assertEqual(2, result.exception.code)
@@ -122,7 +122,7 @@ class TokenTriageTest(unittest.TestCase):
         out = StringIO()
         with patch('sys.argv', ['token_triage', '--conservative']), \
              patch('sys.stdout', out), \
-             patch('codesign.tick_e2e.token_triage.compile_g3_reference', return_value=graph):
+             patch(f'{__package__}.token_triage.compile_g3_reference', return_value=graph):
             main()
         report = json.loads(out.getvalue())
         self.assertIsNotNone(report['conditional_serial_upper_ms'])
