@@ -1,0 +1,13 @@
+# Local build products and hardware-independent receipts; commit source and small Tick evidence.
+__pycache__/
+*.pyc
+build-*/
+build-*.log
+*.log
+*.err
+host-*-t75.txt
+test_split_ring
+tick-r3e3.jsonl
+tick-r4e2.jsonl
+INBOX.md
+INBOX.md.read
