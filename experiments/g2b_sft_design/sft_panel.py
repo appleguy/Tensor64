@@ -129,6 +129,8 @@ def main():
     ap.add_argument('--device', default='cuda:0')
     ap.add_argument('--sampler', choices=('greedy', 't75'), default='greedy')
     ap.add_argument('--chunk', type=int, default=16)
+    ap.add_argument('--extra-questions', type=Path, help='jsonl rows {question, kind}: extra single-turn prompts (loop-rate eval)')
+    ap.add_argument('--only-extra', action='store_true', help='decode only the extra questions')
     a = ap.parse_args()
     global CHUNK
     CHUNK = a.chunk
@@ -147,12 +149,16 @@ def main():
     items = [('heldout', [('user', r['turns'][0][1])], r['turns'][-1][1]) for r in held]
     items += [('general', [('user', q)], None) for q in GENERAL]
     train_rows = [r for r in rows if r['record_id'] not in {w['id'] for w in val}]
-    for k in range(a.n_history):
+    for k in range(0 if a.only_extra else a.n_history):
         hist = []
         for r in train_rows[k * 7:k * 7 + 3]:
             hist += [('user', r['turns'][0][1]), ('assistant', r['turns'][1][1])]
         q = held[k % len(held)]['turns'][0][1]
         items.append(('history', hist + [('user', q)], held[k % len(held)]['turns'][-1][1]))
+    if a.only_extra:
+        items = []
+    if a.extra_questions:
+        items += [(r.get('kind', 'extra'), [('user', r['question'])], None) for r in map(json.loads, a.extra_questions.read_text(encoding='utf8').splitlines()) if r.get('question')]
     prompts = []
     for kind, turns, _ in items:
         ids = prompt_ids(tok, turns)
