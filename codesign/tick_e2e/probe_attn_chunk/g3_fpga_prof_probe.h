@@ -23,6 +23,9 @@ static unsigned g3_fpga_enabled, g3_fpga_tok = G3_FPGA_TOKEN_COUNT;
 static unsigned g3_fpga_stage_want, g3_fpga_state;
 static uint64_t g3_fpga_unarmed_ticks;
 static unsigned g3_fpga_unarmed_count, g3_fpga_armed_count;
+/* The weight-streaming PI chain relaunches the next DMA from an interrupt handler, so "PI idle" polled in
+ * thread context can be followed by a DMA before the arm write lands (write dropped, reads garbage).
+ * Poll and touch the profiler with interrupts disabled; the pending PI interrupt is delivered afterwards. */
 /* FPGA MMIO writes/readback share the PI bus with the model's ring DMA.
  * A 32-bit ARM write made while PI busy is dropped by the SC64 FPGA.
  * Bound the drain; a failed arm/stop/capture is skipped, not emitted as data. */
@@ -48,11 +51,15 @@ static inline void g3_fpga_stage(unsigned stage, unsigned begin) {
     if (!g3_fpga_enabled || g3_fpga_tok >= G3_FPGA_TOKEN_COUNT ||
         (g3_fpga_tok & 1u) || stage != g3_fpga_stage_want) return;
     if (begin && g3_fpga_state == 0) {
-        if (!g3_fpga_pi_idle()) { g3_fpga_state = 5u; return; }
-        g3_fpga_state = t64prof_arm() ? 1u : 3u;
+        disable_interrupts();
+        if (!g3_fpga_pi_idle()) g3_fpga_state = 5u;
+        else g3_fpga_state = t64prof_arm() ? 1u : 3u;
+        enable_interrupts();
     } else if (!begin && g3_fpga_state == 1) {
-        if (!g3_fpga_pi_idle()) { g3_fpga_state = 5u; return; }
-        g3_fpga_state = t64prof_stop() ? 2u : 4u;
+        disable_interrupts();
+        if (!g3_fpga_pi_idle()) g3_fpga_state = 5u;
+        else g3_fpga_state = t64prof_stop() ? 2u : 4u;
+        enable_interrupts();
     }
 }
 static void g3_fpga_capture(unsigned pos, uint32_t elapsed) {
@@ -67,12 +74,14 @@ static void g3_fpga_capture(unsigned pos, uint32_t elapsed) {
     r->tok = tok; r->stage = g3_fpga_stage_want;
     r->state = g3_fpga_state;
     if (g3_fpga_state != 2u) return;
-    if (!g3_fpga_pi_idle()) { r->state = 5u; return; }
+    disable_interrupts();
+    if (!g3_fpga_pi_idle()) { r->state = 5u; enable_interrupts(); return; }
     r->status = t64prof_rd(0);
     r->raw_count = t64prof_rd(6);
     r->count = r->raw_count > T64PROF_MAX_RECORDS ? T64PROF_MAX_RECORDS : r->raw_count;
     if (r->raw_count > T64PROF_MAX_RECORDS || (r->status & 14u)) {
         r->state = 6u; /* corrupted PI read or invalid profiler state */
+        enable_interrupts();
         return;
     }
     r->loss = t64prof_rd32(8);
@@ -85,6 +94,7 @@ static void g3_fpga_capture(unsigned pos, uint32_t elapsed) {
             r->words[i][j] = t64prof_rd(4);
         }
     }
+    enable_interrupts();
 }
 static void g3_fpga_dump(void) {
     unsigned skipped = 0;

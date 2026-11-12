@@ -5,6 +5,7 @@
 #include "crash_recovery.h"
 #include "sc64aux.h"
 #include "common/t64_status.h"
+#include "t64_fpga_prof.h"
 
 #define REG16W(o) (*(volatile uint16_t *)(0xBFFF0100u + (o)))
 /* Read through the 32-bit PI word the CPU really fetches, then pick the halfword. */
@@ -49,7 +50,7 @@ int main(void) {
     data_cache_hit_writeback_invalidate(param, sizeof(param));
     dma_read(param, PARAM_ADDR, sizeof(param));
     data_cache_hit_invalidate(param, sizeof(param));
-    unsigned mode = param[0] == 0x54363450u && param[1] <= 6 ? param[1] : 0;
+    unsigned mode = param[0] == 0x54363450u && param[1] <= 7 ? param[1] : 0;
     unsigned len = mode == 5 ? 65536 : mode >= 3 ? 65536 : mode == 1 ? 65536 : mode == 2 ? 64 : 4096;
     unsigned count = mode >= 3 ? 16 : mode == 2 ? 8 : 1;
     if (mode == 6) {
@@ -97,6 +98,33 @@ int main(void) {
         goto done;
     }
 
+    if (mode == 7) {
+        /* Arm-after-DMA settle: PI reports idle after a DMA, but the combined fast read path may still be
+         * finishing; arm after a delay and count successes. 40 trials per delay, 64 KiB DMA before each. */
+        static const unsigned delays[] = {0, 5, 20, 100, 500, 2000, 10000};
+        *(volatile uint32_t *)0xA4600014u = 5; *(volatile uint32_t *)0xA4600018u = 4;
+        *(volatile uint32_t *)0xA460001Cu = 15; *(volatile uint32_t *)0xA4600020u = 0;
+        for (unsigned di = 0; di < sizeof(delays) / sizeof(delays[0]); ++di) {
+            unsigned ok = 0, stopok = 0, clean = 0;
+            for (unsigned t = 0; t < 40; ++t) {
+                dma_read(buf, DATA_ADDR + (t & 3) * 65536, 65536);
+                while (*(volatile uint32_t *)0xA4600010u & 3u) {}
+                uint32_t c0 = TICKS_READ();
+                while ((uint32_t)(TICKS_READ() - c0) < delays[di]) {}
+                int armed = t64prof_arm();
+                ok += armed;
+                dma_read(buf, DATA_ADDR, 4096);
+                while (*(volatile uint32_t *)0xA4600010u & 3u) {}
+                stopok += t64prof_stop();
+                unsigned st = t64prof_rd(0), cnt = t64prof_rd(6);
+                clean += !(st & 14u) && cnt <= 4u;
+            }
+            debugf("T64PROF,ARMSETTLE,delay_ticks=%u,arm_ok=%u/40,stop_ok=%u/40,clean=%u/40\n", delays[di], ok, stopok, clean);
+        }
+        screen_status.phase = "DONE"; screen_status.reason = ""; t64_status_update(&screen_status);
+        debugf("T64PROF,DONE\n");
+        goto done;
+    }
     if (mode == 5) {
         /* Arm-under-load: the profiler MMIO lives in cart space; test it while a PI DMA is in flight.
          * Cases: 0 arm write issued mid-DMA, 1 no arm (control), 2 idle arm then reads mid-DMA. */
