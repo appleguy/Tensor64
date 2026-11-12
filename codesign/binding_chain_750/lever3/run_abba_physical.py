@@ -62,11 +62,20 @@ def parity_gate():
         raise ValueError("HARD BLOCK: no Ares actual RSP-vs-C 128/128 receipt at "+str(path))
     v=json.loads(path.read_text())
     rom=json.loads((HERE/"ROM_LOCK.json").read_text())["arms"]["on"]["sha256"]
+    ares=json.loads((HERE/"ares-build-receipt.json").read_text())
     if not (v.get("rom_sha256")==rom and
             v.get("rsp_overlay_executed") is True and
+            v.get("headless") is True and v.get("console_touched") is False and
             v.get("reference")=="lever3/vsum_c_reference.c" and
             v.get("cases")==128 and v.get("exact")==128 and
-            v.get("fp32_t75_crc_exact")==128):
+            v.get("heads")==128*20*8 and v.get("elements")==128*20*8*64 and
+            v.get("instructions")==128*20*8*8937 and
+            v.get("dmas")==128*20*8*18 and
+            v.get("output_lines")==128 and v.get("returncode")==0 and
+            v.get("fp32_t75_crc_exact")==128 and
+            v.get("host_replay_crc_exact")==128 and
+            v.get("source_sha256")==sha256(HERE/"vsum_probe_hook.h") and
+            v.get("ares_library_sha256")==ares["library_sha256"]):
         raise ValueError("HARD BLOCK: emulator proof does not bind RSP execution and T75")
     return v
 
@@ -77,12 +86,13 @@ def main():
     args=ap.parse_args()
     out=args.output_root.resolve()
     builds=preflight(out)
+    proven=parity_gate()  # Both plan and execute must check before importing SC64.
     for name,build in builds:
         print(f"{name}: {build.relative_to(ROOT)} => {out/name}")
     if not args.execute:
-        print("PREFLIGHT PASS, SC64 UNTOUCHED. Ares execution gate NOT claimed.")
+        print(f"PREFLIGHT PASS, HEADLESS ARES {proven['exact']}/128 exact, gate OPEN; SC64 UNTOUCHED")
         return
-    parity_gate()  # Mandatory before importing ANY console interface.
+    # Only the authorized hardware seat may enter the guarded outer session.
     sys.path[:0]=[str(ROOT/"scripts"),str(ROOT/"benchmarks/n64/g3_champ16k_runtime_v1")]
     from sc64_lock import sc64_session
     import run_sustained_physical as runner
