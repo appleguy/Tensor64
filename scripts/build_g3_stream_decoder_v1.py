@@ -20,6 +20,7 @@ from scripts import build_g3_champ16k_runtime_v1 as assets
 import numpy as np
 from codesign.tools.sol11_sd_bank import architecture_geometry
 from scripts.g3_pi_timing import FAST, SLOW, check_extra_flags, check_timing, manifest_timing
+from codesign.binding_chain_750 import stage_attention_fusion as fused_attn
 
 HERE = ROOT / 'benchmarks/n64/g3_champ16k_runtime_v1'
 spec = importlib.util.spec_from_file_location('g3_stage', HERE / 'stage_decoder.py')
@@ -48,6 +49,7 @@ RESIDENT_PREFIX = False
 T75 = False
 ATTN_TAIL_CLEAR = False
 ATTN_PIPELINE = False
+ATTN_FUSED = False
 FFN_OVERLAP = False
 FFN_TILE = False
 SD_BASE = 8192
@@ -292,6 +294,7 @@ def staged(source, *args, **kwargs):
         if hashlib.sha256(target.read_bytes()).hexdigest() != 'a4c7f3c0d6456b5582393906d964e4b63ba892e832d2d3a4ab87f6cf985969f0':
             raise ValueError('pinned attention overlay drift')
         blob = (HERE / 'rsp_attention_kv_sched.S').read_bytes()
+        if ATTN_FUSED: blob = fused_attn.patch_rsp(blob)
         target.write_bytes(blob)
         hashes['g3_source:rsp_attention_kv_sched.S'] = hashlib.sha256(blob).hexdigest()
     stage.stage(source)
@@ -351,8 +354,11 @@ def staged(source, *args, **kwargs):
             }''')
     if ATTN_PIPELINE:
         content = (HERE / 'attention_pipeline.h').read_bytes()
+        if ATTN_FUSED: content = fused_attn.patch_pipeline(content)
         (cdir / 'g3_attention_pipeline.h').write_bytes(content)
         hashes['g3_source:attention_pipeline'] = hashlib.sha256(content).hexdigest()
+        if ATTN_FUSED:
+            hashes['g3_source:attention_fused_halves'] = hashlib.sha256(Path(fused_attn.__file__).read_bytes()).hexdigest()
     if RING_REGIONS:
         path = cdir / 'x5v6_chain.h'
         path.write_text('#define G3_RING_REGIONS 1\n' + path.read_text())
@@ -568,6 +574,7 @@ def write_json(path, data):
             data['engram_layout']['kv_sha256'] = hashlib.sha256(payload['engram_kv_fused.bin']).hexdigest()
             data['engram_layout']['host_kv_layout'] = 'legacy-group-major'
         data['g3_runtime']['attention_pipeline'] = ATTN_PIPELINE
+        data['g3_runtime']['attention_fused_halves'] = ATTN_FUSED
         data['g3_runtime']['attention_tail_clear'] = ATTN_TAIL_CLEAR
         data['g3_runtime']['trace_buffer_omitted'] = NO_TRACE_BUFFER
         data['g3_runtime']['ring_slots'] = 2 if TWO_SLOT_RING else 3
@@ -1014,6 +1021,8 @@ if __name__ == '__main__':
     if GUARD_PROFILE: sys.argv.remove('--g3-guard-profile')
     RESIDENT_PREFIX = '--g3-resident-prefix' in sys.argv[1:]
     if RESIDENT_PREFIX: sys.argv.remove('--g3-resident-prefix')
+    ATTN_FUSED = '--g3-attention-fused-halves' in sys.argv[1:]
+    if ATTN_FUSED: sys.argv.remove('--g3-attention-fused-halves')
     legacy = '--g3-legacy-runtime' in sys.argv[1:]
     if legacy: sys.argv.remove('--g3-legacy-runtime')
     RUNTIME_GUARD = not legacy and '--g3-sustained' in sys.argv and '--g3-physical' in sys.argv and '--g3-sustained-debug' not in sys.argv
@@ -1095,6 +1104,8 @@ if __name__ == '__main__':
         raise SystemExit('--g3-ffn-tile requires --g3-ffn-expert-overlap and --g3-tile-epilogue')
     ATTN_PIPELINE = '--g3-attention-pipeline' in sys.argv[1:]
     if ATTN_PIPELINE: sys.argv.remove('--g3-attention-pipeline')
+    if ATTN_FUSED and not (RUNTIME_GUARD and RSP_ATTN_SCHED and ATTN_PIPELINE):
+        raise SystemExit('--g3-attention-fused-halves requires guarded physical sustained, scheduled attention and attention pipeline')
     ATTN_TAIL_CLEAR = '--g3-attn-tail-clear' in sys.argv[1:]
     if ATTN_TAIL_CLEAR: sys.argv.remove('--g3-attn-tail-clear')
     T75 = '--g3-t75' in sys.argv[1:]
