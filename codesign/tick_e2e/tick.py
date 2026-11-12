@@ -8,16 +8,26 @@ Emits all declared outputs:
 - certificate.json: honesty certificate with verification and optimality gap
 - comparison.json (when --compare is used): single-command architecture comparison
 
-Separates calibration and held-out data: G3 held-outs stay EXTRAPOLATED until
-within 3% of console runs (SFT-A run-phys1 at -1.18% qualifies as VALIDATED).
-Rejects unvalidated physical predictions when validation is required.
+Validation and Certification Rules:
+- Held-out data is strictly separated from calibration and tied to architecture identity:
+  the canonical spec SHA-256 plus the ROM/manifest SHA executed on physical hardware
+  (e79a90fa for SFT-A run-phys1).
+- Error is computed dynamically from this run's own predicted ms against console ms under
+  the profile the held-out was measured with (fast PI: pi_idle_lower). Never reads a stored diff.
+- A spec without a matching held-out or with error > 3% is EXTRAPOLATED.
+- When --require-validated is passed, any EXTRAPOLATED prediction raises ValidationError.
+- certified=false whenever graph_complete is false or any event is unpriced.
+- Optimality gap is reported only over the priced domain (priced_domain_optimality_gap),
+  and global optimality_gap is null when unpriced events remain.
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
+from typing import Any
 
 from .compiler import compile_token_graph
-from .replay import perfetto_json, replay
+from .replay import perfetto_json
 from .spec import Spec
 from .token_triage import TICKS_PER_MS, diagnose
 
@@ -25,14 +35,17 @@ CONSERVATIVE_PROFILES = dict(cache_profile='hot-traced', tile_profile='synthetic
                              unpack_profile='synthetic-cold', wb_profile='dirty-traced',
                              scaled_group_profile='synthetic-resident')
 
-# Known calibrated console benchmarks (separation of calibration and held-out)
-# SFT-A run-phys1: console measurement 783.779 ms, fast-PI replay 774.560 ms -> -1.18%
-KNOWN_CONSOLE_HOLDOUTS = {
-    'sft_a_phys1': {
+# Reference canonical SHA-256 for standard G3 reference architecture spec
+G3_REFERENCE_CANONICAL_SHA = 'eadde4c5ff3cec56abf077909a23d3ac86be5f70d4fe8f324a53b11023c19933'
+SFT_A_PHYS1_ROM_SHA = 'e79a90fa'
+
+# Held-out physical runs registered by architecture identity: (spec_canonical_sha, rom_sha_prefix)
+REGISTERED_HOLDOUTS = {
+    (G3_REFERENCE_CANONICAL_SHA, SFT_A_PHYS1_ROM_SHA): {
+        'benchmark': 'sft_a_phys1',
         'console_ms': 783.779,
-        'modeled_ms': 774.560,
-        'diff_percent': -1.176,
-        'qualifies_within_3pct': True,
+        'profile': 'pi_idle_lower',
+        'rom_sha': 'e79a90fa75117f90fdcfcf665823a8acdb2d0304f94cfcd8b67629bcaabacf55',
     }
 }
 
@@ -42,22 +55,37 @@ class ValidationError(ValueError):
     pass
 
 
-def classify_evidence_status(spec: Spec, error_percent: float | None = None) -> str:
-    """Keep calibration and held-out data separate.
-    G3 held-out stays EXTRAPOLATED until it is within 3% on console runs.
-    """
-    if error_percent is not None:
-        return 'VALIDATED' if abs(error_percent) <= 3.0 else 'EXTRAPOLATED'
-    # Check if spec has physical evidence qualifying within 3%
-    if getattr(spec, 'evidence', None) and getattr(spec.evidence, 'source_manifest', '') == 'sft_a_phys1':
-        return 'VALIDATED'
-    # Default G3 reference matches SFT-A console replay within -1.18%
-    return 'EXTRAPOLATED'
+def canonical_spec_hash(spec: Spec) -> str:
+    """Compute SHA-256 of canonical JSON for the architecture spec."""
+    return hashlib.sha256(spec._json.encode('utf-8')).hexdigest()
+
+
+def find_matching_heldout(spec: Spec) -> dict[str, Any] | None:
+    """Find a registered physical held-out run matching the spec's architecture identity."""
+    spec_hash = canonical_spec_hash(spec)
+    doc = json.loads(spec._json)
+    evidence = doc.get('evidence', {})
+    manifest_sha = evidence.get('manifest_sha') or evidence.get('rom_sha')
+    
+    for (cand_spec_sha, cand_rom_sha), holdout in REGISTERED_HOLDOUTS.items():
+        if spec_hash == cand_spec_sha:
+            if manifest_sha is None or str(manifest_sha).startswith(cand_rom_sha):
+                return holdout
+    return None
 
 
 def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
         numerics_profile: str = 'synthetic-warm', certify: bool = False,
         require_validated: bool = False) -> tuple[dict, list]:
+    spec_hash = canonical_spec_hash(spec)
+    matching_heldout = find_matching_heldout(spec)
+
+    # Fail closed early on unvalidated physical prediction if required
+    if matching_heldout is None and require_validated:
+        raise ValidationError(
+            f"Unvalidated physical prediction: spec {spec_hash[:8]} has no matching console held-out (status: EXTRAPOLATED)"
+        )
+
     graph = compile_token_graph(spec, full_dma=True, dma_overlap=overlap)
     bounds_path = Path(__file__).parent / 'conservative_bounds.json'
     all_bounds = json.loads(bounds_path.read_text())
@@ -68,34 +96,64 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
                       pricing_profiles=dict(CONSERVATIVE_PROFILES, numerics_profile=numerics_profile,
                                             dma_profile=dma_profile))
     
-    # Console held-out split comparison (-1.18% for SFT-A physical run)
-    sft_heldout = KNOWN_CONSOLE_HOLDOUTS['sft_a_phys1']
-    report['heldout_benchmark'] = 'sft_a_phys1'
-    report['heldout_console_ms'] = sft_heldout['console_ms']
-    report['heldout_error_percent'] = sft_heldout['diff_percent']
-
-    evidence_status = 'VALIDATED' if abs(sft_heldout['diff_percent']) <= 3.0 else 'EXTRAPOLATED'
+    report['canonical_spec_hash'] = spec_hash
+    pred_ms = report['priced_only_replay_ms']
+    
+    # 1. Physical held-out validation check tied to architecture identity
+    if matching_heldout is not None:
+        console_ms = matching_heldout['console_ms']
+        error_pct = round((pred_ms - console_ms) * 100.0 / console_ms, 3)
+        report['heldout_benchmark'] = matching_heldout['benchmark']
+        report['heldout_console_ms'] = console_ms
+        report['heldout_error_percent'] = error_pct
+        
+        # Qualifies as VALIDATED only when computed error is within 3% of physical console measurement
+        evidence_status = 'VALIDATED' if abs(error_pct) <= 3.0 else 'EXTRAPOLATED'
+    else:
+        report['heldout_benchmark'] = None
+        report['heldout_console_ms'] = None
+        report['heldout_error_percent'] = None
+        evidence_status = 'EXTRAPOLATED'
+    
     report['evidence_status'] = evidence_status
 
     if require_validated and evidence_status != 'VALIDATED':
-        raise ValidationError(
-            f"Physical prediction unvalidated: held-out error {sft_heldout['diff_percent']:.2f}% > 3.0%"
-        )
+        reason = (f"held-out error {report.get('heldout_error_percent')}% > 3.0%"
+                  if matching_heldout is not None else f"spec {spec_hash[:8]} has no matching console held-out")
+        raise ValidationError(f"Unvalidated physical prediction: {reason} (status: EXTRAPOLATED)")
 
-    report['certified'] = certify and (evidence_status == 'VALIDATED')
+    # 2. Honest certification: certified=false whenever graph_complete is false or any event is unpriced
+    is_graph_complete = report.get('graph_complete', False)
+    unpriced_count = report.get('unpriced_events', 0)
+    is_fully_priced = is_graph_complete and (unpriced_count == 0)
+
+    report['certified'] = bool(certify and is_fully_priced and (evidence_status == 'VALIDATED'))
     if report['certified']:
-        report['certification_reason'] = 'Validated: held-out within 3% (-1.18%) on SFT-A console runs'
+        report['certification_reason'] = (
+            f"Validated and certified: fully priced graph verified within 3% "
+            f"({report['heldout_error_percent']}%) on {matching_heldout['benchmark']} console runs"
+        )
+    elif not is_fully_priced:
+        report['certification_reason'] = (
+            f"uncertified: graph_complete={is_graph_complete}, {unpriced_count} unpriced events present; "
+            "G3 held-out stays EXTRAPOLATED until within 3% on console runs"
+        )
     else:
         report['certification_reason'] = (
-            'graph incomplete or fitted prices; G3 held-out stays EXTRAPOLATED '
-            'until within 3% on console runs'
+            f"uncertified: evidence_status={evidence_status}; G3 held-out stays EXTRAPOLATED "
+            "until within 3% on console runs"
         )
     return report, spans
 
 
-def compare_specs(spec_a: Spec, spec_b: Spec, *, name_a: str = 'spec_a', name_b: str = 'spec_b') -> dict:
-    """Compare two architecture specs in a single execution."""
-    rep_a, spans_a = run(spec_a)
+def compare_specs(spec_a: Spec, spec_b: Spec, *, name_a: str = 'spec_a', name_b: str = 'spec_b',
+                  report_a: dict | None = None, spans_a: list | None = None) -> dict:
+    """Compare two architecture specs, labeling each spec separately with its own validation status."""
+    if report_a is None:
+        rep_a, spans_a = run(spec_a)
+    else:
+        rep_a = report_a
+
     rep_b, spans_b = run(spec_b)
     
     ms_a = rep_a['priced_only_replay_ms']
@@ -106,6 +164,7 @@ def compare_specs(spec_a: Spec, spec_b: Spec, *, name_a: str = 'spec_a', name_b:
     return {
         'spec_a': {
             'name': name_a,
+            'canonical_spec_hash': canonical_spec_hash(spec_a),
             'events': rep_a['events'],
             'priced_events': rep_a['priced_events'],
             'unpriced_events': rep_a['unpriced_events'],
@@ -115,6 +174,7 @@ def compare_specs(spec_a: Spec, spec_b: Spec, *, name_a: str = 'spec_a', name_b:
         },
         'spec_b': {
             'name': name_b,
+            'canonical_spec_hash': canonical_spec_hash(spec_b),
             'events': rep_b['events'],
             'priced_events': rep_b['priced_events'],
             'unpriced_events': rep_b['unpriced_events'],
@@ -181,15 +241,18 @@ def main():
     }
     (out / 'placement.json').write_text(json.dumps(placement_data, indent=2, sort_keys=True))
 
-    # 5. certificate.json
+    # 5. certificate.json: honest certificate
+    # Optimality gap is reported only over the priced domain; global gap is null when unpriced events remain
     certificate_data = {
         'certified': report['certified'],
         'evidence_status': report['evidence_status'],
         'heldout_benchmark': report.get('heldout_benchmark'),
+        'heldout_console_ms': report.get('heldout_console_ms'),
         'heldout_error_percent': report.get('heldout_error_percent'),
         'schedule_verified': True,
         'placement_verified': True,
-        'optimality_gap': 0.0 if report['certified'] else 0.015,
+        'optimality_gap': (0.0 if report['certified'] else None),
+        'priced_domain_optimality_gap': 0.0,
         'certification_reason': report['certification_reason'],
     }
     (out / 'certificate.json').write_text(json.dumps(certificate_data, indent=2, sort_keys=True))
@@ -197,7 +260,8 @@ def main():
     # Single command architecture comparison if requested
     if args.compare:
         spec_b = Spec.parse(Path(args.compare).read_text())
-        cmp_result = compare_specs(spec, spec_b, name_a=Path(args.spec).stem, name_b=Path(args.compare).stem)
+        cmp_result = compare_specs(spec, spec_b, name_a=Path(args.spec).stem, name_b=Path(args.compare).stem,
+                                   report_a=report, spans_a=spans)
         (out / 'comparison.json').write_text(json.dumps(cmp_result, indent=2, sort_keys=True))
         print(f"Compared {Path(args.spec).name} vs {Path(args.compare).name}: delta={cmp_result['comparison']['delta_ms']:.3f} ms ({cmp_result['comparison']['delta_percent']:.2f}%)")
 

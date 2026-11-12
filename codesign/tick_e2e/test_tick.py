@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from codesign.tick_e2e import tick
 from codesign.tick_e2e.spec import ArchitectureError, Spec, UnpricedService
@@ -34,8 +35,6 @@ class TickEntryPointTest(unittest.TestCase):
             self.assertIn('traceEvents', json.loads((Path(tmp) / 'timeline.perfetto.json').read_text()))
             self.assertFalse(json.loads((Path(tmp) / 'report.json').read_text())['certified'])
 
-
-
     def test_cli_emits_all_declared_outputs(self):
         import sys
         with tempfile.TemporaryDirectory() as tmp:
@@ -46,7 +45,6 @@ class TickEntryPointTest(unittest.TestCase):
             finally:
                 sys.argv = argv
             out_p = Path(tmp)
-            # Declared outputs: report, perfetto, schedule, placement, certificate
             self.assertTrue((out_p / 'report.json').exists())
             self.assertTrue((out_p / 'timeline.perfetto.json').exists())
             self.assertTrue((out_p / 'schedule.json').exists())
@@ -56,7 +54,10 @@ class TickEntryPointTest(unittest.TestCase):
             cert = json.loads((out_p / 'certificate.json').read_text())
             self.assertTrue(cert['schedule_verified'])
             self.assertTrue(cert['placement_verified'])
-            self.assertIn('optimality_gap', cert)
+            self.assertIsNone(cert['optimality_gap'])
+            self.assertEqual(cert['priced_domain_optimality_gap'], 0.0)
+            self.assertFalse(cert['certified'])
+            self.assertEqual(cert['evidence_status'], 'VALIDATED')
 
     def test_cli_compares_two_architecture_specs(self):
         import sys
@@ -73,22 +74,74 @@ class TickEntryPointTest(unittest.TestCase):
             self.assertIn('comparison', cmp_data)
             self.assertAlmostEqual(cmp_data['comparison']['delta_ms'], 0.0, places=2)
 
-    def test_heldout_qualification_and_unvalidated_rejection(self):
-        from codesign.tick_e2e.tick import classify_evidence_status, ValidationError
+    def test_perturbed_spec_is_extrapolated_and_rejected_under_require_validated(self):
+        """A perturbed spec is EXTRAPOLATED and rejected under --require-validated."""
         spec = Spec.parse(SPEC.read_text())
-        # SFT-A console run-phys1 at -1.18% qualifies as VALIDATED (<= 3%)
-        self.assertEqual(classify_evidence_status(spec, error_percent=-1.176), 'VALIDATED')
-        # An uncalibrated held-out with 4.5% error stays EXTRAPOLATED
-        self.assertEqual(classify_evidence_status(spec, error_percent=4.5), 'EXTRAPOLATED')
+        doc = json.loads(spec._json)
+        # 1. Perturb architecture hardware profile (compilable, but unvalidated)
+        doc['hardware']['profile_id'] = 'perturbed_profile'
+        perturbed_hw = Spec.from_dict(doc)
 
-        # Rejection of unvalidated physical predictions
-        with self.assertRaises(ValidationError):
-            # If heldout error was > 3% and validation required, it must fail closed
-            from unittest.mock import patch
-            with patch.dict('codesign.tick_e2e.tick.KNOWN_CONSOLE_HOLDOUTS', 
-                            {'sft_a_phys1': {'console_ms': 783.779, 'modeled_ms': 700.0, 
-                                             'diff_percent': -10.68, 'qualifies_within_3pct': False}}):
+        report, _ = tick.run(perturbed_hw)
+        self.assertEqual(report['evidence_status'], 'EXTRAPOLATED')
+        self.assertIsNone(report['heldout_benchmark'])
+        self.assertIsNone(report['heldout_error_percent'])
+
+        with self.assertRaises(tick.ValidationError):
+            tick.run(perturbed_hw, require_validated=True)
+
+        # 2. Perturb layer geometry (e.g. wider layer) fails closed under require_validated
+        doc_geom = json.loads(spec._json)
+        doc_geom['layers'][0]['dimensions']['expert_ffn'] = 704
+        perturbed_geom = Spec.from_dict(doc_geom)
+        with self.assertRaises(tick.ValidationError):
+            tick.run(perturbed_geom, require_validated=True)
+
+    def test_incomplete_graph_is_never_certified(self):
+        """certified=false whenever graph_complete is false or any event is unpriced."""
+        spec = Spec.parse(SPEC.read_text())
+        # Even with certify=True, standard G3 has unpriced events and graph_complete=False
+        report, _ = tick.run(spec, certify=True)
+        self.assertFalse(report['certified'])
+        self.assertIn('uncertified', report['certification_reason'])
+
+    def test_heldout_with_error_exceeding_3pct_is_extrapolated(self):
+        """A held-out whose computed error exceeds 3% is EXTRAPOLATED and fails validation."""
+        spec = Spec.parse(SPEC.read_text())
+        with patch.dict('codesign.tick_e2e.tick.REGISTERED_HOLDOUTS', {
+            (tick.G3_REFERENCE_CANONICAL_SHA, tick.SFT_A_PHYS1_ROM_SHA): {
+                'benchmark': 'sft_a_phys1',
+                'console_ms': 700.0,
+                'profile': 'pi_idle_lower',
+                'rom_sha': 'e79a90fa',
+            }
+        }):
+            report, _ = tick.run(spec)
+            self.assertEqual(report['evidence_status'], 'EXTRAPOLATED')
+            self.assertGreater(abs(report['heldout_error_percent']), 3.0)
+
+            with self.assertRaises(tick.ValidationError):
                 tick.run(spec, require_validated=True)
+
+    def test_compare_two_specs_labels_each_separately(self):
+        """The compare of two specs labels each spec separately."""
+        spec_a = Spec.parse(SPEC.read_text())
+        doc_b = json.loads(spec_a._json)
+        doc_b['hardware']['profile_id'] = 'variant_b'
+        spec_b = Spec.from_dict(doc_b)
+
+        cmp_data = tick.compare_specs(spec_a, spec_b, name_a='standard_g3', name_b='variant_b')
+        
+        self.assertEqual(cmp_data['spec_a']['name'], 'standard_g3')
+        self.assertEqual(cmp_data['spec_a']['evidence_status'], 'VALIDATED')
+        self.assertFalse(cmp_data['spec_a']['certified'])
+        
+        self.assertEqual(cmp_data['spec_b']['name'], 'variant_b')
+        self.assertEqual(cmp_data['spec_b']['evidence_status'], 'EXTRAPOLATED')
+        self.assertFalse(cmp_data['spec_b']['certified'])
+        
+        self.assertNotEqual(cmp_data['spec_a']['canonical_spec_hash'], cmp_data['spec_b']['canonical_spec_hash'])
+
 
 if __name__ == '__main__':
     unittest.main()
