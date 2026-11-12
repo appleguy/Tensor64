@@ -52,6 +52,7 @@ ATTN_TAIL_CLEAR = False
 ATTN_PIPELINE = False
 ATTN_FUSED = False
 ATTN_CHUNK_PROBE = False
+ATTN_CHUNK_STUB = False
 FPGA_PROF = False
 FFN_OVERLAP = False
 FFN_TILE = False
@@ -298,7 +299,7 @@ def staged(source, *args, **kwargs):
             raise ValueError('pinned attention overlay drift')
         blob = (HERE / 'rsp_attention_kv_sched.S').read_bytes()
         if ATTN_FUSED: blob = fused_attn.patch_rsp(blob)
-        if ATTN_CHUNK_PROBE: blob = stage_probe.patch_rsp(blob.decode()).encode()
+        if ATTN_CHUNK_PROBE: blob = stage_probe.patch_rsp(blob.decode(), stub=ATTN_CHUNK_STUB).encode()
         target.write_bytes(blob)
         hashes['g3_source:rsp_attention_kv_sched.S'] = hashlib.sha256(blob).hexdigest()
     stage.stage(source)
@@ -1048,6 +1049,10 @@ if __name__ == '__main__':
     if ATTN_FUSED: sys.argv.remove('--g3-attention-fused-halves')
     ATTN_CHUNK_PROBE = '--g3-attn-chunk-probe' in sys.argv[1:]
     if ATTN_CHUNK_PROBE: sys.argv.remove('--g3-attn-chunk-probe')
+    ATTN_CHUNK_STUB = '--g3-attn-chunk-stub' in sys.argv[1:]
+    if ATTN_CHUNK_STUB: sys.argv.remove('--g3-attn-chunk-stub')
+    if ATTN_CHUNK_STUB and not ATTN_CHUNK_PROBE:
+        raise SystemExit('--g3-attn-chunk-stub requires --g3-attn-chunk-probe')
     FPGA_PROF = '--g3-fpga-prof' in sys.argv[1:]
     if FPGA_PROF: sys.argv.remove('--g3-fpga-prof')
     legacy = '--g3-legacy-runtime' in sys.argv[1:]

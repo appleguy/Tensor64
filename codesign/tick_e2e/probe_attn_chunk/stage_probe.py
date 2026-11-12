@@ -10,24 +10,24 @@ def replace_once(text: str, before: str, after: str) -> str:
     return text.replace(before, after, 1)
 
 
-def _sample_begin(kind: str, iterations: int) -> str:
+def _sample_begin(kind: str, iterations: int, stub: bool = False) -> str:
     label = f".L{kind}_probe_start_skip"
     return (
-        " srl k1,gp,24\n addiu k1,k1,-1\n"
+        " srl k1,a3,24\n addiu k1,k1,-1\n"
         f" li t7,{iterations}\n subu t7,t7,s6\n"
-        f" bne k1,t7,{label}\n nop\n"
-        " mfc0 fp,COP0_DP_CLOCK\n"
+        f" bne k1,t7,{label}\n nop\n" +
+        (" move fp,zero\n" if stub else " mfc0 fp,COP0_DP_CLOCK\n") +
         f"{label}:\n"
     )
 
 
-def _sample_end(kind: str, iterations: int) -> str:
+def _sample_end(kind: str, iterations: int, stub: bool = False) -> str:
     label = f".L{kind}_probe_end_skip"
     return (
-        " srl k1,gp,24\n addiu k1,k1,-1\n"
+        " srl k1,a3,24\n addiu k1,k1,-1\n"
         f" li t7,{iterations}\n subu t7,t7,s6\n"
-        f" bne k1,t7,{label}\n nop\n"
-        " mfc0 k0,COP0_DP_CLOCK\n"
+        f" bne k1,t7,{label}\n nop\n" +
+        (" move k0,zero\n" if stub else " mfc0 k0,COP0_DP_CLOCK\n") +
         f"{label}:\n"
     )
 
@@ -35,11 +35,11 @@ def _sample_end(kind: str, iterations: int) -> str:
 def _record(kind: str, magic: int) -> str:
     label = f".L{kind}_probe_record_skip"
     return (
-        " srl k1,gp,24\n"
+        " srl k1,a3,24\n"
         f" beqz k1,{label}\n nop\n"
         " li t7,KW0\n"
         f" li t6,0x{magic:08x}\n"
-        " sw t6,0(t7)\n sw gp,4(t7)\n"
+        " sw t6,0(t7)\n sw a3,4(t7)\n"
         " li t6,0xffffff\n and fp,fp,t6\n and k0,k0,t6\n"
         " sw fp,8(t7)\n sw k0,12(t7)\n"
         f"{label}:\n"
@@ -49,16 +49,16 @@ def _record(kind: str, magic: int) -> str:
 def _emit(kind: str) -> str:
     label = f".L{kind}_probe_emit_skip"
     return (
-        " srl k1,gp,24\n"
+        " srl k1,a3,24\n"
         f" beqz k1,{label}\n nop\n"
-        " sll s0,gp,8\n srl s0,s0,8\n"
+        " sll s0,a3,8\n srl s0,s0,8\n"
         " li s4,KW0\n li t0,15\n move t1,zero\n"
         " jal DMAOut\n nop\n"
         f"{label}:\n"
     )
 
 
-def patch_rsp(s: str) -> str:
+def patch_rsp(s: str, stub: bool = False) -> str:
     """Time one selected body within each sampled Key/Value command.
 
     a3 was an ignored literal 128 in the sustained G3 driver. High byte encodes
@@ -70,13 +70,12 @@ def patch_rsp(s: str) -> str:
         ("KeyDot_Run", "k", 16, ".Lk_no_prefetch:\n", " sqv $v30,0,16,t9\n", K_MAGIC),
         ("ValueDot_Run", "v", 8, ".Lv2_no_prefetch:\n", " move t0,s3\n move s3,s1\n", V_MAGIC),
     ):
-        s = replace_once(s, f"{cmd}:\n move s5,a0\n",
-                         f"{cmd}:\n move gp,a3\n move s5,a0\n")
+        # RSPQ owns gp (the queue pointer); keep command argument in a3.
         anchor = (" move t8,s3\n" if kind == "k" else " li t0,8\n subu t0,t0,s6\n")
-        s = replace_once(s, start + anchor, start + _sample_begin(kind, n) + anchor)
+        s = replace_once(s, start + anchor, start + _sample_begin(kind, n, stub) + anchor)
         if kind == "k":
             s = replace_once(s, end + " move t0,s3\n",
-                             end + _sample_end(kind, n) + " move t0,s3\n")
+                             end + _sample_end(kind, n, stub) + " move t0,s3\n")
         tail = " move s0,s2\n li s4,KO\n"
         a, sep, rest = s.partition(f"{cmd}:\n")
         if not sep:
@@ -88,7 +87,7 @@ def patch_rsp(s: str) -> str:
                 raise ValueError("Value command missing")
         else:
             body, mark, suffix = rest, "", ""
-            body = replace_once(body, end, _sample_end(kind, n) + end)
+            body = replace_once(body, end, _sample_end(kind, n, stub) + end)
         body = replace_once(body, tail, _record(kind, magic) + tail)
         body = replace_once(body, " jal DMAOut\n nop\n move ra,s7\n",
                             " jal DMAOut\n nop\n" + _emit(kind) + " move ra,s7\n")

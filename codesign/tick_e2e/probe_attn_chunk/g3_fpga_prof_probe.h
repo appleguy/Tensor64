@@ -13,7 +13,7 @@
 #define G3_FPGA_CAPTURE_COUNT (G3_FPGA_TOKEN_COUNT / 2u)
 
 typedef struct {
-    unsigned tok, stage, state, status, count, loss, waits, failures;
+    unsigned tok, stage, state, status, count, raw_count, loss, waits, failures;
     uint16_t words[T64PROF_MAX_RECORDS][16];
 } g3_fpga_sample;
 static g3_fpga_sample g3_fpga_samples[G3_FPGA_CAPTURE_COUNT];
@@ -23,6 +23,15 @@ static unsigned g3_fpga_enabled, g3_fpga_tok = G3_FPGA_TOKEN_COUNT;
 static unsigned g3_fpga_stage_want, g3_fpga_state;
 static uint64_t g3_fpga_unarmed_ticks;
 static unsigned g3_fpga_unarmed_count, g3_fpga_armed_count;
+/* FPGA MMIO writes/readback share the PI bus with the model's ring DMA.
+ * A 32-bit ARM write made while PI busy is dropped by the SC64 FPGA.
+ * Bound the drain; a failed arm/stop/capture is skipped, not emitted as data. */
+#define G3_FPGA_IDLE_POLLS 200000u
+static inline int g3_fpga_pi_idle(void) {
+    for (unsigned i=0; i<G3_FPGA_IDLE_POLLS; ++i)
+        if ((*(volatile uint32_t *)0xA4600010u & 3u) == 0u) return 1;
+    return 0;
+}
 
 static void g3_fpga_init(void) {
     g3_fpga_enabled = t64prof_unlock();
@@ -39,8 +48,10 @@ static inline void g3_fpga_stage(unsigned stage, unsigned begin) {
     if (!g3_fpga_enabled || g3_fpga_tok >= G3_FPGA_TOKEN_COUNT ||
         (g3_fpga_tok & 1u) || stage != g3_fpga_stage_want) return;
     if (begin && g3_fpga_state == 0) {
+        if (!g3_fpga_pi_idle()) { g3_fpga_state = 5u; return; }
         g3_fpga_state = t64prof_arm() ? 1u : 3u;
     } else if (!begin && g3_fpga_state == 1) {
+        if (!g3_fpga_pi_idle()) { g3_fpga_state = 5u; return; }
         g3_fpga_state = t64prof_stop() ? 2u : 4u;
     }
 }
@@ -56,13 +67,18 @@ static void g3_fpga_capture(unsigned pos, uint32_t elapsed) {
     r->tok = tok; r->stage = g3_fpga_stage_want;
     r->state = g3_fpga_state;
     if (g3_fpga_state != 2u) return;
-    ++g3_fpga_armed_count;
+    if (!g3_fpga_pi_idle()) { r->state = 5u; return; }
     r->status = t64prof_rd(0);
-    r->count = t64prof_rd(6);
+    r->raw_count = t64prof_rd(6);
+    r->count = r->raw_count > T64PROF_MAX_RECORDS ? T64PROF_MAX_RECORDS : r->raw_count;
+    if (r->raw_count > T64PROF_MAX_RECORDS || (r->status & 14u)) {
+        r->state = 6u; /* corrupted PI read or invalid profiler state */
+        return;
+    }
     r->loss = t64prof_rd32(8);
     r->waits = t64prof_rd32(12);
     r->failures = t64prof_rd32(16);
-    if (r->count > T64PROF_MAX_RECORDS || (r->status & 14u)) return;
+    ++g3_fpga_armed_count;
     for (unsigned i = 0; i < r->count; ++i) {
         for (unsigned j = 0; j < 16; ++j) {
             t64prof_wr(2, (uint16_t)(i * 16u + j));
@@ -71,13 +87,17 @@ static void g3_fpga_capture(unsigned pos, uint32_t elapsed) {
     }
 }
 static void g3_fpga_dump(void) {
+    unsigned skipped = 0;
     for (unsigned i = 0; i < G3_FPGA_CAPTURE_COUNT; ++i) {
         const g3_fpga_sample *r = &g3_fpga_samples[i];
-        if (r->state != 2u || r->count > T64PROF_MAX_RECORDS ||
+        if (r->state != 2u || r->raw_count > T64PROF_MAX_RECORDS ||
             (r->status & 14u)) {
-            debugf("T64PROF,ERROR,tok=%u,unit=%s,reason=arm_stop_or_capture,state=%u,records=%u,status=%u\n",
+            ++skipped;
+            debugf("T64PROF,SKIP,tok=%u,unit=%s,reason=%s,state=%u,raw_records=%u,status=%u\n",
                    i * 2u, e_stage_names[g3_fpga_stages[i % G3_FPGA_UNITS]],
-                   r->state, r->count, r->status);
+                   r->state == 3u ? "arm_rejected" : r->state == 4u ? "stop_rejected" :
+                   r->state == 5u ? "pi_busy" : r->state == 6u ? "bad_capture" : "not_captured",
+                   r->state, r->raw_count, r->status);
             continue;
         }
         debugf("T64PROF,META,tok=%u,unit=%s,status=%u,records=%u,loss=%u,waits=%u,failures=%u\n",
@@ -97,8 +117,8 @@ static void g3_fpga_dump(void) {
             debugf("%s\n", line);
         }
     }
-    debugf("T64PROF,SUMMARY,armed=%u,unarmed=%u,unarmed_mean_ticks=%llu,ticks_per_sec=%u,bitstream=4d450c6e867a\n",
-           g3_fpga_armed_count, g3_fpga_unarmed_count,
+    debugf("T64PROF,SUMMARY,armed=%u,unarmed=%u,skipped=%u,unarmed_mean_ticks=%llu,ticks_per_sec=%u,bitstream=4d450c6e867a\n",
+           g3_fpga_armed_count, g3_fpga_unarmed_count, skipped,
            (unsigned long long)(g3_fpga_unarmed_count ? g3_fpga_unarmed_ticks / g3_fpga_unarmed_count : 0),
            (unsigned)TICKS_PER_SECOND);
     debugf("T64PROF,DONE\n");

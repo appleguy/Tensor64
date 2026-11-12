@@ -124,6 +124,47 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(original.count("KV_STATE: .ds.b 0xB00"), 1)
         self.assertEqual(patched.count("KV_STATE: .ds.b 0xB00"), 1)
 
+    def test_rspq_gp_is_preserved_and_clock_free_bisect_keeps_mailbox(self):
+        repo = Path(__file__).resolve().parents[3]
+        source = (repo / "benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S").read_text()
+        fixed = stage_probe.patch_rsp(source)
+        stub = stage_probe.patch_rsp(source, stub=True)
+        for assembled in (fixed, stub):
+            self.assertNotIn("move gp,a3", assembled)
+            self.assertNotIn("srl k1,gp,24", assembled)
+            self.assertIn("srl k1,a3,24", assembled)
+            self.assertEqual(assembled.count("sw a3,4(t7)"), 2)
+            self.assertEqual(assembled.count("li s4,KW0\n li t0,15"), 2)
+        self.assertEqual(fixed.count("COP0_DP_CLOCK"), 4)
+        self.assertNotIn("COP0_DP_CLOCK", stub)
+        self.assertEqual(stub.count("move fp,zero"), 2)
+        self.assertEqual(stub.count("move k0,zero"), 2)
+
+    def test_fpga_pi_idle_gate_and_hard_record_cap(self):
+        repo = Path(__file__).resolve().parents[3]
+        source = (repo / "codesign/tick_e2e/probe_attn_chunk/g3_fpga_prof_probe.h").read_text()
+        self.assertIn("0xA4600010u & 3u", source)
+        self.assertEqual(source.count("if (!g3_fpga_pi_idle())"), 3)
+        self.assertIn("r->raw_count > T64PROF_MAX_RECORDS", source)
+        self.assertIn("r->count = r->raw_count > T64PROF_MAX_RECORDS ? T64PROF_MAX_RECORDS", source)
+        self.assertIn("T64PROF,SKIP", source)
+
+    def test_fpga_skip_is_counted_without_poisoning_valid_records(self):
+        path = self.base / "fpga-with-skip.log"
+        words = [1, 0, 12, 0, 100, 0, 0, 0, 160, 0, 0, 0, 0x4000, 0x1000, 64, 0]
+        path.write_text(
+            "T64PROF,SKIP,tok=2,unit=norm,reason=arm_rejected,state=3,raw_records=0,status=0\n"
+            "T64PROF,META,tok=0,unit=akey,status=0,records=1,loss=0,waits=0,failures=0\n"
+            "T64PROF,REC,tok=0,unit=akey,0," + ",".join(f"{v:04x}" for v in words) + "\n"
+            "T64PROF,SUMMARY,armed=1,unarmed=1,skipped=1,unarmed_mean_ticks=46875,"
+            "ticks_per_sec=46875000,bitstream=4d450c6e867a\nT64PROF,DONE\n")
+        out = probe.decode_fpga(path)
+        self.assertEqual(len(out["windows"]), 1)
+        self.assertEqual(out["skipped_samples"][0]["reason"], "arm_rejected")
+        path.write_text(path.read_text().replace("skipped=1", "skipped=0"))
+        with self.assertRaisesRegex(ValueError, "skip/armed summary"):
+            probe.decode_fpga(path)
+
     def test_real_pipelined_attention_has_both_sample_args(self):
         repo = Path(__file__).resolve().parents[3]
         source = (repo / "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h").read_text()

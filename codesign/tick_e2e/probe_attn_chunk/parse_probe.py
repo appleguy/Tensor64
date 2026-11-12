@@ -219,10 +219,15 @@ def decode_fpga(path: Path) -> dict:
     summary = None
     done = False
     errors = []
+    skips = []
     for line in tagged_lines(text, "T64PROF"):
         f = line.split(",")
         if f[1] == "ERROR":
             errors.append(line)
+        elif f[1] == "SKIP":
+            item = keyvals(f[2:])
+            item["tok"] = int(item["tok"])
+            skips.append(item)
         elif f[1] == "SUMMARY":
             summary = keyvals(f[2:])
         elif f[1] == "DONE":
@@ -245,6 +250,13 @@ def decode_fpga(path: Path) -> dict:
     if errors or not done or not summary or not grouped:
         raise ValueError("FPGA capture has errors, no DONE, no summary, or no records: " +
                          (errors[0] if errors else "incomplete"))
+    if "skipped" in summary:
+        if len(skips) != int(summary["skipped"]) or len(grouped) != int(summary["armed"]):
+            raise ValueError("FPGA skip/armed summary does not match emitted samples")
+        if len({(s["tok"], s["unit"]) for s in skips}) != len(skips) or any(
+            (s["tok"], s["unit"]) in grouped for s in skips
+        ):
+            raise ValueError("FPGA duplicate or contradictory skipped sample")
     out = []
     for (tok, unit), item in sorted(grouped.items()):
         meta = item["meta"]
@@ -268,6 +280,7 @@ def decode_fpga(path: Path) -> dict:
         "unarmed_tokens": int(summary["unarmed"]),
         "unarmed_mean_ms": int(summary["unarmed_mean_ticks"]) * 1000 / hz,
         "armed_tokens": int(summary["armed"]),
+        "skipped_samples": skips,
         "groups": len(grouped),
         "windows": out,
         "zero_pi_groups": sum(int(g["meta"]["records"]) == 0 for g in grouped.values()),
