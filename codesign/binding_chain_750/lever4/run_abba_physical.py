@@ -116,7 +116,10 @@ def main():
             summary=row.get("t75_sampler") or {}
             hz=summary.get("ticks_per_sec")
             n=summary.get("count")
-            token_ms=round(1000*summary["total_ticks"]/hz/n,6) if n==128 and hz else None
+            # t75_sampler.total_ticks covers the sampler only; token time comes from per-token total_ticks.
+            toks=row["tokens"]
+            tok_hz=int(toks[0].get("ticks_per_sec") or hz or 0)
+            token_ms=round(1000*sum(int(t["total_ticks"]) for t in toks)/tok_hz/len(toks),6) if tok_hz else None
             results.append(dict(run=run,rom_sha256=sha256(build/"x5v6_g5l2.z64"),
                                 ms_per_token=token_ms,
                                 token_count=128,crc_exact=True,guards=255))
