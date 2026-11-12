@@ -42,6 +42,9 @@ sustained_guest = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sustained_guest)
 spec = importlib.util.spec_from_file_location('g3_t75', HERE / 'stage_t75.py')
 t75_stage = importlib.util.module_from_spec(spec); spec.loader.exec_module(t75_stage)
+spec = importlib.util.spec_from_file_location('g3_resident_prefix', HERE / 'stage_resident_prefix.py')
+resident_prefix = importlib.util.module_from_spec(spec); spec.loader.exec_module(resident_prefix)
+RESIDENT_PREFIX = False
 T75 = False
 ATTN_TAIL_CLEAR = False
 ATTN_PIPELINE = False
@@ -488,6 +491,8 @@ def staged(source, *args, **kwargs):
         sustained_host.stage(cdir / 'host_engram_replay.c')
         if T75: t75_stage.host(cdir / 'host_engram_replay.c')
         hashes['g3_source:sustained_host'] = hashlib.sha256((HERE / 'stage_sustained_host.py').read_bytes()).hexdigest()
+    if RESIDENT_PREFIX:
+        hashes['g3_source:resident_prefix'] = hashlib.sha256((HERE / 'stage_resident_prefix.py').read_bytes()).hexdigest()
     hashes['g3_source:rank_head.h'] = hashlib.sha256((HERE / 'rank_head.h').read_bytes()).hexdigest()
     hashes['g3_overlay'] = hashlib.sha256((HERE / 'stage_decoder.py').read_bytes() + Path(__file__).read_bytes()).hexdigest()
     return hashes
@@ -531,6 +536,10 @@ def write_json(path, data):
             data['g3_runtime']['dom1_timing'] = actual
             data['g3_runtime']['dom1_baseline'] = PI_BASELINE
             data['g3_runtime']['dom1_drift_override'] = ALLOW_PI_DRIFT
+        data['g3_runtime']['resident_prefix'] = ({'layers_attention_prefix': 2, 'layers_norm_step_tail': 4,
+            'preload_bytes': resident_prefix.TOTAL_BYTES,
+            'nominal_pi_bytes_removed_per_token': resident_prefix.TOTAL_BYTES,
+            'quality': 'bit-exact original INT4 bytes, no requantization'} if RESIDENT_PREFIX else None)
         data['g3_runtime']['sampler'] = 't75-q6-rep13-full-history-v1' if T75 and SUSTAINED else 'greedy-q6'
         data['g3_runtime']['host_replay_sampler'] = 't75-q6-rep13-full-history-v1' if T75 else 'greedy-q6'
         data['g3_runtime']['runtime_guard'] = RUNTIME_GUARD
@@ -893,6 +902,8 @@ def main_bytes(*args, **kwargs):
         marker = '    debug_init_usblog(); sc64aux_init(NULL); t64_hwtelemetry_init();'
         if s.count(marker) != 1: raise ValueError('resource sample timer drift')
         s = s.replace(marker, marker + '\n    timer_init(); if (!new_timer(TIMER_TICKS(G3_SAMPLE_PERIOD_US), TF_CONTINUOUS, g3_sample_tick)) goto failed;', 1)
+    if RESIDENT_PREFIX:
+        s = resident_prefix.stage(s)
     return s.encode()
 upstream.staged_main_bytes = main_bytes
 
@@ -1001,6 +1012,8 @@ if __name__ == '__main__':
     if RESOURCE_SAMPLE: sys.argv.remove('--g3-resource-sample')
     GUARD_PROFILE = '--g3-guard-profile' in sys.argv[1:]
     if GUARD_PROFILE: sys.argv.remove('--g3-guard-profile')
+    RESIDENT_PREFIX = '--g3-resident-prefix' in sys.argv[1:]
+    if RESIDENT_PREFIX: sys.argv.remove('--g3-resident-prefix')
     legacy = '--g3-legacy-runtime' in sys.argv[1:]
     if legacy: sys.argv.remove('--g3-legacy-runtime')
     RUNTIME_GUARD = not legacy and '--g3-sustained' in sys.argv and '--g3-physical' in sys.argv and '--g3-sustained-debug' not in sys.argv
@@ -1182,6 +1195,9 @@ if __name__ == '__main__':
         raise SystemExit('--g3-two-slot-ring requires sustained physical mode or stall emulator check')
     if SD_VERIFY_REUSE and not SUSTAINED:
         raise SystemExit('--g3-sd-verify-reuse requires sustained physical mode')
+    if RESIDENT_PREFIX and (not RSP_GEMV_PAIRED or TWO_SLOT_RING or RESOURCE_SAMPLE or EDGE_TRACE or
+                            (not RUNTIME_GUARD and (SUSTAINED or PHYSICAL or SUSTAINED_HOST or TRAINED_EXPORT is not None))):
+        raise SystemExit('--g3-resident-prefix requires paired three-slot physical guarded mode, or the synthetic emulator-only smoke')
     if PHYSICAL:
         if SD_EXTENTS is None or '--emu' in sys.argv[1:]:
             raise SystemExit('physical mode requires explicit checked extents and forbids --emu')
