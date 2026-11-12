@@ -57,6 +57,7 @@
 
 #define AUX_VI_CTRL   ((volatile uint32_t *)0xA4400000u)
 #define AUX_VI_V_INTR ((volatile uint32_t *)0xA440000Cu)
+#define AUX_VI_V_CURRENT ((volatile uint32_t *)0xA4400010u)
 #define AUX_AI_LEN    ((volatile uint32_t *)0xA4500004u)
 
 #define SP_DMEM_BASE 0xA4000000u
@@ -95,6 +96,22 @@ void sc64aux_prepare_recovery_io(void)
     *AUX_PI_DOM1_RLS = safe_pi_rls;
 }
 
+/*
+ * Blank VI only in vertical blank. Writing VI_CTRL mid-frame can leave the
+ * console's video output stuck (solid red, or black with sync) across later
+ * resets until a power cycle; libdragon likewise waits for vblank before
+ * touching VI registers (display.c). Bounded so a dead VI cannot stall a reboot.
+ */
+static void sc64aux_vi_blank(void)
+{
+    if (*AUX_VI_CTRL & 3u) {
+        uint32_t start = TICKS_READ();
+        while (*AUX_VI_V_CURRENT != 2u && TICKS_READ() - start < TICKS_FROM_MS(50))
+            ;
+    }
+    *AUX_VI_CTRL = 0;
+}
+
 static void sc64aux_quiesce_for_halt(void)
 {
     /*
@@ -106,7 +123,7 @@ static void sc64aux_quiesce_for_halt(void)
     while (*AUX_SP_DMA_BUSY)
         ;
     /* Blank scanout: a display ROM leaves VI reading its framebuffer, which the next ROM would overwrite (garbage) and which steals RDRAM bandwidth. */
-    *AUX_VI_CTRL = 0;
+    sc64aux_vi_blank();
     *AUX_VI_V_INTR = 0x3FFu;
     *AUX_AI_LEN = 0;
     sc64aux_prepare_recovery_io();
@@ -358,7 +375,7 @@ void sc64aux_reboot(void)
         ;
 
     /* Blank scanout: a display ROM leaves VI reading its framebuffer, which the next ROM would overwrite (garbage) and which steals RDRAM bandwidth. */
-    *AUX_VI_CTRL = 0;
+    sc64aux_vi_blank();
     *AUX_VI_V_INTR = 0x3FFu;
     *AUX_AI_LEN = 0;
 
