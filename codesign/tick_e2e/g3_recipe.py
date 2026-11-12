@@ -21,6 +21,7 @@ from . import ffn_overlap, attention, shared_scratch, dmem_ownership
 
 # Firmware ring_sched.h frees a slot only after the whole previous occupant (shared+expert) finished its last pass.
 WHOLE_SLOT_RELEASE = False
+LAZY_RETIRE = False  # with WHOLE_SLOT_RELEASE: load k+N issues at the start of the next pass
 RING_SLOTS = 3  # weight ring slot count; the 4-slot/2-slot sweeps set this before compiling
 
 SOURCE = 'codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention'
@@ -173,6 +174,7 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
     for k in range(min(RING_SLOTS, g3.GROUPS * 2)):
         schedule_load(k, inp, inp)
     prior = inp
+    deferred = []
     for group in range(g3.GROUPS):
         for visit in range(2):
             for layer in range(2):
@@ -183,11 +185,18 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
                     eng = registry.expand('g3.gemv', b, 'token.engram_projection', 1024, g3.D, eng_cpu, cfg)
                     prior = b.add('token.engram_apply', 'cpu', deps=(eng,), kind='engram_apply', source=ENGRAM_SOURCE)
                 ready = b.add(f'pass{idx:02d}.ready', (), deps=(prior, load[k]), kind='fence')
+                if deferred:
+                    # Firmware retires the previous pass lazily at the next pass start, then polls for issue.
+                    schedule_load(deferred[0], ready, ready)
+                    deferred.clear()
                 if visit == 0:
                     ready = b.add(f'pass{idx:02d}.map', 'cpu', deps=(ready,), kind='cpu')
                 shared, prior = registry.expand('g3.pass', b, idx, ready, cfg)
                 if visit == 1 and k + RING_SLOTS < g3.GROUPS * 2:
-                    schedule_load(k + RING_SLOTS, prior if WHOLE_SLOT_RELEASE else shared, prior)
+                    if LAZY_RETIRE:
+                        deferred.append(k + RING_SLOTS)
+                    else:
+                        schedule_load(k + RING_SLOTS, prior if WHOLE_SLOT_RELEASE else shared, prior)
     token_end = b.add('token.runtime_end', 'cpu', deps=(prior,), kind='runtime_token_end', source='benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_token_end')
     final_norm = b.add('token.final_norm_quant', 'cpu', deps=(token_end,), kind='norm_quant', source=HEAD_SOURCE)
     head_a = registry.expand('g3.gemv', b, 'token.rank_a', 128, g3.D, final_norm, cfg)
