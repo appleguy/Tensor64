@@ -219,3 +219,45 @@ E1 bytes/token = normalized ASCII reference bytes / student tokens. Vocab use = 
 No teacher or tokenizer is frozen by E1/E2a. For each teacher, change the candidate ranking only on a matched common-base student result with held-out byte-normalized loss/answer BPB and source-grounded correctness, no ASCII/EOT or factual regression, and measured N64 completed-answer latency for cost ties. Gemma4 and Xing4.0 need a build-lane implementation of teacher-conditioned BPE from the teacher's fit_v3 tokenization before their own C4/C8/C16 comparison can enter that ranking.
 
 The existing teacher-pretokenizer experiment `experiments/teacher_transfer_v1/precision_runtime_20261101/lineage_ascii_v2/large_bpe_eval.py::train_tokenizer` also does not cover these two: it rejects any tokenizer with a non-null normalizer (Gemma4) and only loads HF `Tokenizer` JSON (Xing4.0 is SentencePiece ModelProto). It trains using the teacher pretokenizer rather than the requested teacher-tokenized fit sequence, so it is not treated as the missing conditioned-BPE build.
+
+## N64 cost row per candidate tokenizer (t64-tok-sonnet, {{dt}}; t-train.8 x b-7bk.5; script `n64_cost_rows.py`)
+
+Student: d_model 512, rank-128 untied head, streamed input rows (272 B/token: i4 plus eight Q0.15 scales) and head B (V x 64.5 B) + A (33,024 B), per `g3_champ16k_runtime_v1/EXPORT_ABI.md`. Tier placement is `codesign/rdram_placer` `optimize.solve` (HiGHS, deterministic) over: core residual pinned at the 16K champion's sampled RDRAM high-water 7,583,224 B minus its 4V logits, logits 4V pinned in RDRAM, policy limit 7,597,480 B, cart 58,720,256 B; objects embed rows, head A, head B, token offsets (8 B/token touched), token pool (mean piece length/token). Prompt-side merges (8 B each) and byte_ids (512 B) are cart-only per the visitor ledger (`MOVE:cart-sdram`), listed for cart size, not placed.
+
+Labels: **M** = counted from the tokenizer.json (vocab, merges, pool bytes); **C** = computed from the ABI formulas; **SIM** = pi_v2 law (53.862 ms/MiB, SIM-CALIBRATED, 57.967 + 2.407765 x B ticks at 46.875 MHz); **PROJ** = placement over a sampled high-water, not a worst-case proof and not measured on the console. No row is a physical measurement.
+
+| Candidate | Vocab (M) | Merges (M) | Pool B (M) | Cart prompt tables B (C) | Embed rows B (C) | Head A+B B (C) | RDRAM free after logits B (PROJ) | Placer RDRAM-resident (PROJ) | Unembed stream ms/token (SIM) | Detok lookup ms/token (SIM) |
+|---|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|
+| P16 (current) | 16,384 | 16,119 | 100,721 | 129,464 | 4,456,448 | 1,089,792 | 14,256 | none | 55.98 | 0.0032 |
+| I12 | 12,288 | 12,023 | 72,712 | 96,696 | 3,342,336 | 825,600 | 30,640 | none | 42.41 | 0.0032 |
+| Nemotron3.5-4096 | 4,096 | 5,913 | 21,550 | 47,816 | 1,114,112 | 297,216 | 63,408 | head_a, tok_offsets | 15.27 | 0.0032 |
+| Nemotron3.5-8192 | 8,192 | 13,500 | 47,926 | 108,512 | 2,228,224 | 561,408 | 47,024 | head_a | 28.84 | 0.0032 |
+| Nemotron3.5-16384 | 16,384 | 30,495 | 102,169 | 244,472 | 4,456,448 | 1,089,792 | 14,256 | none | 55.98 | 0.0032 |
+| LFM2.5-4096 | 4,096 | 5,735 | 21,531 | 46,392 | 1,114,112 | 297,216 | 63,408 | head_a, tok_offsets | 15.27 | 0.0032 |
+| LFM2.5-8192 | 8,192 | 13,080 | 47,721 | 105,152 | 2,228,224 | 561,408 | 47,024 | head_a | 28.84 | 0.0032 |
+| LFM2.5-16384 | 16,384 | 29,756 | 101,732 | 238,560 | 4,456,448 | 1,089,792 | 14,256 | none | 55.98 | 0.0032 |
+| Qwen3.6-4096 | 4,096 | 3,831 | 22,039 | 31,160 | 1,114,112 | 297,216 | 63,408 | head_a, tok_offsets | 15.27 | 0.0032 |
+| Qwen3.6-8192 | 8,192 | 7,927 | 49,006 | 63,928 | 2,228,224 | 561,408 | 47,024 | head_a | 28.84 | 0.0032 |
+| Qwen3.6-16384 | 16,384 | 16,119 | 104,033 | 129,464 | 4,456,448 | 1,089,792 | 14,256 | none | 55.98 | 0.0032 |
+| Ling3.0-4096 | 4,096 | 3,831 | 22,173 | 31,160 | 1,114,112 | 297,216 | 63,408 | head_a, tok_offsets | 15.27 | 0.0032 |
+| Ling3.0-8192 | 8,192 | 7,927 | 49,317 | 63,928 | 2,228,224 | 561,408 | 47,024 | head_a | 28.84 | 0.0032 |
+| Ling3.0-16384 | 16,384 | 16,119 | 104,740 | 129,464 | 4,456,448 | 1,089,792 | 14,256 | none | 55.98 | 0.0032 |
+| Granite4.1-4096 | 4,096 | 3,831 | 21,768 | 31,160 | 1,114,112 | 297,216 | 63,408 | head_a, tok_offsets | 15.27 | 0.0032 |
+| Granite4.1-8192 | 8,192 | 7,927 | 48,416 | 63,928 | 2,228,224 | 561,408 | 47,024 | head_a | 28.84 | 0.0032 |
+| Granite4.1-16384 | 16,384 | 16,119 | 102,925 | 129,464 | 4,456,448 | 1,089,792 | 14,256 | none | 55.98 | 0.0032 |
+| Mellum2-4096 | 4,096 | 3,831 | 22,032 | 31,160 | 1,114,112 | 297,216 | 63,408 | head_a, tok_offsets | 15.27 | 0.0032 |
+| Mellum2-8192 | 8,192 | 7,927 | 49,215 | 63,928 | 2,228,224 | 561,408 | 47,024 | head_a | 28.84 | 0.0032 |
+| Mellum2-16384 | 16,384 | 16,119 | 105,037 | 129,464 | 4,456,448 | 1,089,792 | 14,256 | none | 55.98 | 0.0032 |
+| gemma4-TC4096 | 4,096 | 3,828 | 19,298 | 31,136 | 1,114,112 | 297,216 | 63,408 | head_a, tok_offsets | 15.27 | 0.0032 |
+| gemma4-TC8192 | 8,192 | 7,924 | 45,295 | 63,904 | 2,228,224 | 561,408 | 47,024 | head_a | 28.84 | 0.0032 |
+| gemma4-TC16384 | 8,746 | 8,478 | 49,759 | 68,336 | 2,378,912 | 597,141 | 44,808 | head_a | 30.68 | 0.0032 |
+| xing4.0-TC4096 | 4,096 | 3,828 | 19,207 | 31,136 | 1,114,112 | 297,216 | 63,408 | head_a, tok_offsets | 15.27 | 0.0032 |
+| xing4.0-TC8192 | 8,192 | 7,924 | 45,507 | 63,904 | 2,228,224 | 561,408 | 47,024 | head_a | 28.84 | 0.0032 |
+| xing4.0-TC16384 | 8,210 | 7,942 | 45,700 | 64,048 | 2,233,120 | 562,569 | 46,952 | head_a | 28.90 | 0.0032 |
+
+Reading (all PROJ unless stated):
+- **No candidate fits the RDRAM-resident core.** Full residency of embed rows + head + token tables needs 1.45 MB at 4K, 2.87 MB at 8K, 5.71 MB at 16K (C); the free RDRAM beside the 16K champion is 14,256 B. Every candidate streams embed rows and head B over PI; the placer pulls only head A (33 KB) at 8K-class and head A + token offsets at 4K into RDRAM.
+- **PI per generated token is set by vocab alone** (head B V x 64.5 B): 16K = 55.98 ms, 12K = 42.41, 8K = 28.84 (27.16 with head A resident), 4K = 15.27 (13.59 with head A and offsets resident). Detokenize lookup is 0.003 ms (two tiny PI reads) and never decides a choice. Token-pool, merge and offset table size differences across teachers at the same vocab are under 5 KB of pool and under 1.2 KB of merges and cost nothing material.
+- **Gemma4 and Xing4.0 TC16 are not 16K**: the conditioned BPE stopped at 8,746 / 8,210 tokens (M), so their N64 cost is that of an 8K student (about 28.9 ms/token unembed), with TC16 E1 bytes/token 2.83 / 2.80 vs P16 3.87: they pay 8K head cost for roughly 27 percent fewer bytes per token than P16, so ms per answer byte is worse unless E3 BPB compensates.
+- Per answer byte the head stream is ms_per_token / (bytes/token): P16 55.98/3.87 = 14.5, TC16-gemma4 28.99/2.83 = 10.2 (E1 bytes/token from the E1 table above; SIM). The 4K tokenizers pay 13.59 but at 2.57 bytes/token = 5.3 ms/byte, the cheapest per byte, before any BPB or sequence-length effect on attention and layer time, which this table does not model.
+- Not covered: SuperBPE (S16) tables, KV/attention time vs sequence length, and whether the champion's tokenizer tables are already cart-resident in the final ROM (assumed, per the visitor ledger).
