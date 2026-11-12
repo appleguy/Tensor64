@@ -19,7 +19,9 @@ static inline int life_phase_tint(unsigned phase){
 /* Keep the phase tint local to active tissue, with its original amplitude
  * at full excitation. */
 static inline int life_phase_energy_light(unsigned phase,unsigned energy){
-    return (life_phase_tint(phase)*(int)energy)/255;
+    int t=life_phase_tint(phase);
+    int e_scale=(int)energy+((int)energy>>7);
+    return (t*e_scale)>>8;
 }
 
 static inline void life_light_prepare_rows(

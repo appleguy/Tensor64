@@ -34,3 +34,7 @@ Cause: `LIFE_PHASE_ENERGY_GATE=1` scales tint by energy per cell in `main.c:812-
 `(int16_t)energy[y * W + x] * (int16_t)tint >> 8` across all 512x240 = 122,880 texture cells.
 126,090 ticks / 122,880 cells = 1.026 CPU COUNT ticks (~2 cycles) per cell.
 This is entirely CPU per-cell math in the artifact-fix energy gate, not RSP fine-kernel regression.
+
+### Texture optimization fix
+In `life_light_rows.h:21`, replaced `(life_phase_tint(phase) * (int)energy) / 255` with fixed-point `(t * (e + (e >> 7))) >> 8`.
+This maps 0 -> 0 and 255 -> tint exactly, eliminating the dual-MULT MIPS division sequence per cell on VR4300 (down to 1 MULT, 1 shift, 1 add, 1 final shift).
