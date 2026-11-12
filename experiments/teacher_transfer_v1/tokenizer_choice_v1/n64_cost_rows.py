@@ -30,7 +30,8 @@ V3 = Path('/Volumes/Vault/Agentic/Tensor64/working')
 CAND = ([('P16 (current)', V3 / 'tokenizer_choice_bakeoff_v2/ind-16384'), ('I12', V3 / 'tokenizer_choice_bakeoff_v2/ind-12288')] +
         [(f'{t}-{n}', V4 / f'{t}-{n}') for t in ('Nemotron3.5', 'LFM2.5', 'Qwen3.6', 'Ling3.0', 'Granite4.1', 'Mellum2')
          for n in (4096, 8192, 16384)])
-TC = [(f'{t}-TC{n}', V4 / f'{t}_tc{n // 1024}.tokenizer.json') for t in ('gemma4', 'xing4.0') for n in (4096, 8192, 16384)]
+V5 = Path('/Volumes/NVM/Tensor64-Private/working/tokenizer_choice_v5_tc')  # build_tc_tokenizers.py, receipts + ABI checks
+TC = [(f'{t}-TC{n}', V5 / f'{t}-TC{n}') for t in ('Gemma4', 'Xing4.0') for n in (4096, 8192, 16384)]
 
 
 def pi_v2_ticks(size):

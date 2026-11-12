@@ -1,0 +1,116 @@
+{
+  "Gemma4_TC4": {
+    "e0_bytes_per_tok": 3.2169,
+    "e2a_answer_bytes_per_tok": 3.4153,
+    "vocab_use": 0.6597,
+    "vocab": 4096,
+    "abi_passed": true,
+    "receipt": "/Volumes/NVM/Tensor64-Private/working/tokenizer_choice_v5_tc/Gemma4-TC4096/receipt.json",
+    "nt_ns": 0.6915,
+    "spans_per_stok": 0.688,
+    "span_bytes_p95": 10,
+    "teacher_student_p95": "1/3",
+    "cache_mb": 24.81,
+    "classes": {
+      "1:1": 50422,
+      "1:many": 20662,
+      "many:1": 0,
+      "many:many": 359
+    }
+  },
+  "Gemma4_TC8": {
+    "e0_bytes_per_tok": 3.5579,
+    "e2a_answer_bytes_per_tok": 3.8441,
+    "vocab_use": 0.4715,
+    "vocab": 8192,
+    "abi_passed": true,
+    "receipt": "/Volumes/NVM/Tensor64-Private/working/tokenizer_choice_v5_tc/Gemma4-TC8192/receipt.json",
+    "nt_ns": 0.7887,
+    "spans_per_stok": 0.784,
+    "span_bytes_p95": 10,
+    "teacher_student_p95": "1/3",
+    "cache_mb": 28.28,
+    "classes": {
+      "1:1": 57231,
+      "1:many": 13739,
+      "many:1": 1,
+      "many:many": 410
+    }
+  },
+  "Gemma4_TC16": {
+    "e0_bytes_per_tok": 3.8312,
+    "e2a_answer_bytes_per_tok": 4.2168,
+    "vocab_use": 0.2958,
+    "vocab": 16384,
+    "abi_passed": true,
+    "receipt": "/Volumes/NVM/Tensor64-Private/working/tokenizer_choice_v5_tc/Gemma4-TC16384/receipt.json",
+    "nt_ns": 0.8807,
+    "spans_per_stok": 0.8744,
+    "span_bytes_p95": 10,
+    "teacher_student_p95": "1/2",
+    "cache_mb": 31.55,
+    "classes": {
+      "1:1": 62984,
+      "1:many": 7828,
+      "many:1": 3,
+      "many:many": 481
+    }
+  },
+  "Xing4.0_TC4": {
+    "e0_bytes_per_tok": 3.2222,
+    "e2a_answer_bytes_per_tok": 3.4122,
+    "vocab_use": 0.6621,
+    "vocab": 4096,
+    "abi_passed": true,
+    "receipt": "/Volumes/NVM/Tensor64-Private/working/tokenizer_choice_v5_tc/Xing4.0-TC4096/receipt.json",
+    "nt_ns": 0.7236,
+    "spans_per_stok": 0.7189,
+    "span_bytes_p95": 10,
+    "teacher_student_p95": "1/3",
+    "cache_mb": 25.94,
+    "classes": {
+      "1:1": 54788,
+      "1:many": 19479,
+      "many:1": 2,
+      "many:many": 477
+    }
+  },
+  "Xing4.0_TC8": {
+    "e0_bytes_per_tok": 3.5601,
+    "e2a_answer_bytes_per_tok": 3.8355,
+    "vocab_use": 0.4724,
+    "vocab": 8192,
+    "abi_passed": true,
+    "receipt": "/Volumes/NVM/Tensor64-Private/working/tokenizer_choice_v5_tc/Xing4.0-TC8192/receipt.json",
+    "nt_ns": 0.8242,
+    "spans_per_stok": 0.8177,
+    "span_bytes_p95": 10,
+    "teacher_student_p95": "1/2",
+    "cache_mb": 29.51,
+    "classes": {
+      "1:1": 62068,
+      "1:many": 12018,
+      "many:1": 4,
+      "many:many": 555
+    }
+  },
+  "Xing4.0_TC16": {
+    "e0_bytes_per_tok": 3.8307,
+    "e2a_answer_bytes_per_tok": 4.2096,
+    "vocab_use": 0.2951,
+    "vocab": 16384,
+    "abi_passed": true,
+    "receipt": "/Volumes/NVM/Tensor64-Private/working/tokenizer_choice_v5_tc/Xing4.0-TC16384/receipt.json",
+    "nt_ns": 0.9204,
+    "spans_per_stok": 0.9116,
+    "span_bytes_p95": 10,
+    "teacher_student_p95": "1/2",
+    "cache_mb": 32.92,
+    "classes": {
+      "1:1": 68355,
+      "1:many": 5516,
+      "many:1": 14,
+      "many:many": 640
+    }
+  }
+}

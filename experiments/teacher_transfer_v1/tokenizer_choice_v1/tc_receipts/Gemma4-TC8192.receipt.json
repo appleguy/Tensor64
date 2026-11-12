@@ -1,0 +1,34 @@
+{
+  "teacher": "Gemma4",
+  "teacher_file": "/Volumes/NVM/Tensor64-Private/working/teacher_tokenizers_20261110/gemma-4-26B-A4B-it.tokenizer.json",
+  "teacher_sha256": "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f",
+  "target_size": 8192,
+  "vocab": 8192,
+  "merges": 7927,
+  "tokenizer_sha256": "64fb04e7efedcb1eeaaf900190b732809393d62655d7d94bdba41b2fa5e8e91c",
+  "fit_v3_sha256": "b76ef8044a1cd82d889ade66f0cdaed134b13cec0bfec87e7a0ac23217e3f88c",
+  "e2a_panel_sha256": "3fd4d49e6c55d3750052a54bb96646e2cabcb421bbab687d4036044a8264b957",
+  "e0_panel_sha256": "374105850a24c9054cf7171ad20f79693ae578a8dfa963f0ecdaa5473bac74d2",
+  "builder": "build_tc_tokenizers.py",
+  "builder_sha256": "005d904757fc1fe1e910687d985dab910af2e36213296a6b484fc5a3c087caa4",
+  "repo_head": "9d169c7e9621980669edf40d7e28d6df9ff58105",
+  "tokenizers": "0.23.3",
+  "sentencepiece": "0.2.3",
+  "train_seconds": 20.7,
+  "corpus": {
+    "teacher_cut_failed": 0,
+    "texts_used": 17802,
+    "teacher_pieces": 8366402
+  },
+  "abi_checks": {
+    "contiguous_ids": true,
+    "controls_match_p1": true,
+    "byte_bases": true,
+    "merge_closure": true,
+    "no_duplicate_merge": true,
+    "envelope_equals_p1": true,
+    "reached_target_size": true,
+    "roundtrip_failures": 0,
+    "passed": true
+  }
+}
