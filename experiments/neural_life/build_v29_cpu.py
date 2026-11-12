@@ -54,9 +54,10 @@ for name,layout,oracle,extra in [
        f"LIFE_RSP_VALIDATE={oracle}","LIFE_PIPELINE_PROFILE=0",
        "LIFE_MOTE_SPARSE_CLEAR=1","LIFE_MOTE_ACTIVE_LIST=1",f"LIFE_NEURAL_LAYOUT={layout}","LIFE_CPU_PHASE_PROFILE=1","-j3"]
  args += [f"{k}={v}" for k,v in {**base,**extra}.items()]
- # Make does not track command-line CFLAGS. Force the V31 overlays and
- # CPU oracle to rebuild when changing the fine-kernel/diagonal gate flags.
- if name.startswith("group4_v31"): args.append("-B")
+ # V31 only: skip empty badge bands while retaining the original CI8
+ # texture path. Force rebuild because make does not track CFLAGS changes.
+ if name.startswith("group4_v31"):
+  args.extend(("LIFE_PAINT_UNBADGED_FAST=1","-B"))
  result=subprocess.run(args,cwd=here,env=env,capture_output=True,text=True)
  (here/f"build_v29_480i_{name}.log").write_text(result.stdout+result.stderr)
  if result.returncode:

@@ -1752,11 +1752,19 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
 #endif
         }
 #else
+#if LIFE_PAINT_UNBADGED_FAST && LIFE_VERSION_TAG && LIFE_VERSION_CELLS
+        /* init_version_cells writes only y=scale..8*scale-1 (scale=2
+         * in wide/480i). All later bands have an all-zero badge mask. */
+        const uint8_t *paint_badge=(first<8*((LIFE_FINE_DOUBLE||LIFE_FINE_WIDE)?2:1))
+            ?version_cells:NULL;
+#else
+        const uint8_t *paint_badge=version_cells;
+#endif
         life_fine_paint_band(CachedAddr(visible->buffer),visible->stride/2,
     #if LIFE_TEX_CACHED
-        (const uint8_t*)CachedAddr(tex.buffer),tex.stride,palette,version_cells,
+        (const uint8_t*)CachedAddr(tex.buffer),tex.stride,palette,paint_badge,
 #else
-        (const uint8_t*)tex.buffer,tex.stride,palette,version_cells,
+        (const uint8_t*)tex.buffer,tex.stride,palette,paint_badge,
 #endif
             first,rows);
         /* Cached CPU pixel stores are not coherent with VI scanout;

@@ -19,6 +19,9 @@
 #ifndef LIFE_VIDEO_480I
 #define LIFE_VIDEO_480I 0
 #endif
+#ifndef LIFE_PAINT_UNBADGED_FAST
+#define LIFE_PAINT_UNBADGED_FAST 0
+#endif
 #ifndef LIFE_VIDEO_DOWNSAMPLE
 #define LIFE_VIDEO_DOWNSAMPLE 0
 #endif
@@ -131,6 +134,21 @@ static inline void life_fine_paint_band(uint16_t *fb,size_t stride,
             fb[(size_t)y*stride+x]=life_downsample_pixel(src,badge_row,
                                                  palette,0,x,LIFE_FINE_W);
 #else
+#if LIFE_VIDEO_480I && LIFE_PAINT_UNBADGED_FAST
+        if(!badge){
+            /* The fixed version glyph only occupies the first few tissue
+             * rows. Later bands are mask-free: avoid 512 pointless badge
+             * loads/tests per row while preserving both VI fields exactly. */
+            uint16_t *even=fb+(size_t)(y*2)*stride;
+            uint16_t *odd=even+stride;
+            for(int x=0;x<LIFE_FINE_W;x++){
+                uint16_t c=palette[src[x]];
+                even[x]=c;
+                odd[x]=c;
+            }
+            continue;
+        }
+#endif
         for(int x=0;x<LIFE_FINE_W;x++){
             unsigned cell=badge?(unsigned)badge[y*LIFE_FINE_W+x]:0u;
             uint16_t c=cell?(uint16_t)(cell==2?0xd6ff:0x0843):palette[src[x]];
