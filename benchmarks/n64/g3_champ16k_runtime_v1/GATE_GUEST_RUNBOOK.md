@@ -62,6 +62,16 @@ bank file as `rows` in the sustained build). Its stdout lines (`idx in out crc*5
 the lane used is not in any tracked script; if the replay output does not match that 7-column format,
 ask whoever owns `stage_t75.host()` before trusting a comparison.
 
+## 3b. Put a new bank on the SD card (verified 2026-11-12, b-vi34)
+
+Under `sc64_session`: upload a status-marked `sd_release` ROM (build `sd_release/` with
+`make BUILD_DIR=...`), run `sc64deployer debug` until `G3_SD_RELEASE,init=0,release=0,reopen=0`, then
+`sc64deployer -p <ftdi> sd upload BANK /tensor64/NAME.bin`. The deployer asks `Continue anyways? [y/N]`
+about console power: feed `y` on stdin or it hangs. Next build `sd_file_verify/` with
+`CFLAGS='-DBANK_PATH=\"/tensor64/NAME.bin\" -DBANK_BYTES=<bytes>u'`, run it, and take the
+`G3_SD_EXTENT` lines into `bank_extents.json`; those extents feed `--g3-sd-extents` in step 1.
+Use `--g3-sustained --g3-physical --g3-t75` (NOT `--g3-sustained-host`, which gives a ROM with no extents and greedy-q6).
+
 ## 4. Console run (through sc64_session only)
 
 ```sh
