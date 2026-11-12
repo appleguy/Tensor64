@@ -14,6 +14,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdlib.h>
+#include <string.h>
 #include "weights.h"
 #include "life_neural_layout.h"
 #include "fine_world.h"
@@ -647,7 +648,12 @@ static void micro_step(void){
 static ln_input_t ln_in __attribute__((aligned(16)));
 static ln_output_t ln_out __attribute__((aligned(16)));
 static bool ln_ok,ln_ready;
-static unsigned long ln_errors,ln_checked;
+#if LIFE_RSP_VALIDATE
+static unsigned long ln_errors,ln_checked,ln_quant_errors,ln_float_errors;
+#endif
+#if LIFE_CPU_PHASE_PROFILE
+static uint32_t prof_ln_gather,prof_ln_teacher,prof_ln_wait,prof_ln_apply;
+#endif
 /* Gather the quantized inputs of every neural cell in sim_step order, run
  * the RSP first layer, leave exact int32 sums in ln_out (ln_ok on success). */
 static void ln_run(const Cell *src){
@@ -674,7 +680,9 @@ static void ln_run(const Cell *src){
         }
         k++;
     }
-    ln_ok=ln_ready&&ln_submit(&ln_in,&ln_out)&&ln_wait(&ln_out);
+    /* Do not wait here: the CPU can run the exact Gray-Scott teacher while
+     * the RSP computes the neural first layer from this immutable packet. */
+    ln_ok=ln_ready&&ln_submit(&ln_in,&ln_out);
 }
 #endif
 static void sim_step(void) {
@@ -690,7 +698,12 @@ static void sim_step(void) {
 #endif
 #if LIFE_RSP_NEURAL
     ln_run(src);
-    int ln_rank=0;
+#if LIFE_CPU_PHASE_PROFILE
+    uint32_t prof_ln_gather_end=TICKS_READ();
+#endif
+#if LIFE_RSP_VALIDATE
+    int ln_q_rank=0;
+#endif
 #endif
     for(int y=0;y<N;y++)for(int x=0;x<N;x++) {
         unsigned i=index_of(x,y);
@@ -704,6 +717,22 @@ static void sim_step(void) {
         feat[16]=feed[mode];feat[17]=kill[mode];
         /* Q8-trained kernel: quantize 18 scaled inputs to signed Q7;
            INT8 weights and int32 accumulation; float activation/bias. */
+#if LIFE_RSP_NEURAL
+        /* ln_run already quantized each selected cell into ln_in, so do not
+         * quantize again. Defer its neural contribution until RSP completion. */
+        const bool neural_cell=((i+life_steps)%LIFE_NEURAL_STRIDE)==0;
+#if LIFE_RSP_VALIDATE
+        if(neural_cell){
+            const int16_t *gathered=&ln_in.in[ln_q_rank++*LN_INP];
+            for(int j=0;j<LIFE_IN;j++){
+                float q=feat[j]*life_scale[j]*128.f;
+                if(q>32767.f)q=32767.f;
+                if(q< -32768.f)q=-32768.f;
+                if((int16_t)q!=gathered[j])ln_quant_errors++;
+            }
+        }
+#endif
+#else
 #if LIFE_SKIP_DEAD_QUANT
         /* The scalar Gray-Scott teacher still needs feat[] every cell,
            but INT8 quantization is only needed on neural-subset cells.
@@ -726,24 +755,7 @@ static void sim_step(void) {
 #else
         if(((i+life_steps)%LIFE_NEURAL_STRIDE)==0) {
 #endif
-#if LIFE_RSP_NEURAL
-        if(ln_ok){
-            float hid[LIFE_H];
-            for(int h=0;h<LIFE_H;h++){
-                int32_t acc=ln_acc(&ln_out,ln_rank,h);
-#if LIFE_RSP_VALIDATE
-                int32_t ref=0;
-                for(int j=0;j<LIFE_IN;j++)ref+=(int32_t)input[j]*life_w1[j][h];
-                ln_checked++;
-                if(ref!=acc)ln_errors++;
-#endif
-                float v=acc*(LIFE_S1/128.f)+life_b1[h];
-                hid[h]=v>0.f?v:0.f;
-            }
-            ln_rank++;
-            life_neural_output_from_hidden(hid,neural);
-        } else life_neural_group4(input,neural);
-#elif LIFE_NEURAL_LAYOUT==1
+#if LIFE_NEURAL_LAYOUT==1
         life_neural_weight_major(input,neural);
 #elif LIFE_NEURAL_LAYOUT==2
         life_neural_group4(input,neural);
@@ -761,6 +773,7 @@ static void sim_step(void) {
         }
 #endif /* LIFE_NEURAL_LAYOUT */
         } else {for(int c=0;c<LIFE_C;c++)neural[c]=0.f;}
+#endif /* !LIFE_RSP_NEURAL */
         float u=s[0],v=s[1],uvv=u*v*v;
         exact[0]=.16f*feat[8]-uvv+feed[mode]*(1.f-u);
         exact[1]=.08f*feat[9]+uvv-(feed[mode]+kill[mode])*v;
@@ -770,6 +783,13 @@ static void sim_step(void) {
         exact[5]=.016f*(.5f-s[5])+.05f*feat[13];
         exact[6]=.027f*(v-s[6])+.02f*feat[14];
         exact[7]=.009f*(v-s[7])+.012f*feat[15];
+#if LIFE_RSP_NEURAL
+        /* Store selected cells' unrounded teacher terms in the destination
+         * scratch plane. The final blend still happens in original order
+         * after RSP results arrive; source state stays immutable. */
+        for(int c=0;c<LIFE_C;c++)
+            dst[i].a[c]=neural_cell?exact[c]:bound(s[c]+0.f*0.f+1.f*exact[c]);
+#else
         for(int c=0;c<LIFE_C;c++)
             dst[i].a[c]=bound(s[c]+(neural[c]!=0.f?mix:0.f)*neural[c] +
 #if LIFE_SKIP_DEAD_QUANT
@@ -777,13 +797,68 @@ static void sim_step(void) {
 #else
                          (((i+life_steps)%LIFE_NEURAL_STRIDE)==0?(1.f-mix):1.f)*exact[c]);
 #endif
+#endif /* LIFE_RSP_NEURAL */
     }
+#if LIFE_RSP_NEURAL
+    /* All 1024 scalar teacher terms were computed while the RSP was busy.
+     * Only now fence its DMA output, then blend the 256 neural cells using
+     * the same float operation order as the original single-pass loop. */
+#if LIFE_CPU_PHASE_PROFILE
+    uint32_t prof_ln_teacher_end=TICKS_READ();
+#endif
+    if(ln_ok) ln_ok=ln_wait(&ln_out);
+#if LIFE_CPU_PHASE_PROFILE
+    uint32_t prof_ln_wait_end=TICKS_READ();
+#endif
+    const int ln_first=(LIFE_NEURAL_STRIDE-(int)(life_steps%LIFE_NEURAL_STRIDE))%LIFE_NEURAL_STRIDE;
+    for(int k=0;k<LN_CELLS;k++){
+        unsigned i=(unsigned)(ln_first+k*LIFE_NEURAL_STRIDE);
+        const int16_t *input=&ln_in.in[k*LN_INP];
+        const float *s=src[i].a;
+        if(ln_ok){
+            float hid[LIFE_H];
+            for(int h=0;h<LIFE_H;h++){
+                int32_t acc=ln_acc(&ln_out,k,h);
+#if LIFE_RSP_VALIDATE
+                int32_t ref=0;
+                for(int j=0;j<LIFE_IN;j++)ref+=(int32_t)input[j]*life_w1[j][h];
+                ln_checked++;
+                if(ref!=acc)ln_errors++;
+#endif
+                float v=acc*(LIFE_S1/128.f)+life_b1[h];
+                hid[h]=v>0.f?v:0.f;
+            }
+            life_neural_output_from_hidden(hid,neural);
+        } else life_neural_group4(input,neural);
+#if LIFE_RSP_VALIDATE
+        float ref_neural[LIFE_C];
+        life_neural_group4(input,ref_neural);
+#endif
+        for(int c=0;c<LIFE_C;c++){
+            float teacher=dst[i].a[c];
+            dst[i].a[c]=bound(s[c]+(neural[c]!=0.f?mix:0.f)*neural[c]+
+                             (1.f-mix)*teacher);
+#if LIFE_RSP_VALIDATE
+            float ref_blend=bound(s[c]+(ref_neural[c]!=0.f?mix:0.f)*ref_neural[c]+
+                                  (1.f-mix)*teacher);
+            if(memcmp(&dst[i].a[c],&ref_blend,sizeof(ref_blend)))ln_float_errors++;
+#endif
+        }
+    }
+#endif /* LIFE_RSP_NEURAL */
 #if LIFE_CPU_PHASE_PROFILE
     uint32_t prof_neural_end=TICKS_READ();
+#if LIFE_RSP_NEURAL
+    prof_ln_gather+=(uint32_t)(prof_ln_gather_end-prof_start);
+    prof_ln_teacher+=(uint32_t)(prof_ln_teacher_end-prof_ln_gather_end);
+    prof_ln_wait+=(uint32_t)(prof_ln_wait_end-prof_ln_teacher_end);
+    prof_ln_apply+=(uint32_t)(prof_neural_end-prof_ln_wait_end);
+#endif
 #endif
 #if LIFE_RSP_NEURAL && LIFE_RSP_VALIDATE
-    if(life_steps<4)debugf("LIFE,RSP_NEURAL_CHECK,step=%lu,ok=%d,checked=%lu,errors=%lu\n",
-        (unsigned long)life_steps,(int)ln_ok,ln_checked,ln_errors);
+    if(life_steps<4 || (life_steps%16)==15)debugf("LIFE,RSP_NEURAL_CHECK,step=%lu,ok=%d,checked=%lu,errors=%lu,quant_errors=%lu,float_errors=%lu\n",
+        (unsigned long)life_steps,(int)ln_ok,ln_checked,ln_errors,
+        ln_quant_errors,ln_float_errors);
 #endif
     current=!current;
     ++life_steps;
@@ -823,6 +898,14 @@ static void sim_step(void) {
             (unsigned long)(prof_other/16u),
             (unsigned long)(prof_mote_active_sum/16u),
             LIFE_MOTE_SPARSE_CLEAR,LIFE_MOTE_ACTIVE_LIST);
+#if LIFE_RSP_NEURAL
+        debugf("LIFE,RSP_NEURAL_PIPE,steps=16,gather=%lu,teacher=%lu,wait=%lu,apply=%lu\n",
+            (unsigned long)(prof_ln_gather/16u),
+            (unsigned long)(prof_ln_teacher/16u),
+            (unsigned long)(prof_ln_wait/16u),
+            (unsigned long)(prof_ln_apply/16u));
+        prof_ln_gather=prof_ln_teacher=prof_ln_wait=prof_ln_apply=0;
+#endif
         prof_neural=prof_snapshot=prof_mote_clear=prof_mote_particle=
           prof_mote_trail=prof_other=0;
         prof_mote_active_sum=0;

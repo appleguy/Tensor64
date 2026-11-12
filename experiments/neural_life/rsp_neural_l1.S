@@ -7,7 +7,11 @@
  *            accumulator, max |sum| 74,905,362 < 2^31, so HI/MD are exact.
  * Lane = hidden neuron; vector element broadcast of the input scalar.
  * SGI RSP Programmer's Guide rev. 1.0 pp. 39-45 (in-order issue, VU hazards).
- * DMEM: W 1440 + IN 384 + OUT 1280 = 3104 B + RSPQ overlay data.
+ * DMEM: W 1440 + IN[2] 768 + OUT 1280 = 3488 B BSS + 552 B RSPQ
+ * data + 8 B alignment pad = 4048/4096 B high-water (48 B free).
+ * The next 8-cell input DMA runs asynchronously while the VU consumes the
+ * current buffer. The synchronous output DMA drains both queued transfers
+ * before the input buffers are swapped, so no input/output race is possible.
  */
 .set noreorder
 .set at
@@ -20,6 +24,7 @@ RSPQ_EmptySavedState
 .align 4
 LN_W:   .space 1440
 LN_IN:  .space 384
+LN_IN2: .space 384
 LN_OUT: .space 1280
 
 .text
@@ -33,15 +38,26 @@ LifeNeuralL1_Run:
     jal DMAIn
     nop
     addiu s0,s0,1440
-    li s6,32
-LN_Batch:
+    li s3,%lo(LN_IN)
+    li a3,%lo(LN_IN2)
     li s4,%lo(LN_IN)
     li t0,DMA_SIZE(384,1)
     move t1,zero
-    jal DMAIn
+    jal DMAIn                 # First batch must be resident before compute.
     nop
     addiu s0,s0,384
-    li t3,%lo(LN_IN)
+    li s6,32
+LN_Batch:
+    beq s6,1,LN_LastBatch
+    nop
+    move s4,a3
+    li t0,DMA_SIZE(384,1)
+    move t1,zero
+    jal DMAInAsync            # Prefetch next batch during current VU work.
+    nop
+    addiu s0,s0,384
+LN_LastBatch:
+    move t3,s3
     li t4,%lo(LN_OUT)
     li s1,8
 LN_Cell:
@@ -101,15 +117,18 @@ LN_Block:
     addiu s1,s1,-1
     bnez s1,LN_Cell
     nop
-    move s3,s0
+    move a2,s0
     move s0,s5
     li s4,%lo(LN_OUT)
     li t0,DMA_SIZE(1280,1)
     move t1,zero
-    jal DMAOut
+    jal DMAOut                # Also drains any prefetched input before swap.
     nop
     addiu s5,s5,1280
-    move s0,s3
+    move s0,a2
+    move a2,s3
+    move s3,a3
+    move a3,a2
     addiu s6,s6,-1
     bnez s6,LN_Batch
     nop
