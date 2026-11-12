@@ -6,7 +6,7 @@ import struct
 
 PARAM = 0x200000
 SIZE = 0x220000
-MODES = {"4k": 0, "64k": 1, "small": 2, "token": 3, "token-noprof": 4, "armload": 5}
+MODES = {"4k": 0, "64k": 1, "small": 2, "token": 3, "token-noprof": 4, "armload": 5, "clockbridge": 6}
 
 def main():
     p = argparse.ArgumentParser()

@@ -20,7 +20,7 @@ from decode import decode
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--mode', choices=('4k', '64k', 'small', 'token', 'token-noprof', 'armload'), default='4k')
+    p.add_argument('--mode', choices=('4k', '64k', 'small', 'token', 'token-noprof', 'armload', 'clockbridge'), default='4k')
     p.add_argument('--out', type=Path, required=True, help='new output directory')
     args = p.parse_args()
     args.out.mkdir(parents=True, exist_ok=False)
@@ -49,6 +49,9 @@ def main():
             live.terminate_child(proc)
             (args.out / 'guest_usb.log').write_bytes(data)
             write_screens(args.out, collect_screens(args.out, data.decode(errors='replace')))
+    if args.mode == 'clockbridge':
+        print([l for l in data.decode(errors='replace').splitlines() if 'T64CLK' in l])
+        return
     if args.mode == 'armload':
         print([l for l in data.decode(errors='replace').splitlines() if 'ARMLOAD' in l])
         return

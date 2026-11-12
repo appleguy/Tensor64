@@ -49,9 +49,29 @@ int main(void) {
     data_cache_hit_writeback_invalidate(param, sizeof(param));
     dma_read(param, PARAM_ADDR, sizeof(param));
     data_cache_hit_invalidate(param, sizeof(param));
-    unsigned mode = param[0] == 0x54363450u && param[1] <= 5 ? param[1] : 0;
+    unsigned mode = param[0] == 0x54363450u && param[1] <= 6 ? param[1] : 0;
     unsigned len = mode == 5 ? 65536 : mode >= 3 ? 65536 : mode == 1 ? 65536 : mode == 2 ? 64 : 4096;
     unsigned count = mode >= 3 ? 16 : mode == 2 ? 8 : 1;
+    if (mode == 6) {
+        /* DP clock bridge: pair DPC_CLOCK (24-bit, RCP clock) with CPU Count over chained ~50 ms intervals,
+         * summing wrap-safe deltas for ~4 s. The ratio dpc/count * 46.875 MHz is the physical DP clock rate. */
+        volatile uint32_t *dpc = (volatile uint32_t *)0xA4100010u;
+        uint64_t dsum = 0, csum = 0;
+        uint32_t d0 = *dpc, c0 = get_ticks();
+        for (unsigned i = 0; i < 80; ++i) {
+            uint32_t cw = c0 + 2343750u; /* 50 ms of Count */
+            while ((int32_t)(get_ticks() - cw) < 0) {}
+            uint32_t d1 = *dpc, c1 = get_ticks();
+            uint32_t dd = (d1 - d0) & 0x00ffffffu, cd = c1 - c0;
+            dsum += dd; csum += cd;
+            if (i < 4 || i == 79) debugf("T64CLK,SAMPLE,i=%u,dpc_delta=%" PRIu32 ",count_delta=%" PRIu32 "\n", i, dd, cd);
+            d0 = d1; c0 = c1;
+        }
+        debugf("T64CLK,TOTAL,dpc=%" PRIu64 ",count=%" PRIu64 ",dp_hz_x1000=%" PRIu64 "\n", dsum, csum, dsum * 46875000000ull / csum);
+        screen_status.phase = "DONE"; screen_status.reason = ""; t64_status_update(&screen_status);
+        debugf("T64PROF,DONE\n");
+        goto done;
+    }
     data_cache_hit_writeback_invalidate(buf, sizeof(buf));
     io_write(0x1fff0010, 0); io_write(0x1fff0010, 0x5f554e4c); io_write(0x1fff0010, 0x4f434b5f);
     unsigned id = io_read(0x1fff000c);
