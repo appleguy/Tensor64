@@ -115,7 +115,12 @@ def main():
     byid = {r['record_id']: r for r in rows}
     wins = load_windows(a.records, tok)
     _, val = split(wins, 0.05)
-    held = [byid[w['id']] for w in val][:a.n_heldout]
+    seen, held = set(), []  # neutral and ultra twins share a question: keep one
+    for w in val:
+        q = byid[w['id']]['turns'][0][1]
+        if q not in seen:
+            seen.add(q); held.append(byid[w['id']])
+    held = held[:a.n_heldout]
     items = [('heldout', [('user', r['turns'][0][1])], r['turns'][-1][1]) for r in held]
     items += [('general', [('user', q)], None) for q in GENERAL]
     train_rows = [r for r in rows if r['record_id'] not in {w['id'] for w in val}]
