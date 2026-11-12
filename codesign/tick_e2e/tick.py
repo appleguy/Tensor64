@@ -117,6 +117,19 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
     
     report['evidence_status'] = evidence_status
 
+    if certify:
+        # Audit *all* physical-source candidate services, without counting
+        # CPU-polled DMA envelopes or in-situ body fits as exclusive proof.
+        # This must not change the baseline-priced replay/zero-PI anchor.
+        from .certify_trace import audit_coverage
+        from .service_catalog import price_graph
+        from .study_unpriced_pricing import price_new_services
+        profiles = dict(CONSERVATIVE_PROFILES, numerics_profile=numerics_profile,
+                        dma_profile=dma_profile)
+        catalog = price_graph(graph, **profiles)
+        candidates, records, _ = price_new_services(graph, catalog.prices, 'upper')
+        report['certification_audit'] = audit_coverage(graph, catalog.prices, candidates, records)
+
     if require_validated and evidence_status != 'VALIDATED':
         reason = (f"held-out error {report.get('heldout_error_percent')}% > 3.0%"
                   if matching_heldout is not None else f"spec {spec_hash[:8]} has no matching console held-out")
@@ -125,7 +138,11 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
     # 2. Honest certification: certified=false whenever graph_complete is false or any event is unpriced
     is_graph_complete = report.get('graph_complete', False)
     unpriced_count = report.get('unpriced_events', 0)
-    is_fully_priced = is_graph_complete and (unpriced_count == 0)
+    audited = report.get('certification_audit')
+    # A measured-source *candidate* is not proof of exclusive physical service,
+    # even if its numerical price fills the graph. Keep certification fail-closed.
+    is_fully_priced = (is_graph_complete and unpriced_count == 0 and
+                       (audited is None or audited['certificate_valid']))
 
     report['certified'] = bool(certify and is_fully_priced and (evidence_status == 'VALIDATED'))
     if report['certified']:
@@ -134,8 +151,13 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
             f"({report['heldout_error_percent']}%) on {matching_heldout['benchmark']} console runs"
         )
     elif not is_fully_priced:
+        coverage = (f"; measured-source candidates={audited['candidate_priced']}, "
+                    f"unsupported residue={audited['remaining_unpriced']}, "
+                    f"graph omissions={len(audited['graph_omissions'])}"
+                    if audited else '')
         report['certification_reason'] = (
-            f"uncertified: graph_complete={is_graph_complete}, {unpriced_count} unpriced events present; "
+            f"uncertified: graph_complete={is_graph_complete}, {unpriced_count} "
+            f"catalog-unpriced events present{coverage}; "
             f"held-out status {evidence_status} covers the priced domain only"
         )
     else:
@@ -254,6 +276,11 @@ def main():
         'optimality_gap': (0.0 if report['certified'] else None),
         'priced_domain_optimality_gap': 0.0,
         'certification_reason': report['certification_reason'],
+        'service_coverage': ({k: report['certification_audit'][k] for k in
+                             ('service_events', 'catalog_priced', 'candidate_priced',
+                              'remaining_unpriced', 'graph_omissions',
+                              'coverage_sum_verified', 'certificate_valid')}
+                             if 'certification_audit' in report else None),
     }
     (out / 'certificate.json').write_text(json.dumps(certificate_data, indent=2, sort_keys=True))
 
