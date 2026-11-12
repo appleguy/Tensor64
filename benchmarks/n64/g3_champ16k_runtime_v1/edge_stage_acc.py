@@ -12,7 +12,9 @@ from edge_trace import parse_token_events
 from collections import defaultdict
 
 TICKS_PER_MS = 46875.0
-NAMES = ['EMBED','NORM','QUANT','GEMV','EPI','ROPE','KVSTORE','AQUANT','AKEY','ASOFT','AVAL','AFIN','ACT','HEAD','ARGMAX','ENGRAM','other']
+NAMES = ['EMBED','NORM','QUANT','GEMV','EPI','ROPE','KVSTORE','AQUANT','AKEY','ASOFT','AVAL','AFIN','ACT','HEAD','ARGMAX','ENGRAM',
+         'attn_K_submit','attn_K_wait','attn_softmax_wcodes','attn_V_submit','attn_V_final_wait','attn_V_unpack_sum',
+         'routing','expert_select','ring_PI_fence','quant_expert_in','shared_retire','ffn_gate_up_backend','expert_ffn_backend','token_end','s30','other']
 PAT = re.compile(r'T64EDGE,STAGEACC,index=(\d+),stage=(\d+),ticks=(\d+),rsp_busy_ticks=(\d+)')
 
 SHP = re.compile(r'T64EDGE,SHAPEACC,shape=(-?\d+),ticks=(\d+),rsp_busy_ticks=(\d+)')

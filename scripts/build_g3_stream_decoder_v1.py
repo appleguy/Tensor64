@@ -451,6 +451,30 @@ def staged(source, *args, **kwargs):
         stage.replace_once(path, 'static bool __attribute__((aligned(4096), noinline)) attention(',
                            'static bool __attribute__((aligned(%d), noinline)) attention(' % 1024)
         hashes['g3_source:edge_attention_alignment'] = hashlib.sha256(path.read_bytes()).hexdigest()
+    if EDGE_STAGE_ACC:
+        path = cdir / 'e2e_core.c'
+        stage.replace_once(path, 'void (*e_stage_hook)(unsigned stage, unsigned begin) = 0;',
+                           'void (*e_stage_hook)(unsigned stage, unsigned begin) = 0;\n'
+                           '#if defined(__mips__)\nextern void g3_sa_mark(unsigned id, unsigned begin);\n#define G3SA(id,begin) g3_sa_mark(id,begin)\n'
+                           '#else\n#define G3SA(id,begin) ((void)0)\n#endif')
+        for old, ident in (
+            ('        if (m->is_streamed && be->stream_group && !be->stream_group(be->ctx, (e_model *)m, g)) return -1;\n', 24),
+            ('            if (m->is_streamed && be->prepare_layer && !be->prepare_layer(be->ctx, (e_model *)m, g, l)) return -1;\n', 24),
+            ('            if (be->moe_select && !be->moe_select(be->ctx, (e_model *)m, s, layer)) return -1;\n', 23),
+            ('            if (be->shared_retire) be->shared_retire(be->ctx);\n', 26),
+            ('            if (!quantize(s->n, E_D, &s->quant)) return -1;\n', 25),
+            ('                if (!be->ffn_gate_up(be->ctx, m, s, layer)) return -1;\n', 27),
+            ('                if (!be->ffn_expert_cached(be->ctx,m,s,layer)) return -1;\n', 28),
+            ('    if (m->is_streamed && be->token_end && !be->token_end(be->ctx, (e_model *)m)) return -1;\n', 29)):
+            ind = old[:len(old) - len(old.lstrip())]
+            stage.replace_once(path, old, f'{ind}G3SA({ident},1);\n{old}{ind}G3SA({ident},0);\n')
+        stage.replace_once(path, '                    if (!g3_trained_route(m->g3_router_asset,E_D,E_LAYERS,X5V6_MOE_E,\n'
+                           '                                          src,false,1e-6f,tmp,s->moe_next,s->g3_gate_next)) return -1;\n',
+                           '                    G3SA(22,1);\n'
+                           '                    if (!g3_trained_route(m->g3_router_asset,E_D,E_LAYERS,X5V6_MOE_E,\n'
+                           '                                          src,false,1e-6f,tmp,s->moe_next,s->g3_gate_next)) return -1;\n'
+                           '                    G3SA(22,0);\n')
+        hashes['g3_source:edge_stage_acc_marks'] = hashlib.sha256(path.read_bytes()).hexdigest()
     if INSITU_GROUP:
         content = (HERE / 'insitu_group_probe.h').read_bytes()
         (cdir / 'g3_insitu_group_probe.h').write_bytes(content)
@@ -477,6 +501,9 @@ def staged(source, *args, **kwargs):
                 content = b'#define G3_EDGE_STAGE_ACC 1\n' + content
             if src == 'edge_capture.h' and EDGE_RING_PROBE:
                 content = b'#define G3_EDGE_RING_PROBE 1\n' + content
+            if src == 'edge_capture.h':  # keep __LINE__ of the original text: the define prefixes shifted it
+                original = (HERE / src).read_bytes()
+                content = content.replace(b'#line 14\n', b'#line %d\n' % (14 + content.count(b'\n') - original.count(b'\n')), 1)
             (cdir / dst).write_bytes(content)
             hashes['g3_source:' + src] = hashlib.sha256(content).hexdigest()
         path = cdir / 'x5v6_trace.h'
