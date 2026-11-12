@@ -17,11 +17,16 @@ TARGET := neural_composer_audio_s$(T64_SHAPE_STEPS_PER_SECOND)_rsp$(NC_RSP_ENABL
 ROOT := ../../..
 CFLAGS += -DNC_RSP_ENABLE=$(NC_RSP_ENABLE) -DT64_SHAPE_STEPS_PER_SECOND=$(T64_SHAPE_STEPS_PER_SECOND) -DSYNTH_VOICES=$(SYNTH_VOICES) -O2 -I. -I$(BUILD_DIR) -I$(ROOT)/benchmarks/n64 -fno-fast-math -ffp-contract=off
 include $(N64_INST)/include/n64.mk
+ifeq ($(SCORE),planner)
+CFLAGS += -DNC_AUDITION=1 -DNC_AUDITION_SEED=$(SEED) -DNC_AUDITION_BARS=$(BARS)
+AUDITION_OBJECT := $(BUILD_DIR)/audition_evidence.o
+else
+endif
 LDFLAGS += --wrap=debug_assert_func_f
 
 OBJECTS = $(BUILD_DIR)/main.o $(BUILD_DIR)/t64s.o $(BUILD_DIR)/gru_shape.o \
     $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/sc64aux.o \
-    $(BUILD_DIR)/rsp_gemv_i8.o $(BUILD_DIR)/rsp_i8.o $(BUILD_DIR)/rsp_i8_ref.o
+    $(BUILD_DIR)/rsp_gemv_i8.o $(BUILD_DIR)/rsp_i8.o $(BUILD_DIR)/rsp_i8_ref.o $(AUDITION_OBJECT)
 
 .PHONY: all test native clean variants
 all: test native
@@ -41,6 +46,9 @@ $(BUILD_DIR)/demo_score.h: make_demo.py ../score.py ../phrase_planner.py
 	    experiments/neural_composer/n64/$(BUILD_DIR)/demo_score.h
 
 $(BUILD_DIR)/crash_recovery.o: $(ROOT)/benchmarks/n64/crash_recovery.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD_DIR)/audition_evidence.o: audition_evidence.c t64s.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 $(BUILD_DIR)/sc64aux.o: $(ROOT)/benchmarks/n64/sc64aux.c

@@ -160,7 +160,7 @@ int main(void)
     if (!t64s_open(&score, t64s_demo, T64S_DEMO_SIZE)) {
         debugf("T64COMPOSER,ERROR,BAD_SCORE\n");
         for (;;) { sc64aux_poll(); wait_ms(10); }
-    }
+    } nc_audition_evidence(&score);
 
     t64_gru_shape_t shape = {0};
 #if T64_SHAPE_STEPS_PER_SECOND > 0

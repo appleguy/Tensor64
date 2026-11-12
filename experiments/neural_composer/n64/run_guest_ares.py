@@ -14,7 +14,8 @@ import json
 
 
 def run(rom:Path,output:Path,*,seconds:int=18,
-        model_export:Path|None=None,vectors:Path|None=None):
+        model_export:Path|None=None,vectors:Path|None=None,
+        seed:int|None=None,bars:int|None=None):
     if seconds<5 or seconds>60:
         raise ValueError("only bounded emulator runs")
     output.mkdir(parents=True,exist_ok=True)
@@ -58,11 +59,11 @@ def run(rom:Path,output:Path,*,seconds:int=18,
             except subprocess.TimeoutExpired:
                 quit_result={"error":"appleevent_request_timeout"}
                 stop_method="appleevent_timeout"
-            try: proc.wait(timeout=8)
+            try: proc.wait(timeout=25)
             except subprocess.TimeoutExpired:
                 stop_method="sigterm_fallback"
                 proc.terminate()
-                try:proc.wait(timeout=5)
+                try:proc.wait(timeout=20)
                 except subprocess.TimeoutExpired:
                     stop_method="sigkill_fallback"
                     proc.kill();proc.wait()
@@ -97,6 +98,19 @@ def run(rom:Path,output:Path,*,seconds:int=18,
                 except Exception as exc:
                     answer["conclusion"]="guest_numerical_fail"
                     answer["error"]=str(exc)
+        elif data[:8]==b"T64NCA1\0":
+            if seed is None or bars is None:
+                answer["conclusion"]="guest_audio_expected_seed_required"
+            else:
+                try:
+                    from ..audition import verify_audition_record
+                    answer["evidence"]=verify_audition_record(data,seed=seed,bars=bars)
+                    answer["conclusion"]=("guest_audio_pass"
+                        if answer["evidence"]["match"]
+                        else "guest_audio_checksum_mismatch")
+                except Exception as exc:
+                    answer["conclusion"]="guest_audio_fail"
+                    answer["error"]=str(exc)
         elif data[:8] in (b"T64RSPT1",b"T64RSPT2"):
             try:
                 from .guest_verify import verify
@@ -121,7 +135,10 @@ if __name__=="__main__":
     p.add_argument("--seconds",type=int,default=18)
     p.add_argument("--model-export",type=Path)
     p.add_argument("--vectors",type=Path)
+    p.add_argument("--seed",type=int)
+    p.add_argument("--bars",type=int)
     args=p.parse_args()
     run(args.rom.resolve(),args.out.resolve(),seconds=args.seconds,
         model_export=args.model_export.resolve() if args.model_export else None,
-        vectors=args.vectors.resolve() if args.vectors else None)
+        vectors=args.vectors.resolve() if args.vectors else None,
+        seed=args.seed,bars=args.bars)

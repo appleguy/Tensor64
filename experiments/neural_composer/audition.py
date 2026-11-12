@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import statistics
+import struct
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -25,16 +26,63 @@ from .score import RATE, save
 
 METRIC_NAMES = (
     "pitch_class_entropy_bits",
-    "onset_slot_entropy_bits",
     "multi_voice_agreement",
     "motif_recurrence",
     "novelty",
     "coherence",
 )
+DIAGNOSTIC_NAMES = ("onset_slot_entropy_bits",)
+ALL_METRIC_NAMES = METRIC_NAMES + DIAGNOSTIC_NAMES
 COMPOSITE_NOTE = (
-    "equal-weight mean of per-bars population z-scores; all six components "
-    "oriented higher-is-better, so novelty and coherence both count"
+    "equal-weight mean of per-bars population z-scores of five components; "
+    "all oriented higher-is-better, so novelty and coherence both count. "
+    "onset_slot_entropy_bits is diagnostic only: planner rhythms come from "
+    "fixed 16-eighth motifs (the seed picks pitch transforms, one of which "
+    "is an augmentation), so it takes three discrete values at 32 bars"
 )
+EVIDENCE_MAGIC = b"T64NCA1\x00"
+EVIDENCE_BYTES = 24
+
+
+def event_stream_evidence(seed, bars):
+    """FNV-1a 32 checksum over (step LE32, voice, note) for every event.
+
+    Mirrors nc_audition_evidence() in n64/main.c byte for byte.
+    """
+    rows = phrase_planner.build_score(seed=seed, bars=bars)
+    checksum = 2166136261
+    events = 0
+    for step, row in enumerate(rows):
+        for voice, code in enumerate(row):
+            if not code:
+                continue
+            events += 1
+            for byte in (step & 0xff, (step >> 8) & 0xff,
+                         (step >> 16) & 0xff, (step >> 24) & 0xff,
+                         voice, code):
+                checksum = ((checksum ^ byte) * 16777619) & 0xffffffff
+    return {"seed": seed, "bars": bars, "events": events,
+            "checksum": checksum}
+
+
+def verify_audition_record(data, seed=None, bars=None):
+    """Compare a guest SRAM record with the host reference for that score."""
+    if len(data) < EVIDENCE_BYTES or bytes(data[:8]) != EVIDENCE_MAGIC:
+        raise ValueError("not a T64NCA1 audition record")
+    rec_seed, rec_bars, rec_events, rec_sum = struct.unpack(
+        ">IIII", bytes(data[8:EVIDENCE_BYTES]))
+    expected = event_stream_evidence(
+        rec_seed if seed is None else seed, rec_bars if bars is None else bars)
+    match = (rec_seed == expected["seed"] and rec_bars == expected["bars"]
+             and rec_events == expected["events"]
+             and rec_sum == expected["checksum"])
+    return {"seed": rec_seed, "bars": rec_bars, "events": rec_events,
+            "checksum": f"{rec_sum:08x}",
+            "expected_seed": expected["seed"],
+            "expected_bars": expected["bars"],
+            "expected_events": expected["events"],
+            "expected_checksum": f"{expected['checksum']:08x}",
+            "match": match}
 PITCHED = phrase_metrics.PITCHED_VOICES
 
 
@@ -94,6 +142,7 @@ def run_audition(seeds=None, bars=(16, 32), out_dir=None, render_wavs=False):
 
     payload = {
         "metric_names": list(METRIC_NAMES),
+        "diagnostic_names": list(DIAGNOSTIC_NAMES),
         "composite": COMPOSITE_NOTE,
         "seeds": seeds,
         "bars": bars,
@@ -125,13 +174,13 @@ def run_audition(seeds=None, bars=(16, 32), out_dir=None, render_wavs=False):
             "Host synth: fixed four voices (no SYNTH_VOICES layering).",
             "",
             "| Rank | Seed | Bars | Composite | "
-            + " | ".join(METRIC_NAMES) + " |",
+            + " | ".join(ALL_METRIC_NAMES) + " |",
             "| ---: | ---: | ---: | ---: | "
-            + " | ".join("---:" for _ in METRIC_NAMES) + " |",
+            + " | ".join("---:" for _ in ALL_METRIC_NAMES) + " |",
         ]
         for record in sorted(records, key=lambda r: (r["bars"], r["rank"])):
             values = " | ".join(
-                f"{record['components'][name]:.6f}" for name in METRIC_NAMES)
+                f"{record['components'][name]:.6f}" for name in ALL_METRIC_NAMES)
             lines.append(
                 f"| {record['rank']} | {record['seed']} | {record['bars']} | "
                 f"{record['composite']:.6f} | {values} |")

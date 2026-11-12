@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import struct
 import unittest
 
 from experiments.neural_composer import audition
@@ -17,6 +18,23 @@ class AuditionTests(unittest.TestCase):
         self.assertEqual(sorted(first["ranking"]["32"]), [0, 1, 2, 3])
         ranks = [r["rank"] for r in first["results"]]
         self.assertEqual(sorted(ranks), [1, 2, 3, 4])
+
+
+    def test_event_checksum_matches_guest_record(self):
+        evidence = audition.event_stream_evidence(seed=3, bars=4)
+        record = (audition.EVIDENCE_MAGIC
+                  + struct.pack(">IIII", evidence["seed"], evidence["bars"],
+                                evidence["events"], evidence["checksum"]))
+        verified = audition.verify_audition_record(record, seed=3, bars=4)
+        self.assertTrue(verified["match"])
+        self.assertEqual(verified["checksum"], f"{evidence['checksum']:08x}")
+        self.assertEqual(verified["events"], evidence["events"])
+        tampered = bytearray(record)
+        tampered[-1] ^= 0xff
+        self.assertFalse(audition.verify_audition_record(
+            tampered, seed=3, bars=4)["match"])
+        self.assertFalse(audition.verify_audition_record(
+            record, seed=4, bars=4)["match"])
 
 
 if __name__ == "__main__":

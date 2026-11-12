@@ -10,6 +10,12 @@ typedef struct {
     const uint8_t *rows;
     uint32_t nsteps;
 } t64s_view_t;
+/* Implemented only in planner-audition ROM builds (audition_evidence.c). */
+#ifdef NC_AUDITION
+void nc_audition_evidence(const t64s_view_t *score);
+#else
+#define nc_audition_evidence(score) ((void)0)
+#endif
 /* Validates exact size, magic, 4-voice codes; no allocations or mutable data. */
 bool t64s_open(t64s_view_t *out, const uint8_t *data, size_t length);
 /* Exact frame->step mapping with integer arithmetic, saturates at final row. */
