@@ -1,0 +1,140 @@
+{
+  "evidence": "CAUSE probe 126/127, and separately timed physical baseline 128 tokens; do not pool absolute gap ms",
+  "label": "UNCERTIFIED-CONDITIONAL-TIMING",
+  "physical_baseline_ms_token": 783.77452,
+  "physical_pi_occupied_ms": 716.36,
+  "physical_pi_occupied_pct": 91.39873544243311,
+  "physical_idle_ms": 67.41452000000004,
+  "probe_ring_wait_ms": 68.231146,
+  "probe_gap_total_ms": 76.480042,
+  "probe_ring_wait_fraction": 0.8921431554653173,
+  "transferred_phys_idle_ring_exposure_ms": 60.143402596979776,
+  "minimum_required_ms": 33.77452000000005,
+  "recovery_fraction_to_reach_750_without_overhead": 0.5615664984291412,
+  "min_wall_ms_if_all_scaled_ring_exposure_removed": 723.6311174030203,
+  "physical_pi_floor_ms": 716.36,
+  "memory": {
+    "whole_ring3_bytes": 4136064,
+    "split_shared4_expert2_bytes": 4524032,
+    "extra_ring_bytes": 387968,
+    "measured_peak_bytes": 7579584,
+    "conditional_peak_bytes": 7967552,
+    "hard_limit_bytes": 8357228,
+    "conditional_remaining_bytes": 389676,
+    "strict_limit_bytes": 7597480,
+    "strict_overage_bytes": 370072,
+    "extra_whole_slot_bytes": 1378688,
+    "extra_whole_slot_deficit_bytes": 601044
+  },
+  "scenarios": [
+    {
+      "recovered_ring_exposure_fraction": 0,
+      "extra_exposed_overhead_ms": 0,
+      "saved_ms": 0.0,
+      "predicted_ms_token": 783.77452,
+      "residual_outside_pi_ms": 67.41452,
+      "pi_busy_fraction_pct": 91.398735,
+      "target_750_passes_if_assumptions_true": false
+    },
+    {
+      "recovered_ring_exposure_fraction": 0.25,
+      "extra_exposed_overhead_ms": 0,
+      "saved_ms": 15.035851,
+      "predicted_ms_token": 768.738669,
+      "residual_outside_pi_ms": 52.378669,
+      "pi_busy_fraction_pct": 93.186414,
+      "target_750_passes_if_assumptions_true": false
+    },
+    {
+      "recovered_ring_exposure_fraction": 0.5,
+      "extra_exposed_overhead_ms": 0,
+      "saved_ms": 30.071701,
+      "predicted_ms_token": 753.702819,
+      "residual_outside_pi_ms": 37.342819,
+      "pi_busy_fraction_pct": 95.045419,
+      "target_750_passes_if_assumptions_true": false
+    },
+    {
+      "recovered_ring_exposure_fraction": 0.56,
+      "extra_exposed_overhead_ms": 0,
+      "saved_ms": 33.680305,
+      "predicted_ms_token": 750.094215,
+      "residual_outside_pi_ms": 33.734215,
+      "pi_busy_fraction_pct": 95.50267,
+      "target_750_passes_if_assumptions_true": false
+    },
+    {
+      "recovered_ring_exposure_fraction": 0.6,
+      "extra_exposed_overhead_ms": 1,
+      "saved_ms": 36.086042,
+      "predicted_ms_token": 748.688478,
+      "residual_outside_pi_ms": 32.328478,
+      "pi_busy_fraction_pct": 95.681985,
+      "target_750_passes_if_assumptions_true": true
+    },
+    {
+      "recovered_ring_exposure_fraction": 0.65,
+      "extra_exposed_overhead_ms": 3,
+      "saved_ms": 39.093212,
+      "predicted_ms_token": 747.681308,
+      "residual_outside_pi_ms": 31.321308,
+      "pi_busy_fraction_pct": 95.810875,
+      "target_750_passes_if_assumptions_true": true
+    },
+    {
+      "recovered_ring_exposure_fraction": 0.75,
+      "extra_exposed_overhead_ms": 3,
+      "saved_ms": 45.107552,
+      "predicted_ms_token": 741.666968,
+      "residual_outside_pi_ms": 25.306968,
+      "pi_busy_fraction_pct": 96.587826,
+      "target_750_passes_if_assumptions_true": true
+    },
+    {
+      "recovered_ring_exposure_fraction": 1,
+      "extra_exposed_overhead_ms": 0,
+      "saved_ms": 60.143403,
+      "predicted_ms_token": 723.631117,
+      "residual_outside_pi_ms": 7.271117,
+      "pi_busy_fraction_pct": 98.99519,
+      "target_750_passes_if_assumptions_true": true
+    },
+    {
+      "recovered_ring_exposure_fraction": 1,
+      "extra_exposed_overhead_ms": 5,
+      "saved_ms": 60.143403,
+      "predicted_ms_token": 728.631117,
+      "residual_outside_pi_ms": 12.271117,
+      "pi_busy_fraction_pct": 98.315867,
+      "target_750_passes_if_assumptions_true": true
+    }
+  ],
+  "tick": {
+    "r3e3_existing": {
+      "available": true,
+      "cadence_ms": 774.5595093333334,
+      "pi_busy_pct": 90.29424957776833,
+      "unpriced_events_per_token": 22062,
+      "complete": false,
+      "certified": false,
+      "note": "unpriced events use diagnostic zero placeholders"
+    },
+    "r4e2": {
+      "available": true,
+      "cadence_ms": 777.353408,
+      "pi_busy_pct": 90.13371305436065,
+      "unpriced_events_per_token": 22062,
+      "complete": false,
+      "certified": false,
+      "note": "unpriced events use diagnostic zero placeholders"
+    }
+  },
+  "warnings": [
+    "These are CONDITIONAL projections, not measured speedups.",
+    "Ring 4x2 can relocate stalls into expert-slot ownership; scenarios do not predict that cost.",
+    "The 128-token physical baseline and two-token cause probe have different instrumentation and context.",
+    "PI busy is a software-observed occupied window, not an independent serial service floor.",
+    "Tick has 22,062+ unpriced events/token including RSP attention/SP-DMA and cannot certify wall timing.",
+    "RDRAM peak is a conditional +delta projection, not a measured ROM high-water."
+  ]
+}
