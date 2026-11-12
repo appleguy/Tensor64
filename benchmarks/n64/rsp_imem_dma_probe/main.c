@@ -100,6 +100,49 @@ static int test_halted_upload(unsigned size) {
     return ok;
 }
 
+/* Sweep source and destination low bits independently. The entire 256-byte
+ * destination including guards is compared, not just the requested span. */
+static int test_unaligned(void) {
+    int ok = 1;
+    static const unsigned lengths[] = {7, 8, 9};
+    for (unsigned i = 0; i < 256; ++i) page_buf[i] = (uint8_t)(i * 31u + 7u);
+    data_cache_hit_writeback(page_buf, 256);
+    for (unsigned axis = 0; axis < 2; ++axis) {
+      for (unsigned off = 0; off < 8; ++off) {
+       for (unsigned l = 0; l < 3; ++l) {
+        unsigned src_off = axis == 0 ? off : 0;
+        unsigned dst_off = axis == 1 ? off : 0;
+        unsigned len = lengths[l];
+        unsigned effective = (len + 7u) & ~7u;
+        for (unsigned t = 0; t < N_WARMUPS + N_TRIALS; ++t) {
+            memset(verify_buf, 0xa5, 256);
+            data_cache_hit_writeback(verify_buf, 256);
+            rsp_load_code(verify_buf, 256, 0x100);
+            *SP_STATUS = SP_WSTATUS_SET_HALT;
+            uint32_t t0 = TICKS_READ();
+            *SP_DMA_SPADDR = 0x1100 + dst_off;
+            *SP_DMA_RAMADDR = PhysicalAddr(page_buf + src_off);
+            *SP_DMA_RDLEN = len - 1;
+            while (*SP_STATUS & (SP_STATUS_DMA_BUSY | SP_STATUS_DMA_FULL)) {
+                if ((uint32_t)(TICKS_READ() - t0) > TICKS_PER_SECOND / 2) return 0;
+            }
+            uint32_t t1 = TICKS_READ();
+            rsp_read_code(verify_buf, 256, 0x100);
+            int trial_ok = 1;
+            for (unsigned i = 0; i < 256; ++i)
+                if (verify_buf[i] != (i < effective ? page_buf[i] : 0xa5)) trial_ok = 0;
+            ok &= trial_ok;
+            if (t >= N_WARMUPS)
+                debugf("T64IMEM,SAMPLE,cell=unaligned,axis=%u,src_off=%u,dst_off=%u,size=%u,effective=%u,trial=%u,ticks=%" PRIu32 ",ok=%d\n",
+                       axis, src_off, dst_off, len, effective, t - N_WARMUPS, t1 - t0, trial_ok);
+        }
+        sc64aux_poll();
+       }
+      }
+    }
+    return ok;
+}
+
 /* Each invocation clears the marker, executes a page and checks its signature.
  * The control preloads that page outside the interval and takes the no-DMA path. */
 static int run_page(unsigned size, uint32_t marker, int control, uint32_t *ticks) {
@@ -267,6 +310,8 @@ int main(void) {
         if (!test_halted_upload(halted_sizes[i])) all_ok = 0;
         sc64aux_poll();
     }
+
+    if (!test_unaligned()) all_ok = 0;
 
     /* Running resident loader: sizes up to 3840 B */
     static const unsigned running_sizes[] = {8, 32, 80, 256, 512, 1024, 2048, 2304, 3840};
