@@ -18,7 +18,7 @@ Scope: first layer only, exact int32 results returned to CPU; bias/ReLU, 40x8 se
 - inputs: 8 cells x 24 int16 (18 Q7 padded to 24) = 384 B per batch.
 - outputs: 8 cells x 40 int32 = 1,280 B per batch (written as hi/lo 16-bit halves from `vsar`, CPU recombines).
 - Batch 16 would need 4,768 B: does not fit. 32 batches/macro update.
-**Kernel:** lane = hidden neuron (5 vectors of 8 lanes per row); per cell, per block, 18 `vmudh/vmadh` with element-broadcast of the input scalar, then `vsar` MD+HI and 2 `sqv`. Max |acc| = 18*127*127 = 290,322, fits int32 and the 48-bit accumulator (vmadh result sits at bits 16..47).
+**Kernel:** lane = hidden neuron (5 vectors of 8 lanes per row); per cell, per block, 18 `vmudh/vmadh` with element-broadcast of the input scalar, then `vsar` MD+HI and 2 `sqv`. Inputs are int16 (not Q7): max |acc| = 18*32767*127 = 74,905,362 < 2^31, fits int32 and the 48-bit accumulator (vmadh result sits at bits 16..47).
 **Slot count:** 256 cells x 5 blocks x 18 = 23,040 vmadh + 2,560 vsar + 2,560 sv = 28,160 slots, ~21,120 Count ticks at 1 slot/cycle vs ~976,307 CPU ticks/frame (2,928,920 per macro update); DMA 53 KB per macro update (32 x 1,664 B) is the unmeasured cost. Expected upper-bound saving ~30% of frame if DMA overlaps with compute (double-buffer inputs only if DMEM allows: 2 x 384 + 2 x 1,280 + 1,440 = 4,768 B no; overlap via 4-cell half-batches instead).
 **Open:** SP DMA + cache flush/invalidate cost, CPU int32 recombine cost, overlay switch cost; all console measurements.
 Locators for pairing/hazards: same SGI RSP Programmer's Guide rev 1.0 pp. 39-45 as above.

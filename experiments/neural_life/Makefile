@@ -40,6 +40,7 @@ LIFE_RSP_FINE ?= 0
 LIFE_RSP_VEC2 ?= 0
 LIFE_RSP_DUAL ?= 0
 LIFE_RSP_V30 ?= 0
+LIFE_RSP_NEURAL ?= 0
 LIFE_DIAG_GATE ?= $(LIFE_RSP_V30)
 CFLAGS += -DLIFE_DIAG_GATE=$(LIFE_DIAG_GATE)
 CFLAGS += -DLIFE_RSP_V30=$(LIFE_RSP_V30)
@@ -96,6 +97,14 @@ $(BUILD_DIR)/rsp_fine_vec2_c.o: rsp_fine_vec2.c rsp_fine_vec2.h fine_world.h
 $(BUILD_DIR)/rsp_fine_vec2.o: rsp_fine_vec2.S
 $(BUILD_DIR)/rsp_fine_vec2_dual.o: rsp_fine_vec2_dual.S
 $(BUILD_DIR)/rsp_fine_vec2_v30.o: rsp_fine_vec2_v30.S
+endif
+ifeq ($(LIFE_RSP_NEURAL),1)
+CFLAGS += -DLIFE_RSP_NEURAL=1
+OBJS += $(BUILD_DIR)/rsp_neural_l1.o $(BUILD_DIR)/rsp_neural_l1_c.o
+$(BUILD_DIR)/rsp_neural_l1_c.o: rsp_neural_l1.c rsp_neural_l1.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c -o $@ $<
+$(BUILD_DIR)/rsp_neural_l1.o: rsp_neural_l1.S
 endif
 ifeq ($(LIFE_RSP_FINE),1)
 OBJS += $(BUILD_DIR)/rsp_fine.o $(BUILD_DIR)/rsp_fine_c.o
