@@ -30,10 +30,15 @@ static void g3_token_event_end(unsigned index) {
 /* Separate main/IRQ accumulators avoid interrupted read-modify-write updates.
  * Offsets are relative to each token start and use unsigned CP0 wraparound. */
 typedef struct { uint32_t first, last, count; } g3_token_edge;
-static g3_token_edge g3_token_edges[128][2][9];
-/* Retain individual PI and RSP wait edges for the first three tokens. */
-static g3_edge g3_stall_main[3][8192], g3_stall_irq[3][4096];
+#ifdef G3_EDGE_STALL_PROBE
+#define G3_TOKEN_EDGE_COUNT 3
+/* Separate producers; loss is reported, never silently overwritten. */
+static g3_edge g3_stall_main[3][128], g3_stall_irq[3][64];
 static g3_edge_ring g3_stall_rings[3];
+#else
+#define G3_TOKEN_EDGE_COUNT 128
+#endif
+static g3_token_edge g3_token_edges[G3_TOKEN_EDGE_COUNT][2][9];
 static uint32_t g3_token_start[128], g3_token_elapsed[128];
 static volatile unsigned g3_token_index;
 
@@ -72,7 +77,9 @@ static void g3_token_record_chain(unsigned index, uint32_t isr_iss, uint32_t pol
 
 static void g3_token_begin(unsigned index) {
     g3_token_index=index;
-    if (index<3) g3_edge_init(&g3_stall_rings[index],g3_stall_main[index],8192,g3_stall_irq[index],4096);
+#ifdef G3_EDGE_STALL_PROBE
+    if (index<3) g3_edge_init(&g3_stall_rings[index],g3_stall_main[index],128,g3_stall_irq[index],64);
+#endif
     g3_token_start[index]=TICKS_READ();
 }
 static void g3_token_end(unsigned index) {
@@ -93,6 +100,7 @@ static void g3_token_observe(unsigned event, unsigned irq) {
     default: return;
     }
     unsigned index=g3_token_index;
+    if (index>=G3_TOKEN_EDGE_COUNT) return;
     g3_token_edge *e=&g3_token_edges[index][irq][slot];
     uint32_t tick=TICKS_READ()-g3_token_start[index];
     if (!e->count) e->first=tick;
@@ -162,12 +170,15 @@ static void g3_edge_event(unsigned event, unsigned id, unsigned detail) {
     unsigned irq=x5t_in_isr != 0;
 #ifdef G3_EDGE_TOKEN_SUMMARY
     g3_token_observe(event,irq);
+#ifdef G3_EDGE_STALL_PROBE
     if (g3_edge_capture && g3_token_index<3 &&
         (event==EV_PI_ISSUE || event==EV_PI_COMPLETE ||
-         event==EV_RSP_WAIT_BEG || event==EV_RSP_WAIT_END)) {
+         event==EV_RSP_WAIT_BEG || event==EV_RSP_WAIT_END ||
+         (event>=64+W7_EDGE_SHARED_ISSUE && event<=64+W7_EDGE_EXPERT_COMPLETE))) {
         g3_edge_ring *r=&g3_stall_rings[g3_token_index];
         g3_edge_append(irq ? &r->irq : &r->main,TICKS_READ(),(uint8_t)event,(uint16_t)id,(uint8_t)detail);
     }
+#endif
 #endif
     if (g3_edge_counts[irq][event]!=UINT32_MAX) ++g3_edge_counts[irq][event];
     if (!g3_edge_capture || event==EV_CACHE_BEG || event==EV_CACHE_END) return;
@@ -220,6 +231,7 @@ static bool g3_edge_startup(void) {
 }
 static void g3_edge_dump(void) {
 #ifdef G3_EDGE_TOKEN_SUMMARY
+#ifdef G3_EDGE_STALL_PROBE
     for (unsigned t=0;t<3;t++) {
         g3_edge_ring *r=&g3_stall_rings[t];
         uint32_t m=0,i=0; g3_edge e; bool irq;
@@ -229,6 +241,7 @@ static void g3_edge_dump(void) {
             debugf("T64EDGE,STALL_EVENT,index=%u,tick=%u,event=%u,id=%u,detail=%u,irq=%u\n",
                    t,(unsigned)e.count,(unsigned)e.event,(unsigned)e.id,(unsigned)e.detail,(unsigned)irq);
     }
+#endif
     static const unsigned events[9]={EV_PI_ISSUE,EV_PI_COMPLETE,EV_RSP_SUBMIT,EV_RSP_WAIT_BEG,EV_RSP_WAIT_END,
         64+W7_EDGE_SHARED_ISSUE,64+W7_EDGE_EXPERT_ISSUE,64+W7_EDGE_SHARED_COMPLETE,64+W7_EDGE_EXPERT_COMPLETE};
     for (unsigned t=0;t<128;t++) {
@@ -237,6 +250,7 @@ static void g3_edge_dump(void) {
                (unsigned)g3_token_chains[t].isr_completed,(unsigned)g3_token_chains[t].poll_completed,
                (unsigned)g3_token_chains[t].isr_stale,(unsigned)g3_token_chains[t].max_in_flight);
         debugf("T64EDGE,TOKEN,index=%u,start=%u,elapsed=%u\n",t,(unsigned)g3_token_start[t],(unsigned)g3_token_elapsed[t]);
+        if (t>=G3_TOKEN_EDGE_COUNT) continue;
         for (unsigned s=0;s<2;s++) for (unsigned k=0;k<9;k++) {
             const g3_token_edge *e=&g3_token_edges[t][s][k];
             if (e->count) debugf("T64EDGE,TOKEN_EVENT,index=%u,src=%u,event=%u,first=%u,last=%u,count=%u\n",t,s,events[k],(unsigned)e->first,(unsigned)e->last,(unsigned)e->count);

@@ -76,6 +76,7 @@ EDGE_RING_PROBE = False
 EDGE_GROUP_COUNT = False
 RSP_GROUP_TRACE = False
 EDGE_TOKEN_SUMMARY = False
+EDGE_STALL_PROBE = False
 EDGE_TOKEN_EVENTS = False
 INSITU_GROUP = False
 ATTN_ALIGN_1024 = False
@@ -424,6 +425,8 @@ def staged(source, *args, **kwargs):
                 content = b'#define G3_EDGE_GROUP_COUNT 1\n' + content
             if src == 'edge_capture.h' and EDGE_TOKEN_SUMMARY:
                 content = b'#define G3_EDGE_TOKEN_SUMMARY 1\n' + content
+            if src == 'edge_capture.h' and EDGE_STALL_PROBE:
+                content = b'#define G3_EDGE_STALL_PROBE 1\n' + content
             if src == 'edge_capture.h' and EDGE_TOKEN_EVENTS:
                 content = b'#define G3_EDGE_TOKEN_EVENTS 1\n' + content
             if src == 'edge_capture.h' and EDGE_RING_PROBE:
@@ -535,6 +538,7 @@ def write_json(path, data):
             data['g3_runtime']['rsp_group_trace_status'] = ('INCOMPLETE: Ares functional probe did not capture trace DMA; only last weight prefetch per chunk; '
                 'CPU windows and DP clock continuity unverified; guest A/B exactness unverified; not console-ready')
         data['g3_runtime']['edge_group_count_tile_sync_expert_second'] = EDGE_GROUP_COUNT
+        data['g3_runtime']['stall_probe'] = EDGE_STALL_PROBE
         data['g3_runtime']['edge_token_summary'] = EDGE_TOKEN_SUMMARY
         data['g3_runtime']['edge_token_events'] = EDGE_TOKEN_EVENTS
         data['g3_runtime']['edge_ring_probe'] = EDGE_RING_PROBE
@@ -787,7 +791,7 @@ def main_bytes(*args, **kwargs):
                         '            enable_interrupts();\n'
                         '            g3_token_begin(pos-127);\n'
                         '        }\n') if EDGE_TOKEN_SUMMARY else '')
-        capture = '(pos>=127 && pos<130)' if EDGE_TOKEN_SUMMARY else '(pos>=127)' if EDGE_TOKEN_EVENTS else '(pos>=126 && pos<=127)' if EDGE_RING_PROBE else '(pos==127)'
+        capture = '(pos>=127 && pos<130)' if EDGE_STALL_PROBE else '(pos>=127)' if EDGE_TOKEN_EVENTS else '(pos>=126 && pos<=127)' if EDGE_RING_PROBE else '(pos==127)'
         active = '(pos>=126)' if EDGE_RING_PROBE else '(pos>=127)'
         boundary = '        if (g3_edge_capture) g3_edge_event(83,pos,0);\n' if EDGE_RING_PROBE else ''
         s = s.replace(anchor, token_begin + f'        g3_edge_capture=g3_edge_enabled && {capture}; g3_edge_active=g3_edge_enabled && {active};\n' + boundary + anchor, 1)
@@ -948,8 +952,12 @@ if __name__ == '__main__':
     if EDGE_GROUP_COUNT: sys.argv.remove('--g3-edge-group-count')
     if EDGE_GROUP_COUNT and not EDGE_TRACE:
         raise SystemExit('--g3-edge-group-count requires --g3-edge-trace')
+    EDGE_STALL_PROBE = '--g3-stall-probe' in sys.argv[1:]
+    if EDGE_STALL_PROBE: sys.argv.remove('--g3-stall-probe')
     EDGE_TOKEN_SUMMARY = '--g3-edge-token-summary' in sys.argv[1:]
     if EDGE_TOKEN_SUMMARY: sys.argv.remove('--g3-edge-token-summary')
+    if EDGE_STALL_PROBE and not (EDGE_TRACE and EDGE_TOKEN_SUMMARY):
+        raise SystemExit('--g3-stall-probe requires --g3-edge-trace --g3-edge-token-summary')
     if EDGE_TOKEN_SUMMARY and not EDGE_TRACE:
         raise SystemExit('--g3-edge-token-summary requires --g3-edge-trace')
     EDGE_TOKEN_EVENTS = '--g3-edge-token-events' in sys.argv[1:]

@@ -45,6 +45,47 @@ def compare_tokens(lines, expected):
     return rows, mismatches
 
 
+def parse_stall_capture(log):
+    """Reject missing, truncated or overflowing P4 edge captures."""
+    def records(kind):
+        prefix = 'T64EDGE,' + kind + ','
+        out = []
+        for line in log.splitlines():
+            if not line.startswith(prefix):
+                continue
+            pairs = [item.split('=', 1) for item in line[len(prefix):].split(',')]
+            row = dict(pairs)
+            if len(row) != len(pairs):
+                raise ValueError('duplicate stall field')
+            out.append({k: int(v) for k, v in row.items()})
+        return out
+    chains, meta, events = records('CHAIN'), records('STALL_META'), records('STALL_EVENT')
+    chain_fields = {'index', 'isr_issued', 'poll_issued', 'isr_completed', 'poll_completed', 'isr_stale', 'max_in_flight'}
+    if len(chains) != 128 or any(set(r) != chain_fields or r['index'] != i or
+                                 any(v < 0 for v in r.values()) or r['max_in_flight'] > 1
+                                 for i, r in enumerate(chains)):
+        raise ValueError('incomplete or invalid P4 chain counters')
+    if len(meta) != 3 or any(set(r) != {'index', 'main', 'irq', 'lost_main', 'lost_irq'} or
+                             r['index'] != i or r['main'] < 0 or r['irq'] < 0 or
+                             r['lost_main'] != 0 or r['lost_irq'] != 0
+                             for i, r in enumerate(meta)):
+        raise ValueError('incomplete or overflowing P4 edge buffers')
+    allowed = {1, 2, 10, 11, 65, 66, 67, 68}
+    grouped = [[] for _ in range(3)]
+    for row in events:
+        if (set(row) != {'index', 'tick', 'event', 'id', 'detail', 'irq'} or
+            row['index'] not in range(3) or row['event'] not in allowed or row['irq'] not in (0, 1) or
+            not 0 <= row['tick'] <= 0xffffffff or not 0 <= row['id'] <= 0xffff or not 0 <= row['detail'] <= 0xff):
+            raise ValueError('invalid P4 event')
+        grouped[row['index']].append(row)
+    for i, rows in enumerate(grouped):
+        if (sum(r['irq'] == 0 for r in rows) != meta[i]['main'] or
+            sum(r['irq'] == 1 for r in rows) != meta[i]['irq'] or
+            not allowed.issubset({r['event'] for r in rows})):
+            raise ValueError(f'incomplete P4 events for token {i}')
+    return {'chains': chains, 'buffers': meta, 'events': grouped}
+
+
 def parse_t75_summary(payload, required):
     rows=[line for line in payload.splitlines() if line.startswith('T64BENCH,G3_T75_SUMMARY,')]
     if not rows and not required:
@@ -83,6 +124,8 @@ def main():
     build, out = a.build.resolve(), a.output.resolve()
     meta = json.loads((build/'manifest.json').read_text())
     synthetic = meta.get('g3_runtime', {}).get('synthetic', True)
+    if meta.get('g3_runtime', {}).get('stall_probe') and (a.edge_timer is None or a.edge_capture != 'on'):
+        raise ValueError('P4 stall probe requires --edge-timer off or on and --edge-capture on')
     expected_sha = a.bank_sha256.lower()
     if not re.fullmatch(r'[0-9a-f]{64}', expected_sha):
         raise ValueError('bank SHA must be 64 hexadecimal characters')
@@ -163,6 +206,8 @@ def main():
         if len(lines)!=128 or len(done)!=1 or errors: raise RuntimeError(f'guest telemetry incomplete/errors: {len(lines)} tokens, {len(done)} done, {errors}')
         result['tokens'], mismatches = compare_tokens(lines, expected)
         result['done']=done[0];result['mismatches']=mismatches;result['passed']=not mismatches
+        if meta.get('g3_runtime',{}).get('stall_probe'):
+            result['stall_capture'] = parse_stall_capture((out/'guest_usb.log').read_text(errors='replace'))
         result['t75_sampler']=parse_t75_summary(payload, meta.get('g3_runtime',{}).get('sampler')=='t75-q6-rep13-full-history-v1')
         if meta.get('g3_runtime',{}).get('runtime_guard'):
             guards=[line for line in payload.splitlines() if line.startswith('T64BENCH,G3_MEMORY_GUARD,')]
