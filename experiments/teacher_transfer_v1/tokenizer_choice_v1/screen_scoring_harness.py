@@ -5,34 +5,39 @@ from pathlib import Path
 import numpy as np
 
 def extract_answer(raw_text: str, is_reasoning_only: bool = False) -> str:
-    """Extracts final answer from chat output, stripping thinking blocks."""
-    if is_reasoning_only:
-        # Flag reasoning only
-        return raw_text.strip()
-    # Strip <think>...</think>
+    """Final answer only: think blocks (closed, or unclosed to end of text) are always removed.
+
+    A response that is only thinking yields "". is_reasoning_only is kept for callers and no
+    longer returns the private thought.
+    """
     text = re.sub(r"<think>.*?</think>", "", raw_text, flags=re.DOTALL)
-    # Strip common assistant header if present
+    text = re.sub(r"<think>.*\Z", "", text, flags=re.DOTALL)
     text = re.sub(r"^(Assistant:|assistant\n)", "", text.strip())
     return text.strip()
 
-def validate_response(text: str, p16_tok=None) -> dict:
-    """Validates ASCII compliance, token length (24-64 tokens), and EOT validity."""
+MAX_TOKENS = 64
+TARGET_MIN_TOKENS = 24  # D11: a conversational target, not a failure bound
+
+def validate_response(text: str, p16_tok=None, finished_eot: bool = False) -> dict:
+    """ASCII, native EOT receipt and P16 token bound (<=64). Fails closed.
+
+    finished_eot must come from the generator's native finish reason (EOT/stop), not text shape.
+    Without a tokenizer the count is unverified and the response is not valid. Tokenizer errors
+    propagate; there is no word-count fallback. Under 24 tokens is reported (below_target), not failed.
+    """
     is_ascii = all(ord(c) < 128 for c in text)
-    has_stop = not text.endswith("...") and len(text) > 0
-    token_count = len(text.split()) # fallback
-    if p16_tok is not None:
-        try:
-            token_count = len(p16_tok.encode(text).ids)
-        except Exception:
-            token_count = len(text.split())
-    fits_token_bounds = 24 <= token_count <= 64
-    valid = is_ascii and has_stop
+    token_count = None if p16_tok is None else len(p16_tok.encode(text).ids)
+    counted = token_count is not None
+    fits_max = counted and token_count <= MAX_TOKENS
+    valid = bool(is_ascii and finished_eot and len(text) > 0 and fits_max)
     return {
         "is_ascii": is_ascii,
         "token_count": token_count,
-        "fits_token_bounds": fits_token_bounds,
-        "has_stop": has_stop,
-        "valid": valid
+        "count_verified": counted,
+        "fits_token_bounds": bool(fits_max and token_count >= TARGET_MIN_TOKENS),
+        "below_target": bool(counted and token_count < TARGET_MIN_TOKENS),
+        "has_stop": bool(finished_eot),
+        "valid": valid,
     }
 
 def create_blind_bundle(records: list, seed: int = 20261111) -> tuple:
@@ -56,24 +61,38 @@ def create_blind_bundle(records: list, seed: int = 20261111) -> tuple:
         blind_bundle.append(blind_record)
     return blind_bundle, unblinding_key
 
-def paired_cluster_bootstrap(ratings_a: list, ratings_b: list, n_bootstrap: int = 1000, seed: int = 42) -> dict:
-    """Performs paired cluster bootstrap for correctness differences and hallucination rate."""
+def paired_cluster_bootstrap(ratings_a: dict, ratings_b: dict, clusters: dict,
+                             n_bootstrap: int = 2000, seed: int = 42) -> dict:
+    """Paired source-cluster bootstrap of mean(a - b).
+
+    ratings_a/ratings_b map prompt_id -> rating; clusters maps prompt_id -> cluster id. The key sets
+    must be identical (no silent broadcast or truncation). Whole clusters are resampled with
+    replacement; p is the two-sided bootstrap-sign p (<= 1.0).
+    """
+    ids = sorted(ratings_a)
+    if set(ids) != set(ratings_b):
+        raise ValueError("ratings_a and ratings_b must cover identical prompt ids")
+    if not ids:
+        raise ValueError("no pairs")
+    missing = [i for i in ids if i not in clusters]
+    if missing:
+        raise ValueError(f"no cluster for prompt ids: {missing[:3]}")
+    by_cluster = {}
+    for i in ids:
+        by_cluster.setdefault(clusters[i], []).append(float(ratings_a[i]) - float(ratings_b[i]))
+    sums = np.array([sum(v) for v in by_cluster.values()])
+    cnts = np.array([len(v) for v in by_cluster.values()], dtype=float)
+    g = len(sums)
+    mean_diff = float(sums.sum() / cnts.sum())
     rng = np.random.default_rng(seed)
-    a_arr = np.array(ratings_a, dtype=float)
-    b_arr = np.array(ratings_b, dtype=float)
-    diffs = a_arr - b_arr
-    mean_diff = float(np.mean(diffs))
-    
-    n = len(diffs)
-    boot_means = []
-    for _ in range(n_bootstrap):
-        sample = rng.choice(diffs, size=n, replace=True)
-        boot_means.append(np.mean(sample))
-    
-    ci_lower = float(np.percentile(boot_means, 2.5))
-    ci_upper = float(np.percentile(boot_means, 97.5))
+    idx = rng.integers(0, g, size=(n_bootstrap, g))
+    boot = sums[idx].sum(axis=1) / cnts[idx].sum(axis=1)
+    lo, hi = np.percentile(boot, [2.5, 97.5])
+    p = min(1.0, 2 * min(float(np.mean(boot <= 0)), float(np.mean(boot >= 0))))
     return {
         "mean_diff": round(mean_diff, 4),
-        "ci_95": (round(ci_lower, 4), round(ci_upper, 4)),
-        "p_value_two_sided": float(np.mean(np.array(boot_means) <= 0) * 2 if mean_diff > 0 else np.mean(np.array(boot_means) >= 0) * 2)
+        "ci_95": (round(float(lo), 4), round(float(hi), 4)),
+        "p_value_two_sided": p,
+        "n_pairs": len(ids),
+        "n_clusters": g,
     }
