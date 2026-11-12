@@ -20,9 +20,14 @@ Stated deterministic rules
   normalizes to a drum alias map to NO; their key numbers are kept as
   symbolic noise codes.
 * Time: tempo events and PPQN are copied from the source, so seconds match
-  decode_midi's own tempo map; notes starting at or after max_seconds are
-  dropped. Output is SMF type 1: one conductor track plus the voice tracks
+  decode_midi's own tempo map. When the piece runs past max_seconds the cut
+  tick is resolved in ONE pass over the sorted tempo segments (no
+  bisection, no per-note timing search); notes starting at or past the cut
+  are dropped and longer notes are clipped at the cut.
+* Output is SMF type 1: one conductor track plus the voice tracks
   (pitches 1..127 only, fixed velocity, no channel pressure, no sysex).
+
+Per file this is O(notes log notes) time and O(notes) space.
 """
 from __future__ import annotations
 
@@ -47,7 +52,7 @@ def _varlen(data, pos, limit):
             raise MIDIError("truncated MIDI varlen")
         b = data[pos]
         pos += 1
-        value = (value << 7) | (b & 127)
+        value = (value << 7) | (b & 128 - 1)
         if b < 128:
             return value, pos
     raise MIDIError("varlen exceeds four bytes")
@@ -136,23 +141,47 @@ def _parse_track(data):
     ]
 
 
-def _time_map(tempos, ppqn):
-    merged = [(0, DEFAULT_TEMPO)] + sorted(tempos, key=lambda t: t[0])
-    ticks, seconds, rates = [], [], []
-    for tick, tempo in merged:
-        if ticks and tick == ticks[-1]:
-            rates[-1] = tempo
+def _tempo_segments(tempos):
+    """Merged (tick, us_per_quarter) breakpoints; same-tick tempo replaces rate."""
+    segs = [(0, DEFAULT_TEMPO)]
+    for tick, tempo in sorted(tempos, key=lambda t: t[0]):
+        if tick < 0:
             continue
-        sec = (seconds[-1] + (tick - ticks[-1]) * rates[-1] / (ppqn * 1e6)) if ticks else 0.0
-        ticks.append(tick)
-        seconds.append(sec)
-        rates.append(tempo)
+        if tick == segs[-1][0]:
+            segs[-1] = (tick, tempo)
+        else:
+            segs.append((tick, tempo))
+    return segs
+
+
+def _time_of(segs, ppqn):
+    ticks = [s[0] for s in segs]
+    seconds = [0.0]
+    rates = [segs[0][1]]
+    for k in range(1, len(segs)):
+        seconds.append(seconds[-1]
+                       + (ticks[k] - ticks[k - 1]) * rates[-1] / (ppqn * 1e6))
+        rates.append(segs[k][1])
 
     def time_of(tick):
         i = bisect_right(ticks, tick) - 1
         return seconds[i] + (tick - ticks[i]) * rates[i] / (ppqn * 1e6)
 
     return time_of
+
+
+def _cap_tick(segs, ppqn, max_seconds):
+    """First tick whose play time reaches max_seconds: one pass, no bisection."""
+    scale = ppqn * 1e6
+    sec = 0.0
+    for k in range(1, len(segs)):
+        t0, rate = segs[k - 1]
+        span = (segs[k][0] - t0) * rate / scale
+        if sec + span >= max_seconds:
+            return t0 + int((max_seconds - sec) * scale / rate) + 1
+        sec += span
+    t0, rate = segs[-1]
+    return t0 + int((max_seconds - sec) * scale / rate) + 1
 
 
 def _skyline(candidates):
@@ -165,21 +194,26 @@ def _skyline(candidates):
     kept = []
     for entry in sorted(candidates, key=priority, reverse=True):
         s, e, pitch, _ = entry
-        i = bisect_left(kept, (s, e, pitch))
+        i = bisect_left(kept, (s,))
         if i > 0 and kept[i - 1][1] > s:
             continue
+        overlap = False
         j = i
-        while j < len(kept) and kept[j][0] < e and kept[j][1] <= s:
+        while j < len(kept) and kept[j][0] < e:
+            if kept[j][1] > s:
+                overlap = True
+                break
             j += 1
-        if j < len(kept) and kept[j][0] < e:
+        if overlap:
             continue
         insort(kept, (s, e, pitch))
     return kept
 
 
 def _emit(ppqn, tempos, tracks):
-    def track_bytes(events):
-        out = bytearray()
+    def track_bytes(events, name=b""):
+        # Track name goes in as a delta-0 FF 03 meta event, not raw bytes.
+        out = bytearray(b"\x00\xff\x03" + bytes([len(name)]) + name) if name else bytearray()
         last = 0
         for tick, payload in sorted(events, key=lambda e: (e[0], e[1])):
             out += _write_varlen(tick - last) + payload
@@ -192,14 +226,13 @@ def _emit(ppqn, tempos, tracks):
     for (tick, tempo) in sorted(tempos, key=lambda t: t[0]):
         if tick != 0 or tempo != DEFAULT_TEMPO:
             tempo_events.append((tick, b"\xff\x51\x03" + tempo.to_bytes(3, "big")))
-    chunks.append(b"\xff\x03\x05TEMPO" + track_bytes(tempo_events))
+    chunks.append(track_bytes(tempo_events, b"TEMPO"))
     for voice, chan, program, notes in tracks:
         events = [(0, bytes([0xC0 | chan, program & 0x7F]))]
         for (s, e, pitch) in sorted(notes, key=lambda n: (n[0], n[2])):
             events.append((s, bytes([0x90 | chan, pitch, 64])))
             events.append((e, bytes([0x80 | chan, pitch, 0])))
-        name = voice.encode("ascii")
-        chunks.append(bytes([0xFF, 0x03, len(name)]) + name + track_bytes(events))
+        chunks.append(track_bytes(events, voice.encode("ascii")))
     body = b"".join(
         b"MTrk" + len(c).to_bytes(4, "big") + c for c in chunks
     )
@@ -234,12 +267,13 @@ def reduce_smf(raw, *, max_seconds=600.0):
             raise ReductionError("invalid track length")
         parsed.append(_parse_track(raw[offset:offset + n]))
         offset += n
-    tempos = [t for _, ts in parsed for t in ts]
-    time_of = _time_map(tempos, ppqn)
+    tempos = [t for _, ts, _ in parsed for t in ts]
+    segs = _tempo_segments(tempos)
+    time_of = _time_of(segs, ppqn)
     total_end = max((n[3] for _, _, notes in parsed for n in notes), default=0)
     cap_tick = None
     if total_end and time_of(total_end) > max_seconds:
-        cap_tick = _cap_ticks(time_of, 0, max_seconds)
+        cap_tick = _cap_tick(segs, ppqn, max_seconds)
 
     lines = {}
     drums = []
@@ -293,20 +327,9 @@ def reduce_smf(raw, *, max_seconds=600.0):
         "melodic_lines": len(ranked),
         "seconds": round(min(time_of(duration), max_seconds), 1),
         "voices": [t[0] for t in tracks if t[3]],
-        "reducer": "gm-reduce-v1",
+        "reducer": "gm-reduce-v2",
     }
     return _emit(ppqn, tempos, tracks), stats
-
-
-def _cap_ticks(time_of, start_tick, max_seconds):
-    lo, hi = start_tick + 1, start_tick + 8_000_000
-    while lo < hi:
-        mid = (lo + hi) // 2
-        if time_of(mid) < max_seconds:
-            lo = mid + 1
-        else:
-            hi = mid
-    return hi
 
 
 def reduce_midi(raw, *, max_seconds=600.0):
