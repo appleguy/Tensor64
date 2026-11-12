@@ -1,0 +1,114 @@
+{
+  "console_trace_reference_ms": 783.77452,
+  "evaluation_contract": {
+    "A": "baseline",
+    "B": "opt-in",
+    "arm_order": [
+      "A",
+      "B",
+      "B",
+      "A"
+    ],
+    "delta": "mean(B)-mean(A); negative = faster",
+    "error_bar": "unavailable from a single ABBA quartet; repeat independent quartets and report variation",
+    "input_schema": {
+      "lever3_vsum": [
+        {
+          "arm": "A",
+          "crc_parity": true,
+          "token_ms": 0,
+          "tokens": 128
+        }
+      ],
+      "lever6_route_wakeup": [
+        {
+          "arm": "A",
+          "crc_parity": true,
+          "token_ms": 0,
+          "tokens": 128
+        }
+      ]
+    }
+  },
+  "lever3_vsum": {
+    "conditional_absolute_console_ms": 782.984568,
+    "expected_physical_sign_is_proven": false,
+    "off_model_ms": 780.960405,
+    "on_model_ms": 780.170453,
+    "predicted_delta_on_minus_off_ms": -0.789952,
+    "prediction_kind": "conditional critical-path sensitivity, not physical confidence interval",
+    "reason_interval_unavailable": "Tick omits unpriced SP DMA and RSP chunks; fitted checked add from an 806ms hook-instrumented run; no physical CPU/RSP utilization; sign and magnitude not guaranteed",
+    "reference": "codesign/binding_chain_750/lever3/TICK.json:rungs.a_vsum",
+    "rejection_gates": [
+      "128/128 exact token/logit CRC parity",
+      "all memory guards pass",
+      "no DMA fault",
+      "matched ABBA physical configuration and temperature"
+    ],
+    "removed_cpu_ms_if_fully_exposed": 5.266347,
+    "uncertainty_interval_ms": null,
+    "unpriced_in_source_model": 61824,
+    "variant": "single 256-position ValueDot versus two 128-position ValueDots"
+  },
+  "lever6_route_wakeup": {
+    "fourth_ring_slot_is_NOT_route_wakeup": true,
+    "hypothetical_scenarios_NOT_predictions": [
+      {
+        "assumed_extra_cpu_ms": 0,
+        "projected_wall_ms": 783.775,
+        "recovered_long_gap_fraction": 0
+      },
+      {
+        "assumed_extra_cpu_ms": 3,
+        "projected_wall_ms": 770.031,
+        "recovered_long_gap_fraction": 0.25
+      },
+      {
+        "assumed_extra_cpu_ms": 3,
+        "projected_wall_ms": 759.984,
+        "recovered_long_gap_fraction": 0.4
+      },
+      {
+        "assumed_extra_cpu_ms": 3,
+        "projected_wall_ms": 753.287,
+        "recovered_long_gap_fraction": 0.5
+      },
+      {
+        "assumed_extra_cpu_ms": 5,
+        "projected_wall_ms": 751.938,
+        "recovered_long_gap_fraction": 0.55
+      },
+      {
+        "assumed_extra_cpu_ms": 7,
+        "projected_wall_ms": 747.241,
+        "recovered_long_gap_fraction": 0.65
+      },
+      {
+        "assumed_extra_cpu_ms": 10,
+        "projected_wall_ms": 743.543,
+        "recovered_long_gap_fraction": 0.75
+      }
+    ],
+    "meaning": "unidentifiable with missing route publish, ring retirement, hardware PI idle and poll timing",
+    "model_fourth_ring_slot_gain_ms": 0.0,
+    "observed_nontransfer_is_NOT_PI_idle": true,
+    "observed_ring_nontransfer_ms": 78.300909,
+    "point_price_for_extra_poll_ms": null,
+    "predicted_delta_on_minus_off_ms": null,
+    "reference": "codesign/binding_chain_750/lever6/SCENARIOS.json",
+    "rejection_gates": [
+      "128/128 exact token/logit CRC parity",
+      "all memory guards pass",
+      "no DMA fault",
+      "control/on/on/control physical ABBA in matched sessions",
+      "cause probe shows route eligibility and actual PI owner"
+    ],
+    "uncertainty_interval_ms": null,
+    "variant": "one guarded chain_poll_guarded after route publication"
+  },
+  "schema": "tick-g3-heldout-prereg-v1",
+  "source_sha256": {
+    "binding_chain_750/lever3/TICK.json": "9f4bde88defcd52e1a63eed2bfa4af972275af358b7f6d085ec801d77854853d",
+    "binding_chain_750/lever6/SCENARIOS.json": "fd409d5f14ae9b27967cad7132af1fb858d5d2da18f24f5386a8c4ed9f8ccbe7"
+  }
+}
