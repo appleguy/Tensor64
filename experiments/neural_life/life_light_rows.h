@@ -46,10 +46,44 @@ static inline int life_light_interpolate_row(
       const uint16_t *upper,const uint16_t *lower,int x,int fy){
     return (upper[x]*(256-fy)+lower[x]*fy)>>8;
 }
+/* Exact algebraic form: u*(256-fy)+l*fy == (u<<8)+(l-u)*fy.
+ * One multiplier instead of two; arithmetic right shift on VR4300 handles
+ * negative differences, matching the original nonnegative weighted sum. */
+static inline int life_light_interpolate_row_delta(
+      const uint16_t *upper,const uint16_t *lower,int x,int fy){
+    int u=upper[x];
+    return u+(((int)lower[x]-u)*fy>>8);
+}
 /* Intrinsic afterglow emphasis. Monotone, zero at zero, bright narrow
  * excitation fronts without any discontinuous pixel-edge overlay. */
 static inline int life_energy_ridge(uint8_t energy){
     const unsigned e=(unsigned)energy;
     return (int)((e*e+255u)>>9);
 }
+
+/* V31 texture: combine the phase-energy tint and energy glow into one
+ * 4 KiB lookup. All 16 phase x 256 energy combinations are generated with
+ * the unchanged integer expressions, not approximated. Bias by 28 so both
+ * signed tint and optional ridge glow fit in one uint8_t table entry.
+ * The table is built once on boot and is immutable during simulation. */
+#ifndef LIFE_TEXTURE_LUT
+#define LIFE_TEXTURE_LUT 0
+#endif
+#if LIFE_TEXTURE_LUT
+static uint8_t life_texture_detail_lut[16u*256u] __attribute__((aligned(16)));
+static inline void life_texture_detail_init(void){
+    for(unsigned p=0;p<16u;p++)for(unsigned e=0;e<256u;e++){
+        int level=life_phase_energy_light(p,e);
+#if LIFE_RIDGE_GLOW
+        level+=life_energy_ridge((uint8_t)e);
+#else
+        level+=(int)e/3;
+#endif
+        life_texture_detail_lut[(p<<8)|e]=(uint8_t)(level+28);
+    }
+}
+static inline int life_texture_detail(unsigned phase,unsigned energy){
+    return (int)life_texture_detail_lut[((phase&15u)<<8)|energy]-28;
+}
+#endif
 #endif

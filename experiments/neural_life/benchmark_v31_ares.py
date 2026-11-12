@@ -28,6 +28,7 @@ for name,wait in (('group4_v31_checked',180),('group4_v31',90)):
  s=(out/'ares.log').read_text(errors='replace')
  rec={'variant':name,'sha256':hashlib.sha256(rom.read_bytes()).hexdigest(),'alive_at_stop':alive,
   'neural_check':re.findall(r'LIFE,RSP_NEURAL_CHECK[^\n]+',s),
+  'texture_check':re.findall(r'LIFE,TEXTURE_ORACLE[^\n]+',s),
   'v20_check':re.findall(r'LIFE,V20_CHECK[^\n]+',s),
   'frames':re.findall(r'LIFE,CPU_ART_FRAME[^\n]+',s)[-1:],
   'errors':re.findall(r'(?:LIFE,V20_NUMERIC_FAIL|T64BENCH,CRASH|LIFE,V20_RSP_FAILURE)[^\n]+',s),
@@ -40,9 +41,13 @@ for name,wait in (('group4_v31_checked',180),('group4_v31',90)):
   gates=re.findall(r'quant_errors=(\d+),float_errors=(\d+)',s)
   rec['quant_errors']=int(gates[-1][0]) if gates else -1
   rec['float_errors']=int(gates[-1][1]) if gates else -1
+  tex=re.findall(r'LIFE,TEXTURE_ORACLE,frame=(\d+),checked=(\d+),errors=(\d+)',s)
+  rec['texture_pixels_checked']=int(tex[-1][1]) if tex else 0
+  rec['texture_errors']=int(tex[-1][2]) if tex else -1
   rec['all_rsp_ok']=bool(checks) and all(int(c[1])==1 for c in checks)
   rec['pass']=(rec['verified_generations']>=64 and rec['verified_int32_sums']>=64*256*40
                and rec['int32_errors']==0 and rec['quant_errors']==0 and rec['float_errors']==0
+               and rec['texture_pixels_checked']>=64*512*24 and rec['texture_errors']==0
                and rec['all_rsp_ok'] and not rec['errors'] and not rec['bad_cache'])
  else:
   rec['completed_16_step_blocks']=s.count('LIFE,CPU_SPLIT,steps=16')

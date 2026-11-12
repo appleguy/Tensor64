@@ -31,9 +31,23 @@ static void original(const int16_t input[LIFE_IN],float neural[LIFE_C]){
         neural[c]=a*.2f;
     }
 }
+/* Test that skipping hidden ReLU zeros preserves each channel's exact
+ * h-ordered floating accumulation for all signed-int16 input extremes. */
+static void sparse(const int16_t input[LIFE_IN],float neural[LIFE_C]){
+    float a[LIFE_C];
+    for(int c=0;c<LIFE_C;c++)a[c]=life_b2[c];
+    for(int h=0;h<LIFE_H;h++){
+        int32_t acc=0;
+        for(int j=0;j<LIFE_IN;j++)acc+=(int32_t)input[j]*life_w1[j][h];
+        float v=acc*(LIFE_S1/128.f)+life_b1[h];
+        if(!(v>0.f))continue;
+        for(int c=0;c<LIFE_C;c++)a[c]+=v*(float)life_w2[h][c]*LIFE_S2;
+    }
+    for(int c=0;c<LIFE_C;c++)neural[c]=a[c]*.2f;
+}
 int main(void){
     int16_t input[LIFE_IN];
-    float baseline[LIFE_C],major[LIFE_C],group4[LIFE_C];
+    float baseline[LIFE_C],major[LIFE_C],group4[LIFE_C],sparse_result[LIFE_C];
     for(int iteration=0;iteration<50000;iteration++){
         for(int j=0;j<LIFE_IN;j++){
             int16_t n=(int16_t)(next()>>16);
@@ -44,16 +58,19 @@ int main(void){
         original(input,baseline);
         life_neural_weight_major(input,major);
         life_neural_group4(input,group4);
+        sparse(input,sparse_result);
         if(memcmp(baseline,major,sizeof(baseline))!=0 ||
-           memcmp(baseline,group4,sizeof(baseline))!=0){
+           memcmp(baseline,group4,sizeof(baseline))!=0 ||
+           memcmp(baseline,sparse_result,sizeof(baseline))!=0){
             fprintf(stderr,"FLOAT MISMATCH iteration=%d\n",iteration);
             for(int c=0;c<LIFE_C;c++)
-                fprintf(stderr,"c=%d b=%a major=%a group=%a\n",
-                   c,(double)baseline[c],(double)major[c],(double)group4[c]);
+                fprintf(stderr,"c=%d b=%a major=%a group=%a sparse=%a\n",
+                   c,(double)baseline[c],(double)major[c],(double)group4[c],
+                   (double)sparse_result[c]);
             return 1;
         }
     }
-    puts("PASS 50,000 Q8 input vectors; 400,000 baseline/weight-major/group4 output bits exactly equal");
+    puts("PASS 50,000 Q8 inputs; 400,000 each baseline/weight-major/group4/sparse output bits equal");
     return 0;
 }
 """

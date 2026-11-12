@@ -702,7 +702,15 @@ static inline void ln_apply_hidden(int k,const int16_t *input,float neural[LIFE_
         if(ref!=acc)ln_errors++;
 #endif
         float v=acc*(LIFE_S1/128.f)+life_b1[h];
+#if LIFE_APPLY_SPARSE
+        /* A zero ReLU activation contributes only signed zero to each
+         * second-layer sum. Skip the eight multiplications, preserving the
+         * h-order of every nonzero term. Checked build verifies float bits. */
+        if(!(v>0.f))continue;
+        float hidden=v;
+#else
         float hidden=v>0.f?v:0.f;
+#endif
         const int8_t *w=life_w2[h];
         a0+=hidden*(float)w[0]*LIFE_S2;
         a1+=hidden*(float)w[1]*LIFE_S2;
@@ -934,6 +942,9 @@ static void sim_step(void) {
 #endif
 }
 #if LIFE_FINE_WORLD
+#if LIFE_RSP_VALIDATE && LIFE_TEXTURE_LUT && LIFE_PHASE_ENERGY_GATE && LIFE_ART_LAYER == 0
+static uint32_t life_texture_oracle_checked,life_texture_oracle_errors;
+#endif
 static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
     const uint8_t *light=fine_light_snapshot;
 #if LIFE_TEX_CACHED
@@ -957,7 +968,11 @@ static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
         int fy=((y*32)%TEX_H)*256/TEX_H;
         for(int x=0;x<TEX_W;x++){
 #if LIFE_LIGHT_ROW_CACHE
+#if LIFE_TEXTURE_LUT
+            int base=life_light_interpolate_row_delta(upper_row,lower_row,x,fy);
+#else
             int base=life_light_interpolate_row(upper_row,lower_row,x,fy);
+#endif
 #else
             int macro_x=(x*32)/TEX_W, next_x=(macro_x+1)&31;
             int next_y=(macro_y+1)&31;
@@ -977,6 +992,11 @@ static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
 #endif
             int idx=y*TEX_W+x;
             int level=base;
+#if LIFE_TEXTURE_LUT && LIFE_ART_LAYER == 0 && LIFE_PHASE_ENERGY_GATE
+            /* Exact tint + glow with one hot 4 KiB lookup, not two per-cell
+             * integer divisions/multiplies. The mote blend is unchanged. */
+            level+=life_texture_detail(phase[idx],fine_energy[idx]);
+#else
 #if LIFE_ART_LAYER == 0 || LIFE_ART_LAYER == 2
 #if LIFE_PHASE_ENERGY_GATE
             level+=life_phase_energy_light(phase[idx],fine_energy[idx]);
@@ -991,11 +1011,25 @@ static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
             level+=(int)fine_energy[idx]/3;
 #endif
 #endif
+#endif /* texture LUT or original tint + energy */
 #if LIFE_ART_LAYER == 0 || LIFE_ART_LAYER == 4
             level+=(int)mote_trail[idx]*2+(int)mote_density[idx]/4;
 #endif
             (void)phase;(void)idx;
-            dst[x]=(uint8_t)(level<0?0:(level>255?255:level));
+            uint8_t pixel=(uint8_t)(level<0?0:(level>255?255:level));
+#if LIFE_RSP_VALIDATE && LIFE_TEXTURE_LUT && LIFE_PHASE_ENERGY_GATE && LIFE_ART_LAYER == 0
+            int original=base+life_phase_energy_light(phase[idx],fine_energy[idx]);
+#if LIFE_RIDGE_GLOW
+            original+=life_energy_ridge(fine_energy[idx]);
+#else
+            original+=(int)fine_energy[idx]/3;
+#endif
+            original+=(int)mote_trail[idx]*2+(int)mote_density[idx]/4;
+            uint8_t reference=(uint8_t)(original<0?0:(original>255?255:original));
+            life_texture_oracle_checked++;
+            if(pixel!=reference)life_texture_oracle_errors++;
+#endif
+            dst[x]=pixel;
         }
     }
     /* CPU makes and consumes this texture; no RDP/PI/SP DMA reader.
@@ -1553,6 +1587,9 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
     life_controls_init(&controller,mode);
     uint32_t active_frame=0;
 #endif
+#if LIFE_TEXTURE_LUT && LIFE_PHASE_ENERGY_GATE && LIFE_ART_LAYER == 0
+    life_texture_detail_init();
+#endif
     reset_world();
     write_texture();
     update_palette();
@@ -1764,6 +1801,11 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
                 (unsigned long)(profile_fine/48),
                 (unsigned long)(profile_tex/48),
                 (unsigned long)(profile_paint/48));
+#if LIFE_RSP_VALIDATE && LIFE_TEXTURE_LUT && LIFE_PHASE_ENERGY_GATE && LIFE_ART_LAYER == 0
+            debugf("LIFE,TEXTURE_ORACLE,frame=%lu,checked=%lu,errors=%lu\n",
+                (unsigned long)frame,(unsigned long)life_texture_oracle_checked,
+                (unsigned long)life_texture_oracle_errors);
+#endif
             profile_macro=profile_fine=profile_tex=profile_paint=0;
         }
 #else

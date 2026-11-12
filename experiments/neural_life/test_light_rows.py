@@ -20,6 +20,44 @@ static int old_light(int x,int y,int w,int h){
  return (top*(256-fy)+bot*fy)>>8;
 }
 int main(void){
+ uint16_t u[1],l[1];
+ for(int a=0;a<256;a++)for(int b=0;b<256;b++){
+  u[0]=(uint16_t)a;l[0]=(uint16_t)b;
+  for(int fy=0;fy<256;fy++){
+   int old=life_light_interpolate_row(u,l,0,fy);
+   int fast=life_light_interpolate_row_delta(u,l,0,fy);
+   if(old!=fast){
+    fprintf(stderr,"light delta mismatch u=%d l=%d fy=%d old=%d fast=%d\n",a,b,fy,old,fast);
+    return 1;
+   }
+  }
+ }
+#if LIFE_TEXTURE_LUT
+ life_texture_detail_init();
+ for(unsigned phase=0;phase<256;phase++)for(unsigned energy=0;energy<256;energy++){
+  int ref=life_phase_energy_light(phase,energy);
+#if LIFE_RIDGE_GLOW
+  ref+=life_energy_ridge((uint8_t)energy);
+#else
+  ref+=(int)energy/3;
+#endif
+  int fast=life_texture_detail(phase,energy);
+  if(fast!=ref){
+   fprintf(stderr,"texture LUT mismatch phase=%u energy=%u expected=%d got=%d\n",
+       phase,energy,ref,fast);
+   return 1;
+  }
+  for(int base=0;base<256;base+=51){
+   int density=(int)((phase+energy)&255u);
+   int trail=(int)((3u*phase+energy)&255u);
+   int old=base+ref+2*trail+density/4;
+   int now=base+fast+2*trail+density/4;
+   old=old<0?0:(old>255?255:old);
+   now=now<0?0:(now>255?255:now);
+   CHECK(old==now);
+  }
+ }
+#endif
  for(unsigned p=0;p<16;p++){
   CHECK(life_phase_energy_light(p,0)==0);
   CHECK(life_phase_energy_light(p,255)==life_phase_tint(p));
@@ -68,11 +106,13 @@ class LightRowsTest(unittest.TestCase):
   if not cc:self.skipTest("C compiler unavailable")
   with tempfile.TemporaryDirectory(prefix="life-light-rows-") as d:
    path=Path(d)/"test.c";out=Path(d)/"test";path.write_text(SRC)
-   compile=subprocess.run([cc,"-std=c11","-O2","-Wall","-Wextra","-Werror",
-      "-pedantic","-I",str(Path(__file__).parent),str(path),"-o",str(out)],
-      capture_output=True,text=True,timeout=20)
-   self.assertEqual(compile.returncode,0,compile.stderr)
-   run=subprocess.run([str(out)],capture_output=True,text=True,timeout=25)
-   self.assertEqual(run.returncode,0,run.stderr)
-   self.assertIn("PASS exact",run.stdout)
+   for flags in ([],["-DLIFE_TEXTURE_LUT=1","-DLIFE_RIDGE_GLOW=0"],
+                 ["-DLIFE_TEXTURE_LUT=1","-DLIFE_RIDGE_GLOW=1"]):
+    compile=subprocess.run([cc,"-std=c11","-O2","-Wall","-Wextra","-Werror",
+       "-pedantic",*flags,"-I",str(Path(__file__).parent),str(path),"-o",str(out)],
+       capture_output=True,text=True,timeout=20)
+    self.assertEqual(compile.returncode,0,compile.stderr)
+    run=subprocess.run([str(out)],capture_output=True,text=True,timeout=25)
+    self.assertEqual(run.returncode,0,run.stderr)
+    self.assertIn("PASS exact",run.stdout)
 if __name__=="__main__":unittest.main()
