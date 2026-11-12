@@ -218,5 +218,115 @@ class ComposerTests(unittest.TestCase):
             score.validate(rows)
 
 
+class MusicalityMetricTests(unittest.TestCase):
+    @staticmethod
+    def _rows(bars=1):
+        return [[0, 0, 0, 0] for _ in range(bars * 48)]
+
+    def test_pitch_accuracy_conditioned_on_changes(self):
+        from experiments.neural_composer import phrase_metrics as pm
+        reference = self._rows(1)
+        reference[10][0] = 60
+        reference[11][0] = 62
+        reference[12][0] = 62  # hold, ignored
+        reference[13][0] = 0   # rest, ignored
+        candidate = [row[:] for row in reference]
+        result = pm.pitch_accuracy_on_changes(reference, candidate)
+        self.assertEqual(result["considered_changes"], 2)
+        self.assertEqual(result["overall_accuracy"], 1.0)
+        candidate[11][0] = 64
+        self.assertEqual(
+            pm.pitch_accuracy_on_changes(reference, candidate)
+            ["overall_accuracy"], 0.5)
+
+    def test_change_timing_calibration(self):
+        from experiments.neural_composer import phrase_metrics as pm
+        reference = self._rows(1)
+        reference[0][0] = 60
+        reference[12][0] = 62
+        candidate = [row[:] for row in reference]
+        exact = pm.change_timing_calibration(reference, candidate, tolerance=0)
+        self.assertEqual(exact["precision"], 1.0)
+        self.assertEqual(exact["recall"], 1.0)
+        self.assertEqual(exact["mean_abs_error_steps"], 0.0)
+        candidate[12][0] = 0
+        candidate[14][0] = 62
+        late = pm.change_timing_calibration(reference, candidate, tolerance=0)
+        self.assertEqual(late["precision"], 0.5)
+        self.assertEqual(late["recall"], 0.5)
+        shifted = pm.change_timing_calibration(reference, candidate, tolerance=2)
+        self.assertEqual(shifted["recall"], 1.0)
+        self.assertEqual(shifted["mean_abs_error_steps"], 1.0)
+
+    def test_rhythmic_diversity_per_bar(self):
+        from experiments.neural_composer import phrase_metrics as pm
+        rows = self._rows(4)
+        for bar in range(4):
+            rows[bar * 48][0] = 60
+            if bar % 2:
+                rows[bar * 48 + 1][0] = 62
+        result = pm.rhythmic_diversity(rows)["voices"][0]
+        self.assertEqual(result["distinct_bar_patterns"], 2)
+        self.assertEqual(result["bar_pattern_entropy_bits"], 1.0)
+        self.assertAlmostEqual(result["mean_onset_slot_entropy_bits"],
+                               1.0 / 48.0)
+
+    def test_multi_voice_agreement_and_hint(self):
+        from experiments.neural_composer import phrase_metrics as pm
+        rows = self._rows(1)
+        rows[0] = [60, 64, 0, 0]
+        rows[1] = [60, 61, 0, 0]
+        result = pm.multi_voice_agreement(rows, hint={0, 4, 7})
+        self.assertEqual(result["pairs"], 2)
+        self.assertEqual(result["consonant_pairs"], 1)
+        self.assertEqual(result["agreement"], 0.5)
+        self.assertEqual(result["hint_pitch_class_fraction"], 0.75)
+
+    def test_long_horizon_motif_reuse_transposed(self):
+        from experiments.neural_composer import phrase_metrics as pm
+        rows = self._rows(2)
+        rows[0][0], rows[1][0], rows[2][0] = 60, 60, 62
+        rows[3][0], rows[4][0] = 62, 64
+        rows[48][0], rows[49][0], rows[50][0] = 62, 62, 64
+        rows[51][0], rows[52][0] = 64, 66
+        result = pm.long_horizon_motif_reuse(rows, n=3)["overall"]
+        self.assertEqual(result["ngrams"], 2)
+        self.assertEqual(result["distinct_ngrams"], 1)
+        self.assertEqual(result["recurrence_rate"], 1.0)
+        rows[52][0] = 70
+        unique = pm.long_horizon_motif_reuse(rows, n=3)["overall"]
+        self.assertEqual(unique["distinct_ngrams"], 2)
+        self.assertEqual(unique["recurrence_rate"], 0.0)
+
+    def test_novelty_vs_coherence(self):
+        from experiments.neural_composer import phrase_metrics as pm
+        rows = self._rows(2)
+        rows[0][0], rows[1][0], rows[2][0] = 60, 60, 62
+        rows[48][0], rows[49][0], rows[50][0] = 60, 60, 62
+        same = pm.novelty_vs_coherence(rows, prompt=rows, n=2)
+        self.assertEqual(same["prompt_distance"], 0.0)
+        self.assertEqual(same["bar_pattern_recurrence"], 1.0)
+        self.assertEqual(same["coherence"], 1.0)
+        prompt = self._rows(2)
+        prompt[0][0], prompt[1][0], prompt[2][0] = 61, 61, 63
+        prompt[48][0], prompt[49][0], prompt[50][0] = 61, 61, 63
+        different = pm.novelty_vs_coherence(rows, prompt=prompt, n=2)
+        self.assertEqual(different["prompt_distance"], 1.0)
+
+    def test_phrase_metrics_cli_prints_one_json_object(self):
+        from experiments.neural_composer import phrase_metrics as pm
+        rows = self._rows(1)
+        rows[0][0] = 60
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "score.t64"
+            score.save(path, [tuple(row) for row in rows])
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                pm.main(["--score", str(path), "--json"])
+        parsed = json.loads(output.getvalue())
+        self.assertIn("rhythmic_diversity", parsed)
+        self.assertIn("motif_reuse", parsed)
+        self.assertIn("multi_voice_agreement", parsed)
+
+
 if __name__ == "__main__":
     unittest.main()
