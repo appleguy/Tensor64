@@ -96,7 +96,7 @@ def _inline_gemv(builder, prefix, rows, cols, dependency, cfg=None, *, convert=T
     return _inline_kernel(builder, prefix, dependency, gemv(prefix, rows, cols, convert=convert))
 
 
-def _runtime_pass(builder, idx, load, cfg):
+def _runtime_pass(builder, idx, load, cfg, *, attention_depth=2):
     """G3 pass with second-visit KV reuse and the source FFN overlap order."""
     prefix = f'p{idx:02d}'
     step = builder.add(prefix + '.step_embedding', 'cpu', deps=(load,), kind='step_embedding')
@@ -106,7 +106,8 @@ def _runtime_pass(builder, idx, load, cfg):
     c = builder.add(prefix + '.rope_kv', 'cpu', deps=(c,), kind='rope')
     if (idx % 4) < 2:
         c = builder.add(prefix + '.kv_store', 'cpu', deps=(c,), kind='kv_store')
-    c = attention.pipeline(builder, prefix + '.attention', c)
+    c = attention.pipeline(builder, prefix + '.attention', c,
+                           depth=attention_depth)
     c = builder.add(prefix + '.o_quant', 'cpu', deps=(c,), kind='activation_quant')
     c = _inline_gemv(builder, prefix + '.o', 512, 512, c, cfg)
     c = builder.add(prefix + '.attention_residual', 'cpu', deps=(c,), kind='residual_add')
@@ -131,7 +132,8 @@ def _runtime_pass(builder, idx, load, cfg):
     full = builder.add(prefix + '.retired', (), deps=(residual,), kind='ring_fence')
     return shared, full
 
-def compile_g3_reference(*, first_token: bool = False) -> Graph:
+def compile_g3_reference(*, first_token: bool = False,
+                         attention_depth: int = 2) -> Graph:
     """Recreate default legacy G3 recipe with explicit route input gating.
 
     In steady state route input represents the previous token's published
@@ -140,9 +142,13 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
     """
     if type(first_token) is not bool:
         raise ValueError('first_token must be boolean')
+    if attention_depth not in (2, 3, 4, 8) or type(attention_depth) is not int:
+        raise ValueError('attention_depth must be 2, 3, 4 or 8')
     cfg = g3.PASS26
     registry = KernelRegistry()
-    registry.register(Kernel('g3.pass', '1', SOURCE, 'g3-layer-v1', _runtime_pass))
+    registry.register(Kernel('g3.pass', '1', SOURCE, 'g3-layer-v1',
+                             lambda b, i, l, c: _runtime_pass(
+                                 b, i, l, c, attention_depth=attention_depth)))
     registry.register(Kernel('g3.gemv', '1', SOURCE, 'g3-gemv-v1',
                              lambda b, p, r, c, d, cfg: _inline_gemv(b, p, r, c, d, cfg, convert=False)))
     b = _Builder()

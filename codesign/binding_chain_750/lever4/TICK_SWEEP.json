@@ -1,0 +1,321 @@
+{
+  "assumptions": {
+    "balanced": {
+      "cpu_softmax_ms_per_head": 0.8,
+      "rsp_service_ms_per_half_command": 0.2
+    },
+    "cpu_dominant": {
+      "cpu_softmax_ms_per_head": 0.4,
+      "rsp_service_ms_per_half_command": 0.05
+    },
+    "rsp_dominant": {
+      "cpu_softmax_ms_per_head": 0.4,
+      "rsp_service_ms_per_half_command": 0.4
+    }
+  },
+  "depths": [
+    2,
+    3,
+    4,
+    8
+  ],
+  "physical_baseline_ms": 783.779,
+  "scenarios": {
+    "balanced": {
+      "0": {
+        "certified": false,
+        "final_value_wait_ms": 8.000853333333334,
+        "graph_complete": false,
+        "key_sync_wait_ms": 8.000853333333334,
+        "original_unpriced": 61984,
+        "priced_plus_assumptions_ms": 802.0911573333333,
+        "still_unpriced": 54144,
+        "synthetic_attention_events": 7840,
+        "utilization_priced_plus_assumptions_pct": {
+          "cpu": 20.168,
+          "pi": 88.294,
+          "rsp": 59.997,
+          "sp_dma": 0.0
+        }
+      },
+      "2": {
+        "certified": false,
+        "conditional_phys_anchor_ms": 783.779,
+        "delta_to_legacy_ms": 0.0,
+        "final_value_wait_ms": 8.000853333333334,
+        "graph_complete": false,
+        "key_sync_wait_ms": 8.000853333333334,
+        "key_wait_shrink_ms": 0.0,
+        "original_unpriced": 61984,
+        "priced_plus_assumptions_ms": 802.0911573333333,
+        "still_unpriced": 54144,
+        "synthetic_attention_events": 7840,
+        "utilization_priced_plus_assumptions_pct": {
+          "cpu": 20.168,
+          "pi": 88.294,
+          "rsp": 59.997,
+          "sp_dma": 0.0
+        },
+        "value_wait_shrink_ms": 0.0
+      },
+      "3": {
+        "certified": false,
+        "conditional_phys_anchor_ms": 783.779,
+        "delta_to_legacy_ms": 0.0,
+        "final_value_wait_ms": 8.000853333333334,
+        "graph_complete": false,
+        "key_sync_wait_ms": 8.000853333333334,
+        "key_wait_shrink_ms": 0.0,
+        "original_unpriced": 61984,
+        "priced_plus_assumptions_ms": 802.0911573333333,
+        "still_unpriced": 54144,
+        "synthetic_attention_events": 7840,
+        "utilization_priced_plus_assumptions_pct": {
+          "cpu": 20.168,
+          "pi": 88.294,
+          "rsp": 59.997,
+          "sp_dma": 0.0
+        },
+        "value_wait_shrink_ms": 0.0
+      },
+      "4": {
+        "certified": false,
+        "conditional_phys_anchor_ms": 783.779,
+        "delta_to_legacy_ms": 0.0,
+        "final_value_wait_ms": 8.000853333333334,
+        "graph_complete": false,
+        "key_sync_wait_ms": 8.000853333333334,
+        "key_wait_shrink_ms": 0.0,
+        "original_unpriced": 61984,
+        "priced_plus_assumptions_ms": 802.0911573333333,
+        "still_unpriced": 54144,
+        "synthetic_attention_events": 7840,
+        "utilization_priced_plus_assumptions_pct": {
+          "cpu": 20.168,
+          "pi": 88.294,
+          "rsp": 59.997,
+          "sp_dma": 0.0
+        },
+        "value_wait_shrink_ms": 0.0
+      },
+      "8": {
+        "certified": false,
+        "conditional_phys_anchor_ms": 783.779,
+        "delta_to_legacy_ms": 0.0,
+        "final_value_wait_ms": 8.000853333333334,
+        "graph_complete": false,
+        "key_sync_wait_ms": 8.000853333333334,
+        "key_wait_shrink_ms": 0.0,
+        "original_unpriced": 61984,
+        "priced_plus_assumptions_ms": 802.0911573333333,
+        "still_unpriced": 54144,
+        "synthetic_attention_events": 7840,
+        "utilization_priced_plus_assumptions_pct": {
+          "cpu": 20.168,
+          "pi": 88.294,
+          "rsp": 59.997,
+          "sp_dma": 0.0
+        },
+        "value_wait_shrink_ms": 0.0
+      }
+    },
+    "cpu_dominant": {
+      "0": {
+        "certified": false,
+        "final_value_wait_ms": 2.0002133333333334,
+        "graph_complete": false,
+        "key_sync_wait_ms": 1.9933866666666666,
+        "original_unpriced": 61984,
+        "priced_plus_assumptions_ms": 790.6899413333333,
+        "still_unpriced": 54144,
+        "synthetic_attention_events": 7840,
+        "utilization_priced_plus_assumptions_pct": {
+          "cpu": 12.364,
+          "pi": 89.567,
+          "rsp": 48.713,
+          "sp_dma": 0.0
+        }
+      },
+      "2": {
+        "certified": false,
+        "conditional_phys_anchor_ms": 783.779,
+        "delta_to_legacy_ms": 0.0,
+        "final_value_wait_ms": 2.0002133333333334,
+        "graph_complete": false,
+        "key_sync_wait_ms": 1.9933866666666666,
+        "key_wait_shrink_ms": 0.0,
+        "original_unpriced": 61984,
+        "priced_plus_assumptions_ms": 790.6899413333333,
+        "still_unpriced": 54144,
+        "synthetic_attention_events": 7840,
+        "utilization_priced_plus_assumptions_pct": {
+          "cpu": 12.364,
+          "pi": 89.567,
+          "rsp": 48.713,
+          "sp_dma": 0.0
+        },
+        "value_wait_shrink_ms": 0.0
+      },
+      "3": {
+        "certified": false,
+        "conditional_phys_anchor_ms": 783.779,
+        "delta_to_legacy_ms": 0.0,
+        "final_value_wait_ms": 2.0002133333333334,
+        "graph_complete": false,
+        "key_sync_wait_ms": 1.9933866666666666,
+        "key_wait_shrink_ms": 0.0,
+        "original_unpriced": 61984,
+        "priced_plus_assumptions_ms": 790.6899413333333,
+        "still_unpriced": 54144,
+        "synthetic_attention_events": 7840,
+        "utilization_priced_plus_assumptions_pct": {
+          "cpu": 12.364,
+          "pi": 89.567,
+          "rsp": 48.713,
+          "sp_dma": 0.0
+        },
+        "value_wait_shrink_ms": 0.0
+      },
+      "4": {
+        "certified": false,
+        "conditional_phys_anchor_ms": 783.779,
+        "delta_to_legacy_ms": 0.0,
+        "final_value_wait_ms": 2.0002133333333334,
+        "graph_complete": false,
+        "key_sync_wait_ms": 1.9933866666666666,
+        "key_wait_shrink_ms": 0.0,
+        "original_unpriced": 61984,
+        "priced_plus_assumptions_ms": 790.6899413333333,
+        "still_unpriced": 54144,
+        "synthetic_attention_events": 7840,
+        "utilization_priced_plus_assumptions_pct": {
+          "cpu": 12.364,
+          "pi": 89.567,
+          "rsp": 48.713,
+          "sp_dma": 0.0
+        },
+        "value_wait_shrink_ms": 0.0
+      },
+      "8": {
+        "certified": false,
+        "conditional_phys_anchor_ms": 783.779,
+        "delta_to_legacy_ms": 0.0,
+        "final_value_wait_ms": 2.0002133333333334,
+        "graph_complete": false,
+        "key_sync_wait_ms": 1.9933866666666666,
+        "key_wait_shrink_ms": 0.0,
+        "original_unpriced": 61984,
+        "priced_plus_assumptions_ms": 790.6899413333333,
+        "still_unpriced": 54144,
+        "synthetic_attention_events": 7840,
+        "utilization_priced_plus_assumptions_pct": {
+          "cpu": 12.364,
+          "pi": 89.567,
+          "rsp": 48.713,
+          "sp_dma": 0.0
+        },
+        "value_wait_shrink_ms": 0.0
+      }
+    },
+    "rsp_dominant": {
+      "0": {
+        "certified": false,
+        "final_value_wait_ms": 38.796373333333335,
+        "graph_complete": false,
+        "key_sync_wait_ms": 143.56096,
+        "original_unpriced": 61984,
+        "priced_plus_assumptions_ms": 817.4445013333333,
+        "still_unpriced": 54144,
+        "synthetic_attention_events": 7840,
+        "utilization_priced_plus_assumptions_pct": {
+          "cpu": 11.96,
+          "pi": 86.635,
+          "rsp": 74.53,
+          "sp_dma": 0.0
+        }
+      },
+      "2": {
+        "certified": false,
+        "conditional_phys_anchor_ms": 783.779,
+        "delta_to_legacy_ms": 0.0,
+        "final_value_wait_ms": 38.796373333333335,
+        "graph_complete": false,
+        "key_sync_wait_ms": 143.56096,
+        "key_wait_shrink_ms": 0.0,
+        "original_unpriced": 61984,
+        "priced_plus_assumptions_ms": 817.4445013333333,
+        "still_unpriced": 54144,
+        "synthetic_attention_events": 7840,
+        "utilization_priced_plus_assumptions_pct": {
+          "cpu": 11.96,
+          "pi": 86.635,
+          "rsp": 74.53,
+          "sp_dma": 0.0
+        },
+        "value_wait_shrink_ms": 0.0
+      },
+      "3": {
+        "certified": false,
+        "conditional_phys_anchor_ms": 783.779,
+        "delta_to_legacy_ms": 0.0,
+        "final_value_wait_ms": 54.79808,
+        "graph_complete": false,
+        "key_sync_wait_ms": 127.55925333333333,
+        "key_wait_shrink_ms": 16.002,
+        "original_unpriced": 61984,
+        "priced_plus_assumptions_ms": 817.4445013333333,
+        "still_unpriced": 54144,
+        "synthetic_attention_events": 7840,
+        "utilization_priced_plus_assumptions_pct": {
+          "cpu": 11.96,
+          "pi": 86.635,
+          "rsp": 74.53,
+          "sp_dma": 0.0
+        },
+        "value_wait_shrink_ms": -16.002
+      },
+      "4": {
+        "certified": false,
+        "conditional_phys_anchor_ms": 783.779,
+        "delta_to_legacy_ms": 0.0,
+        "final_value_wait_ms": 70.79978666666666,
+        "graph_complete": false,
+        "key_sync_wait_ms": 111.55754666666667,
+        "key_wait_shrink_ms": 32.003,
+        "original_unpriced": 61984,
+        "priced_plus_assumptions_ms": 817.4445013333333,
+        "still_unpriced": 54144,
+        "synthetic_attention_events": 7840,
+        "utilization_priced_plus_assumptions_pct": {
+          "cpu": 11.96,
+          "pi": 86.635,
+          "rsp": 74.53,
+          "sp_dma": 0.0
+        },
+        "value_wait_shrink_ms": -32.003
+      },
+      "8": {
+        "certified": false,
+        "conditional_phys_anchor_ms": 783.779,
+        "delta_to_legacy_ms": 0.0,
+        "final_value_wait_ms": 118.80490666666667,
+        "graph_complete": false,
+        "key_sync_wait_ms": 63.55242666666667,
+        "key_wait_shrink_ms": 80.009,
+        "original_unpriced": 61984,
+        "priced_plus_assumptions_ms": 817.4445013333333,
+        "still_unpriced": 54144,
+        "synthetic_attention_events": 7840,
+        "utilization_priced_plus_assumptions_pct": {
+          "cpu": 11.96,
+          "pi": 86.635,
+          "rsp": 74.53,
+          "sp_dma": 0.0
+        },
+        "value_wait_shrink_ms": -80.009
+      }
+    }
+  },
+  "schema": "g3-runahead-tick-sensitivity-v1",
+  "warning": "uncertified: unpriced attention SP DMAs and other operations are omitted; synthetic CPU/RSP sensitivity, not a physical prediction"
+}

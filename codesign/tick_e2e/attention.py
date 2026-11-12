@@ -4,7 +4,9 @@ from .event_ir import Lease
 SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline'
 
 
-def pipeline(b, prefix, dependency):
+def pipeline(b, prefix, dependency, *, depth=2):
+    if depth not in (2, 3, 4, 8):
+        raise ValueError("G3 head runahead depth must be 2, 3, 4 or 8")
     cpu = dependency
     queue = dependency
     keys = {}
@@ -22,9 +24,9 @@ def pipeline(b, prefix, dependency):
         sync = add(f'key{h}.syncpoint', 'cpu', (issue,), 'rsp_syncpoint_issue')
         return sync, queue, raw, issue
 
-    keys[0] = submit_key(0, cpu)
-    keys[1] = submit_key(1, keys[0][0])
-    cpu = keys[1][0]
+    for h in range(depth):
+        keys[h] = submit_key(h, cpu)
+        cpu = keys[h][0]
     for h in range(8):
         sync, done, raw, issued = keys[h]
         wait = add(f'key{h}.wait', (), (cpu, sync, done), 'rsp_syncpoint_wait')
@@ -32,9 +34,9 @@ def pipeline(b, prefix, dependency):
         unpack = add(f'key{h}.unpack', 'cpu', (inv,), 'unpack_dots', reads=(raw,), size=256 * 4)
         b.extra_leases.append(Lease(f'{prefix}.key{h}.raw', 0, issued, unpack))
         cpu = unpack
-        if h + 2 < 8:
-            keys[h + 2] = submit_key(h + 2, cpu)
-            cpu = keys[h + 2][0]
+        if h + depth < 8:
+            keys[h + depth] = submit_key(h + depth, cpu)
+            cpu = keys[h + depth][0]
         weights = f'{prefix}.weights{h}@0'
         cpu = add(f'softmax{h}', 'cpu', (cpu,), 'ordered_softmax_quant', writes=(weights,))
         weight_start = cpu

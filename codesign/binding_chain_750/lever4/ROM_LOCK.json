@@ -1,0 +1,17 @@
+{
+  "arms": {
+    "rom-off": {
+      "bytes": 66715648,
+      "manifest_flags": 0,
+      "sha256": "1db18c29a121cd1e765cd88370de564789716afdef94df31f7126c7beffd40ca"
+    },
+    "rom-on": {
+      "bytes": 66715648,
+      "manifest_flags": 4,
+      "sha256": "0917cbcbb820768562a7517324a0d7f64d0039c43cc02450755172b3cb014b61"
+    }
+  },
+  "depth": 4,
+  "hardware_seat_only": true,
+  "shared_source_revision_stamp": "T64_SOURCE_SHA=835e9db7"
+}

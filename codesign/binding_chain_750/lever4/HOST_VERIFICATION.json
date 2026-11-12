@@ -1,0 +1,24 @@
+{
+  "control_default_off_rebuild_byte_identical_same_head": true,
+  "expected_sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd",
+  "host_only_not_physical": true,
+  "native_queue_digest_all_depths": "5018cf7d18665354",
+  "physical_measurement": null,
+  "receipts": {
+    "off": {
+      "lines": 128,
+      "matches_expected": true,
+      "sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd"
+    },
+    "on": {
+      "lines": 128,
+      "matches_expected": true,
+      "sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd"
+    }
+  },
+  "rom_sha256": {
+    "rom-off": "1db18c29a121cd1e765cd88370de564789716afdef94df31f7126c7beffd40ca",
+    "rom-on": "0917cbcbb820768562a7517324a0d7f64d0039c43cc02450755172b3cb014b61"
+  },
+  "schema": "tensor64-g3-runahead-host-verification-v1"
+}
