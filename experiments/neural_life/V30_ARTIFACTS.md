@@ -24,3 +24,6 @@ Ares headless frame grab at frame 864 verified:
 ## Host front simulation (front_sim.py, 129x129 torus, 1 seed, 40 steps)
 Diag/axis front radius: Moore threshold-1 = 1.412 (square); diagonal neighbours gated p=0.5 -> 1.219; p=0.4 -> 1.186; p=0.3 -> 1.104; p=0.25 -> 1.078; p=0.2 -> 1.054; p=0.15 -> 0.999; p=0.1 -> 0.979.
 Confirms square fronts from the Moore rule. Recommended physics fix: orthogonal neighbours always count; a diagonal neighbour counts only when a per-cell,per-generation hash has (h&7)==0 (p=0.125..0.15). Needs the same hash bits in meta (lf2 input bit 9), C oracle, lf2_oracle and the .S; bit-exact tests then re-run.
+
+## Result: diagonal gate (ca6964bb) in Ares
+group4_v30_checked (sha256 df36cd015c1d71c9e07a7188e1326e9ae0eed88af38f38601d79e4c853a525cd, LIFE_RSP_VALIDATE oracle build) ran to frame 864 with no halt. Frame 864 shows smooth round fronts: the rectangles, vertical bars and terraces are gone (/Volumes/NVM/AI_Agent_Runtime/tmp/nl_v30/frame_000864.png). Look change: background is more uniform magenta; tune gate p / kick if the owner wants more texture.
