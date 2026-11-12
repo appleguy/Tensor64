@@ -1,3 +1,34 @@
+Done: Neural Life V31 turn 4 picks exact CPU paint optimization. The V30/V31 two-field 480i frame is unchanged: the fixed version glyph covers only tissue rows 2..15, so later 24-row bands pass a null badge mask and use a dedicated palette-only paint loop. No RSP, biology, texture, CPU/RSP scheduling, RDP mode, or VI flush changes.
+Commit: a4e421c7 source and tests on Tensor64 main, not pushed. This RESULT.md is committed in a separate scoped report commit.
+ARES: checked 64 generations/655,360 RSP int32 sums, 0 accumulator/quantization/float errors; 2,482,176 texture oracle comparisons, 0 errors; V20 first two fine generations errors=0; release completed 64 macro steps with 0 reported failures. Eight focused host tests PASS, including both 480i paint modes and complete framebuffer memcmp.
+ROMs (all in /Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/neural_life/): release neural_life_v29_480i_group4_v31.z64 SHA256 1b0963cefc53133b091cfdfb3ceb7a9a84eaf13250118601a97a63199bdda788; checked neural_life_v29_480i_group4_v31_checked.z64 SHA256 749408f93b3d3d756e17ff10436fb9c96ec7baa2029ccb02632c3d34f791e613; USB PNG neural_life_v29_480i_group4_v31_png.z64 SHA256 6cb3a5182fae507166dd3b3d30c4ba507c4fa8e5e156fa40cf833e1f05bb5f09; unchanged V30 PNG neural_life_v29_480i_group4_v30_png.z64 SHA256 896e6467bded4c13f85e3b5d3ae4037d4fe96c4404336a4b05c0037fd44d23.
+Next: tensor64-lead runs two-repeat physical A/B using the new V31 release/checked/PNG and unchanged V30 comparator; compare Ares-predicted paint gain to actual full-frame Count and verify byte-identical software frames 64, 256, 864 plus all checked errors=0. No console/SC64 accessed by Web.
+
+## Turn 4: selection, serial scheduling and evidence
+
+- **MEASURED-PHYS accepted turn-3 baseline:** /Volumes/NVM/Tensor64-Private/working/neural-life-v31t3-ab-20261112T041739Z/SUMMARY.json and raw per-arm usb logs. V31: macro 820,486 Count = 17.504 ms/frame, fine 544,216 = 11.610 ms, texture 877,123.5 = 18.712 ms, paint+flush 433,757.5 = 9.253 ms; serial stage sum **57.079 ms/frame**. Checked through step 319, 3,276,800 sums 0 errors, 11,919,360 texture texels zero errors, and V30 vs V31 PNGs byte-identical at software frames 64/256/864. These are the prior accepted ROMs, **not** the new turn-4 physical measurements.
+- **Scheduling upper bound:** All four top-level stages are synchronous in `main.c:cpu_art_loop` in order macro → fine → texture → paint/flush; within macro neural RSP execution overlaps the CPU scalar teacher; within fine, CPU packs the next tile while the RSP computes the previous tile. RDP palette paint is off; VI scans asynchronously. Even perfect cross-frame overlap can hide at most 11.610 ms of the RSP/fine stage while the single CPU still owes 17.504+18.712+9.253 = **45.469 ms** of serial work; thus the ideal 20.34% improvement is an upper bound, not an engineering prediction. Overlap requires new persistent input/output buffers, generation fences and correct RSPQ ownership, so it was not risked in this exact visual pass.
+- **Selected option 3:** `init_version_cells` writes only rows `scale..8*scale-1` (2..15 at wide 480i). With `LIFE_FINE_BANDS=10`, each band has 24 tissue rows: only band 0 can contain badge values. `LIFE_PAINT_UNBADGED_FAST=1` passes `NULL` for every subsequent band; `life_fine_paint_band` has a palette-only per-pixel loop in that case. Both rows per pixel, badge glyphs, cursor restoration, dirty-band writeback, palette and old phase/energy physics remain unchanged. V30 and all non-V31 builds retain the previous path by default.
+- **ARES Count evidence (not physical):** baseline turn-3 vs turn-4 release, steady means across three post-warmup 48-frame logs: macro **1,007,754→1,007,581** Count/frame, fine **667,272→665,879**, texture **896,383→896,161**, paint/flush **266,679→227,094**, **−14.844% paint**. This could save ~1.374 ms/frame, bringing the measured baseline serial sum to ~55.705 ms only **if** the Ares percentage carries to the console; it has not been physically measured. Raw Ares release log `build/ares-v31/group4_v31/ares.log`; baseline `build/v31-t4/baseline/release-ares.log`.
+- **Rejected experiments, no surviving source changes:** CPU cached alias for whole 120 KiB CI8 texture +11.75% Ares texture Count and +9% paint; copying each 480i row after painting +1.40% Ares paint; four-byte packed CI8 stores +4.09% Ares texture; a cached 512-byte texture scratch row +6.09% Ares texture. None earned promotion. Rejected source archived under `/Volumes/NVM/AI_Agent_Runtime/tmp/nl-v31-t4/`; scratch logs stay in ignored `experiments/neural_life/build/v31-t4/`.
+- **Exact gate:** `test_video_480i.py` compiles both old and fast variants, verifies 512×480 RGB5551 output `memcmp` across every pixel and canary, both badge values, two VI rows and cursor restoration. Seven other host tests passed: `test_fine_world.py`, `test_light_rows.py`, `test_v29_neural.py`, `test_rsp_vec2.py`, `test_rsp_neural_l1.py`, `test_v28_motes.py`, `test_usb_capture.py`. `benchmark_v31_ares.py` final checked JSON: `build/ares-v31/group4_v31_checked/result.json`, `pass=true`, `verified_generations=64`, `verified_int32_sums=655360`, `texture_pixels_checked=2482176`, integer/quant/float/texture/cache errors all zero. The new ROM remains within 4 KiB per RSP overlay; the RSP kernel is unchanged. Physical visual identity must be checked by the lead's USB software-frame capture rather than Ares VI-field timing.
+
+## Turn-4 verification commands
+
+```sh
+cd /Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/neural_life
+for t in test_video_480i.py test_fine_world.py test_light_rows.py test_v29_neural.py test_rsp_vec2.py test_rsp_neural_l1.py test_v28_motes.py test_usb_capture.py; do python3 -I "$t" || exit 1; done
+for v in group4_v31_checked group4_v31 group4_v31_png; do V29_ONLY=$v python3 -I build_v29_cpu.py || exit 1; done
+python3 -I benchmark_v31_ares.py
+shasum -a 256 neural_life_v29_480i_group4_v{31,31_checked,31_png,30_png}.z64
+```
+
+Single next step: lead runs the two-repeat physical A/B and matched software-frame PNG equality check; do not silently promote a physical speedup claim until those receipts exist.
+
+---
+
+## Turn 3 historical result
+
 Done: V31 texture uses a 4 KiB exact phase/energy lookup and one-multiply vertical interpolation; macro apply skips zero-ReLU second-layer work while preserving float accumulation order. Both source paths committed and the RSP overlays remain within 4 KiB each.
 Commit: 19b36a6c (source and tests, main, not pushed); this RESULT.md is a separate scoped commit.
 ARES: checked 64 macro generations, 655,360 first-layer int32 sums (errors=0), 2,482,176 per-pixel texture comparisons (errors=0), quantization errors=0, float-blend errors=0, V20 fine generations 0/1 errors=0. Ares-only stage Count reductions: texture -19.900%, macro -13.237%, apply -29.673%.
