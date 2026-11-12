@@ -208,7 +208,7 @@ def main():
         raise ValueError("capture lost events")
     args.output.mkdir(parents=True, exist_ok=True)
     with (args.output / "PI_INTERVALS.csv").open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=[k for k in rows[0] if k != "duration_ticks"])
+        w = csv.DictWriter(f, fieldnames=[k for k in rows[0] if k != "duration_ticks"], lineterminator="\n")
         w.writeheader()
         for row in rows:
             w.writerow({k: v for k, v in row.items() if k != "duration_ticks"})

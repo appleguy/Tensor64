@@ -1,0 +1,136 @@
+{
+  "label": "CONDITIONAL-SENSITIVITY-NOT-MEASURED",
+  "evidence_sources": [
+    "codesign/binding_chain_750/RESULT.md",
+    "b-7bk-edge-stamps-run2/guest_usb.log",
+    "codesign.tick_e2e.analyze_ring_prefetch"
+  ],
+  "physical_baseline_wall_ms": 783.77452,
+  "physical_baseline_pi_window_ms": 716.36,
+  "physical_baseline_non_pi_ms": 67.41452,
+  "target_wall_ms": 750,
+  "target_idle_ms_if_pi_window_unchanged": 33.64,
+  "minimum_required_net_wall_saving_ms": 33.77452,
+  "observed_trace_long_gap_share": 0.993486,
+  "observed_trace_stable_mean": {
+    "elapsed_ms": 795.023873,
+    "observed_ring_ms": 716.722964,
+    "ring_nontransfer_ms": 78.300909,
+    "unobserved_ms": 0.0
+  },
+  "ring_memory": {
+    "active_limit_B": 8357228,
+    "measured_high_water_B": 7579584,
+    "headroom_B": 777644,
+    "slot_bytes_B": 1378688,
+    "extra_full_slot_deficit_B": 601044
+  },
+  "scenarios": [
+    {
+      "long_gap_recovered_fraction": 0,
+      "new_unhidden_cpu_ms": 0,
+      "physically_unvalidated": true,
+      "saved_ring_idle_ms": 0.0,
+      "projected_wall_ms": 783.775,
+      "projected_residual_pi_off_window_ms": 67.415
+    },
+    {
+      "long_gap_recovered_fraction": 0.25,
+      "new_unhidden_cpu_ms": 3,
+      "physically_unvalidated": true,
+      "saved_ring_idle_ms": 16.744,
+      "projected_wall_ms": 770.031,
+      "projected_residual_pi_off_window_ms": 53.671
+    },
+    {
+      "long_gap_recovered_fraction": 0.4,
+      "new_unhidden_cpu_ms": 3,
+      "physically_unvalidated": true,
+      "saved_ring_idle_ms": 26.79,
+      "projected_wall_ms": 759.984,
+      "projected_residual_pi_off_window_ms": 43.624
+    },
+    {
+      "long_gap_recovered_fraction": 0.5,
+      "new_unhidden_cpu_ms": 3,
+      "physically_unvalidated": true,
+      "saved_ring_idle_ms": 33.488,
+      "projected_wall_ms": 753.287,
+      "projected_residual_pi_off_window_ms": 36.927
+    },
+    {
+      "long_gap_recovered_fraction": 0.55,
+      "new_unhidden_cpu_ms": 5,
+      "physically_unvalidated": true,
+      "saved_ring_idle_ms": 36.836,
+      "projected_wall_ms": 751.938,
+      "projected_residual_pi_off_window_ms": 35.578
+    },
+    {
+      "long_gap_recovered_fraction": 0.65,
+      "new_unhidden_cpu_ms": 7,
+      "physically_unvalidated": true,
+      "saved_ring_idle_ms": 43.534,
+      "projected_wall_ms": 747.241,
+      "projected_residual_pi_off_window_ms": 30.881
+    },
+    {
+      "long_gap_recovered_fraction": 0.75,
+      "new_unhidden_cpu_ms": 10,
+      "physically_unvalidated": true,
+      "saved_ring_idle_ms": 50.232,
+      "projected_wall_ms": 743.543,
+      "projected_residual_pi_off_window_ms": 27.183
+    }
+  ],
+  "illustrative_best_combination": {
+    "long_gap_recovered_fraction": 0.55,
+    "new_unhidden_cpu_ms": 5,
+    "physically_unvalidated": true,
+    "saved_ring_idle_ms": 36.836,
+    "projected_wall_ms": 751.938,
+    "projected_residual_pi_off_window_ms": 35.578
+  },
+  "illustrative_uncertainty_bounds": [
+    {
+      "long_gap_recovered_fraction": 0.25,
+      "new_unhidden_cpu_ms": 10,
+      "physically_unvalidated": true,
+      "saved_ring_idle_ms": 16.744,
+      "projected_wall_ms": 777.031,
+      "projected_residual_pi_off_window_ms": 60.671
+    },
+    {
+      "long_gap_recovered_fraction": 0.75,
+      "new_unhidden_cpu_ms": 0,
+      "physically_unvalidated": true,
+      "saved_ring_idle_ms": 50.232,
+      "projected_wall_ms": 733.543,
+      "projected_residual_pi_off_window_ms": 17.183
+    }
+  ],
+  "tick_model": {
+    "3": {
+      "cadence_ms": 774.5595093333334,
+      "pi_busy_pct": 90.29424957776833,
+      "unpriced_events_per_token": 22062,
+      "complete": false,
+      "certified": false
+    },
+    "4": {
+      "cadence_ms": 774.5595093333334,
+      "pi_busy_pct": 90.29424957776833,
+      "unpriced_events_per_token": 22062,
+      "complete": false,
+      "certified": false
+    }
+  },
+  "tick_four_slot_cadence_gain_ms": 0.0,
+  "warnings": [
+    "No demonstrated causal long-gap recovery from a physical run.",
+    "Hardware PI and non-ring users not independently time-stamped in existing trace.",
+    "Simulation has 22,062 unpriced events/token and cannot certify an execution time.",
+    "Full ring4 physically unfittable under measured RAM headroom.",
+    "Sensitivity percentages and overhead costs are explicit assumptions, not observations."
+  ]
+}
