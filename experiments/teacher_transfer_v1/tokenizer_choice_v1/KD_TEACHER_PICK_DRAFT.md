@@ -47,3 +47,17 @@ Inputs on disk: DeepSeek refs `Tensor64-Private/working/b-tox-dsref/dsref391.jso
 Candidates: P16, I12, C16, T16/T8/T4, S16 (S16 gated on b-7bk.10). Rank experiments to run, not winners; re-rank on one
 predeclared measurement: two-seed paired held-out answer BPB at matched FLOPs, factual and EOT non-regression as a hard
 gate, console ms per completed answer as tiebreak. Status of the e3v2 P16 vs C16 held-out numbers: landed (RESULT.md); lead leans P16 (gap 0.06% vs C16's 8% more tokens); the P16/C16 result is UNRESOLVED/provisional, not a demonstrated tie, and P16 stays the operating default. Ling, Nemotron, Mellum, Gemma4, Granite and Xing still unscored on the DS/human arms (no HF weights; llama.cpp path).
+
+## GGUF / vLLM arms (2026-11-12, report-fold BPB at fit-fold T*; answer-only, same DS-391 and human-860 text)
+
+| Teacher (engine) | DS T* | DS BPB@T* | Human T* | Human BPB@T* |
+|---|---|---|---|---|
+| Qwen3.8-27B (GGUF Q4_K_M) | 1.10 | 0.7246 | 1.10 | 1.0483 |
+| Qwen3.8 (vLLM AWQ) | 1.10 | 0.7380 | 1.10 | 1.0806 |
+| Nemotron-3.5-Lightning (GGUF IQ4_NL) | 1.20 | 0.7496 | 1.15 | 1.0266 |
+| LFM2.5-8B (GGUF Q8) | 1.20 | 0.8827 | 1.25 | 1.5476 |
+| LFM2.5-8B (vLLM BF16) | 1.25 | 0.9576 | 1.30 | 1.7269 |
+| Granite-4.1-3B (GGUF Q4_K_M) | 1.35 | 0.9387 | 1.45 | 1.5066 |
+| Gemma4-26B-A4B (GGUF Q4_K_M) | 1.50 | 1.0376 | 1.50 | 1.4871 |
+
+Reading: Qwen and Nemotron are the top two on both arms and split them (Qwen ahead by 0.025 on DS, Nemotron ahead by 0.022 on human); no CI yet, so under D01 the two are UNRESOLVED, not tied. Granite, Gemma4 and LFM are clearly behind on both arms. Qwen's GGUF and AWQ numbers agree within about 2%, so the engine gap is small for Qwen (larger for LFM, cause open). Ling, Mellum2 and Xing remain unscored. Pick stays Qwen as the provisional teacher (already trained against, best on the harder-to-fit DS arm), and Nemotron is the live alternative; the BPB ranking is a proxy, and the CE-vs-KD seed test (b-tox) decides whether any teacher beats CE.
