@@ -37,10 +37,11 @@ def solve(spec):
         raise ValueError('nonempty unique objects and phases required')
     capacities = spec['capacities']
     policy = spec.get('rdram_policy_bytes', POLICY)
+    max_policy = PHYSICAL if 'rdram_policy_bytes' in spec else POLICY
     if (set(capacities) != set(TIERS) or
         any(isinstance(v, bool) or not isinstance(v, int) for v in capacities.values()) or
-        isinstance(policy, bool) or not isinstance(policy, int) or not 0 < policy <= POLICY or
-        not 0 < capacities['rdram'] <= (PHYSICAL if 'rdram_policy_bytes' in spec else POLICY) or
+        isinstance(policy, bool) or not isinstance(policy, int) or not 0 < policy <= max_policy or
+        not 0 < capacities['rdram'] <= max_policy or
         not 0 < capacities['cart_rom'] <= 67108864):
         raise ValueError('invalid physical capacities or strict RDRAM policy')
     excluded = spec.get('excluded_ranges', [])

@@ -30,7 +30,9 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
           time_limit_seconds: float | None = None,
           buffers=None, capacity=None,
           event_prices: Mapping[str, Quantity] | None = None,
-          memory_spaces=None) -> ScheduleResult:
+          memory_spaces=None,
+          arbitrate_pi_sp_dma: bool = False,
+          forbidden_icache_pairs=None) -> ScheduleResult:
     """Optimize alternatives, optionally fixing a subset; reject ISR semantics.
 
     Absent events remain zero-duration dependency pass-throughs. The witness
@@ -101,6 +103,8 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
         if lengths[e.id]:
             for resource in e.resources:
                 claims.setdefault(resource, []).append(interval)
+            if arbitrate_pi_sp_dma and any(r in e.resources for r in ('pi', 'sp_dma')):
+                claims.setdefault('dma_bus', []).append(interval)
     for e in graph.events:
         for dep in e.prerequisites:
             model.add(starts[e.id] >= ends[dep])
@@ -152,11 +156,19 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
     selected = project_fixed_choices(graph, picked)
     witness = {e.id: Interval(solver.value(starts[e.id]), solver.value(ends[e.id]))
                for e in graph.events}
+    if arbitrate_pi_sp_dma:
+        selected = replace(selected, events=tuple(
+            replace(e, resources=e.resources + ('dma_bus',))
+            if any(r in e.resources for r in ('pi', 'sp_dma')) else e
+            for e in selected.events
+        ))
     value = verify_schedule(selected, prices, witness)
     placement = {k: solver.value(v) for k, v in addresses.items()} if buffers is not None else None
     if buffers is not None:
         from .placement import verify_joint_placement
-        verify_joint_placement(graph, prices, witness, buffers, capacity, placement, memory_spaces=memory_spaces)
+        verify_joint_placement(graph, prices, witness, buffers, capacity, placement,
+                               memory_spaces=memory_spaces,
+                               forbidden_icache_pairs=forbidden_icache_pairs)
     return ScheduleResult(name, witness, value, solver.best_objective_bound,
                           status == cp_model.OPTIMAL, picked, placement)
 

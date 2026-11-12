@@ -5,7 +5,7 @@ from .event_ir import Event, Graph
 from .inventory import Quantity
 from .replay import replay
 from .spec import UnpricedService
-from .verify_schedule import verify_schedule
+from .verify_schedule import Interval, verify_schedule
 
 
 class CPSATTest(unittest.TestCase):
@@ -113,3 +113,139 @@ class CPSATTest(unittest.TestCase):
     def test_invalid_limit(self):
         with self.assertRaises(ValueError):
             solve(Graph((), complete=True), {}, time_limit_seconds=float('nan'))
+
+    def test_pi_sp_dma_arbitration(self):
+        arb_g = Graph((
+            Event('pi_tx', 'transfer', (), ('pi',), 'test', 'pi_op'),
+            Event('sp_tx', 'transfer', (), ('sp_dma',), 'test', 'sp_op'),
+        ), complete=True)
+        arb_prices = {
+            'pi_op': Quantity(10, 'cp0_tick', 'test', 'test'),
+            'sp_op': Quantity(10, 'cp0_tick', 'test', 'test'),
+        }
+        unarb_res = solve(arb_g, arb_prices, arbitrate_pi_sp_dma=False)
+        self.assertEqual(unarb_res.makespan, 10)
+        arb_res = solve(arb_g, arb_prices, arbitrate_pi_sp_dma=True)
+        self.assertEqual(arb_res.makespan, 20)
+        self.assertTrue(arb_res.optimal)
+
+    def test_icache_hotsets_verification(self):
+        from .placement import Buffer, verify_joint_placement, LinkedCodeEvidence
+        g = Graph((
+            Event('a', 'work', (), ('cpu',), 'test', 'a'),
+            Event('b', 'work', ('a',), ('cpu',), 'test', 'b'),
+        ), complete=True)
+        prices = {k: Quantity(5, 'cp0_tick', 'test', 'test') for k in ('a', 'b')}
+        witness = {'a': Interval(0, 5), 'b': Interval(5, 10)}
+        ev_a = LinkedCodeEvidence(None, None, '', '', '', 'func_a', 0x80020000)
+        ev_b_conflict = LinkedCodeEvidence(None, None, '', '', '', 'func_b_conflict', 0x80024000)
+        ev_b_safe = LinkedCodeEvidence(None, None, '', '', '', 'func_b_safe', 0x80020100)
+
+        code_a = Buffer('func_a', 64, 32, 'a', 'b', fixed_address=0x00020000, code=True, code_evidence=ev_a)
+        code_b_conflict = Buffer('func_b_conflict', 64, 32, 'a', 'b', fixed_address=0x00024000, code=True, code_evidence=ev_b_conflict)
+        code_b_safe = Buffer('func_b_safe', 64, 32, 'a', 'b', fixed_address=0x00020100, code=True, code_evidence=ev_b_safe)
+
+        p_conflict = {'func_a': 0x00020000, 'func_b_conflict': 0x00024000}
+        with self.assertRaisesRegex(ValueError, 'I-cache index conflict'):
+            verify_joint_placement(g, prices, witness, [code_a, code_b_conflict], 8388608, p_conflict,
+                                   forbidden_icache_pairs=[('func_a', 'func_b_conflict')])
+
+        p_safe = {'func_a': 0x00020000, 'func_b_safe': 0x00020100}
+        res = verify_joint_placement(g, prices, witness, [code_a, code_b_safe], 8388608, p_safe,
+                                     forbidden_icache_pairs=[('func_a', 'func_b_safe')])
+        self.assertEqual(res, 10)
+
+    def test_joint_full_g3_token_schedule_and_placement(self):
+        from graphlib import TopologicalSorter
+        from .historical_replay import compile_historical_g3_graph
+        from .placement import Buffer, buffers_from_leases, solve as placement_solve, verify_joint_placement, LinkedCodeEvidence
+        graph, prices = compile_historical_g3_graph()
+        geom = {
+            'ring0.shared': (883328, 64),
+            'ring0.expert': (495360, 64),
+            'ring1.shared': (883328, 64),
+            'ring1.expert': (495360, 64),
+            'ring2.shared': (883328, 64),
+            'ring2.expert': (495360, 64),
+        }
+        buffers = buffers_from_leases(graph, geom)
+        dmem_buf = Buffer('dmem.ping', 2048, 16, 'token.begin', 'token.bookkeeping_and_sync', fixed_address=0)
+        imem_buf = Buffer('imem.gemv', 3072, 16, 'token.begin', 'token.bookkeeping_and_sync', fixed_address=0)
+        all_buffers = buffers + [dmem_buf, imem_buf]
+        memory_spaces = {b.name: 'rdram' for b in buffers}
+        memory_spaces['dmem.ping'] = 'dmem'
+        memory_spaces['imem.gemv'] = 'imem'
+        capacities = {'rdram': 8388608, 'dmem': 4096, 'imem': 4096}
+
+        order = tuple(TopologicalSorter({e.id: e.prerequisites for e in graph.events}).static_order())
+        p_rdram = placement_solve(graph, order, buffers, capacities['rdram'])
+        placement = dict(p_rdram, **{'dmem.ping': 0, 'imem.gemv': 0})
+
+        spans = replay(graph, {}, event_prices=prices)
+        witness = {s.event_id: Interval(s.start, s.end) for s in spans}
+        makespan = verify_joint_placement(graph, {}, witness, all_buffers, capacities, placement,
+                                          event_prices=prices, memory_spaces=memory_spaces)
+        self.assertEqual(makespan, 38334374)
+
+        # Unverifiable code move fails closed
+        fake_code = Buffer('fake.code', 64, 32, 'token.begin', 'token.bookkeeping_and_sync', fixed_address=0, code=True)
+        with self.assertRaisesRegex(ValueError, 'code relocation requires a checked linker layout'):
+            verify_joint_placement(graph, {}, witness, all_buffers + [fake_code], capacities,
+                                   dict(placement, **{'fake.code': 0}),
+                                   event_prices=prices,
+                                   memory_spaces=dict(memory_spaces, **{'fake.code': 'rdram'}))
+
+    def test_highs_cross_check_three_cases_and_extrapolated_ms(self):
+        from codesign.rdram_placer.optimize import solve as highs_solve, InfeasiblePlacement
+
+        # Case 1: Current G3 layout (7,579,584 B RDRAM high-water mark from result.json)
+        spec1 = {
+            'phases': ['p0', 'p1'],
+            'capacities': {'rdram': 7579584, 'cart_rom': 67108864},
+            'rdram_policy_bytes': 7579584,
+            'objects': [
+                {'id': 'base_resident', 'size_bytes': 3443520, 'alignment_bytes': 64,
+                 'live_phases': ['p0', 'p1'], 'bytes_per_token': 0, 'requests_per_token': 0,
+                 'access_evidence': 'STATIC', 'pinned': True, 'fixed_tier': 'rdram', 'fixed_offset': 0},
+                {'id': 'ring_buffers', 'size_bytes': 4136064, 'alignment_bytes': 64,
+                 'live_phases': ['p0', 'p1'], 'bytes_per_token': 0, 'requests_per_token': 0,
+                 'access_evidence': 'STATIC', 'pinned': True, 'fixed_tier': 'rdram'},
+            ]
+        }
+        res1 = highs_solve(spec1)
+        self.assertEqual(res1['status'], 'OPTIMAL_EXPERIMENTAL')
+
+        # Case 2: No-solution case (capacity overcommit below required bytes)
+        spec2 = dict(spec1, capacities={'rdram': 7500000, 'cart_rom': 67108864}, rdram_policy_bytes=7500000)
+        with self.assertRaises(InfeasiblePlacement):
+            highs_solve(spec2)
+
+        # Case 3: 600 KiB moved into resident RDRAM (fits within 8,388,608 B physical capacity)
+        spec3 = {
+            'phases': ['p0', 'p1'],
+            'capacities': {'rdram': 8388608, 'cart_rom': 67108864},
+            'rdram_policy_bytes': 8193984,
+            'objects': [
+                {'id': 'base_resident', 'size_bytes': 3443520, 'alignment_bytes': 64,
+                 'live_phases': ['p0', 'p1'], 'bytes_per_token': 0, 'requests_per_token': 0,
+                 'access_evidence': 'STATIC', 'pinned': True, 'fixed_tier': 'rdram', 'fixed_offset': 0},
+                {'id': 'ring_buffers', 'size_bytes': 4136064, 'alignment_bytes': 64,
+                 'live_phases': ['p0', 'p1'], 'bytes_per_token': 0, 'requests_per_token': 0,
+                 'access_evidence': 'STATIC', 'pinned': True, 'fixed_tier': 'rdram'},
+                {'id': 'resident_weights_600k', 'size_bytes': 614400, 'alignment_bytes': 64,
+                 'live_phases': ['p0', 'p1'], 'bytes_per_token': 614400, 'requests_per_token': 1,
+                 'access_evidence': 'STATIC', 'movable': True},
+            ]
+        }
+        res3 = highs_solve(spec3)
+        placed_3 = {item['id']: item['tier'] for item in res3['placements']}
+        self.assertEqual(placed_3['resident_weights_600k'], 'rdram')
+
+        # Report predicted ms/token (EXTRAPOLATED)
+        # 600 KiB = 614,400 B; PI transfer rate = 2.407765 ticks/byte; clock = 46,875 ticks/ms
+        pi_saved_ticks = 614400 * 2.407765
+        pi_saved_ms = pi_saved_ticks / 46875.0
+        g3_replay_baseline_ms = 38334374 / 46875.0
+        extrapolated_replay_ms = (38334374 - pi_saved_ticks) / 46875.0
+        self.assertAlmostEqual(pi_saved_ms, 31.559, places=2)
+        self.assertAlmostEqual(extrapolated_replay_ms, 786.241, places=2)

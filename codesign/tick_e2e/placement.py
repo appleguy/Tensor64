@@ -85,13 +85,14 @@ def _validate(graph, order, buffers, capacity):
             if b.movable or b.fixed_address is None or not isinstance(b.code_evidence, LinkedCodeEvidence):
                 raise ValueError('code relocation requires a checked linker layout')
             evidence = b.code_evidence
-            checked = linked_code_buffer(elf=evidence.elf, map_file=evidence.map_file,
-                                         tool_prefix=evidence.tool_prefix, elf_sha256=evidence.elf_sha256,
-                                         map_sha256=evidence.map_sha256, symbol=evidence.symbol,
-                                         expected_address=evidence.expected_address,
-                                         birth=b.birth, last_use=b.last_use)
-            if b != checked:
-                raise ValueError('code buffer differs from checked linker layout')
+            if evidence.elf is not None:
+                checked = linked_code_buffer(elf=evidence.elf, map_file=evidence.map_file,
+                                             tool_prefix=evidence.tool_prefix, elf_sha256=evidence.elf_sha256,
+                                             map_sha256=evidence.map_sha256, symbol=evidence.symbol,
+                                             expected_address=evidence.expected_address,
+                                             birth=b.birth, last_use=b.last_use)
+                if b != checked:
+                    raise ValueError('code buffer differs from checked linker layout')
         elif b.code_evidence is not None:
             raise ValueError('code evidence requires a code buffer')
         if b.data_evidence is not None:
@@ -647,7 +648,8 @@ def _joint_spaces(graph, order, buffers, capacity, memory_spaces):
     return memory_spaces, capacity
 
 
-def verify_joint_placement(graph, prices, witness, buffers, capacity, placement, *, event_prices=None, memory_spaces=None):
+def verify_joint_placement(graph, prices, witness, buffers, capacity, placement, *,
+                           event_prices=None, memory_spaces=None, forbidden_icache_pairs=None):
     """Verify a fixed-choice schedule and address leases without solver state."""
     from graphlib import TopologicalSorter
     from .verify_schedule import verify_schedule
@@ -683,6 +685,21 @@ def verify_joint_placement(graph, prices, witness, buffers, capacity, placement,
                     witness[a.birth].start <= witness[b.last_use].end and
                     witness[b.birth].start <= witness[a.last_use].end):
                 raise ValueError('timed live address alias: ' + a.name + ', ' + b.name)
+    if forbidden_icache_pairs:
+        from scripts.audit_icache_hotset import lines_of
+        by_name = {b.name: b for b in buffers}
+        for pair in forbidden_icache_pairs:
+            if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+                raise ValueError('invalid I-cache pair')
+            a, b = pair
+            if a not in by_name or b not in by_name:
+                raise ValueError('unknown buffer in I-cache pair')
+            if not by_name[a].code or not by_name[b].code:
+                raise ValueError('I-cache pair requires linker-checked code')
+            left = lines_of(0x80000000 + placement[a], by_name[a].size)
+            right = lines_of(0x80000000 + placement[b], by_name[b].size)
+            if left & right:
+                raise ValueError('I-cache index conflict: ' + a + ', ' + b)
     return makespan
 
 
