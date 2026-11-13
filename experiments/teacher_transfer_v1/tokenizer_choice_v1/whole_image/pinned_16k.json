@@ -237,6 +237,66 @@
     "unclassified_03f9e0e0"
   ],
   "fixed_asset_solver_status": "OPTIMAL_EXPERIMENTAL",
+  "candidate_relaxed_lower_bounds": [
+    {
+      "vocab": 24576,
+      "section_sizes": {
+        "engram_kv_fused.bin": 264192,
+        "engram_norms.bin": 4096,
+        "g3_router.bin": 208896,
+        "g3_rows.bin": 6684672,
+        "prompts.bin": 276,
+        "x5_resident.bin": 67648,
+        "x5v6_core_0.bin": 11673920,
+        "x5v6_core_1.bin": 11673920,
+        "x5v6_core_2.bin": 11673920,
+        "x5v6_core_3.bin": 11673920,
+        "x5v6_core_4.bin": 11673920,
+        "z3_head.bin": 1618176
+      },
+      "minimum_asset_bytes": 67217556,
+      "excess_bytes": 108692,
+      "solver_status": "INFEASIBLE_SUM_BOUND",
+      "provenance": "shape-only rows/head; other 16k manifest assets with core4 export size, no alignment",
+      "omitted_from_lower_bound": [
+        "runtime/code",
+        "filesystem/metadata",
+        "tokenizer/control",
+        "padding",
+        "SD bank"
+      ],
+      "interpretation": "conditional negative bound for these unchanged non-vocab tensor shapes, not an actual ROM"
+    },
+    {
+      "vocab": 32768,
+      "section_sizes": {
+        "engram_kv_fused.bin": 264192,
+        "engram_norms.bin": 4096,
+        "g3_router.bin": 208896,
+        "g3_rows.bin": 8912896,
+        "prompts.bin": 276,
+        "x5_resident.bin": 67648,
+        "x5v6_core_0.bin": 11673920,
+        "x5v6_core_1.bin": 11673920,
+        "x5v6_core_2.bin": 11673920,
+        "x5v6_core_3.bin": 11673920,
+        "x5v6_core_4.bin": 11673920,
+        "z3_head.bin": 2146560
+      },
+      "minimum_asset_bytes": 69974164,
+      "excess_bytes": 2865300,
+      "solver_status": "INFEASIBLE_SUM_BOUND",
+      "provenance": "shape-only rows/head; other 16k manifest assets with core4 export size, no alignment",
+      "omitted_from_lower_bound": [
+        "runtime/code",
+        "filesystem/metadata",
+        "tokenizer/control",
+        "padding",
+        "SD bank"
+      ],
+      "interpretation": "conditional negative bound for these unchanged non-vocab tensor shapes, not an actual ROM"
+    }
+  ],
   "external_sd_bank": {
     "bytes": 429504512,
     "sha256": "ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc",

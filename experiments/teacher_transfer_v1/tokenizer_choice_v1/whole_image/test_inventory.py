@@ -25,6 +25,8 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual(x['rom_bytes'], 66715648)
         self.assertEqual(x['measured_rdram_highwater_bytes'], 7579584)
         self.assertEqual(x['external_sd_bank']['bytes'], 429504512)
+        self.assertEqual([r['solver_status'] for r in x['candidate_relaxed_lower_bounds']], ['INFEASIBLE_SUM_BOUND', 'INFEASIBLE_SUM_BOUND'])
+        self.assertEqual([r['minimum_asset_bytes'] for r in x['candidate_relaxed_lower_bounds']], [67217556, 69974164])
         self.assertEqual(sum(s['size'] for s in x['sections']), x['rom_bytes'])
         self.assertEqual(next(s['size'] for s in x['sections'] if s['id'] == 'g3_rows.bin'), 4456448)
 

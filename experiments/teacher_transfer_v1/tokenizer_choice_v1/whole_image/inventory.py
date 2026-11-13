@@ -85,11 +85,38 @@ def inventory(rom, manifest):
         raise ValueError('wrong export manifest')
     export = json.loads(export_bytes)
     bank = export['files']['sol11_bank.bin']
+    candidates = []
+    for vocab in (24576, 32768):
+        # Relaxed bound: no runtime, filesystem, tokenizer, padding or SD bank.
+        # Restore core_4 to its unpadded trained-export size before summing.
+        # Other model tensors are assumed to retain their 16k shapes; this is
+        # a counterfactual architecture, not an exported/trained checkpoint.
+        sizes = {name: a['bytes'] for name, a in assets}
+        sizes['x5v6_core_4.bin'] = export['files']['x5v6_core_4.bin']['bytes']
+        sizes['g3_rows.bin'] = vocab * 272
+        sizes['z3_head.bin'] = 33024 + vocab * 129 // 2
+        objs = [dict(id=name, size_bytes=n, alignment_bytes=1,
+                     live_phases=['decode'], bytes_per_token=0, requests_per_token=0,
+                     fixed_tier='cart_rom', access_evidence='ESTIMATED')
+                for name, n in sizes.items()]
+        if sum(sizes.values()) > LIMIT:
+            status = 'INFEASIBLE_SUM_BOUND'
+        else:
+            try:
+                status = solve(dict(phases=['decode'], capacities=dict(rdram=7597480, cart_rom=LIMIT), objects=objs))['status']
+            except InfeasiblePlacement:
+                status = 'INFEASIBLE'
+        candidates.append(dict(vocab=vocab, section_sizes=sizes,
+            minimum_asset_bytes=sum(sizes.values()), excess_bytes=max(0, sum(sizes.values())-LIMIT),
+            solver_status=status,
+            provenance='shape-only rows/head; other 16k manifest assets with core4 export size, no alignment',
+            omitted_from_lower_bound=['runtime/code', 'filesystem/metadata', 'tokenizer/control', 'padding', 'SD bank'],
+            interpretation='conditional negative bound for these unchanged non-vocab tensor shapes, not an actual ROM'))
     return dict(schema='t64-whole-image-inventory-v1', rom_sha256=EXPECTED_ROM,
                 rom_bytes=len(image), limit_bytes=LIMIT, cart_base_address='0x10000000',
                 manifest=str(manifest), manifest_sha256=EXPECTED_MANIFEST, export_manifest_sha256=EXPECTED_EXPORT,
                 sections=sections, required_sections=required,
-                fixed_asset_solver_status=layout['status'],
+                fixed_asset_solver_status=layout['status'], candidate_relaxed_lower_bounds=candidates,
                 external_sd_bank=dict(**bank, path=str(BASE / 'exp-e1/sol11_bank.bin'),
                     provenance='trained export manifest; separate SD extent, not mapped into flat ROM'),
                 measured_rdram_highwater_bytes=7579584,
