@@ -26,7 +26,7 @@ def verify(raw):
     idx = [i for i, s in enumerate(lines) if s.startswith(b'T64EPI,')]
     if len(idx) != 65 or idx != list(range(idx[0], idx[0] + 65)): raise ValueError('missing/interleaved records')
     lines = lines[idx[0]:idx[-1]+1]
-    if not re.fullmatch(rb'T64EPI,START,n=128,loops=64,reps=21,scales=3,usb=[01],emu=[01]\n', lines[0]): raise ValueError('invalid start')
+    if not re.fullmatch(rb'T64EPI,START,n=128,loops=64,reps=21,scales=3,usb=1,emu=[01]\n', lines[0]): raise ValueError('invalid start')
     end = re.fullmatch(rb'T64EPI,DONE,errors=0,crc32=([0-9a-f]{8})\n', lines[-1])
     if not end or int(end[1], 16) != zlib.crc32(b''.join(lines[:-1])): raise ValueError('CRC or guest failure')
     pattern = rb'T64EPI,SAMPLE,scale=(\d+),rep=(\d+),t=(\d+):(\d+):(\d+):(\d+),h=([0-9a-f]{8}):([0-9a-f]{8}):([0-9a-f]{8}):([0-9a-f]{8})\n'
