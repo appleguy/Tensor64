@@ -3,10 +3,15 @@ import re
 import raw_records
 
 HEADER = re.compile(r'L9PART,experimental=1,main=(\d+),main_lost=(\d+),irq=(\d+),irq_lost=(\d+)')
+IDENT = re.compile(r'L9IDENT,id=([0-9a-f]{64}),arm=([AB]),mode=(null|stamp)')
 ROW = re.compile(r'L9RAW,part=([01]),i=(\d+),([0-9a-f]{64})')
 
 
-def decode(text, arm):
+def decode(text, arm, expected_id=None, mode=None):
+    if expected_id is not None:
+        matches = IDENT.findall(text)
+        if len(matches) != 1 or matches[0] != (expected_id, arm, mode):
+            raise ValueError('build identity mismatch')
     headers = HEADER.findall(text)
     if len(headers) != 1:
         raise ValueError('missing or repeated experimental header')

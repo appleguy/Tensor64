@@ -12,6 +12,9 @@ class Runtime(unittest.TestCase):
                 out = stage_runtime.transform_main(raw, arm == 'on', mode)
                 self.assertIn('l9_dump_experimental();', out)
                 self.assertIn('x5t_in_isr != 0', out)
+                self.assertIn('W7_RING_OBSERVE(e,k) l9_retire', out)
+                self.assertIn('L9IDENT,id=', out)
+                self.assertIn('case W7_RING_QKV_RETIRED', out) if arm == 'on' else self.assertNotIn('case W7_RING_QKV_RETIRED', out)
                 self.assertIn('L9_STAMP' if mode == 'stamp' else 'L9_NULL', out)
                 with self.assertRaises(ValueError): stage_runtime.transform_main(out, arm == 'on', mode)
     def test_missing_anchor(self):

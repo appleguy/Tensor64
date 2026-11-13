@@ -29,11 +29,17 @@ def main():
     if not out.is_relative_to(HERE) or out == HERE:
         raise SystemExit('output root must be beneath telemetry/')
     split = '--g3-ring-release' in args
+    inputs = {name: (HERE / name).read_bytes() for name in
+              (*stage_runtime.HEADERS, 'stage_runtime.py', 'stage_hooks.py')}
+    identity_args = args[:]
+    index = identity_args.index('--output-root')
+    del identity_args[index:index + 2]
     old = Path.write_bytes
     count = 0
+    build_id = None
 
     def write(p, data):
-        nonlocal count
+        nonlocal count, build_id
         if (p.name == 'main.c' and p.parent.name == 'e2e_decoder_v1'
                 and out in p.parents and 'source' in p.parts
                 and b'static void g3_shared_retire(void *ctx)' in data):
@@ -41,14 +47,26 @@ def main():
                 raise ValueError('duplicate runtime staging')
             chain = p.with_name('x5v6_chain.h')
             # build_optin has already applied its schedule edits before this write.
-            new_main = stage_runtime.transform_main(data.decode(), split, mode).encode()
+            # Non-circular identity: staged uninstrumented inputs + instrumentation
+            # sources, arm and mode. Final source/ROM hashes bind it in the receipt.
+            h = hashlib.sha256(b'lever9-telemetry-build-v1\0')
+            for label, content in [('arm', b'B' if split else b'A'), ('mode', mode.encode()),
+                                   ('args', json.dumps(identity_args, separators=(',', ':')).encode()),
+                                   ('main.c', data)] + [
+                (name, p.with_name(name).read_bytes()) for name in
+                ('x5v6_chain.h', 'x5v6_ring_sched.h', 'e2e_core.c', 'e2e_core.h')
+            ] + [(name, inputs[name]) for name in
+                 (*stage_runtime.HEADERS, 'stage_runtime.py', 'stage_hooks.py')]:
+                h.update(label.encode() + b'\0' + len(content).to_bytes(8, 'big') + content)
+            build_id = h.hexdigest()
+            new_main = stage_runtime.transform_main(data.decode(), split, mode, build_id).encode()
             new_chain = stage_hooks.transform(chain.read_text()).encode()
             for name in stage_runtime.HEADERS:
                 dest = p.with_name(name)
                 if dest.exists():
                     raise ValueError('staged telemetry header already exists: ' + name)
             for name in stage_runtime.HEADERS:
-                old(p.with_name(name), (HERE / name).read_bytes())
+                old(p.with_name(name), inputs[name])
             old(chain, new_chain)
             data = new_main
             count += 1
@@ -66,12 +84,12 @@ def main():
     def sha(path):
         return hashlib.sha256(path.read_bytes()).hexdigest()
     manifest = json.loads((out / 'g5l2/manifest.json').read_text())
-    receipt = {'experimental': True, 'capture_ready': False,
+    receipt = {'experimental': True, 'capture_ready': False, 'build_id': build_id,
                'arm': 'B' if split else 'A', 'mode': mode,
                'rom_sha256': sha(out / 'g5l2/x5v6_g5l2.z64'),
                'header_sha256': {n: sha(source / n) for n in stage_runtime.HEADERS},
-               'stager_sha256': {n: sha(HERE / n) for n in
-                                  ('build_experimental.py', 'stage_runtime.py', 'stage_hooks.py')},
+               'stager_sha256': {n: hashlib.sha256(inputs[n]).hexdigest() for n in
+                                  ('stage_runtime.py', 'stage_hooks.py')},
                'toolchain': manifest['toolchain'],
                'build_command': manifest['build_command']}
     (out / 'telemetry-build.json').write_text(json.dumps(receipt, indent=2) + '\n')
