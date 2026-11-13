@@ -1,0 +1,17 @@
+{
+  "ares": {},
+  "ares_library_sha256": null,
+  "cpu_fp32_retained": true,
+  "mode": "off",
+  "overlay_dmem_sha256": "bc63a9c140e0c484d2fb232b2801a9ae7c35f704ccbaa055f806a89c7c9daf9b",
+  "overlay_text_sha256": "f9923f9e60bcf7acb34eec7c51b9a3418e74a9d065c3e15b774805e44e05fc3d",
+  "returncode": 0,
+  "rom_executed_in_ares": false,
+  "rsp_linked_instructions_executed": false,
+  "sc64_touched": false,
+  "schema": "t64-lever10-ares-partial-int-offload-real-t75-v1",
+  "source_sha256": "356680d05ca11b71482f0486b5a5d9fedfb84f8b1da5c02e9e911ee975111377",
+  "t75_expected_lines": 128,
+  "t75_full_crc_exact": 128,
+  "t75_output_lines": 128
+}

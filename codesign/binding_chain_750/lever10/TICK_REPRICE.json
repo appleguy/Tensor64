@@ -1,0 +1,152 @@
+{
+  "baseline_diag_resource_util_percent": {
+    "cpu": 20.193,
+    "pi": 88.386,
+    "rsp": 44.083,
+    "sp_dma": 0.0
+  },
+  "baseline_diag_tick_ms": 801.257621,
+  "baseline_physical_ms_token": 783.77452,
+  "cases": {
+    "expert": [
+      {
+        "cpu_credit_per_call_ms": 0,
+        "cpu_credit_per_token_ms": 0,
+        "model_saving_ms": -1.048832,
+        "model_wall_ms": 802.306453,
+        "plus_lever3_model_error_stress_saving_ms": -3.720152,
+        "rsp_util_diagnostic_pct": 44.435,
+        "sp_dma_util_diagnostic_pct": 0.39
+      },
+      {
+        "cpu_credit_per_call_ms": 0.05,
+        "cpu_credit_per_token_ms": 2.0,
+        "model_saving_ms": -0.7488,
+        "model_wall_ms": 802.006421,
+        "plus_lever3_model_error_stress_saving_ms": -3.42012,
+        "rsp_util_diagnostic_pct": 44.451,
+        "sp_dma_util_diagnostic_pct": 0.39
+      },
+      {
+        "cpu_credit_per_call_ms": 0.1,
+        "cpu_credit_per_token_ms": 4.0,
+        "model_saving_ms": -0.448768,
+        "model_wall_ms": 801.706389,
+        "plus_lever3_model_error_stress_saving_ms": -3.120087,
+        "rsp_util_diagnostic_pct": 44.468,
+        "sp_dma_util_diagnostic_pct": 0.391
+      },
+      {
+        "cpu_credit_per_call_ms": 0.15,
+        "cpu_credit_per_token_ms": 6.0,
+        "model_saving_ms": -0.148736,
+        "model_wall_ms": 801.406357,
+        "plus_lever3_model_error_stress_saving_ms": -2.820055,
+        "rsp_util_diagnostic_pct": 44.485,
+        "sp_dma_util_diagnostic_pct": 0.391
+      },
+      {
+        "cpu_credit_per_call_ms": 0.252237,
+        "cpu_credit_per_token_ms": 10.089463,
+        "model_saving_ms": 0.46464,
+        "model_wall_ms": 800.792981,
+        "plus_lever3_model_error_stress_saving_ms": -2.20668,
+        "rsp_util_diagnostic_pct": 44.519,
+        "sp_dma_util_diagnostic_pct": 0.391
+      }
+    ],
+    "quant": [
+      {
+        "cpu_credit_per_call_ms": 0,
+        "cpu_credit_per_token_ms": 0,
+        "model_saving_ms": -0.745323,
+        "model_wall_ms": 802.002944,
+        "plus_lever3_model_error_stress_saving_ms": -3.416642,
+        "rsp_util_diagnostic_pct": 44.43,
+        "sp_dma_util_diagnostic_pct": 0.082
+      },
+      {
+        "cpu_credit_per_call_ms": 0.01,
+        "cpu_credit_per_token_ms": 0.41,
+        "model_saving_ms": -0.675285,
+        "model_wall_ms": 801.932907,
+        "plus_lever3_model_error_stress_saving_ms": -3.346605,
+        "rsp_util_diagnostic_pct": 44.434,
+        "sp_dma_util_diagnostic_pct": 0.082
+      },
+      {
+        "cpu_credit_per_call_ms": 0.03,
+        "cpu_credit_per_token_ms": 1.23,
+        "model_saving_ms": -0.53536,
+        "model_wall_ms": 801.792981,
+        "plus_lever3_model_error_stress_saving_ms": -3.20668,
+        "rsp_util_diagnostic_pct": 44.442,
+        "sp_dma_util_diagnostic_pct": 0.082
+      },
+      {
+        "cpu_credit_per_call_ms": 0.06,
+        "cpu_credit_per_token_ms": 2.46,
+        "model_saving_ms": -0.325397,
+        "model_wall_ms": 801.583019,
+        "plus_lever3_model_error_stress_saving_ms": -2.996717,
+        "rsp_util_diagnostic_pct": 44.454,
+        "sp_dma_util_diagnostic_pct": 0.082
+      },
+      {
+        "cpu_credit_per_call_ms": 0.1,
+        "cpu_credit_per_token_ms": 4.1,
+        "model_saving_ms": -0.045397,
+        "model_wall_ms": 801.303019,
+        "plus_lever3_model_error_stress_saving_ms": -2.716717,
+        "rsp_util_diagnostic_pct": 44.469,
+        "sp_dma_util_diagnostic_pct": 0.083
+      }
+    ]
+  },
+  "certified": false,
+  "cpu_side_candidate_costs_ms": {
+    "cache_per_operation": 0.003648993,
+    "submit": 0.00396143,
+    "syncpoint": 0.003120325,
+    "two_caches_plus_submit_sync_per_call": 0.014379741000000001
+  },
+  "lever3_frozen_model_error_ms_token": 2.6713195000000103,
+  "offload_costs": {
+    "expert": {
+      "affected_graph_events": 40,
+      "ares_rsp_ms_per_call": 0.082144,
+      "bytes": 5120.0,
+      "calls_per_token": 40,
+      "cycles": 5134.0,
+      "dmas": 4.0,
+      "nominal_2kb_physical_sp_rate_proxy_ms_per_call": 0.0782874617737003,
+      "observed_candidate_cpu_ms_per_call": 0.252236583,
+      "phase_cpu_ms": 52.712154
+    },
+    "quant": {
+      "affected_graph_events": 40,
+      "ares_rsp_ms_per_call": 0.075968,
+      "bytes": 1056.0,
+      "calls_per_token": 41,
+      "cycles": 4748.0,
+      "dmas": 2.0,
+      "nominal_2kb_physical_sp_rate_proxy_ms_per_call": 0.016146788990825688,
+      "observed_candidate_cpu_ms_per_call": null,
+      "phase_cpu_ms": 75.3219515
+    }
+  },
+  "physical_abba_measured_for_this_kernel": false,
+  "schema": "t64-lever10-ares-partial-offloads-tick-conditional-v1",
+  "sp_dma_proxy_speed_MB_s": 65.4,
+  "unpriced_event_count": 61984,
+  "warning": [
+    "Real linked Ares RSP instructions and SP DMA *bytes* measured; Ares DMA serviced immediately, not physical bus timing",
+    "No guest CPU queue execution in Ares. CPU per-call numbers are prior physical inclusive SOFTWARE candidate durations (may contain IRQ)",
+    "SP DMA occupation assumes 65.4 MB/s illustratively; no actual transfer-time calibration exists for 1280/32B DMA",
+    "No exclusive CPU price exists for the removed integer-only quant sums; CPU credit grid is hypothetical",
+    "Expert q6-convert candidate includes conversion to floats, which MUST stay on CPU for exact FP32",
+    "Original expanded G3 graph has >61k service events diagnostic-zeroed; replay lacks ROM overlay swap and physical scheduling",
+    "Lever3 observed minus predicted is a historical model-error stress, not a transferable physical penalty",
+    "NO ABBA gate unless an actual opt-in guest ROM and a non-speculative positive net path are proven"
+  ]
+}
