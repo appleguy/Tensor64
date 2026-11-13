@@ -121,3 +121,10 @@ Forensic integration from tensor64-lead: 40 historical model-written references 
 Cross-checked the current answer-audit lane's committed LINEAGE.md, README, and lineage_receipt.json rather than reopening broad web searches. The audit receipt supports a sharper distinction: all 40 references are model-authored, explicitly not independently human-verified; replayed legacy F1 agrees for 960 historical rows with zero mismatches, while the original executed scorer/checkpoints remain unauthenticated. Its receipt lists 95 missing evalq reference scores and 305 missing trainq row-F1 values. This validates arithmetic/lineage consistency only, not correctness, coherence, independent references, or split/pretraining cleanliness. Added this qualification to SYNTHESIS; no raw/private text copied.
 
 M1 status rechecked from `send.json`: submitted, reply file absent. This local cross-check does not advance web-topic saturation, does not justify M2, and leaves recommendation/seed-cluster gate unchanged.
+
+
+## Pass 11 — local teacher-output path negative check
+
+Inspected the checked-in `kd_answers_v1` generator/token extraction/storage code to test whether a local implementation resolves current Qwen/Nemo lineage. It is explicitly a separate `IQ4_XS` llama-server generator; it records rendered-prompt hash, answer-token IDs/top-32 distributions and stop type in immutable shards, but its own note marks outputs `accepted_for_training=false`. Thus it supplies a concrete instrumentation template, not provenance or logits approval for current Qwen3.8-AWQ-INT4 / Nemotron Lightning IQ4_NL answers. Updated synthesis to state this distinction and the no-conflation rule. No data payloads or private output rows read; no training, serving or GPU actions.
+
+This advances the implementation-contract evidence but leaves local teacher identity/stop/template and replay exposures unresolved. M1 still has no reply; no topic saturation or M2 claim.
