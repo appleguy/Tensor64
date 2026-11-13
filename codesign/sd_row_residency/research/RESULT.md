@@ -51,3 +51,6 @@ Pass 20 strengthened the file-path proof from sampling to exhaustive software va
 
 
 Pass 21 adds exact target object accounting for FatFs: `f_read` 104 B frame, `f_lseek` 128 B with Fast Seek (+32 over disabled), `f_open` 176 B, `f_close` 48 B, provisioning `f_expand` 120 B. `FIL` remains 96 B; one-fragment CLMT 16 B; stage 512 B. This narrows direct API memory costs but is not a composed RDRAM peak: caller/backend/interrupt stacks and app lifetimes remain unknown.
+
+
+Pass 22 sharpened the coexistence contract: pinned FatFs is `FF_FS_REENTRANT=0`; official docs state same-volume operations are not thread-safe by default, and enabling reentrancy protects filesystem objects but not general disk-control serialization. Engram's raw SC64 path bypasses FatFs, so both paths need one outer arbiter through complete SD/PI ownership retirement. This defines the integration requirement; current source/runtime schedule still does not prove bounded all-failure quiescence or physical contention behavior.

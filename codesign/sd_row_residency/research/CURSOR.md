@@ -134,3 +134,6 @@ Pass 20 exhaustive check: all N sectors for N=24,576 and 32,768 read exactly onc
 
 
 Pass 21 memory accounting: target `-O2 -fstack-usage` on pinned/enabled FatFs records `f_read=104 B` both, enabled `f_lseek=128 B` vs pinned 96 B, `f_open=176 B`, `f_close=48 B`, `f_expand=120 B`. Pair with `FIL=96 B`, one-run CLMT=16 B, sector stage=512 B. These do not sum to peak; call graph, diskio/SC64/PI/interrupt/caller stacks, volume state, and app lifetimes absent.
+
+
+Pass 22: current pinned config has `FF_FS_REENTRANT=0`, `FF_USE_LFN=1`, `FF_FS_TINY=1`, 512-B sectors. FatFs appnote: same-volume calls aren't thread-safe unless configured with OS mutexes; reentrancy only protects filesystem objects, not all disk-control calls. Because Engram raw SC64 calls bypass FatFs, require one outer arbiter spanning row `f_read` and Engram sectors, through DMA/PI completion, or a proven shared scheduler. Mutex-only won't establish media serialization. Failure quiescence remains open.
