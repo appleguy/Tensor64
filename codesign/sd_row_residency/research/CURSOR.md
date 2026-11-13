@@ -1,6 +1,6 @@
 # Research cursor
 
-Current frontier: pass 8; conditional storage-space feasibility, but no usable SC64 row transport is established. The actionable blocker is the source-unproven bounded all-writers-idle/abort contract on SD/PI timeout/error; allocation ownership and physical row+Engram endpoint remain open. M1 sent/submitted; response not yet inspected; M2 not fired.
+Current frontier: pass 9; conditional 24k/32k storage-space feasibility only, but no usable SC64 row transport is established. Hard blockers: no immutable allocator-backed row LBA map; no bounded all-writers-idle/abort on SD/PI timeout/error; unknown row+Engram physical endpoint and full runtime RDRAM peak. M1 submitted at 2026-11-13T08:50:17-08:00 with no reply/admission outcome observed; M2 not submitted or fired. Earlier pass-specific pending-M1 text below is superseded.
 
 Pass 1: first-pass topic coverage and M1 brief setup. Pass 2: deepened API/command/cache contract, compared four row-storage layouts, calculated complete counterfactual 24k/32k image-space deltas, and advanced conditional feasibility from purely negative framing to viable-but-unproven. New evidence does change conclusion, so saturation is not claimed.
 
@@ -18,9 +18,9 @@ Actual primary-source opens this pass: current SC64 protocol docs and memory map
 - Integration decision/experiment: first-pass — conditionally viable, preserve fallback; need physical ninth/random/boundary comparison and packer/runtime adoption decision.
 
 ## Milestones
-- M1: t64 queue slot 64 is pending and not sent; no M1 firing claim.
-- M1 Beads comment: t-train.8.11; lead INBOX has a pending-admission note, not an M1-fired claim.
-- M2 not queued; GOAL stopping rule not met.
+- M1: [fired 2026-11-13T08:50:17-08:00] /Volumes/NVM/AI_Agent_Runtime/web-runs/t64-t64-sd-residency-draft-20261113; send.json sent=true/state=submitted (GPT-6, Extra High); thread https://chatgpt.com/g/g-p-6aeae2c708f88191a40dbe10a0cdd678-paperclipweb/c/6af73fcc-b538-83e8-8c87-5bd1513199f0. No reply yet.
+- M1 receipt also recorded in lane INBOX at 2026-11-13T08:55; research Bead `t-train.8.12`; M2 not fired.
+- M2 not fired. Stop at the lead-defined actionable physical unknown with an explicit incomplete handoff; do not add generic searches while awaiting M1.
 
 ## Pass 3 recovery update
 
@@ -59,7 +59,7 @@ This pass adopts the lead's stopping rule: stop broad discovery at this sourced 
 
 ## Pass 6 — model verification, unresolved actual contract
 
-Ran the prototype's own host sanitizer and VR4300/o64 target check. Model tests and compilation passed; executable text 1,171 bytes, `model_begin`/`fail` stack frames 72 bytes each. Because the actual callback refuses reads and abort/quiescence signals are simulated, this does not prove hardware completion/deadline or runtime lifetime/allocator constraints. No topic promoted based on the test. Stop broad discovery under the lead's current criterion; outstanding handoff is precise: obtain supported bounded SD+PI all-writers-idle proof (or async quarantined ownership), implement real allocated extent/arbiter binding, then perform error-injection and row+Engram physical tests. M1 queue64 pending/not sent; M2 not fired.
+Ran the prototype's own host sanitizer and VR4300/o64 target check. Model tests and compilation passed; 960 executable text bytes, with `size -A` total 1,171 bytes including ELF metadata; `model_begin`/`fail` stack frames 72 bytes each. Because the actual callback refuses reads and abort/quiescence signals are simulated, this does not prove hardware completion/deadline or runtime lifetime/allocator constraints. No topic promoted based on the test. Stop broad discovery under the lead's current criterion; outstanding handoff is precise: obtain supported bounded SD+PI all-writers-idle proof (or async quarantined ownership), implement real allocated extent/arbiter binding, then perform error-injection and row+Engram physical tests. M1 queue64 pending/not sent; M2 not fired.
 
 
 ## Pass 7 — allocation prototype checked; integration handoff
@@ -79,3 +79,6 @@ Topic updates: API/cache/DMA source behavior deepened; LBA allocation remains un
 ## Pass 9 — M1 send receipt
 
 Verified actual Web run `/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-t64-sd-residency-draft-20261113`: `send.json` has `sent: true`, `state: submitted`, model GPT-6; no reply/output artifact was present at verification. M1 is now fired (not merely queued); M2 remains unfired. The send receipt arrived after Pass 8 analysis; the current local synthesis contains source-backed consumer/cache/token-order findings. Do not claim Web response or M2 completion until files/admission verify them.
+
+## Pass 9 — source-to-physical boundary and next gate
+Pinned libdragon trunk and preview both use synchronous `sc_card_rd_dram`/`sc_card_rd_cart`; `FF_USE_FASTSEEK=0` and upstream open PR #961 do not publish durable file LBAs. Pinned SC64 `sd_read_sectors`/bootloader lacks a bounded all-writers-idle acknowledgement for every failure. Verified source-code BRAM/SDRAM arbitration and corrected the top-level row-crossing fraction to 7/15 (reset blocks), 16/32 (continuous). Physical 2026-10-17 blocking random 512B p50/p99 0.793/0.839 ms is separate from 2026-10-21 raw BRAM 0.834 ms, 0.211 ms exposed; neither measures the added row+Engram path. Host tests: 3/3 row tests, sanitized fail-closed transport and VR4300/o64 build pass. Full integration gate and shape figures are in pass 9 of SYNTHESIS.md. Decision: shape-only conditional interest, no adoption or device writes. Next: a verified immutable allocation plus lifetime/abort contract; then only approved physical disposable-scratch and G3 ninth-read tests. M1 sent 2026-11-13T08:50:17-08:00, response absent; M2 not sent.
