@@ -118,3 +118,9 @@ https://aclweb.org/anthology/2024.acl-long.678.pdf	{{d}}	paper	LLM-in-a-Flash co
 https://openreview.net/pdf/918f5d421974eb59c233bae6c736884138b09f7d.pdf	{{d}}	paper	VLM-in-a-Flash uses contiguous chunk utility against estimated storage latency; remains storage-specific evidence.
 https://libdragon.dev/ref/group__dma.html	{{d}}	docs	Libdragon async DMA/wait/alignment API clarifies completion and address constraints, not concurrent PI service.
 https://github.com/DragonMinded/libdragon/blob/trunk/src/asset.c	{{d}}	repo	Libdragon asset loader overlaps async DMA with in-place decompression; narrow independent-CPU-work precedent.
+https://www.llvm.org/doxygen/MachinePipeliner_8h_source.html	2026-11-13	docs	LLVM target policy limits register pressure and retries at higher II; implementation analogy only.
+https://www.llvm.org/doxygen/MachinePipeliner_8cpp_source.html	2026-11-13	repo	LLVM backend-specific pipelining implementation; not a Tick event scheduler.
+https://ora.ox.ac.uk/objects/uuid:c60eec90-4c52-4dfb-ba2a-56aa753a7c49/files/m72cd932ea3c026c5c2c8e47deca90f54	2026-11-13	paper	Formal Cell analysis treats async DMA overlap as race-sensitive; completion before reuse.
+https://github.com/DragonMinded/libdragon/blob/trunk/src/asset.c	2026-11-13	repo	N64 CPU decompression can overlap async DMA; not measured lever9 PI result.
+https://registry.khronos.org/OpenCL/specs/unified/pdf/OpenCL_C.pdf	2026-11-13	docs	Async copy requires explicit wait; transferable ownership invariant only.
+https://github.com/DragonMinded/libdragon/issues/822	2026-11-13	forum	Uncertain Ares cache warning report; not physical evidence.
