@@ -1,0 +1,109 @@
+{
+  "files": {
+    "architecture.json": {
+      "bytes": 1117,
+      "sha256": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92"
+    },
+    "export/engram_kv_fused.bin": {
+      "bytes": 264192,
+      "sha256": "05f0a242548cabe29b6dc787c334694f82c9c8d07fa3120bd7e27710dc574f02"
+    },
+    "export/engram_norms.bin": {
+      "bytes": 4096,
+      "sha256": "5cbd9b0c82f750303a26941b23ac90cc247798679a25ebad9b2e4969deec2fbe"
+    },
+    "export/g3_router.bin": {
+      "bytes": 208896,
+      "sha256": "f7ba9e230d9691a2a3e676b2b703bc34d3cc8ad72bab72299e93f1afa200ced5"
+    },
+    "export/g3_rows.bin": {
+      "bytes": 4456448,
+      "sha256": "266ff34347ec8b2866f93d3b456578a5c5dd5fb51c4b1ac85644a3c3ea351343"
+    },
+    "export/manifest.json": {
+      "bytes": 2239,
+      "sha256": "3c723f517cc206a03007ec6d1ada8f70ecea4bc601fca2c31df0adf3030a0fae"
+    },
+    "export/sol11_bank.bin": {
+      "bytes": 429504512,
+      "sha256": "059683cc48842bd0df1c1fb67d2c7e1ba755b93ca9320443d68a9762d2cbf3df"
+    },
+    "export/sol11_bank.bin.json": {
+      "bytes": 3601,
+      "sha256": "83acd537bd31edc364c61c6349d2387d961ca72ed39ecc7c7db61b432e29987f"
+    },
+    "export/trained_rows/table0.rows34": {
+      "bytes": 40108066,
+      "sha256": "ae4dd68770436521083546eb8349cea98bb70aa9d6bcb2e3d5042f0057b7d99f"
+    },
+    "export/trained_rows/table1.rows34": {
+      "bytes": 40108066,
+      "sha256": "66cff3a3929ca3ec36fc8317bfc6806cf53cb4420bdbd6f691d6a39d87b6e000"
+    },
+    "export/trained_rows/table2.rows34": {
+      "bytes": 40108066,
+      "sha256": "ae022b388ccdf414bed7478b8f25f94cc153143a43c8a78dc5949c347f68e322"
+    },
+    "export/trained_rows/table3.rows34": {
+      "bytes": 40108066,
+      "sha256": "f02ae78afe444c6f3907e55803659d587776a127f1012ce5f377048518409acd"
+    },
+    "export/trained_rows/table4.rows34": {
+      "bytes": 66848182,
+      "sha256": "1dfd8a213ef77d2c68c8e85b30452495947549f3d5affa6f4a4335f96ad535fc"
+    },
+    "export/trained_rows/table5.rows34": {
+      "bytes": 66848182,
+      "sha256": "43ff4d8f641016fb485fd64c629ce40b27b94f94475de7cb7c1f1539aafd19e1"
+    },
+    "export/trained_rows/table6.rows34": {
+      "bytes": 66848182,
+      "sha256": "5f7473c1ffdf8b0a00b6fd30898d805f59e549c561aff82811a97537e8433f57"
+    },
+    "export/trained_rows/table7.rows34": {
+      "bytes": 66848182,
+      "sha256": "e8b3fd6838e4d8927c80d9596c1a1b1e9b470f258ba489f0a31eb43e60cf6f6d"
+    },
+    "export/x5_resident.bin": {
+      "bytes": 67648,
+      "sha256": "3c6c49706864f873f782b1fafc2f02d02d3d05eef5f6a239918f7eee7bb3bb8a"
+    },
+    "export/x5v6_core_0.bin": {
+      "bytes": 11673920,
+      "sha256": "be2929e73bb0be9fa897e8870d0444a11afc7ff48526ae7487d5b142c5c04e49"
+    },
+    "export/x5v6_core_1.bin": {
+      "bytes": 11673920,
+      "sha256": "439206e03ed8f9017fd7ee620d03d67b37048b0c1ff50c0d1279a4ddb33dac47"
+    },
+    "export/x5v6_core_2.bin": {
+      "bytes": 11673920,
+      "sha256": "0864f3f1ece9a01051ecc9b6ea276c1a4895b2fd0f055ecb2ac598c5b9a9f8ad"
+    },
+    "export/x5v6_core_3.bin": {
+      "bytes": 11673920,
+      "sha256": "fbef3c59f239512b36b8ff3aa186d6cf416641df25fa346616fe9900f28e040a"
+    },
+    "export/x5v6_core_4.bin": {
+      "bytes": 11673920,
+      "sha256": "a6ae066e5120bdd216c7a96b1838d91b210f069ec1e392351a0c21756b2faeea"
+    },
+    "export/z3_head.bin": {
+      "bytes": 1089792,
+      "sha256": "38ef381479b99175976e2943ad0f674cd65694641800f329cedf95f4db7ed355"
+    },
+    "final.pt": {
+      "bytes": 3741185191,
+      "sha256": "e0a371b09247041e4517b92af54beceed3bb3312ee47c379ddfbdcc6e479001c"
+    },
+    "final.sha": {
+      "bytes": 65,
+      "sha256": "9fb2162905ac2f2af21a39a26ba98fdcd302a4909e92130d01663e7f3690193a"
+    },
+    "tokenizer.json": {
+      "bytes": 1138533,
+      "sha256": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c"
+    }
+  },
+  "schema": "preserved-artifact-inventory-v1"
+}

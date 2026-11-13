@@ -1,0 +1,41 @@
+{
+  "items": {
+    "sqce17": {
+      "checkpoint_sha256": "11cf5f9a1a02310e5d08e7ccde16bab5c15273b8f79a0222c6f265b7791e531f",
+      "manifest_sha256": "cb80c0b07678af7c6f44462099a370d537fa5467fb3d00640748b3a26ac07479",
+      "preserved_path": "/srv/wrx-windows/T/Tensor64/quality-queue-preservation-v1/sqce17-11cf5f9a1a02",
+      "receipt_sha256": "d508171ff3613ed26aa2e793a58e68dd3b6e5d8503dc4a424997fd4e1f9a539a",
+      "training_log_sha256": "dd070a4adb8fcf0879305be8fb251b25a9b1c1c14729780899c7e6fc828d39db",
+      "training_meta": {
+        "base_sha": "d2c5f28b36aac9baace74e9ffd6e8d3e099585b895ad59031da2966c5331d444",
+        "batch": 32,
+        "epochs": 1,
+        "labels_train": 383879,
+        "lr": 5e-05,
+        "records": 1593,
+        "train": 4494,
+        "updates": 140,
+        "val": 99
+      }
+    },
+    "sqmix17": {
+      "checkpoint_sha256": "ac68a2c280ee8c3f07273e704db35fe3f762a2782176a032fd1eda5931da4689",
+      "manifest_sha256": "90351a9195907b3a53ebcd52b5838bac23c339225c9d67ab36c2948f09cc7f52",
+      "preserved_path": "/srv/wrx-windows/T/Tensor64/quality-queue-preservation-v1/sqmix17-ac68a2c280ee",
+      "receipt_sha256": "269442aa4c2e3618e1482e5ea37a70f55f499b3680527e80aadc82fa044d22bf",
+      "training_log_sha256": "5c99bb7986e35e663a1e2e908549d88fc0b7b8cb773e30a839e19ec81da24a44",
+      "training_meta": {
+        "base_sha": "d2c5f28b36aac9baace74e9ffd6e8d3e099585b895ad59031da2966c5331d444",
+        "batch": 32,
+        "epochs": 1,
+        "labels_train": 381828,
+        "lr": 5e-05,
+        "records": 1593,
+        "train": 4494,
+        "updates": 140,
+        "val": 99
+      }
+    }
+  },
+  "schema": "queue-17-source-receipt-v1"
+}
