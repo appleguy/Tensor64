@@ -36,3 +36,6 @@ Pass 15 sharpened the candidate source-backed contract: explicit contiguous allo
 
 
 Pass 16 moved one integration question: pinned FatFs `ff.c` target-compiles both with current config and with `FF_USE_EXPAND`/`FF_USE_FASTSEEK` enabled; enabled build exports `f_expand` and adds 1,896 B object text with unchanged `.bss`. Feature enabling is a plausible config patch, not an API blocker or full linked build proof. Because Fast Seek conditionally adds `FIL.cltbl`, require a consistent full rebuild and ABI check. Row extent ownership, timeout-safe stage retirement, full runtime memory peak, and authorized physical row+Engram timing remain incomplete.
+
+
+Pass 17 narrows Fast Seek ABI risk: target compile-time layout probes for pinned configuration show `FIL` remains 96 B, all preexisting field offsets unchanged, and conditional `cltbl` at offset 92 occupies existing 4-byte tail padding. This is exact-config evidence only; keep configuration consistent and recheck for option/pointer-model changes. Full libdragon link/runtime, allocator ownership, timeout-safe retirement, peak memory, and physical G3 results remain unresolved.
