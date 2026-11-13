@@ -63,7 +63,7 @@ def memory(shared_slots: int, expert_slots: int, reclaimed_bytes: int = 0) -> di
                 feasible_without_more_reclamation=projected <= HARD_LIMIT)
 
 
-def split_front_policy(graph: Graph, shared_slots: int = 4) -> Graph:
+def split_front_policy(graph: Graph, shared_slots: int = 4, *, tail_gate_at_tail: bool = False) -> Graph:
     """3 QKV prefixes / 4 tails / 3 experts with source last-reader fences."""
     if shared_slots != 4:
         raise ValueError('split policy expects four coarse shared slots')
@@ -86,7 +86,7 @@ def split_front_policy(graph: Graph, shared_slots: int = 4) -> Graph:
             prefix_deps=tuple(d for d in event.prerequisites
                               if not re.fullmatch(r't\d+\.p\d+\.shared_retired',d))
             if absolute>=3:prefix_deps+=(last_pass(absolute-3,'prefix_release_poll'),)
-            if absolute>=4:prefix_deps+=(last_pass(absolute-4,'shared_retired'),)
+            if absolute>=4 and not tail_gate_at_tail:prefix_deps+=(last_pass(absolute-4,'shared_retired'),)
             result.append(replace(event,id=stem+'.prefix',prerequisites=prefix_deps,
                           source='lever9 split prefix/tail byte-ratio sensitivity',
                           service_ref=stem+'.prefix',size=replace(event.size,value=PREFIX_BYTES),
@@ -95,6 +95,7 @@ def split_front_policy(graph: Graph, shared_slots: int = 4) -> Graph:
             result.append(Event(dispatch,'lever9_extra_descriptor',(stem+'.prefix',),('cpu',),
                                 'lever9 unmeasured extra PI descriptor/ISR',dispatch))
             tail_deps=(dispatch,)
+            if absolute>=4 and tail_gate_at_tail:tail_deps+=(last_pass(absolute-4,'shared_retired'),)
             result.append(replace(event,id=stem+'.tail',prerequisites=tail_deps,
                           source='lever9 split prefix/tail byte-ratio sensitivity',
                           service_ref=stem+'.tail',size=replace(event.size,value=TAIL_BYTES),
@@ -188,7 +189,7 @@ def pi_metrics(spans) -> dict:
                 caveat='PI catalog service is isolated-bus timing; residence includes modeled rear wait. Neither equals measured bus occupancy.')
 
 
-def scenario(shared_slots: int, expert_slots: int, count: int, evidence: Path, *, split=False) -> dict:
+def scenario(shared_slots: int, expert_slots: int, count: int, evidence: Path, *, split=False, tail_gate_at_tail=False) -> dict:
     prior = (g3_recipe.RING_SLOTS, g3_recipe.REAR_BYTES,
              g3_recipe.WHOLE_SLOT_RELEASE, g3_recipe.LAZY_RETIRE)
     try:
@@ -200,7 +201,7 @@ def scenario(shared_slots: int, expert_slots: int, count: int, evidence: Path, *
         graph = compile_sequence(Spec.from_dict(supported()), count, first_token=False,
                                  expanded_g3=True, cross_token_prefetch=True)
         graph = ring_policy(graph, expert_slots=expert_slots)
-        if split:graph=split_front_policy(graph)
+        if split:graph=split_front_policy(graph, tail_gate_at_tail=tail_gate_at_tail)
     finally:
         (g3_recipe.RING_SLOTS,g3_recipe.REAR_BYTES,
          g3_recipe.WHOLE_SLOT_RELEASE,g3_recipe.LAZY_RETIRE) = prior
@@ -248,7 +249,7 @@ def scenario(shared_slots: int, expert_slots: int, count: int, evidence: Path, *
                   pi=pi_metrics(spans),memory=split_memory() if split else memory(shared_slots,expert_slots),
                   split_front3_tail4_expert3=split,extra_unpriced_descriptors_per_token=10 if split else 0,
                   extra_unpriced_release_polls_per_token=10 if split else 0,
-                  prefix_and_tail_must_both_be_free_before_issue=split)
+                  prefix_and_tail_must_both_be_free_before_issue=bool(split and not tail_gate_at_tail))
     print(json.dumps({'progress':'finished','topology':'prefix3-tail4-expert3' if split else f'shared{shared_slots}-expert{expert_slots}',
                       'cadence_ms':result['mean_last_three_cadence_ms']}),flush=True)
     return result
