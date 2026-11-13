@@ -30,3 +30,6 @@ Focused Pass 14 added a source-supported file-API alternative: provision a conti
 
 
 Correction: upstream pinned `ff.c` has conditional `f_expand`/Fast Seek code; pinned config compiles both out. Earlier assertion that the implementation is absent is superseded. Feature enablement/rebuild is the candidate path, still unproven as allocation/transport. M1 reply collected, no new evidence or physical authorization; M2 not fired. This remains an actionable incomplete handoff.
+
+
+Pass 15 sharpened the candidate source-backed contract: explicit contiguous allocation (`f_expand` opt 1) after zero-length truncate; allocated bytes must then be populated and digest-verified; fast-seek CLMT needs `(fragments+1)*2` DWORD entries, avoiding private LBA fields. No build or physical claims changed. Remaining actionable unknowns are immutable manifest-bound allocation under the target image/card lifecycle, timeout-safe transport ownership, exact runtime peak, and authorized G3 row+Engram measurement.
