@@ -44,6 +44,10 @@ def verify(root):
                 identity.get('mode') != mode or identity.get('toolchain') != receipt['toolchain'] or
                 hashlib.sha256(encoded).hexdigest() != build_id or 'manifest_sha256' not in receipt):
             raise ValueError('identity preimage mismatch')
+        if 'whole_run_heartbeat' in receipt or 'whole_run_heartbeat' in identity:
+            enabled = receipt.get('whole_run_heartbeat')
+            if type(enabled) is not bool or identity.get('whole_run_heartbeat') is not enabled:
+                raise ValueError('heartbeat identity mismatch')
         assets = identity.get('rom_assets')
         if not isinstance(assets, dict) or not assets:
             raise ValueError('missing identity assets')
@@ -71,8 +75,11 @@ def verify(root):
     if receipt['rom_sha256'] != lever['rom_sha256'] or digest(rom) != receipt['rom_sha256']:
         raise ValueError('ROM mismatch')
     needle = f'L9IDENT,id={build_id},arm={arm},mode={mode}'.encode()
-    if needle not in rom.read_bytes():
+    rom_bytes = rom.read_bytes()
+    if needle not in rom_bytes:
         raise ValueError('ROM missing identity')
+    if receipt.get('whole_run_heartbeat') is True and b'L9HB,version=1,id=' not in rom_bytes:
+        raise ValueError('ROM missing heartbeat')
     return {'arm': arm, 'mode': mode, 'build_id': build_id, 'rom_sha256': receipt['rom_sha256']}
 
 if __name__ == '__main__':

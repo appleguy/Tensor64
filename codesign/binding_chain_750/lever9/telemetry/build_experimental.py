@@ -45,6 +45,11 @@ def toolchain_pin(args):
 
 def main():
     args = sys.argv[1:]
+    if args.count('--telemetry-heartbeat') > 1:
+        raise SystemExit('duplicate heartbeat option')
+    heartbeat = '--telemetry-heartbeat' in args
+    if heartbeat:
+        args.remove('--telemetry-heartbeat')
     nonce_args = [a for a in args if a.startswith('--telemetry-nonce=')]
     if len(nonce_args) > 1:
         raise SystemExit('duplicate telemetry nonce')
@@ -96,9 +101,10 @@ def main():
                                'source_before_injection': inventory(src), 'rom_assets': inventory(fsroot),
                                'toolchain': toolchain,
                                'instrumentation': {name: hashlib.sha256(content).hexdigest() for name, content in inputs.items()},
-                               'builder_sha256': digest(HERE / 'build_experimental.py')}
+                               'builder_sha256': digest(HERE / 'build_experimental.py'),
+                               'whole_run_heartbeat': heartbeat}
             build_id = identity_hash(identity_inputs)
-            new_main = stage_runtime.transform_main(data.decode(), split, mode, build_id).encode()
+            new_main = stage_runtime.transform_main(data.decode(), split, mode, build_id, heartbeat=heartbeat).encode()
             new_chain = stage_hooks.transform(chain.read_text()).encode()
             for name in stage_runtime.HEADERS:
                 dest = p.with_name(name)
@@ -126,7 +132,7 @@ def main():
     if manifest['toolchain'] != toolchain:
         raise SystemExit('toolchain changed during build')
     receipt = {'experimental': True, 'capture_ready': False, 'build_id': build_id,
-               'arm': 'B' if split else 'A', 'mode': mode,
+               'arm': 'B' if split else 'A', 'mode': mode, 'whole_run_heartbeat': heartbeat,
                'identity_inputs': identity_inputs,
                'rom_sha256': sha(out / 'g5l2/x5v6_g5l2.z64'),
                'manifest_sha256': sha(out / 'g5l2/manifest.json'),

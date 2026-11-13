@@ -14,7 +14,7 @@ def once(source, before, after):
     return source.replace(before, after, 1)
 
 
-def transform_main(source, split, mode, build_id='0' * 64):
+def transform_main(source, split, mode, build_id='0' * 64, heartbeat=False):
     if not re.fullmatch(r'[0-9a-f]{64}', build_id):
         raise ValueError('build identity')
     if mode not in ('null', 'stamp') or split not in (False, True):
@@ -133,7 +133,8 @@ static void l9_dump_experimental(void) {
                   '    if (l9_had_pending) l9_irq_boundary(l9_pending_k, L9_IRQ_EXIT);\n'
                   '    x5t(EV_ISR_EXIT, 0); x5t_in_isr = 0;')
     anchor = '    if (!chain_quiesce()) { X5_STEP_FAIL("sustained_finish_quiesce", "rep=%u",rep); goto fail; }'
-    return once(source, anchor, anchor + '\n    l9_dump_experimental();')
+    source = once(source, anchor, anchor + '\n    l9_dump_experimental();')
+    return add_heartbeat(source, mode) if heartbeat else source
 
 
 def inject(directory, split, mode):
@@ -149,3 +150,74 @@ def inject(directory, split, mode):
         (directory / name).write_bytes((HERE / name).read_bytes())
     main.write_text(new_main)
     chain.write_text(new_chain)
+
+
+# Optional staged-only, one main-context writer. Sampling is raw Count, not
+# libdragon's shared highword. All state survives run_case/rep resets.
+HEARTBEAT = r"""
+static struct {
+    uint64_t sum;
+    uint32_t first, last, count, tokens, cases, bad;
+} l9_hb;
+static volatile uint32_t l9_hb_stamp = L9_HB_MODE;
+static void l9_hb_sample(unsigned token) {
+    uint32_t now = TICKS_READ();
+    if (l9_hb.count == UINT32_MAX) { l9_hb.bad |= 1u; return; }
+    if (!l9_hb.count) l9_hb.first = now;
+    else {
+        uint32_t delta = now - l9_hb.last;
+        if (UINT64_MAX - l9_hb.sum < delta) l9_hb.bad |= 2u;
+        else l9_hb.sum += delta;
+    }
+    l9_hb.last = now;
+    ++l9_hb.count;
+    if (token) {
+        if (l9_hb.tokens == UINT32_MAX) l9_hb.bad |= 4u;
+        else ++l9_hb.tokens;
+    }
+}
+static void l9_hb_case_end(unsigned ok) {
+    l9_hb_sample(0);
+    if (l9_hb.cases == UINT32_MAX) l9_hb.bad |= 8u;
+    else ++l9_hb.cases;
+    if (!ok) l9_hb.bad |= 16u;
+}
+static void l9_hb_dump(void) {
+    uint64_t cases = (uint64_t)T64_X5V6_REPS * N_CASES;
+    uint32_t mask = 0u - (l9_hb_stamp != 0u);
+    if (cases == 0 || cases > UINT32_MAX ||
+        (uint64_t)l9_hb.cases != cases ||
+        (uint64_t)l9_hb.tokens != cases * 255u ||
+        (uint64_t)l9_hb.count != 4u + cases * 257u ||
+        chain.pending || chain.in_flight || !chain.stopped) l9_hb.bad |= 32u;
+    debugf("L9HB,version=1,id=L9_BUILD_ID,arm=L9_ARM,mode=L9_MODE_NAME,first=%08x,last=%08x,sum_hi=%08x,sum_lo=%08x,count=%u,tokens=%u,cases=%u,bad=%u\n",
+           (unsigned)(l9_hb.first & mask), (unsigned)(l9_hb.last & mask),
+           (unsigned)((l9_hb.sum >> 32) & mask), (unsigned)(l9_hb.sum & mask),
+           (unsigned)l9_hb.count, (unsigned)l9_hb.tokens,
+           (unsigned)l9_hb.cases, (unsigned)l9_hb.bad);
+}
+"""
+
+
+def add_heartbeat(source, mode):
+    # Require each exact anchor once; incompatible source fails before writing.
+    body = HEARTBEAT.replace('L9_HB_MODE', '1u' if mode == 'stamp' else '0u')
+    # l9_build_* metadata is replaced in transform_main's body, so derive it
+    # from the already-injected L9IDENT format string without accepting input.
+    match = re.search(r'L9IDENT,id=([0-9a-f]{64}),arm=([AB]),mode=(null|stamp)', source)
+    if not match or match.group(3) != mode:
+        raise ValueError('heartbeat identity')
+    body = body.replace('L9_BUILD_ID', match.group(1)).replace('L9_ARM', match.group(2)).replace('L9_MODE_NAME', mode)
+    source = once(source, 'typedef enum { CASE_OK = 0, CASE_FAIL = 1, CASE_STUB_FAILED = 2 } case_result;',
+                  body + '\n' + 'typedef enum { CASE_OK = 0, CASE_FAIL = 1, CASE_STUB_FAILED = 2 } case_result;')
+    source = once(source, '    t64_crash_recovery_install();',
+                  '    t64_crash_recovery_install();\n    l9_hb_sample(0);')
+    source = once(source, '    wait_ms(5000); sample_heap();',
+                  '    l9_hb_sample(0);\n    wait_ms(5000); sample_heap();\n    l9_hb_sample(0);')
+    source = once(source, '    for (unsigned pos=0; pos<255; ++pos) {\n        l9_token_anchor(pos);',
+                  '    for (unsigned pos=0; pos<255; ++pos) {\n        l9_hb_sample(1);\n        l9_token_anchor(pos);')
+    source = once(source, '        case_result r = run_case(cfg, rep, ids, prompt_len);',
+                  '        l9_hb_sample(0);\n        case_result r = run_case(cfg, rep, ids, prompt_len);\n        l9_hb_case_end(r == CASE_OK);')
+    source = once(source, '    w7_log("T64BENCH,X5V6_DONE,1\\n");',
+                  '    l9_hb_sample(0);\n    l9_hb_dump();\n    w7_log("T64BENCH,X5V6_DONE,1\\n");')
+    return source

@@ -27,21 +27,24 @@ rejecting; the current anchors alone are NOT whole-run samples.
   `T64_X5V6_REPS` and `N_CASES`, with setup and `wait_ms(5000)` before it.
   Therefore measuring only 128 anchors or receiving the first debug record
   after boot cannot bound prefill, prior reps or an earlier guest start.
-* Proposed staged-only hook: one main-writer fixed-size cumulative state,
-  initialized exactly once before the rep/case loop; sample raw Count at
-  loop entry for all 255 positions including prefill, and at case entry/exit
-  plus first/last relevant boundaries around the entire loop; never reset per
-  rep. Record first/last raw32, checked uint64 modular sum, checked uint32
-  count, overflow/error flags, build/run/scope and rep/case counts; dump only
-  after final quiescence. Account for failures and missing terminal framing by
-  rejection. Instrument both null and stamp with matching reads, branches,
-  writes and storage, while null exports no usable timing. Audit all other
-  warmup/token loops in the exact staged input, and prove every event being
-  qualified lies inside first/last sample; if not, extend the hooks. Protect
-  writer ordering and compiler visibility, audit IRQ interaction and reset
-  paths; do not merge ISR and main streams by timestamp alone. Rebuild both
-  modes and arms, rerun I-cache and `project_memory.py`; current B 8324336
-  and margin 32892 are projections, not a physical memory bound.
+* `--telemetry-heartbeat` opts in to a staged-only single-main-writer fixed
+  summary. It samples raw Count once after crash-handler installation, around
+  startup `wait_ms(5000)`, at each case boundary, at entry to each of the 255
+  prefill/decode positions in every rep, and once just before terminal output.
+  Cumulative state is never reset per rep; checked count, sum, token/case counts
+  and bad flags catch overflow, unexpected coverage or non-quiescent chain.
+  The terminal USB `L9HB` carries build ID/arm/mode and first/last/sum/count;
+  null and stamp do identical sampling/state updates, with timing values masked
+  to zero at output for null. Failed runs do not emit the success summary.
+  A headerless raw Count summary is conditional only: it cannot detect resets,
+  a hidden wrap, cross-writer order or authorize a physical result. In
+  particular these raw samples do not update libdragon's software highword.
+  `heartbeat_log.py` checks summary identity and scope against explicit caller
+  expectations; its separately provided SRAM terminal and USB summary are not
+  an authenticated binding or cross-stream ordering proof. Missing or malformed
+  identity/scope/terminal/overflow rejects; `require_chronology` still rejects.
+  Any alternate transformed source must pass exact-anchor matching and have
+  all other token/warmup loops audited before claiming equivalent coverage.
 * Host hook must bracket the *actual* decoder upload/boot, starting before
   `subprocess.run(upload_args+[str(rom)])` in
   `benchmarks/n64/g3_champ16k_runtime_v1/run_sustained_physical.py`, ending
@@ -79,6 +82,12 @@ nominal frequency; this is not an independently certified physical maximum.
 No private source or generated binary is committed here.
 
 Blocker: no independently justified setup-specific Count upper frequency,
-whole-run ordered heartbeat artifact, or boot-to-terminal bound artifact is
+physical whole-run heartbeat capture, or boot-to-terminal bound artifact is
 available; no physical capture is authorized. Implement and verify those
 exact hooks before accepting evidence. Nothing here executes physical commands.
+
+## Offline staged build check
+
+Exact recovered A/B source fixtures under `/Volumes/NVM/Tensor64-Private/working/b-7bk-19-2-recovered-fixtures-20261113` were transformed in the unit tests. Four opt-in instrumented ROMs were independently rebuilt offline from the same private input arguments pinned in the pass8 receipts, not executed, under `/Volumes/NVM/AI_Agent_Runtime/tmp/t64-clock-proof-build/artifacts/{A,B}-{null,stamp}`. Each receipt pins source, input assets, toolchain, random build identity and ROM; `verify_build.py` passed all four and the existing I-cache check reported no overlap. A private offline adapter (`/Volumes/NVM/AI_Agent_Runtime/tmp/t64-clock-proof-build/offline_builder.py`, SHA-256 `0fa31737b836319152ff2cdb0ca928161225ad80a1f21dddd0493f3513ae68b6`) narrowly overrides only the two output-root containment checks for the explicit NVM private scratch root; it does not modify the shared builder or its runtime source. Build logs and verification/projection JSONL are beside it. The adapter and artifacts are private, not required for normal builds or committed as assets.
+
+Build ROM SHA-256: A-null `96b843f3e7bd400a0c9ce140430e649b2e343862ba2d65740021f1d0e07afc8c`; A-stamp `3da809c8f338727f8a616725b47d061453e3ad9f36e2b11114143353c950e3ac`; B-null `f24be7ce93b71554ac03b1ad8eee14a24ae2b61f9c512bed78a93ca657d554cb`; B-stamp `8e374008ae77d308e6b4044b1493b339ee95303fe594a2678909f20a46d0a9c2`. For both arms, null/stamp `l9_hb_sample` machine instruction bytes matched (44 instructions); source-transform tests also compare normalized modes. This checks the sampler, not identical full-program timings. Fresh linked projection A 7634880, B 8324528, B hard margin 32700 bytes in both modes: historical-based estimates only, not physical bounds or highwater measurements.

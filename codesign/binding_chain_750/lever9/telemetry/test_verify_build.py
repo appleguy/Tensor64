@@ -65,6 +65,11 @@ class Receipts(unittest.TestCase):
                 'manifest_sha256':v.digest(p/'g5l2/manifest.json'),'build_inputs_sha256':'a'*64}
             write('telemetry-build.json',receipt)
             self.assertEqual(v.verify(p)['build_id'], ident)
+            receipt['whole_run_heartbeat'] = True
+            write('telemetry-build.json', receipt)
+            with self.assertRaisesRegex(ValueError, 'heartbeat identity mismatch'): v.verify(p)
+            receipt.pop('whole_run_heartbeat')
+            write('telemetry-build.json', receipt)
             (fs/'weight.bin').write_bytes(b'changed')
             with self.assertRaisesRegex(ValueError,'identity asset mismatch'): v.verify(p)
             (fs/'weight.bin').write_bytes(b'weights')
