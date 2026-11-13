@@ -45,6 +45,8 @@ class ExperimentalLog(unittest.TestCase):
                     header + anchors.replace('i=50,', 'i=49,') + records,
                     header + anchors + row(0, 5600000000, 16) + row(1, 800000000, 112)):
             with self.assertRaises(ValueError): experimental_log.decode(bad, 'A')
+        zero_anchors = ''.join('L9ANCH,i=%d,hi=00000000,lo=00000000\n' % i for i in range(128))
+        with self.assertRaises(ValueError): experimental_log.decode(header + zero_anchors + records, 'A')
         null_header = header.replace('mode=stamp', 'mode=null').replace('main=2', 'main=0')
         null_anchors = ''.join('L9ANCH,i=%d,hi=00000000,lo=00000000\n' % i for i in range(128))
         self.assertEqual(len(experimental_log.decode(null_header + null_anchors, 'A')['anchors']), 128)

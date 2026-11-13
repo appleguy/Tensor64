@@ -42,7 +42,7 @@ def decode(text, arm, expected_id=None, mode=None, require_chronology=False):
             raise ValueError('anchor count')
         if actual_mode == 'null' and any(anchors):
             raise ValueError('null anchors not zero')
-        if actual_mode == 'stamp' and any(b < a or b - a >= 1 << 31 for a, b in zip(anchors, anchors[1:])):
+        if actual_mode == 'stamp' and any(b <= a or b - a >= 1 << 31 for a, b in zip(anchors, anchors[1:])):
             raise ValueError('ambiguous anchor chronology')
     counts = (main, irq)
     if mlost or ilost:
