@@ -3,7 +3,8 @@
 
 The external admission/remote-owner adapter is intentionally not fabricated:
 --execute fails closed until the real lead-lite lease and W680 process ownership
-interfaces are connected. run_pair is exercised with CPU-only subprocesses.
+interfaces are connected. The POSIX fixture owner is not a Windows Job Object.
+The W680 destination is Windows native, not the prior WSL plan.
 """
 import argparse
 import json
@@ -156,9 +157,9 @@ def main():
     parser.add_argument('--execute', action='store_true', help='request admitted execution (currently fail-closed)')
     args = parser.parse_args()
     if args.execute:
-        parser.exit(2, 'execution unavailable: trusted lead-lite lease/go and finite W680 owner/mirror adapters not connected\n')
+        parser.exit(2, 'execution unavailable: host-registry lease and finite Windows process-tree owner/mirror adapters not connected\n')
     print(json.dumps({'mode': 'non-executing', 'ready': False,
-                      'reason': 'trusted allocation and W680 owner/mirror adapters not connected'}))
+                      'reason': 'host-registry allocation and finite Windows owner/mirror adapters not connected'}))
 
 
 if __name__ == '__main__':

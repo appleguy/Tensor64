@@ -1,5 +1,6 @@
 """Bound a single child process group by a shared monotonic deadline.
 
+POSIX only: it is not a Windows process-tree owner or deadline guarantee.
 This component is not an admission check, paired-job owner or notifier. Caller
 must run from a trusted stable owner, validate every gate and ensure children do
 not escape their process group. No process starts on import.
@@ -19,6 +20,8 @@ class Cancelled(Exception):
 
 
 def run_owned(argv, *, deadline, cwd, env, stdout, cancelled=None):
+    if os.name != 'posix':
+        raise NotImplementedError('POSIX process groups are unavailable; Windows owner required')
     if time.monotonic() >= deadline:
         raise DeadlineExpired('deadline before process start')
     if cancelled is not None and cancelled():

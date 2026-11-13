@@ -1,8 +1,8 @@
 """Validate a transcribed allocation window, not mail origin or authorization.
 
-Lead-lite grants are expected by peer mail, not a W680 lease API. An eventual
-owner must independently read and match the real grant message, holder, GPU and
-window at admission; a JSON record alone is not evidence of a grant.
+A transcribed lead-lite message is not the supervisor host-registry lease. An
+eventual owner must verify the actual current host-registry record and match
+the real grant, holder, GPU and window; this record is not authorization.
 """
 from datetime import datetime, timezone
 

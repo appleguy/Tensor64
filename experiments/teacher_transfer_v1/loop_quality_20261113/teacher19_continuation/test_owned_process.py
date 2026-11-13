@@ -49,6 +49,12 @@ class OwnedProcessTest(unittest.TestCase):
                 unrelated.terminate()
                 unrelated.wait(timeout=3)
 
+    def test_windows_fails_closed_before_spawn(self):
+        with patch.object(o.os, 'name', 'nt'), patch.object(o.subprocess, 'Popen') as spawn:
+            with self.assertRaises(NotImplementedError):
+                o.run_owned(['unused'], deadline=time.monotonic()+5, cwd='/', env={}, stdout=subprocess.DEVNULL)
+        spawn.assert_not_called()
+
     def test_precancel_never_spawns(self):
         with patch.object(o.subprocess, 'Popen') as spawn, self.assertRaises(o.Cancelled):
             o.run_owned(['unused'], deadline=time.monotonic()+5, cwd='/', env={},
