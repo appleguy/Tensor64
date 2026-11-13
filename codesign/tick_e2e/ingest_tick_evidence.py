@@ -155,8 +155,23 @@ def decode(log: Path, t75=None, reference=None, guards=None, physical_result=Non
     if len(config)!=1 or len(meta)!=1:
         raise ValueError("expected one T64TICK CONFIG and one T64EDGE META")
     c,m=config[0],meta[0]
-    if int_field(c,"schema")!=1 or int_field(c,"cp0_hz")!=CP0_HZ:
+    source_schema=int_field(c,"schema")
+    if source_schema not in (1,2) or int_field(c,"cp0_hz")!=CP0_HZ:
         raise ValueError("unexpected Tick evidence schema or CPU clock")
+    capture_mode, class_mask = "legacy", None
+    if source_schema==2:
+        capture_mode=c.get("detail_mode")
+        class_mask=int_field(c,"detail_class_mask")
+        if (int_field(c,"journal_main")!=704 or
+            int_field(c,"journal_irq")!=192 or
+            class_mask<0 or class_mask>=(1<<len(KIND_NAMES))):
+            raise ValueError("unknown schema2 journal geometry or class mask")
+        if capture_mode=="route" and class_mask!=0:
+            raise ValueError("route mode must not contain CPU-class detail")
+        if capture_mode=="cpu" and (class_mask.bit_count() not in (1,2)):
+            raise ValueError("CPU mode must select exactly one or two classes")
+        if capture_mode not in ("route","cpu"):
+            raise ValueError("unknown class-selected capture mode")
     if int_field(c,"timed_tokens")!=128 or c.get("detail_positions")!="126:127":
         raise ValueError("not the pinned 128-token, two-position detailed sample")
     if int_field(m,"lost_main") or int_field(m,"lost_irq"):
@@ -167,6 +182,22 @@ def decode(log: Path, t75=None, reference=None, guards=None, physical_result=Non
         raise ValueError("T64EDGE count mismatch")
     if not events:
         raise ValueError("no event timestamps")
+    if source_schema==2:
+        route_events={1,66,67,68,69,72,73,81,82,85,86,91,92,93}
+        for e in events:
+            code=e["event"]
+            if code in (83,84): continue
+            if capture_mode=="route":
+                if code not in route_events:
+                    raise ValueError(f"route capture leaked CPU/unexpected event {code}")
+            elif 96<=code<=115:
+                if not (class_mask & (1<<((code-96)//2))):
+                    raise ValueError(f"non-selected CPU class event {code}")
+            elif code in (118,119):
+                if not (class_mask & (1<<7)):
+                    raise ValueError("SP status captured without wait class")
+            else:
+                raise ValueError(f"CPU capture leaked route/unexpected event {code}")
     service_rows=[]
     for kind,s in sorted((int_field(x,"kind"),x) for x in services):
         if kind != len(service_rows) or s.get("name") != KIND_NAMES[kind]:
@@ -266,6 +297,8 @@ def decode(log: Path, t75=None, reference=None, guards=None, physical_result=Non
     stats={
         "schema":SCHEMA,"capture":str(log),"status":"CAPTURE_INGESTED_UNCERTIFIED",
         "timed_tokens":128,"detailed_token_positions":[126,127],
+        "source_schema":source_schema, "detail_mode":capture_mode,
+        "detail_class_mask":class_mask,
         "edge_event_count":len(events),"lost_events":0,
         "service_classes":service_rows,
         "pair_count_by_kind":{KIND_NAMES[k]:v for k,v in sorted(sampled.items())},
@@ -290,6 +323,32 @@ def decode(log: Path, t75=None, reference=None, guards=None, physical_result=Non
     return intervals,stats
 
 
+
+def write_guarded_result(source: Path, destination: Path, report: dict) -> None:
+    """Add top-level high-water to a verified COPY, leaving raw capture immutable."""
+    gate=report["verification"]
+    if gate.get("fully_verified") is not True:
+        raise ValueError("cannot enrich result.json without full T75 + 255 guards")
+    highwater=gate["rdram_highwater_bytes"]
+    if type(highwater) is not int or not 0 < highwater <= 7_597_480:
+        raise ValueError("invalid high-water for guarded result")
+    enriched=json.loads(source.read_text())
+    if enriched.get("passed") is not True:
+        raise ValueError("refuse to enrich a failed raw capture")
+    if ("rdram_highwater_bytes" in enriched and
+            enriched["rdram_highwater_bytes"]!=highwater):
+        raise ValueError("high-water in source result.json conflicts with telemetry")
+    enriched["rdram_highwater_bytes"]=highwater
+    enriched["rdram_strict_limit_bytes"]=7_597_480
+    enriched["rdram_headroom_bytes"]=7_597_480-highwater
+    enriched["tick_evidence_validation"]={
+        "schema":SCHEMA,"source_schema":report["source_schema"],
+        "detail_mode":report["detail_mode"],"detail_class_mask":report["detail_class_mask"],
+        "lost_main":0,"lost_irq":0,"t75_exact":True,"guards_255":True,
+        "price_certificate_valid":False,
+    }
+    destination.write_text(json.dumps(enriched,indent=2,sort_keys=True)+"\n")
+
 def main() -> None:
     pa=argparse.ArgumentParser(description=__doc__)
     pa.add_argument("guest_usb",type=Path)
@@ -303,6 +362,8 @@ def main() -> None:
                             args.physical_result)
     args.out.mkdir(parents=True,exist_ok=True)
     (args.out/"TICK_PRICE_INPUTS.json").write_text(json.dumps(report,indent=2,sort_keys=True)+"\n")
+    if args.physical_result is not None:
+        write_guarded_result(args.physical_result,args.out/"result.json",report)
     cols=("type","operation","id","source_irq","begin_tick","end_tick","duration_ms",
           "scope","token","load","phase","route_to_issue_ms",
           "eligible_to_issue_ms","issue_to_programmed_ms",

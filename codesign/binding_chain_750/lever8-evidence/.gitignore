@@ -2,5 +2,6 @@
 /build-*.log
 /host-*.txt
 /host-*.log
+/host-*.err
 /INBOX.md*
 /__pycache__/

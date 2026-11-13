@@ -19,6 +19,30 @@ static const char *const g3_tick_names[G3TK_KINDS] = {
 static uint64_t g3_tick_ticks[G3TK_KINDS];
 static uint32_t g3_tick_calls[G3TK_KINDS];
 static uint32_t g3_tick_perturb_stamps, g3_tick_status_samples;
+/* Class mask applies to DETAILED edges only. All 10 service aggregates
+ * are retained across all 128 tokens regardless of mask. */
+static bool g3_tick_edge_allowed(unsigned event) {
+    if (event==83 || event==84) return true; /* two token boundaries */
+    if (event>=96 && event<=115)
+        return (G3TK_CLASS_MASK & (1u<<((event-96)/2)))!=0;
+    if (event==118 || event==119)
+        return (G3TK_CLASS_MASK & (1u<<G3TK_RSP_WAIT))!=0;
+    if (!G3TK_ROUTE_DETAIL) return false;
+    /* Route-only: omit redundant 2/65/90 and unrelated stage/SD edges.
+     * The 66/93 expert and 1/92 shared issue/programmed pairs stay. */
+    switch (event) {
+    case 1: case 66: case 67: case 68: case 69:
+    case 72: case 73: case 81: case 82: case 85: case 86:
+    case 91: case 92: case 93: return true;
+    default: return false;
+    }
+}
+static unsigned g3_tick_sample_mask(unsigned kind) {
+    /* Hot CPU polls/cache operations overflowed the B1 journal.
+     * Poll/cache 1:128; ISR 1:8; other classes 1:16. */
+    return kind==G3TK_POLL || kind==G3TK_CACHE ? 127u :
+           kind==G3TK_ISR ? 7u : 15u;
+}
 static volatile bool g3_tick_on;
 typedef struct { uint32_t begin; uint16_t sequence; uint8_t emit, active; } g3_tick_mark;
 static g3_tick_mark g3_tick_begin(unsigned kind) {
@@ -26,7 +50,8 @@ static g3_tick_mark g3_tick_begin(unsigned kind) {
     if (!g3_tick_on || kind>=G3TK_KINDS) return m;
     uint32_t n = ++g3_tick_calls[kind];
     m.sequence = (uint16_t)n;
-    m.emit = (uint8_t)(g3_edge_capture && (((kind<=G3TK_ISR) && (n & 3u)==0) || (n & 15u)==0));
+    m.emit = (uint8_t)(g3_edge_capture &&
+        (G3TK_CLASS_MASK & (1u<<kind)) && (n & g3_tick_sample_mask(kind))==0);
     m.active = 1;
     if (m.emit) { g3_edge_event(96+2*kind,m.sequence,0); ++g3_tick_perturb_stamps; }
     m.begin = TICKS_READ();
@@ -41,7 +66,7 @@ static void g3_tick_end(unsigned kind, g3_tick_mark m) {
 /* A status sample is a point observation, never an RSP start/end or a
  * completed SP DMA edge. Snapshot SP status, DMA busy/full without polling. */
 static void g3_tick_sp_status(unsigned phase) {
-    if (!g3_tick_on || !g3_edge_capture) return;
+    if (!g3_tick_on || !g3_edge_capture || !(G3TK_CLASS_MASK & (1u<<G3TK_RSP_WAIT))) return;
     if ((++g3_tick_status_samples & 15u)!=0) return;
     unsigned status=*(volatile uint32_t *)0xA4040010u;
     unsigned busy=*(volatile uint32_t *)0xA4040018u;
@@ -62,7 +87,8 @@ static void g3_tick_rsp_flush(void) {
     g3_tick_end(G3TK_FLUSH,m);
 }
 static void g3_tick_dump(void) {
-    debugf("T64TICK,CONFIG,schema=1,timed_tokens=128,detail_positions=126:127,cp0_hz=46875000,journal_main=704,journal_irq=192,stamp_calls=%u,status_samples=%u\n",
+    debugf("T64TICK,CONFIG,schema=2,timed_tokens=128,detail_positions=126:127,cp0_hz=46875000,journal_main=704,journal_irq=192,detail_mode=%s,detail_class_mask=%u,stamp_calls=%u,status_samples=%u\n",
+           G3TK_ROUTE_DETAIL ? "route" : "cpu", (unsigned)G3TK_CLASS_MASK,
            (unsigned)g3_tick_perturb_stamps,(unsigned)g3_tick_status_samples);
     for (unsigned k=0;k<G3TK_KINDS;k++)
         debugf("T64TICK,SERVICE,kind=%u,name=%s,calls=%u,ticks=%llu,scope=%s\n",

@@ -14,13 +14,21 @@ def once(s: str, old: str, new: str) -> str:
         raise ValueError(f"tick instrumentation anchor drift ({s.count(old)}): {old[:100]!r}")
     return s.replace(old, new, 1)
 
-def patch_header(raw: bytes) -> bytes:
+def patch_header(raw: bytes, *, class_mask: int = 0, route: bool = True) -> bytes:
+    if class_mask < 0 or class_mask >= 1 << 10 or (route and class_mask):
+        raise ValueError("route and CPU details are exclusive; mask must fit 10 classes")
+    if not route and (class_mask==0 or class_mask.bit_count()>2):
+        raise ValueError("CPU captures require one or two classes")
     s=raw.decode("utf-8")
+    s=(f"#define G3TK_CLASS_MASK {class_mask}u\n"
+       f"#define G3TK_ROUTE_DETAIL {int(route)}\n"
+       "static bool g3_tick_edge_allowed(unsigned event);\n"+s)
     s=once(s,"static g3_edge g3_edge_main[640], g3_edge_irq[256];",
            "static g3_edge g3_edge_main[704], g3_edge_irq[192];")
     s=once(s,"g3_edge_init(&g3_edges,g3_edge_main,640,g3_edge_irq,256);",
            "g3_edge_init(&g3_edges,g3_edge_main,704,g3_edge_irq,192);")
     s=once(s,"    if (!(event==EV_FENCE_BEG || event==EV_FENCE_END ||\n",
+           "    if (!g3_tick_edge_allowed(event)) return;\n"
            "    if (!(event==EV_PI_ISSUE || event==EV_PI_COMPLETE ||\n"
            "          (event>=90 && event<=119) ||\n"
            "          event==EV_FENCE_BEG || event==EV_FENCE_END ||\n")
@@ -165,6 +173,8 @@ def patch_generated_main(raw: bytes) -> bytes:
     including the previous token's route-publish tail in the aggregates.
     """
     s=raw.decode()
+    if "exact sustained 128-token window" in s:
+        raise ValueError("generated main timing already staged")
     s=once(s,"        uint32_t t0=TICKS_READ();",
            "        g3_tick_on=(pos>=127); /* exact sustained 128-token window */\n"
            "        uint32_t t0=TICKS_READ();")

@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from .ingest_tick_evidence import decode, verify_t75, verify_physical_result
+from .ingest_tick_evidence import decode, verify_t75, verify_physical_result, write_guarded_result
 from .vsum_counterfactual import calibrated_report, require_exclusive_prices, shape_delta
 
 
@@ -43,6 +43,27 @@ def make_log(*, loss=0, wrap=False, no_end=False):
     return "\n".join(lines)+"\n"
 
 
+def make_schema2(mode: str, mask: int, *, extra=None):
+    """Read the existing fixture but select only the intended edge class."""
+    lines=make_log().splitlines()
+    if mode=="route":
+        allowed={1,66,67,68,69,72,73,81,82,85,86,91,92,93,83,84}
+    else:
+        allowed={83,84,118,119}
+        allowed={83,84}|{96+2*k+n for k in range(10)
+                          if mask & (1<<k) for n in (0,1)}
+        if mask & (1<<7):allowed|={118,119}
+    events=[line for line in lines if line.startswith("T64EDGE,EVENT,")
+            and int(line.split("event=",1)[1].split(",",1)[0]) in allowed]
+    if extra:events.extend(extra)
+    config=lines[0].replace("schema=1","schema=2").replace(
+        "journal_main=1152,journal_irq=320",
+        f"journal_main=704,journal_irq=192,detail_mode={mode},detail_class_mask={mask}")
+    counts=lines[1].replace("main=10,","main="+str(len(events))+",")
+    services=[line for line in lines if line.startswith("T64TICK,SERVICE,")]
+    return "\n".join([config,counts,*services,*events])+"\n"
+
+
 class TickEvidenceTest(unittest.TestCase):
     def test_timed_cpu_and_pi_causality(self):
         with tempfile.TemporaryDirectory() as d:
@@ -62,6 +83,62 @@ class TickEvidenceTest(unittest.TestCase):
             self.assertIsNone(route["physical_pi_occupancy_ms"])
             cpu=[a for a in spans if a["type"]=="cpu_sample"][0]
             self.assertEqual(cpu["duration_ms"],round(5/46875,6))
+
+    def test_schema2_route_and_cpu_masks(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"capture.log"
+            p.write_text(make_schema2("route",0))
+            spans,r=decode(p)
+            self.assertEqual(r["source_schema"],2)
+            self.assertEqual(r["detail_mode"],"route")
+            self.assertEqual(r["detail_class_mask"],0)
+            self.assertEqual(r["route_to_pi_intervals"],1)
+            self.assertEqual(r["pair_count_by_kind"],{})
+            p.write_text(make_schema2("cpu",3))
+            spans,c=decode(p)
+            self.assertEqual(c["detail_mode"],"cpu")
+            self.assertEqual(c["route_to_pi_intervals"],0)
+            self.assertEqual(c["pair_count_by_kind"],{
+                "chain_poll_cpu":1,"pi_isr_dispatch_cpu":1})
+            self.assertFalse(c["certificate_valid"])
+            # A route event in a CPU mask is a hard protocol violation.
+            bad="T64EDGE,EVENT,tick=200,event=91,id=127,detail=0,irq=0"
+            p.write_text(make_schema2("cpu",3,extra=[bad]))
+            with self.assertRaisesRegex(ValueError,"leaked"):
+                decode(p)
+            p.write_text(make_schema2("route",3))
+            with self.assertRaisesRegex(ValueError,"route mode must not"):
+                decode(p)
+            p.write_text(make_schema2("cpu",0))
+            with self.assertRaisesRegex(ValueError,"one or two classes"):
+                decode(p)
+
+    def test_enriched_result_writes_only_validated_copy(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)
+            src=p/"raw.json"
+            src.write_text('{"passed":true,"physical":true,"done":"raw"}')
+            raw=src.read_bytes()
+            report={"source_schema":2,"detail_mode":"route","detail_class_mask":0,
+                    "verification":{"fully_verified":True,
+                                    "rdram_highwater_bytes":7588832}}
+            write_guarded_result(src,p/"result.json",report)
+            self.assertEqual(src.read_bytes(),raw)
+            r=json.loads((p/"result.json").read_text())
+            self.assertEqual(r["rdram_highwater_bytes"],7588832)
+            self.assertEqual(r["rdram_headroom_bytes"],8648)
+            self.assertEqual(r["tick_evidence_validation"]["lost_main"],0)
+            report["verification"]["fully_verified"]=False
+            with self.assertRaisesRegex(ValueError,"full T75"):
+                write_guarded_result(src,p/"no.json",report)
+            self.assertFalse((p/"no.json").exists())
+
+    def test_actual_b1_overflow_still_rejected(self):
+        b=Path("/Volumes/NVM/Tensor64-Private/working/b-7bk-lever8-capture-20261112/B1/guest_usb.log")
+        if not b.exists():
+            self.skipTest("physical B1 capture not mounted")
+        with self.assertRaisesRegex(ValueError,"lost service events"):
+            decode(b)
 
     def test_missing_end_rejected(self):
         with tempfile.TemporaryDirectory() as d:

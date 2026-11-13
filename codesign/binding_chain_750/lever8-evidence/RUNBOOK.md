@@ -1,3 +1,121 @@
+# Tick lever8 v2: six lossless captures under strict RDRAM cap
+
+This is the ACTIVE hardware-seat RUNBOOK. The previous v1 run below is kept
+only as history and MUST NOT be repeated: physical B1 overflowed its journal
+(lost_main=1714, lost_irq=33), although the 128/128 T75 CRCs and 255/255
+guards passed. No console, SC64, WRX80 or model server was accessed by
+this coding seat. Console work belongs exclusively to the authorized
+hardware seat under the existing guarded sc64_session runner.
+
+## Exact v2 capture choices
+
+The 7,168-byte RDRAM journal is UNCHANGED (704 main + 192 IRQ, 8 B each).
+Each build was made with --g3-tick-evidence and its own immutable
+--g3-evidence-classes= mask. The allowed masks are:
+
+  route: rom-route-v2 (ring owner, publish, eligibility, issue, completion)
+  poll,isr: rom-cpu-poll-isr-v2
+  submit,sync: rom-cpu-submit-sync-v2
+  flush,softmax: rom-cpu-flush-softmax-v2
+  reduce,wait: rom-cpu-reduce-wait-v2
+  q6,cache: rom-cpu-q6-cache-v2
+
+All images are in codesign/binding_chain_750/lever8-evidence/<name>/g5l2.
+The old rom-on/g5l2 is v1: DO NOT RUN IT. Full new ROM SHA-256 values
+are pinned in ROM_LOCK_V2.json. All ten CPU service aggregate counters still
+span exactly 128 timed tokens (decoder positions 127..254). Detailed edge
+journals span only positions 126/127. Route capture excludes hot CPU edge
+pairs and redundant IRQ events 2, 65, 90. CPU captures exclude all route
+edges except token boundaries. Poll/cache detailed pairs sample 1/128,
+ISR 1/8, other selected CPU classes 1/16. All class counters retain
+100% of invocations. USB dump occurs after timing.
+
+## Hardware-seat operation (never execute from coding/Web seat)
+
+Keep the verified trained SD bank unchanged. Every command below uses the
+guarded run_sustained_physical.py runner, which owns sc64_session, rechecks
+the bank SHA/extents, captures raw USB+SRAM and parks on teardown. Use
+new output folders, never overwrite prior B1. In one mode, capture two
+detailed token windows plus the full 128-token T75 pass. The RUN folder
+uses the operator's date command, never a hardcoded timestamp.
+
+    cd /Volumes/NVM/AI_Coding_Projects/Tensor64
+    P=/Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom
+    L=codesign/binding_chain_750/lever8-evidence
+    RUN="/Volumes/NVM/Tensor64-Private/working/b-7bk-lever8-v2-$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$RUN"
+    for mode in route cpu-poll-isr cpu-submit-sync cpu-flush-softmax cpu-reduce-wait cpu-q6-cache; do
+      shasum -a 256 "$L/rom-$mode-v2/g5l2/x5v6_g5l2.z64" >> "$RUN/ROM_SHA256.txt"
+      python3 benchmarks/n64/g3_champ16k_runtime_v1/run_sustained_physical.py \
+        --build "$L/rom-$mode-v2/g5l2" \
+        --verify-rom "$P/sd_verify_build/sd_file_verify.z64" \
+        --bank "$P/exp-e1/sol11_bank.bin" \
+        --bank-sha256 ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc \
+        --expected "$P/expected-t75.txt" --output "$RUN/$mode" \
+        --verify-timeout 1200 --wait-timeout 3600 \
+        --edge-timer off --edge-capture on || break
+      python3 codesign/tick_e2e/ingest_tick_evidence.py \
+        "$RUN/$mode/guest_usb.log" --physical-result "$RUN/$mode/result.json" \
+        --expected-t75 "$P/expected-t75.txt" --out "$RUN/$mode/tick-ingested" || break
+    done
+
+HARD GATE FOR EVERY MODE: exact 128/128 real token IDs and full-logit CRCs,
+255/255 memory guards, physical=true, no errors or mismatches, and actual
+RDRAM high-water at most 7,597,480 bytes. USB has one T64TICK CONFIG with
+schema=2, the selected detail_mode/detail_class_mask, ten SERVICE aggregate
+rows, exactly one T64EDGE META, and lost_main=0 AND lost_irq=0.
+The parser also rejects invalid event classes, missing CPU span ends,
+ambiguous CP0 wraps, failed guards, and T75 mismatches. STOP immediately
+if any condition fails. There is no acceptable partial pricing or
+automatic retry on capture loss. Record every ROM hash and environment
+for reproducible comparison.
+
+The raw hardware runner's result.json remains immutable. Each validated
+tick-ingested/result.json is a checked COPY with top-level
+rdram_highwater_bytes, rdram_headroom_bytes, rdram_strict_limit_bytes,
+and exact parity/losslessness provenance. This meets the RAM guard request
+without modifying the shared physical capture or the canonical runner.
+
+## Merge and timing discipline
+
+Only when all six masked captures pass and have zero event loss:
+
+    cd /Volumes/NVM/AI_Coding_Projects/Tensor64
+    RUN=/absolute/path/to/the/v2/capture/folder
+    python3 -m codesign.tick_e2e.merge_tick_evidence \
+      "$RUN"/{route,cpu-poll-isr,cpu-submit-sync,cpu-flush-softmax,cpu-reduce-wait,cpu-q6-cache}/tick-ingested/TICK_PRICE_INPUTS.json \
+      --out "$RUN/MERGED_TICK_PRICE_INPUTS.json"
+    python3 -m unittest -q codesign.tick_e2e.test_ingest_tick_evidence codesign.tick_e2e.test_merge_tick_evidence
+
+The merger refuses missing or duplicate CPU masks, an absent route mode,
+missing detailed CPU pairs, any loss or failed T75/guard/RAM check. Preserve
+per-class source ROM/hash and actual wall time; do not average timing from
+different instrumented ROMs into a fictional baseline or claim physical
+RSP/SP-DMA occupancy.
+
+For probe overhead on v2, do an additional matched A1 -> route B1 ->
+route B2 -> A2 control quartet, using rom-off-wrapper/g5l2 for A and
+rom-route-v2/g5l2 for B, identical bank, clocks, runner and environment.
+No edge flags on A; --edge-timer off --edge-capture on on B. Run each in
+its own fresh output folder under the existing guarded sc64_session.
+Previous v1 ABBA was A1 783.785, B1 787.540, B2 787.527, A2 783.761:
+A mean 783.773, B mean 787.5335, trace overhead +3.7605 ms/token
+(+0.4798%). This historical overhead is NOT a v2 timing calibration.
+Old B1 physical high-water 7,588,832 B left 8,648 B strict headroom.
+The hardware seat must report new v2 overhead and high-water directly.
+
+Tick remains Incomplete even with all six captures: CPU call brackets may
+include IRQ preemption; SP_STATUS readings are points, not exclusive SP
+DMA begin/end; CPU RSP queue waits do not prove exclusive RSP busy.
+Keep RSP/SP-DMA/PI utilization and currently unpriced service prices null.
+Guest-side RSP/physical SP DMA measurements are separate gates.
+Next: hardware seat runs the route-only capture first, checks both lost
+counters are ZERO, then proceeds through the five CPU masks.
+
+---
+
+# Historical v1 procedure below: RETIRED (overflowed physical B1)
+
 # Tick lever8: protected hardware evidence capture
 
 **Operator: authorized Tensor64 hardware seat only.** No SC64, console, WRX80,

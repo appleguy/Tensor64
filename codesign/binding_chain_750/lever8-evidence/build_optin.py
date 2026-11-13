@@ -27,10 +27,26 @@ sys.path.insert(0,str(ROOT))
 sys.path.insert(0,str(HERE))
 import stage_evidence as stage
 
+CLASSES=("poll","isr","submit","sync","flush","softmax","reduce","wait","q6","cache")
+def select_classes(argv: list[str], enabled: bool) -> tuple[list[str],int,bool,str]:
+    selectors=[a for a in argv if a.startswith("--g3-evidence-classes=")]
+    if len(selectors)>1: raise SystemExit("duplicate --g3-evidence-classes")
+    if selectors and not enabled: raise SystemExit("class selection requires --g3-tick-evidence")
+    label=selectors[0].split("=",1)[1] if selectors else "route"
+    if label=="route": mask,route=0,True
+    else:
+        names=label.split(",")
+        if (not 1<=len(names)<=2 or len(names)!=len(set(names)) or
+                any(x not in CLASSES for x in names)):
+            raise SystemExit("choose route or one/two classes from "+",".join(CLASSES))
+        mask=sum(1<<CLASSES.index(x) for x in names)
+        route=False
+    return [a for a in argv if a not in selectors],mask,route,label
+
 
 def main():
     enabled="--g3-tick-evidence" in sys.argv[1:]
-    args=[x for x in sys.argv[1:] if x!="--g3-tick-evidence"]
+    args,class_mask,route,selected=select_classes([x for x in sys.argv[1:] if x!="--g3-tick-evidence"],enabled)
     if args.count("--output-root")!=1 or args.index("--output-root")+1>=len(args):
         raise SystemExit("exactly one --output-root required")
     out=Path(args[args.index("--output-root")+1]).resolve()
@@ -75,7 +91,8 @@ def main():
         raw=old_read_bytes(p,*a,**kw)
         if enabled and p in TEMPLATES:
             method=TEMPLATES[p]
-            patched=getattr(stage,method)(raw)
+            patched=(stage.patch_header(raw,class_mask=class_mask,route=route)
+                     if method=="patch_header" else getattr(stage,method)(raw))
             counts[p.stem]+=1
             hashes[p.stem]=hashlib.sha256(patched).hexdigest()
             return patched
@@ -105,7 +122,8 @@ def main():
         raise RuntimeError("evidence build failed to stage all required sources")
     out.mkdir(parents=True,exist_ok=True)
     (out/"tick-evidence-build.json").write_text(json.dumps({
-        "schema":"g3-tick-evidence-build-v1","enabled":enabled,
+        "schema":"g3-tick-evidence-build-v2","enabled":enabled,
+        "detail_mode":"route" if route else "cpu", "class_mask":class_mask, "selected_classes":selected,
         "builder_sha256":hashlib.sha256(old_read_bytes(BUILDER)).hexdigest(),
         "source_sha256":hashlib.sha256(old_read_bytes(SOURCE)).hexdigest(),
         "stager_sha256":hashlib.sha256(old_read_bytes(Path(stage.__file__))).hexdigest(),
@@ -114,7 +132,7 @@ def main():
         "hardware":"not accessed",
         "limitation":"CPU-only timing + PI software edges; no guest-side RSP or physical SP DMA edges",
     },indent=2,sort_keys=True)+"\n")
-    print("TICK_EVIDENCE_BUILD",json.dumps({"on":enabled,"counts":counts,"sha256":hashes},sort_keys=True))
+    print("TICK_EVIDENCE_BUILD",json.dumps({"on":enabled,"class_mask":class_mask,"detail_mode":selected,"counts":counts,"sha256":hashes},sort_keys=True))
 
 if __name__=="__main__":
     main()
