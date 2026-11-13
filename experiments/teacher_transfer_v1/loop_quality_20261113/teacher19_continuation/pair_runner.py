@@ -12,7 +12,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from owned_process import run_owned
+from owned_process import Cancelled, run_owned
 from destination_commands import paired_commands
 from check_outputs import check as check_output_identity
 from event_outbox import Outbox
@@ -61,6 +61,8 @@ def run_pair(adapter, attempt, deadline):
     try:
         outbox = Outbox(adapter.outbox_root(owner), attempt)
         for plan in plans:
+            if adapter.cancelled(owner):
+                raise Cancelled('pair cancelled')
             arm = plan['arm']
             adapter.start_arm(owner, arm)
             for stage in plan['commands']:
@@ -73,9 +75,12 @@ def run_pair(adapter, attempt, deadline):
                 env = dict(os.environ, **plan['environment'])
                 env.update(stage.get('environment_override', {}))
                 with adapter.log(owner, arm, stage['name']) as log:
-                    rc = run_owned(stage['argv'], deadline=deadline, cwd=plan['cwd'], env=env, stdout=log)
+                    rc = run_owned(stage['argv'], deadline=deadline, cwd=plan['cwd'], env=env, stdout=log,
+                                   cancelled=lambda: adapter.cancelled(owner))
                 if rc != 0:
                     raise subprocess.CalledProcessError(rc, stage['argv'])
+            if adapter.cancelled(owner):
+                raise Cancelled('pair cancelled')
             result = adapter.check_outputs(owner, arm, plan)
             adapter.mirror_and_verify(owner, arm, result, deadline)
             outbox.queue(arm, 'END SUCCESS')

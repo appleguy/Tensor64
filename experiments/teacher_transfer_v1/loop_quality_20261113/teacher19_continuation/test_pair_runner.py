@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import threading
 import unittest
 from unittest.mock import patch
 import pair_runner as p
@@ -46,6 +47,7 @@ class Adapter:
     def check_outputs(self, o, a, plan): self.guard('output:'+a); return {'arm':a}
     def mirror_and_verify(self, o, a, result, d): self.guard('mirror:'+a)
     def release(self, o, d): self.guard('release')
+    def cancelled(self, o): return (self.root/'cancel').exists()
 
 class PairTest(unittest.TestCase):
     def setUp(self):
@@ -101,6 +103,22 @@ class PairTest(unittest.TestCase):
         sent=[]
         self.assertEqual(Outbox(self.root/'outbox','abc12345').flush(lambda e,d: sent.append(e),time.monotonic()+5),[])
         self.assertEqual(len(sent),3)
+
+    def test_cancel_owned_subprocess_delivers_error_and_releases(self):
+        from owned_process import Cancelled
+        a = Adapter(self.root, sleep=3)
+        other = subprocess.Popen([sys.executable, '-c', 'import time;time.sleep(5)'], start_new_session=True)
+        timer = threading.Timer(.25, (self.root/'cancel').touch)
+        timer.start()
+        try:
+            with self.assertRaises(Cancelled): p.run_pair(a,'abc12345',time.monotonic()+5)
+            self.assertIsNone(other.poll())
+            self.assertNotIn('start:sqnemo', a.calls)
+            self.assertCountEqual(a.events, [(x, 'ERROR') for x in p.ARMS] + [('pair', 'RELEASE')])
+        finally:
+            timer.join()
+            other.terminate()
+            other.wait(timeout=3)
 
     def test_deadline_kills_only_child_and_does_not_start_next_arm(self):
         other=subprocess.Popen([sys.executable,'-c','import time;time.sleep(5)'],start_new_session=True)

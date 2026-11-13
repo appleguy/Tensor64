@@ -14,16 +14,33 @@ class DeadlineExpired(TimeoutError):
     pass
 
 
-def run_owned(argv, *, deadline, cwd, env, stdout):
+class Cancelled(Exception):
+    pass
+
+
+def run_owned(argv, *, deadline, cwd, env, stdout, cancelled=None):
     if time.monotonic() >= deadline:
         raise DeadlineExpired('deadline before process start')
+    if cancelled is not None and cancelled():
+        raise Cancelled('cancelled before process start')
     proc = subprocess.Popen(argv, cwd=cwd, env=env, stdout=stdout,
                             stderr=subprocess.STDOUT, start_new_session=True)
     try:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise subprocess.TimeoutExpired(argv, 0)
-        return proc.wait(timeout=remaining)
+        if cancelled is None:
+            return proc.wait(timeout=remaining)
+        while True:
+            if cancelled():
+                raise Cancelled('owned process cancelled')
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise subprocess.TimeoutExpired(argv, 0)
+            try:
+                return proc.wait(timeout=min(remaining, 0.1))
+            except subprocess.TimeoutExpired:
+                continue
     except BaseException as error:
         # The unreaped child reserves its PID; signal only the session/process
         # group created by Popen, never a discovered or user-supplied PID.
