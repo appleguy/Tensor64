@@ -23,3 +23,22 @@ class PairedTests(unittest.TestCase):
    path.unlink()
    with self.assertRaises(FileNotFoundError): p.load(root,('sqce','sqmix'),(11,12))
 if __name__ == '__main__': unittest.main()
+
+class ThresholdTests(unittest.TestCase):
+ def test_loop_threshold_and_direction(self):
+  keys=[('evalq',str(i)) for i in range(95)]+[('trainq',str(i)) for i in range(305)]
+  data={}
+  for s in (1,2,3,4):
+   data['sqce',s]={k:{'max_4gram':2,'stop':'length'} for k in keys}
+   data['sqmix',s]={k:{'max_4gram':3,'stop':'eos'} for k in keys}
+  out=p.analyze(data,('sqce','sqmix'),(1,2,3,4),100)
+  for metric in ('loop','eos'):
+   c=out['evalq']['metrics'][metric]['comparisons']['sqmix-sqce']
+   self.assertEqual(c['verdict'],'B_HIGHER')
+   self.assertEqual(c['ci95_pp'],[100,100])
+ def test_duplicate_prompts_rejected(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp); path=root/'loop-sqce11'/'generations.jsonl'; path.parent.mkdir()
+   row={'kind':'evalq','prompt':'same','max_4gram':2,'stop':'length'}
+   path.write_text((json.dumps(row)+'\n')*400)
+   with self.assertRaisesRegex(ValueError,'unique'): p.load(root,('sqce','sqmix'),(11,12))
