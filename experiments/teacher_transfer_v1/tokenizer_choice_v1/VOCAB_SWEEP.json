@@ -1229,12 +1229,16 @@
     "whole_image_partial": {
       "inventory": "whole_image/pinned_16k.json",
       "checker": "whole_image/inventory.py",
-      "status": "INCOMPLETE: candidate cart layouts and RDRAM lifetimes not implemented",
+      "status": "INCOMPLETE: candidate runtime/metadata and strict/hard RDRAM lifetime bounds missing",
       "flat_limit_bytes": 67108864,
       "baseline_rom_bytes": 66715648,
       "baseline_external_sd_bank_bytes": 429504512,
       "external_sd_bank_is_not_cart_sdram": true,
-      "tokenizer_not_in_baseline_rom": true
+      "tokenizer_not_in_baseline_rom": true,
+      "physical_three_space_inventory": "whole_image/physical_16k_spaces.json",
+      "diagnostic_projections": "whole_image/diagnostic_projections.json",
+      "sd_job_mean_ms_per_token_B1": 6.798573666666667,
+      "sd_job_timing_already_in_baseline": true
     }
   },
   "latency_model": {
