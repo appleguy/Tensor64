@@ -1,0 +1,9 @@
+{
+  "rows": 16384,
+  "row_bytes": 272,
+  "sector_bytes": 512,
+  "input_sha256": "a7104e82dedac9527b5ef71e8dc9728f4898c50db6084bc3521aa61795cd0792",
+  "packed_sha256": "72c823c073c8796a3541ecc6b7776abef03e4e131c969ae897d7108f06af38a4",
+  "packed_bytes": 8388608,
+  "exhaustive_roundtrip": true
+}

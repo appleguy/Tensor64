@@ -1,0 +1,20 @@
+# SD-backed input rows: host experiment, not a runtime
+
+`python3 experiments/teacher_transfer_v1/tokenizer_choice_v1/whole_image/sd_rows/sd_rows.py pack`
+reads the SHA-pinned private physical G3 ROM, verifies its trained input-row extent, writes a new private regular file at `/Volumes/NVM/Tensor64-Private/working/t64-sd-rows/rows-16k.sectors` (exclusive create; move an existing output aside before rerunning), then checks every one of 16,384 rows byte-for-byte. No SD device is opened. The committed manifest records its digests. `python3 .../sd_rows/sd_rows.py layouts` regenerates `layouts.json`; `python3 -m unittest discover -s experiments/teacher_transfer_v1/tokenizer_choice_v1/whole_image/sd_rows -v` runs the narrow checks.
+
+## Format v1 hypothesis
+
+Each logical token ID indexes one 512-byte sector: 272 exact exported bytes, 236 zero bytes, CRC-32/IEEE of the first 508 bytes encoded big-endian in the last four bytes. This is a proposed format, not a runtime ABI. The reader checks size, zero fill and CRC; CRC is not authentication. Packed data is private and is not tracked. The generator validates ROM and extent SHA-256 first. Sector reads are file offsets, not physical device reads.
+
+## Address-space findings
+
+* Cartridge: existing full reservations are over 64 MiB. Conditional shape-only replacement puts 24k at 64,192,640 bytes and 32k at 64,845,440 bytes for both tokenizer projections. Each placement retains all baseline non-row bytes and projected tokenizer sections, inserts new alignment and a hypothetical 64-byte SD descriptor, and records original extents. Their extent identity and hashes are validated against the pinned inventory, but internal references are **not** validated or rebuilt. The descriptor size and additional code/filesystem relocation overhead are not bounded; therefore actual cartridge feasibility is unknown, not a built image.
+* RDRAM: projected aggregate plus one 512-byte stage is 6,597,056 / 6,662,592 bytes, below both strict 7,597,480 and usable hard 8,357,228. These are sampled aggregates, not actual peak placements; allocator, stack, tokenizer, runtime buffers and lifetimes remain unknown. Physical 8,388,608 is not the usable hard ceiling.
+* SD: the separate Engram bank is 429,504,512 bytes at captured extent [2,093,568, 2,932,444) LBAs. Geometry tests reject overlap and outside-card ranges. The hypothetical row extent begins at 2,932,444 and reserves 24,576 / 32,768 sectors respectively; these alternatives are not simultaneous allocations. Its free-space status, filesystem allocation, device identity and persistence are unknown. Do not write media. Capacity is conditional; actual placement is unknown.
+
+24k/32k weights and heads are shape-only, not trained or exported. Tokenizers are diagnostic visitor projections, not vocabulary decisions. Runtime pointers, filesystem metadata, code and sizes require rebuild and validation; no early vocabulary freeze. The existing physical eight-sector Engram SD-job mean 6.798574 ms/token is included in its measured anchor, and is not a price for a ninth read. Physical streaming latency, concurrency, cache coherency, quality and whole-image lifetime measurements remain open.
+
+## Concrete next runtime hook (source-derived, untested)
+
+In the local SC64 SDK snapshot `n64-reference/flashcarts/sc64/history/release-v2.19.0-3146cc8c990372626ba8d87e2e302f3fb7fa0817/source/sw/bootloader/src/sc64.c:504-523`, `sc64_sd_read_sectors(address, sector, count)` sets the sector then issues `CMD_ID_SD_READ`; header `sc64.h:223` exposes the API. Prototype a separate row-fetch job using a verified allocated LBA + token ID, count 1, appropriate cart buffer and PI transfer to an aligned RDRAM staging sector; check error, CRC and padding before consuming row bytes. Determine SDK address constraints, arbitration with Engram, cache invalidation, timeout and DMA ownership from source and physical experiments first. The bootloader interface is evidence for a proposed integration, not proof the current Tensor64 runtime uses it or that the destination may be RDRAM directly. No production changes or hardware test were made.
