@@ -1,5 +1,5 @@
-Incomplete: pass 17; code-level text-SFT/EOS and common-valid selection contract clarified; 92 normalized URLs, 1 failed open; not saturated.
-Decision: student-tokenized teacher-answer SFT is implementable; exact ≤100M quantized recurrent/routed causal QA gain unproven; no teacher default/vocab freeze.
-Unknowns: exact output-to-export/template/stop linkage and per-arm prefilter rates; replay multiplicity; evalq95 refs/scorer. Fixed-95 paired seed-cluster gate remains unresolved; no correctness/coherence winner.
-Integration: M1 reply received/read; loop tests 10/10 pass; template test could not import missing `tokenizers`; Beads/peer-mail updates sent; M2 not fired.
-Pass 16 content commit 2d1b407f; Pass 15/14 commits 1c911a2a/f8d4c437. Next-difficulty: 4.5; resume with linked teacher output manifest, per-arm generation counts, or refs/scorer.
+Incomplete: pass 18; integrated source-bound teacher counts/exposure arithmetic; 92 normalized URLs, 1 failed open; not saturated.
+Decision: current answer-text SFT arms are usable comparisons only; sqmix is mixed composition, not teacher identity; no teacher/vocab default or winner.
+Known: Qwen 1,659/1,676 valid; Nemo 1,597/1,676; common 1,593; 1,494 selected+3,000 replay, 14/4,494 omitted. CI remains unresolved under fixed-95 paired seed-cluster bootstrap; optional prompt-population resampling is not the gate.
+Blockers: exact evalq95 refs/scorer; executed teacher model/template/stop/retry lineage; per-seed realized exposure; valid retained paired checkpoints (15/16 lost, 17 rescued, 18 pending). M1 submitted/reply read; no M2/saturation. Read SYNTHESIS.md Pass 18 first.
+Next-difficulty: 4.5; remaining progress depends on those missing artifacts, not broader search.
