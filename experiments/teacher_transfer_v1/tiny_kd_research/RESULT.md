@@ -1,5 +1,5 @@
-Incomplete: pass 16; exact SeqKD/SFT serialization clarified; focused template test unavailable (`tokenizers` missing); corpus remains 92 normalized URLs, 1 failed open.
-Decision: text-answer SFT is confirmed as the implementable path: teacher output text is retokenized and student-native final EOS is supervised; soft-target KD is not demonstrated by this pipeline.
-Limits: 1,593 common-valid rows require both teacher filters, so coverage is selected; exact artifact/template/stop linkage, per-arm prefilter rates, and evalq95 refs/scorer remain unknown; no teacher/default or vocab freeze.
-Integration: M1 submitted and reply read; loop-quality tests 10/10 pass; Beads t-train.10.6/b-tox.2 and peer-mail handoffs updated; fixed95 paired-seed CI/±5pp gate unchanged; M2 not fired.
-Pass 15 commit 1c911a2a; Pass 16 content commit 2d1b407f; prior passes f4c3c2b5/f8d4c437. Next-difficulty: 4.5; resume on artifact linkage, pass-rate outputs, refs/scorer, or useful primary-source lead.
+Incomplete: pass 17; code-level text-SFT/EOS and common-valid selection contract clarified; 92 normalized URLs, 1 failed open; not saturated.
+Decision: student-tokenized teacher-answer SFT is implementable; exact ≤100M quantized recurrent/routed causal QA gain unproven; no teacher default/vocab freeze.
+Unknowns: exact output-to-export/template/stop linkage and per-arm prefilter rates; replay multiplicity; evalq95 refs/scorer. Fixed-95 paired seed-cluster gate remains unresolved; no correctness/coherence winner.
+Integration: M1 reply received/read; loop tests 10/10 pass; template test could not import missing `tokenizers`; Beads/peer-mail updates sent; M2 not fired.
+Pass 16 content commit 2d1b407f; Pass 15/14 commits 1c911a2a/f8d4c437. Next-difficulty: 4.5; resume with linked teacher output manifest, per-arm generation counts, or refs/scorer.
