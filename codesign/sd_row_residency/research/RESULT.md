@@ -39,3 +39,6 @@ Pass 16 moved one integration question: pinned FatFs `ff.c` target-compiles both
 
 
 Pass 17 narrows Fast Seek ABI risk: target compile-time layout probes for pinned configuration show `FIL` remains 96 B, all preexisting field offsets unchanged, and conditional `cltbl` at offset 92 occupies existing 4-byte tail padding. This is exact-config evidence only; keep configuration consistent and recheck for option/pointer-model changes. Full libdragon link/runtime, allocator ownership, timeout-safe retirement, peak memory, and physical G3 results remain unresolved.
+
+
+Pass 18 simulation validates the source candidate at both vocabulary shapes: pinned FatFs source on a RAM-backed FAT32 disk used `f_expand(opt=1)` to allocate 24,576/32,768 contiguous sectors, built a 4-entry one-fragment CLMT, then passed five randomized 512-byte `f_read` comparisons at each size. Host config differed from libdragon (LFN/exFAT/64-bit LBA disabled), so no target diskio/card, persistent allocation, Engram concurrency, timeout, memory peak or physical latency is proven. Handoff remains incomplete at those exact integration/physical gates.

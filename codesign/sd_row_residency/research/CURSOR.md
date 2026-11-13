@@ -122,3 +122,6 @@ Pass 16 build evidence: isolated target compile of pinned libdragon FatFs `ff.c`
 
 
 Pass 17: Fast Seek layout probe narrows ABI uncertainty for pinned target config: `sizeof(FIL)` stays 96 B; existing offsets identical; `cltbl` at byte 92 fits final 4-byte tail padding. Not a full linked/runtime proof. Pass 16 generic layout-change caveat is superseded for this exact configuration only.
+
+
+Pass 18: RAM-backed FatFs host sim from pinned ff.c passed both 24,576- and 32,768-sector files: `f_expand(opt=1)`, deterministic sector writes, reopen read-only, fast-seek CLMT count 4 (one fragment), and five random 512-B read comparisons per size. Harness config also disabled LFN/exFAT/64-bit LBA for host FAT32, so not exact libdragon config or physical card. Confirms file API/contiguous-allocation flow in source, not allocation ownership or media behavior. Relevant exact next validation: full target dependency build under production configuration and disposable-card extent/data verification; physical timing/abort/peak remain open.
