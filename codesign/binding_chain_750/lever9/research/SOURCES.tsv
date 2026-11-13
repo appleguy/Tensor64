@@ -183,3 +183,12 @@ https://libdragon.dev/ref/dma_8h_source	{{d}}	docs	API separates async PI read f
 https://ultra64.ca/files/documentation/online-manuals/man-v5-1/pro-man/pro03/03-06.htm	{{d}}	docs	Nintendo specifies cache flush/invalidate and 16-byte line-tearing concern plus PI alignment.
 https://aclweb.org/anthology/2024.acl-long.678.pdf	{{d}}	paper	LLMFlash optimizes flash-specific bytes and contiguity; does not support PI descriptor savings.
 https://iss.oden.utexas.edu/Publications/Papers/PLDI1993b.pdf	{{d}}	paper	Huff slack scheduling trades placement against register pressure within loop dependence constraints.
+https://www.capsl.udel.edu/pub/doc/papers/SSP-RegAlloc.pdf	{{d}}	paper	SSP register allocation models recurring lifetime vectors; analogy only, not Tick event scheduling.
+https://www-sop.inria.fr/members/Sid.Touati/publis/Touati-CC03.pdf	{{d}}	paper	Register-pressure control trades memory constraints against modulo scheduling bounds.
+https://citeseerx.ist.psu.edu/document?doi=d3b1f18ad6b4746acddba2e8573cd40d2f19752e&repid=rep1&type=pdf	{{d}}	paper	Integrated allocation/scheduling studies compiler-specific loop scheduling and spill pressure.
+https://github.com/Xilinx/llvm-aie/blob/aie-public/PERF_OPT_GUIDE.md	{{d}}	docs	AIE documents pre-RA schedule freedom causing pressure/spill risk.
+https://www.kernel.org/pub/linux/kernel/people/geoff/cell/ps3-linux-docs/CellProgrammingTutorial/BasicsOfSPEProgramming.html	{{d}}	docs	Cell async DMA completion requires explicit status/wait before consumption or reuse.
+https://informatica.uv.es/iiguia/AAC/ps3/documentacion/programming%20on%20CBE.pdf	{{d}}	docs	Cell DMA enqueue can fail under command queue pressure; tags support blocking completion wait.
+https://www.doc.ic.ac.uk/~afd/papers/2011/FMSD.pdf	{{d}}	paper	Cell SDK triple-buffer race fixed by waiting for matching get tag before slot reuse.
+https://research.elamur.ai/free/en/papers/alizadeh-2024-llm-flash-efficient-large-language/	{{d}}	product	Secondary restatement; no independent performance evidence.
+https://ultra64.ca/files/documentation/online-manuals/functions_reference_manual_2.0i/os/osPiStartDma.html	{{d}}	docs	Nintendo PI manager supports one IO operation at a time.
