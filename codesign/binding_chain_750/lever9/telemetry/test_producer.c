@@ -1,0 +1,18 @@
+#include "producer.h"
+#include <assert.h>
+#include <stdio.h>
+static l9_probe p;
+static int sink(void *ctx, int irq, const l9_record *r) {
+    unsigned *n = ctx; assert(r->seq == 0); assert(irq == (int)*n); ++*n; return 1;
+}
+int main(void) {
+    unsigned n = 0;
+    assert(l9_emit(&p, 0, 1, L9_STAMP, 16, l9_key(9,L9_Q,L9_DONE), 4,5,6,7));
+    assert(!l9_emit(&p, 0, 0, L9_STAMP, 16, l9_key(9,L9_Q,L9_DONE), 4,5,6,7));
+    assert(!l9_valid_key(l9_key(10,L9_SHARED,L9_DONE),0,0));
+    assert(!l9_valid_key(1u << 12,0,0));
+    assert(l9_emit(&p, 1, 1, L9_NULL, 115, l9_key(0,0,L9_IRQ), 4,5,6,7));
+    assert(l9_export_quiescent(&p,sink,&n) && n == 2);
+    p.irq.lost = 1; assert(!l9_export_quiescent(&p,sink,&n));
+    puts("producer tests passed");
+}
