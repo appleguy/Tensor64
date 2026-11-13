@@ -19,7 +19,7 @@ FIELDS = {'host', 'gpu', 'owner', 'token', 'release_condition', 'expires_at', 'a
 CONDITION = 'b-tox.3.5 export/panels done'
 
 
-def check(directory, acquired, *, now, deadline):
+def check(directory, acquired, *, now, deadline, holder=HOLDER):
     """Compare actual acquisition receipt with locked current record, read-only."""
     root = Path(directory)
     if (not root.is_absolute() or root == Path('/') or root.resolve(strict=True) != root
@@ -28,7 +28,7 @@ def check(directory, acquired, *, now, deadline):
     host, gpu = acquired['host'], acquired['gpu']
     if not all(isinstance(k, str) and re.fullmatch(r'[a-zA-Z0-9_-]+', k) for k in (host, gpu)):
         raise ValueError('invalid registry keys')
-    if (acquired['owner'] != HOLDER or acquired['release_condition'] != CONDITION
+    if (acquired['owner'] != holder or acquired['release_condition'] != CONDITION
             or not isinstance(acquired['token'], str) or not re.fullmatch('[0-9a-f]{32}', acquired['token'])):
         raise ValueError('invalid registry lease identity')
     if (not isinstance(now, datetime) or not isinstance(deadline, datetime) or now.tzinfo is None

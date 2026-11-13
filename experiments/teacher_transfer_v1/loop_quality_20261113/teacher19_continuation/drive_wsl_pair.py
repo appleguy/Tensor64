@@ -61,18 +61,21 @@ def notify(attempt, text):
 
 
 def lease_window(path, seconds):
-    rec = json.loads(Path(path).read_text())
-    if GPU not in json.dumps({k: v for k, v in rec.items() if k != 'token'}):
-        raise ValueError('lease is not for the 3090 UUID')
-    if 'b-tox.3.5' not in str(rec.get('release_condition', '')):
-        raise ValueError('lease condition mismatch')
-    end = datetime.fromisoformat(str(rec['expires_at']).replace('Z', '+00:00')).astimezone(timezone.utc).timestamp()
-    if time.time() + seconds + CLEANUP > end:
-        raise ValueError('lease ends before job deadline + cleanup')
-    return end
+    """Compare the current locked registry record (read only) via registry_lease.check."""
+    from datetime import timedelta
+    from registry_lease import check, _instant
+    p = Path(path)
+    rec = json.loads(p.read_text())
+    if rec.get('gpu') != GPU or rec.get('host') != 'w680' or p.name != 'w680--%s.json' % GPU:
+        raise ValueError('lease is not the w680 3090 record')
+    now = datetime.now(timezone.utc)
+    check(p.parent, rec, now=now, deadline=now + timedelta(seconds=seconds + CLEANUP), holder='tensor64-lead')
+    return _instant(rec['expires_at']).timestamp()
 
 
 def pull(attempt):
+    if b'YES' not in wsl_run('bash', '-s', data=('[ -d %s/attempts/%s ] && echo YES || echo NO' % (BASE, attempt)).encode(), timeout=60):
+        return None  # guards failed before reservation: nothing to pull
     dest = C / 'attempts' / attempt
     dest.mkdir(parents=True)
     for part in ('attempts', 'mirror'):
@@ -113,7 +116,7 @@ def run(a):
     go = json.dumps({'lease_expires_epoch': end, 'canonical_verified': True, 'gpu': GPU, 'plan': MANIFEST_SHA})
     wsl_run('tee', BASE + '/go-%s.json' % a.attempt, data=go.encode())
     src = BASE + '/src/' + a.src
-    cmd = ['setsid', 'timeout', '-k', '60', str(int(a.seconds)), PY, '-P', '-s', src + '/wsl_pair.py',
+    cmd = ['setsid', '-w', 'timeout', '-k', '60', str(int(a.seconds)), PY, '-P', '-s', src + '/wsl_pair.py',
            a.attempt, BASE + '/go-%s.json' % a.attempt, str(a.seconds)]
     started = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
     notify(a.attempt, 'STARTED %s deadline_s=%d lease_end_epoch=%d' % (started, a.seconds, end))
@@ -133,7 +136,7 @@ def run(a):
     status = 'pair rc=%s%s' % (rc, (' error=' + err) if err else '')
     try:
         dest = pull(a.attempt)
-        status += ' pulled_files_verified=%d' % verify_pull(dest, a.attempt)
+        status += ' pulled_files_verified=%d' % verify_pull(dest, a.attempt) if dest else ' nothing_to_pull'
     except Exception as e:  # keep partial state; report
         status += ' PULL_FAILED ' + str(e)[:200]
     notify(a.attempt, 'FINISHED ' + status)
