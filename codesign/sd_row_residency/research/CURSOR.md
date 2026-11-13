@@ -137,3 +137,6 @@ Pass 21 memory accounting: target `-O2 -fstack-usage` on pinned/enabled FatFs re
 
 
 Pass 22: current pinned config has `FF_FS_REENTRANT=0`, `FF_USE_LFN=1`, `FF_FS_TINY=1`, 512-B sectors. FatFs appnote: same-volume calls aren't thread-safe unless configured with OS mutexes; reentrancy only protects filesystem objects, not all disk-control calls. Because Engram raw SC64 calls bypass FatFs, require one outer arbiter spanning row `f_read` and Engram sectors, through DMA/PI completion, or a proven shared scheduler. Mutex-only won't establish media serialization. Failure quiescence remains open.
+
+
+Pass 23 measured component memory: pinned-config target `sizeof(FATFS)=600 B`, `sizeof(FIL)=96 B`; one-run CLMT=16 B and stage=512 B. Enabled FatFs object static `.bss/.sbss=1,138 B` (LFN/exFAT scratch + volume pointer table + Fsid). Subtotal 2,362 B, excluding call-chain/interrupt/diskio/arbiter/application memory; not whole RDRAM peak. Added pinned `ff.h` source identity; unique source count 33.
