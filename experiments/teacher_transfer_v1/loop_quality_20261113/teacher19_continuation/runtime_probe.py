@@ -7,9 +7,7 @@ import os
 import sys
 import sysconfig
 
-# Must precede the torch import; this tool never opens a GPU context.
-os.environ['CUDA_VISIBLE_DEVICES'] = ''
-sys.dont_write_bytecode = True
+# Probe hides CUDA before importing torch; importing this module is side-effect free.
 
 BASELINE = {'torch': '2.14.1+cu126', 'triton': '3.8.0', 'numpy': '1.26.4', 'tokenizers': '0.20.3'}
 ABI = 'cpython-312-x86_64-linux-gnu'
@@ -33,6 +31,10 @@ def digest_file(path):
 
 
 def probe():
+    if 'torch' in sys.modules:
+        raise RuntimeError('torch already imported; CUDA hiding is not assured')
+    os.environ['CUDA_VISIBLE_DEVICES'] = ''
+    sys.dont_write_bytecode = True
     versions, metadata_hashes = {}, {}
     for name in BASELINE:
         try:

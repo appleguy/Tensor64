@@ -1,4 +1,7 @@
+import os
+import sys
 import unittest
+from unittest.mock import patch
 import runtime_probe as p
 
 class RuntimeProbeTest(unittest.TestCase):
@@ -9,6 +12,12 @@ class RuntimeProbeTest(unittest.TestCase):
         versions = dict(p.BASELINE, torch=None, numpy='2.5.4')
         self.assertEqual(set(p.mismatches(versions, 'cp314-win_amd64', None)),
                          {'torch', 'numpy', 'SOABI', 'torch_cuda_build'})
+
+    def test_preloaded_torch_rejects_before_environment_changes(self):
+        with patch.dict(sys.modules, {'torch': object()}), patch.dict(os.environ, {'CUDA_VISIBLE_DEVICES': 'keep'}):
+            with self.assertRaisesRegex(RuntimeError, 'already imported'):
+                p.probe()
+            self.assertEqual(os.environ['CUDA_VISIBLE_DEVICES'], 'keep')
 
     def test_each_dependency_is_independently_checked(self):
         for name in p.BASELINE:
