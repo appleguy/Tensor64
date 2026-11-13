@@ -1,0 +1,44 @@
+{
+  "construction_command_evidence": {
+    "command_sha256": "dc7f88625f613e205b706eafd79c58a25663e7e21c1fe7df81455db1ae9022ae",
+    "line": 8867,
+    "line_sha256": "0b5cef1d0cd012251cf2c339598f3d6f10dfc3726fea2116d6705f0a684699d1",
+    "session_id": "4f294358-bff6-40e7-8aad-4767e61a29f3",
+    "timestamp": "2026-11-12T23:50:55.036Z"
+  },
+  "exact_order_match": true,
+  "historical_generation_execution_authenticated": false,
+  "independent_human_verification": false,
+  "loop_questions_sha256": "8679799943be14d1127b0a8d119332e68bf3d0c04fbfb040ac5adfa8eb533aa6",
+  "matched_questions": 95,
+  "private_references_sha256": "1679373d1f996bc21c05c3c06c133988717a0151f4f2edf450e172ab1227eac4",
+  "quality_scored": false,
+  "reference_author_provenance": "not established by this source join",
+  "references_per_question": 2,
+  "schema": "tensor64-fixed95-source-lineage-v1",
+  "source_panels": {
+    "diagnostic_panel": {
+      "rows": 20,
+      "sha256": "58cfd3ceabb1ec88475cb187a0d356a2be685c6d7c070973e4fd5164a13e0c18"
+    },
+    "gate_panel": {
+      "rows": 20,
+      "sha256": "3851eb81335519921b70c281eb11b2a99d737e6a08119526e4039e704fcaaa53"
+    },
+    "reserve_retry_panel": {
+      "rows": 20,
+      "sha256": "5beb32f45ab8a7143bc42167336ebc7af0586fdf71efff0b79ff9956d4fc9064"
+    },
+    "sampler_selection_panel": {
+      "rows": 20,
+      "sha256": "65385895f919830bd144e9043a5cc923f8aa6a97f9492a711b83e01ae275ef0a"
+    },
+    "should_terminate_eos": {
+      "rows": 15,
+      "sha256": "bb562527db7d595d18399a96178a7e5f73a25aaa3fb27575c093109dd6b103e5"
+    }
+  },
+  "teacher_selected": false,
+  "training_and_selection_exposure": "unresolved; G2-B panels include sampler-selection and retry sets",
+  "unique_source_ids": 95
+}

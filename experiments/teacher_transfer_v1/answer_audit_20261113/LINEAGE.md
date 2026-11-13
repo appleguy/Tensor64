@@ -8,12 +8,59 @@ Replaying selection against the local admitted JSONL (`570bc6dc5c95c9ec02a497083
 
 The source `sft_panel.py:words/f1` uses ASCII `[a-z0-9']+`, multiset overlap and 3-decimal row rounding. Recomputed reference F1 agrees in all 960 retained heldout rows (24 × 40); no model-quality result is inferred. The original renderer code actually executed, checkpoint identity and full settings remain unpinned: value agreement supports, but does not authenticate, the source hypothesis. The diagnostic scorer `audit.py` deliberately uses a different Unicode-word metric and must not be called the legacy metric. General prompts have no reference; their summary mean_f1=0 is the zero-denominator fallback, not a score.
 
-The 95 loop-eval output prompts have zero exact matches to admitted (and 0 to sq-ce); the 305 train prompts all match both. The checked-in `loop_eval_questions.jsonl` has question/kind only and `sft_panel.py --only-extra` explicitly supplies `None` references. No independent 95-reference bundle, actual source dataset IDs, nor author provenance was found in the bounded search over private teacher_transfer_v1, E0 and t64-seeds. Recover those *specific* upstream references and identity mapping before replacing placeholder F1. The 40 reference recovery does not supply references for these 95. Exact non-overlap does not demonstrate semantic non-exposure or absence from pretraining.
+The 95 loop-eval output prompts have zero exact matches to admitted (and 0 to sq-ce); the 305 train prompts all match both. The checked-in `loop_eval_questions.jsonl` has question/kind only and `sft_panel.py --only-extra` explicitly supplies `None` references. The initial bounded search over private teacher_transfer_v1, E0 and t64-seeds did not find their source references. **The source mapping and reference texts have since been recovered from G2-B, as described below; independent human verification and exposure remain unresolved.** The separate 40-reference recovery does not supply references for these 95. Exact non-overlap does not demonstrate semantic non-exposure or absence from pretraining.
 
 `lineage_receipt.json` binds run and review hashes and aggregate joins. Private map: `/Volumes/NVM/Tensor64-Private/working/answer-audit-20261113/recovered-model-reviewed-references.jsonl`; private detailed lineage: `.../lineage-private-v2.json`. Reproduce aggregate checks (no GPU) with:
 
 ```sh
 python3 experiments/teacher_transfer_v1/answer_audit_20261113/lineage.py /Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/admitted.jsonl /Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/panel-sq{ce,mix,mixall}{11,12,13,14}{g,t75} --loop /Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/loop-sqce11/generations.jsonl --training /Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/sq-ce.jsonl
+```
+
+## Fixed-95 source recovery (2026-11-13)
+
+The original construction command survives in local Claude session
+`4f294358-bff6-40e7-8aad-4767e61a29f3`, JSONL line 8867, timestamp
+`2026-11-12T23:50:55.036Z`. It concatenated `gate_panel`,
+`diagnostic_panel`, `reserve_retry_panel`, `sampler_selection_panel`, then
+`should_terminate_eos` from `experiments/g2b_evaluation_v1/`, deduplicated
+exact questions, and marked them `evalq`. It appended 305 shuffled training
+questions separately. Commit `e3502030` introduced the resulting 400-row file.
+The construction-command receipt is retained privately alongside the recovered
+bundle; the transcript itself is not copied into Git.
+
+`evalq_lineage.py` pins the complete loop-question bytes and all five source
+panels. It reproduces the exact order and question text of **95/95**, with
+**95 unique source IDs**, recovering both `neutral_reference` and
+`ultra_reference` per question. The panel counts are 20/20/20/20/15.
+It rejects changed bytes, ambiguous IDs/questions, and reordered source rows.
+No response is generated or graded. Private output:
+`/Volumes/NVM/Tensor64-Private/working/answer-audit-20261113/fixed95-source-20261113/`;
+`references.jsonl` SHA-256
+`1679373d1f996bc21c05c3c06c133988717a0151f4f2edf450e172ab1227eac4`.
+The aggregate source pins and result are in `fixed95_lineage_receipt.json`.
+
+This recovers **source identity and existing reference text**, not independently
+human-verified gold, historical generation execution, or held-out status. G2-B's
+own README marks its bundle UNCLEAN with unresolved phase/seen-unseen bindings;
+the union explicitly contains a sampler-selection set and a reserved retry set.
+It cannot inherit a fresh lockbox interpretation. Historical training/teacher,
+selection, semantic and pretraining exposure still need evaluation for the
+actual student runs. Keep both reference variants; do not silently pick the
+one that gives a better score or feed this bundle into the independent-human
+scorer contract. No correctness metric or teacher winner is claimed.
+
+The historical `score_g2b.py` expects blinded reader ratings for its 20-item
+gate, seeds 1996/1997 and a specific checkpoint allowlist. It neither scores
+factual correctness automatically nor accepts this 95-item, seeds 11–19 study
+as the same experiment. Its historical thresholds are not transferred. The
+next quality step is to verify/adjudicate the recovered references and freeze
+an appropriate blinded rating protocol before examining arm differences.
+
+```sh
+python3 -B experiments/teacher_transfer_v1/answer_audit_20261113/evalq_lineage.py \
+  --panels experiments/g2b_evaluation_v1 \
+  --loop experiments/g2b_sft_design/loop_eval_questions.jsonl \
+  --out /Volumes/NVM/Tensor64-Private/working/answer-audit-20261113/fixed95-source-NEW
 ```
 
 ## Preregistered candidate, not a locked evaluation
