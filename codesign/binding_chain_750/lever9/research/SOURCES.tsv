@@ -203,3 +203,4 @@ https://openreview.net/pdf?id=3xwsD68F2K	{{d}}	paper	VLM-in-a-Flash alternate lo
 https://tech-pubs.net/sgi_developer/books/ultra64-guide/index.html	{{d}}	docs	SGI guide RSP section: shared CPU/RSP DMA, physical RSP memory, 64-bit DMA alignment and cache writeback/invalidate.
 https://retrocdn.net/images/7/70/Nintendo_Ultra64_Programming_Manual_and_Addendums.pdf	{{d}}	docs	Nintendo manual pp.137-139: RSP task lifecycle, alignment, shared DMA engine; no concurrent PI/RSP assumption.
 https://www.cprover.org/scratch/	{{d}}	product	SCRATCH distribution page: Cell DMA race checker release dated 2009, Linux binary; not current N64-ready tool.
+https://discourse.llvm.org/t/considering-register-pressure-when-deciding-initiation-interval-in-machinepipeliner/74725	{{d}}	forum	LLVM discussion identifies modulo-overlap register-pressure/spill risk and proposes pressure-aware II rejection.
