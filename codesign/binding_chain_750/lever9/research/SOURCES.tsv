@@ -1,0 +1,24 @@
+url	accessed (UTC date)	kind	one-line takeaway
+https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/async-copies.html	{{d}}	docs	Asynchronous copies use explicit barrier completion; producer-consumer double buffering overlaps only when stage lifetimes and waits permit.
+https://docs.nvidia.com/cuda/cuda-programming-guide/pdf/cuda-programming-guide.pdf	{{d}}	docs	CUDA pipeline is FIFO head/tail and supports multistage double/multi-buffer producer-consumer; hardware/API semantics are not N64 evidence.
+https://upcommons.upc.edu/bitstream/handle/2117/78910/00910814.pdf?isAllowed=y&sequence=1	{{d}}	paper	Lifetime-sensitive modulo scheduling moves operations within slack to reduce buffer/register pressure without lowering throughput, subject to dependency/resource constraints.
+https://iss.oden.utexas.edu/Publications/Papers/PLDI1993b.pdf	{{d}}	paper	Huff's lifetime-sensitive slack scheduling frames throughput and live-buffer pressure as coupled schedule objectives.
+https://proceedings.neurips.cc/paper/2022/hash/67d57c32e20fd0a7a302cb81d36e40d5-Abstract-Conference.html	{{d}}	paper	FlashAttention's transferable principle is IO-aware tiling around fast/slow-memory traffic; N64 path and physical effects differ.
+https://arxiv.org/abs/2312.11514	{{d}}	paper	LLM in a Flash models flash-to-DRAM transfer cost and favors fewer bytes and larger contiguous reads; platform-specific measured assumptions cannot port directly.
+https://arxiv.org/abs/2402.07443	{{d}}	paper	Attention IO complexity formalizes memory-size-dependent lower bounds; no direct claim about cartridge DMA schedule.
+https://doi.org/10.1145/192724.192731	{{d}}	paper	Rau iterative modulo scheduling models realistic machine resources; web reader returned 403, opened search result only (not counted opened).
+https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/pipelines.html	{{d}}	docs	CUDA producer stages block on finite released stage resources; FIFO acquire/commit/wait/release semantics expose buffer-lifetime constraints (analogy only).
+https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/async-barriers.html	{{d}}	docs	Ping-pong producer/consumer barriers explicitly forbid refill until consumer releases a buffer.
+https://docs.nvidia.com/cuda/archive/13.4.3/cuda-programming-guide/04-special-topics/pipelines.html	{{d}}	docs	Versioned CUDA pipeline docs repeat finite stage and wait/release semantics; useful revision cross-check, not N64 behavior.
+https://docs.nvidia.com/cuda/archive/13.2.0/cuda-programming-guide/04-special-topics/pipelines.html	{{d}}	docs	Archived CUDA guide describes one pipeline stage per buffer replacing paired barriers; synchronization overhead is nonzero.
+https://arxiv.org/abs/2402.07443	{{d}}	paper	Attention I/O lower bound is parameterized by fast memory M; validates memory-capacity-aware I/O analysis, not a ring schedule for N64.
+https://arxiv.org/abs/2605.23751	{{d}}	paper	Approximate attention paper proposes different asymptotic I/O under algorithmic approximation; not transferable to exact current G3 without quality/numerics changes.
+https://arxiv.org/abs/2312.11514	{{d}}	paper	Apple LLM-in-a-Flash prioritizes lowering transferred bytes, contiguous row/column bundles, and modeling platform-specific flash/DRAM costs.
+https://arxiv.org/pdf/2408.08147	{{d}}	paper	P/D-Serve explains whole-contiguous transfer versus per-layer triggers as a staging-time/memory tradeoff; cloud HBM/RDMA details do not port.
+https://arxiv.org/pdf/2403.01164	{{d}}	paper	HeteGen explores heterogeneous compute/I/O overlap; its CPU/GPU platform results do not establish PI/RSP overlap.
+https://proceedings.neurips.cc/paper/2022/hash/67d57c32e20fd0a7a302cb81d36e40d5-Abstract-Conference.html	{{d}}	paper	FlashAttention abstract establishes IO-aware tiling and its HBM/SRAM scope; no N64 physical applicability assumed.
+https://libdragon.dev/ref/group__dma.html	{{d}}	docs	libdragon specifies raw async PI DMA alignment and explicit wait; async API call starts transfer and is not proof of queued concurrent PI engine operations.
+https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/01_memory_map.md	{{d}}	repo	SC64 main-branch documentation describes PI address decode/page-crossing behavior; source documentation is implementation contract, not physical timing.
+https://arxiv.org/abs/2607.17422	{{d}}	paper	DAN-Scheduler (2026) stages optimization: memory-pressure schedule/lifetime then layout/repacking then overlap; suggests freeze legal lifetime layout before timing refinement, but evaluated NPU not N64.
+https://arxiv.org/abs/1711.11154	{{d}}	paper	Memory-constrained SDF scheduling emphasizes bounded buffers and simulated throughput; schedule claims depend on platform model.
+https://libdragon.dev/ref/group__lowlevel.html	{{d}}	docs	libdragon low-level refs distinguish PI cartridge↔RDRAM from other DMA controllers and lists PI status/busy fields.
