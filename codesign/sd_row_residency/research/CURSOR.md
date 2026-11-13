@@ -1,6 +1,6 @@
 # Research cursor
 
-Current frontier: pass 9; conditional 24k/32k storage-space feasibility only, but no usable SC64 row transport is established. Hard blockers: no immutable allocator-backed row LBA map; no bounded all-writers-idle/abort on SD/PI timeout/error; unknown row+Engram physical endpoint and full runtime RDRAM peak. M1 submitted at 2026-11-13T08:50:17-08:00 with no reply/admission outcome observed; M2 not submitted or fired. Earlier pass-specific pending-M1 text below is superseded.
+Current frontier: source-backed integration decision and actionable incomplete handoff. Conditional 24k/32k shape feasibility only; no usable SC64 row transport is established. Hard blockers: no immutable allocator-backed row LBA map; no bounded all-writers-idle/abort on SD/PI timeout/error; unknown row+Engram physical endpoint and full runtime RDRAM peak. M1 was actually SENT at 2026-11-13T08:50:17-08:00 (queue64 run `t64-t64-sd-residency-draft-20261113`, GPT-6 Extra High, thread `6af73fcc-b538-83e8-8c87-5bd1513199f0`); no reply yet; M2 not fired. Latest lead receipt is authoritative; older pending/not-sent statements below are retained as history and superseded.
 
 Pass 1: first-pass topic coverage and M1 brief setup. Pass 2: deepened API/command/cache contract, compared four row-storage layouts, calculated complete counterfactual 24k/32k image-space deltas, and advanced conditional feasibility from purely negative framing to viable-but-unproven. New evidence does change conclusion, so saturation is not claimed.
 
@@ -21,6 +21,9 @@ Actual primary-source opens this pass: current SC64 protocol docs and memory map
 - M1: [fired 2026-11-13T08:50:17-08:00] /Volumes/NVM/AI_Agent_Runtime/web-runs/t64-t64-sd-residency-draft-20261113; send.json sent=true/state=submitted (GPT-6, Extra High); thread https://chatgpt.com/g/g-p-6aeae2c708f88191a40dbe10a0cdd678-paperclipweb/c/6af73fcc-b538-83e8-8c87-5bd1513199f0. No reply yet.
 - M1 receipt also recorded in lane INBOX at 2026-11-13T08:55; research Bead `t-train.8.12`; M2 not fired.
 - M2 not fired. Stop at the lead-defined actionable physical unknown with an explicit incomplete handoff; do not add generic searches while awaiting M1.
+
+## Latest authoritative state (receipt correction)
+The lead reports pass-7/8 allocator and actual-consumer/lifetime findings accepted. Keep the physical unknowns explicit; no generic search while waiting for Web. M1 queue64 SENT at 2026-11-13T08:50:17-08:00; run is `t64-t64-sd-residency-draft-20261113`, submitted GPT-6 Extra High, thread `6af73fcc-b538-83e8-8c87-5bd1513199f0`; no reply; M2 not fired. Research Bead `t-train.8.12` remains open; physical integration remains with open parent `t-train.8`; scoped children `.8.11` and `.8.13` remain closed. Native goal remains active; this is an incomplete handoff, not goal completion.
 
 ## Pass 3 recovery update
 
@@ -82,3 +85,4 @@ Verified actual Web run `/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-t64-sd-resid
 
 ## Pass 9 — source-to-physical boundary and next gate
 Pinned libdragon trunk and preview both use synchronous `sc_card_rd_dram`/`sc_card_rd_cart`; `FF_USE_FASTSEEK=0` and upstream open PR #961 do not publish durable file LBAs. Pinned SC64 `sd_read_sectors`/bootloader lacks a bounded all-writers-idle acknowledgement for every failure. Verified source-code BRAM/SDRAM arbitration and corrected the top-level row-crossing fraction to 7/15 (reset blocks), 16/32 (continuous). Physical 2026-10-17 blocking random 512B p50/p99 0.793/0.839 ms is separate from 2026-10-21 raw BRAM 0.834 ms, 0.211 ms exposed; neither measures the added row+Engram path. Host tests: 3/3 row tests, sanitized fail-closed transport and VR4300/o64 build pass. Full integration gate and shape figures are in pass 9 of SYNTHESIS.md. Decision: shape-only conditional interest, no adoption or device writes. Next: a verified immutable allocation plus lifetime/abort contract; then only approved physical disposable-scratch and G3 ninth-read tests. M1 sent 2026-11-13T08:50:17-08:00, response absent; M2 not sent.
+Pass 9 exact-command correction: a packed row spanning two adjacent sectors may require one 2-sector SC64 SD_READ command and 1,024-B PI copy, not necessarily two 1-sector commands. With eight one-sector Engram lookups, distinguish nine SD commands / ten sectors from ten SD commands / ten sectors; existing one-sector C row reader cannot decode a packed row without a new format/CRC contract. No physical timing inferred.
