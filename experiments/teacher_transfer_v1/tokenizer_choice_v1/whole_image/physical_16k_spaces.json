@@ -329,10 +329,11 @@
     "sampled_highwater_bytes": 7579584,
     "sampled_heap_used_bytes": 6030888,
     "heap_arena_bytes": 6839912,
+    "physical_capacity_bytes": 8388608,
     "strict_limit_bytes": 7597480,
-    "hard_limit_bytes": 8388608,
+    "hard_limit_bytes": 8357228,
     "sampled_strict_margin_bytes": 17896,
-    "sampled_hard_margin_bytes": 809024,
+    "sampled_hard_margin_bytes": 777644,
     "allocated_elf_sections": [
       {
         "name": ".intvectors",

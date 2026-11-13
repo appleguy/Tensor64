@@ -327,7 +327,7 @@
       "rdram": {
         "sampled_counterfactual_bytes": 6596544,
         "strict_margin": 1000936,
-        "hard_margin": 1792064,
+        "hard_margin": 1760684,
         "decomposition": [
           {
             "id": "linked_nonheap_and_reserved_stack",
@@ -396,7 +396,7 @@
               }
             ]
           },
-          "8388608": {
+          "8357228": {
             "status": "OPTIMAL_EXPERIMENTAL",
             "placements": [
               {
@@ -897,7 +897,7 @@
       "rdram": {
         "sampled_counterfactual_bytes": 6662080,
         "strict_margin": 935400,
-        "hard_margin": 1726528,
+        "hard_margin": 1695148,
         "decomposition": [
           {
             "id": "linked_nonheap_and_reserved_stack",
@@ -966,7 +966,7 @@
               }
             ]
           },
-          "8388608": {
+          "8357228": {
             "status": "OPTIMAL_EXPERIMENTAL",
             "placements": [
               {
@@ -1467,7 +1467,7 @@
       "rdram": {
         "sampled_counterfactual_bytes": 6596544,
         "strict_margin": 1000936,
-        "hard_margin": 1792064,
+        "hard_margin": 1760684,
         "decomposition": [
           {
             "id": "linked_nonheap_and_reserved_stack",
@@ -1536,7 +1536,7 @@
               }
             ]
           },
-          "8388608": {
+          "8357228": {
             "status": "OPTIMAL_EXPERIMENTAL",
             "placements": [
               {
@@ -2037,7 +2037,7 @@
       "rdram": {
         "sampled_counterfactual_bytes": 6662080,
         "strict_margin": 935400,
-        "hard_margin": 1726528,
+        "hard_margin": 1695148,
         "decomposition": [
           {
             "id": "linked_nonheap_and_reserved_stack",
@@ -2106,7 +2106,7 @@
               }
             ]
           },
-          "8388608": {
+          "8357228": {
             "status": "OPTIMAL_EXPERIMENTAL",
             "placements": [
               {

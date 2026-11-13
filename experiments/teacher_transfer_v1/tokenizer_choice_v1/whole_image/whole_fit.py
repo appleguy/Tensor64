@@ -9,9 +9,7 @@ import json
 from inventory import BASE, LIMIT, validate, solve, InfeasiblePlacement
 from projections import make
 from spaces import check
-
-RDRAM_STRICT = 7597480
-RDRAM_HARD = 8388608
+from rdram import RDRAM_STRICT, RDRAM_HARD
 
 
 def sample_ram(baseline, vocab):

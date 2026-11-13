@@ -16,6 +16,9 @@ RUNTIME = ROOT / 'benchmarks/n64/g3_champ16k_runtime_v1'
 sys.path.insert(0, str(RUNTIME))
 from rdram_ledger import BASE as RBASE, END, contributions, ledger
 
+RDRAM_STRICT = 7597480
+RDRAM_HARD = 8357228
+
 
 def elf_sections(data):
     # GNU MIPS ELF32 big-endian, as produced by this pinned build.
@@ -69,8 +72,9 @@ def capture(build, run):
         summary[k] = summary.get(k, 0) + r['size_bytes']
     return dict(elf_sha256=sha(elf), map_sha256=sha(mp), telemetry_sha256=sha(text.encode()),
         sampled_highwater_bytes=high, sampled_heap_used_bytes=used, heap_arena_bytes=total,
-        strict_limit_bytes=7597480, hard_limit_bytes=END-RBASE,
-        sampled_strict_margin_bytes=7597480-high, sampled_hard_margin_bytes=END-RBASE-high,
+        physical_capacity_bytes=END-RBASE,
+        strict_limit_bytes=RDRAM_STRICT, hard_limit_bytes=RDRAM_HARD,
+        sampled_strict_margin_bytes=RDRAM_STRICT-high, sampled_hard_margin_bytes=RDRAM_HARD-high,
         allocated_elf_sections=[dict(name=n, address=a, bytes=z) for n,a,z in sec],
         partition_summary_bytes=summary, partition=rows,
         note='Full physical address partition, sampled heap aggregate; dynamic allocation coexistence and stack peak are unproved. Margins are sampled, not guarantees.')

@@ -28,6 +28,9 @@ class SpaceTest(unittest.TestCase):
     def test_actual(self):
         j=check(BASE/'build-phys/g5l2',BASE/'resab-B1')
         self.assertEqual(j['rdram']['sampled_highwater_bytes'],7579584)
+        self.assertEqual(j['rdram']['physical_capacity_bytes'],8388608)
+        self.assertEqual(j['rdram']['hard_limit_bytes'],8357228)
+        self.assertEqual(j['rdram']['sampled_hard_margin_bytes'],8357228-7579584)
         self.assertEqual(j['sd']['bank_bytes'],429504512)
         self.assertEqual(len(j['sd']['table_windows']),8)
         self.assertEqual(j['sd']['sample_tokens'],128)

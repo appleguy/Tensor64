@@ -2,9 +2,24 @@ import copy
 import unittest
 from inventory import BASE, LIMIT
 from projections import DIAG
-from whole_fit import make_report, validate_candidate
+from whole_fit import make_report, sample_ram, validate_candidate
 
 class WholeFitTest(unittest.TestCase):
+    def test_physical_capacity_does_not_make_reserved_bytes_available(self):
+        # A coherent sampled partition below 8 MiB whose counterfactual is
+        # exactly one byte over the approved usable ceiling must fail placement.
+        high = 8357228 + 1 + 50000 - (32768 + 256 + 8192)
+        baseline = dict(
+            rdram=dict(partition=[dict(name='runtime', size_bytes=4096),
+                                  dict(name='HEAP', size_bytes=8388608-4096)],
+                       sampled_heap_used_bytes=high-4096, sampled_highwater_bytes=high),
+            cart=dict(sections=[dict(id='z3_head.bin', size=50000)]))
+        report = sample_ram(baseline, 16384)
+        self.assertLess(high, 8388608)
+        self.assertEqual(report['sampled_counterfactual_bytes'], 8357229)
+        self.assertEqual(report['hard_margin'], -1)
+        self.assertEqual(report['layouts']['8357228']['status'], 'INFEASIBLE')
+
     def test_fail_closed(self):
         base = dict(size_bytes=16, sections=[dict(id='a',offset=0,size=8,alignment=8,cart_address='0x10000000'),
                      dict(id='b',offset=8,size=8,alignment=8,cart_address='0x10000008')])
