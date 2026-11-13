@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Verify staged ROM, compiled source, identity and build receipt consistency.
+
+This verifies artifacts, not chronology, hardware behavior or capture readiness.
+"""
+import hashlib
+import json
+from pathlib import Path
+import re
+import sys
+
+SOURCE = 'g5l2/source/benchmarks/n64/e2e_decoder_v1'
+NAMES = {'main.c', 'x5v6_ring_sched.h', 'x5v6_chain.h', 'e2e_core.c', 'e2e_core.h'}
+HEADERS = {'probe.h', 'producer.h', 'chain_bridge.h', 'wire.h'}
+HEX = re.compile(r'[0-9a-f]{64}\Z')
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with path.open('rb') as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def verify(root):
+    root = Path(root)
+    receipt = json.loads((root / 'telemetry-build.json').read_text())
+    lever = json.loads((root / 'lever9-build.json').read_text())
+    manifest = json.loads((root / 'g5l2/manifest.json').read_text())
+    alias = json.loads((root / 'g5l2/icache_alias_check.txt').read_text())
+    arm, mode, build_id = (receipt[k] for k in ('arm', 'mode', 'build_id'))
+    if arm not in ('A', 'B') or mode not in ('null', 'stamp') or not HEX.fullmatch(build_id):
+        raise ValueError('identity format')
+    if receipt.get('capture_ready') is not False or receipt.get('experimental') is not True:
+        raise ValueError('experimental status')
+    if lever['enabled'] != (arm == 'B') or alias.get('any_overlap') is not False:
+        raise ValueError('schedule or I-cache guard')
+    if receipt['toolchain'] != manifest['toolchain'] or receipt['build_command'] != manifest['build_command']:
+        raise ValueError('toolchain or build-command mismatch')
+    sources, headers = lever['compiled_source_sha256'], receipt['header_sha256']
+    if set(sources) != NAMES or set(headers) != HEADERS:
+        raise ValueError('source set')
+    for name, expected in {**sources, **headers}.items():
+        if not HEX.fullmatch(expected) or digest(root / SOURCE / name) != expected:
+            raise ValueError('source mismatch: ' + name)
+    rom = root / 'g5l2/x5v6_g5l2.z64'
+    if receipt['rom_sha256'] != lever['rom_sha256'] or digest(rom) != receipt['rom_sha256']:
+        raise ValueError('ROM mismatch')
+    needle = f'L9IDENT,id={build_id},arm={arm},mode={mode}'.encode()
+    if needle not in rom.read_bytes():
+        raise ValueError('ROM missing identity')
+    return {'arm': arm, 'mode': mode, 'build_id': build_id, 'rom_sha256': receipt['rom_sha256']}
+
+if __name__ == '__main__':
+    if len(sys.argv) < 2:
+        raise SystemExit('at least one staged build path is required')
+    for path in sys.argv[1:]:
+        print(json.dumps(verify(path), sort_keys=True))
