@@ -36,3 +36,18 @@ Review status and receipt per arm, verify eventual `.loopdone` and 400 lines; `R
 - `final.pt` embeds `execution_run_id` + sha256(`execution_start.json`); only after it is saved and every nominal update completes is `execution_record.json` written (final.pt and batch-journal sha256, completed updates, per-epoch yielded/dropped rows from the real iterator, multiplicity histogram, main/extra totals). Exceptions write `execution_failed.json` after recording has started, including for direct `main()` callers; startup failures may leave no record. Absence of `execution_record.json` means not a success. Recorder state is cleared between invocations.
 - Private output only (counts/digests/identities; no text, tokens or ids). Unbound: python/torch/tokenizers files, CUDA/driver, compile caches (versions only).
 - Verify (CPU, no GPU): `python3.11 -m pytest experiments/g2b_sft_design/test_sft_open_execution.py` (toy tokenizer, `--smoke`).
+
+## teacher19_v2: staged T source + execution record (b-tox.3.2)
+
+`teacher19.sh` (v1, E/code) is retained unchanged. `teacher19_v2/` adds the deliberate versioned recipe: staged T-only source `code-t19v2-e3d0a609` (accepted `sft_open.py` + `sft_exec_record.py` overlay, `-P -s` python so cwd/user-site/site-packages cannot select another tree), `--execution-record --run-id t19v2.<arm>.seed19.<attempt>`, and `teacher19_verify_receipt.py` which refuses to continue to export/panels/loopdone unless the success receipt, start record, batch journal (chain recomputed), pinned sources/inputs/config, counters and the actual `final.pt` sha256 (hashed once; reused for export) all agree. Identities: `teacher19_v2/STAGING_RECEIPT.md`. Rebuild: `stage_src.py build` (new source change => new `code-t19v2-<id>` dir; never overwrite).
+
+Added admission gates beyond v1: `--notify-verified` operator attestation that a separate per-arm end/error notification exists (no notifier is installed by this lane); the GPU lock dir is shared with v1 (`quality-queue-19/gpu*.lock`) and item claims/collisions are shared, so v1 and v2 cannot run together.
+
+Launch (WRX80, after all v1 gates in the handoff above, same detached-tmux pattern; recipe lives in `quality-queue-19-v2`):
+```
+Q=/srv/wrx-windows/T/Tensor64/b-vi34-sqresume/seeds/quality-queue-19-v2
+sha256sum "$Q/teacher19_v2.sh" "$Q/teacher19_v2.manifest"   # d1144a9f.. / 627c0553..
+tmux new-session -d -s t64-teacher19-qwen "bash $Q/teacher19_v2.sh 0 sqqwen --lease-confirmed --notify-verified > $Q/sqqwen19.launch.log 2>&1"
+tmux new-session -d -s t64-teacher19-nemo "bash $Q/teacher19_v2.sh 1 sqnemo --lease-confirmed --notify-verified > $Q/sqnemo19.launch.log 2>&1"
+```
+Tests: `python3.11 -m pytest experiments/teacher_transfer_v1/loop_quality_20261113/teacher19_v2/test_teacher19_v2.py` (needs torch/tokenizers/pytest and GNU `sha256sum`; macOS: shim added by the test).
