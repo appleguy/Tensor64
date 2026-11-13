@@ -1,0 +1,305 @@
+{
+  "arms": [
+    "sqce",
+    "sqmix",
+    "sqmixall"
+  ],
+  "caveat": "trainq is exposed training data; sqmixall may expose held-out prompts; mixture comparison is not teacher identification",
+  "groups": {
+    "evalq": {
+      "metrics": {
+        "eos": {
+          "comparisons": {
+            "sqmix-sqce": {
+              "ci95_pp": [
+                -2.631578947368418,
+                1.0526315789473661
+              ],
+              "mean_pp": -0.789473684210526,
+              "per_seed_pp": [
+                -2.1052631578947323,
+                -3.157894736842104,
+                1.0526315789473717,
+                1.0526315789473606
+              ],
+              "verdict": "EQUIVALENT"
+            },
+            "sqmixall-sqce": {
+              "ci95_pp": [
+                -1.315789473684209,
+                1.0526315789473661
+              ],
+              "mean_pp": 0.0,
+              "per_seed_pp": [
+                1.0526315789473717,
+                -2.1052631578947323,
+                0.0,
+                1.0526315789473606
+              ],
+              "verdict": "EQUIVALENT"
+            },
+            "sqmixall-sqmix": {
+              "ci95_pp": [
+                -0.5263157894736858,
+                2.368421052631578
+              ],
+              "mean_pp": 0.789473684210526,
+              "per_seed_pp": [
+                3.157894736842104,
+                1.0526315789473717,
+                -1.0526315789473717,
+                0.0
+              ],
+              "verdict": "EQUIVALENT"
+            }
+          },
+          "rates_percent": {
+            "sqce": [
+              98.94736842105263,
+              98.94736842105263,
+              98.94736842105263,
+              97.89473684210527
+            ],
+            "sqmix": [
+              96.84210526315789,
+              95.78947368421052,
+              100.0,
+              98.94736842105263
+            ],
+            "sqmixall": [
+              100.0,
+              96.84210526315789,
+              98.94736842105263,
+              98.94736842105263
+            ]
+          }
+        },
+        "loop": {
+          "comparisons": {
+            "sqmix-sqce": {
+              "ci95_pp": [
+                -6.052631578947369,
+                3.9473684210526336
+              ],
+              "mean_pp": -0.5263157894736837,
+              "per_seed_pp": [
+                0.0,
+                1.052631578947369,
+                5.263157894736844,
+                -8.421052631578949
+              ],
+              "verdict": "UNRESOLVED"
+            },
+            "sqmixall-sqce": {
+              "ci95_pp": [
+                -3.1578947368421066,
+                2.36842105263158
+              ],
+              "mean_pp": -0.7894736842105267,
+              "per_seed_pp": [
+                -3.1578947368421066,
+                -1.052631578947369,
+                4.210526315789476,
+                -3.1578947368421066
+              ],
+              "verdict": "EQUIVALENT"
+            },
+            "sqmixall-sqmix": {
+              "ci95_pp": [
+                -2.631578947368422,
+                3.421052631578947
+              ],
+              "mean_pp": -0.2631578947368429,
+              "per_seed_pp": [
+                -3.1578947368421066,
+                -2.105263157894738,
+                -1.052631578947369,
+                5.263157894736842
+              ],
+              "verdict": "EQUIVALENT"
+            }
+          },
+          "rates_percent": {
+            "sqce": [
+              18.947368421052634,
+              23.157894736842106,
+              14.736842105263156,
+              18.947368421052634
+            ],
+            "sqmix": [
+              18.947368421052634,
+              24.210526315789473,
+              20.0,
+              10.526315789473683
+            ],
+            "sqmixall": [
+              15.789473684210526,
+              22.105263157894736,
+              18.947368421052634,
+              15.789473684210526
+            ]
+          }
+        }
+      },
+      "prompts": 95
+    },
+    "trainq": {
+      "metrics": {
+        "eos": {
+          "comparisons": {
+            "sqmix-sqce": {
+              "ci95_pp": [
+                -0.6557377049180246,
+                -0.3278688524590123
+              ],
+              "mean_pp": -0.4918032786885185,
+              "per_seed_pp": [
+                -0.3278688524590123,
+                -0.6557377049180246,
+                -0.6557377049180246,
+                -0.3278688524590123
+              ],
+              "verdict": "EQUIVALENT"
+            },
+            "sqmixall-sqce": {
+              "ci95_pp": [
+                -1.475409836065572,
+                0.1639344262295117
+              ],
+              "mean_pp": -0.5737704918032743,
+              "per_seed_pp": [
+                0.0,
+                -1.967213114754096,
+                -0.6557377049180246,
+                0.3278688524590234
+              ],
+              "verdict": "EQUIVALENT"
+            },
+            "sqmixall-sqmix": {
+              "ci95_pp": [
+                -0.9016393442623005,
+                0.4918032786885268
+              ],
+              "mean_pp": -0.08196721311475585,
+              "per_seed_pp": [
+                0.3278688524590123,
+                -1.3114754098360715,
+                0.0,
+                0.6557377049180357
+              ],
+              "verdict": "EQUIVALENT"
+            }
+          },
+          "rates_percent": {
+            "sqce": [
+              99.34426229508196,
+              99.34426229508196,
+              99.34426229508196,
+              99.34426229508196
+            ],
+            "sqmix": [
+              99.01639344262296,
+              98.68852459016394,
+              98.68852459016394,
+              99.01639344262296
+            ],
+            "sqmixall": [
+              99.34426229508196,
+              97.37704918032787,
+              98.68852459016394,
+              99.672131147541
+            ]
+          }
+        },
+        "loop": {
+          "comparisons": {
+            "sqmix-sqce": {
+              "ci95_pp": [
+                -2.131147540983607,
+                1.6393442622950825
+              ],
+              "mean_pp": 0.16393442622950824,
+              "per_seed_pp": [
+                -3.278688524590165,
+                0.655737704918033,
+                1.311475409836066,
+                1.9672131147540988
+              ],
+              "verdict": "EQUIVALENT"
+            },
+            "sqmixall-sqce": {
+              "ci95_pp": [
+                -4.098360655737705,
+                1.8032786885245906
+              ],
+              "mean_pp": -1.1475409836065569,
+              "per_seed_pp": [
+                -5.573770491803279,
+                2.950819672131148,
+                0.655737704918033,
+                -2.6229508196721305
+              ],
+              "verdict": "EQUIVALENT"
+            },
+            "sqmixall-sqmix": {
+              "ci95_pp": [
+                -3.60655737704918,
+                1.147540983606558
+              ],
+              "mean_pp": -1.3114754098360653,
+              "per_seed_pp": [
+                -2.2950819672131137,
+                2.2950819672131155,
+                -0.655737704918033,
+                -4.590163934426229
+              ],
+              "verdict": "EQUIVALENT"
+            }
+          },
+          "rates_percent": {
+            "sqce": [
+              11.80327868852459,
+              8.19672131147541,
+              6.229508196721312,
+              8.852459016393443
+            ],
+            "sqmix": [
+              8.524590163934425,
+              8.852459016393443,
+              7.540983606557377,
+              10.819672131147541
+            ],
+            "sqmixall": [
+              6.229508196721312,
+              11.147540983606557,
+              6.885245901639345,
+              6.229508196721312
+            ]
+          }
+        }
+      },
+      "prompts": 305
+    }
+  },
+  "input_sha256": {
+    "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/loop-sqce11/generations.jsonl": "e08e90561e0175c58636c35576a69565191854e2cb47e4ffda09aa4647d7f724",
+    "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/loop-sqce12/generations.jsonl": "7ce2d77ba195b37f4bfdbfff31f7c0554788abf89f89e17fa1c22ffa05c172d2",
+    "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/loop-sqce13/generations.jsonl": "9d496252141fa794079297749ba610f785480e3eb71b919ae2f53228ee7811af",
+    "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/loop-sqce14/generations.jsonl": "994c5ea594b2a95a6e75b66b5c590302a20e7994d3d79a8091863e7f51e8bea1",
+    "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/loop-sqmix11/generations.jsonl": "c805291a0aced8c12a5e238185b16244014c82db61f4cf1d2b78db3ec2dbc3a0",
+    "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/loop-sqmix12/generations.jsonl": "98c51435487b61dc029806333c4f43f7d3b7d85b05ff8486e067777f618c5df0",
+    "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/loop-sqmix13/generations.jsonl": "758f04f4620cccb9f1b6223ffff6b326c3e3ce89f4c8925f91462f295379a46a",
+    "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/loop-sqmix14/generations.jsonl": "0c1fb555ce431c933e4d33ce8d14533a72ad49ece721a204eb7a8f459e19daf1",
+    "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/loop-sqmixall11/generations.jsonl": "72a94f7da4c94fe2b0352d694a0887d040685f39bbc320c8af8a1f65a69fe5d9",
+    "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/loop-sqmixall12/generations.jsonl": "c635efc5713da640f5b6bcb4127eb6570f09bed36e5e33c119a8c90b21ac069d",
+    "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/loop-sqmixall13/generations.jsonl": "206f9aba88685e16b3ed0f9b78bc29af246a6e9b5ceff815db87453bfd57ab32",
+    "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/loop-sqmixall14/generations.jsonl": "089ab033f24a3cde911521cb2984e28f606251259f63768e522f4f175bda3aaa"
+  },
+  "method": "fixed prompts, paired seed-cluster percentile bootstrap, 20000 draws, RNG seed 163; small seed counts have substantial uncertainty",
+  "seeds": [
+    11,
+    12,
+    13,
+    14
+  ]
+}
