@@ -1,5 +1,6 @@
 """Two-token priced-only sensitivity; not a complete or steady-state bound."""
 from collections import Counter
+from pathlib import Path
 from dataclasses import replace
 import json
 import re
@@ -97,7 +98,7 @@ def serialized_baseline(graph: Graph, *, expert_slots: int | None = None) -> Gra
 
 
 def main(*, expert_slots: int | None = None, whole_slot_release: bool = False,
-         dma_edge: str | None = None):
+         dma_edge: str | None = None, cpu_evidence: Path | None = None):
     graph = compile_sequence(Spec.from_dict(supported()), 2, first_token=False,
                              expanded_g3=True, cross_token_prefetch=True)
     graph = ring_policy(graph, expert_slots=expert_slots, whole_slot_release=whole_slot_release)
@@ -112,17 +113,24 @@ def main(*, expert_slots: int | None = None, whole_slot_release: bool = False,
                           unpack_profile='synthetic-cold', wb_profile='dirty-traced',
                           scaled_group_profile='synthetic-resident', numerics_profile='synthetic-warm',
                           dma_profile='pi_idle_lower')
+    diagnostic_prices = pricing.prices
+    if cpu_evidence is not None:
+        from .physical_cpu_pricing import price_measured_cpu
+        diagnostic_prices, measured = price_measured_cpu(single, pricing.prices, cpu_evidence)
+        print(json.dumps({'cpu_evidence': measured['sha256'],
+                          'conditional_cpu_new_events': measured['new_conditional_events'],
+                          'classification': 'CPU-BRACKET-NOT-EXCLUSIVE'}), flush=True)
     zero = Quantity(0, 'cp0_tick', 'DIAGNOSTIC-ASSUMPTION', 'unpriced_zero')
-    prices = {e.id: pricing.prices.get(e.id.split('.', 1)[1], zero)
+    prices = {e.id: diagnostic_prices.get(e.id.split('.', 1)[1], zero)
               for e in graph.events if e.service_ref is not None}
     # Diagnostic wrappers may add prices without rewriting the catalog's
     # missing list; report only events that still receive the zero placeholder.
     missing = Counter(item['operation'] for item in pricing.unpriced
-                      if item['event_id'] not in pricing.prices)
+                      if item['event_id'] not in diagnostic_prices)
     print(json.dumps({'label': 'SIM-UNVALIDATED', 'ring_slots': g3_recipe.RING_SLOTS,
                       'expert_slots': g3_recipe.RING_SLOTS if expert_slots is None else expert_slots,
                       'whole_slot_release': whole_slot_release, 'dma_edge': dma_edge,
-                      'priced_per_token': len(pricing.prices), 'unpriced_per_token': sum(missing.values()),
+                      'priced_per_token': len(diagnostic_prices), 'unpriced_per_token': sum(missing.values()),
                       'unpriced_by_operation': dict(sorted(missing.items())),
                       'zero_placeholder_label': 'DIAGNOSTIC-ASSUMPTION'}), flush=True)
     for name, candidate in [('serialized', baseline), ('ring_prefetch_fifo', graph)]:
@@ -156,7 +164,9 @@ if __name__ == '__main__':
     parser.add_argument('--expert-slots', type=int)
     parser.add_argument('--whole-slot-release', action='store_true')
     parser.add_argument('--dma-edge', choices=('lower', 'upper'))
+    parser.add_argument('--cpu-evidence', type=Path,
+                        help='lossless physical six-capture CPU source, conditional prices only')
     args = parser.parse_args()
     g3_recipe.RING_SLOTS = args.ring_slots
     main(expert_slots=args.expert_slots, whole_slot_release=args.whole_slot_release,
-         dma_edge=args.dma_edge)
+         dma_edge=args.dma_edge, cpu_evidence=args.cpu_evidence)

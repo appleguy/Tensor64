@@ -76,7 +76,7 @@ def find_matching_heldout(spec: Spec) -> dict[str, Any] | None:
 
 def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
         numerics_profile: str = 'synthetic-warm', certify: bool = False,
-        require_validated: bool = False) -> tuple[dict, list]:
+        require_validated: bool = False, cpu_evidence: Path | None = None) -> tuple[dict, list]:
     spec_hash = canonical_spec_hash(spec)
     matching_heldout = find_matching_heldout(spec)
 
@@ -117,6 +117,8 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
     
     report['evidence_status'] = evidence_status
 
+    if cpu_evidence is not None and not certify:
+        raise ValueError('physical CPU/route inputs require --certify')
     if certify:
         # Audit *all* physical-source candidate services, without counting
         # CPU-polled DMA envelopes or in-situ body fits as exclusive proof.
@@ -128,6 +130,12 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
                         dma_profile=dma_profile)
         catalog = price_graph(graph, **profiles)
         candidates, records, _ = price_new_services(graph, catalog.prices, 'upper')
+        if cpu_evidence is not None:
+            from .physical_cpu_pricing import price_measured_cpu
+            from .certify_trace import diagnostic_replay
+            candidates, evidence = price_measured_cpu(graph, candidates, cpu_evidence)
+            report['physical_cpu_evidence'] = evidence
+            report['conditional_cpu_replay'] = diagnostic_replay(graph, candidates)
         report['certification_audit'] = audit_coverage(graph, catalog.prices, candidates, records)
 
     if require_validated and evidence_status != 'VALIDATED':
@@ -219,6 +227,8 @@ def main():
     parser.add_argument('--out', required=True, help='output directory (created)')
     parser.add_argument('--compare', default=None, help='optional second architecture spec to compare against')
     parser.add_argument('--certify', action='store_true', help='run certified decomposition and verification')
+    parser.add_argument('--cpu-evidence', type=Path,
+                        help='verified lever8 six-capture merged CPU/route evidence; requires --certify')
     parser.add_argument('--require-validated', action='store_true', help='reject unvalidated physical predictions')
     parser.add_argument('--no-overlap', action='store_true', help='serialize SP DMA (default models overlap)')
     parser.add_argument('--dma-profile', default='pi_idle_lower',
@@ -230,7 +240,7 @@ def main():
     spec = Spec.parse(Path(args.spec).read_text())
     report, spans = run(spec, overlap=not args.no_overlap, dma_profile=args.dma_profile,
                         numerics_profile=args.numerics_profile, certify=args.certify,
-                        require_validated=args.require_validated)
+                        require_validated=args.require_validated, cpu_evidence=args.cpu_evidence)
     
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

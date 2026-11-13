@@ -112,6 +112,85 @@ Guest-side RSP/physical SP DMA measurements are separate gates.
 Next: hardware seat runs the route-only capture first, checks both lost
 counters are ZERO, then proceeds through the five CPU masks.
 
+## RSP-side DP-clock command stamp: next protected hardware capture
+
+The six baseline lossless v2 CPU/route captures have now run, passing
+128/128 full-logit CRCs, 255/255 guards, zero journal loss, and
+7,588,896-byte high-water. Their merged CPU data is incorporated into
+Tick through the optional tick.py --certify --cpu-evidence interface.
+Do not repeat the six class captures without a new request.
+
+The NEW default-off RSP command stamp is separate from the CPU event journal:
+- rom-rsp-command-v1/g5l2/x5v6_g5l2.z64: actual RSP CP0 DP_CLOCK
+  reads (mfc0 fp/k0,COP0_DP_CLOCK) bracket one KeyDot and one
+  ValueDot command per sampled token. Entry is BEFORE the initial
+  activation DMA; exit is AFTER the ordinary result DMA. A
+  16-byte record in dead KW0 DMEM scratch holds magic, argument,
+  clock begin/end. AFTER the bracket an extra DMAOut copies this
+  record into a 64-byte-isolated RDRAM mailbox, which the CPU drains
+  only after the token completes.
+- rom-rsp-command-null-v1/g5l2/x5v6_g5l2.z64: same linked code size,
+  telemetry output DMA and scratch, but zero-valued clock reads. This
+  is a null-bracket/placement control, not a guarantee of no impact.
+- rom-rsp-off-v1/g5l2/x5v6_g5l2.z64: the canonical default-off
+  image, rebuilt byte-identically by wrapper and original builder
+  at exactly the same path and source revision.
+
+Full ROM hashes are in RSP_STAMP_LOCK.json. Linked RSP overlay IMEM
+text is 2,544 bytes and DMEM data 3,376 bytes, both below the
+4,096-byte hardware limits. The CPU captures sixteen sparse T75
+positions (every eighth, 0..120), with one K and one V command each;
+the other RSP commands are unchanged. Both active and null-clock
+images pass host 128/128 T75 exactness. No physical command stamp or
+exclusive RSP/SP-DMA duration has yet been captured.
+
+HARDWARE-SEAT ONLY: Use the existing guarded run_sustained_physical.py
+which owns sc64_session, validates physical bank SHA/extents, and parks
+on teardown. The capture session requires --hold-timeout 3600, not
+merely --wait-timeout 3600. Keep all output directories fresh.
+Never access SC64 or flash from the coding seat.
+
+    cd /Volumes/NVM/AI_Coding_Projects/Tensor64
+    P=/Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom
+    L=codesign/binding_chain_750/lever8-evidence
+    RUN="/Volumes/NVM/Tensor64-Private/working/b-7bk-rspcmd-$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$RUN"
+    for mode in rsp-off-v1 rsp-command-null-v1 rsp-command-v1; do
+      shasum -a 256 "$L/rom-$mode/g5l2/x5v6_g5l2.z64" >> "$RUN/ROM_SHA256.txt"
+      python3 benchmarks/n64/g3_champ16k_runtime_v1/run_sustained_physical.py \
+        --build "$L/rom-$mode/g5l2" \
+        --verify-rom "$P/sd_verify_build/sd_file_verify.z64" \
+        --bank "$P/exp-e1/sol11_bank.bin" \
+        --bank-sha256 ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc \
+        --expected "$P/expected-t75.txt" --output "$RUN/$mode" \
+        --verify-timeout 1200 --wait-timeout 3600 --hold-timeout 3600 || break
+    done
+
+Every arm requires 128/128 real T75 token IDs/full-logit CRCs,
+255/255 heap+stack guards, no SP/PI errors or DMA reset,
+and actual RDRAM high-water at most 7,597,480 bytes.
+The active RSP stamp requires exactly 32 K/V SAMPLE records plus
+one META with schema=1, ring_depth=1, samples=16,
+commands_per_sample=2, lost=0. Stop on missing, duplicated, or
+ambiguous modular-clock stamps. Record the physical DPC_CLOCK
+frequency with an independently checked clock bridge rather
+than assuming 62.5 MHz.
+
+    PHYSICALLY_MEASURED_DP_HZ=<verified_device_rate>
+    python3 -m codesign.tick_e2e.ingest_rsp_command_stamp \
+      "$RUN/rsp-command-v1/guest_usb.log" \
+      --physical-result "$RUN/rsp-command-v1/result.json" \
+      --expected-t75 "$P/expected-t75.txt" \
+      --dp-clock-hz "$PHYSICALLY_MEASURED_DP_HZ" \
+      --out "$RUN/RSP_COMMAND_CANDIDATES.json"
+
+Compare off/null/clock-arm timing and ROM ELF identity, but do NOT
+call an inclusive command window exclusive RSP execution or SP DMA.
+The next physical layer needs SP-DMA issue, last-BUSY and first-IDLE
+bounds and independent queue/IRQ arbitration before Tick can certify.
+
+---
+
 ---
 
 # Historical v1 procedure below: RETIRED (overflowed physical B1)

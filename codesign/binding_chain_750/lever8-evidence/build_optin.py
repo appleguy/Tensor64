@@ -26,6 +26,7 @@ TEMPLATES={
 sys.path.insert(0,str(ROOT))
 sys.path.insert(0,str(HERE))
 import stage_evidence as stage
+import rsp_command_stamp as cmdstamp
 
 CLASSES=("poll","isr","submit","sync","flush","softmax","reduce","wait","q6","cache")
 def select_classes(argv: list[str], enabled: bool) -> tuple[list[str],int,bool,str]:
@@ -46,21 +47,29 @@ def select_classes(argv: list[str], enabled: bool) -> tuple[list[str],int,bool,s
 
 def main():
     enabled="--g3-tick-evidence" in sys.argv[1:]
-    args,class_mask,route,selected=select_classes([x for x in sys.argv[1:] if x!="--g3-tick-evidence"],enabled)
+    stamp="--g3-rsp-command-stamp" in sys.argv[1:]
+    null_clock="--g3-rsp-command-null" in sys.argv[1:]
+    if int(enabled)+int(stamp)+int(null_clock)>1:
+        raise SystemExit("select one diagnostic: CPU evidence, RSP command, or null-clock control")
+    stamp = stamp or null_clock
+    args,class_mask,route,selected=select_classes(
+        [x for x in sys.argv[1:] if x not in ("--g3-tick-evidence","--g3-rsp-command-stamp","--g3-rsp-command-null")],enabled)
     if args.count("--output-root")!=1 or args.index("--output-root")+1>=len(args):
         raise SystemExit("exactly one --output-root required")
     out=Path(args[args.index("--output-root")+1]).resolve()
     if not out.is_relative_to(HERE):
         raise SystemExit("output-root must be under lever8-evidence")
-    if enabled:
+    if enabled or stamp:
         required={"--g3-sustained","--g3-physical","--g3-t75"}
         if not required.issubset(args):
             raise SystemExit("evidence requires guarded sustained physical T75")
         if any(x.startswith(("--g3-edge-","--g3-resource-","--g3-rsp-group-",
                               "--g3-attn-chunk-","--g3-pi-cause-")) for x in args):
             raise SystemExit("evidence owns the edge probe; cannot combine modes")
-        args += ["--g3-edge-trace","--g3-edge-ring-probe"]
-    counts={"main":0, "generated_main":0, **{f.stem:0 for f in TEMPLATES}}
+        if enabled: args += ["--g3-edge-trace","--g3-edge-ring-probe"]
+    counts={"main":0, "generated_main":0, "rsp_command_asm":0,
+            "rsp_command_pipeline":0, "rsp_command_header":0,
+            **{f.stem:0 for f in TEMPLATES}}
     hashes={}
     old_read_text,old_read_bytes,old_write_bytes=Path.read_text,Path.read_bytes,Path.write_bytes
     from scripts import build_heldout_x5_v6 as upstream
@@ -89,6 +98,16 @@ def main():
 
     def read_bytes(p,*a,**kw):
         raw=old_read_bytes(p,*a,**kw)
+        if stamp and p==ROOT/"benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S":
+            patched=cmdstamp.patch_rsp(raw,null_clock=null_clock)
+            counts["rsp_command_asm"]+=1
+            hashes["rsp_command_asm"]=hashlib.sha256(patched).hexdigest()
+            return patched
+        if stamp and p==ROOT/"benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h":
+            patched=cmdstamp.patch_attention(raw)
+            counts["rsp_command_pipeline"]+=1
+            hashes["rsp_command_pipeline"]=hashlib.sha256(patched).hexdigest()
+            return patched
         if enabled and p in TEMPLATES:
             method=TEMPLATES[p]
             patched=(stage.patch_header(raw,class_mask=class_mask,route=route)
@@ -99,6 +118,17 @@ def main():
         return raw
 
     def write_bytes(p, blob, *a, **kw):
+        if stamp and p.name=="g3_attention_pipeline.h" and out in p.parents:
+            hdr=old_read_bytes(HERE/"rsp_command_stamp.h")
+            old_write_bytes(p.parent/"g3_rsp_command_stamp.h",hdr)
+            counts["rsp_command_header"]+=1
+            hashes["rsp_command_header"]=hashlib.sha256(hdr).hexdigest()
+        if (stamp and p.name=="main.c" and p.parent.name=="e2e_decoder_v1"
+                and out in p.parents and b"        uint32_t t0=TICKS_READ();" in blob):
+            patched=cmdstamp.patch_generated_main(blob)
+            counts["generated_main"]+=1
+            hashes["generated_main"]=hashlib.sha256(patched).hexdigest()
+            return old_write_bytes(p,patched,*a,**kw)
         if (enabled and p.name=="main.c" and p.parent.name=="e2e_decoder_v1"
                 and out in p.parents and b"        uint32_t t0=TICKS_READ();" in blob):
             patched=stage.patch_generated_main(blob)
@@ -108,11 +138,11 @@ def main():
         return old_write_bytes(p, blob, *a, **kw)
 
     try:
-        if enabled:
+        if enabled or stamp:
             Path.write_bytes=write_bytes
             Path.read_text=read_text
             Path.read_bytes=read_bytes
-            upstream.strip_router_defer_optin=preserve_inactive_router
+            if enabled: upstream.strip_router_defer_optin=preserve_inactive_router
         sys.argv=[str(BUILDER),*args]
         runpy.run_path(str(BUILDER),run_name="__main__")
     finally:
@@ -120,9 +150,13 @@ def main():
         upstream.strip_router_defer_optin=old_strip
     if enabled and (not counts["main"] or counts["generated_main"]!=1 or any(not counts[f.stem] for f in TEMPLATES)):
         raise RuntimeError("evidence build failed to stage all required sources")
+    if stamp and (counts["generated_main"]!=1 or counts["rsp_command_asm"]!=1 or
+                  counts["rsp_command_pipeline"]!=1 or counts["rsp_command_header"]!=1):
+        raise RuntimeError("RSP command-stamp builder staging incomplete")
     out.mkdir(parents=True,exist_ok=True)
     (out/"tick-evidence-build.json").write_text(json.dumps({
-        "schema":"g3-tick-evidence-build-v2","enabled":enabled,
+        "schema":"g3-tick-evidence-build-v3","enabled":enabled,
+        "rsp_command_stamp":stamp,"rsp_null_clock":null_clock,
         "detail_mode":"route" if route else "cpu", "class_mask":class_mask, "selected_classes":selected,
         "builder_sha256":hashlib.sha256(old_read_bytes(BUILDER)).hexdigest(),
         "source_sha256":hashlib.sha256(old_read_bytes(SOURCE)).hexdigest(),
@@ -130,7 +164,8 @@ def main():
         "header_sha256":hashlib.sha256(old_read_bytes(HERE/"tick_evidence.h")).hexdigest(),
         "counts":counts,"staged_sha256":hashes,
         "hardware":"not accessed",
-        "limitation":"CPU-only timing + PI software edges; no guest-side RSP or physical SP DMA edges",
+        "limitation":("RSP command inclusive DP_CLOCK wall plus 16-byte post-result telemetry DMA; NOT exclusive SP DMA"
+                      if stamp else "CPU software brackets + PI stamps; no device-exclusive occupancy"),
     },indent=2,sort_keys=True)+"\n")
     print("TICK_EVIDENCE_BUILD",json.dumps({"on":enabled,"class_mask":class_mask,"detail_mode":selected,"counts":counts,"sha256":hashes},sort_keys=True))
 
