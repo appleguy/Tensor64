@@ -33,7 +33,7 @@ The table's cart totals include only these scoped assets: embedding rows, tokeni
 | 32,768 | 608,941–608,970 | 9,521,837–9,521,866 | 2,146,560 | 11,668,397–11,668,426 | 8,767,424 | −1,169,944 / no | −378,816 / no | 2,146,560 | 41.118 | 287 (+1) | 0.018452 |
 | 49,152 | 925,336–925,420 | 14,294,680–14,294,764 | 3,203,328 | 17,498,008–17,498,092 | 9,955,264 | −2,357,784 / no | −1,566,656 / no | 3,203,328 | 61.360 | 287 (+1) | 0.018452 |
 
-The 24k layout fits physical RDRAM but exceeds the current strict budget. 32k/48k exceed physical capacity. Thus only the existing P16 layout currently satisfies the strict policy; 24k is a physical-capacity-only option if the strict plan changes.
+The 24k layout fits physical RDRAM but exceeds the current strict budget. 32k/48k exceed physical capacity. These are the old resident-head layouts; the streamed-head alternatives below satisfy the strict scoped solver budget.
 
 PI service prices one 272 B embedding-row request, one 8 B tokenizer-offset request and one mean token-piece request/token using the PI-v2 linear law (`57.967 + 2.407765*bytes` ticks/request at 46.875 MHz). These totals are estimated at 286/287 B per token; the 32k/48k estimates add 1 B/token vs P16. The law was fit from 512 B upward, so the tiny requests extrapolate below its fit floor. Prompt-side BPE search is not priced. Head MAC is the rank-128 analytic proxy `40.4851 ms × [128×(512+V)] / [8192×512]`, A+B only, not unpack/argmax.
 
@@ -49,6 +49,17 @@ The latency anchor is the measured physical P16 mean, 783.774520 ms/token. Only 
 | 32,768 qwen/nemo | 0.2003 | 11.521 | 27.996–27.9961 | 5.608 | +5.914 |
 | 49,152 qwen/nemo | 0.1950 / 0.1951 | 15.597–15.675 | 55.909–55.9091 | 10.902–10.908 | +4.689 to +4.773 |
 
-Net formula: `(0.215 − candidate reviewed tok/char) × 783.774520 − candidate tok/char × (Tick delta + candidate PI − P16 PI)`. 32k is the projected net winner (+5.91 ms/character mean), then 24k (+5.36), then 48k (+4.73 mean). **Keep P16 under the current strict memory policy**; 24k is the largest candidate that fits physical capacity, while 32k's net lead is not placeable. This is a latency/tokenization screen only, not student-quality evidence; no GPU pretrain, console, SC64 or WRX80 work was done.
+Net formula: `(0.215 − candidate reviewed tok/char) × 783.774520 − candidate tok/char × (Tick delta + candidate PI − P16 PI)`. These are resident-head counterfactuals, not the streamed-head estimates below. No vocabulary selection is made; student-quality evaluation remains necessary.
 
 Tokenizer hashes, full metrics, component inventories, solver results, model inputs and per-variant net rows are in `VOCAB_SWEEP.json`.
+
+## Solver-generated streamed full-head alternatives
+
+`n64_cost_rows.streamed_head_layout` extends the deterministic `optimize.solve` model: A stays resident, B is on cart and scanned once per output token through one 8,192 B RDRAM stage; both V-length output vectors stay resident. Embeddings and merge/decode tables remain cart-resident. This is a hypothetical layout, not a runnable ROM or implemented kernel. The fit is scoped: the solver packs only the inventoried vocabulary assets, not the rest of the ROM, its reserved windows, or other runtime allocations. The baseline physical ROM is already 66,715,648 B (`codesign/binding_chain_750/RESULT.md`); whole-cart packing, bank placement and actual RAM lifetimes remain unverified and may prevent deployment. The 6,358,720 B baseline residual is not a proof of lifetime coexistence.
+
+| Vocab | RDRAM B | Strict margin B | Scoped cart assets B | B-head PI B/token | 8 KiB requests | B-head PI ms/token | Tick head delta ms/token | Modeled total ms/token | Net ms saved/char |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 24,576 | 6,596,544 | 1,000,936 | 8,754,504–8,754,525 | 1,585,152 | 194 | 81.662 | 14.019 | 879.456 | −11.337 |
+| 32,768 | 6,662,080 | 935,400 | 11,668,397–11,668,426 | 2,113,536 | 258 | 108.882 | 27.996 | 920.653 | −15.895 |
+
+The 16k anchor remains the **measured** 783.774520 ms/token and 7,579,584 B; 24k/32k numbers are models, not measurements. Head PI uses the same linear PI-v2 service law, charging every B byte and request; no overlap is assumed. Input row is 272 B/token (about 0.015 ms), and detokenization offset/piece requests are about 0.003 ms/token; only their difference vs P16 is added. Tick deltas represent the head/decoder compute proxy, not a measured streamed-head kernel. Formula: `783.774520 + Tick delta + streamed PI − baseline PI`, then multiply by reviewed tok/char and compare with `0.215 × 783.774520`. Actual layout may require repacking tiled codes/scales; stage handling, PI contention/overlap, cache effects, prompt-side merge traffic and all runtime/kernel changes are unpriced. The PI law is extrapolated for tiny tokenizer requests. No shortlist behavior or quality is assumed. These strict-tier scoped solutions do not establish whole-system viability; vocabulary choice stays open for quality evaluation.

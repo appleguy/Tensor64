@@ -702,7 +702,530 @@
         "pi_total_bytes_per_token_estimate": 287,
         "pi_added_bytes_per_token_vs_p16": 1
       }
-    ]
+    ],
+    "streamed_head_layouts": [
+      {
+        "vocab": 24576,
+        "name": "qwen-mix-24576",
+        "rdram_bytes": 6596544,
+        "scoped_cart_bytes": 8754504,
+        "head_b_bytes_per_token": 1585152,
+        "head_requests_per_token": 194,
+        "head_stage_bytes": 8192,
+        "embedding_pi_ms": 0.01520808704,
+        "detokenization_pi_ms": 0.0031923778133333336,
+        "head_pi_ms": 81.66227420330667,
+        "placements": [
+          {
+            "id": "core_rest",
+            "tier": "rdram",
+            "offset_bytes": 237824,
+            "size_bytes": 6358720,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_a",
+            "tier": "rdram",
+            "offset_bytes": 8192,
+            "size_bytes": 33024,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "logits_f32",
+            "tier": "rdram",
+            "offset_bytes": 139520,
+            "size_bytes": 98304,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "q6_i32",
+            "tier": "rdram",
+            "offset_bytes": 41216,
+            "size_bytes": 98304,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_stage",
+            "tier": "rdram",
+            "offset_bytes": 0,
+            "size_bytes": 8192,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_source_asset",
+            "tier": "cart_rom",
+            "offset_bytes": 451776,
+            "size_bytes": 1618176,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "embed_rows",
+            "tier": "cart_rom",
+            "offset_bytes": 2069952,
+            "size_bytes": 6684672,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_merges",
+            "tier": "cart_rom",
+            "offset_bytes": 257280,
+            "size_bytes": 194488,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_offsets",
+            "tier": "cart_rom",
+            "offset_bytes": 512,
+            "size_bytes": 98308,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_pool",
+            "tier": "cart_rom",
+            "offset_bytes": 98880,
+            "size_bytes": 158348,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "byte_id_map",
+            "tier": "cart_rom",
+            "offset_bytes": 0,
+            "size_bytes": 512,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          }
+        ],
+        "status": "OPTIMAL_EXPERIMENTAL",
+        "reviewed_tok_per_char": 0.2045,
+        "tick_head_delta_ms": 14.019,
+        "incremental_pi_ms": 81.66227420330667,
+        "anchored_ms_per_token": 879.4557942033067,
+        "net_ms_saved_per_char": -11.337188114576204
+      },
+      {
+        "vocab": 32768,
+        "name": "qwen-mix-32768",
+        "rdram_bytes": 6662080,
+        "scoped_cart_bytes": 11668397,
+        "head_b_bytes_per_token": 2113536,
+        "head_requests_per_token": 258,
+        "head_stage_bytes": 8192,
+        "embedding_pi_ms": 0.01520808704,
+        "detokenization_pi_ms": 0.003243743466666667,
+        "head_pi_ms": 108.88220785152,
+        "placements": [
+          {
+            "id": "core_rest",
+            "tier": "rdram",
+            "offset_bytes": 303360,
+            "size_bytes": 6358720,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_a",
+            "tier": "rdram",
+            "offset_bytes": 8192,
+            "size_bytes": 33024,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "logits_f32",
+            "tier": "rdram",
+            "offset_bytes": 172288,
+            "size_bytes": 131072,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "q6_i32",
+            "tier": "rdram",
+            "offset_bytes": 41216,
+            "size_bytes": 131072,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_stage",
+            "tier": "rdram",
+            "offset_bytes": 0,
+            "size_bytes": 8192,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_source_asset",
+            "tier": "cart_rom",
+            "offset_bytes": 609024,
+            "size_bytes": 2146560,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "embed_rows",
+            "tier": "cart_rom",
+            "offset_bytes": 2755584,
+            "size_bytes": 8912896,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_merges",
+            "tier": "cart_rom",
+            "offset_bytes": 348992,
+            "size_bytes": 260024,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_offsets",
+            "tier": "cart_rom",
+            "offset_bytes": 512,
+            "size_bytes": 131076,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_pool",
+            "tier": "cart_rom",
+            "offset_bytes": 131648,
+            "size_bytes": 217329,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "byte_id_map",
+            "tier": "cart_rom",
+            "offset_bytes": 0,
+            "size_bytes": 512,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          }
+        ],
+        "status": "OPTIMAL_EXPERIMENTAL",
+        "reviewed_tok_per_char": 0.2003,
+        "tick_head_delta_ms": 27.996,
+        "incremental_pi_ms": 108.88225921717333,
+        "anchored_ms_per_token": 920.6527792171734,
+        "net_ms_saved_per_char": -15.895229877199826
+      },
+      {
+        "vocab": 24576,
+        "name": "nemo-mix-24576",
+        "rdram_bytes": 6596544,
+        "scoped_cart_bytes": 8754525,
+        "head_b_bytes_per_token": 1585152,
+        "head_requests_per_token": 194,
+        "head_stage_bytes": 8192,
+        "embedding_pi_ms": 0.01520808704,
+        "detokenization_pi_ms": 0.0031923778133333336,
+        "head_pi_ms": 81.66227420330667,
+        "placements": [
+          {
+            "id": "core_rest",
+            "tier": "rdram",
+            "offset_bytes": 237824,
+            "size_bytes": 6358720,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_a",
+            "tier": "rdram",
+            "offset_bytes": 8192,
+            "size_bytes": 33024,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "logits_f32",
+            "tier": "rdram",
+            "offset_bytes": 139520,
+            "size_bytes": 98304,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "q6_i32",
+            "tier": "rdram",
+            "offset_bytes": 41216,
+            "size_bytes": 98304,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_stage",
+            "tier": "rdram",
+            "offset_bytes": 0,
+            "size_bytes": 8192,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_source_asset",
+            "tier": "cart_rom",
+            "offset_bytes": 451776,
+            "size_bytes": 1618176,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "embed_rows",
+            "tier": "cart_rom",
+            "offset_bytes": 2069952,
+            "size_bytes": 6684672,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_merges",
+            "tier": "cart_rom",
+            "offset_bytes": 257280,
+            "size_bytes": 194488,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_offsets",
+            "tier": "cart_rom",
+            "offset_bytes": 512,
+            "size_bytes": 98308,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_pool",
+            "tier": "cart_rom",
+            "offset_bytes": 98880,
+            "size_bytes": 158369,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "byte_id_map",
+            "tier": "cart_rom",
+            "offset_bytes": 0,
+            "size_bytes": 512,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          }
+        ],
+        "status": "OPTIMAL_EXPERIMENTAL",
+        "reviewed_tok_per_char": 0.2045,
+        "tick_head_delta_ms": 14.019,
+        "incremental_pi_ms": 81.66227420330667,
+        "anchored_ms_per_token": 879.4557942033067,
+        "net_ms_saved_per_char": -11.337188114576204
+      },
+      {
+        "vocab": 32768,
+        "name": "nemo-mix-32768",
+        "rdram_bytes": 6662080,
+        "scoped_cart_bytes": 11668426,
+        "head_b_bytes_per_token": 2113536,
+        "head_requests_per_token": 258,
+        "head_stage_bytes": 8192,
+        "embedding_pi_ms": 0.01520808704,
+        "detokenization_pi_ms": 0.003243743466666667,
+        "head_pi_ms": 108.88220785152,
+        "placements": [
+          {
+            "id": "core_rest",
+            "tier": "rdram",
+            "offset_bytes": 303360,
+            "size_bytes": 6358720,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_a",
+            "tier": "rdram",
+            "offset_bytes": 8192,
+            "size_bytes": 33024,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "logits_f32",
+            "tier": "rdram",
+            "offset_bytes": 172288,
+            "size_bytes": 131072,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "q6_i32",
+            "tier": "rdram",
+            "offset_bytes": 41216,
+            "size_bytes": 131072,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_stage",
+            "tier": "rdram",
+            "offset_bytes": 0,
+            "size_bytes": 8192,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_source_asset",
+            "tier": "cart_rom",
+            "offset_bytes": 609088,
+            "size_bytes": 2146560,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "embed_rows",
+            "tier": "cart_rom",
+            "offset_bytes": 2755648,
+            "size_bytes": 8912896,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_merges",
+            "tier": "cart_rom",
+            "offset_bytes": 349056,
+            "size_bytes": 260024,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_offsets",
+            "tier": "cart_rom",
+            "offset_bytes": 512,
+            "size_bytes": 131076,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_pool",
+            "tier": "cart_rom",
+            "offset_bytes": 131648,
+            "size_bytes": 217358,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "byte_id_map",
+            "tier": "cart_rom",
+            "offset_bytes": 0,
+            "size_bytes": 512,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          }
+        ],
+        "status": "OPTIMAL_EXPERIMENTAL",
+        "reviewed_tok_per_char": 0.2003,
+        "tick_head_delta_ms": 27.996,
+        "incremental_pi_ms": 108.88225921717333,
+        "anchored_ms_per_token": 920.6527792171734,
+        "net_ms_saved_per_char": -15.895229877199826
+      }
+    ],
+    "streamed_head_caveat": "Scoped assets only: no whole-ROM packing, runtime implementation, DMA contention, or student quality certification."
   },
   "latency_model": {
     "tick_source": "codesign/event_sim/vocab_whatif.py + codesign/event_sim/headrank_english_sweep_20261103.py",
@@ -923,7 +1446,8 @@
       }
     },
     "best_mean_net_vocab": 32768,
-    "best_mean_net_ms_saved_per_char": 5.913876355459612
+    "best_mean_net_ms_saved_per_char": 5.913876355459612,
+    "streamed_layout_interpretation": "Full-head PI service is conservatively serialized in addition to the Tick compute delta; overlap, contention, repacking, staging compute and prompt BPE are unknown."
   },
-  "decision": "32k has the best projected mean net saving (+5.91 ms/char; 24k +5.36, 48k +4.73), but only 16k fits the current strict RDRAM policy; 24k fits physical capacity only, while 32k and 48k exceed physical RDRAM. Keep P16 until policy/memory plan changes; no student quality pretrain in this lane."
+  "decision": "24k and 32k have strict-tier scoped solver layouts with streamed full heads; vocabulary selection remains open pending student quality and whole-ROM/runtime validation."
 }

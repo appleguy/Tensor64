@@ -128,3 +128,35 @@ if __name__ == '__main__':
         out.write_text(json.dumps(rows, indent=1))
     for r in rows:
         print(r['name'], r['vocab'], r['rdram_free_b'], round(r['placer_pi_ms_per_token'], 3), ','.join(r['resident']) or '-')
+
+
+def streamed_head_layout(name, v, merges, pool):
+    """Hypothetical full B-head scan via an 8 KiB RDRAM stage; no runtime implied."""
+    chunk = 8192
+    head_b = v * 129 // 2
+    row = cost_from_inventory(name, v, merges, pool)
+    objects = []
+    def add(id, size, tier, bpt=0, req=0):
+        objects.append(dict(id=id, size_bytes=size, alignment_bytes=64,
+                            live_phases=['decode'], bytes_per_token=bpt,
+                            requests_per_token=req, fixed_tier=tier,
+                            access_evidence='ESTIMATED'))
+    add('core_rest', CORE_REST, 'rdram')
+    add('head_a', A_BYTES, 'rdram')
+    add('logits_f32', 4*v, 'rdram')
+    add('q6_i32', 4*v, 'rdram')
+    add('head_stage', chunk, 'rdram')
+    add('head_source_asset', A_BYTES + head_b, 'cart_rom', head_b, (head_b + chunk-1)//chunk)
+    add('embed_rows', row['embed_rows_b'], 'cart_rom', ROW_BYTES, 1)
+    add('tok_merges', row['merges_b'], 'cart_rom')
+    add('tok_offsets', row['offsets_b'], 'cart_rom', 8, 1)
+    add('tok_pool', pool, 'cart_rom', max(1, round(pool/v)), 1)
+    add('byte_id_map', 512, 'cart_rom')
+    result = solve(dict(phases=['decode'], capacities=dict(rdram=POLICY, cart_rom=SC64_SDRAM), objects=objects))
+    head_ms = ((head_b + chunk-1)//chunk * 57.967 + 2.407765*head_b) * MS_PER_TICK
+    return dict(vocab=v, name=name, rdram_bytes=CORE_REST+A_BYTES+8*v+chunk,
+                scoped_cart_bytes=row['sc64_task_assets_b'], head_b_bytes_per_token=head_b,
+                head_requests_per_token=(head_b+chunk-1)//chunk, head_stage_bytes=chunk,
+                embedding_pi_ms=row['input_row_pi_ms_per_token'],
+                detokenization_pi_ms=row['tokenizer_detok_pi_ms_per_token'],
+                head_pi_ms=head_ms, placements=result['placements'], status=result['status'])
