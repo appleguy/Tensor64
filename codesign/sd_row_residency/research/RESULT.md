@@ -4,6 +4,8 @@ Next-difficulty: 4.0 source/runtime ownership and actual physical latency remain
 
 Focused Pass 10: a fail-closed static RDRAM audit of the extant private g5l2 baseline ELF (SHA-256 `cb046b9b1fe2893884e3ab5686de3cdf7c1458d6a178c2a0cf776ce2f27cb93b`) reports 1,483,096 B linked static prefix, but `proof=OPEN`: no `.su` files, 47 indirect callers, 463 targets without stack records, no physical high-water input, and incomplete allocator/interrupt/stack bounds. The 24k/32k figures remain shape-only sampled-highwater-plus-512B-stage counterfactuals, not candidate peaks. Exact-candidate link+stack evidence hash-matched to an authorized physical run remains required; no status advanced.
 
+Focused Pass 11 refined LBA allocation: official FatFs `f_expand` can allocate contiguous files upstream, but pinned libdragon disables it (`FF_USE_EXPAND=0`) and lacks implementation; PR #961 only enumerates current FAT ranges and is draft/unreviewed, with no pinning. A preallocated, verified, immutable row-file+manifest is a candidate contract requiring dependency/image-builder work and card tests—not currently supported evidence. R5 found this relevant candidate; saturation not reached. Current corpus: 28 opened normalized source identities.
+
 Pass 7 packer-side tests: 3/3 passed; geometry returns `free_space_verified: false`, so safe/persistent row LBA ownership remains unproven.
 
 Pass 8 guest fake reader: cache modes ways=0,1,16 passed, including scheduler/SD-hold/reset/cache/64-KiB split modeling; not a sector-SD or physical test. Source inspection shows packed row can be reused after synchronous decode into model state; 512-byte sector stage and configured cache arrays/tags must be counted in full runtime peak.
