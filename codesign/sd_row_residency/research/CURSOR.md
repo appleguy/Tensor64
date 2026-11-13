@@ -128,3 +128,6 @@ Pass 18: RAM-backed FatFs host sim from pinned ff.c passed both 24,576- and 32,7
 
 
 Pass 19 exact-format extension: generated row+236-zero+CRC sectors in host FAT file; both 24k/32k extents reopened and five random `f_read` sectors each passed the repository C `t64_row_validate` and byte comparison. This is simulated file-API validation, not C `t64_row_fetch` physical-LBA backend or target/card test. Confirms encoding/interface compatibility at sector payload level only.
+
+
+Pass 20 exhaustive check: all N sectors for N=24,576 and 32,768 read exactly once in pseudo-random permutation via Fast Seek/f_read; each passed C validator and exact expected-sector comparison; one-fragment CLMT (4 entries). Simulated disk/config only; physical endpoints, card persistence/mutation, target diskio, memory/latency remain open.

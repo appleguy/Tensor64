@@ -45,3 +45,6 @@ Pass 18 simulation validates the source candidate at both vocabulary shapes: pin
 
 
 Pass 19 extended the FatFs simulation to exact sector format (272-byte row + 236 zero bytes + big-endian CRC32) and used the repository C row validator on five nonsequential file reads at each vocabulary size; 24,576 and 32,768 sectors both passed. This is not target diskio, exhaustive read proof, physical media, or `t64_row_fetch` raw-LBA backend.
+
+
+Pass 20 strengthened the file-path proof from sampling to exhaustive software validation: 24,576 and 32,768 sectors each read once in permuted token order using Fast Seek + f_read; every row CRC/padding and byte comparison passed. This remains an in-memory FatFs simulation, not SD hardware, target libdragon integration, lifetime/timeout, runtime peak, or G3 performance evidence.
