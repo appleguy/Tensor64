@@ -144,3 +144,17 @@ https://aclanthology.org/2024.acl-long.678.pdf	{{d}}	paper	LLMFlash optimizes by
 https://citeseerx.ist.psu.edu/document?doi=480f0e05e861e1f204166809cd2d34bd981a041d&repid=rep1&type=pdf	{{d}}	paper	Register-constrained modulo scheduling trades iteration overlap against pressure and spill costs; no N64 timing inference.
 https://iss.oden.utexas.edu/Publications/Papers/PLDI1993b.pdf	{{d}}	paper	Huff lifetime-sensitive slack scheduling lowers register pressure subject to minimum II; compiler loop model is not Tick event scheduler.
 https://www.ece.lsu.edu/lcpc05/papers/lcpc05-paper-26.pdf	{{d}}	paper	Loop-nest study notes classic modulo scheduling targets single/innermost loops; scope cautions against treating it as generic event scheduler.
+
+https://ultra64.ca/files/documentation/online-manuals/man-v5-1/tutorial/device/2/2_1.htm	2026-11-13	docs	PI ROM-to-RDRAM DMA is direct; managed use requires PI Manager initialization.
+https://ultra64.ca/files/documentation/online-manuals/man-v5-1/n64man/os/osPiGetStatus.htm	2026-11-13	docs	Nintendo raw PI access must not overlap routines that use PI, including profiling/logging; raw API is not a queue.
+https://jrra.zone/n64/doc/pro-man/pro06/06-06.htm	2026-11-13	docs	Nintendo OS PI manager arbitrates ROM access to prevent two threads issuing concurrent ROM-to-RAM DMA.
+https://arxiv.org/abs/2511.18692	2026-11-13	paper	VLMFlash models contiguity-dependent flash service and shows fragmented reads can erase sparsity gains; does not price PI descriptors.
+https://github.com/DohmBoy64Bit/Mupen64MCP/blob/master/TOOLS.md	2026-11-13	repo	PI tracer samples registers at emulator breakpoints and logs source/destination/size; not physical service or final-reader chronology.
+https://ultra64.ca/files/documentation/online-manuals/functions_reference_manual_2.0i/os/osEPiRawStartDma.html	2026-11-13	docs	Raw EPI transfer has 2-byte device alignment, even byte length, explicit handler/device semantics.
+https://suif.stanford.edu/papers/lam-sp.pdf	2026-11-13	paper	Lam scheduling uses resource and precedence-cycle bounds, with NP-complete search and non-monotonic schedulability caveat.
+https://janders.eecg.utoronto.ca/pdfs/andrew_fpl_2014.pdf	2026-11-13	paper	Modulo scheduling lower bound is max(resource, recurrence), not a measured latency bound for a device event graph.
+https://jrra.zone/n64/doc/pro-man/pro02/02-04.htm	2026-11-13	docs	N64 DMA requires 64-bit RDRAM and 16-bit ROM alignment.
+https://github.com/Polprzewodnikowy/SummerCart64	2026-11-13	repo	SC64 upstream repository landing page identifies open flashcart source, but does not provide physical PI timing evidence.
+https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/03_usb_interface.md	2026-11-13	docs	SC64 USB command protocol is separate from N64 PI cart DMA path; no descriptor latency inference.
+https://www.kroening.com/papers/ppopp2011.pdf	2026-11-13	paper	SCRATCH formalizes asynchronous DMA region overlap and tag-wait completion ownership; Cell platform only.
+https://www.doc.ic.ac.uk/~afd/papers/2011/ASE.pdf	2026-11-13	paper	Safe async operation analysis requires waits before buffer reuse; concurrency means explicit alias/race checks.
