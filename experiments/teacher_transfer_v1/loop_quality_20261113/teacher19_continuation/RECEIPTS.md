@@ -7,3 +7,23 @@ Read-only remote preflight using the separately staged `T/Tensor64/b-vi34-sqresu
 - Nemo run `t19v2.sqnemo.seed19.sqnemo19.gpu1.EHZKycWr`; start `c4aaf81664f09437cbbba5d42da87e5abadf2ecf22274099d2d49a0beffc6ea1`; final `afa00319ecdd0330b263ae3e2406ae00b92654b29023af02152e3395b5e1476e`.
 
 No continuation admitted: old item claims and ERROR history preserved. The separately verified finite notifier, fresh launch-time lease/vacancy/space guards and continuation implementation are still required. No export, panel, correctness, winner or equivalence result is claimed. Re-run the preflight and all admission guards immediately before any continuation; this receipt is not a launch authorization.
+
+## Checking destination output files
+
+Run `check_outputs.py ATTEMPT_ARM_ROOT sqqwen --panel-source PINNED_SFT_PANEL_X
+--loop-questions PINNED_LOOP_QUESTIONS` (or `sqnemo`) with the copied original
+panel script and question file. Both input hashes must match the original
+teacher19 manifest. This is a CPU-only check and does not import Torch or run
+generation. Its JSON result contains file paths, sizes and hashes, not answers.
+
+The checker validates export hashes, generation fields and token bounds,
+per-kind/all aggregates, the general/history panel layout, matching t75/greedy
+prompts, and all 400 loop questions in their original order. Empty JSON objects,
+truncated panels and unrelated same-size question sets are rejected.
+
+The producer does not record checkpoint/runtime identity in its panel outputs.
+These checks therefore do not authenticate which model or invocation produced
+the generations; the continuation owner still must bind commands and outputs
+to the verified original inputs and destination attempt. Held-out selection and
+reference correctness also remain separate. A passing structural check is not
+teacher quality, admission, GPU fit or a completed evaluation.
