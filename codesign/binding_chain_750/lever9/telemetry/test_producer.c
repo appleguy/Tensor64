@@ -14,5 +14,7 @@ int main(void) {
     assert(l9_emit(&p, 1, 1, L9_NULL, 115, l9_key(0,0,L9_IRQ), 4,5,6,7));
     assert(l9_export_quiescent(&p,sink,&n) && n == 2);
     p.irq.lost = 1; assert(!l9_export_quiescent(&p,sink,&n));
+    assert(l9_valid_key(l9_key(9,L9_Q,L9_DONE),1,1));
+    assert(!l9_valid_key(l9_key(9,L9_Q,L9_DONE),1,0));
     puts("producer tests passed");
 }

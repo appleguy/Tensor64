@@ -27,10 +27,8 @@ def decode(data, partition, arm, lost):
         if last is not None and (tick - last) % (1 << 32) >= (1 << 31):
             raise ValueError('out-of-order or ambiguous CP0 tick')
         last = tick
-        if partition == 'irq':
-            valid = load == 0 and phase == 0 and event == 6
-        else:
-            valid = load < 10 and phase in ((1, 4) if arm == 'A' else (2, 3, 4)) and 1 <= event <= 5
+        valid = (partition == 'irq' and load == 0 and phase == 0 and event == 6) or (
+            load < 10 and phase in ((1, 4) if arm == 'A' else (2, 3, 4)) and 1 <= event <= 5)
         if not valid:
             raise ValueError('invalid key for partition/arm')
         rows.append(dict(seq=seq, offset=offset, tick=tick, token=token, load=load,

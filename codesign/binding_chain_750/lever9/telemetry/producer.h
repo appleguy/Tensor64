@@ -16,7 +16,7 @@ static inline uint32_t l9_key(unsigned load, unsigned phase, unsigned event) {
 static inline int l9_valid_key(uint32_t key, int irq, int split) {
     unsigned load = key & 15u, phase = (key >> 4) & 7u, event = (key >> 7) & 7u;
     if (key >> 10) return 0;
-    if (irq) return load == 0 && phase == 0 && event == L9_IRQ;
+    if (irq && load == 0 && phase == 0 && event == L9_IRQ) return 1;
     return load < 10 && event >= L9_ELIGIBLE && event <= L9_POLL &&
         (phase == L9_EXPERT || (split ? (phase == L9_Q || phase == L9_T) : phase == L9_SHARED));
 }

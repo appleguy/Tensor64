@@ -15,8 +15,9 @@ class RawTests(unittest.TestCase):
         self.assertEqual([(r['token'], r['phase'], r['event']) for r in rows],
                          [(16, 'q', 'done'), (17, 'expert', 'poll')])
         self.assertEqual(rows[0]['tick'], 0xfffffffe)
+        self.assertEqual(raw_records.decode(wire, 'irq', 'B', 0), rows)
         for data, part, arm, lost in [(wire[:-1], 'main', 'B', 0), (wire, 'main', 'A', 0),
-                                      (wire, 'irq', 'B', 0), (wire, 'main', 'B', 1),
+                                      (wire, 'main', 'B', 1),
                                       (wire[:28]+struct.pack('>I',1)+wire[32:], 'main', 'B', 0),
                                       (wire[:32]+wire[:32], 'main', 'B', 0)]:
             with self.assertRaises(ValueError): raw_records.decode(data, part, arm, lost)
