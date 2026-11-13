@@ -87,8 +87,14 @@ def cmd_receipt(a):
     need(argv and os.path.realpath(argv[0]) == os.path.join(root, 'experiments/g2b_sft_design/sft_open.py'), 'trainer-not-staged')
     srcs = start.get('sources') or {}
     need(srcs, 'no-source-identities')
+    # multiprocessing aliases the entry module; it is not a second source.
+    # Bind both names to the staged trainer rather than trusting their equality.
+    if '__mp_main__' in srcs:
+        trainer_sha = pins.get(os.path.join(root, 'experiments/g2b_sft_design/sft_open.py'))
+        need(trainer_sha is not None and srcs.get('__main__') == trainer_sha
+             and srcs['__mp_main__'] == trainer_sha, 'main-alias-unpinned-or-drift')
     for name, sha in srcs.items():
-        rel = 'experiments/g2b_sft_design/sft_open.py' if name == '__main__' else name.replace('.', '/') + '.py'
+        rel = 'experiments/g2b_sft_design/sft_open.py' if name in ('__main__', '__mp_main__') else name.replace('.', '/') + '.py'
         p = os.path.join(root, rel)
         if p not in pins:
             p = os.path.join(root, name.replace('.', '/'), '__init__.py')

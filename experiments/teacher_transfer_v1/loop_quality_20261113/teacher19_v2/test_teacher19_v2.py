@@ -22,7 +22,20 @@ rec = r.Recorder(out, run)
 cfg = {'seed': 19, 'epochs': 1, 'batch': 32, 'micro': 16, 'lr': 5e-5, 'warmup': 8, 'compile': True, 'device': 'cuda:0', 'base_sha': a['--base-sha'],
        'out': a['--out'], 'execution_record': True, 'run_id': run, 'smoke': False}
 inputs = {k: r.input_identity(a[f]) for k, f in (('tokenizer', '--tokenizer'), ('records', '--records'), ('extra_records', '--extra-records'), ('base', '--base'))}
-rec.start([S + '/experiments/g2b_sft_design/sft_open.py'] + sys.argv[1:], cfg, inputs, r.source_identities(S), {}, train, {id(w) for w in extra})
+sources = r.source_identities(S)
+alias = os.environ.get('STUB_ALIAS', '')
+trainer = S + '/experiments/g2b_sft_design/sft_open.py'
+if alias:
+    pinned = r.file_sha(trainer)
+    sources['__main__'] = pinned
+    sources['__mp_main__'] = pinned
+    if alias == 'missing_main': del sources['__main__']
+    elif alias == 'bad_alias': sources['__mp_main__'] = '0' * 64
+    elif alias == 'bad_main': sources['__main__'] = '0' * 64
+    elif alias == 'both_wrong': sources['__main__'] = sources['__mp_main__'] = '0' * 64
+    elif alias == 'unknown_alias': sources['__mp_main_extra__'] = pinned
+    elif alias == 'wrong_argv': trainer = S + '/other.py'
+rec.start([trainer] + sys.argv[1:], cfg, inputs, sources, {}, train, {id(w) for w in extra})
 rec.epoch_begin(0)
 mode = os.environ.get('STUBMODE', 'ok')
 for s in range(N):
@@ -123,6 +136,30 @@ def test_valid_run_executes_staged_stub_and_loopdone(env):
     assert (out / 'final.sha').read_text().strip() == rec['final_pt_sha256'] == ver.sha_file(out / 'final.pt') and rec['success']
     assert rec['run_id'].startswith('t19v2.sqqwen.seed19.sqqwen19.gpu0.') and env.status() == ['SUCCESS\n']
     assert not (env.QL / 'gpu0.lock').exists() and (env.T / 'seeds/claim-sqqwen19').exists()
+
+def test_pinned_multiprocessing_alias_passes_real_receipt_gate(env):
+    result = env.run(STUB_ALIAS='valid')
+    assert result.returncode == 0, result.stderr
+    assert env.heavy() == ['train', 'export', 'panel', 'panel', 'panel']
+    out = env.T / 'out-sqqwen19'
+    start = json.loads((out / 'execution_start.json').read_text())
+    pinned = ver.sha_file(pathlib.Path(env.S) / 'experiments/g2b_sft_design/sft_open.py')
+    assert start['sources']['__main__'] == start['sources']['__mp_main__'] == pinned
+    assert (env.T / 'seeds/sqqwen19.loopdone').exists()
+
+@pytest.mark.parametrize('alias,why', [
+    ('missing_main', 'main-alias-unpinned-or-drift'),
+    ('bad_alias', 'main-alias-unpinned-or-drift'),
+    ('bad_main', 'main-alias-unpinned-or-drift'),
+    ('both_wrong', 'main-alias-unpinned-or-drift'),
+    ('unknown_alias', 'source-unpinned-or-drift:__mp_main_extra__'),
+    ('wrong_argv', 'trainer-not-staged')])
+def test_invalid_main_alias_blocks_export_and_panels(env, alias, why):
+    result = env.run(STUB_ALIAS=alias)
+    assert result.returncode != 0 and why in result.stderr, result.stderr
+    assert env.heavy() == ['train']
+    assert not (env.T / 'seeds/sqqwen19.loopdone').exists()
+    assert env.status()[0].startswith('ERROR')
 
 @pytest.mark.parametrize('flags', [('--lease-confirmed',), ('--notify-verified', '--lease-confirmed'), ('--lease-confirmed', '--notify-verified', 'x')])
 def test_lease_and_notify_attestations_required(env, flags):
