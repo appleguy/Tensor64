@@ -175,3 +175,11 @@ https://ultra64.ca/files/documentation/online-manuals/functions_reference_manual
 https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro27/27-01.html	2026-11-13	docs	EPI device timing fields and PI/EPI API exclusion make device configuration part of legality.
 https://n64.readthedocs.io/	2026-11-13	docs	Community explanation of interrupt signaling; emulator-oriented, not physical chronology.
 https://github.com/DohmBoy64Bit/Mupen64MCP/blob/master/TOOLS.md	2026-11-13	repo	PI tracer samples registers at breakpoints; cannot establish physical completions or final-reader release.
+https://arxiv.org/abs/2601.21842	{{d}}	paper	SMT software pipelining optimizes VLIW loop iterations; not an N64/Tick event-schedule bound.
+https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf	{{d}}	docs	RSP guide: CPU/RSP share DMA engine; graphics/audio microcode assumes no CPU DMA to/from RSP while task runs.
+https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/01_memory_map.md	{{d}}	repo	SC64 map selection uses starting address and configured page-boundary reissue; validate whole candidate span.
+https://github.com/DragonMinded/libdragon/blob/trunk/src/asset.c	{{d}}	repo	Asset loader handles DMA/cache alignment and demonstrates implementation details, not lever9 service cost.
+https://libdragon.dev/ref/dma_8h_source	{{d}}	docs	API separates async PI read from dma_wait completion; no multi-request physical timing claim.
+https://ultra64.ca/files/documentation/online-manuals/man-v5-1/pro-man/pro03/03-06.htm	{{d}}	docs	Nintendo specifies cache flush/invalidate and 16-byte line-tearing concern plus PI alignment.
+https://aclweb.org/anthology/2024.acl-long.678.pdf	{{d}}	paper	LLMFlash optimizes flash-specific bytes and contiguity; does not support PI descriptor savings.
+https://iss.oden.utexas.edu/Publications/Papers/PLDI1993b.pdf	{{d}}	paper	Huff slack scheduling trades placement against register pressure within loop dependence constraints.
