@@ -1,8 +1,8 @@
-# Student vocabulary sweep: BPE efficiency and N64 placement
+# Student vocabulary sweep: BPE efficiency, placement and latency screen
 
 ## Fit and held-out results
 
-Reused `build_teacher_written_tokenizers.py`, `fit_v3.jsonl`, the matched 1,593-record seed files, the same 15% `source_family` fold (1,364 train / 229 held out), NFKD-to-ASCII normalization, P1 controls 0–8, ByteLevel pretokenization, and `min_frequency=2`. Fitted both `qwen-mix` and `nemo-mix` at 24,576, 32,768 and 49,152; mix is fit_v3 plus the teacher's train-split answers. The 24k rows reproduce the prior table exactly.
+Reused `build_teacher_written_tokenizers.py`, `fit_v3.jsonl`, the matched 1,593-record seed files, the same 15% `source_family` holdout (1,364 train / 229 held out), NFKD-to-ASCII normalization, P1 controls 0–8, ByteLevel pretokenization, and `min_frequency=2`. The qwen-mix and nemo-mix fits at 24,576, 32,768 and 49,152 use fit_v3 plus teacher train-split answers.
 
 | Tokenizer | Vocab | tok/char reviewed | tok/answer reviewed | tok/char Qwen-written | tok/answer Qwen | tok/char Nemo-written | tok/answer Nemo | prompt mean / p95 / max |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -16,25 +16,39 @@ Reused `build_teacher_written_tokenizers.py`, `fit_v3.jsonl`, the matched 1,593-
 | qwen-mix | 49,152 | 0.1950 | 34.84 | 0.1902 | 34.83 | 0.1842 | 32.35 | 18.8 / 28 / 28 |
 | nemo-mix | 49,152 | 0.1951 | 34.86 | 0.1903 | 34.84 | 0.1843 | 32.38 | 18.8 / 28 / 28 |
 
-Reviewed tok/char improves 4.9%, 6.8% and 9.3% at 24k/32k/48k vs P16. Qwen/Nemo mix fits remain nearly indistinguishable; this is a vocab-size effect, not evidence for teacher-specific tokenization quality.
+Reviewed tok/char falls 4.9%, 6.8% and 9.3% at 24k/32k/48k vs P16. Qwen/Nemo fits are nearly tied; this is a vocabulary-size effect, not evidence of teacher-specific tokenizer quality.
 
-## Placement and per-token cost
+## Corrected physical baseline and placement
 
-Used the real tokenizer JSON table inventory and `codesign/rdram_placer/optimize.py:solve` with `n64_cost_rows.py` ABI sizes. `cart_rom` is the SC64 SDRAM tier. Requested placement: embedding rows and merge/offset/pool/byte-ID tables in SC64 SDRAM; rank-128 head A/B and float32 logits in RDRAM. Each decode token reads one 272-byte embedding row over PI (272 B/token versus a fully resident row; 0 additional B/token versus 16k because row width is unchanged).
+The actual baseline is **783.774520 ms/token and 7,579,584 B measured RDRAM high-water**, mean of physical captures B1/B2 (`codesign/binding_chain_750/RESULT.md`; baseline ROM source_ref `8e73370`, SHA-256 `e79a90fa…abacf55`). The matching physical build manifest records `g3_rows.bin` 4,456,448 B and `z3_head.bin` 1,089,792 B. Runtime source keeps embedding rows at the cart ROM address and reads one 272 B row/token; `load_asset()` copies the head into RDRAM. `e2e_core.h` keeps both float32 logits[V] and int32 q6[V] arrays in RDRAM state. Build map `.bss` is 1,142,680 B (`.bss.state` 868,320 B); it is supporting build evidence, not the measured high-water.
 
-| Vocab | Tokenizer tables B | Embeddings + tables in SC64 SDRAM B | Head A+B in RDRAM B | Full RDRAM required B | Head matmul ms | Tick whole decoder ms/token | PI B/token (additional vs 16k; ms/token) | Net ms saved/char |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 16,384 | 295,725–296,042 | 4,752,173–4,752,490 | 1,089,792 | 8,673,016 | 20.875 | 827.127 | 272 (+0; 0.0152) | P16 0; 16k mix +1.24 to +1.41 |
-| 24,576 | 451,656–451,677 | 7,136,328–7,136,349 | 1,618,176 | 9,234,168 | 30.996 | 841.146 | 272 (+0; 0.0152) | +5.82 |
-| 32,768 | 608,941–608,970 | 9,521,837–9,521,866 | 2,146,560 | 9,795,320 | 41.118 | 855.123 | 272 (+0; 0.0152) | +6.55 |
-| 49,152 | 925,336–925,420 | 14,294,680–14,294,764 | 3,203,328 | 10,917,624 | 61.360 | 883.036 | 272 (+0; 0.0152) | +5.55 to +5.64 |
+The previous 8,673,016 B P16 estimate counted the resident head twice and omitted a second 4V scratch vector. Correct residual calibration: `core_rest = 7,579,584 - A(33,024) - B(1,056,768) - logits(4V) - q6(4V) = 6,358,720 B`. `core_rest` is a measured-baseline residual, not an independent static allocation proof. The requested RDRAM layout is `core_rest + head A/B + logits + q6`. Rows and tokenizer tables stay on SC64 SDRAM; the source head asset also remains in the cart image while its loaded copy resides in RDRAM.
 
-`Full RDRAM required` includes 7,517,688 B of current-profile core, 4V logits and head A+B. The current strict policy is 7,597,480 B; physical RDRAM is 8,388,608 B. The deterministic forced-tier solver places each asset-only split, but proves the complete requested placement infeasible at both limits, including P16. The current feasible P16 placement leaves the head on SC64 SDRAM: existing placer estimate is 55.98 ms/token for head A+B PI service (56.00 ms/token including other serialized PI objects). Moving the head to RDRAM is therefore not a usable placement without first changing the memory plan.
+The table's cart totals include only these scoped assets: embedding rows, tokenizer tables, and source head (not the whole ROM). The deterministic forced-tier solver checks both the current 7,597,480 B strict RDRAM policy and 8,388,608 B physical capacity. `OPTIMAL_EXPERIMENTAL` is a solver result, not a deployable layout certification.
 
-The one-row PI estimate is the PI-v2 law applied to 272 B; the fitted law starts at 512 B, so 0.0152 ms is an extrapolation. Head matmul is the existing rank-128 analytic/Tick proxy, `40.4851 ms × [128×(512+V)] / [8192×512]`; it includes A+B GEMVs, not output unpack or argmax. Whole-token values come from `vocab_whatif.py` / `headrank_english_sweep_20261103.py` (G5/R2/F1344, PI-fast, `p5_sd8_hold_steady`), extrapolated from the 8k e2e calibration; physical head-ratio probes cover only through 16k. This whole-token Tick profile is separate from the current champion high-water profile above: its own projected RDRAM is 6,431,136 / 6,959,520 / 7,487,904 / 8,544,672 B at 16k/24k/32k/48k, so 48k also exceeds strict RDRAM there.
+| Vocab | Tokenizer tables B | Rows + tables on SC64 B | Head source in cart B | Scoped cart assets B | Requested RDRAM B | Strict margin / fit | Physical margin / fit | Head A+B RDRAM B | Head MAC proxy ms | PI bytes/token (delta vs P16) | PI service estimate ms/token |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 16,384 | 295,725–296,042 | 4,752,173–4,752,490 | 1,089,792 | 5,841,965–5,842,282 | 7,579,584 | +17,896 / yes | +809,024 / yes | 1,089,792 | 20.875 | 286 (+0) | 0.018400 |
+| 24,576 | 451,656–451,677 | 7,136,328–7,136,349 | 1,618,176 | 8,754,504–8,754,525 | 8,173,504 | −576,024 / no | +215,104 / yes | 1,618,176 | 30.996 | 286 (+0) | 0.018400 |
+| 32,768 | 608,941–608,970 | 9,521,837–9,521,866 | 2,146,560 | 11,668,397–11,668,426 | 8,767,424 | −1,169,944 / no | −378,816 / no | 2,146,560 | 41.118 | 287 (+1) | 0.018452 |
+| 49,152 | 925,336–925,420 | 14,294,680–14,294,764 | 3,203,328 | 17,498,008–17,498,092 | 9,955,264 | −2,357,784 / no | −1,566,656 / no | 3,203,328 | 61.360 | 287 (+1) | 0.018452 |
 
-## Net screen
+The 24k layout fits physical RDRAM but exceeds the current strict budget. 32k/48k exceed physical capacity. Thus only the existing P16 layout currently satisfies the strict policy; 24k is a physical-capacity-only option if the strict plan changes.
 
-Use reviewed held-out tok/char. Baseline is P16 at 0.215 tok/char and 827.127 ms/token; add the same 0.0152 ms one-row PI service to baseline and candidates. Score `P16 tok/char × P16 ms/token − candidate tok/char × candidate ms/token`. Equivalently, fewer-token savings minus the candidate's added whole-decoder per-token Tick cost. The mix-16k alternatives score +1.24/+1.41 ms/character against P16; 24k scores +5.82, 32k +6.55 and 48k +5.55 to +5.64. **32k is the conditional net winner.** This is a latency/tokenization screen only, not student quality evidence; no GPU pretrain or physical N64/SC64 measurement was run. The current full-profile head-in-RDRAM placement fails, so retain P16 pending a memory-plan change and later quality pretrain.
+PI service prices one 272 B embedding-row request, one 8 B tokenizer-offset request and one mean token-piece request/token using the PI-v2 linear law (`57.967 + 2.407765*bytes` ticks/request at 46.875 MHz). These totals are estimated at 286/287 B per token; the 32k/48k estimates add 1 B/token vs P16. The law was fit from 512 B upward, so the tiny requests extrapolate below its fit floor. Prompt-side BPE search is not priced. Head MAC is the rank-128 analytic proxy `40.4851 ms × [128×(512+V)] / [8192×512]`, A+B only, not unpack/argmax.
 
-Reproducibility, tokenizer hashes, complete metric/cost rows, formulas and the exact two layout profiles are in `VOCAB_SWEEP.json`.
+## Net latency screen
+
+The latency anchor is the measured physical P16 mean, 783.774520 ms/token. Only the source Tick profile's deltas (0, 14.019, 27.996, 55.909 ms at 16k/24k/32k/48k) are transferred onto that anchor; charge only candidate-minus-P16 PI cost because baseline PI is already in the physical anchor. Candidate anchored times are 783.774520, 797.793520, 811.770571 and 839.683571 ms/token. Tick deltas come from the G5/R2/F1344 `p5_sd8_hold_steady` simulation, extrapolated from 8k calibration; physical head-ratio probes cover only through 16k. Values above 16k are projections, not measurements.
+
+| Vocab | Reviewed tok/char | Token saving ms/char | Added per-token cost ms | Added cost ms/char | Net ms saved/char |
+|---:|---:|---:|---:|---:|---:|
+| 16,384 P16 | 0.2150 | 0 | 0 | 0 | 0 |
+| 16,384 qwen/nemo mix | 0.2135 / 0.2133 | 1.176–1.332 | 0 | 0 | +1.176 to +1.332 |
+| 24,576 qwen/nemo | 0.2045 | 8.230 | 14.019 | 2.867 | +5.363 |
+| 32,768 qwen/nemo | 0.2003 | 11.521 | 27.996–27.9961 | 5.608 | +5.914 |
+| 49,152 qwen/nemo | 0.1950 / 0.1951 | 15.597–15.675 | 55.909–55.9091 | 10.902–10.908 | +4.689 to +4.773 |
+
+Net formula: `(0.215 − candidate reviewed tok/char) × 783.774520 − candidate tok/char × (Tick delta + candidate PI − P16 PI)`. 32k is the projected net winner (+5.91 ms/character mean), then 24k (+5.36), then 48k (+4.73 mean). **Keep P16 under the current strict memory policy**; 24k is the largest candidate that fits physical capacity, while 32k's net lead is not placeable. This is a latency/tokenization screen only, not student-quality evidence; no GPU pretrain, console, SC64 or WRX80 work was done.
+
+Tokenizer hashes, full metrics, component inventories, solver results, model inputs and per-variant net rows are in `VOCAB_SWEEP.json`.
