@@ -1,4 +1,4 @@
-Incomplete: pass 22; 94 normalized opened URLs, 1 failed open; not saturated/M2; first read SYNTHESIS.md Passes 20–21.
+Incomplete: pass 22; 94 normalized opened URLs, 1 failed open; not saturated/M2; first read SYNTHESIS.md Passes 20–21 and CURSOR.md Passes 21–22.
 Decision: text-target SFT remains the implementable comparison; sqmix is mixed composition, not teacher identity; no teacher/vocab default or quality winner; fixed-95 paired seed-cluster CI unresolved.
 Evidence: M1 verified-final transcript/reply received; it restates e7bea2b5 findings and unresolved CI, no new primary source; M2 not fired. Queue check: seeds 17 preserved, both 18 arms NOT_READY, workers running; unchanged after 60s. Focused M1 test command: 10/10 passed; it covers estimator/admission logic, not answer quality.
 Gaps: exact evalq95 refs/scorer, executed teacher lineage/stop mapping, realized replay exposure, usable paired checkpoints; no quality evaluation or inference run.
