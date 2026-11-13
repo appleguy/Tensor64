@@ -1,0 +1,188 @@
+{
+  "arms": {
+    "cpu-flush-softmax": {
+      "class_mask": 48,
+      "detail_mode": "cpu",
+      "host_full_crc_sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd",
+      "host_t75_128_of_128_exact": true,
+      "linked_minus_off_bytes": {
+        "bss": 8376,
+        "data": 0,
+        "text": 904,
+        "total": 9280
+      },
+      "linked_sections_bytes": {
+        "bss": 1151972,
+        "data": 18568,
+        "text": 321180
+      },
+      "physical_v2_verified": false,
+      "rom_bytes": 66715648,
+      "rom_sha256": "23c13568691041a35f594f8070f4742ae060dc5388157b45dad9fc14b82c7e9c",
+      "source_stager_sha256_at_build": "4e9ff5e78625dc224da97e4596a1eda345b4ff49b13f0f227ef5be9e961fa069"
+    },
+    "cpu-poll-isr": {
+      "class_mask": 3,
+      "detail_mode": "cpu",
+      "host_full_crc_sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd",
+      "host_t75_128_of_128_exact": true,
+      "linked_minus_off_bytes": {
+        "bss": 8376,
+        "data": 0,
+        "text": 904,
+        "total": 9280
+      },
+      "linked_sections_bytes": {
+        "bss": 1151972,
+        "data": 18568,
+        "text": 321180
+      },
+      "physical_v2_verified": false,
+      "rom_bytes": 66715648,
+      "rom_sha256": "8bb39914f5128f5da77cb4209503e86c2a6cb8aa69a11ebf9ce5e36941518a7c",
+      "source_stager_sha256_at_build": "4e9ff5e78625dc224da97e4596a1eda345b4ff49b13f0f227ef5be9e961fa069"
+    },
+    "cpu-q6-cache": {
+      "class_mask": 768,
+      "detail_mode": "cpu",
+      "host_full_crc_sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd",
+      "host_t75_128_of_128_exact": true,
+      "linked_minus_off_bytes": {
+        "bss": 8376,
+        "data": 0,
+        "text": 904,
+        "total": 9280
+      },
+      "linked_sections_bytes": {
+        "bss": 1151972,
+        "data": 18568,
+        "text": 321180
+      },
+      "physical_v2_verified": false,
+      "rom_bytes": 66715648,
+      "rom_sha256": "7dd17bee5548448ceb027d7017b4beac90c5c1d33f016157d756f57fb485f656",
+      "source_stager_sha256_at_build": "a7fcf141dfe25061d75609b340b5602483aaf8b7103b2f23a30222f676a6f0cb"
+    },
+    "cpu-reduce-wait": {
+      "class_mask": 192,
+      "detail_mode": "cpu",
+      "host_full_crc_sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd",
+      "host_t75_128_of_128_exact": true,
+      "linked_minus_off_bytes": {
+        "bss": 8376,
+        "data": 24,
+        "text": 904,
+        "total": 9304
+      },
+      "linked_sections_bytes": {
+        "bss": 1151972,
+        "data": 18592,
+        "text": 321180
+      },
+      "physical_v2_verified": false,
+      "rom_bytes": 66732032,
+      "rom_sha256": "e290dc2aa0f4a2469be0000c332e3eeea33a3fff36244b0878869bc3896c9c43",
+      "source_stager_sha256_at_build": "4e9ff5e78625dc224da97e4596a1eda345b4ff49b13f0f227ef5be9e961fa069"
+    },
+    "cpu-submit-sync": {
+      "class_mask": 12,
+      "detail_mode": "cpu",
+      "host_full_crc_sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd",
+      "host_t75_128_of_128_exact": true,
+      "linked_minus_off_bytes": {
+        "bss": 8376,
+        "data": 0,
+        "text": 904,
+        "total": 9280
+      },
+      "linked_sections_bytes": {
+        "bss": 1151972,
+        "data": 18568,
+        "text": 321180
+      },
+      "physical_v2_verified": false,
+      "rom_bytes": 66715648,
+      "rom_sha256": "5836718b82c4000ade4ed42acedc67e1b86cb7c315b835b4699da219a73f5227",
+      "source_stager_sha256_at_build": "4e9ff5e78625dc224da97e4596a1eda345b4ff49b13f0f227ef5be9e961fa069"
+    },
+    "route": {
+      "class_mask": 0,
+      "detail_mode": "route",
+      "host_full_crc_sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd",
+      "host_t75_128_of_128_exact": true,
+      "linked_minus_off_bytes": {
+        "bss": 8376,
+        "data": 24,
+        "text": 912,
+        "total": 9312
+      },
+      "linked_sections_bytes": {
+        "bss": 1151972,
+        "data": 18592,
+        "text": 321188
+      },
+      "physical_v2_verified": false,
+      "rom_bytes": 66715648,
+      "rom_sha256": "e6bef070aac8b881fa51f562213c3a383eef7a7fed7b5ff15344e15db6663a86",
+      "source_stager_sha256_at_build": "4e9ff5e78625dc224da97e4596a1eda345b4ff49b13f0f227ef5be9e961fa069"
+    }
+  },
+  "build_source_revision_precommit": "5acd4af9",
+  "class_set_complete": true,
+  "class_set_coverage_union": 1023,
+  "control_elf_sections_bytes": {
+    "bss": 1143596,
+    "data": 18568,
+    "text": 320276
+  },
+  "control_rom_sha256": "7cd3762d2b1ad8132376c8c279327a6b24978782b444d71768bf8d878c4614aa",
+  "control_same_revision_same_output_root_rom_byte_identical": true,
+  "expected_128_t75_sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd",
+  "hardware_console_touched_by_coding_seat": false,
+  "implementation_commit": "b2ce4eea",
+  "journal": {
+    "bytes_per_event": 8,
+    "grown_from_v1": false,
+    "irq_events": 192,
+    "journal_bytes": 7168,
+    "main_events": 704
+  },
+  "safety_note": "Physical RDRAM peak can differ from linked section differences. Each v2 session MUST pass strict physical highwater, full T75, 255/255 guards and zero lost events before any price ingestion.",
+  "schema": "tensor64-tick-lever8-v2-classes-rom-lock-v1",
+  "strict_rdram_ceiling_bytes": 7597480,
+  "v1_physical": {
+    "capture_source": "/Volumes/NVM/Tensor64-Private/working/b-7bk-lever8-capture-20261112/B1",
+    "control_A_ms_per_token": [
+      783.785,
+      783.761
+    ],
+    "control_mean_ms_per_token": 783.773,
+    "guards_passed": 255,
+    "lost_irq": 33,
+    "lost_main": 1714,
+    "priced_for_tick": false,
+    "probe_overhead_ms_per_token": 3.7605,
+    "rdram_headroom_bytes": 8648,
+    "rdram_highwater_bytes": 7588832,
+    "stamp_calls": 2207,
+    "t75_exact_tokens": 128,
+    "trace_B_ms_per_token": [
+      787.54,
+      787.527
+    ],
+    "trace_mean_ms_per_token": 787.5335
+  },
+  "v2_exclusive_rsp_sp_dma_utilization": null,
+  "v2_linked_footprint_delta_from_v1_bytes": {
+    "cpu-flush-softmax": 16,
+    "cpu-poll-isr": 16,
+    "cpu-q6-cache": 16,
+    "cpu-reduce-wait": 40,
+    "cpu-submit-sync": 16,
+    "route": 48
+  },
+  "v2_lost_irq": null,
+  "v2_lost_main": null,
+  "v2_physical_highwater_bytes": null,
+  "v2_physical_overhead_ms_per_token": null
+}
