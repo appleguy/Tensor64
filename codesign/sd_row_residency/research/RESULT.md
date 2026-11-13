@@ -61,3 +61,6 @@ Pass 22 sharpened the coexistence contract: pinned FatFs is `FF_FS_REENTRANT=0`;
 
 
 Pass 23 measured the source-backed FatFs residency subtotal at 2,362 B: enabled module BSS/SBSS 1,138 B + FATFS 600 B + FIL 96 B + one-fragment CLMT 16 B + caller sector stage 512 B. It excludes call chains, interrupt/diskio/arbiter and the rest of runtime peak; no total-RDRAM claim. Source ledger now has 33 unique normalized identities, including pinned `ff.h`.
+
+Blocker: no target allocator-owned immutable row extent/manifest or authorized G3 physical row+Engram/abort-quiescence evidence is available; lead direction says stop generic searches at this actionable boundary. Production transport remains fail-closed.
+Resume: on target allocator/manifest evidence or explicit authorized G3 measurements proving Engram hash+extent invariance, bounded all-writer retirement/canaries, and per-stage/token latency; see `PARK.md`. This handoff is incomplete, not a feasibility claim.
