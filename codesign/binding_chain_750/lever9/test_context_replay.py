@@ -13,10 +13,12 @@ from .context_replay import (
     UNEXPLAINED_RESIDUAL_MS,
     active_kv_geometry,
     analyze_context_dependent_shape,
+    compare_model_vs_physical_windows,
     descriptor_irq_sensitivity,
     evaluate_discriminators,
     load_physical_abba,
     missing_service_coverage,
+    next_discriminating_action,
     precompute_kernel_subdags,
     replay_schedule_128,
     validate_128_token_ring_leases,
@@ -215,7 +217,9 @@ class ContextReplayTest(unittest.TestCase):
         self.assertFalse(sens['other_ticks_treated_as_pi_or_irq'])
         self.assertEqual(len(sens['sweep']), 6)
         self.assertEqual(
-            self.physical_abba['missing_physical_chronology']['unexplained_residual_ms'],
+            self.physical_abba['missing_physical_chronology'][
+                'legacy_steady_state_vs_physical_mean_comparison_ms'
+            ],
             UNEXPLAINED_RESIDUAL_MS,
         )
         self.assertFalse(
@@ -271,6 +275,76 @@ class ContextReplayTest(unittest.TestCase):
         self.assertTrue(disc['selected_3Q_4T_3E']['hard_cap_passed'])
         self.assertTrue(disc['selected_3Q_4T_3E']['strict_cap_exceeded_optin'])
         self.assertGreater(disc['selected_3Q_4T_3E']['projected_peak_bytes'], STRICT_LIMIT)
+
+    def test_explanatory_numeric_bases_and_action_limits(self) -> None:
+        ctx = analyze_context_dependent_shape(
+            self.physical_abba,
+            self.kernel_db,
+            self.schedules['baseline_3x3'],
+            self.schedules['selected_3Q_4T_3E'],
+        )['kv_context_position_scaling']
+        anchors = ctx['anchors']
+        base_start = anchors['baseline_3x3'][0]['steady_cadence_ms']
+        base_end = anchors['baseline_3x3'][127]['steady_cadence_ms']
+        selected_start = anchors['selected_3Q_4T_3E'][0]['steady_cadence_ms']
+        selected_end = anchors['selected_3Q_4T_3E'][127]['steady_cadence_ms']
+        self.assertAlmostEqual(base_start, 788.016405, places=6)
+        self.assertAlmostEqual(base_end, 801.367317, places=6)
+        self.assertAlmostEqual(selected_start, 767.952512, places=6)
+        self.assertAlmostEqual(selected_end, 781.086571, places=6)
+        self.assertAlmostEqual(base_end - base_start, 13.350912, places=6)
+        self.assertAlmostEqual(selected_end - selected_start, 13.134059, places=6)
+        base_windows = ctx['baseline_3x3_kv_scaled_windows_ms']
+        selected_windows = ctx['selected_3Q_4T_3E_kv_scaled_windows_ms']
+        saved_windows = ctx['saved_A_minus_B_kv_scaled_windows_ms']
+        self.assertAlmostEqual(saved_windows['96-127'], 19.994901, places=6)
+        self.assertAlmostEqual(
+            saved_windows['96-127'], base_windows['96-127'] - selected_windows['96-127'], places=10
+        )
+        self.assertAlmostEqual(
+            ctx['last32_modeled_saved_A_minus_B_ms'], saved_windows['96-127'], places=10
+        )
+        self.assertAlmostEqual(
+            self.physical_abba['windows']['96-127']['saved_A_minus_B_mean_ms'], -0.940301, places=6
+        )
+
+        comparisons = compare_model_vs_physical_windows(self.schedules, self.physical_abba)
+        full = comparisons['0-127']
+        self.assertAlmostEqual(full['modeled_saved_A_minus_B_ms'], 18.783913, places=6)
+        self.assertAlmostEqual(full['physical_saved_A_minus_B_ms'], 11.601029, places=6)
+        self.assertAlmostEqual(full['model_minus_physical_saved_error_ms'], 7.182884, places=6)
+        self.assertAlmostEqual(
+            full['model_minus_physical_saved_error_ms'],
+            full['modeled_saved_A_minus_B_ms'] - full['physical_saved_A_minus_B_ms'],
+            places=10,
+        )
+        chronology = self.physical_abba['missing_physical_chronology']
+        self.assertEqual(chronology['legacy_steady_state_vs_physical_mean_comparison_ms'], 7.359334)
+        self.assertAlmostEqual(
+            chronology['legacy_steady_state_vs_physical_mean_comparison_ms'],
+            UNEXPLAINED_RESIDUAL_MS,
+            places=10,
+        )
+        self.assertNotAlmostEqual(
+            chronology['legacy_steady_state_vs_physical_mean_comparison_ms'],
+            full['model_minus_physical_saved_error_ms'],
+            places=3,
+        )
+
+        _, scope = next_discriminating_action()
+        self.assertEqual(scope['status'], 'proposed_not_implemented_or_run')
+        self.assertEqual(
+            set(scope['timestamp_trace_can_distinguish']), {'software_dispatch_waits', 'ownership_waits'}
+        )
+        self.assertEqual(
+            set(scope['timestamp_trace_cannot_alone_isolate']), {'cache_stalls', 'PI_RDRAM_arbitration'}
+        )
+        self.assertEqual(
+            set(scope['causal_exclusive_attribution_requires']),
+            {'separate_status_or_counter_probes', 'controlled_interventions'},
+        )
+        self.assertIn('null_overhead_comparison', scope['controls'])
+        self.assertEqual(scope['windows'], ['A/B tokens 16-19', 'A/B tokens 112-115'])
 
 
 if __name__ == '__main__':

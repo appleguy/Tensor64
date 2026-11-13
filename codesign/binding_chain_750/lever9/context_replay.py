@@ -318,7 +318,10 @@ def load_physical_abba(abba_dir: Path = PHYSICAL_ABBA_DIR) -> dict:
             per_pass_prefix_to_tail_dispatch_measured=False,
             pi_isr_dispatch_exclusive_cpu_measured=False,
             other_ticks_treated_as_pi_or_irq=False,
-            unexplained_residual_ms=UNEXPLAINED_RESIDUAL_MS,
+            legacy_steady_state_vs_physical_mean_comparison_ms=UNEXPLAINED_RESIDUAL_MS,
+            legacy_residual_basis=(
+                'steady-state model-versus-physical-mean comparison; not the matched 0-127 window residual'
+            ),
             unexplained_residual_fitted_to_service=False,
             reason=(
                 'Physical ABBA captures per-token aggregate total_ticks, model_stage_ticks, '
@@ -1601,6 +1604,14 @@ def analyze_context_dependent_shape(
     base_kv_series = _interp_series(anchor_results['baseline_3x3'])
     sel_kv_series = _interp_series(anchor_results['selected_3Q_4T_3E'])
     diff_kv_series = [a - b for a, b in zip(base_kv_series, sel_kv_series)]
+    base_kv_windows = window_means(base_kv_series)
+    sel_kv_windows = window_means(sel_kv_series)
+    saved_kv_windows = window_means(diff_kv_series)
+    base_start = anchor_results['baseline_3x3'][0]['steady_cadence_ms']
+    base_end = anchor_results['baseline_3x3'][127]['steady_cadence_ms']
+    sel_start = anchor_results['selected_3Q_4T_3E'][0]['steady_cadence_ms']
+    sel_end = anchor_results['selected_3Q_4T_3E'][127]['steady_cadence_ms']
+    physical_tail_saving = physical_abba['windows']['96-127']['saved_A_minus_B_mean_ms']
 
     return dict(
         t0_cloning_limitation=dict(
@@ -1646,16 +1657,21 @@ def analyze_context_dependent_shape(
             rsp_attention_pads_both_128_halves_every_token=True,
             cpu_softmax_and_value_reduce_scale_with_kv_positions=True,
             anchors=anchor_results,
-            baseline_3x3_kv_scaled_windows_ms=window_means(base_kv_series),
-            selected_3Q_4T_3E_kv_scaled_windows_ms=window_means(sel_kv_series),
-            saved_A_minus_B_kv_scaled_windows_ms=window_means(diff_kv_series),
+            baseline_3x3_kv_scaled_windows_ms=base_kv_windows,
+            selected_3Q_4T_3E_kv_scaled_windows_ms=sel_kv_windows,
+            saved_A_minus_B_kv_scaled_windows_ms=saved_kv_windows,
+            last32_modeled_saved_A_minus_B_ms=saved_kv_windows['96-127'],
             explains_physical_96_127_negative_tail=False,
             reason=(
-                'Scaling CPU softmax and value reduction with kv_positions=128..255 increases '
-                'modeled token cadence by ~3.57 ms in baseline_3x3 and ~2.25 ms in selected_3Q_4T_3E '
-                'from token 0 to token 127, keeping modeled A-B positive (+18.30 ms early, +19.31 ms in 96-127). '
-                'The physical 96-127 inversion (-0.940301 ms/tok) is driven by a +43.56 ms rise in B other_ticks '
-                'inside unpriced CPU/cache/PI/IRQ interactions, not by priced graph edges.'
+                f'KV-position scaling models baseline cadence from {base_start:.6f} ms at token 0 '
+                f'to {base_end:.6f} ms at token 127 (change {base_end - base_start:+.6f} ms), '
+                f'and selected cadence from {sel_start:.6f} ms to {sel_end:.6f} ms '
+                f'(change {sel_end - sel_start:+.6f} ms). Modeled A-minus-B saving is '
+                f'{saved_kv_windows["0-15"]:.6f} ms/token in 0-15 and '
+                f'{saved_kv_windows["96-127"]:.6f} ms/token in 96-127. The physical '
+                f'96-127 A-minus-B saving is {physical_tail_saving:.6f} ms/token; broad '
+                'other_ticks is an aggregate and cannot identify exclusive services or a causal '
+                'mechanism. This KV-scaling model does not explain the physical tail result.'
             ),
         ),
     )
@@ -1840,6 +1856,60 @@ def evaluate_discriminators(
     return decisions
 
 
+def next_discriminating_action() -> tuple[str, dict]:
+    """Describe a proposed telemetry discriminator and its attribution limits."""
+    scope = dict(
+        status='proposed_not_implemented_or_run',
+        timestamp_trace_can_distinguish=['software_dispatch_waits', 'ownership_waits'],
+        timestamp_trace_cannot_alone_isolate=['cache_stalls', 'PI_RDRAM_arbitration'],
+        causal_exclusive_attribution_requires=[
+            'separate_status_or_counter_probes', 'controlled_interventions'
+        ],
+        controls=['null_overhead_comparison', 'zero_lost_events', 'validity_guards'],
+        windows=['A/B tokens 16-19', 'A/B tokens 112-115'],
+    )
+    action = (
+        'Proposed only; not implemented or run: capture a bounded 2-to-4-token physical '
+        'owner/phase-stamp trace in A and B for early tokens 16-19 and late tokens 112-115, recording '
+        'per-load prefix_issue, prefix_done, tail_issue, tail_done, expert_issue, expert_done, '
+        'and prefix_release_poll timestamps. These timestamps may distinguish software dispatch or '
+        'ownership waits, but alone cannot isolate cache stalls or PI/RDRAM arbitration. Causal or '
+        'exclusive attribution needs separate status/counter probes or controlled interventions; '
+        'include a null-overhead comparison, no lost events, and validity guards.'
+    )
+    return action, scope
+
+
+def compare_model_vs_physical_windows(schedules: dict, physical_abba: dict) -> dict:
+    """Compare matched-window model and physical A-minus-B savings without mixing bases."""
+    comparisons = {}
+    for label in (
+        '0-15', '16-31', '32-47', '48-63', '64-79', '80-95', '96-111', '112-127',
+        '0-47', '0-95', '96-127', '0-127',
+    ):
+        if label not in schedules['baseline_3x3']['windows'] or label not in physical_abba['windows']:
+            continue
+        m_a = schedules['baseline_3x3']['windows'][label]['mean_token_cadence_ms']
+        m_b = schedules['selected_3Q_4T_3E']['windows'][label]['mean_token_cadence_ms']
+        m_ret = schedules['retimed_tail_3Q_4T_3E']['windows'][label]['mean_token_cadence_ms']
+        p_w = physical_abba['windows'][label]
+        modeled_saving = m_a - m_b
+        physical_saving = p_w['saved_A_minus_B_mean_ms']
+        comparisons[label] = dict(
+            modeled_baseline_3x3_ms=m_a,
+            modeled_selected_3Q_4T_3E_ms=m_b,
+            modeled_retimed_tail_3Q_4T_3E_ms=m_ret,
+            modeled_saved_A_minus_B_ms=modeled_saving,
+            modeled_retimed_gain_over_selected_ms=m_b - m_ret,
+            physical_control_A_ms=p_w['control_A_mean_ms'],
+            physical_candidate_B_ms=p_w['candidate_B_mean_ms'],
+            physical_saved_A_minus_B_ms=physical_saving,
+            physical_saved_A_minus_B_other_ms=p_w['saved_A_minus_B_other_mean_ms'],
+            model_minus_physical_saved_error_ms=modeled_saving - physical_saving,
+        )
+    return comparisons
+
+
 def build_context_replay_report(
     token_count: int = DEFAULT_TOKENS,
     abba_dir: Path = PHYSICAL_ABBA_DIR,
@@ -1916,28 +1986,9 @@ def build_context_replay_report(
         kernel_db, schedules['baseline_3x3']['steady_cadence_ms'], evidence
     )
     discriminators = evaluate_discriminators(schedules, physical_abba)
+    next_action, next_action_scope = next_discriminating_action()
 
-    # Compare conditional model vs physical ABBA across windows
-    model_vs_physical_windows = {}
-    for label in ('0-15', '16-31', '32-47', '48-63', '64-79', '80-95', '96-111', '112-127', '0-47', '0-95', '96-127', '0-127'):
-        if label not in schedules['baseline_3x3']['windows'] or label not in physical_abba['windows']:
-            continue
-        m_a = schedules['baseline_3x3']['windows'][label]['mean_token_cadence_ms']
-        m_b = schedules['selected_3Q_4T_3E']['windows'][label]['mean_token_cadence_ms']
-        m_ret = schedules['retimed_tail_3Q_4T_3E']['windows'][label]['mean_token_cadence_ms']
-        p_w = physical_abba['windows'][label]
-        model_vs_physical_windows[label] = dict(
-            modeled_baseline_3x3_ms=m_a,
-            modeled_selected_3Q_4T_3E_ms=m_b,
-            modeled_retimed_tail_3Q_4T_3E_ms=m_ret,
-            modeled_saved_A_minus_B_ms=m_a - m_b,
-            modeled_retimed_gain_over_selected_ms=m_b - m_ret,
-            physical_control_A_ms=p_w['control_A_mean_ms'],
-            physical_candidate_B_ms=p_w['candidate_B_mean_ms'],
-            physical_saved_A_minus_B_ms=p_w['saved_A_minus_B_mean_ms'],
-            physical_saved_A_minus_B_other_ms=p_w['saved_A_minus_B_other_mean_ms'],
-            model_minus_physical_saved_error_ms=(m_a - m_b) - p_w['saved_A_minus_B_mean_ms'],
-        )
+    model_vs_physical_windows = compare_model_vs_physical_windows(schedules, physical_abba)
 
     return dict(
         schema='lever9-context-indexed-tick-replay-v1',
@@ -1948,6 +1999,10 @@ def build_context_replay_report(
         heldout_validation=heldout_check,
         physical_abba=physical_abba,
         model_vs_physical_windows=model_vs_physical_windows,
+        matched_window_model_minus_physical_saving_residuals_ms={
+            label: comparison['model_minus_physical_saved_error_ms']
+            for label, comparison in model_vs_physical_windows.items()
+        },
         schedules={
             k: {
                 fk: fv
@@ -1960,14 +2015,8 @@ def build_context_replay_report(
         missing_service_and_source_coverage=coverage,
         descriptor_irq_sensitivity=irq_sensitivity,
         discriminators=discriminators,
-        next_discriminating_action=(
-            'Capture a bounded 2-to-4-token physical owner/phase-stamp trace across one early window '
-            '(e.g. tokens 16-19) and one late-tail window (e.g. tokens 112-115) in A and B recording '
-            'per-load prefix_issue, prefix_done, tail_issue, tail_done, expert_issue, expert_done, '
-            'and prefix_release_poll timestamps with zero lost events to isolate whether the +43.56 ms '
-            'late-tail rise in B other_ticks comes from prefix-to-tail dispatch delay, 3-slot prefix '
-            'refusal wait, or late-context cache/RDRAM contention.'
-        ),
+        next_discriminating_action=next_action,
+        next_discriminating_action_scope=next_action_scope,
     )
 
 
