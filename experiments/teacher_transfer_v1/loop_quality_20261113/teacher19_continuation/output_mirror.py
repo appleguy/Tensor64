@@ -95,3 +95,20 @@ def snapshot(source, destination_root, name, deadline):
     if not files:
         raise ValueError('empty mirror')
     return files
+
+
+def main():
+    import argparse
+    import json
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('source', type=Path)
+    p.add_argument('destination_root', type=Path)
+    p.add_argument('name')
+    p.add_argument('--deadline', type=float, required=True,
+                   help='absolute monotonic deadline on this host')
+    args = p.parse_args()
+    print(json.dumps(snapshot(args.source, args.destination_root, args.name, args.deadline), sort_keys=True))
+
+
+if __name__ == '__main__':
+    main()

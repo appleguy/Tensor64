@@ -101,6 +101,34 @@ class PairTest(unittest.TestCase):
         self.assertEqual(self.root.joinpath('trace').read_text().splitlines(),
                          [x+':'+stage for x in p.ARMS for stage in p.STAGES])
 
+    def test_mirror_subprocess_deadline_only_kills_owned_work(self):
+        script = self.root/'hung-mirror.py'
+        script.write_text('import time; time.sleep(10)')
+        other = subprocess.Popen([sys.executable, '-c', 'import time;time.sleep(5)'], start_new_session=True)
+        try:
+            from owned_process import DeadlineExpired
+            with patch.object(p, 'MIRROR_SCRIPT', script), self.assertRaises(DeadlineExpired):
+                p.component_mirror(self.root/'unused-source', self.root/'unused-target', 'sqqwen',
+                                   time.monotonic()+.2)
+            self.assertIsNone(other.poll())
+        finally:
+            other.terminate()
+            other.wait(timeout=3)
+
+    def test_mirror_subprocess_cancel_only_kills_owned_work(self):
+        script = self.root/'hung-mirror.py'
+        script.write_text('import time; time.sleep(10)')
+        marker = self.root/'cancel'
+        timer = threading.Timer(.2, marker.touch)
+        timer.start()
+        try:
+            from owned_process import Cancelled
+            with patch.object(p, 'MIRROR_SCRIPT', script), self.assertRaises(Cancelled):
+                p.component_mirror(self.root/'unused-source', self.root/'unused-target', 'sqqwen',
+                                   time.monotonic()+5, cancelled=marker.exists)
+        finally:
+            timer.join()
+
     def test_subprocess_mirror_corruption_keeps_error_and_partial(self):
         from output_mirror import snapshot
         class BrokenMirror(Adapter):

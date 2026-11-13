@@ -9,6 +9,8 @@ import argparse
 import json
 import os
 import subprocess
+import sys
+import threading
 import time
 from pathlib import Path
 
@@ -16,10 +18,11 @@ from owned_process import Cancelled, run_owned
 from destination_commands import paired_commands
 from check_outputs import check as check_output_identity
 from event_outbox import Outbox
-from output_mirror import snapshot
 
 ARMS = ('sqqwen', 'sqnemo')
 STAGES = ('export', 't75', 'greedy', 'loop400')
+MIRROR_SCRIPT = Path(__file__).resolve().with_name('output_mirror.py')
+MAX_MIRROR_REPORT = 1024 * 1024
 
 
 def component_plans(cache, attempts, python, attempt):
@@ -38,11 +41,44 @@ def component_output_check(cache, arm, plan):
                                  loop_questions=source / 'loop_eval_questions.jsonl')
 
 
-def component_mirror(arm_root, canonical_attempt_root, arm, deadline):
-    """Snapshot an arm after caller authenticates the canonical NVM mount."""
+def component_mirror(arm_root, canonical_attempt_root, arm, deadline, *, cancelled=None):
+    """Run local snapshot in its own bounded process; caller authenticates mount."""
     if arm not in ARMS:
         raise ValueError('invalid arm')
-    return snapshot(arm_root, canonical_attempt_root, arm, deadline)
+    read_fd, write_fd = os.pipe()
+    output = bytearray()
+    oversized = [False]
+
+    def drain():
+        with os.fdopen(read_fd, 'rb') as reader:
+            while True:
+                block = reader.read(65536)
+                if not block:
+                    return
+                if len(output) + len(block) <= MAX_MIRROR_REPORT:
+                    output.extend(block)
+                else:
+                    oversized[0] = True
+
+    worker = threading.Thread(target=drain, daemon=True)
+    worker.start()
+    try:
+        with os.fdopen(write_fd, 'wb') as writer:
+            rc = run_owned([sys.executable, '-P', '-s', str(MIRROR_SCRIPT),
+                            str(arm_root), str(canonical_attempt_root), arm,
+                            '--deadline', str(deadline)], deadline=deadline,
+                           cwd=str(MIRROR_SCRIPT.parent), env=os.environ.copy(),
+                           stdout=writer, cancelled=cancelled)
+    finally:
+        worker.join(timeout=1)
+    if worker.is_alive() or oversized[0]:
+        raise ValueError('invalid mirror subprocess report')
+    if rc:
+        raise RuntimeError('mirror subprocess failed: exit ' + str(rc))
+    result = json.loads(output)
+    if not isinstance(result, dict) or not result:
+        raise ValueError('invalid mirror subprocess report')
+    return result
 
 
 def run_pair(adapter, attempt, deadline):
