@@ -232,3 +232,12 @@ https://informatica.uv.es/iiguia/AAC/ps3/documentacion/Language_Extensions_for_C
 https://ultra64.ca/files/documentation/online-manuals/man-v5-1/pro-man/pro03/03-06.htm	{{d}}	docs	Repeat open: same Nintendo §3.6 locator from second round; do not count as an independent source.
 https://ultra64.ca/files/documentation/nintendo/Nintendo_64_Programming_Manual_NU6-06-0030-001G_HQ.pdf	{{d}}	docs	Repeat open: same Nintendo manual via second locator round; hardware architecture descriptions, not physical timing.
 https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/01_memory_map.md	{{d}}	docs	Repeat open: same SC64 mapping source; command interrupt flow is separate from PI DMA completion.
+https://llvm.org/doxygen/MachinePipeliner_8cpp_source.html	2026-11-13	docs	Current LLVM implementation computes scheduled register pressure; compiler loop algorithm is not Tick's event-DAG resource model.
+https://ultra64.ca/files/documentation/online-manuals/functions_reference_manual_2.0i/os/osPiReadIo.html	2026-11-13	docs	Nintendo PI read-IO API reference; limited rendered text, not evidence of multiple PI transactions.
+https://ultra64.ca/files/documentation/online-manuals/functions_reference_manual_2.0i/os/osInvalDCache.html	2026-11-13	docs	Nintendo cache invalidation API reference; constraints detailed in hardware manual §3.6.
+https://ultra64.ca/files/documentation/online-manuals/functions_reference_manual_2.0i/os/osCreateMesgQueue.html	2026-11-13	docs	OS message queues communicate completion notifications; queue depth does not prove parallel PI operation.
+https://machinelibrary.ai/r/10.1145/155090.155115	2026-11-13	paper	Secondary abstract locator for Huff lifetime-sensitive modulo scheduling; same underlying work as primary PLDI source.
+https://ultra64.ca/files/other/Game-Developer-Magazine/GDM_September_2000_Achieving_Full-Motion_Video_on_the_Nintnedo_64.pdf	2026-11-13	forum	Practitioner article reports an RSP rewrite that was slower; anecdote only, not controlled timing evidence.
+https://github.com/mikeryan/n64dev/blob/master/docs/n64ops/rcp.txt	2026-11-13	repo	Community RCP notes self-report incompleteness/errors; not authoritative hardware evidence.
+https://arxiv.org/abs/2609.18110	2026-11-13	paper	SSD-LLaMA couples SSD pack layout with tiered caching and host/GPU scheduling; domain-specific and non-transferable to N64 PI cost.
+https://www.usenix.org/system/files/fast26-liu-yubo.pdf	2026-11-13	paper	PPC/MAIO uses service I/O templates for SSD prefetch/eviction; startup loading does not establish per-token PI benefit.
