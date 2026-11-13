@@ -42,3 +42,6 @@ Pass 17 narrows Fast Seek ABI risk: target compile-time layout probes for pinned
 
 
 Pass 18 simulation validates the source candidate at both vocabulary shapes: pinned FatFs source on a RAM-backed FAT32 disk used `f_expand(opt=1)` to allocate 24,576/32,768 contiguous sectors, built a 4-entry one-fragment CLMT, then passed five randomized 512-byte `f_read` comparisons at each size. Host config differed from libdragon (LFN/exFAT/64-bit LBA disabled), so no target diskio/card, persistent allocation, Engram concurrency, timeout, memory peak or physical latency is proven. Handoff remains incomplete at those exact integration/physical gates.
+
+
+Pass 19 extended the FatFs simulation to exact sector format (272-byte row + 236 zero bytes + big-endian CRC32) and used the repository C row validator on five nonsequential file reads at each vocabulary size; 24,576 and 32,768 sectors both passed. This is not target diskio, exhaustive read proof, physical media, or `t64_row_fetch` raw-LBA backend.

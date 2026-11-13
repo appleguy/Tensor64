@@ -125,3 +125,6 @@ Pass 17: Fast Seek layout probe narrows ABI uncertainty for pinned target config
 
 
 Pass 18: RAM-backed FatFs host sim from pinned ff.c passed both 24,576- and 32,768-sector files: `f_expand(opt=1)`, deterministic sector writes, reopen read-only, fast-seek CLMT count 4 (one fragment), and five random 512-B read comparisons per size. Harness config also disabled LFN/exFAT/64-bit LBA for host FAT32, so not exact libdragon config or physical card. Confirms file API/contiguous-allocation flow in source, not allocation ownership or media behavior. Relevant exact next validation: full target dependency build under production configuration and disposable-card extent/data verification; physical timing/abort/peak remain open.
+
+
+Pass 19 exact-format extension: generated row+236-zero+CRC sectors in host FAT file; both 24k/32k extents reopened and five random `f_read` sectors each passed the repository C `t64_row_validate` and byte comparison. This is simulated file-API validation, not C `t64_row_fetch` physical-LBA backend or target/card test. Confirms encoding/interface compatibility at sector payload level only.
