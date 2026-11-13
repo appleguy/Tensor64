@@ -51,7 +51,7 @@ def expected_file(path, digest):
     return rows
 
 
-def parse(text, identity, expected):
+def parse(text, identity, expected, correctness_only=False):
     arm, mode = identity['arm'], identity['mode']
     if arm not in ('A', 'B') or mode not in ('null', 'stamp'):
         raise ValueError('arm/mode')
@@ -60,24 +60,34 @@ def parse(text, identity, expected):
         raise ValueError('runtime error')
     if one(lines, 'STATUS,heldout_x5_v6,passed') != 'STATUS,heldout_x5_v6,passed':
         raise ValueError('invalid terminal status')
-    telemetry = experimental_log.decode(text, arm, identity['build_id'], mode)
-    if telemetry.get('epoch_unverified') is not True:
-        raise ValueError('expected epoch wire format')
-    # Completion and readers may occur on either writer. Repeated eligibility
-    # and polling are legal; this is coverage, not cross-writer ordering proof.
-    groups = {}
-    for row in telemetry['main'] + telemetry['irq']:
-        if row['event'] in ('irq', 'irq_exit'):
-            continue
-        key = (row['token'], row['load'], row['phase'])
-        groups.setdefault(key, set()).add(row['event'])
-    phases_expected = ('shared', 'expert') if arm == 'A' else ('q', 't', 'expert')
-    required_events = {'eligible', 'issue', 'done', 'final_reader', 'poll'}
-    for token in (16, 17, 18, 19, 112, 113, 114, 115):
-        for load in range(10):
-            for phase in phases_expected:
-                if not required_events <= groups.get((token, load, phase), set()):
-                    raise ValueError('missing phase observation')
+    # Correctness-only inspection is independent of record capacity or CP0.
+    # It still binds one exact identity emitted after chain quiescence, but does
+    # not assert physical provenance or accept timing.
+    if correctness_only:
+        observed = [line for line in lines if line.startswith('L9IDENT,')]
+        expected_ident = f'L9IDENT,id={identity["build_id"]},arm={arm},mode={mode}'
+        if observed != [expected_ident]:
+            raise ValueError('build identity mismatch')
+        telemetry = None
+    else:
+        telemetry = experimental_log.decode(text, arm, identity['build_id'], mode)
+        if telemetry.get('epoch_unverified') is not True:
+            raise ValueError('expected epoch wire format')
+        # Completion and readers may occur on either writer. Repeated eligibility
+        # and polling are legal; this is coverage, not cross-writer ordering proof.
+        groups = {}
+        for row in telemetry['main'] + telemetry['irq']:
+            if row['event'] in ('irq', 'irq_exit'):
+                continue
+            key = (row['token'], row['load'], row['phase'])
+            groups.setdefault(key, set()).add(row['event'])
+        phases_expected = ('shared', 'expert') if arm == 'A' else ('q', 't', 'expert')
+        required_events = {'eligible', 'issue', 'done', 'final_reader', 'poll'}
+        for token in (16, 17, 18, 19, 112, 113, 114, 115):
+            for load in range(10):
+                for phase in phases_expected:
+                    if not required_events <= groups.get((token, load, phase), set()):
+                        raise ValueError('missing phase observation')
     guard = fields(one(lines, 'T64BENCH,G3_MEMORY_GUARD,'), 'G3_MEMORY_GUARD')
     if guard != {'checks': '255', 'heap': 'ok', 'stack': 'ok'}:
         raise ValueError('runtime guard')
@@ -118,13 +128,17 @@ def parse(text, identity, expected):
         except (KeyError, ValueError):
             raise ValueError('invalid release accounting') from None
     return {'token_count': 128, 'guards': 255, 'highwater_bytes_reported': peak,
-            'main_records': len(telemetry['main']), 'irq_records': len(telemetry['irq']),
-            'epoch_unverified': True, 'physical_provenance_verified': False}
+            'main_records': len(telemetry['main']) if telemetry is not None else None,
+            'irq_records': len(telemetry['irq']) if telemetry is not None else None,
+            'correctness_only': correctness_only, 'epoch_unverified': True,
+            'physical_provenance_verified': False}
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('log'); ap.add_argument('build'); ap.add_argument('expected_t75')
+    ap.add_argument('--correctness-only', action='store_true',
+                    help='ignore raw telemetry for correctness checks; never certify timing')
     args = ap.parse_args()
     identity = verify_build.verify(args.build)
     source = (Path(args.build) / verify_build.SOURCE / 'main.c').read_text()
@@ -134,7 +148,7 @@ def main():
         raise ValueError('compiled source lacks required accounting checks')
     lock = json.loads(LOCK.read_text())
     expected = expected_file(args.expected_t75, lock['expected_t75_sha256'])
-    print(json.dumps(parse(Path(args.log).read_text(), identity, expected), sort_keys=True))
+    print(json.dumps(parse(Path(args.log).read_text(), identity, expected, args.correctness_only), sort_keys=True))
 
 
 if __name__ == '__main__':

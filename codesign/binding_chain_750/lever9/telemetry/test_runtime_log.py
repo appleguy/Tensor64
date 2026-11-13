@@ -57,6 +57,20 @@ class RuntimeLog(unittest.TestCase):
                             log.replace('event-never-used', 'event-never-used') + 'STATUS,heldout_x5_v6,passed\n'):
                     with self.assertRaises(ValueError): runtime_log.parse(bad, identity, expected)
 
+    def test_correctness_only_does_not_waive_timing_or_identity(self):
+        log, identity, expected = fixture('B')
+        overflow = log.replace('main_lost=0', 'main_lost=1')
+        with self.assertRaises(ValueError): runtime_log.parse(overflow, identity, expected)
+        result = runtime_log.parse(overflow, identity, expected, correctness_only=True)
+        self.assertTrue(result['correctness_only'])
+        self.assertTrue(result['epoch_unverified'])
+        self.assertFalse(result['physical_provenance_verified'])
+        self.assertIsNone(result['main_records'])
+        with self.assertRaisesRegex(ValueError, 'identity'):
+            runtime_log.parse(overflow.replace('L9IDENT,', 'WRONG,'), identity, expected, correctness_only=True)
+        with self.assertRaisesRegex(ValueError, 'runtime guard'):
+            runtime_log.parse(overflow.replace('checks=255', 'checks=254'), identity, expected, correctness_only=True)
+
     def test_reject_missing_phase_even_when_counts_match(self):
         log, identity, expected = fixture('B')
         # Change a valid done record into an eligible event without changing sequence/count.

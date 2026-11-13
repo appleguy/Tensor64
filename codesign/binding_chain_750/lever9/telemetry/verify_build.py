@@ -36,6 +36,26 @@ def verify(root):
         raise ValueError('experimental status')
     if lever['enabled'] != (arm == 'B') or alias.get('any_overlap') is not False:
         raise ValueError('schedule or I-cache guard')
+    if 'identity_inputs' in receipt:
+        identity = receipt['identity_inputs']
+        encoded = json.dumps(identity, sort_keys=True, separators=(',', ':')).encode()
+        if (not isinstance(identity, dict) or identity.get('schema') != 'lever9-telemetry-identity-v2' or
+                not HEX.fullmatch(identity.get('nonce', '')) or identity.get('arm') != arm or
+                identity.get('mode') != mode or identity.get('toolchain') != receipt['toolchain'] or
+                hashlib.sha256(encoded).hexdigest() != build_id or 'manifest_sha256' not in receipt):
+            raise ValueError('identity preimage mismatch')
+        assets = identity.get('rom_assets')
+        if not isinstance(assets, dict) or not assets:
+            raise ValueError('missing identity assets')
+        fsroot = root / 'g5l2/build/obj/fsroot'
+        for name, pin in assets.items():
+            relative = Path(name)
+            if relative.is_absolute() or '..' in relative.parts or not HEX.fullmatch(pin) or digest(fsroot / relative) != pin:
+                raise ValueError('identity asset mismatch: ' + name)
+        instrumentation = identity.get('instrumentation')
+        if not isinstance(instrumentation, dict) or any(instrumentation.get(name) != pin
+                for name, pin in {**receipt['header_sha256'], **receipt['stager_sha256']}.items()):
+            raise ValueError('identity instrumentation mismatch')
     if 'manifest_sha256' in receipt and (digest(root / 'g5l2/manifest.json') != receipt['manifest_sha256'] or
                                            manifest.get('build_inputs_sha256') != receipt.get('build_inputs_sha256')):
         raise ValueError('manifest or input pin mismatch')
