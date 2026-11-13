@@ -33,3 +33,6 @@ Correction: upstream pinned `ff.c` has conditional `f_expand`/Fast Seek code; pi
 
 
 Pass 15 sharpened the candidate source-backed contract: explicit contiguous allocation (`f_expand` opt 1) after zero-length truncate; allocated bytes must then be populated and digest-verified; fast-seek CLMT needs `(fragments+1)*2` DWORD entries, avoiding private LBA fields. No build or physical claims changed. Remaining actionable unknowns are immutable manifest-bound allocation under the target image/card lifecycle, timeout-safe transport ownership, exact runtime peak, and authorized G3 row+Engram measurement.
+
+
+Pass 16 moved one integration question: pinned FatFs `ff.c` target-compiles both with current config and with `FF_USE_EXPAND`/`FF_USE_FASTSEEK` enabled; enabled build exports `f_expand` and adds 1,896 B object text with unchanged `.bss`. Feature enabling is a plausible config patch, not an API blocker or full linked build proof. Because Fast Seek conditionally adds `FIL.cltbl`, require a consistent full rebuild and ABI check. Row extent ownership, timeout-safe stage retirement, full runtime memory peak, and authorized physical row+Engram timing remain incomplete.
