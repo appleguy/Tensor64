@@ -144,3 +144,22 @@ func TestAlertPaths(t *testing.T) {
 		}
 	}
 }
+
+func TestBoundedRetries(t *testing.T) {
+	calls := 0
+	err := retry(3, 0, func() error {
+		calls++
+		if calls < 3 {
+			return fmt.Errorf("temporary")
+		}
+		return nil
+	})
+	if err != nil || calls != 3 {
+		t.Fatal(err, calls)
+	}
+	calls = 0
+	err = retry(3, 0, func() error { calls++; return fmt.Errorf("failure") })
+	if err == nil || calls != 3 {
+		t.Fatal(err, calls)
+	}
+}

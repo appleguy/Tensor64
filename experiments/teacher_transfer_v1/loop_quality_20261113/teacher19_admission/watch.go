@@ -1,4 +1,5 @@
 // Finite single-owner notifier for the two teacher19 tmux jobs.
+// Delivery is at least once: a crash after send and before saving may duplicate an alert.
 package main
 
 import (
@@ -99,9 +100,24 @@ func event(a arm, expired bool) string {
 	return ""
 }
 func send(a arm, msg string) error {
-	body := fmt.Sprintf("teacher19 %s %s\nrun=%s arm=%s status=%s\n", a.Name, msg, a.Run, a.Name, a.Status)
-	_, e := command(20*time.Second, body, mail, "send", "--role", "tensor64-lead", "--sender", "t64-teacher19-admit")
-	return e
+	body := fmt.Sprintf("teacher19 %s %s\nevent=%s run=%s arm=%s status=%s\n", a.Name, msg, msg, a.Run, a.Name, a.Status)
+	return retry(3, 2*time.Second, func() error {
+		_, e := command(20*time.Second, body, mail, "send", "--role", "tensor64-lead", "--sender", "t64-teacher19-admit")
+		return e
+	})
+}
+func retry(n int, delay time.Duration, f func() error) error {
+	var err error
+	for i := 0; i < n; i++ {
+		if i > 0 {
+			time.Sleep(delay)
+		}
+		err = f()
+		if err == nil {
+			return nil
+		}
+	}
+	return err
 }
 func notify(s *state, a arm, msg string, sender func(arm, string) error) error {
 	key := a.Name + ":" + a.Run + ":" + msg
@@ -136,10 +152,6 @@ func main() {
 		fmt.Println(string(b))
 		return
 	}
-	// Fail closed: peer-mail has no event idempotency key; a crash after send
-	// and before state persistence can duplicate an end/error notification.
-	fmt.Fprintln(os.Stderr, "notification guard failed: crash-safe event deduplication unavailable")
-	os.Exit(1)
 	if len(os.Args) != 2 {
 		fmt.Fprintln(os.Stderr, "usage: watch STATE_DIR")
 		os.Exit(2)
