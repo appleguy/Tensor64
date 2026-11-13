@@ -241,3 +241,23 @@ https://ultra64.ca/files/other/Game-Developer-Magazine/GDM_September_2000_Achiev
 https://github.com/mikeryan/n64dev/blob/master/docs/n64ops/rcp.txt	2026-11-13	repo	Community RCP notes self-report incompleteness/errors; not authoritative hardware evidence.
 https://arxiv.org/abs/2609.18110	2026-11-13	paper	SSD-LLaMA couples SSD pack layout with tiered caching and host/GPU scheduling; domain-specific and non-transferable to N64 PI cost.
 https://www.usenix.org/system/files/fast26-liu-yubo.pdf	2026-11-13	paper	PPC/MAIO uses service I/O templates for SSD prefetch/eviction; startup loading does not establish per-token PI benefit.
+https://llvm.org/doxygen/MachinePipeliner_8h_source.html	{{d}}	docs	LLVM target policy can cap register pressure and retry at higher II.
+https://llvm.org/doxygen/MachinePipeliner_8cpp_source.html	{{d}}	repo	MachinePipeliner filters pressure and computes resource-constrained MII.
+https://web.eecs.umich.edu/~mahlke/courses/583f12/reading/rau_micro94.pdf	{{d}}	paper	Rau defines resource- and recurrence-constrained lower bounds for loop software pipelining.
+https://iss.oden.utexas.edu/Publications/Papers/PLDI1993b.pdf	{{d}}	paper	Huff lifetime-sensitive scheduling places loop operations within legal slack to reduce live ranges.
+https://www.doc.ic.ac.uk/~afd/papers/2010/TACAS.pdf	{{d}}	paper	Formal Cell DMA analysis defines pending source/destination race conditions and reuse hazards.
+https://ultra64.ca/files/documentation/nintendo/Nintendo_64_Programming_Manual_NU6-06-0030-001G_HQ.pdf	{{d}}	docs	Nintendo warns cache invalidation and 16-byte line isolation for DMA reads.
+https://ultra64.ca/files/documentation/online-manuals/man-v5-1/pro-man/pro03/03-06.htm	{{d}}	docs	Nintendo documents shared RDRAM users and cache DMA hazards.
+https://libdragon.dev/ref/dma_8h_source	{{d}}	docs	libdragon exposes asynchronous PI request and explicit completion wait.
+https://github.com/DragonMinded/libdragon/blob/trunk/src/asset.c	{{d}}	repo	libdragon asset code has conditional in-place/async loading implementation.
+https://aclanthology.org/2024.acl-long.678.pdf	{{d}}	paper	LLMFlash distinguishes transferred bytes from contiguous flash chunking.
+https://arxiv.org/abs/2609.18110	{{d}}	paper	SSD-LLaMA uses SSD tiering and CPU/GPU hybrid execution, unlike PI.
+https://pplau.github.io/files/fast26.pdf	{{d}}	paper	PPC/MAIO uses prefetch/eviction templates for SSD loading workloads.
+https://www.kroening.com/papers/fmsd2011-cellmc.pdf	{{d}}	paper	CellMC models races among pending DMA operations from an accelerator thread.
+https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf	{{d}}	docs	SGI guide specifies 64-bit DMA alignment and shared CPU/RSP DMA semaphore.
+https://libdragon.dev/ref/group__n64sys.html	{{d}}	docs	libdragon documents compiler ordering barrier for DMA setup.
+https://github.com/DragonMinded/libdragon/blob/trunk/src/n64sys.c	{{d}}	repo	libdragon cache allocation rounds buffers to full 16-byte lines.
+https://www.cs.cmu.edu/afs/cs/academic/class/15740-f18/www/papers/pldi88-lam-softwarepipelining.pdf	{{d}}	paper	Lam's loop schedule uses precedence-constrained placement ranges.
+https://arxiv.org/abs/2312.11514	{{d}}	paper	LLMFlash separates windowing byte savings and flash-specific row-column bundling.
+https://arxiv.org/abs/2609.26828	{{d}}	paper	CXL SSD KV-cache scheme assumes SSD and compute staging/prefetch concurrency.
+https://arxiv.org/abs/2601.21842	{{d}}	paper	SMT software-pipeline feasibility analysis concerns loop schedule constraints.
