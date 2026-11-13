@@ -192,3 +192,6 @@ https://informatica.uv.es/iiguia/AAC/ps3/documentacion/programming%20on%20CBE.pd
 https://www.doc.ic.ac.uk/~afd/papers/2011/FMSD.pdf	{{d}}	paper	Cell SDK triple-buffer race fixed by waiting for matching get tag before slot reuse.
 https://research.elamur.ai/free/en/papers/alizadeh-2024-llm-flash-efficient-large-language/	{{d}}	product	Secondary restatement; no independent performance evidence.
 https://ultra64.ca/files/documentation/online-manuals/functions_reference_manual_2.0i/os/osPiStartDma.html	{{d}}	docs	Nintendo PI manager supports one IO operation at a time.
+https://www.esa.informatik.tu-darmstadt.de/assets/publications/materials/2019/2019_TRETS_JO.pdf	{{d}}	paper	Modulo schedule II lower bound is max recurrence/resource bounds for loop graph; not Tick DAG or N64 PI idle lower bound (§§2.1–2.2).
+https://www.microsoft.com/en-us/research/wp-content/uploads/2024/05/vattention_arxiv24.pdf	{{d}}	paper	GPU KV paging reports fragmentation and address-translation overhead; architecture-specific counterexample, not N64 evidence.
+https://www.cs.princeton.edu/~ravian/COS597_F24/papers/vllm.pdf	{{d}}	paper	PagedAttention identifies GPU memory fragmentation/waste and dynamic context-length pressure; no transfer to fixed N64 ring timing.
