@@ -1,15 +1,71 @@
-{"bead":"b-v53e","slice":2,"inspected_utc":"2026-11-13T18:47Z","previous_slice_commit":"570d2353 (historical)",
-"verdict":"INCOMPLETE - paired_11_18.json NOT produced; both 18 arms retained, loop outputs for 18 not yet produced",
-"retention":{
- "sqce18":{"checkpoint_sha256":"dbc6ddde1d38d3c38805ebcdd1e48558cfb592abe160649952b4b704d8926b6f","receipt_sha256":"4d0774848644838490c3938a607d859d617f1a933abc3390890a1d137da31b20","path":"T:/Tensor64/quality-queue-preservation-v1/sqce18-dbc6ddde1d38"},
- "sqmix18":{"checkpoint_sha256":"e5be77cdb7b8f57250b3ef80aa0fe7ce639971661bea8725c4327c75e09a2f8f","receipt_sha256":"fea81c79b8ab7e608c324f875dfcc9c6296f239f126bdc26a017697016094daf","path":"T:/Tensor64/quality-queue-preservation-v1/sqmix18-e5be77cdb7b8"},
- "sqce17":"PRESERVED 11cf5f9a1a02310e5d08e7ccde16bab5c15273b8f79a0222c6f265b7791e531f","sqmix17":"PRESERVED ac68a2c280ee8c3f07273e704db35fe3f762a2782176a032fd1eda5931da4689",
- "receipt_verification":"queue_watch.py --check: all four PRESERVED, no failures",
- "full_byte_verification":"PASS for sqce18 and sqmix18: pinned rescue-v3.py (SHA 5f4dbe66b9fd21976c81f3b0073b014f968a0b193a82f1dc6958b3862121e31c) verify_receipt(full=True) on WRX80, read-only, 2s and 3s (likely page-cached); not repeated"},
-"queue":{"gpu0":"running; sqce18 START, no DONE","gpu1":"running; sqmix18 START, no DONE (panel-sqmix18g exists)"},
-"loopdone":{"present":["sqce11-17","sqmix11-17"],"missing":["sqce18","sqmix18"],"seeds_15_18_present_of_8":6,"note":"18 files in seeds/ listing; loop-sqce18 and loop-sqmix18 generations.jsonl absent"},
-"generations_400_unique_95_305":"not validated: missing 18 loop outputs; 16 predeclared outputs incomplete (14 of 16 exist)",
-"paired_11_18":"not run",
-"historical":"paired_11_15.json unchanged",
-"park_until":"genuine event: GPU0/GPU1 queue ended notifier messages or error; then validate 16 files and run paired_seed.py --arms sqce sqmix --seeds 11..18 on private input root",
-"no_claims":"no GPU/teacher19/notifier/lease changes; no weights copied; loop/EOS are diagnostics only"}
+{
+ "bead": "b-v53e",
+ "slice": 3,
+ "inspected_utc": "2026-11-13T18:47Z",
+ "previous_slice_commit": "570d2353 (historical)",
+ "verdict": "INCOMPLETE - Blocker: sqce18 loop completion pending; paired_11_18.json NOT produced",
+ "retention": {
+  "sqce18": {
+   "checkpoint_sha256": "dbc6ddde1d38d3c38805ebcdd1e48558cfb592abe160649952b4b704d8926b6f",
+   "receipt_sha256": "4d0774848644838490c3938a607d859d617f1a933abc3390890a1d137da31b20",
+   "path": "T:/Tensor64/quality-queue-preservation-v1/sqce18-dbc6ddde1d38"
+  },
+  "sqmix18": {
+   "checkpoint_sha256": "e5be77cdb7b8f57250b3ef80aa0fe7ce639971661bea8725c4327c75e09a2f8f",
+   "receipt_sha256": "fea81c79b8ab7e608c324f875dfcc9c6296f239f126bdc26a017697016094daf",
+   "path": "T:/Tensor64/quality-queue-preservation-v1/sqmix18-e5be77cdb7b8"
+  },
+  "sqce17": "PRESERVED 11cf5f9a1a02310e5d08e7ccde16bab5c15273b8f79a0222c6f265b7791e531f",
+  "sqmix17": "PRESERVED ac68a2c280ee8c3f07273e704db35fe3f762a2782176a032fd1eda5931da4689",
+  "receipt_verification": "queue_watch.py --check: all four PRESERVED, no failures",
+  "full_byte_verification": "PASS for sqce18 and sqmix18: pinned rescue-v3.py (SHA 5f4dbe66b9fd21976c81f3b0073b014f968a0b193a82f1dc6958b3862121e31c) verify_receipt(full=True) on WRX80, read-only, 2s and 3s (likely page-cached); not repeated"
+ },
+ "queue": {
+  "gpu0": "running; sqce18 START, no DONE",
+  "gpu1": "running; sqmix18 START, no DONE (panel-sqmix18g exists)"
+ },
+ "loopdone": {
+  "present": [
+   "sqce11-17",
+   "sqmix11-17"
+  ],
+  "missing": [
+   "sqce18",
+   "sqmix18"
+  ],
+  "seeds_15_18_present_of_8": 6,
+  "note": "18 files in seeds/ listing; loop-sqce18 and loop-sqmix18 generations.jsonl absent"
+ },
+ "generations_400_unique_95_305": "not validated: missing 18 loop outputs; 16 predeclared outputs incomplete (14 of 16 exist)",
+ "paired_11_18": "not run",
+ "historical": "paired_11_15.json unchanged",
+ "park_until": "GPU0 queue-end or error event; then copy sqce18 loop + remaining 11-17 inputs to private root, validate all 16, run paired_seed.py",
+ "no_claims": "no GPU/teacher19/notifier/lease changes; no weights copied; loop/EOS are diagnostics only",
+ "slice3": {
+  "event": "GPU1 queue end: sqmix15-18 DONE, COMPLETE",
+  "gpu0": "running pid 816433 (python), sqce18 START without DONE, 12695 MiB, 53% util",
+  "gpu1_vacancy": {
+   "uuid": "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9",
+   "mem_used_MiB": 1,
+   "util_pct": 0,
+   "compute_processes": 0,
+   "note": "read-only nvidia-smi; no lease owner/release status found at T/Tensor64 (no lease files listed); leases not inspected further or changed; GPU1-only completion does not satisfy both-queue teacher19 admission"
+  },
+  "gpu2": "in use by maya-ds4 pid 390124, 22786 MiB (fence respected)",
+  "sqmix18_loop": {
+   "remote": "T/Tensor64/b-vi34-sqresume/seeds/loop-sqmix18/generations.jsonl",
+   "sha256": "66285320227ef8a1f15830e28ba86ad2a415ec6af9cfebb3381e90c7e507777d",
+   "source_dest_sha_match": true,
+   "rows": 400,
+   "unique": 400,
+   "evalq": 95,
+   "trainq": 305,
+   "private_copy": "/Volumes/NVM/Tensor64-Private/working/loop-quality-20261113/seed18_input/loop-sqmix18/generations.jsonl"
+  },
+  "sqce18_loop": "absent; sqce18.loopdone missing",
+  "loopdone_total": 19,
+  "loopdone_15_18_present_of_8": 7,
+  "generations_present_of_16": 15,
+  "not_rehashed": "18 weight artifacts per accepted 15581683"
+ }
+}
