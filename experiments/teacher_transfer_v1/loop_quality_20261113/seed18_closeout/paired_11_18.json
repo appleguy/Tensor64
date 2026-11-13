@@ -1,0 +1,224 @@
+{
+  "arms": [
+    "sqce",
+    "sqmix"
+  ],
+  "caveat": "trainq is exposed training data; sqmixall may expose held-out prompts; mixture comparison is not teacher identification",
+  "groups": {
+    "evalq": {
+      "metrics": {
+        "eos": {
+          "comparisons": {
+            "sqmix-sqce": {
+              "ci95_pp": [
+                -0.9210526315789489,
+                1.578947368421049
+              ],
+              "mean_pp": 0.394736842105263,
+              "per_seed_pp": [
+                -2.1052631578947323,
+                -3.157894736842104,
+                1.0526315789473717,
+                1.0526315789473606,
+                2.1052631578947323,
+                1.0526315789473717,
+                1.0526315789473717,
+                2.1052631578947323
+              ],
+              "verdict": "EQUIVALENT"
+            }
+          },
+          "rates_percent": {
+            "sqce": [
+              98.94736842105263,
+              98.94736842105263,
+              98.94736842105263,
+              97.89473684210527,
+              96.84210526315789,
+              98.94736842105263,
+              96.84210526315789,
+              97.89473684210527
+            ],
+            "sqmix": [
+              96.84210526315789,
+              95.78947368421052,
+              100.0,
+              98.94736842105263,
+              98.94736842105263,
+              100.0,
+              97.89473684210527,
+              100.0
+            ]
+          }
+        },
+        "loop": {
+          "comparisons": {
+            "sqmix-sqce": {
+              "ci95_pp": [
+                -3.552631578947368,
+                1.9736842105263168
+              ],
+              "mean_pp": -0.6578947368421049,
+              "per_seed_pp": [
+                0.0,
+                1.052631578947369,
+                5.263157894736844,
+                -8.421052631578949,
+                -4.210526315789473,
+                0.0,
+                3.157894736842104,
+                -2.105263157894735
+              ],
+              "verdict": "EQUIVALENT"
+            }
+          },
+          "rates_percent": {
+            "sqce": [
+              18.947368421052634,
+              23.157894736842106,
+              14.736842105263156,
+              18.947368421052634,
+              15.789473684210526,
+              21.052631578947366,
+              12.631578947368421,
+              21.052631578947366
+            ],
+            "sqmix": [
+              18.947368421052634,
+              24.210526315789473,
+              20.0,
+              10.526315789473683,
+              11.578947368421053,
+              21.052631578947366,
+              15.789473684210526,
+              18.947368421052634
+            ]
+          }
+        }
+      },
+      "prompts": 95
+    },
+    "trainq": {
+      "metrics": {
+        "eos": {
+          "comparisons": {
+            "sqmix-sqce": {
+              "ci95_pp": [
+                -0.45081967213114055,
+                5.551115123125783e-15
+              ],
+              "mean_pp": -0.2049180327868813,
+              "per_seed_pp": [
+                -0.3278688524590123,
+                -0.6557377049180246,
+                -0.6557377049180246,
+                -0.3278688524590123,
+                0.3278688524590234,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "verdict": "EQUIVALENT"
+            }
+          },
+          "rates_percent": {
+            "sqce": [
+              99.34426229508196,
+              99.34426229508196,
+              99.34426229508196,
+              99.34426229508196,
+              97.70491803278688,
+              99.34426229508196,
+              99.34426229508196,
+              99.01639344262296
+            ],
+            "sqmix": [
+              99.01639344262296,
+              98.68852459016394,
+              98.68852459016394,
+              99.01639344262296,
+              98.0327868852459,
+              99.34426229508196,
+              99.34426229508196,
+              99.01639344262296
+            ]
+          }
+        },
+        "loop": {
+          "comparisons": {
+            "sqmix-sqce": {
+              "ci95_pp": [
+                -1.8852459016393441,
+                0.6557377049180332
+              ],
+              "mean_pp": -0.5737704918032787,
+              "per_seed_pp": [
+                -3.278688524590165,
+                0.655737704918033,
+                1.311475409836066,
+                1.9672131147540988,
+                -1.311475409836066,
+                -2.6229508196721305,
+                -1.9672131147540988,
+                0.655737704918033
+              ],
+              "verdict": "EQUIVALENT"
+            }
+          },
+          "rates_percent": {
+            "sqce": [
+              11.80327868852459,
+              8.19672131147541,
+              6.229508196721312,
+              8.852459016393443,
+              9.508196721311474,
+              9.508196721311474,
+              6.229508196721312,
+              8.524590163934425
+            ],
+            "sqmix": [
+              8.524590163934425,
+              8.852459016393443,
+              7.540983606557377,
+              10.819672131147541,
+              8.19672131147541,
+              6.885245901639345,
+              4.2622950819672125,
+              9.180327868852459
+            ]
+          }
+        }
+      },
+      "prompts": 305
+    }
+  },
+  "input_sha256": {
+    "/Volumes/NVM/Tensor64-Private/working/loop-quality-20261113/seed18_input/loop-sqce11/generations.jsonl": "e08e90561e0175c58636c35576a69565191854e2cb47e4ffda09aa4647d7f724",
+    "/Volumes/NVM/Tensor64-Private/working/loop-quality-20261113/seed18_input/loop-sqce12/generations.jsonl": "7ce2d77ba195b37f4bfdbfff31f7c0554788abf89f89e17fa1c22ffa05c172d2",
+    "/Volumes/NVM/Tensor64-Private/working/loop-quality-20261113/seed18_input/loop-sqce13/generations.jsonl": "9d496252141fa794079297749ba610f785480e3eb71b919ae2f53228ee7811af",
+    "/Volumes/NVM/Tensor64-Private/working/loop-quality-20261113/seed18_input/loop-sqce14/generations.jsonl": "994c5ea594b2a95a6e75b66b5c590302a20e7994d3d79a8091863e7f51e8bea1",
+    "/Volumes/NVM/Tensor64-Private/working/loop-quality-20261113/seed18_input/loop-sqce15/generations.jsonl": "56c948bde999ca8bf193697a3d8feb222e722176e1c780cecb6ba339c00c8ae3",
+    "/Volumes/NVM/Tensor64-Private/working/loop-quality-20261113/seed18_input/loop-sqce16/generations.jsonl": "3972e84007659186370015d1d919b974d97a84ad7bc915852d9391dada2dd5e2",
+    "/Volumes/NVM/Tensor64-Private/working/loop-quality-20261113/seed18_input/loop-sqce17/generations.jsonl": "6db23da8704b9443b1a9a14615fc154635094d1b387d53f3ba3eb6fb73adb314",
+    "/Volumes/NVM/Tensor64-Private/working/loop-quality-20261113/seed18_input/loop-sqce18/generations.jsonl": "e8bd867c0ba6e121f2dd1ecb55665cacc593dff3db97e51544e71a4cfc6d5820",
+    "/Volumes/NVM/Tensor64-Private/working/loop-quality-20261113/seed18_input/loop-sqmix11/generations.jsonl": "c805291a0aced8c12a5e238185b16244014c82db61f4cf1d2b78db3ec2dbc3a0",
+    "/Volumes/NVM/Tensor64-Private/working/loop-quality-20261113/seed18_input/loop-sqmix12/generations.jsonl": "98c51435487b61dc029806333c4f43f7d3b7d85b05ff8486e067777f618c5df0",
+    "/Volumes/NVM/Tensor64-Private/working/loop-quality-20261113/seed18_input/loop-sqmix13/generations.jsonl": "758f04f4620cccb9f1b6223ffff6b326c3e3ce89f4c8925f91462f295379a46a",
+    "/Volumes/NVM/Tensor64-Private/working/loop-quality-20261113/seed18_input/loop-sqmix14/generations.jsonl": "0c1fb555ce431c933e4d33ce8d14533a72ad49ece721a204eb7a8f459e19daf1",
+    "/Volumes/NVM/Tensor64-Private/working/loop-quality-20261113/seed18_input/loop-sqmix15/generations.jsonl": "7e74ddfcffac92ab0dff92f1b0c83e220ceb407d8a5cd1b0765e7dd09a076538",
+    "/Volumes/NVM/Tensor64-Private/working/loop-quality-20261113/seed18_input/loop-sqmix16/generations.jsonl": "b64dd9bda455b72dfaeb0e9475215dc522bb9cf01b5f9cfae6c828a515ad7965",
+    "/Volumes/NVM/Tensor64-Private/working/loop-quality-20261113/seed18_input/loop-sqmix17/generations.jsonl": "8e35cbaa14c636df8c82d7cc66ebc365b1c453250383e9952179ff594539886c",
+    "/Volumes/NVM/Tensor64-Private/working/loop-quality-20261113/seed18_input/loop-sqmix18/generations.jsonl": "66285320227ef8a1f15830e28ba86ad2a415ec6af9cfebb3381e90c7e507777d"
+  },
+  "method": "fixed prompts, paired seed-cluster percentile bootstrap, exact through five seeds else 20000 draws, RNG seed 163; small seed counts have substantial uncertainty",
+  "seeds": [
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18
+  ]
+}

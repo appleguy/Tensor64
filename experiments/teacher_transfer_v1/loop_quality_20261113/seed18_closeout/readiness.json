@@ -1,102 +1,7 @@
 {
   "bead": "b-v53e",
-  "slice": 4,
-  "verdict": "INCOMPLETE: 16 generation files matched; 16-18 per-run config metadata not imported or validated; no validated aggregate committed",
-  "historical_slice3": {
-    "bead": "b-v53e",
-    "slice": 3,
-    "previous_slice_commit": "15581683c4aec060ad3c378f8fe89ab69e530e5e",
-    "verdict": "INCOMPLETE - Blocker: sqce18 loop completion pending; paired_11_18.json NOT produced",
-    "retention": {
-      "sqce18": {
-        "checkpoint_sha256": "dbc6ddde1d38d3c38805ebcdd1e48558cfb592abe160649952b4b704d8926b6f",
-        "receipt_sha256": "4d0774848644838490c3938a607d859d617f1a933abc3390890a1d137da31b20",
-        "path": "T:/Tensor64/quality-queue-preservation-v1/sqce18-dbc6ddde1d38"
-      },
-      "sqmix18": {
-        "checkpoint_sha256": "e5be77cdb7b8f57250b3ef80aa0fe7ce639971661bea8725c4327c75e09a2f8f",
-        "receipt_sha256": "fea81c79b8ab7e608c324f875dfcc9c6296f239f126bdc26a017697016094daf",
-        "path": "T:/Tensor64/quality-queue-preservation-v1/sqmix18-e5be77cdb7b8"
-      },
-      "sqce17": "PRESERVED 11cf5f9a1a02310e5d08e7ccde16bab5c15273b8f79a0222c6f265b7791e531f",
-      "sqmix17": "PRESERVED ac68a2c280ee8c3f07273e704db35fe3f762a2782176a032fd1eda5931da4689",
-      "receipt_verification": "queue_watch.py --check: all four PRESERVED, no failures",
-      "full_byte_verification": "PASS for sqce18 and sqmix18: pinned rescue-v3.py (SHA 5f4dbe66b9fd21976c81f3b0073b014f968a0b193a82f1dc6958b3862121e31c) verify_receipt(full=True) on WRX80, read-only, 2s and 3s (likely page-cached); not repeated"
-    },
-    "queue": {
-      "gpu0": "running pid 816433 (python), sqce18 START without DONE, 12695 MiB, 53% util",
-      "gpu1": "COMPLETE; vacant at slice3 inspection, no Tensor64 follow-up admitted"
-    },
-    "loopdone": {
-      "present": [
-        "sqce11-17",
-        "sqmix11-18"
-      ],
-      "missing": [
-        "sqce18"
-      ],
-      "seeds_15_18_present_of_8": 7,
-      "note": "slice3 supersedes historical_slice2; full16 input validation remains pending"
-    },
-    "generations_400_unique_95_305": "sqmix18:400 unique/95evalq/305trainq, source/dest SHA matched and lead locally revalidated; all16 pending sqce18",
-    "paired_11_18": "not run",
-    "historical": "paired_11_15.json unchanged",
-    "park_until": "GPU0 queue-end or error event; then copy sqce18 loop + remaining 11-17 inputs to private root, validate all 16, run paired_seed.py",
-    "no_claims": "no GPU/teacher19/notifier/lease changes; no weights copied; loop/EOS are diagnostics only",
-    "slice3": {
-      "event": "GPU1 queue end: sqmix15-18 DONE, COMPLETE",
-      "gpu0": "running pid 816433 (python), sqce18 START without DONE, 12695 MiB, 53% util",
-      "gpu1_vacancy": {
-        "uuid": "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9",
-        "mem_used_MiB": 1,
-        "util_pct": 0,
-        "compute_processes": 0,
-        "note": "read-only nvidia-smi; no lease owner/release status found at T/Tensor64 (no lease files listed); leases not inspected further or changed; GPU1-only completion does not satisfy both-queue teacher19 admission"
-      },
-      "gpu2": "in use by maya-ds4 pid 390124, 22786 MiB (fence respected)",
-      "sqmix18_loop": {
-        "remote": "T/Tensor64/b-vi34-sqresume/seeds/loop-sqmix18/generations.jsonl",
-        "sha256": "66285320227ef8a1f15830e28ba86ad2a415ec6af9cfebb3381e90c7e507777d",
-        "source_dest_sha_match": true,
-        "rows": 400,
-        "unique": 400,
-        "evalq": 95,
-        "trainq": 305,
-        "private_copy": "/Volumes/NVM/Tensor64-Private/working/loop-quality-20261113/seed18_input/loop-sqmix18/generations.jsonl"
-      },
-      "sqce18_loop": "absent; sqce18.loopdone missing",
-      "loopdone_total": 19,
-      "loopdone_15_18_present_of_8": 7,
-      "generations_present_of_16": 15,
-      "not_rehashed": "18 weight artifacts per accepted 15581683",
-      "lead_local_validation": "sqmix18 private copy SHA and400 unique95/305 identities PASS; no remote re-poll or weight rehash"
-    },
-    "historical_slice2": {
-      "inspected_utc": "2026-11-13T18:47Z",
-      "queue": {
-        "gpu0": "running; sqce18 START, no DONE",
-        "gpu1": "running; sqmix18 START, no DONE (panel-sqmix18g exists)"
-      },
-      "loopdone": {
-        "present": [
-          "sqce11-17",
-          "sqmix11-17"
-        ],
-        "missing": [
-          "sqce18",
-          "sqmix18"
-        ],
-        "seeds_15_18_present_of_8": 6,
-        "note": "18 files in seeds/ listing; loop-sqce18 and loop-sqmix18 generations.jsonl absent"
-      },
-      "generations_400_unique_95_305": "not validated: missing 18 loop outputs; 16 predeclared outputs incomplete (14 of 16 exist)"
-    },
-    "inspection_window_utc": {
-      "start": "2026-11-13T19:46:10.747229Z",
-      "end": "2026-11-13T19:47:03.517988Z",
-      "basis": "supervisor slice3 pass interval; exact remote inspection timestamp not recorded"
-    }
-  },
+  "slice": 5,
+  "verdict": "COMPLETE: matched 16 generation files and descriptive fixed95 paired diagnostic aggregate",
   "queue": {
     "gpu0": "COMPLETE",
     "gpu1": "COMPLETE"
@@ -128,14 +33,219 @@
     "historical_11_15_sha_match": true,
     "private_root": "/Volumes/NVM/Tensor64-Private/working/loop-quality-20261113/seed18_input"
   },
-  "configuration_validation": "INCOMPLETE: 16-18 summary.json and execution/config evidence not imported in the single authorized observation; filenames and loopdone alone do not prove sampler/config",
-  "paired_11_18": "Computed privately only; not validated or committed pending configuration evidence. No final diagnostic claim.",
+  "configuration": {
+    "summary_sha256": {
+      "loop-sqce11": "c9ca93f0ed6cec22cef55cae193a5345cf9873d2a84beaaf29e00fa99b97658b",
+      "loop-sqce12": "b41f2d298ac4226b63b6f8338d1205bb87ae7b2a7673c9311be220387a5b714f",
+      "loop-sqce13": "512b45911f8c89da1db1bfde0813204e6443bcdf82f3095702eefdf81c4964b4",
+      "loop-sqce14": "ff2a4f555af650a78188da55261f58285df936ed1870954c5de5168d691a8ddc",
+      "loop-sqce15": "42e1d16a0573384c07a16d07fbdf0c09c3720c3c0db54674635cb016f22efdfd",
+      "loop-sqce16": "7e02735205fef36715a2e8efd126a3e3e904478e4144fafae2e2de92d96314b2",
+      "loop-sqce17": "d3b59c1abdf5df4aeacf0c1594d0f92c3c266cfd0702f4a4a70fa96bc13fc6ae",
+      "loop-sqce18": "563fa60e1637d72f60b3bef40726de6dc8950d5f1f375a085726ec42b4a3ea97",
+      "loop-sqmix11": "54f1ece60b39056337e4ba7de68cf2194099bba57d52b60b7dc351c4b485b797",
+      "loop-sqmix12": "03e3e4cc977fd237f63837e4c7baaeb7e555e55314ae0bfaae175be0c2aeefb8",
+      "loop-sqmix13": "a27470809b6ac6fc9217167134aecfd7cd72fa277e54fc77365ee7d54eb1997d",
+      "loop-sqmix14": "e103cd483bcd704b4e74fa3874363d022f50db935c0c2b9e38b0da3f97859b47",
+      "loop-sqmix15": "4da6100fb5748ce03441851b62f57c3cdcaff7e9a0cdef35d89e8a6e5ac6b791",
+      "loop-sqmix16": "a5c5770ed5ffc8e4432eec995a5db7555e2f6901d2fbf6b17a6db1208e2bea8a",
+      "loop-sqmix17": "0cc9aa2300863f694b9d9a1ee8e6d0e6603d10b53d43cd1c26a8a42097445fe4",
+      "loop-sqmix18": "0fdfb982d4fc39fb0c69dbafb15d99dc309e74c66b27f4269cb894dffeb6ee87"
+    },
+    "summary_validation": "16/16 summaries report greedy, 95 evalq / 305 trainq / 400 all; per-group loop and EOS rates match the generation rows within 0.00051 rounding; remote/local summary SHA matched",
+    "recipe_evidence": "15-18 queue runitem.sh SHA 3684a2c8bae0dca8890af2b5f27dd82cb5b35426da12b11aaa914f32ef6e503a specifies greedy, only-extra loop questions, chunk 4 and arm/seed paths; worker.sh SHA aec3a7c7a9589df5d9660cb87c68e47313786c84843515df003190b1c5139190 checks markers and 400 rows. Both queue status logs report each arm/seed DONE and COMPLETE. Recipe is not an authenticated runtime invocation.",
+    "historical": "11-15 generation hashes match the previously committed paired_11_15.json; 16 summaries all report greedy; all 16 prompt identities match. No claim of authenticated historic execution, checkpoint identity, or runtime chunk value absent invocation records."
+  },
+  "paired_11_18": {
+    "path": "experiments/teacher_transfer_v1/loop_quality_20261113/seed18_closeout/paired_11_18.json",
+    "sha256": "2e2417db18e0cd2d57eaaf7251ad3cdafe03dbf1d54ab68715e15f5913df8610",
+    "method": "fixed prompts, paired seed-cluster percentile bootstrap, exact through five seeds else 20000 draws, RNG seed 163; small seed counts have substantial uncertainty",
+    "evalq95_sqmix_minus_sqce_pp": {
+      "loop": {
+        "ci95_pp": [
+          -3.552631578947368,
+          1.9736842105263168
+        ],
+        "mean_pp": -0.6578947368421049,
+        "per_seed_pp": [
+          0.0,
+          1.052631578947369,
+          5.263157894736844,
+          -8.421052631578949,
+          -4.210526315789473,
+          0.0,
+          3.157894736842104,
+          -2.105263157894735
+        ],
+        "verdict": "EQUIVALENT"
+      },
+      "eos": {
+        "ci95_pp": [
+          -0.9210526315789489,
+          1.578947368421049
+        ],
+        "mean_pp": 0.394736842105263,
+        "per_seed_pp": [
+          -2.1052631578947323,
+          -3.157894736842104,
+          1.0526315789473717,
+          1.0526315789473606,
+          2.1052631578947323,
+          1.0526315789473717,
+          1.0526315789473717,
+          2.1052631578947323
+        ],
+        "verdict": "EQUIVALENT"
+      }
+    },
+    "interpretation": "Fixed 95-prompt loop/EOS diagnostics for these exact outputs; not correctness, coherence, teacher selection, or quality equivalence. Unchanged scorer labels are diagnostic threshold outputs only; trainq is exposed training data."
+  },
   "observation": {
     "gpu0": "GPU-2032d9d2-0a99-8395-db50-f6351549c1e2: 1 MiB, zero listed compute processes",
     "gpu1": "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9: 1 MiB, zero listed compute processes",
     "lease": "No *lease* entries at T/Tensor64 root; owner/release status unverified, no lease changed",
     "gpu2": "fenced, not modified"
   },
-  "resume_trigger": "Authorization for one additional bounded read-only WRX80 metadata fetch: import loop-{sqce,sqmix}{16,17,18}/summary.json and relevant executed loop configuration/recipe evidence; verify expected sampler and bindings, then rerun unchanged scorer and commit validated aggregate.",
-  "no_claims": "No weights copied or rehashed, GPU/inference/lease/notifier/console changes, correctness or teacher winner claim."
+  "historical_slice4": {
+    "bead": "b-v53e",
+    "slice": 4,
+    "verdict": "INCOMPLETE: 16 generation files matched; 16-18 per-run config metadata not imported or validated; no validated aggregate committed",
+    "historical_slice3": {
+      "bead": "b-v53e",
+      "slice": 3,
+      "previous_slice_commit": "15581683c4aec060ad3c378f8fe89ab69e530e5e",
+      "verdict": "INCOMPLETE - Blocker: sqce18 loop completion pending; paired_11_18.json NOT produced",
+      "retention": {
+        "sqce18": {
+          "checkpoint_sha256": "dbc6ddde1d38d3c38805ebcdd1e48558cfb592abe160649952b4b704d8926b6f",
+          "receipt_sha256": "4d0774848644838490c3938a607d859d617f1a933abc3390890a1d137da31b20",
+          "path": "T:/Tensor64/quality-queue-preservation-v1/sqce18-dbc6ddde1d38"
+        },
+        "sqmix18": {
+          "checkpoint_sha256": "e5be77cdb7b8f57250b3ef80aa0fe7ce639971661bea8725c4327c75e09a2f8f",
+          "receipt_sha256": "fea81c79b8ab7e608c324f875dfcc9c6296f239f126bdc26a017697016094daf",
+          "path": "T:/Tensor64/quality-queue-preservation-v1/sqmix18-e5be77cdb7b8"
+        },
+        "sqce17": "PRESERVED 11cf5f9a1a02310e5d08e7ccde16bab5c15273b8f79a0222c6f265b7791e531f",
+        "sqmix17": "PRESERVED ac68a2c280ee8c3f07273e704db35fe3f762a2782176a032fd1eda5931da4689",
+        "receipt_verification": "queue_watch.py --check: all four PRESERVED, no failures",
+        "full_byte_verification": "PASS for sqce18 and sqmix18: pinned rescue-v3.py (SHA 5f4dbe66b9fd21976c81f3b0073b014f968a0b193a82f1dc6958b3862121e31c) verify_receipt(full=True) on WRX80, read-only, 2s and 3s (likely page-cached); not repeated"
+      },
+      "queue": {
+        "gpu0": "running pid 816433 (python), sqce18 START without DONE, 12695 MiB, 53% util",
+        "gpu1": "COMPLETE; vacant at slice3 inspection, no Tensor64 follow-up admitted"
+      },
+      "loopdone": {
+        "present": [
+          "sqce11-17",
+          "sqmix11-18"
+        ],
+        "missing": [
+          "sqce18"
+        ],
+        "seeds_15_18_present_of_8": 7,
+        "note": "slice3 supersedes historical_slice2; full16 input validation remains pending"
+      },
+      "generations_400_unique_95_305": "sqmix18:400 unique/95evalq/305trainq, source/dest SHA matched and lead locally revalidated; all16 pending sqce18",
+      "paired_11_18": "not run",
+      "historical": "paired_11_15.json unchanged",
+      "park_until": "GPU0 queue-end or error event; then copy sqce18 loop + remaining 11-17 inputs to private root, validate all 16, run paired_seed.py",
+      "no_claims": "no GPU/teacher19/notifier/lease changes; no weights copied; loop/EOS are diagnostics only",
+      "slice3": {
+        "event": "GPU1 queue end: sqmix15-18 DONE, COMPLETE",
+        "gpu0": "running pid 816433 (python), sqce18 START without DONE, 12695 MiB, 53% util",
+        "gpu1_vacancy": {
+          "uuid": "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9",
+          "mem_used_MiB": 1,
+          "util_pct": 0,
+          "compute_processes": 0,
+          "note": "read-only nvidia-smi; no lease owner/release status found at T/Tensor64 (no lease files listed); leases not inspected further or changed; GPU1-only completion does not satisfy both-queue teacher19 admission"
+        },
+        "gpu2": "in use by maya-ds4 pid 390124, 22786 MiB (fence respected)",
+        "sqmix18_loop": {
+          "remote": "T/Tensor64/b-vi34-sqresume/seeds/loop-sqmix18/generations.jsonl",
+          "sha256": "66285320227ef8a1f15830e28ba86ad2a415ec6af9cfebb3381e90c7e507777d",
+          "source_dest_sha_match": true,
+          "rows": 400,
+          "unique": 400,
+          "evalq": 95,
+          "trainq": 305,
+          "private_copy": "/Volumes/NVM/Tensor64-Private/working/loop-quality-20261113/seed18_input/loop-sqmix18/generations.jsonl"
+        },
+        "sqce18_loop": "absent; sqce18.loopdone missing",
+        "loopdone_total": 19,
+        "loopdone_15_18_present_of_8": 7,
+        "generations_present_of_16": 15,
+        "not_rehashed": "18 weight artifacts per accepted 15581683",
+        "lead_local_validation": "sqmix18 private copy SHA and400 unique95/305 identities PASS; no remote re-poll or weight rehash"
+      },
+      "historical_slice2": {
+        "inspected_utc": "2026-11-13T18:47Z",
+        "queue": {
+          "gpu0": "running; sqce18 START, no DONE",
+          "gpu1": "running; sqmix18 START, no DONE (panel-sqmix18g exists)"
+        },
+        "loopdone": {
+          "present": [
+            "sqce11-17",
+            "sqmix11-17"
+          ],
+          "missing": [
+            "sqce18",
+            "sqmix18"
+          ],
+          "seeds_15_18_present_of_8": 6,
+          "note": "18 files in seeds/ listing; loop-sqce18 and loop-sqmix18 generations.jsonl absent"
+        },
+        "generations_400_unique_95_305": "not validated: missing 18 loop outputs; 16 predeclared outputs incomplete (14 of 16 exist)"
+      },
+      "inspection_window_utc": {
+        "start": "2026-11-13T19:46:10.747229Z",
+        "end": "2026-11-13T19:47:03.517988Z",
+        "basis": "supervisor slice3 pass interval; exact remote inspection timestamp not recorded"
+      }
+    },
+    "queue": {
+      "gpu0": "COMPLETE",
+      "gpu1": "COMPLETE"
+    },
+    "loopdone": {
+      "present": "all sqce and sqmix 11-18 (16/16)",
+      "seeds_15_18_present_of_8": 8
+    },
+    "generations": {
+      "validation": "unchanged paired_seed.load validated 400 unique (kind,prompt) identities per file, identical across 16, 95 evalq and 305 trainq; source/destination SHA-256 matched for all 16",
+      "sha256": {
+        "sqce11": "e08e90561e0175c58636c35576a69565191854e2cb47e4ffda09aa4647d7f724",
+        "sqce12": "7ce2d77ba195b37f4bfdbfff31f7c0554788abf89f89e17fa1c22ffa05c172d2",
+        "sqce13": "9d496252141fa794079297749ba610f785480e3eb71b919ae2f53228ee7811af",
+        "sqce14": "994c5ea594b2a95a6e75b66b5c590302a20e7994d3d79a8091863e7f51e8bea1",
+        "sqce15": "56c948bde999ca8bf193697a3d8feb222e722176e1c780cecb6ba339c00c8ae3",
+        "sqce16": "3972e84007659186370015d1d919b974d97a84ad7bc915852d9391dada2dd5e2",
+        "sqce17": "6db23da8704b9443b1a9a14615fc154635094d1b387d53f3ba3eb6fb73adb314",
+        "sqce18": "e8bd867c0ba6e121f2dd1ecb55665cacc593dff3db97e51544e71a4cfc6d5820",
+        "sqmix11": "c805291a0aced8c12a5e238185b16244014c82db61f4cf1d2b78db3ec2dbc3a0",
+        "sqmix12": "98c51435487b61dc029806333c4f43f7d3b7d85b05ff8486e067777f618c5df0",
+        "sqmix13": "758f04f4620cccb9f1b6223ffff6b326c3e3ce89f4c8925f91462f295379a46a",
+        "sqmix14": "0c1fb555ce431c933e4d33ce8d14533a72ad49ece721a204eb7a8f459e19daf1",
+        "sqmix15": "7e74ddfcffac92ab0dff92f1b0c83e220ceb407d8a5cd1b0765e7dd09a076538",
+        "sqmix16": "b64dd9bda455b72dfaeb0e9475215dc522bb9cf01b5f9cfae6c828a515ad7965",
+        "sqmix17": "8e35cbaa14c636df8c82d7cc66ebc365b1c453250383e9952179ff594539886c",
+        "sqmix18": "66285320227ef8a1f15830e28ba86ad2a415ec6af9cfebb3381e90c7e507777d"
+      },
+      "historical_11_15_sha_match": true,
+      "private_root": "/Volumes/NVM/Tensor64-Private/working/loop-quality-20261113/seed18_input"
+    },
+    "configuration_validation": "INCOMPLETE: 16-18 summary.json and execution/config evidence not imported in the single authorized observation; filenames and loopdone alone do not prove sampler/config",
+    "paired_11_18": "Computed privately only; not validated or committed pending configuration evidence. No final diagnostic claim.",
+    "observation": {
+      "gpu0": "GPU-2032d9d2-0a99-8395-db50-f6351549c1e2: 1 MiB, zero listed compute processes",
+      "gpu1": "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9: 1 MiB, zero listed compute processes",
+      "lease": "No *lease* entries at T/Tensor64 root; owner/release status unverified, no lease changed",
+      "gpu2": "fenced, not modified"
+    },
+    "resume_trigger": "Authorization for one additional bounded read-only WRX80 metadata fetch: import loop-{sqce,sqmix}{16,17,18}/summary.json and relevant executed loop configuration/recipe evidence; verify expected sampler and bindings, then rerun unchanged scorer and commit validated aggregate.",
+    "no_claims": "No weights copied or rehashed, GPU/inference/lease/notifier/console changes, correctness or teacher winner claim."
+  },
+  "no_claims": "No GPU, inference, lease, notifier or console actions; no weight copy or checkpoint rehash. No correctness or teacher winner claim."
 }
