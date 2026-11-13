@@ -10,3 +10,7 @@ Recovered into canonical Tensor64 from AO common repository `/Volumes/NVM/AI_Age
 - `SOURCES.tsv` historical `{{d}}` entries are unresolved source-access dates, not dates established by the AO commit timestamp; they remain unchanged and unknown. No fabricated dates were backfilled. This recovery timestamp is separate from source-open dates.
 - Original pass-1/checklist language and earlier M1 wording are historical evidence; current milestone is t64 queue slot 64 pending, not sent/admitted/fired. Pass-3/4 synthesis/cursor correct current status without rewriting original history.
 - This recovery does not supply physical evidence or validate row layout, runtime timing, or Engram overlap.
+
+## Later state correction
+
+The preceding recovery-time milestone sentence is historical and superseded: M1 queue64 was actually SENT at `2026-11-13T08:50:17-08:00` (run `t64-t64-sd-residency-draft-20261113`, submitted GPT-6 Extra High, thread `6af73fcc-b538-83e8-8c87-5bd1513199f0`); no reply is present and M2 has not fired. The lead accepted pass-7/8 allocator and consumer-lifetime findings. This does not resolve the allocator-owned immutable extent, timeout/error quiescence, total RDRAM peak, or physical G3 row+Engram measurement. Research remains an incomplete, actionable handoff; do not infer physical feasibility or completion from the source recovery.
