@@ -42,7 +42,7 @@
     "event_boundary": "Count before function call to Count after function return; includes function setup, loop and stores; checksums outside timing; rotating order per repetition",
     "control": "paired same-repetition array copy, not equivalent arithmetic; raw windows are the complete measurement, control-subtracted is diagnostic only",
     "timebase": "CP0 Count ticks, nominal two CPU cycles per Count; no same-capture external calibration",
-    "limits": "one synthetic input vector, three runtime scales, no cold/cache miss or current model execution; no route or model exactness; float is current expression for scale represented by Q0.31",
+    "limits": "one synthetic input vector, three runtime scales, no cold/cache miss or current model execution; no route or model exactness; float is current expression for scale represented by Q0.31; scale_q31 is supplied precomputed: conversion of a current float q->scale to Q0.31 is not measured or included, so fixed-to-float is not a complete end-to-end current-scale ABI price",
     "accuracy": "guest checked 11 signed/tie/overflow edges; transcript independently checks 128 outputs per arm and scale by hash; timing validity distinct"
   },
   "windows": {
