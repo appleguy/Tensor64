@@ -11,3 +11,17 @@ SHA256: sq-qwen 4c8ccd6f489f05945737861af3a8539f858678f7c5a180f6af7ae8fbe64cf798
 Reproduce existing inference: `python3 experiments/teacher_transfer_v1/loop_quality_20261113/paired_seed.py /Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds --arms sqce sqmix --seeds 11 12 13 14 15`. Update only after both matching outputs exist. A single new teacher pair cannot support a seed-cluster CI; do not claim teacher resolution from it alone.
 
 Exact-string exposure check on the actual extra replay and mixture files: s4_replay3k has 0/95 evalq and 0/305 trainq questions; sq-mix has 0/95 and 305/305; sq-mixall has 0/95 and 305/305. This narrows the earlier sqmixall exposure caveat to non-exact/semantic or prior exposure; it does not prove statistical independence or teacher provenance. The 1,676 sqmixall rows are marked TRAIN in their source. Checks compare `turns[0][1]` to the respective loop question sets.
+
+## Ready-to-admit handoff (not yet queued)
+Wait for both quality-queue-15-18 GPU statuses to end in COMPLETE, all eight 400-line loop outputs, and current lease admission recorded on `t-train.8`; operator must check competing leases, `nvidia-smi` compute UUIDs, GPU0/1 availability and T free >=40GB immediately before launch. `--lease-confirmed` is the operator's attestation, not an automated lease lookup. Script additionally checks paired outputs, space, source hashes, vacancy and atomic per-GPU/item claims; a killed process can leave a lock/claim for manual investigation, never blindly clear it. GPU2 is fenced. No auto-launch or waiter is installed.
+
+On WRX80 Linux after checks (each command starts one detached tmux job; inspect before declaring admitted):
+```
+Q=/srv/wrx-windows/T/Tensor64/b-vi34-sqresume/seeds/quality-queue-19
+sha256sum "$Q/teacher19.sh" "$Q/teacher19.manifest"
+tmux new-session -d -s t64-teacher19-qwen "bash $Q/teacher19.sh 0 sqqwen --lease-confirmed > $Q/sqqwen19.launch.log 2>&1"
+tmux new-session -d -s t64-teacher19-nemo "bash $Q/teacher19.sh 1 sqnemo --lease-confirmed > $Q/sqnemo19.launch.log 2>&1"
+tmux ls; nvidia-smi --query-compute-apps=pid,gpu_uuid,used_memory --format=csv,noheader
+find "$Q/attempts" -name status -o -name receipt.log; cat "$Q"/attempts/*/status; tail -20 "$Q"/*.launch.log
+```
+Review status and receipt per arm, verify eventual `.loopdone` and 400 lines; `RUNNING` after a dead process is an error requiring investigation, not success. Receipt captures hashes and shell-traced commands. Recorded script SHA256 `bcce0fb00589e4c9ad651d3d8370cf7e8a52bfb844e8f25892f5d9d0cb2f4009`; manifest `c0c56e5f40a25019e889316c4f7d7efdf79f9b079da096cc892ca9ef3df0b2e6`. Receipt's self digest check excludes its own `EXPECTED_SELF=` line to avoid circular hashing. Output weights are retained; monitor space. Existing per-GPU queue notifier is for 15–18, not the later teacher19 jobs: arrange per-arm completion/error alerts before launch and verify them.
