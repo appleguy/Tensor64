@@ -114,3 +114,10 @@ Current corpus: 86 normalized unique opened URLs; 1 failed PyPI open separately 
 
 
 Forensic integration from tensor64-lead: 40 historical model-written references and 960 scores recovered; exact 95 loop references remain missing, associated checkpoints deleted/unpinned. E0SciQdev 285-candidate panel is previously used development data, never the lockbox. Added exact actionable unknowns and no-substitution rule to synthesis. Audit integration includes these facts; no human scorer or reference provenance assumed.
+
+
+## Pass 10 — audit-receipt cross-check (local primary artifacts)
+
+Cross-checked the current answer-audit lane's committed LINEAGE.md, README, and lineage_receipt.json rather than reopening broad web searches. The audit receipt supports a sharper distinction: all 40 references are model-authored, explicitly not independently human-verified; replayed legacy F1 agrees for 960 historical rows with zero mismatches, while the original executed scorer/checkpoints remain unauthenticated. Its receipt lists 95 missing evalq reference scores and 305 missing trainq row-F1 values. This validates arithmetic/lineage consistency only, not correctness, coherence, independent references, or split/pretraining cleanliness. Added this qualification to SYNTHESIS; no raw/private text copied.
+
+M1 status rechecked from `send.json`: submitted, reply file absent. This local cross-check does not advance web-topic saturation, does not justify M2, and leaves recommendation/seed-cluster gate unchanged.
