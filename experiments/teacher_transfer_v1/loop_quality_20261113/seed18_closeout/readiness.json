@@ -1,0 +1,12 @@
+{"bead":"b-v53e","event":"sqmix18 PRESERVED reported by queue notifier; inspected once via queue_watch.py --check plus one bounded WRX80 read",
+"verdict":"INCOMPLETE - paired_11_18.json NOT produced; no partial selection is final",
+"retention":{"sqce17":"PRESERVED 11cf5f9a1a02310e5d08e7ccde16bab5c15273b8f79a0222c6f265b7791e531f","sqmix17":"PRESERVED ac68a2c280ee8c3f07273e704db35fe3f762a2782176a032fd1eda5931da4689","sqmix18":"PRESERVED e5be77cdb7b8f57250b3ef80aa0fe7ce639971661bea8725c4327c75e09a2f8f","sqce18":"NOT_READY"},
+"retention_check_level":"controller receipt/binding verification only (queue_watch --check); no new full byte verification run, sqmix18 full verify_receipt(full=True) not executed because sqce18 is absent so both-18-retained condition is unmet",
+"queue":{"gpu0":"running; sqce17 START, not DONE; sqce18 not started","gpu1":"running; sqmix18 START, not DONE"},
+"loopdone_seeds11_18":{"present":["sqce11-16","sqmix11-17"],"missing":["sqce17","sqce18","sqmix18"]},
+"loopdone_15_18_of_8":"5/8 (sqce15,16; sqmix15,16,17); missing sqce17,sqce18,sqmix18",
+"generations_400_unique":"not checked: gate fails on missing loopdone; generations.jsonl locations not enumerated",
+"paired_11_18":"not run (requires --arms sqce sqmix --seeds 11..18 all complete)",
+"historical":"paired_11_15.json five-seed result unchanged",
+"resume_event":"notifier events: GPU0 and GPU1 queue ended and sqce18 PRESERVED (or FAILED/missing); then verify 8 loopdone + 400 unique rows each, copy small generations to Tensor64-Private input root, run paired_seed.py with the exact args, commit paired_11_18.json",
+"no_claims":"no GPU/teacher19/notifier/lease changes; no weights copied; loop/EOS stay diagnostics, not correctness/coherence"}
