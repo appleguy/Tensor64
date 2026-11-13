@@ -1225,7 +1225,17 @@
         "net_ms_saved_per_char": -15.895229877199826
       }
     ],
-    "streamed_head_caveat": "Scoped assets only: no whole-ROM packing, runtime implementation, DMA contention, or student quality certification."
+    "streamed_head_caveat": "Scoped assets only: no whole-ROM packing, runtime implementation, DMA contention, or student quality certification.",
+    "whole_image_partial": {
+      "inventory": "whole_image/pinned_16k.json",
+      "checker": "whole_image/inventory.py",
+      "status": "INCOMPLETE: candidate cart layouts and RDRAM lifetimes not implemented",
+      "flat_limit_bytes": 67108864,
+      "baseline_rom_bytes": 66715648,
+      "baseline_external_sd_bank_bytes": 429504512,
+      "external_sd_bank_is_not_cart_sdram": true,
+      "tokenizer_not_in_baseline_rom": true
+    }
   },
   "latency_model": {
     "tick_source": "codesign/event_sim/vocab_whatif.py + codesign/event_sim/headrank_english_sweep_20261103.py",
