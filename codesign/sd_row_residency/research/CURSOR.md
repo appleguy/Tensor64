@@ -54,3 +54,8 @@ This pass adopts the lead's stopping rule: stop broad discovery at this sourced 
 ## Milestones
 - M1 t64 queue64: pending/not sent; not fired.
 - M2: not queued; not fired.
+
+
+## Pass 6 — model verification, unresolved actual contract
+
+Ran the prototype's own host sanitizer and VR4300/o64 target check. Model tests and compilation passed; executable text 1,171 bytes, `model_begin`/`fail` stack frames 72 bytes each. Because the actual callback refuses reads and abort/quiescence signals are simulated, this does not prove hardware completion/deadline or runtime lifetime/allocator constraints. No topic promoted based on the test. Stop broad discovery under the lead's current criterion; outstanding handoff is precise: obtain supported bounded SD+PI all-writers-idle proof (or async quarantined ownership), implement real allocated extent/arbiter binding, then perform error-injection and row+Engram physical tests. M1 queue64 pending/not sent; M2 not fired.
