@@ -196,3 +196,10 @@ https://www.esa.informatik.tu-darmstadt.de/assets/publications/materials/2019/20
 https://www.microsoft.com/en-us/research/wp-content/uploads/2024/05/vattention_arxiv24.pdf	{{d}}	paper	GPU KV paging reports fragmentation and address-translation overhead; architecture-specific counterexample, not N64 evidence.
 https://www.cs.princeton.edu/~ravian/COS597_F24/papers/vllm.pdf	{{d}}	paper	PagedAttention identifies GPU memory fragmentation/waste and dynamic context-length pressure; no transfer to fixed N64 ring timing.
 https://informatica.uv.es/iiguia/AAC/ps3/documentacion/Language_Extensions_for_CBEA_2.5.pdf	{{d}}	docs	IBM C/C++ extensions v2.5 §MFC I/O: barrier/eieio commands stall when the DMA queue is full; confirms backpressure, not rejection or N64 queue behavior.
+https://arcb.csc.ncsu.edu/~mueller/cluster/ps3/workshop/Day1_09-1_CourseCode_L3T2H1-56_DevelopingCodeForCell-DMA.pdf	{{d}}	docs	IBM Cell workshop §§29-40: tag-mask completion, per-buffer tags and explicit reuse wait; Cell capability not N64 PI behavior.
+https://www.osti.gov/servlets/purl/1078415/	{{d}}	paper	Cell race case: apparently correct tag/fence pattern can hang after reordered work; matching completion matters.
+https://openreview.net/pdf/918f5d421974eb59c233bae6c736884138b09f7.pdf	{{d}}	paper	VLM-in-a-Flash proposes contiguous neuron chunks selected by utility/latency; flash-specific counterexample to naive sparse grouping.
+https://openreview.net/pdf?id=3xwsD68F2K	{{d}}	paper	VLM-in-a-Flash alternate locator identifies >90% sparsity assumption in LLMFlash and differing VLM activation regime.
+https://tech-pubs.net/sgi_developer/books/ultra64-guide/index.html	{{d}}	docs	SGI guide RSP section: shared CPU/RSP DMA, physical RSP memory, 64-bit DMA alignment and cache writeback/invalidate.
+https://retrocdn.net/images/7/70/Nintendo_Ultra64_Programming_Manual_and_Addendums.pdf	{{d}}	docs	Nintendo manual pp.137-139: RSP task lifecycle, alignment, shared DMA engine; no concurrent PI/RSP assumption.
+https://www.cprover.org/scratch/	{{d}}	product	SCRATCH distribution page: Cell DMA race checker release dated 2009, Linux binary; not current N64-ready tool.
