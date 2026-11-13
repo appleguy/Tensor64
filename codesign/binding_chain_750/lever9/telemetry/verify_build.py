@@ -36,6 +36,9 @@ def verify(root):
         raise ValueError('experimental status')
     if lever['enabled'] != (arm == 'B') or alias.get('any_overlap') is not False:
         raise ValueError('schedule or I-cache guard')
+    if 'manifest_sha256' in receipt and (digest(root / 'g5l2/manifest.json') != receipt['manifest_sha256'] or
+                                           manifest.get('build_inputs_sha256') != receipt.get('build_inputs_sha256')):
+        raise ValueError('manifest or input pin mismatch')
     if receipt['toolchain'] != manifest['toolchain'] or receipt['build_command'] != manifest['build_command']:
         raise ValueError('toolchain or build-command mismatch')
     sources, headers = lever['compiled_source_sha256'], receipt['header_sha256']

@@ -7,7 +7,8 @@ static int sink(void *ctx, int irq, const l9_record *r) {
 }
 int main(void) {
     unsigned n = 0;
-    assert(l9_emit(&p, 0, 1, L9_STAMP, 16, l9_key(9,L9_Q,L9_DONE), 4,5,6,7));
+    assert(l9_emit(&p, 0, 1, L9_STAMP, 16, l9_key(9,L9_Q,L9_DONE), UINT64_C(0x100000004),5,6,7));
+    assert(p.main.records[0].tick == 4 && p.main.records[0].reserved == 1);
     assert(!l9_emit(&p, 0, 0, L9_STAMP, 16, l9_key(9,L9_Q,L9_DONE), 4,5,6,7));
     assert(!l9_valid_key(l9_key(10,L9_SHARED,L9_DONE),0,0));
     assert(!l9_valid_key(1u << 12,0,0));

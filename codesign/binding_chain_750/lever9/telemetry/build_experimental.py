@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Inject experimental chain telemetry through the existing staged builder.
 
-NOT capture-ready: sparse chronology, final readers, poll/IRQ boundaries, identity
-and output framing remain unresolved. This entry point makes no readiness claim.
+NOT capture-ready: sparse clock certification, capacity and physical invariants
+remain unresolved. This entry point makes no readiness claim.
 """
 import hashlib
 import json
@@ -87,6 +87,8 @@ def main():
     receipt = {'experimental': True, 'capture_ready': False, 'build_id': build_id,
                'arm': 'B' if split else 'A', 'mode': mode,
                'rom_sha256': sha(out / 'g5l2/x5v6_g5l2.z64'),
+               'manifest_sha256': sha(out / 'g5l2/manifest.json'),
+               'build_inputs_sha256': manifest['build_inputs_sha256'],
                'header_sha256': {n: sha(source / n) for n in stage_runtime.HEADERS},
                'stager_sha256': {n: hashlib.sha256(inputs[n]).hexdigest() for n in
                                   ('stage_runtime.py', 'stage_hooks.py')},

@@ -18,6 +18,18 @@ class Receipts(unittest.TestCase):
             write('lever9-build.json', {'enabled':False, 'rom_sha256':v.digest(rom),'compiled_source_sha256':{n:v.digest(s/n) for n in v.NAMES}})
             write('telemetry-build.json', {'arm':'A','mode':'stamp','build_id':ident, 'capture_ready':False,'experimental':True,'rom_sha256':v.digest(rom),'header_sha256':{n:v.digest(s/n) for n in v.HEADERS},'toolchain':tool,'build_command':cmd})
             self.assertEqual(v.verify(p)['mode'], 'stamp')
+            receipt_path = p / 'telemetry-build.json'
+            receipt = json.loads(receipt_path.read_text())
+            manifest_path = p / 'g5l2/manifest.json'
+            manifest = json.loads(manifest_path.read_text()); manifest['build_inputs_sha256'] = 'c' * 64
+            manifest_path.write_text(json.dumps(manifest))
+            receipt.update(manifest_sha256=v.digest(manifest_path), build_inputs_sha256='c' * 64)
+            receipt_path.write_text(json.dumps(receipt)); v.verify(p)
+            manifest['build_inputs_sha256'] = 'd' * 64; manifest_path.write_text(json.dumps(manifest))
+            with self.assertRaises(ValueError): v.verify(p)
+            receipt['manifest_sha256'] = v.digest(manifest_path); receipt_path.write_text(json.dumps(receipt))
+            with self.assertRaises(ValueError): v.verify(p)
+            receipt.pop('manifest_sha256'); receipt_path.write_text(json.dumps(receipt))
             (s / 'probe.h').write_text('tampered')
             with self.assertRaises(ValueError): v.verify(p)
 

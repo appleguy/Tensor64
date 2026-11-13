@@ -5,7 +5,7 @@
  * load k, not current CPU token, identifies prefetched transfers. */
 #include "producer.h"
 static inline int l9_chain_event(l9_probe *p, int irq, int split, uint32_t mode,
-                                 uint32_t event, uint32_t k, uint32_t tick,
+                                 uint32_t event, uint32_t k, uint64_t tick,
                                  uint32_t pi, uint32_t sp, uint32_t mi) {
     uint32_t position = k / 10u, load = k % 10u, phase, kind;
     if (position < 127u || position >= 255u) return 1;

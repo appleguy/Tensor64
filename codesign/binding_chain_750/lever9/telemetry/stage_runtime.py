@@ -32,10 +32,30 @@ static void l9_retire(unsigned, unsigned);
 #include "chain_bridge.h"
 #include "wire.h"
 static l9_probe l9_data;
+/* 1898*24+16 byte probe plus 128*8 byte anchors = 46592 bytes. */
+static uint64_t l9_anchors[128];
+typedef char l9_total_size_check[(sizeof(l9_data)+sizeof(l9_anchors)==46592) ? 1 : -1];
+static void l9_token_anchor(unsigned pos) {
+    if (pos >= 127u && pos < 255u) {
+        uint64_t tick = get_ticks();
+        l9_anchors[pos - 127u] = L9_MODE_VALUE == L9_STAMP ? tick : 0;
+    }
+}
+static void l9_irq_boundary(unsigned k, unsigned event) {
+    unsigned pos = k / 10u;
+    if (pos < 127u || pos >= 255u || !l9_selected(pos - 127u)) return;
+    uint64_t tick = get_ticks();
+    uint32_t pi = *(volatile uint32_t *)0xa4600010u;
+    uint32_t sp = *(volatile uint32_t *)0xa4040010u;
+    uint32_t mi = *(volatile uint32_t *)0xa4300008u;
+    (void)l9_emit(&l9_data, 1, L9_SPLIT_VALUE, L9_MODE_VALUE, pos - 127u,
+                  l9_key(0, 0, event), tick, pi, sp, mi);
+}
 static void l9_observe(unsigned event, unsigned k, unsigned detail) {
     (void)detail;
+    if (k / 10u < 127u || k / 10u >= 255u || !l9_selected(k / 10u - 127u)) return;
     /* Existing chain callers hold the IRQ mask or execute inside the PI ISR. */
-    uint32_t tick = TICKS_READ();
+    uint64_t tick = get_ticks();
     uint32_t pi = *(volatile uint32_t *)0xa4600010u;
     uint32_t sp = *(volatile uint32_t *)0xa4040010u;
     uint32_t mi = *(volatile uint32_t *)0xa4300008u;
@@ -43,8 +63,8 @@ static void l9_observe(unsigned event, unsigned k, unsigned detail) {
                          L9_MODE_VALUE, event, k, tick, pi, sp, mi);
 }
 static void l9_mark(unsigned k, unsigned phase, unsigned event) {
-    if (k < 1270u || k >= 2550u) return;
-    uint32_t tick = TICKS_READ();
+    if (k < 1270u || k >= 2550u || !l9_selected(k / 10u - 127u)) return;
+    uint64_t tick = get_ticks();
     uint32_t pi = *(volatile uint32_t *)0xa4600010u;
     uint32_t sp = *(volatile uint32_t *)0xa4040010u;
     uint32_t mi = *(volatile uint32_t *)0xa4300008u;
@@ -65,14 +85,19 @@ static void l9_dump_experimental(void) {
     unsigned char bytes[L9_WIRE_RECORD_BYTES];
     /* chain_quiesce has stopped issuance and drained pending PI. */
     debugf("L9IDENT,id=L9_BUILD_ID,arm=L9_ARM,mode=L9_MODE_NAME\\n");
-    debugf("L9PART,experimental=1,main=%u,main_lost=%u,irq=%u,irq_lost=%u\\n",
+    debugf("L9PART,experimental=1,clock=epoch,main=%u,main_lost=%u,irq=%u,irq_lost=%u\\n",
            (unsigned)l9_data.main.used, (unsigned)l9_data.main.lost,
            (unsigned)l9_data.irq.used, (unsigned)l9_data.irq.lost);
+    for (unsigned i = 0; i < 128; ++i)
+        debugf("L9ANCH,i=%u,hi=%08x,lo=%08x\\n", i,
+               (unsigned)(l9_anchors[i] >> 32), (unsigned)l9_anchors[i]);
     for (unsigned part = 0; part < 2; ++part) {
         unsigned count = part ? l9_data.irq.used : l9_data.main.used;
         for (unsigned i = 0; i < count; ++i) {
-            const l9_record *r = part ? &l9_data.irq.records[i] : &l9_data.main.records[i];
-            l9_wire_record(bytes, r);
+            const l9_compact_record *r = part ? &l9_data.irq.records[i] : &l9_data.main.records[i];
+            l9_record expanded;
+            l9_expand(r, i, &expanded);
+            l9_wire_record(bytes, &expanded);
             debugf("L9RAW,part=%u,i=%u,", part, i);
             for (unsigned j = 0; j < sizeof bytes; ++j) debugf("%02x", bytes[j]);
             debugf("\\n");
@@ -94,6 +119,19 @@ static void l9_dump_experimental(void) {
                        '    ' + call + '\n'
                        '    if (l9_old_last) l9_mark(l9_old, ' + phase + ', L9_POLL);')
         source = once(source, call, replacement)
+    source = once(source, '    for (unsigned pos=0; pos<255; ++pos) {',
+                  '    for (unsigned pos=0; pos<255; ++pos) {\n        l9_token_anchor(pos);')
+    source = once(source, '    x5t_on = 0; x5t_in_isr = 0; x5t_reset(); e_stage_hook = NULL;',
+                  '    memset(&l9_data, 0, sizeof(l9_data)); memset(l9_anchors, 0, sizeof(l9_anchors));\n'
+                  '    x5t_on = 0; x5t_in_isr = 0; x5t_reset(); e_stage_hook = NULL;')
+    source = once(source,
+                  '    x5t_in_isr = 1; x5t(EV_ISR_ENTER, 0);\n    w7_chain_isr(&chain, &chain_hw);\n    x5t(EV_ISR_EXIT, 0); x5t_in_isr = 0;',
+                  '    x5t_in_isr = 1; x5t(EV_ISR_ENTER, 0);\n'
+                  '    unsigned l9_had_pending = chain.pending; unsigned l9_pending_k = chain.pending_k;\n'
+                  '    if (l9_had_pending) l9_irq_boundary(l9_pending_k, L9_IRQ);\n'
+                  '    w7_chain_isr(&chain, &chain_hw);\n'
+                  '    if (l9_had_pending) l9_irq_boundary(l9_pending_k, L9_IRQ_EXIT);\n'
+                  '    x5t(EV_ISR_EXIT, 0); x5t_in_isr = 0;')
     anchor = '    if (!chain_quiesce()) { X5_STEP_FAIL("sustained_finish_quiesce", "rep=%u",rep); goto fail; }'
     return once(source, anchor, anchor + '\n    l9_dump_experimental();')
 

@@ -37,12 +37,12 @@ int main(void) {
  for (unsigned i=0;i<sizeof c.ring.shared_finished/sizeof c.ring.shared_finished[0];i++) c.ring.shared_finished[i]=2000;
 ''' + (''' for (unsigned i=0;i<RING_SLOTS;i++) c.ring.front_finished[i]=2000;
 ''' if split else '') + ''' w7_chain_poll(&c,&h);
- assert(p.main.used==2 && p.main.records[0].token==16 && p.main.records[0].key==l9_key(0,SPLIT?L9_Q:L9_SHARED,L9_ELIGIBLE));
+ assert(p.main.used==2 && (p.main.records[0].token_key>>10)==16 && (p.main.records[0].token_key&1023u)==l9_key(0,SPLIT?L9_Q:L9_SHARED,L9_ELIGIBLE));
  ctx=1;
 ''' + (''' h.dma_tail=start;
- w7_chain_isr(&c,&h); assert(p.irq.used==2 && p.irq.records[0].key==l9_key(0,L9_Q,L9_DONE));
- w7_chain_isr(&c,&h); assert(p.irq.records[2].key==l9_key(0,L9_T,L9_DONE));
-''' if split else ''' w7_chain_isr(&c,&h); assert(p.irq.used==3 && p.irq.records[0].key==l9_key(0,L9_SHARED,L9_DONE));
+ w7_chain_isr(&c,&h); assert(p.irq.used==2 && (p.irq.records[0].token_key&1023u)==l9_key(0,L9_Q,L9_DONE));
+ w7_chain_isr(&c,&h); assert((p.irq.records[2].token_key&1023u)==l9_key(0,L9_T,L9_DONE));
+''' if split else ''' w7_chain_isr(&c,&h); assert(p.irq.used==3 && (p.irq.records[0].token_key&1023u)==l9_key(0,L9_SHARED,L9_DONE));
 ''') + ''' return 0;
 }
 '''
