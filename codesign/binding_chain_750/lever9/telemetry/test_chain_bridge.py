@@ -40,8 +40,9 @@ int main(void) {
  assert(p.main.used==2 && (p.main.records[0].token_key>>10)==16 && (p.main.records[0].token_key&1023u)==l9_key(0,SPLIT?L9_Q:L9_SHARED,L9_ELIGIBLE));
  ctx=1;
 ''' + (''' h.dma_tail=start;
- w7_chain_isr(&c,&h); assert(p.irq.used==2 && (p.irq.records[0].token_key&1023u)==l9_key(0,L9_Q,L9_DONE));
- w7_chain_isr(&c,&h); assert((p.irq.records[2].token_key&1023u)==l9_key(0,L9_T,L9_DONE));
+ w7_chain_isr(&c,&h); assert(p.irq.used==3 && (p.irq.records[0].token_key&1023u)==l9_key(0,L9_Q,L9_DONE));
+ assert((p.irq.records[1].token_key&1023u)==l9_key(0,L9_T,L9_ELIGIBLE));
+ w7_chain_isr(&c,&h); assert((p.irq.records[3].token_key&1023u)==l9_key(0,L9_T,L9_DONE));
 ''' if split else ''' w7_chain_isr(&c,&h); assert(p.irq.used==3 && (p.irq.records[0].token_key&1023u)==l9_key(0,L9_SHARED,L9_DONE));
 ''') + ''' return 0;
 }

@@ -7,7 +7,7 @@ this decoder cannot infer quiescence, build identity, or cross-writer order.
 import struct
 
 RECORD = struct.Struct('>8I')
-CAPACITY = {'main': 700, 'irq': 1198}
+CAPACITY = {'main': 682, 'irq': 1216}
 TOKENS = frozenset((16, 17, 18, 19, 112, 113, 114, 115))
 PHASE = {1: 'shared', 2: 'q', 3: 't', 4: 'expert'}
 EVENT = {1: 'eligible', 2: 'issue', 3: 'done', 4: 'final_reader', 5: 'poll', 6: 'irq', 7: 'irq_exit'}

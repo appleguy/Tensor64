@@ -4,8 +4,8 @@
  * write the IRQ partition or vice versa. */
 #include <stdint.h>
 
-#define L9_MAIN_CAP 700u
-#define L9_IRQ_CAP 1198u
+#define L9_MAIN_CAP 682u
+#define L9_IRQ_CAP 1216u
 #define L9_STAMP 1u
 #define L9_NULL 0u
 

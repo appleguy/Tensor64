@@ -27,10 +27,10 @@ int main(void) {
                 assert(l9_emit(&burst, 1, 1, L9_STAMP, token, l9_key(load,phase,L9_DONE), 4,5,6,7));
                 assert(l9_emit(&burst, 1, 1, L9_STAMP, token, l9_key(0,0,L9_IRQ_EXIT), 4,5,6,7));
             }
-            for (unsigned i = 0; i < 5; ++i)
+            for (unsigned i = 0; i < 6; ++i)
                 assert(l9_emit(&burst, 1, 1, L9_STAMP, token, l9_key(load,L9_EXPERT,L9_ISSUE), 4,5,6,7));
         }
     }
-    assert(burst.irq.used == 1120 && burst.irq.lost == 0);
+    assert(burst.irq.used == 1200 && burst.irq.lost == 0);
     puts("producer tests passed");
 }

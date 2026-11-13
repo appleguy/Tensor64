@@ -17,7 +17,14 @@ static inline int l9_chain_event(l9_probe *p, int irq, int split, uint32_t mode,
     case W7_EDGE_EXPERT_ISSUE: phase = L9_EXPERT; kind = L9_ISSUE; break;
     case W7_EDGE_EXPERT_COMPLETE: phase = L9_EXPERT; kind = L9_DONE; break;
 #ifdef L9_SPLIT_CHAIN
-    case W7_EDGE_QKV_COMPLETE: if (!split) return 0; phase = L9_Q; kind = L9_DONE; break;
+    case W7_EDGE_QKV_COMPLETE:
+        if (!split) return 0;
+        /* Q completion is the observed first opportunity to start T. A tail
+         * start can still refuse and be retried; this is not a PI issue. */
+        if (!l9_emit(p, irq, split, mode, position - 127u,
+                     l9_key(load, L9_Q, L9_DONE), tick, pi, sp, mi)) return 0;
+        return l9_emit(p, irq, split, mode, position - 127u,
+                       l9_key(load, L9_T, L9_ELIGIBLE), tick, pi, sp, mi);
     case W7_EDGE_TAIL_ISSUE: if (!split) return 0; phase = L9_T; kind = L9_ISSUE; break;
 #endif
     default: return 1; /* diagnostic/refusal, not a transfer event */
