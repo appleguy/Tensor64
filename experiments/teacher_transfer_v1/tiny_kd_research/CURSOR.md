@@ -128,3 +128,10 @@ M1 status rechecked from `send.json`: submitted, reply file absent. This local c
 Inspected the checked-in `kd_answers_v1` generator/token extraction/storage code to test whether a local implementation resolves current Qwen/Nemo lineage. It is explicitly a separate `IQ4_XS` llama-server generator; it records rendered-prompt hash, answer-token IDs/top-32 distributions and stop type in immutable shards, but its own note marks outputs `accepted_for_training=false`. Thus it supplies a concrete instrumentation template, not provenance or logits approval for current Qwen3.8-AWQ-INT4 / Nemotron Lightning IQ4_NL answers. Updated synthesis to state this distinction and the no-conflation rule. No data payloads or private output rows read; no training, serving or GPU actions.
 
 This advances the implementation-contract evidence but leaves local teacher identity/stop/template and replay exposures unresolved. M1 still has no reply; no topic saturation or M2 claim.
+
+
+## Pass 12 — distinguish nearby quality-scoring scripts from target generation
+
+Inspected `kd_engine_v1/252-nemotron-answer-quality.ps1` and `254-qwen-answer-quality.ps1`: they invoke a separate `e3-mellum-v1/answer-bpb-panel.jsonl` scoring task using Nemotron Lightning IQ4_XS and Qwen3.6-35B. These are not provenance for the Qwen3.8-AWQ-INT4/Nemotron IQ4_NL 1,593 common-train + 3,000 replay targets. Added this concrete near-miss/no-inference warning to SYNTHESIS. Current target generation/selection manifest remains unavailable in inspected local paths; no raw answer data read.
+
+This exhausts useful adjacent local implementation evidence without generic search churn. Recommendation stays text-target SFT only as the implementable comparison, no teacher default; fixed 95-prompt/seed-cluster gate unresolved. M1 remains submitted/no reply and M2 not fired.
