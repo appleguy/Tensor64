@@ -10,8 +10,8 @@ TOK=/srv/wrx-windows/E/Tensor64/g2b-prod-frozen
 PY=/home/tech/t64-venv/bin/python
 Q=$T/seeds/quality-queue-19
 MANIFEST=$Q/teacher19.manifest
-EXPECTED_SELF=bcd96d2dec13965fad2fa981e3da0af3128ac713f65b150897a4f0cd04880d06
-EXPECTED_MANIFEST=c0c56e5f40a25019e889316c4f7d7efdf79f9b079da096cc892ca9ef3df0b2e6
+EXPECTED_SELF=efc912c90098b707a1dd43e10909efae3d57a7848d2c5e8f9d0e552074b6140e
+EXPECTED_MANIFEST=71a7fdeec393ce982f2c1dcba2488f05b3884bc676774ee5071e1a119fee04e5
 cd "$T"
 mkdir -p "$Q/attempts"
 attempt=$(mktemp -d "$Q/attempts/${arm}19.gpu${gpu}.XXXXXXXX")
