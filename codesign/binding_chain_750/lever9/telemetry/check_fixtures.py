@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Fail closed when a lever9 baseline fixture is missing or not lock-pinned."""
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -35,8 +36,12 @@ def check(lock, root):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--root', type=Path, default=LEVER,
+                        help='read-only lever9 fixture root; lock remains in this checkout')
+    args = parser.parse_args()
     lock = json.loads((LEVER / 'BUILD_LOCK.json').read_text())
-    errors = check(lock, LEVER)
+    errors = check(lock, args.root)
     if errors:
         print('\n'.join(errors), file=sys.stderr)
         return 1
