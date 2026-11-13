@@ -1,0 +1,3 @@
+Incomplete: pass 3, recovered source-synthesis and corrected DMA/packing phases, 0 new sources, next filesystem-owned LBA manifest and total runtime lifetime.
+Native goal verified active in-turn via get_goal. Recovered exact source paths from AO commit `5c19cfb3c1bcd3f50312f1e46f28d8315d8e78aa`; M1 slot 64 is pending, not sent. Physical ninth-read/random/contention gate remains unrun; raw SD-to-BRAM/64-KiB PI overlap exists only in a separate physical probe, Engram bank must remain byte- and extent-identical. See `SYNTHESIS.md`, `CURSOR.md`, and `RECOVERY.md` first.
+Next-difficulty: 4.0 source/runtime ownership and actual physical latency remain unresolved.
