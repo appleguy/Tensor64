@@ -22,3 +22,32 @@ https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/01_memory_map.md
 https://arxiv.org/abs/2607.17422	{{d}}	paper	DAN-Scheduler (2026) stages optimization: memory-pressure schedule/lifetime then layout/repacking then overlap; suggests freeze legal lifetime layout before timing refinement, but evaluated NPU not N64.
 https://arxiv.org/abs/1711.11154	{{d}}	paper	Memory-constrained SDF scheduling emphasizes bounded buffers and simulated throughput; schedule claims depend on platform model.
 https://libdragon.dev/ref/group__lowlevel.html	{{d}}	docs	libdragon low-level refs distinguish PI cartridge↔RDRAM from other DMA controllers and lists PI status/busy fields.
+https://libdragon.dev/ref/group__dma.html	{{d}}	docs	libdragon DMA docs specify PI DMA alignment and completion wait; one transfer start/wait interface, no concurrent throughput claim.
+https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/01_memory_map.md	{{d}}	docs	SC64 memory-map docs explain PI page-boundary reissue and boundary-crossing address selection; not a throughput measurement.
+https://ultra64.ca/files/documentation/online-manuals/functions_reference_manual_2.0i/os/osPiRawStartDma.html	{{d}}	docs	Nintendo raw PI DMA docs require exclusive PI service use and note managed manager provides safe orderly usage.
+https://github.com/DragonMinded/libdragon	{{d}}	repo	libdragon upstream repo gives maintained N64 SDK context; used only for API/source provenance.
+https://ultra64.ca/files/documentation/nintendo/Nintendo_64_Programming_Manual_NU6-06-0030-001G_HQ.pdf	{{d}}	docs	Nintendo manual describes high-level device interface mutual exclusion plus low-level raw I/O initiation.
+https://arxiv.org/abs/1502.07447	{{d}}	paper	SIMD pipeline scheduling comparison explicitly tracks throughput, register pressure, buffer sizes and code size; architecture-specific outcomes not portable.
+https://arxiv.org/abs/2601.21842	{{d}}	paper	SMT software pipeliner reports unsat-core explanations and VLIW deployment; supports infeasibility diagnostics, not N64 speed claims.
+https://arxiv.org/abs/2303.06855	{{d}}	paper	GPU min-register scheduling formalizes register-pressure tradeoffs; analogy only, not RDRAM timing.
+https://arxiv.org/abs/1409.7628	{{d}}	paper	Scheduling/register-allocation survey classifies constraint programming, integer programming and enumeration approaches.
+https://www.cresco.enea.it/LA1/cresco_sp14_ylichron/CBE-docs/ProgrammingCBE-ExamplesBest%20Practices.pdf	{{d}}	docs	Cell examples document ping-pong buffers and barriers for SPE producer-consumer correctness; distinct MFC architecture.
+https://manuals.plus/m/591d76797bc1d7442704951ba142eda5914f6ad7c0aff002b8c22f5a4189472f.pdf	{{d}}	docs	Cell handbook documents MFC address translation; no direct N64 implication.
+https://pages.cs.wisc.edu/~fischer/cs701.f05/softpipe.pdf	{{d}}	paper	Software-pipelining notes separate dependence and resource lower bounds for initiation interval.
+https://www.cs.cmu.edu/afs/cs/academic/class/15740-f18/www/papers/pldi88-lam-softwarepipelining.pdf	{{d}}	paper	Lam software pipelining paper derives resource and precedence lower bounds for initiation interval.
+https://csl.cs.ucf.edu/courses/CDA6938/cell/Day1-10_DevelopingCodeforCell-DMAandMailboxes-SDK30.pdf	{{d}}	docs	IBM workshop covers Cell DMA, double/multibuffering and mailbox ordering; analogy only.
+https://github.com/DragonMinded/libdragon	{{d}}	repo	Repository metadata confirms project upstream and Unlicense; not evidence for performance numbers.
+https://github.com/DragonMinded/libdragon/blob/trunk/src/n64sys.c	{{d}}	repo	libdragon system-interface source establishes implementation provenance; page view did not expose a useful timing claim.
+https://arxiv.org/abs/1208.3015	{{d}}	paper	Cumulative-resource scheduling paper describes resource-profile propagation and lower-bound strengthening.
+https://arxiv.org/abs/1909.02737	{{d}}	paper	RCPSP paper frames schedules under precedence and resource constraints; generic optimization method only.
+https://arxiv.org/abs/1009.0347	{{d}}	paper	Lazy-clause generation work gives exact precedence-constrained scheduling approach; not a runtime proposal.
+https://summercart64.dev/faq.html	{{d}}	product	SC64 FAQ clarifies flashcart does not expand console memory; relevant capacity claims must remain RDRAM-specific.
+https://summercart64.dev/features.html	{{d}}	product	SC64 feature page gives advertised SDRAM/storage interface characteristics, not N64 PI throughput measurements.
+https://libdragon.dev/	{{d}}	docs	libdragon official site points to API, examples and maintained upstream developer channels.
+https://summercart64.dev/	{{d}}	product	SC64 official site describes direct mode and feature set; no schedule or PI transfer latency result.
+https://n64.readthedocs.io/_/downloads/en/latest/pdf/	{{d}}	docs	n64docs reference documents PI completion interrupt semantics; secondary reference, validate against Nintendo manual.
+https://ultra64.ca/files/documentation/online-manuals/functions_reference_manual_2.0i/os/osCreatePiManager.html	{{d}}	docs	Nintendo PI manager API explicitly provides synchronization and mutual exclusion; warns PI supports one IO operation at a time.
+https://www.cresco.enea.it/LA1/cresco_sp14_ylichron/CBE-docs/CBE_Programming_Tutorial_v3.1.pdf	{{d}}	docs	IBM Cell tutorial describes double-buffer rules, buffer/tag separation and barriers; architecture-specific analogy only.
+https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro08/08-08.html	{{d}}	docs	Nintendo manual chapter 8 describes asynchronous managed PI request and completion notification via queue.
+https://www.kernel.org/pub/linux/kernel/people/geoff/cell/ps3-linux-docs/CellProgrammingTutorial/AdvancedCellProgramming.html	{{d}}	docs	Cell advanced tutorial explains independent DMA tags and consumer-time completion waits; not N64 concurrent PI behavior.
+https://aclanthology.org/2024.acl-long.678/	{{d}}	paper	ACL record confirms LLM-in-a-Flash published sections and hardware-specific chunking/windowing approach; no N64 performance result.
