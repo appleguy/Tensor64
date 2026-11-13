@@ -4,11 +4,11 @@ This file and the repository-root AGENTS.md are the authoritative operating inst
 
 ## Local checkout
 
-The single local-machine checkout is:
+The canonical local-machine checkout is:
 
-/Volumes/NVM/AI Coding Projects/Tensor64
+/Volumes/NVM/AI_Coding_Projects/Tensor64
 
-Use that path for all local Tensor64 work. Do not create a second clone or a new worktree (git-flow). The repository remote is origin (appleguy/Tensor64). Main is the only branch; the leased agent worktrees of 2026-10-22 (AGENTS.md) are retired and any that remain are closed with `wt.py`.
+Interactive seats use that checkout. Code lanes work in launcher-managed worktrees; do not create manual clones or worktrees (git-flow). The repository remote is origin (appleguy/Tensor64). Main is the only long-lived branch. The leased agent worktrees of 2026-10-22 (AGENTS.md) remain retired; launcher-managed lane worktrees do not revive that manual leasing process.
 
 ## Preflight (optional)
 
@@ -16,11 +16,11 @@ Run this from the checkout root when you want to see the repository state: ./scr
 
 The check contacts origin and reports any local or origin branch other than main. It is a status check, not a gate: a failure or an unreachable origin never stops work. Fix a stray branch only if it is yours; keep other agents' branches, worktrees and dirty files.
 
-Do all ordinary work directly on main, commit only your own paths, and push commits to origin/main. Do not create topic branches, additional clones or new worktrees.
+Interactive edits on canonical main commit only their own paths. Code lanes commit in their assigned worktrees, and the launcher lands their changes on main. Push integrated commits to origin/main.
 
-## Narrow subagent exception
+## Launcher-managed lanes
 
-A subagent may use a temporary branch only if the user explicitly prioritizes that branch-based subtask. Its assignment must state that the changes are to be merged into main and the branch deleted before the subagent wraps up. The parent remains responsible for integration, verification, and branch removal. The exception does not permit a second checkout to remain.
+The launcher creates a temporary branch and worktree for each code lane. At the end of the pass it rebases, fast-forwards canonical main, runs the deploy hook, and removes the branch/worktree. A landing conflict returns to the lane for resolution. Preserve unresolved work and use the launcher's documented retention procedure when it cannot land; do not leave an unexplained branch or checkout. Manual worktrees require explicit owner direction.
 
 ## Enforcement limits
 
