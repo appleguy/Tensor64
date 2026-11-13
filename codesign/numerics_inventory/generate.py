@@ -37,6 +37,18 @@ SOURCE_FILES = (
     "codesign/tick_e2e/gemv_kernel.py",
     "codesign/tick_e2e/tile_kernel.py",
     "codesign/tick_e2e/ffn_overlap.py",
+    "codesign/tick_e2e/epilogue_cost.py",
+    "codesign/tick_e2e/epilogue_cost_calibration.json",
+    "codesign/tick_e2e/cpu_numerics_stream.py",
+    "codesign/tick_e2e/cpu_numerics_stream_calibration.json",
+    "codesign/tick_e2e/coord_memory.py",
+    "codesign/tick_e2e/coord_memory_calibration.json",
+    "codesign/tick_e2e/cache_invalidate_primitive_calibration.json",
+    "codesign/tick_e2e/sp_dma_count_spin.py",
+    "codesign/tick_e2e/sp_dma_count_spin_calibration.json",
+    "codesign/tick_e2e/rsp_numerics_stream.py",
+    "codesign/tick_e2e/rsp_numerics_stream_calibration.json",
+    "codesign/tick_e2e/g3_sp_dma_geometry_calibration.json",
     "codesign/tick_e2e/sampler_calibration.json",
     "codesign/tick_e2e/cache_wrapper_calibration.json",
     "codesign/tick_e2e/attention_cache_calibration.json",
@@ -103,7 +115,7 @@ FLOAT32_OPS = (
         "tick_operations": ["q6_to_float", "tile_epilogue"],
         "candidate_fixed_point": "s32 dot * unsigned Q0.31 scale -> signed Q16.16 with s64 product, nearest-ties-away rounding and overflow rejection.",
         "candidate_unit": "CPU integer",
-        "candidate_cost": {"value": None, "unit": "cp0_tick/token", "provenance": "UNKNOWN", "reason": "The candidate has no Tick or physical price."},
+        "candidate_cost": {"value": None, "unit": "cp0_tick/token", "provenance": "UNKNOWN", "reason": "No complete candidate ABI or per-token price; see measured precomputed-Q31 warm window, which excludes current float-scale conversion."},
         "error_evidence": {"status": "EMPIRICAL_AND_FORMAL_CONDITIONAL", "checkpoint_sha256_prefix": "81bf07a6", "head_a_max_abs_error": 0.00000858307, "head_b_max_abs_error": 0.0000114441, "both_head_logit_max_abs_error": 0.0002359152, "both_head_top1_changes": 0, "formal_bound": "abs(dot)/2^38 + 2^-17 for representable scale/output; excludes upstream dot and downstream requantization", "source": "codesign/numerics_v1/FLOAT32_CENSUS.md"},
     },
     {
@@ -164,7 +176,7 @@ FLOAT32_OPS = (
         "tick_event_id_patterns": [r"^p[0-9]{2}\.swiglu_(shared|expert)$"],
         "candidate_fixed_point": "Pinned sigmoid/SiLU LUT in a documented Q format, integer gate*up product and rounded requantization; include LUT domain/saturation policy.",
         "candidate_unit": "CPU integer or RSP VU fixed-point",
-        "candidate_cost": {"value": None, "unit": "cp0_tick/token", "provenance": "UNKNOWN", "reason": "No G3 fixed-point SwiGLU price; whole-f32 kernel calibration is not a fixed alternative."},
+        "candidate_cost": {"value": None, "unit": "cp0_tick/token", "provenance": "UNKNOWN", "reason": "No G3 fixed-point SwiGLU price; warm whole-f32 kernel calibration is not a fixed alternative."},
         "error_evidence": {"status": "NEXT_STEP", "detail": "Characterize LUT error and final.pt blockwise/greedy token effects; no final.pt bound is available."},
     },
     {
@@ -174,7 +186,7 @@ FLOAT32_OPS = (
         "tick_operations": ["residual_add", "routed_residual_add", "engram_apply"],
         "candidate_fixed_point": "Scale-aligned signed integer add in s32 with checked overflow and a declared rounding/renormalization boundary.",
         "candidate_unit": "CPU integer or RSP VU fixed-point",
-        "candidate_cost": {"value": None, "unit": "cp0_tick/token", "provenance": "UNKNOWN", "reason": "Tick has no runtime-bound residual service price for this G3 path."},
+        "candidate_cost": {"value": None, "unit": "cp0_tick/token", "provenance": "UNKNOWN", "reason": "Warm whole-f32 residual kernel fit exists; runtime-bound G3 and fixed-point prices remain unknown."},
         "error_evidence": {"status": "NEXT_STEP", "detail": "Measure final.pt residual and routed-residual ranges, overflow margin and downstream token error."},
     },
     {
@@ -207,7 +219,7 @@ UNIT_COST_REFERENCES = (
         "unit": "CPU",
         "format": "32/64-bit integer",
         "cost": {"value": 1, "unit": "PClock delay per generic instruction", "provenance": "DOCUMENTED"},
-        "scope": "Generic documented delay only; physical per-op latency/throughput and cache-resident stream remain unknown.",
+        "scope": "Generic documented delay only; selected cached diagnostic streams measured; general per-op latency/throughput remains unknown.",
         "source": "n64-numerics/SKILL.md §VR4300 integer, memory and FPU; NEC VR430X Chapter 3",
     },
     {
@@ -223,7 +235,7 @@ UNIT_COST_REFERENCES = (
         "unit": "CPU FPU",
         "format": "IEEE binary32 S / binary64 D",
         "cost": {"pclock_delay": {"add_sub_S_D": 3, "mul_S": 5, "mul_D": 8, "div_sqrt_S": 29, "div_sqrt_D": 58, "abs_mov_neg": 1, "round_trunc_ceil_floor_to_W_L": 5, "S_to_D": 1, "D_to_S": 2, "W_L_to_S_D": 5, "compare": 1}, "provenance": "DOCUMENTED"},
-        "scope": "Latency/delay table only; dependent consumer interlock typically +1 PClock; physical latency/throughput unknown.",
+        "scope": "Latency/delay table only; dependent consumer interlock typically +1 PClock; measured diagnostic streams cover selected cases only; G3 dynamic mapping remains unknown.",
         "source": "n64-numerics/SKILL.md §VR4300 integer, memory and FPU; NEC VR430X Table 7-14",
     },
     {
@@ -270,14 +282,14 @@ UNIT_COST_REFERENCES = (
 
 
 PROBES = (
-    {"id": "cpu-int-pipeline", "status": "needs-console-probe", "runtime_relevance": "direct", "scope": "VR4300 32/64-bit integer ALU; MULT/DMULT plus HI/LO consumers; DIV/DDIV dependent and independent; load-use, branch and load/store formats.", "skill_probe": "PROBES.md #1"},
-    {"id": "cpu-fpu-pipeline", "status": "needs-console-probe", "runtime_relevance": "direct", "scope": "F32 add/mul/div/sqrt/conversion as dependent chains and independent streams; FCSR, FR, denormals and exception behavior.", "skill_probe": "PROBES.md #2"},
+    {"id": "cpu-int-pipeline", "status": "measured-partial-needs-domain-expansion", "runtime_relevance": "direct", "scope": "VR4300 32/64-bit integer ALU; MULT/DMULT plus HI/LO consumers; DIV/DDIV dependent and independent; load-use, branch and load/store formats.", "skill_probe": "PROBES.md #1"},
+    {"id": "cpu-fpu-pipeline", "status": "measured-partial-needs-domain-expansion", "runtime_relevance": "direct", "scope": "F32 add/mul/div/sqrt/conversion as dependent chains and independent streams; FCSR, FR, denormals and exception behavior.", "skill_probe": "PROBES.md #2"},
     {"id": "cpu-load-branch-hazards", "status": "needs-console-probe", "runtime_relevance": "direct", "scope": "G3 CPU load-use and branch-delay behavior across cache hits/misses; vary integer/FPU loads and taken/not-taken branches.", "skill_probe": "PROBES.md #3"},
-    {"id": "rsp-su-vu-pipeline", "status": "needs-console-probe", "runtime_relevance": "direct", "scope": "Per-op G3 VU/SU cost, ACC/VSAR, vector loads and legal/illegal SU+VU pair throughput and hazards.", "skill_probe": "PROBES.md #4"},
+    {"id": "rsp-su-vu-pipeline", "status": "measured-partial-needs-domain-expansion", "runtime_relevance": "direct", "scope": "Per-op G3 VU/SU cost, ACC/VSAR, vector loads and legal/illegal SU+VU pair throughput and hazards.", "skill_probe": "PROBES.md #4"},
     {"id": "rsp-dmem-access", "status": "needs-console-probe", "runtime_relevance": "direct", "scope": "G3 RSP aligned/unaligned scalar/vector DMEM loads and stores, merge/boundary behavior, and dependent-use timing.", "skill_probe": "PROBES.md #5"},
-    {"id": "sp-dma-boundaries", "status": "needs-console-probe", "runtime_relevance": "direct", "scope": "GEMV/attention internal SP DMA size, direction, alignment, launch/first-byte/completion; active+pending queue and CPU activity. Tick omits these kernel-internal DMA edges.", "skill_probe": "PROBES.md #6"},
-    {"id": "cpu-rsp-handoff", "status": "needs-console-probe", "runtime_relevance": "direct", "scope": "G3 submit/syncpoint/wait and tile-counter polling; start-to-first-op, poll CPU cost, queue occupancy and same-ROM interrupt/event-wait comparison.", "skill_probe": "PROBES.md #6"},
-    {"id": "cache-coherence", "status": "needs-console-probe", "runtime_relevance": "direct", "scope": "G3 writeback/invalidate lengths and line states; dirty-neighbor correctness; CPU/RSP DMA ownership and warm/cold cache costs.", "skill_probe": "PROBES.md #7"},
+    {"id": "sp-dma-boundaries", "status": "measured-partial-needs-domain-expansion", "runtime_relevance": "direct", "scope": "GEMV/attention internal SP DMA size, direction, alignment, launch/first-byte/completion; active+pending queue and CPU activity. Tick omits these kernel-internal DMA edges.", "skill_probe": "PROBES.md #6"},
+    {"id": "cpu-rsp-handoff", "status": "measured-partial-needs-domain-expansion", "runtime_relevance": "direct", "scope": "G3 submit/syncpoint/wait and tile-counter polling; start-to-first-op, poll CPU cost, queue occupancy and same-ROM interrupt/event-wait comparison.", "skill_probe": "PROBES.md #6"},
+    {"id": "cache-coherence", "status": "measured-partial-needs-domain-expansion", "runtime_relevance": "direct", "scope": "G3 writeback/invalidate lengths and line states; dirty-neighbor correctness; CPU/RSP DMA ownership and warm/cold cache costs.", "skill_probe": "PROBES.md #7"},
     {"id": "shared-rdram-contention", "status": "needs-console-probe", "runtime_relevance": "direct", "scope": "Concurrent G3 CPU cached/uncached accesses, PI cart reads and SP DMA; identify RDRAM placement and distinguish pairwise/triple-device service.", "skill_probe": "PROBES.md #7"},
     {"id": "rdp-compute", "status": "not-relevant-to-current-g3-path", "runtime_relevance": "none", "scope": "The modeled G3 runtime has no RDP commands or RDP operand path; general combiner/blender numeric feasibility is a separate architecture experiment.", "skill_probe": "PROBES.md #8"},
     {"id": "tmem-as-scratch", "status": "not-relevant", "runtime_relevance": "none", "scope": "TMEM is RDP texture storage, not CPU/RSP-addressable scratch; not a G3 candidate data location.", "skill_probe": "SKILL.md §RDP fixed-point path"},
@@ -435,6 +447,39 @@ def _tick_inventory(root: Path):
     }
 
 
+# Evidence is intentionally separate from the frozen Tick pricing baseline.
+FLOAT_EVIDENCE = {
+    "input-row-decode": ("unknown", "No matched whole-kernel measurement; measure actual decode sizes/scales and downstream error."),
+    "rmsnorm": ("conditional", "Warm whole norm_quant fit: 256/1024 training, 512/768 and second run held out; max 1526.5 Count ticks. Router RMS is not separately priced."),
+    "q6-epilogue": ("measured-window", "epilogue_cost.py:price: warm 128 elements x 64, one dot pattern, Q31 scales 1259513/2097152/3212391, precomputed only. Fixed and fixed-to-float slower than float in every paired sample; float-scale conversion, other sizes/scales and complete ABI through 16384 unpriced."),
+    "rope": ("unknown", "No matched whole-kernel cost; measure actual context positions, sizes and numerical error."),
+    "kv-scale-quantize": ("unknown", "No isolated full KV quantization price; measure head sizes/scales and long-context error."),
+    "attention-score-softmax": ("conditional", "Whole attention service is not a softmax primitive cost; short final.pt softmax bound only through 8 keys; measure 16384-key behavior."),
+    "attention-value-weighting": ("unknown", "Softmax-only evidence excludes value aggregation; measure full attention and cache/domain effects."),
+    "activation-quantize": ("conditional", "Warm whole activation_quant fit: 256/1024 training, 512/768 and second run held out; max 1253 Count ticks; actual boundaries/scales require validation."),
+    "swiglu": ("conditional", "Warm whole swiglu fit: 256/1024 training, 512/768 and second run held out; max 325.6667 Count ticks; fixed LUT and larger sizes unpriced."),
+    "residual-add": ("conditional", "Warm whole residual_add fit: 256/1024 training, 512/768 and second run held out; max 1358.8334 Count ticks; routed/engram variants unpriced."),
+    "trained-router": ("conditional", "final.pt gate experiment covers up to 10 logits; full router and route-preserving execution price unknown."),
+    "engram": ("unknown", "No complete real-Engram numeric service or candidate error; measure actual row sizes/scales and token effects."),
+}
+
+
+def _evidence_map(root):
+    def read(name):
+        return json.loads((root / ("codesign/tick_e2e/" + name + "_calibration.json")).read_text())
+    cpu, coord, rsp = (read(n) for n in ("cpu_numerics_stream", "coord_memory", "rsp_numerics_stream"))
+    epi, whole, cache, sp = (read(n) for n in ("epilogue_cost", "cpu_whole_numerics", "cache_invalidate_primitive", "sp_dma_count_spin"))
+    return [
+        {"id":"cpu-stream", "status":"measured-conditional", "source":"codesign/tick_e2e/cpu_numerics_stream.py:cycles_per_element; cpu_numerics_stream_calibration.json:cases", "cases":list(cpu["cases"]), "contract":cpu["method"], "missing":"conversions, denormals, exceptions, real operand distribution and dynamic counts; no held-out fit"},
+        {"id":"coord-memory", "status":"measured-conditional", "source":"codesign/tick_e2e/coord_memory.py:cycles; coord_memory_calibration.json:handshake,memory", "cases":{k:list(coord[k]) for k in ("handshake","memory")}, "contract":coord["limitations"], "missing":"production queue/wait boundary, contention and held-out G3 validation"},
+        {"id":"rsp-stream", "status":"measured-conditional", "source":"codesign/tick_e2e/rsp_numerics_stream.py:cycles_per_element; rsp_numerics_stream_calibration.json:cases", "cases":list(rsp["cases"]), "contract":rsp["method"], "missing":"other instructions, legal pairing, actual G3 instruction counts; independent conformance and held-out validation"},
+        {"id":"cache-invalidate", "status":"measured-conditional", "source":"codesign/tick_e2e/cache_invalidate_primitive_calibration.json:domain,heldout", "contract":cache["domain"]+"; "+cache["limitation"], "training_sizes_bytes":cache["training_sizes_bytes"], "heldout_size_bytes":cache["heldout_size_bytes"], "max_heldout_relative_error":cache["max_relative_error"], "missing":"dirty neighbors, wrapper, ISR and concurrency"},
+        {"id":"sp-dma", "status":"measured-conditional", "source":"codesign/tick_e2e/sp_dma_count_spin.py:estimate_count; sp_dma_count_spin_calibration.json:directions; g3_sp_dma_geometry_calibration.json:occupancy", "contract":sp["method"], "sampled_sizes_bytes":[r["size"] for r in sp["directions"]["to_dmem"]["rows"]], "max_fit_residual_count":{k:v["max_abs_midpoint_residual_count"] for k,v in sp["directions"].items()}, "missing":"fit residual is not held-out error; internal graph edges and exclusive occupancy remain unknown"},
+        {"id":"whole-numerics", "status":"measured-conditional", "source":"codesign/tick_e2e/cpu_whole_numerics_calibration.json:cases", "contract":whole["method"], "training_elements":whole["training_elements"], "heldout_elements":whole["heldout_elements"], "max_heldout_absolute_error_ticks":{k:v["max_heldout_absolute_error_ticks"] for k,v in whole["cases"].items()}, "missing":"cold, actual data, other sizes and fixed alternatives"},
+        {"id":"epilogue-window", "status":"measured-window", "source":"codesign/tick_e2e/epilogue_cost.py:price; epilogue_cost_calibration.json:scope,windows", "contract":epi["scope"], "raw_windows":{k:v["raw"] for k,v in epi["windows"].items()}, "missing":"other shapes/scales; float to Q31 conversion; complete current-scale ABI and 16384-element extrapolation; held-out validation"},
+    ]
+
+
 def _float_counts(rows, graph):
     events = graph.events
     out = []
@@ -449,6 +494,7 @@ def _float_counts(rows, graph):
         metadata = {key: value for key, value in record.items() if key != "tick_operations"}
         out.append({
             **metadata,
+            "refreshed_evidence": {"status": FLOAT_EVIDENCE[record["id"]][0], "scope_and_next_probe": FLOAT_EVIDENCE[record["id"]][1]},
             "tick_event_id_patterns": patterns,
             "tick_match_basis": "event-id pattern" if patterns else "Tick operation name",
             "tick_event_count_per_token": len(matches),
@@ -492,11 +538,12 @@ def generate(root: Path = ROOT) -> dict:
         "per_token_operation_inventory": inventory["rows"],
         "float32_operations": _float_counts(inventory["rows"], graph),
         "unit_cost_references": list(UNIT_COST_REFERENCES),
+        "measured_evidence_map": _evidence_map(root),
         "topic_status": [
-            {"topic": "CPU/RSP handoff and polling", "status": "needs-console-probe", "evidence": "Tick counts 503 rsp_submit, 200 rsp_syncpoint_issue and 200 rsp_syncpoint_wait; no per-transition physical price."},
-            {"topic": "CPU instruction/FPU pipeline", "status": "needs-console-probe", "evidence": "Documented per-op delays exist; physical latency/throughput is not tied to G3 instruction counts."},
-            {"topic": "RSP SU/VU pipeline and pairing", "status": "needs-console-probe", "evidence": "RSP work is opaque in Tick; no G3 dynamic VU instruction or pair trace."},
-            {"topic": "Cache maintenance/coherency", "status": "needs-console-probe", "evidence": "Tick counts 1,234 invalidates, 486 writebacks and 21 writeback-invalidates; cold/clean prices are conditional."},
+            {"topic": "CPU/RSP handoff and polling", "status": "measured-conditional", "evidence": "coord_memory.py:cycles measures diagnostic handshakes; production queue/poll boundaries remain unpriced."},
+            {"topic": "CPU instruction/FPU pipeline", "status": "measured-conditional", "evidence": "cpu_numerics_stream.py:cycles_per_element measures 18 diagnostic cases, not G3 dynamic counts."},
+            {"topic": "RSP SU/VU pipeline and pairing", "status": "measured-conditional", "evidence": "rsp_numerics_stream.py:cycles_per_element covers four diagnostic streams; G3 instruction and pair counts unknown."},
+            {"topic": "Cache maintenance/coherency", "status": "measured-conditional", "evidence": "cache_invalidate_primitive_calibration.json covers aligned clean lines; wrapper and dirty/concurrent conditions remain conditional."},
             {"topic": "DMEM/IMEM residency and overlays", "status": "needs-console-probe", "evidence": "Kernel-internal DMA, ownership and overlay service are omitted or opaque."},
             {"topic": "RDRAM bank/page and shared bus", "status": "needs-console-probe", "evidence": "PI/SP and CPU/SP/RDP runtime concurrency is not calibrated as one G3 service model."},
             {"topic": "TMEM as general numeric scratch", "status": "not-relevant", "evidence": "TMEM is RDP texture storage, not CPU/RSP-addressable scratch."},
@@ -559,6 +606,14 @@ def markdown(doc: dict) -> str:
         out.append(f"| {row['operation']} | {counts} (events, not primitive ops) | {row['candidate_fixed_point']} | {row['candidate_cost']['provenance']}; {evidence} |")
     out += [
         "",
+        "## Refreshed evidence by float class",
+        "",
+        *[f"- **{r['id']}** ({r['refreshed_evidence']['status']}): {r['refreshed_evidence']['scope_and_next_probe']} Sources: {', '.join(r['sources'])}." for r in doc["float32_operations"]],
+        "",
+        "## Measured mechanisms (not new Tick prices)",
+        "",
+        *[f"- **{r['id']}** ({r['status']}): {r['source']}; missing: {r['missing']}." for r in doc["measured_evidence_map"]],
+        "",
         "## Console probe feed",
         "",
         "See `console_probes.md` / JSON `unknown_probe_list`; it is scoped to the child console-microbenchmark lane. TMEM scratch and RDP compute are not relevant to this G3 path.",
@@ -573,6 +628,7 @@ def markdown(doc: dict) -> str:
 
 def probes_markdown(doc: dict) -> str:
     out = ["# G3 console probe feed for b-7bk.12.2", "", "Generated from `inventory.json`; UNKNOWN means no accepted cost for the G3 operation boundary. Run only under the console lane's hardware preflight/authorization.", "", "| Probe | Status | Runtime relevance | Scope |", "|---|---|---|---|"]
+    out += ["Existing diagnostic measurements and their domains are listed in inventory.json measured_evidence_map; requests below are remaining coverage, not claims of no measurement.", ""]
     for row in doc["unknown_probe_list"]:
         out.append(f"| {row['id']} | {row['status']} | {row['runtime_relevance']} | {row['scope']} ({row['skill_probe']}) |")
     out += ["", "Source probe recipes: `/Volumes/NVM/n64-research/skills/n64-numerics/PROBES.md`; no console action was performed by this inventory lane.", ""]

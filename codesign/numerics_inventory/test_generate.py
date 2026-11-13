@@ -40,10 +40,37 @@ class G3NumericsInventoryTest(unittest.TestCase):
         self.assertEqual(by_id["swiglu"]["tick_event_operation_counts_per_token"], {"cpu": 40})
         self.assertEqual(by_id["input-row-decode"]["tick_event_count_per_token"], 1)
 
+    def test_measured_mapping_and_domains(self):
+        evidence = {e["id"]: e for e in self.doc["measured_evidence_map"]}
+        self.assertEqual(len(evidence["cpu-stream"]["cases"]), 18)
+        self.assertEqual(evidence["cache-invalidate"]["heldout_size_bytes"], 128)
+        self.assertEqual(evidence["whole-numerics"]["heldout_elements"], [512, 768])
+        rows = {r["id"]: r for r in self.doc["float32_operations"]}
+        self.assertEqual(rows["q6-epilogue"]["refreshed_evidence"]["status"], "measured-window")
+        self.assertIn("conversion", rows["q6-epilogue"]["refreshed_evidence"]["scope_and_next_probe"])
+        self.assertTrue(all(r["refreshed_evidence"]["scope_and_next_probe"] for r in rows.values()))
+        from codesign.tick_e2e.epilogue_cost import price
+        for kw in ({"elements": 16384, "scale_source": "precomputed_q31"},
+                   {"scale_source": "float"}, {"scale_source": "precomputed_q31", "residency": "cold"}):
+            with self.assertRaises(ValueError):
+                price(1259513, "fixed_q16_to_float", **kw)
+        self.assertFalse(price(1259513, "fixed_q16", scale_source="precomputed_q31")["float_scale_conversion_included"])
+
+    def test_generated_outputs_and_source_hashes(self):
+        import hashlib
+        import json
+        from codesign.numerics_inventory.generate import ROOT, OUT, markdown, probes_markdown
+        self.assertEqual((OUT / "inventory.json").read_text(), json.dumps(self.doc, indent=2, ensure_ascii=False) + "\n")
+        self.assertEqual((OUT / "inventory.md").read_text(), markdown(self.doc))
+        self.assertEqual((OUT / "console_probes.md").read_text(), probes_markdown(self.doc))
+        for source in self.doc["sources"]["files"]:
+            if source["path"].startswith("codesign/tick_e2e/"):
+                self.assertEqual(source["sha256"], hashlib.sha256((ROOT / source["path"]).read_bytes()).hexdigest())
+
     def test_unknown_probe_and_no_rdp_claim(self):
         probes = {row["id"]: row for row in self.doc["unknown_probe_list"]}
         self.assertEqual(probes["rdp-compute"]["status"], "not-relevant-to-current-g3-path")
-        self.assertEqual(probes["cpu-rsp-handoff"]["status"], "needs-console-probe")
+        self.assertEqual(probes["cpu-rsp-handoff"]["status"], "measured-partial-needs-domain-expansion")
         self.assertEqual(probes["cpu-load-branch-hazards"]["skill_probe"], "PROBES.md #3")
         self.assertEqual(probes["rsp-dmem-access"]["skill_probe"], "PROBES.md #5")
         self.assertEqual(probes["shared-rdram-contention"]["skill_probe"], "PROBES.md #7")

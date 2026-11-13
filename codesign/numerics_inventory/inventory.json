@@ -178,6 +178,54 @@
         "sha256": "7679b10763fa2371940ddff328881916462422376986fd091d59cd6027cfea05"
       },
       {
+        "path": "codesign/tick_e2e/epilogue_cost.py",
+        "sha256": "0949f912f7a7461616d2186b9e4c50fd1ebf30f0b9c5b1ec0ee7c83c9f7d37f3"
+      },
+      {
+        "path": "codesign/tick_e2e/epilogue_cost_calibration.json",
+        "sha256": "70fb21be06d1360afe0315eb17876282080621aa882b25a967b50e0943aa884b"
+      },
+      {
+        "path": "codesign/tick_e2e/cpu_numerics_stream.py",
+        "sha256": "2a3df0b1f38abbb38faa204e1f4b5d20fc6c8c6687069ee7962e0ddf80a97764"
+      },
+      {
+        "path": "codesign/tick_e2e/cpu_numerics_stream_calibration.json",
+        "sha256": "b0e78a50bda6db47bb3660d94609b8e4de46288d098311fec1e23ab239822815"
+      },
+      {
+        "path": "codesign/tick_e2e/coord_memory.py",
+        "sha256": "a02cfbb7d7e39a4cd9169f90177337d63b47473b4b512ef368ca12163ada1ca7"
+      },
+      {
+        "path": "codesign/tick_e2e/coord_memory_calibration.json",
+        "sha256": "1e4df597c5c134e821dc979f578457ed9d2bbfbce365e187a8b39e269c15c1a2"
+      },
+      {
+        "path": "codesign/tick_e2e/cache_invalidate_primitive_calibration.json",
+        "sha256": "b4ae7f43436f07221aae654f45916c7b1cfd02cc4c728e0d1e1ba0240a72d19f"
+      },
+      {
+        "path": "codesign/tick_e2e/sp_dma_count_spin.py",
+        "sha256": "6761155a986362df3092c4962cc00aa4e51e59662482fb3fbbed0ad99e09d2fd"
+      },
+      {
+        "path": "codesign/tick_e2e/sp_dma_count_spin_calibration.json",
+        "sha256": "c8465ed4cc1fefd511ed8cbf551fc9894391ec4eaeb5205556d5f8c0b7e1a469"
+      },
+      {
+        "path": "codesign/tick_e2e/rsp_numerics_stream.py",
+        "sha256": "6c54aedc4d681365e20f2191b23f7ff5a71ef0eb70e5628996a46e720bb8c854"
+      },
+      {
+        "path": "codesign/tick_e2e/rsp_numerics_stream_calibration.json",
+        "sha256": "6bad49ec1a57e9c7413c931d2c2ea7bbf4e89e771a1eb5aa757786e0ccd2b4d4"
+      },
+      {
+        "path": "codesign/tick_e2e/g3_sp_dma_geometry_calibration.json",
+        "sha256": "bacb13f1dbc2a339bb736b978126261c1d9d6c382ae3eaba8ebb29c152a85b78"
+      },
+      {
         "path": "codesign/tick_e2e/sampler_calibration.json",
         "sha256": "607c51575e1a9f2f4c4e852bf44b7e14d5fda9430ae8ed9c00a71693251f8a28"
       },
@@ -3224,6 +3272,10 @@
         "status": "NEXT_STEP",
         "detail": "Measure activation and downstream token error on final.pt; exact asset-code decode does not bound later f32 multiply/rounding."
       },
+      "refreshed_evidence": {
+        "status": "unknown",
+        "scope_and_next_probe": "No matched whole-kernel measurement; measure actual decode sizes/scales and downstream error."
+      },
       "tick_match_basis": "event-id pattern",
       "tick_event_count_per_token": 1,
       "tick_event_operation_counts_per_token": {
@@ -3259,6 +3311,10 @@
         "conditional_bound": "final.pt per-vector real-arithmetic bound 0.03444845..0.74431497; excludes float scale construction, weight quantization and downstream error",
         "source": "codesign/numerics_v1/FLOAT32_CENSUS.md"
       },
+      "refreshed_evidence": {
+        "status": "conditional",
+        "scope_and_next_probe": "Warm whole norm_quant fit: 256/1024 training, 512/768 and second run held out; max 1526.5 Count ticks. Router RMS is not separately priced."
+      },
       "tick_event_id_patterns": [],
       "tick_match_basis": "Tick operation name",
       "tick_event_count_per_token": 42,
@@ -3287,7 +3343,7 @@
         "value": null,
         "unit": "cp0_tick/token",
         "provenance": "UNKNOWN",
-        "reason": "The candidate has no Tick or physical price."
+        "reason": "No complete candidate ABI or per-token price; see measured precomputed-Q31 warm window, which excludes current float-scale conversion."
       },
       "error_evidence": {
         "status": "EMPIRICAL_AND_FORMAL_CONDITIONAL",
@@ -3298,6 +3354,10 @@
         "both_head_top1_changes": 0,
         "formal_bound": "abs(dot)/2^38 + 2^-17 for representable scale/output; excludes upstream dot and downstream requantization",
         "source": "codesign/numerics_v1/FLOAT32_CENSUS.md"
+      },
+      "refreshed_evidence": {
+        "status": "measured-window",
+        "scope_and_next_probe": "epilogue_cost.py:price: warm 128 elements x 64, one dot pattern, Q31 scales 1259513/2097152/3212391, precomputed only. Fixed and fixed-to-float slower than float in every paired sample; float-scale conversion, other sizes/scales and complete ABI through 16384 unpriced."
       },
       "tick_event_id_patterns": [],
       "tick_match_basis": "Tick operation name",
@@ -3331,6 +3391,10 @@
         "status": "NEXT_STEP",
         "detail": "Evaluate full-context final.pt RoPE error and top-1 changes; no cheap bound is recorded."
       },
+      "refreshed_evidence": {
+        "status": "unknown",
+        "scope_and_next_probe": "No matched whole-kernel cost; measure actual context positions, sizes and numerical error."
+      },
       "tick_event_id_patterns": [],
       "tick_match_basis": "Tick operation name",
       "tick_event_count_per_token": 20,
@@ -3361,6 +3425,10 @@
       "error_evidence": {
         "status": "NEXT_STEP",
         "detail": "Measure final.pt per-position K/V quantization error and long-context attention/token effects."
+      },
+      "refreshed_evidence": {
+        "status": "unknown",
+        "scope_and_next_probe": "No isolated full KV quantization price; measure head sizes/scales and long-context error."
       },
       "tick_event_id_patterns": [],
       "tick_match_basis": "Tick operation name",
@@ -3399,6 +3467,10 @@
         "bound_scope": "up to 8 keys; excludes Q/K quantization, value aggregation and guest pipeline",
         "source": "codesign/numerics_v1/FLOAT32_CENSUS.md"
       },
+      "refreshed_evidence": {
+        "status": "conditional",
+        "scope_and_next_probe": "Whole attention service is not a softmax primitive cost; short final.pt softmax bound only through 8 keys; measure 16384-key behavior."
+      },
       "tick_event_id_patterns": [],
       "tick_match_basis": "Tick operation name",
       "tick_event_count_per_token": 180,
@@ -3431,6 +3503,10 @@
         "status": "NEXT_STEP",
         "detail": "Run final.pt value-aggregation and full-attention parity/error before assigning a bound."
       },
+      "refreshed_evidence": {
+        "status": "unknown",
+        "scope_and_next_probe": "Softmax-only evidence excludes value aggregation; measure full attention and cache/domain effects."
+      },
       "tick_event_id_patterns": [],
       "tick_match_basis": "Tick operation name",
       "tick_event_count_per_token": 20,
@@ -3462,6 +3538,10 @@
         "status": "NEXT_STEP",
         "detail": "Test final.pt activation-code changes and downstream logit/top-1 effects for each actual quantization boundary."
       },
+      "refreshed_evidence": {
+        "status": "conditional",
+        "scope_and_next_probe": "Warm whole activation_quant fit: 256/1024 training, 512/768 and second run held out; max 1253 Count ticks; actual boundaries/scales require validation."
+      },
       "tick_event_id_patterns": [],
       "tick_match_basis": "Tick operation name",
       "tick_event_count_per_token": 121,
@@ -3492,11 +3572,15 @@
         "value": null,
         "unit": "cp0_tick/token",
         "provenance": "UNKNOWN",
-        "reason": "No G3 fixed-point SwiGLU price; whole-f32 kernel calibration is not a fixed alternative."
+        "reason": "No G3 fixed-point SwiGLU price; warm whole-f32 kernel calibration is not a fixed alternative."
       },
       "error_evidence": {
         "status": "NEXT_STEP",
         "detail": "Characterize LUT error and final.pt blockwise/greedy token effects; no final.pt bound is available."
+      },
+      "refreshed_evidence": {
+        "status": "conditional",
+        "scope_and_next_probe": "Warm whole swiglu fit: 256/1024 training, 512/768 and second run held out; max 325.6667 Count ticks; fixed LUT and larger sizes unpriced."
       },
       "tick_match_basis": "event-id pattern",
       "tick_event_count_per_token": 40,
@@ -3523,11 +3607,15 @@
         "value": null,
         "unit": "cp0_tick/token",
         "provenance": "UNKNOWN",
-        "reason": "Tick has no runtime-bound residual service price for this G3 path."
+        "reason": "Warm whole-f32 residual kernel fit exists; runtime-bound G3 and fixed-point prices remain unknown."
       },
       "error_evidence": {
         "status": "NEXT_STEP",
         "detail": "Measure final.pt residual and routed-residual ranges, overflow margin and downstream token error."
+      },
+      "refreshed_evidence": {
+        "status": "conditional",
+        "scope_and_next_probe": "Warm whole residual_add fit: 256/1024 training, 512/768 and second run held out; max 1358.8334 Count ticks; routed/engram variants unpriced."
       },
       "tick_event_id_patterns": [],
       "tick_match_basis": "Tick operation name",
@@ -3569,6 +3657,10 @@
         "bound_scope": "at most 10 representable logits; excludes upstream dot/float errors and clipping",
         "source": "codesign/numerics_v1/FLOAT32_CENSUS.md"
       },
+      "refreshed_evidence": {
+        "status": "conditional",
+        "scope_and_next_probe": "final.pt gate experiment covers up to 10 logits; full router and route-preserving execution price unknown."
+      },
       "tick_event_id_patterns": [],
       "tick_match_basis": "Tick operation name",
       "tick_event_count_per_token": 3,
@@ -3605,6 +3697,10 @@
         "status": "NEXT_STEP",
         "detail": "Use final.pt Engram inputs for row-scale/RMS/LUT error and end-to-end token comparison."
       },
+      "refreshed_evidence": {
+        "status": "unknown",
+        "scope_and_next_probe": "No complete real-Engram numeric service or candidate error; measure actual row sizes/scales and token effects."
+      },
       "tick_match_basis": "event-id pattern",
       "tick_event_count_per_token": 10,
       "tick_event_operation_counts_per_token": {
@@ -3635,7 +3731,7 @@
         "unit": "PClock delay per generic instruction",
         "provenance": "DOCUMENTED"
       },
-      "scope": "Generic documented delay only; physical per-op latency/throughput and cache-resident stream remain unknown.",
+      "scope": "Generic documented delay only; selected cached diagnostic streams measured; general per-op latency/throughput remains unknown.",
       "source": "n64-numerics/SKILL.md §VR4300 integer, memory and FPU; NEC VR430X Chapter 3"
     },
     {
@@ -3674,7 +3770,7 @@
         },
         "provenance": "DOCUMENTED"
       },
-      "scope": "Latency/delay table only; dependent consumer interlock typically +1 PClock; physical latency/throughput unknown.",
+      "scope": "Latency/delay table only; dependent consumer interlock typically +1 PClock; measured diagnostic streams cover selected cases only; G3 dynamic mapping remains unknown.",
       "source": "n64-numerics/SKILL.md §VR4300 integer, memory and FPU; NEC VR430X Table 7-14"
     },
     {
@@ -3740,26 +3836,243 @@
       "source": "n64-numerics/SKILL.md §Existing physical workload costs; probe_rom2 rsp_load_data"
     }
   ],
+  "measured_evidence_map": [
+    {
+      "id": "cpu-stream",
+      "status": "measured-conditional",
+      "source": "codesign/tick_e2e/cpu_numerics_stream.py:cycles_per_element; cpu_numerics_stream_calibration.json:cases",
+      "cases": [
+        "mult_lo_early",
+        "dmult_lo_early",
+        "fpu_add_chain",
+        "fpu_add_independent",
+        "fpu_mul_chain",
+        "fpu_mul_independent",
+        "fpu_div_chain",
+        "fpu_div_independent",
+        "fpu_sqrt_chain",
+        "fpu_sqrt_independent",
+        "fpu_add_chain_d",
+        "fpu_add_independent_d",
+        "fpu_mul_chain_d",
+        "fpu_mul_independent_d",
+        "fpu_div_chain_d",
+        "fpu_div_independent_d",
+        "fpu_sqrt_chain_d",
+        "fpu_sqrt_independent_d"
+      ],
+      "contract": "Paired same-repetition difference of elapsed cached code streams with two unroll lengths; fixed setup assumed equal. FPU inputs 1.0 (add 0.0), four independent registers or one dependency chain. Integer results include MULT/DMULT plus MFLO, not isolated multiply. Seven repetitions; range is observed only. No ROM readback.",
+      "missing": "conversions, denormals, exceptions, real operand distribution and dynamic counts; no held-out fit"
+    },
+    {
+      "id": "coord-memory",
+      "status": "measured-conditional",
+      "source": "codesign/tick_e2e/coord_memory.py:cycles; coord_memory_calibration.json:handshake,memory",
+      "cases": {
+        "handshake": [
+          "status",
+          "semaphore",
+          "mailbox"
+        ],
+        "memory": [
+          "cached_hit",
+          "uncached_read",
+          "cold_first_miss_excess",
+          "dirty_writeback",
+          "uncached_write_sync"
+        ]
+      },
+      "contract": "Intervals include documented instruction and observation overhead; timing differences assume equal fixed setup. Cold-first miss is one miss plus 63 hits; its excess is not a pure standalone RDRAM latency. No ROM readback. Observed spread excludes systematic error.",
+      "missing": "production queue/wait boundary, contention and held-out G3 validation"
+    },
+    {
+      "id": "rsp-stream",
+      "status": "measured-conditional",
+      "source": "codesign/tick_e2e/rsp_numerics_stream.py:cycles_per_element; rsp_numerics_stream_calibration.json:cases",
+      "cases": [
+        "vmudh_e0_stream",
+        "vmudh_e0_dependent",
+        "vmadn_e0_stream",
+        "vmadn_e0_dependent"
+      ],
+      "contract": "Per repetition, compare Count-spin launch-to-halt brackets for 128 versus 256 vector instructions. Midpoint difference estimates elapsed cycles per vector element; bounds propagate both observations. Setup and halt overhead assumed equal; the CPU observes HALT once after each Count spin. Seven repetitions and fixed fixture only. Arithmetic checked against existing interpreter/fixture model, not independent conformance; no ROM readback.",
+      "missing": "other instructions, legal pairing, actual G3 instruction counts; independent conformance and held-out validation"
+    },
+    {
+      "id": "cache-invalidate",
+      "status": "measured-conditional",
+      "source": "codesign/tick_e2e/cache_invalidate_primitive_calibration.json:domain,heldout",
+      "contract": "isolated data_cache_hit_invalidate, cached clean lines; synthetic aligned buffer; includes clock-read overhead; excludes kernel_cache_inv telemetry wrapper, ISR and concurrent RSP DMA; not a full event service price",
+      "training_sizes_bytes": [
+        64,
+        256,
+        512
+      ],
+      "heldout_size_bytes": 128,
+      "max_heldout_relative_error": 0.005813953488372093,
+      "missing": "dirty neighbors, wrapper, ISR and concurrency"
+    },
+    {
+      "id": "sp-dma",
+      "status": "measured-conditional",
+      "source": "codesign/tick_e2e/sp_dma_count_spin.py:estimate_count; sp_dma_count_spin_calibration.json:directions; g3_sp_dma_geometry_calibration.json:occupancy",
+      "contract": "Each trial starts Count before DMA length write, spins exclusively on Count then reads SP_DMA_BUSY once; latest busy and earliest idle observations bound repeated transfers. Includes launch and observation overhead, and bounds variation across attempts. No idle subtraction or ROM readback.",
+      "sampled_sizes_bytes": [
+        8,
+        16,
+        32,
+        64,
+        128,
+        256,
+        512,
+        1024,
+        2048,
+        4096
+      ],
+      "max_fit_residual_count": {
+        "to_dmem": 7.259967754595156,
+        "from_dmem": 4.5242988074182335
+      },
+      "missing": "fit residual is not held-out error; internal graph edges and exclusive occupancy remain unknown"
+    },
+    {
+      "id": "whole-numerics",
+      "status": "measured-conditional",
+      "source": "codesign/tick_e2e/cpu_whole_numerics_calibration.json:cases",
+      "contract": "Whole production kernel, warm repeated deterministic inputs; CPU Count bracket includes call overhead; endpoint fit, unseen sizes and second capture held out.",
+      "training_elements": [
+        256,
+        1024
+      ],
+      "heldout_elements": [
+        512,
+        768
+      ],
+      "max_heldout_absolute_error_ticks": {
+        "activation_quant": 1253.0,
+        "norm_quant": 1526.5,
+        "residual_add": 1358.833333333333,
+        "swiglu": 325.66666666665697
+      },
+      "missing": "cold, actual data, other sizes and fixed alternatives"
+    },
+    {
+      "id": "epilogue-window",
+      "status": "measured-window",
+      "source": "codesign/tick_e2e/epilogue_cost.py:price; epilogue_cost_calibration.json:scope,windows",
+      "contract": {
+        "elements": 128,
+        "outer_loops": 64,
+        "repetitions": 21,
+        "scales_q31": [
+          1259513,
+          2097152,
+          3212391
+        ],
+        "data_pattern": "dot[i]=(i*21731 mod 2770255)-1386871",
+        "formats": [
+          "float",
+          "fixed_q16",
+          "fixed_q16_to_float"
+        ],
+        "residency": "warm code and 128-element buffers; interrupts disabled during windows",
+        "event_boundary": "Count before function call to Count after function return; includes function setup, loop and stores; checksums outside timing; rotating order per repetition",
+        "control": "paired same-repetition array copy, not equivalent arithmetic; raw windows are the complete measurement, control-subtracted is diagnostic only",
+        "timebase": "CP0 Count ticks, nominal two CPU cycles per Count; no same-capture external calibration",
+        "limits": "one synthetic input vector, three runtime scales, no cold/cache miss or current model execution; no route or model exactness; float is current expression for scale represented by Q0.31; scale_q31 is supplied precomputed: conversion of a current float q->scale to Q0.31 is not measured or included, so fixed-to-float is not a complete end-to-end current-scale ABI price",
+        "accuracy": "guest checked 11 signed/tie/overflow edges; transcript independently checks 128 outputs per arm and scale by hash; timing validity distinct"
+      },
+      "raw_windows": {
+        "1259513": {
+          "control": {
+            "min": 7335,
+            "median": 7335,
+            "max": 7395
+          },
+          "float": {
+            "min": 77966,
+            "median": 77966,
+            "max": 77967
+          },
+          "fixed_q16": {
+            "min": 110884,
+            "median": 110891,
+            "max": 110910
+          },
+          "fixed_q16_to_float": {
+            "min": 155850,
+            "median": 155851,
+            "max": 155851
+          }
+        },
+        "2097152": {
+          "control": {
+            "min": 7335,
+            "median": 7335,
+            "max": 7358
+          },
+          "float": {
+            "min": 65678,
+            "median": 65679,
+            "max": 65679
+          },
+          "fixed_q16": {
+            "min": 110884,
+            "median": 110885,
+            "max": 110905
+          },
+          "fixed_q16_to_float": {
+            "min": 155850,
+            "median": 155851,
+            "max": 155851
+          }
+        },
+        "3212391": {
+          "control": {
+            "min": 7335,
+            "median": 7335,
+            "max": 7374
+          },
+          "float": {
+            "min": 77966,
+            "median": 77966,
+            "max": 77967
+          },
+          "fixed_q16": {
+            "min": 110884,
+            "median": 110885,
+            "max": 110948
+          },
+          "fixed_q16_to_float": {
+            "min": 155850,
+            "median": 155850,
+            "max": 155851
+          }
+        }
+      },
+      "missing": "other shapes/scales; float to Q31 conversion; complete current-scale ABI and 16384-element extrapolation; held-out validation"
+    }
+  ],
   "topic_status": [
     {
       "topic": "CPU/RSP handoff and polling",
-      "status": "needs-console-probe",
-      "evidence": "Tick counts 503 rsp_submit, 200 rsp_syncpoint_issue and 200 rsp_syncpoint_wait; no per-transition physical price."
+      "status": "measured-conditional",
+      "evidence": "coord_memory.py:cycles measures diagnostic handshakes; production queue/poll boundaries remain unpriced."
     },
     {
       "topic": "CPU instruction/FPU pipeline",
-      "status": "needs-console-probe",
-      "evidence": "Documented per-op delays exist; physical latency/throughput is not tied to G3 instruction counts."
+      "status": "measured-conditional",
+      "evidence": "cpu_numerics_stream.py:cycles_per_element measures 18 diagnostic cases, not G3 dynamic counts."
     },
     {
       "topic": "RSP SU/VU pipeline and pairing",
-      "status": "needs-console-probe",
-      "evidence": "RSP work is opaque in Tick; no G3 dynamic VU instruction or pair trace."
+      "status": "measured-conditional",
+      "evidence": "rsp_numerics_stream.py:cycles_per_element covers four diagnostic streams; G3 instruction and pair counts unknown."
     },
     {
       "topic": "Cache maintenance/coherency",
-      "status": "needs-console-probe",
-      "evidence": "Tick counts 1,234 invalidates, 486 writebacks and 21 writeback-invalidates; cold/clean prices are conditional."
+      "status": "measured-conditional",
+      "evidence": "cache_invalidate_primitive_calibration.json covers aligned clean lines; wrapper and dirty/concurrent conditions remain conditional."
     },
     {
       "topic": "DMEM/IMEM residency and overlays",
@@ -3785,14 +4098,14 @@
   "unknown_probe_list": [
     {
       "id": "cpu-int-pipeline",
-      "status": "needs-console-probe",
+      "status": "measured-partial-needs-domain-expansion",
       "runtime_relevance": "direct",
       "scope": "VR4300 32/64-bit integer ALU; MULT/DMULT plus HI/LO consumers; DIV/DDIV dependent and independent; load-use, branch and load/store formats.",
       "skill_probe": "PROBES.md #1"
     },
     {
       "id": "cpu-fpu-pipeline",
-      "status": "needs-console-probe",
+      "status": "measured-partial-needs-domain-expansion",
       "runtime_relevance": "direct",
       "scope": "F32 add/mul/div/sqrt/conversion as dependent chains and independent streams; FCSR, FR, denormals and exception behavior.",
       "skill_probe": "PROBES.md #2"
@@ -3806,7 +4119,7 @@
     },
     {
       "id": "rsp-su-vu-pipeline",
-      "status": "needs-console-probe",
+      "status": "measured-partial-needs-domain-expansion",
       "runtime_relevance": "direct",
       "scope": "Per-op G3 VU/SU cost, ACC/VSAR, vector loads and legal/illegal SU+VU pair throughput and hazards.",
       "skill_probe": "PROBES.md #4"
@@ -3820,21 +4133,21 @@
     },
     {
       "id": "sp-dma-boundaries",
-      "status": "needs-console-probe",
+      "status": "measured-partial-needs-domain-expansion",
       "runtime_relevance": "direct",
       "scope": "GEMV/attention internal SP DMA size, direction, alignment, launch/first-byte/completion; active+pending queue and CPU activity. Tick omits these kernel-internal DMA edges.",
       "skill_probe": "PROBES.md #6"
     },
     {
       "id": "cpu-rsp-handoff",
-      "status": "needs-console-probe",
+      "status": "measured-partial-needs-domain-expansion",
       "runtime_relevance": "direct",
       "scope": "G3 submit/syncpoint/wait and tile-counter polling; start-to-first-op, poll CPU cost, queue occupancy and same-ROM interrupt/event-wait comparison.",
       "skill_probe": "PROBES.md #6"
     },
     {
       "id": "cache-coherence",
-      "status": "needs-console-probe",
+      "status": "measured-partial-needs-domain-expansion",
       "runtime_relevance": "direct",
       "scope": "G3 writeback/invalidate lengths and line states; dirty-neighbor correctness; CPU/RSP DMA ownership and warm/cold cache costs.",
       "skill_probe": "PROBES.md #7"

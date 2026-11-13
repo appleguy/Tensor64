@@ -44,6 +44,31 @@ Only nine operation classes have prices in the explicit profile; rank 10 is UNKN
 | f32 RMS normalization, router dot/accumulation, softmax exp and gate | route_publish=1, router_input=1, trained_router=1 (events, not primitive ops) | Q8.8 router logits; Q0.24 exp lookup/interpolation; u32 denominator and Q16.16 gate. Keep a CPU float argmax/unique check if route identity is required. | UNKNOWN; EMPIRICAL_AND_CONDITIONAL_BOUND; max gate error 0.000775874 |
 | f32 row decode, RMS normalize, dot/gate, sigmoid and value update | cache_invalidate=1, cache_writeback=2, cpu=1, engram_apply=1, fence=2, rsp_command_opaque=1, rsp_submit=1, unpack_dots=1 (events, not primitive ops) | Integer row scales and RMS normalization, fixed-point dot/scale and LUT sigmoid, then scale-aligned integer residual update. | UNKNOWN; NEXT_STEP |
 
+## Refreshed evidence by float class
+
+- **input-row-decode** (unknown): No matched whole-kernel measurement; measure actual decode sizes/scales and downstream error. Sources: benchmarks/n64/g3_champ16k_runtime_v1/input_row.h:g3_input_decode.
+- **rmsnorm** (conditional): Warm whole norm_quant fit: 256/1024 training, 512/768 and second run held out; max 1526.5 Count ticks. Router RMS is not separately priced. Sources: benchmarks/n64/kernels/norm_quant.c:t64_norm_quant, benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:g3_trained_route.
+- **q6-epilogue** (measured-window): epilogue_cost.py:price: warm 128 elements x 64, one dot pattern, Q31 scales 1259513/2097152/3212391, precomputed only. Fixed and fixed-to-float slower than float in every paired sample; float-scale conversion, other sizes/scales and complete ABI through 16384 unpriced. Sources: benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue, benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:g3_rank_head, benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv.
+- **rope** (unknown): No matched whole-kernel cost; measure actual context positions, sizes and numerical error. Sources: benchmarks/n64/kernels/rope.c:t64_rope.
+- **kv-scale-quantize** (unknown): No isolated full KV quantization price; measure head sizes/scales and long-context error. Sources: benchmarks/n64/kernels/kv_store.c:t64_kv_store_ctx.
+- **attention-score-softmax** (conditional): Whole attention service is not a softmax primitive cost; short final.pt softmax bound only through 8 keys; measure 16384-key behavior. Sources: benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline.
+- **attention-value-weighting** (unknown): Softmax-only evidence excludes value aggregation; measure full attention and cache/domain effects. Sources: benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline.
+- **activation-quantize** (conditional): Warm whole activation_quant fit: 256/1024 training, 512/768 and second run held out; max 1253 Count ticks; actual boundaries/scales require validation. Sources: benchmarks/n64/kernels/norm_quant.c:t64_quantize_act.
+- **swiglu** (conditional): Warm whole swiglu fit: 256/1024 training, 512/768 and second run held out; max 325.6667 Count ticks; fixed LUT and larger sizes unpriced. Sources: benchmarks/n64/kernels/swiglu.c:t64_swiglu, benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap.
+- **residual-add** (conditional): Warm whole residual_add fit: 256/1024 training, 512/768 and second run held out; max 1358.8334 Count ticks; routed/engram variants unpriced. Sources: benchmarks/n64/kernels/swiglu.c:t64_vec_add, benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap.
+- **trained-router** (conditional): final.pt gate experiment covers up to 10 logits; full router and route-preserving execution price unknown. Sources: benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:g3_trained_route.
+- **engram** (unknown): No complete real-Engram numeric service or candidate error; measure actual row sizes/scales and token effects. Sources: benchmarks/n64/heldout_x5_v6/x5v6_engram_real.h:engram_real.
+
+## Measured mechanisms (not new Tick prices)
+
+- **cpu-stream** (measured-conditional): codesign/tick_e2e/cpu_numerics_stream.py:cycles_per_element; cpu_numerics_stream_calibration.json:cases; missing: conversions, denormals, exceptions, real operand distribution and dynamic counts; no held-out fit.
+- **coord-memory** (measured-conditional): codesign/tick_e2e/coord_memory.py:cycles; coord_memory_calibration.json:handshake,memory; missing: production queue/wait boundary, contention and held-out G3 validation.
+- **rsp-stream** (measured-conditional): codesign/tick_e2e/rsp_numerics_stream.py:cycles_per_element; rsp_numerics_stream_calibration.json:cases; missing: other instructions, legal pairing, actual G3 instruction counts; independent conformance and held-out validation.
+- **cache-invalidate** (measured-conditional): codesign/tick_e2e/cache_invalidate_primitive_calibration.json:domain,heldout; missing: dirty neighbors, wrapper, ISR and concurrency.
+- **sp-dma** (measured-conditional): codesign/tick_e2e/sp_dma_count_spin.py:estimate_count; sp_dma_count_spin_calibration.json:directions; g3_sp_dma_geometry_calibration.json:occupancy; missing: fit residual is not held-out error; internal graph edges and exclusive occupancy remain unknown.
+- **whole-numerics** (measured-conditional): codesign/tick_e2e/cpu_whole_numerics_calibration.json:cases; missing: cold, actual data, other sizes and fixed alternatives.
+- **epilogue-window** (measured-window): codesign/tick_e2e/epilogue_cost.py:price; epilogue_cost_calibration.json:scope,windows; missing: other shapes/scales; float to Q31 conversion; complete current-scale ABI and 16384-element extrapolation; held-out validation.
+
 ## Console probe feed
 
 See `console_probes.md` / JSON `unknown_probe_list`; it is scoped to the child console-microbenchmark lane. TMEM scratch and RDP compute are not relevant to this G3 path.
