@@ -264,11 +264,19 @@ class CPSATTest(unittest.TestCase):
         # Give an extremely tight time limit (0.0001s) so it cannot prove optimality
         res = solve(graph, prices, buffers=buffers, capacity=8388608,
                     time_limit_seconds=0.0001, arbitrate_pi_sp_dma=True)
+        self.assertIn(res.status, ('UNKNOWN', 'FEASIBLE'))
+        self.assertFalse(res.optimal)
         if res.status == 'FEASIBLE':
-            self.assertFalse(res.optimal)
-            self.assertNotEqual(res.status, 'OPTIMAL')
+            self.assertIsNotNone(res.witness)
+            self.assertIsNotNone(res.makespan)
+            self.assertIsNotNone(res.objective_bound)
             self.assertIsNotNone(res.optimality_gap)
             self.assertGreaterEqual(res.optimality_gap, 0.0)
+        else:
+            self.assertIsNone(res.witness)
+            self.assertIsNone(res.makespan)
+            self.assertIsNone(res.objective_bound)
+            self.assertIsNone(res.optimality_gap)
 
     def test_historical_false_proof_rejected_by_independent_verifier(self):
         """Historical false-proof cases: claimed bounds rejected by verifier must fail."""
@@ -326,7 +334,7 @@ class CPSATTest(unittest.TestCase):
         """Standard G3 spec returns verified schedule, placement, and global optimality gap."""
         from .historical_replay import compile_historical_g3_graph
         from .placement import Buffer, buffers_from_leases
-        from .cpsat import solve_decomposed_g3
+        from .cpsat import solve_decomposed_g3, verify_certified_schedule_and_placement, compute_critical_path
         graph, prices = compile_historical_g3_graph()
         geom = {
             'ring0.shared': (883328, 64), 'ring0.expert': (495360, 64),
@@ -349,5 +357,15 @@ class CPSATTest(unittest.TestCase):
         self.assertIsNotNone(res.placement)
         self.assertIsNotNone(res.optimality_gap)
         self.assertGreaterEqual(res.optimality_gap, 0.0)
+        checked = verify_certified_schedule_and_placement(
+            graph, prices, res.witness, buffers=all_buffers, capacity=capacities,
+            placement=res.placement, claimed_makespan=res.makespan,
+            claimed_bound=res.objective_bound, claimed_gap=res.optimality_gap,
+            claimed_optimal=res.optimal, memory_spaces=memory_spaces)
+        self.assertEqual(checked, res.makespan)
+        self.assertGreaterEqual(res.objective_bound, compute_critical_path(graph, prices))
+        expected_gap = (0.0 if res.optimal else
+                        max(0.0, (res.makespan - res.objective_bound) / res.makespan))
+        self.assertAlmostEqual(res.optimality_gap, expected_gap, places=6)
 
 
