@@ -1,8 +1,59 @@
-Done: Class-masked, no-growth Tick capture fix rebuilt in six ROMs; physical v2 zero-loss gate remains for hardware seat.
-Changed: Route-only plus five CPU class masks, 128-token aggregates, schema2 ingester/high-water result copy, merged prices and v2 RUNBOOK; commit b2ce4eea.
-Verified: Six ROM builds and six 128/128 full-logit host T75 replays; same-revision default-off byte identity; 25 focused tests pass.
-Measured: V1 B1 lost 1,714 main/33 IRQ, +3.7605 ms overhead, 7,588,832-B peak; v2 journal 7,168 B unchanged, max +9,312-B linked; v2 utilization/overhead unmeasured.
-Next: Authorized hardware seat runs route-v2 under sc64_session, gates zero event loss, then captures five CPU class pairs and merges evidence.
+Incomplete: Tick certificate remains blocked by 2,152 unpriced services and nine graph omissions; the sparse RSP command-stamp ROM is built but lacks physical device clocks.
+Changed: Ingested all six 128-token CPU/route captures into conditional Tick prices, recomputed VSum/ring counterfactuals, and added opt-in RSP DP-clock/null ROM and protected capture RUNBOOK (e4a66955).
+Verified: --certify correctly returns false; 34 focused host tests pass; RSP overlay 2,544-B IMEM / 3,376-B DMEM, active and null host 128/128 exact, default-off ROM byte-identical.
+Measured: 320 new CPU candidates, replay 817.463 vs 783.779 ms; lever3 re-predict -0.519 vs +1.881 (error -2.400), lever7 +49.172 vs +120.623 (error -71.451), zero-loss route owner gap 65.268 ms/two late tokens.
+Next: Authorized hardware seat uses sc64_session --hold-timeout 3600 for RSP off/null/clock capture, physical DP-rate bridge, then bounds SP-DMA in/out before another certification attempt.
+
+## Lever8 physical CPU/route ingestion and exact certification status
+
+Six source-matched captures from private working b-7bk-lever8-v2-20261112-174528 all passed 128/128 T75, guards 255/255, lost_main=0, lost_irq=0, actual high-water 7,588,896 B. Their merged capture hash is read and verified against all six individual receipts, not accepted from a summary alone. The strict 7,597,480-B cap leaves 8,584 B of observed headroom. The source can be loaded by optional tick.py --certify --cpu-evidence /absolute/path/to/MERGED_TICK_PRICE_INPUTS.json; when omitted the former baseline remains unchanged.
+
+Of 2,472 prior unsupported service events, only 160 ordered softmax and 160 checked ValueDot reductions match the measured per-token CPU-call counts exactly. Those **320 conditional CPU-bracket prices** enter Tick without claiming exclusive CPU utilization (IRQ and probe overhead remain). Mixed RSP-submit, syncpoint, flush, Q6 and cache-site aggregates are deliberately *not* divided across different geometries. Original catalog priced 69,775, prior conditional overlays 19,590, and exact matched CPU adds 320, leaving **2,152** service events without defensible new prices. Nine graph omissions remain; certificate_valid and certified are both false.
+
+### Residual by resource
+
+| Resource | Unpriced events | Largest classes |
+| --- | ---: | --- |
+| CPU | 1,888 | rsp_submit 503; cache_writeback 326; rsp_syncpoint_issue 200; rsp_flush 160; cache_invalidate 154; unpack_dots 103; q6_to_float 100; other 342 |
+| SP DMA | 182 | short sp_input_dma_sums 182 |
+| RSP | 80 | counter_init_complete 40; rsp_command_done 40 |
+| PI (including SD/USB) | 2 | input_pi 1; sd_usb 1 |
+| **Total** | **2,152** | **Nine graph omissions remain** |
+
+The conditional full-token replay is 817.463168 ms against the separately measured uninstrumented 783.779-ms baseline (+33.684168 ms); this worsened aggregate fit must not be adjusted away with an artificial residual or misrepresented as validation. Full source-class ledger is codesign/tick_e2e/LEVER8_CERTIFICATION_SUMMARY.json; the Tick report is codesign/tick_e2e/lever8-cpu-certify-v2/report.json.
+
+### The two console sign/magnitude misses
+
+Validated route-only source stamps identify 65.267797 ms across TWO late-token ring-owner refusal/release gaps (44.098240 and 21.169557 ms), plus 7.780587 ms sampled SD hold. CPU eligibility observations precede the PI issue by at most 0.026496 ms. The large timestamp difference between route publication and a future issue is **route age**, not an exposed dispatcher wait. These are 3x3 baseline topology stamps, NOT measured 4x2 rear-slot or changed ValueDot kernel stamps.
+
+Lever7 split ring: original conditional Tick +2.793899 ms/token, CPU-overlay replay **+49.172309**, physical ABBA +120.622823, revised underprediction 71.450514 ms/token. Physical PI software-bracketed occupied window increased 172.784923 ms/token and PI wait aggregate 96.428883 ms/token; model-stage time changed only +0.284018 ms/token. Reusing two expert rears (k+2 leases) can stall the PI chain, but variant-specific route/owner timestamps are absent. The exact +120.623-ms cause is not established by the baseline route trace. The posterior replay remains an uncertified hypothesis.
+
+Lever3 VSum: original conditional Tick -0.789952, new CPU-overlay re-prediction **-0.518592**, physical ABBA +1.881368, revised sign miss -2.399960 ms/token. The code collapses two 128-token ValueDot commands to one 256-token command, moves KA/KO scratch, removes a CPU checked sum and a short output DMA but changes command/DMA timing. Physical model-stage +0.554367 ms/token, PI software window +0.134786 ms/token, and unchanged weight bytes show why CPU-only removal was insufficient. Exclusive RSP/SP DMA and their overlap remain unmeasured; no cause-specific residual is fitted.
+
+### RSP device-side probe and safety
+
+Default-off opt-in --g3-rsp-command-stamp and null-clock control are isolated in lever8-evidence/rsp_command_stamp.py and its header. The real RSP KeyDot/ValueDot command reads COP0_DP_CLOCK at start (before activation DMA) and after its normal output DMA, writes a 16-byte record to proven-dead KW0 DMEM and emits one extra DMAOut after the bracket. The CPU retains 16 sparse tokens x 2 commands in small isolated mailboxes and dumps only after timing. The clocked/null linked overlays are identically sized: **2,544-B text IMEM / 3,376-B data DMEM**. The full guest ELF adds +336 text, +216 data, +656 BSS = **+1,208 linked bytes** against off. Both active and null images compile and host replay 128/128 T75 exact; the no-flag wrapper ROM is byte-identical to the direct canonical builder at the same path/revision. These host replays do NOT execute the actual RSP kernel; a physical same-bank parity, guard, DP-rate and overhead capture is mandatory.
+
+RSP_STAMP_LOCK.json pins the linked section sizes and SHA-256 ROM/host receipts. The next hardware-seat capture uses **--hold-timeout 3600** (not just wait timeout), tests off/null/stamp images in fresh sc64_session outputs, requires 32 lossless K/V stamp records and a physically verified DP clock. This measures *inclusive RSP command wall*, not exclusive RSP versus SP-DMA occupancy; the next rung for DMA issue/last-busy/first-idle bounds and clock bridge is codesign/tick_e2e/RSP_SP_DMA_NEXT_STAMP.md. The parser codesign.tick_e2e.ingest_rsp_command_stamp refuses incomplete records or ambiguous DP clock wraps.
+
+### Exact commands (Mac Pro host, no hardware)
+
+    cd /Volumes/NVM/AI_Coding_Projects/Tensor64
+    P=/Volumes/NVM/AI_Agent_Runtime/venvs/t64-tick-cpsat/bin/python3
+    E=/Volumes/NVM/Tensor64-Private/working/b-7bk-lever8-v2-20261112-174528/MERGED_TICK_PRICE_INPUTS.json
+    $P -m codesign.tick_e2e.tick --spec codesign/tick_e2e/g3_reference_arch.json --certify --cpu-evidence "$E" --out codesign/tick_e2e/lever8-cpu-certify-v2
+    $P -m codesign.tick_e2e.reprice_console_variants --cpu-evidence "$E" --out codesign/tick_e2e/LEVER8_VARIANT_REPRICING.json
+    $P -m codesign.tick_e2e.route_ownership_evidence /Volumes/NVM/Tensor64-Private/working/b-7bk-lever8-v2-20261112-174528/route/guest_usb.log --out codesign/tick_e2e/LEVER8_ROUTE_CAUSALITY.json
+    $P -m unittest -q codesign.tick_e2e.test_physical_cpu_pricing codesign.tick_e2e.test_rsp_command_stamp codesign.tick_e2e.test_ingest_tick_evidence codesign.tick_e2e.test_merge_tick_evidence codesign.tick_e2e.test_heldout_preregister codesign.tick_e2e.probe_attn_chunk.test_probe
+    python3 codesign/binding_chain_750/lever8-evidence/test_rsp_command_stamp.py -q
+    python3 codesign/binding_chain_750/lever8-evidence/test_lever8.py -q
+    cmp codesign/binding_chain_750/lever8-evidence/rom-rsp-off-v1/g5l2/x5v6_g5l2.z64 codesign/binding_chain_750/lever8-evidence/rom-rsp-off-v1-wrapper-archive/g5l2/x5v6_g5l2.z64
+
+See the ACTIVE RSP capture steps near the top of codesign/binding_chain_750/lever8-evidence/RUNBOOK.md. No console, SC64, WRX80 or model server was touched by this coding seat.
+
+---
+
+## Prior results retained verbatim below
 
 ## v2 class-selected capture fix and evidence
 

@@ -109,8 +109,10 @@ include IRQ preemption; SP_STATUS readings are points, not exclusive SP
 DMA begin/end; CPU RSP queue waits do not prove exclusive RSP busy.
 Keep RSP/SP-DMA/PI utilization and currently unpriced service prices null.
 Guest-side RSP/physical SP DMA measurements are separate gates.
-Next: hardware seat runs the route-only capture first, checks both lost
-counters are ZERO, then proceeds through the five CPU masks.
+Completed: hardware seat's six v2 captures have 128/128 exact, 255/255
+guards, lost_main=lost_irq=0, and 7,588,896-byte actual high-water.
+Their merged CPU/route inputs are ingested by Tick conditionally;
+the next operator capture is the separate RSP command-stamp rung below.
 
 ## RSP-side DP-clock command stamp: next protected hardware capture
 

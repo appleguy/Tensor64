@@ -1,0 +1,67 @@
+{
+  "certified": false,
+  "lever3_vsum": {
+    "cpu_overlay_conditional_model": {
+      "model_kind": "conditional source-structure sensitivity; RSP/SP DMA service and overlap unchanged and NOT verified",
+      "model_off_ms": 814.2156373333333,
+      "model_on_ms": 813.6970453333333,
+      "newly_exact_count_matched_cpu_classes": 320,
+      "physical_device_variant_prices_measured": false,
+      "predicted_delta_ms": -0.5185920000000124
+    },
+    "frozen_prediction_error_ms": -2.6713195000000103,
+    "frozen_prediction_ms": -0.789952,
+    "physical_abba": {
+      "control_ms": 783.778788,
+      "observed_components": {
+        "model_delta_ms_token": 0.5543668333333334,
+        "pi_bytes_delta_total": 0.0,
+        "pi_wait_delta_ms_token": -1.9292286666666667,
+        "pi_window_delta_ms_token": 0.13478625,
+        "total_delta_ms_token": 1.8813675833333334
+      },
+      "observed_delta_ms": 1.8813675000000103,
+      "source": "/Volumes/NVM/Tensor64-Private/working/b-7bk-lever3-abba-20261112/ABBA_SUMMARY.json",
+      "variant_ms": 785.6601555,
+      "verified_128_t75_255_guards": true
+    },
+    "re_predicted_delta_ms": -0.5185920000000124,
+    "re_prediction_error_ms": -2.3999595000000227
+  },
+  "lever7_split_ring": {
+    "cpu_overlay_conditional_model": {
+      "delta_ms": 49.172309333333374,
+      "model_kind": "two-token conditional cadence, unpriced resource service zeroed",
+      "ring3_ms": 794.6918613333333,
+      "ring4_ms": 843.8641706666667
+    },
+    "frozen_prediction_error_ms": -117.82892449999987,
+    "frozen_prediction_ms": 2.793899,
+    "physical_abba": {
+      "control_ms": 783.7786375000001,
+      "observed_components": {
+        "model_delta_ms_token": 0.284018,
+        "pi_bytes_delta_total": 1378688.0,
+        "pi_wait_delta_ms_token": 96.42888291666667,
+        "pi_window_delta_ms_token": 172.78492283333333,
+        "total_delta_ms_token": 120.62282308333333
+      },
+      "observed_delta_ms": 120.62282349999987,
+      "source": "/Volumes/NVM/Tensor64-Private/working/b-7bk-lever7-abba-20261112/ABBA_SUMMARY.json",
+      "variant_ms": 904.4014609999999,
+      "verified_128_t75_255_guards": true
+    },
+    "re_predicted_delta_ms": 49.172309333333374,
+    "re_prediction_error_ms": -71.4505141666665
+  },
+  "limitations": [
+    "Two late-token baseline route stamps do not show lever7 B rear occupancy",
+    "CPU class aggregates are from baseline ROM, not variant-specific device service",
+    "RSP/SP DMA exclusive start/end and contention are missing",
+    "Never use observed ABBA wall residual as a service price",
+    "CPU timed brackets may contain IRQ preemption"
+  ],
+  "physical_cpu_input": "/Volumes/NVM/Tensor64-Private/working/b-7bk-lever8-v2-20261112-174528/MERGED_TICK_PRICE_INPUTS.json",
+  "schema": "g3-tick-physical-cpu-variant-repricing-v1",
+  "source_scope": "baseline ROM only"
+}

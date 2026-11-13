@@ -1,0 +1,88 @@
+{
+  "active_minus_off_linked_bytes": {
+    "bss": 656,
+    "data": 216,
+    "sum": 1208,
+    "text": 336
+  },
+  "arms": {
+    "rsp-command-null-v1": {
+      "full_guest_elf": {
+        "bss": 1144252,
+        "data": 18784,
+        "text": 320612
+      },
+      "host_full_t75_sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd",
+      "host_t75_exact": true,
+      "rom_bytes": 66715648,
+      "rom_sha256": "50184e6f1f4610b2a033d18a4fffd9f2854f36ff20edde9fd2f1a287b5e739f4",
+      "rsp_overlay": {
+        "bss": 0,
+        "data": 3376,
+        "text": 2544
+      }
+    },
+    "rsp-command-v1": {
+      "full_guest_elf": {
+        "bss": 1144252,
+        "data": 18784,
+        "text": 320612
+      },
+      "host_full_t75_sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd",
+      "host_t75_exact": true,
+      "rom_bytes": 66715648,
+      "rom_sha256": "de8a34c9bcdfb36b68a30563d9f4997ca1f8c0a45cc64fb60c656b31149c52a6",
+      "rsp_overlay": {
+        "bss": 0,
+        "data": 3376,
+        "text": 2544
+      }
+    },
+    "rsp-off-v1": {
+      "full_guest_elf": {
+        "bss": 1143596,
+        "data": 18568,
+        "text": 320276
+      },
+      "rom_bytes": 66715648,
+      "rom_sha256": "4f73e07a961a5043cd9ce58e30ba662271317f6a3b4d8b383bc71d7a4a3acd56",
+      "rsp_overlay": {
+        "bss": 0,
+        "data": 3376,
+        "text": 2336
+      }
+    }
+  },
+  "console_touched_by_coding_seat": false,
+  "cpu_mailbox_bytes": 128,
+  "cpu_saved_results_bytes": 512,
+  "expected_t75_sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd",
+  "hardware_gate": "128/128 T75, guards255, strict RDRAM, 32 records, verified DP clock, hold-timeout 3600",
+  "physical_clock_hz": null,
+  "physical_no_console_run": true,
+  "physical_rsp_device_exclusive_ms": null,
+  "physical_sp_dma_exclusive_ms": null,
+  "ring_scratch_dmem_bytes": 16,
+  "sample_tokens": [
+    0,
+    8,
+    16,
+    24,
+    32,
+    40,
+    48,
+    56,
+    64,
+    72,
+    80,
+    88,
+    96,
+    104,
+    112,
+    120
+  ],
+  "schema": "tick-g3-rsp-command-probe-lock-v1",
+  "scratch_placement": "KW0 after ordinary result DMA, reused one record per command",
+  "source": "rsp_command_stamp.py / rsp_command_stamp.h / build_optin.py",
+  "untraced_default_off_same_root_byte_identical": true
+}
