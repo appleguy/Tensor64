@@ -140,3 +140,6 @@ Pass 22: current pinned config has `FF_FS_REENTRANT=0`, `FF_USE_LFN=1`, `FF_FS_T
 
 
 Pass 23 measured component memory: pinned-config target `sizeof(FATFS)=600 B`, `sizeof(FIL)=96 B`; one-run CLMT=16 B and stage=512 B. Enabled FatFs object static `.bss/.sbss=1,138 B` (LFN/exFAT scratch + volume pointer table + Fsid). Subtotal 2,362 B, excluding call-chain/interrupt/diskio/arbiter/application memory; not whole RDRAM peak. Added pinned `ff.h` source identity; unique source count 33.
+
+## M1 verified reply disposition
+Read the collected five-line reply in `/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-t64-sd-residency-draft-20261113/reply.md` (lead acceptance packet: `.../20261113T171838Z/PACKET.md`). It reports commit `fd161b2c`, existing tests/measurements and conditional decision; no new source, changed conclusion, or physical authorization. Supersedes earlier no-reply/absent snapshots. M1 remains SENT/replied; M2 not fired. Keep incomplete at allocator-owned immutable extent, bounded transport ownership/timeout, total runtime-memory peak, and authorized physical G3 row+Engram evidence; no broad search or quiet-round churn.
