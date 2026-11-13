@@ -38,12 +38,15 @@ CONSERVATIVE_PROFILES = dict(cache_profile='hot-traced', tile_profile='synthetic
 # Reference canonical SHA-256 for standard G3 reference architecture spec
 G3_REFERENCE_CANONICAL_SHA = 'eadde4c5ff3cec56abf077909a23d3ac86be5f70d4fe8f324a53b11023c19933'
 SFT_A_PHYS1_ROM_SHA = 'e79a90fa'
+G3_CONSOLE_BASELINE_MS = float(json.loads(
+    (Path(__file__).with_name('LEVER8_CERTIFICATION_SUMMARY.json')).read_text()
+)['physical_uninstrumented_reference_ms'])
 
 # Held-out physical runs registered by architecture identity: (spec_canonical_sha, rom_sha_prefix)
 REGISTERED_HOLDOUTS = {
     (G3_REFERENCE_CANONICAL_SHA, SFT_A_PHYS1_ROM_SHA): {
         'benchmark': 'sft_a_phys1',
-        'console_ms': 783.779,
+        'console_ms': G3_CONSOLE_BASELINE_MS,
         'profile': 'pi_idle_lower',
         'rom_sha': 'e79a90fa75117f90fdcfcf665823a8acdb2d0304f94cfcd8b67629bcaabacf55',
     }
@@ -177,14 +180,15 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
 
 
 def compare_specs(spec_a: Spec, spec_b: Spec, *, name_a: str = 'spec_a', name_b: str = 'spec_b',
-                  report_a: dict | None = None, spans_a: list | None = None) -> dict:
+                  report_a: dict | None = None, spans_a: list | None = None,
+                  require_validated: bool = False) -> dict:
     """Compare two architecture specs, labeling each spec separately with its own validation status."""
     if report_a is None:
-        rep_a, spans_a = run(spec_a)
+        rep_a, spans_a = run(spec_a, require_validated=require_validated)
     else:
         rep_a = report_a
 
-    rep_b, spans_b = run(spec_b)
+    rep_b, spans_b = run(spec_b, require_validated=require_validated)
     
     ms_a = rep_a['priced_only_replay_ms']
     ms_b = rep_b['priced_only_replay_ms']
@@ -298,7 +302,8 @@ def main():
     if args.compare:
         spec_b = Spec.parse(Path(args.compare).read_text())
         cmp_result = compare_specs(spec, spec_b, name_a=Path(args.spec).stem, name_b=Path(args.compare).stem,
-                                   report_a=report, spans_a=spans)
+                                   report_a=report, spans_a=spans,
+                                   require_validated=args.require_validated)
         (out / 'comparison.json').write_text(json.dumps(cmp_result, indent=2, sort_keys=True))
         print(f"Compared {Path(args.spec).name} vs {Path(args.compare).name}: delta={cmp_result['comparison']['delta_ms']:.3f} ms ({cmp_result['comparison']['delta_percent']:.2f}%)")
 

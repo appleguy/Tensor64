@@ -15,6 +15,13 @@ class TickEntryPointTest(unittest.TestCase):
         report, spans = tick.run(Spec.parse(SPEC.read_text()))
         self.assertFalse(report['certified'])
         self.assertAlmostEqual(report['priced_only_replay_ms'], 794.083, places=3)
+        summary = json.loads((SPEC.parent / 'LEVER8_CERTIFICATION_SUMMARY.json').read_text())
+        self.assertEqual(report['heldout_console_ms'], summary['physical_uninstrumented_reference_ms'])
+        expected_error = ((report['priced_only_replay_ms'] - report['heldout_console_ms'])
+                          * 100.0 / report['heldout_console_ms'])
+        self.assertAlmostEqual(report['heldout_error_percent'], expected_error, places=3)
+        self.assertEqual(report['evidence_status'],
+                         'VALIDATED' if abs(expected_error) <= 3.0 else 'EXTRAPOLATED')
         self.assertGreater(len(spans), 0)
 
     def test_unsupported_architecture_fails_closed(self):
@@ -73,6 +80,41 @@ class TickEntryPointTest(unittest.TestCase):
             cmp_data = json.loads((out_p / 'comparison.json').read_text())
             self.assertIn('comparison', cmp_data)
             self.assertAlmostEqual(cmp_data['comparison']['delta_ms'], 0.0, places=2)
+
+    def test_compare_cli_rejects_unvalidated_second_architecture(self):
+        import sys
+        from contextlib import redirect_stdout
+        from io import StringIO
+
+        baseline_hash = tick.canonical_spec_hash(Spec.parse(SPEC.read_text()))
+        report = {
+            'certified': False, 'evidence_status': 'VALIDATED', 'events': 0,
+            'priced_events': 0, 'unpriced_events': 0, 'priced_only_replay_ms': 1.0,
+            'certification_reason': 'test',
+        }
+        calls = []
+
+        def gated_run(spec, **kwargs):
+            calls.append(kwargs.get('require_validated', False))
+            if tick.canonical_spec_hash(spec) != baseline_hash and kwargs.get('require_validated'):
+                raise tick.ValidationError('Unvalidated physical prediction: status: EXTRAPOLATED')
+            return dict(report), []
+
+        with tempfile.TemporaryDirectory() as tmp:
+            variant_doc = json.loads(SPEC.read_text())
+            variant_doc['hardware']['profile_id'] = 'unvalidated-variant'
+            variant = Path(tmp) / 'variant.json'
+            variant.write_text(json.dumps(variant_doc))
+            argv = sys.argv
+            sys.argv = ['tick', '--spec', str(SPEC), '--compare', str(variant),
+                        '--require-validated', '--out', str(Path(tmp) / 'out')]
+            try:
+                with patch.object(tick, 'run', side_effect=gated_run), redirect_stdout(StringIO()):
+                    with self.assertRaises(tick.ValidationError):
+                        tick.main()
+            finally:
+                sys.argv = argv
+        self.assertEqual(calls, [True, True])
 
     def test_perturbed_spec_is_extrapolated_and_rejected_under_require_validated(self):
         """A perturbed spec is EXTRAPOLATED and rejected under --require-validated."""
