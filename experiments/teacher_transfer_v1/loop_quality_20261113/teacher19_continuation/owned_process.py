@@ -28,7 +28,8 @@ def run_owned(argv, *, deadline, cwd, env, stdout):
         # The unreaped child reserves its PID; signal only the session/process
         # group created by Popen, never a discovered or user-supplied PID.
         try:
-            os.killpg(proc.pid, signal.SIGKILL)
+            if proc.returncode is None:
+                os.killpg(proc.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
         finally:
