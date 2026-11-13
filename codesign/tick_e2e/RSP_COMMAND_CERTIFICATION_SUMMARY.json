@@ -1,0 +1,146 @@
+{
+  "catalog_priced": 69775,
+  "certified": false,
+  "conditional_candidate_event_count": 19910,
+  "cpu_only_conditional_replay_ms": 817.463168,
+  "graph_omission_count": 9,
+  "graph_omissions": [
+    "GEMV and attention internal SP DMA and shared scratch ownership",
+    "expert queued-command internal SP DMA",
+    "cross-token ring ownership and scheduling",
+    "optional UI and tokenizer execution",
+    "SP DMA/DMEM contention and physical service durations",
+    "other DMEM regions and cross-kernel buffer ownership",
+    "guest cache and interrupt interactions",
+    "actual asynchronous DMA and compute overlap",
+    "attention query and KV bank buffer ownership"
+  ],
+  "lever3_vsum": {
+    "old_predicted_delta_ms": -0.789952,
+    "physical_delta_ms": 1.8813675000000103,
+    "proven_physical_fused_command_delta_explained_ms": 0.0,
+    "re_predicted_delta_ms": -0.5185920000000124,
+    "re_prediction_error_ms": -2.3999595000000227,
+    "required_fused_256_command_sensitivity": {
+      "baseline_measured_value128_command_ms": 0.086233,
+      "fused_256_value_command_physically_measured": false,
+      "fused_256_value_commands_per_token": 160,
+      "hypothetical_extra_ms_per_fused_256_command_if_only_cause": 0.014999746875000141,
+      "hypothetical_required_fused_256_command_wall_ms_if_only_cause": 0.18746574687500014,
+      "proven_delta_explained_by_baseline_only_rsp_command": 0.0,
+      "source_geometry_value128_before": 320,
+      "unexplained_variant_delta_ms_token": 2.3999595000000227,
+      "warning": "This is a required sensitivity under an ALL-miss-on-fused-command assumption, NOT a fitted physical service or causal finding."
+    }
+  },
+  "lever7_split_ring": {
+    "model_ring3_ms": 797.144384,
+    "model_ring4_ms": 853.572416,
+    "old_predicted_delta_ms": 2.793899,
+    "physical_delta_ms": 120.62282349999987,
+    "re_predicted_delta_ms": 56.42803200000003,
+    "re_prediction_error_ms": -64.19479149999984
+  },
+  "limitations": [
+    "RSP command inclusive wall includes SP DMA; replacing nested chunk candidates assumes serial accounting and does not establish exclusive resource service",
+    "Baseline sparse KeyDot/ValueDot samples do not measure fused 256-byte ValueDot or lever7 4x2 rear ownership",
+    "SP DMA call-clock probes are host-built only and do not capture physical BUSY/IDLE edges",
+    "Nine graph omissions and 2152 unpriced services remain",
+    "No whole-token timing residual fitted to any device service"
+  ],
+  "new_conditional_rsp_coverage": 0,
+  "new_sp_dma_probe": {
+    "default_off_same_root_byte_identical": true,
+    "host_t75_128_exact_all_four": true,
+    "max_rsp_overlay_dmem_bytes": 3376,
+    "max_rsp_overlay_imem_bytes": 2568,
+    "physical_sp_dma_bus_exclusive_time": null,
+    "physical_sp_dma_in_out_bound_capture": false,
+    "rom_arms": {
+      "rsp-dma-input-null-v1": "6ffda7e881771b9271fa38a0ca7ba300ae12c91550bcd5aeb4d71e5ecbc4e04e",
+      "rsp-dma-input-v1": "55d576dfe5875de1206ae38452c4ef37e56e898125db1593a07c6a592611bfca",
+      "rsp-dma-off-v1": "eb5937ad255ba692680b5ef6df0ac315d51bedf2e6116d1bd984384d0984af8f",
+      "rsp-dma-output-null-v1": "22ddfc49225ec589ab41bf5a15b593628dabf813a0d0b6793562f6aae2e82ea1",
+      "rsp-dma-output-v1": "2e8e22d4140480afc0e80001efaa4c60205292867146cf411f0f703c168da228"
+    },
+    "rom_lock": "codesign/binding_chain_750/lever8-evidence/RSP_DMA_BOUND_LOCK.json",
+    "runbook_hold_timeout_seconds": 3600,
+    "source_commit": "d848e015"
+  },
+  "physical_128_t75_crc": true,
+  "physical_guard_checks": 255,
+  "physical_highwater_rsp_stamp_bytes": 7580800,
+  "physical_rsp_active_minus_null_overhead_ms_per_token": -0.003618,
+  "physical_rsp_dp_clock_hz": 62500000,
+  "physical_rsp_means_ms_inclusive": {
+    "K": 0.080011,
+    "V": 0.086233
+  },
+  "physical_rsp_sparse_samples_by_kind": {
+    "K": 16,
+    "V": 16
+  },
+  "physical_uninstrumented_comparator_ms": 783.78,
+  "replay_minus_783_78_ms": 33.72912000000008,
+  "rsp_chunk_candidates_replaced": {
+    "K": 5120,
+    "V": 2560
+  },
+  "rsp_command_envelope_conditional_replay_ms": 817.50912,
+  "rsp_command_instances_replaced": {
+    "K": 320,
+    "V": 320
+  },
+  "rsp_device_exclusive_prices_newly_proven": 0,
+  "rsp_envelope_replay_change_ms": 0.045952000000056614,
+  "rsp_reprice_assumption": "measured inclusive command mean minus modeled nested DMA/setup (assumed serial) redistributed across already priced RSP chunks; NO stacking of full wall",
+  "schema": "g3-tick-lever8-rsp-command-certification-v1",
+  "source_cpu": "/Volumes/NVM/Tensor64-Private/working/b-7bk-lever8-v2-20261112-174528/MERGED_TICK_PRICE_INPUTS.json",
+  "source_cpu_sha256": "aff68e44029aaf414e38806d5549d42f1e53f536afd8419c34ca8b7fdef82300",
+  "source_rsp_command": "/Volumes/NVM/Tensor64-Private/working/b-7bk-rspcmd-20261112-194235/RSP_COMMAND_CANDIDATES.json",
+  "source_rsp_sha256": "4482ebe8274f6869faec24e47c8720d045ed0e040578671eab5435ff12cc88b3",
+  "tick_report": "codesign/tick_e2e/lever8-rsp-certify-v1/report.json",
+  "unpriced_by_operation": {
+    "activation_quant": 40,
+    "attention_finish": 20,
+    "cache_invalidate": 154,
+    "cache_writeback": 326,
+    "cache_writeback_invalidate": 21,
+    "counter_init_complete": 40,
+    "counter_init_issue": 40,
+    "cpu": 53,
+    "engram_apply": 1,
+    "expert_address": 10,
+    "input_pi": 1,
+    "kv_store": 10,
+    "logits_conversion": 1,
+    "norm_quant": 1,
+    "q6_to_float": 100,
+    "quantized_input_snapshot": 20,
+    "residual_add": 20,
+    "rope": 20,
+    "route_publish": 1,
+    "routed_residual_add": 20,
+    "router_input": 1,
+    "rsp_command_done": 40,
+    "rsp_flush": 160,
+    "rsp_submit": 503,
+    "rsp_syncpoint_issue": 200,
+    "runtime_token_end": 1,
+    "sampler_history": 1,
+    "sd_usb": 1,
+    "sp_input_dma_sums": 182,
+    "step_embedding": 20,
+    "trained_router": 1,
+    "unpack_and_scale": 40,
+    "unpack_dots": 103
+  },
+  "unpriced_by_resource": {
+    "cpu": 1888,
+    "pi": 2,
+    "rsp": 80,
+    "sp_dma": 182
+  },
+  "unpriced_event_count": 2152,
+  "variant_report": "codesign/tick_e2e/LEVER8_RSP_VARIANT_REPRICING.json"
+}

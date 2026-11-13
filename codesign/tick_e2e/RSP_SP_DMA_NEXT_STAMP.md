@@ -6,7 +6,7 @@ stamps KeyDot/ValueDot start/end with the real RSP CP0 DPC_CLOCK (COP0_DP_CLOCK,
 CP0 register 11), before activation DMA and after the ordinary result DMA.
 The RSP writes a 16-byte record to a single reused KW0 DMEM slot only after
 the normal result DMA. One extra telemetry DMAOut copies it to the CPU.
-The two 128-token host replays pass; physical RSP parity and timing are pending.
+The host parity and subsequent physical 128/128, 255/255 guarded capture passed: 32 samples at 62.5 MHz DP-clock, K=0.080011 ms and V=0.086233 ms inclusive. The distinct input/output call-wall probes are built with matching null clocks and 128/128 host parity; their physical SP-DMA capture is still pending.
 
 A command start/end bracket is INCLUSIVE of RSP computation, SP DMA
 waiting, instruction stalls and queue effects; it cannot itself discharge the

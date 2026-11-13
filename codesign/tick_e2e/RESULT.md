@@ -1,9 +1,167 @@
-Incomplete: Tick certificate remains blocked by 2,152 unpriced services and nine graph omissions; the sparse RSP command-stamp ROM is built but lacks physical device clocks.
-Changed: Ingested all six 128-token CPU/route captures into conditional Tick prices, recomputed VSum/ring counterfactuals, and added opt-in RSP DP-clock/null ROM and protected capture RUNBOOK (e4a66955).
-Verified: --certify correctly returns false; 34 focused host tests pass; RSP overlay 2,544-B IMEM / 3,376-B DMEM, active and null host 128/128 exact, default-off ROM byte-identical.
-Measured: 320 new CPU candidates, replay 817.463 vs 783.779 ms; lever3 re-predict -0.519 vs +1.881 (error -2.400), lever7 +49.172 vs +120.623 (error -71.451), zero-loss route owner gap 65.268 ms/two late tokens.
-Next: Authorized hardware seat uses sc64_session --hold-timeout 3600 for RSP off/null/clock capture, physical DP-rate bridge, then bounds SP-DMA in/out before another certification attempt.
+Incomplete: Tick cannot certify: 2,152 unpriced services (CPU 1,888; SP DMA 182; RSP 80; PI 2) and nine graph omissions remain.
+Changed: Ingested physical 32-sample inclusive RSP command duration into Tick, re-predicted VSum/ring, built default-off SP-DMA input/output clock probes with matching nulls (d848e015).
+Verified: 40 focused host tests pass, four new ROMs host T75 128/128 each, same-root default-off ROM byte-identical, max overlay 2,568 B IMEM / 3,376 B DMEM.
+Measured: RSP K 0.080011 / V 0.086233 ms inclusive; replay 817.509 vs console 783.780 (+33.729); lever3 -0.519 vs +1.881 (miss -2.400), lever7 +56.428 vs +120.623 (miss -64.195).
+Next: Authorized hardware seat captures guarded SP-DMA input/output/null call bounds under --hold-timeout 3600; then measure actual SP busy/idle and fused ValueDot variant clocks.
 
+## Physical RSP command evidence, Tick re-certification and new SP-DMA probe
+
+This continuation uses *actual* guarded console receipt
+/Volumes/NVM/Tensor64-Private/working/b-7bk-rspcmd-20261112-194235/
+RSP_COMMAND_CANDIDATES.json, not a synthetic counter. The coding seat did
+not touch console, SC64, WRX80 or any model server. The authorized hardware
+seat's off/null/stamp arms were 783.783542 / 785.420429 / 785.416811
+ms/token, exact 128/128 full-logit T75, guards 255/255, SP/PI errors
+zero, high-water 7,579,584 / 7,580,800 / 7,580,800 B. The 32
+physical RSP CP0 DPC_CLOCK samples (16 K + 16 V, lost 0) used the
+measured 62,500,000-Hz physical clock rate. Mean *inclusive* command
+wall: K=0.080011 ms, V=0.086233 ms. Stamp-minus-null was -0.003618
+ms/token, noise sized, NOT a negative probe service cost. The physical
+ROM/guard/T75 evidence is re-read and checked against the original
+source JSON. Source SHA and pricing method are pinned in
+codesign/tick_e2e/RSP_COMMAND_CERTIFICATION_SUMMARY.json.
+
+### Conditional Tick price, not exclusive double counting
+
+codesign/tick_e2e/physical_rsp_command_pricing.py adds a STRICT opt-in
+--rsp-command-evidence path to tick.py --certify and certify_trace.py.
+It verifies the 32 RSP stamps against raw device USB, physical results,
+control/null results, full 128-token trained oracle, and high-water caps,
+then applies command-wall **ENVELOPES** to exactly 320 original KeyDot
+and 320 original ValueDot commands per G3 token. It replaces prior
+conditional prices on 5,120 K and 2,560 V already-priced RSP chunks.
+It does not add 640 full inclusive command walls on top of the existing
+SP-DMA/vector/chunk prices. The nested DMA/setup candidate sum is
+subtracted under an explicitly labeled *assumed serial-service model*,
+and the remaining envelope is distributed by the older measured
+chunk weight. This is a conditional sensitivity calculation, NOT
+evidence of exclusive RSP compute or SP-DMA bus occupation.
+No newly unpriced event becomes certified.
+
+Rerun verdict: 159,983 graph events, 91,837 service references,
+69,775 catalog-priced, 19,910 conditional candidates (including 320
+previous CPU exact-count matches), and 2,152 unsupported services.
+The new physical command envelope replaces 7,680 existing candidates
+but adds **zero** new exclusive service prices; nine graph omissions
+still block certification. Breakdown of remaining unpriced events:
+
+| Resource | Unpriced | Notable missing classes |
+| --- | ---: | --- |
+| CPU | 1,888 | rsp_submit 503; cache_writeback 326; rsp_syncpoint_issue 200; rsp_flush 160; cache_invalidate 154; unpack_dots 103; q6_to_float 100 |
+| SP DMA | 182 | short sp_input_dma_sums 182 (32/40/44-B and related geometry), not measured by baseline Key/Value vector probes |
+| RSP | 80 | counter_init_complete 40; rsp_command_done 40 (completion milestones, not inclusive command service) |
+| PI | 2 | input_pi 1; sd_usb 1 |
+| **Total** | **2,152** | **9 source graph omissions** |
+
+The diagnostic replay with CPU-only envelopes was 817.463168
+ms/token. With the physical inclusive RSP command wall it is
+**817.509120 ms/token**, a +0.045952-ms critical-path change, against
+the independently measured uninstrumented reference 783.780 ms/token:
+**+33.729120 ms/token** discrepancy. No missing device service is
+backfilled from this total-token residual. The actual Tick report is
+codesign/tick_e2e/lever8-rsp-certify-v1/report.json. Its
+certification_audit.certificate_valid=false and top-level certified=false.
+
+### Lever3 and lever7 counterfactuals after RSP source re-pricing
+
+- **Lever3 VSum** original preregistered model -0.789952 ms/token,
+  CPU/RSP-inclusive revised model **-0.518592**, ABBA actual
+  **+1.881368**, signed model error **-2.399960 ms/token**.
+  The baseline measured 128-position ValueDot K/V command service
+  changes neither A nor the unmeasured fused-256 B service in the
+  existing graph. Therefore **0.000 ms of the 2.400-ms miss is proven
+  causally explained by a measured variant RSP command difference**.
+  The source code merges 320 original ValueDot 128 commands/token to
+  160 fused ValueDot 256 commands. To explain the full miss solely
+  by fused-command wall, each fused command would need an *additional*
+  ~0.014999747 ms beyond twice the baseline V mean, i.e. ~0.187466 ms
+  inclusive per fused 256 command. This is a hypothesis/threshold,
+  not an observed or fitted price; physical fused 256 command timing,
+  SP DMA geometry and PI contention are missing.
+- **Lever7 ring split 4 shared / 2 expert** original Tick +2.793899
+  ms/token, source-repriced two-token conditional replay from
+  3x3 **797.144384** to 4x2 **853.572416**, or **+56.428032**
+  ms/token; actual ABBA regression **+120.622823**, revised error
+  **-64.194791 ms/token**. Previous CPU-only re-prediction was
+  +49.172309. The new envelope explains an additional modeled
+  ~7.255723 ms, not the remaining 64.195. Physical B PI
+  window increased +172.784923 ms/token, PI wait +96.428883,
+  but baseline 3x3 route samples cannot identify variant 4x2
+  expert-rear busy duration or exclusive bus overlaps.
+
+All re-prediction outputs are DIAGNOSTIC and use zero placeholders
+ONLY on a clearly named unpriced sensitivity replay, not on the
+physical service ledger. The detailed locked results are
+codesign/tick_e2e/LEVER8_RSP_VARIANT_REPRICING.json and
+RSP_COMMAND_CERTIFICATION_SUMMARY.json.
+
+### New opt-in SP-DMA call-wall input/output probe
+
+The missing 182 short SP-DMA-sums services and actual in/out busy
+occupancy still block certification. To collect bounded physical
+information without changing default ROM behavior, the lane adds
+rsp_dma_bound.py and two active plus two null-clock flags:
+--g3-rsp-dma-input, --g3-rsp-dma-input-null,
+--g3-rsp-dma-output, --g3-rsp-dma-output-null.
+They relocate only the clock begin/end reads from the previously
+physical-validated 16-byte command-record probe to the existing
+initial DMAIn (K 128 B/V 256 B) or final normal DMAOut
+(K 512 B/V 256 B) RSP library calls. The output telemetry DMA
+comes *after* the measured bracket; the single 16-byte KW0 dead
+DMEM scratch record and CPU mailboxes are unchanged. No RSP
+DMA_BUSY/IDLE transition is recorded, nor are asynchronous bank
+fetches or short GEMV SP-DMA sums; these are inclusive **call-wall**
+bounds and not exclusive physical bus service prices.
+
+All four opt-in ROMs built; all four full trained host T75 replays
+were **128/128 exact**. Linked Key/Value RSP overlays:
+input active and null = **2,568 B IMEM text / 3,376 B DMEM**;
+output active and null = **2,544 B IMEM text / 3,376 B DMEM**.
+All fit under 4,096-B hardware limits. The default-off wrapper
+and direct canonical builder generated **byte-identical ROMs at the
+same output root/source revision**. RSP_DMA_BOUND_LOCK.json pins
+the five ROM SHA-256 values, T75 hashes, exact ELF sections,
+all build identities, and the explicit NOT PHYSICALLY TESTED gate.
+
+The bounded two-phase physical capture procedure is in the **active**
+lever8-evidence/RUNBOOK.md. It includes the guarded
+run_sustained_physical.py sc64_session lease, exactly
+--hold-timeout 3600 and --wait-timeout 3600, verified SD bank,
+32 RSP in/out sparse records per arm, physical 128/128 T75,
+255 guards, SP/PI error=0, and high-water <=7,597,480 B.
+The new codesign.tick_e2e.ingest_rsp_dma_bound parser rejects lost
+or ambiguous-clock samples, wrong phase/geometry/scope and failed
+physical parity. It refuses to assign device-exclusive service.
+The next rung for real SP DMA issue/last-BUSY/first-IDLE bounds
+and GEMV sum shapes is RSP_SP_DMA_NEXT_STAMP.md.
+
+### Host verification commands (no console)
+
+    cd /Volumes/NVM/AI_Coding_Projects/Tensor64
+    P=/Volumes/NVM/AI_Agent_Runtime/venvs/t64-tick-cpsat/bin/python3
+    E=/Volumes/NVM/Tensor64-Private/working/b-7bk-lever8-v2-20261112-174528/MERGED_TICK_PRICE_INPUTS.json
+    R=/Volumes/NVM/Tensor64-Private/working/b-7bk-rspcmd-20261112-194235/RSP_COMMAND_CANDIDATES.json
+    $P -m codesign.tick_e2e.tick --spec codesign/tick_e2e/g3_reference_arch.json --certify --cpu-evidence "$E" --rsp-command-evidence "$R" --out codesign/tick_e2e/lever8-rsp-certify-v1
+    $P -m codesign.tick_e2e.reprice_console_variants --cpu-evidence "$E" --rsp-command-evidence "$R" --ring3 codesign/tick_e2e/lever8-rsp-ring3-expert3.jsonl --ring4 codesign/tick_e2e/lever8-rsp-ring4-expert2.jsonl --out codesign/tick_e2e/LEVER8_RSP_VARIANT_REPRICING.json
+    $P -m unittest -q codesign.tick_e2e.test_physical_rsp_command_pricing codesign.tick_e2e.test_ingest_rsp_dma_bound codesign.tick_e2e.test_physical_cpu_pricing codesign.tick_e2e.test_rsp_command_stamp codesign.tick_e2e.test_ingest_tick_evidence codesign.tick_e2e.test_merge_tick_evidence codesign.tick_e2e.test_heldout_preregister codesign.tick_e2e.probe_attn_chunk.test_probe
+    python3 codesign/binding_chain_750/lever8-evidence/test_rsp_dma_bound.py -q
+    python3 codesign/binding_chain_750/lever8-evidence/test_rsp_command_stamp.py -q
+    python3 codesign/binding_chain_750/lever8-evidence/test_lever8.py -q
+    cmp codesign/binding_chain_750/lever8-evidence/rom-rsp-dma-off-v1/g5l2/x5v6_g5l2.z64 codesign/binding_chain_750/lever8-evidence/rom-rsp-dma-off-v1-wrapper-archive/g5l2/x5v6_g5l2.z64
+
+The focused suite passed **32 Tick tests and 8 lever8 probe tests,
+40 total**. Builds and 4x 128/128 host replays were run on
+Mac Pro; no SC64 or physical console action was performed by this seat.
+
+Next single step: authorized hardware seat captures the
+input/output/null SP-DMA call-bound arms under --hold-timeout 3600
+and returns physically guarded, zero-loss sample and clock receipts.
+A subsequent real DMA_BUSY bound for the outstanding small-sums
+geometry remains necessary for exclusive-service certification.
+
+---
+
+# Previous handoff preserved below
 ## Lever8 physical CPU/route ingestion and exact certification status
 
 Six source-matched captures from private working b-7bk-lever8-v2-20261112-174528 all passed 128/128 T75, guards 255/255, lost_main=0, lost_irq=0, actual high-water 7,588,896 B. Their merged capture hash is read and verified against all six individual receipts, not accepted from a summary alone. The strict 7,597,480-B cap leaves 8,584 B of observed headroom. The source can be loaded by optional tick.py --certify --cpu-evidence /absolute/path/to/MERGED_TICK_PRICE_INPUTS.json; when omitted the former baseline remains unchanged.

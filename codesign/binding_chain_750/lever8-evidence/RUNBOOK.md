@@ -112,9 +112,9 @@ Guest-side RSP/physical SP DMA measurements are separate gates.
 Completed: hardware seat's six v2 captures have 128/128 exact, 255/255
 guards, lost_main=lost_irq=0, and 7,588,896-byte actual high-water.
 Their merged CPU/route inputs are ingested by Tick conditionally;
-the next operator capture is the separate RSP command-stamp rung below.
+the RSP command-stamp capture is also complete; the next operator step is the SP-DMA call-wall probe below.
 
-## RSP-side DP-clock command stamp: next protected hardware capture
+## RSP-side DP-clock command stamp: completed hardware evidence and retained capture command
 
 The six baseline lossless v2 CPU/route captures have now run, passing
 128/128 full-logit CRCs, 255/255 guards, zero journal loss, and
@@ -143,10 +143,9 @@ text is 2,544 bytes and DMEM data 3,376 bytes, both below the
 4,096-byte hardware limits. The CPU captures sixteen sparse T75
 positions (every eighth, 0..120), with one K and one V command each;
 the other RSP commands are unchanged. Both active and null-clock
-images pass host 128/128 T75 exactness. No physical command stamp or
-exclusive RSP/SP-DMA duration has yet been captured.
+images passed host 128/128 T75 exactness; the physical 32-sample RSP command capture is completed and verified at the private run path below. Exclusive RSP/SP-DMA remains missing.
 
-HARDWARE-SEAT ONLY: Use the existing guarded run_sustained_physical.py
+HISTORICAL CAPTURE COMMAND (already completed by hardware seat): the existing guarded run_sustained_physical.py
 which owns sc64_session, validates physical bank SHA/extents, and parks
 on teardown. The capture session requires --hold-timeout 3600, not
 merely --wait-timeout 3600. Keep all output directories fresh.
