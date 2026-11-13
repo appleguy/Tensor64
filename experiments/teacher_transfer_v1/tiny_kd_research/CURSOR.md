@@ -57,9 +57,9 @@ Search round (five queries): equivalence testing / noninferiority primary NLP; T
 
 M1 truth correction: queue file 63 moved into sent; actual run directory `/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-t64-tiny-kd-research-draft-20261113/`, `send.json` says `sent:true`, state `submitted`, with ChatGPT conversation URL. No reply.md yet, so no Web findings/admission completion inferred. M1 entry and Bead comment originally said admission pending; added correction comment and inbox note.
 
-M1 delivery verified: `[fired {{d}}] /Volumes/NVM/AI_Agent_Runtime/web-runs/t64-t64-tiny-kd-research-draft-20261113/` (`send.json` sent=true/submitted; reply absent).
+M1 queue submission verified: [queued 2026-11-13] `/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-tiny-kd-research-draft-20261113/` (`send.json` sent=true, state=submitted; reply absent, no admission/reply claimed).
 
-Integration path b-tox.2: comment added with actionable scorer-provenance, semantic-overlap and seed-uncertainty requirements; no audit INBOX.md exists, so lead INBOX remains the lane handoff. Earlier M1 status lines record contemporaneous observations; later correction above is authoritative.
+Historical integration note: initial b-tox.2 comment covered scorer provenance, overlap and seed uncertainty; audit INBOX availability was later found and actual peer-mail handoff sent (see Pass 8 correction). Earlier M1 status lines record contemporaneous observations; later correction above is authoritative.
 
 
 ## Pass 8
@@ -103,4 +103,14 @@ Advanced the direct small-recurrent transfer question. Round (5 queries): teache
 
 ImitKD repo depth: official GitHub landing page has no releases and GitHub API shows last commit 2020-11-24, no declared license; issue #2 asks for processed CNN/DM data and issue #3 asks how to run without Flambe; both show no maintainer response. Code's configs/README establish 8.6M–34.2M SRU outcomes on MT/summarization; not suitable to port/adopt for this lane. Exact-source negative: SeqKD produces severe PPL regressions in some reported IWSLT SRU configurations even when BLEU improves, while student-state ImitKD improves more consistently.
 
-Pass 9 actual newly opened URLs: 7 (paper PDF+preprint, subquadratic paper, syntax paper, official repo, two issues); total corpus 74 unique URLs after normalized URL check; no added duplicates. Failed opens remain separately in FAILED_OPENS.tsv. Topic transfer advanced materially; no saturation.
+Pass 9 actual newly opened URLs: 7 (paper PDF+preprint, subquadratic paper, syntax paper, official repo, two issues). Independent-review sources were also added to the same corpus, so current SOURCES.tsv has 86 distinct normalized URLs; no duplicates and no UTC placeholders. One PyPI open failed and is separately logged. Failed opens remain separately in FAILED_OPENS.tsv. Topic transfer advanced materially; no saturation.
+
+
+## Pass 9 integration/stop condition
+
+Read latest task/goal/cursor before this pass. Native goal tool confirms status `active`; it is preserved, not marked complete. Integrated tensor64-lead's current local forensics: 40 historical refs/960 scores recovered, exact current 95 loop refs absent and checkpoints deleted/unpinned; E0SciQdev 285-candidate panel is already-used dev, not lockbox. Added a precise artifact-lineage/EOS/template/replay checklist to SYNTHESIS.md and peer-mailed the actual t64-answer-audit INBOX plus tensor64-lead; Beads t-train.10.6 and b-tox.2 updated. No inference or training actions taken.
+
+Current corpus: 86 normalized unique opened URLs; 1 failed PyPI open separately recorded. New recurrent sequence evidence narrows (but does not eliminate) target gap: sub-100M SRU SeqKD/ImitKD for translation/summarization, no quantized recurrent/routed QA evidence. Further generic search is unlikely to resolve the blocking local artifacts, and M2 cannot truthfully fire because M1 has no reply and topics/searches are not saturated. Stop this pass as **Incomplete** at the named missing-artifact boundary; resume only if the exact 95 references/scorer, pinned Qwen/Nemo answer-generation provenance/replay manifest, or a useful primary-source lead becomes available. No native goal completion requested; keep active.
+
+
+Forensic integration from tensor64-lead: 40 historical model-written references and 960 scores recovered; exact 95 loop references remain missing, associated checkpoints deleted/unpinned. E0SciQdev 285-candidate panel is previously used development data, never the lockbox. Added exact actionable unknowns and no-substitution rule to synthesis. Audit integration includes these facts; no human scorer or reference provenance assumed.
