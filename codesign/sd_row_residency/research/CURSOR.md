@@ -1,6 +1,6 @@
 # Research cursor
 
-Current frontier: pass 7; conditional storage-space feasibility, but no usable SC64 row transport is established. The actionable blocker is the source-unproven bounded all-writers-idle/abort contract on SD/PI timeout/error; allocation ownership and physical row+Engram endpoint remain open. M1 queue64 is pending/not sent; M2 not fired.
+Current frontier: pass 8; conditional storage-space feasibility, but no usable SC64 row transport is established. The actionable blocker is the source-unproven bounded all-writers-idle/abort contract on SD/PI timeout/error; allocation ownership and physical row+Engram endpoint remain open. M1 queue64 is pending/not sent; M2 not fired.
 
 Pass 1: first-pass topic coverage and M1 brief setup. Pass 2: deepened API/command/cache contract, compared four row-storage layouts, calculated complete counterfactual 24k/32k image-space deltas, and advanced conditional feasibility from purely negative framing to viable-but-unproven. New evidence does change conclusion, so saturation is not claimed.
 
@@ -66,3 +66,10 @@ Ran the prototype's own host sanitizer and VR4300/o64 target check. Model tests 
 Inspected the packer-side geometry and manifest functions and ran its three unit tests successfully. The geometry helper explicitly returns `free_space_verified: false`; candidate start is merely Engram end, and tests only check bounds/overlap/shape. No allocator-produced row extent, final image relocation proof or runtime manifest exists. Hence exact LBA ownership is now an evidenced blocker rather than only a gap. Conditional shape-only 24k/32k feasibility does not imply allocated card/image/runtime feasibility. Full findings and required gates are in `SYNTHESIS.md`; integration Bead is `t-train.8.11` (lead `tensor64-lead`).
 
 Topic status: API/cache/alignment and source scheduling deep; real timeout quiescence unresolved. LBA/packer ownership not satisfied. Actual RDRAM lifetime/peak and row cache policy unknown. Next-token prediction hit rate unknown. 24k/32k calculations remain shape-only, no candidate image. Physical ninth-read gate remains unrun. M1 queue64 pending/not sent (not fired); M2 not fired.
+
+
+## Pass 8 — runtime consumer and generated-token ordering
+
+Source-inspected `guest_binding.h`, `input_row.h`, `e2e_core.c` and `main.c`: synchronous callback copies/decodes packed row into state at S_EMBED, then packed bytes may be reused; current DMA buffer 320 B aligned64, proposed sector stage must be 512 B. Optional cache off by default; W=16 adds 4,080 row+60 token bytes, W=32 adds 8,432+124; these do not establish total live RDRAM or hit rates. The generated next token becomes known only when e_step returns argmax; caller then Engram-prefetches it before following step. Prompt prefill is known-token case. Focused guest fake tests passed cache modes 0/1/16; no real SD. Findings, normalized commit/path sources and constraints added to synthesis.
+
+Topic updates: API/cache/DMA source behavior deepened; LBA allocation remains unproven; actual static-buffer placement/peak/stack still unknown; prefetch ordering is source-known but hit rate unknown; no candidate 24k/32k built and no physical ninth-row test. M1 queue64 pending/not sent; M2 not fired.
