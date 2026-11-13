@@ -1,0 +1,208 @@
+{
+  "admitted_sha256": "570bc6dc5c95c9ec02a497083fc93d2902f1c19c03affac02c904f88348a5ab1",
+  "candidate": {
+    "admitted_sha256": "570bc6dc5c95c9ec02a497083fc93d2902f1c19c03affac02c904f88348a5ab1",
+    "exact_prompt_overlaps": {
+      "admitted": 0,
+      "loop_baseline": 0
+    },
+    "loop_baseline_sha256": "e08e90561e0175c58636c35576a69565191854e2cb47e4ffda09aa4647d7f724",
+    "questions.jsonl_sha256": "48698aae7b7c4242b12646a74131f8d046b5317bf489196a6fd2a0c61cf92945",
+    "references.jsonl_sha256": "73180a09c61d4362a529c0fa794d91f7c7fed70c319f5a7b4c8055eed21eeb23",
+    "rows": 285,
+    "source_sha256": "3ee795b7e13d83e42273042f49b86e613b2e1309a6a6e24750cc180c1e5c89fc",
+    "status": "candidate only; full checkpoint exposure and semantic audit pending"
+  },
+  "evidence_counts": {
+    "('MODEL_REVIEWED_SOURCE_BOUND_UNCLEAN', 'False')": 40
+  },
+  "generator_counts": {
+    "local/w680-sabi-noema": 40
+  },
+  "heldout_count": 40,
+  "loop_joins": {
+    "evalq": {
+      "exact_admitted_matches": 0,
+      "exact_training_matches": 0,
+      "missing_row_f1": 95,
+      "rows": 95
+    },
+    "trainq": {
+      "exact_admitted_matches": 305,
+      "exact_training_matches": 305,
+      "missing_row_f1": 305,
+      "rows": 305
+    }
+  },
+  "loop_sha256": "e08e90561e0175c58636c35576a69565191854e2cb47e4ffda09aa4647d7f724",
+  "note": "Reference texts recovered and seals checked; actual executed sft_panel_x.py and checkpoints not authenticated. F1 replay is forensic, not human quality.",
+  "private_references_sha256": "41233d1275ff0e98b9e74f44afc59749bd601675a26a5d44d1fc749f65b6b7ee",
+  "receipt_scope": "38 unique review file SHA256s, 40 selected records, 24 panel files; private paths and text omitted",
+  "review_file_hashes": [
+    "02f5d8cb52e550959646f02b54608ded3c06574a8f4c3ae88637d4d7a71a12c4",
+    "0567a1e23fc11c0f8c05f1107289134e365993c8eeec58273ed32945087e331f",
+    "0604f8df4ef1d232dd10648632702cce3350797e01afd9b881e121ea1e0d83f6",
+    "0ef25b309f1de803963cb9d0f0fc755a8070b8ea85a0ec5a233ee78bbcedd0c5",
+    "11ea32894a4025cadfd837723004f8db952a39ac8c3e107f749553e9ea35e96e",
+    "1ffebc8bc0ebeadeb1db65acc1868cf56ef1bdfd0936d7c0bda163ce8978d0c1",
+    "20a46482e4a870065106812e0bb28d387ecb79127632b9cd59a9f9f4657caf4c",
+    "2c171fac82118cd2909926cdeeced3c99fb504ae1aff22a07c0822e63c79d646",
+    "2c42e384aeca500c205dff9e931c9a9d15df01fa50b06e5230b1e139f7e5688b",
+    "2c53df63ef0f9c10c44bc9f33bbdc9ebac44f7058a1698a761fb4015f6681577",
+    "2e7b5e10f2f8848dcd0ea8b498dae41f1e31688d5a40d81faf4c23bab62eca86",
+    "325a2c1b22e4c8fca249764d1c9c25cb8a14c4fd77a80413a94409bed43890d5",
+    "32d601fda2e00411bb28900279da178e732fd4521c54410d824196a317ccba7b",
+    "3be11c91ab658e5446513d7cd8c68beb80834aefb21693b1fe098b7dab203c42",
+    "3c6c080c5dd20ba0ee2b777d30add82aa0ac7b1067d4851043d11eb02b7e50d2",
+    "525902638b950ac50c5fce6bbda9bd1c7aefca67e27e09a5ebe688a609bde05e",
+    "5e6e39d602e99c3592110d463379011eb4611844d07a35e86dd6943cfc19b539",
+    "5e9b3865ac949f212f4fc3a05ebfce7f15f9c522496abf53ef54e3f1e6163ca2",
+    "60817285f860f09719eadd6c25ae572a34e77db2f0a0bdefa04a7bee668a725e",
+    "62d5bd9ab2135fb7eaa6a459de3c5f08208f36ae7d2907ba8cc0d87909b7a16b",
+    "64da79e5e33c2a27d6d74436c09a760b299965ecfe314191bbcfd8bd215dc3f3",
+    "681883c90b64a7ae7d6760a9698333b3e5c55cf561e2a57625e55f0d63afd2f3",
+    "6f14ae50f809a27682de12ca5d77dac15b6ef759e9b24295d9ae1db43fc136ba",
+    "7cbcf0b4bf64b8b7d9b19486594279ec62988b84f8601bba9612969e71ea899e",
+    "8510ea379d726234a2580542488f1df2dad7a90fc6c966a028f3d50813ae2492",
+    "8fc34844024d4a2432811366382e215c6466fe3c59ff9067352257017acacada",
+    "99e27604cacefeb003c369e77f476f82c34576ac3b5f194827ffa4f337855967",
+    "a4730f740fd5a58466a808d1b8c842c203b9e347496e3d715945590af10cf51b",
+    "a4f4c0bf03922f2bc1dad64c1d4ad18982d4accc823f6abea66f6fcb1f5a7859",
+    "a5fea66af9fe30c62a70dc413ac8fad737f21167a9c8da6904a5128f9d09ba27",
+    "ad05fb0141f612280c93a2de08f51f177731df8fe97aa1ca2233878beb590874",
+    "b492a20826d05d5ed0b304b190d167bc80aeccaa4ef3a04755f737f10facceb8",
+    "b9eecdcbd14dc6d915694190d2db79953d96100322cb6d2dca14a75345fb27ba",
+    "c4fa0388db7ec6d178bbce0a11dc13a16c84c8379f70cb8576973998d7346630",
+    "ccd5915a26dfc042189ec6d56458e7a5c7075481700fbab5bc809f491d09702b",
+    "cfc901d329609c0be994f82f859813e2977b2276224c749e642bc20fc1eb050e",
+    "e73581c55fc13baa13c1102864d3182b8d616773712fc2571a2b6434dcb153b1",
+    "ffaef31151d67f2668f55dac543d49d368ae1fbd4d887066a661a97bf8895e22"
+  ],
+  "reviewer_counts": {
+    "local/deepseek-v4.1-flash-maya-s-4090": 18,
+    "local/w680-sabi-noema": 22
+  },
+  "runs": [
+    {
+      "generation_sha256": "93b7a24dd8fca43d6a0f966f0d391c57007495563a073f30ae28b833f9602735",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqce11g"
+    },
+    {
+      "generation_sha256": "10beccd275f09758ac0b6300615133d2a3f8040fe8184b14265ce82dc1463607",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqce11t75"
+    },
+    {
+      "generation_sha256": "e8679cff71fc87fcf0a8d4619314c4925dc8d4c2f79920503ed29e0dcbf3d250",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqce12g"
+    },
+    {
+      "generation_sha256": "fcb776a3c3a8f5e1990aa9519edca462fa8997c0cb57609cf55275ab6a18c001",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqce12t75"
+    },
+    {
+      "generation_sha256": "d81a5577771bc171b2bc9700e74e6f998a1cb281446592daadf4e130a83d3efe",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqce13g"
+    },
+    {
+      "generation_sha256": "090d0398f17ec10935df10eda52e78220c58fb3b4494ed9a326d66c0c5a3182d",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqce13t75"
+    },
+    {
+      "generation_sha256": "65b67c768599c4f12f23d329d6774b23241e975d1882a9fc4370696de306afff",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqce14g"
+    },
+    {
+      "generation_sha256": "fdfe72c4fd5c70a761a88b126c4f31f17a93a166a14cc36e88c60d46c3a53aa5",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqce14t75"
+    },
+    {
+      "generation_sha256": "94abdb511bf393967d1de956b7bccc93e1474296dd67bd3160f851485356654a",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqmix11g"
+    },
+    {
+      "generation_sha256": "a520fef4f28ee2789bab9290d77cf17f1dd4ec63eed13644920f55d178b03f11",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqmix11t75"
+    },
+    {
+      "generation_sha256": "27c8cc3df1e872b9cb9c49dced83ef46699dcd6325518b9828334c663529646f",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqmix12g"
+    },
+    {
+      "generation_sha256": "8abc0f03af9277c685dd34055f714a262ce538d7795d2016d3454450cd1bf27f",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqmix12t75"
+    },
+    {
+      "generation_sha256": "70f65273dfa83a41de2c9e845f465802ae39f0b6fdc0517cce7ac93d6d7019c0",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqmix13g"
+    },
+    {
+      "generation_sha256": "319658ce0978e894cd77a786d8234b39c687d2dfac3befd845af7aba1af3a407",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqmix13t75"
+    },
+    {
+      "generation_sha256": "aed3545f5cd4d2399dff796a18e834d6e8d81f2098eefd86c31def0df2160a90",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqmix14g"
+    },
+    {
+      "generation_sha256": "5aabe00468e0dedaee5cef66d7d41bcc234461a15498d99e97340a37c50f360a",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqmix14t75"
+    },
+    {
+      "generation_sha256": "a00e109e7883488dd9582077ccc7544b723b9150f0fa4df24353b8a4d3eb2e0b",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqmixall11g"
+    },
+    {
+      "generation_sha256": "99da89863c0a9a2b2532f6a701b07c3419914d1adc16b9d29e685fd1e80bcebc",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqmixall11t75"
+    },
+    {
+      "generation_sha256": "41ae14814b56293fa2621d85b21fee03ac5189abbc89de5e88217776ab3da83b",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqmixall12g"
+    },
+    {
+      "generation_sha256": "2319b8f86138a9f8ae5114edbc029f754a5574628641b5a99a263eab79e003cb",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqmixall12t75"
+    },
+    {
+      "generation_sha256": "8d5b41c447d13987024a124e647973d7efed8684fb0f343e17d9cc1871664cb4",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqmixall13g"
+    },
+    {
+      "generation_sha256": "a458097bd8b697ba5cc31ab23bcce203e306078574c2bf7bba0d33b50a9928c0",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqmixall13t75"
+    },
+    {
+      "generation_sha256": "c5a49b3e684145924cf0c757059ef11bba7b48766b1e3584149ab3395158d9f7",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqmixall14g"
+    },
+    {
+      "generation_sha256": "d113f285f4bef8cc1402d41295cd3c767756b4c50a97287f31a2e41edc755eb7",
+      "legacy_f1_mismatches": 0,
+      "name": "panel-sqmixall14t75"
+    }
+  ],
+  "training_sha256": "a8a08319bc0d9daa1b9d3fd83764a482d5abf07ceeefac3afa28cc0eff8cd9be"
+}
