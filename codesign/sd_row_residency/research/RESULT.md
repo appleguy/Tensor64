@@ -48,3 +48,6 @@ Pass 19 extended the FatFs simulation to exact sector format (272-byte row + 236
 
 
 Pass 20 strengthened the file-path proof from sampling to exhaustive software validation: 24,576 and 32,768 sectors each read once in permuted token order using Fast Seek + f_read; every row CRC/padding and byte comparison passed. This remains an in-memory FatFs simulation, not SD hardware, target libdragon integration, lifetime/timeout, runtime peak, or G3 performance evidence.
+
+
+Pass 21 adds exact target object accounting for FatFs: `f_read` 104 B frame, `f_lseek` 128 B with Fast Seek (+32 over disabled), `f_open` 176 B, `f_close` 48 B, provisioning `f_expand` 120 B. `FIL` remains 96 B; one-fragment CLMT 16 B; stage 512 B. This narrows direct API memory costs but is not a composed RDRAM peak: caller/backend/interrupt stacks and app lifetimes remain unknown.

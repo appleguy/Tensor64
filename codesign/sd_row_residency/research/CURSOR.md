@@ -131,3 +131,6 @@ Pass 19 exact-format extension: generated row+236-zero+CRC sectors in host FAT f
 
 
 Pass 20 exhaustive check: all N sectors for N=24,576 and 32,768 read exactly once in pseudo-random permutation via Fast Seek/f_read; each passed C validator and exact expected-sector comparison; one-fragment CLMT (4 entries). Simulated disk/config only; physical endpoints, card persistence/mutation, target diskio, memory/latency remain open.
+
+
+Pass 21 memory accounting: target `-O2 -fstack-usage` on pinned/enabled FatFs records `f_read=104 B` both, enabled `f_lseek=128 B` vs pinned 96 B, `f_open=176 B`, `f_close=48 B`, `f_expand=120 B`. Pair with `FIL=96 B`, one-run CLMT=16 B, sector stage=512 B. These do not sum to peak; call graph, diskio/SC64/PI/interrupt/caller stacks, volume state, and app lifetimes absent.
