@@ -1229,7 +1229,7 @@
     "whole_image_partial": {
       "inventory": "whole_image/pinned_16k.json",
       "checker": "whole_image/inventory.py",
-      "status": "INCOMPLETE: candidate runtime/metadata and strict/hard RDRAM lifetime bounds missing",
+      "status": "conditional complete reservation and physical three-space accounting; candidate runtime, trained assets and worst-case RDRAM are missing",
       "flat_limit_bytes": 67108864,
       "baseline_rom_bytes": 66715648,
       "baseline_external_sd_bank_bytes": 429504512,
@@ -1238,7 +1238,9 @@
       "physical_three_space_inventory": "whole_image/physical_16k_spaces.json",
       "diagnostic_projections": "whole_image/diagnostic_projections.json",
       "sd_job_mean_ms_per_token_B1": 6.798573666666667,
-      "sd_job_timing_already_in_baseline": true
+      "sd_job_timing_already_in_baseline": true,
+      "counterfactual_layouts": "whole_image/counterfactual_layouts.json",
+      "whole_fit_checker": "whole_image/whole_fit.py"
     }
   },
   "latency_model": {
