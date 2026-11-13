@@ -1,6 +1,6 @@
 # Research cursor
 
-Current frontier: pass 8; conditional storage-space feasibility, but no usable SC64 row transport is established. The actionable blocker is the source-unproven bounded all-writers-idle/abort contract on SD/PI timeout/error; allocation ownership and physical row+Engram endpoint remain open. M1 queue64 is pending/not sent; M2 not fired.
+Current frontier: pass 8; conditional storage-space feasibility, but no usable SC64 row transport is established. The actionable blocker is the source-unproven bounded all-writers-idle/abort contract on SD/PI timeout/error; allocation ownership and physical row+Engram endpoint remain open. M1 sent/submitted; response not yet inspected; M2 not fired.
 
 Pass 1: first-pass topic coverage and M1 brief setup. Pass 2: deepened API/command/cache contract, compared four row-storage layouts, calculated complete counterfactual 24k/32k image-space deltas, and advanced conditional feasibility from purely negative framing to viable-but-unproven. New evidence does change conclusion, so saturation is not claimed.
 
@@ -52,7 +52,8 @@ This pass adopts the lead's stopping rule: stop broad discovery at this sourced 
 - Integration decision: do not adopt/enable transport; keep fail-closed, preserve fallback. Next gate: source-supported bounded quiescence or async ownership design, then allocated disposable scratch test, followed by actual G3 ninth-read/random/boundary/contention measurement.
 
 ## Milestones
-- M1 t64 queue64: pending/not sent; not fired.
+- M1: [fired 2026-11-13] /Volumes/NVM/AI_Agent_Runtime/web-runs/t64-t64-sd-residency-draft-20261113 (send.json: sent=true, state=submitted).
+- M2: not fired.
 - M2: not queued; not fired.
 
 
@@ -73,3 +74,8 @@ Topic status: API/cache/alignment and source scheduling deep; real timeout quies
 Source-inspected `guest_binding.h`, `input_row.h`, `e2e_core.c` and `main.c`: synchronous callback copies/decodes packed row into state at S_EMBED, then packed bytes may be reused; current DMA buffer 320 B aligned64, proposed sector stage must be 512 B. Optional cache off by default; W=16 adds 4,080 row+60 token bytes, W=32 adds 8,432+124; these do not establish total live RDRAM or hit rates. The generated next token becomes known only when e_step returns argmax; caller then Engram-prefetches it before following step. Prompt prefill is known-token case. Focused guest fake tests passed cache modes 0/1/16; no real SD. Findings, normalized commit/path sources and constraints added to synthesis.
 
 Topic updates: API/cache/DMA source behavior deepened; LBA allocation remains unproven; actual static-buffer placement/peak/stack still unknown; prefetch ordering is source-known but hit rate unknown; no candidate 24k/32k built and no physical ninth-row test. M1 queue64 pending/not sent; M2 not fired.
+
+
+## Pass 9 — M1 send receipt
+
+Verified actual Web run `/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-t64-sd-residency-draft-20261113`: `send.json` has `sent: true`, `state: submitted`, model GPT-6; no reply/output artifact was present at verification. M1 is now fired (not merely queued); M2 remains unfired. The send receipt arrived after Pass 8 analysis; the current local synthesis contains source-backed consumer/cache/token-order findings. Do not claim Web response or M2 completion until files/admission verify them.
