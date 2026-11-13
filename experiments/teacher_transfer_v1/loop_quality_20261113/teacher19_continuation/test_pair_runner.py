@@ -1,4 +1,5 @@
 import os
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -197,6 +198,37 @@ class PairTest(unittest.TestCase):
                 finally:
                     record[key]=old
         self.assertFalse(validate(record, now=now, deadline=now+timedelta(minutes=1))['authorization'])
+
+    def test_registry_mismatch_or_expiry_rejected_before_commands(self):
+        from registry_lease import CONDITION
+        from allocation_record import HOLDER
+        now=datetime.now(timezone.utc)
+        lease=dict(host='fixturehost', gpu='fixturegpu', owner=HOLDER, token='a'*32,
+                   release_condition=CONDITION, acquired_at=(now-timedelta(minutes=1)).isoformat(),
+                   expires_at=(now+timedelta(minutes=2)).isoformat())
+        path=self.root/'fixturehost--fixturegpu.json'
+        path.write_text(json.dumps(lease))
+        (self.root/'fixturehost--fixturegpu.json.lock').touch()
+        class LeaseAdapter(Adapter):
+            def admission(self, deadline):
+                p.component_registry_lease(self.root, lease, now=now, deadline=now+timedelta(minutes=1))
+        self.assertFalse(p.component_registry_lease(self.root, lease, now=now,
+                         deadline=now+timedelta(minutes=1))['authorization'])
+        for field, value in [('token','b'*32), ('owner','wrong'),
+                             ('expires_at',(now-timedelta(seconds=1)).isoformat())]:
+            current=dict(lease, **{field:value}); path.write_text(json.dumps(current))
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                p.run_pair(LeaseAdapter(self.root),'abc12345',time.monotonic()+5)
+            self.assertFalse((self.root/'trace').exists())
+        path.write_text(json.dumps(lease))
+        import fcntl
+        with (self.root/'fixturehost--fixturegpu.json.lock').open('r') as held:
+            fcntl.flock(held.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with self.assertRaises(BlockingIOError):
+                p.component_registry_lease(self.root, lease, now=now, deadline=now+timedelta(minutes=1))
+        with self.assertRaises(ValueError):
+            p.component_registry_lease(self.root, lease, now=now+timedelta(minutes=3),
+                                       deadline=now+timedelta(minutes=4))
 
     def test_stage_failure_and_output_mirror_failure_release(self):
         for fail in ('sqqwen:greedy','output:sqqwen','mirror:sqqwen'):

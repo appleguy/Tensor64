@@ -43,6 +43,12 @@ def component_output_check(cache, arm, plan):
                                  loop_questions=source / 'loop_eval_questions.jsonl')
 
 
+def component_registry_lease(directory, acquired, *, now, deadline):
+    # Mac-side read only; Windows execution must never depend on this module.
+    from registry_lease import check
+    return check(directory, acquired, now=now, deadline=deadline)
+
+
 def component_mirror(arm_root, canonical_attempt_root, arm, deadline, *, cancelled=None):
     """Run local snapshot in its own bounded process; caller authenticates mount."""
     if arm not in ARMS:
