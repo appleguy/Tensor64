@@ -1,7 +1,8 @@
-Incomplete: pass 1; mapped E1–E13 to primary/manual or local-artifact evidence where available; saturation not met.
-Integration target: b-7bk.12. Read first: `SOURCES.md` (source ledger, claim matrix, operation/format/placement map, Tick/CP-SAT interpretation).
-Commit: `ae1e83d4` adds the evidence matrix; test: `PYTHONPATH="$PWD/.venv/lib/python3.14/site-packages" /Volumes/NVM/AI_Agent_Runtime/python/tick-cpsat/bin/python -m unittest codesign.numerics_v1.test_router_gate codesign.numerics_v1.test_inventory` — 13 passed.
-Confirmed: VR4300 documented FPU delays/cache geometry and Create_Dirty_Exclusive semantics; RSP fixed-point/vector widths, DMA constraints; TMEM is RDP storage with a constrained RDP-copy counterexample. These do not establish workload speed.
-Unresolved: per-op/dual-issue timing, actual guest DMEM/IMEM coexistence, RSP reciprocal error for target ranges, RDRAM/cache/handoff costs, useful TMEM compute/readback, G3 Tick prices and full-router quality/performance. Hardware-only checks remain prohibited here.
-Next: continue primary-source and counterexample passes; record saturation only after two consecutive topic passes add no conclusion-changing evidence. No adoption decision or external integration action taken.
-Next-difficulty: 4.0 — multiple interacting numeric paths, placement limits and unpriced Tick services remain.
+Incomplete: pass 2; E1–E13 audited, with new primary-source confirmation refining RSP memory paths, pipeline description and RDP copy scope; saturation not met.
+Integration target: b-7bk.12. Repo deliverable: `codesign/numerics_v1/audit_b7bk12/SOURCES.md`; this result record is in the same directory in Tensor64 (AO instructions prohibit writing the AO lane sandbox).
+Commits: `ae1e83d4` source matrix; `d349559e` initial result; `77514cd1` pass-2 primary-source additions. Test from prior pass: targeted router-gate and generated-inventory tests, 13 passed; `git diff --check` passed for this doc update.
+Confirmed: SGI guide says RSP loads/stores are DMEM-only and external data uses DMA (or CPU programmed I/O); pipeline depth is five stages, not a latency/throughput price. Nintendo docs confirm 4-KB TMEM and a constrained TMEM-to-framebuffer copy path.
+Unresolved: exact guest DMEM/IMEM coexistence, RSP reciprocal error for Tensor64 ranges, measured per-op/dual-issue timing, RDRAM bank/page mapping on a named board, cache/handoff cost, TMEM compute/readback utility, G3 Tick prices and whole-router quality/performance.
+Saturation: vendor CPU/RSP manuals, Nintendo memory/RDP docs, local implementation and Tick artifact, and one RDP-path alternative reviewed; RDRAM/RI implementation docs and actual target-device measurements remain gaps. Passes have not produced two consecutive no-conclusion-change results. No hardware/model run, owner decision, or external integration action.
+Next: primary-source search focused on RDRAM/RI and RSP reciprocal edge semantics; continue updating the evidence matrix. No Beads or lane-sandbox write performed.
+Next-difficulty: 4.0 — unresolved silicon mapping and workload-level validation require cross-source evidence; physical timing remains unavailable.
