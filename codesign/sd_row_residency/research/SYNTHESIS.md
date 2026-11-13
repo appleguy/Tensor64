@@ -1,6 +1,14 @@
-# SC64 SD-sector input-row residency — living synthesis (passes 1–9)
+# SC64 SD-sector input-row residency — living synthesis (passes 1–27)
 
 **Status: preliminary; not an integration authorization.** This is intentionally scoped to 272-byte token rows on 512-byte SD sectors, keeping the separate 429,504,512-byte Engram bank intact. Evidence labels: source-derived means inspected source behavior; project documentation is not physical proof; physical measurements are only those explicitly named.
+
+## Current integration status (Pass 27)
+
+**Decision: conditional shape feasibility; do not adopt or enable the row transport yet.** Keep the 429,504,512-byte Engram extent, bytes, and hash invariant. A row-per-sector format is 272 bytes of payload + 236 zero bytes + 4-byte CRC in each 512-byte sector (53.125% payload); the 24,576/32,768-row shapes require 12/16 MiB of sectors, before filesystem and manifest overhead. Dense packing reduces sectors but introduces two-sector fetches for boundary rows; its phase differs between reset-aligned groups and a continuous stream.
+
+The file-allocation candidate is source/software-supported (`f_expand` + Fast Seek + `f_read`) but not allocated on the target card: pinned libdragon disables both features and the prototype reports `free_space_verified:false`. No immutable manifest-bound row extent exists. The pinned stock synchronous reader path also cannot honor the row callback's deadline safely: SC command polling and PI `dma_wait` are unbounded; firmware v2.19 has a 5-second SD data-phase wait, then requests STOP/FLUSH and sends CMD12 through another unbounded command wait; source does not acknowledge post-abort SD-DMA/PI idle. Returning on a software deadline could release a borrowed stage to a late writer. Keep production callback fail-closed.
+
+Before adoption require: (1) allocator-produced persistent contiguous row extent, disjoint from filesystem metadata and the complete Engram extent, with manifest/image/hash verification; (2) a real shared SD/PI arbiter plus bounded all-writer completion/abort-idle acknowledgement, or explicit async job ownership with a quarantined private stage; (3) complete linked/runtime RDRAM peak and stage/cache/call-stack lifetime accounting; and (4) authorized physical G3 comparison of the existing eight Engram reads plus cold/random row, repeat/warm row, packed-boundary case and contention, recording per-stage/token latency tails, fault/abort status, canaries and unchanged Engram digest/extent. No physical ninth-read result or authorization is present. M1 was sent and replied; reply adds no source/conclusion/physical authorization. M2 not fired.
 
 ## Preliminary decision
 
