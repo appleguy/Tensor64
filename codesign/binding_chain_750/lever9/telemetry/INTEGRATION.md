@@ -1,26 +1,12 @@
 # Telemetry integration gate — not capture-ready
 
-The locked source/ROM fixtures cannot be read: canonical `build-off` and
-`build-on` are self-referential symlinks. Verify without hardware:
+Recovery verified all five compiled source hashes for each arm and the original A ROM. The historical B ROM is unavailable; this does not block fresh builds. `BUILD_LOCK.json` remains the strict historical lock. Do not retarget canonical selflinks. The retained A source archive is read-only; B source compatibility was verified by applying the schedule transformation.
 
-```
-python3 codesign/binding_chain_750/lever9/telemetry/check_fixtures.py --root /Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever9
-```
+`stage_hooks.py` still intentionally fails compilation without a producer. `wire.h` and `raw_records.py` define a tested big-endian record encoding for the existing bounded producer, but no ROM emits it and no authenticated framing or identity exists. The older JSON validator is a proposed contract, not a parser of ROM output.
 
-Restore the exact private A/B fixtures at another absolute root, then pass that
-root to the same command. `BUILD_LOCK.json` pins all five generated source
-files and both ROMs; reject any mismatch, missing file or symlink loop. Do not
-retarget or overwrite the canonical links. Without the actual compiled source
-and ROM, source-level compatibility and matching baseline ROMs cannot be
-established; no A/B probe ROM hashes or physical commands are claimed here.
+Actual ownership: chain events run either inside `p5_pi_isr` or in main under interrupt masking; `x5t_in_isr` denotes the former. `w7_chain_issue` advances `next_load` only on successful start; completion uses `pending_k`, and one logical load comprises sequential shared and expert transfers in A. Main's shared retirement invokes `ring_retire_shared` and then polls with interrupts masked; B splits shared into Q and T. `chain_quiesce` stops issuing and drains pending PI before output. Token/generation publication across those callbacks, B phase mapping, final readers and poll correlation remain unwired. Eligible observations can recur after a refused start and are not necessarily the instant a resource first became eligible.
 
-Existing interfaces make a *staged-only* integration plausible, not yet
-proven. `build_optin.py:staged_write` already patches generated `main.c`,
-`x5v6_chain.h`, `x5v6_ring_sched.h`, `e2e_core.c`, and `e2e_core.h` before
-compilation. A telemetry-only wrapper could chain this interception and patch
-generated `g3_edge_capture.h`, but must prove write ordering and fail closed on
-all source drift, both schedule arms and both instrumentation arms. Do not edit
-shared production sources without reporting the exact required change first.
+The present parser assumes all phase records come from main while callbacks also run in IRQ; its exact-five-event model and 256 IRQ capacity are not yet justified by actual callbacks. The current producer permits only IRQ marker keys in the IRQ partition; resolving this and a bounded capacity proof is required before wiring, not just defining the macro. Per-writer CP0 deltas smaller than half a wrap detect local ambiguity but do not establish cross-partition ordering or exclude undetected whole wraps. No linked headroom or physical highwater has been measured.
 
 The current existing ring probe cannot just be enabled: builder capture selects
 positions 126–127, while measured indices 16–19 and 112–115 correspond to
