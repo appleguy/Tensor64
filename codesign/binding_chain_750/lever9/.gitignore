@@ -8,3 +8,5 @@
 /INBOX.md*
 /test_schedule
 /tick-*.jsonl
+/*.dSYM/
+/test-work*/
