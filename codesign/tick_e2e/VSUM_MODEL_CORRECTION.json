@@ -1,0 +1,32 @@
+{
+  "certified": false,
+  "counterfactual": "VSum on minus baseline off, ms per token",
+  "geometry": {
+    "heads": 160,
+    "pi_sp_overlap_delta": null,
+    "rsp_command_exclusive_new_price": null,
+    "rsp_ka_bytes_off": 256,
+    "rsp_ka_bytes_on": 512,
+    "rsp_ko_offset_off": 2304,
+    "rsp_ko_offset_on": 2560,
+    "rsp_sp_dma_exclusive_new_price": null,
+    "value_activation_input_bytes_off": 81920,
+    "value_activation_input_bytes_on": 81920,
+    "value_bank_input_bytes_off": 2621440,
+    "value_bank_input_bytes_on": 2621440,
+    "value_body_chunks_off": 2560,
+    "value_body_chunks_on": 2560,
+    "value_commands_off": 320,
+    "value_commands_on": 160,
+    "value_output_bytes_off": 81920,
+    "value_output_bytes_on": 40960
+  },
+  "graph_patch": "Do not remove V second CPU services without replacing two ValueDot command instances with one 16-chunk command and accounting for activation/output SP-DMA plus PI/SP arbitration, RSP queue occupancy, overlay layout, and IRQ dispatch. Each unmeasured service must remain an explicit price obligation.",
+  "physical_exclusive_cause_known": false,
+  "physical_observed_delta_ms": 1.881,
+  "preregistered_conditional_delta_ms": -0.789952,
+  "price_status": "INCOMPLETE_NEEDS_RSP_SP_DMA_AND_PI_ARBITRATION",
+  "schema": "g3-tick-vsum-sign-miss-v1",
+  "source_provenance": "lever3/stage_vsum.py patch_rsp+patch_pipeline and lever3/tick_vsum.py; physical +1.881 ms supplied by tensor64-lead",
+  "unmodeled_delta_ms": 2.670952
+}

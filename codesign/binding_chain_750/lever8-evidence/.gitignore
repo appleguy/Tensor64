@@ -1,0 +1,6 @@
+/rom-*/
+/build-*.log
+/host-*.txt
+/host-*.log
+/INBOX.md*
+/__pycache__/
