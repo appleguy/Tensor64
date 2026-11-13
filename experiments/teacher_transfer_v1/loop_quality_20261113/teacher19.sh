@@ -14,7 +14,7 @@ for a in sqce sqmix; do for s in 15 16 17 18; do [[ -f seeds/$a$s.loopdone ]] ||
 uuid=$(nvidia-smi -i "$gpu" --query-gpu=uuid --format=csv,noheader)
 if nvidia-smi --query-compute-apps=gpu_uuid --format=csv,noheader | grep -Fxq "$uuid"; then echo 'GPU occupied' >&2; exit 1; fi
 item=${arm}19
-for path in "out-$item" "out-$item.log" "exp-$item" "exp-$item.log" "seeds/loop-$item" "seeds/$item.loopdone" "seeds/panel-${item}g" "seeds/panel-${item}t75"; do [[ ! -e $path ]] || { echo "collision $path" >&2; exit 1; }; done
+for path in "out-$item" "out-$item.log" "exp-$item" "exp-$item.log" "seeds/loop-$item" "seeds/$item.loopdone" "seeds/panel-${item}g" "seeds/panel-${item}t75" "seeds/${item}g.log" "seeds/${item}t75.log" "seeds/loop-$item.log"; do [[ ! -e $path ]] || { echo "collision $path" >&2; exit 1; }; done
 mkdir "seeds/claim-$item" || { echo 'claim exists' >&2; exit 1; }
 export CUDA_VISIBLE_DEVICES=$gpu PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True PYTHONPATH=$E/code PYTHONDONTWRITEBYTECODE=1
 rec=$E/sq-${arm#sq}.jsonl
