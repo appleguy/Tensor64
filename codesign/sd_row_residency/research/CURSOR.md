@@ -1,6 +1,6 @@
 # Research cursor
 
-Current frontier: pass 4; row-residency remains conditionally viable but not adopted; exact packer-owned LBA and physical row+Engram endpoint remain actionable unknowns. M1 queue64 is pending/not sent; M2 not fired.
+Current frontier: pass 5; conditional storage-space feasibility, but no usable SC64 row transport is established. The actionable blocker is the source-unproven bounded all-writers-idle/abort contract on SD/PI timeout/error; allocation ownership and physical row+Engram endpoint remain open. M1 queue64 is pending/not sent; M2 not fired.
 
 Pass 1: first-pass topic coverage and M1 brief setup. Pass 2: deepened API/command/cache contract, compared four row-storage layouts, calculated complete counterfactual 24k/32k image-space deltas, and advanced conditional feasibility from purely negative framing to viable-but-unproven. New evidence does change conclusion, so saturation is not claimed.
 
@@ -34,3 +34,23 @@ Canonical research files recovered from AO common repo commit `5c19cfb3c1bcd3f50
 - LBA contract is enforceable bounds+disjointness only after packer-owned allocation exists; manifest bounds do not prove filesystem allocation. Existing post-Engram start is hypothetical only.
 - Actionable unknown: physical ninth row read integrated with eight Engram reads under random/cold and repeated/warm IDs, BRAM overlap and RDRAM copy; current bank bytes and LBA interval immutable.
 - M1 queue64 remains pending/not sent; M2 not fired.
+
+
+## Pass 5 — source-backed transport blocker and stopping handoff
+
+Inspected the committed fail-closed `sd_rows/sc64_transport` prototype and its implementation. It refuses all production fetches; model abort/quiescence events are hypothetical, not MMIO or physical evidence. The underlying controller timeout/error path does not wait for STOP acknowledgement, while the synchronous reader contract requires no SD/PI writer to reach the borrowed stage after callback return. This identifies the actionable integration unknown: bounded all-writers-idle proof on every error/timeout path (or an asynchronous quarantined-buffer contract). The local source and evidence are recorded in `SOURCES.tsv` and `SYNTHESIS.md`.
+
+This pass adopts the lead's stopping rule: stop broad discovery at this sourced integration decision/actionable physical unknown and make an explicitly incomplete handoff; do not pursue quiet-round or source-count churn.
+
+## Topic status (authoritative current state)
+- API/DMA/cache/alignment/ownership: deep source evidence; failure-path quiescence and physical endpoint unknown.
+- LBA allocation/bank integrity: actionable unknown; no packer-owned allocation/publication rule proves safe row LBAs. Preserve Engram bytes and extents exactly.
+- Blocking/asynchronous lifecycle and Engram coexistence: source/runtime schedule known; no proven bounded abort-and-idle contract for callback timeout/error; physical contention unknown.
+- Worst-case movement/RDRAM buffers: 512-byte stage and reader footprint known; runtime allocation/lifetime/fragmentation unknown.
+- Next-token/cache/prefetch: token dependency known; hit-rate evidence absent.
+- Alternatives/negative cases: shape/layout calculations only; no complete rebuilt-image/runtime proof.
+- Integration decision: do not adopt/enable transport; keep fail-closed, preserve fallback. Next gate: source-supported bounded quiescence or async ownership design, then allocated disposable scratch test, followed by actual G3 ninth-read/random/boundary/contention measurement.
+
+## Milestones
+- M1 t64 queue64: pending/not sent; not fired.
+- M2: not queued; not fired.

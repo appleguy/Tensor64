@@ -1,6 +1,6 @@
 # Source recovery provenance
 
-Recovered into canonical Tensor64 from AO common repository `/Volumes/NVM/AI_Agent_Runtime/ao-lanes/repo`. Recovery-event timestamp is the committer timestamp of canonical commit `deecf68b02e3baf72a5c70aa8cf4ea14f6baecaa`; it is not a historical source-open timestamp.
+Recovered into canonical Tensor64 from AO common repository `/Volumes/NVM/AI_Agent_Runtime/ao-lanes/repo`. Initial recovery commit: `deecf68b02e3baf72a5c70aa8cf4ea14f6baecaa`. This recovery follow-up was opened at 2026-11-13 16:46:26 UTC; that is the new recovery-event timestamp, not a historical source-open timestamp.
 
 - Source commit: `5c19cfb3c1bcd3f50312f1e46f28d8315d8e78aa`, “deepen SC64 SD row API and packing constraints”.
 - Parent/source baseline: `42f06d17deb2e25e171122e4c2d662354dd77041`.
