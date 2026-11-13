@@ -158,3 +158,20 @@ https://github.com/Polprzewodnikowy/SummerCart64	2026-11-13	repo	SC64 upstream r
 https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/03_usb_interface.md	2026-11-13	docs	SC64 USB command protocol is separate from N64 PI cart DMA path; no descriptor latency inference.
 https://www.kroening.com/papers/ppopp2011.pdf	2026-11-13	paper	SCRATCH formalizes asynchronous DMA region overlap and tag-wait completion ownership; Cell platform only.
 https://www.doc.ic.ac.uk/~afd/papers/2011/ASE.pdf	2026-11-13	paper	Safe async operation analysis requires waits before buffer reuse; concurrency means explicit alias/race checks.
+https://manuals.plus/m/591d76797bc1d7442704951ba142eda5914f6ad7c0aff002b8c22f5a4189472f.pdf	2026-11-13	docs	Cell MFC supports multiple tagged in-flight operations; not an N64 PI capability.
+https://iss.oden.utexas.edu/Publications/Papers/PLDI1993b.pdf	2026-11-13	paper	Lifetime-sensitive scheduling couples dependency slack, throughput and live-value lower bounds.
+https://www.cs.cmu.edu/afs/cs/academic/class/15740-f18/www/papers/pldi88-lam-softwarepipelining.pdf	2026-11-13	paper	Modulo variable expansion overlaps iterations at the cost of live locations and steady-state complexity.
+https://arxiv.org/abs/2312.11514	2026-11-13	paper	LLMFlash windowing reduces transferred bytes; bundling increases flash request chunk size, hardware-specific.
+https://www.kernel.org/pub/linux/kernel/people/geoff/cell/ps3-linux-docs/CellProgrammingTutorial/AdvancedCellProgramming.html	2026-11-13	docs	Cell double-buffer code explicitly waits for tagged DMA completion before use.
+https://libdragon.dev/ref/group__dma.html	2026-11-13	docs	libdragon offers async PI APIs and alignment wrappers; precedent does not show overlapping PI requests.
+https://ultra64.ca/files/documentation/online-manuals/man-v5-1/tutorial/device/2/2_1.htm	2026-11-13	docs	Nintendo device tutorial requires PI manager initialization for managed ROM DMA.
+https://jrra.zone/n64/doc/pro-man/pro06/06-06.htm	2026-11-13	docs	Nintendo OS overview says PI manager prevents concurrent ROM-to-RAM DMA calls.
+https://www.cresco.enea.it/LA1/cresco_sp14_ylichron/CBE-docs/ProgrammingCBE-ExamplesBest%20Practices.pdf	2026-11-13	docs	Cell example uses barrier to publish completed output before consumer reads it.
+https://www.cresco.enea.it/LA1/cresco_sp14_ylichron/CBE-docs/CBE_Programmers_Guide_v3.1.pdf	2026-11-13	docs	Cell tag-group collisions introduce extra waits; tags require ownership discipline.
+https://www.kroening.com/papers/fmsd2011-cellmc.pdf	2026-11-13	paper	Formal analysis finds Cell SDK triple-buffer overwrite race absent matching-tag wait.
+https://ultra64.ca/files/documentation/nintendo/Nintendo_64_Intro_to_the_N64.pdf	2026-11-13	docs	Nintendo documents PI cartridge/RDRAM DMA; nominal rate is not lever9 physical service evidence.
+https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/01_memory_map.md	2026-11-13	repo	SC64 decode uses starting address and configurable PI page reissue boundary; verify complete spans.
+https://ultra64.ca/files/documentation/online-manuals/functions_reference_manual_2.0i/os/osCreatePiManager.html	2026-11-13	docs	Nintendo states PI supports one IO operation at a time and recommends managed exclusion.
+https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro27/27-01.html	2026-11-13	docs	EPI device timing fields and PI/EPI API exclusion make device configuration part of legality.
+https://n64.readthedocs.io/	2026-11-13	docs	Community explanation of interrupt signaling; emulator-oriented, not physical chronology.
+https://github.com/DohmBoy64Bit/Mupen64MCP/blob/master/TOOLS.md	2026-11-13	repo	PI tracer samples registers at breakpoints; cannot establish physical completions or final-reader release.
