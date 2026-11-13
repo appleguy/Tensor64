@@ -16,12 +16,24 @@ class EpilogueCostTest(unittest.TestCase):
             rows=case['samples']
             self.assertEqual(len(rows),21)
             for i,mode in enumerate(('float','fixed_q16','fixed_q16_to_float'),1):
-                result=mod.price(int(scale),mode)
+                result=mod.price(int(scale),mode,scale_source='precomputed_q31')
                 for values,key in (([r[i] for r in rows],'raw'),([r[i]-r[0] for r in rows],'copy_subtracted_diagnostic')):
                     self.assertEqual(result[key],{'min':min(values),'median':statistics.median(values),'max':max(values)})
     def test_reject_unmeasured(self):
         for args,kw in [((1259514,'float'),{}),((True,'float'),{}),((1259513,'float'),{'elements':256}),((1259513,'float'),{'outer_loops':1}),((1259513,'float'),{'residency':'cold'}),((1259513,'other'),{})]:
-            with self.assertRaises(ValueError): mod.price(*args,**kw)
+            with self.assertRaises(ValueError): mod.price(*args,scale_source='precomputed_q31',**kw)
+        for mode in ('float','fixed_q16','fixed_q16_to_float'):
+            with self.assertRaises(ValueError): mod.price(1259513,mode)
+            with self.assertRaises(ValueError): mod.price(1259513,mode,scale_source='float')
+
+    def test_candidate_slower_in_every_captured_pair(self):
+        for case in cal['windows'].values():
+            for control, floating, fixed, fixed_float in case['samples']:
+                self.assertGreater(fixed, floating)
+                self.assertGreater(fixed_float, floating)
+                self.assertGreater(control, 0)
+        result=mod.price(1259513,'fixed_q16_to_float',scale_source='precomputed_q31')
+        self.assertFalse(result['float_scale_conversion_included'])
     def test_raw_digest(self):
         p=Path(cal['provenance']['capture'])/'raw.log'
         if not p.exists(): self.skipTest('private capture unavailable')
