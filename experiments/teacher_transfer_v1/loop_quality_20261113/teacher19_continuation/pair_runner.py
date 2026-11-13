@@ -16,6 +16,7 @@ from owned_process import Cancelled, run_owned
 from destination_commands import paired_commands
 from check_outputs import check as check_output_identity
 from event_outbox import Outbox
+from output_mirror import snapshot
 
 ARMS = ('sqqwen', 'sqnemo')
 STAGES = ('export', 't75', 'greedy', 'loop400')
@@ -35,6 +36,13 @@ def component_output_check(cache, arm, plan):
     return check_output_identity(Path(plan['output']), arm,
                                  panel_source=source / 'sft_panel_x.py',
                                  loop_questions=source / 'loop_eval_questions.jsonl')
+
+
+def component_mirror(arm_root, canonical_attempt_root, arm, deadline):
+    """Snapshot an arm after caller authenticates the canonical NVM mount."""
+    if arm not in ARMS:
+        raise ValueError('invalid arm')
+    return snapshot(arm_root, canonical_attempt_root, arm, deadline)
 
 
 def run_pair(adapter, attempt, deadline):

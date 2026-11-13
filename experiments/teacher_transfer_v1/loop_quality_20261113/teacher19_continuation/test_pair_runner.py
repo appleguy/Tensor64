@@ -74,6 +74,75 @@ class PairTest(unittest.TestCase):
         self.assertEqual(self.root.joinpath('trace').read_text().splitlines(),[x+':'+s for x in p.ARMS for s in p.STAGES])
         self.assertCountEqual(a.events,[(x,'END SUCCESS') for x in p.ARMS]+[('pair','RELEASE')]); self.assertEqual(a.calls[-1],'release')
         self.assertIn('mirror:sqqwen',a.calls); self.assertIn('mirror:sqnemo',a.calls)
+    def test_subprocess_pair_with_byte_verified_mirror(self):
+        from output_mirror import snapshot
+        class MirroringAdapter(Adapter):
+            def __init__(self, root):
+                super().__init__(root)
+                self.dest = root/'nvm-fixture'
+                self.dest.mkdir()
+            def start_arm(self, o, a):
+                super().start_arm(o, a)
+                (self.root/a).mkdir()
+            def log(self, o, a, stage):
+                return open(self.root/a/(stage+'.log'), 'xb')
+            def mirror_and_verify(self, o, a, result, deadline):
+                super().mirror_and_verify(o, a, result, deadline)
+                files = p.component_mirror(self.root/a, self.dest, a, deadline)
+                self.asserted = bool(files)
+        a=MirroringAdapter(self.root)
+        result=p.run_pair(a,'abc12345',time.monotonic()+10)
+        self.assertEqual(result['completed'],list(p.ARMS))
+        for arm in p.ARMS:
+            self.assertEqual(sorted(f.name for f in (self.root/arm).iterdir()),
+                             sorted(f.name for f in (a.dest/arm).iterdir()))
+            for log in (self.root/arm).iterdir():
+                self.assertEqual(log.read_bytes(), (a.dest/arm/log.name).read_bytes())
+        self.assertEqual(self.root.joinpath('trace').read_text().splitlines(),
+                         [x+':'+stage for x in p.ARMS for stage in p.STAGES])
+
+    def test_subprocess_mirror_corruption_keeps_error_and_partial(self):
+        from output_mirror import snapshot
+        class BrokenMirror(Adapter):
+            def __init__(self, root):
+                super().__init__(root)
+                (root/'canonical').mkdir()
+            def start_arm(self, o, a):
+                super().start_arm(o, a)
+                (self.root/a).mkdir()
+            def log(self, o, a, stage):
+                return open(self.root/a/(stage+'.log'), 'xb')
+            def mirror_and_verify(self, o, a, result, deadline):
+                with patch('output_mirror._hash', return_value='bad'):
+                    snapshot(self.root/a, self.root/'canonical', a, deadline)
+        a=BrokenMirror(self.root)
+        with self.assertRaisesRegex(ValueError, 'mirror byte mismatch'):
+            p.run_pair(a,'abc12345',time.monotonic()+10)
+        self.assertTrue((self.root/'canonical'/'sqqwen').is_dir())
+        self.assertNotIn('start:sqnemo', a.calls)
+        self.assertCountEqual(a.events, [(x, 'ERROR') for x in p.ARMS]+[('pair','RELEASE')])
+
+    def test_subprocess_mirror_rejects_symlink_without_overwriting(self):
+        from output_mirror import snapshot
+        class UnsafeMirror(Adapter):
+            def __init__(self, root):
+                super().__init__(root)
+                (root/'canonical').mkdir()
+            def start_arm(self, o, a):
+                super().start_arm(o, a)
+                (self.root/a).mkdir()
+            def log(self, o, a, stage):
+                return open(self.root/a/(stage+'.log'), 'xb')
+            def mirror_and_verify(self, o, a, result, deadline):
+                (self.root/a/'zlink').symlink_to(self.trace)
+                snapshot(self.root/a, self.root/'canonical', a, deadline)
+        a=UnsafeMirror(self.root)
+        with self.assertRaisesRegex(ValueError, 'unsafe source entry'):
+            p.run_pair(a,'abc12345',time.monotonic()+10)
+        with self.assertRaises(FileExistsError):
+            snapshot(self.root/'sqqwen', self.root/'canonical', 'sqqwen', time.monotonic()+5)
+        self.assertNotIn('start:sqnemo', a.calls)
+
     def test_all_guard_failures_precede_expensive_subprocess(self):
         for guard in ('admission','original','runtime','canonical','cache','vacancy'):
             with self.subTest(guard=guard):
