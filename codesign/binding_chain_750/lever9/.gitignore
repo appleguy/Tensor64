@@ -1,0 +1,10 @@
+/build-*/
+/rom-*/
+/off-reference.z64
+/*.log
+/host-*.txt
+/host-*.err
+/__pycache__/
+/INBOX.md*
+/test_schedule
+/tick-*.jsonl
