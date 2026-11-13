@@ -42,3 +42,10 @@ class ThresholdTests(unittest.TestCase):
    row={'kind':'evalq','prompt':'same','max_4gram':2,'stop':'length'}
    path.write_text((json.dumps(row)+'\n')*400)
    with self.assertRaisesRegex(ValueError,'unique'): p.load(root,('sqce','sqmix'),(11,12))
+
+class BoundaryTests(unittest.TestCase):
+ def test_strict_equivalence_and_failed_superiority(self):
+  self.assertEqual(p.verdict_for(-.05,.04), "UNRESOLVED")
+  self.assertEqual(p.verdict_for(-.04,.05), "UNRESOLVED")
+  self.assertEqual(p.verdict_for(-.049,.049), "EQUIVALENT")
+  self.assertEqual(p.verdict_for(-.08,.01), "UNRESOLVED")

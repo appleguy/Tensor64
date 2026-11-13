@@ -295,7 +295,7 @@
     "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/loop-sqmixall13/generations.jsonl": "206f9aba88685e16b3ed0f9b78bc29af246a6e9b5ceff815db87453bfd57ab32",
     "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/loop-sqmixall14/generations.jsonl": "089ab033f24a3cde911521cb2984e28f606251259f63768e522f4f175bda3aaa"
   },
-  "method": "fixed prompts, paired seed-cluster percentile bootstrap, 20000 draws, RNG seed 163; small seed counts have substantial uncertainty",
+  "method": "fixed prompts, paired seed-cluster percentile bootstrap, exact through five seeds else 20000 draws, RNG seed 163; small seed counts have substantial uncertainty",
   "seeds": [
     11,
     12,

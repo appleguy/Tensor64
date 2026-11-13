@@ -28,11 +28,15 @@ def load(root, arms, seeds):
             hashes[str(p)] = hashlib.sha256(raw).hexdigest()
     return data, hashes
 
+def verdict_for(lo, hi):
+    return "EQUIVALENT" if lo > -.05 and hi < .05 else ("B_HIGHER" if lo > 0 else ("B_LOWER" if hi < 0 else "UNRESOLVED"))
+
 def analyze(data, arms, seeds, draws=20000):
     keys = data[arms[0], seeds[0]].keys()
     result = {}
     rng = random.Random(163)
-    indices = [[rng.randrange(len(seeds)) for _ in seeds] for _ in range(draws)]
+    indices = list(itertools.product(range(len(seeds)), repeat=len(seeds))) if len(seeds) <= 5 else [[rng.randrange(len(seeds)) for _ in seeds] for _ in range(draws)]
+    draws = len(indices)
     for group in ('evalq', 'trainq'):
         selected = [k for k in keys if k[0] == group]
         result[group] = {'prompts': len(selected), 'metrics': {}}
@@ -43,7 +47,7 @@ def analyze(data, arms, seeds, draws=20000):
                 diffs = [means[b,s]-means[a,s] for s in seeds]
                 boot = sorted(sum(diffs[i] for i in ids)/len(seeds) for ids in indices)
                 lo, hi = boot[int(.025*(draws-1))], boot[int(.975*(draws-1))]
-                verdict = 'EQUIVALENT' if lo >= -.05 and hi <= .05 else ('B_HIGHER' if lo > 0 else ('B_LOWER' if hi < 0 else 'UNRESOLVED'))
+                verdict = verdict_for(lo, hi)
                 comparisons[f'{b}-{a}'] = {'per_seed_pp': [100*x for x in diffs], 'mean_pp': 100*sum(diffs)/len(seeds), 'ci95_pp': [100*lo,100*hi], 'verdict': verdict}
             result[group]['metrics'][metric] = {'rates_percent': {a: [100*means[a,s] for s in seeds] for a in arms}, 'comparisons': comparisons}
     return result
@@ -57,7 +61,7 @@ def main():
     args = p.parse_args()
     if len(args.arms) < 2 or len(set(args.arms)) != len(args.arms) or len(args.seeds) < 2 or len(set(args.seeds)) != len(args.seeds): p.error('need at least two unique arms and seeds')
     data, hashes = load(args.root, args.arms, args.seeds)
-    out = {'arms': args.arms, 'seeds': args.seeds, 'input_sha256': hashes, 'method': 'fixed prompts, paired seed-cluster percentile bootstrap, 20000 draws, RNG seed 163; small seed counts have substantial uncertainty', 'caveat': 'trainq is exposed training data; sqmixall may expose held-out prompts; mixture comparison is not teacher identification', 'groups': analyze(data,args.arms,args.seeds)}
+    out = {'arms': args.arms, 'seeds': args.seeds, 'input_sha256': hashes, 'method': 'fixed prompts, paired seed-cluster percentile bootstrap, exact through five seeds else 20000 draws, RNG seed 163; small seed counts have substantial uncertainty', 'caveat': 'trainq is exposed training data; sqmixall may expose held-out prompts; mixture comparison is not teacher identification', 'groups': analyze(data,args.arms,args.seeds)}
     text = json.dumps(out, indent=2, sort_keys=True) + '\n'
     if args.output: args.output.write_text(text)
     else: print(text, end='')
