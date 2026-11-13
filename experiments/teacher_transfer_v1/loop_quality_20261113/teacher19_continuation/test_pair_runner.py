@@ -6,6 +6,7 @@ import tempfile
 import time
 import threading
 import unittest
+from datetime import datetime, timezone, timedelta
 from unittest.mock import patch
 import pair_runner as p
 
@@ -177,6 +178,26 @@ class PairTest(unittest.TestCase):
                 a=Adapter(self.root,guard)
                 with self.assertRaises(ValueError): p.run_pair(a,'abc12345',time.monotonic()+5)
                 self.assertFalse(a.trace.exists())
+    def test_allocation_record_errors_stop_before_subprocess(self):
+        from allocation_record import validate, GPU, HOLDER
+        now = datetime.now(timezone.utc)
+        record = dict(holder=HOLDER, gpu_uuid=GPU, source_role='lead-lite', message_id='test-message',
+                      starts_at=(now-timedelta(minutes=1)).isoformat(),
+                      ends_at=(now+timedelta(minutes=5)).isoformat())
+        class RecordAdapter(Adapter):
+            def admission(self, deadline):
+                p.validate_allocation_record(record, now=now, deadline=now+timedelta(minutes=1))
+        for key, value in [('gpu_uuid','wrong'), ('holder','other'), ('source_role','other'),
+                           ('message_id',''), ('ends_at',(now-timedelta(seconds=1)).isoformat())]:
+            with self.subTest(key=key):
+                old=record[key]; record[key]=value
+                try:
+                    with self.assertRaises(ValueError): p.run_pair(RecordAdapter(self.root),'abc12345',time.monotonic()+5)
+                    self.assertFalse((self.root/'trace').exists())
+                finally:
+                    record[key]=old
+        self.assertFalse(validate(record, now=now, deadline=now+timedelta(minutes=1))['authorization'])
+
     def test_stage_failure_and_output_mirror_failure_release(self):
         for fail in ('sqqwen:greedy','output:sqqwen','mirror:sqqwen'):
             with self.subTest(fail=fail), tempfile.TemporaryDirectory() as tmp:

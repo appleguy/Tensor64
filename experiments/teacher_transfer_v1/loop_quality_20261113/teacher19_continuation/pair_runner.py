@@ -18,6 +18,7 @@ from owned_process import Cancelled, run_owned
 from destination_commands import paired_commands
 from check_outputs import check as check_output_identity
 from event_outbox import Outbox
+from allocation_record import validate as validate_allocation_record
 
 ARMS = ('sqqwen', 'sqnemo')
 STAGES = ('export', 't75', 'greedy', 'loop400')
