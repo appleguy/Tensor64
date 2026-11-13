@@ -1,6 +1,6 @@
 # Research cursor
 
-Current frontier: pass 5; conditional storage-space feasibility, but no usable SC64 row transport is established. The actionable blocker is the source-unproven bounded all-writers-idle/abort contract on SD/PI timeout/error; allocation ownership and physical row+Engram endpoint remain open. M1 queue64 is pending/not sent; M2 not fired.
+Current frontier: pass 7; conditional storage-space feasibility, but no usable SC64 row transport is established. The actionable blocker is the source-unproven bounded all-writers-idle/abort contract on SD/PI timeout/error; allocation ownership and physical row+Engram endpoint remain open. M1 queue64 is pending/not sent; M2 not fired.
 
 Pass 1: first-pass topic coverage and M1 brief setup. Pass 2: deepened API/command/cache contract, compared four row-storage layouts, calculated complete counterfactual 24k/32k image-space deltas, and advanced conditional feasibility from purely negative framing to viable-but-unproven. New evidence does change conclusion, so saturation is not claimed.
 
@@ -59,3 +59,10 @@ This pass adopts the lead's stopping rule: stop broad discovery at this sourced 
 ## Pass 6 — model verification, unresolved actual contract
 
 Ran the prototype's own host sanitizer and VR4300/o64 target check. Model tests and compilation passed; executable text 1,171 bytes, `model_begin`/`fail` stack frames 72 bytes each. Because the actual callback refuses reads and abort/quiescence signals are simulated, this does not prove hardware completion/deadline or runtime lifetime/allocator constraints. No topic promoted based on the test. Stop broad discovery under the lead's current criterion; outstanding handoff is precise: obtain supported bounded SD+PI all-writers-idle proof (or async quarantined ownership), implement real allocated extent/arbiter binding, then perform error-injection and row+Engram physical tests. M1 queue64 pending/not sent; M2 not fired.
+
+
+## Pass 7 — allocation prototype checked; integration handoff
+
+Inspected the packer-side geometry and manifest functions and ran its three unit tests successfully. The geometry helper explicitly returns `free_space_verified: false`; candidate start is merely Engram end, and tests only check bounds/overlap/shape. No allocator-produced row extent, final image relocation proof or runtime manifest exists. Hence exact LBA ownership is now an evidenced blocker rather than only a gap. Conditional shape-only 24k/32k feasibility does not imply allocated card/image/runtime feasibility. Full findings and required gates are in `SYNTHESIS.md`; integration Bead is `t-train.8.11` (lead `tensor64-lead`).
+
+Topic status: API/cache/alignment and source scheduling deep; real timeout quiescence unresolved. LBA/packer ownership not satisfied. Actual RDRAM lifetime/peak and row cache policy unknown. Next-token prediction hit rate unknown. 24k/32k calculations remain shape-only, no candidate image. Physical ninth-read gate remains unrun. M1 queue64 pending/not sent (not fired); M2 not fired.
