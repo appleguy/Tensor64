@@ -27,8 +27,15 @@ sys.path.insert(0,str(ROOT))
 sys.path.insert(0,str(HERE))
 import stage_evidence as stage
 import rsp_command_stamp as cmdstamp
+import rsp_dma_bound as dmabound
 
 CLASSES=("poll","isr","submit","sync","flush","softmax","reduce","wait","q6","cache")
+DMA_FLAGS={
+    "--g3-rsp-dma-input":("input",False),
+    "--g3-rsp-dma-input-null":("input",True),
+    "--g3-rsp-dma-output":("output",False),
+    "--g3-rsp-dma-output-null":("output",True),
+}
 def select_classes(argv: list[str], enabled: bool) -> tuple[list[str],int,bool,str]:
     selectors=[a for a in argv if a.startswith("--g3-evidence-classes=")]
     if len(selectors)>1: raise SystemExit("duplicate --g3-evidence-classes")
@@ -49,11 +56,15 @@ def main():
     enabled="--g3-tick-evidence" in sys.argv[1:]
     stamp="--g3-rsp-command-stamp" in sys.argv[1:]
     null_clock="--g3-rsp-command-null" in sys.argv[1:]
-    if int(enabled)+int(stamp)+int(null_clock)>1:
-        raise SystemExit("select one diagnostic: CPU evidence, RSP command, or null-clock control")
-    stamp = stamp or null_clock
+    dma_selected=[x for x in sys.argv[1:] if x in DMA_FLAGS]
+    if int(enabled)+int(stamp)+int(null_clock)+len(dma_selected)>1:
+        raise SystemExit("select one diagnostic: CPU, RSP command, or RSP DMA bound")
+    dma_phase,dma_null=(DMA_FLAGS[dma_selected[0]] if dma_selected else (None,False))
+    stamp = stamp or null_clock or bool(dma_selected)
+    null_clock=null_clock or dma_null
     args,class_mask,route,selected=select_classes(
-        [x for x in sys.argv[1:] if x not in ("--g3-tick-evidence","--g3-rsp-command-stamp","--g3-rsp-command-null")],enabled)
+        [x for x in sys.argv[1:] if x not in
+         ("--g3-tick-evidence","--g3-rsp-command-stamp","--g3-rsp-command-null",*DMA_FLAGS)],enabled)
     if args.count("--output-root")!=1 or args.index("--output-root")+1>=len(args):
         raise SystemExit("exactly one --output-root required")
     out=Path(args[args.index("--output-root")+1]).resolve()
@@ -99,7 +110,8 @@ def main():
     def read_bytes(p,*a,**kw):
         raw=old_read_bytes(p,*a,**kw)
         if stamp and p==ROOT/"benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S":
-            patched=cmdstamp.patch_rsp(raw,null_clock=null_clock)
+            patched=(dmabound.patch_rsp(raw,phase=dma_phase,null_clock=null_clock)
+                     if dma_phase else cmdstamp.patch_rsp(raw,null_clock=null_clock))
             counts["rsp_command_asm"]+=1
             hashes["rsp_command_asm"]=hashlib.sha256(patched).hexdigest()
             return patched
@@ -120,6 +132,7 @@ def main():
     def write_bytes(p, blob, *a, **kw):
         if stamp and p.name=="g3_attention_pipeline.h" and out in p.parents:
             hdr=old_read_bytes(HERE/"rsp_command_stamp.h")
+            if dma_phase: hdr=dmabound.patch_header(hdr,phase=dma_phase)
             old_write_bytes(p.parent/"g3_rsp_command_stamp.h",hdr)
             counts["rsp_command_header"]+=1
             hashes["rsp_command_header"]=hashlib.sha256(hdr).hexdigest()
@@ -157,6 +170,8 @@ def main():
     (out/"tick-evidence-build.json").write_text(json.dumps({
         "schema":"g3-tick-evidence-build-v3","enabled":enabled,
         "rsp_command_stamp":stamp,"rsp_null_clock":null_clock,
+        "rsp_dma_bound_phase":dma_phase,
+        "rsp_dma_inclusive_call_bound_only":bool(dma_phase),
         "detail_mode":"route" if route else "cpu", "class_mask":class_mask, "selected_classes":selected,
         "builder_sha256":hashlib.sha256(old_read_bytes(BUILDER)).hexdigest(),
         "source_sha256":hashlib.sha256(old_read_bytes(SOURCE)).hexdigest(),
@@ -164,7 +179,8 @@ def main():
         "header_sha256":hashlib.sha256(old_read_bytes(HERE/"tick_evidence.h")).hexdigest(),
         "counts":counts,"staged_sha256":hashes,
         "hardware":"not accessed",
-        "limitation":("RSP command inclusive DP_CLOCK wall plus 16-byte post-result telemetry DMA; NOT exclusive SP DMA"
+        "limitation":("RSP SP-DMA input/output existing synchronous CALL wall bound, not exclusive bus occupancy"
+                      if dma_phase else "RSP inclusive command wall; NOT exclusive SP DMA"
                       if stamp else "CPU software brackets + PI stamps; no device-exclusive occupancy"),
     },indent=2,sort_keys=True)+"\n")
     print("TICK_EVIDENCE_BUILD",json.dumps({"on":enabled,"class_mask":class_mask,"detail_mode":selected,"counts":counts,"sha256":hashes},sort_keys=True))

@@ -17,6 +17,9 @@ from .full_expansion import expand_all
 from .g3_recipe import compile_g3_reference
 from .inventory import Quantity
 from .physical_cpu_pricing import price_measured_cpu
+from .physical_rsp_command_pricing import apply_rsp_command_envelope,verified_command_sample
+from .vsum_counterfactual import shape_delta
+from .study_unpriced_pricing import price_new_services
 from .replay import replay
 from .service_catalog import price_graph
 from .token_triage import TICKS_PER_MS
@@ -72,10 +75,16 @@ def replay_unsafe(graph,prices) -> float:
     return max(x.end for x in spans)/TICKS_PER_MS
 
 
-def vsum_repredict(evidence:Path) -> dict:
+def vsum_repredict(evidence:Path, rsp_evidence:Path | None = None) -> dict:
     graph=expand_all(compile_g3_reference(),overlap=True)
     catalog=price_graph(graph,**PROFILES)
-    measured,src=price_measured_cpu(graph,catalog.prices,evidence)
+    pre=catalog.prices
+    if rsp_evidence is not None:
+        pre,_,_ = price_new_services(graph,pre,"upper")
+    measured,src=price_measured_cpu(graph,pre,evidence)
+    rsp_note=None
+    if rsp_evidence is not None:
+        measured,rsp_note=apply_rsp_command_envelope(graph,measured,rsp_evidence)
     # Preserve the lever3 counterfactual's SAME baseline catalog and
     # ZERO-unpriced uncertainty; source from new CPU only two exact classes.
     first=[e for e in graph.events if e.id.endswith(".attention.value.first_invalidate")]
@@ -98,6 +107,8 @@ def vsum_repredict(evidence:Path) -> dict:
         "predicted_delta_ms":b-a,
         "newly_exact_count_matched_cpu_classes":src["new_conditional_events"],
         "physical_device_variant_prices_measured":False,
+        "rsp_inclusive_source_sha256":rsp_note["sha256"] if rsp_note else None,
+        "rsp_256_token_fused_value_command_duration_measured":False,
     }
 
 
@@ -105,13 +116,35 @@ def main() -> None:
     import argparse
     pa=argparse.ArgumentParser(description=__doc__)
     pa.add_argument("--cpu-evidence",type=Path,default=DEFAULT_CPU)
+    pa.add_argument("--rsp-command-evidence",type=Path,
+                    help="baseline-only inclusive command-clock capture; no fused VSum B service measured")
     pa.add_argument("--ring3",type=Path,default=TICK_DIR/"lever8-ring3-cpu.jsonl")
     pa.add_argument("--ring4",type=Path,default=TICK_DIR/"lever8-ring4-cpu.jsonl")
     pa.add_argument("--out",type=Path,required=True)
     a=pa.parse_args()
     h3=read_abba(3);h7=read_abba(7)
     old={"lever3_vsum":-0.789952,"lever7_split_ring":2.793899}
-    l3=vsum_repredict(a.cpu_evidence)
+    l3=vsum_repredict(a.cpu_evidence,a.rsp_command_evidence)
+    fused_hypothesis=None
+    if a.rsp_command_evidence is not None:
+        rsp,_,rsp_validation=verified_command_sample(a.rsp_command_evidence)
+        geom=shape_delta()
+        if geom["value_commands_off"]!=320 or geom["value_commands_on"]!=160:
+            raise ValueError("VSum fused-command geometry drift")
+        missing=h3["observed_delta_ms"]-l3["predicted_delta_ms"]
+        required_extra_per_fused=missing/geom["value_commands_on"]
+        fused_hypothesis={
+            "baseline_measured_value128_command_ms":rsp_validation["measured_inclusive_ms"]["V"],
+            "fused_256_value_command_physically_measured":False,
+            "source_geometry_value128_before":geom["value_commands_off"],
+            "fused_256_value_commands_per_token":geom["value_commands_on"],
+            "unexplained_variant_delta_ms_token":missing,
+            "hypothetical_extra_ms_per_fused_256_command_if_only_cause":required_extra_per_fused,
+            "hypothetical_required_fused_256_command_wall_ms_if_only_cause":
+                2*rsp_validation["measured_inclusive_ms"]["V"]+required_extra_per_fused,
+            "proven_delta_explained_by_baseline_only_rsp_command":0.0,
+            "warning":"This is a required sensitivity under an ALL-miss-on-fused-command assumption, NOT a fitted physical service or causal finding.",
+        }
     def cadence(p:Path):
         rows=[json.loads(x) for x in p.read_text().splitlines() if x.strip()]
         picks=[x["cadence_ms"] for x in rows if x.get("scenario")=="ring_prefetch_fifo"
@@ -120,8 +153,10 @@ def main() -> None:
         return picks[0]
     r3,r4=cadence(a.ring3),cadence(a.ring4)
     ring_delta=r4-r3
-    out={"schema":"g3-tick-physical-cpu-variant-repricing-v1",
-         "physical_cpu_input":str(a.cpu_evidence),"source_scope":"baseline ROM only",
+    out={"schema":"g3-tick-physical-cpu-rsp-command-variant-repricing-v2",
+         "physical_cpu_input":str(a.cpu_evidence),
+         "physical_rsp_command_input":str(a.rsp_command_evidence) if a.rsp_command_evidence else None,
+         "source_scope":"baseline ROM only",
          "lever3_vsum":{"physical_abba":h3,"frozen_prediction_ms":old["lever3_vsum"],
                         "frozen_prediction_error_ms":old["lever3_vsum"]-h3["observed_delta_ms"],
                         "cpu_overlay_conditional_model":l3,
@@ -135,6 +170,11 @@ def main() -> None:
                                                          "model_kind":"two-token conditional cadence, unpriced resource service zeroed"},
                         "re_predicted_delta_ms":ring_delta,
                         "re_prediction_error_ms":ring_delta-h7["observed_delta_ms"]},
+         "rsp_256_fused_value_command_sample_available":False,
+         "lever3_rsp_fused_command_required_sensitivity":fused_hypothesis,
+         "rsp_command_time_explains_proven_lever3_miss_ms":0.0,
+         "rsp_command_time_explains_proven_lever3_miss_reason":
+             "The 32 physical samples are 128-byte ValueDot baseline, not fused 256-byte ValueDot B; cannot attribute the sign miss to measured RSP command deltas.",
          "certified":False,
          "limitations":["Two late-token baseline route stamps do not show lever7 B rear occupancy",
                         "CPU class aggregates are from baseline ROM, not variant-specific device service",

@@ -79,7 +79,8 @@ def find_matching_heldout(spec: Spec) -> dict[str, Any] | None:
 
 def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
         numerics_profile: str = 'synthetic-warm', certify: bool = False,
-        require_validated: bool = False, cpu_evidence: Path | None = None) -> tuple[dict, list]:
+        require_validated: bool = False, cpu_evidence: Path | None = None,
+        rsp_command_evidence: Path | None = None) -> tuple[dict, list]:
     spec_hash = canonical_spec_hash(spec)
     matching_heldout = find_matching_heldout(spec)
 
@@ -120,8 +121,8 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
     
     report['evidence_status'] = evidence_status
 
-    if cpu_evidence is not None and not certify:
-        raise ValueError('physical CPU/route inputs require --certify')
+    if (cpu_evidence is not None or rsp_command_evidence is not None) and not certify:
+        raise ValueError('physical CPU/route or RSP command inputs require --certify')
     if certify:
         # Audit *all* physical-source candidate services, without counting
         # CPU-polled DMA envelopes or in-situ body fits as exclusive proof.
@@ -139,6 +140,15 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
             candidates, evidence = price_measured_cpu(graph, candidates, cpu_evidence)
             report['physical_cpu_evidence'] = evidence
             report['conditional_cpu_replay'] = diagnostic_replay(graph, candidates)
+        if rsp_command_evidence is not None:
+            from .physical_rsp_command_pricing import apply_rsp_command_envelope
+            from .certify_trace import diagnostic_replay
+            before = diagnostic_replay(graph,candidates)
+            candidates, envelope = apply_rsp_command_envelope(graph,candidates,rsp_command_evidence)
+            after = diagnostic_replay(graph,candidates)
+            report['physical_rsp_command_evidence'] = envelope
+            report['conditional_rsp_command_replay'] = after
+            report['conditional_rsp_command_delta_ms'] = after['makespan_ms']-before['makespan_ms']
         report['certification_audit'] = audit_coverage(graph, catalog.prices, candidates, records)
 
     if require_validated and evidence_status != 'VALIDATED':
@@ -233,6 +243,8 @@ def main():
     parser.add_argument('--certify', action='store_true', help='run certified decomposition and verification')
     parser.add_argument('--cpu-evidence', type=Path,
                         help='verified lever8 six-capture merged CPU/route evidence; requires --certify')
+    parser.add_argument('--rsp-command-evidence', type=Path,
+                        help='verified RSP inclusive Key/Value command envelope, requires --certify')
     parser.add_argument('--require-validated', action='store_true', help='reject unvalidated physical predictions')
     parser.add_argument('--no-overlap', action='store_true', help='serialize SP DMA (default models overlap)')
     parser.add_argument('--dma-profile', default='pi_idle_lower',
@@ -244,7 +256,8 @@ def main():
     spec = Spec.parse(Path(args.spec).read_text())
     report, spans = run(spec, overlap=not args.no_overlap, dma_profile=args.dma_profile,
                         numerics_profile=args.numerics_profile, certify=args.certify,
-                        require_validated=args.require_validated, cpu_evidence=args.cpu_evidence)
+                        require_validated=args.require_validated, cpu_evidence=args.cpu_evidence,
+                        rsp_command_evidence=args.rsp_command_evidence)
     
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

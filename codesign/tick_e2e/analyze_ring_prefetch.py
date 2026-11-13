@@ -98,7 +98,8 @@ def serialized_baseline(graph: Graph, *, expert_slots: int | None = None) -> Gra
 
 
 def main(*, expert_slots: int | None = None, whole_slot_release: bool = False,
-         dma_edge: str | None = None, cpu_evidence: Path | None = None):
+         dma_edge: str | None = None, cpu_evidence: Path | None = None,
+         rsp_command_evidence: Path | None = None):
     graph = compile_sequence(Spec.from_dict(supported()), 2, first_token=False,
                              expanded_g3=True, cross_token_prefetch=True)
     graph = ring_policy(graph, expert_slots=expert_slots, whole_slot_release=whole_slot_release)
@@ -114,12 +115,21 @@ def main(*, expert_slots: int | None = None, whole_slot_release: bool = False,
                           scaled_group_profile='synthetic-resident', numerics_profile='synthetic-warm',
                           dma_profile='pi_idle_lower')
     diagnostic_prices = pricing.prices
+    if rsp_command_evidence is not None:
+        from .study_unpriced_pricing import price_new_services
+        diagnostic_prices,_,_ = price_new_services(single,diagnostic_prices,"upper")
     if cpu_evidence is not None:
         from .physical_cpu_pricing import price_measured_cpu
-        diagnostic_prices, measured = price_measured_cpu(single, pricing.prices, cpu_evidence)
+        diagnostic_prices, measured = price_measured_cpu(single, diagnostic_prices, cpu_evidence)
         print(json.dumps({'cpu_evidence': measured['sha256'],
                           'conditional_cpu_new_events': measured['new_conditional_events'],
                           'classification': 'CPU-BRACKET-NOT-EXCLUSIVE'}), flush=True)
+    if rsp_command_evidence is not None:
+        from .physical_rsp_command_pricing import apply_rsp_command_envelope
+        diagnostic_prices,rsp_note=apply_rsp_command_envelope(single,diagnostic_prices,rsp_command_evidence)
+        print(json.dumps({"rsp_command_evidence":rsp_note["sha256"],
+                          "rsp_command_envelope":rsp_note["nominal_command_envelope_delta_ms"],
+                          "classification":"INCLUSIVE-NOT-EXCLUSIVE"}),flush=True)
     zero = Quantity(0, 'cp0_tick', 'DIAGNOSTIC-ASSUMPTION', 'unpriced_zero')
     prices = {e.id: diagnostic_prices.get(e.id.split('.', 1)[1], zero)
               for e in graph.events if e.service_ref is not None}
@@ -166,7 +176,10 @@ if __name__ == '__main__':
     parser.add_argument('--dma-edge', choices=('lower', 'upper'))
     parser.add_argument('--cpu-evidence', type=Path,
                         help='lossless physical six-capture CPU source, conditional prices only')
+    parser.add_argument('--rsp-command-evidence', type=Path,
+                        help='physically measured inclusive Key/Value command envelope; diagnostic only')
     args = parser.parse_args()
     g3_recipe.RING_SLOTS = args.ring_slots
     main(expert_slots=args.expert_slots, whole_slot_release=args.whole_slot_release,
-         dma_edge=args.dma_edge, cpu_evidence=args.cpu_evidence)
+         dma_edge=args.dma_edge, cpu_evidence=args.cpu_evidence,
+         rsp_command_evidence=args.rsp_command_evidence)

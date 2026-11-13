@@ -193,6 +193,93 @@ bounds and independent queue/IRQ arbitration before Tick can certify.
 
 ---
 
+## RSP SP-DMA input/output call-wall probe: next protected hardware capture
+
+The preceding RSP command-stamp physical run completed in the hardware
+seat at /Volumes/NVM/Tensor64-Private/working/b-7bk-rspcmd-20261112-194235.
+Control=783.783542, null=785.420429, stamp=785.416811 ms/token.
+All arms: 128/128 full-logit CRC, guards 255, zero SP/PI errors;
+RDRAM peaks 7,579,584 / 7,580,800 / 7,580,800 B.
+Stamp-minus-null is -0.003618 ms/token, noise-sized. The 32
+lossless RSP command samples at verified 62,500,000-Hz DP clock
+give K=0.080011 and V=0.086233 ms INCLUSIVE per command.
+These command durations are ingested into Tick's conditional
+--rsp-command-evidence envelope, replacing older nested candidate
+timings rather than adding a duplicate full-command service charge.
+Exclusive RSP/SP-DMA remains unpriced.
+
+Next default-off probe (new opt-in flags in build_optin.py), with only
+one 16-byte record in dead KW0 DMEM and existing 128-B CPU mailboxes:
+
+- rom-rsp-dma-input-v1: clock begin/end around the unchanged
+  synchronous first DMAIn RSP library call only. KeyDot K loads
+  128 B; ValueDot V loads 256 B. All async KV bank DMAs remain out of
+  scope. rom-rsp-dma-input-null-v1 is its same-shape null-clock arm.
+- rom-rsp-dma-output-v1: bracket only the normal last DMAOut call
+  (KeyDot K outputs 512 B, ValueDot V outputs 256 B), before the
+  existing 16-byte telemetry DMAOut. rom-rsp-dma-output-null-v1
+  is its same-shape null-clock arm.
+- rom-rsp-dma-off-v1: canonical no-probe control. The builder wrapper
+  ROM is byte-identical to the direct builder at the same root/revision.
+  The four active/null variants and ROM hashes/IMEM/DMEM sizes
+  are pinned in RSP_DMA_BOUND_LOCK.json.
+
+These are CALL-WALL bounds, not hardware SP-DMA_BUSY/BUSY-fall edges.
+No physically exclusive SP-DMA price may enter the certificate on the
+basis of these probes alone. The source stays default-off, assembly
+patching is anchored/fail-closed, and all host 128-token T75 outputs
+are byte-identical. The RSP overlay is at most 2,568 B text IMEM /
+3,376 B DMEM, under both 4,096-B limits.
+
+Authorized hardware seat ONLY, guarded sc64_session:
+use fresh directories, physically verify the trained bank SHA and ROM
+against the pinned manifest. IMPORTANT: --hold-timeout 3600 is
+required, in addition to --wait-timeout 3600. Park on teardown and
+stop on errors. Do not access console/SC64 from the Web/coding seat.
+
+    cd /Volumes/NVM/AI_Coding_Projects/Tensor64
+    P=/Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom
+    L=codesign/binding_chain_750/lever8-evidence
+    RUN="/Volumes/NVM/Tensor64-Private/working/b-7bk-rspdma-$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$RUN"
+    for arm in rsp-dma-off-v1 rsp-dma-input-null-v1 rsp-dma-input-v1 rsp-dma-output-null-v1 rsp-dma-output-v1; do
+      shasum -a 256 "$L/rom-$arm/g5l2/x5v6_g5l2.z64" >> "$RUN/ROM_SHA256.txt"
+      python3 benchmarks/n64/g3_champ16k_runtime_v1/run_sustained_physical.py \
+        --build "$L/rom-$arm/g5l2" \
+        --verify-rom "$P/sd_verify_build/sd_file_verify.z64" \
+        --bank "$P/exp-e1/sol11_bank.bin" \
+        --bank-sha256 ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc \
+        --expected "$P/expected-t75.txt" --output "$RUN/$arm" \
+        --verify-timeout 1200 --wait-timeout 3600 --hold-timeout 3600 || break
+    done
+
+For each active arm require 32 T64RSPDMA SAMPLE records (16 K,16 V),
+one META schema=1, phase=input or output, scope=call_wall_upper_bound,
+ring_depth=1, lost=0, and a validated hardware receipt.
+Every arm must pass exact 128/128 T75, guard 255/255 heap+stack,
+zero SP/PI errors and physical RDRAM high-water <=7,597,480 B.
+Use physical DP clock=62,500,000 only if the physical clock bridge
+is independently reconfirmed; reject ambiguous 24-bit wraps.
+The following CLI fails closed and NEVER labels the call as exclusive bus
+service:
+
+    for phase in input output; do
+      python3 -m codesign.tick_e2e.ingest_rsp_dma_bound \
+        "$RUN/rsp-dma-$phase-v1/guest_usb.log" \
+        --physical-result "$RUN/rsp-dma-$phase-v1/result.json" \
+        --expected-t75 "$P/expected-t75.txt" \
+        --dp-clock-hz 62500000 --phase "$phase" \
+        --out "$RUN/RSP_DMA_$phase-CALL_BOUNDS.json" || break
+    done
+
+Compare active versus null-clock for the same phase. Record run-level
+overhead and distributions by K/V and geometry. Before exclusive SP-DMA
+and RSP decomposition, the next rung must bracket real DMA issue,
+last-observed-BUSY and first-IDLE with no new polling path, and
+calibrate queue/PI overlap. Keep outstanding Tick certificate false.
+
+---
+
 ---
 
 # Historical v1 procedure below: RETIRED (overflowed physical B1)
