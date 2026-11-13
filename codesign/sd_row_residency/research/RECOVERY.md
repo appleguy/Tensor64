@@ -13,4 +13,7 @@ Recovered into canonical Tensor64 from AO common repository `/Volumes/NVM/AI_Age
 
 ## Later state correction
 
-The preceding recovery-time milestone sentence is historical and superseded: M1 queue64 was actually SENT at `2026-11-13T08:50:17-08:00` (run `t64-t64-sd-residency-draft-20261113`, submitted GPT-6 Extra High, thread `6af73fcc-b538-83e8-8c87-5bd1513199f0`); no reply is present and M2 has not fired. The lead accepted pass-7/8 allocator and consumer-lifetime findings. This does not resolve the allocator-owned immutable extent, timeout/error quiescence, total RDRAM peak, or physical G3 row+Engram measurement. Research remains an incomplete, actionable handoff; do not infer physical feasibility or completion from the source recovery.
+The preceding recovery-time milestone sentence is historical and superseded: M1 queue64 was actually SENT at `2026-11-13T08:50:17-08:00` (run `t64-t64-sd-residency-draft-20261113`, submitted GPT-6 Extra High, thread `6af73fcc-b538-83e8-8c87-5bd1513199f0`). No reply was present at that earlier verification; M2 had not fired.
+
+## M1 reply state correction
+Lead receipt `2026-11-13T17:19:06.311784+00:00` confirms the M1 `reply.md` and `done` marker were collected. The response repeats the conditional/fail-closed decision and prior tests/measurements; it contributes no new primary source, physical result, or authorization. The response's internal “no reply observed” reflects its earlier state and is superseded. M2 has not fired. This reply does not resolve immutable allocated LBA ownership, bounded timeout/error quiescence, full runtime RDRAM peak, or physical G3 row+Engram performance; keep the handoff explicitly incomplete.
