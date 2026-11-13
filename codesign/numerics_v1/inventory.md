@@ -107,32 +107,48 @@
 | benchmarks/n64/e2e_decoder_v1/e2e_core.h:86 | float_sighting | `float h_mid[128] __attribute__((aligned(16)));` | unknown | UNPRICED |
 | benchmarks/n64/e2e_decoder_v1/e2e_core.h:100 | float_sighting | `uint32_t e_crc32_be_floats(const float *x, unsigned n);` | unknown | UNPRICED |
 | benchmarks/n64/e2e_decoder_v1/e2e_core.h:102 | float_sighting | `float e_expf(float x);` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:29 | float_sighting | `const float *ks=s->ks[l][h/4], *vs=s->vs[l][h/4];` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:30 | float_sighting | `float sc[E_CTX], mxs=-3.402823466e+38f;` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:32 | cast_candidate, float_sighting | `float v=(float)s->kdots[h*E_CTX+t]*s->qscale[h];` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:33 | float_sighting | `v=v*ks[t]; v=v*0.125f;` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:36 | float_sighting | `float sum=0.0f;` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:38 | float_sighting | `float maxw=0.0f;` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:39 | float_sighting | `for (unsigned t=0; t<n; t++) { float w=(sc[t]/sum)*vs[t]; sc[t]=w; if (w>maxw) maxw=w; }` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:40 | float_sighting | `float ws=maxw/32767.0f;` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:41 | float_sighting | `if (ws<1e-12f) ws=1e-12f;` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:45 | float_sighting, libm_call | `if (t<n) { c=lrintf(sc[t]/ws); if (c<0) c=0; if (c>32767) c=32767; }` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:46 | cast_candidate | `s->wcodes[h*E_CTX+t]=(int16_t)c;` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:64 | cast_candidate | `int64_t sum=(int64_t)s->vdots[h*E_HD+d]+second[d];` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:66 | cast_candidate | `s->vdots[h*E_HD+d]=(int32_t)sum;` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:23 | cast_candidate | `TICKS_READ(),(uint8_t)event,(uint16_t)id,(uint8_t)detail);` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:30 | cast_candidate | `debugf("T64EDGE,CONFIG_FAIL,magic=%08x,mode=%08x,check=%08x\n",(unsigned)config[0],(unsigned)config[1],(unsigned)config[2]);` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:42 | cast_candidate | `g3_edge_timer_on,(unsigned)g3_edges.main.used,(unsigned)g3_edges.irq.used,(unsigned)g3_edges.main.lost,(unsigned)g3_edges.irq.lost);` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:44 | cast_candidate | `if (g3_edge_counts[s][e]) debugf("T64EDGE,COUNT,src=%u,event=%u,count=%u\n",s,e,(unsigned)g3_edge_counts[s][e]);` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:47 | cast_candidate | `debugf("T64EDGE,EVENT,tick=%u,event=%u,id=%u,detail=%u,irq=%u\n",(unsigned)e.count,(unsigned)e.event,(unsigned)e.id,(unsigned)e.detail,(unsigned)irq);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:37 | float_sighting | `const float *ks=s->ks[l][h/4], *vs=s->vs[l][h/4]; G3SA_B(G3SA_SOFT)` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:38 | float_sighting | `float sc[E_CTX], mxs=-3.402823466e+38f;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:40 | cast_candidate, float_sighting | `float v=(float)s->kdots[h*E_CTX+t]*s->qscale[h];` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:41 | float_sighting | `v=v*ks[t]; v=v*0.125f;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:44 | float_sighting | `float sum=0.0f;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:46 | float_sighting | `float maxw=0.0f;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:47 | float_sighting | `for (unsigned t=0; t<n; t++) { float w=(sc[t]/sum)*vs[t]; sc[t]=w; if (w>maxw) maxw=w; }` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:48 | float_sighting | `float ws=maxw/32767.0f;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:49 | float_sighting | `if (ws<1e-12f) ws=1e-12f;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:53 | float_sighting, libm_call | `if (t<n) { c=lrintf(sc[t]/ws); if (c<0) c=0; if (c>32767) c=32767; }` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:54 | cast_candidate | `s->wcodes[h*E_CTX+t]=(int16_t)c;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:72 | cast_candidate | `int64_t sum=(int64_t)s->vdots[h*E_HD+d]+second[d];` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:74 | cast_candidate | `s->vdots[h*E_HD+d]=(int32_t)sum;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:38 | cast_candidate | `if (event==EV_STAGE_BEG) { if (g3_sa_depth<8) g3_sa_stack[g3_sa_depth++]=(uint8_t)(id<G3_SA_OTHER ? id : G3_SA_OTHER); }` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:55 | cast_candidate | `#define G3SA_DUMP(t) for (unsigned st=0;st<G3_SA_N;st++) if (g3_sa_ticks[t][st]) debugf("T64EDGE,STAGEACC,index=%u,stage=%u,ticks=%u,rsp_busy_ticks=%u\n",t,st,(unsigned)g3_sa_ticks[t][st],(unsigned)g3_sa_busy[t][st]);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:56 | cast_candidate | `#define G3SA_DUMP_SHAPES() for (unsigned k=0;k<G3_SA_SHAPES;k++) if (g3_sa_shape_ticks[k]) debugf("T64EDGE,SHAPEACC,shape=%d,ticks=%u,rsp_busy_ticks=%u\n",(int)k-1,(unsigned)g3_sa_shape_ticks[k],(unsigned)g3_sa_shape_busy[k]);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:236 | cast_candidate | `g3_edge_append(irq ? &r->irq : &r->main,TICKS_READ(),(uint8_t)event,(uint16_t)id,(uint8_t)detail);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:257 | cast_candidate | `TICKS_READ(),(uint8_t)event,(uint16_t)id,(uint8_t)detail);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:267 | cast_candidate | `uint16_t id=(uint16_t)g3_edge_command_next++;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:269 | cast_candidate | `return ((uint32_t)id<<8)&#124;shape;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:280 | cast_candidate | `debugf("T64EDGE,CONFIG_FAIL,magic=%08x,mode=%08x,check=%08x\n",(unsigned)config[0],(unsigned)config[1],(unsigned)config[2]);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:296 | cast_candidate | `t,(unsigned)r->main.used,(unsigned)r->irq.used,(unsigned)r->main.lost,(unsigned)r->irq.lost);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:299 | cast_candidate | `t,(unsigned)e.count,(unsigned)e.event,(unsigned)e.id,(unsigned)e.detail,(unsigned)irq);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:306 | cast_candidate | `t,(unsigned)g3_token_chains[t].isr_issued,(unsigned)g3_token_chains[t].poll_issued,` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:307 | cast_candidate | `(unsigned)g3_token_chains[t].isr_completed,(unsigned)g3_token_chains[t].poll_completed,` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:308 | cast_candidate | `(unsigned)g3_token_chains[t].isr_stale,(unsigned)g3_token_chains[t].max_in_flight);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:309 | cast_candidate | `debugf("T64EDGE,TOKEN,index=%u,start=%u,elapsed=%u\n",t,(unsigned)g3_token_start[t],(unsigned)g3_token_elapsed[t]);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:313 | cast_candidate | `if (e->count) debugf("T64EDGE,TOKEN_EVENT,index=%u,src=%u,event=%u,first=%u,last=%u,count=%u\n",t,s,events[k],(unsigned)e->first,(unsigned)e->last,(unsigned)e->count);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:321 | cast_candidate | `debugf("T64EDGE,GROUP_MATRIX,shape=%u,matrix=%u,layer=%u,path=%u,rows=%u,cols=%u,commands=%u,groups=%u\n",j,(unsigned)s->matrix,(unsigned)s->layer,(unsigned)s->path,(unsigned)s->rows,(unsigned)s->cols,(unsigned)s->commands,(unsigned)s->groups);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:326 | cast_candidate | `g3_edge_timer_on,(unsigned)g3_edges.main.used,(unsigned)g3_edges.irq.used,(unsigned)g3_edges.main.lost,(unsigned)g3_edges.irq.lost);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:328 | cast_candidate | `if (g3_edge_counts[s][e]) debugf("T64EDGE,COUNT,src=%u,event=%u,count=%u\n",s,e,(unsigned)g3_edge_counts[s][e]);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:333 | cast_candidate | `debugf("T64EDGE,TOKEN_BOUNDARY,index=%u,start=%u,elapsed=%u,main=%u,irq=%u,lost_main=%u,lost_irq=%u\n",t,(unsigned)g3_token_event_start[t],(unsigned)g3_token_event_elapsed[t],(unsigned)g3_edges.main.used,(unsigned)g3_edges.irq.used,(unsigned)g3_edges.main.lost,(unsigned)g3_edges.irq.lost);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:335 | cast_candidate | `debugf("T64EDGE,EVENT,tick=%u,event=%u,id=%u,detail=%u,irq=%u\n",(unsigned)e.count,(unsigned)e.event,(unsigned)e.id,(unsigned)e.detail,(unsigned)irq); G3SA_DUMP(t)` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/edge_capture.h:339 | cast_candidate | `debugf("T64EDGE,EVENT,tick=%u,event=%u,id=%u,detail=%u,irq=%u\n",(unsigned)e.count,(unsigned)e.event,(unsigned)e.id,(unsigned)e.detail,(unsigned)irq);` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/edge_ring.h:35 | cast_candidate | `(int32_t)(r->irq.data[*i].count - r->main.data[*m].count) < 0);` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:15 | float_sighting | `static float g3_expert_scale;` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:32 | float_sighting | `float f=q->scale/64.0f;` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:33 | cast_candidate, float_sighting | `for (unsigned i=0;i<E_F;i++) s->gate[i]=(float)s->q6[i]*f;` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:35 | cast_candidate, float_sighting | `for (unsigned i=0;i<E_F;i++) s->up[i]=(float)s->q6[i]*f;` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:63 | float_sighting | `float f=q->scale/64.0f;` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:67 | float_sighting | `float *dst=k?s->up:s->gate;` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:68 | cast_candidate, float_sighting | `for (unsigned i=0;i<X5V6_MOE_EXPERT;i++) dst[i]=(float)s->q6[i]*f;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:79 | float_sighting | `float f=q->scale/64.0f;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:83 | float_sighting | `float *dst=k?s->up:s->gate;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:84 | cast_candidate, float_sighting | `for (unsigned i=0;i<X5V6_MOE_EXPERT;i++) dst[i]=(float)s->q6[i]*f;` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/g3_cpu_split.h:31 | cast_candidate | `unsigned w = ((unsigned)codes[0] << 8) &#124; codes[1]; codes += 16;` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/g3_cpu_split.h:32 | cast_candidate | `dot += ((int)(w & 15u)-8) * (int32_t)act[j];` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/g3_cpu_split.h:33 | cast_candidate | `dot += ((int)((w >> 4) & 15u)-8) * (int32_t)act[j+1];` | unknown | UNPRICED |
@@ -174,6 +190,8 @@
 | benchmarks/n64/g3_champ16k_runtime_v1/input_row.h:25 | cast_candidate | `return ((unsigned)p[0] << 8) &#124; p[1];` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/input_row.h:27 | float_sighting | `static inline void g3_input_decode(const uint8_t *row, float *out) {` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/input_row.h:29 | cast_candidate, float_sighting | `out[c] = (float)g3_input_code(row, c) * ((float)g3_input_scale(row, c / 64) / 32768.0f);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/insitu_group_probe.h:26 | cast_candidate | `r.transfers_start=(uint32_t)stream.transfers;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/insitu_group_probe.h:36 | cast_candidate | `r.transfers_end=(uint32_t)stream.transfers;` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:13 | float_sighting | `int32_t *q6, float *rank, float *logits) {` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:18 | float_sighting | `float f = q->scale / 64.0f;` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:19 | cast_candidate, float_sighting | `for (unsigned i = 0; i < G3_HEAD_RANK; ++i) rank[i] = (float)q6[i] * f;` | unknown | UNPRICED |
@@ -187,6 +205,9 @@
 | benchmarks/n64/g3_champ16k_runtime_v1/resource_sample.h:65 | cast_candidate | `(unsigned)(top-g3_paint_initial_sp), (unsigned)(g3_paint_hi-g3_paint_lo),` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/resource_sample.h:66 | cast_candidate | `(unsigned)(top-(first<g3_paint_hi ? first : g3_paint_initial_sp)),` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/resource_sample.h:67 | cast_candidate | `(unsigned)(first<g3_paint_hi));` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_group_trace_capture.h:41 | cast_candidate | `debugf("T64RSPTRACE,CHUNK,index=%u,groups=%u,prefetch=%08x\n",chunks,n,(unsigned)p[24]);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_group_trace_capture.h:43 | cast_candidate | `debugf("T64RSPTRACE,GROUP,index=%u,start=%08x,end=%08x\n",count,(unsigned)p[i*2],(unsigned)p[i*2+1]);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/rsp_group_trace_capture.h:50 | cast_candidate | `(unsigned)g3_rsp_commands[i].start,(unsigned)g3_rsp_commands[i].end,(unsigned)g3_rsp_commands[i].groups);` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S:52 | float_sighting | `# Nibble 0 (bits 0..3): $v03 is ready (4 cycles since load)` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S:58 | float_sighting | `# Nibble 1 (bits 4..7): issue multiply shifts` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_paired.S:70 | float_sighting | `# Nibble 2 (bits 8..11): issue multiply shifts` | unknown | UNPRICED |
@@ -217,6 +238,10 @@
 | benchmarks/n64/g3_champ16k_runtime_v1/rsp_scaled_i4_split.S:906 | float_sighting, libm_call | `# Thus ACC=floor(D*S/512), without reconstructing/shifting D*S.` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/runtime_guard.h:13 | cast_candidate | `uintptr_t top = (uintptr_t)0x80000000u + (unsigned)get_memory_size();` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/sd_bank_rows.c:18 | cast_candidate | `if (lba<X5R_BASE_LBA &#124;&#124; lba>X5R_LAST_LBA &#124;&#124; fseek(bank,(long)(lba-X5R_BASE_LBA)*512,SEEK_SET) &#124;&#124;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/stack_paint.h:20 | cast_candidate | `uintptr_t top = (uintptr_t)0x80000000u + (unsigned)get_memory_size();` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/stack_paint.h:28 | cast_candidate | `(unsigned)(top-g3_paint_initial_sp), (unsigned)(g3_paint_hi-g3_paint_lo),` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/stack_paint.h:29 | cast_candidate | `(unsigned)(top-(first<g3_paint_hi ? first : g3_paint_initial_sp)),` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/stack_paint.h:30 | cast_candidate | `(unsigned)(first<g3_paint_hi));` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:13 | cast_candidate | `s->seen[token >> 3] &#124;= (uint8_t)(1u << (token & 7)); return true;` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:18 | cast_candidate | `for (size_t i=0; i<count; i++) s->seen[ids[i]>>3] &#124;= (uint8_t)(1u << (ids[i]&7));` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:27 | cast_candidate | `int64_t rank=(int64_t)q[i]*factor;` | unknown | UNPRICED |
@@ -240,18 +265,19 @@
 | benchmarks/n64/g3_champ16k_runtime_v1/test_sector_sweep.c:44 | cast_candidate | `sectors[j][i] = (uint8_t)(i * 13u + j * 31u + scale);` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/test_sector_sweep.c:47 | cast_candidate | `row[32] = (uint8_t)(scale >> 8);` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/test_sector_sweep.c:48 | cast_candidate | `row[33] = (uint8_t)scale;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/test_stall_capture.c:18 | cast_candidate | `static void *new_timer(int ticks_, int flags, void (*cb)(int)) { (void)ticks_; (void)flags; (void)cb; return (void *)1; }` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/test_step.c:10 | float_sighting | `static bool row(void *ctx, unsigned token, float *out) {` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/test_step.c:13 | cast_candidate, float_sighting | `for (unsigned i = 0; i < E_D; ++i) out[i] = (float)((int)(i % 17) - 8) / 16.0f;` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/test_step.c:18 | float_sighting | `for (unsigned i = 0; i < E_D; ++i) m.final_norm[i] = 1.0f;` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/test_two_slot_ring.c:19 | cast_candidate | `owner[slot]=(int64_t)next++; \` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/test_two_slot_ring.c:28 | cast_candidate | `assert(owner[ring_slot(k)] == (int64_t)k);` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/test_visitor_template.c:8 | cast_candidate | `return (unsigned)n;` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:6 | float_sighting | `static bool g3_tile_epilogue(void *ctx, const e_mat *m, const e_quant *q, float *out) {` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:11 | float_sighting | `float f=q->scale/64.0f;` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:12 | cast_candidate, float_sighting | `for (unsigned i=0;i<m->rows;i++) out[i]=(float)dots[i]*f;` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:25 | float_sighting | `float f=q->scale/64.0f;` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:30 | cast_candidate | `if (w7_expired(start,(uint32_t)TICKS_FROM_MS(W7_RSP_TIMEOUT_MS))) {` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:38 | cast_candidate, float_sighting | `for (unsigned j=0;j<32;j++) out[tile*32+j]=(float)dots[j]*f;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:26 | float_sighting | `static bool g3_tile_epilogue(void *ctx, const e_mat *m, const e_quant *q, float *out) {` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:31 | float_sighting | `float f=q->scale/64.0f;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:32 | cast_candidate, float_sighting | `for (unsigned i=0;i<m->rows;i++) out[i]=(float)dots[i]*f;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:48 | float_sighting | `float f=q->scale/64.0f;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:53 | cast_candidate | `if (w7_expired(start,(uint32_t)TICKS_FROM_MS(W7_RSP_TIMEOUT_MS))) {` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:61 | cast_candidate, float_sighting | `for (unsigned j=0;j<32;j++) out[tile*32+j]=(float)dots[j]*f;` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:11 | float_sighting | `float e_expf(float x); /* deterministic decoder exp, same on host and guest */` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:12 | float_sighting | `static bool g3_trained_route(const float *asset, unsigned d, unsigned layers,` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:13 | float_sighting | `unsigned experts, const float *source, bool initial,` | unknown | UNPRICED |
@@ -270,21 +296,28 @@
 | benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:46 | float_sighting, libm_call | `if (!isfinite(denom) &#124;&#124; denom<1.0f) return false;` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:47 | cast_candidate, float_sighting | `ids[l]=(uint8_t)arg; gates[l]=1.0f/denom;` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_encode.c:15 | cast_candidate | `if (n>=k+1 && !memcmp(s+1,suffix[i],k)) return (unsigned)k+1;` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_encode.c:30 | cast_candidate | `unsigned len=segment(s+off,(unsigned)n-off), used=len;` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_encode.c:75 | cast_candidate | `count+=got; off=(unsigned)first;` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_encode.c:79 | cast_candidate | `out[count++]=best_id; off+=(unsigned)best_len;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_encode.c:66 | cast_candidate | `q->node[x].pos=(uint16_t)b; q->node[y].pos=(uint16_t)a;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_encode.c:74 | cast_candidate | `q->heap[i]=q->heap[q->size]; q->node[q->heap[i]].pos=(uint16_t)i;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_encode.c:95 | cast_candidate | `unsigned p=q->size++; q->heap[p]=(uint16_t)i; q->node[i].pos=(uint16_t)p;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_encode.c:105 | cast_candidate | `q.node[i].prev=(uint16_t)(i ? i-1 : NONE);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_encode.c:106 | cast_candidate | `q.node[i].next=(uint16_t)(i+1<n ? i+1 : NONE);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_encode.c:115 | cast_candidate | `q.node[a].id=id; q.node[a].next=(uint16_t)next;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_encode.c:116 | cast_candidate | `if (next!=NONE) q.node[next].prev=(uint16_t)a;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_encode.c:140 | cast_candidate | `unsigned len=superbpe ? super_segment(s+off,(unsigned)n-off) : segment(s+off,(unsigned)n-off), used=len;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_encode.c:192 | cast_candidate | `count+=got; off=(unsigned)first;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_encode.c:196 | cast_candidate | `out[count++]=best_id; off+=(unsigned)best_len;` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c:33 | cast_candidate | `if (!take &#124;&#124; aligned<CART_BASE &#124;&#124; (uint64_t)aligned+dma>CART_END &#124;&#124;` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c:34 | cast_candidate | `(aligned<USB_END && (uint64_t)aligned+dma>USB_BEGIN)) return 0;` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c:42 | cast_candidate | `pi_ticks+=(uint32_t)(TICKS_READ()-start); pi_reads++; pi_bytes+=dma;` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c:45 | cast_candidate | `out+=take; off+=(uint32_t)take; n-=take;` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c:53 | cast_candidate | `asset_base=alias&0x1fffffffu; asset_size=(uint32_t)size;` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c:54 | cast_candidate | `if (asset_base<CART_BASE &#124;&#124; (uint64_t)asset_base+asset_size>CART_END &#124;&#124;` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c:55 | cast_candidate | `(asset_base<USB_END && (uint64_t)asset_base+asset_size>USB_BEGIN)) return 0;` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c:59 | cast_candidate | `_Static_assert(sizeof(unsigned)==sizeof(uint32_t),"token ID ABI");` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c:68 | cast_candidate | `(unsigned)n,count,(unsigned long long)(pi_ticks-ticks),` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c:70 | cast_candidate | `(unsigned)elapsed,(unsigned)TICKS_PER_SECOND);` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c:89 | cast_candidate | `id,(unsigned)n,(unsigned long long)(pi_ticks-ticks),` | unknown | UNPRICED |
-| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c:91 | cast_candidate | `(unsigned)elapsed,(unsigned)TICKS_PER_SECOND,hex);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c:63 | cast_candidate | `if (asset_base<CART_BASE &#124;&#124; (uint64_t)asset_base+asset_size>CART_END &#124;&#124;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c:64 | cast_candidate | `(asset_base<USB_END && (uint64_t)asset_base+asset_size>USB_BEGIN)) return 0;` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c:68 | cast_candidate | `_Static_assert(sizeof(unsigned)==sizeof(uint32_t),"token ID ABI");` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c:81 | cast_candidate | `(unsigned)n,count,(unsigned long long)(pi_ticks-ticks),` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c:83 | cast_candidate | `(unsigned)elapsed,(unsigned)TICKS_PER_SECOND);` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c:102 | cast_candidate | `id,(unsigned)n,(unsigned long long)(pi_ticks-ticks),` | unknown | UNPRICED |
+| benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c:104 | cast_candidate | `(unsigned)elapsed,(unsigned)TICKS_PER_SECOND,hex);` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_reader.c:5 | cast_candidate | `return ((uint32_t)p[0]<<24)&#124;((uint32_t)p[1]<<16)&#124;((uint32_t)p[2]<<8)&#124;p[3];` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/visitor_demo_bridge.c:4 | cast_candidate | `_Static_assert((int)DEMO_PIECE_MAX == (int)VISITOR_PIECE_MAX, "piece ABI mismatch");` | unknown | UNPRICED |
 | benchmarks/n64/g3_champ16k_runtime_v1/visitor_stack_paint.h:8 | cast_candidate | `uintptr_t top = (uintptr_t)0x80000000u + (unsigned)get_memory_size();` | unknown | UNPRICED |
@@ -861,11 +894,14 @@ Host clang -x c -std=c11 preprocessing; translation unit shown in JSON. Not a st
 - `benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h`: benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:2:10: fatal error: 'g3_input_row.h' file not found
 - `benchmarks/n64/g3_champ16k_runtime_v1/host_asset_check.c`: benchmarks/n64/g3_champ16k_runtime_v1/host_asset_check.c:3:10: fatal error: 't64_kernels.h' file not found
 - `benchmarks/n64/g3_champ16k_runtime_v1/host_binding.h`: benchmarks/n64/g3_champ16k_runtime_v1/host_binding.h:1:10: fatal error: 'g3_input_row.h' file not found
+- `benchmarks/n64/g3_champ16k_runtime_v1/insitu_group_probe.h`: benchmarks/n64/g3_champ16k_runtime_v1/insitu_group_probe.h:2:8: error: unknown type name 'bool'
 - `benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h`: benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:6:10: fatal error: 'e2e_core.h' file not found
 - `benchmarks/n64/g3_champ16k_runtime_v1/resource_sample.h`: benchmarks/n64/g3_champ16k_runtime_v1/resource_sample.h:4:18: error: unknown type name 'uint32_t'
+- `benchmarks/n64/g3_champ16k_runtime_v1/rsp_group_trace_capture.h`: benchmarks/n64/g3_champ16k_runtime_v1/rsp_group_trace_capture.h:5:8: error: unknown type name 'uint32_t'
 - `benchmarks/n64/g3_champ16k_runtime_v1/runtime_guard.h`: benchmarks/n64/g3_champ16k_runtime_v1/runtime_guard.h:4:8: error: unknown type name 'uintptr_t'
 - `benchmarks/n64/g3_champ16k_runtime_v1/sd_bank_rows.c`: benchmarks/n64/g3_champ16k_runtime_v1/sd_bank_rows.c:6:10: fatal error: 'x5v6_engram_real.h' file not found
-- `benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h`: benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:6:8: error: unknown type name 'bool'
+- `benchmarks/n64/g3_champ16k_runtime_v1/stack_paint.h`: benchmarks/n64/g3_champ16k_runtime_v1/stack_paint.h:4:8: error: unknown type name 'uintptr_t'
+- `benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h`: benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:26:8: error: unknown type name 'bool'
 - `benchmarks/n64/g3_champ16k_runtime_v1/visitor_assets.h`: benchmarks/n64/g3_champ16k_runtime_v1/visitor_assets.h:3:10: fatal error: 'demo.h' file not found
 - `benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c`: benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c:2:10: fatal error: 'libdragon.h' file not found
 - `benchmarks/n64/g3_champ16k_runtime_v1/visitor_demo_bridge.c`: benchmarks/n64/g3_champ16k_runtime_v1/visitor_demo_bridge.c:2:10: fatal error: 'demo.h' file not found
