@@ -49,6 +49,30 @@ def check_fresh(out):
         raise FileExistsError('execution record refuses reused output dir; existing: ' + ','.join(hit))
 
 
+def input_identity(path):
+    """Hash before loading and retain metadata for a change check before optimization.
+
+    This detects ordinary replacement/in-place writes, not an adversarial writer or
+    an immutable snapshot. In particular the large base is not hashed twice.
+    """
+    if path is None:
+        return None
+    path = Path(path)
+    before = path.stat()
+    sha = file_sha(path)
+    after = path.stat()
+    fields = ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns')
+    stat = lambda s: {k: getattr(s, k) for k in fields}
+    if stat(before) != stat(after):
+        raise RuntimeError('execution input changed while hashing: ' + str(path))
+    return {'sha256': sha, 'bytes': after.st_size, 'stat': stat(after)}
+
+
+def verify_input(path, identity):
+    if identity is not None and any(getattr(Path(path).stat(), k) != v for k, v in identity['stat'].items()):
+        raise RuntimeError('execution input changed during loading: ' + str(path))
+
+
 def _write_excl(path, text):
     fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
     with os.fdopen(fd, 'w', encoding='utf8') as f:
@@ -57,7 +81,7 @@ def _write_excl(path, text):
 
 
 def source_identities(root):
-    """sha256 of every imported module file under root (the repo): the code actually loaded."""
+    """On-disk identities of imported repo modules; not proof of their loaded bytes."""
     root = str(Path(root).resolve())
     out = {}
     for name, m in sorted(sys.modules.items()):
@@ -106,7 +130,9 @@ class Recorder:
         self.nominal_labels = sum(w['labels'] for w in train)
         rec = {'schema': 'sft_execution_start_v1', 'run_id': self.run_id, 'argv': argv, 'config': config, 'inputs': inputs,
                'sources': sources, 'runtime': runtime, 'nominal_train_rows': self.nominal, 'nominal_train_labels': self.nominal_labels,
-               'nominal_extra_rows': len(extra_ids), 'scope': 'future opt-in runs only; no historical hypothetical15-18 authentication'}
+               'nominal_extra_rows': len(extra_ids), 'scope': 'future opt-in runs only; no historical hypothetical15-18 authentication',
+               'identity_limits': 'inputs hashed before loading and metadata checked before optimization, not immutable snapshots; '
+                                  'source hashes identify on-disk imported modules, not loaded bytecode'}
         text = json.dumps(rec, sort_keys=True, indent=1)
         _write_excl(self.out / START, text)
         self.start_sha = hashlib.sha256(text.encode()).hexdigest()
@@ -174,15 +200,19 @@ class Recorder:
                   'exception': type(exc).__name__, 'success': False,
                   'attempted_not_completed': self.attempted - self.completed})
         try:
-            self._emit({'ev': 'failed', 'exception': type(exc).__name__, 'completed': self.completed})
-            self.log.close()
+            if self.log is not None and not self.log.closed:
+                self._emit({'ev': 'failed', 'exception': type(exc).__name__, 'completed': self.completed})
+                self.log.close()
+        except (OSError, ValueError):
+            pass
+        try:
             _write_excl(self.out / FAILED, json.dumps(s, sort_keys=True, indent=1))
         except OSError:
             pass
 
     def finish(self, nominal_updates):
         """After final.pt is saved. Refuses success if any attempted update did not complete."""
-        if self._pending is not None or self.attempted != self.completed:
+        if self._pending is not None or self.attempted != self.completed or self.completed != nominal_updates:
             raise RuntimeError('incomplete update; refusing success record')
         s = self.summary()
         final = self.out / 'final.pt'
@@ -190,6 +220,8 @@ class Recorder:
                   'nominal_updates': nominal_updates, 'final_pt_sha256': file_sha(final), 'final_pt_bytes': final.stat().st_size,
                   'finished_unix': int(time.time())})
         self._emit({'ev': 'final', 'completed': self.completed})
+        os.fsync(self.log.fileno())
         self.log.close()
+        s['batches_sha256'] = file_sha(self.out / BATCHES)
         _write_excl(self.out / FINAL, json.dumps(s, sort_keys=True, indent=1))
         return s

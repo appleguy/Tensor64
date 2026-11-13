@@ -52,13 +52,7 @@ def run(tmp, out, record, monkeypatch, extra=True, hook=None, epochs=2):
     monkeypatch.setattr(sft_open, "batches", spy)
     if hook:
         hook(monkeypatch)
-    monkeypatch.setattr(sft_open, "_REC", None)
-    try:
-        sft_open.main()
-    except BaseException as e:
-        if sft_open._REC is not None:
-            sft_open._REC.fail(e)
-        raise
+    sft_open.main()
     return seen
 
 
@@ -92,7 +86,19 @@ def test_order_and_weights_unchanged_and_accounting(tmp_path, monkeypatch):
     assert s["execution_run_id"] == r["run_id"]
     assert s["execution_start_sha256"] == hashlib.sha256((tmp_path / "on" / ser.START).read_bytes()).hexdigest() == r["start_sha256"]
     assert r["final_pt_sha256"] == ser.file_sha(tmp_path / "on" / "final.pt")
+    assert r["batches_sha256"] == ser.file_sha(tmp_path / "on" / ser.BATCHES)
+    # Reconstruct counts from the consumed toy windows, not from the journal totals.
+    tok = sft_open.load_tokenizer(tmp_path / 'tok.json')
+    ws = sft_open.load_windows(tmp_path / 'rec.jsonl', tok) + sft_open.load_windows(tmp_path / 'ext.jsonl', tok)
+    by_id = {w['id']: w for w in ws}
+    for prefix, key in (('m', 'main'), ('x', 'extra')):
+        presented = [by_id[i] for bb in b for i in bb if i.startswith(prefix)]
+        assert r[key]['labels'] == sum(w['labels'] for w in presented) > 0
+        assert r[key]['tokens'] == sum(w['tokens'] for w in presented) > 0
     assert "torch" in start["runtime"] and start["runtime"]["unbound_external"] and "env" in start["runtime"]
+    # An off invocation in the same interpreter must not inherit a closed recorder.
+    c = run(tmp_path, tmp_path / "off_after", False, monkeypatch)
+    assert c == a and not (tmp_path / "off_after" / ser.START).exists()
 
 
 def test_failure_after_partial_completion_is_not_success(tmp_path, monkeypatch):
@@ -130,3 +136,51 @@ def test_final_save_failure_leaves_no_success(tmp_path, monkeypatch):
     with pytest.raises(OSError):
         run(tmp_path, tmp_path / "o", True, monkeypatch, hook=lambda m: m.setattr(torch, "save", save))
     assert not (tmp_path / "o" / ser.FINAL).exists() and (tmp_path / "o" / ser.FAILED).exists()
+
+
+def test_input_changed_after_consumption_refuses_start(tmp_path, monkeypatch):
+    real = sft_open.load_windows
+
+    def changing(path, tok):
+        windows = real(path, tok)
+        if Path(path).name == 'rec.jsonl':
+            with open(path, 'a') as f:
+                f.write('\n')
+        return windows
+
+    with pytest.raises(RuntimeError, match='execution input changed during loading'):
+        run(tmp_path, tmp_path / 'o', True, monkeypatch,
+            hook=lambda m: m.setattr(sft_open, 'load_windows', changing))
+    assert not (tmp_path / 'o' / ser.FINAL).exists()
+    assert not (tmp_path / 'o' / ser.START).exists()
+
+
+def test_short_iterator_cannot_certify_nominal_completion(tmp_path, monkeypatch):
+    def shorten(m):
+        real = sft_open.batches
+
+        def fewer(*args):
+            yield next(iter(real(*args)))
+
+        m.setattr(sft_open, 'batches', fewer)
+
+    with pytest.raises(RuntimeError, match='incomplete update'):
+        run(tmp_path, tmp_path / 'o', True, monkeypatch, hook=shorten)
+    assert (tmp_path / 'o' / 'final.pt').exists()  # saved weights alone are not success
+    assert (tmp_path / 'o' / ser.FAILED).exists()
+    assert not (tmp_path / 'o' / ser.FINAL).exists()
+
+
+def test_final_receipt_failure_after_journal_close_keeps_original_error(tmp_path, monkeypatch):
+    real = ser._write_excl
+
+    def write_record(path, text):
+        if Path(path).name == ser.FINAL:
+            raise OSError('receipt disk full')
+        return real(path, text)
+
+    with pytest.raises(OSError, match='receipt disk full'):
+        run(tmp_path, tmp_path / 'o', True, monkeypatch,
+            hook=lambda m: m.setattr(ser, '_write_excl', write_record))
+    assert (tmp_path / 'o' / ser.FAILED).exists()
+    assert not (tmp_path / 'o' / ser.FINAL).exists()

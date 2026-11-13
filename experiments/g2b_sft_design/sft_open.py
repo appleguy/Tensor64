@@ -121,7 +121,7 @@ def evaluate(model, fwd, ws, left_len, device, bs=16):
     return nll / max(n, 1)
 
 
-def main():
+def _train():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--base', type=Path, required=True)
     ap.add_argument('--base-sha', required=True)
@@ -160,6 +160,10 @@ def main():
     from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid, bf16_autocast
     from experiments.t64_quality.qat_bits_v1 import apply_qat_bits
     from experiments.t64_quality.train_t64cs import param_groups
+    input_paths = {'tokenizer': a.tokenizer, 'records': a.records, 'extra_records': a.extra_records, 'kd_cache': a.kd_cache}
+    if not a.smoke:
+        input_paths['base'] = a.base
+    input_ids = {k: sft_exec_record.input_identity(p) for k, p in input_paths.items()} if _REC is not None else {}
     tok = load_tokenizer(a.tokenizer)
     kd = load_kd(a.kd_cache) if a.kd_cache else None
     windows = load_windows(a.records, tok)
@@ -175,7 +179,7 @@ def main():
         ck = None
         base_digest = None
     else:
-        base_digest = sft_exec_record.file_sha(a.base)  # computed once; reused by the execution record
+        base_digest = input_ids['base']['sha256'] if _REC is not None else sft_exec_record.file_sha(a.base)
         if base_digest != a.base_sha:
             raise ValueError('base checkpoint SHA mismatch')
         ck = torch.load(a.base, map_location='cpu', weights_only=False)
@@ -202,10 +206,11 @@ def main():
     total = per_epoch * a.epochs
     a.out.mkdir(parents=True, exist_ok=True)
     if _REC is not None:
-        fid = lambda p: None if p is None else {'sha256': sft_exec_record.file_sha(p), 'bytes': Path(p).stat().st_size}
-        inputs = {'base': {'sha256_verified': base_digest, 'claimed': a.base_sha, 'smoke': bool(a.smoke)}, 'tokenizer': fid(a.tokenizer),
-                  'templates': fid(Path(sft_exec_record.__file__).with_name('templates.py')), 'records': fid(a.records),
-                  'extra_records': fid(a.extra_records), 'kd_cache': fid(a.kd_cache), 'windows': len(windows), 'train': len(train), 'val': len(val)}
+        for k, p in input_paths.items():
+            sft_exec_record.verify_input(p, input_ids[k])
+        inputs = dict(input_ids)
+        inputs['base'] = dict(input_ids.get('base') or {}, sha256_verified=base_digest, claimed=a.base_sha, smoke=bool(a.smoke))
+        inputs.update(windows=len(windows), train=len(train), val=len(val))
         cfg_rec = {k: (str(v) if isinstance(v, Path) else v) for k, v in vars(a).items()}
         _REC.start(sys.argv[:], cfg_rec, inputs, sft_exec_record.source_identities(Path(__file__).resolve().parents[2]),
                    sft_exec_record.runtime_identity(device), train, extra_ids)
@@ -287,10 +292,19 @@ def main():
     print('done', round(time.time() - t_run, 1), 's')
 
 
-if __name__ == '__main__':
+def main():
+    # Scope the recorder to this invocation, including direct Python callers.
+    global _REC
+    _REC = None
     try:
-        main()
+        _train()
     except BaseException as e:
         if _REC is not None:
             _REC.fail(e)
         raise
+    finally:
+        _REC = None
+
+
+if __name__ == '__main__':
+    main()
