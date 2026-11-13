@@ -124,3 +124,23 @@ https://ora.ox.ac.uk/objects/uuid:c60eec90-4c52-4dfb-ba2a-56aa753a7c49/files/m72
 https://github.com/DragonMinded/libdragon/blob/trunk/src/asset.c	2026-11-13	repo	N64 CPU decompression can overlap async DMA; not measured lever9 PI result.
 https://registry.khronos.org/OpenCL/specs/unified/pdf/OpenCL_C.pdf	2026-11-13	docs	Async copy requires explicit wait; transferable ownership invariant only.
 https://github.com/DragonMinded/libdragon/issues/822	2026-11-13	forum	Uncertain Ares cache warning report; not physical evidence.
+https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro27/27-01.html	{{d}}	docs	N64 EPI guide says device setting is retained and DMA runs when same device selected; account for bus/device transition dependencies.
+https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/01_memory_map.md	{{d}}	repo	SC64 selects device from starting address and reissues at configured PI page boundaries; crossing spans require exact mapping validation.
+https://ultra64.ca/files/documentation/online-manuals/man-v5-1/pro-man/pro06/06-06.htm	{{d}}	docs	Nintendo PI manager controls cartridge access so two threads do not DMA ROM to RAM simultaneously.
+https://ultra64.ca/files/documentation/online-manuals/man-v5-1/pro-man/pro03/03-06.htm	{{d}}	docs	Nintendo documents invalidate-before-read, flush-before-write, 16B cache-line tearing caution and PI 8B RDRAM/2B ROM alignment.
+https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/01_memory_map.md	{{d}}	repo	Repeat opened locator verifies SC64 page-size and device-bus discontinuity; same work, not an independent study.
+https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/04_config_options.md	{{d}}	repo	SC64 config options can map 64DD resources onto PI address space and persist; address legality depends on configuration.
+https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro10/10-03.html	{{d}}	docs	Nintendo segment-load instructions require cache invalidation before ROM-to-DRAM DMA.
+https://libdragon.dev/ref/group__dma.html	{{d}}	docs	libdragon provides arbitrary-size wrapper and explicit completion wait; no evidence of multiple simultaneous PI service.
+https://github.com/DragonMinded/libdragon/blob/trunk/src/asset.c	{{d}}	repo	Inspected path waits for whole file before decompression; overlap is path-dependent, not blanket async throughput.
+https://libdragon.dev/ref/group__n64sys.html	{{d}}	docs	libdragon documents memory barrier for DMA setup and cache operations, reinforcing ordering/visibility constraints.
+https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf	{{d}}	docs	RSP DMA is 8B aligned and CPU-RSP semaphore shares DMA engine; standard microcode assumes no CPU DMA while running.
+https://n64squid.com/Nintendo%20Ultra64%20Programming%20Manual%2BAddendums.pdf	{{d}}	docs	Nintendo manual confirms shared R4300/RSP DMA resource and cache freshness requirements.
+https://summercart64.dev/features.html	{{d}}	product	SC64 product page states GPLv3 and peak card/USB rates; peak is not console PI or lever9 performance evidence.
+https://github-wiki-see.page/m/DragonMinded/libdragon/wiki/Stable-branch--Changelog	{{d}}	repo	libdragon changelog extends newer async APIs across PI address space; API breadth gives no lever9 service-time result.
+https://www.kernel.org/pub/linux/kernel/people/geoff/cell/ps3-linux-docs/CellProgrammingTutorial/AdvancedCellProgramming.html	{{d}}	docs	Cell code uses tag waits and completion before buffer reuse; ownership invariant only, not N64 concurrency.
+https://groups.csail.mit.edu/cag/ps3/cellminiref.shtml	{{d}}	docs	Cell reference notes a blocked SPE still occupies its execution element; waits are not cost-free work.
+https://aclanthology.org/2024.acl-long.678.pdf	{{d}}	paper	LLMFlash optimizes byte volume and contiguous flash chunks; does not demonstrate coalescing disjoint RDRAM destinations.
+https://citeseerx.ist.psu.edu/document?doi=480f0e05e861e1f204166809cd2d34bd981a041d&repid=rep1&type=pdf	{{d}}	paper	Register-constrained modulo scheduling trades iteration overlap against pressure and spill costs; no N64 timing inference.
+https://iss.oden.utexas.edu/Publications/Papers/PLDI1993b.pdf	{{d}}	paper	Huff lifetime-sensitive slack scheduling lowers register pressure subject to minimum II; compiler loop model is not Tick event scheduler.
+https://www.ece.lsu.edu/lcpc05/papers/lcpc05-paper-26.pdf	{{d}}	paper	Loop-nest study notes classic modulo scheduling targets single/innermost loops; scope cautions against treating it as generic event scheduler.
