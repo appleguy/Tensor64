@@ -1,0 +1,66 @@
+#ifndef LEVER9_BOUNDED_PROBE_H
+#define LEVER9_BOUNDED_PROBE_H
+/* Standalone preparation primitive; not wired into a ROM. Each partition has
+ * exactly one writer. Main must never write the IRQ partition or vice versa. */
+#include <stdint.h>
+
+#define L9_MAIN_CAP 1200u
+#define L9_IRQ_CAP 256u
+#define L9_STAMP 1u
+#define L9_NULL 0u
+
+typedef struct {
+    uint32_t seq, tick, token, key, pi_status, sp_status, irq_status, reserved;
+} l9_record;
+typedef char l9_record_must_be_32_bytes[(sizeof(l9_record) == 32) ? 1 : -1];
+typedef struct {
+    uint32_t used, lost;
+    l9_record records[L9_MAIN_CAP];
+} l9_main_partition;
+typedef struct {
+    uint32_t used, lost;
+    l9_record records[L9_IRQ_CAP];
+} l9_irq_partition;
+typedef struct { l9_main_partition main; l9_irq_partition irq; } l9_probe;
+
+/* token is the zero-based measured token, not the absolute prompt position.
+ * key is an integration-defined packed load/phase/event; zero is reserved.
+ * Sampling and synchronization are the caller's responsibility. */
+static inline int l9_selected(uint32_t token) {
+    return (token >= 16 && token <= 19) || (token >= 112 && token <= 115);
+}
+static inline void l9_write(uint32_t *used, uint32_t *lost, l9_record *rows,
+                            uint32_t cap, uint32_t mode, uint32_t token,
+                            uint32_t key, uint32_t tick, uint32_t pi,
+                            uint32_t sp, uint32_t irq) {
+    uint32_t n;
+    l9_record *r;
+    if (!l9_selected(token)) return;
+    n = *used;
+    if (n >= cap) { if (*lost != UINT32_MAX) ++*lost; return; }
+    r = &rows[n];
+    /* Null retains allocation, selection, capacity branch and writes, but
+     * callers must arrange equivalent status/tick sampling control flow. */
+    r->seq = n;
+    r->tick = mode == L9_STAMP ? tick : 0;
+    r->token = token;
+    r->key = key;
+    r->pi_status = mode == L9_STAMP ? pi : 0;
+    r->sp_status = mode == L9_STAMP ? sp : 0;
+    r->irq_status = mode == L9_STAMP ? irq : 0;
+    r->reserved = 0;
+    *used = n + 1;
+}
+static inline void l9_main_write(l9_probe *p, uint32_t mode, uint32_t token,
+                                 uint32_t key, uint32_t tick, uint32_t pi,
+                                 uint32_t sp, uint32_t irq) {
+    l9_write(&p->main.used, &p->main.lost, p->main.records, L9_MAIN_CAP,
+             mode, token, key, tick, pi, sp, irq);
+}
+static inline void l9_irq_write(l9_probe *p, uint32_t mode, uint32_t token,
+                                uint32_t key, uint32_t tick, uint32_t pi,
+                                uint32_t sp, uint32_t irq) {
+    l9_write(&p->irq.used, &p->irq.lost, p->irq.records, L9_IRQ_CAP,
+             mode, token, key, tick, pi, sp, irq);
+}
+#endif

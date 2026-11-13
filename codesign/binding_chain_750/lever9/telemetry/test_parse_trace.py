@@ -23,7 +23,9 @@ class TraceTests(unittest.TestCase):
     def test_both_arms_and_wrap(self):
         for arm, groups in [('A', 160), ('B', 240)]:
             t, i, x = fixture(arm)
-            self.assertEqual(p.validate(t, i, x)['groups'], groups)
+            result = p.validate(t, i, x)
+            self.assertEqual(result['groups'], groups)
+            self.assertEqual(result['intervals'][0]['issue_to_done_ticks'], 1)
 
     def test_fail_closed(self):
         t, identity, tokens = fixture('B')
@@ -31,6 +33,8 @@ class TraceTests(unittest.TestCase):
         def change(fn):
             c = copy.deepcopy(t); fn(c); cases.append(c)
         change(lambda c: c['guards'].pop())
+        change(lambda c: c['records']['main'].pop())
+        change(lambda c: c['records']['irq'].extend([{}] * 257))
         change(lambda c: c['guards'].__setitem__(3, 2))
         change(lambda c: c['tokens'][0].__setitem__('crc', 'bad'))
         change(lambda c: c['lost'].__setitem__('irq', 1))

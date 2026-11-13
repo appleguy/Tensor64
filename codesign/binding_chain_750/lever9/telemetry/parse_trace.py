@@ -9,7 +9,7 @@ import json
 import re
 
 TOKENS = (16, 17, 18, 19, 112, 113, 114, 115)
-CAPACITY = 2048  # records per producer; allocation must still be proven in the ROM
+CAPACITY = {'main': 1200, 'irq': 256}  # probe.h; linked highwater remains unproven
 HARD_LIMIT = 8357228
 HEX = re.compile(r'^[0-9a-f]{64}$')
 
@@ -40,7 +40,7 @@ def validate(trace, expected_identity, expected_tokens):
     require(isinstance(records, dict) and set(records) == {'main', 'irq'}, 'producer partitions')
     groups = {}
     for producer, rows in records.items():
-        require(isinstance(rows, list) and len(rows) <= CAPACITY, 'capacity')
+        require(isinstance(rows, list) and len(rows) <= CAPACITY[producer], 'capacity')
         require(trace.get('lost', {}).get(producer) == 0, 'lost records')
         last_tick = None
         for seq, row in enumerate(rows):
@@ -61,14 +61,24 @@ def validate(trace, expected_identity, expected_tokens):
             phases = ('shared', 'expert') if identity['arm'] == 'A' else ('q', 't', 'expert')
             require(phase in phases and event in ('eligible', 'issue', 'done', 'final_reader', 'poll'), 'phase/event')
             key = (token, load, phase)
-            groups.setdefault(key, []).append(event)
+            groups.setdefault(key, []).append((event, tick))
     phases = ('shared', 'expert') if identity['arm'] == 'A' else ('q', 't', 'expert')
     require(len(groups) == len(TOKENS) * 10 * len(phases), 'missing phase')
-    for events in groups.values():
+    intervals = []
+    for key, samples in groups.items():
+        events = [event for event, _ in samples]
         require(len(events) == 5 and set(events) == {'eligible', 'issue', 'done', 'final_reader', 'poll'}, 'missing/duplicate event')
         require(events.index('eligible') < events.index('issue') < events.index('done'), 'transfer order')
+        ticks = dict(samples)
+        durations = [(ticks[b] - ticks[a]) % 2**32 for a, b in
+                     (('eligible', 'issue'), ('issue', 'done'))]
+        require(all(d < 2**31 for d in durations), 'ambiguous transfer interval')
+        intervals.append(dict(token=key[0], load=key[1], phase=key[2],
+                              eligibility_to_issue_ticks=durations[0],
+                              issue_to_done_ticks=durations[1]))
         # Poll may precede final reader; neither establishes exclusive service.
-    return {'groups': len(groups), 'main_records': len(records['main']), 'irq_records': len(records['irq'])}
+    return {'groups': len(groups), 'main_records': len(records['main']),
+            'irq_records': len(records['irq']), 'intervals': intervals}
 
 
 def main():
