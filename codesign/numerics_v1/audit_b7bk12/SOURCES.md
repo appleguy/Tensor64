@@ -33,6 +33,25 @@ Facts and inferences are deliberately separate. “Prior-artifact claim” is no
 | E12 | A prior Tick/CP-SAT run was PI-bound for a specific workload | P6 dated Tick note: non-SD p5_steady example; CP-SAT reproduced the 933.3475-ms Tick period, PI busy about 932.9 ms; doubling CPU/RSP service had <0.02-ms effect in that model. | Reducing arithmetic cost alone would not improve that particular simulated period while PI remains bottleneck. | Different G3 program/DAG, streaming, overlap or resource prices can change the bottleneck. | Workload-scoped model result, not a general N64 law; new G3 DAG is partial/unpriced, so no router-gate savings claim follows. |
 | E13 | 27.1 ms/token claimed savings is not measured | P6 `TOPICS.md` labels the design-A estimate not measured; no calibrated event prices/causal end-to-end run supports it. | Exclude it from measured results or adoption justification. | None found in reviewed artifacts. | Keep unresolved until a reproducible benchmark/measurement exists; currently no target-device access in this audit. |
 
+## Pass 2 — opened source additions and changes
+
+Pass 2 opened four pages/documents (`{{d}}` access date): the SGI guide again at its execution pipeline; a second-host copy of the VR4300 manual; Nintendo's online hardware glossary; and the N64 Programming Manual RDP chapter 12. Three are new URLs relative to P1; the guide is a repeat for a new section. Search round covered SGI/Nintendo RSP pipeline and reciprocal documentation, VR4300 cache, TMEM/RDP route, and RDRAM/RI mapping. The RDRAM search produced only secondary discussions/issues in the reviewed result set; no primary map/timing source was opened, so bank/page claims remain unresolved.
+
+| ID | Source / locator | URL | New fact and effect |
+|---|---|---|---|
+| P2a | SGI RSP Programmer's Guide, pp. 27–30, 40–41 | [Guide PDF](https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf) | Explicitly states 4-KB IMEM and 4-KB DMEM; all RSP loads/stores access DMEM, with external DRAM reached by DMA or CPU programmed-I/O writes. Scalar and vector pipelines are both five stages; the guide's 62.5-MHz/peak-MAC prose is explicitly theoretical marketing arithmetic, not a task timing measurement. Strengthens E5/E8 and narrows the phrase “no external bus”: no direct RSP load/store to RDRAM, but a defined DMA path exists. |
+| P7 | NEC VR4300 family manual, U10504EJ7V0UMJ1, 7th ed. Aug. 2000; pp.274–277, 404 | [PDF copy](https://n64dev.org/p/U10504EJ7V0UMJ1.pdf) | Independent-host copy confirms 8-KB direct-mapped write-back D-cache, 16-byte line, 16-KB I-cache; this is corroboration of P1, not a separate timing result. |
+| P8 | Nintendo N64 hardware glossary, RDP/RSP entries | [Online manual](https://ultra64.ca/files/documentation/online-manuals/man/n64man/misc/glossaryHardware.html) | Describes 4-KB TMEM as RDP texture storage, its physical-main-memory texture/framebuffer paths, and RSP DMEM/IMEM plus DMA access. No general CPU-visible TMEM memory map stated. |
+| P9 | Nintendo N64 Programming Manual, §12.1.5 Copy Mode | [Chapter 12](https://ultra64.ca/files/documentation/online-manuals/man-v5-1/pro-man/pro12/12-01.htm) | Copy mode copies up to 4 pixels/64 bits per clock from TMEM to framebuffer; manual says RDP arithmetic pipeline is largely unused. Narrows the indirect-TMEM counterexample: a documented transfer/copy path, but not evidence of arithmetic/LUT functionality or useful end-to-end throughput. |
+
+### Pass 2 conclusion delta
+
+- **E5 refined:** RSP cannot directly load/store arbitrary external memory; it only loads/stores DMEM. External DRAM enters via SP DMA; CPU programmed I/O can also write RSP memory. Do not confuse “not directly load/store addressable” with “inaccessible.”
+- **E8 refined:** five-stage SU and VU pipelines are documented; this does not substantiate the community-wiki “one instruction/cycle” latency/throughput/pairing rules as measured G3 service prices. Pipeline depth is not result latency or initiation interval.
+- **E9 refined:** the documented RDP copy path is a real counterexample to declaring all RDP data movement irrelevant, but the operation is a TMEM-to-framebuffer copy and not general compute. No decision to use it follows.
+- **RDRAM mapping remains open:** current primary manuals located in this pass do not establish the implementation's relevant bank/page mapping or whether that mapping applies to Tensor64's target board; need the N64 RI/RDRAM hardware specification and identified board revision, then a controlled physical probe for costs.
+- **Saturation:** not established. New pages sharpened the memory-path and pipeline wording; no consecutive no-change passes have occurred.
+
 ## Current operation → unit / format / placement map
 
 This describes supported or proposed paths visible in the repository, not a complete guest binary instruction trace. Unknown placement remains explicit.
