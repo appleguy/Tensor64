@@ -14,3 +14,11 @@
 Both trainers completed their update loops, but both arm recipes ended `ERROR rc=1`: the actual pinned verifier reported `reject:source-unpinned-or-drift:__mp_main__`. Neither reached export or panels; weights and execution records remain on T. The failure is a receipt/source-identity guard failure, not a teacher result. No process was interrupted or rerun.
 
 The watcher sent both run-specific `ERROR exit` alerts to the lead mailbox and exited after observing both terminal states; delivery was queued, not confirmed read. Before the requested same-pane replacement could occur, the pane and PID had already exited normally, so no live process was restarted. Its state (including original deadline and both sent keys), previous log and pinned executable were copied without alteration to `/Volumes/NVM/Tensor64-Private/working/teacher19-notifier-v1`; executable SHA prefix `954a18eb`. The earlier sentence about keeping the branched worktree while the watcher is alive no longer applies. Private runtime artifacts are not in Git.
+
+## Terminal identity recheck
+
+- Qwen full execution-start SHA256: `851e808af1e534ab56a90b0465d88604686d301b968edbe9e2c0977d5411dc71`.
+- Nemo full execution-start SHA256: `c4aaf81664f09437cbbba5d42da87e5abadf2ecf22274099d2d49a0beffc6ea1`.
+- Original watcher PID `72122`, deadline `2026-11-14T00:56:07.660745-08:00`; terminal before relocation, therefore no replacement or restarted watcher.
+- Preserved executable SHA256 `954a18ebb71d1a9b17197d8a7d20137562587291c9e8658d652be8b9efc9460d`; state, prior ready record, log and worktree runtime archived at `/Volumes/NVM/Tensor64-Private/working/teacher19-notifier-v1`. Both run-specific error keys are present in preserved state.
+- Fresh remote check: both arm statuses `ERROR rc=1`, `final.pt` and `execution_record.json` present; original pinned verifier rejects `__mp_main__`. Lead owns strict source-bound repair; no second optimizer run.
