@@ -58,6 +58,13 @@ def commands(cache_root, attempt_root, python, arm, attempt):
     ], 'admitted': False}
 
 
+def paired_commands(cache_root, attempt_root, python, attempt):
+    """One job, ordered arms, one GPU; the returned commands do not run."""
+    arms = [commands(cache_root, attempt_root, python, arm, attempt)
+            for arm in ('sqqwen', 'sqnemo')]
+    return {'arms_in_order': arms, 'same_single_gpu': GPU, 'admitted': False}
+
+
 if __name__ == '__main__':
     import argparse
     p = argparse.ArgumentParser(description=__doc__)

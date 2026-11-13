@@ -26,6 +26,16 @@ class CommandsTest(unittest.TestCase):
             self.assertTrue(loop['argv'][loop['argv'].index('--extra-questions')+1].endswith('/original/t/loop_eval_questions.jsonl'))
             self.assertTrue(all('sft_open.py' not in x for c in p['commands'] for x in c['argv']))
 
+    def test_pair_is_ordered_one_gpu_and_has_separate_outputs(self):
+        pair = d.paired_commands(self.cache, self.out, self.py, 'abc12345')
+        first, second = pair['arms_in_order']
+        self.assertFalse(pair['admitted'])
+        self.assertEqual(pair['same_single_gpu'], d.GPU)
+        self.assertEqual(first['environment']['CUDA_VISIBLE_DEVICES'], second['environment']['CUDA_VISIBLE_DEVICES'])
+        self.assertTrue(first['output'].endswith('/sqqwen'))
+        self.assertTrue(second['output'].endswith('/sqnemo'))
+        self.assertNotEqual(first['output'], second['output'])
+
     def test_collision_and_unsafe_paths_are_rejected(self):
         p = d.commands(self.cache, self.out, self.py, 'sqqwen', 'abc12345')
         Path(p['output']).mkdir(parents=True)
