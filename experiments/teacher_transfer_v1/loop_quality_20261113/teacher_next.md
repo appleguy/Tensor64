@@ -25,3 +25,14 @@ tmux ls; nvidia-smi --query-compute-apps=pid,gpu_uuid,used_memory --format=csv,n
 find "$Q/attempts" -name status -o -name receipt.log; cat "$Q"/attempts/*/status; tail -20 "$Q"/*.launch.log
 ```
 Review status and receipt per arm, verify eventual `.loopdone` and 400 lines; `RUNNING` after a dead process is an error requiring investigation, not success. Receipt captures hashes and shell-traced commands. Recorded script SHA256 `2aa9875a44f1a12520eadf1265280a4bfdc3edef0fd663eebf1292c47c016252`; manifest `71a7fdeec393ce982f2c1dcba2488f05b3884bc676774ee5071e1a119fee04e5`. Receipt's self digest check excludes its own `EXPECTED_SELF=` line to avoid circular hashing. Output weights are retained; monitor space. Existing per-GPU queue notifier is for 15–18, not the later teacher19 jobs: arrange per-arm completion/error alerts before launch and verify them.
+
+## Opt-in SFT execution record (b-tox.3.1)
+
+`sft_open.py --execution-record [--run-id ID]` records the actual run for future SFT; no deployment yet, and it does **not** authenticate historical hypothetical15-18 runs. `teacher19.sh` stays pinned to the old trainer; adopting this needs a separate deliberate T-staged update and manifest repin before admission.
+
+- Add the flag to the normal command; `--out` must be a fresh dir (any existing `execution_*`, `final.pt`, `latest.pt`, `sft_log.jsonl` refuses). Without the flag nothing changes.
+- Before the first update: `execution_start.json` (argv, config, seed, run id, allowlisted env/runtime/device, sha256 of trainer, imported repo sources, templates, tokenizer, records, extra records, KD cache; base digest reused from the one verification hash).
+- Per update: `execution_batches.jsonl` `attempt` (before step) then `complete` (after `opt.step`) with batch-id digest, main/extra rows, supervised labels, tokens, chained order digest. An attempt without `complete` is never counted.
+- `final.pt` embeds `execution_run_id` + sha256(`execution_start.json`); only after it is saved is `execution_record.json` written (final.pt sha256, completed updates, per-epoch yielded/dropped rows from the real iterator, multiplicity histogram, main/extra totals). Exceptions write `execution_failed.json` instead; absence of `execution_record.json` means not a success.
+- Private output only (counts/digests/identities; no text, tokens or ids). Unbound: python/torch/tokenizers files, CUDA/driver, compile caches (versions only).
+- Verify (CPU, no GPU): `python3.11 -m pytest experiments/g2b_sft_design/test_sft_open_execution.py` (toy tokenizer, `--smoke`).
