@@ -1,10 +1,20 @@
+import json
 import os
+from pathlib import Path
 import sys
 import unittest
 from unittest.mock import patch
 import runtime_probe as p
 
 class RuntimeProbeTest(unittest.TestCase):
+    def test_original_metadata_and_guard_baseline_agree(self):
+        observed = json.loads(Path(__file__).with_name('wrx_runtime_observed.json').read_text())
+        self.assertEqual(observed['soabi'], p.ABI)
+        self.assertEqual(observed['torch_cuda_build'], '12.6')
+        for name, version in p.BASELINE.items():
+            self.assertEqual(observed['installed_distributions'][name], version)
+        self.assertEqual(observed['wheel_archive_hashes'], 'unavailable')
+
     def test_original_baseline_is_not_a_gpu_or_byte_identity_claim(self):
         self.assertEqual(p.mismatches(dict(p.BASELINE), p.ABI, '12.6'), [])
 
