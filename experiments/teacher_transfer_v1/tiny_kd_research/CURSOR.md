@@ -7,7 +7,7 @@ Queries (round 1): “Distilling step-by-step small language models sequence-lev
 Actual opened sources: 6 unique URLs in SOURCES.tsv; no failed opens recorded. Orientation read: tokenizer choice design/literature and local loop-quality findings; these are not new web sources. Next: inspect primary paper code/settings for GKD and tiny recurrent/routed/quantized KD; investigate EOS/template source contracts and leakage; broaden searches to minimum 3 rounds × 5+ queries.
 
 ## Milestones
-M1 not queued; M2 not queued. No Web admission/completion claimed.
+M1 fired/submitted 2026-11-13 at `/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-t64-tiny-kd-research-draft-20261113/`; `prompt.final.json` and the Chrome project-API transcript/manifest verify the final reply, which is received/read. No separate admission claim. M2 not fired; saturation not established.
 
 ## Pass 2
 
