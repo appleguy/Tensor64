@@ -1,6 +1,6 @@
 # Tiny-student distillation and held-out quality: decision record
 
-**Status: deep research, INCOMPLETE: not saturated; M1 submitted and its prompt-conforming status reply received/read; no M2.** Queue submission is not Web admission, turn-sent evidence, final completion, or saturation. No teacher/vocabulary freeze or quality winner follows. Crucially, original GKD tested a 77M T5-small student, but no opened primary study directly validates the <=100M **quantized recurrent/routed causal Tensor64 student** with this fixed QA/replay recipe. Later independent review and exact integration requests below supersede any broad first-pass phrasing.
+**Status: deep research, INCOMPLETE: not saturated; M1 submitted and its prompt-conforming status reply received/read; no M2.** The send receipt confirms submission; it does not establish Web admission, final completion, or saturation. No teacher/vocabulary freeze or quality winner follows. Crucially, original GKD tested a 77M T5-small student, but no opened primary study directly validates the <=100M **quantized recurrent/routed causal Tensor64 student** with this fixed QA/replay recipe. Later independent review and exact integration requests below supersede any broad first-pass phrasing.
 
 ## Decision table (confirmed primary evidence unless marked local)
 
