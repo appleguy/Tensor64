@@ -5,6 +5,7 @@
 #include <string.h>
 #include "../../crash_recovery.h"
 #include "../../sc64aux.h"
+#include "../../common/t64_status.h"
 #include "../../../../codesign/numerics_v1/epilogue_candidate.h"
 enum { N=128, LOOPS=64, REPS=21, ARMS=4, SCALES=3 };
 static int32_t dots[N], fixed[N], control[N];
@@ -21,6 +22,7 @@ static uint32_t hash(const void *p) { const uint32_t *a=p; uint32_t h=2166136261
 static void emit(const char *fmt,...) { char b[256]; va_list a; va_start(a,fmt); int n=vsnprintf(b,sizeof b,fmt,a); va_end(a); if(n<0 || n>=(int)sizeof b) return; uint32_t c=~crc; for(int i=0;i<n;i++) {c^=(unsigned char)b[i]; for(unsigned j=0;j<8;j++) c=(c>>1)^(0xedb88320u & (uint32_t)-(int32_t)(c&1));} crc=~c; debugf("%s",b); }
 int main(void) {
  t64_crash_recovery_install();
+ t64_status_init("epilogue", "bf9d2f87");
  bool usb=debug_init_usblog(); bool emu=debug_init_emulog(); sc64aux_init(NULL); wait_ms(3000);
  unsigned errors=!(usb||emu) || get_memory_size()!=8u*1024u*1024u;
  for(unsigned i=0;i<N;i++) dots[i]=(int32_t)((i*21731u)%2770255u)-1386871;

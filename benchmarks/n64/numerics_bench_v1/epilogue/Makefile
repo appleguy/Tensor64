@@ -5,7 +5,7 @@ N64_ROM_ELFCOMPRESS = 0
 N64_ROM_TITLE = "T64 Head Epilogue"
 include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f -Map=$(BUILD_DIR)/epilogue.map
-OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/sc64aux.o
+OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/t64_status.o
 all: epilogue.z64
 epilogue.z64: $(BUILD_DIR)/epilogue.elf
 $(BUILD_DIR)/epilogue.elf: $(OBJS)
@@ -16,5 +16,9 @@ $(BUILD_DIR)/crash_recovery.o: ../../crash_recovery.c
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 $(BUILD_DIR)/sc64aux.o: ../../sc64aux.c
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/t64_status.o: ../../common/t64_status.c ../../common/t64_status.h
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@
