@@ -137,12 +137,35 @@ def decode_payload(payload: str, table: dict[int, str]) -> str:
     return '\n'.join(out) + ('\n' if payload.endswith('\n') else '')
 
 
+def compiled_sources(build) -> list[Path]:
+    """Source/header files the ROM was compiled from, read from the gcc .d files under <build>/build/obj (empty if none)."""
+    src = (Path(build) / 'source').resolve()
+    files: set[Path] = set()
+    for d in sorted((Path(build) / 'build' / 'obj').glob('*.d')):
+        for tok in d.read_text(errors='replace').replace('\\\n', ' ').split():
+            if tok.endswith(':') or not tok.endswith(('.c', '.h')):
+                continue
+            path = Path(tok).resolve()
+            if src in path.parents and path.is_file():
+                files.add(path)
+    return sorted(files)
+
+
 def load_table(build) -> dict[int, str]:
-    """Format table for a build directory (staged source under <build>/source)."""
+    """Format table for a build directory: log literals of the files that were compiled (staged source holds unused
+    variants whose formats may share an id); falls back to the whole staged tree when no .d files exist."""
     src = Path(build) / 'source'
     if not src.is_dir():
         raise FileNotFoundError(f'no staged source at {src}')
-    return formats_from_tree(src)
+    files = compiled_sources(build)
+    if not files:
+        return formats_from_tree(src)
+    table: dict[int, str] = {}
+    for path in files:
+        for rid, fmt in formats_from_tree_text(path.read_text(errors='replace')).items():
+            if table.setdefault(rid, fmt) != fmt:
+                raise ValueError(f'compact id {rid:04x} collides: {table[rid]!r} vs {fmt!r}')
+    return table
 
 
 def decode_for_build(payload: str, build) -> str:

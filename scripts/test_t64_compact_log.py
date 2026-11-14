@@ -85,6 +85,19 @@ class IdTable(unittest.TestCase):
             (Path(d) / 'a.c').write_text('w7_log("T64BENCH,A,%u\\n", 1);\n')
             self.assertEqual(len(cl.formats_from_tree(d)), 1)
 
+    def test_load_table_uses_compiled_sources_only(self):
+        # staged trees hold unused variants whose formats share a 32-char prefix id; only the .d-listed file counts
+        pre = 'T64BENCH,SOL5_CONTRACT,norm=fused_rmsnorm_quant,context='
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / 'source'; obj = Path(d) / 'build' / 'obj'
+            src.mkdir(); obj.mkdir(parents=True)
+            (src / 'main.c').write_text('w7_log("%sconfigured\\n");\n' % pre)
+            (src / 'x5v6_main.c').write_text('w7_log("%s128\\n");\n' % pre)
+            with self.assertRaises(ValueError):
+                cl.formats_from_tree(src)
+            (obj / 'main.d').write_text('obj/main.o: %s \\\n %s\n' % (src / 'main.c', src / 'main.c'))
+            self.assertEqual(list(cl.load_table(d).values()), [pre + 'configured\n'])
+
 
 if __name__ == '__main__':
     unittest.main()
