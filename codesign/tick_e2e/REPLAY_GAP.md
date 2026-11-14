@@ -22,3 +22,17 @@ kv=191.5: 800.817 ms vs 777.092 (+3.05%, outside +-2%). Held-out slope: kv 135.5
 
 ## Next
 Remaining 47 ms/token PI idle in the prefetch run is dependency stalls behind RSP/CPU in the compute chain; needs an overlap probe (CPU softmax concurrent with RSP K/V command) under sc64_session, not run (console unavailable to this pass). 80.64 ms long tail: not the gap (priced-only replay already overshoots).
+
+## Pass 2: PI arbitration is the dominant uncertainty (bracket, not a fit)
+Two-token prefetch replay (kv=191.5 softmax, `analyze_ring_prefetch`): the whole 92.6 ms PI idle gap sits before t1.load03.shared, waiting for t1.p02 retire.
+Cause: t1.token.sd_usb (needs PI) is ready at 821.1 ms but ring phases chain back-to-back on PI (each becomes ready at the instant PI frees),
+and replay breaks arbitration ties by event id ('t1.load..' < 't1.token..'), so sd_usb/input_pi starve until all three prefetched loads finish (920.7 ms).
+Physical capture (TICK_BOUND_SCOPE.md: PI window of relative load 2 active at token 127's first WQ enqueue) says input handoff does not wait behind all 3 loads.
+New opt-in `replay(pi_fifo=True)` / `analyze_ring_prefetch --pi-fifo`: oldest-ready PI request first (default unchanged).
+
+| arbitration | cadence ms | vs 777.092 |
+|---|---|---|
+| event-id ties (default, starves input) | 800.817 | +3.05% |
+| PI FIFO | 729.998 | -6.06% |
+
+Reference lies inside [730.0, 800.8]. FIFO leaves 22 ms PI idle vs ~63 ms physical (PI busy 714 of 777); the ~47 ms difference is exposed compute/IRQ work that is still unpriced (zero in replay: rsp_submit/syncpoint/flush/cache/q6, 14k events) or serial CPU-after-RSP waits, not yet separable. FIFO kv sweep (135.5/191.5/247.5: 724.4/730.0/780.9) is non-monotone, i.e. PI-stall dynamics, not trusted. Physical default-ROM arbitration order (sd/input vs ring phase) needs an IRQ-chain trace or probe: next console step.

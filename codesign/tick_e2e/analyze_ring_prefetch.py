@@ -99,7 +99,7 @@ def serialized_baseline(graph: Graph, *, expert_slots: int | None = None) -> Gra
 
 def main(*, expert_slots: int | None = None, whole_slot_release: bool = False,
          dma_edge: str | None = None, cpu_evidence: Path | None = None,
-         rsp_command_evidence: Path | None = None, softmax_kv: float | None = None):
+         rsp_command_evidence: Path | None = None, softmax_kv: float | None = None, pi_fifo: bool = False):
     graph = compile_sequence(Spec.from_dict(supported()), 2, first_token=False,
                              expanded_g3=True, cross_token_prefetch=True)
     graph = ring_policy(graph, expert_slots=expert_slots, whole_slot_release=whole_slot_release)
@@ -144,7 +144,7 @@ def main(*, expert_slots: int | None = None, whole_slot_release: bool = False,
                       'unpriced_by_operation': dict(sorted(missing.items())),
                       'zero_placeholder_label': 'DIAGNOSTIC-ASSUMPTION'}), flush=True)
     for name, candidate in [('serialized', baseline), ('ring_prefetch_fifo', graph)]:
-        spans = replay(replace(candidate, complete=True, omissions=()), {}, event_prices=prices)
+        spans = replay(replace(candidate, complete=True, omissions=()), {}, event_prices=prices, pi_fifo=pi_fifo)
         util = {}
         for res in ('pi', 'rsp', 'cpu', 'sp_dma'):
             util[res] = round(sum(x.end - x.start for x in spans if res in x.resources) / max(x.end for x in spans), 4)
@@ -179,8 +179,9 @@ if __name__ == '__main__':
     parser.add_argument('--rsp-command-evidence', type=Path,
                         help='physically measured inclusive Key/Value command envelope; diagnostic only')
     parser.add_argument('--softmax-kv', type=float, help='price ordered_softmax_quant at the in-situ physical mean scaled to this kv length')
+    parser.add_argument('--pi-fifo', action='store_true', help='arbitrate tied PI requests oldest-ready first')
     args = parser.parse_args()
     g3_recipe.RING_SLOTS = args.ring_slots
     main(expert_slots=args.expert_slots, whole_slot_release=args.whole_slot_release,
          dma_edge=args.dma_edge, cpu_evidence=args.cpu_evidence,
-         rsp_command_evidence=args.rsp_command_evidence, softmax_kv=args.softmax_kv)
+         rsp_command_evidence=args.rsp_command_evidence, softmax_kv=args.softmax_kv, pi_fifo=args.pi_fifo)

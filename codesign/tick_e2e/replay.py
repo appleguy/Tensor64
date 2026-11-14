@@ -23,7 +23,8 @@ class Span:
 
 def replay(graph: Graph, prices: Mapping[str, Quantity], *,
            choices: Mapping[str, str] | None = None,
-           event_prices: Mapping[str, Quantity] | None = None) -> tuple[Span, ...]:
+           event_prices: Mapping[str, Quantity] | None = None,
+           pi_fifo: bool = False) -> tuple[Span, ...]:
     """Replay explicit choices; ISR arrivals preempt interruptible CPU work.
 
     prices is keyed by service_ref; alternatively pass event_prices keyed by
@@ -33,6 +34,8 @@ def replay(graph: Graph, prices: Mapping[str, Quantity], *,
     at the exact interrupt arrival. Checkpoint-restricted behavior is not yet
     implemented.
     """
+    # pi_fifo: PI requests tied at one arbitration instant go oldest-ready first
+    # instead of by event id, so a ring prefetch phase cannot starve an earlier SD/input request.
     if event_prices is not None and prices:
         raise ValueError('provide service-ref or event-id prices, not both')
     if not graph.complete:
@@ -118,7 +121,7 @@ def replay(graph: Graph, prices: Mapping[str, Quantity], *,
                 for key in isrs:
                     blocked[key] = 'isr_blocked_by_atomic'
         issued_zero = False
-        for key in sorted(ready, key=lambda k: (-events[k].priority, k)):
+        for key in sorted(ready, key=lambda k: (-events[k].priority, dep_ready[k] if pi_fifo and 'pi' in events[k].resources else 0, k)):
             e = events[key]
             if any(r in occupied for r in e.resources):
                 blocked.setdefault(key, 'resource')
