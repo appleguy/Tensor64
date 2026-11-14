@@ -64,6 +64,15 @@
   }
  },
  "evidence": "PHYSICAL-CONSOLE-CAPTURE",
+ "in_situ": {
+  "evidence": "PHYSICAL-CONSOLE-CAPTURE in situ (software bracket, possible IRQ preemption, not exclusive)",
+  "kv_positions_source": "/Volumes/NVM/Tensor64-Private/working/b-7bk-lever9-context-replay-20261113/CONTEXT_REPLAY_128.json kv_context_position_scaling (token 0 = 128 ... token 127 = 255)",
+  "mean_kv_positions": 191.5,
+  "shape": "smooth_worst affine fit (intercept_ticks + ticks_per_key*n) used for relative scaling only; level from in-situ mean",
+  "source": "/Volumes/NVM/Tensor64-Private/working/b-7bk-lever8-v2-20261112-174528/cpu-flush-softmax/tick-ingested/TICK_PRICE_INPUTS.json",
+  "ticks_per_head_derivation": "797366423 ticks / 20480 calls (lever8 cpu-flush-softmax capture, 128 timed tokens x 160 heads), ms_per_call 0.830590024",
+  "ticks_per_head_g3_128tok_mean": 38937
+ },
  "log_sha256": [
   "b345b650dab07a6fa157af0fca719445880fa5bbba99721b1874b9d10edc586c",
   "1b77250d44db49194ef5c0726ff2c34ae1010924e045e7e2749ee0860e5882b0"

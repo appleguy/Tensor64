@@ -99,7 +99,7 @@ def serialized_baseline(graph: Graph, *, expert_slots: int | None = None) -> Gra
 
 def main(*, expert_slots: int | None = None, whole_slot_release: bool = False,
          dma_edge: str | None = None, cpu_evidence: Path | None = None,
-         rsp_command_evidence: Path | None = None):
+         rsp_command_evidence: Path | None = None, softmax_kv: float | None = None):
     graph = compile_sequence(Spec.from_dict(supported()), 2, first_token=False,
                              expanded_g3=True, cross_token_prefetch=True)
     graph = ring_policy(graph, expert_slots=expert_slots, whole_slot_release=whole_slot_release)
@@ -113,7 +113,7 @@ def main(*, expert_slots: int | None = None, whole_slot_release: bool = False,
     pricing = pricer(single, cache_profile='hot-traced', tile_profile='synthetic-cold',
                           unpack_profile='synthetic-cold', wb_profile='dirty-traced',
                           scaled_group_profile='synthetic-resident', numerics_profile='synthetic-warm',
-                          dma_profile='pi_idle_lower')
+                          dma_profile='pi_idle_lower', **({} if softmax_kv is None else {'softmax_kv_positions': softmax_kv}))
     diagnostic_prices = pricing.prices
     if rsp_command_evidence is not None:
         from .study_unpriced_pricing import price_new_services
@@ -178,8 +178,9 @@ if __name__ == '__main__':
                         help='lossless physical six-capture CPU source, conditional prices only')
     parser.add_argument('--rsp-command-evidence', type=Path,
                         help='physically measured inclusive Key/Value command envelope; diagnostic only')
+    parser.add_argument('--softmax-kv', type=float, help='price ordered_softmax_quant at the in-situ physical mean scaled to this kv length')
     args = parser.parse_args()
     g3_recipe.RING_SLOTS = args.ring_slots
     main(expert_slots=args.expert_slots, whole_slot_release=args.whole_slot_release,
          dma_edge=args.dma_edge, cpu_evidence=args.cpu_evidence,
-         rsp_command_evidence=args.rsp_command_evidence)
+         rsp_command_evidence=args.rsp_command_evidence, softmax_kv=args.softmax_kv)

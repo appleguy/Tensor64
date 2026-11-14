@@ -78,7 +78,8 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
                 tile_profile: str | None = None, unpack_profile: str | None = None, wb_profile: str | None = None,
                 scaled_group_profile: str | None = None, numerics_profile: str | None = None,
                 dma_profile: str | None = None, imem_profile: str | None = None,
-                attention_chunk_profile: str | None = None) -> Pricing:
+                attention_chunk_profile: str | None = None,
+                softmax_kv_positions: float | None = None) -> Pricing:
     if contention != 'none':
         raise ValueError('unsupported contention: no calibrated runtime model')
     if cache_profile not in (None, 'cold-traced', 'hot-traced'):
@@ -280,10 +281,19 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
         elif (numerics_profile is not None and e.operation == 'ordered_softmax_quant' and
               e.source == ATTENTION_SOURCE and e.resources == ('cpu',) and e.size is None):
             ticks = SOFTMAX_WEIGHT_RECORD['bound_ticks_per_head_n256']
+            basis = 'n=256 smooth-worst physical capture; warm cache, no RSP/PI contention; profile=' + numerics_profile
+            if softmax_kv_positions is not None:
+                # In-situ physical mean (same 128-token G3 run, kv 128..255) scaled by the
+                # measured-affine kv shape; the n=256 bound prices the last token's worst row.
+                ins = SOFTMAX_WEIGHT_RECORD['in_situ']
+                fit = SOFTMAX_WEIGHT_RECORD['cases']['smooth_worst']
+                def shape(n): return fit['intercept_ticks'] + fit['ticks_per_key'] * n
+                ticks = round(ins['ticks_per_head_g3_128tok_mean'] * shape(softmax_kv_positions) / shape(ins['mean_kv_positions']))
+                basis = 'in-situ physical mean x affine kv shape, kv=%g; software bracket incl. possible IRQ preemption' % softmax_kv_positions
             prices[e.id] = Quantity(ticks, 'cp0_tick',
                                     'PHYSICAL-CONSOLE-CAPTURE',
                                     'codesign/tick_e2e/softmax_weight_calibration.json',
-                                    'n=256 smooth-worst physical capture; warm cache, no RSP/PI contention; profile=' + numerics_profile,
+                                    basis,
                                     'held-out n=32/128/200 max relative error %.4f; smooth worst exceeds old 37133 bound' % SOFTMAX_WEIGHT_RECORD['cases']['smooth_worst']['max_heldout_relative_error'])
         elif (attention_chunk_profile is not None and e.operation == 'rsp_attention_chunk' and
               e.source == SP_ATTENTION_SOURCE and e.resources == ('rsp',) and

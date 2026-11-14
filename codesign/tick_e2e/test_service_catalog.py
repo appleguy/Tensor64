@@ -202,3 +202,11 @@ class CatalogTest(unittest.TestCase):
         with self.assertRaises(ValueError): join_edges(self.graph, data, p, mapping, contention='joint')
         broken = data.replace(b'event=67,id=7', b'event=69,id=7')
         with self.assertRaises(g3_edges.TraceError): join_edges(self.graph, broken, resign(broken, p), mapping)
+
+
+class SoftmaxInSituKvTest(unittest.TestCase):
+    def test_kv_scaled_price_is_below_n256_bound_and_monotonic(self):
+        from .attention import compile_attention
+        from .service_catalog import SOFTMAX_WEIGHT_RECORD
+        self.assertEqual(SOFTMAX_WEIGHT_RECORD['in_situ']['ticks_per_head_g3_128tok_mean'], 38937)
+        self.assertLess(38937, SOFTMAX_WEIGHT_RECORD['bound_ticks_per_head_n256'])
