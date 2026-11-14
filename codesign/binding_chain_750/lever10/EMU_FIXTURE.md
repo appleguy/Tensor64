@@ -16,6 +16,22 @@ With explicit `--repair-queue-size`, the builder adds a third zero word to both 
 
 Following that experiment, the source `guest_probe.c` was corrected to submit the same third zero word for both commands; staging copies that source into future builds. The fixture evidence above is from the separately patched frozen source, not an execution of a newly built physical ROM. Physical execution, cache coherence, dynamic fit, and timing remain unverified.
 
+## Checked-in probe rerun
+
+The fixture was rebuilt with `--current-probe`, which stages the checked-in
+`guest_probe.c` byte-for-byte into the otherwise pinned on fixture. The
+receipt and validator bind that staged file to SHA-256
+`c83abd2971180f9a1761a9b35202b97817f1817605f27bc2daf688335c5deeaf`.
+Both Ares arms completed: 16 matching sector reads, 80 shadow calls, zero
+mismatched groups, and matching post-step CRCs `c04ae5a8` and `08381c7c`.
+See [receipt](fixture-current-receipt-20261113.json),
+[verdict](fixture-current-verdict-20261113.json), and raw
+[off](fixture-current-off-20261113.log) and [on](fixture-current-on-20261113.log)
+logs. The generated ROMs and staged trees remain under the local untracked
+`emu-fixture-current-20261113` directory. This is still the fixture with
+substituted SD sectors and no real cartridge initialization; it is not an
+execution of a physical ROM or a physical cache/timing result.
+
 The logs retain Ares cache diagnostics: the off run emitted one PI and 256 SP cached-destination warnings; the on run emitted 229 SP warnings. These are unresolved emulator diagnostics; this run does not prove cache coherence on hardware. The on/off CRC and shadow comparisons are observations despite those warnings. The logged guest Count and wall times are diagnostic only, not physical performance measurements.
 
 ## Reproduce

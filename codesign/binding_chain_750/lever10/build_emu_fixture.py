@@ -37,8 +37,9 @@ def lookup(ids, pos, j):
     return 2093568+off, idx%15
 
 def main():
-    if len(sys.argv) not in (2,3) or (len(sys.argv)==3 and sys.argv[2]!='--repair-queue-size'): raise SystemExit('usage: build_emu_fixture.py NEW_OUTPUT_DIR_UNDER_LEVER10 [--repair-queue-size]')
-    repair = len(sys.argv)==3
+    if len(sys.argv) not in (2,3) or (len(sys.argv)==3 and sys.argv[2] not in ('--repair-queue-size', '--current-probe')): raise SystemExit('usage: build_emu_fixture.py NEW_OUTPUT_DIR_UNDER_LEVER10 [--repair-queue-size|--current-probe]')
+    repair = len(sys.argv)==3 and sys.argv[2]=='--repair-queue-size'
+    current_probe = len(sys.argv)==3 and sys.argv[2]=='--current-probe'
     out=Path(sys.argv[1]).resolve()
     if not out.is_relative_to(HERE) or out==HERE or out.exists(): raise SystemExit('output must be a new directory beneath lever10')
     if sha(BANK)!=BANK_SHA: raise SystemExit('bank digest mismatch')
@@ -70,7 +71,7 @@ def main():
     header='/* Generated from pinned bank, emulator fixture only. */\nstatic const struct { uint32_t lba; uint8_t bytes[512]; } l10_sectors[] = {\n'+',\n'.join(records)+'\n};\n'
     tool=Path.home()/'.local/share/n64-toolchain'; env=dict(os.environ,N64_INST=str(tool), PATH=str(tool/'bin')+os.pathsep+os.environ.get('PATH',''))
     out.mkdir()
-    receipt={'source_pins_sha256':sha(HERE/'fixture-source-inputs.json'), 'builder_sha256':sha(Path(__file__)), 'toolchain':{x:sha(tool/x) for x in ('bin/n64tool','bin/mips64-elf-gcc','mips64-elf/lib/libdragon.a','include/n64.mk')}, 'bank_sha256':BANK_SHA,'prompt_sha256':PROMPT_SHA,'positions':2,'queue_size_repair':repair,'lookups':[{'position':p,'j':j,'lba':l,'entry':e,'sector_sha256':hashlib.sha256(sectors[l]).hexdigest()} for p,j,l,e in pairs], 'arms':{}}
+    receipt={'source_pins_sha256':sha(HERE/'fixture-source-inputs.json'), 'builder_sha256':sha(Path(__file__)), 'toolchain':{x:sha(tool/x) for x in ('bin/n64tool','bin/mips64-elf-gcc','mips64-elf/lib/libdragon.a','include/n64.mk')}, 'bank_sha256':BANK_SHA,'prompt_sha256':PROMPT_SHA,'positions':2,'queue_size_repair':repair,'current_probe_sha256':sha(HERE/'guest_probe.c') if current_probe else None,'lookups':[{'position':p,'j':j,'lba':l,'entry':e,'sector_sha256':hashlib.sha256(sectors[l]).hexdigest()} for p,j,l,e in pairs], 'arms':{}}
     for arm in ('off','on'):
         src0=BASE/arm/'g5l2'; d=out/arm; shutil.copytree(src0/'source',d/'source',symlinks=False); shutil.copytree(src0/'build/obj/fsroot',d/'build/obj/fsroot',symlinks=False)
         c=d/'source/benchmarks/n64/e2e_decoder_v1'; (c/'l10_fixture_sectors.h').write_text(header)
@@ -99,6 +100,10 @@ def main():
             t=once(t,'rspq_write(overlay, 1, PhysicalAddr(input), PhysicalAddr(output));','rspq_write(overlay, 1, PhysicalAddr(input), PhysicalAddr(output), 0);')
             t=once(t,'rspq_write(overlay, 2, PhysicalAddr(input), PhysicalAddr(output));','rspq_write(overlay, 2, PhysicalAddr(input), PhysicalAddr(output), 0);')
             probe.write_text(t)
+        if current_probe and arm=='on':
+            probe=c/'guest_probe.c'
+            probe.write_bytes((HERE/'guest_probe.c').read_bytes())
+            if sha(probe)!=receipt['current_probe_sha256']: raise ValueError('current probe changed during staging')
         manifest=json.loads((src0/'manifest.json').read_text()); cmd=list(manifest['build_command']); cmd[2]=str(c/'Makefile')
         cmd=[('PROJECT_ROOT='+str(d/'source')) if a.startswith('PROJECT_ROOT=') else ('ROM_BUILD_ID=l10-emulator-fixture-'+arm) if a.startswith('ROM_BUILD_ID=') else a for a in cmd]
         with (d/'build.log').open('w') as log: subprocess.run(cmd,cwd=d/'build',env=env,stdout=log,stderr=subprocess.STDOUT,check=True,timeout=300)

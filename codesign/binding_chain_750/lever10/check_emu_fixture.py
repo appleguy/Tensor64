@@ -22,7 +22,11 @@ def records(text,prefix):
 
 def check(root,off_log,on_log):
     receipt=json.loads((root/'receipt.json').read_text())
-    if receipt['positions']!=2 or not receipt['queue_size_repair']: raise ValueError('wrong fixture')
+    current=receipt.get('current_probe_sha256')
+    if receipt['positions']!=2 or not (receipt['queue_size_repair'] or current): raise ValueError('wrong fixture')
+    if current:
+        probe=root/'on/source/benchmarks/n64/e2e_decoder_v1/guest_probe.c'
+        if sha(probe)!=current or receipt['arms']['on']['probe_sha256']!=current: raise ValueError('current probe digest mismatch')
     steps=[]
     for arm,path in [('off',off_log),('on',on_log)]:
         if sha(root/arm/'build/e2e_decoder_v1.z64') != receipt['arms'][arm]['rom_sha256']: raise ValueError('ROM digest mismatch')
