@@ -411,8 +411,10 @@ def verify_certified_schedule_and_placement(
     arbitrate_pi_sp_dma: bool = False,
     forbidden_icache_pairs=None
 ) -> int:
-    """Independent verifier for schedule, placement, and global-domain optimality bound.
-    Fails closed on precedence violations, resource conflicts, memory overflows, or false proofs.
+    """Verify a modeled schedule and placement and check reported bound consistency.
+
+    The bound and gap checks detect internal contradictions; they do not prove
+    the solver's lower bound independently or establish global optimality.
     """
     if witness is None:
         raise FalseProofError("Missing schedule witness")
@@ -474,8 +476,7 @@ def verify_certified_schedule_and_placement(
     if claimed_makespan is not None and claimed_makespan != actual_makespan:
         raise FalseProofError(f"Claimed makespan {claimed_makespan} != actual makespan {actual_makespan}")
     
-    # 4. Independent bound and optimality cross-check
-    cp_bound = compute_critical_path(graph, prices)
+    # 4. Check the reported bound and gap for internal consistency only.
     if claimed_bound is not None:
         if claimed_bound < 0:
             raise FalseProofError(f"Historical false-proof: negative bound {claimed_bound}")
