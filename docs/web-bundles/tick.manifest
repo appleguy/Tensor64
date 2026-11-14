@@ -1,0 +1,24 @@
+slug: tick
+root: /Volumes/NVM/AI_Coding_Projects/Tensor64
+max-size: 30MB
+include: codesign/event_sim/README.md
+include: codesign/event_sim/*.py
+include: codesign/tick_e2e/TICK_BOUND_SCOPE.md
+include: codesign/tick_e2e/REPLAY_GAP.md
+include: codesign/tick_e2e/PASS_COMPARE*.json
+include: codesign/tick_e2e/pass_compare.py
+include: codesign/tick_e2e/analyze_tick_bound.py
+include: codesign/tick_e2e/test_analyze_tick_bound.py
+include: docs/research_notes/2026-10-24_tick_perfetto_cpsat_v1.md
+include: AGENTS.md
+exclude: **/__pycache__/**
+readme:
+## Working with Tensor64 (from AGENTS.md and codesign/event_sim/README.md)
+
+- Canonical checkout: /Volumes/NVM/AI_Coding_Projects/Tensor64, main only. No manual clones or worktrees. Commit only your own paths: git commit -o -- <paths>.
+- Private assets live under /Volumes/NVM/Tensor64-Private and never go into git.
+- The SC64 console is used only inside scripts/sc64_lock.py sc64_session, and is never held while doing git work.
+- Test python, from the repo root: /Volumes/NVM/AI_Agent_Runtime/venvs/t64-event-sim/bin/python3 -m pytest codesign/event_sim/<test>.py
+- Tick front-door commands (same python, from the repo root): python -m codesign.event_sim.perfetto_freeze, python -m codesign.event_sim.predict, python -m codesign.event_sim.cli. Tick predictions are SIM, not measured physical.
+- Evidence classes are never mixed: physical console measurement, Ares emulator, host run, and simulated (Tick/Sum) results are each labelled and kept apart.
+- Remote Desktop Commander reaches the live checkout and private trees; this bundle is only a snapshot.
