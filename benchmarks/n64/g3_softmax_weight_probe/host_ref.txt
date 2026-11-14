@@ -1,0 +1,15 @@
+pat=0,n=32,crc=641771d4,ws=37247c09
+pat=0,n=64,crc=a06e24ba,ws=36d7aaf0
+pat=0,n=128,crc=787ff3f3,ws=37eb7af5
+pat=0,n=200,crc=807a79b1,ws=376d4cc0
+pat=0,n=256,crc=748a2384,ws=37614c6b
+pat=1,n=32,crc=e2c7cf66,ws=37000100
+pat=1,n=64,crc=03fa820f,ws=37800100
+pat=1,n=128,crc=81496354,ws=37c00180
+pat=1,n=200,crc=99bae06a,ws=37800100
+pat=1,n=256,crc=9557b440,ws=37000100
+pat=2,n=32,crc=1e61c139,ws=38000100
+pat=2,n=64,crc=1e61c139,ws=38000100
+pat=2,n=128,crc=1e61c139,ws=38000100
+pat=2,n=200,crc=1e61c139,ws=38000100
+pat=2,n=256,crc=7cf7ae68,ws=37800100
