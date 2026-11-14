@@ -1,5 +1,63 @@
 # Offline guest probe: partial integration
 
+## 2026-11-13 bounded CPU-only guest execution
+
+The fresh off and on ROMs were each executed with the local Ares headless
+core. Both entered the guest's **failure loop**, so no numerical parity or
+successful sustained execution is established. Ares reported software RDP;
+the frontend checked `vulkan.enable == false` and `vulkan.implementation ==
+nullptr` before backend load and again before executing guest instructions.
+The actual Ares `Vulkan::load` only constructs its implementation in the
+`enable` branch and otherwise reports software RDP. The wrapper removes
+`ARES_N64_GPU_RDP` from the child environment; no window or graphics frontend
+is instantiated. This is evidence about the selected backend, not GPU
+utilization telemetry. Linked frameworks include weak Metal/MoltenVK libraries;
+linkage alone is not a GPU execution. No console, SC64 device, server, flash,
+GPU or host configuration was used.
+
+Commands, from repository root (the `off` and `on` commands were run
+separately, each exits 0 when the bounded diagnostic stops, not when the guest
+passes):
+
+```sh
+python3 codesign/binding_chain_750/lever10/run_guest_ares_cpu.py codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/off/g5l2/x5v6_g5l2.z64 > codesign/binding_chain_750/lever10/guest-ares-cpu-off-20261113.log 2>&1
+python3 codesign/binding_chain_750/lever10/run_guest_ares_cpu.py codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/on/g5l2/x5v6_g5l2.z64 > codesign/binding_chain_750/lever10/guest-ares-cpu-on-20261113.log 2>&1
+/opt/homebrew/opt/llvm/bin/llvm-addr2line -f -e codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/off/g5l2/x5v6_g5l2.elf 0x8001e440
+/opt/homebrew/opt/llvm/bin/llvm-addr2line -f -e codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/on/g5l2/x5v6_g5l2.elf 0x8001e440
+```
+
+The frontend is derived from `scripts/ares_park_smoke.cpp`; it limits execution
+to 1,200 `cpu.main()` calls or 15 seconds of wall time, with an outer 25-second
+subprocess timeout (and 120 seconds for compilation). The logs retain runtime
+backend status, sampled PC and final return address. Off stopped after 694
+calls, on after 684. Each last PC resolves to `wait_ms`; the return address
+`0x8001e440` resolves to staged `main.c` line 1664 (off) / 1666 (on), the
+`failed:` loop, and disassembly confirms a call to `wait_ms(10)` in that loop.
+The reports do not identify which earlier check failed. No token records or
+`L10_GUEST` shadow counts were captured. The harness does not intercept the
+physical-build USB telemetry, so missing output is not proof that a particular
+call was never executed.
+
+The executed images are the documented off/on hashes above. Ares commit
+`ad783fafb6237cc0a157110733c624152a5b622a`, linked `libares.a` SHA-256
+`891ca6b95f653856f985625a71c0831d7449e37fd6febac426d309931b3e4b4d`;
+`system/system.cpp` SHA-256 `6c63061d40576e3c12d9aab4edce09a04cd7988ce6ddceb31f0df1e4def2f57a`,
+`vulkan/vulkan.cpp` SHA-256 `1ccd722f91d3153f0444e54b6c52f630de8813530b63f765663eb75b3241df2a`.
+The linked archive postdates those source files; no independent reproducible
+rebuild of Ares was performed.
+
+The staged `main.c` requires `cart_init()` to identify `CART_SC`, and the
+selected `p5_sd8_hold_steady` workload uses cartridge SD reads. The headless
+Ares runner supplies a standard ROM cartridge, not SC64/SD emulation; the
+existing separate X5 emulator transformation skips cart initialization and
+skips SD cases. Thus running this exact physical-layout workload to meaningful
+parity needs an appropriate emulated cartridge/SD and telemetry path (or a
+separately built, explicitly scoped emulator fixture). This is a capability
+blocker, not a proven diagnosis of the observed failure branch. Emulator
+functional results would still not establish physical queue, DMA or latency
+performance, dynamic hardware fit, or the <=750 ms goal. No timing inference
+is made from these wall times or guest counters.
+
 ## 2026-11-13 fresh build validation
 
 Four bounded fresh builds completed successfully (600-second limit each): the

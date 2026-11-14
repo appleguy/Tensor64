@@ -1,0 +1,15 @@
+ARES_STATUS Vulkan disabled: using software RDP
+GPU_GUARD_PASS enable=0 implementation=null
+PROGRESS frame=1 pc=ffffffffa4001160 exception=0 epc=00000000 vi_origin=0 vi_width=0
+PROGRESS frame=60 pc=ffffffff8002d7f0 exception=0 epc=ffffffff8002d7ec vi_origin=1489792 vi_width=320
+PROGRESS frame=120 pc=ffffffff8002d7f0 exception=0 epc=ffffffff8002d7ec vi_origin=1489792 vi_width=320
+PROGRESS frame=180 pc=ffffffff8002d7f0 exception=0 epc=ffffffff8002d7e0 vi_origin=1489792 vi_width=320
+PROGRESS frame=240 pc=ffffffff8002d7e4 exception=0 epc=ffffffff8002d7e8 vi_origin=1489792 vi_width=320
+PROGRESS frame=300 pc=ffffffff8002d7e4 exception=0 epc=ffffffff8002d7e8 vi_origin=1489792 vi_width=320
+PROGRESS frame=360 pc=ffffffff8002d7ec exception=0 epc=ffffffff8002d7e0 vi_origin=1489792 vi_width=320
+PROGRESS frame=420 pc=ffffffff8002d7e0 exception=0 epc=ffffffff8002d7e8 vi_origin=1489792 vi_width=320
+PROGRESS frame=480 pc=ffffffff8002d7e0 exception=0 epc=ffffffff8002d7e4 vi_origin=1489792 vi_width=320
+PROGRESS frame=540 pc=ffffffff8002d7e8 exception=0 epc=ffffffff8002d7ec vi_origin=1489792 vi_width=320
+PROGRESS frame=600 pc=ffffffff8002d7f0 exception=0 epc=ffffffff8002d7e0 vi_origin=1489792 vi_width=320
+PROGRESS frame=660 pc=ffffffff8002d7e4 exception=0 epc=ffffffff8002d7e8 vi_origin=1489792 vi_width=320
+STOP frames=684 wall_seconds=15.000 pc=ffffffff8002d7ec ra=ffffffff8001e440
