@@ -43,11 +43,20 @@
 #define T64_SMOL_PROMPT_TRUNC 0u
 #endif
 
-#define HW_LOG_BYTES 32768u
+/* Production (X5V6_PROD) sizes the staging buffer to the measured B1 SRAM payload high-water (29,957 B + 32 B header)
+ * plus margin; the default keeps the whole 32 KiB SRAM window. */
+#ifndef T64_HW_LOG_BYTES
+#define T64_HW_LOG_BYTES 32768u
+#endif
+#define HW_LOG_BYTES T64_HW_LOG_BYTES
 #define HW_HEADER_BYTES 32u
 #define HW_LIVE_BYTES T64_HW_LIVE_BYTES
 #define HW_LIVE_OFFSET T64_HW_LIVE_OFFSET
+#if T64_HW_LOG_BYTES < T64_HW_SRAM_BYTES
+#define HW_PAYLOAD_CAP (HW_LOG_BYTES - HW_HEADER_BYTES)
+#else
 #define HW_PAYLOAD_CAP (T64_HW_PAYLOAD_END - HW_HEADER_BYTES)
+#endif
 #define HW_RUN_MARKER 0x52554E21u /* RUN! */
 #define HW_DONE_MARKER 0x444F4E45u /* DONE */
 #define HW_PART_MARKER 0x50415254u /* PART */

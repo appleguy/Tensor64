@@ -1121,6 +1121,8 @@ if __name__ == '__main__':
     if STACK_PAINT: sys.argv.remove('--g3-stack-paint')
     GUARD_PROFILE = '--g3-guard-profile' in sys.argv[1:]
     if GUARD_PROFILE: sys.argv.remove('--g3-guard-profile')
+    if '--g3-production' in sys.argv[1:]:
+        sys.argv.remove('--g3-production'); os.environ['X5V6_PROD'] = '1'
     RESIDENT_PREFIX = '--g3-resident-prefix' in sys.argv[1:]
     if RESIDENT_PREFIX: sys.argv.remove('--g3-resident-prefix')
     ATTN_FUSED = '--g3-attention-fused-halves' in sys.argv[1:]

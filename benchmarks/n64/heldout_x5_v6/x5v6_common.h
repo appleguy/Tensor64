@@ -13,6 +13,7 @@
 #include "hardware_telemetry.h"
 #include "sc64aux.h"
 
+/* rsp_gemv requires rows*4 <= DOT_BYTES; the 16,384-row LM head needs the full 64 KiB, so it is already minimal. */
 enum { DOT_BYTES = 65536, GUARD_BYTES = 64 };
 #define PI_REG_DOM1_LAT (*(volatile uint32_t *)0xA4600014u)
 #define PI_REG_DOM1_PWD (*(volatile uint32_t *)0xA4600018u)
@@ -31,7 +32,19 @@ static volatile unsigned w7_in_window;
 static unsigned w7_window_prints;
 /* Count and suppress every attempted record in a timed interval; failed intervals are rejected after the window closes. */
 #define w7_log(...) do { if (w7_in_window) w7_window_prints++; else t64_hwtelemetry_logf(__VA_ARGS__); } while (0)
-#ifdef W7_LATCH_IN_WINDOW_ERRORS
+#if defined(X5V6_PROD) && X5V6_PROD
+/* Production: failure text is reduced to the step name; the formatted diagnostics (and their strings) are not linked.
+ * Pass-path output is unchanged. Debug builds keep the full text below. */
+static char w7_latched_error[256];
+static unsigned w7_latched_error_count;
+static inline void w7_step_fail_min(const char *step) {
+    if (w7_in_window) {
+        w7_window_prints++;
+        if (++w7_latched_error_count == 1) { snprintf(w7_latched_error, sizeof(w7_latched_error), "ERROR,X5_STEP,step=%s\n", step); }
+    } else t64_hwtelemetry_logf("ERROR,X5_STEP,step=%s\n", step);
+}
+#define X5_STEP_FAIL(step, ...) w7_step_fail_min(step)
+#elif defined(W7_LATCH_IN_WINDOW_ERRORS)
 static char w7_latched_error[256];
 static unsigned w7_latched_error_count;
 static inline void w7_step_fail(const char *step, const char *fmt, ...) {
