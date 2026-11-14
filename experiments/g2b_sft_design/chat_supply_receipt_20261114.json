@@ -1,0 +1,238 @@
+{
+ "checks": {
+  "dedupe": "normalized assistant text + first prompt, global",
+  "leakage": "13-gram + short-item containment + 5-gram Jaccard>=0.8 vs eval files; every turn",
+  "style": "max_words=110 max_sent=5, user<=300ch, refusal/AI-boilerplate/2002-frame/markup regexes"
+ },
+ "dropped_over_256_tokens": 335,
+ "eval_files_sha256": {
+  "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/fixed95_references.jsonl": {
+   "sha256": "1679373d1f996bc21c05c3c06c133988717a0151f4f2edf450e172ab1227eac4",
+   "strings": 0
+  },
+  "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/loop_eval_questions95.jsonl": {
+   "sha256": "c2022e0e7406e3c1792ce9a4897bae58d5a36600229063446e9c3f337c847292",
+   "strings": 0
+  },
+  "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/panel391.jsonl": {
+   "sha256": "5593b9d1ff926eaf3ad2ce0ed2e963d77a026144e80fa6c045985a5380aaecd1",
+   "strings": 684
+  },
+  "/Volumes/NVM/AI_Coding_Projects/.lane-worktrees/Tensor64/t64-chat-supply/experiments/g2b_evaluation_v1/diagnostic_panel.jsonl": {
+   "sha256": "58cfd3ceabb1ec88475cb187a0d356a2be685c6d7c070973e4fd5164a13e0c18",
+   "strings": 45
+  },
+  "/Volumes/NVM/AI_Coding_Projects/.lane-worktrees/Tensor64/t64-chat-supply/experiments/g2b_evaluation_v1/gate_panel.jsonl": {
+   "sha256": "3851eb81335519921b70c281eb11b2a99d737e6a08119526e4039e704fcaaa53",
+   "strings": 61
+  },
+  "/Volumes/NVM/AI_Coding_Projects/.lane-worktrees/Tensor64/t64-chat-supply/experiments/g2b_evaluation_v1/reserve_retry_panel.jsonl": {
+   "sha256": "5beb32f45ab8a7143bc42167336ebc7af0586fdf71efff0b79ff9956d4fc9064",
+   "strings": 57
+  },
+  "/Volumes/NVM/AI_Coding_Projects/.lane-worktrees/Tensor64/t64-chat-supply/experiments/g2b_evaluation_v1/sampler_selection_panel.jsonl": {
+   "sha256": "65385895f919830bd144e9043a5cc923f8aa6a97f9492a711b83e01ae275ef0a",
+   "strings": 50
+  },
+  "/Volumes/NVM/AI_Coding_Projects/.lane-worktrees/Tensor64/t64-chat-supply/experiments/g2b_evaluation_v1/should_terminate_eos.jsonl": {
+   "sha256": "bb562527db7d595d18399a96178a7e5f73a25aaa3fb27575c093109dd6b103e5",
+   "strings": 17
+  },
+  "/Volumes/NVM/AI_Coding_Projects/.lane-worktrees/Tensor64/t64-chat-supply/experiments/g2b_sft_design/loop_eval_questions.jsonl": {
+   "sha256": "8679799943be14d1127b0a8d119332e68bf3d0c04fbfb040ac5adfa8eb533aa6",
+   "strings": 305
+  },
+  "/Volumes/NVM/AI_Coding_Projects/.lane-worktrees/Tensor64/t64-chat-supply/experiments/miniature/prompts/blind-teacher-gate-v1-30-prompts.jsonl": {
+   "sha256": "bedc922de8ebf1dd0164ef3833e4368892a166b759c80e4adb9f5056439c6136",
+   "strings": 78
+  },
+  "/Volumes/NVM/AI_Coding_Projects/.lane-worktrees/Tensor64/t64-chat-supply/persona/ultra/eval/ultra_embodied_n64_eval_40_v1.jsonl": {
+   "sha256": "9143dc08402d94f89e89061d400ab4322039f9d35375cc3de5d3d7e2ec73ef9b",
+   "strings": 48
+  },
+  "/Volumes/NVM/AI_Coding_Projects/.lane-worktrees/Tensor64/t64-chat-supply/persona/ultra/eval/ultra_female_style_eval_120_v1.jsonl": {
+   "sha256": "e655e9593c5ff214bbed18aa1e592f322dd6a796a7ebace0548f0a45e952c47b",
+   "strings": 146
+  },
+  "/Volumes/NVM/Tensor64-Private/working/t-train18-20261114/matched20-run1/blind_bundle.jsonl": {
+   "sha256": "5ee9e4879e5d6f56e6da1d81850db6a1d48f7f33b0b65b2310c98cef202c8b9f",
+   "strings": 160
+  },
+  "/Volumes/NVM/Tensor64-Private/working/t-train18-20261114/matched20-run1/bundle_0.jsonl": {
+   "sha256": "5e576fa4e270f6c6efc1051567c1b930f5a3614e41dc16c5d05464eb70edf71a",
+   "strings": 0
+  },
+  "/Volumes/NVM/Tensor64-Private/working/t-train18-20261114/matched20-run1/bundle_1.jsonl": {
+   "sha256": "2231991368ff907392d9dd9061c2c7203730b78a723f81b3eb72cb4da4ab6bc2",
+   "strings": 0
+  },
+  "/Volumes/NVM/Tensor64-Private/working/t-train18-20261114/matched20-run1/ratings_0.jsonl": {
+   "sha256": "fb5e8414c90b86556d37d230be8e167e6778e442fa73a419f6e2b0ce653d0d13",
+   "strings": 0
+  },
+  "/Volumes/NVM/Tensor64-Private/working/t-train18-20261114/matched20-run1/ratings_1.jsonl": {
+   "sha256": "8f185b9f49e0540ad2d039e64543b11c1eac1813ee132c1ed6c85036f12f1ee5",
+   "strings": 0
+  },
+  "/Volumes/NVM/Tensor64-Private/working/t-train18-20261114/screen128-run1/answers-nemotron.jsonl": {
+   "sha256": "5efa55c72b8689978d877d037d7ca4beb6a1887fe439e2a81ff6d9d8ca1bb708",
+   "strings": 79
+  },
+  "/Volumes/NVM/Tensor64-Private/working/t-train18-20261114/screen128-run1/answers-qwen.jsonl": {
+   "sha256": "685588c478f888d23ef13815ace0e3ba4873da61d25f31adfd5e146cb8c79a30",
+   "strings": 51
+  },
+  "/Volumes/NVM/Tensor64-Private/working/t-train18-20261114/screen128-run1/blind_bundle.jsonl": {
+   "sha256": "de193ec6d3d4ee489109f2e7a53ff297668a68cb4b538de4e1138230bc343631",
+   "strings": 132
+  },
+  "/Volumes/NVM/Tensor64-Private/working/t-train18-20261114/screen128-run1/sabi_ratings.jsonl": {
+   "sha256": "035dce0c2a84ca54820c2de08aa62a89f2fd48585e05765ccfab5de9fb54a4c0",
+   "strings": 0
+  },
+  "/Volumes/NVM/Tensor64-Private/working/t-train18-20261114/sealed-holdout-v1/blind_screen_128_prompts.jsonl": {
+   "sha256": "e95a483b0092a2540dfd9d131bebe6611e942ce5fd8af467a176f431087acecb",
+   "strings": 6
+  },
+  "/Volumes/NVM/Tensor64-Private/working/t-train18-20261114/sealed-holdout-v1/fixed95_references.jsonl": {
+   "sha256": "1679373d1f996bc21c05c3c06c133988717a0151f4f2edf450e172ab1227eac4",
+   "strings": 0
+  },
+  "/Volumes/NVM/Tensor64-Private/working/t-train18-20261114/sealed-holdout-v1/loop_eval_questions95.jsonl": {
+   "sha256": "c2022e0e7406e3c1792ce9a4897bae58d5a36600229063446e9c3f337c847292",
+   "strings": 0
+  },
+  "/Volumes/NVM/Tensor64-Private/working/t-train18-20261114/sealed-holdout-v1/panel391.jsonl": {
+   "sha256": "5593b9d1ff926eaf3ad2ce0ed2e963d77a026144e80fa6c045985a5380aaecd1",
+   "strings": 0
+  }
+ },
+ "inventory": {
+  "clean_v4_strict": {
+   "admitted_records": 130,
+   "assistant_turns": 8729,
+   "bad_shape": 83,
+   "dup_across_sources_or_prompt": 1129,
+   "path": "/Volumes/NVM/Tensor64-Private/working/t64-instruct-english-20261015/clean_v4_strict/train_clean_sft.jsonl",
+   "records": 8036,
+   "short_clean_records": 1259,
+   "unique_assistant_turns": 8673,
+   "unique_tokens": 1913285
+  },
+  "ifc12_screened_v3": {
+   "admitted_records": 11964,
+   "assistant_turns": 48017,
+   "dup_across_sources_or_prompt": 2014,
+   "path": "/Volumes/NVM/Tensor64-Private/working/t64-instruct-english-20261015/ifc12_screened_v3/train_clean_sft.jsonl",
+   "records": 48017,
+   "short_clean_records": 13978,
+   "unique_assistant_turns": 43313,
+   "unique_tokens": 2247553
+  },
+  "ifc1_screened_v3": {
+   "assistant_turns": 16029,
+   "dup_across_sources_or_prompt": 4659,
+   "path": "/Volumes/NVM/Tensor64-Private/working/t64-instruct-english-20261015/ifc1_screened_v3/train_clean_sft.jsonl",
+   "records": 16029,
+   "short_clean_records": 4659,
+   "unique_assistant_turns": 15152,
+   "unique_tokens": 777632
+  },
+  "qa_factory_filter_v3_admitted": {
+   "admitted_records": 703,
+   "assistant_turns": 1676,
+   "dup_across_sources_or_prompt": 434,
+   "leak_13gram": 91,
+   "leak_short_item_contained": 395,
+   "path": "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/admitted.jsonl",
+   "records": 1676,
+   "short_clean_records": 1623,
+   "unique_assistant_turns": 1654,
+   "unique_tokens": 65846
+  },
+  "s2if2_screened_v3": {
+   "admitted_records": 1258,
+   "assistant_turns": 9463,
+   "dup_across_sources_or_prompt": 419,
+   "leak_short_item_contained": 1,
+   "path": "/Volumes/NVM/Tensor64-Private/working/t64-instruct-english-20261015/s2if2_screened_v3/train_clean_sft.jsonl",
+   "records": 9463,
+   "short_clean_records": 1678,
+   "unique_assistant_turns": 9409,
+   "unique_tokens": 1399628
+  },
+  "s2if_screened_v3": {
+   "assistant_turns": 4551,
+   "dup_across_sources_or_prompt": 1595,
+   "leak_short_item_contained": 1,
+   "path": "/Volumes/NVM/Tensor64-Private/working/t64-instruct-english-20261015/s2if_screened_v3/train_clean_sft.jsonl",
+   "records": 4551,
+   "short_clean_records": 1596,
+   "unique_assistant_turns": 4506,
+   "unique_tokens": 638941
+  },
+  "s3_screened_v3": {
+   "admitted_records": 131,
+   "assistant_turns": 179128,
+   "dup_across_sources_or_prompt": 2786,
+   "leak_short_item_contained": 2,
+   "path": "/Volumes/NVM/Tensor64-Private/working/t64-instruct-english-20261015/s3_screened_v3/train_clean_sft.jsonl",
+   "records": 65119,
+   "short_clean_records": 2919,
+   "unique_assistant_turns": 178700,
+   "unique_tokens": 60653180
+  },
+  "s4_replay3k": {
+   "admitted_records": 1367,
+   "assistant_turns": 4778,
+   "dup_across_sources_or_prompt": 213,
+   "path": "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-seeds/s4_replay3k.jsonl",
+   "records": 3000,
+   "short_clean_records": 1580,
+   "unique_assistant_turns": 4767,
+   "unique_tokens": 326226
+  },
+  "s4_screened_v1": {
+   "admitted_records": 6149,
+   "assistant_turns": 552010,
+   "dup_across_sources_or_prompt": 22,
+   "leak_short_item_contained": 3,
+   "path": "/Volumes/NVM/Tensor64-Private/working/t64-instruct-english-20261015/s4_screened_v1/train_clean_sft.jsonl",
+   "records": 231139,
+   "short_clean_records": 6174,
+   "unique_assistant_turns": 550567,
+   "unique_tokens": 171074664
+  },
+  "screened_existing_v3": {
+   "admitted_records": 1707,
+   "assistant_turns": 122456,
+   "dup_across_sources_or_prompt": 790,
+   "leak_short_item_contained": 1,
+   "path": "/Volumes/NVM/Tensor64-Private/working/t64-instruct-english-20261015/screened_existing_v3/train_clean_sft.jsonl",
+   "records": 52361,
+   "short_clean_records": 2498,
+   "unique_assistant_turns": 122319,
+   "unique_tokens": 35817028
+  }
+ },
+ "limitations": "lexical screens only; not the P2 Screens, not semantic review, rights NOT cleared per record; admission_verified=false",
+ "manifest_sha256": "74a293d04ff060e6c40bf5eb7eb01e7694744a2384dbbb5fc677e8cb429ae217",
+ "records": 23074,
+ "rights": {
+  "clean_v4_strict": "dolly15k CC-BY-SA-3.0 / no_robots CC-BY-NC-4.0 / oasst1 Apache-2.0 mix (NC clause: owner decision before use)",
+  "ifc12_screened_v3": "ifc1_artemis synthetic instruction-following set (provenance/licence unreviewed)",
+  "qa_factory_filter_v3_admitted": "project-generated, reviewed (filter-v3); source passages P2-admitted",
+  "s2if2_screened_v3": "smol-constraints / tulu-3 IF (card licences ODC-BY/Apache; unreviewed)",
+  "s3_screened_v3": "smoltalk subset (Apache-2.0 card; subsource provenance unreviewed)",
+  "s4_replay3k": "smol-smoltalk s4 replay sample (as s4_screened_v1)",
+  "s4_screened_v1": "HuggingFaceTB/smol-smoltalk rev f73fe857 (card: Apache-2.0; mixed subsource provenance, unreviewed)",
+  "screened_existing_v3": "smoltalk train0 (Apache-2.0 card; subsource provenance unreviewed)"
+ },
+ "schema": "t64-chat-supply-receipt-v1",
+ "short_tier_records": 12210,
+ "store_path": "/Volumes/NVM/Tensor64-Private/working/chat-supply-20261114/store-v1/chat_store.sqlite",
+ "store_sha256": "40fb7cc29381a81e365ca43d1a712cb73de505084d1414eec78df285d63f8a22",
+ "supervised_labels_incl_eos_and_eot": 1189567,
+ "tokenizer_sha256": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c",
+ "unique_assistant_text_labels_tokens_incl_eos": 1286900
+}
