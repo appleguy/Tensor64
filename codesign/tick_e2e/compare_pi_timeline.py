@@ -38,7 +38,7 @@ def idle_gaps(rows):
     return out
 
 
-def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False):
+def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mode=None):
     import re
     from . import g3_recipe
     from .inventory import Quantity
@@ -56,6 +56,12 @@ def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False):
         graph = replace(graph, events=tuple(
             replace(e, prerequisites=e.prerequisites + (gate,)) if re.fullmatch(r't1\.load02\.(shared|expert_allowed)', e.id)
             else e for e in graph.events))
+    if poll_mode is not None:
+        if poll_mode not in ('input', 'retire', 'both'):
+            raise ValueError('poll_mode must be input, retire, both or None')
+        from codesign.event_sim.g3_pi_poll import pi_poll_fences
+        graph = pi_poll_fences(graph, input_before_load2=poll_mode in ('input', 'both'),
+                               next_pass_poll=poll_mode in ('retire', 'both'))
     single = SimpleNamespace(events=tuple(replace(e, id=e.id.split('.', 1)[1]) for e in graph.events
                                           if e.id.startswith('t0.')), complete=False, omissions=())
     priced = price_graph(single, cache_profile='hot-traced', tile_profile='synthetic-cold',
@@ -87,10 +93,13 @@ def main():
     parser.add_argument('--softmax-kv', type=float, default=255.0, help='token 127 has 255 KV positions')
     parser.add_argument('--in-situ-unpriced', action='store_true')
     parser.add_argument('--cadence-only', action='store_true')
+    parser.add_argument('--poll-mode', choices=('input', 'retire', 'both'),
+                        help='opt-in firmware pass-poll ring release / token-input PI fence')
     args = parser.parse_args()
     if args.cadence_only:
         for fifo in (False, True):
-            rr, extra = replay_phases(fifo, args.softmax_kv, args.in_situ_unpriced)
+            rr, extra = replay_phases(fifo, args.softmax_kv, args.in_situ_unpriced,
+                                      poll_mode=args.poll_mode)
             print(json.dumps({'pi_fifo': fifo, 'softmax_kv': args.softmax_kv, 'in_situ': args.in_situ_unpriced,
                               'cadence_ms': extra['cadence_ms'], 'note': extra['in_situ_note']}))
         return
@@ -105,7 +114,8 @@ def main():
                       'next_token_load2_start_if_cadence': round(token_ms, 2),
                       'tail_after_last_pi_ms': round(token_ms - last_t, 2)}))
     for fifo in (False, True):
-        rr, extra = replay_phases(fifo, args.softmax_kv, args.in_situ_unpriced)
+        rr, extra = replay_phases(fifo, args.softmax_kv, args.in_situ_unpriced,
+                                  poll_mode=args.poll_mode)
         l2 = next(r for r in rr if r[0] == 2 and r[1] == 'shared')[2]
         sh = [(i, p, s - l2, e - l2) for i, p, s, e in rr]
         print(json.dumps({'source': 'replay t1', 'pi_fifo': fifo, 'softmax_kv': args.softmax_kv,

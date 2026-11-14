@@ -99,10 +99,14 @@ def serialized_baseline(graph: Graph, *, expert_slots: int | None = None) -> Gra
 
 def main(*, expert_slots: int | None = None, whole_slot_release: bool = False,
          dma_edge: str | None = None, cpu_evidence: Path | None = None,
-         rsp_command_evidence: Path | None = None, softmax_kv: float | None = None, pi_fifo: bool = False):
+         rsp_command_evidence: Path | None = None, softmax_kv: float | None = None,
+         pi_fifo: bool = False, pi_pass_poll: bool = False):
     graph = compile_sequence(Spec.from_dict(supported()), 2, first_token=False,
                              expanded_g3=True, cross_token_prefetch=True)
     graph = ring_policy(graph, expert_slots=expert_slots, whole_slot_release=whole_slot_release)
+    if pi_pass_poll:
+        from codesign.event_sim.g3_pi_poll import pi_poll_fences
+        graph = pi_poll_fences(graph)
     baseline = serialized_baseline(graph, expert_slots=expert_slots)
     single = SimpleNamespace(events=tuple(replace(e, id=e.id.split('.', 1)[1]) for e in graph.events
                                           if e.id.startswith('t0.')), complete=False, omissions=())
@@ -180,8 +184,11 @@ if __name__ == '__main__':
                         help='physically measured inclusive Key/Value command envelope; diagnostic only')
     parser.add_argument('--softmax-kv', type=float, help='price ordered_softmax_quant at the in-situ physical mean scaled to this kv length')
     parser.add_argument('--pi-fifo', action='store_true', help='arbitrate tied PI requests oldest-ready first')
+    parser.add_argument('--pi-pass-poll', action='store_true',
+                        help='opt-in source-backed ring pass-poll issue and token-input PI fences')
     args = parser.parse_args()
     g3_recipe.RING_SLOTS = args.ring_slots
     main(expert_slots=args.expert_slots, whole_slot_release=args.whole_slot_release,
          dma_edge=args.dma_edge, cpu_evidence=args.cpu_evidence,
-         rsp_command_evidence=args.rsp_command_evidence, softmax_kv=args.softmax_kv, pi_fifo=args.pi_fifo)
+         rsp_command_evidence=args.rsp_command_evidence, softmax_kv=args.softmax_kv,
+         pi_fifo=args.pi_fifo, pi_pass_poll=args.pi_pass_poll)
