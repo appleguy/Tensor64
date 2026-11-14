@@ -16,7 +16,7 @@ sampler and token history. It requires the first two preserved T75 logit CRCs
 and token IDs. Those checks passed on the single run described below.
 It is not a layer-major implementation. The snapshot
 includes whole host state; it does not prove an N64 allocation fits. It lacks
-general resident-context boundary coverage under EOS semantics, explicit weight leases, route
+general resident-context and EOS coverage, explicit weight leases, route
 collision coverage and a measured maximum-live allocation ledger. It is not
 safe to promote as an exact speculative verifier without those and further
 review. Host backend callbacks and replay globals require independent audit;
@@ -62,6 +62,35 @@ run exited 0 ([log](eos-real-20261113.log), SHA-256
 `9636282dd026f8432c7f7696f7e34c2d80b7da1032a54b02c796fa3d7d81b5ec`);
 the EOS-aware boundary attempt exited 11 ([log](eos-boundary-20261113.log),
 SHA-256 `1f694ce692935f8060332be2c263259b7d7d72276defb27b3ee8f64d699276a6`).
+
+**Controlled EOS-aware boundary, 2026-11-13:** the pair controller now queries
+remaining context before touching the committed state. At one remaining slot it
+runs and emits only the first target winner, records `capacity_limited`, and
+never evaluates a second position. At zero slots it rejects admission without
+mutating the committed snapshot or invoking step/observe. A state already
+stopped by EOS returns the existing sticky no-op instead.
+
+`run.py verify --bank <bank> --controlled-boundary --timeout 120` exited 0.
+Starting with the preserved 128-token prompt and real-bank decoder snapshot, it
+appended 128 copies of prompt token 6 by teacher forcing, running the unchanged
+CPU target at each position and updating history/sampler with the forced input.
+Intermediate predicted winners were discarded, not emitted. Thus this is a
+controlled artificial prompt, **not the natural generated trajectory**. At
+position 255, the actual target winner was 13620 (non-EOS). Both matching and
+wrong first drafts produced the same result and full decoder/KV/sampler/history
+snapshot as serial execution, with no second step; the next pair was rejected
+without snapshot mutation. The usual preserved anchor and real-bank cases also
+passed. See [controlled log](controlled-boundary-20261113.log), SHA-256
+`d8b1a19076e93af2363d5be18849ba51ce139e08d7a1fe68f8fc48e404d2dfa0`.
+
+`run.py eos-check --timeout 10` additionally tested synthetic one-slot cases
+with EOS and non-EOS winners, accepted and rejected first drafts, a false EOS
+draft, and no callback after stop or zero-capacity rejection. These controlled
+winners do not establish a real-bank EOS winner at the last slot. The natural
+generated trajectory still stops at EOS at position 147; it did not reach the
+boundary. A `--boundary` regression recheck exited 11 and reproduced the prior
+EOS boundary log byte-for-byte. This host scaffold is not a layer-major implementation or evidence
+of physical behavior or speedup.
 
 **Real-input host run 2026-11-13:** `python3 codesign/two_position_host/run.py
 verify --bank /Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom/exp-e1/sol11_bank.bin

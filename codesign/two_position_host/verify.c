@@ -49,6 +49,9 @@ static bool emit(struct snapshot *p,unsigned token) {
     return true;
 }
 static bool pair_stopped(const void *p) { return ((const struct snapshot *)p)->stopped; }
+static size_t pair_remaining(const void *p) {
+    const struct snapshot *s=p; return s->state.pos<E_CTX ? E_CTX-s->state.pos : 0;
+}
 static bool pair_step(void *p,unsigned token,void *out,unsigned *winner) {
     if(!step(p,token,out)) return false;
     *winner=((struct result *)out)->winner; return true;
@@ -67,7 +70,7 @@ static bool same_snapshot(const struct snapshot *a,const struct snapshot *b) {
 }
 static bool run_case(const char *name,unsigned input,unsigned draft1,unsigned draft2) {
     struct result t0,t1,r0,r1,tn,rn;
-    pair_ops ops={sizeof trial,pair_stopped,pair_step,pair_observe}; pair_result pr;
+    pair_ops ops={sizeof trial,pair_stopped,pair_remaining,pair_step,pair_observe}; pair_result pr;
     trial=base;
     if(!pair_run(&ops,&trial,&reference,&after_first,input,draft1,draft2,eos_id,&t0,&t1,&pr)) return false;
     reference=base;
@@ -94,7 +97,7 @@ static bool run_context_boundary(unsigned input) {
         reference=trial;
         if (!step(&trial,input,&a) || !emit(&trial,a.winner)) return false;
         if(trial.stopped) {
-            pair_ops ops={sizeof trial,pair_stopped,pair_step,pair_observe};
+            pair_ops ops={sizeof trial,pair_stopped,pair_remaining,pair_step,pair_observe};
             pair_result pr; struct result first,second;
             after_first=reference;
             for(unsigned accepted=0;accepted<2;accepted++) {
@@ -138,9 +141,41 @@ static bool run_context_boundary(unsigned input) {
     printf("context_boundary=pass positions=%u,%u next_position=%u accept_and_rollback=pass rejected_without_mutation=1\n",E_CTX-2,E_CTX-1,E_CTX);
     return true;
 }
+/* Teacher-forced prompt extension, not a natural generated trajectory.
+ * Each appended non-EOS token is prompt history; target winners computed while
+ * building it are discarded, never emitted. All KV entries are genuinely run. */
+static bool controlled_boundary(unsigned input) {
+    if(input==eos_id) return false;
+    trial=base;
+    while(trial.state.pos<E_CTX-1) {
+        struct result ignored;
+        if(!step(&trial,input,&ignored) || !t64_t75_observe(&trial.sampler,input)) return false;
+    }
+    after_first=trial; /* one slot remains and input is already in the prompt sampler */
+    struct result serial,first,second;
+    if(!step(&trial,input,&serial) || !emit(&trial,serial.winner) || trial.state.pos!=E_CTX) return false;
+    pair_ops ops={sizeof trial,pair_stopped,pair_remaining,pair_step,pair_observe};
+    pair_result pr;
+    unsigned wrong=(serial.winner+1)%E_VOCAB;
+    for(unsigned accepted=0;accepted<2;accepted++) {
+        unsigned draft=accepted?serial.winner:wrong;
+        reference=after_first;
+        if(!pair_run(&ops,&reference,&eos_scratch,&eos_saved,input,draft,0,eos_id,&first,&second,&pr) ||
+           !pr.capacity_limited || pr.evaluated_second || pr.accept1!=(bool)accepted || pr.accept2 ||
+           pr.stopped!=(serial.winner==eos_id) || !same_result(&serial,&first) ||
+           !same_snapshot(&trial,&reference)) return false;
+        bool ok=pair_run(&ops,&reference,&eos_scratch,&eos_saved,input,draft,0,eos_id,&first,&second,&pr);
+        /* At EOS the sticky no-op succeeds; at a non-EOS full context admission fails. */
+        if(ok!=trial.stopped || !same_snapshot(&trial,&reference)) return false;
+        if(step(&reference,input,&first) || !same_snapshot(&trial,&reference)) return false;
+    }
+    printf("controlled_real_bank_boundary=pass history=teacher_forced input=%u position=%u winner=%u winner_eos=%u accepted_and_rejected=1 second_evaluated=0 full_no_mutation=1\n",
+           input,E_CTX-1,serial.winner,trial.stopped);
+    return true;
+}
 int main(int argc,char **argv) {
     if (argc==2 && !strcmp(argv[1],"--sizes")) { printf("state=%zu sampler=%zu snapshot=%zu six_snapshots=%zu\n",sizeof(e_state),sizeof(t64_t75),sizeof(struct snapshot),6*sizeof(struct snapshot)); return 0; }
-    if((argc!=9 && argc!=10) || strcmp(argv[1],"--run") || (argc==10 && strcmp(argv[9],"--boundary"))) { fprintf(stderr,"usage: %s --run weights prompts fused norms bank experts eos_id [--boundary]\n",argv[0]); return 2; }
+    if((argc!=9 && argc!=10) || strcmp(argv[1],"--run") || (argc==10 && strcmp(argv[9],"--boundary") && strcmp(argv[9],"--controlled-boundary"))) { fprintf(stderr,"usage: %s --run weights prompts fused norms bank experts eos_id [--boundary|--controlled-boundary]\n",argv[0]); return 2; }
     char *end; unsigned long parsed=strtoul(argv[8],&end,10);
     if(!*argv[8] || *end || parsed>=E_VOCAB) return 2; eos_id=(unsigned)parsed;
     size_t wn=0,pn=0,fn=0,nn=0;
@@ -184,6 +219,7 @@ int main(int argc,char **argv) {
        !run_case("reject_second",input,a.winner,wrong2) ||
        !run_case("reject_first_eos_draft",input,eos_id,b.winner) ||
        !run_case("reject_second_eos_draft",input,a.winner,eos_id)) return 10;
-    if(argc==10 && !run_context_boundary(input)) return 11;
+    if(argc==10 && !strcmp(argv[9],"--boundary") && !run_context_boundary(input)) return 11;
+    if(argc==10 && !strcmp(argv[9],"--controlled-boundary") && !controlled_boundary(input)) return 12;
     return 0;
 }

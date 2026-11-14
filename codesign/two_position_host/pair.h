@@ -7,21 +7,25 @@
 typedef struct {
     size_t size;
     bool (*stopped)(const void *);
+    size_t (*remaining)(const void *);
     bool (*step)(void *, unsigned, void *, unsigned *);
     bool (*observe)(void *, unsigned);
 } pair_ops;
-typedef struct { unsigned first, second; bool evaluated_second, accept1, accept2, stopped; } pair_result;
+typedef struct { unsigned first, second; bool evaluated_second, accept1, accept2, stopped, capacity_limited; } pair_result;
 /* state is committed only on success; scratch and saved must be distinct. */
 static bool pair_run(const pair_ops *ops, void *state, void *scratch, void *saved,
                      unsigned input, unsigned draft1, unsigned draft2, unsigned eos,
                      void *out0, void *out1, pair_result *r) {
     memset(r, 0, sizeof *r);
     if (ops->stopped(state)) { r->stopped=true; return true; }
+    size_t remaining=ops->remaining(state);
+    if (!remaining) return false;
+    r->capacity_limited=remaining==1;
     memcpy(scratch,state,ops->size);
     if (!ops->step(scratch,input,out0,&r->first)) return false;
     r->accept1 = draft1 == r->first;
     /* Never feed a proposed EOS. Observe it only if it is the real first winner. */
-    if (r->first==eos || draft1==eos) {
+    if (r->capacity_limited || r->first==eos || draft1==eos) {
         if (!ops->observe(scratch,r->first)) return false;
     } else {
         memcpy(saved,scratch,ops->size);
