@@ -1,0 +1,28 @@
+{
+  "schema": "b-wza2-later-attention-mix-v1",
+  "input_receipt_sha256": "00d0002f6c44fbc26c82371dc1d02845b0a45f23f8ec1beff665698715635dfa",
+  "source_sha256": "79fc76c10db6eb554e99ef685715c4939c6ecde448cf740baf4345f37b0c7571",
+  "metrics": {
+    "change_prob_keep_c_values": {
+      "max_abs": 0.005231495242355555,
+      "mean_abs": 0.00035893894820353224
+    },
+    "change_values_keep_c_prob": {
+      "max_abs": 0.005201178598127715,
+      "mean_abs": 0.0017302113527085407
+    },
+    "both_changed_c_to_qat": {
+      "max_abs": 0.00520139474514511,
+      "mean_abs": 0.0018201372411217138
+    },
+    "change_prob_keep_qat_values": {
+      "max_abs": 0.005225399696288768,
+      "mean_abs": 0.0003587394578319193
+    },
+    "change_values_keep_qat_prob": {
+      "max_abs": 0.005201183045426078,
+      "mean_abs": 0.0017301033718094582
+    }
+  },
+  "limitations": "float64 counterfactual; C probabilities captured; QAT probabilities recomputed manually; captured QAT and C values are not matched; maxima are not additive"
+}
