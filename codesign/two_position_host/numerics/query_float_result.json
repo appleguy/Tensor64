@@ -1,0 +1,12 @@
+{
+  "scope": "one-vector PyTorch float GEMV of exported dequantized INT4/Q15 weights on the C normalized input",
+  "max_abs": 0.0004095733165740967,
+  "mean_abs": 8.334818880939565e-05,
+  "unequal": 512,
+  "max_index": 244,
+  "c_at_max": -0.33629921078681946,
+  "float_at_max": -0.33588963747024536,
+  "capture_result_sha256": "f8cf87ad0b8251c2ef41cbdc8e904540bb4c77309cf5f3c09461dbeb7166bae1",
+  "source_sha256": "f5a220635c7ec72558fd6b9244bfef259bd5fef46c1fd735e58ac3c15d45c04b",
+  "limitations": "one-vector float GEMV is a control, not the original full-batch QAT query result"
+}
