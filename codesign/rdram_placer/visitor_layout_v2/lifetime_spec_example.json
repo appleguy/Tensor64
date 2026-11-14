@@ -1,0 +1,58 @@
+{
+ "phases": [
+  "boot",
+  "prefill",
+  "decode",
+  "debug"
+ ],
+ "tiers": {
+  "hardware": 8388608,
+  "policy": 7597480
+ },
+ "regions": [
+  {
+   "id": "pi_ring",
+   "bytes": 1000000,
+   "class": "dma",
+   "live": [
+    "prefill",
+    "decode"
+   ],
+   "in_heap": true
+  },
+  {
+   "id": "framebuffer",
+   "bytes": 122880,
+   "class": "graphics",
+   "live": "all",
+   "in_heap": true
+  },
+  {
+   "id": "tokenizer_stage",
+   "bytes": 65536,
+   "class": "tokenizer",
+   "live": [
+    "boot"
+   ],
+   "in_heap": true
+  },
+  {
+   "id": "rsp_stage",
+   "bytes": 4096,
+   "class": "rsp_cpu",
+   "live": [
+    "decode"
+   ],
+   "in_heap": true
+  },
+  {
+   "id": "usb_log",
+   "bytes": 8192,
+   "class": "debug",
+   "live": [
+    "debug"
+   ],
+   "in_heap": true
+  }
+ ]
+}
