@@ -32,7 +32,7 @@ def parse_rating(text: str):
 
 
 def http_chat(messages: list, url: str = URL, model: str = MODEL, timeout: int = 300) -> str:
-    body = json.dumps({"model": model, "temperature": 0, "max_tokens": 400, "messages": messages}).encode()
+    body = json.dumps({"model": model, "temperature": 0, "max_tokens": 3000, "messages": messages}).encode()
     req = urllib.request.Request(url, body, {"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.load(r)["choices"][0]["message"].get("content", "")
