@@ -9,10 +9,18 @@ import secrets
 
 ARMS = ('sqce', 'sqmix')
 SEEDS = range(11, 19)
+FROZEN_PROTOCOL_SHA256 = 'd47ada5dc38a2941a5ee168c4673d7bbc0048bfb25c9fbeccb20c26efb7b8ec3'
 
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def read_frozen_protocol(path):
+    protocol = path.read_bytes()
+    if hashlib.sha256(protocol).hexdigest() != FROZEN_PROTOCOL_SHA256:
+        raise ValueError('frozen review protocol digest mismatch')
+    return protocol
 
 
 def read_jsonl(path):
@@ -42,7 +50,10 @@ def collect(root, references, expected):
     return records
 
 
-def write_packet(out, records, inputs):
+def write_packet(out, records, inputs, protocol):
+    protocol_sha = hashlib.sha256(protocol).hexdigest()
+    if protocol_sha != FROZEN_PROTOCOL_SHA256 or inputs.get('protocol_sha256') != protocol_sha:
+        raise ValueError('frozen review protocol digest mismatch')
     # New private directory and exclusive files avoid replacing an existing blind.
     out.mkdir(mode=0o700, parents=False, exist_ok=False)
     (out / 'review').mkdir(mode=0o700)
@@ -64,7 +75,12 @@ def write_packet(out, records, inputs):
                     f.write(json.dumps(row, ensure_ascii=False) + '\n')
             else:
                 json.dump(obj, f, indent=2, sort_keys=True); f.write('\n')
+    def save_bytes(path, data):
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, 'wb') as f:
+            f.write(data)
     packet = out / 'review' / 'items.jsonl'
+    save_bytes(out / 'review' / 'PROTOCOL.md', protocol)
     save(packet, review, True)
     save(out / 'key' / 'mapping.jsonl', key, True)
     save(out / 'key' / 'manifest.json', {**inputs, 'items': len(records), 'review_sha256': sha(packet), 'mapping_sha256': sha(out / 'key' / 'mapping.jsonl')})
@@ -78,6 +94,8 @@ def main():
     p.add_argument('--protocol', type=Path, required=True)
     p.add_argument('--out', type=Path, required=True)
     args = p.parse_args()
+    protocol = read_frozen_protocol(args.protocol)
+    protocol_sha = hashlib.sha256(protocol).hexdigest()
     state = json.loads(args.readiness.read_text())
     expected = state['generations']['sha256']
     required = {f'{a}{s}' for a in ARMS for s in SEEDS}
@@ -88,7 +106,7 @@ def main():
     if refs_sha != '1679373d1f996bc21c05c3c06c133988717a0151f4f2edf450e172ab1227eac4':
         raise ValueError('reference bundle digest mismatch')
     records = collect(args.root, args.references, expected)
-    write_packet(args.out, records, {'references_sha256': refs_sha, 'readiness_sha256': sha(args.readiness), 'protocol_sha256': sha(args.protocol), 'generations_sha256': expected, 'scope': 'prior-used development; references unverified; descriptive ratings only'})
+    write_packet(args.out, records, {'references_sha256': refs_sha, 'readiness_sha256': sha(args.readiness), 'protocol_sha256': protocol_sha, 'generations_sha256': expected, 'scope': 'prior-used development; references unverified; descriptive ratings only'}, protocol)
     print(f'Prepared {len(records)} blinded items in {args.out / "review"}; key retained separately.')
 
 

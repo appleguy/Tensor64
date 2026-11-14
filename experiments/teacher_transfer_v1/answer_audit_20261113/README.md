@@ -28,6 +28,13 @@ returns UTF-8 JSONL: one row per item with `item_id`, `responsiveness`,
 string `comment`. Do not send the key to readers. Reader independence is an
 operational requirement, not something file validation can prove.
 
+When preparing a new packet, `blind_packet.py` accepts only the frozen protocol
+bytes (SHA-256 `d47ada5dc38a2941a5ee168c4673d7bbc0048bfb25c9fbeccb20c26efb7b8ec3`)
+and copies them to `review/PROTOCOL.md`; the collector verifies that copy against
+the private manifest. Packet creation is exclusive: choose a new private output
+directory and distribute only its `review/` subdirectory. Existing packets are
+not rewritten by this code path.
+
 After both reviews are fully complete, run:
 
 ```sh
