@@ -1,0 +1,46 @@
+{
+  "code_commit": "ffb8a8cc",
+  "console_touched": false,
+  "event_journal": {
+    "bytes_per_event": 8,
+    "irq_events": 192,
+    "main_events": 704,
+    "total_bytes": 7168
+  },
+  "hardware_exclusive_rsp_sp_dma_price": "missing",
+  "host_128_t75_expected_sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd",
+  "host_128_t75_sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd",
+  "linked_sections": {
+    "delta": {
+      "bss": 8376,
+      "data": 24,
+      "text": 864,
+      "total": 9264
+    },
+    "off": {
+      "bss": 1143596,
+      "data": 18568,
+      "text": 320276
+    },
+    "on": {
+      "bss": 1151972,
+      "data": 18592,
+      "text": 321140
+    }
+  },
+  "physical_probe_overhead_ms": "not measured",
+  "rdram": {
+    "projected_headroom_bytes_not_measured": 3896,
+    "projected_highwater_bytes_not_measured": 7593584,
+    "separate_prior_physical_highwater_bytes": 7584320,
+    "strict_limit_bytes": 7597480
+  },
+  "rom_bytes": {
+    "off": 66715648,
+    "on": 66732032
+  },
+  "rom_off_same_root_reference_sha256": "afb941eb3106fb4acc67116f3fddd0e65b2c5b0a42378f8207df27f352ad8f8b",
+  "rom_off_sha256": "afb941eb3106fb4acc67116f3fddd0e65b2c5b0a42378f8207df27f352ad8f8b",
+  "rom_on_sha256": "df131dbdc214822be0e5037cfc352c0fb0d27c79ddc350ba6cb315f0a8055abf",
+  "schema": "tensor64-lever8-tick-evidence-lock-v1"
+}

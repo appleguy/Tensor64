@@ -1,0 +1,557 @@
+{
+  "schema": "t64-epilogue-cost-v1",
+  "classification": "PHYSICAL-CONSOLE-CAPTURE; diagnostic, one batch",
+  "provenance": {
+    "capture": "/Volumes/NVM/Tensor64-Private/working/numerics_bench_v1/epilogue-status-bf9d2f87/capture-1",
+    "raw_sha256": "63595120b7ceededf6a21ce3b409a5739a1b727baa51e46e4f03e27f2780bd26",
+    "verified_sha256": "e37ffe54529e9099b7ea4f5348d38d9e5f5f0496f244c01998fd7a2051ac432f",
+    "rom_sha256": "c89f8099eed811646bcf2db5b76e8969b1c35f15e3da70a3d2b1770400ba83d6",
+    "elf_sha256": "473422b7baf6990d3f8c4bdc5734407fb2d70ee4699180a1bab0a2c208e1d91d",
+    "source_sha256": "a74df0150c9f1a0a77a3c3e4feb15341df05d88c1c8a6995b5d63ef64683eafa",
+    "makefile_sha256": "c5eab35e946d90e934650415e36807a9d6ada4d75ffb17f5ca754b0a47caf41a",
+    "verifier_sha256": "6feaca9c5b4e791fefbd512b8c24aae1adc89d724d00e60517ec7a9eab0d03bf",
+    "runner_sha256": "710f1f7b9d7633417571c0319497ac85fb45653c4cc4435f5bccb3e24c994ff4",
+    "compiler_sha256": "4e4484a914ef10bd9ef9bddf86537a337495b71df9fee1e65ffca485b115011c",
+    "candidate_sha256": "2abb347437698076f8c4ac06228b90c3954b327c713e13dd013592e330bd3260",
+    "commands": "/Volumes/NVM/Tensor64-Private/working/numerics_bench_v1/epilogue-status-bf9d2f87/commands.txt",
+    "disassembly": "/Volumes/NVM/Tensor64-Private/working/numerics_bench_v1/epilogue-status-bf9d2f87/disassembly.txt",
+    "capture_commit": "e6a974713d48624b839c4ddc3472bbee00270d33",
+    "park_sha256": "7c985fafc40ab70dd3c8ce25c34d61fb00e7ba29d8cb0010fc86f2e91a7f3dfd",
+    "deployer_sha256": "8afdb0a9b08f25b383cfa3a110577a98b25c4df0539a52b8ffb22457703c2908",
+    "port": "ftdi://s:0x0403:0x6014:SC64A9NQ69",
+    "rom_readback": "not performed",
+    "hardware_identity": "not independently recorded",
+    "external_timebase": "not measured in this capture; earlier same-console clock-console-3 OLS 46875208.735 Hz, not a current-run calibration"
+  },
+  "scope": {
+    "elements": 128,
+    "outer_loops": 64,
+    "repetitions": 21,
+    "scales_q31": [
+      1259513,
+      2097152,
+      3212391
+    ],
+    "data_pattern": "dot[i]=(i*21731 mod 2770255)-1386871",
+    "formats": [
+      "float",
+      "fixed_q16",
+      "fixed_q16_to_float"
+    ],
+    "residency": "warm code and 128-element buffers; interrupts disabled during windows",
+    "event_boundary": "Count before function call to Count after function return; includes function setup, loop and stores; checksums outside timing; rotating order per repetition",
+    "control": "paired same-repetition array copy, not equivalent arithmetic; raw windows are the complete measurement, control-subtracted is diagnostic only",
+    "timebase": "CP0 Count ticks, nominal two CPU cycles per Count; no same-capture external calibration",
+    "limits": "one synthetic input vector, three runtime scales, no cold/cache miss or current model execution; no route or model exactness; float is current expression for scale represented by Q0.31; scale_q31 is supplied precomputed: conversion of a current float q->scale to Q0.31 is not measured or included, so fixed-to-float is not a complete end-to-end current-scale ABI price",
+    "accuracy": "guest checked 11 signed/tie/overflow edges; transcript independently checks 128 outputs per arm and scale by hash; timing validity distinct"
+  },
+  "windows": {
+    "1259513": {
+      "samples": [
+        [
+          7360,
+          77967,
+          110885,
+          155851
+        ],
+        [
+          7357,
+          77966,
+          110884,
+          155851
+        ],
+        [
+          7335,
+          77966,
+          110907,
+          155850
+        ],
+        [
+          7357,
+          77967,
+          110910,
+          155851
+        ],
+        [
+          7335,
+          77966,
+          110896,
+          155851
+        ],
+        [
+          7358,
+          77967,
+          110885,
+          155850
+        ],
+        [
+          7335,
+          77966,
+          110893,
+          155850
+        ],
+        [
+          7357,
+          77966,
+          110900,
+          155850
+        ],
+        [
+          7335,
+          77966,
+          110895,
+          155850
+        ],
+        [
+          7357,
+          77966,
+          110892,
+          155851
+        ],
+        [
+          7335,
+          77966,
+          110884,
+          155850
+        ],
+        [
+          7335,
+          77967,
+          110885,
+          155850
+        ],
+        [
+          7395,
+          77967,
+          110885,
+          155851
+        ],
+        [
+          7354,
+          77967,
+          110892,
+          155851
+        ],
+        [
+          7335,
+          77966,
+          110885,
+          155850
+        ],
+        [
+          7335,
+          77967,
+          110901,
+          155850
+        ],
+        [
+          7335,
+          77966,
+          110887,
+          155851
+        ],
+        [
+          7357,
+          77967,
+          110886,
+          155851
+        ],
+        [
+          7357,
+          77966,
+          110885,
+          155851
+        ],
+        [
+          7335,
+          77967,
+          110891,
+          155850
+        ],
+        [
+          7335,
+          77967,
+          110892,
+          155851
+        ]
+      ],
+      "raw": {
+        "control": {
+          "min": 7335,
+          "median": 7335,
+          "max": 7395
+        },
+        "float": {
+          "min": 77966,
+          "median": 77966,
+          "max": 77967
+        },
+        "fixed_q16": {
+          "min": 110884,
+          "median": 110891,
+          "max": 110910
+        },
+        "fixed_q16_to_float": {
+          "min": 155850,
+          "median": 155851,
+          "max": 155851
+        }
+      },
+      "control_subtracted": {
+        "float": {
+          "min": 70572,
+          "median": 70631,
+          "max": 70632
+        },
+        "fixed": {
+          "min": 103490,
+          "median": 103550,
+          "max": 103572
+        },
+        "fixed_to_float": {
+          "min": 148456,
+          "median": 148515,
+          "max": 148516
+        }
+      }
+    },
+    "2097152": {
+      "samples": [
+        [
+          7335,
+          65679,
+          110885,
+          155851
+        ],
+        [
+          7357,
+          65678,
+          110884,
+          155851
+        ],
+        [
+          7335,
+          65679,
+          110885,
+          155851
+        ],
+        [
+          7357,
+          65679,
+          110884,
+          155851
+        ],
+        [
+          7335,
+          65679,
+          110905,
+          155850
+        ],
+        [
+          7357,
+          65678,
+          110885,
+          155850
+        ],
+        [
+          7335,
+          65679,
+          110885,
+          155851
+        ],
+        [
+          7335,
+          65679,
+          110885,
+          155851
+        ],
+        [
+          7357,
+          65679,
+          110891,
+          155851
+        ],
+        [
+          7335,
+          65679,
+          110885,
+          155850
+        ],
+        [
+          7335,
+          65678,
+          110887,
+          155850
+        ],
+        [
+          7335,
+          65678,
+          110896,
+          155850
+        ],
+        [
+          7335,
+          65679,
+          110885,
+          155851
+        ],
+        [
+          7357,
+          65679,
+          110884,
+          155851
+        ],
+        [
+          7357,
+          65678,
+          110885,
+          155851
+        ],
+        [
+          7335,
+          65679,
+          110891,
+          155850
+        ],
+        [
+          7335,
+          65679,
+          110885,
+          155850
+        ],
+        [
+          7358,
+          65678,
+          110885,
+          155850
+        ],
+        [
+          7335,
+          65678,
+          110900,
+          155850
+        ],
+        [
+          7357,
+          65678,
+          110892,
+          155850
+        ],
+        [
+          7335,
+          65678,
+          110886,
+          155851
+        ]
+      ],
+      "raw": {
+        "control": {
+          "min": 7335,
+          "median": 7335,
+          "max": 7358
+        },
+        "float": {
+          "min": 65678,
+          "median": 65679,
+          "max": 65679
+        },
+        "fixed_q16": {
+          "min": 110884,
+          "median": 110885,
+          "max": 110905
+        },
+        "fixed_q16_to_float": {
+          "min": 155850,
+          "median": 155851,
+          "max": 155851
+        }
+      },
+      "control_subtracted": {
+        "float": {
+          "min": 58320,
+          "median": 58343,
+          "max": 58344
+        },
+        "fixed": {
+          "min": 103527,
+          "median": 103550,
+          "max": 103570
+        },
+        "fixed_to_float": {
+          "min": 148492,
+          "median": 148515,
+          "max": 148516
+        }
+      }
+    },
+    "3212391": {
+      "samples": [
+        [
+          7357,
+          77966,
+          110886,
+          155850
+        ],
+        [
+          7374,
+          77966,
+          110884,
+          155851
+        ],
+        [
+          7335,
+          77967,
+          110935,
+          155851
+        ],
+        [
+          7335,
+          77967,
+          110885,
+          155851
+        ],
+        [
+          7358,
+          77966,
+          110886,
+          155850
+        ],
+        [
+          7335,
+          77966,
+          110890,
+          155851
+        ],
+        [
+          7358,
+          77967,
+          110884,
+          155850
+        ],
+        [
+          7335,
+          77966,
+          110886,
+          155851
+        ],
+        [
+          7335,
+          77966,
+          110885,
+          155850
+        ],
+        [
+          7357,
+          77966,
+          110884,
+          155851
+        ],
+        [
+          7357,
+          77966,
+          110885,
+          155850
+        ],
+        [
+          7335,
+          77967,
+          110885,
+          155850
+        ],
+        [
+          7335,
+          77966,
+          110885,
+          155850
+        ],
+        [
+          7361,
+          77967,
+          110885,
+          155850
+        ],
+        [
+          7335,
+          77967,
+          110885,
+          155851
+        ],
+        [
+          7357,
+          77966,
+          110885,
+          155850
+        ],
+        [
+          7335,
+          77966,
+          110886,
+          155851
+        ],
+        [
+          7358,
+          77967,
+          110884,
+          155851
+        ],
+        [
+          7335,
+          77966,
+          110885,
+          155850
+        ],
+        [
+          7357,
+          77967,
+          110884,
+          155850
+        ],
+        [
+          7335,
+          77967,
+          110948,
+          155851
+        ]
+      ],
+      "raw": {
+        "control": {
+          "min": 7335,
+          "median": 7335,
+          "max": 7374
+        },
+        "float": {
+          "min": 77966,
+          "median": 77966,
+          "max": 77967
+        },
+        "fixed_q16": {
+          "min": 110884,
+          "median": 110885,
+          "max": 110948
+        },
+        "fixed_q16_to_float": {
+          "min": 155850,
+          "median": 155850,
+          "max": 155851
+        }
+      },
+      "control_subtracted": {
+        "float": {
+          "min": 70592,
+          "median": 70631,
+          "max": 70632
+        },
+        "fixed": {
+          "min": 103510,
+          "median": 103550,
+          "max": 103613
+        },
+        "fixed_to_float": {
+          "min": 148477,
+          "median": 148515,
+          "max": 148516
+        }
+      }
+    }
+  }
+}

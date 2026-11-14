@@ -1,0 +1,3 @@
+Integrate: tensor64-lead
+Effort: Extra High
+Read experiments/teacher_transfer_v1/tiny_kd_research/{SYNTHESIS.md,SOURCES.tsv,CURSOR.md} and local teacher_transfer_v1 loop_quality_20261113 findings. Research primary papers/code on teacher-answer SFT/sequence KD vs soft/on-policy KD for <=100M quantized recurrent/routed students, Qwen/Nemo text/template/EOS mismatch, replay/overfit and heldout contamination, seed-cluster equivalence. Write findings back to SYNTHESIS.md with limitations and exact integration requests. Completion only after topic saturation and M1/M2 handled accurately; do not infer Web admission.

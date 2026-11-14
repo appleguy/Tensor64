@@ -16,6 +16,7 @@ import hashlib
 import json
 import math
 import random
+import sys
 import time
 from pathlib import Path
 
@@ -24,8 +25,10 @@ import torch.nn.functional as F
 
 from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid, bf16_autocast
 from experiments.g2b_sft_design.templates import PAD, IGNORE, chat, load_tokenizer
+from experiments.g2b_sft_design import sft_exec_record
 
 SEQ = 256
+_REC = None  # sft_exec_record.Recorder when --execution-record is set
 
 
 def sha16(s):
@@ -118,7 +121,7 @@ def evaluate(model, fwd, ws, left_len, device, bs=16):
     return nll / max(n, 1)
 
 
-def main():
+def _train():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--base', type=Path, required=True)
     ap.add_argument('--base-sha', required=True)
@@ -144,29 +147,40 @@ def main():
     ap.add_argument('--kd-cache', type=Path, default=None, help='Qwen->P16 first-token KD cache (kd_cache_qwen.py)')
     ap.add_argument('--kd-weight', type=float, default=0.5, help='loss = (1-w)*CE + w*KD on aligned positions')
     ap.add_argument('--smoke', action='store_true', help='tiny random model on CPU; no base checkpoint')
+    ap.add_argument('--execution-record', action='store_true', help='opt-in: write execution_start.json/execution_batches.jsonl/execution_record.json '
+                    'into --out (fresh dir only; see sft_exec_record.py). Future runs only; no historical authentication.')
+    ap.add_argument('--run-id', default=None, help='execution-record run id (default random)')
     a = ap.parse_args()
+    global _REC
+    if a.execution_record:
+        sft_exec_record.check_fresh(a.out)
+        _REC = sft_exec_record.Recorder(a.out, a.run_id)
     device = torch.device(a.device)
     random.seed(a.seed); torch.manual_seed(a.seed)
     from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid, bf16_autocast
     from experiments.t64_quality.qat_bits_v1 import apply_qat_bits
     from experiments.t64_quality.train_t64cs import param_groups
+    input_paths = {'tokenizer': a.tokenizer, 'records': a.records, 'extra_records': a.extra_records, 'kd_cache': a.kd_cache}
+    if not a.smoke:
+        input_paths['base'] = a.base
+    input_ids = {k: sft_exec_record.input_identity(p) for k, p in input_paths.items()} if _REC is not None else {}
     tok = load_tokenizer(a.tokenizer)
     kd = load_kd(a.kd_cache) if a.kd_cache else None
     windows = load_windows(a.records, tok)
     train, val = split(windows, a.holdout_frac)
+    n_main = len(train)
     if a.extra_records:
         train += load_windows(a.extra_records, tok)
+    extra_ids = {id(w) for w in train[n_main:]}
     if a.smoke:
         cfg = T64CSConfig(vocab_size=tok.get_vocab_size(), d_model=64, n_heads=2, n_kv_heads=1, head_dim=32, max_seq_len=SEQ,
                           n_physical_layers=1, loops=1, shared_ffn_hidden=64, num_experts=2, expert_ffn_hidden=64, top_k=1,
                           use_engram=False, core_resident=False, n_groups=1)
         ck = None
+        base_digest = None
     else:
-        h = hashlib.sha256()
-        with open(a.base, 'rb') as f:
-            for chunk in iter(lambda: f.read(1 << 24), b''):
-                h.update(chunk)
-        if h.hexdigest() != a.base_sha:
+        base_digest = input_ids['base']['sha256'] if _REC is not None else sft_exec_record.file_sha(a.base)
+        if base_digest != a.base_sha:
             raise ValueError('base checkpoint SHA mismatch')
         ck = torch.load(a.base, map_location='cpu', weights_only=False)
         cfg = T64CSConfig(**ck['arch_config'])
@@ -191,6 +205,15 @@ def main():
     per_epoch = len(train) // a.batch
     total = per_epoch * a.epochs
     a.out.mkdir(parents=True, exist_ok=True)
+    if _REC is not None:
+        for k, p in input_paths.items():
+            sft_exec_record.verify_input(p, input_ids[k])
+        inputs = dict(input_ids)
+        inputs['base'] = dict(input_ids.get('base') or {}, sha256_verified=base_digest, claimed=a.base_sha, smoke=bool(a.smoke))
+        inputs.update(windows=len(windows), train=len(train), val=len(val))
+        cfg_rec = {k: (str(v) if isinstance(v, Path) else v) for k, v in vars(a).items()}
+        _REC.start(sys.argv[:], cfg_rec, inputs, sft_exec_record.source_identities(Path(__file__).resolve().parents[2]),
+                   sft_exec_record.runtime_identity(device), train, extra_ids)
     log = open(a.out / 'sft_log.jsonl', 'a', encoding='utf8')
     meta = {'records': len(windows), 'train': len(train), 'val': len(val), 'epochs': a.epochs, 'updates': total,
             'batch': a.batch, 'labels_train': sum(w['labels'] for w in train), 'lr': a.lr, 'base_sha': a.base_sha}
@@ -203,7 +226,11 @@ def main():
     step, t_run = 0, time.time()
     prof = None
     for epoch in range(1, a.epochs + 1):
+        if _REC is not None:
+            _REC.epoch_begin(epoch)
         for batch in batches(train, a.batch, rng):
+            if _REC is not None:
+                _REC.attempt(step, epoch, batch)
             lr = lr_at(step, total, a.warmup, a.lr, a.min_lr_frac, a.cooldown_frac)
             for g in opt.param_groups:
                 g['lr'] = lr * g['_mult']
@@ -236,6 +263,8 @@ def main():
             if not torch.isfinite(gn):
                 raise FloatingPointError('non-finite gradient at update %d' % step)
             opt.step(); opt.zero_grad(set_to_none=True)
+            if _REC is not None:
+                _REC.complete(step)
             step += 1
             if prof is not None and step == 5:
                 prof.__exit__(None, None, None)
@@ -255,8 +284,26 @@ def main():
     out = ck if ck is not None else {}
     out = {k: v for k, v in out.items() if k not in ('optimizer', 'model_state_dict')}
     out.update({'model_state_dict': model.state_dict(), 'sft_meta': meta, 'sft_parent_sha256': a.base_sha, 'step': step})
+    if _REC is not None:
+        out.update(_REC.binding())
     torch.save(out, a.out / 'final.pt')
+    if _REC is not None:
+        _REC.finish(total)
     print('done', round(time.time() - t_run, 1), 's')
+
+
+def main():
+    # Scope the recorder to this invocation, including direct Python callers.
+    global _REC
+    _REC = None
+    try:
+        _train()
+    except BaseException as e:
+        if _REC is not None:
+            _REC.fail(e)
+        raise
+    finally:
+        _REC = None
 
 
 if __name__ == '__main__':

@@ -1,0 +1,8 @@
+{
+  "evidence": "host C executable, SHA-verified private inputs, no console or media writes",
+  "rom_sha256": "e79a90fa75117f90fdcfcf665823a8acdb2d0304f94cfcd8b67629bcaabacf55",
+  "row_sha256": "a7104e82dedac9527b5ef71e8dc9728f4898c50db6084bc3521aa61795cd0792",
+  "packed_sha256": "72c823c073c8796a3541ecc6b7776abef03e4e131c969ae897d7108f06af38a4",
+  "rows_compared": 16384,
+  "target_object": {"compiler":"mips64-elf-gcc 16.2.0", "target":"vr4300 o64 big-endian", "text_bytes":896, "data_bytes":0, "bss_bytes":0, "fetch_stack_frame_bytes":64, "excludes":"callback, caller, interrupts, link overhead and staging buffer"}
+}

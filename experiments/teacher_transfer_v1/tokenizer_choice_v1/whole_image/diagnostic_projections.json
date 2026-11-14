@@ -1,0 +1,272 @@
+{
+  "schema": "t64-g3-projection-v1",
+  "variants": [
+    {
+      "name": "qwen-mix-24576",
+      "vocab": 24576,
+      "tokenizer_source": "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-tok-vocab-sweep/qwen-mix-24576/tokenizer.json",
+      "tokenizer_sha256": "b871b969193f9c01af63dcc6b4dd633c5a2eb8e450a9495bc531696063331909",
+      "visitor_asset_sha256": "edec3a769a415d6c471a32ae00a5e0d2899f64238d1ecc224d3b74e44cc5cb93",
+      "visitor_asset_bytes": 1404968,
+      "visitor_format": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_layout.py:build",
+      "sections": [
+        {
+          "id": "header",
+          "offset": 0,
+          "bytes": 36,
+          "sha256": "28b3c22545b6e9ce93f2a851f5d9a66f607d6796318b43265761c0483ab5819e"
+        },
+        {
+          "id": "byte_ids",
+          "offset": 36,
+          "bytes": 1024,
+          "sha256": "cfa7b1dcd845c90d26545e3206362d6a03efb5c34f8f3511e11bcd601e4160ec"
+        },
+        {
+          "id": "decode_index",
+          "offset": 1060,
+          "bytes": 196608,
+          "sha256": "34fea685f01b78305b792059e2e0b5aa6536b3c4b0e1568014dbb5ee81c6ef11"
+        },
+        {
+          "id": "decode_pool_and_alignment",
+          "offset": 197668,
+          "bytes": 158684,
+          "sha256": "437a5e88bee4584d5641f673bc956aa0145ab9e409d54c304fcf98b116c1b893"
+        },
+        {
+          "id": "merge_hash",
+          "offset": 356352,
+          "bytes": 1048576,
+          "sha256": "02b80d5f0da4275dbfb1f675ce47ffc1f401655d8b038e1e30e043d4000c2377"
+        },
+        {
+          "id": "controls",
+          "offset": 1404928,
+          "bytes": 40,
+          "sha256": "74406a21f1be24df3db7d986961d63112f98df691e34874336c47c819689bdcf"
+        }
+      ],
+      "merges": 24311,
+      "slots": 65536,
+      "minimum_cart_bytes": 68622524,
+      "minimum_cart_excess_bytes": 1513660,
+      "assumption": "unpadded original non-vocab tensor sizes; shape-only rows/head; tokenizer visitor ABI; no runtime/metadata/alignment",
+      "actual_candidate_weights": "MISSING; shape-only, no trained model or executable ROM",
+      "sampled_rdram_scoped_estimate_bytes": 6596544,
+      "rdram_caveat": "prior estimate includes opaque measured-baseline residual, not lifetime/stack proof",
+      "latency": {
+        "reviewed_tokens_per_character": 0.2045,
+        "baseline_ms_per_token": 783.77452,
+        "incremental_pi_ms_per_token": 81.66227420330667,
+        "tick_compute_delta_ms_per_token": 14.019,
+        "incremental_pi_ms_per_character": 16.699935074576214,
+        "tick_compute_delta_ms_per_character": 2.8668855,
+        "net_saved_ms_per_character": -11.337188114576204,
+        "caveat": "analytical serialized PI and Tick compute delta; no streamed-head measurement; baseline SD already included"
+      }
+    },
+    {
+      "name": "qwen-mix-32768",
+      "vocab": 32768,
+      "tokenizer_source": "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-tok-vocab-sweep/qwen-mix-32768/tokenizer.json",
+      "tokenizer_sha256": "0edc90cf7ef1169fbb6b561505cd919e1150f98b8a36f1e11c014b4d80b95c71",
+      "visitor_asset_sha256": "5c4d70ea6bf830a63d4a21b1fd7f7bd3efb021f89ae119c33ac379f7d05428ea",
+      "visitor_asset_bytes": 1529384,
+      "visitor_format": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_layout.py:build",
+      "sections": [
+        {
+          "id": "header",
+          "offset": 0,
+          "bytes": 36,
+          "sha256": "3c46405b74d54f53b515ea2b13ed319921824f3cc62a2689af418d0e7fefcf87"
+        },
+        {
+          "id": "byte_ids",
+          "offset": 36,
+          "bytes": 1024,
+          "sha256": "cfa7b1dcd845c90d26545e3206362d6a03efb5c34f8f3511e11bcd601e4160ec"
+        },
+        {
+          "id": "decode_index",
+          "offset": 1060,
+          "bytes": 262144,
+          "sha256": "f2ba31dd6f325c192d3dd5d8127bdfb26a1aa27dfa372b3653930ae0056e1f91"
+        },
+        {
+          "id": "decode_pool_and_alignment",
+          "offset": 263204,
+          "bytes": 217564,
+          "sha256": "b20c0bda1fc18670d6a0ff01494152aaa4075c5099c4002030dfba36b1c2ce94"
+        },
+        {
+          "id": "merge_hash",
+          "offset": 480768,
+          "bytes": 1048576,
+          "sha256": "4e344fca86b7ebbd1f722aa5b2e221e7b7a17620423275025c4a96bd33b8d79c"
+        },
+        {
+          "id": "controls",
+          "offset": 1529344,
+          "bytes": 40,
+          "sha256": "74406a21f1be24df3db7d986961d63112f98df691e34874336c47c819689bdcf"
+        }
+      ],
+      "merges": 32503,
+      "slots": 65536,
+      "minimum_cart_bytes": 71503548,
+      "minimum_cart_excess_bytes": 4394684,
+      "assumption": "unpadded original non-vocab tensor sizes; shape-only rows/head; tokenizer visitor ABI; no runtime/metadata/alignment",
+      "actual_candidate_weights": "MISSING; shape-only, no trained model or executable ROM",
+      "sampled_rdram_scoped_estimate_bytes": 6662080,
+      "rdram_caveat": "prior estimate includes opaque measured-baseline residual, not lifetime/stack proof",
+      "latency": {
+        "reviewed_tokens_per_character": 0.2003,
+        "baseline_ms_per_token": 783.77452,
+        "incremental_pi_ms_per_token": 108.88225921717333,
+        "tick_compute_delta_ms_per_token": 27.996,
+        "incremental_pi_ms_per_character": 21.80911652119982,
+        "tick_compute_delta_ms_per_character": 5.6075988,
+        "net_saved_ms_per_character": -15.895229877199826,
+        "caveat": "analytical serialized PI and Tick compute delta; no streamed-head measurement; baseline SD already included"
+      }
+    },
+    {
+      "name": "nemo-mix-24576",
+      "vocab": 24576,
+      "tokenizer_source": "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-tok-vocab-sweep/nemo-mix-24576/tokenizer.json",
+      "tokenizer_sha256": "34d69b0780b5a319e0ca7c2344671ae00fe88e1e73641250e5161ef737e48088",
+      "visitor_asset_sha256": "edc16e5ba15e72d51561bf9c09cbd20503bddb4da852bafc5731e0c4bf8ea75f",
+      "visitor_asset_bytes": 1404968,
+      "visitor_format": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_layout.py:build",
+      "sections": [
+        {
+          "id": "header",
+          "offset": 0,
+          "bytes": 36,
+          "sha256": "28b3c22545b6e9ce93f2a851f5d9a66f607d6796318b43265761c0483ab5819e"
+        },
+        {
+          "id": "byte_ids",
+          "offset": 36,
+          "bytes": 1024,
+          "sha256": "cfa7b1dcd845c90d26545e3206362d6a03efb5c34f8f3511e11bcd601e4160ec"
+        },
+        {
+          "id": "decode_index",
+          "offset": 1060,
+          "bytes": 196608,
+          "sha256": "bae54b5aaa1d05e6eb1cfa1cfa1b4fcf71ebd908ba5d3eefe4299f01b2b6c9e9"
+        },
+        {
+          "id": "decode_pool_and_alignment",
+          "offset": 197668,
+          "bytes": 158684,
+          "sha256": "d6baf00708402ddb11805d2d6e1c016c21090e4b52265a1b1fe393db70bce744"
+        },
+        {
+          "id": "merge_hash",
+          "offset": 356352,
+          "bytes": 1048576,
+          "sha256": "d891ccf22799d9798d57a0a96af51df48a5f2eecb1a764392fb6cf4bd8f98df1"
+        },
+        {
+          "id": "controls",
+          "offset": 1404928,
+          "bytes": 40,
+          "sha256": "74406a21f1be24df3db7d986961d63112f98df691e34874336c47c819689bdcf"
+        }
+      ],
+      "merges": 24311,
+      "slots": 65536,
+      "minimum_cart_bytes": 68622524,
+      "minimum_cart_excess_bytes": 1513660,
+      "assumption": "unpadded original non-vocab tensor sizes; shape-only rows/head; tokenizer visitor ABI; no runtime/metadata/alignment",
+      "actual_candidate_weights": "MISSING; shape-only, no trained model or executable ROM",
+      "sampled_rdram_scoped_estimate_bytes": 6596544,
+      "rdram_caveat": "prior estimate includes opaque measured-baseline residual, not lifetime/stack proof",
+      "latency": {
+        "reviewed_tokens_per_character": 0.2045,
+        "baseline_ms_per_token": 783.77452,
+        "incremental_pi_ms_per_token": 81.66227420330667,
+        "tick_compute_delta_ms_per_token": 14.019,
+        "incremental_pi_ms_per_character": 16.699935074576214,
+        "tick_compute_delta_ms_per_character": 2.8668855,
+        "net_saved_ms_per_character": -11.337188114576204,
+        "caveat": "analytical serialized PI and Tick compute delta; no streamed-head measurement; baseline SD already included"
+      }
+    },
+    {
+      "name": "nemo-mix-32768",
+      "vocab": 32768,
+      "tokenizer_source": "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-tok-vocab-sweep/nemo-mix-32768/tokenizer.json",
+      "tokenizer_sha256": "6dd96144d625da35de8b95c1a7244b0f44bb38f0fecdab2d925c6b8444114b02",
+      "visitor_asset_sha256": "d96fdba2c8f68a053c71d1a2936246ce8e3d0b13d6133816bcf21e764ee0d642",
+      "visitor_asset_bytes": 1529384,
+      "visitor_format": "benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_layout.py:build",
+      "sections": [
+        {
+          "id": "header",
+          "offset": 0,
+          "bytes": 36,
+          "sha256": "3c46405b74d54f53b515ea2b13ed319921824f3cc62a2689af418d0e7fefcf87"
+        },
+        {
+          "id": "byte_ids",
+          "offset": 36,
+          "bytes": 1024,
+          "sha256": "cfa7b1dcd845c90d26545e3206362d6a03efb5c34f8f3511e11bcd601e4160ec"
+        },
+        {
+          "id": "decode_index",
+          "offset": 1060,
+          "bytes": 262144,
+          "sha256": "14722fb36d728d9efd89a675d65c6a928dd1e0b3617eb1f440229d27daab3419"
+        },
+        {
+          "id": "decode_pool_and_alignment",
+          "offset": 263204,
+          "bytes": 217564,
+          "sha256": "996c7b9dcc860d1e77d7f8cd962d96e58b55fe6990906b389c7223bd61d85102"
+        },
+        {
+          "id": "merge_hash",
+          "offset": 480768,
+          "bytes": 1048576,
+          "sha256": "a668ffb891fdfe8e46d5ca38e12244d72c2a46d77b4b186af7eeefc374b38835"
+        },
+        {
+          "id": "controls",
+          "offset": 1529344,
+          "bytes": 40,
+          "sha256": "74406a21f1be24df3db7d986961d63112f98df691e34874336c47c819689bdcf"
+        }
+      ],
+      "merges": 32503,
+      "slots": 65536,
+      "minimum_cart_bytes": 71503548,
+      "minimum_cart_excess_bytes": 4394684,
+      "assumption": "unpadded original non-vocab tensor sizes; shape-only rows/head; tokenizer visitor ABI; no runtime/metadata/alignment",
+      "actual_candidate_weights": "MISSING; shape-only, no trained model or executable ROM",
+      "sampled_rdram_scoped_estimate_bytes": 6662080,
+      "rdram_caveat": "prior estimate includes opaque measured-baseline residual, not lifetime/stack proof",
+      "latency": {
+        "reviewed_tokens_per_character": 0.2003,
+        "baseline_ms_per_token": 783.77452,
+        "incremental_pi_ms_per_token": 108.88225921717333,
+        "tick_compute_delta_ms_per_token": 27.996,
+        "incremental_pi_ms_per_character": 21.80911652119982,
+        "tick_compute_delta_ms_per_character": 5.6075988,
+        "net_saved_ms_per_character": -15.895229877199826,
+        "caveat": "analytical serialized PI and Tick compute delta; no streamed-head measurement; baseline SD already included"
+      }
+    }
+  ],
+  "omitted": [
+    "candidate trained weights and export",
+    "streaming head runtime/kernel",
+    "candidate compiled runtime/code and filesystem metadata",
+    "full RDRAM lifetimes, allocator and stack maxima",
+    "quality and hardware results"
+  ]
+}

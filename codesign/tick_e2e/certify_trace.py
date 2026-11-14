@@ -169,10 +169,23 @@ def diagnostic_replay(graph, prices) -> dict:
             'unit_busy': units}
 
 
-def run_audit(graph, profiles=PROFILES) -> dict:
+def run_audit(graph, profiles=PROFILES, *, cpu_evidence: Path | None = None,
+              rsp_command_evidence: Path | None = None) -> dict:
     catalog = price_graph(graph, **profiles)
     candidate, records, _ = price_new_services(graph, catalog.prices, 'upper')
+    measured_cpu = None
+    if cpu_evidence is not None:
+        from .physical_cpu_pricing import price_measured_cpu
+        candidate, measured_cpu = price_measured_cpu(graph, candidate, cpu_evidence)
+    rsp_envelope = None
+    if rsp_command_evidence is not None:
+        from .physical_rsp_command_pricing import apply_rsp_command_envelope
+        candidate,rsp_envelope=apply_rsp_command_envelope(graph,candidate,rsp_command_evidence)
     report = audit_coverage(graph, catalog.prices, candidate, records)
+    if measured_cpu is not None:
+        report['physical_cpu_evidence'] = measured_cpu
+    if rsp_envelope is not None:
+        report['physical_rsp_command_evidence'] = rsp_envelope
     report['profiles'] = profiles
     report['untraced_console_ms'] = UNTRACED_CONSOLE_MS
     report['catalog_replay'] = diagnostic_replay(graph, catalog.prices)
@@ -187,11 +200,16 @@ def main() -> None:
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--stage-acc', type=Path)
     parser.add_argument('--pi-timeline', type=Path)
+    parser.add_argument('--cpu-evidence', type=Path,
+                        help='verified six-capture lever8 merged physical CPU/route inputs')
+    parser.add_argument('--rsp-command-evidence', type=Path,
+                        help='verified physical inclusive KeyDot/ValueDot command envelopes')
     args = parser.parse_args()
     from .g3_recipe import compile_g3_reference
     from .full_expansion import expand_all
     graph = expand_all(compile_g3_reference(), overlap=True)
-    report = run_audit(graph)
+    report = run_audit(graph, cpu_evidence=args.cpu_evidence,
+                       rsp_command_evidence=args.rsp_command_evidence)
     if args.stage_acc:
         acc = json.loads(args.stage_acc.read_text())
         report['instrumented_stage_acc'] = {

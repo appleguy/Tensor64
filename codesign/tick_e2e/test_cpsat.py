@@ -1,7 +1,7 @@
 import unittest
 
 from .cpsat import project_fixed_choices, solve
-from .event_ir import Event, Graph
+from .event_ir import Event, Graph, Lease
 from .inventory import Quantity
 from .replay import replay
 from .spec import UnpricedService
@@ -9,6 +9,84 @@ from .verify_schedule import Interval, verify_schedule
 
 
 class CPSATTest(unittest.TestCase):
+    def test_certificate_rejects_partial_graph_and_unchecked_placement(self):
+        from .cpsat import FalseProofError, verify_certified_schedule_and_placement
+        event = Event('a', 'work', (), ('cpu',), 'test', 'a')
+        prices = {'a': Quantity(3, 'cp0_tick', 'fixture', 'fixture')}
+        witness = {'a': Interval(0, 3)}
+        with self.assertRaisesRegex(FalseProofError, 'incomplete graph'):
+            verify_certified_schedule_and_placement(
+                Graph((event,), omissions=('missing work',)), prices, witness)
+        graph = Graph((event,), complete=True)
+        for kwargs in ({'capacity': 8}, {'placement': {}}, {'memory_spaces': {}},
+                       {'forbidden_icache_pairs': [('a', 'b')]}):
+            with self.subTest(kwargs=kwargs), self.assertRaisesRegex(FalseProofError, 'require buffers'):
+                verify_certified_schedule_and_placement(graph, prices, witness, **kwargs)
+        with self.assertRaisesRegex(ValueError, 'require buffers'):
+            solve(graph, prices, forbidden_icache_pairs=[('a', 'b')])
+        self.assertEqual(verify_certified_schedule_and_placement(graph, prices, witness), 3)
+
+    def test_alternative_cannot_remove_lease_of_present_access(self):
+        from .verify_interrupts import verify_interrupt_schedule
+        graph = Graph((
+            Event('acquire', 'acquire', (), (), 'test', alt_group='path', alt_choice='owned'),
+            Event('read', 'read', ('acquire',), ('cpu',), 'test', 'read', reads=('slot@0',)),
+            Event('release', 'release', ('read',), (), 'test', alt_group='path', alt_choice='owned'),
+            Event('other', 'other', (), (), 'test', alt_group='path', alt_choice='other'),
+        ), (Lease('slot', 0, 'acquire', 'release'),), complete=True)
+        prices = {'read': Quantity(1, 'cp0_tick', 'fixture', 'fixture')}
+        bad = {'path': 'other'}
+        with self.assertRaisesRegex(ValueError, 'present access to absent lease'):
+            project_fixed_choices(graph, bad)
+        with self.assertRaisesRegex(ValueError, 'present access to absent lease'):
+            replay(graph, prices, choices=bad)
+        with self.assertRaisesRegex(ValueError, 'present access to absent lease'):
+            verify_interrupt_schedule(graph, prices,
+                                      {'read': (Interval(0, 1),), 'other': (Interval(0, 0),)},
+                                      choices=bad)
+        self.assertEqual(solve(graph, prices, choices=bad).status, 'INFEASIBLE')
+        self.assertEqual(solve(graph, prices).choices, {'path': 'owned'})
+        self.assertEqual(solve(graph, prices, choices={'path': 'owned'}).makespan, 1)
+        from dataclasses import replace
+        events = list(graph.events)
+        events[1] = replace(events[1], alt_group='path', alt_choice='owned')
+        optional = Graph(tuple(events), graph.leases, complete=True)
+        self.assertEqual(solve(optional, prices, choices=bad).makespan, 0)
+        project_fixed_choices(optional, bad)
+        replay(optional, prices, choices=bad)
+
+    def test_certificate_rejects_malformed_bound_claims(self):
+        from .cpsat import FalseProofError, verify_certified_schedule_and_placement
+        g = Graph((Event('a', 'work', (), ('cpu',), 'test', 'a'),), complete=True)
+        prices = {'a': Quantity(3, 'cp0_tick', 'fixture', 'fixture')}
+        witness = {'a': Interval(0, 3)}
+        cases = ({'claimed_bound': float('nan')}, {'claimed_bound': float('inf')},
+                 {'claimed_gap': float('nan'), 'claimed_bound': 3},
+                 {'claimed_gap': -0.01, 'claimed_bound': 3},
+                 {'claimed_gap': 0}, {'claimed_optimal': True},
+                 {'claimed_optimal': 1}, {'claimed_makespan': True})
+        for kwargs in cases:
+            with self.subTest(kwargs=kwargs), self.assertRaises(FalseProofError):
+                verify_certified_schedule_and_placement(g, prices, witness, **kwargs)
+        self.assertEqual(verify_certified_schedule_and_placement(
+            g, prices, witness, claimed_makespan=3, claimed_bound=3,
+            claimed_gap=0, claimed_optimal=True), 3)
+        with self.assertRaises(FalseProofError):
+            verify_certified_schedule_and_placement(Graph((), complete=True), {}, {},
+                                                    claimed_bound=0, claimed_gap=0.5)
+
+    def test_critical_path_uses_dependency_order_and_requires_priced_fixed_graph(self):
+        from .cpsat import compute_critical_path
+        a = Event('a', 'work', (), ('cpu',), 'test', 'a')
+        b = Event('b', 'work', ('a',), ('rsp',), 'test', 'b')
+        prices = {k: Quantity(v, 'cp0_tick', 'fixture', 'fixture') for k, v in [('a', 3), ('b', 5)]}
+        self.assertEqual(compute_critical_path(Graph((b, a), complete=True), prices), 8)
+        with self.assertRaises(UnpricedService):
+            compute_critical_path(Graph((a, b), complete=True), {'a': prices['a']})
+        alternative = Event('c', 'work', (), ('cpu',), 'test', 'a', alt_group='g', alt_choice='x')
+        with self.assertRaisesRegex(ValueError, 'fixed alternative'):
+            compute_critical_path(Graph((alternative,), complete=True), prices)
+
     def test_fixed_choices_and_replay(self):
         graph = Graph((
             Event('a', 'work', (), ('cpu',), 'test', 'cpu'),
@@ -264,11 +342,19 @@ class CPSATTest(unittest.TestCase):
         # Give an extremely tight time limit (0.0001s) so it cannot prove optimality
         res = solve(graph, prices, buffers=buffers, capacity=8388608,
                     time_limit_seconds=0.0001, arbitrate_pi_sp_dma=True)
+        self.assertIn(res.status, ('UNKNOWN', 'FEASIBLE'))
+        self.assertFalse(res.optimal)
         if res.status == 'FEASIBLE':
-            self.assertFalse(res.optimal)
-            self.assertNotEqual(res.status, 'OPTIMAL')
+            self.assertIsNotNone(res.witness)
+            self.assertIsNotNone(res.makespan)
+            self.assertIsNotNone(res.objective_bound)
             self.assertIsNotNone(res.optimality_gap)
             self.assertGreaterEqual(res.optimality_gap, 0.0)
+        else:
+            self.assertIsNone(res.witness)
+            self.assertIsNone(res.makespan)
+            self.assertIsNone(res.objective_bound)
+            self.assertIsNone(res.optimality_gap)
 
     def test_historical_false_proof_rejected_by_independent_verifier(self):
         """Historical false-proof cases: claimed bounds rejected by verifier must fail."""
@@ -280,6 +366,19 @@ class CPSATTest(unittest.TestCase):
         spans = replay(graph, {}, event_prices=prices)
         witness = {s.event_id: Interval(s.start, s.end) for s in spans}
         actual_makespan = max(s.end for s in spans)
+
+        self.assertEqual(verify_certified_schedule_and_placement(graph, prices, witness), actual_makespan)
+        priced = next(e.id for e in graph.events if prices[e.service_ref].value > 0)
+        bad_witness = dict(witness)
+        bad_witness[priced] = Interval(witness[priced].start, witness[priced].start)
+        with self.assertRaisesRegex(FalseProofError, 'incorrect duration'):
+            verify_certified_schedule_and_placement(graph, prices, bad_witness)
+        bad_witness = dict(witness)
+        del bad_witness[priced]
+        with self.assertRaisesRegex(FalseProofError, 'event set'):
+            verify_certified_schedule_and_placement(graph, prices, bad_witness)
+        with self.assertRaises(FalseProofError):
+            verify_certified_schedule_and_placement(graph, {}, witness)
         
         # Case 1: Claimed bound exceeds actual makespan
         with self.assertRaises(FalseProofError):
@@ -326,7 +425,7 @@ class CPSATTest(unittest.TestCase):
         """Standard G3 spec returns verified schedule, placement, and global optimality gap."""
         from .historical_replay import compile_historical_g3_graph
         from .placement import Buffer, buffers_from_leases
-        from .cpsat import solve_decomposed_g3
+        from .cpsat import solve_decomposed_g3, verify_certified_schedule_and_placement, compute_critical_path
         graph, prices = compile_historical_g3_graph()
         geom = {
             'ring0.shared': (883328, 64), 'ring0.expert': (495360, 64),
@@ -349,5 +448,15 @@ class CPSATTest(unittest.TestCase):
         self.assertIsNotNone(res.placement)
         self.assertIsNotNone(res.optimality_gap)
         self.assertGreaterEqual(res.optimality_gap, 0.0)
+        checked = verify_certified_schedule_and_placement(
+            graph, prices, res.witness, buffers=all_buffers, capacity=capacities,
+            placement=res.placement, claimed_makespan=res.makespan,
+            claimed_bound=res.objective_bound, claimed_gap=res.optimality_gap,
+            claimed_optimal=res.optimal, memory_spaces=memory_spaces)
+        self.assertEqual(checked, res.makespan)
+        self.assertGreaterEqual(res.objective_bound, compute_critical_path(graph, prices))
+        expected_gap = (0.0 if res.optimal else
+                        max(0.0, (res.makespan - res.objective_bound) / res.makespan))
+        self.assertAlmostEqual(res.optimality_gap, expected_gap, places=6)
 
 

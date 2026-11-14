@@ -1,0 +1,314 @@
+{
+  "schema": "t64-whole-image-inventory-v1",
+  "rom_sha256": "e79a90fa75117f90fdcfcf665823a8acdb2d0304f94cfcd8b67629bcaabacf55",
+  "rom_bytes": 66715648,
+  "limit_bytes": 67108864,
+  "cart_base_address": "0x10000000",
+  "manifest": "/Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom/build-phys/g5l2/manifest.json",
+  "manifest_sha256": "19f5da2d09c0db3509cba2721fa539a211346eb94fa9539238d4b38d5aba8473",
+  "export_manifest_sha256": "60c43f558e530c8225d40c7c767794c90e1a2039f37625c2afcf2aa77fe918fb",
+  "sections": [
+    {
+      "id": "unclassified_00000000",
+      "offset": 0,
+      "size": 456672,
+      "alignment": 1,
+      "sha256": "05d3490cf6dfecc1a4d5658a509e3bf52a692b0664ecf335ab593476dfb07785",
+      "provenance": "actual ROM bytes: code, filesystem metadata and/or padding; not reclaimable"
+    },
+    {
+      "id": "engram_kv_fused.bin",
+      "offset": 456672,
+      "size": 264192,
+      "alignment": 32,
+      "sha256": "cecce22babcb396c47146292b3df2b45904da57ff1a3fa7cf77fa8e50c08095f",
+      "provenance": "actual manifest ROM extent; hash of bytes in ROM"
+    },
+    {
+      "id": "unclassified_000affe0",
+      "offset": 720864,
+      "size": 256,
+      "alignment": 1,
+      "sha256": "4140410eb834ead77431d4d0d976189fea7371e123b8a198fc9ac8434254557b",
+      "provenance": "actual ROM bytes: code, filesystem metadata and/or padding; not reclaimable"
+    },
+    {
+      "id": "engram_norms.bin",
+      "offset": 721120,
+      "size": 4096,
+      "alignment": 32,
+      "sha256": "a13e51da629baee0988ff49b21107a966d41d78b0391a2d38142e79045eb7631",
+      "provenance": "actual manifest ROM extent; hash of bytes in ROM"
+    },
+    {
+      "id": "unclassified_000b10e0",
+      "offset": 725216,
+      "size": 256,
+      "alignment": 1,
+      "sha256": "b9eae0993329392237fc6a0068676f6bc19abf61dce0627fb52f2b85cc8ca40a",
+      "provenance": "actual ROM bytes: code, filesystem metadata and/or padding; not reclaimable"
+    },
+    {
+      "id": "g3_router.bin",
+      "offset": 725472,
+      "size": 208896,
+      "alignment": 32,
+      "sha256": "2b950e101cc55700147a60fbddc5f973691ddb4293b14bcec991057a96c833a0",
+      "provenance": "actual manifest ROM extent; hash of bytes in ROM"
+    },
+    {
+      "id": "unclassified_000e41e0",
+      "offset": 934368,
+      "size": 256,
+      "alignment": 1,
+      "sha256": "a8ae7acf6e9381f7b49ce6846f8f1c302aca658ab2dd0428cc4d5798442e36bd",
+      "provenance": "actual ROM bytes: code, filesystem metadata and/or padding; not reclaimable"
+    },
+    {
+      "id": "g3_rows.bin",
+      "offset": 934624,
+      "size": 4456448,
+      "alignment": 32,
+      "sha256": "a7104e82dedac9527b5ef71e8dc9728f4898c50db6084bc3521aa61795cd0792",
+      "provenance": "actual manifest ROM extent; hash of bytes in ROM"
+    },
+    {
+      "id": "unclassified_005242e0",
+      "offset": 5391072,
+      "size": 256,
+      "alignment": 1,
+      "sha256": "e0aad2cb01394e6466c7a2dbe34664bdca07c5d5d6e8e4fcf90d40caf86e4b67",
+      "provenance": "actual ROM bytes: code, filesystem metadata and/or padding; not reclaimable"
+    },
+    {
+      "id": "prompts.bin",
+      "offset": 5391328,
+      "size": 276,
+      "alignment": 32,
+      "sha256": "80dd5182131c7be3b12a9f89b1ce5d5209e6c1fc0ab203c5c91409810b5094fe",
+      "provenance": "actual manifest ROM extent; hash of bytes in ROM"
+    },
+    {
+      "id": "unclassified_005244f4",
+      "offset": 5391604,
+      "size": 492,
+      "alignment": 1,
+      "sha256": "d822db45fa3edb8cb9430488e5400df24263eca62d0556af0efb6d4314e20cc4",
+      "provenance": "actual ROM bytes: code, filesystem metadata and/or padding; not reclaimable"
+    },
+    {
+      "id": "x5_resident.bin",
+      "offset": 5392096,
+      "size": 67648,
+      "alignment": 32,
+      "sha256": "6aa66eae2eec85ea20b55d63b7aa741131123bfdd6408822d4f0fcd873286b5b",
+      "provenance": "actual manifest ROM extent; hash of bytes in ROM"
+    },
+    {
+      "id": "unclassified_00534f20",
+      "offset": 5459744,
+      "size": 448,
+      "alignment": 1,
+      "sha256": "3f9410315d933b1877210fa4cf85e6707654957725c7621e58ba9a69fcdf8015",
+      "provenance": "actual ROM bytes: code, filesystem metadata and/or padding; not reclaimable"
+    },
+    {
+      "id": "x5v6_core_0.bin",
+      "offset": 5460192,
+      "size": 11673920,
+      "alignment": 32,
+      "sha256": "bf89626892329924fc1486ae01a0252a8956ea301a9ace0647f01717d2f9b607",
+      "provenance": "actual manifest ROM extent; hash of bytes in ROM"
+    },
+    {
+      "id": "unclassified_01057220",
+      "offset": 17134112,
+      "size": 448,
+      "alignment": 1,
+      "sha256": "6aecdb7e7987295461427153d6deeba0a7eae91b28df899785101e66210446e7",
+      "provenance": "actual ROM bytes: code, filesystem metadata and/or padding; not reclaimable"
+    },
+    {
+      "id": "x5v6_core_1.bin",
+      "offset": 17134560,
+      "size": 11673920,
+      "alignment": 32,
+      "sha256": "d1f568bc2d71d0942fdf0e4a247b47e1cd58682422bcbe4092a798847839b5d0",
+      "provenance": "actual manifest ROM extent; hash of bytes in ROM"
+    },
+    {
+      "id": "unclassified_01b79520",
+      "offset": 28808480,
+      "size": 448,
+      "alignment": 1,
+      "sha256": "8bfede1af31ce39128a8f9549e07b98815e8b6df81d7528304924a7f617ac7eb",
+      "provenance": "actual ROM bytes: code, filesystem metadata and/or padding; not reclaimable"
+    },
+    {
+      "id": "x5v6_core_2.bin",
+      "offset": 28808928,
+      "size": 11673920,
+      "alignment": 32,
+      "sha256": "dd8f16bb20e95b0f6321ce4db8f69c2419b88a0cec29687da460b7f38583da9b",
+      "provenance": "actual manifest ROM extent; hash of bytes in ROM"
+    },
+    {
+      "id": "unclassified_0269b820",
+      "offset": 40482848,
+      "size": 448,
+      "alignment": 1,
+      "sha256": "94677f41950896c53eda5ae64697097084a0c656083907f42125d8edf83fa039",
+      "provenance": "actual ROM bytes: code, filesystem metadata and/or padding; not reclaimable"
+    },
+    {
+      "id": "x5v6_core_3.bin",
+      "offset": 40483296,
+      "size": 11673920,
+      "alignment": 32,
+      "sha256": "d134e3cdf755751ea4d568430e412a08eb530133b4444e71cfab01215819c4d0",
+      "provenance": "actual manifest ROM extent; hash of bytes in ROM"
+    },
+    {
+      "id": "unclassified_031bdb20",
+      "offset": 52157216,
+      "size": 448,
+      "alignment": 1,
+      "sha256": "e38d3732fc50da9ef336ede74d276abf8e5db7a55f5bfdefa5654778e7f1ff12",
+      "provenance": "actual ROM bytes: code, filesystem metadata and/or padding; not reclaimable"
+    },
+    {
+      "id": "x5v6_core_4.bin",
+      "offset": 52157664,
+      "size": 13459968,
+      "alignment": 32,
+      "sha256": "20862288f7b96b4eafb3cffb8dc224806b8c9109fd230af91d8e4eebdda1ea72",
+      "provenance": "actual manifest ROM extent; hash of bytes in ROM"
+    },
+    {
+      "id": "unclassified_03e93ee0",
+      "offset": 65617632,
+      "size": 256,
+      "alignment": 1,
+      "sha256": "770323f699531dd52437b6d2442831b38d796f88f595b1c4d4245fc4b04c3905",
+      "provenance": "actual ROM bytes: code, filesystem metadata and/or padding; not reclaimable"
+    },
+    {
+      "id": "z3_head.bin",
+      "offset": 65617888,
+      "size": 1089792,
+      "alignment": 32,
+      "sha256": "6ab1830e5109a9e677cda3cf82475f80c675e069bccd65c7d01d9aa237c2cba5",
+      "provenance": "actual manifest ROM extent; hash of bytes in ROM"
+    },
+    {
+      "id": "unclassified_03f9e0e0",
+      "offset": 66707680,
+      "size": 7968,
+      "alignment": 1,
+      "sha256": "ae1fd28a9db8a8cc5ae3371d46335f1578d6490feb7ea09fd6b16d410aed42c6",
+      "provenance": "actual ROM tail, not assumed reclaimable"
+    }
+  ],
+  "required_sections": [
+    "unclassified_00000000",
+    "engram_kv_fused.bin",
+    "unclassified_000affe0",
+    "engram_norms.bin",
+    "unclassified_000b10e0",
+    "g3_router.bin",
+    "unclassified_000e41e0",
+    "g3_rows.bin",
+    "unclassified_005242e0",
+    "prompts.bin",
+    "unclassified_005244f4",
+    "x5_resident.bin",
+    "unclassified_00534f20",
+    "x5v6_core_0.bin",
+    "unclassified_01057220",
+    "x5v6_core_1.bin",
+    "unclassified_01b79520",
+    "x5v6_core_2.bin",
+    "unclassified_0269b820",
+    "x5v6_core_3.bin",
+    "unclassified_031bdb20",
+    "x5v6_core_4.bin",
+    "unclassified_03e93ee0",
+    "z3_head.bin",
+    "unclassified_03f9e0e0"
+  ],
+  "fixed_asset_solver_status": "OPTIMAL_EXPERIMENTAL",
+  "candidate_relaxed_lower_bounds": [
+    {
+      "vocab": 24576,
+      "section_sizes": {
+        "engram_kv_fused.bin": 264192,
+        "engram_norms.bin": 4096,
+        "g3_router.bin": 208896,
+        "g3_rows.bin": 6684672,
+        "prompts.bin": 276,
+        "x5_resident.bin": 67648,
+        "x5v6_core_0.bin": 11673920,
+        "x5v6_core_1.bin": 11673920,
+        "x5v6_core_2.bin": 11673920,
+        "x5v6_core_3.bin": 11673920,
+        "x5v6_core_4.bin": 11673920,
+        "z3_head.bin": 1618176
+      },
+      "minimum_asset_bytes": 67217556,
+      "excess_bytes": 108692,
+      "solver_status": "INFEASIBLE_SUM_BOUND",
+      "provenance": "shape-only rows/head; other 16k manifest assets with core4 export size, no alignment",
+      "omitted_from_lower_bound": [
+        "runtime/code",
+        "filesystem/metadata",
+        "tokenizer/control",
+        "padding",
+        "SD bank"
+      ],
+      "interpretation": "conditional negative bound for these unchanged non-vocab tensor shapes, not an actual ROM"
+    },
+    {
+      "vocab": 32768,
+      "section_sizes": {
+        "engram_kv_fused.bin": 264192,
+        "engram_norms.bin": 4096,
+        "g3_router.bin": 208896,
+        "g3_rows.bin": 8912896,
+        "prompts.bin": 276,
+        "x5_resident.bin": 67648,
+        "x5v6_core_0.bin": 11673920,
+        "x5v6_core_1.bin": 11673920,
+        "x5v6_core_2.bin": 11673920,
+        "x5v6_core_3.bin": 11673920,
+        "x5v6_core_4.bin": 11673920,
+        "z3_head.bin": 2146560
+      },
+      "minimum_asset_bytes": 69974164,
+      "excess_bytes": 2865300,
+      "solver_status": "INFEASIBLE_SUM_BOUND",
+      "provenance": "shape-only rows/head; other 16k manifest assets with core4 export size, no alignment",
+      "omitted_from_lower_bound": [
+        "runtime/code",
+        "filesystem/metadata",
+        "tokenizer/control",
+        "padding",
+        "SD bank"
+      ],
+      "interpretation": "conditional negative bound for these unchanged non-vocab tensor shapes, not an actual ROM"
+    }
+  ],
+  "external_sd_bank": {
+    "bytes": 429504512,
+    "sha256": "ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc",
+    "path": "/Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom/exp-e1/sol11_bank.bin",
+    "provenance": "trained export manifest; separate SD extent, not mapped into flat ROM"
+  },
+  "measured_rdram_highwater_bytes": 7579584,
+  "rdram_note": "sampled high-water only; not a static peak, stack or lifetime proof",
+  "limitations": [
+    "ROM non-asset intervals not individually classified",
+    "G3 physical ROM has pretokenized prompts; tokenizer assets/runtime not in this image",
+    "24k/32k trained weights and exported ROMs do not exist",
+    "candidate whole-image and strict/hard RDRAM lifetime placement not yet implemented"
+  ]
+}

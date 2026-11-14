@@ -1,0 +1,596 @@
+{
+  "arms": {
+    "sqce": {
+      "holdout": {
+        "input_tokens_unpadded": 5621,
+        "labels": 3930,
+        "multiplicity": {
+          "1": 99
+        },
+        "records": 99,
+        "sources": {
+          "ce": {
+            "input_tokens_unpadded": 5621,
+            "labels": 3930,
+            "records": 99
+          }
+        },
+        "unique_ids": 99
+      },
+      "holdout_training_group_overlap": 0,
+      "holdout_training_id_overlap": 0,
+      "nominal": {
+        "input_tokens_unpadded": 637713,
+        "labels": 383879,
+        "multiplicity": {
+          "1": 4494
+        },
+        "records": 4494,
+        "sources": {
+          "ce": {
+            "input_tokens_unpadded": 84609,
+            "labels": 59289,
+            "records": 1494
+          },
+          "replay": {
+            "input_tokens_unpadded": 553104,
+            "labels": 324590,
+            "records": 3000
+          }
+        },
+        "unique_ids": 4494
+      },
+      "seeds": {
+        "15": {
+          "omitted": {
+            "input_tokens_unpadded": 1625,
+            "labels": 843,
+            "multiplicity": {
+              "1": 14
+            },
+            "records": 14,
+            "sources": {
+              "ce": {
+                "input_tokens_unpadded": 359,
+                "labels": 249,
+                "records": 7
+              },
+              "replay": {
+                "input_tokens_unpadded": 1266,
+                "labels": 594,
+                "records": 7
+              }
+            },
+            "unique_ids": 14
+          },
+          "omitted_order_sha256": "1f726a4c05295ff4672861bc6042af5fecaa4fb0df04fe15b9efc26113beb552",
+          "presented": {
+            "input_tokens_unpadded": 636088,
+            "labels": 383036,
+            "multiplicity": {
+              "1": 4480
+            },
+            "records": 4480,
+            "sources": {
+              "ce": {
+                "input_tokens_unpadded": 84250,
+                "labels": 59040,
+                "records": 1487
+              },
+              "replay": {
+                "input_tokens_unpadded": 551838,
+                "labels": 323996,
+                "records": 2993
+              }
+            },
+            "unique_ids": 4480
+          },
+          "presented_order_sha256": "f313ab40ccf799307b54892b52fa4879e58582f29cf0976bdb4aec29fcee0cf9"
+        },
+        "16": {
+          "omitted": {
+            "input_tokens_unpadded": 2287,
+            "labels": 1372,
+            "multiplicity": {
+              "1": 14
+            },
+            "records": 14,
+            "sources": {
+              "ce": {
+                "input_tokens_unpadded": 104,
+                "labels": 73,
+                "records": 2
+              },
+              "replay": {
+                "input_tokens_unpadded": 2183,
+                "labels": 1299,
+                "records": 12
+              }
+            },
+            "unique_ids": 14
+          },
+          "omitted_order_sha256": "1f7f01d541f58bcd21daa3c9c3d1a4211bce0e4f9d4eff66f354610c62e3ea3a",
+          "presented": {
+            "input_tokens_unpadded": 635426,
+            "labels": 382507,
+            "multiplicity": {
+              "1": 4480
+            },
+            "records": 4480,
+            "sources": {
+              "ce": {
+                "input_tokens_unpadded": 84505,
+                "labels": 59216,
+                "records": 1492
+              },
+              "replay": {
+                "input_tokens_unpadded": 550921,
+                "labels": 323291,
+                "records": 2988
+              }
+            },
+            "unique_ids": 4480
+          },
+          "presented_order_sha256": "e81739d6a61dec5b38b57e5b88594a710ccc63bcabefee9c9c021e2db8663baf"
+        },
+        "17": {
+          "omitted": {
+            "input_tokens_unpadded": 2037,
+            "labels": 1211,
+            "multiplicity": {
+              "1": 14
+            },
+            "records": 14,
+            "sources": {
+              "ce": {
+                "input_tokens_unpadded": 211,
+                "labels": 150,
+                "records": 3
+              },
+              "replay": {
+                "input_tokens_unpadded": 1826,
+                "labels": 1061,
+                "records": 11
+              }
+            },
+            "unique_ids": 14
+          },
+          "omitted_order_sha256": "e3c8ad97cafa8276b3ace8cee17da0127586fd7b6f71abdcc164396792920c2e",
+          "presented": {
+            "input_tokens_unpadded": 635676,
+            "labels": 382668,
+            "multiplicity": {
+              "1": 4480
+            },
+            "records": 4480,
+            "sources": {
+              "ce": {
+                "input_tokens_unpadded": 84398,
+                "labels": 59139,
+                "records": 1491
+              },
+              "replay": {
+                "input_tokens_unpadded": 551278,
+                "labels": 323529,
+                "records": 2989
+              }
+            },
+            "unique_ids": 4480
+          },
+          "presented_order_sha256": "892fcdb3fa0886be64af89cfa75f56cb12465683f926c8a9879660bd3b510d38"
+        },
+        "18": {
+          "omitted": {
+            "input_tokens_unpadded": 2473,
+            "labels": 1544,
+            "multiplicity": {
+              "1": 14
+            },
+            "records": 14,
+            "sources": {
+              "ce": {
+                "input_tokens_unpadded": 116,
+                "labels": 82,
+                "records": 2
+              },
+              "replay": {
+                "input_tokens_unpadded": 2357,
+                "labels": 1462,
+                "records": 12
+              }
+            },
+            "unique_ids": 14
+          },
+          "omitted_order_sha256": "974ccd3e5c72ad447bab1053f1686e0e97a48a28211406665f0e6386f6223c42",
+          "presented": {
+            "input_tokens_unpadded": 635240,
+            "labels": 382335,
+            "multiplicity": {
+              "1": 4480
+            },
+            "records": 4480,
+            "sources": {
+              "ce": {
+                "input_tokens_unpadded": 84493,
+                "labels": 59207,
+                "records": 1492
+              },
+              "replay": {
+                "input_tokens_unpadded": 550747,
+                "labels": 323128,
+                "records": 2988
+              }
+            },
+            "unique_ids": 4480
+          },
+          "presented_order_sha256": "f8f93f989290212ed9742c0f30694c4e91447640fbd9d9138b7b09373d00d859"
+        }
+      }
+    },
+    "sqmix": {
+      "holdout": {
+        "input_tokens_unpadded": 5577,
+        "labels": 3886,
+        "multiplicity": {
+          "1": 99
+        },
+        "records": 99,
+        "sources": {
+          "ce": {
+            "input_tokens_unpadded": 1901,
+            "labels": 1316,
+            "records": 32
+          },
+          "nemo": {
+            "input_tokens_unpadded": 2010,
+            "labels": 1418,
+            "records": 36
+          },
+          "qwen": {
+            "input_tokens_unpadded": 1565,
+            "labels": 1086,
+            "records": 29
+          },
+          "qwen+nemo": {
+            "input_tokens_unpadded": 101,
+            "labels": 66,
+            "records": 2
+          }
+        },
+        "unique_ids": 99
+      },
+      "holdout_training_group_overlap": 0,
+      "holdout_training_id_overlap": 0,
+      "nominal": {
+        "input_tokens_unpadded": 635662,
+        "labels": 381828,
+        "multiplicity": {
+          "1": 4494
+        },
+        "records": 4494,
+        "sources": {
+          "ce": {
+            "input_tokens_unpadded": 28135,
+            "labels": 19697,
+            "records": 499
+          },
+          "nemo": {
+            "input_tokens_unpadded": 26542,
+            "labels": 18170,
+            "records": 491
+          },
+          "qwen": {
+            "input_tokens_unpadded": 27356,
+            "labels": 19050,
+            "records": 490
+          },
+          "qwen+nemo": {
+            "input_tokens_unpadded": 525,
+            "labels": 321,
+            "records": 14
+          },
+          "replay": {
+            "input_tokens_unpadded": 553104,
+            "labels": 324590,
+            "records": 3000
+          }
+        },
+        "unique_ids": 4494
+      },
+      "seeds": {
+        "15": {
+          "omitted": {
+            "input_tokens_unpadded": 1665,
+            "labels": 883,
+            "multiplicity": {
+              "1": 14
+            },
+            "records": 14,
+            "sources": {
+              "ce": {
+                "input_tokens_unpadded": 171,
+                "labels": 115,
+                "records": 3
+              },
+              "nemo": {
+                "input_tokens_unpadded": 51,
+                "labels": 38,
+                "records": 1
+              },
+              "qwen": {
+                "input_tokens_unpadded": 177,
+                "labels": 136,
+                "records": 3
+              },
+              "replay": {
+                "input_tokens_unpadded": 1266,
+                "labels": 594,
+                "records": 7
+              }
+            },
+            "unique_ids": 14
+          },
+          "omitted_order_sha256": "1f726a4c05295ff4672861bc6042af5fecaa4fb0df04fe15b9efc26113beb552",
+          "presented": {
+            "input_tokens_unpadded": 633997,
+            "labels": 380945,
+            "multiplicity": {
+              "1": 4480
+            },
+            "records": 4480,
+            "sources": {
+              "ce": {
+                "input_tokens_unpadded": 27964,
+                "labels": 19582,
+                "records": 496
+              },
+              "nemo": {
+                "input_tokens_unpadded": 26491,
+                "labels": 18132,
+                "records": 490
+              },
+              "qwen": {
+                "input_tokens_unpadded": 27179,
+                "labels": 18914,
+                "records": 487
+              },
+              "qwen+nemo": {
+                "input_tokens_unpadded": 525,
+                "labels": 321,
+                "records": 14
+              },
+              "replay": {
+                "input_tokens_unpadded": 551838,
+                "labels": 323996,
+                "records": 2993
+              }
+            },
+            "unique_ids": 4480
+          },
+          "presented_order_sha256": "f313ab40ccf799307b54892b52fa4879e58582f29cf0976bdb4aec29fcee0cf9"
+        },
+        "16": {
+          "omitted": {
+            "input_tokens_unpadded": 2287,
+            "labels": 1372,
+            "multiplicity": {
+              "1": 14
+            },
+            "records": 14,
+            "sources": {
+              "ce": {
+                "input_tokens_unpadded": 104,
+                "labels": 73,
+                "records": 2
+              },
+              "replay": {
+                "input_tokens_unpadded": 2183,
+                "labels": 1299,
+                "records": 12
+              }
+            },
+            "unique_ids": 14
+          },
+          "omitted_order_sha256": "1f7f01d541f58bcd21daa3c9c3d1a4211bce0e4f9d4eff66f354610c62e3ea3a",
+          "presented": {
+            "input_tokens_unpadded": 633375,
+            "labels": 380456,
+            "multiplicity": {
+              "1": 4480
+            },
+            "records": 4480,
+            "sources": {
+              "ce": {
+                "input_tokens_unpadded": 28031,
+                "labels": 19624,
+                "records": 497
+              },
+              "nemo": {
+                "input_tokens_unpadded": 26542,
+                "labels": 18170,
+                "records": 491
+              },
+              "qwen": {
+                "input_tokens_unpadded": 27356,
+                "labels": 19050,
+                "records": 490
+              },
+              "qwen+nemo": {
+                "input_tokens_unpadded": 525,
+                "labels": 321,
+                "records": 14
+              },
+              "replay": {
+                "input_tokens_unpadded": 550921,
+                "labels": 323291,
+                "records": 2988
+              }
+            },
+            "unique_ids": 4480
+          },
+          "presented_order_sha256": "e81739d6a61dec5b38b57e5b88594a710ccc63bcabefee9c9c021e2db8663baf"
+        },
+        "17": {
+          "omitted": {
+            "input_tokens_unpadded": 1994,
+            "labels": 1168,
+            "multiplicity": {
+              "1": 14
+            },
+            "records": 14,
+            "sources": {
+              "nemo": {
+                "input_tokens_unpadded": 102,
+                "labels": 65,
+                "records": 2
+              },
+              "qwen": {
+                "input_tokens_unpadded": 66,
+                "labels": 42,
+                "records": 1
+              },
+              "replay": {
+                "input_tokens_unpadded": 1826,
+                "labels": 1061,
+                "records": 11
+              }
+            },
+            "unique_ids": 14
+          },
+          "omitted_order_sha256": "e3c8ad97cafa8276b3ace8cee17da0127586fd7b6f71abdcc164396792920c2e",
+          "presented": {
+            "input_tokens_unpadded": 633668,
+            "labels": 380660,
+            "multiplicity": {
+              "1": 4480
+            },
+            "records": 4480,
+            "sources": {
+              "ce": {
+                "input_tokens_unpadded": 28135,
+                "labels": 19697,
+                "records": 499
+              },
+              "nemo": {
+                "input_tokens_unpadded": 26440,
+                "labels": 18105,
+                "records": 489
+              },
+              "qwen": {
+                "input_tokens_unpadded": 27290,
+                "labels": 19008,
+                "records": 489
+              },
+              "qwen+nemo": {
+                "input_tokens_unpadded": 525,
+                "labels": 321,
+                "records": 14
+              },
+              "replay": {
+                "input_tokens_unpadded": 551278,
+                "labels": 323529,
+                "records": 2989
+              }
+            },
+            "unique_ids": 4480
+          },
+          "presented_order_sha256": "892fcdb3fa0886be64af89cfa75f56cb12465683f926c8a9879660bd3b510d38"
+        },
+        "18": {
+          "omitted": {
+            "input_tokens_unpadded": 2473,
+            "labels": 1544,
+            "multiplicity": {
+              "1": 14
+            },
+            "records": 14,
+            "sources": {
+              "nemo": {
+                "input_tokens_unpadded": 116,
+                "labels": 82,
+                "records": 2
+              },
+              "replay": {
+                "input_tokens_unpadded": 2357,
+                "labels": 1462,
+                "records": 12
+              }
+            },
+            "unique_ids": 14
+          },
+          "omitted_order_sha256": "974ccd3e5c72ad447bab1053f1686e0e97a48a28211406665f0e6386f6223c42",
+          "presented": {
+            "input_tokens_unpadded": 633189,
+            "labels": 380284,
+            "multiplicity": {
+              "1": 4480
+            },
+            "records": 4480,
+            "sources": {
+              "ce": {
+                "input_tokens_unpadded": 28135,
+                "labels": 19697,
+                "records": 499
+              },
+              "nemo": {
+                "input_tokens_unpadded": 26426,
+                "labels": 18088,
+                "records": 489
+              },
+              "qwen": {
+                "input_tokens_unpadded": 27356,
+                "labels": 19050,
+                "records": 490
+              },
+              "qwen+nemo": {
+                "input_tokens_unpadded": 525,
+                "labels": 321,
+                "records": 14
+              },
+              "replay": {
+                "input_tokens_unpadded": 550747,
+                "labels": 323128,
+                "records": 2988
+              }
+            },
+            "unique_ids": 4480
+          },
+          "presented_order_sha256": "f8f93f989290212ed9742c0f30694c4e91447640fbd9d9138b7b09373d00d859"
+        }
+      }
+    }
+  },
+  "execution_authentication": "none: hypothetical seed, current pinned files and current runtime, not a run receipt",
+  "paired": {
+    "15": {
+      "same_omitted_order": true,
+      "same_presented_order": true
+    },
+    "16": {
+      "same_omitted_order": true,
+      "same_presented_order": true
+    },
+    "17": {
+      "same_omitted_order": true,
+      "same_presented_order": true
+    },
+    "18": {
+      "same_omitted_order": true,
+      "same_presented_order": true
+    }
+  },
+  "pins": {
+    "runitem.sh": "3684a2c8bae0dca8890af2b5f27dd82cb5b35426da12b11aaa914f32ef6e503a",
+    "s4_replay3k.jsonl": "539fec9d1388dc571a841cb845a5b1d63b651516de9e73fcd1ed21d65ae4d5b9",
+    "sft_open.py": "2748eae51f746df6cee0c7ba53bdc1db0907ad9c2e4a0751f082bc8e82ed10ac",
+    "sq-ce.jsonl": "a8a08319bc0d9daa1b9d3fd83764a482d5abf07ceeefac3afa28cc0eff8cd9be",
+    "sq-mix.jsonl": "5d7bcc9585eb08fd5f916e75452646f9d006d73fafe1a7713bfb87a70202ebf2",
+    "sq-nemo.jsonl": "5bad14756bcac7729bf20e14b436f337e8e4af587122daa367300035cedbaed8",
+    "sq-qwen.jsonl": "4c8ccd6f489f05945737861af3a8539f858678f7c5a180f6af7ae8fbe64cf798",
+    "templates.py": "b1ad98cccf0972f399057b4b620d845ed8eef843bccceb44fb0e38358d7bd3ae",
+    "tokenizer.json": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c"
+  },
+  "python": "3.12.3",
+  "schema": "conditional-exposure-v1",
+  "tokenizers": "0.20.3"
+}

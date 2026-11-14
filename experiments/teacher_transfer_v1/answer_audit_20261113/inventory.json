@@ -1,0 +1,2522 @@
+{
+  "baseline_sha256": "e08e90561e0175c58636c35576a69565191854e2cb47e4ffda09aa4647d7f724",
+  "baseline_sizes": {
+    "evalq": 95,
+    "trainq": 305
+  },
+  "identity": "exact UTF-8 prompt string; not semantic exposure",
+  "runs": [
+    {
+      "directory": "panel-ce11g",
+      "generation_sha256": "21194ebe35148c50d2a6b356b33f756a97372ae593e67c03cede2795ee177229",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "264c16c9ca7a1a74d627af4d27080f9bd1573c0b3a2918f10ff34b0a1b8cb667"
+    },
+    {
+      "directory": "panel-ce11t75",
+      "generation_sha256": "055bcebb0375524fd2b6cb184cd0014efe4739c5c0b3ef63a9ddf2cfc1de51dc",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "1d6925671f71728b6c81b8dabeb7413eece7d877c401310a44d6917e74ead7c1"
+    },
+    {
+      "directory": "panel-ce12g",
+      "generation_sha256": "32dc9c69812c950c31cbb1ec935e3a318a7187fbc348961c57f72916bff1a8a8",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "907efb84d54da3905cf081c29895f80e02a44c1aa78f9b02288fa6e803789084"
+    },
+    {
+      "directory": "panel-ce12t75",
+      "generation_sha256": "68b7aba3086e07d9bc48e8726f58efedef077bb46e0ab5a6fcdc43a43a2d890a",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "5d39fdbf90c5d79c550bc9c34caa248e782c6eeefa68ad70961825128962df18"
+    },
+    {
+      "directory": "panel-ce13g",
+      "generation_sha256": "03014dd5d0cefc2843afc4d3c31c98aa649f4fd60d2645269f6515a19d37a9af",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "866bd7f8694f5564eb4379e6ebdb5edb1ca85d998c8702db2d6aca9c7139d6bd"
+    },
+    {
+      "directory": "panel-ce13t75",
+      "generation_sha256": "d4c48a348183f5660c0b3f6ca91fd8e6124cb06089d55b907bc9b44aed1901f7",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "2833a1389555670d7fe8b2577b92319f9f691e9b46066ad95c758e77ae831f0d"
+    },
+    {
+      "directory": "panel-ce14g",
+      "generation_sha256": "f2ed887b5f946160077c29bb6c2a38ceb7ad1c47b9a573cfd1d549584cb11e18",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "19a8f305a1607d523f7396b7149d483dc4f1a19999460f9fe21b27c8cd982d6d"
+    },
+    {
+      "directory": "panel-ce14t75",
+      "generation_sha256": "7fcff6fc9c0c2242ebf252ba5faf7f9e82e1534e5ea00b8e159d33c557184208",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "a2ea887f27bc115c171851f251f5ba644f4a2fee5fdf22f5ad14166631f4e892"
+    },
+    {
+      "directory": "panel-ce15g",
+      "generation_sha256": "dec7dca59e9f2c6ea84206359d2eac3177e7bab7f0083cb5ad30789b497075fd",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "3e54d40cd1664f689ceb6cf1d44d652bc6c54b767df53d39313ffdea4cb4d11b"
+    },
+    {
+      "directory": "panel-ce15t75",
+      "generation_sha256": "7d61ac42024e2b780948cafb50b1dad076f2cca6717aae07125f911cca147cce",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "fa76ba4b45c002cc310922bc6538147c972fa12fe7ae78e174887bb8ba0c15b7"
+    },
+    {
+      "directory": "panel-ce16g",
+      "generation_sha256": "120967f0f63f9bfc0c2990bd6d9e5d418390dfb2d3eb3fd421e716cf45022afc",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "5c3849411671adf13efe117caa5ea9747ddf8addbdb7f675fe5b483e57117059"
+    },
+    {
+      "directory": "panel-ce16t75",
+      "generation_sha256": "4243a54da87ec8c0df0b7f5f4f982a3a10d220e59043521c7ec30e3f104b0e8d",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "6bc96042f086213229a54f8e51b30875188fb401c56185895f340ad02bdfa3c9"
+    },
+    {
+      "directory": "panel-ce17g",
+      "generation_sha256": "d503371ad130f5cef6ae1707f19425367118109e748cbe715b644760eaf0f122",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "5f48ec1b70cbd317e2e09b22e6dad3f86c4d640ebf0c7e5591f9809a6f7b1750"
+    },
+    {
+      "directory": "panel-ce17t75",
+      "generation_sha256": "adbbdedebbac05789d389b3450cd2db1aaf1247f94c64ba19c6bdfd804ddd424",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "4e8d3162753202326564aa72e498e18764e56a61c7fc8698b80d861c6b1e7cff"
+    },
+    {
+      "directory": "panel-kd11g",
+      "generation_sha256": "bdcdb0f4a07f3695479ae7077fd295d6d52b5205ff99db99836141f68066bc47",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "f33fb10c74285d2140269112830b800271cb8b95149bc24f2adb34d5b7f49d31"
+    },
+    {
+      "directory": "panel-kd11t75",
+      "generation_sha256": "d779ff27298e4c5b732c46cee37767ecb5e856c9244c3c7b52c5aab3e49706ee",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "f2e5bb2a458d4920095ad085bde1da69308c04d500ffbb77a914d7b0db341064"
+    },
+    {
+      "directory": "panel-kd12g",
+      "generation_sha256": "1c1fe0c92943d582d6fe5ef7d847ac401bfa25f85f65fb99b7da90f477439f56",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "ad593ad266c2e927d669684967c0b4e60d5d6bf2d0f766d2a4a8ebec3d35cece"
+    },
+    {
+      "directory": "panel-kd12t75",
+      "generation_sha256": "79efda19c097ee378e4facb88d67eead557aaa716f3bb222a0445b71a089abad",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "a14d70958b0613f78046726c011b0eb78198e0d9124d8685c868a05396d8fafb"
+    },
+    {
+      "directory": "panel-kd13g",
+      "generation_sha256": "50ffcdbf637ca2a744e14e50227457411a3c5f62703fee6c3f11ff90696fcd63",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "da0143d1d4aa54c1bfb1c06d60382f6753794dc0e146f0674a0f3bf38d8229a9"
+    },
+    {
+      "directory": "panel-kd13t75",
+      "generation_sha256": "c5f9558445331cbefc0286596f9fb51400179413a68508298b0b11cf84219361",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "283f5c4bb7b242a53416b72ea4c116d81b00de458ab8e4d73cd90c3b4cf2906f"
+    },
+    {
+      "directory": "panel-kd14g",
+      "generation_sha256": "7a63fcf1d4201e2aaf17eb70b0df495f67bfe75d1fce11715c3e7dd73dc38aa3",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "1e4174b81dee7e1e7b46e47fdabb60ed31710be2601489b104342e682efb46a0"
+    },
+    {
+      "directory": "panel-kd14t75",
+      "generation_sha256": "de6dc637c83416e1eca1330b5a4232c625e1f72c530940036f9211af87daefc2",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "b4fc21e2b625fb3af494b62bb7e8194913c77afd97ebace759777f1c0c5fdb86"
+    },
+    {
+      "directory": "panel-kd15g",
+      "generation_sha256": "36fb15d4946ffda583901c716831906d4ce58c0ca36ff34881c515aeef928615",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "5461e242612f6da2c4ecf2c73e09a533dee804988d0da1567e36eff812a88591"
+    },
+    {
+      "directory": "panel-kd15t75",
+      "generation_sha256": "08e253a392fb9496d6d1ac18819cb94aa198e010f4ea50bf4b07b1d875d52c9e",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "27a6b6b749b05a56a29af96c71c35f1406786315a4864d7bc76313223f275d1e"
+    },
+    {
+      "directory": "panel-kd16g",
+      "generation_sha256": "64a47ae4c63ee6e8e4d69cb48c5a030abfef1b3b33a3f81e444bda0e7ed08cd0",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "b7eba7106896eda7e525dd767f0537c08f37f11d25e8b876c4c97f8b9234f529"
+    },
+    {
+      "directory": "panel-kd16t75",
+      "generation_sha256": "61b310e0c91057df91e9e9b956ccee75308feb19ae3123e1b603c8ce7fb6c98d",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "f4de420570cdbf26118213c89551535a32d88f44f50b1cce534328779bf9898b"
+    },
+    {
+      "directory": "panel-kd17g",
+      "generation_sha256": "9767bde419cd1c82f068086f5a13db326be40596d348033e48c2df9e7668ec3d",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "91577464091d22d9ed3e646371d7873852077d50cca6559fbc5c93a2365c3531"
+    },
+    {
+      "directory": "panel-kd17t75",
+      "generation_sha256": "18f2569466a966a746d4b9c80085bfd5c7ca72b33420b8452e3aee0196191130",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "30055dc01d96906d06fb62283a51fb60ff286374e6b60d755577ef0909dbff64"
+    },
+    {
+      "directory": "panel-sqce11g",
+      "generation_sha256": "93b7a24dd8fca43d6a0f966f0d391c57007495563a073f30ae28b833f9602735",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "9bdbc5edc6984c8dec1cdb135569837a66b0a923bb1a53d61d7c59c628b553a4"
+    },
+    {
+      "directory": "panel-sqce11t75",
+      "generation_sha256": "10beccd275f09758ac0b6300615133d2a3f8040fe8184b14265ce82dc1463607",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "492bca20efc7e6f7805e8008ea57a4e4a0085d373d276705bde86c2d5dde23bd"
+    },
+    {
+      "directory": "panel-sqce12g",
+      "generation_sha256": "e8679cff71fc87fcf0a8d4619314c4925dc8d4c2f79920503ed29e0dcbf3d250",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "83e613096f437cb60bbde6055170e2ffbc18914096b67acd61c74ad80f96d508"
+    },
+    {
+      "directory": "panel-sqce12t75",
+      "generation_sha256": "fcb776a3c3a8f5e1990aa9519edca462fa8997c0cb57609cf55275ab6a18c001",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "48ce90c5e18849e970f5bb22f22a9f3b8d390e53f36b0bf32e310c23c4cf95dc"
+    },
+    {
+      "directory": "panel-sqce13g",
+      "generation_sha256": "d81a5577771bc171b2bc9700e74e6f998a1cb281446592daadf4e130a83d3efe",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "941a8f7709f748719af4d0443b69c4c08e61115dc6b9a28c194fc6adbe18089b"
+    },
+    {
+      "directory": "panel-sqce13t75",
+      "generation_sha256": "090d0398f17ec10935df10eda52e78220c58fb3b4494ed9a326d66c0c5a3182d",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "c99bacd6fa20d0540a213b9a3cf3a4c8478fdda4cad47dc94ed6cb2f64a42a80"
+    },
+    {
+      "directory": "panel-sqce14g",
+      "generation_sha256": "65b67c768599c4f12f23d329d6774b23241e975d1882a9fc4370696de306afff",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "12a2201005b3e1a3318c5cd40305d8819bacd97c1a94cc1d1a23883c0e0b0aa7"
+    },
+    {
+      "directory": "panel-sqce14t75",
+      "generation_sha256": "fdfe72c4fd5c70a761a88b126c4f31f17a93a166a14cc36e88c60d46c3a53aa5",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "db3b5ed526d8929bb3d3b3976bf298aed9eeb16b44d90d05bc268f14c2a39a57"
+    },
+    {
+      "directory": "panel-sqmix11g",
+      "generation_sha256": "94abdb511bf393967d1de956b7bccc93e1474296dd67bd3160f851485356654a",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "529c29096ade38276c05bf369213c9d21899764d34dd9d8926e17536869f2394"
+    },
+    {
+      "directory": "panel-sqmix11t75",
+      "generation_sha256": "a520fef4f28ee2789bab9290d77cf17f1dd4ec63eed13644920f55d178b03f11",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "6ca44cd93d91473490226b8de018a059f441e076f6e374aa577144abda57fd03"
+    },
+    {
+      "directory": "panel-sqmix12g",
+      "generation_sha256": "27c8cc3df1e872b9cb9c49dced83ef46699dcd6325518b9828334c663529646f",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "8271efa79a8daf0b0af827d1bbaa6002aacbc64b3f0b6603417c1de57168c082"
+    },
+    {
+      "directory": "panel-sqmix12t75",
+      "generation_sha256": "8abc0f03af9277c685dd34055f714a262ce538d7795d2016d3454450cd1bf27f",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "d664401215bc2d29be76f4927a1b659e7fd00fdb70dfecc59349eb9cccb84c74"
+    },
+    {
+      "directory": "panel-sqmix13g",
+      "generation_sha256": "70f65273dfa83a41de2c9e845f465802ae39f0b6fdc0517cce7ac93d6d7019c0",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "347bd22a80a96faa8fae3020f988dfa8b9389666b2e549cdbbee1d2b071083da"
+    },
+    {
+      "directory": "panel-sqmix13t75",
+      "generation_sha256": "319658ce0978e894cd77a786d8234b39c687d2dfac3befd845af7aba1af3a407",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "b402003d5e485a0e29419f84aa83e9650e0c55a986b540e9ea0b1183f8162e23"
+    },
+    {
+      "directory": "panel-sqmix14g",
+      "generation_sha256": "aed3545f5cd4d2399dff796a18e834d6e8d81f2098eefd86c31def0df2160a90",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "fc4bcede1e5af5c0f4373aef144cceb7b7365b463bae4f5d253c2da18946ba74"
+    },
+    {
+      "directory": "panel-sqmix14t75",
+      "generation_sha256": "5aabe00468e0dedaee5cef66d7d41bcc234461a15498d99e97340a37c50f360a",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "b24eb062daee39402f608063a42c2c969321f2e1306a92075c2d23b4455f3979"
+    },
+    {
+      "directory": "panel-sqmixall11g",
+      "generation_sha256": "a00e109e7883488dd9582077ccc7544b723b9150f0fa4df24353b8a4d3eb2e0b",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "23e68fee2ca7435853c8e3413f181b05a30e4ae16db3fbda05676958291f13be"
+    },
+    {
+      "directory": "panel-sqmixall11t75",
+      "generation_sha256": "99da89863c0a9a2b2532f6a701b07c3419914d1adc16b9d29e685fd1e80bcebc",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "a07c3a31d2d9a17d5ddf7bfa0570ba47e443f0b969b8ee417dedc4a89276cf4c"
+    },
+    {
+      "directory": "panel-sqmixall12g",
+      "generation_sha256": "41ae14814b56293fa2621d85b21fee03ac5189abbc89de5e88217776ab3da83b",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "ca39e23936709303f29d73bca52b39bb08bf0b9846fcc36ae8190ee3429340cb"
+    },
+    {
+      "directory": "panel-sqmixall12t75",
+      "generation_sha256": "2319b8f86138a9f8ae5114edbc029f754a5574628641b5a99a263eab79e003cb",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "0fd00612cd116efa3c5c1ab9960a7440730b885bcf449d7a6f4ee6b3bb3bfd26"
+    },
+    {
+      "directory": "panel-sqmixall13g",
+      "generation_sha256": "8d5b41c447d13987024a124e647973d7efed8684fb0f343e17d9cc1871664cb4",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "ec711fb773b92216e61368b7ce3cfb5d442960d8049ff67f8dd61ad9fec04fc4"
+    },
+    {
+      "directory": "panel-sqmixall13t75",
+      "generation_sha256": "a458097bd8b697ba5cc31ab23bcce203e306078574c2bf7bba0d33b50a9928c0",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "00845b89db57925e1dae8d45526235856bcb02999b2d19b59342ac8bb124a977"
+    },
+    {
+      "directory": "panel-sqmixall14g",
+      "generation_sha256": "c5a49b3e684145924cf0c757059ef11bba7b48766b1e3584149ab3395158d9f7",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "465047b26da078bd638cba9a598c9271f6630a17c420920a3fd9cb518cfdc1a7"
+    },
+    {
+      "directory": "panel-sqmixall14t75",
+      "generation_sha256": "d113f285f4bef8cc1402d41295cd3c767756b4c50a97287f31a2e41edc755eb7",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "36993f72560253e1137025bfc7ce1f64aef1d3f0e480095b39b842a8f8cc0e3e"
+    },
+    {
+      "directory": "panel-sqnemo11g",
+      "generation_sha256": "cf0b172e31a7687c5eab707b19d8b873ef521f0bb220c05f61518e4e9ca9f9d5",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "afc35f7e9751eef43cdad6828178646e048b866e63c778d4e2518d4e9d88baef"
+    },
+    {
+      "directory": "panel-sqnemo11t75",
+      "generation_sha256": "5a07779d20e2dd548644e44c407fa2766e3b4887b924c29cc40b13e44759ddff",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "6d594db6feda1ef9b67e759a83c464e2c8855234bf4a7f631ff1602068073ab5"
+    },
+    {
+      "directory": "panel-sqnemo12g",
+      "generation_sha256": "8dda2b3e4abaf7a137a468f4270d3474d6ff4cf2c71aba8a21315fd2749fd273",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "8a0251a15cd5059d8359dd2779862d89c9e650aca8d1c527cb482e28d36a225e"
+    },
+    {
+      "directory": "panel-sqnemo12t75",
+      "generation_sha256": "149d26b61778a9eb621199072d290438b08ff144403f49455f490e4f2b745a5c",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "3f4bf1f9a780e3be78c97a07c5a73f878350cc8152c79fcfca57fb1403276d7c"
+    },
+    {
+      "directory": "panel-sqnemo13g",
+      "generation_sha256": "9494ad147ffe69a3ab30711a28e7bb2b8a4b056c2c539cd07bfbc3b8c6f43b84",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "02387cceb3ec8b7966c2d21c879b87d20094dd14ca0df887fa4a0ccf5efe8742"
+    },
+    {
+      "directory": "panel-sqnemo13t75",
+      "generation_sha256": "0ed6a6cc7ccc877b84825234f6a3e8d0796e132b335b516f7512bb803f77b3c5",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "fe125b071d6bad00fda61b46bc6de56ccac27e3f064c6d766c8b9b775c4e57ad"
+    },
+    {
+      "directory": "panel-sqnemo14g",
+      "generation_sha256": "5e0374063ed64673ce408688459ce3172e49a6678d3ecd1cf5515df6bf24c1eb",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "055eab5b2481a3b8ee123533360bd7c68698b8edeed68f9cdbb083b736ae4bd0"
+    },
+    {
+      "directory": "panel-sqnemo14t75",
+      "generation_sha256": "dabc4f1953f6b56cc0d8be13eeb60ea8ab93d707af166515df783a4e3b57988a",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "f2832932a864948ba71127618a681d553e7950de0024badb103b880b3218a9ef"
+    },
+    {
+      "directory": "panel-sqqwen11g",
+      "generation_sha256": "2e752d7d975da9473eae266df60b6c3b7c7c2a048bd4a1b2dfa0cb01ab5665ed",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "bff9d3efcc01df91715c2d88f043e0fa89e9fceb2defb5e64f891735f28ab6ea"
+    },
+    {
+      "directory": "panel-sqqwen11t75",
+      "generation_sha256": "b5300d852a37292dafd6e0323fdf541096bd87d4e7c0561605d5976291c76f92",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "6e70c76d15d7803949870541a85dad9e50003ec6a030add530cc0eeb00bd0495"
+    },
+    {
+      "directory": "panel-sqqwen12g",
+      "generation_sha256": "37ef0e45c92e77ef96b8fe8aaad1da39c577c65213bf1b6ed808ab06ae034a27",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "23bb0e0b6ae8f9e7e2b090543809b00e710c1f1e5b48b59eeea4433267f5b559"
+    },
+    {
+      "directory": "panel-sqqwen12t75",
+      "generation_sha256": "07beaccdb6fb416b2a62a854f37247cc4dd8e8a957020ad1e0c795374c39f742",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "3c2d21f0bd5bc65e168745750999e5f95b34f2b299123a357ef3d567b6b936cf"
+    },
+    {
+      "directory": "panel-sqqwen13g",
+      "generation_sha256": "42e8eb2a217214bd55d8a4f71ed9cd5c6ca6d91c29266700be3dcf253db666b6",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "07ebf48b33fecc028df334b37ee7e764f18a1b33228ef3274e7956a94ca1a4df"
+    },
+    {
+      "directory": "panel-sqqwen13t75",
+      "generation_sha256": "86f84b2d234f10b89d108826e095aa4056369801e7b8218aea1035941c9aebf4",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "af4864327162ec585286df9e52140e32e9565d9be7ed6056a9edea4cb296dea0"
+    },
+    {
+      "directory": "panel-sqqwen14g",
+      "generation_sha256": "96ef2650245bc7185aa64004f250b95ed7150b0c1c16f66428103da290f6a597",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "82bc9f70233a02bd21a5127d4664826e4ec43463175263d016554becfd807448"
+    },
+    {
+      "directory": "panel-sqqwen14t75",
+      "generation_sha256": "bd7bb1eae3cbbfa43ec21c0351c56cdceefdfa0d174323f0c6bf193b1c34137d",
+      "groups": {
+        "general": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 20,
+          "present_references": 0,
+          "rows": 20
+        },
+        "heldout": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 10,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 40
+        },
+        "history": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 2,
+          "missing_f1": 0,
+          "present_references": 0,
+          "rows": 8
+        }
+      },
+      "sampler": "t75",
+      "summary_sha256": "e6deba2b2b567bd9677a38616fdf862ce9dabdb5251295eb5aaf228e19953b36"
+    },
+    {
+      "directory": "loop-sqce11",
+      "generation_sha256": "e08e90561e0175c58636c35576a69565191854e2cb47e4ffda09aa4647d7f724",
+      "groups": {
+        "evalq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 95,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 95,
+          "present_references": 0,
+          "rows": 95
+        },
+        "trainq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 305,
+          "missing_f1": 305,
+          "present_references": 0,
+          "rows": 305
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "c9ca93f0ed6cec22cef55cae193a5345cf9873d2a84beaaf29e00fa99b97658b"
+    },
+    {
+      "directory": "loop-sqce12",
+      "generation_sha256": "7ce2d77ba195b37f4bfdbfff31f7c0554788abf89f89e17fa1c22ffa05c172d2",
+      "groups": {
+        "evalq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 95,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 95,
+          "present_references": 0,
+          "rows": 95
+        },
+        "trainq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 305,
+          "missing_f1": 305,
+          "present_references": 0,
+          "rows": 305
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "b41f2d298ac4226b63b6f8338d1205bb87ae7b2a7673c9311be220387a5b714f"
+    },
+    {
+      "directory": "loop-sqce13",
+      "generation_sha256": "9d496252141fa794079297749ba610f785480e3eb71b919ae2f53228ee7811af",
+      "groups": {
+        "evalq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 95,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 95,
+          "present_references": 0,
+          "rows": 95
+        },
+        "trainq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 305,
+          "missing_f1": 305,
+          "present_references": 0,
+          "rows": 305
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "512b45911f8c89da1db1bfde0813204e6443bcdf82f3095702eefdf81c4964b4"
+    },
+    {
+      "directory": "loop-sqce14",
+      "generation_sha256": "994c5ea594b2a95a6e75b66b5c590302a20e7994d3d79a8091863e7f51e8bea1",
+      "groups": {
+        "evalq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 95,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 95,
+          "present_references": 0,
+          "rows": 95
+        },
+        "trainq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 305,
+          "missing_f1": 305,
+          "present_references": 0,
+          "rows": 305
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "ff2a4f555af650a78188da55261f58285df936ed1870954c5de5168d691a8ddc"
+    },
+    {
+      "directory": "loop-sqce15",
+      "generation_sha256": "56c948bde999ca8bf193697a3d8feb222e722176e1c780cecb6ba339c00c8ae3",
+      "groups": {
+        "evalq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 95,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 95,
+          "present_references": 0,
+          "rows": 95
+        },
+        "trainq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 305,
+          "missing_f1": 305,
+          "present_references": 0,
+          "rows": 305
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "42e1d16a0573384c07a16d07fbdf0c09c3720c3c0db54674635cb016f22efdfd"
+    },
+    {
+      "directory": "loop-sqmix11",
+      "generation_sha256": "c805291a0aced8c12a5e238185b16244014c82db61f4cf1d2b78db3ec2dbc3a0",
+      "groups": {
+        "evalq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 95,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 95,
+          "present_references": 0,
+          "rows": 95
+        },
+        "trainq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 305,
+          "missing_f1": 305,
+          "present_references": 0,
+          "rows": 305
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "54f1ece60b39056337e4ba7de68cf2194099bba57d52b60b7dc351c4b485b797"
+    },
+    {
+      "directory": "loop-sqmix12",
+      "generation_sha256": "98c51435487b61dc029806333c4f43f7d3b7d85b05ff8486e067777f618c5df0",
+      "groups": {
+        "evalq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 95,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 95,
+          "present_references": 0,
+          "rows": 95
+        },
+        "trainq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 305,
+          "missing_f1": 305,
+          "present_references": 0,
+          "rows": 305
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "03e3e4cc977fd237f63837e4c7baaeb7e555e55314ae0bfaae175be0c2aeefb8"
+    },
+    {
+      "directory": "loop-sqmix13",
+      "generation_sha256": "758f04f4620cccb9f1b6223ffff6b326c3e3ce89f4c8925f91462f295379a46a",
+      "groups": {
+        "evalq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 95,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 95,
+          "present_references": 0,
+          "rows": 95
+        },
+        "trainq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 305,
+          "missing_f1": 305,
+          "present_references": 0,
+          "rows": 305
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "a27470809b6ac6fc9217167134aecfd7cd72fa277e54fc77365ee7d54eb1997d"
+    },
+    {
+      "directory": "loop-sqmix14",
+      "generation_sha256": "0c1fb555ce431c933e4d33ce8d14533a72ad49ece721a204eb7a8f459e19daf1",
+      "groups": {
+        "evalq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 95,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 95,
+          "present_references": 0,
+          "rows": 95
+        },
+        "trainq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 305,
+          "missing_f1": 305,
+          "present_references": 0,
+          "rows": 305
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "e103cd483bcd704b4e74fa3874363d022f50db935c0c2b9e38b0da3f97859b47"
+    },
+    {
+      "directory": "loop-sqmix15",
+      "generation_sha256": "7e74ddfcffac92ab0dff92f1b0c83e220ceb407d8a5cd1b0765e7dd09a076538",
+      "groups": {
+        "evalq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 95,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 95,
+          "present_references": 0,
+          "rows": 95
+        },
+        "trainq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 305,
+          "missing_f1": 305,
+          "present_references": 0,
+          "rows": 305
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "4da6100fb5748ce03441851b62f57c3cdcaff7e9a0cdef35d89e8a6e5ac6b791"
+    },
+    {
+      "directory": "loop-sqmixall11",
+      "generation_sha256": "72a94f7da4c94fe2b0352d694a0887d040685f39bbc320c8af8a1f65a69fe5d9",
+      "groups": {
+        "evalq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 95,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 95,
+          "present_references": 0,
+          "rows": 95
+        },
+        "trainq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 305,
+          "missing_f1": 305,
+          "present_references": 0,
+          "rows": 305
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "f7545f59d3ff1ad32f0dc083e7f1c6cab930dd9f96f17b777ab9c051848a4f42"
+    },
+    {
+      "directory": "loop-sqmixall12",
+      "generation_sha256": "c635efc5713da640f5b6bcb4127eb6570f09bed36e5e33c119a8c90b21ac069d",
+      "groups": {
+        "evalq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 95,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 95,
+          "present_references": 0,
+          "rows": 95
+        },
+        "trainq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 305,
+          "missing_f1": 305,
+          "present_references": 0,
+          "rows": 305
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "f5c0539c166e09aacf63ce1cf0b315768db483bdd624f37a340093854051ab16"
+    },
+    {
+      "directory": "loop-sqmixall13",
+      "generation_sha256": "206f9aba88685e16b3ed0f9b78bc29af246a6e9b5ceff815db87453bfd57ab32",
+      "groups": {
+        "evalq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 95,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 95,
+          "present_references": 0,
+          "rows": 95
+        },
+        "trainq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 305,
+          "missing_f1": 305,
+          "present_references": 0,
+          "rows": 305
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "fa7bd8cde6db57c9e8560bb11186048c6531c2d766fd297b8d560f1bc3b04215"
+    },
+    {
+      "directory": "loop-sqmixall14",
+      "generation_sha256": "089ab033f24a3cde911521cb2984e28f606251259f63768e522f4f175bda3aaa",
+      "groups": {
+        "evalq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 95,
+          "exact_trainq_overlap": 0,
+          "missing_f1": 95,
+          "present_references": 0,
+          "rows": 95
+        },
+        "trainq": {
+          "duplicate_prompt_ids": 0,
+          "exact_evalq_overlap": 0,
+          "exact_trainq_overlap": 305,
+          "missing_f1": 305,
+          "present_references": 0,
+          "rows": 305
+        }
+      },
+      "sampler": "greedy",
+      "summary_sha256": "64c6bb13a551e9ddbae7519fe4b69ef274b045fb6276f6d7850110c6a77e8c60"
+    }
+  ]
+}

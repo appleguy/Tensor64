@@ -1,0 +1,188 @@
+ARES_STATUS Vulkan disabled: using software RDP
+GPU_GUARD_PASS enable=0 implementation=null
+PROGRESS frame=1 pc=ffffffffa4001160 exception=0 epc=00000000 vi_origin=0 vi_width=0
+TRACE CPU  ffffffff8001e2e0  subiu   sp,sp{$807ffff0},$210 v0=00000000 v1=01000e00 a0=00000000
+TRACE CPU  ffffffff8001e2e4  sd      ra{$80000460},sp+$208{$807fffe8} v0=00000000 v1=01000e00 a0=00000000
+TRACE CPU  ffffffff8001e2e8  sd      s5{$80000400},sp+$1e8{$807fffc8} v0=00000000 v1=01000e00 a0=00000000
+TRACE CPU  ffffffff8001e2ec  sd      s1{$00000000},sp+$1c8{$807fffa8} v0=00000000 v1=01000e00 a0=00000000
+TRACE CPU  ffffffff8001e2f0  sd      s8{$807ff810},sp+$200{$807fffe0} v0=00000000 v1=01000e00 a0=00000000
+TRACE CPU  ffffffff8001e2f4  sd      s7{$00052a18},sp+$1f8{$807fffd8} v0=00000000 v1=01000e00 a0=00000000
+TRACE CPU  ffffffff8001e2f8  sd      s6{$80000400},sp+$1f0{$807fffd0} v0=00000000 v1=01000e00 a0=00000000
+TRACE CPU  ffffffff8001e2fc  sd      s4{$10001d00},sp+$1e0{$807fffc0} v0=00000000 v1=01000e00 a0=00000000
+TRACE CPU  ffffffff8001e300  sd      s3{$00000002},sp+$1d8{$807fffb8} v0=00000000 v1=01000e00 a0=00000000
+TRACE CPU  ffffffff8001e304  sd      s2{$a4600000},sp+$1d0{$807fffb0} v0=00000000 v1=01000e00 a0=00000000
+TRACE CPU  ffffffff8001e308  jal     $8002ac00 v0=00000000 v1=01000e00 a0=00000000
+TRACE CPU  ffffffff8001e30c  sd      s0{$807ff810},sp+$1c0{$807fffa0} v0=00000000 v1=01000e00 a0=00000000
+TRACE CPU  ffffffff8001e310  lui     a1,$8004 v0=241014e1 v1=ffffffff80168bc8 a0=00000001
+TRACE CPU  ffffffff8001e314  lui     a0,$8004 v0=241014e1 v1=ffffffff80168bc8 a0=00000001
+TRACE CPU  ffffffff8001e318  addiu   a1,a1{$80040000},$7df8 v0=241014e1 v1=ffffffff80168bc8 a0=ffffffff80040000
+TRACE CPU  ffffffff8001e31c  jal     $8002ccc0 v0=241014e1 v1=ffffffff80168bc8 a0=ffffffff80040000
+TRACE CPU  ffffffff8001e320  addiu   a0,a0{$80040000},$7e08 v0=241014e1 v1=ffffffff80168bc8 a0=ffffffff80040000
+PROGRESS frame=60 pc=ffffffff8002d408 exception=0 epc=ffffffff8002d408 vi_origin=1483136 vi_width=320
+PROGRESS frame=120 pc=ffffffff8002d40c exception=0 epc=ffffffff8002d40c vi_origin=1483136 vi_width=320
+TRACE CPU  ffffffff8001e324  lui     s1,$8005 v0=00000000 v1=00000000 a0=ffffffffbfff000c
+TRACE CPU  ffffffff8001e328  lui     v0,$8004 v0=00000000 v1=00000000 a0=ffffffffbfff000c
+TRACE CPU  ffffffff8001e32c  addiu   a0,s1{$80050000},$28a0 v0=ffffffff80040000 v1=00000000 a0=ffffffffbfff000c
+TRACE CPU  ffffffff8001e330  addiu   v0,v0{$80040000},$7e10 v0=ffffffff80040000 v1=00000000 a0=ffffffff800528a0
+TRACE CPU  ffffffff8001e334  jal     $8002cd60 v0=ffffffff80047e10 v1=00000000 a0=ffffffff800528a0
+TRACE CPU  ffffffff8001e338  sw      v0{$80047e10},s1+$28a0{$800528a0} v0=ffffffff80047e10 v1=00000000 a0=ffffffff800528a0
+TRACE CPU  ffffffff8001e33c  jal     $8002e760 v0=4641494c v1=4c4f4144 a0=00000020
+TRACE CPU  ffffffff8001e340  addiu   s5,sp{$807ffde0},$6f v0=4641494c v1=4c4f4144 a0=00000020
+TRACE CPU  ffffffff8001e344  jal     $80029f00 v0=00000000 v1=00000000 a0=00000020
+TRACE CPU  ffffffff8001e348  or      a0,0,0 v0=00000000 v1=00000000 a0=00000020
+TRACE CPU  ffffffff8001e34c  jal     $80029aa0 v0=000c000c v1=00000000 a0=53437632
+TRACE CPU  ffffffff8001e350  nop v0=000c000c v1=00000000 a0=53437632
+TRACE CPU  ffffffff8001e354  lw      v0,gp-$7ccc{$80052f6c} v0=00000000 v1=ffffffffa4600000 a0=ffffffff8015e020
+TRACE CPU  ffffffff8001e358  srl     s5,s5{$807ffe4f},4 v0=00000000 v1=ffffffffa4600000 a0=ffffffff8015e020
+TRACE CPU  ffffffff8001e35c  beq     v0{$00000000},0,$8001e448 v0=00000000 v1=ffffffffa4600000 a0=ffffffff8015e020
+TRACE CPU  ffffffff8001e360  sll     s5,s5{$0807ffe4},4 v0=00000000 v1=ffffffffa4600000 a0=ffffffff8015e020
+TRACE CPU  ffffffff8001e448  lui     a0,$8004 v0=00000000 v1=ffffffffa4600000 a0=ffffffff8015e020
+TRACE CPU  ffffffff8001e44c  jal     $80029960 v0=00000000 v1=ffffffffa4600000 a0=ffffffff80040000
+TRACE CPU  ffffffff8001e450  addiu   a0,a0{$80040000},$7e18 v0=00000000 v1=ffffffffa4600000 a0=ffffffff80040000
+TRACE CPU  ffffffff8001e454  beq     0,0,$8001e370 v0=0000005c v1=00000000 a0=ffffffff8015e3a2
+TRACE CPU  ffffffff8001e458  nop v0=0000005c v1=00000000 a0=ffffffff8015e3a2
+TRACE CPU  ffffffff8001e370  lw      v0,gp-$7ccc{$80052f6c} v0=0000005c v1=00000000 a0=ffffffff8015e3a2
+TRACE CPU  ffffffff8001e374  beq     v0{$00000000},0,$8001e5c8 v0=00000000 v1=00000000 a0=ffffffff8015e3a2
+TRACE CPU  ffffffff8001e378  lw      v0,gp-$7cd0{$80052f68} v0=00000000 v1=00000000 a0=ffffffff8015e3a2
+TRACE CPU  ffffffff8001e5c8  lui     a1,$8004 v0=00000000 v1=00000000 a0=ffffffff8015e3a2
+TRACE CPU  ffffffff8001e5cc  lui     a0,$8004 v0=00000000 v1=00000000 a0=ffffffff8015e3a2
+TRACE CPU  ffffffff8001e5d0  addiu   a1,a1{$80040000},$7e38 v0=00000000 v1=00000000 a0=ffffffff80040000
+TRACE CPU  ffffffff8001e5d4  jal     $80029960 v0=00000000 v1=00000000 a0=ffffffff80040000
+TRACE CPU  ffffffff8001e5d8  addiu   a0,a0{$80040000},$7e68 v0=00000000 v1=00000000 a0=ffffffff80040000
+TRACE CPU  ffffffff8001e5dc  beq     0,0,$8001e384 v0=000000a1 v1=00000000 a0=ffffffff8015e3bc
+TRACE CPU  ffffffff8001e5e0  nop v0=000000a1 v1=00000000 a0=ffffffff8015e3bc
+TRACE CPU  ffffffff8001e384  lw      v0,gp-$7ccc{$80052f6c} v0=000000a1 v1=00000000 a0=ffffffff8015e3bc
+TRACE CPU  ffffffff8001e388  beq     v0{$00000000},0,$8001e5b4 v0=00000000 v1=00000000 a0=ffffffff8015e3bc
+TRACE CPU  ffffffff8001e38c  lw      v0,gp-$7cd0{$80052f68} v0=00000000 v1=00000000 a0=ffffffff8015e3bc
+TRACE CPU  ffffffff8001e5b4  lui     a0,$8004 v0=00000000 v1=00000000 a0=ffffffff8015e3bc
+TRACE CPU  ffffffff8001e5b8  jal     $80029960 v0=00000000 v1=00000000 a0=ffffffff80040000
+TRACE CPU  ffffffff8001e5bc  addiu   a0,a0{$80040000},$7e88 v0=00000000 v1=00000000 a0=ffffffff80040000
+TRACE CPU  ffffffff8001e5c0  beq     0,0,$8001e398 v0=0000014b v1=00000000 a0=ffffffff8015e401
+TRACE CPU  ffffffff8001e5c4  nop v0=0000014b v1=00000000 a0=ffffffff8015e401
+TRACE CPU  ffffffff8001e398  lw      v0,gp-$7ccc{$80052f6c} v0=0000014b v1=00000000 a0=ffffffff8015e401
+TRACE CPU  ffffffff8001e39c  beq     v0{$00000000},0,$8001e5a0 v0=00000000 v1=00000000 a0=ffffffff8015e401
+TRACE CPU  ffffffff8001e3a0  lw      v0,gp-$7cd0{$80052f68} v0=00000000 v1=00000000 a0=ffffffff8015e401
+TRACE CPU  ffffffff8001e5a0  lui     a0,$8004 v0=00000000 v1=00000000 a0=ffffffff8015e401
+TRACE CPU  ffffffff8001e5a4  jal     $80029960 v0=00000000 v1=00000000 a0=ffffffff80040000
+TRACE CPU  ffffffff8001e5a8  addiu   a0,a0{$80040000},$7f38 v0=00000000 v1=00000000 a0=ffffffff80040000
+TRACE CPU  ffffffff8001e5ac  beq     0,0,$8001e3ac v0=000001e7 v1=00000000 a0=ffffffff8015e4ab
+TRACE CPU  ffffffff8001e5b0  nop v0=000001e7 v1=00000000 a0=ffffffff8015e4ab
+TRACE CPU  ffffffff8001e3ac  lw      v0,gp-$7ccc{$80052f6c} v0=000001e7 v1=00000000 a0=ffffffff8015e4ab
+TRACE CPU  ffffffff8001e3b0  beq     v0{$00000000},0,$8001e570 v0=00000000 v1=00000000 a0=ffffffff8015e4ab
+TRACE CPU  ffffffff8001e3b4  lw      v0,gp-$7cd0{$80052f68} v0=00000000 v1=00000000 a0=ffffffff8015e4ab
+TRACE CPU  ffffffff8001e570  liu     v0,$000002c0 v0=00000000 v1=00000000 a0=ffffffff8015e4ab
+TRACE CPU  ffffffff8001e574  sw      v0{$000002c0},sp+$2c{$807ffe0c} v0=000002c0 v1=00000000 a0=ffffffff8015e4ab
+TRACE CPU  ffffffff8001e578  lui     a0,$8004 v0=000002c0 v1=00000000 a0=ffffffff8015e4ab
+TRACE CPU  ffffffff8001e57c  liu     v0,$00000002 v0=000002c0 v1=00000000 a0=ffffffff80040000
+TRACE CPU  ffffffff8001e580  sw      v0{$00000002},sp+$24{$807ffe04} v0=00000002 v1=00000000 a0=ffffffff80040000
+TRACE CPU  ffffffff8001e584  liu     a3,$00000002 v0=00000002 v1=00000000 a0=ffffffff80040000
+TRACE CPU  ffffffff8001e588  liu     a2,$00000005 v0=00000002 v1=00000000 a0=ffffffff80040000
+TRACE CPU  ffffffff8001e58c  liu     a1,$0000000a v0=00000002 v1=00000000 a0=ffffffff80040000
+TRACE CPU  ffffffff8001e590  jal     $80029960 v0=00000002 v1=00000000 a0=ffffffff80040000
+TRACE CPU  ffffffff8001e594  addiu   a0,a0{$80040000},$7fd8 v0=00000002 v1=00000000 a0=ffffffff80040000
+TRACE CPU  ffffffff8001e598  beq     0,0,$8001e3c0 v0=0000027d v1=00000000 a0=ffffffff8015e547
+TRACE CPU  ffffffff8001e59c  nop v0=0000027d v1=00000000 a0=ffffffff8015e547
+TRACE CPU  ffffffff8001e3c0  lw      v0,gp-$7ccc{$80052f6c} v0=0000027d v1=00000000 a0=ffffffff8015e547
+TRACE CPU  ffffffff8001e3c4  beq     v0{$00000000},0,$8001e530 v0=00000000 v1=00000000 a0=ffffffff8015e547
+TRACE CPU  ffffffff8001e3c8  lw      v0,gp-$7cd0{$80052f68} v0=00000000 v1=00000000 a0=ffffffff8015e547
+TRACE CPU  ffffffff8001e530  lui     v0,$007f v0=00000000 v1=00000000 a0=ffffffff8015e547
+TRACE CPU  ffffffff8001e534  ori     v0,v0{$007f0000},$856c v0=007f0000 v1=00000000 a0=ffffffff8015e547
+TRACE CPU  ffffffff8001e538  sw      v0{$007f856c},sp+$34{$807ffe14} v0=007f856c v1=00000000 a0=ffffffff8015e547
+TRACE CPU  ffffffff8001e53c  liu     v0,$00000800 v0=007f856c v1=00000000 a0=ffffffff8015e547
+TRACE CPU  ffffffff8001e540  sw      v0{$00000800},sp+$2c{$807ffe0c} v0=00000800 v1=00000000 a0=ffffffff8015e547
+TRACE CPU  ffffffff8001e544  lui     a3,$8005 v0=00000800 v1=00000000 a0=ffffffff8015e547
+TRACE CPU  ffffffff8001e548  liu     v0,$00004000 v0=00000800 v1=00000000 a0=ffffffff8015e547
+TRACE CPU  ffffffff8001e54c  lui     a0,$8005 v0=00004000 v1=00000000 a0=ffffffff8015e547
+TRACE CPU  ffffffff8001e550  sw      v0{$00004000},sp+$24{$807ffe04} v0=00004000 v1=00000000 a0=ffffffff80050000
+TRACE CPU  ffffffff8001e554  subiu   a3,a3{$80050000},$7f88 v0=00004000 v1=00000000 a0=ffffffff80050000
+TRACE CPU  ffffffff8001e558  liu     a2,$00000001 v0=00004000 v1=00000000 a0=ffffffff80050000
+TRACE CPU  ffffffff8001e55c  liu     a1,$000002c0 v0=00004000 v1=00000000 a0=ffffffff80050000
+TRACE CPU  ffffffff8001e560  jal     $80029960 v0=00004000 v1=00000000 a0=ffffffff80050000
+TRACE CPU  ffffffff8001e564  subiu   a0,a0{$80050000},$7f58 v0=00004000 v1=00000000 a0=ffffffff80050000
+TRACE CPU  ffffffff8001e568  beq     0,0,$8001e3d4 v0=0000035e v1=00000000 a0=ffffffff8015e5dd
+TRACE CPU  ffffffff8001e56c  nop v0=0000035e v1=00000000 a0=ffffffff8015e5dd
+TRACE CPU  ffffffff8001e3d4  jal     $8002d360 v0=0000035e v1=00000000 a0=ffffffff8015e5dd
+TRACE CPU  ffffffff8001e3d8  nop v0=0000035e v1=00000000 a0=ffffffff8015e5dd
+TRACE CPU  ffffffff8001e3dc  lui     v1,$0080 v0=00800000 v1=00000000 a0=ffffffff8015e5dd
+TRACE CPU  ffffffff8001e3e0  beq     v0{$00800000},v1{$00800000},$8001e470 v0=00800000 v1=00800000 a0=ffffffff8015e5dd
+TRACE CPU  ffffffff8001e3e4  nop v0=00800000 v1=00800000 a0=ffffffff8015e5dd
+TRACE CPU  ffffffff8001e470  jal     $8003bf80 v0=00800000 v1=00800000 a0=ffffffff8015e5dd
+TRACE CPU  ffffffff8001e474  or      a0,0,0 v0=00800000 v1=00800000 a0=ffffffff8015e5dd
+TRACE CPU  ffffffff8001e478  bne     v0{$00000000},0,$8001e3e8 v0=00000000 v1=00000000 a0=ffffffff8017429e
+TRACE CPU  ffffffff8001e47c  lui     v0,$a460 v0=00000000 v1=00000000 a0=ffffffff8017429e
+TRACE CPU  ffffffff8001e480  liu     v1,$00000005 v0=ffffffffa4600000 v1=00000000 a0=ffffffff8017429e
+TRACE CPU  ffffffff8001e484  liu     a1,$0000000f v0=ffffffffa4600000 v1=00000005 a0=ffffffff8017429e
+TRACE CPU  ffffffff8001e488  liu     a0,$00000001 v0=ffffffffa4600000 v1=00000005 a0=ffffffff8017429e
+TRACE CPU  ffffffff8001e48c  sw      v1{$00000005},v0+$14{$a4600014} v0=ffffffffa4600000 v1=00000005 a0=00000001
+TRACE CPU  ffffffff8001e490  sw      v1{$00000005},v0+$18{$a4600018} v0=ffffffffa4600000 v1=00000005 a0=00000001
+TRACE CPU  ffffffff8001e494  sw      a1{$0000000f},v0+$1c{$a460001c} v0=ffffffffa4600000 v1=00000005 a0=00000001
+TRACE CPU  ffffffff8001e498  sw      a0{$00000001},v0+$20{$a4600020} v0=ffffffffa4600000 v1=00000005 a0=00000001
+TRACE CPU  ffffffff8001e49c  lw      a2,v0+$14{$a4600014} v0=ffffffffa4600000 v1=00000005 a0=00000001
+TRACE CPU  ffffffff8001e4a0  bnel    a2{$00000005},v1{$00000005},$8001e3ec v0=ffffffffa4600000 v1=00000005 a0=00000001
+TRACE CPU  ffffffff8001e4a8  lw      v1,v0+$18{$a4600018} v0=ffffffffa4600000 v1=00000005 a0=00000001
+TRACE CPU  ffffffff8001e4ac  bnel    v1{$00000005},a2{$00000005},$8001e3ec v0=ffffffffa4600000 v1=00000005 a0=00000001
+TRACE CPU  ffffffff8001e4b4  lw      v1,v0+$1c{$a460001c} v0=ffffffffa4600000 v1=00000005 a0=00000001
+TRACE CPU  ffffffff8001e4b8  bnel    v1{$0000000f},a1{$0000000f},$8001e3ec v0=ffffffffa4600000 v1=0000000f a0=00000001
+TRACE CPU  ffffffff8001e4c0  lw      v1,v0+$20{$a4600020} v0=ffffffffa4600000 v1=0000000f a0=00000001
+TRACE CPU  ffffffff8001e4c4  bnel    v1{$00000001},a0{$00000001},$8001e3ec v0=ffffffffa4600000 v1=00000001 a0=00000001
+TRACE CPU  ffffffff8001e4cc  lw      v1,gp-$7ccc{$80052f6c} v0=ffffffffa4600000 v1=00000001 a0=00000001
+TRACE CPU  ffffffff8001e4d0  beq     v1{$00000000},0,$8001e610 v0=ffffffffa4600000 v1=00000000 a0=00000001
+TRACE CPU  ffffffff8001e4d4  nop v0=ffffffffa4600000 v1=00000000 a0=00000001
+TRACE CPU  ffffffff8001e610  lw      a1,v0+$14{$a4600014} v0=ffffffffa4600000 v1=00000000 a0=00000001
+TRACE CPU  ffffffff8001e614  lw      a2,v0+$18{$a4600018} v0=ffffffffa4600000 v1=00000000 a0=00000001
+TRACE CPU  ffffffff8001e618  lw      a3,v0+$1c{$a460001c} v0=ffffffffa4600000 v1=00000000 a0=00000001
+TRACE CPU  ffffffff8001e61c  lw      v0,v0+$20{$a4600020} v0=ffffffffa4600000 v1=00000000 a0=00000001
+TRACE CPU  ffffffff8001e620  lui     a0,$8005 v0=00000001 v1=00000000 a0=00000001
+TRACE CPU  ffffffff8001e624  sw      v0{$00000001},sp+$24{$807ffe04} v0=00000001 v1=00000000 a0=ffffffff80050000
+TRACE CPU  ffffffff8001e628  jal     $80029960 v0=00000001 v1=00000000 a0=ffffffff80050000
+TRACE CPU  ffffffff8001e62c  subiu   a0,a0{$80050000},$7ea8 v0=00000001 v1=00000000 a0=ffffffff80050000
+TRACE CPU  ffffffff8001e630  beq     0,0,$8001e4e4 v0=00000386 v1=00000000 a0=ffffffff8015e6be
+TRACE CPU  ffffffff8001e634  nop v0=00000386 v1=00000000 a0=ffffffff8015e6be
+TRACE CPU  ffffffff8001e4e4  lw      v0,gp-$7ccc{$80052f6c} v0=00000386 v1=00000000 a0=ffffffff8015e6be
+TRACE CPU  ffffffff8001e4e8  beq     v0{$00000000},0,$8001e5e4 v0=00000000 v1=00000000 a0=ffffffff8015e6be
+TRACE CPU  ffffffff8001e4ec  lw      v0,gp-$7cd0{$80052f68} v0=00000000 v1=00000000 a0=ffffffff8015e6be
+TRACE CPU  ffffffff8001e5e4  lui     a0,$8005 v0=00000000 v1=00000000 a0=ffffffff8015e6be
+TRACE CPU  ffffffff8001e5e8  jal     $80029960 v0=00000000 v1=00000000 a0=ffffffff80050000
+TRACE CPU  ffffffff8001e5ec  subiu   a0,a0{$80050000},$7e78 v0=00000000 v1=00000000 a0=ffffffff80050000
+TRACE CPU  ffffffff8001e5f0  beq     0,0,$8001e4f8 v0=000003cd v1=00000000 a0=ffffffff8015e6e6
+TRACE CPU  ffffffff8001e5f4  nop v0=000003cd v1=00000000 a0=ffffffff8015e6e6
+TRACE CPU  ffffffff8001e4f8  jal     $80033d60 v0=000003cd v1=00000000 a0=ffffffff8015e6e6
+TRACE CPU  ffffffff8001e4fc  nop v0=000003cd v1=00000000 a0=ffffffff8015e6e6
+TRACE CPU  ffffffff8001e500  bne     v0{$ffffffff},0,$8001e514 v0=ffffffffffffffff v1=00000800 a0=ffffffffbfff000c
+TRACE CPU  ffffffff8001e504  lw      a0,gp-$7e4c{$80052dec} v0=ffffffffffffffff v1=00000800 a0=ffffffffbfff000c
+TRACE CPU  ffffffff8001e514  lw      v1,gp-$7ccc{$80052f6c} v0=ffffffffffffffff v1=00000800 a0=ffffffffffffffff
+TRACE CPU  ffffffff8001e518  beq     v1{$00000000},0,$8001e5f8 v0=ffffffffffffffff v1=00000000 a0=ffffffffffffffff
+TRACE CPU  ffffffff8001e51c  lw      a2,gp-$7e4c{$80052dec} v0=ffffffffffffffff v1=00000000 a0=ffffffffffffffff
+TRACE CPU  ffffffff8001e5f8  lui     a0,$8005 v0=ffffffffffffffff v1=00000000 a0=ffffffffffffffff
+TRACE CPU  ffffffff8001e5fc  or      a1,v0{$ffffffff},0 v0=ffffffffffffffff v1=00000000 a0=ffffffff80050000
+TRACE CPU  ffffffff8001e600  jal     $80029960 v0=ffffffffffffffff v1=00000000 a0=ffffffff80050000
+TRACE CPU  ffffffff8001e604  subiu   a0,a0{$80050000},$7e30 v0=ffffffffffffffff v1=00000000 a0=ffffffff80050000
+TRACE CPU  ffffffff8001e608  beq     0,0,$8001e3ec v0=000003ee v1=00000000 a0=00000000
+TRACE CPU  ffffffff8001e60c  lui     v1,$8005 v0=000003ee v1=00000000 a0=00000000
+TRACE CPU  ffffffff8001e3ec  subiu   v1,v1{$80050000},$72b0 v0=000003ee v1=ffffffff80050000 a0=00000000
+TRACE CPU  ffffffff8001e3f0  lui     v0,$8005 v0=000003ee v1=ffffffff80048d50 a0=00000000
+TRACE CPU  ffffffff8001e3f4  dsll32  v1,v1{$80048d50},0 v0=ffffffff80050000 v1=ffffffff80048d50 a0=00000000
+TRACE CPU  ffffffff8001e3f8  subiu   v0,v0{$80050000},$72b8 v0=ffffffff80050000 v1=80048d5000000000 a0=00000000
+TRACE CPU  ffffffff8001e3fc  dsrl32  v1,v1{$00000000},0 v0=ffffffff80048d48 v1=80048d5000000000 a0=00000000
+TRACE CPU  ffffffff8001e400  dsll32  v0,v0{$80048d48},0 v0=ffffffff80048d48 v1=80048d50 a0=00000000
+TRACE CPU  ffffffff8001e404  or      v0,v0{$00000000},v1{$80048d50} v0=80048d4800000000 v1=80048d50 a0=00000000
+TRACE CPU  ffffffff8001e408  addiu   a0,s1{$80050000},$28a0 v0=80048d4880048d50 v1=80048d50 a0=00000000
+TRACE CPU  ffffffff8001e40c  jal     $8002cd60 v0=80048d4880048d50 v1=80048d50 a0=ffffffff800528a0
+TRACE CPU  ffffffff8001e410  sd      v0{$80048d50},s1+$28a0{$800528a0} v0=80048d4880048d50 v1=80048d50 a0=ffffffff800528a0
+TRACE CPU  ffffffff8001e414  lw      v0,gp-$7ccc{$80052f6c} v0=00000000 v1=00004544 a0=00000020
+TRACE CPU  ffffffff8001e418  beq     v0{$00000000},0,$8001e45c v0=00000000 v1=00004544 a0=00000020
+TRACE CPU  ffffffff8001e41c  lw      v0,gp-$7cd0{$80052f68} v0=00000000 v1=00004544 a0=00000020
+TRACE CPU  ffffffff8001e45c  lui     a0,$8005 v0=00000000 v1=00004544 a0=00000020
+TRACE CPU  ffffffff8001e460  jal     $80029960 v0=00000000 v1=00004544 a0=ffffffff80050000
+TRACE CPU  ffffffff8001e464  subiu   a0,a0{$80050000},$72a8 v0=00000000 v1=00004544 a0=ffffffff80050000
+TRACE CPU  ffffffff8001e468  beq     0,0,$8001e428 v0=00000426 v1=00000000 a0=00000000
+TRACE CPU  ffffffff8001e46c  nop v0=00000426 v1=00000000 a0=00000000
+TRACE CPU  ffffffff8001e428  jal     $80029b40 v0=00000426 v1=00000000 a0=00000000
+TRACE CPU  ffffffff8001e42c  or      a0,0,0 v0=00000426 v1=00000000 a0=00000000
+TRACE CPU  ffffffff8001e430  jal     $8002a5a0 v0=ffffffffffffffff v1=00000000 a0=00000000
+TRACE CPU  ffffffff8001e434  nop v0=ffffffffffffffff v1=00000000 a0=00000000
+TRACE CPU  ffffffff8001e438  jal     $8002d3e0 v0=00000000 v1=00000000 a0=00000000
+TRACE CPU  ffffffff8001e43c  liu     a0,$0000000a v0=00000000 v1=00000000 a0=00000000
+TRACE CPU  ffffffff8001e440  beq     0,0,$8001e430 v0=00000000 v1=05f39cfe a0=0007270e
+TRACE CPU  ffffffff8001e444  nop v0=00000000 v1=05f39cfe a0=0007270e
+STOP frames=146 wall_seconds=3.174 pc=ffffffff8002d408 ra=ffffffff8001e440

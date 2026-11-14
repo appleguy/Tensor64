@@ -4,6 +4,7 @@ Result bounds certify only this fixed-choice scheduling model. Interrupts and
 preemptible work are rejected until their priority semantics can be encoded.
 """
 from dataclasses import dataclass, replace
+import math
 from typing import Mapping
 
 from ortools.sat.python import cp_model
@@ -77,8 +78,8 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
             raise ValueError('joint placement requires fixed choices and resident buffers')
         order = tuple(TopologicalSorter({e.id: e.prerequisites for e in graph.events}).static_order())
         spaces, capacities = _joint_spaces(graph, order, buffers, capacity, memory_spaces)
-    elif capacity is not None or memory_spaces is not None:
-        raise ValueError('capacity and memory spaces require buffers')
+    elif capacity is not None or memory_spaces is not None or forbidden_icache_pairs:
+        raise ValueError('capacity, memory spaces and I-cache pairs require buffers')
     horizon = sum(lengths.values()) + (len(buffers) if buffers is not None else 0)
     model = cp_model.CpModel()
     literals = {}
@@ -91,8 +92,15 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
     def present(e):
         return 1 if e.alt_group is None else literals[e.alt_group, e.alt_choice]
     events = {e.id: e for e in graph.events}
+    accesses = {}
+    for event in graph.events:
+        for key in set(event.reads + event.writes):
+            accesses.setdefault(key, []).append(event)
     for lease in graph.leases:
         model.add(present(events[lease.acquire]) == present(events[lease.release]))
+        key = f'{lease.region}@{lease.generation}'
+        for event in accesses.get(key, ()):
+            model.add(present(event) <= present(events[lease.acquire]))
     starts, ends, claims = {}, {}, {}
     for e in graph.events:
         starts[e.id] = model.new_int_var(0, horizon, f'start:{e.id}')
@@ -202,8 +210,7 @@ def project_fixed_choices(graph: Graph, choices: Mapping[str, str] | None = None
     if set(choices) != set(groups) or any(choices[g] not in opts for g, opts in groups.items()):
         raise ValueError('missing or unknown alternative choice')
     present = {e.id for e in graph.events if e.alt_group is None or choices[e.alt_group] == e.alt_choice}
-    if any((lease.acquire in present) != (lease.release in present) for lease in graph.leases):
-        raise ValueError('alternative leaves an unclosed lease')
+    graph.validate_presence(present)
     # Access and lease structure is kept as validated in the original graph.
     events = tuple(replace(e, resources=(), service_ref=None, size=None,
                            kind='op', triggered_by=None, interruptible_at=(), priority=0,
@@ -388,15 +395,18 @@ class FalseProofError(ValueError):
 
 
 def compute_critical_path(graph: Graph, prices: Mapping[str, Quantity]) -> int:
-    """Compute longest path lower bound for a directed acyclic event graph."""
-    lengths = {}
-    for e in graph.events:
-        price = prices.get(e.service_ref) if e.service_ref else None
-        lengths[e.id] = price.value if isinstance(price, Quantity) else 0
+    """Compute the fixed-choice graph's priced precedence lower bound."""
+    from graphlib import TopologicalSorter
+    if any(e.alt_group is not None for e in graph.events):
+        raise ValueError('critical path requires fixed alternative choices')
+    bound_prices = graph.bind_services(prices)
+    events = {e.id: e for e in graph.events}
+    order = TopologicalSorter({e.id: e.prerequisites for e in graph.events}).static_order()
     earliest_end = {}
-    for e in graph.events:
-        pred_end = max((earliest_end.get(p, 0) for p in e.prerequisites), default=0)
-        earliest_end[e.id] = pred_end + lengths[e.id]
+    for event_id in order:
+        e = events[event_id]
+        pred_end = max((earliest_end[p] for p in e.prerequisites), default=0)
+        earliest_end[event_id] = pred_end + (bound_prices[event_id].value if e.service_ref else 0)
     return max(earliest_end.values(), default=0)
 
 
@@ -411,11 +421,25 @@ def verify_certified_schedule_and_placement(
     arbitrate_pi_sp_dma: bool = False,
     forbidden_icache_pairs=None
 ) -> int:
-    """Independent verifier for schedule, placement, and global-domain optimality bound.
-    Fails closed on precedence violations, resource conflicts, memory overflows, or false proofs.
+    """Verify a modeled schedule and placement and check reported bound consistency.
+
+    The bound and gap checks detect internal contradictions; they do not prove
+    the solver's lower bound independently or establish global optimality.
     """
     if witness is None:
         raise FalseProofError("Missing schedule witness")
+    if not graph.complete:
+        raise FalseProofError('Cannot certify an incomplete graph')
+    if buffers is None and (capacity is not None or placement is not None
+                            or memory_spaces is not None or forbidden_icache_pairs):
+        raise FalseProofError('Placement constraints require buffers')
+
+    # A certificate must cover every event with its bound service duration,
+    # even when there is no placement request to validate the schedule for us.
+    try:
+        verify_schedule(graph, prices, witness)
+    except (ValueError, UnpricedService) as err:
+        raise FalseProofError(f"Invalid schedule witness: {err}") from err
     
     # 1. Verify precedence
     for e in graph.events:
@@ -464,11 +488,21 @@ def verify_certified_schedule_and_placement(
             raise FalseProofError(f"Historical false-proof in placement: {err}") from err
 
     actual_makespan = max((iv.end for iv in witness.values()), default=0)
+    if claimed_makespan is not None and (type(claimed_makespan) is not int or claimed_makespan < 0):
+        raise FalseProofError('Invalid claimed makespan')
     if claimed_makespan is not None and claimed_makespan != actual_makespan:
         raise FalseProofError(f"Claimed makespan {claimed_makespan} != actual makespan {actual_makespan}")
     
-    # 4. Independent bound and optimality cross-check
-    cp_bound = compute_critical_path(graph, prices)
+    # 4. Check the reported bound and gap for internal consistency only.
+    if type(claimed_optimal) is not bool:
+        raise FalseProofError('Invalid optimality flag')
+    for name, value in (('bound', claimed_bound), ('gap', claimed_gap)):
+        if value is not None and (type(value) not in (int, float) or not math.isfinite(value) or value < 0):
+            raise FalseProofError(f'Invalid claimed {name}')
+    if claimed_bound is None and (claimed_gap is not None or claimed_optimal):
+        raise FalseProofError('Gap or optimality claim requires a bound')
+    if claimed_gap is not None and claimed_gap > 1:
+        raise FalseProofError('Invalid claimed gap')
     if claimed_bound is not None:
         if claimed_bound < 0:
             raise FalseProofError(f"Historical false-proof: negative bound {claimed_bound}")
@@ -492,6 +526,8 @@ def verify_certified_schedule_and_placement(
                     f"Historical false-proof: claimed gap {claimed_gap} contradicts bound {claimed_bound} "
                     f"and makespan {actual_makespan} (expected {expected_gap})"
                 )
+        if claimed_gap is not None and actual_makespan == 0 and claimed_gap != 0:
+            raise FalseProofError('Nonzero gap for zero makespan')
     return actual_makespan
 
 
@@ -501,7 +537,8 @@ def solve_decomposed_g3(
     arbitrate_pi_sp_dma: bool = False, forbidden_icache_pairs=None
 ) -> ScheduleResult:
     """Solve joint G3 token schedule + placement via decomposition and replay warm starts.
-    Independent verifier certifies schedule, placement, and global optimality gap.
+    The verifier checks the schedule, placement, and bound consistency; the
+    CP-SAT lower bound itself remains solver-reported.
     """
     from graphlib import TopologicalSorter
     from .replay import replay

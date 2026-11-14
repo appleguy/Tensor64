@@ -1,0 +1,444 @@
+ARES_STATUS Vulkan disabled: using software RDP
+GPU_GUARD_PASS enable=0 implementation=null
+PROGRESS frame=1 pc=ffffffffa4001160 exception=0 epc=00000000 vi_origin=0 vi_width=0
+GUEST L10_FIXTURE,cart_init=skipped,emulator_only=1
+GUEST X5P,case=p5_sd8_hold_steady,rep=0,phase=start,ticks=336824385
+GUEST L10_FIXTURE,sd_bringup=emulated,geometry=not_tested
+GUEST L10_FIXTURE_READ,pos=0,j=0,lba=2144821,entry=4,rc=0
+GUEST L10_FIXTURE_READ,pos=0,j=1,lba=2193059,entry=1,rc=0
+GUEST L10_FIXTURE_READ,pos=0,j=2,lba=2262086,entry=4,rc=0
+GUEST L10_FIXTURE_READ,pos=0,j=3,lba=2376126,entry=0,rc=0
+GUEST L10_FIXTURE_READ,pos=0,j=4,lba=2526905,entry=12,rc=0
+GUEST L10_FIXTURE_READ,pos=0,j=5,lba=2634016,entry=10,rc=0
+GUEST L10_FIXTURE_READ,pos=0,j=6,lba=2767635,entry=1,rc=0
+GUEST L10_FIXTURE_READ,pos=0,j=7,lba=2843320,entry=13,rc=0
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8c10 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0xec4
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8c20 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0xec4
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8d10 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0xec4
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8d30 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0xec4
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8d40 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0xec4
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8d50 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0xec4
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8d60 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0xec4
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8d70 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0xec4
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8d80 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0xec4
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8da0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0xec4
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8db0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0xec4
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8c10 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8c20 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8d50 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8d60 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8d70 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8d80 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8d90 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8da0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8db0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8dc0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8dd0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8e00 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8e10 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8e30 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8e60 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8e70 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8e90 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8ea0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8eb0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8ec0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8ed0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8ee0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8f00 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8f10 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8f40 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8f50 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8f60 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8fd0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8fe0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d8ff0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9020 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9040 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9050 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9070 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9080 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9090 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d90d0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d90e0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d90f0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9100 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9110 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9120 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9130 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9140 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9150 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9180 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9190 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d91b0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d91d0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d91e0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d91f0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9200 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9210 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9220 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9230 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9240 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9250 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9260 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9270 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9280 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9290 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d92a0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d92f0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9300 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9310 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9320 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9330 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9340 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9350 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9360 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9370 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9380 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d9390 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d93a0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b228
+	SP DMA started at RSP PC: 0x6d0
+
+[96m[unusual] [0mSP DMA writing to RDRAM address 0x1d93b0 which is cached (missing cache invalidation?)
+	Cacheline was loaded at CPU PC: 0xffffffff8001b220
+	SP DMA started at RSP PC: 0x6d0
+
+GUEST RSP CRASH | rsp_queue | rspq_syncpoint_wait (src/rspq/rspq.c:12
+GUEST Crash symptom: wait loop timed out (200 ms)
+GUEST PC:018 | STATUS:3003 [halt broke sig5 sig6 ] | DP_STATUS:  a8 [gclk pipe ready ]
+GUEST -------------------------------------------------GP Registers--
+GUEST zr:00000000 at:00000001 v0:00000000 v1:00000EE0 a0:00000200
+GUEST a1:00000000 a2:00000000 a3:00000000 t0:00800000 t1:00000100
+GUEST t2:00000000 t3:00000471 t4:00000001 t5:00000000 t6:00000004
+GUEST t7:00000000 t8:00000620 t9:00000640 s0:001B79B0 s1:00000720
+GUEST s2:00168D80 s3:00000320 s4:000000E8 s5:310E6690 s6:00000000
+GUEST s7:0000103C gp:00000000 sp:00000000 fp:00000000 ra:0000103C
+GUEST -------------------------------------------------VP Registers--
+GUEST $v00:0000 0000 0000 0000 0000 0000 0000 0000   $v16:0000 0000 0000 0000 0000 0000 0000 0000
+GUEST $v01:0000 0000 0000 0000 0000 0000 0000 0000   $v17:0000 0000 0000 0000 0000 0000 0000 0000
+GUEST $v02:0000 0000 0000 0000 0000 0000 0000 0000   $v18:0c7a fdd6 0359 1c51 eb2b 10da 0c93 fd4a
+GUEST $v03:0000 0000 0000 0000 0000 0000 0000 0000   $v19:f213 f838 ed9d 097e f667 0c3e 02d4 f1ac
+GUEST $v04:0000 0000 0000 0000 0000 0000 0000 0000   $v20:0517 098f fa14 ef42 f84d 13ce e001 06cc
+GUEST $v05:0000 0000 0000 0000 0000 0000 0000 0000   $v21:ee77 07e5 fdb0 0e59 0485 ef65 0b15 1c84
+GUEST $v06:0000 0000 0000 0000 0000 0000 0000 0000   $v22:0d58 1129 fba9 0c41 fb38 fe1d f2f1 f9c2
+GUEST $v07:0000 0000 0000 0000 0000 0000 0000 0000   $v23:0344 0bdd f7b3 fb3e fbd3 f76e edaa 0b18
+GUEST $v08:0000 0000 0000 0000 0000 0000 0000 0000   $v24:0100 0100 0100 0100 0100 0100 0100 0100
+GUEST $v09:0000 0000 0000 0000 0000 0000 0000 0000   $v25:fc33 fbf9 0026 f9d3 ff3a 051d ff0b 0087
+GUEST $v10:0000 0000 0000 0000 0000 0000 0000 0000   $v26:ffff ffff 0000 ffff ffff 0000 ffff 0000
+GUEST $v11:0000 0000 0000 0000 0000 0000 0000 0000   $v27:3880 0002 0010 0010 0010 0010 0010 0010
+GUEST $v12:0000 0000 0000 0000 0000 0000 0000 0000   $v28:0000 0000 0000 0000 0000 0000 0000 0000
+GUEST $v13:0000 0000 0000 0000 0000 0000 0000 0000   $v29:0000 0000 0000 0000 0000 0000 0000 0000
+GUEST $v14:0000 0000 0000 0000 0000 0000 0000 0000   $v30:0080 0040 0020 0010 0008 0004 0002 0001
+GUEST $v15:0000 0000 0000 0000 0000 0000 0000 0000   $v31:8000 4000 2000 1000 0800 0400 0200 0100
+GUEST acc_hi:0000 0000 0000 0000 0000 0000 0000 0000
+GUEST acc_md:0000 0000 0000 0000 0000 0000 0000 0000
+GUEST acc_lo:0000 0000 0000 0000 0000 0000 0000 0000
+GUEST -----------------------------------------------COP0 Registers--
+GUEST $c0  DMA_SPADDR    000001e8    |  $c8  DP_START      001b8b40
+GUEST $c1  DMA_RAMADDR   001b7ab0    |  $c9  DP_END        001b8b40
+GUEST $c2  DMA_READ      00000ff8    |  $c10 DP_CURRENT    001b8b40
+GUEST $c3  DMA_WRITE     00000ff8    |  $c11 DP_STATUS     000000a8
+GUEST $c4  SP_STATUS     00003003    |  $c12 DP_CLOCK      004e8b0a
+GUEST $c5  DMA_FULL      00000000    |  $c13 DP_BUSY       00000000
+GUEST $c6  DMA_BUSY      00000000    |  $c14 DP_PIPE_BUSY  00000001
+GUEST $c7  SEMAPHORE     00000000    |  $c15 DP_TMEM_BUSY  00000000
+GUEST -----------------------------------------------Ucode data------
+GUEST RSPQ: Normal  DRAM address: 001b76c0
+GUEST RSPQ: Highpri DRAM address: 021b876c
+GUEST RSPQ: Current DRAM address: 001b79b0 + GP=0 = 001b79b0
+GUEST RSPQ: RDP     DRAM address: 001c8b60
+GUEST RSPQ: Current Overlay: rsp_l10_guest (1)
+GUEST RSPQ: Command queue:
+GUEST 00000200*00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 
+GUEST 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 
+GUEST 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 
+GUEST 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 
+GUEST RSPQ: RDRAM Command queue: 
+GUEST 00000080 08004010 00000200 310e2690 0008b2a0 00056980 00000080 310e4690 0008b3a0 00057180 00000080 310e2690 0008b4a0 00056a80 00000080 310e4690 
+GUEST 0008b5a0 00057280 00000080 310e2690 0008b6a0 00056b80 00000080 310e4690 0008b7a0 00057380 00000080 08004010 00000200 11168da0 00168d80 08004010 
+GUEST 00000200*00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 
+GUEST 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 
+GUEST RSPQ: RDP Command queue: 
+GUEST 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 
+GUEST 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000019 801b8900801c8b40 00000000000004d1 0000001800010008 
+GUEST 0000000000000000*0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 
+GUEST 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 
+GUEST Backtrace:
+GUEST     __debug_backtrace+0xb0 (libdragon/src/debug.c:712) [0x8002e930]
+GUEST     __rsp_crash+0x930 (libdragon/src/rsp.c:446) [0x8003df50]
+GUEST     rspq_syncpoint_wait+0x120 (libdragon/src/rspq/rspq.c:1250) [0x80043cc0]
+GUEST     rspq_wait+0x18 (libdragon/src/rspq/rspq.c:1271) [0x80043d18]
+GUEST     l10_guest_quant_shadow+0x10c (/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/emu-fixture-20261113/on/source/benchmarks/n64/e2e_decoder_v1/guest_probe.c:27) [0x8002c26c]
+GUEST     quantize+0x24c (/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/emu-fixture-20261113/on/source/benchmarks/n64/e2e_decoder_v1/e2e_core.c:138) [0x8002524c] (inline)
+GUEST     linear+0x24c (/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/emu-fixture-20261113/on/source/benchmarks/n64/e2e_decoder_v1/e2e_core.c:176) [0x8002524c]
+GUEST     e_step+0x938 (/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/emu-fixture-20261113/on/source/benchmarks/n64/e2e_decoder_v1/e2e_core.c:302) [0x80027158]
+GUEST     run_case+0x1c50 (/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/emu-fixture-20261113/on/source/benchmarks/n64/e2e_decoder_v1/main.c:1498) [0x8001fd30] (inline)
+GUEST     main+0x1c50 (/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/emu-fixture-20261113/on/source/benchmarks/n64/e2e_decoder_v1/main.c:1661) [0x8001fd30]
+GUEST     __text_start+0x58 (??:0) [0x80000458]
+GUEST DMEM:
+FIXTURE_OBSERVED_DONE=0
+STOP frames=487 wall_seconds=14.370 pc=ffffffff80001970 ra=ffffffff80002d70
+Traceback (most recent call last):
+  File "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/run_guest_ares_fixture.py", line 43, in <module>
+    if __name__ == '__main__': main()
+                               ~~~~^^
+  File "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/run_guest_ares_fixture.py", line 41, in main
+    subprocess.run([str(executable), str(Path(sys.argv[1]).resolve())], check=True, timeout=200, env=env)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/subprocess.py", line 692, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command ['/var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T/t64-l10-ares-m95rr05s/guest', '/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/emu-fixture-20261113/on/build/e2e_decoder_v1.z64'] returned non-zero exit status 10.

@@ -1,0 +1,19 @@
+{
+  "default_off_byte_identical": true,
+  "host_replays": {
+    "host-off-t75.txt": {
+      "rows": 128,
+      "sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd"
+    },
+    "host-on-t75.txt": {
+      "rows": 128,
+      "sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd"
+    }
+  },
+  "ring_delta_bytes": 685184,
+  "linked_extent_delta_bytes": 368,
+  "projected_highwater_bytes": 8265136,
+  "projected_hard_margin_bytes": 92092,
+  "physical_console": "NOT RUN",
+  "memory_projection_is_measurement": false
+}

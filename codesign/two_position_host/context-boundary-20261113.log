@@ -1,0 +1,13 @@
+prefill_position=0
+prefill_position=16
+prefill_position=32
+prefill_position=48
+prefill_position=64
+prefill_position=80
+prefill_position=96
+prefill_position=112
+target_first=468 logits_crc=9e56d48b q6_crc=c4913c6f target_second=1416 logits_crc=671f6a47 q6_crc=4e1bd27b state_bytes=868320 sampler_bytes=2052 snapshot_bytes=870896
+case=accept_both accepted=1,1 first=468 second=1416 crc=9e56d48b q6=c4913c6f expert_calls=20,20 different_route_layers=3 rollback_next=pass state=pass
+case=reject_first accepted=0,0 first=468 second=316 crc=9e56d48b q6=c4913c6f expert_calls=20,20 different_route_layers=3 rollback_next=pass state=pass
+case=reject_second accepted=1,0 first=468 second=1416 crc=9e56d48b q6=c4913c6f expert_calls=20,20 different_route_layers=3 rollback_next=pass state=pass
+context_boundary=pass last_position=255 next_position=256 rejected_without_mutation=1

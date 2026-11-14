@@ -1,0 +1,86 @@
+{
+  "schema": "b-wza2-query-identical-input-v1",
+  "comparison": {
+    "activation_codes": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "activation_group_sums": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "activation_scale": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "q6": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "output": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "rms_c_vs_torch_same_input_gamma": {
+      "unequal": 502,
+      "first_unequal": 0,
+      "max_abs": 1.1920928955078125e-07,
+      "mean_abs": 9.614293361437376e-09
+    }
+  },
+  "position": 0,
+  "token_id": 0,
+  "trace_receipt_sha256": "68b62f81a267c2b58e21c3c241f10d4a9050e123bfa8a706d6bfa1337400e2a0",
+  "normalized_input_sha256": "4757f70568f6bfe80a1b88e63d6d1d87bdde9f6fe2b4bb9aaa0cfe8ea4e78fdf",
+  "norm_input_sha256": "77f304f2ed5982ef03211a778d02d4d423da762fa199381499ab1d8345720505",
+  "gamma_sha256": "d74d1d169c63adbe1618aab2528ae5a26f8df9e94c28e98f8f9f214b9372ff48",
+  "weights_full_sha256": "68723b6b5eee6cf6c12a9a656b84edbd2229ab469b9bd75ad9cb7ce2dfd75ccb",
+  "query_codes_sha256": "dc1befe152f73bec35792e7e85f50ee715b1216ed8da1e0d800ad894054a8e1f",
+  "query_scales_sha256": "16ec57bc81d5c9eb51fbd79458443700444780d360e8d0f65cc3d6f60e3cd16c",
+  "checkpoint_sha256": "8f5d318a8d4f15c988b92ba89d4fc67ed5a8cf1da8575f0f2179b80db4217408",
+  "export_manifest_sha256": "60c43f558e530c8225d40c7c767794c90e1a2039f37625c2afcf2aa77fe918fb",
+  "architecture_sha256": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92",
+  "build_manifest_sha256": "a9a44cdefcca57f41661e2b1b93fab48d2c6eb9373a6c722b8f96d7f56c06c29",
+  "prompt_sha256": "80dd5182131c7be3b12a9f89b1ce5d5209e6c1fc0ab203c5c91409810b5094fe",
+  "driver_sha256": "4752956f21536e52f812f7cde8378f1aa82b23bd82d1dac8d9eafcd596a3b850",
+  "reference_sha256": "64ed6bb432b7f1cb203a442410ed80e8898eb856d5eba898bd292cc3748c9206",
+  "probe_sha256": "790c445780b37ca2ecaa25858edbd743d16d5104b2eb6ad2a600e2526eea2ff6",
+  "e2e_core_sha256": "356680d05ca11b71482f0486b5a5d9fedfb84f8b1da5c02e9e911ee975111377",
+  "gemv_i4_sha256": "61514c6efb8dfcb40ca0837f77eb5969cd4e18435129523bb6976647af801333",
+  "norm_quant_sha256": "b7ee2ebee25e49a21471858720ad662bba165cde174ca932214fc4dcc2fb8c9b",
+  "git_head": "1c2696ff936157b14971c723f8c578600b629177",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "compiler_flags": [
+    "-O2",
+    "-std=c11",
+    "-fno-fast-math",
+    "-ffp-contract=off",
+    "-DE_F_CFG=704",
+    "-DE_LOOPS_CFG=4",
+    "-DX5V6_G=5",
+    "-DX5V6_R=2",
+    "-DX5V6_MOE_E=10",
+    "-DX5V6_MOE_EXPERT=640",
+    "-DX5V6_MOE_ROUTER_GEMV=0",
+    "-DX5V6_A2=1",
+    "-DX5V6_VOCAB=16384",
+    "-DX5V6_CTX=256"
+  ],
+  "python": "3.11.18 (main, Oct 25 2026, 19:41:29) [Clang 21.0.0 (clang-2100.3.34.2)]",
+  "numpy": "1.24.4",
+  "torch": "2.1.1",
+  "threads": 4,
+  "watchdog_seconds": 120,
+  "elapsed_seconds": 6.87710770800004,
+  "limitations": "one saved first-token vector and one query matrix; host CPU; no full model parity"
+}

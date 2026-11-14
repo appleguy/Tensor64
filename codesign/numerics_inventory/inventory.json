@@ -1,0 +1,4190 @@
+{
+  "schema": "tensor64.g3-numerics-inventory.v1",
+  "runtime_scope": {
+    "path": "benchmarks/n64/g3_champ16k_runtime_v1; codesign/tick_e2e/g3_recipe.py:compile_g3_reference",
+    "modeled_path": "partial steady-state Tick reference token; not a complete dynamic instruction trace",
+    "float_precision_default_policy": "No default claim; float32 operations are inventoried and fixed-point alternatives are candidates, not deployed replacements.",
+    "unit_vocabulary": [
+      "CPU",
+      "RSP",
+      "RDP",
+      "DMA",
+      "NONE",
+      "UNKNOWN"
+    ],
+    "operand_locations": [
+      "RDRAM",
+      "DMEM",
+      "cache",
+      "SDRAM"
+    ],
+    "summary": {
+      "modeled_tick_events": 8975,
+      "operation_groups": 68,
+      "service_events": 8414,
+      "dependency_only_events": 561,
+      "graph_complete": false,
+      "omissions": [
+        "GEMV and attention internal SP DMA and shared scratch ownership",
+        "expert queued-command internal SP DMA",
+        "cross-token ring ownership and scheduling",
+        "optional UI and tokenizer execution"
+      ],
+      "default_priced_events": 21,
+      "default_unknown_service_events": 8393,
+      "default_sum_priced_cp0_ticks_not_wall_time": 33496691,
+      "conditional_priced_events": 3581,
+      "conditional_unknown_service_events": 4833,
+      "conditional_sum_priced_cp0_ticks_not_wall_time": 38240731,
+      "conditional_profile": {
+        "cache_profile": "cold-traced",
+        "tile_profile": "synthetic-cold",
+        "unpack_profile": "synthetic-cold",
+        "wb_profile": "clean-traced",
+        "numerics_profile": "synthetic-warm",
+        "dma_profile": "pi_idle_lower"
+      },
+      "top_10_conditional_priced_operations": [
+        {
+          "rank": 1,
+          "op": "pi_weight",
+          "count": 20,
+          "ticks": 33196740,
+          "priced_events": 20,
+          "unit": "DMA",
+          "provenance": "MEASURED-PHYS"
+        },
+        {
+          "rank": 2,
+          "op": "norm_quant",
+          "count": 41,
+          "ticks": 2259520,
+          "priced_events": 40,
+          "unit": "CPU",
+          "provenance": "MEASURED-PHYS"
+        },
+        {
+          "rank": 3,
+          "op": "activation_quant",
+          "count": 80,
+          "ticks": 1253920,
+          "priced_events": 40,
+          "unit": "CPU",
+          "provenance": "MEASURED-PHYS"
+        },
+        {
+          "rank": 4,
+          "op": "tile_epilogue",
+          "count": 880,
+          "ticks": 495440,
+          "priced_events": 880,
+          "unit": "CPU",
+          "provenance": "MEASURED-PHYS"
+        },
+        {
+          "rank": 5,
+          "op": "unpack_dots",
+          "count": 583,
+          "ticks": 491520,
+          "priced_events": 480,
+          "unit": "CPU",
+          "provenance": "MEASURED-PHYS"
+        },
+        {
+          "rank": 6,
+          "op": "sampler",
+          "count": 1,
+          "ticks": 299951,
+          "priced_events": 1,
+          "unit": "CPU",
+          "provenance": "MEASURED-PHYS"
+        },
+        {
+          "rank": 7,
+          "op": "cache_invalidate",
+          "count": 1234,
+          "ticks": 209480,
+          "priced_events": 1080,
+          "unit": "CPU",
+          "provenance": "MEASURED-PHYS"
+        },
+        {
+          "rank": 8,
+          "op": "cache_writeback",
+          "count": 486,
+          "ticks": 29760,
+          "priced_events": 160,
+          "unit": "CPU",
+          "provenance": "MEASURED-PHYS"
+        },
+        {
+          "rank": 9,
+          "op": "tile_counter_publish",
+          "count": 880,
+          "ticks": 4400,
+          "priced_events": 880,
+          "unit": "RSP",
+          "provenance": "MEASURED-PHYS"
+        },
+        {
+          "rank": 10,
+          "op": "UNKNOWN — no tenth priced operation class",
+          "count": null,
+          "ticks": null,
+          "priced_events": 0,
+          "unit": "UNKNOWN",
+          "provenance": "UNKNOWN"
+        }
+      ]
+    }
+  },
+  "sources": {
+    "skill_snapshot": "n64-numerics 6ec3cba (10 MEASURED-PHYS / 19 DOCUMENTED / 24 UNKNOWN, as dispatched)",
+    "files": [
+      {
+        "path": "codesign/tick_e2e/g3_recipe.py",
+        "sha256": "00dbbb1a8a0aa91fbe8087670a7829f13793a79cafd313e9e1ba332eaabf961a"
+      },
+      {
+        "path": "codesign/tick_e2e/service_catalog.py",
+        "sha256": "73e9f8ba405cb8c3d0228dc2a8b14751f52c7777fbf24491c51c44387329b2d5"
+      },
+      {
+        "path": "codesign/tick_e2e/event_ir.py",
+        "sha256": "afa2cc6815fefd5ca5006e2344e768d45034d24998f2cdbe1ed1d761410309d7"
+      },
+      {
+        "path": "codesign/tick_e2e/inventory.py",
+        "sha256": "c867fd22efecd258b70a7d7939109ffc1c2c33e97c33441f298dfc2a8b442b74"
+      },
+      {
+        "path": "codesign/tick_e2e/imem_paging.py",
+        "sha256": "de155b49552d050defecef34be9769e863ae0434971f2311b428164231b73fae"
+      },
+      {
+        "path": "codesign/tick_e2e/attention.py",
+        "sha256": "7c42cf366a141e58172d3b467db5e8a8a48934648156e8eaf2cf497360c8d1d2"
+      },
+      {
+        "path": "codesign/tick_e2e/gemv_kernel.py",
+        "sha256": "52fe6d073c7892fcdfe364e1f0722f372fe173ec9bf010db857e9af8a3fb6907"
+      },
+      {
+        "path": "codesign/tick_e2e/tile_kernel.py",
+        "sha256": "aa19e2620b83c6952cda975c4059ba3a1f80c7c8ae0865b9e7c435ee47bc33b8"
+      },
+      {
+        "path": "codesign/tick_e2e/ffn_overlap.py",
+        "sha256": "7679b10763fa2371940ddff328881916462422376986fd091d59cd6027cfea05"
+      },
+      {
+        "path": "codesign/tick_e2e/epilogue_cost.py",
+        "sha256": "0949f912f7a7461616d2186b9e4c50fd1ebf30f0b9c5b1ec0ee7c83c9f7d37f3"
+      },
+      {
+        "path": "codesign/tick_e2e/epilogue_cost_calibration.json",
+        "sha256": "70fb21be06d1360afe0315eb17876282080621aa882b25a967b50e0943aa884b"
+      },
+      {
+        "path": "codesign/tick_e2e/cpu_numerics_stream.py",
+        "sha256": "2a3df0b1f38abbb38faa204e1f4b5d20fc6c8c6687069ee7962e0ddf80a97764"
+      },
+      {
+        "path": "codesign/tick_e2e/cpu_numerics_stream_calibration.json",
+        "sha256": "b0e78a50bda6db47bb3660d94609b8e4de46288d098311fec1e23ab239822815"
+      },
+      {
+        "path": "codesign/tick_e2e/coord_memory.py",
+        "sha256": "a02cfbb7d7e39a4cd9169f90177337d63b47473b4b512ef368ca12163ada1ca7"
+      },
+      {
+        "path": "codesign/tick_e2e/coord_memory_calibration.json",
+        "sha256": "1e4df597c5c134e821dc979f578457ed9d2bbfbce365e187a8b39e269c15c1a2"
+      },
+      {
+        "path": "codesign/tick_e2e/cache_invalidate_primitive_calibration.json",
+        "sha256": "b4ae7f43436f07221aae654f45916c7b1cfd02cc4c728e0d1e1ba0240a72d19f"
+      },
+      {
+        "path": "codesign/tick_e2e/sp_dma_count_spin.py",
+        "sha256": "6761155a986362df3092c4962cc00aa4e51e59662482fb3fbbed0ad99e09d2fd"
+      },
+      {
+        "path": "codesign/tick_e2e/sp_dma_count_spin_calibration.json",
+        "sha256": "c8465ed4cc1fefd511ed8cbf551fc9894391ec4eaeb5205556d5f8c0b7e1a469"
+      },
+      {
+        "path": "codesign/tick_e2e/rsp_numerics_stream.py",
+        "sha256": "6c54aedc4d681365e20f2191b23f7ff5a71ef0eb70e5628996a46e720bb8c854"
+      },
+      {
+        "path": "codesign/tick_e2e/rsp_numerics_stream_calibration.json",
+        "sha256": "6bad49ec1a57e9c7413c931d2c2ea7bbf4e89e771a1eb5aa757786e0ccd2b4d4"
+      },
+      {
+        "path": "codesign/tick_e2e/g3_sp_dma_geometry_calibration.json",
+        "sha256": "bacb13f1dbc2a339bb736b978126261c1d9d6c382ae3eaba8ebb29c152a85b78"
+      },
+      {
+        "path": "codesign/tick_e2e/sampler_calibration.json",
+        "sha256": "607c51575e1a9f2f4c4e852bf44b7e14d5fda9430ae8ed9c00a71693251f8a28"
+      },
+      {
+        "path": "codesign/tick_e2e/cache_wrapper_calibration.json",
+        "sha256": "c3eceeb426f2b2ae6b20ae8b072b3f79a43bfc51f7a0d001628d98e5704f0bb3"
+      },
+      {
+        "path": "codesign/tick_e2e/attention_cache_calibration.json",
+        "sha256": "ad4ee3ff216a715a29c0b92cd864fb9542df3fd7ac863d503cdf0cfdf4d132d9"
+      },
+      {
+        "path": "codesign/tick_e2e/cache_wb_calibration.json",
+        "sha256": "c89b921dfa0da508ebe77c2b7d5ef9f2c526537ed1692e2922d67debabe5bd44"
+      },
+      {
+        "path": "codesign/tick_e2e/unpack_calibration.json",
+        "sha256": "67c1be28dd2e52d48db55b90902e043ff29d9ed39a60b3d0d8296d8ad6783bae"
+      },
+      {
+        "path": "codesign/tick_e2e/tile_epilogue_calibration.json",
+        "sha256": "ffce190e39a352938ede675b2ae70ff6bbdfe82f68b647eed0839b56167f6bb2"
+      },
+      {
+        "path": "codesign/tick_e2e/scaled_group_calibration.json",
+        "sha256": "76383dac7ca4668ed3000f97da065179c0d1e3c39e1c3ad601c4fbe55d641ed2"
+      },
+      {
+        "path": "codesign/tick_e2e/cpu_whole_numerics_calibration.json",
+        "sha256": "7e90fce202ee48938080f864a951e10a7fbccc9763f155fbb52b2fc0396a3bc9"
+      },
+      {
+        "path": "codesign/tick_e2e/rsp_tile_counter_calibration.json",
+        "sha256": "057b6e7883bdd154b65a1b3ae8c51d6c72e99f3916de968de3f1ce2a2bfec413"
+      },
+      {
+        "path": "codesign/tick_e2e/g3_sp_dma_occupancy_calibration.json",
+        "sha256": "df9dae51ceab2fd31f29c922e72a0efd690727fc2807a8e8978256ba15f24e67"
+      },
+      {
+        "path": "codesign/event_sim/g3_sim.py",
+        "sha256": "fea948e180db239924298975c791663888bdd676f9d4e6c082a5c022b085949c"
+      },
+      {
+        "path": "codesign/event_sim/g3_edges.py",
+        "sha256": "e0a346e2062249496b71c173c42033fc2518305241c2445fae61c09978a10f90"
+      },
+      {
+        "path": "codesign/numerics_v1/tick_inventory.py",
+        "sha256": "5512d8129750b38ef8bf1de1d0c5a509d8b9a2e472d59afacade946e7ae849f4"
+      },
+      {
+        "path": "codesign/numerics_v1/FLOAT32_CENSUS.md",
+        "sha256": "8837516c3b48b7a8fb8734f6e331fc75680abf25724abd1d5159969785191e61"
+      },
+      {
+        "path": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h",
+        "sha256": "42a0002c60dd7616822c62fdee042b39354a532a63a596e49796fc94381fc8a2"
+      },
+      {
+        "path": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h",
+        "sha256": "27c0d7ce317da68f9104b681df8a51048e1da105759eef69b1a9c847130ffb54"
+      },
+      {
+        "path": "benchmarks/n64/g3_champ16k_runtime_v1/input_row.h",
+        "sha256": "e3d199cb5bed10207642f71dda9cfb2351ed5f02363463ee398f60038bac0557"
+      },
+      {
+        "path": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h",
+        "sha256": "31d31776d1b851c3667efd59141c1a9420599ac7a3292b1fd291aad07565f5f5"
+      },
+      {
+        "path": "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h",
+        "sha256": "91ab939fd84b8575c3d6720f92c75ca8ae00a6ba98e1674a022f6b3a875cd7d8"
+      },
+      {
+        "path": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h",
+        "sha256": "1a0569881c2bb2e479c16f7a5a1f46b9c46373ee96b6c33cd543cfb105d05949"
+      },
+      {
+        "path": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c",
+        "sha256": "82141bdeefa9f88c9f1786b9804eddca0fd2a3ee83a4685608e5e1a3432fd35f"
+      },
+      {
+        "path": "benchmarks/n64/heldout_x5_v6/x5v6_main.c",
+        "sha256": "ca3c413e373ff150bc4383df7b754dc271622e837ee91b6c8dbaa03db9e4c6ab"
+      },
+      {
+        "path": "benchmarks/n64/heldout_x5_v6/x5v6_common.h",
+        "sha256": "58cd9dcad48f9ab32c6aac6ba31f7ca70dab0d6ee9fc44c65070a4db1d9b78fc"
+      },
+      {
+        "path": "benchmarks/n64/heldout_x5_v6/x5v6_engram_real.h",
+        "sha256": "16248d3e40cfef683fb2f175a4b8a44970204110d3a619819753aa9b7499bb91"
+      },
+      {
+        "path": "benchmarks/n64/kernels/norm_quant.c",
+        "sha256": "60f9be76d0fbdf9ec4e88aa390373ca39c34601af8fb22ada1ec7c9e4a77811b"
+      },
+      {
+        "path": "benchmarks/n64/kernels/rope.c",
+        "sha256": "c5a85267533e09a4190fe529259d2fdf76ce05883a60714e87150b8b1b0bd382"
+      },
+      {
+        "path": "benchmarks/n64/kernels/kv_store.c",
+        "sha256": "70d1db6c615d2b9429864c55c5e2a413c818776b4b50bec1ad5845e52bd86a07"
+      },
+      {
+        "path": "benchmarks/n64/kernels/swiglu.c",
+        "sha256": "ecf2609f493efa91ed9af99ab9739093dd0b0d60b2877f9a00c70f0f166d137b"
+      },
+      {
+        "path": "benchmarks/n64/kernels/rsp_attention_kv.S",
+        "sha256": "53590451c2ccaa59ec4172a41c567771f92b62532d3ea2e4bd1735a9c61cfe55"
+      },
+      {
+        "path": "benchmarks/n64/kernels/rsp_scaled_i4.S",
+        "sha256": "65d5f29013b29c46f344e3f7387c479282bf34ce0a5f18811549dfd2b8960d61"
+      },
+      {
+        "path": "docs/research_notes/2026-11-10_pi_timing_v2_physical_results.md",
+        "sha256": "2171e1024dcd3a6c5df5b48f01c69820da14775154938992245480854d9a8907"
+      },
+      {
+        "path": "n64-numerics/SKILL.md",
+        "sha256": "e7cf1a8190b793b11588988f8837a08f6f07d30cf46bbbd6613d0aa5e7ad6634"
+      },
+      {
+        "path": "n64-numerics/PROBES.md",
+        "sha256": "c2a97d8a6fab58e5c82caf9d189d8801e575d89a39e370104edb1f3ddb1ddebf"
+      }
+    ]
+  },
+  "per_token_operation_inventory": [
+    {
+      "op": "activation_quant",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "f32 -> s16 codes, s32 sums",
+      "operand_location": "CPU activation buffers; cache state unknown",
+      "count_per_token": 80,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "format_source": "benchmarks/n64/kernels/norm_quant.c:t64_quantize_act",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.o_quant",
+        "p00.shared_down_quant",
+        "p00.expert_requant"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 80,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 80,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 40,
+          "service_event_count": 80,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 40,
+          "cp0_ticks": 1253920,
+          "provenance": "MEASURED-PHYS",
+          "derivation": "Tick service model; per-event prices summed within this semantic operation; concurrent totals are not exclusive wall time.",
+          "price_evidence": [
+            {
+              "tick_evidence_class": "ANALYTIC-from-MEASURED-PHYS",
+              "source": "codesign/tick_e2e/cpu_whole_numerics_calibration.json",
+              "calibration_domain": "512 elements; conditional profile=synthetic-warm",
+              "uncertainty": "held-out max absolute error 1253.0 ticks; excludes runtime cache and contention differences"
+            }
+          ]
+        }
+      },
+      "tick_fact_unit_label": "VR4300 FPU and integer"
+    },
+    {
+      "op": "attention_finish",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 20,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "format_source": null,
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.attention.finish",
+        "p01.attention.finish",
+        "p02.attention.finish"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 20,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 20,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 20,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 20,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 (integer/FPU unresolved)"
+    },
+    {
+      "op": "cache_invalidate",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "not applicable",
+      "operand_location": "CPU cache / RDRAM",
+      "count_per_token": 200,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.attention.key0.invalidate",
+        "p00.attention.key1.invalidate",
+        "p00.attention.key2.invalidate"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 200,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 200,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 200,
+          "service_event_count": 200,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": 83640,
+          "provenance": "MEASURED-PHYS",
+          "derivation": "Tick service model; per-event prices summed within this semantic operation; concurrent totals are not exclusive wall time.",
+          "price_evidence": [
+            {
+              "tick_evidence_class": "ANALYTIC-from-MEASURED-PHYS",
+              "source": "/Volumes/NVM/Tensor64-Private/working/g3_attention_cache_probe/run-1/guest-0.log",
+              "calibration_domain": "isolated production kernel_cache_inv code, synthetic aligned buffer and trace state; explicit profile=cold-traced",
+              "uncertainty": "held-out max relative error 0.002732; includes clock-read overhead; synthetic buffer/trace layout; excludes concurrent RSP DMA and ISR; cache state must be selected explicitly; held-out: /Volumes/NVM/Tensor64-Private/working/g3_attention_cache_probe/run-1/guest-1.log"
+            }
+          ]
+        }
+      },
+      "tick_fact_unit_label": "VR4300 cache management"
+    },
+    {
+      "op": "cache_invalidate",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "not applicable",
+      "operand_location": "CPU cache / RDRAM",
+      "count_per_token": 40,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.eg.invalidate",
+        "p00.eu.invalidate",
+        "p01.eg.invalidate"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 40,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 40,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 40,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 40,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 cache management"
+    },
+    {
+      "op": "cache_invalidate",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "not applicable",
+      "operand_location": "CPU cache / RDRAM",
+      "count_per_token": 1,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "token.input_cache_invalidate"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 cache management"
+    },
+    {
+      "op": "cache_invalidate",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "not applicable",
+      "operand_location": "CPU cache / RDRAM",
+      "count_per_token": 880,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.wg.tile0.invalidate",
+        "p00.wg.tile1.invalidate",
+        "p00.wg.tile2.invalidate"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 880,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 880,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 880,
+          "service_event_count": 880,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": 125840,
+          "provenance": "MEASURED-PHYS",
+          "derivation": "Tick service model; per-event prices summed within this semantic operation; concurrent totals are not exclusive wall time.",
+          "price_evidence": [
+            {
+              "tick_evidence_class": "ANALYTIC-from-MEASURED-PHYS",
+              "source": "/Volumes/NVM/Tensor64-Private/working/g3_cache_wrapper_probe/run-1/guest-0.log",
+              "calibration_domain": "isolated production kernel_cache_inv code, synthetic aligned buffer and trace state; explicit profile=cold-traced",
+              "uncertainty": "held-out max relative error 0.000000; includes clock-read overhead; synthetic buffer/trace layout; excludes concurrent RSP DMA and ISR; cache state must be selected explicitly; held-out: /Volumes/NVM/Tensor64-Private/working/g3_cache_wrapper_probe/run-1/guest-1.log"
+            }
+          ]
+        }
+      },
+      "tick_fact_unit_label": "VR4300 cache management"
+    },
+    {
+      "op": "cache_invalidate",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "not applicable",
+      "operand_location": "CPU cache / RDRAM",
+      "count_per_token": 10,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize",
+      "format_source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "load00.cache_finalize",
+        "load01.cache_finalize",
+        "load02.cache_finalize"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 10,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 10,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 10,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 10,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 cache management"
+    },
+    {
+      "op": "cache_invalidate",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "not applicable",
+      "operand_location": "CPU cache / RDRAM",
+      "count_per_token": 103,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "format_source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.q.invalidate",
+        "p00.k.invalidate",
+        "p00.v.invalidate"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 103,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 103,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 103,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 103,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 cache management"
+    },
+    {
+      "op": "cache_writeback",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "not applicable",
+      "operand_location": "CPU cache -> RDRAM",
+      "count_per_token": 160,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.attention.weights0.writeback",
+        "p00.attention.weights1.writeback",
+        "p00.attention.weights2.writeback"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 160,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 160,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 160,
+          "service_event_count": 160,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": 29760,
+          "provenance": "MEASURED-PHYS",
+          "derivation": "Tick service model; per-event prices summed within this semantic operation; concurrent totals are not exclusive wall time.",
+          "price_evidence": [
+            {
+              "tick_evidence_class": "ANALYTIC-from-MEASURED-PHYS",
+              "source": "/Volumes/NVM/Tensor64-Private/working/g3_cache_wb_probe/run-1/guest-0.log",
+              "calibration_domain": "isolated production kernel_cache_wb code, synthetic aligned buffer and trace state; explicit profile=clean-traced",
+              "uncertainty": "held-out max relative error 0.005348; includes clock-read overhead; synthetic buffer/trace layout; excludes concurrent RSP DMA and ISR; cache state must be selected explicitly; held-out: /Volumes/NVM/Tensor64-Private/working/g3_cache_wb_probe/run-1/guest-1.log"
+            }
+          ]
+        }
+      },
+      "tick_fact_unit_label": "VR4300 cache management"
+    },
+    {
+      "op": "cache_writeback",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "not applicable",
+      "operand_location": "CPU cache -> RDRAM",
+      "count_per_token": 40,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.expert_wb_act",
+        "p00.expert_wb_sums",
+        "p01.expert_wb_act"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 40,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 40,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 40,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 40,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 cache management"
+    },
+    {
+      "op": "cache_writeback",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "not applicable",
+      "operand_location": "CPU cache -> RDRAM",
+      "count_per_token": 80,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.wg.activation_writeback",
+        "p00.wg.sums_writeback",
+        "p00.wu.activation_writeback"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 80,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 80,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 80,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 80,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 cache management"
+    },
+    {
+      "op": "cache_writeback",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "not applicable",
+      "operand_location": "CPU cache -> RDRAM",
+      "count_per_token": 206,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "format_source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.q.activation_writeback",
+        "p00.q.sums_writeback",
+        "p00.k.activation_writeback"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 206,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 206,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 206,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 206,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 cache management"
+    },
+    {
+      "op": "cache_writeback_invalidate",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "not applicable",
+      "operand_location": "CPU cache / RDRAM",
+      "count_per_token": 20,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.expert_raw_prepare",
+        "p01.expert_raw_prepare",
+        "p02.expert_raw_prepare"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 20,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 20,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 20,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 20,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 cache management"
+    },
+    {
+      "op": "cache_writeback_invalidate",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "not applicable",
+      "operand_location": "CPU cache / RDRAM",
+      "count_per_token": 1,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "token.input_cache_prepare"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 cache management"
+    },
+    {
+      "op": "checked_ordered_add",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "s32 + s32 via s64 -> s32",
+      "operand_location": "CPU dot buffers; cache state unknown",
+      "count_per_token": 160,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.attention.value0.reduce",
+        "p00.attention.value1.reduce",
+        "p00.attention.value2.reduce"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 160,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 160,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 160,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 160,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 integer"
+    },
+    {
+      "op": "counter_init_complete",
+      "unit": "RSP",
+      "unit_detail": "scalar/vector unit unresolved unless source facts resolve it",
+      "format": "counter",
+      "operand_location": "DMEM saved state",
+      "count_per_token": 40,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "resource_labels": [
+        "rsp"
+      ],
+      "event_examples": [
+        "p00.wg.init_done",
+        "p00.wu.init_done",
+        "p01.wg.init_done"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 40,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 40,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 40,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 40,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "RSP (SU/VU unresolved)"
+    },
+    {
+      "op": "counter_init_issue",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "command words",
+      "operand_location": "command queue; cache state unknown",
+      "count_per_token": 40,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.wg.init_issue",
+        "p00.wu.init_issue",
+        "p01.wg.init_issue"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 40,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 40,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 40,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 40,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 integer"
+    },
+    {
+      "op": "cpu",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 1,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_prepare_layer,engram_real",
+      "format_source": null,
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "token.engram_cpu"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 (integer/FPU unresolved)"
+    },
+    {
+      "op": "cpu",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 52,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "format_source": null,
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "token.input_decode",
+        "pass00.map",
+        "p00.swiglu_shared"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 52,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 52,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 52,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 52,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 (integer/FPU unresolved)"
+    },
+    {
+      "op": "engram_apply",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 1,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_prepare_layer,engram_real",
+      "format_source": null,
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "token.engram_apply"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 (integer/FPU unresolved)"
+    },
+    {
+      "op": "expert_address",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 10,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize",
+      "format_source": null,
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "load00.expert_address",
+        "load01.expert_address",
+        "load02.expert_address"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 10,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 10,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 10,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 10,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 (integer/FPU unresolved)"
+    },
+    {
+      "op": "external_input",
+      "unit": "NONE",
+      "unit_detail": "dependency-only Tick fence",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 1,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input",
+      "format_source": null,
+      "resource_labels": [],
+      "event_examples": [
+        "token.input_id"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 0,
+          "no_service_event_count": 1,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No service event in the Tick graph; dependency fences are not measured zero-cost operations.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 0,
+          "no_service_event_count": 1,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No service event in the Tick graph; dependency fences are not measured zero-cost operations.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "dependency fence (no service)"
+    },
+    {
+      "op": "external_input",
+      "unit": "NONE",
+      "unit_detail": "dependency-only Tick fence",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 1,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+      "format_source": null,
+      "resource_labels": [],
+      "event_examples": [
+        "token.prior_routes_published"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 0,
+          "no_service_event_count": 1,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No service event in the Tick graph; dependency fences are not measured zero-cost operations.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 0,
+          "no_service_event_count": 1,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No service event in the Tick graph; dependency fences are not measured zero-cost operations.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "dependency fence (no service)"
+    },
+    {
+      "op": "external_input",
+      "unit": "NONE",
+      "unit_detail": "dependency-only Tick fence",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 1,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select",
+      "format_source": null,
+      "resource_labels": [],
+      "event_examples": [
+        "token.input_history"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 0,
+          "no_service_event_count": 1,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No service event in the Tick graph; dependency fences are not measured zero-cost operations.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 0,
+          "no_service_event_count": 1,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No service event in the Tick graph; dependency fences are not measured zero-cost operations.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "dependency fence (no service)"
+    },
+    {
+      "op": "fence",
+      "unit": "NONE",
+      "unit_detail": "dependency-only Tick fence",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 80,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "format_source": null,
+      "resource_labels": [],
+      "event_examples": [
+        "p00.wg.input",
+        "p00.wg.complete",
+        "p00.wu.input"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 0,
+          "no_service_event_count": 80,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No service event in the Tick graph; dependency fences are not measured zero-cost operations.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 0,
+          "no_service_event_count": 80,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No service event in the Tick graph; dependency fences are not measured zero-cost operations.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "dependency fence (no service)"
+    },
+    {
+      "op": "fence",
+      "unit": "NONE",
+      "unit_detail": "dependency-only Tick fence",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 206,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "format_source": null,
+      "resource_labels": [],
+      "event_examples": [
+        "p00.q.input",
+        "p00.q.complete",
+        "p00.k.input"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 0,
+          "no_service_event_count": 206,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No service event in the Tick graph; dependency fences are not measured zero-cost operations.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 0,
+          "no_service_event_count": 206,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No service event in the Tick graph; dependency fences are not measured zero-cost operations.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "dependency fence (no service)"
+    },
+    {
+      "op": "fence",
+      "unit": "NONE",
+      "unit_detail": "dependency-only Tick fence",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 22,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "format_source": null,
+      "resource_labels": [],
+      "event_examples": [
+        "token.begin",
+        "pass00.ready",
+        "pass01.ready"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 0,
+          "no_service_event_count": 22,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No service event in the Tick graph; dependency fences are not measured zero-cost operations.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 0,
+          "no_service_event_count": 22,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No service event in the Tick graph; dependency fences are not measured zero-cost operations.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "dependency fence (no service)"
+    },
+    {
+      "op": "input_pi",
+      "unit": "DMA",
+      "unit_detail": "PI / SD-USB",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 1,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "format_source": null,
+      "resource_labels": [
+        "pi"
+      ],
+      "event_examples": [
+        "token.input_pi"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "PI DMA"
+    },
+    {
+      "op": "kv_store",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 10,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "format_source": null,
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.kv_store",
+        "p01.kv_store",
+        "p04.kv_store"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 10,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 10,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 10,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 10,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 (integer/FPU unresolved)"
+    },
+    {
+      "op": "logits_conversion",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "s32 Q6 -> f32; s32 argmax",
+      "operand_location": "CPU logits buffer; cache state unknown",
+      "count_per_token": 1,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:g3_rank_head",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:g3_rank_head",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "token.logits_and_argmax"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 FPU and integer"
+    },
+    {
+      "op": "norm_quant",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "f32 -> s16 codes, s32 sums",
+      "operand_location": "CPU activation buffers; cache state unknown",
+      "count_per_token": 1,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:g3_rank_head",
+      "format_source": "benchmarks/n64/kernels/norm_quant.c:t64_norm_quant",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "token.final_norm_quant"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 FPU and integer"
+    },
+    {
+      "op": "norm_quant",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "f32 -> s16 codes, s32 sums",
+      "operand_location": "CPU activation buffers; cache state unknown",
+      "count_per_token": 40,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "format_source": "benchmarks/n64/kernels/norm_quant.c:t64_norm_quant",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.norm_q",
+        "p00.norm_ffn",
+        "p01.norm_q"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 40,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 40,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 40,
+          "service_event_count": 40,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": 2259520,
+          "provenance": "MEASURED-PHYS",
+          "derivation": "Tick service model; per-event prices summed within this semantic operation; concurrent totals are not exclusive wall time.",
+          "price_evidence": [
+            {
+              "tick_evidence_class": "ANALYTIC-from-MEASURED-PHYS",
+              "source": "codesign/tick_e2e/cpu_whole_numerics_calibration.json",
+              "calibration_domain": "512 elements; conditional profile=synthetic-warm",
+              "uncertainty": "held-out max absolute error 1526.5 ticks; excludes runtime cache and contention differences"
+            }
+          ]
+        }
+      },
+      "tick_fact_unit_label": "VR4300 FPU and integer"
+    },
+    {
+      "op": "ordered_softmax_quant",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "f32 -> s16",
+      "operand_location": "CPU weights buffer; cache state unknown",
+      "count_per_token": 160,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.attention.softmax0",
+        "p00.attention.softmax1",
+        "p00.attention.softmax2"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 160,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 160,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 160,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 160,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 FPU and integer"
+    },
+    {
+      "op": "pi_weight",
+      "unit": "DMA",
+      "unit_detail": "PI / SD-USB",
+      "format": "packed weights; exact format varies",
+      "operand_location": "cart SDRAM -> RDRAM",
+      "count_per_token": 20,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "format_source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "resource_labels": [
+        "pi"
+      ],
+      "event_examples": [
+        "load00.shared",
+        "load00.expert",
+        "load01.shared"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 20,
+          "service_event_count": 20,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": 33196740,
+          "provenance": "MEASURED-PHYS",
+          "derivation": "Tick service model; per-event prices summed within this semantic operation; concurrent totals are not exclusive wall time.",
+          "price_evidence": [
+            {
+              "tick_evidence_class": "ANALYTIC-from-MEASURED-PHYS",
+              "source": "docs/research_notes/2026-11-10_pi_timing_v2_physical_results.md",
+              "calibration_domain": "fast raw PI DMA, isolated issue/poll; excludes ISR, cache and contention",
+              "uncertainty": "single-session fit; rounded upward; alignment and idle fast bus assumed"
+            }
+          ]
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 20,
+          "service_event_count": 20,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": 33196740,
+          "provenance": "MEASURED-PHYS",
+          "derivation": "Tick service model; per-event prices summed within this semantic operation; concurrent totals are not exclusive wall time.",
+          "price_evidence": [
+            {
+              "tick_evidence_class": "ANALYTIC-from-MEASURED-PHYS",
+              "source": "docs/research_notes/2026-11-10_pi_timing_v2_physical_results.md",
+              "calibration_domain": "fast raw PI DMA, isolated issue/poll; excludes ISR, cache and contention",
+              "uncertainty": "single-session fit; rounded upward; alignment and idle fast bus assumed"
+            }
+          ]
+        }
+      },
+      "tick_fact_unit_label": "PI DMA"
+    },
+    {
+      "op": "q6_to_float",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "s32 Q6 -> f32",
+      "operand_location": "CPU buffers; cache state unknown",
+      "count_per_token": 100,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/e2e_decoder_v1/e2e_core.c:gemv_with_quant",
+      "format_source": "benchmarks/n64/e2e_decoder_v1/e2e_core.c:gemv_with_quant",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.q.convert",
+        "p00.k.convert",
+        "p00.v.convert"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 100,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 100,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 100,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 100,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 FPU and integer"
+    },
+    {
+      "op": "quantized_input_snapshot",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 20,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap",
+      "format_source": null,
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.expert_snapshot",
+        "p01.expert_snapshot",
+        "p02.expert_snapshot"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 20,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 20,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 20,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 20,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 (integer/FPU unresolved)"
+    },
+    {
+      "op": "residual_add",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 20,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "format_source": null,
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.attention_residual",
+        "p01.attention_residual",
+        "p02.attention_residual"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 20,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 20,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 20,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 20,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 (integer/FPU unresolved)"
+    },
+    {
+      "op": "ring_fence",
+      "unit": "NONE",
+      "unit_detail": "dependency-only Tick fence",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 50,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "format_source": null,
+      "resource_labels": [],
+      "event_examples": [
+        "load00.expert_allowed",
+        "load01.expert_allowed",
+        "load02.expert_allowed"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 0,
+          "no_service_event_count": 50,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No service event in the Tick graph; dependency fences are not measured zero-cost operations.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 0,
+          "no_service_event_count": 50,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No service event in the Tick graph; dependency fences are not measured zero-cost operations.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "dependency fence (no service)"
+    },
+    {
+      "op": "rope",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 20,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "format_source": null,
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.rope_kv",
+        "p01.rope_kv",
+        "p02.rope_kv"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 20,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 20,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 20,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 20,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 (integer/FPU unresolved)"
+    },
+    {
+      "op": "route_publish",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 1,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+      "format_source": null,
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "token.next_routes_published"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 (integer/FPU unresolved)"
+    },
+    {
+      "op": "routed_residual_add",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 20,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "format_source": null,
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.ffn_residual",
+        "p01.ffn_residual",
+        "p02.ffn_residual"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 20,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 20,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 20,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 20,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 (integer/FPU unresolved)"
+    },
+    {
+      "op": "router_input",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 1,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+      "format_source": null,
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "token.router_input"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 (integer/FPU unresolved)"
+    },
+    {
+      "op": "rsp_command_done",
+      "unit": "RSP",
+      "unit_detail": "scalar/vector unit unresolved unless source facts resolve it",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 40,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "format_source": null,
+      "resource_labels": [
+        "rsp"
+      ],
+      "event_examples": [
+        "p00.wg.rsp_done",
+        "p00.wu.rsp_done",
+        "p01.wg.rsp_done"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 40,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 40,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 40,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 40,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "RSP (SU/VU unresolved)"
+    },
+    {
+      "op": "rsp_command_opaque",
+      "unit": "RSP",
+      "unit_detail": "scalar/vector unit unresolved unless source facts resolve it",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 640,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "format_source": null,
+      "resource_labels": [
+        "rsp"
+      ],
+      "event_examples": [
+        "p00.attention.key0.half0",
+        "p00.attention.key0.execute",
+        "p00.attention.key1.half0"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 640,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 640,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 640,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 640,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "RSP (SU/VU unresolved)"
+    },
+    {
+      "op": "rsp_command_opaque",
+      "unit": "RSP",
+      "unit_detail": "scalar/vector unit unresolved unless source facts resolve it",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 40,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "format_source": null,
+      "resource_labels": [
+        "rsp"
+      ],
+      "event_examples": [
+        "p00.eg.execute",
+        "p00.eu.execute",
+        "p01.eg.execute"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 40,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 40,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 40,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 40,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "RSP (SU/VU unresolved)"
+    },
+    {
+      "op": "rsp_command_opaque",
+      "unit": "RSP",
+      "unit_detail": "scalar/vector unit unresolved unless source facts resolve it",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 103,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "format_source": null,
+      "resource_labels": [
+        "rsp"
+      ],
+      "event_examples": [
+        "p00.q.execute",
+        "p00.k.execute",
+        "p00.v.execute"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 103,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 103,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 103,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 103,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "RSP (SU/VU unresolved)"
+    },
+    {
+      "op": "rsp_flush",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 160,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "format_source": null,
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.attention.value0.flush",
+        "p00.attention.value1.flush",
+        "p00.attention.value2.flush"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 160,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 160,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 160,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 160,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 (integer/FPU unresolved)"
+    },
+    {
+      "op": "rsp_submit",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "command words",
+      "operand_location": "command queue; cache state unknown",
+      "count_per_token": 320,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.attention.key0.submit",
+        "p00.attention.key1.submit",
+        "p00.attention.key2.submit"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 320,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 320,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 320,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 320,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 integer"
+    },
+    {
+      "op": "rsp_submit",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "command words",
+      "operand_location": "command queue; cache state unknown",
+      "count_per_token": 40,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.eg.submit",
+        "p00.eu.submit",
+        "p01.eg.submit"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 40,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 40,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 40,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 40,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 integer"
+    },
+    {
+      "op": "rsp_submit",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "command words",
+      "operand_location": "command queue; cache state unknown",
+      "count_per_token": 40,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.wg.submit",
+        "p00.wu.submit",
+        "p01.wg.submit"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 40,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 40,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 40,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 40,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 integer"
+    },
+    {
+      "op": "rsp_submit",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "command words",
+      "operand_location": "command queue; cache state unknown",
+      "count_per_token": 103,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "format_source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.q.submit",
+        "p00.k.submit",
+        "p00.v.submit"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 103,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 103,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 103,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 103,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 integer"
+    },
+    {
+      "op": "rsp_syncpoint_issue",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "synchronization",
+      "operand_location": "command queue; cache state unknown",
+      "count_per_token": 180,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.attention.key0.syncpoint",
+        "p00.attention.key1.syncpoint",
+        "p00.attention.key2.syncpoint"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 180,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 180,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 180,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 180,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 integer"
+    },
+    {
+      "op": "rsp_syncpoint_issue",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "synchronization",
+      "operand_location": "command queue; cache state unknown",
+      "count_per_token": 20,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.expert_syncpoint",
+        "p01.expert_syncpoint",
+        "p02.expert_syncpoint"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 20,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 20,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 20,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 20,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 integer"
+    },
+    {
+      "op": "rsp_syncpoint_wait",
+      "unit": "NONE",
+      "unit_detail": "dependency-only Tick fence",
+      "format": "synchronization",
+      "operand_location": "syncpoint; cache state unknown",
+      "count_per_token": 180,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "resource_labels": [],
+      "event_examples": [
+        "p00.attention.key0.wait",
+        "p00.attention.key1.wait",
+        "p00.attention.key2.wait"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 0,
+          "no_service_event_count": 180,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No service event in the Tick graph; dependency fences are not measured zero-cost operations.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 0,
+          "no_service_event_count": 180,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No service event in the Tick graph; dependency fences are not measured zero-cost operations.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "UNKNOWN"
+    },
+    {
+      "op": "rsp_syncpoint_wait",
+      "unit": "NONE",
+      "unit_detail": "dependency-only Tick fence",
+      "format": "synchronization",
+      "operand_location": "syncpoint; cache state unknown",
+      "count_per_token": 20,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "format_source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "resource_labels": [],
+      "event_examples": [
+        "p00.expert_sync_done",
+        "p01.expert_sync_done",
+        "p02.expert_sync_done"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 0,
+          "no_service_event_count": 20,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No service event in the Tick graph; dependency fences are not measured zero-cost operations.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 0,
+          "no_service_event_count": 20,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No service event in the Tick graph; dependency fences are not measured zero-cost operations.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "UNKNOWN"
+    },
+    {
+      "op": "rsp_tile_compute",
+      "unit": "RSP",
+      "unit_detail": "scalar/vector unit unresolved unless source facts resolve it",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 880,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "format_source": null,
+      "resource_labels": [
+        "rsp"
+      ],
+      "event_examples": [
+        "p00.wg.tile0.compute",
+        "p00.wg.tile1.compute",
+        "p00.wg.tile2.compute"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 880,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 880,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 880,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 880,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "RSP (SU/VU unresolved)"
+    },
+    {
+      "op": "runtime_token_end",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 1,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_token_end",
+      "format_source": null,
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "token.runtime_end"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 (integer/FPU unresolved)"
+    },
+    {
+      "op": "sampler",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "s32 logits, s64 ranking",
+      "operand_location": "CPU logits and seen bitmap; cache state unknown",
+      "count_per_token": 1,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "token.sample_t75"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 1,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": 299951,
+          "provenance": "MEASURED-PHYS",
+          "derivation": "Tick service model; per-event prices summed within this semantic operation; concurrent totals are not exclusive wall time.",
+          "price_evidence": [
+            {
+              "tick_evidence_class": "ANALYTIC-from-MEASURED-PHYS",
+              "source": "/Volumes/NVM/Tensor64-Private/working/g3_sampler_tick_probe/run-2/guest-0.log",
+              "calibration_domain": "synthetic one positive winner, other logits nonpositive, approximately one-third seen; isolated CPU",
+              "uncertainty": "held-out input/run max relative error 0.000700; leave-one-size-out at 16384 0.000080; all probed sizes used for fit; held-out input patterns are similar; data-dependent branches; not a bound or validation on real logits/history; held-out: /Volumes/NVM/Tensor64-Private/working/g3_sampler_tick_probe/run-2/guest-1.log"
+            }
+          ]
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 1,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": 299951,
+          "provenance": "MEASURED-PHYS",
+          "derivation": "Tick service model; per-event prices summed within this semantic operation; concurrent totals are not exclusive wall time.",
+          "price_evidence": [
+            {
+              "tick_evidence_class": "ANALYTIC-from-MEASURED-PHYS",
+              "source": "/Volumes/NVM/Tensor64-Private/working/g3_sampler_tick_probe/run-2/guest-0.log",
+              "calibration_domain": "synthetic one positive winner, other logits nonpositive, approximately one-third seen; isolated CPU",
+              "uncertainty": "held-out input/run max relative error 0.000700; leave-one-size-out at 16384 0.000080; all probed sizes used for fit; held-out input patterns are similar; data-dependent branches; not a bound or validation on real logits/history; held-out: /Volumes/NVM/Tensor64-Private/working/g3_sampler_tick_probe/run-2/guest-1.log"
+            }
+          ]
+        }
+      },
+      "tick_fact_unit_label": "VR4300 integer"
+    },
+    {
+      "op": "sampler_history",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "u8 bitset",
+      "operand_location": "CPU history bitmap; cache state unknown",
+      "count_per_token": 1,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_observe",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "token.history_observe"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 integer"
+    },
+    {
+      "op": "sd_usb",
+      "unit": "DMA",
+      "unit_detail": "PI / SD-USB",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 1,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "format_source": null,
+      "resource_labels": [
+        "pi",
+        "sd_usb"
+      ],
+      "event_examples": [
+        "token.sd_usb"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "PI / SD-USB DMA"
+    },
+    {
+      "op": "sp_output_dma",
+      "unit": "DMA",
+      "unit_detail": "SP DMA",
+      "format": "s32 Q6",
+      "operand_location": "DMEM -> RDRAM",
+      "count_per_token": 880,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "resource_labels": [
+        "sp_dma"
+      ],
+      "event_examples": [
+        "p00.wg.tile0.dma",
+        "p00.wg.tile1.dma",
+        "p00.wg.tile2.dma"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 880,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 880,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 880,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 880,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "SP DMA"
+    },
+    {
+      "op": "step_embedding",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "UNKNOWN",
+      "operand_location": "UNKNOWN",
+      "count_per_token": 20,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+      "format_source": null,
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.step_embedding",
+        "p01.step_embedding",
+        "p02.step_embedding"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 20,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 20,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 20,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 20,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 (integer/FPU unresolved)"
+    },
+    {
+      "op": "tile_counter_publish",
+      "unit": "RSP",
+      "unit_detail": "scalar/vector unit unresolved unless source facts resolve it",
+      "format": "counter",
+      "operand_location": "DMEM saved state",
+      "count_per_token": 880,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "resource_labels": [
+        "rsp"
+      ],
+      "event_examples": [
+        "p00.wg.tile0.counter",
+        "p00.wg.tile1.counter",
+        "p00.wg.tile2.counter"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 880,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 880,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 880,
+          "service_event_count": 880,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": 4400,
+          "provenance": "MEASURED-PHYS",
+          "derivation": "Tick service model; per-event prices summed within this semantic operation; concurrent totals are not exclusive wall time.",
+          "price_evidence": [
+            {
+              "tick_evidence_class": "ANALYTIC-from-MEASURED-PHYS",
+              "source": "codesign/tick_e2e/rsp_tile_counter_calibration.json",
+              "calibration_domain": "isolated RSP counter instruction; conditional profile",
+              "uncertainty": "held-out max run error 284.0 ticks; probe writes countdown, production writes completed count"
+            }
+          ]
+        }
+      },
+      "tick_fact_unit_label": "RSP (SU/VU unresolved)"
+    },
+    {
+      "op": "tile_epilogue",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "s32 Q6 -> f32",
+      "operand_location": "RDRAM raw buffer; cache state after invalidate not modeled",
+      "count_per_token": 880,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.wg.tile0.epilogue",
+        "p00.wg.tile1.epilogue",
+        "p00.wg.tile2.epilogue"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 880,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 880,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 880,
+          "service_event_count": 880,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": 495440,
+          "provenance": "MEASURED-PHYS",
+          "derivation": "Tick service model; per-event prices summed within this semantic operation; concurrent totals are not exclusive wall time.",
+          "price_evidence": [
+            {
+              "tick_evidence_class": "ANALYTIC-from-MEASURED-PHYS",
+              "source": "/Volumes/NVM/Tensor64-Private/working/g3_tile_epilogue_probe/run-1/guest-0.log",
+              "calibration_domain": "isolated tile unpack/float-scale, cold aligned synthetic input; two simple exact scales; explicit profile=synthetic-cold",
+              "uncertainty": "held-out max relative error 0.012155; includes clock-read overhead; synthetic inputs, code layout and isolated CPU; excludes concurrent RSP DMA, ISR and cache invalidation; held-out: /Volumes/NVM/Tensor64-Private/working/g3_tile_epilogue_probe/run-1/guest-1.log"
+            }
+          ]
+        }
+      },
+      "tick_fact_unit_label": "VR4300 FPU and integer"
+    },
+    {
+      "op": "trained_router",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "f32 logits and gate; u8 route ids",
+      "operand_location": "CPU router assets, scratch and outputs; cache state unknown",
+      "count_per_token": 1,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:g3_trained_route",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "token.router_next"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 1,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 1,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 FPU and integer"
+    },
+    {
+      "op": "unpack_and_scale",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "planar u16 halves -> s32 Q6 -> f32",
+      "operand_location": "CPU raw and dot buffers; cache state unknown",
+      "count_per_token": 40,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+      "format_source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_expert_cached",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.eg.unpack",
+        "p00.eu.unpack",
+        "p01.eg.unpack"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 40,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 40,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 40,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 40,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 FPU and integer"
+    },
+    {
+      "op": "unpack_dots",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "planar u16 halves -> s32",
+      "operand_location": "CPU raw and dot buffers; cache state unknown",
+      "count_per_token": 480,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+      "format_source": "benchmarks/n64/heldout_x5_v6/x5v6_common.h:unpack_dots",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.attention.key0.unpack",
+        "p00.attention.key1.unpack",
+        "p00.attention.key2.unpack"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 480,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 480,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 480,
+          "service_event_count": 480,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 0,
+          "cp0_ticks": 491520,
+          "provenance": "MEASURED-PHYS",
+          "derivation": "Tick service model; per-event prices summed within this semantic operation; concurrent totals are not exclusive wall time.",
+          "price_evidence": [
+            {
+              "tick_evidence_class": "ANALYTIC-from-MEASURED-PHYS",
+              "source": "/Volumes/NVM/Tensor64-Private/working/g3_unpack_probe/run-1/guest-0.log",
+              "calibration_domain": "isolated unpack, cold aligned synthetic input; two integer patterns; explicit profile=synthetic-cold",
+              "uncertainty": "held-out max relative error 0.016891; includes clock-read overhead; synthetic inputs and code layout; excludes concurrent RSP DMA, ISR and cache invalidation; held-out: /Volumes/NVM/Tensor64-Private/working/g3_unpack_probe/run-1/guest-1.log"
+            }
+          ]
+        }
+      },
+      "tick_fact_unit_label": "VR4300 integer"
+    },
+    {
+      "op": "unpack_dots",
+      "unit": "CPU",
+      "unit_detail": "VR4300",
+      "format": "planar u16 halves -> s32",
+      "operand_location": "CPU raw and dot buffers; cache state unknown",
+      "count_per_token": 103,
+      "count_semantics": "Tick semantic event instances in one modeled steady-state token; not executed primitive opcodes.",
+      "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+      "format_source": "benchmarks/n64/heldout_x5_v6/x5v6_common.h:unpack_dots",
+      "resource_labels": [
+        "cpu"
+      ],
+      "event_examples": [
+        "p00.q.unpack",
+        "p00.k.unpack",
+        "p00.v.unpack"
+      ],
+      "cost": {
+        "tick_default": {
+          "priced_event_count": 0,
+          "service_event_count": 103,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 103,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        },
+        "conditional-calibrated": {
+          "priced_event_count": 0,
+          "service_event_count": 103,
+          "no_service_event_count": 0,
+          "unknown_service_event_count": 103,
+          "cp0_ticks": null,
+          "provenance": "UNKNOWN",
+          "derivation": "No applicable Tick price; leave unknown.",
+          "price_evidence": []
+        }
+      },
+      "tick_fact_unit_label": "VR4300 integer"
+    }
+  ],
+  "float32_operations": [
+    {
+      "id": "input-row-decode",
+      "operation": "int4_code * Q15_scale -> f32 activation",
+      "sources": [
+        "benchmarks/n64/g3_champ16k_runtime_v1/input_row.h:g3_input_decode"
+      ],
+      "tick_event_id_patterns": [
+        "^token\\.input_decode$"
+      ],
+      "candidate_fixed_point": "Keep the packed signed int4 code and Q15 scale; carry the scale into integer consumers or materialize a documented Q-format with s32 products.",
+      "candidate_unit": "CPU or RSP fixed-point",
+      "candidate_cost": {
+        "value": null,
+        "unit": "cp0_tick/token",
+        "provenance": "UNKNOWN",
+        "reason": "No end-to-end G3 fixed-point decode price."
+      },
+      "error_evidence": {
+        "status": "NEXT_STEP",
+        "detail": "Measure activation and downstream token error on final.pt; exact asset-code decode does not bound later f32 multiply/rounding."
+      },
+      "refreshed_evidence": {
+        "status": "unknown",
+        "scope_and_next_probe": "No matched whole-kernel measurement; measure actual decode sizes/scales and downstream error."
+      },
+      "tick_match_basis": "event-id pattern",
+      "tick_event_count_per_token": 1,
+      "tick_event_operation_counts_per_token": {
+        "cpu": 1
+      },
+      "primitive_float32_op_count_per_token": null,
+      "count_limit": "Tick models operation blocks; no physical instruction trace/typed guest dynamic count is joined.",
+      "operand_location": "RDRAM-backed CPU buffers/cache unless the source-specific Tick row says otherwise; exact cache residency is unknown.",
+      "float_instruction_cost_references": [
+        "cpu-fpu-documented"
+      ]
+    },
+    {
+      "id": "rmsnorm",
+      "operation": "f32 sum-square, mean/epsilon, sqrt/reciprocal, gain multiply",
+      "sources": [
+        "benchmarks/n64/kernels/norm_quant.c:t64_norm_quant",
+        "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:g3_trained_route"
+      ],
+      "candidate_fixed_point": "Per-row power-of-two scale; signed 11-bit codes; s32 sum of squares; integer square root/reciprocal; explicit s64 epsilon correction.",
+      "candidate_unit": "CPU integer or RSP VU fixed-point",
+      "candidate_cost": {
+        "value": null,
+        "unit": "cp0_tick/token",
+        "provenance": "UNKNOWN",
+        "reason": "Tick prices only the whole 512-element norm/quant kernel under an explicit synthetic-warm profile; the integer alternative is unpriced."
+      },
+      "error_evidence": {
+        "status": "EMPIRICAL_AND_CONDITIONAL_BOUND",
+        "checkpoint_sha256": "81bf07a6c02f0086c2978d7c758e6ee64e724da0b8bacd165f2ede053d15d221",
+        "vectors": 2688,
+        "max_abs_error": 0.014155433,
+        "conditional_bound": "final.pt per-vector real-arithmetic bound 0.03444845..0.74431497; excludes float scale construction, weight quantization and downstream error",
+        "source": "codesign/numerics_v1/FLOAT32_CENSUS.md"
+      },
+      "refreshed_evidence": {
+        "status": "conditional",
+        "scope_and_next_probe": "Warm whole norm_quant fit: 256/1024 training, 512/768 and second run held out; max 1526.5 Count ticks. Router RMS is not separately priced."
+      },
+      "tick_event_id_patterns": [],
+      "tick_match_basis": "Tick operation name",
+      "tick_event_count_per_token": 42,
+      "tick_event_operation_counts_per_token": {
+        "norm_quant": 41,
+        "trained_router": 1
+      },
+      "primitive_float32_op_count_per_token": null,
+      "count_limit": "Tick models operation blocks; no physical instruction trace/typed guest dynamic count is joined.",
+      "operand_location": "RDRAM-backed CPU buffers/cache unless the source-specific Tick row says otherwise; exact cache residency is unknown.",
+      "float_instruction_cost_references": [
+        "cpu-fpu-documented"
+      ]
+    },
+    {
+      "id": "q6-epilogue",
+      "operation": "s32 Q6 dot * f32 activation scale -> f32",
+      "sources": [
+        "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:g3_rank_head",
+        "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv"
+      ],
+      "candidate_fixed_point": "s32 dot * unsigned Q0.31 scale -> signed Q16.16 with s64 product, nearest-ties-away rounding and overflow rejection.",
+      "candidate_unit": "CPU integer",
+      "candidate_cost": {
+        "value": null,
+        "unit": "cp0_tick/token",
+        "provenance": "UNKNOWN",
+        "reason": "No complete candidate ABI or per-token price; see measured precomputed-Q31 warm window, which excludes current float-scale conversion."
+      },
+      "error_evidence": {
+        "status": "EMPIRICAL_AND_FORMAL_CONDITIONAL",
+        "checkpoint_sha256_prefix": "81bf07a6",
+        "head_a_max_abs_error": 8.58307e-06,
+        "head_b_max_abs_error": 1.14441e-05,
+        "both_head_logit_max_abs_error": 0.0002359152,
+        "both_head_top1_changes": 0,
+        "formal_bound": "abs(dot)/2^38 + 2^-17 for representable scale/output; excludes upstream dot and downstream requantization",
+        "source": "codesign/numerics_v1/FLOAT32_CENSUS.md"
+      },
+      "refreshed_evidence": {
+        "status": "measured-window",
+        "scope_and_next_probe": "epilogue_cost.py:price: warm 128 elements x 64, one dot pattern, Q31 scales 1259513/2097152/3212391, precomputed only. Fixed and fixed-to-float slower than float in every paired sample; float-scale conversion, other sizes/scales and complete ABI through 16384 unpriced."
+      },
+      "tick_event_id_patterns": [],
+      "tick_match_basis": "Tick operation name",
+      "tick_event_count_per_token": 980,
+      "tick_event_operation_counts_per_token": {
+        "q6_to_float": 100,
+        "tile_epilogue": 880
+      },
+      "primitive_float32_op_count_per_token": null,
+      "count_limit": "Tick models operation blocks; no physical instruction trace/typed guest dynamic count is joined.",
+      "operand_location": "RDRAM-backed CPU buffers/cache unless the source-specific Tick row says otherwise; exact cache residency is unknown.",
+      "float_instruction_cost_references": [
+        "cpu-fpu-documented"
+      ]
+    },
+    {
+      "id": "rope",
+      "operation": "f32 complex rotation: multiply/add/sub using sin/cos tables",
+      "sources": [
+        "benchmarks/n64/kernels/rope.c:t64_rope"
+      ],
+      "candidate_fixed_point": "Q1.15 sin/cos table and signed Q-format activation products accumulated in s32/s64 with explicit rounded shift.",
+      "candidate_unit": "CPU or RSP VU fixed-point",
+      "candidate_cost": {
+        "value": null,
+        "unit": "cp0_tick/token",
+        "provenance": "UNKNOWN",
+        "reason": "No G3 RoPE operation price or source-linked dynamic count."
+      },
+      "error_evidence": {
+        "status": "NEXT_STEP",
+        "detail": "Evaluate full-context final.pt RoPE error and top-1 changes; no cheap bound is recorded."
+      },
+      "refreshed_evidence": {
+        "status": "unknown",
+        "scope_and_next_probe": "No matched whole-kernel cost; measure actual context positions, sizes and numerical error."
+      },
+      "tick_event_id_patterns": [],
+      "tick_match_basis": "Tick operation name",
+      "tick_event_count_per_token": 20,
+      "tick_event_operation_counts_per_token": {
+        "rope": 20
+      },
+      "primitive_float32_op_count_per_token": null,
+      "count_limit": "Tick models operation blocks; no physical instruction trace/typed guest dynamic count is joined.",
+      "operand_location": "RDRAM-backed CPU buffers/cache unless the source-specific Tick row says otherwise; exact cache residency is unknown.",
+      "float_instruction_cost_references": [
+        "cpu-fpu-documented"
+      ]
+    },
+    {
+      "id": "kv-scale-quantize",
+      "operation": "f32 max/scale, reciprocal/multiply, round-to-int8 K/V cache",
+      "sources": [
+        "benchmarks/n64/kernels/kv_store.c:t64_kv_store_ctx"
+      ],
+      "candidate_fixed_point": "Keep existing symmetric int8 K/V codes and per-head scale; compute/update scale and code conversion with a fixed-point max/reciprocal contract.",
+      "candidate_unit": "CPU or RSP VU fixed-point",
+      "candidate_cost": {
+        "value": null,
+        "unit": "cp0_tick/token",
+        "provenance": "UNKNOWN",
+        "reason": "KV quantization is not separately priced by Tick or the skill tables."
+      },
+      "error_evidence": {
+        "status": "NEXT_STEP",
+        "detail": "Measure final.pt per-position K/V quantization error and long-context attention/token effects."
+      },
+      "refreshed_evidence": {
+        "status": "unknown",
+        "scope_and_next_probe": "No isolated full KV quantization price; measure head sizes/scales and long-context error."
+      },
+      "tick_event_id_patterns": [],
+      "tick_match_basis": "Tick operation name",
+      "tick_event_count_per_token": 10,
+      "tick_event_operation_counts_per_token": {
+        "kv_store": 10
+      },
+      "primitive_float32_op_count_per_token": null,
+      "count_limit": "Tick models operation blocks; no physical instruction trace/typed guest dynamic count is joined.",
+      "operand_location": "RDRAM-backed CPU buffers/cache unless the source-specific Tick row says otherwise; exact cache residency is unknown.",
+      "float_instruction_cost_references": [
+        "cpu-fpu-documented"
+      ]
+    },
+    {
+      "id": "attention-score-softmax",
+      "operation": "f32 score scaling, max subtraction, exp, sum, reciprocal/divide and probability quantization",
+      "sources": [
+        "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline"
+      ],
+      "candidate_fixed_point": "Q8.8 scores; Q0.24 exp(-delta) lookup/interpolation; u32 accumulation and Q16.16 normalized probabilities.",
+      "candidate_unit": "CPU or RSP VU fixed-point",
+      "candidate_cost": {
+        "value": null,
+        "unit": "cp0_tick/token",
+        "provenance": "UNKNOWN",
+        "reason": "Tick exposes a whole attention block but has no priced fixed-point softmax alternative."
+      },
+      "error_evidence": {
+        "status": "EMPIRICAL_AND_CONDITIONAL_BOUND",
+        "checkpoint_sha256_prefix": "81bf07a6",
+        "vectors": 10240,
+        "max_probability_abs_error": 0.000937522,
+        "argmax_changes": 4,
+        "conditional_bound": 0.00830996,
+        "bound_scope": "up to 8 keys; excludes Q/K quantization, value aggregation and guest pipeline",
+        "source": "codesign/numerics_v1/FLOAT32_CENSUS.md"
+      },
+      "refreshed_evidence": {
+        "status": "conditional",
+        "scope_and_next_probe": "Whole attention service is not a softmax primitive cost; short final.pt softmax bound only through 8 keys; measure 16384-key behavior."
+      },
+      "tick_event_id_patterns": [],
+      "tick_match_basis": "Tick operation name",
+      "tick_event_count_per_token": 180,
+      "tick_event_operation_counts_per_token": {
+        "attention_finish": 20,
+        "ordered_softmax_quant": 160
+      },
+      "primitive_float32_op_count_per_token": null,
+      "count_limit": "Tick models operation blocks; no physical instruction trace/typed guest dynamic count is joined.",
+      "operand_location": "RDRAM-backed CPU buffers/cache unless the source-specific Tick row says otherwise; exact cache residency is unknown.",
+      "float_instruction_cost_references": [
+        "cpu-fpu-documented"
+      ]
+    },
+    {
+      "id": "attention-value-weighting",
+      "operation": "f32 probability * f32 value scale/value and per-head accumulation",
+      "sources": [
+        "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline"
+      ],
+      "candidate_fixed_point": "Quantized probabilities and int8 V codes with per-head scales; s32/s64 weighted accumulation followed by explicit requantization.",
+      "candidate_unit": "CPU or RSP VU fixed-point",
+      "candidate_cost": {
+        "value": null,
+        "unit": "cp0_tick/token",
+        "provenance": "UNKNOWN",
+        "reason": "The softmax-only experiment does not price or bound the value aggregate."
+      },
+      "error_evidence": {
+        "status": "NEXT_STEP",
+        "detail": "Run final.pt value-aggregation and full-attention parity/error before assigning a bound."
+      },
+      "refreshed_evidence": {
+        "status": "unknown",
+        "scope_and_next_probe": "Softmax-only evidence excludes value aggregation; measure full attention and cache/domain effects."
+      },
+      "tick_event_id_patterns": [],
+      "tick_match_basis": "Tick operation name",
+      "tick_event_count_per_token": 20,
+      "tick_event_operation_counts_per_token": {
+        "attention_finish": 20
+      },
+      "primitive_float32_op_count_per_token": null,
+      "count_limit": "Tick models operation blocks; no physical instruction trace/typed guest dynamic count is joined.",
+      "operand_location": "RDRAM-backed CPU buffers/cache unless the source-specific Tick row says otherwise; exact cache residency is unknown.",
+      "float_instruction_cost_references": [
+        "cpu-fpu-documented"
+      ]
+    },
+    {
+      "id": "activation-quantize",
+      "operation": "f32 absmax/scale, reciprocal/multiply, round-to-s16 and group sums",
+      "sources": [
+        "benchmarks/n64/kernels/norm_quant.c:t64_quantize_act"
+      ],
+      "candidate_fixed_point": "Explicit fixed scale and integer RNE/clamp to signed 16-bit codes; checked s32 group sums; preserve scale in a fixed Q format.",
+      "candidate_unit": "CPU integer or RSP VU fixed-point",
+      "candidate_cost": {
+        "value": null,
+        "unit": "cp0_tick/token",
+        "provenance": "UNKNOWN",
+        "reason": "Tick's conditional whole-kernel physical fit is not an instruction-level fixed-point price."
+      },
+      "error_evidence": {
+        "status": "NEXT_STEP",
+        "detail": "Test final.pt activation-code changes and downstream logit/top-1 effects for each actual quantization boundary."
+      },
+      "refreshed_evidence": {
+        "status": "conditional",
+        "scope_and_next_probe": "Warm whole activation_quant fit: 256/1024 training, 512/768 and second run held out; max 1253 Count ticks; actual boundaries/scales require validation."
+      },
+      "tick_event_id_patterns": [],
+      "tick_match_basis": "Tick operation name",
+      "tick_event_count_per_token": 121,
+      "tick_event_operation_counts_per_token": {
+        "activation_quant": 80,
+        "norm_quant": 41
+      },
+      "primitive_float32_op_count_per_token": null,
+      "count_limit": "Tick models operation blocks; no physical instruction trace/typed guest dynamic count is joined.",
+      "operand_location": "RDRAM-backed CPU buffers/cache unless the source-specific Tick row says otherwise; exact cache residency is unknown.",
+      "float_instruction_cost_references": [
+        "cpu-fpu-documented"
+      ]
+    },
+    {
+      "id": "swiglu",
+      "operation": "f32 exp, reciprocal/divide and gate*up multiplication",
+      "sources": [
+        "benchmarks/n64/kernels/swiglu.c:t64_swiglu",
+        "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap"
+      ],
+      "tick_event_id_patterns": [
+        "^p[0-9]{2}\\.swiglu_(shared|expert)$"
+      ],
+      "candidate_fixed_point": "Pinned sigmoid/SiLU LUT in a documented Q format, integer gate*up product and rounded requantization; include LUT domain/saturation policy.",
+      "candidate_unit": "CPU integer or RSP VU fixed-point",
+      "candidate_cost": {
+        "value": null,
+        "unit": "cp0_tick/token",
+        "provenance": "UNKNOWN",
+        "reason": "No G3 fixed-point SwiGLU price; warm whole-f32 kernel calibration is not a fixed alternative."
+      },
+      "error_evidence": {
+        "status": "NEXT_STEP",
+        "detail": "Characterize LUT error and final.pt blockwise/greedy token effects; no final.pt bound is available."
+      },
+      "refreshed_evidence": {
+        "status": "conditional",
+        "scope_and_next_probe": "Warm whole swiglu fit: 256/1024 training, 512/768 and second run held out; max 325.6667 Count ticks; fixed LUT and larger sizes unpriced."
+      },
+      "tick_match_basis": "event-id pattern",
+      "tick_event_count_per_token": 40,
+      "tick_event_operation_counts_per_token": {
+        "cpu": 40
+      },
+      "primitive_float32_op_count_per_token": null,
+      "count_limit": "Tick models operation blocks; no physical instruction trace/typed guest dynamic count is joined.",
+      "operand_location": "RDRAM-backed CPU buffers/cache unless the source-specific Tick row says otherwise; exact cache residency is unknown.",
+      "float_instruction_cost_references": [
+        "cpu-fpu-documented"
+      ]
+    },
+    {
+      "id": "residual-add",
+      "operation": "f32 residual and routed-residual additions",
+      "sources": [
+        "benchmarks/n64/kernels/swiglu.c:t64_vec_add",
+        "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap"
+      ],
+      "candidate_fixed_point": "Scale-aligned signed integer add in s32 with checked overflow and a declared rounding/renormalization boundary.",
+      "candidate_unit": "CPU integer or RSP VU fixed-point",
+      "candidate_cost": {
+        "value": null,
+        "unit": "cp0_tick/token",
+        "provenance": "UNKNOWN",
+        "reason": "Warm whole-f32 residual kernel fit exists; runtime-bound G3 and fixed-point prices remain unknown."
+      },
+      "error_evidence": {
+        "status": "NEXT_STEP",
+        "detail": "Measure final.pt residual and routed-residual ranges, overflow margin and downstream token error."
+      },
+      "refreshed_evidence": {
+        "status": "conditional",
+        "scope_and_next_probe": "Warm whole residual_add fit: 256/1024 training, 512/768 and second run held out; max 1358.8334 Count ticks; routed/engram variants unpriced."
+      },
+      "tick_event_id_patterns": [],
+      "tick_match_basis": "Tick operation name",
+      "tick_event_count_per_token": 41,
+      "tick_event_operation_counts_per_token": {
+        "engram_apply": 1,
+        "residual_add": 20,
+        "routed_residual_add": 20
+      },
+      "primitive_float32_op_count_per_token": null,
+      "count_limit": "Tick models operation blocks; no physical instruction trace/typed guest dynamic count is joined.",
+      "operand_location": "RDRAM-backed CPU buffers/cache unless the source-specific Tick row says otherwise; exact cache residency is unknown.",
+      "float_instruction_cost_references": [
+        "cpu-fpu-documented"
+      ]
+    },
+    {
+      "id": "trained-router",
+      "operation": "f32 RMS normalization, router dot/accumulation, softmax exp and gate",
+      "sources": [
+        "benchmarks/n64/g3_champ16k_runtime_v1/trained_router.h:g3_trained_route"
+      ],
+      "candidate_fixed_point": "Q8.8 router logits; Q0.24 exp lookup/interpolation; u32 denominator and Q16.16 gate. Keep a CPU float argmax/unique check if route identity is required.",
+      "candidate_unit": "CPU or RSP fixed-point",
+      "candidate_cost": {
+        "value": null,
+        "unit": "cp0_tick/token",
+        "provenance": "UNKNOWN",
+        "reason": "Router-gate Tick alternatives are unpriced; synthetic solver prices are not physical prices."
+      },
+      "error_evidence": {
+        "status": "EMPIRICAL_AND_CONDITIONAL_BOUND",
+        "checkpoint_sha256_prefix": "81bf07a6",
+        "vectors": 640,
+        "max_gate_abs_error": 0.000775874,
+        "argmax_changes": 1,
+        "route_preserving_variant_changes": 0,
+        "conditional_bound": 0.00879842,
+        "bound_scope": "at most 10 representable logits; excludes upstream dot/float errors and clipping",
+        "source": "codesign/numerics_v1/FLOAT32_CENSUS.md"
+      },
+      "refreshed_evidence": {
+        "status": "conditional",
+        "scope_and_next_probe": "final.pt gate experiment covers up to 10 logits; full router and route-preserving execution price unknown."
+      },
+      "tick_event_id_patterns": [],
+      "tick_match_basis": "Tick operation name",
+      "tick_event_count_per_token": 3,
+      "tick_event_operation_counts_per_token": {
+        "route_publish": 1,
+        "router_input": 1,
+        "trained_router": 1
+      },
+      "primitive_float32_op_count_per_token": null,
+      "count_limit": "Tick models operation blocks; no physical instruction trace/typed guest dynamic count is joined.",
+      "operand_location": "RDRAM-backed CPU buffers/cache unless the source-specific Tick row says otherwise; exact cache residency is unknown.",
+      "float_instruction_cost_references": [
+        "cpu-fpu-documented"
+      ]
+    },
+    {
+      "id": "engram",
+      "operation": "f32 row decode, RMS normalize, dot/gate, sigmoid and value update",
+      "sources": [
+        "benchmarks/n64/heldout_x5_v6/x5v6_engram_real.h:engram_real"
+      ],
+      "tick_event_id_patterns": [
+        "^token\\.engram_(cpu|projection|apply)(\\.|$)"
+      ],
+      "candidate_fixed_point": "Integer row scales and RMS normalization, fixed-point dot/scale and LUT sigmoid, then scale-aligned integer residual update.",
+      "candidate_unit": "CPU integer or RSP VU fixed-point",
+      "candidate_cost": {
+        "value": null,
+        "unit": "cp0_tick/token",
+        "provenance": "UNKNOWN",
+        "reason": "No per-token real-Engram numeric service price or complete candidate evaluation."
+      },
+      "error_evidence": {
+        "status": "NEXT_STEP",
+        "detail": "Use final.pt Engram inputs for row-scale/RMS/LUT error and end-to-end token comparison."
+      },
+      "refreshed_evidence": {
+        "status": "unknown",
+        "scope_and_next_probe": "No complete real-Engram numeric service or candidate error; measure actual row sizes/scales and token effects."
+      },
+      "tick_match_basis": "event-id pattern",
+      "tick_event_count_per_token": 10,
+      "tick_event_operation_counts_per_token": {
+        "cache_invalidate": 1,
+        "cache_writeback": 2,
+        "cpu": 1,
+        "engram_apply": 1,
+        "fence": 2,
+        "rsp_command_opaque": 1,
+        "rsp_submit": 1,
+        "unpack_dots": 1
+      },
+      "primitive_float32_op_count_per_token": null,
+      "count_limit": "Tick models operation blocks; no physical instruction trace/typed guest dynamic count is joined.",
+      "operand_location": "RDRAM-backed CPU buffers/cache unless the source-specific Tick row says otherwise; exact cache residency is unknown.",
+      "float_instruction_cost_references": [
+        "cpu-fpu-documented"
+      ]
+    }
+  ],
+  "unit_cost_references": [
+    {
+      "id": "cpu-integer-documented",
+      "unit": "CPU",
+      "format": "32/64-bit integer",
+      "cost": {
+        "value": 1,
+        "unit": "PClock delay per generic instruction",
+        "provenance": "DOCUMENTED"
+      },
+      "scope": "Generic documented delay only; selected cached diagnostic streams measured; general per-op latency/throughput remains unknown.",
+      "source": "n64-numerics/SKILL.md §VR4300 integer, memory and FPU; NEC VR430X Chapter 3"
+    },
+    {
+      "id": "cpu-multiply-divide-documented",
+      "unit": "CPU",
+      "format": "integer MULT/DIV HI:LO",
+      "cost": {
+        "values_pclock_full_pipeline_stall": {
+          "MULT/U": 5,
+          "DIV/U": 37,
+          "DMULT/U": 8,
+          "DDIV/U": 69
+        },
+        "provenance": "DOCUMENTED"
+      },
+      "scope": "Manual full-pipeline stalls, not physical N64 timing or issue interval.",
+      "source": "n64-numerics/SKILL.md §VR4300 integer, memory and FPU; NEC VR430X Table 3-12"
+    },
+    {
+      "id": "cpu-fpu-documented",
+      "unit": "CPU FPU",
+      "format": "IEEE binary32 S / binary64 D",
+      "cost": {
+        "pclock_delay": {
+          "add_sub_S_D": 3,
+          "mul_S": 5,
+          "mul_D": 8,
+          "div_sqrt_S": 29,
+          "div_sqrt_D": 58,
+          "abs_mov_neg": 1,
+          "round_trunc_ceil_floor_to_W_L": 5,
+          "S_to_D": 1,
+          "D_to_S": 2,
+          "W_L_to_S_D": 5,
+          "compare": 1
+        },
+        "provenance": "DOCUMENTED"
+      },
+      "scope": "Latency/delay table only; dependent consumer interlock typically +1 PClock; measured diagnostic streams cover selected cases only; G3 dynamic mapping remains unknown.",
+      "source": "n64-numerics/SKILL.md §VR4300 integer, memory and FPU; NEC VR430X Table 7-14"
+    },
+    {
+      "id": "rsp-vu-documented",
+      "unit": "RSP VU",
+      "format": "8 x s16 lanes; 48-bit per-lane accumulator",
+      "cost": {
+        "value": 1,
+        "unit": "nominal eligible issue cycle; dependent result latency 4 cycles",
+        "provenance": "DOCUMENTED"
+      },
+      "scope": "Pipeline rules only; exact per-op latency, pairing and physical throughput unknown.",
+      "source": "n64-numerics/SKILL.md §RSP scalar unit and vector unit; SGI RSP Programmer's Guide"
+    },
+    {
+      "id": "cpu-scalar-gemv-measured",
+      "unit": "CPU",
+      "format": "INT8 x INT8 or INT4 x INT8",
+      "cost": {
+        "int8_ticks_per_mac": 10.75,
+        "int4_ticks_per_mac": 12.9,
+        "provenance": "MEASURED-PHYS"
+      },
+      "scope": "One compiled C loop; not a CPU ceiling or optimized GEMV rate.",
+      "source": "n64-numerics/SKILL.md §Existing physical workload costs; probe_rom2 `gemv_fast`"
+    },
+    {
+      "id": "rsp-gemv-measured",
+      "unit": "RSP",
+      "format": "INT4 GEMV body/head",
+      "cost": {
+        "body_mmac_per_second": 120.662,
+        "head_mmac_per_second": 121.866,
+        "provenance": "MEASURED-PHYS"
+      },
+      "scope": "Whole-workload throughput, not per-instruction issue rate or per-op latency.",
+      "source": "n64-numerics/SKILL.md §Existing physical workload costs; SOL5 RSP pipeline results"
+    },
+    {
+      "id": "cpu-uncached-access-measured",
+      "unit": "CPU memory",
+      "format": "uncached RDRAM lw/ld/sw",
+      "cost": {
+        "median_count_ticks": {
+          "lw": 17.84,
+          "ld": 18.63,
+          "sw": 8.39
+        },
+        "provenance": "MEASURED-PHYS"
+      },
+      "scope": "Uncached probe case only; not cached arithmetic or universal memory cost.",
+      "source": "n64-numerics/SKILL.md §Existing physical workload costs; probe_rom2"
+    },
+    {
+      "id": "sp-dma-measured",
+      "unit": "DMA (SP)",
+      "format": "RDRAM <-> DMEM transfer",
+      "cost": {
+        "direct_blocking_call_ticks": "~126.8 + 0.1127*bytes (through 4 KiB)",
+        "provenance": "MEASURED-PHYS"
+      },
+      "scope": "rsp_load_data API-to-return; not RSP bus occupancy or RSPQ submission/drain.",
+      "source": "n64-numerics/SKILL.md §Existing physical workload costs; probe_rom2 rsp_load_data"
+    }
+  ],
+  "measured_evidence_map": [
+    {
+      "id": "cpu-stream",
+      "status": "measured-conditional",
+      "source": "codesign/tick_e2e/cpu_numerics_stream.py:cycles_per_element; cpu_numerics_stream_calibration.json:cases",
+      "cases": [
+        "mult_lo_early",
+        "dmult_lo_early",
+        "fpu_add_chain",
+        "fpu_add_independent",
+        "fpu_mul_chain",
+        "fpu_mul_independent",
+        "fpu_div_chain",
+        "fpu_div_independent",
+        "fpu_sqrt_chain",
+        "fpu_sqrt_independent",
+        "fpu_add_chain_d",
+        "fpu_add_independent_d",
+        "fpu_mul_chain_d",
+        "fpu_mul_independent_d",
+        "fpu_div_chain_d",
+        "fpu_div_independent_d",
+        "fpu_sqrt_chain_d",
+        "fpu_sqrt_independent_d"
+      ],
+      "contract": "Paired same-repetition difference of elapsed cached code streams with two unroll lengths; fixed setup assumed equal. FPU inputs 1.0 (add 0.0), four independent registers or one dependency chain. Integer results include MULT/DMULT plus MFLO, not isolated multiply. Seven repetitions; range is observed only. No ROM readback.",
+      "missing": "conversions, denormals, exceptions, real operand distribution and dynamic counts; no held-out fit"
+    },
+    {
+      "id": "coord-memory",
+      "status": "measured-conditional",
+      "source": "codesign/tick_e2e/coord_memory.py:cycles; coord_memory_calibration.json:handshake,memory",
+      "cases": {
+        "handshake": [
+          "status",
+          "semaphore",
+          "mailbox"
+        ],
+        "memory": [
+          "cached_hit",
+          "uncached_read",
+          "cold_first_miss_excess",
+          "dirty_writeback",
+          "uncached_write_sync"
+        ]
+      },
+      "contract": "Intervals include documented instruction and observation overhead; timing differences assume equal fixed setup. Cold-first miss is one miss plus 63 hits; its excess is not a pure standalone RDRAM latency. No ROM readback. Observed spread excludes systematic error.",
+      "missing": "production queue/wait boundary, contention and held-out G3 validation"
+    },
+    {
+      "id": "rsp-stream",
+      "status": "measured-conditional",
+      "source": "codesign/tick_e2e/rsp_numerics_stream.py:cycles_per_element; rsp_numerics_stream_calibration.json:cases",
+      "cases": [
+        "vmudh_e0_stream",
+        "vmudh_e0_dependent",
+        "vmadn_e0_stream",
+        "vmadn_e0_dependent"
+      ],
+      "contract": "Per repetition, compare Count-spin launch-to-halt brackets for 128 versus 256 vector instructions. Midpoint difference estimates elapsed cycles per vector element; bounds propagate both observations. Setup and halt overhead assumed equal; the CPU observes HALT once after each Count spin. Seven repetitions and fixed fixture only. Arithmetic checked against existing interpreter/fixture model, not independent conformance; no ROM readback.",
+      "missing": "other instructions, legal pairing, actual G3 instruction counts; independent conformance and held-out validation"
+    },
+    {
+      "id": "cache-invalidate",
+      "status": "measured-conditional",
+      "source": "codesign/tick_e2e/cache_invalidate_primitive_calibration.json:domain,heldout",
+      "contract": "isolated data_cache_hit_invalidate, cached clean lines; synthetic aligned buffer; includes clock-read overhead; excludes kernel_cache_inv telemetry wrapper, ISR and concurrent RSP DMA; not a full event service price",
+      "training_sizes_bytes": [
+        64,
+        256,
+        512
+      ],
+      "heldout_size_bytes": 128,
+      "max_heldout_relative_error": 0.005813953488372093,
+      "missing": "dirty neighbors, wrapper, ISR and concurrency"
+    },
+    {
+      "id": "sp-dma",
+      "status": "measured-conditional",
+      "source": "codesign/tick_e2e/sp_dma_count_spin.py:estimate_count; sp_dma_count_spin_calibration.json:directions; g3_sp_dma_geometry_calibration.json:occupancy",
+      "contract": "Each trial starts Count before DMA length write, spins exclusively on Count then reads SP_DMA_BUSY once; latest busy and earliest idle observations bound repeated transfers. Includes launch and observation overhead, and bounds variation across attempts. No idle subtraction or ROM readback.",
+      "sampled_sizes_bytes": [
+        8,
+        16,
+        32,
+        64,
+        128,
+        256,
+        512,
+        1024,
+        2048,
+        4096
+      ],
+      "max_fit_residual_count": {
+        "to_dmem": 7.259967754595156,
+        "from_dmem": 4.5242988074182335
+      },
+      "missing": "fit residual is not held-out error; internal graph edges and exclusive occupancy remain unknown"
+    },
+    {
+      "id": "whole-numerics",
+      "status": "measured-conditional",
+      "source": "codesign/tick_e2e/cpu_whole_numerics_calibration.json:cases",
+      "contract": "Whole production kernel, warm repeated deterministic inputs; CPU Count bracket includes call overhead; endpoint fit, unseen sizes and second capture held out.",
+      "training_elements": [
+        256,
+        1024
+      ],
+      "heldout_elements": [
+        512,
+        768
+      ],
+      "max_heldout_absolute_error_ticks": {
+        "activation_quant": 1253.0,
+        "norm_quant": 1526.5,
+        "residual_add": 1358.833333333333,
+        "swiglu": 325.66666666665697
+      },
+      "missing": "cold, actual data, other sizes and fixed alternatives"
+    },
+    {
+      "id": "epilogue-window",
+      "status": "measured-window",
+      "source": "codesign/tick_e2e/epilogue_cost.py:price; epilogue_cost_calibration.json:scope,windows",
+      "contract": {
+        "elements": 128,
+        "outer_loops": 64,
+        "repetitions": 21,
+        "scales_q31": [
+          1259513,
+          2097152,
+          3212391
+        ],
+        "data_pattern": "dot[i]=(i*21731 mod 2770255)-1386871",
+        "formats": [
+          "float",
+          "fixed_q16",
+          "fixed_q16_to_float"
+        ],
+        "residency": "warm code and 128-element buffers; interrupts disabled during windows",
+        "event_boundary": "Count before function call to Count after function return; includes function setup, loop and stores; checksums outside timing; rotating order per repetition",
+        "control": "paired same-repetition array copy, not equivalent arithmetic; raw windows are the complete measurement, control-subtracted is diagnostic only",
+        "timebase": "CP0 Count ticks, nominal two CPU cycles per Count; no same-capture external calibration",
+        "limits": "one synthetic input vector, three runtime scales, no cold/cache miss or current model execution; no route or model exactness; float is current expression for scale represented by Q0.31; scale_q31 is supplied precomputed: conversion of a current float q->scale to Q0.31 is not measured or included, so fixed-to-float is not a complete end-to-end current-scale ABI price",
+        "accuracy": "guest checked 11 signed/tie/overflow edges; transcript independently checks 128 outputs per arm and scale by hash; timing validity distinct"
+      },
+      "raw_windows": {
+        "1259513": {
+          "control": {
+            "min": 7335,
+            "median": 7335,
+            "max": 7395
+          },
+          "float": {
+            "min": 77966,
+            "median": 77966,
+            "max": 77967
+          },
+          "fixed_q16": {
+            "min": 110884,
+            "median": 110891,
+            "max": 110910
+          },
+          "fixed_q16_to_float": {
+            "min": 155850,
+            "median": 155851,
+            "max": 155851
+          }
+        },
+        "2097152": {
+          "control": {
+            "min": 7335,
+            "median": 7335,
+            "max": 7358
+          },
+          "float": {
+            "min": 65678,
+            "median": 65679,
+            "max": 65679
+          },
+          "fixed_q16": {
+            "min": 110884,
+            "median": 110885,
+            "max": 110905
+          },
+          "fixed_q16_to_float": {
+            "min": 155850,
+            "median": 155851,
+            "max": 155851
+          }
+        },
+        "3212391": {
+          "control": {
+            "min": 7335,
+            "median": 7335,
+            "max": 7374
+          },
+          "float": {
+            "min": 77966,
+            "median": 77966,
+            "max": 77967
+          },
+          "fixed_q16": {
+            "min": 110884,
+            "median": 110885,
+            "max": 110948
+          },
+          "fixed_q16_to_float": {
+            "min": 155850,
+            "median": 155850,
+            "max": 155851
+          }
+        }
+      },
+      "missing": "other shapes/scales; float to Q31 conversion; complete current-scale ABI and 16384-element extrapolation; held-out validation"
+    }
+  ],
+  "topic_status": [
+    {
+      "topic": "CPU/RSP handoff and polling",
+      "status": "measured-conditional",
+      "evidence": "coord_memory.py:cycles measures diagnostic handshakes; production queue/poll boundaries remain unpriced."
+    },
+    {
+      "topic": "CPU instruction/FPU pipeline",
+      "status": "measured-conditional",
+      "evidence": "cpu_numerics_stream.py:cycles_per_element measures 18 diagnostic cases, not G3 dynamic counts."
+    },
+    {
+      "topic": "RSP SU/VU pipeline and pairing",
+      "status": "measured-conditional",
+      "evidence": "rsp_numerics_stream.py:cycles_per_element covers four diagnostic streams; G3 instruction and pair counts unknown."
+    },
+    {
+      "topic": "Cache maintenance/coherency",
+      "status": "measured-conditional",
+      "evidence": "cache_invalidate_primitive_calibration.json covers aligned clean lines; wrapper and dirty/concurrent conditions remain conditional."
+    },
+    {
+      "topic": "DMEM/IMEM residency and overlays",
+      "status": "needs-console-probe",
+      "evidence": "Kernel-internal DMA, ownership and overlay service are omitted or opaque."
+    },
+    {
+      "topic": "RDRAM bank/page and shared bus",
+      "status": "needs-console-probe",
+      "evidence": "PI/SP and CPU/SP/RDP runtime concurrency is not calibrated as one G3 service model."
+    },
+    {
+      "topic": "TMEM as general numeric scratch",
+      "status": "not-relevant",
+      "evidence": "TMEM is RDP texture storage, not CPU/RSP-addressable scratch."
+    },
+    {
+      "topic": "RDP numeric execution",
+      "status": "not-relevant-to-current-g3-path",
+      "evidence": "No RDP operation is present in the compiled G3 Tick graph."
+    }
+  ],
+  "unknown_probe_list": [
+    {
+      "id": "cpu-int-pipeline",
+      "status": "measured-partial-needs-domain-expansion",
+      "runtime_relevance": "direct",
+      "scope": "VR4300 32/64-bit integer ALU; MULT/DMULT plus HI/LO consumers; DIV/DDIV dependent and independent; load-use, branch and load/store formats.",
+      "skill_probe": "PROBES.md #1"
+    },
+    {
+      "id": "cpu-fpu-pipeline",
+      "status": "measured-partial-needs-domain-expansion",
+      "runtime_relevance": "direct",
+      "scope": "F32 add/mul/div/sqrt/conversion as dependent chains and independent streams; FCSR, FR, denormals and exception behavior.",
+      "skill_probe": "PROBES.md #2"
+    },
+    {
+      "id": "cpu-load-branch-hazards",
+      "status": "needs-console-probe",
+      "runtime_relevance": "direct",
+      "scope": "G3 CPU load-use and branch-delay behavior across cache hits/misses; vary integer/FPU loads and taken/not-taken branches.",
+      "skill_probe": "PROBES.md #3"
+    },
+    {
+      "id": "rsp-su-vu-pipeline",
+      "status": "measured-partial-needs-domain-expansion",
+      "runtime_relevance": "direct",
+      "scope": "Per-op G3 VU/SU cost, ACC/VSAR, vector loads and legal/illegal SU+VU pair throughput and hazards.",
+      "skill_probe": "PROBES.md #4"
+    },
+    {
+      "id": "rsp-dmem-access",
+      "status": "needs-console-probe",
+      "runtime_relevance": "direct",
+      "scope": "G3 RSP aligned/unaligned scalar/vector DMEM loads and stores, merge/boundary behavior, and dependent-use timing.",
+      "skill_probe": "PROBES.md #5"
+    },
+    {
+      "id": "sp-dma-boundaries",
+      "status": "measured-partial-needs-domain-expansion",
+      "runtime_relevance": "direct",
+      "scope": "GEMV/attention internal SP DMA size, direction, alignment, launch/first-byte/completion; active+pending queue and CPU activity. Tick omits these kernel-internal DMA edges.",
+      "skill_probe": "PROBES.md #6"
+    },
+    {
+      "id": "cpu-rsp-handoff",
+      "status": "measured-partial-needs-domain-expansion",
+      "runtime_relevance": "direct",
+      "scope": "G3 submit/syncpoint/wait and tile-counter polling; start-to-first-op, poll CPU cost, queue occupancy and same-ROM interrupt/event-wait comparison.",
+      "skill_probe": "PROBES.md #6"
+    },
+    {
+      "id": "cache-coherence",
+      "status": "measured-partial-needs-domain-expansion",
+      "runtime_relevance": "direct",
+      "scope": "G3 writeback/invalidate lengths and line states; dirty-neighbor correctness; CPU/RSP DMA ownership and warm/cold cache costs.",
+      "skill_probe": "PROBES.md #7"
+    },
+    {
+      "id": "shared-rdram-contention",
+      "status": "needs-console-probe",
+      "runtime_relevance": "direct",
+      "scope": "Concurrent G3 CPU cached/uncached accesses, PI cart reads and SP DMA; identify RDRAM placement and distinguish pairwise/triple-device service.",
+      "skill_probe": "PROBES.md #7"
+    },
+    {
+      "id": "rdp-compute",
+      "status": "not-relevant-to-current-g3-path",
+      "runtime_relevance": "none",
+      "scope": "The modeled G3 runtime has no RDP commands or RDP operand path; general combiner/blender numeric feasibility is a separate architecture experiment.",
+      "skill_probe": "PROBES.md #8"
+    },
+    {
+      "id": "tmem-as-scratch",
+      "status": "not-relevant",
+      "runtime_relevance": "none",
+      "scope": "TMEM is RDP texture storage, not CPU/RSP-addressable scratch; not a G3 candidate data location.",
+      "skill_probe": "SKILL.md §RDP fixed-point path"
+    },
+    {
+      "id": "questionable-rsp-opcodes",
+      "status": "needs-console-probe",
+      "runtime_relevance": "not-currently-used",
+      "scope": "Silicon conformance for VMULQ/VMACQ/VRNDP/VRNDN and neighboring encodings before any candidate relies on them.",
+      "skill_probe": "PROBES.md #9"
+    }
+  ],
+  "limitations": [
+    "Counts are Tick event/block counts for one modeled steady-state token, not primitive MIPS/RSP opcode counts.",
+    "The Tick graph is incomplete; its declared omissions are preserved. No CP0 tick sum is a token wall-time estimate because service overlaps and prices are conditional.",
+    "Conditional profile cost uses the named calibrated profiles and does not establish those cache/traffic conditions for a specific runtime execution.",
+    "Float32 primitive dynamic counts and complete fixed-point candidate costs are unknown; final.pt evidence covers only the stated short DEV windows/vectors and does not establish guest parity or quality."
+  ]
+}

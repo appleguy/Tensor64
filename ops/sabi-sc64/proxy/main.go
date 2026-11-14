@@ -158,7 +158,7 @@ func idleSlot(ctx context.Context, target *url.URL) error {
 }
 func jsonNumber(n int) string { b, _ := json.Marshal(n); return string(b) }
 func main() {
-	target, err := url.Parse("http://10.0.0.101:19129")
+	target, err := url.Parse("http://w680.local:19129")
 	if err != nil {
 		log.Fatal(err)
 	}

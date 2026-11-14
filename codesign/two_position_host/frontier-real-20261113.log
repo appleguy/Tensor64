@@ -1,0 +1,12 @@
+tokenizer_bound_eos=1 control_map=PROVISIONAL
+prefill_position=0
+prefill_position=16
+prefill_position=32
+prefill_position=48
+prefill_position=64
+prefill_position=80
+prefill_position=96
+prefill_position=112
+draft=468 first_winner=468 accepted=1 second_pos=128 layer0_prefix=identical layer0_kv=identical later_layer_kv=unavailable selected=1 second_expert=not_run discarded_prefix=0
+draft=469 first_winner=468 accepted=0 second_pos=128 layer0_prefix=identical layer0_kv=identical later_layer_kv=unavailable selected=1 second_expert=not_run discarded_prefix=1
+first_full_state_result=identical eos_capacity_forged_kv_rejected=pass owner_restored=pass interference_abort=pass no_second_commit=pass

@@ -1,0 +1,147 @@
+{
+  "active_input_minus_off_linked_sections": {
+    "bss": 656,
+    "data": 240,
+    "text": 432,
+    "total": 1328
+  },
+  "arms": {
+    "rsp-dma-input-null-v1": {
+      "full_guest_elf": {
+        "bss": 1144252,
+        "data": 18808,
+        "text": 320708
+      },
+      "hardware_physical_verification": false,
+      "host_t75_128_exact": true,
+      "host_t75_sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd",
+      "null_clock": true,
+      "phase": "input",
+      "rom_bytes": 66715648,
+      "rom_sha256": "6ffda7e881771b9271fa38a0ca7ba300ae12c91550bcd5aeb4d71e5ecbc4e04e",
+      "rsp_overlay_elf": {
+        "bss": 0,
+        "data": 3376,
+        "text": 2568
+      }
+    },
+    "rsp-dma-input-v1": {
+      "full_guest_elf": {
+        "bss": 1144252,
+        "data": 18808,
+        "text": 320708
+      },
+      "hardware_physical_verification": false,
+      "host_t75_128_exact": true,
+      "host_t75_sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd",
+      "null_clock": false,
+      "phase": "input",
+      "rom_bytes": 66715648,
+      "rom_sha256": "55d576dfe5875de1206ae38452c4ef37e56e898125db1593a07c6a592611bfca",
+      "rsp_overlay_elf": {
+        "bss": 0,
+        "data": 3376,
+        "text": 2568
+      }
+    },
+    "rsp-dma-off-v1": {
+      "full_guest_elf": {
+        "bss": 1143596,
+        "data": 18568,
+        "text": 320276
+      },
+      "hardware_physical_verification": false,
+      "host_t75_128_exact": false,
+      "rom_bytes": 66715648,
+      "rom_sha256": "eb5937ad255ba692680b5ef6df0ac315d51bedf2e6116d1bd984384d0984af8f",
+      "rsp_overlay_elf": {
+        "bss": 0,
+        "data": 3376,
+        "text": 2336
+      }
+    },
+    "rsp-dma-output-null-v1": {
+      "full_guest_elf": {
+        "bss": 1144252,
+        "data": 18784,
+        "text": 320716
+      },
+      "hardware_physical_verification": false,
+      "host_t75_128_exact": true,
+      "host_t75_sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd",
+      "null_clock": true,
+      "phase": "output",
+      "rom_bytes": 66715648,
+      "rom_sha256": "22ddfc49225ec589ab41bf5a15b593628dabf813a0d0b6793562f6aae2e82ea1",
+      "rsp_overlay_elf": {
+        "bss": 0,
+        "data": 3376,
+        "text": 2544
+      }
+    },
+    "rsp-dma-output-v1": {
+      "full_guest_elf": {
+        "bss": 1144252,
+        "data": 18784,
+        "text": 320716
+      },
+      "hardware_physical_verification": false,
+      "host_t75_128_exact": true,
+      "host_t75_sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd",
+      "null_clock": false,
+      "phase": "output",
+      "rom_bytes": 66715648,
+      "rom_sha256": "2e8e22d4140480afc0e80001efaa4c60205292867146cf411f0f703c168da228",
+      "rsp_overlay_elf": {
+        "bss": 0,
+        "data": 3376,
+        "text": 2544
+      }
+    }
+  },
+  "authorized_device_touched_by_coding_seat": false,
+  "call_bounds": {
+    "input": {
+      "K_bytes": 128,
+      "V_bytes": 256,
+      "operation": "first original synchronous DMAIn"
+    },
+    "output": {
+      "K_bytes": 512,
+      "V_bytes": 256,
+      "operation": "last ordinary DMAOut before telemetry"
+    }
+  },
+  "cpu_mailbox_bytes": 128,
+  "expected_t75_full_crc_sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd",
+  "per_record_scratch_dmem_bytes": 16,
+  "per_sample_commands": 2,
+  "physical_128_t75": null,
+  "physical_guard_checks": null,
+  "physical_rdram_highwater_bytes": null,
+  "physical_sp_dma_exclusive_ms": null,
+  "rsp_clock": "DPC_CLOCK CP0 reg 11, 24-bit modulo; physically verify 62500000 Hz",
+  "runbook_hold_timeout_seconds": 3600,
+  "sample_tokens": [
+    0,
+    8,
+    16,
+    24,
+    32,
+    40,
+    48,
+    56,
+    64,
+    72,
+    80,
+    88,
+    96,
+    104,
+    112,
+    120
+  ],
+  "schema": "g3-rsp-sp-dma-call-bound-rom-lock-v1",
+  "scope": "existing RSP DMA wrapper call wall, no SP_DMA_BUSY transition or exclusive occupancy measured",
+  "strict_rdram_limit_bytes": 7597480,
+  "untraced_default_off_same_root_byte_identical": true
+}

@@ -1,0 +1,23 @@
+{
+  "metadata": {
+    "general.architecture": "nemotron_h_moe",
+    "general.file_type": 25,
+    "general.name": "NVIDIA Nemotron 3.5 Lightning 30B A3B",
+    "tokenizer.chat_template": {
+      "bytes": 9867,
+      "sha256": "58933db77d3099b4f78c55a38347a72e1ea05b97d6bd8f38775303dc0194e0a9"
+    },
+    "tokenizer.ggml.add_bos_token": false,
+    "tokenizer.ggml.add_eos_token": false,
+    "tokenizer.ggml.bos_token_id": 1,
+    "tokenizer.ggml.eos_token_id": 11,
+    "tokenizer.ggml.model": "gpt2",
+    "tokenizer.ggml.padding_token_id": 11,
+    "tokenizer.ggml.pre": "pixtral",
+    "tokenizer.ggml.unknown_token_id": 0
+  },
+  "metadata_count": 67,
+  "schema": "gguf-header-metadata-v1",
+  "tensor_count": 417,
+  "version": 3
+}

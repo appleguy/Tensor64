@@ -1,0 +1,20 @@
+tokenizer_bound_eos=1 control_map=PROVISIONAL
+prefill_position=0
+prefill_position=16
+prefill_position=32
+prefill_position=48
+prefill_position=64
+prefill_position=80
+prefill_position=96
+prefill_position=112
+target_first=468 logits_crc=9e56d48b q6_crc=c4913c6f target_second=1416 logits_crc=671f6a47 q6_crc=4e1bd27b state_bytes=868320 sampler_bytes=2052 snapshot_bytes=870896
+case=accept_both accepted=1,1 first=468 second=1416 second_evaluated=1 stopped=0 crc=9e56d48b q6=c4913c6f expert_calls=20,20 different_route_layers=3 rollback_next=pass state=pass
+causal_case name=accept_both draft1=468 winner0=468 accepted1=1 evaluated_second=1 published_pos=128 publish_after_selects=1 first_current=2,0,6,0,9,7,3,1,8,5 published=2,0,6,0,6,7,2,1,2,5 second_current=2,0,6,0,6,7,2,1,2,5
+case=reject_first accepted=0,0 first=468 second=316 second_evaluated=1 stopped=0 crc=9e56d48b q6=c4913c6f expert_calls=20,20 different_route_layers=3 rollback_next=pass state=pass
+causal_case name=reject_first draft1=469 winner0=468 accepted1=0 evaluated_second=1 published_pos=128 publish_after_selects=1 first_current=2,0,6,0,9,7,3,1,8,5 published=2,0,6,0,6,7,2,1,2,5 second_current=2,0,6,0,6,7,2,1,2,5
+case=reject_second accepted=1,0 first=468 second=1416 second_evaluated=1 stopped=0 crc=9e56d48b q6=c4913c6f expert_calls=20,20 different_route_layers=3 rollback_next=pass state=pass
+causal_case name=reject_second draft1=468 winner0=468 accepted1=1 evaluated_second=1 published_pos=128 publish_after_selects=1 first_current=2,0,6,0,9,7,3,1,8,5 published=2,0,6,0,6,7,2,1,2,5 second_current=2,0,6,0,6,7,2,1,2,5
+case=reject_first_eos_draft accepted=0,0 first=468 second=0 second_evaluated=0 stopped=0 crc=9e56d48b q6=c4913c6f expert_calls=20,0 different_route_layers=0 rollback_next=pass state=pass
+causal_case name=reject_first_eos_draft draft1=1 winner0=468 accepted1=0 evaluated_second=0 published_pos=128 publish_after_selects=1 first_current=2,0,6,0,9,7,3,1,8,5 published=2,0,6,0,6,7,2,1,2,5 second_current=none
+case=reject_second_eos_draft accepted=1,0 first=468 second=1416 second_evaluated=1 stopped=0 crc=9e56d48b q6=c4913c6f expert_calls=20,20 different_route_layers=3 rollback_next=pass state=pass
+causal_case name=reject_second_eos_draft draft1=468 winner0=468 accepted1=1 evaluated_second=1 published_pos=128 publish_after_selects=1 first_current=2,0,6,0,9,7,3,1,8,5 published=2,0,6,0,6,7,2,1,2,5 second_current=2,0,6,0,6,7,2,1,2,5

@@ -1,0 +1,3 @@
+Integrate: tensor64-lead
+Effort: Extra High
+Read TASK.md and GOAL.md in /Volumes/NVM/Paperclip/workspaces/platform-lead-outside/lanes/t64-sd-residency-research, plus codesign/sd_row_residency/research/SYNTHESIS.md, SOURCES.tsv and CURSOR.md in the Tensor64 lane worktree. Research remaining source-backed uncertainty in SC64 N64-side SD sectors, current libdragon APIs, transfer ownership/cache/alignment, Engram concurrency, and 24k/32k row packing. Write/update the same SYNTHESIS.md with sourced constraints and explicit physical-vs-source labels. Completion: only claim a conditional integration decision with unresolved physical measurements and accurately distinguish milestone state.

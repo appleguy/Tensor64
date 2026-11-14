@@ -1,0 +1,36 @@
+{
+  "cases": {
+    "accept_both": {
+      "accepted": true,
+      "discarded_second_transfer": false,
+      "draft": 468,
+      "layer": 4,
+      "model_expert_bytes": 990720,
+      "model_second_expert_transfer_bytes": 495360,
+      "observed_serial_candidate1_discarded": false,
+      "observed_serial_candidate1_select_calls": 20,
+      "published_route1": 6,
+      "route0": 9,
+      "stopped": false,
+      "symbolic_transfer_before_first_winner": true,
+      "target_winner": 468
+    },
+    "reject_first": {
+      "accepted": false,
+      "discarded_second_transfer": true,
+      "draft": 469,
+      "layer": 4,
+      "model_expert_bytes": 990720,
+      "model_second_expert_transfer_bytes": 495360,
+      "observed_serial_candidate1_discarded": true,
+      "observed_serial_candidate1_select_calls": 20,
+      "published_route1": 6,
+      "route0": 9,
+      "stopped": false,
+      "symbolic_transfer_before_first_winner": true,
+      "target_winner": 468
+    }
+  },
+  "scope": "necessary symbolic gates only; full layer-major schedule unsupported",
+  "unpublished_second_route_rejected": true
+}

@@ -1,0 +1,2293 @@
+{
+  "schema": "t64-whole-fit-counterfactual-v1",
+  "baseline": "physical_16k_spaces.json",
+  "variants": [
+    {
+      "name": "qwen-mix-24576",
+      "vocab": 24576,
+      "cart": {
+        "size_bytes": 70877224,
+        "capacity_bytes": 67108864,
+        "overflow_bytes": 3768360,
+        "status": "OVERFLOW",
+        "sections": [
+          {
+            "id": "unclassified_00000000",
+            "offset": 0,
+            "size": 456672,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x10000000",
+            "sha256": "05d3490cf6dfecc1a4d5658a509e3bf52a692b0664ecf335ab593476dfb07785"
+          },
+          {
+            "id": "engram_kv_fused.bin",
+            "offset": 456672,
+            "size": 264192,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x1006f7e0",
+            "sha256": "cecce22babcb396c47146292b3df2b45904da57ff1a3fa7cf77fa8e50c08095f"
+          },
+          {
+            "id": "unclassified_000affe0",
+            "offset": 720864,
+            "size": 256,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x100affe0",
+            "sha256": "4140410eb834ead77431d4d0d976189fea7371e123b8a198fc9ac8434254557b"
+          },
+          {
+            "id": "engram_norms.bin",
+            "offset": 721120,
+            "size": 4096,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x100b00e0",
+            "sha256": "a13e51da629baee0988ff49b21107a966d41d78b0391a2d38142e79045eb7631"
+          },
+          {
+            "id": "unclassified_000b10e0",
+            "offset": 725216,
+            "size": 256,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x100b10e0",
+            "sha256": "b9eae0993329392237fc6a0068676f6bc19abf61dce0627fb52f2b85cc8ca40a"
+          },
+          {
+            "id": "g3_router.bin",
+            "offset": 725472,
+            "size": 208896,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x100b11e0",
+            "sha256": "2b950e101cc55700147a60fbddc5f973691ddb4293b14bcec991057a96c833a0"
+          },
+          {
+            "id": "unclassified_000e41e0",
+            "offset": 934368,
+            "size": 256,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x100e41e0",
+            "sha256": "a8ae7acf6e9381f7b49ce6846f8f1c302aca658ab2dd0428cc4d5798442e36bd"
+          },
+          {
+            "id": "g3_rows.bin",
+            "offset": 934624,
+            "size": 6684672,
+            "alignment": 32,
+            "provenance": "shape-only; trained rows MISSING",
+            "cart_address": "0x100e42e0"
+          },
+          {
+            "id": "unclassified_005242e0",
+            "offset": 7619296,
+            "size": 256,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x107442e0",
+            "sha256": "e0aad2cb01394e6466c7a2dbe34664bdca07c5d5d6e8e4fcf90d40caf86e4b67"
+          },
+          {
+            "id": "prompts.bin",
+            "offset": 7619552,
+            "size": 276,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x107443e0",
+            "sha256": "80dd5182131c7be3b12a9f89b1ce5d5209e6c1fc0ab203c5c91409810b5094fe"
+          },
+          {
+            "id": "unclassified_005244f4",
+            "offset": 7619828,
+            "size": 492,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x107444f4",
+            "sha256": "d822db45fa3edb8cb9430488e5400df24263eca62d0556af0efb6d4314e20cc4"
+          },
+          {
+            "id": "x5_resident.bin",
+            "offset": 7620320,
+            "size": 67648,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x107446e0",
+            "sha256": "6aa66eae2eec85ea20b55d63b7aa741131123bfdd6408822d4f0fcd873286b5b"
+          },
+          {
+            "id": "unclassified_00534f20",
+            "offset": 7687968,
+            "size": 448,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x10754f20",
+            "sha256": "3f9410315d933b1877210fa4cf85e6707654957725c7621e58ba9a69fcdf8015"
+          },
+          {
+            "id": "x5v6_core_0.bin",
+            "offset": 7688416,
+            "size": 11673920,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x107550e0",
+            "sha256": "bf89626892329924fc1486ae01a0252a8956ea301a9ace0647f01717d2f9b607"
+          },
+          {
+            "id": "unclassified_01057220",
+            "offset": 19362336,
+            "size": 448,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x11277220",
+            "sha256": "6aecdb7e7987295461427153d6deeba0a7eae91b28df899785101e66210446e7"
+          },
+          {
+            "id": "x5v6_core_1.bin",
+            "offset": 19362784,
+            "size": 11673920,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x112773e0",
+            "sha256": "d1f568bc2d71d0942fdf0e4a247b47e1cd58682422bcbe4092a798847839b5d0"
+          },
+          {
+            "id": "unclassified_01b79520",
+            "offset": 31036704,
+            "size": 448,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x11d99520",
+            "sha256": "8bfede1af31ce39128a8f9549e07b98815e8b6df81d7528304924a7f617ac7eb"
+          },
+          {
+            "id": "x5v6_core_2.bin",
+            "offset": 31037152,
+            "size": 11673920,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x11d996e0",
+            "sha256": "dd8f16bb20e95b0f6321ce4db8f69c2419b88a0cec29687da460b7f38583da9b"
+          },
+          {
+            "id": "unclassified_0269b820",
+            "offset": 42711072,
+            "size": 448,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x128bb820",
+            "sha256": "94677f41950896c53eda5ae64697097084a0c656083907f42125d8edf83fa039"
+          },
+          {
+            "id": "x5v6_core_3.bin",
+            "offset": 42711520,
+            "size": 11673920,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x128bb9e0",
+            "sha256": "d134e3cdf755751ea4d568430e412a08eb530133b4444e71cfab01215819c4d0"
+          },
+          {
+            "id": "unclassified_031bdb20",
+            "offset": 54385440,
+            "size": 448,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x133ddb20",
+            "sha256": "e38d3732fc50da9ef336ede74d276abf8e5db7a55f5bfdefa5654778e7f1ff12"
+          },
+          {
+            "id": "x5v6_core_4.bin",
+            "offset": 54385888,
+            "size": 13459968,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x133ddce0",
+            "sha256": "20862288f7b96b4eafb3cffb8dc224806b8c9109fd230af91d8e4eebdda1ea72"
+          },
+          {
+            "id": "unclassified_03e93ee0",
+            "offset": 67845856,
+            "size": 256,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x140b3ee0",
+            "sha256": "770323f699531dd52437b6d2442831b38d796f88f595b1c4d4245fc4b04c3905"
+          },
+          {
+            "id": "z3_head.bin",
+            "offset": 67846112,
+            "size": 1618176,
+            "alignment": 32,
+            "provenance": "shape-only; trained head MISSING",
+            "cart_address": "0x140b3fe0"
+          },
+          {
+            "id": "unclassified_03f9e0e0",
+            "offset": 69464288,
+            "size": 7968,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x1423f0e0",
+            "sha256": "ae1fd28a9db8a8cc5ae3371d46335f1578d6490feb7ea09fd6b16d410aed42c6"
+          },
+          {
+            "id": "tokenizer_header",
+            "offset": 69472256,
+            "size": 36,
+            "alignment": 512,
+            "provenance": "diagnostic visitor tokenizer generated from b871b969193f9c01af63dcc6b4dd633c5a2eb8e450a9495bc531696063331909",
+            "cart_address": "0x14241000",
+            "sha256": "28b3c22545b6e9ce93f2a851f5d9a66f607d6796318b43265761c0483ab5819e"
+          },
+          {
+            "id": "tokenizer_byte_ids",
+            "offset": 69472292,
+            "size": 1024,
+            "alignment": 1,
+            "provenance": "diagnostic visitor tokenizer generated from b871b969193f9c01af63dcc6b4dd633c5a2eb8e450a9495bc531696063331909",
+            "cart_address": "0x14241024",
+            "sha256": "cfa7b1dcd845c90d26545e3206362d6a03efb5c34f8f3511e11bcd601e4160ec"
+          },
+          {
+            "id": "tokenizer_decode_index",
+            "offset": 69473316,
+            "size": 196608,
+            "alignment": 1,
+            "provenance": "diagnostic visitor tokenizer generated from b871b969193f9c01af63dcc6b4dd633c5a2eb8e450a9495bc531696063331909",
+            "cart_address": "0x14241424",
+            "sha256": "34fea685f01b78305b792059e2e0b5aa6536b3c4b0e1568014dbb5ee81c6ef11"
+          },
+          {
+            "id": "tokenizer_decode_pool_and_alignment",
+            "offset": 69669924,
+            "size": 158684,
+            "alignment": 1,
+            "provenance": "diagnostic visitor tokenizer generated from b871b969193f9c01af63dcc6b4dd633c5a2eb8e450a9495bc531696063331909",
+            "cart_address": "0x14271424",
+            "sha256": "437a5e88bee4584d5641f673bc956aa0145ab9e409d54c304fcf98b116c1b893"
+          },
+          {
+            "id": "tokenizer_merge_hash",
+            "offset": 69828608,
+            "size": 1048576,
+            "alignment": 1,
+            "provenance": "diagnostic visitor tokenizer generated from b871b969193f9c01af63dcc6b4dd633c5a2eb8e450a9495bc531696063331909",
+            "cart_address": "0x14298000",
+            "sha256": "02b80d5f0da4275dbfb1f675ce47ffc1f401655d8b038e1e30e043d4000c2377"
+          },
+          {
+            "id": "tokenizer_controls",
+            "offset": 70877184,
+            "size": 40,
+            "alignment": 1,
+            "provenance": "diagnostic visitor tokenizer generated from b871b969193f9c01af63dcc6b4dd633c5a2eb8e450a9495bc531696063331909",
+            "cart_address": "0x14398000",
+            "sha256": "74406a21f1be24df3db7d986961d63112f98df691e34874336c47c819689bdcf"
+          }
+        ],
+        "required_sections": [
+          "unclassified_00000000",
+          "engram_kv_fused.bin",
+          "unclassified_000affe0",
+          "engram_norms.bin",
+          "unclassified_000b10e0",
+          "g3_router.bin",
+          "unclassified_000e41e0",
+          "g3_rows.bin",
+          "unclassified_005242e0",
+          "prompts.bin",
+          "unclassified_005244f4",
+          "x5_resident.bin",
+          "unclassified_00534f20",
+          "x5v6_core_0.bin",
+          "unclassified_01057220",
+          "x5v6_core_1.bin",
+          "unclassified_01b79520",
+          "x5v6_core_2.bin",
+          "unclassified_0269b820",
+          "x5v6_core_3.bin",
+          "unclassified_031bdb20",
+          "x5v6_core_4.bin",
+          "unclassified_03e93ee0",
+          "z3_head.bin",
+          "unclassified_03f9e0e0",
+          "tokenizer_header",
+          "tokenizer_byte_ids",
+          "tokenizer_decode_index",
+          "tokenizer_decode_pool_and_alignment",
+          "tokenizer_merge_hash",
+          "tokenizer_controls"
+        ],
+        "warning": "Illustrative complete reservation only: bytes are not a candidate ROM; file pointers/runtime/metadata need rebuild and size may change."
+      },
+      "rdram": {
+        "sampled_counterfactual_bytes": 6596544,
+        "strict_margin": 1000936,
+        "hard_margin": 1760684,
+        "decomposition": [
+          {
+            "id": "linked_nonheap_and_reserved_stack",
+            "size_bytes": 1614232,
+            "provenance": "ELF/map partition; logits and q6 growth"
+          },
+          {
+            "id": "sampled_heap_except_loaded_head",
+            "size_bytes": 4941096,
+            "provenance": "captured heap usage less baseline load_asset z3_head"
+          },
+          {
+            "id": "resident_head_a",
+            "size_bytes": 33024,
+            "provenance": "export ABI rank-128 A"
+          },
+          {
+            "id": "streamed_head_stage",
+            "size_bytes": 8192,
+            "provenance": "hypothetical streaming buffer"
+          }
+        ],
+        "layouts": {
+          "7597480": {
+            "status": "OPTIMAL_EXPERIMENTAL",
+            "placements": [
+              {
+                "id": "linked_nonheap_and_reserved_stack",
+                "tier": "rdram",
+                "offset_bytes": 41216,
+                "size_bytes": 1614232,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "sampled_heap_except_loaded_head",
+                "tier": "rdram",
+                "offset_bytes": 1655448,
+                "size_bytes": 4941096,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "resident_head_a",
+                "tier": "rdram",
+                "offset_bytes": 8192,
+                "size_bytes": 33024,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "streamed_head_stage",
+                "tier": "rdram",
+                "offset_bytes": 0,
+                "size_bytes": 8192,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              }
+            ]
+          },
+          "8357228": {
+            "status": "OPTIMAL_EXPERIMENTAL",
+            "placements": [
+              {
+                "id": "linked_nonheap_and_reserved_stack",
+                "tier": "rdram",
+                "offset_bytes": 41216,
+                "size_bytes": 1614232,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "sampled_heap_except_loaded_head",
+                "tier": "rdram",
+                "offset_bytes": 1655448,
+                "size_bytes": 4941096,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "resident_head_a",
+                "tier": "rdram",
+                "offset_bytes": 8192,
+                "size_bytes": 33024,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "streamed_head_stage",
+                "tier": "rdram",
+                "offset_bytes": 0,
+                "size_bytes": 8192,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              }
+            ]
+          }
+        },
+        "proof": "OPEN: sampled heap aggregate, changed layout/runtime lifetimes, heap overhead and stack maximum unknown; solver placements are not actual addresses"
+      },
+      "sd": {
+        "bank_sha256": "ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc",
+        "bank_bytes": 429504512,
+        "card_first_lba": 2048,
+        "card_last_lba": 250347519,
+        "table_windows": [
+          {
+            "table": 0,
+            "rows": 1179649,
+            "logical_sector": 0,
+            "sectors": 78644,
+            "physical_spans": [
+              {
+                "lba": 2093568,
+                "sectors": 78644
+              }
+            ]
+          },
+          {
+            "table": 1,
+            "rows": 1179649,
+            "logical_sector": 78644,
+            "sectors": 78644,
+            "physical_spans": [
+              {
+                "lba": 2172212,
+                "sectors": 78644
+              }
+            ]
+          },
+          {
+            "table": 2,
+            "rows": 1179649,
+            "logical_sector": 157288,
+            "sectors": 78644,
+            "physical_spans": [
+              {
+                "lba": 2250856,
+                "sectors": 78644
+              }
+            ]
+          },
+          {
+            "table": 3,
+            "rows": 1179649,
+            "logical_sector": 235932,
+            "sectors": 78644,
+            "physical_spans": [
+              {
+                "lba": 2329500,
+                "sectors": 78644
+              }
+            ]
+          },
+          {
+            "table": 4,
+            "rows": 1966123,
+            "logical_sector": 314576,
+            "sectors": 131075,
+            "physical_spans": [
+              {
+                "lba": 2408144,
+                "sectors": 131075
+              }
+            ]
+          },
+          {
+            "table": 5,
+            "rows": 1966123,
+            "logical_sector": 445651,
+            "sectors": 131075,
+            "physical_spans": [
+              {
+                "lba": 2539219,
+                "sectors": 131075
+              }
+            ]
+          },
+          {
+            "table": 6,
+            "rows": 1966123,
+            "logical_sector": 576726,
+            "sectors": 131075,
+            "physical_spans": [
+              {
+                "lba": 2670294,
+                "sectors": 131075
+              }
+            ]
+          },
+          {
+            "table": 7,
+            "rows": 1966123,
+            "logical_sector": 707801,
+            "sectors": 131075,
+            "physical_spans": [
+              {
+                "lba": 2801369,
+                "sectors": 131075
+              }
+            ]
+          }
+        ],
+        "extents": [
+          [
+            2093568,
+            838876
+          ]
+        ],
+        "sector_bytes": 512,
+        "reads_per_token": 8,
+        "sd_job_ticks_mean": 318683.140625,
+        "sample_tokens": 128,
+        "sd_job_ms_mean": 6.798573666666667,
+        "timing_note": "B1 measured SD job duration, included in total token anchor; not additive"
+      },
+      "measured_tokenizer_sha256": "b871b969193f9c01af63dcc6b4dd633c5a2eb8e450a9495bc531696063331909",
+      "latency": {
+        "reviewed_tokens_per_character": 0.2045,
+        "baseline_ms_per_token": 783.77452,
+        "incremental_pi_ms_per_token": 81.66227420330667,
+        "tick_compute_delta_ms_per_token": 14.019,
+        "incremental_pi_ms_per_character": 16.699935074576214,
+        "tick_compute_delta_ms_per_character": 2.8668855,
+        "net_saved_ms_per_character": -11.337188114576204,
+        "caveat": "analytical serialized PI and Tick compute delta; no streamed-head measurement; baseline SD already included"
+      }
+    },
+    {
+      "name": "qwen-mix-32768",
+      "vocab": 32768,
+      "cart": {
+        "size_bytes": 73758248,
+        "capacity_bytes": 67108864,
+        "overflow_bytes": 6649384,
+        "status": "OVERFLOW",
+        "sections": [
+          {
+            "id": "unclassified_00000000",
+            "offset": 0,
+            "size": 456672,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x10000000",
+            "sha256": "05d3490cf6dfecc1a4d5658a509e3bf52a692b0664ecf335ab593476dfb07785"
+          },
+          {
+            "id": "engram_kv_fused.bin",
+            "offset": 456672,
+            "size": 264192,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x1006f7e0",
+            "sha256": "cecce22babcb396c47146292b3df2b45904da57ff1a3fa7cf77fa8e50c08095f"
+          },
+          {
+            "id": "unclassified_000affe0",
+            "offset": 720864,
+            "size": 256,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x100affe0",
+            "sha256": "4140410eb834ead77431d4d0d976189fea7371e123b8a198fc9ac8434254557b"
+          },
+          {
+            "id": "engram_norms.bin",
+            "offset": 721120,
+            "size": 4096,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x100b00e0",
+            "sha256": "a13e51da629baee0988ff49b21107a966d41d78b0391a2d38142e79045eb7631"
+          },
+          {
+            "id": "unclassified_000b10e0",
+            "offset": 725216,
+            "size": 256,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x100b10e0",
+            "sha256": "b9eae0993329392237fc6a0068676f6bc19abf61dce0627fb52f2b85cc8ca40a"
+          },
+          {
+            "id": "g3_router.bin",
+            "offset": 725472,
+            "size": 208896,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x100b11e0",
+            "sha256": "2b950e101cc55700147a60fbddc5f973691ddb4293b14bcec991057a96c833a0"
+          },
+          {
+            "id": "unclassified_000e41e0",
+            "offset": 934368,
+            "size": 256,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x100e41e0",
+            "sha256": "a8ae7acf6e9381f7b49ce6846f8f1c302aca658ab2dd0428cc4d5798442e36bd"
+          },
+          {
+            "id": "g3_rows.bin",
+            "offset": 934624,
+            "size": 8912896,
+            "alignment": 32,
+            "provenance": "shape-only; trained rows MISSING",
+            "cart_address": "0x100e42e0"
+          },
+          {
+            "id": "unclassified_005242e0",
+            "offset": 9847520,
+            "size": 256,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x109642e0",
+            "sha256": "e0aad2cb01394e6466c7a2dbe34664bdca07c5d5d6e8e4fcf90d40caf86e4b67"
+          },
+          {
+            "id": "prompts.bin",
+            "offset": 9847776,
+            "size": 276,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x109643e0",
+            "sha256": "80dd5182131c7be3b12a9f89b1ce5d5209e6c1fc0ab203c5c91409810b5094fe"
+          },
+          {
+            "id": "unclassified_005244f4",
+            "offset": 9848052,
+            "size": 492,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x109644f4",
+            "sha256": "d822db45fa3edb8cb9430488e5400df24263eca62d0556af0efb6d4314e20cc4"
+          },
+          {
+            "id": "x5_resident.bin",
+            "offset": 9848544,
+            "size": 67648,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x109646e0",
+            "sha256": "6aa66eae2eec85ea20b55d63b7aa741131123bfdd6408822d4f0fcd873286b5b"
+          },
+          {
+            "id": "unclassified_00534f20",
+            "offset": 9916192,
+            "size": 448,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x10974f20",
+            "sha256": "3f9410315d933b1877210fa4cf85e6707654957725c7621e58ba9a69fcdf8015"
+          },
+          {
+            "id": "x5v6_core_0.bin",
+            "offset": 9916640,
+            "size": 11673920,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x109750e0",
+            "sha256": "bf89626892329924fc1486ae01a0252a8956ea301a9ace0647f01717d2f9b607"
+          },
+          {
+            "id": "unclassified_01057220",
+            "offset": 21590560,
+            "size": 448,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x11497220",
+            "sha256": "6aecdb7e7987295461427153d6deeba0a7eae91b28df899785101e66210446e7"
+          },
+          {
+            "id": "x5v6_core_1.bin",
+            "offset": 21591008,
+            "size": 11673920,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x114973e0",
+            "sha256": "d1f568bc2d71d0942fdf0e4a247b47e1cd58682422bcbe4092a798847839b5d0"
+          },
+          {
+            "id": "unclassified_01b79520",
+            "offset": 33264928,
+            "size": 448,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x11fb9520",
+            "sha256": "8bfede1af31ce39128a8f9549e07b98815e8b6df81d7528304924a7f617ac7eb"
+          },
+          {
+            "id": "x5v6_core_2.bin",
+            "offset": 33265376,
+            "size": 11673920,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x11fb96e0",
+            "sha256": "dd8f16bb20e95b0f6321ce4db8f69c2419b88a0cec29687da460b7f38583da9b"
+          },
+          {
+            "id": "unclassified_0269b820",
+            "offset": 44939296,
+            "size": 448,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x12adb820",
+            "sha256": "94677f41950896c53eda5ae64697097084a0c656083907f42125d8edf83fa039"
+          },
+          {
+            "id": "x5v6_core_3.bin",
+            "offset": 44939744,
+            "size": 11673920,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x12adb9e0",
+            "sha256": "d134e3cdf755751ea4d568430e412a08eb530133b4444e71cfab01215819c4d0"
+          },
+          {
+            "id": "unclassified_031bdb20",
+            "offset": 56613664,
+            "size": 448,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x135fdb20",
+            "sha256": "e38d3732fc50da9ef336ede74d276abf8e5db7a55f5bfdefa5654778e7f1ff12"
+          },
+          {
+            "id": "x5v6_core_4.bin",
+            "offset": 56614112,
+            "size": 13459968,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x135fdce0",
+            "sha256": "20862288f7b96b4eafb3cffb8dc224806b8c9109fd230af91d8e4eebdda1ea72"
+          },
+          {
+            "id": "unclassified_03e93ee0",
+            "offset": 70074080,
+            "size": 256,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x142d3ee0",
+            "sha256": "770323f699531dd52437b6d2442831b38d796f88f595b1c4d4245fc4b04c3905"
+          },
+          {
+            "id": "z3_head.bin",
+            "offset": 70074336,
+            "size": 2146560,
+            "alignment": 32,
+            "provenance": "shape-only; trained head MISSING",
+            "cart_address": "0x142d3fe0"
+          },
+          {
+            "id": "unclassified_03f9e0e0",
+            "offset": 72220896,
+            "size": 7968,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x144e00e0",
+            "sha256": "ae1fd28a9db8a8cc5ae3371d46335f1578d6490feb7ea09fd6b16d410aed42c6"
+          },
+          {
+            "id": "tokenizer_header",
+            "offset": 72228864,
+            "size": 36,
+            "alignment": 512,
+            "provenance": "diagnostic visitor tokenizer generated from 0edc90cf7ef1169fbb6b561505cd919e1150f98b8a36f1e11c014b4d80b95c71",
+            "cart_address": "0x144e2000",
+            "sha256": "3c46405b74d54f53b515ea2b13ed319921824f3cc62a2689af418d0e7fefcf87"
+          },
+          {
+            "id": "tokenizer_byte_ids",
+            "offset": 72228900,
+            "size": 1024,
+            "alignment": 1,
+            "provenance": "diagnostic visitor tokenizer generated from 0edc90cf7ef1169fbb6b561505cd919e1150f98b8a36f1e11c014b4d80b95c71",
+            "cart_address": "0x144e2024",
+            "sha256": "cfa7b1dcd845c90d26545e3206362d6a03efb5c34f8f3511e11bcd601e4160ec"
+          },
+          {
+            "id": "tokenizer_decode_index",
+            "offset": 72229924,
+            "size": 262144,
+            "alignment": 1,
+            "provenance": "diagnostic visitor tokenizer generated from 0edc90cf7ef1169fbb6b561505cd919e1150f98b8a36f1e11c014b4d80b95c71",
+            "cart_address": "0x144e2424",
+            "sha256": "f2ba31dd6f325c192d3dd5d8127bdfb26a1aa27dfa372b3653930ae0056e1f91"
+          },
+          {
+            "id": "tokenizer_decode_pool_and_alignment",
+            "offset": 72492068,
+            "size": 217564,
+            "alignment": 1,
+            "provenance": "diagnostic visitor tokenizer generated from 0edc90cf7ef1169fbb6b561505cd919e1150f98b8a36f1e11c014b4d80b95c71",
+            "cart_address": "0x14522424",
+            "sha256": "b20c0bda1fc18670d6a0ff01494152aaa4075c5099c4002030dfba36b1c2ce94"
+          },
+          {
+            "id": "tokenizer_merge_hash",
+            "offset": 72709632,
+            "size": 1048576,
+            "alignment": 1,
+            "provenance": "diagnostic visitor tokenizer generated from 0edc90cf7ef1169fbb6b561505cd919e1150f98b8a36f1e11c014b4d80b95c71",
+            "cart_address": "0x14557600",
+            "sha256": "4e344fca86b7ebbd1f722aa5b2e221e7b7a17620423275025c4a96bd33b8d79c"
+          },
+          {
+            "id": "tokenizer_controls",
+            "offset": 73758208,
+            "size": 40,
+            "alignment": 1,
+            "provenance": "diagnostic visitor tokenizer generated from 0edc90cf7ef1169fbb6b561505cd919e1150f98b8a36f1e11c014b4d80b95c71",
+            "cart_address": "0x14657600",
+            "sha256": "74406a21f1be24df3db7d986961d63112f98df691e34874336c47c819689bdcf"
+          }
+        ],
+        "required_sections": [
+          "unclassified_00000000",
+          "engram_kv_fused.bin",
+          "unclassified_000affe0",
+          "engram_norms.bin",
+          "unclassified_000b10e0",
+          "g3_router.bin",
+          "unclassified_000e41e0",
+          "g3_rows.bin",
+          "unclassified_005242e0",
+          "prompts.bin",
+          "unclassified_005244f4",
+          "x5_resident.bin",
+          "unclassified_00534f20",
+          "x5v6_core_0.bin",
+          "unclassified_01057220",
+          "x5v6_core_1.bin",
+          "unclassified_01b79520",
+          "x5v6_core_2.bin",
+          "unclassified_0269b820",
+          "x5v6_core_3.bin",
+          "unclassified_031bdb20",
+          "x5v6_core_4.bin",
+          "unclassified_03e93ee0",
+          "z3_head.bin",
+          "unclassified_03f9e0e0",
+          "tokenizer_header",
+          "tokenizer_byte_ids",
+          "tokenizer_decode_index",
+          "tokenizer_decode_pool_and_alignment",
+          "tokenizer_merge_hash",
+          "tokenizer_controls"
+        ],
+        "warning": "Illustrative complete reservation only: bytes are not a candidate ROM; file pointers/runtime/metadata need rebuild and size may change."
+      },
+      "rdram": {
+        "sampled_counterfactual_bytes": 6662080,
+        "strict_margin": 935400,
+        "hard_margin": 1695148,
+        "decomposition": [
+          {
+            "id": "linked_nonheap_and_reserved_stack",
+            "size_bytes": 1679768,
+            "provenance": "ELF/map partition; logits and q6 growth"
+          },
+          {
+            "id": "sampled_heap_except_loaded_head",
+            "size_bytes": 4941096,
+            "provenance": "captured heap usage less baseline load_asset z3_head"
+          },
+          {
+            "id": "resident_head_a",
+            "size_bytes": 33024,
+            "provenance": "export ABI rank-128 A"
+          },
+          {
+            "id": "streamed_head_stage",
+            "size_bytes": 8192,
+            "provenance": "hypothetical streaming buffer"
+          }
+        ],
+        "layouts": {
+          "7597480": {
+            "status": "OPTIMAL_EXPERIMENTAL",
+            "placements": [
+              {
+                "id": "linked_nonheap_and_reserved_stack",
+                "tier": "rdram",
+                "offset_bytes": 41216,
+                "size_bytes": 1679768,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "sampled_heap_except_loaded_head",
+                "tier": "rdram",
+                "offset_bytes": 1720984,
+                "size_bytes": 4941096,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "resident_head_a",
+                "tier": "rdram",
+                "offset_bytes": 8192,
+                "size_bytes": 33024,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "streamed_head_stage",
+                "tier": "rdram",
+                "offset_bytes": 0,
+                "size_bytes": 8192,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              }
+            ]
+          },
+          "8357228": {
+            "status": "OPTIMAL_EXPERIMENTAL",
+            "placements": [
+              {
+                "id": "linked_nonheap_and_reserved_stack",
+                "tier": "rdram",
+                "offset_bytes": 41216,
+                "size_bytes": 1679768,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "sampled_heap_except_loaded_head",
+                "tier": "rdram",
+                "offset_bytes": 1720984,
+                "size_bytes": 4941096,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "resident_head_a",
+                "tier": "rdram",
+                "offset_bytes": 8192,
+                "size_bytes": 33024,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "streamed_head_stage",
+                "tier": "rdram",
+                "offset_bytes": 0,
+                "size_bytes": 8192,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              }
+            ]
+          }
+        },
+        "proof": "OPEN: sampled heap aggregate, changed layout/runtime lifetimes, heap overhead and stack maximum unknown; solver placements are not actual addresses"
+      },
+      "sd": {
+        "bank_sha256": "ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc",
+        "bank_bytes": 429504512,
+        "card_first_lba": 2048,
+        "card_last_lba": 250347519,
+        "table_windows": [
+          {
+            "table": 0,
+            "rows": 1179649,
+            "logical_sector": 0,
+            "sectors": 78644,
+            "physical_spans": [
+              {
+                "lba": 2093568,
+                "sectors": 78644
+              }
+            ]
+          },
+          {
+            "table": 1,
+            "rows": 1179649,
+            "logical_sector": 78644,
+            "sectors": 78644,
+            "physical_spans": [
+              {
+                "lba": 2172212,
+                "sectors": 78644
+              }
+            ]
+          },
+          {
+            "table": 2,
+            "rows": 1179649,
+            "logical_sector": 157288,
+            "sectors": 78644,
+            "physical_spans": [
+              {
+                "lba": 2250856,
+                "sectors": 78644
+              }
+            ]
+          },
+          {
+            "table": 3,
+            "rows": 1179649,
+            "logical_sector": 235932,
+            "sectors": 78644,
+            "physical_spans": [
+              {
+                "lba": 2329500,
+                "sectors": 78644
+              }
+            ]
+          },
+          {
+            "table": 4,
+            "rows": 1966123,
+            "logical_sector": 314576,
+            "sectors": 131075,
+            "physical_spans": [
+              {
+                "lba": 2408144,
+                "sectors": 131075
+              }
+            ]
+          },
+          {
+            "table": 5,
+            "rows": 1966123,
+            "logical_sector": 445651,
+            "sectors": 131075,
+            "physical_spans": [
+              {
+                "lba": 2539219,
+                "sectors": 131075
+              }
+            ]
+          },
+          {
+            "table": 6,
+            "rows": 1966123,
+            "logical_sector": 576726,
+            "sectors": 131075,
+            "physical_spans": [
+              {
+                "lba": 2670294,
+                "sectors": 131075
+              }
+            ]
+          },
+          {
+            "table": 7,
+            "rows": 1966123,
+            "logical_sector": 707801,
+            "sectors": 131075,
+            "physical_spans": [
+              {
+                "lba": 2801369,
+                "sectors": 131075
+              }
+            ]
+          }
+        ],
+        "extents": [
+          [
+            2093568,
+            838876
+          ]
+        ],
+        "sector_bytes": 512,
+        "reads_per_token": 8,
+        "sd_job_ticks_mean": 318683.140625,
+        "sample_tokens": 128,
+        "sd_job_ms_mean": 6.798573666666667,
+        "timing_note": "B1 measured SD job duration, included in total token anchor; not additive"
+      },
+      "measured_tokenizer_sha256": "0edc90cf7ef1169fbb6b561505cd919e1150f98b8a36f1e11c014b4d80b95c71",
+      "latency": {
+        "reviewed_tokens_per_character": 0.2003,
+        "baseline_ms_per_token": 783.77452,
+        "incremental_pi_ms_per_token": 108.88225921717333,
+        "tick_compute_delta_ms_per_token": 27.996,
+        "incremental_pi_ms_per_character": 21.80911652119982,
+        "tick_compute_delta_ms_per_character": 5.6075988,
+        "net_saved_ms_per_character": -15.895229877199826,
+        "caveat": "analytical serialized PI and Tick compute delta; no streamed-head measurement; baseline SD already included"
+      }
+    },
+    {
+      "name": "nemo-mix-24576",
+      "vocab": 24576,
+      "cart": {
+        "size_bytes": 70877224,
+        "capacity_bytes": 67108864,
+        "overflow_bytes": 3768360,
+        "status": "OVERFLOW",
+        "sections": [
+          {
+            "id": "unclassified_00000000",
+            "offset": 0,
+            "size": 456672,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x10000000",
+            "sha256": "05d3490cf6dfecc1a4d5658a509e3bf52a692b0664ecf335ab593476dfb07785"
+          },
+          {
+            "id": "engram_kv_fused.bin",
+            "offset": 456672,
+            "size": 264192,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x1006f7e0",
+            "sha256": "cecce22babcb396c47146292b3df2b45904da57ff1a3fa7cf77fa8e50c08095f"
+          },
+          {
+            "id": "unclassified_000affe0",
+            "offset": 720864,
+            "size": 256,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x100affe0",
+            "sha256": "4140410eb834ead77431d4d0d976189fea7371e123b8a198fc9ac8434254557b"
+          },
+          {
+            "id": "engram_norms.bin",
+            "offset": 721120,
+            "size": 4096,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x100b00e0",
+            "sha256": "a13e51da629baee0988ff49b21107a966d41d78b0391a2d38142e79045eb7631"
+          },
+          {
+            "id": "unclassified_000b10e0",
+            "offset": 725216,
+            "size": 256,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x100b10e0",
+            "sha256": "b9eae0993329392237fc6a0068676f6bc19abf61dce0627fb52f2b85cc8ca40a"
+          },
+          {
+            "id": "g3_router.bin",
+            "offset": 725472,
+            "size": 208896,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x100b11e0",
+            "sha256": "2b950e101cc55700147a60fbddc5f973691ddb4293b14bcec991057a96c833a0"
+          },
+          {
+            "id": "unclassified_000e41e0",
+            "offset": 934368,
+            "size": 256,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x100e41e0",
+            "sha256": "a8ae7acf6e9381f7b49ce6846f8f1c302aca658ab2dd0428cc4d5798442e36bd"
+          },
+          {
+            "id": "g3_rows.bin",
+            "offset": 934624,
+            "size": 6684672,
+            "alignment": 32,
+            "provenance": "shape-only; trained rows MISSING",
+            "cart_address": "0x100e42e0"
+          },
+          {
+            "id": "unclassified_005242e0",
+            "offset": 7619296,
+            "size": 256,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x107442e0",
+            "sha256": "e0aad2cb01394e6466c7a2dbe34664bdca07c5d5d6e8e4fcf90d40caf86e4b67"
+          },
+          {
+            "id": "prompts.bin",
+            "offset": 7619552,
+            "size": 276,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x107443e0",
+            "sha256": "80dd5182131c7be3b12a9f89b1ce5d5209e6c1fc0ab203c5c91409810b5094fe"
+          },
+          {
+            "id": "unclassified_005244f4",
+            "offset": 7619828,
+            "size": 492,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x107444f4",
+            "sha256": "d822db45fa3edb8cb9430488e5400df24263eca62d0556af0efb6d4314e20cc4"
+          },
+          {
+            "id": "x5_resident.bin",
+            "offset": 7620320,
+            "size": 67648,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x107446e0",
+            "sha256": "6aa66eae2eec85ea20b55d63b7aa741131123bfdd6408822d4f0fcd873286b5b"
+          },
+          {
+            "id": "unclassified_00534f20",
+            "offset": 7687968,
+            "size": 448,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x10754f20",
+            "sha256": "3f9410315d933b1877210fa4cf85e6707654957725c7621e58ba9a69fcdf8015"
+          },
+          {
+            "id": "x5v6_core_0.bin",
+            "offset": 7688416,
+            "size": 11673920,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x107550e0",
+            "sha256": "bf89626892329924fc1486ae01a0252a8956ea301a9ace0647f01717d2f9b607"
+          },
+          {
+            "id": "unclassified_01057220",
+            "offset": 19362336,
+            "size": 448,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x11277220",
+            "sha256": "6aecdb7e7987295461427153d6deeba0a7eae91b28df899785101e66210446e7"
+          },
+          {
+            "id": "x5v6_core_1.bin",
+            "offset": 19362784,
+            "size": 11673920,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x112773e0",
+            "sha256": "d1f568bc2d71d0942fdf0e4a247b47e1cd58682422bcbe4092a798847839b5d0"
+          },
+          {
+            "id": "unclassified_01b79520",
+            "offset": 31036704,
+            "size": 448,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x11d99520",
+            "sha256": "8bfede1af31ce39128a8f9549e07b98815e8b6df81d7528304924a7f617ac7eb"
+          },
+          {
+            "id": "x5v6_core_2.bin",
+            "offset": 31037152,
+            "size": 11673920,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x11d996e0",
+            "sha256": "dd8f16bb20e95b0f6321ce4db8f69c2419b88a0cec29687da460b7f38583da9b"
+          },
+          {
+            "id": "unclassified_0269b820",
+            "offset": 42711072,
+            "size": 448,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x128bb820",
+            "sha256": "94677f41950896c53eda5ae64697097084a0c656083907f42125d8edf83fa039"
+          },
+          {
+            "id": "x5v6_core_3.bin",
+            "offset": 42711520,
+            "size": 11673920,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x128bb9e0",
+            "sha256": "d134e3cdf755751ea4d568430e412a08eb530133b4444e71cfab01215819c4d0"
+          },
+          {
+            "id": "unclassified_031bdb20",
+            "offset": 54385440,
+            "size": 448,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x133ddb20",
+            "sha256": "e38d3732fc50da9ef336ede74d276abf8e5db7a55f5bfdefa5654778e7f1ff12"
+          },
+          {
+            "id": "x5v6_core_4.bin",
+            "offset": 54385888,
+            "size": 13459968,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x133ddce0",
+            "sha256": "20862288f7b96b4eafb3cffb8dc224806b8c9109fd230af91d8e4eebdda1ea72"
+          },
+          {
+            "id": "unclassified_03e93ee0",
+            "offset": 67845856,
+            "size": 256,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x140b3ee0",
+            "sha256": "770323f699531dd52437b6d2442831b38d796f88f595b1c4d4245fc4b04c3905"
+          },
+          {
+            "id": "z3_head.bin",
+            "offset": 67846112,
+            "size": 1618176,
+            "alignment": 32,
+            "provenance": "shape-only; trained head MISSING",
+            "cart_address": "0x140b3fe0"
+          },
+          {
+            "id": "unclassified_03f9e0e0",
+            "offset": 69464288,
+            "size": 7968,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x1423f0e0",
+            "sha256": "ae1fd28a9db8a8cc5ae3371d46335f1578d6490feb7ea09fd6b16d410aed42c6"
+          },
+          {
+            "id": "tokenizer_header",
+            "offset": 69472256,
+            "size": 36,
+            "alignment": 512,
+            "provenance": "diagnostic visitor tokenizer generated from 34d69b0780b5a319e0ca7c2344671ae00fe88e1e73641250e5161ef737e48088",
+            "cart_address": "0x14241000",
+            "sha256": "28b3c22545b6e9ce93f2a851f5d9a66f607d6796318b43265761c0483ab5819e"
+          },
+          {
+            "id": "tokenizer_byte_ids",
+            "offset": 69472292,
+            "size": 1024,
+            "alignment": 1,
+            "provenance": "diagnostic visitor tokenizer generated from 34d69b0780b5a319e0ca7c2344671ae00fe88e1e73641250e5161ef737e48088",
+            "cart_address": "0x14241024",
+            "sha256": "cfa7b1dcd845c90d26545e3206362d6a03efb5c34f8f3511e11bcd601e4160ec"
+          },
+          {
+            "id": "tokenizer_decode_index",
+            "offset": 69473316,
+            "size": 196608,
+            "alignment": 1,
+            "provenance": "diagnostic visitor tokenizer generated from 34d69b0780b5a319e0ca7c2344671ae00fe88e1e73641250e5161ef737e48088",
+            "cart_address": "0x14241424",
+            "sha256": "bae54b5aaa1d05e6eb1cfa1cfa1b4fcf71ebd908ba5d3eefe4299f01b2b6c9e9"
+          },
+          {
+            "id": "tokenizer_decode_pool_and_alignment",
+            "offset": 69669924,
+            "size": 158684,
+            "alignment": 1,
+            "provenance": "diagnostic visitor tokenizer generated from 34d69b0780b5a319e0ca7c2344671ae00fe88e1e73641250e5161ef737e48088",
+            "cart_address": "0x14271424",
+            "sha256": "d6baf00708402ddb11805d2d6e1c016c21090e4b52265a1b1fe393db70bce744"
+          },
+          {
+            "id": "tokenizer_merge_hash",
+            "offset": 69828608,
+            "size": 1048576,
+            "alignment": 1,
+            "provenance": "diagnostic visitor tokenizer generated from 34d69b0780b5a319e0ca7c2344671ae00fe88e1e73641250e5161ef737e48088",
+            "cart_address": "0x14298000",
+            "sha256": "d891ccf22799d9798d57a0a96af51df48a5f2eecb1a764392fb6cf4bd8f98df1"
+          },
+          {
+            "id": "tokenizer_controls",
+            "offset": 70877184,
+            "size": 40,
+            "alignment": 1,
+            "provenance": "diagnostic visitor tokenizer generated from 34d69b0780b5a319e0ca7c2344671ae00fe88e1e73641250e5161ef737e48088",
+            "cart_address": "0x14398000",
+            "sha256": "74406a21f1be24df3db7d986961d63112f98df691e34874336c47c819689bdcf"
+          }
+        ],
+        "required_sections": [
+          "unclassified_00000000",
+          "engram_kv_fused.bin",
+          "unclassified_000affe0",
+          "engram_norms.bin",
+          "unclassified_000b10e0",
+          "g3_router.bin",
+          "unclassified_000e41e0",
+          "g3_rows.bin",
+          "unclassified_005242e0",
+          "prompts.bin",
+          "unclassified_005244f4",
+          "x5_resident.bin",
+          "unclassified_00534f20",
+          "x5v6_core_0.bin",
+          "unclassified_01057220",
+          "x5v6_core_1.bin",
+          "unclassified_01b79520",
+          "x5v6_core_2.bin",
+          "unclassified_0269b820",
+          "x5v6_core_3.bin",
+          "unclassified_031bdb20",
+          "x5v6_core_4.bin",
+          "unclassified_03e93ee0",
+          "z3_head.bin",
+          "unclassified_03f9e0e0",
+          "tokenizer_header",
+          "tokenizer_byte_ids",
+          "tokenizer_decode_index",
+          "tokenizer_decode_pool_and_alignment",
+          "tokenizer_merge_hash",
+          "tokenizer_controls"
+        ],
+        "warning": "Illustrative complete reservation only: bytes are not a candidate ROM; file pointers/runtime/metadata need rebuild and size may change."
+      },
+      "rdram": {
+        "sampled_counterfactual_bytes": 6596544,
+        "strict_margin": 1000936,
+        "hard_margin": 1760684,
+        "decomposition": [
+          {
+            "id": "linked_nonheap_and_reserved_stack",
+            "size_bytes": 1614232,
+            "provenance": "ELF/map partition; logits and q6 growth"
+          },
+          {
+            "id": "sampled_heap_except_loaded_head",
+            "size_bytes": 4941096,
+            "provenance": "captured heap usage less baseline load_asset z3_head"
+          },
+          {
+            "id": "resident_head_a",
+            "size_bytes": 33024,
+            "provenance": "export ABI rank-128 A"
+          },
+          {
+            "id": "streamed_head_stage",
+            "size_bytes": 8192,
+            "provenance": "hypothetical streaming buffer"
+          }
+        ],
+        "layouts": {
+          "7597480": {
+            "status": "OPTIMAL_EXPERIMENTAL",
+            "placements": [
+              {
+                "id": "linked_nonheap_and_reserved_stack",
+                "tier": "rdram",
+                "offset_bytes": 41216,
+                "size_bytes": 1614232,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "sampled_heap_except_loaded_head",
+                "tier": "rdram",
+                "offset_bytes": 1655448,
+                "size_bytes": 4941096,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "resident_head_a",
+                "tier": "rdram",
+                "offset_bytes": 8192,
+                "size_bytes": 33024,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "streamed_head_stage",
+                "tier": "rdram",
+                "offset_bytes": 0,
+                "size_bytes": 8192,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              }
+            ]
+          },
+          "8357228": {
+            "status": "OPTIMAL_EXPERIMENTAL",
+            "placements": [
+              {
+                "id": "linked_nonheap_and_reserved_stack",
+                "tier": "rdram",
+                "offset_bytes": 41216,
+                "size_bytes": 1614232,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "sampled_heap_except_loaded_head",
+                "tier": "rdram",
+                "offset_bytes": 1655448,
+                "size_bytes": 4941096,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "resident_head_a",
+                "tier": "rdram",
+                "offset_bytes": 8192,
+                "size_bytes": 33024,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "streamed_head_stage",
+                "tier": "rdram",
+                "offset_bytes": 0,
+                "size_bytes": 8192,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              }
+            ]
+          }
+        },
+        "proof": "OPEN: sampled heap aggregate, changed layout/runtime lifetimes, heap overhead and stack maximum unknown; solver placements are not actual addresses"
+      },
+      "sd": {
+        "bank_sha256": "ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc",
+        "bank_bytes": 429504512,
+        "card_first_lba": 2048,
+        "card_last_lba": 250347519,
+        "table_windows": [
+          {
+            "table": 0,
+            "rows": 1179649,
+            "logical_sector": 0,
+            "sectors": 78644,
+            "physical_spans": [
+              {
+                "lba": 2093568,
+                "sectors": 78644
+              }
+            ]
+          },
+          {
+            "table": 1,
+            "rows": 1179649,
+            "logical_sector": 78644,
+            "sectors": 78644,
+            "physical_spans": [
+              {
+                "lba": 2172212,
+                "sectors": 78644
+              }
+            ]
+          },
+          {
+            "table": 2,
+            "rows": 1179649,
+            "logical_sector": 157288,
+            "sectors": 78644,
+            "physical_spans": [
+              {
+                "lba": 2250856,
+                "sectors": 78644
+              }
+            ]
+          },
+          {
+            "table": 3,
+            "rows": 1179649,
+            "logical_sector": 235932,
+            "sectors": 78644,
+            "physical_spans": [
+              {
+                "lba": 2329500,
+                "sectors": 78644
+              }
+            ]
+          },
+          {
+            "table": 4,
+            "rows": 1966123,
+            "logical_sector": 314576,
+            "sectors": 131075,
+            "physical_spans": [
+              {
+                "lba": 2408144,
+                "sectors": 131075
+              }
+            ]
+          },
+          {
+            "table": 5,
+            "rows": 1966123,
+            "logical_sector": 445651,
+            "sectors": 131075,
+            "physical_spans": [
+              {
+                "lba": 2539219,
+                "sectors": 131075
+              }
+            ]
+          },
+          {
+            "table": 6,
+            "rows": 1966123,
+            "logical_sector": 576726,
+            "sectors": 131075,
+            "physical_spans": [
+              {
+                "lba": 2670294,
+                "sectors": 131075
+              }
+            ]
+          },
+          {
+            "table": 7,
+            "rows": 1966123,
+            "logical_sector": 707801,
+            "sectors": 131075,
+            "physical_spans": [
+              {
+                "lba": 2801369,
+                "sectors": 131075
+              }
+            ]
+          }
+        ],
+        "extents": [
+          [
+            2093568,
+            838876
+          ]
+        ],
+        "sector_bytes": 512,
+        "reads_per_token": 8,
+        "sd_job_ticks_mean": 318683.140625,
+        "sample_tokens": 128,
+        "sd_job_ms_mean": 6.798573666666667,
+        "timing_note": "B1 measured SD job duration, included in total token anchor; not additive"
+      },
+      "measured_tokenizer_sha256": "34d69b0780b5a319e0ca7c2344671ae00fe88e1e73641250e5161ef737e48088",
+      "latency": {
+        "reviewed_tokens_per_character": 0.2045,
+        "baseline_ms_per_token": 783.77452,
+        "incremental_pi_ms_per_token": 81.66227420330667,
+        "tick_compute_delta_ms_per_token": 14.019,
+        "incremental_pi_ms_per_character": 16.699935074576214,
+        "tick_compute_delta_ms_per_character": 2.8668855,
+        "net_saved_ms_per_character": -11.337188114576204,
+        "caveat": "analytical serialized PI and Tick compute delta; no streamed-head measurement; baseline SD already included"
+      }
+    },
+    {
+      "name": "nemo-mix-32768",
+      "vocab": 32768,
+      "cart": {
+        "size_bytes": 73758248,
+        "capacity_bytes": 67108864,
+        "overflow_bytes": 6649384,
+        "status": "OVERFLOW",
+        "sections": [
+          {
+            "id": "unclassified_00000000",
+            "offset": 0,
+            "size": 456672,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x10000000",
+            "sha256": "05d3490cf6dfecc1a4d5658a509e3bf52a692b0664ecf335ab593476dfb07785"
+          },
+          {
+            "id": "engram_kv_fused.bin",
+            "offset": 456672,
+            "size": 264192,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x1006f7e0",
+            "sha256": "cecce22babcb396c47146292b3df2b45904da57ff1a3fa7cf77fa8e50c08095f"
+          },
+          {
+            "id": "unclassified_000affe0",
+            "offset": 720864,
+            "size": 256,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x100affe0",
+            "sha256": "4140410eb834ead77431d4d0d976189fea7371e123b8a198fc9ac8434254557b"
+          },
+          {
+            "id": "engram_norms.bin",
+            "offset": 721120,
+            "size": 4096,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x100b00e0",
+            "sha256": "a13e51da629baee0988ff49b21107a966d41d78b0391a2d38142e79045eb7631"
+          },
+          {
+            "id": "unclassified_000b10e0",
+            "offset": 725216,
+            "size": 256,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x100b10e0",
+            "sha256": "b9eae0993329392237fc6a0068676f6bc19abf61dce0627fb52f2b85cc8ca40a"
+          },
+          {
+            "id": "g3_router.bin",
+            "offset": 725472,
+            "size": 208896,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x100b11e0",
+            "sha256": "2b950e101cc55700147a60fbddc5f973691ddb4293b14bcec991057a96c833a0"
+          },
+          {
+            "id": "unclassified_000e41e0",
+            "offset": 934368,
+            "size": 256,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x100e41e0",
+            "sha256": "a8ae7acf6e9381f7b49ce6846f8f1c302aca658ab2dd0428cc4d5798442e36bd"
+          },
+          {
+            "id": "g3_rows.bin",
+            "offset": 934624,
+            "size": 8912896,
+            "alignment": 32,
+            "provenance": "shape-only; trained rows MISSING",
+            "cart_address": "0x100e42e0"
+          },
+          {
+            "id": "unclassified_005242e0",
+            "offset": 9847520,
+            "size": 256,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x109642e0",
+            "sha256": "e0aad2cb01394e6466c7a2dbe34664bdca07c5d5d6e8e4fcf90d40caf86e4b67"
+          },
+          {
+            "id": "prompts.bin",
+            "offset": 9847776,
+            "size": 276,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x109643e0",
+            "sha256": "80dd5182131c7be3b12a9f89b1ce5d5209e6c1fc0ab203c5c91409810b5094fe"
+          },
+          {
+            "id": "unclassified_005244f4",
+            "offset": 9848052,
+            "size": 492,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x109644f4",
+            "sha256": "d822db45fa3edb8cb9430488e5400df24263eca62d0556af0efb6d4314e20cc4"
+          },
+          {
+            "id": "x5_resident.bin",
+            "offset": 9848544,
+            "size": 67648,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x109646e0",
+            "sha256": "6aa66eae2eec85ea20b55d63b7aa741131123bfdd6408822d4f0fcd873286b5b"
+          },
+          {
+            "id": "unclassified_00534f20",
+            "offset": 9916192,
+            "size": 448,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x10974f20",
+            "sha256": "3f9410315d933b1877210fa4cf85e6707654957725c7621e58ba9a69fcdf8015"
+          },
+          {
+            "id": "x5v6_core_0.bin",
+            "offset": 9916640,
+            "size": 11673920,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x109750e0",
+            "sha256": "bf89626892329924fc1486ae01a0252a8956ea301a9ace0647f01717d2f9b607"
+          },
+          {
+            "id": "unclassified_01057220",
+            "offset": 21590560,
+            "size": 448,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x11497220",
+            "sha256": "6aecdb7e7987295461427153d6deeba0a7eae91b28df899785101e66210446e7"
+          },
+          {
+            "id": "x5v6_core_1.bin",
+            "offset": 21591008,
+            "size": 11673920,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x114973e0",
+            "sha256": "d1f568bc2d71d0942fdf0e4a247b47e1cd58682422bcbe4092a798847839b5d0"
+          },
+          {
+            "id": "unclassified_01b79520",
+            "offset": 33264928,
+            "size": 448,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x11fb9520",
+            "sha256": "8bfede1af31ce39128a8f9549e07b98815e8b6df81d7528304924a7f617ac7eb"
+          },
+          {
+            "id": "x5v6_core_2.bin",
+            "offset": 33265376,
+            "size": 11673920,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x11fb96e0",
+            "sha256": "dd8f16bb20e95b0f6321ce4db8f69c2419b88a0cec29687da460b7f38583da9b"
+          },
+          {
+            "id": "unclassified_0269b820",
+            "offset": 44939296,
+            "size": 448,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x12adb820",
+            "sha256": "94677f41950896c53eda5ae64697097084a0c656083907f42125d8edf83fa039"
+          },
+          {
+            "id": "x5v6_core_3.bin",
+            "offset": 44939744,
+            "size": 11673920,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x12adb9e0",
+            "sha256": "d134e3cdf755751ea4d568430e412a08eb530133b4444e71cfab01215819c4d0"
+          },
+          {
+            "id": "unclassified_031bdb20",
+            "offset": 56613664,
+            "size": 448,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x135fdb20",
+            "sha256": "e38d3732fc50da9ef336ede74d276abf8e5db7a55f5bfdefa5654778e7f1ff12"
+          },
+          {
+            "id": "x5v6_core_4.bin",
+            "offset": 56614112,
+            "size": 13459968,
+            "alignment": 32,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x135fdce0",
+            "sha256": "20862288f7b96b4eafb3cffb8dc224806b8c9109fd230af91d8e4eebdda1ea72"
+          },
+          {
+            "id": "unclassified_03e93ee0",
+            "offset": 70074080,
+            "size": 256,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x142d3ee0",
+            "sha256": "770323f699531dd52437b6d2442831b38d796f88f595b1c4d4245fc4b04c3905"
+          },
+          {
+            "id": "z3_head.bin",
+            "offset": 70074336,
+            "size": 2146560,
+            "alignment": 32,
+            "provenance": "shape-only; trained head MISSING",
+            "cart_address": "0x142d3fe0"
+          },
+          {
+            "id": "unclassified_03f9e0e0",
+            "offset": 72220896,
+            "size": 7968,
+            "alignment": 1,
+            "provenance": "baseline ROM bytes retained as hypothetical unchanged content; filesystem pointers require rebuild",
+            "cart_address": "0x144e00e0",
+            "sha256": "ae1fd28a9db8a8cc5ae3371d46335f1578d6490feb7ea09fd6b16d410aed42c6"
+          },
+          {
+            "id": "tokenizer_header",
+            "offset": 72228864,
+            "size": 36,
+            "alignment": 512,
+            "provenance": "diagnostic visitor tokenizer generated from 6dd96144d625da35de8b95c1a7244b0f44bb38f0fecdab2d925c6b8444114b02",
+            "cart_address": "0x144e2000",
+            "sha256": "3c46405b74d54f53b515ea2b13ed319921824f3cc62a2689af418d0e7fefcf87"
+          },
+          {
+            "id": "tokenizer_byte_ids",
+            "offset": 72228900,
+            "size": 1024,
+            "alignment": 1,
+            "provenance": "diagnostic visitor tokenizer generated from 6dd96144d625da35de8b95c1a7244b0f44bb38f0fecdab2d925c6b8444114b02",
+            "cart_address": "0x144e2024",
+            "sha256": "cfa7b1dcd845c90d26545e3206362d6a03efb5c34f8f3511e11bcd601e4160ec"
+          },
+          {
+            "id": "tokenizer_decode_index",
+            "offset": 72229924,
+            "size": 262144,
+            "alignment": 1,
+            "provenance": "diagnostic visitor tokenizer generated from 6dd96144d625da35de8b95c1a7244b0f44bb38f0fecdab2d925c6b8444114b02",
+            "cart_address": "0x144e2424",
+            "sha256": "14722fb36d728d9efd89a675d65c6a928dd1e0b3617eb1f440229d27daab3419"
+          },
+          {
+            "id": "tokenizer_decode_pool_and_alignment",
+            "offset": 72492068,
+            "size": 217564,
+            "alignment": 1,
+            "provenance": "diagnostic visitor tokenizer generated from 6dd96144d625da35de8b95c1a7244b0f44bb38f0fecdab2d925c6b8444114b02",
+            "cart_address": "0x14522424",
+            "sha256": "996c7b9dcc860d1e77d7f8cd962d96e58b55fe6990906b389c7223bd61d85102"
+          },
+          {
+            "id": "tokenizer_merge_hash",
+            "offset": 72709632,
+            "size": 1048576,
+            "alignment": 1,
+            "provenance": "diagnostic visitor tokenizer generated from 6dd96144d625da35de8b95c1a7244b0f44bb38f0fecdab2d925c6b8444114b02",
+            "cart_address": "0x14557600",
+            "sha256": "a668ffb891fdfe8e46d5ca38e12244d72c2a46d77b4b186af7eeefc374b38835"
+          },
+          {
+            "id": "tokenizer_controls",
+            "offset": 73758208,
+            "size": 40,
+            "alignment": 1,
+            "provenance": "diagnostic visitor tokenizer generated from 6dd96144d625da35de8b95c1a7244b0f44bb38f0fecdab2d925c6b8444114b02",
+            "cart_address": "0x14657600",
+            "sha256": "74406a21f1be24df3db7d986961d63112f98df691e34874336c47c819689bdcf"
+          }
+        ],
+        "required_sections": [
+          "unclassified_00000000",
+          "engram_kv_fused.bin",
+          "unclassified_000affe0",
+          "engram_norms.bin",
+          "unclassified_000b10e0",
+          "g3_router.bin",
+          "unclassified_000e41e0",
+          "g3_rows.bin",
+          "unclassified_005242e0",
+          "prompts.bin",
+          "unclassified_005244f4",
+          "x5_resident.bin",
+          "unclassified_00534f20",
+          "x5v6_core_0.bin",
+          "unclassified_01057220",
+          "x5v6_core_1.bin",
+          "unclassified_01b79520",
+          "x5v6_core_2.bin",
+          "unclassified_0269b820",
+          "x5v6_core_3.bin",
+          "unclassified_031bdb20",
+          "x5v6_core_4.bin",
+          "unclassified_03e93ee0",
+          "z3_head.bin",
+          "unclassified_03f9e0e0",
+          "tokenizer_header",
+          "tokenizer_byte_ids",
+          "tokenizer_decode_index",
+          "tokenizer_decode_pool_and_alignment",
+          "tokenizer_merge_hash",
+          "tokenizer_controls"
+        ],
+        "warning": "Illustrative complete reservation only: bytes are not a candidate ROM; file pointers/runtime/metadata need rebuild and size may change."
+      },
+      "rdram": {
+        "sampled_counterfactual_bytes": 6662080,
+        "strict_margin": 935400,
+        "hard_margin": 1695148,
+        "decomposition": [
+          {
+            "id": "linked_nonheap_and_reserved_stack",
+            "size_bytes": 1679768,
+            "provenance": "ELF/map partition; logits and q6 growth"
+          },
+          {
+            "id": "sampled_heap_except_loaded_head",
+            "size_bytes": 4941096,
+            "provenance": "captured heap usage less baseline load_asset z3_head"
+          },
+          {
+            "id": "resident_head_a",
+            "size_bytes": 33024,
+            "provenance": "export ABI rank-128 A"
+          },
+          {
+            "id": "streamed_head_stage",
+            "size_bytes": 8192,
+            "provenance": "hypothetical streaming buffer"
+          }
+        ],
+        "layouts": {
+          "7597480": {
+            "status": "OPTIMAL_EXPERIMENTAL",
+            "placements": [
+              {
+                "id": "linked_nonheap_and_reserved_stack",
+                "tier": "rdram",
+                "offset_bytes": 41216,
+                "size_bytes": 1679768,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "sampled_heap_except_loaded_head",
+                "tier": "rdram",
+                "offset_bytes": 1720984,
+                "size_bytes": 4941096,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "resident_head_a",
+                "tier": "rdram",
+                "offset_bytes": 8192,
+                "size_bytes": 33024,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "streamed_head_stage",
+                "tier": "rdram",
+                "offset_bytes": 0,
+                "size_bytes": 8192,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              }
+            ]
+          },
+          "8357228": {
+            "status": "OPTIMAL_EXPERIMENTAL",
+            "placements": [
+              {
+                "id": "linked_nonheap_and_reserved_stack",
+                "tier": "rdram",
+                "offset_bytes": 41216,
+                "size_bytes": 1679768,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "sampled_heap_except_loaded_head",
+                "tier": "rdram",
+                "offset_bytes": 1720984,
+                "size_bytes": 4941096,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "resident_head_a",
+                "tier": "rdram",
+                "offset_bytes": 8192,
+                "size_bytes": 33024,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              },
+              {
+                "id": "streamed_head_stage",
+                "tier": "rdram",
+                "offset_bytes": 0,
+                "size_bytes": 8192,
+                "live_phases": [
+                  "decode"
+                ],
+                "access_evidence": "ESTIMATED"
+              }
+            ]
+          }
+        },
+        "proof": "OPEN: sampled heap aggregate, changed layout/runtime lifetimes, heap overhead and stack maximum unknown; solver placements are not actual addresses"
+      },
+      "sd": {
+        "bank_sha256": "ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc",
+        "bank_bytes": 429504512,
+        "card_first_lba": 2048,
+        "card_last_lba": 250347519,
+        "table_windows": [
+          {
+            "table": 0,
+            "rows": 1179649,
+            "logical_sector": 0,
+            "sectors": 78644,
+            "physical_spans": [
+              {
+                "lba": 2093568,
+                "sectors": 78644
+              }
+            ]
+          },
+          {
+            "table": 1,
+            "rows": 1179649,
+            "logical_sector": 78644,
+            "sectors": 78644,
+            "physical_spans": [
+              {
+                "lba": 2172212,
+                "sectors": 78644
+              }
+            ]
+          },
+          {
+            "table": 2,
+            "rows": 1179649,
+            "logical_sector": 157288,
+            "sectors": 78644,
+            "physical_spans": [
+              {
+                "lba": 2250856,
+                "sectors": 78644
+              }
+            ]
+          },
+          {
+            "table": 3,
+            "rows": 1179649,
+            "logical_sector": 235932,
+            "sectors": 78644,
+            "physical_spans": [
+              {
+                "lba": 2329500,
+                "sectors": 78644
+              }
+            ]
+          },
+          {
+            "table": 4,
+            "rows": 1966123,
+            "logical_sector": 314576,
+            "sectors": 131075,
+            "physical_spans": [
+              {
+                "lba": 2408144,
+                "sectors": 131075
+              }
+            ]
+          },
+          {
+            "table": 5,
+            "rows": 1966123,
+            "logical_sector": 445651,
+            "sectors": 131075,
+            "physical_spans": [
+              {
+                "lba": 2539219,
+                "sectors": 131075
+              }
+            ]
+          },
+          {
+            "table": 6,
+            "rows": 1966123,
+            "logical_sector": 576726,
+            "sectors": 131075,
+            "physical_spans": [
+              {
+                "lba": 2670294,
+                "sectors": 131075
+              }
+            ]
+          },
+          {
+            "table": 7,
+            "rows": 1966123,
+            "logical_sector": 707801,
+            "sectors": 131075,
+            "physical_spans": [
+              {
+                "lba": 2801369,
+                "sectors": 131075
+              }
+            ]
+          }
+        ],
+        "extents": [
+          [
+            2093568,
+            838876
+          ]
+        ],
+        "sector_bytes": 512,
+        "reads_per_token": 8,
+        "sd_job_ticks_mean": 318683.140625,
+        "sample_tokens": 128,
+        "sd_job_ms_mean": 6.798573666666667,
+        "timing_note": "B1 measured SD job duration, included in total token anchor; not additive"
+      },
+      "measured_tokenizer_sha256": "6dd96144d625da35de8b95c1a7244b0f44bb38f0fecdab2d925c6b8444114b02",
+      "latency": {
+        "reviewed_tokens_per_character": 0.2003,
+        "baseline_ms_per_token": 783.77452,
+        "incremental_pi_ms_per_token": 108.88225921717333,
+        "tick_compute_delta_ms_per_token": 27.996,
+        "incremental_pi_ms_per_character": 21.80911652119982,
+        "tick_compute_delta_ms_per_character": 5.6075988,
+        "net_saved_ms_per_character": -15.895229877199826,
+        "caveat": "analytical serialized PI and Tick compute delta; no streamed-head measurement; baseline SD already included"
+      }
+    }
+  ],
+  "missing": [
+    "trained larger-vocab checkpoint/weights and export",
+    "candidate runtime, tokenizer integration, relocation and filesystem build",
+    "complete RDRAM allocation lifetimes, allocator/fragmentation and stack maximum",
+    "candidate checkpoint quality and physical streaming performance"
+  ],
+  "sd_note": "Same separately addressed SD bank is retained as an assumption, not included in cart bytes."
+}

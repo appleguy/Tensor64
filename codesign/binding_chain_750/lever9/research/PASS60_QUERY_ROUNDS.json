@@ -1,0 +1,525 @@
+{
+  "schema": "t64_retained_query_rounds_v1",
+  "recovered_utc": "2026-11-13T20:06:20.345180+00:00",
+  "pass": 60,
+  "source_archive": {
+    "basename": "rollout-2026-11-13T02-02-15-01a1d45b-9a64-7ee0-a8c8-a17dccede04f.jsonl",
+    "sha256": "df85e193428c6060c1d8e1bfa1da4fe811aa65255085cc356b2234abaf16eebb",
+    "bytes": 993688,
+    "session_id": "01a1d45b-9a64-7ee0-a8c8-a17dccede04f",
+    "ao_session": "lanes-271"
+  },
+  "scope": "Metadata extracted from retained transcript; no new searches, source excerpts, historical date backfill or saturation claim.",
+  "limits": [
+    "Search results belong to a whole submitted batch, not independently attributed to each query.",
+    "Readable-open means retained tool response reports nonzero lines without fetch error; not proof every line was read.",
+    "URL locators and search result sets do not establish unique underlying works or absence of new relevant mechanisms.",
+    "Two consecutive substantive stable passes per topic and no-new-relevant-source judgments remain unverified."
+  ],
+  "search_rounds": [
+    {
+      "kind": "search",
+      "request_line": 48,
+      "request_utc": "2026-11-13T10:02:53.803Z",
+      "call_id": "call_d58120c811844b95b804ccf2aeca649b",
+      "queries_submitted": [
+        "site:ultra64.ca PI manager one IO operation time osPiStartDma documentation",
+        "site:github.com/Polprzewodnikowy/SummerCart64 memory map PI boundary reissue source",
+        "Cell SPE triple buffering DMA tag wait overwrite race SCRATCH analysis",
+        "Huff lifetime sensitive modulo scheduling register pressure PLDI 1993 paper",
+        "LLM-in-a-Flash contiguous chunk bundling VLM-in-a-Flash counterexample"
+      ],
+      "response_line": 51,
+      "response_utc": "2026-11-13T10:02:54.897Z",
+      "results": [
+        {
+          "response_ref": "turn0search12",
+          "url": "https://iss.oden.utexas.edu/Publications/Papers/PLDI1993b.pdf"
+        },
+        {
+          "response_ref": "turn0search0",
+          "url": "https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/01_memory_map.md"
+        },
+        {
+          "response_ref": "turn0search1",
+          "url": "https://machinelibrary.ai/r/10.1145/155090.155115"
+        },
+        {
+          "response_ref": "turn0search13",
+          "url": "https://www.doc.ic.ac.uk/~afd/papers/2010/TACAS.pdf"
+        },
+        {
+          "response_ref": "turn0search14",
+          "url": "https://citeseerx.ist.psu.edu/document?doi=d6ae1b966948b010c5c2c89f165a2a1431c284b1&repid=rep1&type=pdf"
+        },
+        {
+          "response_ref": "turn0search2",
+          "url": "https://dblp.org/db/conf/pldi/pldi93.html"
+        },
+        {
+          "response_ref": "turn0search3",
+          "url": "https://www.academia.edu/2867837/Towards_a_modal_logic_for_the_global_calculus"
+        },
+        {
+          "response_ref": "turn0academia15",
+          "url": "https://arxiv.org/abs/2312.11514"
+        },
+        {
+          "response_ref": "turn0search4",
+          "url": "https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/04_config_options.md"
+        },
+        {
+          "response_ref": "turn0search5",
+          "url": "https://summary-of-some-paper-in-cuda.readthedocs.io/en/latest/inference-optimization/LLMinaflash-EfficientLargeLanguageModelInferencewithLimitedM/"
+        },
+        {
+          "response_ref": "turn0search6",
+          "url": "https://www.kernel.org/pub/linux/kernel/people/geoff/cell/ps3-linux-docs/CellProgrammingTutorial/AdvancedCellProgramming.html"
+        },
+        {
+          "response_ref": "turn0search7",
+          "url": "https://www.researchgate.net/publication/221643378_SCRATCH_A_tool_for_automatic_analysis_of_dma_races"
+        },
+        {
+          "response_ref": "turn0search8",
+          "url": "https://github.com/Polprzewodnikowy/SummerCart64"
+        },
+        {
+          "response_ref": "turn0search9",
+          "url": "https://paper-graph-ui.vercel.app/p/inference-optimization/2312.11514-LLM-in-a-Flash-Efficient-Large-Language-Model-Inference-with-Limited-Memory"
+        },
+        {
+          "response_ref": "turn0search10",
+          "url": "https://shanemcgrathblog.wordpress.com/2024/01/15/llm-in-a-flashefficient-large-language-model-inference-with-limited-memory/"
+        },
+        {
+          "response_ref": "turn0search11",
+          "url": "https://studylib.net/doc/13758944/modulo-variable-expansion-sensitive-scheduling"
+        },
+        {
+          "response_ref": "turn0academia16",
+          "url": "https://arxiv.org/abs/2511.18692"
+        },
+        {
+          "response_ref": "turn0reddit17",
+          "url": "https://www.reddit.com/r/LocalLLaMA/comments/18mu4z4/llm_in_a_flash_efficient_large_language_model/"
+        },
+        {
+          "response_ref": "turn0search18",
+          "url": "https://en.wikipedia.org/wiki/Scratchpad_memory"
+        },
+        {
+          "response_ref": "turn0reddit19",
+          "url": "https://www.reddit.com/r/singularity/comments/18mqkuu"
+        },
+        {
+          "response_ref": "turn0academia20",
+          "url": "https://arxiv.org/abs/2606.01502"
+        },
+        {
+          "response_ref": "turn0search21",
+          "url": "https://en.wikipedia.org/wiki/Cell_%28processor%29"
+        },
+        {
+          "response_ref": "turn0reddit22",
+          "url": "https://www.reddit.com/r/LocalLLaMA/comments/1sw3stb/llamacpp_deepseek_v4_flash_experimental_inference/"
+        }
+      ],
+      "round_id": "R1"
+    },
+    {
+      "kind": "search",
+      "request_line": 62,
+      "request_utc": "2026-11-13T10:03:02.176Z",
+      "call_id": "call_6d12498e439e435bb4a8babd4420cc56",
+      "queries_submitted": [
+        "Nintendo 64 osPiStartDma exclusive PI manager single IO operation reference manual source",
+        "Nintendo 64 RSP CPU share DMA engine semaphore manual PDF",
+        "libdragon asset.c async PI DMA cache invalidate decompression github source",
+        "LLVM MachinePipeliner register pressure retry higher initiation interval source code",
+        "VLM in a flash neuron chunking paper fragmentation contiguous storage counterexample"
+      ],
+      "response_line": 65,
+      "response_utc": "2026-11-13T10:03:03.107Z",
+      "results": [
+        {
+          "response_ref": "turn2search0",
+          "url": "https://llvm.org/doxygen/MachinePipeliner_8h_source.html"
+        },
+        {
+          "response_ref": "turn2search12",
+          "url": "https://openreview.net/pdf/918f5d421974eb59c233bae6c736884138b09f7d.pdf"
+        },
+        {
+          "response_ref": "turn2search13",
+          "url": "https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf"
+        },
+        {
+          "response_ref": "turn2academia14",
+          "url": "https://arxiv.org/abs/2511.18692"
+        },
+        {
+          "response_ref": "turn2search1",
+          "url": "https://github.com/llvm-mirror/llvm/blob/master/lib/CodeGen/MachinePipeliner.cpp"
+        },
+        {
+          "response_ref": "turn2search2",
+          "url": "https://llvm.org/doxygen/MachinePipeliner_8cpp_source.html"
+        },
+        {
+          "response_ref": "turn2search15",
+          "url": "https://openreview.net/pdf?id=3xwsD68F2K"
+        },
+        {
+          "response_ref": "turn2search3",
+          "url": "https://github.com/DragonMinded/libdragon/blob/trunk/src/asset.c"
+        },
+        {
+          "response_ref": "turn2search16",
+          "url": "https://bukosek.si/hardware/collection/sgi-o2/n64-rsp-programmers-guide.pdf"
+        },
+        {
+          "response_ref": "turn2academia17",
+          "url": "https://arxiv.org/abs/2312.11514"
+        },
+        {
+          "response_ref": "turn2search4",
+          "url": "https://codebrowser.dev/llvm/llvm/lib/CodeGen/MachinePipeliner.cpp.html"
+        },
+        {
+          "response_ref": "turn2search5",
+          "url": "https://github.com/Dillonb/n64-resources"
+        },
+        {
+          "response_ref": "turn2search18",
+          "url": "https://n64squid.com/Nintendo%20Ultra64%20Programming%20Manual%2BAddendums.pdf"
+        },
+        {
+          "response_ref": "turn2search6",
+          "url": "https://libdragon.dev/ref/dma_8h_source"
+        },
+        {
+          "response_ref": "turn2search7",
+          "url": "https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro27/27-01.html"
+        },
+        {
+          "response_ref": "turn2search8",
+          "url": "https://tech-pubs.net/sgi_developer/books/ultra64-guide/index.html"
+        },
+        {
+          "response_ref": "turn2search9",
+          "url": "https://libdragon.dev/"
+        },
+        {
+          "response_ref": "turn2search10",
+          "url": "https://libdragon.dev/ref/files.html"
+        },
+        {
+          "response_ref": "turn2search11",
+          "url": "https://n64.readthedocs.io/"
+        },
+        {
+          "response_ref": "turn2reddit19",
+          "url": "https://www.reddit.com/r/N64Homebrew/comments/knko4n"
+        },
+        {
+          "response_ref": "turn2reddit20",
+          "url": "https://www.reddit.com/r/n64/comments/1ff5b7r"
+        },
+        {
+          "response_ref": "turn2news34",
+          "url": "https://as.com/meristation/noticias/nintendo-esconde-gratis-un-trozo-de-su-historia-que-nos-devuelve-a-una-mejor-epoca-la-de-los-manuales-n/"
+        }
+      ],
+      "round_id": "R2"
+    },
+    {
+      "kind": "search",
+      "request_line": 69,
+      "request_utc": "2026-11-13T10:03:06.208Z",
+      "call_id": "call_24d1306f78214310883b18f1411df4f0",
+      "queries_submitted": [
+        "N64 PI manager osPiStartDma only one IO at a time official manual source",
+        "SC64 firmware release memory map boundary PI address current docs GitHub releases",
+        "IBM Cell MFC tag wait queue overflow programming tutorial DMA source",
+        "modulo scheduling recurrence resource lower bounds scheduling paper source Rau Lam 1991",
+        "LLM flash co-activation bundling counterproductive appendix paper source"
+      ],
+      "response_line": 72,
+      "response_utc": "2026-11-13T10:03:07.257Z",
+      "results": [
+        {
+          "response_ref": "turn3search0",
+          "url": "https://ultra64.ca/files/documentation/online-manuals/functions_reference_manual_2.0i/os/osCreatePiManager.html"
+        },
+        {
+          "response_ref": "turn3search12",
+          "url": "https://www.cs.princeton.edu/courses/archive/fall99/cs597d/restricted/papers/rau_micro27.pdf"
+        },
+        {
+          "response_ref": "turn3search13",
+          "url": "https://ultra64.ca/files/documentation/nintendo/Nintendo_64_Intro_to_the_N64.pdf"
+        },
+        {
+          "response_ref": "turn3search14",
+          "url": "https://web.eecs.umich.edu/~mahlke/courses/583f12/reading/rau_micro94.pdf"
+        },
+        {
+          "response_ref": "turn3search15",
+          "url": "https://aclweb.org/anthology/2024.acl-long.678.pdf"
+        },
+        {
+          "response_ref": "turn3search1",
+          "url": "https://doi.org/10.1007/BF03356742?urlappend=%3Futm_source%3Dresearchgate.net%26utm_medium%3Darticle"
+        },
+        {
+          "response_ref": "turn3search2",
+          "url": "https://www.kernel.org/pub/linux/kernel/people/geoff/cell/ps3-linux-docs/CellProgrammingTutorial/BasicsOfSPEProgramming.html"
+        },
+        {
+          "response_ref": "turn3search16",
+          "url": "https://iss.oden.utexas.edu/Publications/Papers/PLDI1993b.pdf"
+        },
+        {
+          "response_ref": "turn3search3",
+          "url": "https://jrra.zone/n64/doc/pro-man/pro04/04-02.htm"
+        },
+        {
+          "response_ref": "turn3search17",
+          "url": "https://informatica.uv.es/iiguia/AAC/ps3/documentacion/programming%20on%20CBE.pdf"
+        },
+        {
+          "response_ref": "turn3search4",
+          "url": "https://www.sciencedirect.com/science/article/pii/037722179190304E"
+        },
+        {
+          "response_ref": "turn3search5",
+          "url": "https://studylib.net/doc/14389488/%E2%80%93-dma-andamp%3B-mailbox-developing-code-for-cell-cell-program..."
+        },
+        {
+          "response_ref": "turn3search6",
+          "url": "https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro27/27-01.html"
+        },
+        {
+          "response_ref": "turn3search7",
+          "url": "https://ultra64.ca/files/documentation/online-manuals/man-v5-2/allman52/64ddman/dd12/12-00.htm"
+        },
+        {
+          "response_ref": "turn3search8",
+          "url": "https://n64.readthedocs.io/"
+        },
+        {
+          "response_ref": "turn3search9",
+          "url": "https://www.researchgate.net/publication/405064278_Simplex_Scheduling_More_than_Lifetime-Sensitive_Instruction_Scheduling"
+        },
+        {
+          "response_ref": "turn3search10",
+          "url": "https://www.uu.nl/staff/JAHoogeveen/Publications"
+        },
+        {
+          "response_ref": "turn3search11",
+          "url": "https://www.kernel.org/pub/linux/kernel/people/geoff/cell/ps3-linux-docs/CellProgrammingTutorial/AdvancedCellProgramming.html"
+        },
+        {
+          "response_ref": "turn3news40",
+          "url": "https://www.techradar.com/pro/dont-waste-your-time-raspberry-pi-expert-reveals-users-are-essentially-unable-to-swap-out-ram-chips-for-repairs-or-upgrades"
+        }
+      ],
+      "round_id": "R3"
+    }
+  ],
+  "open_batches": [
+    {
+      "kind": "open",
+      "request_line": 55,
+      "request_utc": "2026-11-13T10:02:57.395Z",
+      "call_id": "call_f4c308464cc0432ebebad20ae17e9070",
+      "requested_refs": [
+        "turn0search0",
+        "turn0search12",
+        "turn0search13",
+        "turn0search6",
+        "turn0academia15"
+      ],
+      "response_line": 58,
+      "response_utc": "2026-11-13T10:02:58.239Z",
+      "results": [
+        {
+          "response_ref": "turn1view0",
+          "url": "https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/01_memory_map.md",
+          "requested_ref": "turn0search0",
+          "total_lines": 343,
+          "error": false,
+          "search_round_id": "R1"
+        },
+        {
+          "response_ref": "turn1view1",
+          "url": "https://iss.oden.utexas.edu/Publications/Papers/PLDI1993b.pdf",
+          "requested_ref": "turn0search12",
+          "total_lines": 1551,
+          "error": false,
+          "search_round_id": "R1"
+        },
+        {
+          "response_ref": "turn1view2",
+          "url": "https://www.doc.ic.ac.uk/~afd/papers/2010/TACAS.pdf",
+          "requested_ref": "turn0search13",
+          "total_lines": 859,
+          "error": false,
+          "search_round_id": "R1"
+        },
+        {
+          "response_ref": "turn1view3",
+          "url": "https://www.kernel.org/pub/linux/kernel/people/geoff/cell/ps3-linux-docs/CellProgrammingTutorial/AdvancedCellProgramming.html",
+          "requested_ref": "turn0search6",
+          "total_lines": 879,
+          "error": false,
+          "search_round_id": "R1"
+        },
+        {
+          "response_ref": "turn1view4",
+          "url": "https://arxiv.org/abs/2312.11514",
+          "requested_ref": "turn0academia15",
+          "total_lines": 455,
+          "error": false,
+          "search_round_id": "R1"
+        }
+      ]
+    },
+    {
+      "kind": "open",
+      "request_line": 76,
+      "request_utc": "2026-11-13T10:03:12.776Z",
+      "call_id": "call_7f1bdf7acc8b472eac173afb27f84acc",
+      "requested_refs": [
+        "turn2search13",
+        "turn2search3",
+        "turn2search2",
+        "turn3search0",
+        "turn3search12",
+        "turn2search12",
+        "turn3search15",
+        "turn3search2"
+      ],
+      "response_line": 79,
+      "response_utc": "2026-11-13T10:03:13.947Z",
+      "results": [
+        {
+          "response_ref": "turn4view0",
+          "url": "https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf",
+          "requested_ref": "turn2search13",
+          "total_lines": 5666,
+          "error": false,
+          "search_round_id": "R2"
+        },
+        {
+          "response_ref": "turn4view1",
+          "url": "https://github.com/DragonMinded/libdragon/blob/trunk/src/asset.c",
+          "requested_ref": "turn2search3",
+          "total_lines": 1504,
+          "error": false,
+          "search_round_id": "R2"
+        },
+        {
+          "response_ref": "turn4view2",
+          "url": "https://llvm.org/doxygen/MachinePipeliner_8cpp_source.html",
+          "requested_ref": "turn2search2",
+          "total_lines": 12235,
+          "error": false,
+          "search_round_id": "R2"
+        },
+        {
+          "response_ref": "turn4view3",
+          "url": "https://ultra64.ca/files/documentation/online-manuals/functions_reference_manual_2.0i/os/osCreatePiManager.html",
+          "requested_ref": "turn3search0",
+          "total_lines": 62,
+          "error": false,
+          "search_round_id": "R3"
+        },
+        {
+          "response_ref": "turn4view4",
+          "url": "https://www.cs.princeton.edu/courses/archive/fall99/cs597d/restricted/papers/rau_micro27.pdf",
+          "requested_ref": "turn3search12",
+          "total_lines": 9153,
+          "error": false,
+          "search_round_id": "R3"
+        },
+        {
+          "response_ref": "turn4view5",
+          "url": "https://openreview.net/pdf/918f5d421974eb59c233bae6c736884138b09f7d.pdf",
+          "requested_ref": "turn2search12",
+          "total_lines": 949,
+          "error": false,
+          "search_round_id": "R2"
+        },
+        {
+          "response_ref": "turn4view6",
+          "url": "https://aclweb.org/anthology/2024.acl-long.678.pdf",
+          "requested_ref": "turn3search15",
+          "total_lines": 2553,
+          "error": false,
+          "search_round_id": "R3"
+        },
+        {
+          "response_ref": "turn4view7",
+          "url": "https://www.kernel.org/pub/linux/kernel/people/geoff/cell/ps3-linux-docs/CellProgrammingTutorial/BasicsOfSPEProgramming.html",
+          "requested_ref": "turn3search2",
+          "total_lines": 1007,
+          "error": false,
+          "search_round_id": "R3"
+        }
+      ]
+    },
+    {
+      "kind": "open",
+      "request_line": 97,
+      "request_utc": "2026-11-13T10:03:29.449Z",
+      "call_id": "call_69bd7c52ac414570bbd013fecf3a4a4f",
+      "requested_refs": [
+        "turn3search13",
+        "turn0search4",
+        "turn2search0"
+      ],
+      "response_line": 100,
+      "response_utc": "2026-11-13T10:03:30.315Z",
+      "results": [
+        {
+          "response_ref": "turn5view0",
+          "url": "https://ultra64.ca/files/documentation/nintendo/Nintendo_64_Intro_to_the_N64.pdf",
+          "requested_ref": "turn3search13",
+          "total_lines": 7389,
+          "error": false,
+          "search_round_id": "R3"
+        },
+        {
+          "response_ref": "turn5view1",
+          "url": "https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/04_config_options.md",
+          "requested_ref": "turn0search4",
+          "total_lines": 394,
+          "error": false,
+          "search_round_id": "R1"
+        },
+        {
+          "response_ref": "turn5view2",
+          "url": "https://llvm.org/doxygen/MachinePipeliner_8h_source.html",
+          "requested_ref": "turn2search0",
+          "total_lines": 2758,
+          "error": false,
+          "search_round_id": "R2"
+        }
+      ]
+    }
+  ],
+  "counts": {
+    "query_batches": 3,
+    "submitted_queries": 15,
+    "open_batches": 3,
+    "successful_readable_opens": 16,
+    "failed_open_responses": 0,
+    "opens_by_origin_round": {
+      "R1": 6,
+      "R2": 5,
+      "R3": 5
+    }
+  }
+}

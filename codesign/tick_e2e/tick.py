@@ -38,12 +38,15 @@ CONSERVATIVE_PROFILES = dict(cache_profile='hot-traced', tile_profile='synthetic
 # Reference canonical SHA-256 for standard G3 reference architecture spec
 G3_REFERENCE_CANONICAL_SHA = 'eadde4c5ff3cec56abf077909a23d3ac86be5f70d4fe8f324a53b11023c19933'
 SFT_A_PHYS1_ROM_SHA = 'e79a90fa'
+G3_CONSOLE_BASELINE_MS = float(json.loads(
+    (Path(__file__).with_name('LEVER8_CERTIFICATION_SUMMARY.json')).read_text()
+)['physical_uninstrumented_reference_ms'])
 
 # Held-out physical runs registered by architecture identity: (spec_canonical_sha, rom_sha_prefix)
 REGISTERED_HOLDOUTS = {
     (G3_REFERENCE_CANONICAL_SHA, SFT_A_PHYS1_ROM_SHA): {
         'benchmark': 'sft_a_phys1',
-        'console_ms': 783.779,
+        'console_ms': G3_CONSOLE_BASELINE_MS,
         'profile': 'pi_idle_lower',
         'rom_sha': 'e79a90fa75117f90fdcfcf665823a8acdb2d0304f94cfcd8b67629bcaabacf55',
     }
@@ -76,7 +79,8 @@ def find_matching_heldout(spec: Spec) -> dict[str, Any] | None:
 
 def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
         numerics_profile: str = 'synthetic-warm', certify: bool = False,
-        require_validated: bool = False) -> tuple[dict, list]:
+        require_validated: bool = False, cpu_evidence: Path | None = None,
+        rsp_command_evidence: Path | None = None) -> tuple[dict, list]:
     spec_hash = canonical_spec_hash(spec)
     matching_heldout = find_matching_heldout(spec)
 
@@ -117,6 +121,8 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
     
     report['evidence_status'] = evidence_status
 
+    if (cpu_evidence is not None or rsp_command_evidence is not None) and not certify:
+        raise ValueError('physical CPU/route or RSP command inputs require --certify')
     if certify:
         # Audit *all* physical-source candidate services, without counting
         # CPU-polled DMA envelopes or in-situ body fits as exclusive proof.
@@ -128,6 +134,21 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
                         dma_profile=dma_profile)
         catalog = price_graph(graph, **profiles)
         candidates, records, _ = price_new_services(graph, catalog.prices, 'upper')
+        if cpu_evidence is not None:
+            from .physical_cpu_pricing import price_measured_cpu
+            from .certify_trace import diagnostic_replay
+            candidates, evidence = price_measured_cpu(graph, candidates, cpu_evidence)
+            report['physical_cpu_evidence'] = evidence
+            report['conditional_cpu_replay'] = diagnostic_replay(graph, candidates)
+        if rsp_command_evidence is not None:
+            from .physical_rsp_command_pricing import apply_rsp_command_envelope
+            from .certify_trace import diagnostic_replay
+            before = diagnostic_replay(graph,candidates)
+            candidates, envelope = apply_rsp_command_envelope(graph,candidates,rsp_command_evidence)
+            after = diagnostic_replay(graph,candidates)
+            report['physical_rsp_command_evidence'] = envelope
+            report['conditional_rsp_command_replay'] = after
+            report['conditional_rsp_command_delta_ms'] = after['makespan_ms']-before['makespan_ms']
         report['certification_audit'] = audit_coverage(graph, catalog.prices, candidates, records)
 
     if require_validated and evidence_status != 'VALIDATED':
@@ -169,14 +190,15 @@ def run(spec: Spec, *, overlap: bool = True, dma_profile: str = 'pi_idle_lower',
 
 
 def compare_specs(spec_a: Spec, spec_b: Spec, *, name_a: str = 'spec_a', name_b: str = 'spec_b',
-                  report_a: dict | None = None, spans_a: list | None = None) -> dict:
+                  report_a: dict | None = None, spans_a: list | None = None,
+                  require_validated: bool = False) -> dict:
     """Compare two architecture specs, labeling each spec separately with its own validation status."""
     if report_a is None:
-        rep_a, spans_a = run(spec_a)
+        rep_a, spans_a = run(spec_a, require_validated=require_validated)
     else:
         rep_a = report_a
 
-    rep_b, spans_b = run(spec_b)
+    rep_b, spans_b = run(spec_b, require_validated=require_validated)
     
     ms_a = rep_a['priced_only_replay_ms']
     ms_b = rep_b['priced_only_replay_ms']
@@ -219,6 +241,10 @@ def main():
     parser.add_argument('--out', required=True, help='output directory (created)')
     parser.add_argument('--compare', default=None, help='optional second architecture spec to compare against')
     parser.add_argument('--certify', action='store_true', help='run certified decomposition and verification')
+    parser.add_argument('--cpu-evidence', type=Path,
+                        help='verified lever8 six-capture merged CPU/route evidence; requires --certify')
+    parser.add_argument('--rsp-command-evidence', type=Path,
+                        help='verified RSP inclusive Key/Value command envelope, requires --certify')
     parser.add_argument('--require-validated', action='store_true', help='reject unvalidated physical predictions')
     parser.add_argument('--no-overlap', action='store_true', help='serialize SP DMA (default models overlap)')
     parser.add_argument('--dma-profile', default='pi_idle_lower',
@@ -230,7 +256,8 @@ def main():
     spec = Spec.parse(Path(args.spec).read_text())
     report, spans = run(spec, overlap=not args.no_overlap, dma_profile=args.dma_profile,
                         numerics_profile=args.numerics_profile, certify=args.certify,
-                        require_validated=args.require_validated)
+                        require_validated=args.require_validated, cpu_evidence=args.cpu_evidence,
+                        rsp_command_evidence=args.rsp_command_evidence)
     
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -288,7 +315,8 @@ def main():
     if args.compare:
         spec_b = Spec.parse(Path(args.compare).read_text())
         cmp_result = compare_specs(spec, spec_b, name_a=Path(args.spec).stem, name_b=Path(args.compare).stem,
-                                   report_a=report, spans_a=spans)
+                                   report_a=report, spans_a=spans,
+                                   require_validated=args.require_validated)
         (out / 'comparison.json').write_text(json.dumps(cmp_result, indent=2, sort_keys=True))
         print(f"Compared {Path(args.spec).name} vs {Path(args.compare).name}: delta={cmp_result['comparison']['delta_ms']:.3f} ms ({cmp_result['comparison']['delta_percent']:.2f}%)")
 

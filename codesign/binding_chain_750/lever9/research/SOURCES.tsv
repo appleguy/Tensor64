@@ -1,0 +1,263 @@
+url	accessed (UTC date)	kind	one-line takeaway
+https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/async-copies.html	{{d}}	docs	Asynchronous copies use explicit barrier completion; producer-consumer double buffering overlaps only when stage lifetimes and waits permit.
+https://docs.nvidia.com/cuda/cuda-programming-guide/pdf/cuda-programming-guide.pdf	{{d}}	docs	CUDA pipeline is FIFO head/tail and supports multistage double/multi-buffer producer-consumer; hardware/API semantics are not N64 evidence.
+https://upcommons.upc.edu/bitstream/handle/2117/78910/00910814.pdf?isAllowed=y&sequence=1	{{d}}	paper	Lifetime-sensitive modulo scheduling moves operations within slack to reduce buffer/register pressure without lowering throughput, subject to dependency/resource constraints.
+https://iss.oden.utexas.edu/Publications/Papers/PLDI1993b.pdf	{{d}}	paper	Huff's lifetime-sensitive slack scheduling frames throughput and live-buffer pressure as coupled schedule objectives.
+https://proceedings.neurips.cc/paper/2022/hash/67d57c32e20fd0a7a302cb81d36e40d5-Abstract-Conference.html	{{d}}	paper	FlashAttention's transferable principle is IO-aware tiling around fast/slow-memory traffic; N64 path and physical effects differ.
+https://arxiv.org/abs/2312.11514	{{d}}	paper	LLM in a Flash models flash-to-DRAM transfer cost and favors fewer bytes and larger contiguous reads; platform-specific measured assumptions cannot port directly.
+https://arxiv.org/abs/2402.07443	{{d}}	paper	Attention IO complexity formalizes memory-size-dependent lower bounds; no direct claim about cartridge DMA schedule.
+https://doi.org/10.1145/192724.192731	{{d}}	paper	Rau iterative modulo scheduling models realistic machine resources; web reader returned 403, opened search result only (not counted opened).
+https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/pipelines.html	{{d}}	docs	CUDA producer stages block on finite released stage resources; FIFO acquire/commit/wait/release semantics expose buffer-lifetime constraints (analogy only).
+https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/async-barriers.html	{{d}}	docs	Ping-pong producer/consumer barriers explicitly forbid refill until consumer releases a buffer.
+https://docs.nvidia.com/cuda/archive/13.4.3/cuda-programming-guide/04-special-topics/pipelines.html	{{d}}	docs	Versioned CUDA pipeline docs repeat finite stage and wait/release semantics; useful revision cross-check, not N64 behavior.
+https://docs.nvidia.com/cuda/archive/13.2.0/cuda-programming-guide/04-special-topics/pipelines.html	{{d}}	docs	Archived CUDA guide describes one pipeline stage per buffer replacing paired barriers; synchronization overhead is nonzero.
+https://arxiv.org/abs/2402.07443	{{d}}	paper	Attention I/O lower bound is parameterized by fast memory M; validates memory-capacity-aware I/O analysis, not a ring schedule for N64.
+https://arxiv.org/abs/2605.23751	{{d}}	paper	Approximate attention paper proposes different asymptotic I/O under algorithmic approximation; not transferable to exact current G3 without quality/numerics changes.
+https://arxiv.org/abs/2312.11514	{{d}}	paper	Apple LLM-in-a-Flash prioritizes lowering transferred bytes, contiguous row/column bundles, and modeling platform-specific flash/DRAM costs.
+https://arxiv.org/pdf/2408.08147	{{d}}	paper	P/D-Serve explains whole-contiguous transfer versus per-layer triggers as a staging-time/memory tradeoff; cloud HBM/RDMA details do not port.
+https://arxiv.org/pdf/2403.01164	{{d}}	paper	HeteGen explores heterogeneous compute/I/O overlap; its CPU/GPU platform results do not establish PI/RSP overlap.
+https://proceedings.neurips.cc/paper/2022/hash/67d57c32e20fd0a7a302cb81d36e40d5-Abstract-Conference.html	{{d}}	paper	FlashAttention abstract establishes IO-aware tiling and its HBM/SRAM scope; no N64 physical applicability assumed.
+https://libdragon.dev/ref/group__dma.html	{{d}}	docs	libdragon specifies raw async PI DMA alignment and explicit wait; async API call starts transfer and is not proof of queued concurrent PI engine operations.
+https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/01_memory_map.md	{{d}}	repo	SC64 main-branch documentation describes PI address decode/page-crossing behavior; source documentation is implementation contract, not physical timing.
+https://arxiv.org/abs/2607.17422	{{d}}	paper	DAN-Scheduler (2026) stages optimization: memory-pressure schedule/lifetime then layout/repacking then overlap; suggests freeze legal lifetime layout before timing refinement, but evaluated NPU not N64.
+https://arxiv.org/abs/1711.11154	{{d}}	paper	Memory-constrained SDF scheduling emphasizes bounded buffers and simulated throughput; schedule claims depend on platform model.
+https://libdragon.dev/ref/group__lowlevel.html	{{d}}	docs	libdragon low-level refs distinguish PI cartridge↔RDRAM from other DMA controllers and lists PI status/busy fields.
+https://libdragon.dev/ref/group__dma.html	{{d}}	docs	libdragon DMA docs specify PI DMA alignment and completion wait; one transfer start/wait interface, no concurrent throughput claim.
+https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/01_memory_map.md	{{d}}	docs	SC64 memory-map docs explain PI page-boundary reissue and boundary-crossing address selection; not a throughput measurement.
+https://ultra64.ca/files/documentation/online-manuals/functions_reference_manual_2.0i/os/osPiRawStartDma.html	{{d}}	docs	Nintendo raw PI DMA docs require exclusive PI service use and note managed manager provides safe orderly usage.
+https://github.com/DragonMinded/libdragon	{{d}}	repo	libdragon upstream repo gives maintained N64 SDK context; used only for API/source provenance.
+https://ultra64.ca/files/documentation/nintendo/Nintendo_64_Programming_Manual_NU6-06-0030-001G_HQ.pdf	{{d}}	docs	Nintendo manual describes high-level device interface mutual exclusion plus low-level raw I/O initiation.
+https://arxiv.org/abs/1502.07447	{{d}}	paper	SIMD pipeline scheduling comparison explicitly tracks throughput, register pressure, buffer sizes and code size; architecture-specific outcomes not portable.
+https://arxiv.org/abs/2601.21842	{{d}}	paper	SMT software pipeliner reports unsat-core explanations and VLIW deployment; supports infeasibility diagnostics, not N64 speed claims.
+https://arxiv.org/abs/2303.06855	{{d}}	paper	GPU min-register scheduling formalizes register-pressure tradeoffs; analogy only, not RDRAM timing.
+https://arxiv.org/abs/1409.7628	{{d}}	paper	Scheduling/register-allocation survey classifies constraint programming, integer programming and enumeration approaches.
+https://www.cresco.enea.it/LA1/cresco_sp14_ylichron/CBE-docs/ProgrammingCBE-ExamplesBest%20Practices.pdf	{{d}}	docs	Cell examples document ping-pong buffers and barriers for SPE producer-consumer correctness; distinct MFC architecture.
+https://manuals.plus/m/591d76797bc1d7442704951ba142eda5914f6ad7c0aff002b8c22f5a4189472f.pdf	{{d}}	docs	Cell handbook documents MFC address translation; no direct N64 implication.
+https://pages.cs.wisc.edu/~fischer/cs701.f05/softpipe.pdf	{{d}}	paper	Software-pipelining notes separate dependence and resource lower bounds for initiation interval.
+https://www.cs.cmu.edu/afs/cs/academic/class/15740-f18/www/papers/pldi88-lam-softwarepipelining.pdf	{{d}}	paper	Lam software pipelining paper derives resource and precedence lower bounds for initiation interval.
+https://csl.cs.ucf.edu/courses/CDA6938/cell/Day1-10_DevelopingCodeforCell-DMAandMailboxes-SDK30.pdf	{{d}}	docs	IBM workshop covers Cell DMA, double/multibuffering and mailbox ordering; analogy only.
+https://github.com/DragonMinded/libdragon	{{d}}	repo	Repository metadata confirms project upstream and Unlicense; not evidence for performance numbers.
+https://github.com/DragonMinded/libdragon/blob/trunk/src/n64sys.c	{{d}}	repo	libdragon system-interface source establishes implementation provenance; page view did not expose a useful timing claim.
+https://arxiv.org/abs/1208.3015	{{d}}	paper	Cumulative-resource scheduling paper describes resource-profile propagation and lower-bound strengthening.
+https://arxiv.org/abs/1909.02737	{{d}}	paper	RCPSP paper frames schedules under precedence and resource constraints; generic optimization method only.
+https://arxiv.org/abs/1009.0347	{{d}}	paper	Lazy-clause generation work gives exact precedence-constrained scheduling approach; not a runtime proposal.
+https://summercart64.dev/faq.html	{{d}}	product	SC64 FAQ clarifies flashcart does not expand console memory; relevant capacity claims must remain RDRAM-specific.
+https://summercart64.dev/features.html	{{d}}	product	SC64 feature page gives advertised SDRAM/storage interface characteristics, not N64 PI throughput measurements.
+https://libdragon.dev/	{{d}}	docs	libdragon official site points to API, examples and maintained upstream developer channels.
+https://summercart64.dev/	{{d}}	product	SC64 official site describes direct mode and feature set; no schedule or PI transfer latency result.
+https://n64.readthedocs.io/_/downloads/en/latest/pdf/	{{d}}	docs	n64docs reference documents PI completion interrupt semantics; secondary reference, validate against Nintendo manual.
+https://ultra64.ca/files/documentation/online-manuals/functions_reference_manual_2.0i/os/osCreatePiManager.html	{{d}}	docs	Nintendo PI manager API explicitly provides synchronization and mutual exclusion; warns PI supports one IO operation at a time.
+https://www.cresco.enea.it/LA1/cresco_sp14_ylichron/CBE-docs/CBE_Programming_Tutorial_v3.1.pdf	{{d}}	docs	IBM Cell tutorial describes double-buffer rules, buffer/tag separation and barriers; architecture-specific analogy only.
+https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro08/08-08.html	{{d}}	docs	Nintendo manual chapter 8 describes asynchronous managed PI request and completion notification via queue.
+https://www.kernel.org/pub/linux/kernel/people/geoff/cell/ps3-linux-docs/CellProgrammingTutorial/AdvancedCellProgramming.html	{{d}}	docs	Cell advanced tutorial explains independent DMA tags and consumer-time completion waits; not N64 concurrent PI behavior.
+https://aclanthology.org/2024.acl-long.678/	{{d}}	paper	ACL record confirms LLM-in-a-Flash published sections and hardware-specific chunking/windowing approach; no N64 performance result.
+https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/async-copies.html	{{d}}	docs	Official CUDA producer-consumer example uses explicit double-buffer stage completion before consumer reuse; hardware-specific.
+https://aclanthology.org/2024.acl-long.678.pdf	{{d}}	paper	ACL paper evaluates contiguous row-column bundling/window reuse for flash; mechanism motivates byte/descriptor tradeoff, not N64 speed claims.
+https://manuals.plus/m/591d76797bc1d7442704951ba142eda5914f6ad7c0aff002b8c22f5a4189472f.pdf	{{d}}	docs	IBM Cell handbook v1.1 §1.3.2 describes multiple DMA, tags, alignment; unlike single-operation N64 PI.
+https://upcommons.upc.edu/bitstreams/64597290-7fb5-43ac-84fe-4d46c514961f/download	{{d}}	paper	Llosa et al. lifetime-sensitive modulo scheduling targets register pressure while retaining throughput; schedule movement analogy only.
+https://registry.khronos.org/OpenCL/specs/unified/pdf/OpenCL_C.pdf	{{d}}	docs	OpenCL C async-copy API returns completion events and explicitly does not implicitly synchronize source data.
+https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/pipelines.html	{{d}}	docs	CUDA pipeline stages coordinate multi-buffer producer/consumer copy overlap.
+https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/fine-grained-synchronization.html	{{d}}	docs	CUDA producer-consumer cross-stream synchronization has explicit dependency requirements; avoid assuming data visibility.
+https://registry.khronos.org/OpenCL/specs/unified/html/OpenCL_API.html	{{d}}	docs	OpenCL API distinguishes in-order implicit queue dependencies from out-of-order explicit event/barrier dependencies.
+https://github.com/NVIDIA/cutlass/blob/main/media/docs/cpp/pipeline.md	{{d}}	repo	CUTLASS pipeline describes producer commit and consumer release; buffer reuse follows ownership handoff.
+https://ptolemy.berkeley.edu/publications/papers/93/tokenFlowICASSP93/	{{d}}	paper	Token-flow paper gives bounded cyclic scheduling conditions for dynamic dataflow under finite memory.
+https://aclanthology.org/2024.acl-long.678/	{{d}}	paper	ACL archival landing page identifies paper techniques and sections; same research as its PDF, counted as a separate locator not an independent result.
+https://libdragon.dev/ref/rsp_8h.html	{{d}}	docs	libdragon RSP interface documents RDRAM/DMEM transfers and alignment; N64-specific constraints.
+https://libdragon.dev/ref/rspq_8c	{{d}}	docs	libdragon rspq docs identify queued DMA operations and explicit rspq_wait completion.
+https://libdragon.dev/ref/group__dma.html	{{d}}	docs	libdragon DMA docs describe PI-facing peripheral address domains; does not license concurrent PI requests.
+https://pages.cs.wisc.edu/~fischer/cs701.f05/softpipe.pdf	{{d}}	paper	Software pipelining survey states resource and recurrence lower bounds on initiation interval.
+https://research.tue.nl/files/3902483/695261543473237.pdf	{{d}}	paper	Streaming buffer allocation work treats live-token lifetimes and no-backpressure sizing, relevant to peak-live-byte validation.
+https://www.cs.cmu.edu/afs/cs/academic/class/15740-f18/www/papers/pldi88-lam-softwarepipelining.pdf	{{d}}	paper	Lam et al. derive resource and precedence lower bounds for modulo scheduling and require legal partial schedules.
+https://pure.tue.nl/ws/files/5002749/21376158308665.pdf	{{d}}	paper	Mode-controlled dataflow buffer allocation guarantees live-data retention under realtime constraints.
+https://ultra64.ca/files/documentation/online-manuals/man-v5-1/n64man/os/osCreatePiManager.htm	{{d}}	docs	Nintendo PI manager manual states only one IO operation at a time; no overlapping PI DMA proposal.
+https://jrra.zone/n64/doc/pro-man/pro04/04-02.htm	{{d}}	docs	N64 runtime architecture says PI manager completion notifies requestor; chronology and completion must stay explicit.
+https://docs.nvidia.com/cutlass/4.3.5/media/docs/cpp/efficient_gemm.html	{{d}}	docs	CUTLASS describes producer DMA and consumer compute with empty/full pipeline stages; accelerator-only mechanism.
+https://docs.nvidia.com/cuda/archive/12.0.0/cuda-c-programming-guide/index.html	{{d}}	docs	CUDA archived guide says producer acquisition blocks until consumer releases the stage; ownership invariant.
+https://www.cresco.enea.it/LA1/cresco_sp14_ylichron/CBE-docs/CBE_Programming_Tutorial_v3.1.pdf	{{d}}	docs	IBM Cell SDK tutorial specifies unique tag IDs, fenced/barrier ordering, and two-buffer lifetime; four buffers if input/output cannot alias.
+https://www.cresco.enea.it/LA1/cresco_sp14_ylichron/CBE-docs/ProgrammingCBE-ExamplesBest%20Practices.pdf	{{d}}	docs	IBM Cell best-practices manual warns software cache tag allocation may conflict with application DMA tags.
+https://ora.ox.ac.uk/objects/uuid:c60eec90-4c52-4dfb-ba2a-56aa753a7c49/files/m72cd932ea3c026c5c2c8e47deca90f54	{{d}}	paper	Cell DMA race analysis demonstrates triple-buffer reuse can race absent completion ownership.
+https://citeseerx.ist.psu.edu/document?doi=0fe9f89b57f9abe8809fecea5d7172aa3d57ac43&repid=rep1&type=pdf	{{d}}	paper	Cell static-buffer study models buffer count/size jointly under local-store capacity; not an N64 timing model.
+https://csl.cs.ucf.edu/courses/CDA6938/cell/Day1-14_Hands-on_DMA_ControlBlock.pdf	{{d}}	docs	IBM workshop example issues tagged DMA and waits for that tag before consuming control data.
+https://github.com/DragonMinded/libdragon/blob/trunk/src/asset.c	{{d}}	repo	libdragon ROM asset path starts async PI DMA and decompresses in place while transfer flows, a concrete CPU-work overlap precedent.
+https://docs.flashinfer.ai/	{{d}}	docs	FlashInfer primary docs describe GPU inference kernel library; platform-specific scheduling is not evidence for N64 PI performance.
+https://developer.nvidia.com/blog/run-high-performance-llm-inference-kernels-from-nvidia-using-flashinfer/	{{d}}	docs	NVIDIA describes GPU kernel/serving integrations; only explicit ownership/accounting concepts transfer.
+https://github.com/Polprzewodnikowy/SummerCart64/issues	{{d}}	repo	SC64 issue tracker opened for boundary/transfer limitations; no evidence establishes concurrent PI service.
+https://github.com/Polprzewodnikowy/SummerCart64/releases	{{d}}	repo	SC64 release history opened for maintenance context; not a performance guarantee.
+https://github.com/DragonMinded/libdragon/issues	{{d}}	repo	libdragon issue tracker opened; review did not overturn documented single-operation PI contract.
+https://arxiv.org/abs/2312.11514	{{d}}	paper	Apple LLM-in-a-Flash v3 paper treats transfer volume, bundling, and loaded-window capacity; flash/DRAM results do not transfer to cartridge PI.
+https://machinelearning.apple.com/research/efficient-large-language	{{d}}	docs	Apple primary project summary identifies on-demand model loading from flash and links peer-reviewed paper.
+https://web.eecs.umich.edu/~mahlke/courses/583f12/reading/rau_micro94.pdf	{{d}}	paper	Rau modulo scheduling requires dependence and resource legality at fixed initiation interval.
+https://upcommons.upc.edu/bitstream/handle/2117/78910/00910814.pdf?isAllowed=y&sequence=1	{{d}}	paper	Swing Modulo Scheduling trades stage count against register pressure through lifetime-sensitive ordering.
+https://pages.cs.wisc.edu/~fischer/cs701.f05/softpipe.pdf	{{d}}	paper	Software-pipelining notes bound initiation interval by resource conflicts and cyclic dependencies.
+https://www.doc.ic.ac.uk/~afd/papers/2010/TACAS.pdf	{{d}}	paper	Formal Cell scratchpad analysis finds triple-buffer race from reusing a local buffer before matching DMA completion; explicit tag wait removes race.
+https://aclanthology.org/2024.acl-long.678.pdf	{{d}}	paper	ACL 2024 paper (Apple et al.) confirms flash row-column bundling and window reuse, while experimental platform remains flash/DRAM rather than N64 PI.
+https://libdragon.dev/ref/	{{d}}	docs	libdragon documents optimized MIPS decompression routines parallel with DMA and streaming decompression support.
+https://libdragon.dev/ref/group__dma.html	{{d}}	docs	libdragon DMA API documents aligned/unaligned cartridge read behavior and asynchronous raw DMA interface.
+https://n64.readthedocs.io/	{{d}}	docs	N64 PI completion interrupt behavior is documented; this is completion signaling, not evidence of concurrent PI transfers.
+https://research.tue.nl/files/3902483/695261543473237.pdf	{{d}}	paper	Streaming allocation work minimizes memory while preserving live data and real-time constraints; transferable objective, not N64 performance evidence.
+https://pure.tue.nl/ws/files/5002749/21376158308665.pdf	{{d}}	paper	Mode-controlled streaming allocation uses best- and worst-case timing for dynamic contexts; mean-only lifetime sizing risks overflow.
+https://github-wiki-see.page/m/DragonMinded/libdragon/wiki/Stable-branch--Changelog	{{d}}	repo	libdragon changelog records async PI API scope and historical boot DMA speedup, not directly comparable to lever9.
+https://www.nagasm.org/ASL/Sketch20/fig2/AppleLLM.pdf	{{d}}	paper	LLM-in-a-Flash optimizes transfer volume and contiguous chunk size under flash/DRAM constraints; N64 PI differs.
+https://ultra64.ca/files/documentation/online-manuals/man/header/rcp.htm	2026-11-13	primary-Nintendo-header	SGI RCP rcp.h defines one PI_DRAM_ADDR, PI_CART_ADDR, and PI_LEN per descriptor, one DMA_BUSY status; a contiguous cart span cannot be scatter-DMA into disjoint front/tail RDRAM banks.
+https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro03/03-06.html	2026-11-13	primary-Nintendo-manual	N64 DMA destination alignment (8B RDRAM and 2B cartridge), 16B data-cache line, and invalidate-before-read-DMA constrain any coalesced segment or relocated bank layout.
+https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro08/08-01.html	2026-11-13	primary-Nintendo-manual	RSP, CPU and PI share RDRAM; PI and RSP are distinct interfaces, but this does not establish arbitration cycles or physical exclusive PI utilization.
+https://github.com/torvalds/linux/blob/master/drivers/block/n64cart.c	2026-11-13	primary-kernel-code	Contemporary Linux n64cart driver is a second implementation locator for the serial PI register program-and-complete contract, not proof of Tensor64 latency or descriptor cost.
+https://github.com/DragonMinded/libdragon	2026-11-13	primary-repo-state	Upstream repository explicitly archived by owner on 2026-10-01; the documented DMA/asset semantics are historical implementation references, not actively maintained guarantees.
+https://arxiv.org/abs/2504.08378	{{d}}	paper	ActiveFlow cross-layer active-weight preloading is conditioned on current activations and adaptive DRAM allocation; contextual predictor/preload tradeoff is a counterexample, with no N64 PI speed transfer.
+https://n64squid.com/Nintendo%20Ultra64%20Programming%20Manual%2BAddendums.pdf	{{d}}	docs	Nintendo manual says R4300 and RSP share DMA engine; avoid unnecessary DMA activity while RSP runs; RSP input data location must remain stable through completion/restart.
+https://ultra64.ca/files/documentation/online-manuals/man-v5-1/pro-man/pro03/03-06.htm	{{d}}	docs	Nintendo manual confirms shared RDRAM users, cache flush/invalidate, 16-byte cache-line tearing caution and 8B RDRAM/2B ROM PI alignment.
+https://github.com/DragonMinded/libdragon/pulls	{{d}}	repo	Primary repository page reports libdragon archived/read-only since 2026-10-01; API/code remains a reference, not an actively maintained integration dependency.
+https://github.com/llvm-mirror/llvm/blob/master/lib/CodeGen/MachinePipeliner.cpp	{{d}}	repo	LLVM MachinePipeliner inspection confirms Swing Modulo Scheduler checks single-basic-block loop eligibility and target hooks; this is compiler instruction scheduling, not DMA-stage scheduling.
+https://llvm.org/doxygen/MachinePipeliner_8cpp_source.html	{{d}}	repo	LLVM SMS implementation describes prologue/kernel/epilogue loop transformation before register allocation; compiler abstraction, not a Tensor64 event scheduler.
+https://llvm.org/doxygen/structllvm_1_1MachinePipelinerPolicy.html	{{d}}	docs	LLVM policy can retry at higher initiation interval when register pressure is too high; supports explicit pressure/overlap tradeoff.
+https://iss.oden.utexas.edu/Publications/Papers/PLDI1993b.pdf	{{d}}	paper	Huff lifetime-sensitive modulo scheduling uses bidirectional slack placement to reduce pressure without sacrificing minimum II; transferable only as lifetime-aware movement heuristic.
+https://www.cs.cmu.edu/afs/cs/academic/class/15740-f18/www/papers/pldi88-lam-softwarepipelining.pdf	{{d}}	paper	Lam establishes dependence-bounded legal scheduling ranges and live-state implications; no N64 performance inference.
+https://www.kernel.org/pub/linux/kernel/people/geoff/cell/ps3-linux-docs/CellProgrammingTutorial/AdvancedCellProgramming.html	{{d}}	docs	Cell double-buffer code waits for matching input/output tags before reuse and drains output tags; ownership invariant only.
+https://www.cresco.enea.it/LA1/cresco_sp14_ylichron/CBE-docs/CBE_Programming_Tutorial_v3.1.pdf	{{d}}	docs	IBM tutorial requires unique tags and fences/barriers for ordering; multibuffer speedup relies on platform overlap not available on PI.
+https://aclweb.org/anthology/2024.acl-long.678.pdf	{{d}}	paper	LLM-in-a-Flash couples bytes/window reuse and contiguous flash chunk sizing; no PI descriptor result.
+https://openreview.net/pdf/918f5d421974eb59c233bae6c736884138b09f7d.pdf	{{d}}	paper	VLM-in-a-Flash uses contiguous chunk utility against estimated storage latency; remains storage-specific evidence.
+https://libdragon.dev/ref/group__dma.html	{{d}}	docs	Libdragon async DMA/wait/alignment API clarifies completion and address constraints, not concurrent PI service.
+https://github.com/DragonMinded/libdragon/blob/trunk/src/asset.c	{{d}}	repo	Libdragon asset loader overlaps async DMA with in-place decompression; narrow independent-CPU-work precedent.
+https://www.llvm.org/doxygen/MachinePipeliner_8h_source.html	2026-11-13	docs	LLVM target policy limits register pressure and retries at higher II; implementation analogy only.
+https://www.llvm.org/doxygen/MachinePipeliner_8cpp_source.html	2026-11-13	repo	LLVM backend-specific pipelining implementation; not a Tick event scheduler.
+https://ora.ox.ac.uk/objects/uuid:c60eec90-4c52-4dfb-ba2a-56aa753a7c49/files/m72cd932ea3c026c5c2c8e47deca90f54	2026-11-13	paper	Formal Cell analysis treats async DMA overlap as race-sensitive; completion before reuse.
+https://github.com/DragonMinded/libdragon/blob/trunk/src/asset.c	2026-11-13	repo	N64 CPU decompression can overlap async DMA; not measured lever9 PI result.
+https://registry.khronos.org/OpenCL/specs/unified/pdf/OpenCL_C.pdf	2026-11-13	docs	Async copy requires explicit wait; transferable ownership invariant only.
+https://github.com/DragonMinded/libdragon/issues/822	2026-11-13	forum	Uncertain Ares cache warning report; not physical evidence.
+https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro27/27-01.html	{{d}}	docs	N64 EPI guide says device setting is retained and DMA runs when same device selected; account for bus/device transition dependencies.
+https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/01_memory_map.md	{{d}}	repo	SC64 selects device from starting address and reissues at configured PI page boundaries; crossing spans require exact mapping validation.
+https://ultra64.ca/files/documentation/online-manuals/man-v5-1/pro-man/pro06/06-06.htm	{{d}}	docs	Nintendo PI manager controls cartridge access so two threads do not DMA ROM to RAM simultaneously.
+https://ultra64.ca/files/documentation/online-manuals/man-v5-1/pro-man/pro03/03-06.htm	{{d}}	docs	Nintendo documents invalidate-before-read, flush-before-write, 16B cache-line tearing caution and PI 8B RDRAM/2B ROM alignment.
+https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/01_memory_map.md	{{d}}	repo	Repeat opened locator verifies SC64 page-size and device-bus discontinuity; same work, not an independent study.
+https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/04_config_options.md	{{d}}	repo	SC64 config options can map 64DD resources onto PI address space and persist; address legality depends on configuration.
+https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro10/10-03.html	{{d}}	docs	Nintendo segment-load instructions require cache invalidation before ROM-to-DRAM DMA.
+https://libdragon.dev/ref/group__dma.html	{{d}}	docs	libdragon provides arbitrary-size wrapper and explicit completion wait; no evidence of multiple simultaneous PI service.
+https://github.com/DragonMinded/libdragon/blob/trunk/src/asset.c	{{d}}	repo	Inspected path waits for whole file before decompression; overlap is path-dependent, not blanket async throughput.
+https://libdragon.dev/ref/group__n64sys.html	{{d}}	docs	libdragon documents memory barrier for DMA setup and cache operations, reinforcing ordering/visibility constraints.
+https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf	{{d}}	docs	RSP DMA is 8B aligned and CPU-RSP semaphore shares DMA engine; standard microcode assumes no CPU DMA while running.
+https://n64squid.com/Nintendo%20Ultra64%20Programming%20Manual%2BAddendums.pdf	{{d}}	docs	Nintendo manual confirms shared R4300/RSP DMA resource and cache freshness requirements.
+https://summercart64.dev/features.html	{{d}}	product	SC64 product page states GPLv3 and peak card/USB rates; peak is not console PI or lever9 performance evidence.
+https://github-wiki-see.page/m/DragonMinded/libdragon/wiki/Stable-branch--Changelog	{{d}}	repo	libdragon changelog extends newer async APIs across PI address space; API breadth gives no lever9 service-time result.
+https://www.kernel.org/pub/linux/kernel/people/geoff/cell/ps3-linux-docs/CellProgrammingTutorial/AdvancedCellProgramming.html	{{d}}	docs	Cell code uses tag waits and completion before buffer reuse; ownership invariant only, not N64 concurrency.
+https://groups.csail.mit.edu/cag/ps3/cellminiref.shtml	{{d}}	docs	Cell reference notes a blocked SPE still occupies its execution element; waits are not cost-free work.
+https://aclanthology.org/2024.acl-long.678.pdf	{{d}}	paper	LLMFlash optimizes byte volume and contiguous flash chunks; does not demonstrate coalescing disjoint RDRAM destinations.
+https://citeseerx.ist.psu.edu/document?doi=480f0e05e861e1f204166809cd2d34bd981a041d&repid=rep1&type=pdf	{{d}}	paper	Register-constrained modulo scheduling trades iteration overlap against pressure and spill costs; no N64 timing inference.
+https://iss.oden.utexas.edu/Publications/Papers/PLDI1993b.pdf	{{d}}	paper	Huff lifetime-sensitive slack scheduling lowers register pressure subject to minimum II; compiler loop model is not Tick event scheduler.
+https://www.ece.lsu.edu/lcpc05/papers/lcpc05-paper-26.pdf	{{d}}	paper	Loop-nest study notes classic modulo scheduling targets single/innermost loops; scope cautions against treating it as generic event scheduler.
+
+https://ultra64.ca/files/documentation/online-manuals/man-v5-1/tutorial/device/2/2_1.htm	2026-11-13	docs	PI ROM-to-RDRAM DMA is direct; managed use requires PI Manager initialization.
+https://ultra64.ca/files/documentation/online-manuals/man-v5-1/n64man/os/osPiGetStatus.htm	2026-11-13	docs	Nintendo raw PI access must not overlap routines that use PI, including profiling/logging; raw API is not a queue.
+https://jrra.zone/n64/doc/pro-man/pro06/06-06.htm	2026-11-13	docs	Nintendo OS PI manager arbitrates ROM access to prevent two threads issuing concurrent ROM-to-RAM DMA.
+https://arxiv.org/abs/2511.18692	2026-11-13	paper	VLMFlash models contiguity-dependent flash service and shows fragmented reads can erase sparsity gains; does not price PI descriptors.
+https://github.com/DohmBoy64Bit/Mupen64MCP/blob/master/TOOLS.md	2026-11-13	repo	PI tracer samples registers at emulator breakpoints and logs source/destination/size; not physical service or final-reader chronology.
+https://ultra64.ca/files/documentation/online-manuals/functions_reference_manual_2.0i/os/osEPiRawStartDma.html	2026-11-13	docs	Raw EPI transfer has 2-byte device alignment, even byte length, explicit handler/device semantics.
+https://suif.stanford.edu/papers/lam-sp.pdf	2026-11-13	paper	Lam scheduling uses resource and precedence-cycle bounds, with NP-complete search and non-monotonic schedulability caveat.
+https://janders.eecg.utoronto.ca/pdfs/andrew_fpl_2014.pdf	2026-11-13	paper	Modulo scheduling lower bound is max(resource, recurrence), not a measured latency bound for a device event graph.
+https://jrra.zone/n64/doc/pro-man/pro02/02-04.htm	2026-11-13	docs	N64 DMA requires 64-bit RDRAM and 16-bit ROM alignment.
+https://github.com/Polprzewodnikowy/SummerCart64	2026-11-13	repo	SC64 upstream repository landing page identifies open flashcart source, but does not provide physical PI timing evidence.
+https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/03_usb_interface.md	2026-11-13	docs	SC64 USB command protocol is separate from N64 PI cart DMA path; no descriptor latency inference.
+https://www.kroening.com/papers/ppopp2011.pdf	2026-11-13	paper	SCRATCH formalizes asynchronous DMA region overlap and tag-wait completion ownership; Cell platform only.
+https://www.doc.ic.ac.uk/~afd/papers/2011/ASE.pdf	2026-11-13	paper	Safe async operation analysis requires waits before buffer reuse; concurrency means explicit alias/race checks.
+https://manuals.plus/m/591d76797bc1d7442704951ba142eda5914f6ad7c0aff002b8c22f5a4189472f.pdf	2026-11-13	docs	Cell MFC supports multiple tagged in-flight operations; not an N64 PI capability.
+https://iss.oden.utexas.edu/Publications/Papers/PLDI1993b.pdf	2026-11-13	paper	Lifetime-sensitive scheduling couples dependency slack, throughput and live-value lower bounds.
+https://www.cs.cmu.edu/afs/cs/academic/class/15740-f18/www/papers/pldi88-lam-softwarepipelining.pdf	2026-11-13	paper	Modulo variable expansion overlaps iterations at the cost of live locations and steady-state complexity.
+https://arxiv.org/abs/2312.11514	2026-11-13	paper	LLMFlash windowing reduces transferred bytes; bundling increases flash request chunk size, hardware-specific.
+https://www.kernel.org/pub/linux/kernel/people/geoff/cell/ps3-linux-docs/CellProgrammingTutorial/AdvancedCellProgramming.html	2026-11-13	docs	Cell double-buffer code explicitly waits for tagged DMA completion before use.
+https://libdragon.dev/ref/group__dma.html	2026-11-13	docs	libdragon offers async PI APIs and alignment wrappers; precedent does not show overlapping PI requests.
+https://ultra64.ca/files/documentation/online-manuals/man-v5-1/tutorial/device/2/2_1.htm	2026-11-13	docs	Nintendo device tutorial requires PI manager initialization for managed ROM DMA.
+https://jrra.zone/n64/doc/pro-man/pro06/06-06.htm	2026-11-13	docs	Nintendo OS overview says PI manager prevents concurrent ROM-to-RAM DMA calls.
+https://www.cresco.enea.it/LA1/cresco_sp14_ylichron/CBE-docs/ProgrammingCBE-ExamplesBest%20Practices.pdf	2026-11-13	docs	Cell example uses barrier to publish completed output before consumer reads it.
+https://www.cresco.enea.it/LA1/cresco_sp14_ylichron/CBE-docs/CBE_Programmers_Guide_v3.1.pdf	2026-11-13	docs	Cell tag-group collisions introduce extra waits; tags require ownership discipline.
+https://www.kroening.com/papers/fmsd2011-cellmc.pdf	2026-11-13	paper	Formal analysis finds Cell SDK triple-buffer overwrite race absent matching-tag wait.
+https://ultra64.ca/files/documentation/nintendo/Nintendo_64_Intro_to_the_N64.pdf	2026-11-13	docs	Nintendo documents PI cartridge/RDRAM DMA; nominal rate is not lever9 physical service evidence.
+https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/01_memory_map.md	2026-11-13	repo	SC64 decode uses starting address and configurable PI page reissue boundary; verify complete spans.
+https://ultra64.ca/files/documentation/online-manuals/functions_reference_manual_2.0i/os/osCreatePiManager.html	2026-11-13	docs	Nintendo states PI supports one IO operation at a time and recommends managed exclusion.
+https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro27/27-01.html	2026-11-13	docs	EPI device timing fields and PI/EPI API exclusion make device configuration part of legality.
+https://n64.readthedocs.io/	2026-11-13	docs	Community explanation of interrupt signaling; emulator-oriented, not physical chronology.
+https://github.com/DohmBoy64Bit/Mupen64MCP/blob/master/TOOLS.md	2026-11-13	repo	PI tracer samples registers at breakpoints; cannot establish physical completions or final-reader release.
+https://arxiv.org/abs/2601.21842	{{d}}	paper	SMT software pipelining optimizes VLIW loop iterations; not an N64/Tick event-schedule bound.
+https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf	{{d}}	docs	RSP guide: CPU/RSP share DMA engine; graphics/audio microcode assumes no CPU DMA to/from RSP while task runs.
+https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/01_memory_map.md	{{d}}	repo	SC64 map selection uses starting address and configured page-boundary reissue; validate whole candidate span.
+https://github.com/DragonMinded/libdragon/blob/trunk/src/asset.c	{{d}}	repo	Asset loader handles DMA/cache alignment and demonstrates implementation details, not lever9 service cost.
+https://libdragon.dev/ref/dma_8h_source	{{d}}	docs	API separates async PI read from dma_wait completion; no multi-request physical timing claim.
+https://ultra64.ca/files/documentation/online-manuals/man-v5-1/pro-man/pro03/03-06.htm	{{d}}	docs	Nintendo specifies cache flush/invalidate and 16-byte line-tearing concern plus PI alignment.
+https://aclweb.org/anthology/2024.acl-long.678.pdf	{{d}}	paper	LLMFlash optimizes flash-specific bytes and contiguity; does not support PI descriptor savings.
+https://iss.oden.utexas.edu/Publications/Papers/PLDI1993b.pdf	{{d}}	paper	Huff slack scheduling trades placement against register pressure within loop dependence constraints.
+https://www.capsl.udel.edu/pub/doc/papers/SSP-RegAlloc.pdf	{{d}}	paper	SSP register allocation models recurring lifetime vectors; analogy only, not Tick event scheduling.
+https://www-sop.inria.fr/members/Sid.Touati/publis/Touati-CC03.pdf	{{d}}	paper	Register-pressure control trades memory constraints against modulo scheduling bounds.
+https://citeseerx.ist.psu.edu/document?doi=d3b1f18ad6b4746acddba2e8573cd40d2f19752e&repid=rep1&type=pdf	{{d}}	paper	Integrated allocation/scheduling studies compiler-specific loop scheduling and spill pressure.
+https://github.com/Xilinx/llvm-aie/blob/aie-public/PERF_OPT_GUIDE.md	{{d}}	docs	AIE documents pre-RA schedule freedom causing pressure/spill risk.
+https://www.kernel.org/pub/linux/kernel/people/geoff/cell/ps3-linux-docs/CellProgrammingTutorial/BasicsOfSPEProgramming.html	{{d}}	docs	Cell async DMA completion requires explicit status/wait before consumption or reuse.
+https://informatica.uv.es/iiguia/AAC/ps3/documentacion/programming%20on%20CBE.pdf	{{d}}	docs	Cell DMA enqueue can fail under command queue pressure; tags support blocking completion wait.
+https://www.doc.ic.ac.uk/~afd/papers/2011/FMSD.pdf	{{d}}	paper	Cell SDK triple-buffer race fixed by waiting for matching get tag before slot reuse.
+https://research.elamur.ai/free/en/papers/alizadeh-2024-llm-flash-efficient-large-language/	{{d}}	product	Secondary restatement; no independent performance evidence.
+https://ultra64.ca/files/documentation/online-manuals/functions_reference_manual_2.0i/os/osPiStartDma.html	{{d}}	docs	Nintendo PI manager supports one IO operation at a time.
+https://www.esa.informatik.tu-darmstadt.de/assets/publications/materials/2019/2019_TRETS_JO.pdf	{{d}}	paper	Modulo schedule II lower bound is max recurrence/resource bounds for loop graph; not Tick DAG or N64 PI idle lower bound (§§2.1–2.2).
+https://www.microsoft.com/en-us/research/wp-content/uploads/2024/05/vattention_arxiv24.pdf	{{d}}	paper	GPU KV paging reports fragmentation and address-translation overhead; architecture-specific counterexample, not N64 evidence.
+https://www.cs.princeton.edu/~ravian/COS597_F24/papers/vllm.pdf	{{d}}	paper	PagedAttention identifies GPU memory fragmentation/waste and dynamic context-length pressure; no transfer to fixed N64 ring timing.
+https://informatica.uv.es/iiguia/AAC/ps3/documentacion/Language_Extensions_for_CBEA_2.5.pdf	{{d}}	docs	IBM C/C++ extensions v2.5 §MFC I/O: barrier/eieio commands stall when the DMA queue is full; confirms backpressure, not rejection or N64 queue behavior.
+https://arcb.csc.ncsu.edu/~mueller/cluster/ps3/workshop/Day1_09-1_CourseCode_L3T2H1-56_DevelopingCodeForCell-DMA.pdf	{{d}}	docs	IBM Cell workshop §§29-40: tag-mask completion, per-buffer tags and explicit reuse wait; Cell capability not N64 PI behavior.
+https://www.osti.gov/servlets/purl/1078415/	{{d}}	paper	Cell race case: apparently correct tag/fence pattern can hang after reordered work; matching completion matters.
+https://openreview.net/pdf/918f5d421974eb59c233bae6c736884138b09f7.pdf	{{d}}	paper	VLM-in-a-Flash proposes contiguous neuron chunks selected by utility/latency; flash-specific counterexample to naive sparse grouping.
+https://openreview.net/pdf?id=3xwsD68F2K	{{d}}	paper	VLM-in-a-Flash alternate locator identifies >90% sparsity assumption in LLMFlash and differing VLM activation regime.
+https://tech-pubs.net/sgi_developer/books/ultra64-guide/index.html	{{d}}	docs	SGI guide RSP section: shared CPU/RSP DMA, physical RSP memory, 64-bit DMA alignment and cache writeback/invalidate.
+https://retrocdn.net/images/7/70/Nintendo_Ultra64_Programming_Manual_and_Addendums.pdf	{{d}}	docs	Nintendo manual pp.137-139: RSP task lifecycle, alignment, shared DMA engine; no concurrent PI/RSP assumption.
+https://www.cprover.org/scratch/	{{d}}	product	SCRATCH distribution page: Cell DMA race checker release dated 2009, Linux binary; not current N64-ready tool.
+https://discourse.llvm.org/t/considering-register-pressure-when-deciding-initiation-interval-in-machinepipeliner/74725	{{d}}	forum	LLVM discussion identifies modulo-overlap register-pressure/spill risk and proposes pressure-aware II rejection.
+https://link.springer.com/article/10.1007/s11241-025-09436-w	{{d}}	paper	DMA-call placement is useful as a wait-hiding objective but requires a DMA/compute model and no transfer-specific PI claim.
+https://research.tue.nl/files/3902483/695261543473237.pdf	{{d}}	paper	Best/worst timing variation affects non-backpressured streaming buffer requirements; motivates context/tail-sensitive buffer bound, not static depth increase.
+https://ultra64.ca/files/documentation/online-manuals/functions_reference_manual_2.0i/os/osEPiRawStartDma.html	{{d}}	docs	Raw EPI API warns against competing PI bus services and specifies transfer size/alignment; bypassing manager is not a safe descriptor optimization.
+https://informatica.uv.es/iiguia/AAC/ps3/documentacion/Language_Extensions_for_CBEA_2.5.pdf	{{d}}	docs	Cell MFC queue-full submission stalls and barriers add ordering; transferable only as admission/fence invariants, not N64 PI concurrency.
+https://www.cs.cmu.edu/afs/cs/academic/class/15740-f18/www/papers/pldi88-lam-softwarepipelining.pdf	{{d}}	paper	Modulo variable expansion reuses storage only when live ranges do not overlap; no Tick or PI timing result.
+https://www.cecs.uci.edu/~papers/esweek07/emsoft/p94.pdf	{{d}}	paper	Access-contiguous lifetime placement trades fragmentation against pointer overhead; candidate mechanism bounded to existing allocator-derived peak, not new dispatcher.
+https://ultra64.ca/files/documentation/online-manuals/man/header/rcp.htm	{{d}}	docs	PI DMA-busy and IO-busy bits are distinct; register definitions are not a physical context-indexed trace.
+https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/01_memory_map.md	{{d}}	docs	SC64 current map §§ PI memory map: start address selects device/bus; PI reissues at configured boundary; cross-boundary grouping needs exact configuration. [repeat work]
+https://www.cresco.enea.it/LA1/cresco_sp14_ylichron/CBE-docs/CBE_Programming_Tutorial_v3.1.pdf	{{d}}	docs	IBM Cell SDK Tutorial §§ single/double/in-place buffering: tags, fences/barriers, four buffers when input/output cannot alias; getb orders reuse. [repeat work]
+https://aclweb.org/anthology/2024.acl-long.678.pdf	{{d}}	paper	LLM-in-a-Flash §§ windowing/bundling and Appendix D: bytes and contiguous chunk size are distinct; coactivation bundling duplicates hot weights. [repeat work]
+https://ora.ox.ac.uk/objects/uuid:c60eec90-4c52-4dfb-ba2a-56aa753a7c49/files/m72cd932ea3c026c5c2c8e47deca90f54	{{d}}	paper	SCRATCH Cell DMA race paper §§2.2-2.3: unrelated-tag wait leaves pending get; matching-tag wait/fenced get needed before overwrite. [repeat work]
+https://www.kernel.org/pub/linux/kernel/people/geoff/cell/ps3-linux-docs/CellProgrammingTutorial/AdvancedCellProgramming.html	{{d}}	docs	Cell tutorial §4.5: overlap requires separate issue/wait, tags and explicit wait-before-use; architecture-specific concurrency. [repeat work]
+https://tech-pubs.net/sgi_developer/books/ultra64-guide/index.html	{{d}}	docs	Nintendo SDK guide §§PI manager/device manager: one outstanding transaction on shared device; completion wakes requester.
+https://github.com/DragonMinded/libdragon/blob/trunk/src/asset.c	{{d}}	repo	libdragon N64 asset.c lines 1141–1162: invalidate aligned destination, async PI, then in-place decompression; exact-alias-specific.
+https://llvm.org/doxygen/structllvm_1_1MachinePipelinerPolicy.html	{{d}}	docs	LLVM MachinePipelinerPolicy: target may retry at higher II when register pressure is too high.
+https://llvm.org/doxygen/MachinePipeliner_8cpp_source.html	{{d}}	repo	LLVM implementation rejects overly high-pressure schedules; loop/target policy, not Tensor64 timing.
+https://libdragon.dev/ref/group__asset	{{d}}	docs	libdragon asset docs: compression can reduce RAM and load+decompress time for its supported formats; not weight-buffer evidence.
+https://libdragon.dev/ref/group__dma.html	{{d}}	docs	libdragon DMA docs list PI address ranges; API details do not price physical descriptor marginal cost.
+https://iss.oden.utexas.edu/Publications/Papers/PLDI1993b.pdf	{{d}}	paper	Huff PLDI 1993 §§1-3: bidirectional slack schedule places loads late/stores early to lower register pressure at loop-specific timing.
+https://arxiv.org/abs/2511.18692	{{d}}	paper	VLM-in-a-flash §§2-4: contiguous chunk selection balances utility and measured flash contiguity; fragmentation can outweigh sparse bytes.
+https://www.cs.cmu.edu/afs/cs/academic/class/15740-f18/www/papers/pldi88-lam-softwarepipelining.pdf	{{d}}	paper	Lam PLDI 1988: modulo variable expansion trades iteration lifetimes/storage and steady-state schedule; loop semantics do not bound Tick DAG.
+https://ultra64.ca/files/documentation/nintendo/Nintendo_64_Programming_Manual_NU6-06-0030-001G_HQ.pdf	{{d}}	docs	Nintendo N64 Programming Manual draft §8: RCP DMA/IO model and devices; retain draft-version caveat.
+https://ultra64.ca/files/documentation/online-manuals/man-v5-1/pro-man/pro03/03-06.htm	{{d}}	docs	Nintendo Programming Manual §3.6: shared RDRAM users, 16-byte cache lines, 8-byte RDRAM and 2-byte ROM PI alignment.
+https://libdragon.dev/ref/group__n64sys.html	{{d}}	docs	libdragon cache API: invalidate requires 16-byte alignment/exact line length; broader invalidation can discard neighboring dirty values.
+https://informatica.uv.es/iiguia/AAC/ps3/documentacion/Language_Extensions_for_CBEA_2.5.pdf	{{d}}	docs	IBM Cell C/C++ Extensions §4.7-4.8: 16-entry MFC queue stalls on full; barriers order commands, but do not imply PI concurrency.
+https://ultra64.ca/files/documentation/online-manuals/man-v5-1/pro-man/pro03/03-06.htm	{{d}}	docs	Repeat open: same Nintendo §3.6 locator from second round; do not count as an independent source.
+https://ultra64.ca/files/documentation/nintendo/Nintendo_64_Programming_Manual_NU6-06-0030-001G_HQ.pdf	{{d}}	docs	Repeat open: same Nintendo manual via second locator round; hardware architecture descriptions, not physical timing.
+https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/01_memory_map.md	{{d}}	docs	Repeat open: same SC64 mapping source; command interrupt flow is separate from PI DMA completion.
+https://llvm.org/doxygen/MachinePipeliner_8cpp_source.html	2026-11-13	docs	Current LLVM implementation computes scheduled register pressure; compiler loop algorithm is not Tick's event-DAG resource model.
+https://ultra64.ca/files/documentation/online-manuals/functions_reference_manual_2.0i/os/osPiReadIo.html	2026-11-13	docs	Nintendo PI read-IO API reference; limited rendered text, not evidence of multiple PI transactions.
+https://ultra64.ca/files/documentation/online-manuals/functions_reference_manual_2.0i/os/osInvalDCache.html	2026-11-13	docs	Nintendo cache invalidation API reference; constraints detailed in hardware manual §3.6.
+https://ultra64.ca/files/documentation/online-manuals/functions_reference_manual_2.0i/os/osCreateMesgQueue.html	2026-11-13	docs	OS message queues communicate completion notifications; queue depth does not prove parallel PI operation.
+https://machinelibrary.ai/r/10.1145/155090.155115	2026-11-13	paper	Secondary abstract locator for Huff lifetime-sensitive modulo scheduling; same underlying work as primary PLDI source.
+https://ultra64.ca/files/other/Game-Developer-Magazine/GDM_September_2000_Achieving_Full-Motion_Video_on_the_Nintnedo_64.pdf	2026-11-13	forum	Practitioner article reports an RSP rewrite that was slower; anecdote only, not controlled timing evidence.
+https://github.com/mikeryan/n64dev/blob/master/docs/n64ops/rcp.txt	2026-11-13	repo	Community RCP notes self-report incompleteness/errors; not authoritative hardware evidence.
+https://arxiv.org/abs/2609.18110	2026-11-13	paper	SSD-LLaMA couples SSD pack layout with tiered caching and host/GPU scheduling; domain-specific and non-transferable to N64 PI cost.
+https://www.usenix.org/system/files/fast26-liu-yubo.pdf	2026-11-13	paper	PPC/MAIO uses service I/O templates for SSD prefetch/eviction; startup loading does not establish per-token PI benefit.
+https://llvm.org/doxygen/MachinePipeliner_8h_source.html	{{d}}	docs	LLVM target policy can cap register pressure and retry at higher II.
+https://llvm.org/doxygen/MachinePipeliner_8cpp_source.html	{{d}}	repo	MachinePipeliner filters pressure and computes resource-constrained MII.
+https://web.eecs.umich.edu/~mahlke/courses/583f12/reading/rau_micro94.pdf	{{d}}	paper	Rau defines resource- and recurrence-constrained lower bounds for loop software pipelining.
+https://iss.oden.utexas.edu/Publications/Papers/PLDI1993b.pdf	{{d}}	paper	Huff lifetime-sensitive scheduling places loop operations within legal slack to reduce live ranges.
+https://www.doc.ic.ac.uk/~afd/papers/2010/TACAS.pdf	{{d}}	paper	Formal Cell DMA analysis defines pending source/destination race conditions and reuse hazards.
+https://ultra64.ca/files/documentation/nintendo/Nintendo_64_Programming_Manual_NU6-06-0030-001G_HQ.pdf	{{d}}	docs	Nintendo warns cache invalidation and 16-byte line isolation for DMA reads.
+https://ultra64.ca/files/documentation/online-manuals/man-v5-1/pro-man/pro03/03-06.htm	{{d}}	docs	Nintendo documents shared RDRAM users and cache DMA hazards.
+https://libdragon.dev/ref/dma_8h_source	{{d}}	docs	libdragon exposes asynchronous PI request and explicit completion wait.
+https://github.com/DragonMinded/libdragon/blob/trunk/src/asset.c	{{d}}	repo	libdragon asset code has conditional in-place/async loading implementation.
+https://aclanthology.org/2024.acl-long.678.pdf	{{d}}	paper	LLMFlash distinguishes transferred bytes from contiguous flash chunking.
+https://arxiv.org/abs/2609.18110	{{d}}	paper	SSD-LLaMA uses SSD tiering and CPU/GPU hybrid execution, unlike PI.
+https://pplau.github.io/files/fast26.pdf	{{d}}	paper	PPC/MAIO uses prefetch/eviction templates for SSD loading workloads.
+https://www.kroening.com/papers/fmsd2011-cellmc.pdf	{{d}}	paper	CellMC models races among pending DMA operations from an accelerator thread.
+https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf	{{d}}	docs	SGI guide specifies 64-bit DMA alignment and shared CPU/RSP DMA semaphore.
+https://libdragon.dev/ref/group__n64sys.html	{{d}}	docs	libdragon documents compiler ordering barrier for DMA setup.
+https://github.com/DragonMinded/libdragon/blob/trunk/src/n64sys.c	{{d}}	repo	libdragon cache allocation rounds buffers to full 16-byte lines.
+https://www.cs.cmu.edu/afs/cs/academic/class/15740-f18/www/papers/pldi88-lam-softwarepipelining.pdf	{{d}}	paper	Lam's loop schedule uses precedence-constrained placement ranges.
+https://arxiv.org/abs/2312.11514	{{d}}	paper	LLMFlash separates windowing byte savings and flash-specific row-column bundling.
+https://arxiv.org/abs/2609.26828	{{d}}	paper	CXL SSD KV-cache scheme assumes SSD and compute staging/prefetch concurrency.
+https://arxiv.org/abs/2601.21842	{{d}}	paper	SMT software-pipeline feasibility analysis concerns loop schedule constraints.

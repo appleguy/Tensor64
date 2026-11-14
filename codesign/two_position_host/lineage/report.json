@@ -1,0 +1,129 @@
+{
+  "schema": "engram-row-reproduction-v1",
+  "status": "pass",
+  "checkpoint": "/Volumes/Vault/Agentic/Tensor64/working/b-vi34-sft-rom/final-e1.pt",
+  "architecture": "/Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom/architecture.json",
+  "retained": "/Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom/exp-e1",
+  "output": "/Volumes/NVM/Tensor64-Private/working/engram-lineage-20261113-T7JloH/output",
+  "rows": [
+    {
+      "table": 0,
+      "shape": [
+        1179649,
+        64
+      ],
+      "bytes": 40108066,
+      "regenerated_sha256": "ecf5c1888d8acb3f29e11f7fd0afdf63ab7a18c811d8635523eaf6ecd85b05f6",
+      "retained_sha256": "ecf5c1888d8acb3f29e11f7fd0afdf63ab7a18c811d8635523eaf6ecd85b05f6",
+      "pinned_sha256": "ecf5c1888d8acb3f29e11f7fd0afdf63ab7a18c811d8635523eaf6ecd85b05f6",
+      "byte_equal": true,
+      "hashes_match": true
+    },
+    {
+      "table": 1,
+      "shape": [
+        1179649,
+        64
+      ],
+      "bytes": 40108066,
+      "regenerated_sha256": "0af306760150983d15d670b4460f588453e6b41f3ac64de088961bc22ba8581a",
+      "retained_sha256": "0af306760150983d15d670b4460f588453e6b41f3ac64de088961bc22ba8581a",
+      "pinned_sha256": "0af306760150983d15d670b4460f588453e6b41f3ac64de088961bc22ba8581a",
+      "byte_equal": true,
+      "hashes_match": true
+    },
+    {
+      "table": 2,
+      "shape": [
+        1179649,
+        64
+      ],
+      "bytes": 40108066,
+      "regenerated_sha256": "11ae5c8b5ae4d7598a9284e7ec662cd0e85578edc906247079943a04aac05aca",
+      "retained_sha256": "11ae5c8b5ae4d7598a9284e7ec662cd0e85578edc906247079943a04aac05aca",
+      "pinned_sha256": "11ae5c8b5ae4d7598a9284e7ec662cd0e85578edc906247079943a04aac05aca",
+      "byte_equal": true,
+      "hashes_match": true
+    },
+    {
+      "table": 3,
+      "shape": [
+        1179649,
+        64
+      ],
+      "bytes": 40108066,
+      "regenerated_sha256": "44dd63672444871ba56a1d866e17e5e495265209013b894482e070bf2e4a2753",
+      "retained_sha256": "44dd63672444871ba56a1d866e17e5e495265209013b894482e070bf2e4a2753",
+      "pinned_sha256": "44dd63672444871ba56a1d866e17e5e495265209013b894482e070bf2e4a2753",
+      "byte_equal": true,
+      "hashes_match": true
+    },
+    {
+      "table": 4,
+      "shape": [
+        1966123,
+        64
+      ],
+      "bytes": 66848182,
+      "regenerated_sha256": "104d02d2356b8e758ca473b2534ba052df18233a1854c59f402c181e27d2dafb",
+      "retained_sha256": "104d02d2356b8e758ca473b2534ba052df18233a1854c59f402c181e27d2dafb",
+      "pinned_sha256": "104d02d2356b8e758ca473b2534ba052df18233a1854c59f402c181e27d2dafb",
+      "byte_equal": true,
+      "hashes_match": true
+    },
+    {
+      "table": 5,
+      "shape": [
+        1966123,
+        64
+      ],
+      "bytes": 66848182,
+      "regenerated_sha256": "93400798c72ff7527371d7813f1d6fb3b1765516aea264248e6d197d84421a48",
+      "retained_sha256": "93400798c72ff7527371d7813f1d6fb3b1765516aea264248e6d197d84421a48",
+      "pinned_sha256": "93400798c72ff7527371d7813f1d6fb3b1765516aea264248e6d197d84421a48",
+      "byte_equal": true,
+      "hashes_match": true
+    },
+    {
+      "table": 6,
+      "shape": [
+        1966123,
+        64
+      ],
+      "bytes": 66848182,
+      "regenerated_sha256": "11a6e15e54f3221c5b4c8cc3e9d9a7f1198cd97f26101576b10362d4d702f0b4",
+      "retained_sha256": "11a6e15e54f3221c5b4c8cc3e9d9a7f1198cd97f26101576b10362d4d702f0b4",
+      "pinned_sha256": "11a6e15e54f3221c5b4c8cc3e9d9a7f1198cd97f26101576b10362d4d702f0b4",
+      "byte_equal": true,
+      "hashes_match": true
+    },
+    {
+      "table": 7,
+      "shape": [
+        1966123,
+        64
+      ],
+      "bytes": 66848182,
+      "regenerated_sha256": "c8e1c60c8633932b5c9c0da40ee8faeda0c3fa78473c7c38135b4642922bd1ef",
+      "retained_sha256": "c8e1c60c8633932b5c9c0da40ee8faeda0c3fa78473c7c38135b4642922bd1ef",
+      "pinned_sha256": "c8e1c60c8633932b5c9c0da40ee8faeda0c3fa78473c7c38135b4642922bd1ef",
+      "byte_equal": true,
+      "hashes_match": true
+    }
+  ],
+  "python": "3.11.18 (main, Oct 25 2026, 19:41:29) [Clang 21.0.0 (clang-2100.3.34.2)]",
+  "torch": "2.1.1",
+  "numpy": "1.24.4",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "started_unix": 1794621901.42165,
+  "bank": {
+    "bytes": 429504512,
+    "regenerated_sha256": "ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc",
+    "retained_sha256": "ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc",
+    "pinned_sha256": "ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc",
+    "export_manifest_sha256": "ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc",
+    "byte_equal": true,
+    "packer_sha256": "ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc"
+  },
+  "finished_unix": 1794621971.0333319
+}

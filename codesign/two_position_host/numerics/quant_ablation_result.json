@@ -1,0 +1,208 @@
+{
+  "schema": "b-wza2-quant-ablation-v1",
+  "position": 7,
+  "layer": 0,
+  "recurrent_pass": 0,
+  "input_source": "same captured QAT post-RoPE Q and K, pre-KV-int8 V, eight prompt positions",
+  "prior_receipt_sha256": "00d0002f6c44fbc26c82371dc1d02845b0a45f23f8ec1beff665698715635dfa",
+  "input_sha256": {
+    "qat.q": "92d0a58f996747efd76a6efc10144164b0a9321451af4b13de0416be1fe7a9b8",
+    "qat.k": "a20b868c8346b0a02553cffde2762f5d24888a5558b4b40c03f5d3c9d1ce0b1c",
+    "qat.v": "e347e1347dbf8a2ddb311f9b9557647a0a222bedf9a87359c65d5530b3c92318",
+    "qat.out": "fa8013d888718c1da8cf9855ddbfbd2214b7a546fb034edbbf162c90ec9f5d8a"
+  },
+  "checkpoint_sha256": "8f5d318a8d4f15c988b92ba89d4fc67ed5a8cf1da8575f0f2179b80db4217408",
+  "architecture_sha256": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92",
+  "export_manifest_sha256": "60c43f558e530c8225d40c7c767794c90e1a2039f37625c2afcf2aa77fe918fb",
+  "prompt_sha256": "80dd5182131c7be3b12a9f89b1ce5d5209e6c1fc0ab203c5c91409810b5094fe",
+  "bank_sha256": "ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc",
+  "component_exact_elements": {
+    "kc": 1024,
+    "ks": 16,
+    "vc": 1024,
+    "vs": 16,
+    "qcodes": 512,
+    "qscale": 8,
+    "kdots": 64,
+    "wcodes": 64,
+    "wscale": 8,
+    "vdots": 512,
+    "a": 512
+  },
+  "variants_vs_none": {
+    "none": {
+      "max_abs": 0.0,
+      "mean_abs": 0.0,
+      "max_flat_index": 0
+    },
+    "q": {
+      "max_abs": 5.7686763439868116e-05,
+      "mean_abs": 2.781081250963034e-06,
+      "max_flat_index": 168
+    },
+    "k": {
+      "max_abs": 0.005184166829924564,
+      "mean_abs": 0.0003627571122050987,
+      "max_flat_index": 185
+    },
+    "qk": {
+      "max_abs": 0.005166596623012831,
+      "mean_abs": 0.00036229574708337054,
+      "max_flat_index": 185
+    },
+    "v": {
+      "max_abs": 0.00519844229292471,
+      "mean_abs": 0.001731289507573953,
+      "max_flat_index": 407
+    },
+    "qv": {
+      "max_abs": 0.005198428291098983,
+      "mean_abs": 0.0017313798957148115,
+      "max_flat_index": 407
+    },
+    "kv": {
+      "max_abs": 0.005198324194326476,
+      "mean_abs": 0.001825548862619284,
+      "max_flat_index": 407
+    },
+    "qkv": {
+      "max_abs": 0.005198310217338187,
+      "mean_abs": 0.0018253715818075074,
+      "max_flat_index": 407
+    }
+  },
+  "factorial_effects": {
+    "q": {
+      "max_abs": 5.7686763439868116e-05,
+      "mean_abs": 2.781081250963034e-06,
+      "max_flat_index": 168
+    },
+    "k": {
+      "max_abs": 0.005184166829924564,
+      "mean_abs": 0.0003627571122050987,
+      "max_flat_index": 185
+    },
+    "qk": {
+      "max_abs": 9.114992767789154e-07,
+      "mean_abs": 5.644534280823731e-08,
+      "max_flat_index": 136
+    },
+    "v": {
+      "max_abs": 0.00519844229292471,
+      "mean_abs": 0.001731289507573953,
+      "max_flat_index": 407
+    },
+    "qv": {
+      "max_abs": 2.374891199946605e-07,
+      "mean_abs": 2.179844797218429e-08,
+      "max_flat_index": 182
+    },
+    "kv": {
+      "max_abs": 2.590130152868575e-05,
+      "mean_abs": 3.1395067205431417e-06,
+      "max_flat_index": 141
+    },
+    "qkv": {
+      "max_abs": 5.367092992258904e-09,
+      "mean_abs": 4.674079626343835e-10,
+      "max_flat_index": 140
+    }
+  },
+  "actual_c_vs_full_quantized_float64": {
+    "max_abs": 3.123136219562728e-05,
+    "mean_abs": 3.2317884945466277e-06,
+    "max_flat_index": 330
+  },
+  "actual_c_vs_float64_unquantized": {
+    "max_abs": 0.005199842809918975,
+    "mean_abs": 0.0018252795654451243,
+    "max_flat_index": 407
+  },
+  "qat_sdpa_vs_float64_unquantized": {
+    "max_abs": 6.167679656998715e-07,
+    "mean_abs": 4.1449967857810836e-08,
+    "max_flat_index": 474
+  },
+  "artifacts_sha256": {
+    "c.a": "26bfaf0c324a967062993b5f0ff1a97cc1f8a125b96d15827a1f757f2d32b104",
+    "c.kc": "2deba25a497c3882da9af6c8317ef1de8ba671a54bb15f591ff591ebced770fa",
+    "c.kdots": "4e60f780840862faba065ba8f7b3ba3eb89f47d8c16e7445433a31e39145b948",
+    "c.ks": "0f51c6f546a3be18beb002d048e273513d9900306df3bdba74cae750242b77d5",
+    "c.qcodes": "6c9a58ad460f194575036973269f9d12ff67e195c16b03dd13880602d21bd0d1",
+    "c.qscale": "889ad6376b768fb44b2d46e96a22c26c66235af50b6aa9d797797190eee43030",
+    "c.vc": "271cac3a06a44482f46706fb502cc98367068ab39076cd4e5d85955fd33ac9a2",
+    "c.vdots": "47b35867f7bc66eeaf5694475ed987f47246538d1b764499be71f9fe3b2c82af",
+    "c.vs": "d94355f0f3c7f230089e59f5514f0e8bd7340b3462d59920253a6edd479dcb1d",
+    "c.wcodes": "ba8cd21be5f6872dff6d8703644123dc2b13a9a656c93c499bccdd0dd3ffa8ea",
+    "c.wscale": "07df6d840983959732e114f3a125a1accc456afebf7450163d0fb88a3a677dde",
+    "effects.1": "2d201f0ba03369ed54a8616502c14e1335006b2c5031d63a8045718801d23ec9",
+    "effects.2": "0cfff130d21b4663736e03ba1a1e723b2e451c1f40630815d9a43f3d2802a900",
+    "effects.3": "8733828cf3b5eed217ecec48fb002998565118a97f5a8ca0ab8f68c25db314dd",
+    "effects.4": "ee924d8eab53caf5fb9550423d4b64939e448699651fb6e780c5f16d1efd130e",
+    "effects.5": "754c53a961abf7a067c1621028d6c818447211ad09b1b00dafc9712d3197c657",
+    "effects.6": "984a4d0879a1d847255ebb5a657e58f2b4e29c7876eeee0c4bcb0308b5e2002c",
+    "effects.7": "9c6b2d7f22588cbf10fda45ea9270c7d178d0ddcf9516afa802f7ddc4953e2b5",
+    "probs.0": "5732363514017474cb9163faf6a458bd106c706629635ce29b88d9abba656690",
+    "probs.1": "27ac4ed8d6b3bf84a227d554e2049788a9270ac739c652ce2d5a6a921546431e",
+    "probs.2": "7cc5bff2d7aa12178946f3a72d6279719069f89d3d68635107782672d2591e57",
+    "probs.3": "4fcc25a3fce5a3ef4407a8b68b8a88116dc875d631552a4e7d55234c1c369b13",
+    "probs.4": "5732363514017474cb9163faf6a458bd106c706629635ce29b88d9abba656690",
+    "probs.5": "27ac4ed8d6b3bf84a227d554e2049788a9270ac739c652ce2d5a6a921546431e",
+    "probs.6": "7cc5bff2d7aa12178946f3a72d6279719069f89d3d68635107782672d2591e57",
+    "probs.7": "4fcc25a3fce5a3ef4407a8b68b8a88116dc875d631552a4e7d55234c1c369b13",
+    "reference.a": "26bfaf0c324a967062993b5f0ff1a97cc1f8a125b96d15827a1f757f2d32b104",
+    "reference.kc": "2deba25a497c3882da9af6c8317ef1de8ba671a54bb15f591ff591ebced770fa",
+    "reference.kdots": "4e60f780840862faba065ba8f7b3ba3eb89f47d8c16e7445433a31e39145b948",
+    "reference.ks": "0f51c6f546a3be18beb002d048e273513d9900306df3bdba74cae750242b77d5",
+    "reference.qcodes": "6c9a58ad460f194575036973269f9d12ff67e195c16b03dd13880602d21bd0d1",
+    "reference.qscale": "889ad6376b768fb44b2d46e96a22c26c66235af50b6aa9d797797190eee43030",
+    "reference.vc": "271cac3a06a44482f46706fb502cc98367068ab39076cd4e5d85955fd33ac9a2",
+    "reference.vdots": "47b35867f7bc66eeaf5694475ed987f47246538d1b764499be71f9fe3b2c82af",
+    "reference.vs": "d94355f0f3c7f230089e59f5514f0e8bd7340b3462d59920253a6edd479dcb1d",
+    "reference.wcodes": "ba8cd21be5f6872dff6d8703644123dc2b13a9a656c93c499bccdd0dd3ffa8ea",
+    "reference.wscale": "07df6d840983959732e114f3a125a1accc456afebf7450163d0fb88a3a677dde",
+    "variants.0": "cf3d7d74cad6a3da5701626d494a666ec1548b54f2386c7e1442ce4c6bc33b40",
+    "variants.1": "bd2796e66f0b201f42bf59540bc91170527280e7897572fb2aa9d5821a718790",
+    "variants.2": "fac2bbfae40b8f36b77e5ec4f9d65ab683a4286b6e8b83157fd7b9cfe01cc354",
+    "variants.3": "53c6f99d8c6e6a8cc7bf7942272ba78d51a27cb9c589d3fd9ab55753124aa6ba",
+    "variants.4": "1470fc50716026d5f85c0befa7e428d8b58c1077d78378307f932b16b01dcd2a",
+    "variants.5": "03208bb3c9c201b35dd24f7ff6b035b665517953f2a9d8ab7619e5dfa2801d7d",
+    "variants.6": "dee4d8c784612e1d883453dc9b7bd495a4468b35bee3290aad07e0f8d6f6d65c",
+    "variants.7": "6336c77b85ed0d57f2b70017e0401de9d59e1289f8111d778a2e802669d4cfca"
+  },
+  "source_sha256": {
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/two_position_host/numerics/quant_ablation.py": "3d4968e4b4f17cabc587f2e643211d67eb262521cd5dcb45badf2b47485d607c",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/two_position_host/numerics/quant_ablation_probe.c": "2e2c1c71ab244529c009121e7aff72331c5e7ba3981dd895bbf5b82bf5295563",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/two_position_host/numerics/quant_ablation_reference.py": "1134bd2a4e54ff6ca040d99ee19804823a2be5e4eeb40ec2138586cb2f11bc04",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/two_position_host/numerics/later_reference.py": "28b81779b0977e27ddab65fc3e600734ad110792edcee54223d11174da631f93",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/two_position_host/numerics/verify_later_attention.py": "9cc90821338882dc8b1d8155688c8cb58a90ae3ac2d92ddb649a0bd88be335db",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/two_position_host/numerics/later_attention_result.json": "00d0002f6c44fbc26c82371dc1d02845b0a45f23f8ec1beff665698715635dfa",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever9/build-off-direct-archive/g5l2/source/benchmarks/n64/e2e_decoder_v1/e2e_core.c": "356680d05ca11b71482f0486b5a5d9fedfb84f8b1da5c02e9e911ee975111377",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever9/build-off-direct-archive/g5l2/source/benchmarks/n64/e2e_decoder_v1/e2e_core.h": "f24569e60fd98fb46f330bcc67e483fc2a91b268aaa9e3cd9f7f8bae89efafa6",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever9/build-off-direct-archive/g5l2/source/benchmarks/n64/e2e_decoder_v1/../kernels/kv_store.c": "2d9244152581504607f5edd5ba8a2269fae0d7866afaff5bf516c98a6cb49b7f",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever9/build-off-direct-archive/g5l2/source/benchmarks/n64/e2e_decoder_v1/../kernels/t64_kernels.h": "8a129a9dab0590f7b2bb7edf863b1e0aef75556dec441e78eb19d5f3d7dde565"
+  },
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "flags": [
+    "-O2",
+    "-std=c11",
+    "-fno-fast-math",
+    "-ffp-contract=off",
+    "-DE_F_CFG=704",
+    "-DE_LOOPS_CFG=4",
+    "-DX5V6_G=5",
+    "-DX5V6_R=2",
+    "-DX5V6_MOE_E=10",
+    "-DX5V6_MOE_EXPERT=640",
+    "-DX5V6_MOE_ROUTER_GEMV=0",
+    "-DX5V6_A2=1",
+    "-DX5V6_VOCAB=16384",
+    "-DX5V6_CTX=256"
+  ],
+  "python": "3.11.18 (main, Oct 25 2026, 19:41:29) [Clang 21.0.0 (clang-2100.3.34.2)]",
+  "numpy": "1.24.4",
+  "git_head": "5ede81eacbaf48a9cfb3585e3cbf181eff3f52a5",
+  "elapsed_seconds": 1.4229631250000239,
+  "watchdog_seconds": 120,
+  "limitations": "one captured QAT history; subset outputs are float64 counterfactuals with C quantize/dequantize, not C bypass modes; full C includes integer dots, deterministic softmax and attention weight quantization"
+}

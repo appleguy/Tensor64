@@ -50,6 +50,13 @@ all ten trained layers, in a three-slot PI ring. The ISR pauses when the next
 slot is leased; the foreground releases it after checking the CRC and fencing
 the RSP consumer. It checks every output of every matrix in every record
 against per-layer scalar oracles: 100 matrices and 49,920 outputs per format.
+The current probe repeats the complete consumer for each record twice under
+the same PI-slot lease, checking 200 matrix visits and 99,840 output visits per
+format. Both visits use the same synthetic activation and the existing oracle;
+the log includes separate output CRCs and the verifier requires them to match.
+Each consumer fences its RSP commands before the slot is released. This is a
+record-local lifetime stress case: it does not interleave shared and expert
+matrices in actual layer execution order or compute a second-visit input.
 The output CRC is a rotate/XOR fold of per-matrix, per-128-row-block CRCs.
 Payload sizes are 13,792,000 / 11,784,064 /
 10,392,320 bytes, and the maximum ring slot sizes are 883,648 / 757,504 /
@@ -93,3 +100,85 @@ corresponding ROM bytes. Ares is
 functional evidence, not console timing. Keep ROMs, packed PI payloads and
 logs in private storage. `pack_pi_records.py` requires the SHA-bound private
 trained export and is not a general model exporter.
+
+### Headless software-RDP check (2026-11-14 UTC)
+
+The `04c713d9` ROMs passed the complete three-format `verify_logs.py` check
+using `run_ares_cpu.py`. Each guest reported success, including 20 ring
+records, two independently oracle-checked visits per record (99,840 output
+visits per format), and 144 sample cases. Q4 and lossless output CRCs match;
+Q3 matches its own integer oracle. This is emulator functional evidence only.
+
+The harness is adapted from `codesign/binding_chain_750/lever10/guest_ares_fixture.cpp`.
+It disables GPU acceleration, checks that Ares's Vulkan implementation remains
+null before and after backend initialization, and uses the software RDP. It
+stops on guest success/failure, at 50,000 CPU-loop iterations or 240 seconds,
+with a 250-second subprocess limit and a separate 120-second build limit.
+It uses the existing local Ares `build_t64` objects and link settings; it does
+not build or verify that entire dependency tree from source.
+
+The local Ares source checkout was clean at
+`ad783fafb6237cc0a157110733c624152a5b622a`; Apple clang was 21.0.0.
+The pre-existing RSP object SHA-256 was
+`bb7f958d44f40430256f9155c2e22dbb39b75c9c972c85ec6e1e8f7e020059a5`,
+and `build.ninja` SHA-256 was
+`1a43fd3f271151b29f4500f74db8783bfe4fe17ddc762d2b7e1064142200fe7c`.
+The three parallel runs completed in 80.868 / 142.992 / 119.789 seconds of
+host wall time. Those durations are not N64 performance measurements.
+
+Private artifacts are under `/Volumes/NVM/Tensor64-Private/working/`:
+
+| Format | Directory | ROM SHA-256 | Log SHA-256 |
+| --- | --- | --- | --- |
+| Q4 | `codec-two-visit-f0-aBHDKGkh` | `bf3eead055ffa9e7f45683a24c0f58c8abb51c1806756088da7b9a1888d454b9` | `f7acfe6e5f741b3d79070bd4d239da0f3882ac78bc801cdb52673786a4908f55` |
+| Lossless | `codec-two-visit-f1-AouLL0Dp` | `30fc9298998daa6785d548c0259bf0e82999517e5c23bc27ca5e421efd2e6af1` | `0b8531c11aff587df67c0c5492801e0c46096688bed13eaddbbc35b4b8d3967d` |
+| Q3 | `codec-two-visit-f2-TXIrkXqE` | `e958e8417f87f60bfe045517d567b7aad77538b8d71cdeb1279bde482edd8006` | `201647b8a36e89e0db1e6fd8a96c2c81068be168100c8512d3c111c7b99a0515` |
+
+Each log contains 249 Ares homebrew-mode warnings that PI wrote to an address
+with a resident CPU cache line, starting during the ring test. At the Ares
+revision above, `ares/n64/rdram/debugger.cpp` reports a cache-line hit; that
+warning alone does not establish whether the line was dirty. The probe
+invalidates the slot after PI completion, but does not invalidate it at release
+before its next PI write. Passing CRCs in Ares do not settle physical cache or
+DMA ordering; investigate the warnings before physical use. The fixed expert-0
+route, repeated identical synthetic inputs, record-local ordering, serialized
+compressed SP pipeline, and lack of physical timing remain limitations.
+
+### Ring cache retirement follow-up (2026-11-14 UTC)
+
+The probe now invalidates each read-only PI slot after its last RSP consumer
+and CRC read, before marking the slot free for the interrupt-driven producer.
+Fresh isolated builds for all three formats passed the same combined verifier:
+99,840 oracle-checked output visits and 144 samples per format. The previous
+249 PI cached-destination warnings per format fell to zero in these runs. Each
+still emitted eight SP cached-destination warnings, which are unresolved.
+This is emulator evidence, not proof of physical cache or DMA ordering.
+
+The fresh ROMs and logs are retained under
+`/Volumes/NVM/Tensor64-Private/working/codec-cache-release-46XPBkmc/`.
+In format order, ROM SHA-256 values are `b76760c79a39d5a8e4af68ef5420bd20f32279a98849082f279c469697268c4c`,
+`bfaf6d7bb621390e94a89c136258e822e611c430b2b4770af7096bcc96ddee33`, and
+`c086de717a5122ea0094e8e63db78bdc4b71848e045c128fc095bf2a9814f75b`;
+log hashes are `4f638fb3a65083df25625fd3425121b4fb8e8cf3f0320f059ff9809277c39f58`,
+`6afefd54be3b9de20336368e85993a9563c080d4e5eb70615c62d417416497bb`, and
+`dc94e1501140b37ae99266e8f72318e44bae3278c28713d37498fdf0847a4451`.
+
+### Legacy accumulation cache retirement (2026-11-14 UTC)
+
+The eight remaining SP warnings pointed to `output`, read by the CPU when it
+compared the first legacy accumulation pass and then written by the RSP in
+the second pass. The probe now invalidates those read-only comparison lines
+before the next RSP accumulation. Fresh independent builds in all three
+formats pass the complete combined oracle verifier, with no PI or SP
+cached-destination warnings in these Ares runs. Passing emulation still does
+not certify physical cache coherence, scheduling, or timing.
+
+Artifacts are in `/Volumes/NVM/Tensor64-Private/working/codec-sp-retire-dNBuqh0q/`.
+In format order ROM SHA-256 values are
+`951c0b799601dca41f5a5768fa5f6689979a95c0316457d6f5d2f551e624615c`,
+`ff8d3adc39fd024a10b1d5eeb61764dda5c260b23b4427bc808e2fb95df4a057`, and
+`ba7dd4987e24039614be67474b8a78da153ff2d5a902a1cd5f3721026663badd`;
+log SHA-256 values are
+`7479d30753e4d3194e0f8bbbd9d0bb8676884c9631e74c18c3a20e5f6f5bbad8`,
+`a16b4fc65bf2be92655d51e3353d868a92efc694527047c138a96b6b747d5931`, and
+`170e44354b75454a16a770f47090615c9cd79083a480a6d359d1283ffda34e93`.

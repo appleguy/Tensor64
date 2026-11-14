@@ -1,0 +1,83 @@
+{
+  "arms": {
+    "nemo": {
+      "finish": {
+        "length": 1,
+        "stop": 1675
+      },
+      "output_tokens_total": 61916,
+      "selected_output_tokens_total": 57364,
+      "valid": 1597
+    },
+    "qwen": {
+      "finish": {
+        "stop": 1676
+      },
+      "output_tokens_total": 61126,
+      "selected_output_tokens_total": 57901,
+      "valid": 1659
+    }
+  },
+  "common_valid": 1593,
+  "mix": {
+    "full_record_matches": {
+      "ce": 531,
+      "nemo": 527,
+      "qwen": 519,
+      "qwen+nemo": 16
+    },
+    "rows": 1593,
+    "sha256": "5d7bcc9585eb08fd5f916e75452646f9d006d73fafe1a7713bfb87a70202ebf2"
+  },
+  "replay_id_overlap": 0,
+  "schema": "teacher-lineage-audit-v1",
+  "sources": {
+    "admitted": {
+      "file": "admitted.jsonl",
+      "rows": 1676,
+      "sha256": "570bc6dc5c95c9ec02a497083fc93d2902f1c19c03affac02c904f88348a5ab1"
+    },
+    "nemo": {
+      "file": "seqkd-nemo.jsonl",
+      "rows": 1676,
+      "sha256": "f7921a15e0fd282272df9ec22c2fbc7002e8c27c58dbc39e839a866e5a8092b3"
+    },
+    "qwen": {
+      "file": "seqkd-qwen.jsonl",
+      "rows": 1676,
+      "sha256": "41f6305d3e327a60267f1ee7ae81f0d01ff5bca7a73be90885c0d1b19862f2e1"
+    },
+    "replay": {
+      "file": "s4_replay3k.jsonl",
+      "rows": 3000,
+      "sha256": "539fec9d1388dc571a841cb845a5b1d63b651516de9e73fcd1ed21d65ae4d5b9"
+    },
+    "request": {
+      "file": "seqkd_inputs.jsonl",
+      "rows": 1676,
+      "sha256": "4a3979248f31b97c9b1077da43005384d59c151b42e44cd86397d554bfb24b50"
+    },
+    "train_ce": {
+      "file": "sq-ce.jsonl",
+      "rows": 1593,
+      "sha256": "a8a08319bc0d9daa1b9d3fd83764a482d5abf07ceeefac3afa28cc0eff8cd9be"
+    },
+    "train_nemo": {
+      "file": "sq-nemo.jsonl",
+      "rows": 1593,
+      "sha256": "5bad14756bcac7729bf20e14b436f337e8e4af587122daa367300035cedbaed8"
+    },
+    "train_qwen": {
+      "file": "sq-qwen.jsonl",
+      "rows": 1593,
+      "sha256": "4c8ccd6f489f05945737861af3a8539f858678f7c5a180f6af7ae8fbe64cf798"
+    }
+  },
+  "student_tokenizer_sha256": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c",
+  "unknown": [
+    "teacher_model_revision_and_weight_sha256",
+    "teacher_template_bytes_and_eos_ids",
+    "request_generator_execution_pin_and_retry_history",
+    "semantic_and_pretraining_exposure"
+  ]
+}

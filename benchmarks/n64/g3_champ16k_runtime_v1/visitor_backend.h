@@ -25,13 +25,14 @@ typedef struct {
     visitor_controls controls;
     t64_t75 sampler;
     unsigned history[VISITOR_CONTEXT], prompt_count, prefilled, count, limit, emitted;
-    bool active;
+    bool active, eos;
 } visitor_backend;
 bool visitor_backend_begin(visitor_backend *, const visitor_driver *,
                            const visitor_controls *, visitor_encode_text,
                            const uint8_t *system, size_t system_n,
                            const uint8_t *user, size_t user_n, unsigned cap);
-/* Returns -1 error, 0 prefill pending, 1 committed token, 2 EOS, 3 context/cap. */
+/* Returns -1 error, 0 prefill pending, 1 committed token, 2 EOS, 3 context/cap.
+ * EOS is sticky until cancel; repeated calls do not advance the driver. */
 int visitor_backend_next(visitor_backend *, unsigned *id, char piece[VISITOR_PIECE_MAX]);
 void visitor_backend_cancel(visitor_backend *);
 #endif

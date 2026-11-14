@@ -22,7 +22,13 @@ def verify_schedule(graph: Graph, prices: Mapping[str, Quantity],
 
     Half-open intervals allow adjacent claims; zero-duration events claim no
     resource. Missing and extra events are rejected, including zero-cost fences.
+    Alternatives must be projected first; interrupt-priority graphs require the
+    segmented interrupt verifier.
     """
+    if any(event.alt_group is not None for event in graph.events):
+        raise ValueError('schedule verification requires fixed alternative choices')
+    if any(event.kind == 'isr' for event in graph.events):
+        raise ValueError('interrupt-priority graphs require the interrupt verifier')
     durations = graph.bind_services(prices)
     ids = {event.id for event in graph.events}
     if set(witness) != ids:

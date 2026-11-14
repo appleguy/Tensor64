@@ -1,6 +1,7 @@
 // qa-filter drops critic-accepted Q&A drafts that carry the defects found in
 // the Lead audit (QA-AUDIT.md) and lists the clean ones. It reads the latest
 // reviewed-v*.json of every unit bundle under each run root and never edits them.
+// Requires python3 to verify canonical Python-JSON candidate and bundle seals.
 package main
 
 import (
@@ -23,6 +24,7 @@ type message struct {
 
 type candidate struct {
 	ID       string    `json:"candidate_id"`
+	SHA      string    `json:"candidate_sha256"`
 	Messages []message `json:"messages"`
 }
 
@@ -38,6 +40,7 @@ type bundle struct {
 }
 
 var (
+	digestFormat   = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	cantVerify     = regexp.MustCompile(`(?i)\b(?:can(?:no|')?t|cannot|unable to|not able to|won't)\s+(?:verify|confirm|tell|say|establish|invent)\b|\b(?:doesn't|does not|don't|do not|didn't|did not)\s+(?:say|mention|cover|state|provide|describe|identify|explain|name|specify)\b|\b(?:isn't|is not|aren't|are not|wasn't|not)\s+(?:covered|mentioned|stated|described|included|named|given)\s+(?:in|by|here)\b|\bends before\b`)
 	sourceMention  = regexp.MustCompile(`(?i)\b(?:the|this|that)\s+(?:text|source|passage|material|article|excerpt|page|document|reading|snippet|fragment|write-up|guidance|description|author|writer|example)\b|\b(?:the|this) information (?:here|available|I have)\b|\bavailable information\b|\b(?:mentioned|named|described|given|listed|shown|stated|discussed|presented)\s+here\b|\b(?:evidence|information)\s+here\b`)
 	contextLeaning = regexp.MustCompile(`(?i)\b(?:the|this|that)\s+(?:text|source|passage|material|article|excerpt|page|document|author|writer|reading|snippet|fragment|study|write-up|guidance|description|information|example)\b|\b(?:described|mentioned|shown|discussed|listed|given|above|available)\s+here\b|\bmentioned above\b|\baccording to\b|\bfrom the information\b`)
@@ -51,6 +54,43 @@ var (
 	bareNo       = regexp.MustCompile(`^\s*No[.,!;:]`)
 	reviewedName = regexp.MustCompile(`^reviewed-v(\d+)\.json$`)
 )
+
+// bindAccepted rejects ambiguous or stale review references before filtering.
+// Seal verification must precede this recorded digest binding check.
+func bindAccepted(b bundle) (map[string]candidate, error) {
+	byID := make(map[string]candidate, len(b.Drafts.Candidates))
+	for _, c := range b.Drafts.Candidates {
+		if c.ID == "" {
+			return nil, fmt.Errorf("candidate missing ID")
+		}
+		if _, exists := byID[c.ID]; exists {
+			return nil, fmt.Errorf("duplicate candidate ID %q", c.ID)
+		}
+		byID[c.ID] = c
+	}
+	seen := map[string]bool{}
+	for _, r := range b.Reviews {
+		if seen[r.ID] {
+			return nil, fmt.Errorf("duplicate review for candidate %q", r.ID)
+		}
+		seen[r.ID] = true
+		if r.Verdict != "accept" {
+			continue
+		}
+		c, ok := byID[r.ID]
+		if !ok || !digestFormat.MatchString(r.SHA) || c.SHA != r.SHA {
+			return nil, fmt.Errorf("accepted candidate %q has missing or mismatched digest", r.ID)
+		}
+		if strings.ContainsAny(c.ID, "\t\r\n") {
+			return nil, fmt.Errorf("accepted candidate ID contains a TSV delimiter")
+		}
+		if len(c.Messages) != 2 || c.Messages[0].Role != "user" || c.Messages[1].Role != "assistant" ||
+			strings.TrimSpace(c.Messages[0].Content) == "" || strings.TrimSpace(c.Messages[1].Content) == "" {
+			return nil, fmt.Errorf("accepted candidate %q must contain a nonempty user/assistant pair", r.ID)
+		}
+	}
+	return byID, nil
+}
 
 func readList(path string) (map[string]string, error) {
 	out := map[string]string{}
@@ -163,6 +203,10 @@ func main() {
 	}
 	for _, root := range flag.Args() {
 		root = filepath.Clean(root)
+		if strings.ContainsAny(root, "\t\r\n") {
+			fmt.Fprintln(os.Stderr, "run root contains a TSV delimiter")
+			os.Exit(1)
+		}
 		dirs, _ := filepath.Glob(filepath.Join(root, "units", "*", "*"))
 		sort.Strings(dirs)
 		for _, dir := range dirs {
@@ -179,19 +223,24 @@ func main() {
 				continue
 			}
 			unit, label := filepath.Base(filepath.Dir(dir)), filepath.Base(dir)
+			if strings.ContainsAny(unit+label, "\t\r\n") {
+				fmt.Fprintln(os.Stderr, "unit or label contains a TSV delimiter")
+				os.Exit(1)
+			}
 			data, err := os.ReadFile(path)
 			if err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				os.Exit(1)
 			}
 			var b bundle
-			if err := json.Unmarshal(data, &b); err != nil {
+			if b, err = verifiedBundle(data); err != nil {
 				fmt.Fprintf(os.Stderr, "%s: %v\n", path, err)
 				os.Exit(1)
 			}
-			byID := map[string]candidate{}
-			for _, c := range b.Drafts.Candidates {
-				byID[c.ID] = c
+			byID, err := bindAccepted(b)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "%s: %v\n", path, err)
+				os.Exit(1)
 			}
 			for _, r := range b.Reviews {
 				if r.Verdict != "accept" {

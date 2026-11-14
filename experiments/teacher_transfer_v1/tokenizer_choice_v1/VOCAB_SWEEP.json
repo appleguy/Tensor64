@@ -1,0 +1,1469 @@
+{
+  "title": "Bigger student vocabulary: tokens/character, placement and latency screen",
+  "scope": "CPU-only tokenizer fits plus deterministic placement and latency estimates; no student pretraining or hardware access in this lane.",
+  "fit": {
+    "script": "experiments/teacher_transfer_v1/tokenizer_choice_v1/build_teacher_written_tokenizers.py",
+    "fit_corpus": {
+      "path": "/Volumes/Vault/Agentic/Tensor64/working/tokenizer_choice_v3/fit_v3.jsonl",
+      "bytes": 42013817,
+      "sha256": "b76ef8044a1cd82d889ade66f0cdaed134b13cec0bfec87e7a0ac23217e3f88c"
+    },
+    "seed_records": {
+      "sq-ce.jsonl": {
+        "bytes": 1563588,
+        "sha256": "a8a08319bc0d9daa1b9d3fd83764a482d5abf07ceeefac3afa28cc0eff8cd9be"
+      },
+      "sq-qwen.jsonl": {
+        "bytes": 1563473,
+        "sha256": "4c8ccd6f489f05945737861af3a8539f858678f7c5a180f6af7ae8fbe64cf798"
+      },
+      "sq-nemo.jsonl": {
+        "bytes": 1567835,
+        "sha256": "5bad14756bcac7729bf20e14b436f337e8e4af587122daa367300035cedbaed8"
+      }
+    },
+    "records_per_seed": 1593,
+    "n_train": 1364,
+    "n_heldout": 229,
+    "heldout_rule": "SHA256(source_family) mod 100 < 15",
+    "normalization": "NFKD then ASCII; same P1 envelope, controls 0..8, ByteLevel, min_frequency=2",
+    "sizes_fitted": [
+      24576,
+      32768,
+      49152
+    ],
+    "variants": [
+      "qwen-mix",
+      "nemo-mix"
+    ],
+    "metrics_columns": [
+      "reviewed tok/char",
+      "reviewed tok/answer",
+      "Qwen-written tok/char",
+      "Qwen-written tok/answer",
+      "Nemotron-written tok/char",
+      "Nemotron-written tok/answer",
+      "prompt tokens mean/p95/max"
+    ]
+  },
+  "tokenization_rows": [
+    {
+      "name": "P16-control",
+      "vocab": 16384,
+      "source": "existing 16k control; scoring baseline",
+      "tokenizer_sha256": "ac5bbb8bcf4fb278b2c43fd91260c50ec89be643d8defa30b6efe323d56e180b",
+      "tok_per_char": {
+        "reviewed": 0.215,
+        "qwen_written": 0.2102,
+        "nemo_written": 0.2057
+      },
+      "tok_per_answer": {
+        "reviewed": 38.42,
+        "qwen_written": 38.49,
+        "nemo_written": 36.12
+      },
+      "prompt_tokens_mean_p95_max": [
+        19.7,
+        28,
+        28
+      ]
+    },
+    {
+      "name": "qwen-mix-16384",
+      "vocab": 16384,
+      "source": "same fit_v3 + teacher train-split answers",
+      "tokenizer_sha256": "7bbcc9b34c22eb6ce17f07576efe8ee7d6752c539650be78b03599e8056a2e95",
+      "tok_per_char": {
+        "reviewed": 0.2135,
+        "qwen_written": 0.2086,
+        "nemo_written": 0.2029
+      },
+      "tok_per_answer": {
+        "reviewed": 38.14,
+        "qwen_written": 38.19,
+        "nemo_written": 35.64
+      },
+      "prompt_tokens_mean_p95_max": [
+        20.15,
+        29,
+        31
+      ]
+    },
+    {
+      "name": "qwen-mix-24576",
+      "vocab": 24576,
+      "source": "same fit_v3 + teacher train-split answers",
+      "tokenizer_sha256": "b871b969193f9c01af63dcc6b4dd633c5a2eb8e450a9495bc531696063331909",
+      "tok_per_char": {
+        "reviewed": 0.2045,
+        "qwen_written": 0.1997,
+        "nemo_written": 0.1938
+      },
+      "tok_per_answer": {
+        "reviewed": 36.53,
+        "qwen_written": 36.57,
+        "nemo_written": 34.03
+      },
+      "prompt_tokens_mean_p95_max": [
+        19.7,
+        29,
+        30
+      ]
+    },
+    {
+      "name": "qwen-mix-32768",
+      "vocab": 32768,
+      "source": "same fit_v3 + teacher train-split answers",
+      "tokenizer_sha256": "0edc90cf7ef1169fbb6b561505cd919e1150f98b8a36f1e11c014b4d80b95c71",
+      "tok_per_char": {
+        "reviewed": 0.2003,
+        "qwen_written": 0.1952,
+        "nemo_written": 0.1896
+      },
+      "tok_per_answer": {
+        "reviewed": 35.79,
+        "qwen_written": 35.73,
+        "nemo_written": 33.3
+      },
+      "prompt_tokens_mean_p95_max": [
+        19.2,
+        28,
+        29
+      ]
+    },
+    {
+      "name": "qwen-mix-49152",
+      "vocab": 49152,
+      "source": "same fit_v3 + teacher train-split answers",
+      "tokenizer_sha256": "546c09daaf9c96caa6ff46f67d38e92a9f77433c382598944cdb28e6f0ad9651",
+      "tok_per_char": {
+        "reviewed": 0.195,
+        "qwen_written": 0.1902,
+        "nemo_written": 0.1842
+      },
+      "tok_per_answer": {
+        "reviewed": 34.84,
+        "qwen_written": 34.83,
+        "nemo_written": 32.35
+      },
+      "prompt_tokens_mean_p95_max": [
+        18.8,
+        28,
+        28
+      ]
+    },
+    {
+      "name": "nemo-mix-16384",
+      "vocab": 16384,
+      "source": "same fit_v3 + teacher train-split answers",
+      "tokenizer_sha256": "efa9b4470a6f5824366fe3a3691924f17f98ce997345dd7a30480963071e96f9",
+      "tok_per_char": {
+        "reviewed": 0.2133,
+        "qwen_written": 0.2085,
+        "nemo_written": 0.2028
+      },
+      "tok_per_answer": {
+        "reviewed": 38.12,
+        "qwen_written": 38.17,
+        "nemo_written": 35.62
+      },
+      "prompt_tokens_mean_p95_max": [
+        20.15,
+        29,
+        31
+      ]
+    },
+    {
+      "name": "nemo-mix-24576",
+      "vocab": 24576,
+      "source": "same fit_v3 + teacher train-split answers",
+      "tokenizer_sha256": "34d69b0780b5a319e0ca7c2344671ae00fe88e1e73641250e5161ef737e48088",
+      "tok_per_char": {
+        "reviewed": 0.2045,
+        "qwen_written": 0.1997,
+        "nemo_written": 0.1938
+      },
+      "tok_per_answer": {
+        "reviewed": 36.53,
+        "qwen_written": 36.57,
+        "nemo_written": 34.03
+      },
+      "prompt_tokens_mean_p95_max": [
+        19.7,
+        29,
+        30
+      ]
+    },
+    {
+      "name": "nemo-mix-32768",
+      "vocab": 32768,
+      "source": "same fit_v3 + teacher train-split answers",
+      "tokenizer_sha256": "6dd96144d625da35de8b95c1a7244b0f44bb38f0fecdab2d925c6b8444114b02",
+      "tok_per_char": {
+        "reviewed": 0.2003,
+        "qwen_written": 0.1952,
+        "nemo_written": 0.1897
+      },
+      "tok_per_answer": {
+        "reviewed": 35.79,
+        "qwen_written": 35.73,
+        "nemo_written": 33.31
+      },
+      "prompt_tokens_mean_p95_max": [
+        19.2,
+        28,
+        29
+      ]
+    },
+    {
+      "name": "nemo-mix-49152",
+      "vocab": 49152,
+      "source": "same fit_v3 + teacher train-split answers",
+      "tokenizer_sha256": "5490e43a976a8b7b9ae74b7c6283e50bf36499c863df399abdb76397e4a0d40a",
+      "tok_per_char": {
+        "reviewed": 0.1951,
+        "qwen_written": 0.1903,
+        "nemo_written": 0.1843
+      },
+      "tok_per_answer": {
+        "reviewed": 34.86,
+        "qwen_written": 34.84,
+        "nemo_written": 32.38
+      },
+      "prompt_tokens_mean_p95_max": [
+        18.8,
+        28,
+        28
+      ]
+    }
+  ],
+  "placement": {
+    "tool": "codesign/rdram_placer/optimize.py:solve via experiments/teacher_transfer_v1/tokenizer_choice_v1/n64_cost_rows.py",
+    "cart_tier_name": "cart_rom (SC64 SDRAM)",
+    "strict_rdram_policy_b": 7597480,
+    "physical_rdram_capacity_b": 8388608,
+    "sc64_sdram_capacity_b": 58720256,
+    "physical_baseline": {
+      "source": "codesign/binding_chain_750/RESULT.md, B1 and B2 baseline physical captures; source_ref 8e73370",
+      "measured_mean_ms_per_token": 783.77452,
+      "measured_rdram_highwater_b": 7579584,
+      "build_manifest": "/Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom/build-phys/g5l2/manifest.json",
+      "source_ref": "8e73370",
+      "rom_sha256": "e79a90fa75117f90fdcfcf665823a8acdb2d0304f94cfcd8b67629bcaabacf55",
+      "elf_sha256": "cb046b9b1fe2893884e3ab5686de3cdf7c1458d6a178c2a0cf776ce2f27cb93b",
+      "map": "/Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom/build-phys/g5l2/build/obj/e2e_decoder_v1.map",
+      "map_sha256": "726c49d5ade46c22a00252734b152ab922a87faf2d8d522625525a0318f569aa",
+      "map_bss_b": 1142680,
+      "map_bss_state_b": 868320,
+      "asset_bytes": {
+        "g3_rows.bin": 4456448,
+        "z3_head.bin": 1089792,
+        "g3_router.bin": 208896
+      },
+      "runtime_placement": "guest_binding.h: g3_rows.bin remains at cart ROM address; z3_head.bin is load_asset() copied into RDRAM; one 272 B row is read per token. e2e_core.h has float logits[V] and int32 q6[V] state arrays."
+    },
+    "corrected_memory_model": {
+      "measured_16k_highwater_b": 7579584,
+      "head_a_b": 33024,
+      "head_b_b": 1056768,
+      "output_scratch_b": 131072,
+      "core_rest_residual_b": 6358720,
+      "formula": "core_rest residual = measured 16k high-water - resident head A - resident head B - float32 logits[V] - int32 q6[V]",
+      "caveat": "core_rest is a calibrated residual from the physical 16k build, not an independent static-allocation estimate.",
+      "requested_head": "Untied rank-128 INT4 head: A=33,024 B, B=64.5*V B; head source also remains in cart image.",
+      "rdram_objects": "core_rest residual + head A/B + float32 logits[V] + int32 q6[V].",
+      "sc64_objects": "Embedding rows + merge/offset/pool/byte-ID tables; cart also retains source head asset, which load_asset copies to RDRAM."
+    },
+    "pi_model": {
+      "law": "PI-v2 service = 57.967 + 2.407765*bytes ticks/request; 46.875 MHz.",
+      "per_output_token_reads": "One 272 B embedding row; one 8 B tokenizer offset entry; one mean token-piece byte span, rounded to integer bytes for the deterministic placer input.",
+      "p16_pi_bytes_per_token_estimate": 286,
+      "pi_cost_ms_per_token_by_vocab": "See rows; candidate net charges only differential PI cost vs the physical 16k baseline.",
+      "caveat": "PI-v2 fit starts at 512 B; these small requests extrapolate below that fit floor. Prompt-side BPE search is not priced."
+    },
+    "rows": [
+      {
+        "name": "P16-control",
+        "vocab": 16384,
+        "merges": 16119,
+        "pool_b": 100721,
+        "merges_b": 128952,
+        "offsets_b": 65540,
+        "embed_rows_b": 4456448,
+        "head_a_b": 33024,
+        "head_b_b": 1056768,
+        "logits_f32_b": 65536,
+        "q6_i32_b": 65536,
+        "rdram_requested_b": 7579584,
+        "rdram_free_b": 17896,
+        "rdram_physical_margin_b": 809024,
+        "sc64_rows_and_token_tables_b": 4752173,
+        "sc64_head_source_b": 1089792,
+        "sc64_task_assets_b": 5841965,
+        "strict_layout_status": "OPTIMAL_EXPERIMENTAL",
+        "physical_layout_status": "OPTIMAL_EXPERIMENTAL",
+        "tier": {
+          "core_rest": "rdram",
+          "head_a": "rdram",
+          "head_b": "rdram",
+          "logits_f32": "rdram",
+          "q6_i32": "rdram",
+          "head_source_asset": "cart_rom",
+          "embed_rows": "cart_rom",
+          "tok_merges": "cart_rom",
+          "tok_offsets": "cart_rom",
+          "tok_pool": "cart_rom",
+          "byte_id_map": "cart_rom"
+        },
+        "resident": [
+          "head_a",
+          "head_b",
+          "logits_f32",
+          "q6_i32"
+        ],
+        "input_row_pi_bytes_per_token": 272,
+        "input_row_pi_ms_per_token": 0.01520808704,
+        "tokenizer_detok_pi_bytes_per_token": 14,
+        "tokenizer_detok_pi_ms_per_token": 0.0031923778133333336,
+        "placer_pi_ms_per_token": 0.018400464853333333,
+        "tokenizer_tables_b": 295725,
+        "sc64_sdram_b": 4752173,
+        "tokenizer_components_b": {
+          "merges": 128952,
+          "offsets": 65540,
+          "pool": 100721,
+          "byte_id_map": 512
+        },
+        "strict_rdram_policy_b": 7597480,
+        "physical_rdram_capacity_b": 8388608,
+        "strict_margin_b": 17896,
+        "pi_total_bytes_per_token_estimate": 286,
+        "pi_added_bytes_per_token_vs_p16": 0
+      },
+      {
+        "name": "qwen-mix-16384",
+        "vocab": 16384,
+        "merges": 16119,
+        "pool_b": 101015,
+        "merges_b": 128952,
+        "offsets_b": 65540,
+        "embed_rows_b": 4456448,
+        "head_a_b": 33024,
+        "head_b_b": 1056768,
+        "logits_f32_b": 65536,
+        "q6_i32_b": 65536,
+        "rdram_requested_b": 7579584,
+        "rdram_free_b": 17896,
+        "rdram_physical_margin_b": 809024,
+        "sc64_rows_and_token_tables_b": 4752467,
+        "sc64_head_source_b": 1089792,
+        "sc64_task_assets_b": 5842259,
+        "strict_layout_status": "OPTIMAL_EXPERIMENTAL",
+        "physical_layout_status": "OPTIMAL_EXPERIMENTAL",
+        "tier": {
+          "core_rest": "rdram",
+          "head_a": "rdram",
+          "head_b": "rdram",
+          "logits_f32": "rdram",
+          "q6_i32": "rdram",
+          "head_source_asset": "cart_rom",
+          "embed_rows": "cart_rom",
+          "tok_merges": "cart_rom",
+          "tok_offsets": "cart_rom",
+          "tok_pool": "cart_rom",
+          "byte_id_map": "cart_rom"
+        },
+        "resident": [
+          "head_a",
+          "head_b",
+          "logits_f32",
+          "q6_i32"
+        ],
+        "input_row_pi_bytes_per_token": 272,
+        "input_row_pi_ms_per_token": 0.01520808704,
+        "tokenizer_detok_pi_bytes_per_token": 14,
+        "tokenizer_detok_pi_ms_per_token": 0.0031923778133333336,
+        "placer_pi_ms_per_token": 0.018400464853333333,
+        "tokenizer_tables_b": 296019,
+        "sc64_sdram_b": 4752467,
+        "tokenizer_components_b": {
+          "merges": 128952,
+          "offsets": 65540,
+          "pool": 101015,
+          "byte_id_map": 512
+        },
+        "strict_rdram_policy_b": 7597480,
+        "physical_rdram_capacity_b": 8388608,
+        "strict_margin_b": 17896,
+        "pi_total_bytes_per_token_estimate": 286,
+        "pi_added_bytes_per_token_vs_p16": 0
+      },
+      {
+        "name": "qwen-mix-24576",
+        "vocab": 24576,
+        "merges": 24311,
+        "pool_b": 158348,
+        "merges_b": 194488,
+        "offsets_b": 98308,
+        "embed_rows_b": 6684672,
+        "head_a_b": 33024,
+        "head_b_b": 1585152,
+        "logits_f32_b": 98304,
+        "q6_i32_b": 98304,
+        "rdram_requested_b": 8173504,
+        "rdram_free_b": -576024,
+        "rdram_physical_margin_b": 215104,
+        "sc64_rows_and_token_tables_b": 7136328,
+        "sc64_head_source_b": 1618176,
+        "sc64_task_assets_b": 8754504,
+        "strict_layout_status": "INFEASIBLE",
+        "physical_layout_status": "OPTIMAL_EXPERIMENTAL",
+        "tier": {},
+        "resident": [],
+        "input_row_pi_bytes_per_token": 272,
+        "input_row_pi_ms_per_token": 0.01520808704,
+        "tokenizer_detok_pi_bytes_per_token": 14,
+        "tokenizer_detok_pi_ms_per_token": 0.0031923778133333336,
+        "placer_pi_ms_per_token": 0.018400464853333333,
+        "tokenizer_tables_b": 451656,
+        "sc64_sdram_b": 7136328,
+        "tokenizer_components_b": {
+          "merges": 194488,
+          "offsets": 98308,
+          "pool": 158348,
+          "byte_id_map": 512
+        },
+        "strict_rdram_policy_b": 7597480,
+        "physical_rdram_capacity_b": 8388608,
+        "strict_margin_b": -576024,
+        "pi_total_bytes_per_token_estimate": 286,
+        "pi_added_bytes_per_token_vs_p16": 0
+      },
+      {
+        "name": "qwen-mix-32768",
+        "vocab": 32768,
+        "merges": 32503,
+        "pool_b": 217329,
+        "merges_b": 260024,
+        "offsets_b": 131076,
+        "embed_rows_b": 8912896,
+        "head_a_b": 33024,
+        "head_b_b": 2113536,
+        "logits_f32_b": 131072,
+        "q6_i32_b": 131072,
+        "rdram_requested_b": 8767424,
+        "rdram_free_b": -1169944,
+        "rdram_physical_margin_b": -378816,
+        "sc64_rows_and_token_tables_b": 9521837,
+        "sc64_head_source_b": 2146560,
+        "sc64_task_assets_b": 11668397,
+        "strict_layout_status": "INFEASIBLE",
+        "physical_layout_status": "INFEASIBLE",
+        "tier": {},
+        "resident": [],
+        "input_row_pi_bytes_per_token": 272,
+        "input_row_pi_ms_per_token": 0.01520808704,
+        "tokenizer_detok_pi_bytes_per_token": 15,
+        "tokenizer_detok_pi_ms_per_token": 0.003243743466666667,
+        "placer_pi_ms_per_token": 0.018451830506666666,
+        "tokenizer_tables_b": 608941,
+        "sc64_sdram_b": 9521837,
+        "tokenizer_components_b": {
+          "merges": 260024,
+          "offsets": 131076,
+          "pool": 217329,
+          "byte_id_map": 512
+        },
+        "strict_rdram_policy_b": 7597480,
+        "physical_rdram_capacity_b": 8388608,
+        "strict_margin_b": -1169944,
+        "pi_total_bytes_per_token_estimate": 287,
+        "pi_added_bytes_per_token_vs_p16": 1
+      },
+      {
+        "name": "qwen-mix-49152",
+        "vocab": 49152,
+        "merges": 48887,
+        "pool_b": 337116,
+        "merges_b": 391096,
+        "offsets_b": 196612,
+        "embed_rows_b": 13369344,
+        "head_a_b": 33024,
+        "head_b_b": 3170304,
+        "logits_f32_b": 196608,
+        "q6_i32_b": 196608,
+        "rdram_requested_b": 9955264,
+        "rdram_free_b": -2357784,
+        "rdram_physical_margin_b": -1566656,
+        "sc64_rows_and_token_tables_b": 14294680,
+        "sc64_head_source_b": 3203328,
+        "sc64_task_assets_b": 17498008,
+        "strict_layout_status": "INFEASIBLE",
+        "physical_layout_status": "INFEASIBLE",
+        "tier": {},
+        "resident": [],
+        "input_row_pi_bytes_per_token": 272,
+        "input_row_pi_ms_per_token": 0.01520808704,
+        "tokenizer_detok_pi_bytes_per_token": 15,
+        "tokenizer_detok_pi_ms_per_token": 0.003243743466666667,
+        "placer_pi_ms_per_token": 0.018451830506666666,
+        "tokenizer_tables_b": 925336,
+        "sc64_sdram_b": 14294680,
+        "tokenizer_components_b": {
+          "merges": 391096,
+          "offsets": 196612,
+          "pool": 337116,
+          "byte_id_map": 512
+        },
+        "strict_rdram_policy_b": 7597480,
+        "physical_rdram_capacity_b": 8388608,
+        "strict_margin_b": -2357784,
+        "pi_total_bytes_per_token_estimate": 287,
+        "pi_added_bytes_per_token_vs_p16": 1
+      },
+      {
+        "name": "nemo-mix-16384",
+        "vocab": 16384,
+        "merges": 16119,
+        "pool_b": 101038,
+        "merges_b": 128952,
+        "offsets_b": 65540,
+        "embed_rows_b": 4456448,
+        "head_a_b": 33024,
+        "head_b_b": 1056768,
+        "logits_f32_b": 65536,
+        "q6_i32_b": 65536,
+        "rdram_requested_b": 7579584,
+        "rdram_free_b": 17896,
+        "rdram_physical_margin_b": 809024,
+        "sc64_rows_and_token_tables_b": 4752490,
+        "sc64_head_source_b": 1089792,
+        "sc64_task_assets_b": 5842282,
+        "strict_layout_status": "OPTIMAL_EXPERIMENTAL",
+        "physical_layout_status": "OPTIMAL_EXPERIMENTAL",
+        "tier": {
+          "core_rest": "rdram",
+          "head_a": "rdram",
+          "head_b": "rdram",
+          "logits_f32": "rdram",
+          "q6_i32": "rdram",
+          "head_source_asset": "cart_rom",
+          "embed_rows": "cart_rom",
+          "tok_merges": "cart_rom",
+          "tok_offsets": "cart_rom",
+          "tok_pool": "cart_rom",
+          "byte_id_map": "cart_rom"
+        },
+        "resident": [
+          "head_a",
+          "head_b",
+          "logits_f32",
+          "q6_i32"
+        ],
+        "input_row_pi_bytes_per_token": 272,
+        "input_row_pi_ms_per_token": 0.01520808704,
+        "tokenizer_detok_pi_bytes_per_token": 14,
+        "tokenizer_detok_pi_ms_per_token": 0.0031923778133333336,
+        "placer_pi_ms_per_token": 0.018400464853333333,
+        "tokenizer_tables_b": 296042,
+        "sc64_sdram_b": 4752490,
+        "tokenizer_components_b": {
+          "merges": 128952,
+          "offsets": 65540,
+          "pool": 101038,
+          "byte_id_map": 512
+        },
+        "strict_rdram_policy_b": 7597480,
+        "physical_rdram_capacity_b": 8388608,
+        "strict_margin_b": 17896,
+        "pi_total_bytes_per_token_estimate": 286,
+        "pi_added_bytes_per_token_vs_p16": 0
+      },
+      {
+        "name": "nemo-mix-24576",
+        "vocab": 24576,
+        "merges": 24311,
+        "pool_b": 158369,
+        "merges_b": 194488,
+        "offsets_b": 98308,
+        "embed_rows_b": 6684672,
+        "head_a_b": 33024,
+        "head_b_b": 1585152,
+        "logits_f32_b": 98304,
+        "q6_i32_b": 98304,
+        "rdram_requested_b": 8173504,
+        "rdram_free_b": -576024,
+        "rdram_physical_margin_b": 215104,
+        "sc64_rows_and_token_tables_b": 7136349,
+        "sc64_head_source_b": 1618176,
+        "sc64_task_assets_b": 8754525,
+        "strict_layout_status": "INFEASIBLE",
+        "physical_layout_status": "OPTIMAL_EXPERIMENTAL",
+        "tier": {},
+        "resident": [],
+        "input_row_pi_bytes_per_token": 272,
+        "input_row_pi_ms_per_token": 0.01520808704,
+        "tokenizer_detok_pi_bytes_per_token": 14,
+        "tokenizer_detok_pi_ms_per_token": 0.0031923778133333336,
+        "placer_pi_ms_per_token": 0.018400464853333333,
+        "tokenizer_tables_b": 451677,
+        "sc64_sdram_b": 7136349,
+        "tokenizer_components_b": {
+          "merges": 194488,
+          "offsets": 98308,
+          "pool": 158369,
+          "byte_id_map": 512
+        },
+        "strict_rdram_policy_b": 7597480,
+        "physical_rdram_capacity_b": 8388608,
+        "strict_margin_b": -576024,
+        "pi_total_bytes_per_token_estimate": 286,
+        "pi_added_bytes_per_token_vs_p16": 0
+      },
+      {
+        "name": "nemo-mix-32768",
+        "vocab": 32768,
+        "merges": 32503,
+        "pool_b": 217358,
+        "merges_b": 260024,
+        "offsets_b": 131076,
+        "embed_rows_b": 8912896,
+        "head_a_b": 33024,
+        "head_b_b": 2113536,
+        "logits_f32_b": 131072,
+        "q6_i32_b": 131072,
+        "rdram_requested_b": 8767424,
+        "rdram_free_b": -1169944,
+        "rdram_physical_margin_b": -378816,
+        "sc64_rows_and_token_tables_b": 9521866,
+        "sc64_head_source_b": 2146560,
+        "sc64_task_assets_b": 11668426,
+        "strict_layout_status": "INFEASIBLE",
+        "physical_layout_status": "INFEASIBLE",
+        "tier": {},
+        "resident": [],
+        "input_row_pi_bytes_per_token": 272,
+        "input_row_pi_ms_per_token": 0.01520808704,
+        "tokenizer_detok_pi_bytes_per_token": 15,
+        "tokenizer_detok_pi_ms_per_token": 0.003243743466666667,
+        "placer_pi_ms_per_token": 0.018451830506666666,
+        "tokenizer_tables_b": 608970,
+        "sc64_sdram_b": 9521866,
+        "tokenizer_components_b": {
+          "merges": 260024,
+          "offsets": 131076,
+          "pool": 217358,
+          "byte_id_map": 512
+        },
+        "strict_rdram_policy_b": 7597480,
+        "physical_rdram_capacity_b": 8388608,
+        "strict_margin_b": -1169944,
+        "pi_total_bytes_per_token_estimate": 287,
+        "pi_added_bytes_per_token_vs_p16": 1
+      },
+      {
+        "name": "nemo-mix-49152",
+        "vocab": 49152,
+        "merges": 48887,
+        "pool_b": 337200,
+        "merges_b": 391096,
+        "offsets_b": 196612,
+        "embed_rows_b": 13369344,
+        "head_a_b": 33024,
+        "head_b_b": 3170304,
+        "logits_f32_b": 196608,
+        "q6_i32_b": 196608,
+        "rdram_requested_b": 9955264,
+        "rdram_free_b": -2357784,
+        "rdram_physical_margin_b": -1566656,
+        "sc64_rows_and_token_tables_b": 14294764,
+        "sc64_head_source_b": 3203328,
+        "sc64_task_assets_b": 17498092,
+        "strict_layout_status": "INFEASIBLE",
+        "physical_layout_status": "INFEASIBLE",
+        "tier": {},
+        "resident": [],
+        "input_row_pi_bytes_per_token": 272,
+        "input_row_pi_ms_per_token": 0.01520808704,
+        "tokenizer_detok_pi_bytes_per_token": 15,
+        "tokenizer_detok_pi_ms_per_token": 0.003243743466666667,
+        "placer_pi_ms_per_token": 0.018451830506666666,
+        "tokenizer_tables_b": 925420,
+        "sc64_sdram_b": 14294764,
+        "tokenizer_components_b": {
+          "merges": 391096,
+          "offsets": 196612,
+          "pool": 337200,
+          "byte_id_map": 512
+        },
+        "strict_rdram_policy_b": 7597480,
+        "physical_rdram_capacity_b": 8388608,
+        "strict_margin_b": -2357784,
+        "pi_total_bytes_per_token_estimate": 287,
+        "pi_added_bytes_per_token_vs_p16": 1
+      }
+    ],
+    "streamed_head_layouts": [
+      {
+        "vocab": 24576,
+        "name": "qwen-mix-24576",
+        "rdram_bytes": 6596544,
+        "scoped_cart_bytes": 8754504,
+        "head_b_bytes_per_token": 1585152,
+        "head_requests_per_token": 194,
+        "head_stage_bytes": 8192,
+        "embedding_pi_ms": 0.01520808704,
+        "detokenization_pi_ms": 0.0031923778133333336,
+        "head_pi_ms": 81.66227420330667,
+        "placements": [
+          {
+            "id": "core_rest",
+            "tier": "rdram",
+            "offset_bytes": 237824,
+            "size_bytes": 6358720,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_a",
+            "tier": "rdram",
+            "offset_bytes": 8192,
+            "size_bytes": 33024,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "logits_f32",
+            "tier": "rdram",
+            "offset_bytes": 139520,
+            "size_bytes": 98304,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "q6_i32",
+            "tier": "rdram",
+            "offset_bytes": 41216,
+            "size_bytes": 98304,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_stage",
+            "tier": "rdram",
+            "offset_bytes": 0,
+            "size_bytes": 8192,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_source_asset",
+            "tier": "cart_rom",
+            "offset_bytes": 451776,
+            "size_bytes": 1618176,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "embed_rows",
+            "tier": "cart_rom",
+            "offset_bytes": 2069952,
+            "size_bytes": 6684672,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_merges",
+            "tier": "cart_rom",
+            "offset_bytes": 257280,
+            "size_bytes": 194488,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_offsets",
+            "tier": "cart_rom",
+            "offset_bytes": 512,
+            "size_bytes": 98308,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_pool",
+            "tier": "cart_rom",
+            "offset_bytes": 98880,
+            "size_bytes": 158348,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "byte_id_map",
+            "tier": "cart_rom",
+            "offset_bytes": 0,
+            "size_bytes": 512,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          }
+        ],
+        "status": "OPTIMAL_EXPERIMENTAL",
+        "reviewed_tok_per_char": 0.2045,
+        "tick_head_delta_ms": 14.019,
+        "incremental_pi_ms": 81.66227420330667,
+        "anchored_ms_per_token": 879.4557942033067,
+        "net_ms_saved_per_char": -11.337188114576204
+      },
+      {
+        "vocab": 32768,
+        "name": "qwen-mix-32768",
+        "rdram_bytes": 6662080,
+        "scoped_cart_bytes": 11668397,
+        "head_b_bytes_per_token": 2113536,
+        "head_requests_per_token": 258,
+        "head_stage_bytes": 8192,
+        "embedding_pi_ms": 0.01520808704,
+        "detokenization_pi_ms": 0.003243743466666667,
+        "head_pi_ms": 108.88220785152,
+        "placements": [
+          {
+            "id": "core_rest",
+            "tier": "rdram",
+            "offset_bytes": 303360,
+            "size_bytes": 6358720,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_a",
+            "tier": "rdram",
+            "offset_bytes": 8192,
+            "size_bytes": 33024,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "logits_f32",
+            "tier": "rdram",
+            "offset_bytes": 172288,
+            "size_bytes": 131072,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "q6_i32",
+            "tier": "rdram",
+            "offset_bytes": 41216,
+            "size_bytes": 131072,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_stage",
+            "tier": "rdram",
+            "offset_bytes": 0,
+            "size_bytes": 8192,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_source_asset",
+            "tier": "cart_rom",
+            "offset_bytes": 609024,
+            "size_bytes": 2146560,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "embed_rows",
+            "tier": "cart_rom",
+            "offset_bytes": 2755584,
+            "size_bytes": 8912896,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_merges",
+            "tier": "cart_rom",
+            "offset_bytes": 348992,
+            "size_bytes": 260024,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_offsets",
+            "tier": "cart_rom",
+            "offset_bytes": 512,
+            "size_bytes": 131076,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_pool",
+            "tier": "cart_rom",
+            "offset_bytes": 131648,
+            "size_bytes": 217329,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "byte_id_map",
+            "tier": "cart_rom",
+            "offset_bytes": 0,
+            "size_bytes": 512,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          }
+        ],
+        "status": "OPTIMAL_EXPERIMENTAL",
+        "reviewed_tok_per_char": 0.2003,
+        "tick_head_delta_ms": 27.996,
+        "incremental_pi_ms": 108.88225921717333,
+        "anchored_ms_per_token": 920.6527792171734,
+        "net_ms_saved_per_char": -15.895229877199826
+      },
+      {
+        "vocab": 24576,
+        "name": "nemo-mix-24576",
+        "rdram_bytes": 6596544,
+        "scoped_cart_bytes": 8754525,
+        "head_b_bytes_per_token": 1585152,
+        "head_requests_per_token": 194,
+        "head_stage_bytes": 8192,
+        "embedding_pi_ms": 0.01520808704,
+        "detokenization_pi_ms": 0.0031923778133333336,
+        "head_pi_ms": 81.66227420330667,
+        "placements": [
+          {
+            "id": "core_rest",
+            "tier": "rdram",
+            "offset_bytes": 237824,
+            "size_bytes": 6358720,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_a",
+            "tier": "rdram",
+            "offset_bytes": 8192,
+            "size_bytes": 33024,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "logits_f32",
+            "tier": "rdram",
+            "offset_bytes": 139520,
+            "size_bytes": 98304,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "q6_i32",
+            "tier": "rdram",
+            "offset_bytes": 41216,
+            "size_bytes": 98304,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_stage",
+            "tier": "rdram",
+            "offset_bytes": 0,
+            "size_bytes": 8192,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_source_asset",
+            "tier": "cart_rom",
+            "offset_bytes": 451776,
+            "size_bytes": 1618176,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "embed_rows",
+            "tier": "cart_rom",
+            "offset_bytes": 2069952,
+            "size_bytes": 6684672,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_merges",
+            "tier": "cart_rom",
+            "offset_bytes": 257280,
+            "size_bytes": 194488,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_offsets",
+            "tier": "cart_rom",
+            "offset_bytes": 512,
+            "size_bytes": 98308,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_pool",
+            "tier": "cart_rom",
+            "offset_bytes": 98880,
+            "size_bytes": 158369,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "byte_id_map",
+            "tier": "cart_rom",
+            "offset_bytes": 0,
+            "size_bytes": 512,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          }
+        ],
+        "status": "OPTIMAL_EXPERIMENTAL",
+        "reviewed_tok_per_char": 0.2045,
+        "tick_head_delta_ms": 14.019,
+        "incremental_pi_ms": 81.66227420330667,
+        "anchored_ms_per_token": 879.4557942033067,
+        "net_ms_saved_per_char": -11.337188114576204
+      },
+      {
+        "vocab": 32768,
+        "name": "nemo-mix-32768",
+        "rdram_bytes": 6662080,
+        "scoped_cart_bytes": 11668426,
+        "head_b_bytes_per_token": 2113536,
+        "head_requests_per_token": 258,
+        "head_stage_bytes": 8192,
+        "embedding_pi_ms": 0.01520808704,
+        "detokenization_pi_ms": 0.003243743466666667,
+        "head_pi_ms": 108.88220785152,
+        "placements": [
+          {
+            "id": "core_rest",
+            "tier": "rdram",
+            "offset_bytes": 303360,
+            "size_bytes": 6358720,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_a",
+            "tier": "rdram",
+            "offset_bytes": 8192,
+            "size_bytes": 33024,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "logits_f32",
+            "tier": "rdram",
+            "offset_bytes": 172288,
+            "size_bytes": 131072,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "q6_i32",
+            "tier": "rdram",
+            "offset_bytes": 41216,
+            "size_bytes": 131072,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_stage",
+            "tier": "rdram",
+            "offset_bytes": 0,
+            "size_bytes": 8192,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "head_source_asset",
+            "tier": "cart_rom",
+            "offset_bytes": 609088,
+            "size_bytes": 2146560,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "embed_rows",
+            "tier": "cart_rom",
+            "offset_bytes": 2755648,
+            "size_bytes": 8912896,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_merges",
+            "tier": "cart_rom",
+            "offset_bytes": 349056,
+            "size_bytes": 260024,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_offsets",
+            "tier": "cart_rom",
+            "offset_bytes": 512,
+            "size_bytes": 131076,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "tok_pool",
+            "tier": "cart_rom",
+            "offset_bytes": 131648,
+            "size_bytes": 217358,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          },
+          {
+            "id": "byte_id_map",
+            "tier": "cart_rom",
+            "offset_bytes": 0,
+            "size_bytes": 512,
+            "live_phases": [
+              "decode"
+            ],
+            "access_evidence": "ESTIMATED"
+          }
+        ],
+        "status": "OPTIMAL_EXPERIMENTAL",
+        "reviewed_tok_per_char": 0.2003,
+        "tick_head_delta_ms": 27.996,
+        "incremental_pi_ms": 108.88225921717333,
+        "anchored_ms_per_token": 920.6527792171734,
+        "net_ms_saved_per_char": -15.895229877199826
+      }
+    ],
+    "streamed_head_caveat": "Scoped assets only: no whole-ROM packing, runtime implementation, DMA contention, or student quality certification.",
+    "whole_image_partial": {
+      "inventory": "whole_image/pinned_16k.json",
+      "checker": "whole_image/inventory.py",
+      "status": "conditional complete reservation and physical three-space accounting; candidate runtime, trained assets and worst-case RDRAM are missing",
+      "flat_limit_bytes": 67108864,
+      "baseline_rom_bytes": 66715648,
+      "baseline_external_sd_bank_bytes": 429504512,
+      "external_sd_bank_is_not_cart_sdram": true,
+      "tokenizer_not_in_baseline_rom": true,
+      "physical_three_space_inventory": "whole_image/physical_16k_spaces.json",
+      "diagnostic_projections": "whole_image/diagnostic_projections.json",
+      "sd_job_mean_ms_per_token_B1": 6.798573666666667,
+      "sd_job_timing_already_in_baseline": true,
+      "counterfactual_layouts": "whole_image/counterfactual_layouts.json",
+      "whole_fit_checker": "whole_image/whole_fit.py"
+    }
+  },
+  "latency_model": {
+    "tick_source": "codesign/event_sim/vocab_whatif.py + codesign/event_sim/headrank_english_sweep_20261103.py",
+    "tick_scenario": "G5 R2 F1344, PI-fast, p5_sd8_hold_steady, factorised rank-128 head",
+    "source_tick_whole_decoder_ms_per_token": {
+      "16384": 827.127,
+      "24576": 841.146,
+      "32768": 855.123,
+      "49152": 883.036
+    },
+    "tick_delta_ms_per_token": {
+      "16384": 0.0,
+      "24576": 14.019,
+      "32768": 27.996,
+      "49152": 55.909
+    },
+    "physical_baseline_anchor_ms_per_token": 783.77452,
+    "head_matmul_proxy": "40.4851 ms * [128*(512+V)] / [8192*512] (dense 8k physical macro anchor); A+B matrices only, excludes output unpack/logits loop/cache.",
+    "evidence": "Only source-Tick deltas from the 8k e2e-calibrated profile are transferred onto the measured G3 16k physical mean; head-ratio physical probes cover through 16k only. Larger-vocab latency is extrapolation, not physical measurement.",
+    "net_formula": "token savings = (0.215 - candidate reviewed tok/char) * 783.774520 ms; added cost = candidate tok/char * (source Tick delta + candidate PI estimate - P16 PI estimate); net = token savings - added cost.",
+    "rows": [
+      {
+        "name": "P16-control",
+        "vocab": 16384,
+        "reviewed_tok_per_char": 0.215,
+        "head_matmul_macs": 2162688,
+        "head_matmul_ms_proxy": 20.87513,
+        "source_tick_whole_decoder_ms_per_token": 827.127,
+        "tick_delta_vs_16k_ms_per_token": 0.0,
+        "candidate_pi_ms_per_token_estimate": 0.018400464853333333,
+        "baseline_pi_ms_per_token_estimate": 0.018400464853333333,
+        "added_per_token_ms_vs_physical_16k": 0.0,
+        "anchored_candidate_ms_per_token": 783.77452,
+        "token_saving_ms_per_char": 0.0,
+        "added_cost_ms_per_char": 0.0,
+        "net_ms_saved_per_char": 0.0,
+        "scored_as_baseline": true,
+        "pi_total_bytes_per_token_estimate": 286,
+        "pi_added_bytes_per_token_vs_p16": 0
+      },
+      {
+        "name": "qwen-mix-16384",
+        "vocab": 16384,
+        "reviewed_tok_per_char": 0.2135,
+        "head_matmul_macs": 2162688,
+        "head_matmul_ms_proxy": 20.87513,
+        "source_tick_whole_decoder_ms_per_token": 827.127,
+        "tick_delta_vs_16k_ms_per_token": 0.0,
+        "candidate_pi_ms_per_token_estimate": 0.018400464853333333,
+        "baseline_pi_ms_per_token_estimate": 0.018400464853333333,
+        "added_per_token_ms_vs_physical_16k": 0.0,
+        "anchored_candidate_ms_per_token": 783.77452,
+        "token_saving_ms_per_char": 1.175661780000001,
+        "added_cost_ms_per_char": 0.0,
+        "net_ms_saved_per_char": 1.175661780000001,
+        "scored_as_baseline": false,
+        "pi_total_bytes_per_token_estimate": 286,
+        "pi_added_bytes_per_token_vs_p16": 0
+      },
+      {
+        "name": "qwen-mix-24576",
+        "vocab": 24576,
+        "reviewed_tok_per_char": 0.2045,
+        "head_matmul_macs": 3211264,
+        "head_matmul_ms_proxy": 30.996405,
+        "source_tick_whole_decoder_ms_per_token": 841.146,
+        "tick_delta_vs_16k_ms_per_token": 14.019000000000005,
+        "candidate_pi_ms_per_token_estimate": 0.018400464853333333,
+        "baseline_pi_ms_per_token_estimate": 0.018400464853333333,
+        "added_per_token_ms_vs_physical_16k": 14.019000000000005,
+        "anchored_candidate_ms_per_token": 797.7935200000001,
+        "token_saving_ms_per_char": 8.229632460000008,
+        "added_cost_ms_per_char": 2.866885500000001,
+        "net_ms_saved_per_char": 5.362746960000008,
+        "scored_as_baseline": false,
+        "pi_total_bytes_per_token_estimate": 286,
+        "pi_added_bytes_per_token_vs_p16": 0
+      },
+      {
+        "name": "qwen-mix-32768",
+        "vocab": 32768,
+        "reviewed_tok_per_char": 0.2003,
+        "head_matmul_macs": 4259840,
+        "head_matmul_ms_proxy": 41.11768,
+        "source_tick_whole_decoder_ms_per_token": 855.123,
+        "tick_delta_vs_16k_ms_per_token": 27.996000000000095,
+        "candidate_pi_ms_per_token_estimate": 0.018451830506666666,
+        "baseline_pi_ms_per_token_estimate": 0.018400464853333333,
+        "added_per_token_ms_vs_physical_16k": 27.99605136565343,
+        "anchored_candidate_ms_per_token": 811.7705713656535,
+        "token_saving_ms_per_char": 11.521485443999994,
+        "added_cost_ms_per_char": 5.607609088540382,
+        "net_ms_saved_per_char": 5.913876355459612,
+        "scored_as_baseline": false,
+        "pi_total_bytes_per_token_estimate": 287,
+        "pi_added_bytes_per_token_vs_p16": 1
+      },
+      {
+        "name": "qwen-mix-49152",
+        "vocab": 49152,
+        "reviewed_tok_per_char": 0.195,
+        "head_matmul_macs": 6356992,
+        "head_matmul_ms_proxy": 61.36023,
+        "source_tick_whole_decoder_ms_per_token": 883.036,
+        "tick_delta_vs_16k_ms_per_token": 55.90899999999999,
+        "candidate_pi_ms_per_token_estimate": 0.018451830506666666,
+        "baseline_pi_ms_per_token_estimate": 0.018400464853333333,
+        "added_per_token_ms_vs_physical_16k": 55.90905136565332,
+        "anchored_candidate_ms_per_token": 839.6835713656534,
+        "token_saving_ms_per_char": 15.675490399999994,
+        "added_cost_ms_per_char": 10.902265016302398,
+        "net_ms_saved_per_char": 4.773225383697596,
+        "scored_as_baseline": false,
+        "pi_total_bytes_per_token_estimate": 287,
+        "pi_added_bytes_per_token_vs_p16": 1
+      },
+      {
+        "name": "nemo-mix-16384",
+        "vocab": 16384,
+        "reviewed_tok_per_char": 0.2133,
+        "head_matmul_macs": 2162688,
+        "head_matmul_ms_proxy": 20.87513,
+        "source_tick_whole_decoder_ms_per_token": 827.127,
+        "tick_delta_vs_16k_ms_per_token": 0.0,
+        "candidate_pi_ms_per_token_estimate": 0.018400464853333333,
+        "baseline_pi_ms_per_token_estimate": 0.018400464853333333,
+        "added_per_token_ms_vs_physical_16k": 0.0,
+        "anchored_candidate_ms_per_token": 783.77452,
+        "token_saving_ms_per_char": 1.3324166840000056,
+        "added_cost_ms_per_char": 0.0,
+        "net_ms_saved_per_char": 1.3324166840000056,
+        "scored_as_baseline": false,
+        "pi_total_bytes_per_token_estimate": 286,
+        "pi_added_bytes_per_token_vs_p16": 0
+      },
+      {
+        "name": "nemo-mix-24576",
+        "vocab": 24576,
+        "reviewed_tok_per_char": 0.2045,
+        "head_matmul_macs": 3211264,
+        "head_matmul_ms_proxy": 30.996405,
+        "source_tick_whole_decoder_ms_per_token": 841.146,
+        "tick_delta_vs_16k_ms_per_token": 14.019000000000005,
+        "candidate_pi_ms_per_token_estimate": 0.018400464853333333,
+        "baseline_pi_ms_per_token_estimate": 0.018400464853333333,
+        "added_per_token_ms_vs_physical_16k": 14.019000000000005,
+        "anchored_candidate_ms_per_token": 797.7935200000001,
+        "token_saving_ms_per_char": 8.229632460000008,
+        "added_cost_ms_per_char": 2.866885500000001,
+        "net_ms_saved_per_char": 5.362746960000008,
+        "scored_as_baseline": false,
+        "pi_total_bytes_per_token_estimate": 286,
+        "pi_added_bytes_per_token_vs_p16": 0
+      },
+      {
+        "name": "nemo-mix-32768",
+        "vocab": 32768,
+        "reviewed_tok_per_char": 0.2003,
+        "head_matmul_macs": 4259840,
+        "head_matmul_ms_proxy": 41.11768,
+        "source_tick_whole_decoder_ms_per_token": 855.123,
+        "tick_delta_vs_16k_ms_per_token": 27.996000000000095,
+        "candidate_pi_ms_per_token_estimate": 0.018451830506666666,
+        "baseline_pi_ms_per_token_estimate": 0.018400464853333333,
+        "added_per_token_ms_vs_physical_16k": 27.99605136565343,
+        "anchored_candidate_ms_per_token": 811.7705713656535,
+        "token_saving_ms_per_char": 11.521485443999994,
+        "added_cost_ms_per_char": 5.607609088540382,
+        "net_ms_saved_per_char": 5.913876355459612,
+        "scored_as_baseline": false,
+        "pi_total_bytes_per_token_estimate": 287,
+        "pi_added_bytes_per_token_vs_p16": 1
+      },
+      {
+        "name": "nemo-mix-49152",
+        "vocab": 49152,
+        "reviewed_tok_per_char": 0.1951,
+        "head_matmul_macs": 6356992,
+        "head_matmul_ms_proxy": 61.36023,
+        "source_tick_whole_decoder_ms_per_token": 883.036,
+        "tick_delta_vs_16k_ms_per_token": 55.90899999999999,
+        "candidate_pi_ms_per_token_estimate": 0.018451830506666666,
+        "baseline_pi_ms_per_token_estimate": 0.018400464853333333,
+        "added_per_token_ms_vs_physical_16k": 55.90905136565332,
+        "anchored_candidate_ms_per_token": 839.6835713656534,
+        "token_saving_ms_per_char": 15.597112948000001,
+        "added_cost_ms_per_char": 10.907855921438962,
+        "net_ms_saved_per_char": 4.689257026561039,
+        "scored_as_baseline": false,
+        "pi_total_bytes_per_token_estimate": 287,
+        "pi_added_bytes_per_token_vs_p16": 1
+      }
+    ],
+    "mix_summary_by_vocab": {
+      "16384": {
+        "mean_mix_net_ms_saved_per_char": 1.2540392320000033,
+        "mix_net_min_ms_saved_per_char": 1.175661780000001,
+        "mix_net_max_ms_saved_per_char": 1.3324166840000056,
+        "mix_candidate_count": 2
+      },
+      "24576": {
+        "mean_mix_net_ms_saved_per_char": 5.362746960000008,
+        "mix_net_min_ms_saved_per_char": 5.362746960000008,
+        "mix_net_max_ms_saved_per_char": 5.362746960000008,
+        "mix_candidate_count": 2
+      },
+      "32768": {
+        "mean_mix_net_ms_saved_per_char": 5.913876355459612,
+        "mix_net_min_ms_saved_per_char": 5.913876355459612,
+        "mix_net_max_ms_saved_per_char": 5.913876355459612,
+        "mix_candidate_count": 2
+      },
+      "49152": {
+        "mean_mix_net_ms_saved_per_char": 4.731241205129318,
+        "mix_net_min_ms_saved_per_char": 4.689257026561039,
+        "mix_net_max_ms_saved_per_char": 4.773225383697596,
+        "mix_candidate_count": 2
+      }
+    },
+    "best_mean_net_vocab": 32768,
+    "best_mean_net_ms_saved_per_char": 5.913876355459612,
+    "streamed_layout_interpretation": "Full-head PI service is conservatively serialized in addition to the Tick compute delta; overlap, contention, repacking, staging compute and prompt BPE are unknown."
+  },
+  "decision": "24k and 32k have strict-tier scoped solver layouts with streamed full heads; vocabulary selection remains open pending student quality and whole-ROM/runtime validation."
+}

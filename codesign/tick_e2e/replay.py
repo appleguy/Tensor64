@@ -28,8 +28,10 @@ def replay(graph: Graph, prices: Mapping[str, Quantity], *,
 
     prices is keyed by service_ref; alternatively pass event_prices keyed by
     event id (as returned by price_graph) and an empty prices mapping.
-    Nonempty interruptible_at declares preemptible work for Tick. Its offsets
-    are solver checkpoints; Tick models the exact interrupt arrival instead.
+    Nonempty interruptible_at declares preemptible work. Its offsets are not
+    enforced here or by the current single-ISR solver: both model preemption
+    at the exact interrupt arrival. Checkpoint-restricted behavior is not yet
+    implemented.
     """
     if event_prices is not None and prices:
         raise ValueError('provide service-ref or event-id prices, not both')
@@ -44,9 +46,7 @@ def replay(graph: Graph, prices: Mapping[str, Quantity], *,
     if set(choices) != set(groups) or any(choices[g] not in opts for g, opts in groups.items()):
         raise ValueError('missing or unknown alternative choice')
     present = {e.id for e in graph.events if e.alt_group is None or choices[e.alt_group] == e.alt_choice}
-    for lease in graph.leases:
-        if (lease.acquire in present) != (lease.release in present):
-            raise ValueError('alternative leaves an unclosed lease')
+    graph.validate_presence(present)
     durations = {}
     for key in present:
         e = events[key]

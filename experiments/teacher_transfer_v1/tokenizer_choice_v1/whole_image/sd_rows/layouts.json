@@ -1,0 +1,1010 @@
+[
+  {
+    "name": "qwen-mix-24576",
+    "vocab": 24576,
+    "source_size": 70877224,
+    "removed_row_extent": {
+      "id": "g3_rows.bin",
+      "offset": 934624,
+      "size": 6684672,
+      "alignment": 32,
+      "provenance": "shape-only; trained rows MISSING",
+      "cart_address": "0x100e42e0"
+    },
+    "cart_size": 64192640,
+    "cart_capacity": 67108864,
+    "cart_status": "conditional_shape_fit",
+    "sections": [
+      {
+        "id": "unclassified_00000000",
+        "offset": 0,
+        "size": 456672,
+        "alignment": 1,
+        "source_offset": 0
+      },
+      {
+        "id": "engram_kv_fused.bin",
+        "offset": 456672,
+        "size": 264192,
+        "alignment": 32,
+        "source_offset": 456672
+      },
+      {
+        "id": "unclassified_000affe0",
+        "offset": 720864,
+        "size": 256,
+        "alignment": 1,
+        "source_offset": 720864
+      },
+      {
+        "id": "engram_norms.bin",
+        "offset": 721120,
+        "size": 4096,
+        "alignment": 32,
+        "source_offset": 721120
+      },
+      {
+        "id": "unclassified_000b10e0",
+        "offset": 725216,
+        "size": 256,
+        "alignment": 1,
+        "source_offset": 725216
+      },
+      {
+        "id": "g3_router.bin",
+        "offset": 725472,
+        "size": 208896,
+        "alignment": 32,
+        "source_offset": 725472
+      },
+      {
+        "id": "unclassified_000e41e0",
+        "offset": 934368,
+        "size": 256,
+        "alignment": 1,
+        "source_offset": 934368
+      },
+      {
+        "id": "unclassified_005242e0",
+        "offset": 934624,
+        "size": 256,
+        "alignment": 1,
+        "source_offset": 7619296
+      },
+      {
+        "id": "prompts.bin",
+        "offset": 934880,
+        "size": 276,
+        "alignment": 32,
+        "source_offset": 7619552
+      },
+      {
+        "id": "unclassified_005244f4",
+        "offset": 935156,
+        "size": 492,
+        "alignment": 1,
+        "source_offset": 7619828
+      },
+      {
+        "id": "x5_resident.bin",
+        "offset": 935648,
+        "size": 67648,
+        "alignment": 32,
+        "source_offset": 7620320
+      },
+      {
+        "id": "unclassified_00534f20",
+        "offset": 1003296,
+        "size": 448,
+        "alignment": 1,
+        "source_offset": 7687968
+      },
+      {
+        "id": "x5v6_core_0.bin",
+        "offset": 1003744,
+        "size": 11673920,
+        "alignment": 32,
+        "source_offset": 7688416
+      },
+      {
+        "id": "unclassified_01057220",
+        "offset": 12677664,
+        "size": 448,
+        "alignment": 1,
+        "source_offset": 19362336
+      },
+      {
+        "id": "x5v6_core_1.bin",
+        "offset": 12678112,
+        "size": 11673920,
+        "alignment": 32,
+        "source_offset": 19362784
+      },
+      {
+        "id": "unclassified_01b79520",
+        "offset": 24352032,
+        "size": 448,
+        "alignment": 1,
+        "source_offset": 31036704
+      },
+      {
+        "id": "x5v6_core_2.bin",
+        "offset": 24352480,
+        "size": 11673920,
+        "alignment": 32,
+        "source_offset": 31037152
+      },
+      {
+        "id": "unclassified_0269b820",
+        "offset": 36026400,
+        "size": 448,
+        "alignment": 1,
+        "source_offset": 42711072
+      },
+      {
+        "id": "x5v6_core_3.bin",
+        "offset": 36026848,
+        "size": 11673920,
+        "alignment": 32,
+        "source_offset": 42711520
+      },
+      {
+        "id": "unclassified_031bdb20",
+        "offset": 47700768,
+        "size": 448,
+        "alignment": 1,
+        "source_offset": 54385440
+      },
+      {
+        "id": "x5v6_core_4.bin",
+        "offset": 47701216,
+        "size": 13459968,
+        "alignment": 32,
+        "source_offset": 54385888
+      },
+      {
+        "id": "unclassified_03e93ee0",
+        "offset": 61161184,
+        "size": 256,
+        "alignment": 1,
+        "source_offset": 67845856
+      },
+      {
+        "id": "z3_head.bin",
+        "offset": 61161440,
+        "size": 1618176,
+        "alignment": 32,
+        "source_offset": 67846112
+      },
+      {
+        "id": "unclassified_03f9e0e0",
+        "offset": 62779616,
+        "size": 7968,
+        "alignment": 1,
+        "source_offset": 69464288
+      },
+      {
+        "id": "tokenizer_header",
+        "offset": 62787584,
+        "size": 36,
+        "alignment": 512,
+        "source_offset": 69472256
+      },
+      {
+        "id": "tokenizer_byte_ids",
+        "offset": 62787620,
+        "size": 1024,
+        "alignment": 1,
+        "source_offset": 69472292
+      },
+      {
+        "id": "tokenizer_decode_index",
+        "offset": 62788644,
+        "size": 196608,
+        "alignment": 1,
+        "source_offset": 69473316
+      },
+      {
+        "id": "tokenizer_decode_pool_and_alignment",
+        "offset": 62985252,
+        "size": 158684,
+        "alignment": 1,
+        "source_offset": 69669924
+      },
+      {
+        "id": "tokenizer_merge_hash",
+        "offset": 63143936,
+        "size": 1048576,
+        "alignment": 1,
+        "source_offset": 69828608
+      },
+      {
+        "id": "tokenizer_controls",
+        "offset": 64192512,
+        "size": 40,
+        "alignment": 1,
+        "source_offset": 70877184
+      },
+      {
+        "id": "new_alignment_before_sd_row_descriptor_hypothesis",
+        "offset": 64192552,
+        "size": 24
+      },
+      {
+        "id": "sd_row_descriptor_hypothesis",
+        "offset": 64192576,
+        "size": 64,
+        "alignment": 32
+      }
+    ],
+    "descriptor_bytes_hypothesis": 64,
+    "rdram_sample_plus_sector": 6597056,
+    "strict_limit": 7597480,
+    "hard_limit": 8357228,
+    "rdram_status": "unknown_actual_peak",
+    "sd_geometry_hypothesis": {
+      "first_lba": 2932444,
+      "sectors": 24576,
+      "last_lba": 2957019,
+      "free_space_verified": false
+    },
+    "sd_status": "unknown_free_extents_and_runtime",
+    "relocations_validated_for_byte_accounting_only": true
+  },
+  {
+    "name": "qwen-mix-32768",
+    "vocab": 32768,
+    "source_size": 73758248,
+    "removed_row_extent": {
+      "id": "g3_rows.bin",
+      "offset": 934624,
+      "size": 8912896,
+      "alignment": 32,
+      "provenance": "shape-only; trained rows MISSING",
+      "cart_address": "0x100e42e0"
+    },
+    "cart_size": 64845440,
+    "cart_capacity": 67108864,
+    "cart_status": "conditional_shape_fit",
+    "sections": [
+      {
+        "id": "unclassified_00000000",
+        "offset": 0,
+        "size": 456672,
+        "alignment": 1,
+        "source_offset": 0
+      },
+      {
+        "id": "engram_kv_fused.bin",
+        "offset": 456672,
+        "size": 264192,
+        "alignment": 32,
+        "source_offset": 456672
+      },
+      {
+        "id": "unclassified_000affe0",
+        "offset": 720864,
+        "size": 256,
+        "alignment": 1,
+        "source_offset": 720864
+      },
+      {
+        "id": "engram_norms.bin",
+        "offset": 721120,
+        "size": 4096,
+        "alignment": 32,
+        "source_offset": 721120
+      },
+      {
+        "id": "unclassified_000b10e0",
+        "offset": 725216,
+        "size": 256,
+        "alignment": 1,
+        "source_offset": 725216
+      },
+      {
+        "id": "g3_router.bin",
+        "offset": 725472,
+        "size": 208896,
+        "alignment": 32,
+        "source_offset": 725472
+      },
+      {
+        "id": "unclassified_000e41e0",
+        "offset": 934368,
+        "size": 256,
+        "alignment": 1,
+        "source_offset": 934368
+      },
+      {
+        "id": "unclassified_005242e0",
+        "offset": 934624,
+        "size": 256,
+        "alignment": 1,
+        "source_offset": 9847520
+      },
+      {
+        "id": "prompts.bin",
+        "offset": 934880,
+        "size": 276,
+        "alignment": 32,
+        "source_offset": 9847776
+      },
+      {
+        "id": "unclassified_005244f4",
+        "offset": 935156,
+        "size": 492,
+        "alignment": 1,
+        "source_offset": 9848052
+      },
+      {
+        "id": "x5_resident.bin",
+        "offset": 935648,
+        "size": 67648,
+        "alignment": 32,
+        "source_offset": 9848544
+      },
+      {
+        "id": "unclassified_00534f20",
+        "offset": 1003296,
+        "size": 448,
+        "alignment": 1,
+        "source_offset": 9916192
+      },
+      {
+        "id": "x5v6_core_0.bin",
+        "offset": 1003744,
+        "size": 11673920,
+        "alignment": 32,
+        "source_offset": 9916640
+      },
+      {
+        "id": "unclassified_01057220",
+        "offset": 12677664,
+        "size": 448,
+        "alignment": 1,
+        "source_offset": 21590560
+      },
+      {
+        "id": "x5v6_core_1.bin",
+        "offset": 12678112,
+        "size": 11673920,
+        "alignment": 32,
+        "source_offset": 21591008
+      },
+      {
+        "id": "unclassified_01b79520",
+        "offset": 24352032,
+        "size": 448,
+        "alignment": 1,
+        "source_offset": 33264928
+      },
+      {
+        "id": "x5v6_core_2.bin",
+        "offset": 24352480,
+        "size": 11673920,
+        "alignment": 32,
+        "source_offset": 33265376
+      },
+      {
+        "id": "unclassified_0269b820",
+        "offset": 36026400,
+        "size": 448,
+        "alignment": 1,
+        "source_offset": 44939296
+      },
+      {
+        "id": "x5v6_core_3.bin",
+        "offset": 36026848,
+        "size": 11673920,
+        "alignment": 32,
+        "source_offset": 44939744
+      },
+      {
+        "id": "unclassified_031bdb20",
+        "offset": 47700768,
+        "size": 448,
+        "alignment": 1,
+        "source_offset": 56613664
+      },
+      {
+        "id": "x5v6_core_4.bin",
+        "offset": 47701216,
+        "size": 13459968,
+        "alignment": 32,
+        "source_offset": 56614112
+      },
+      {
+        "id": "unclassified_03e93ee0",
+        "offset": 61161184,
+        "size": 256,
+        "alignment": 1,
+        "source_offset": 70074080
+      },
+      {
+        "id": "z3_head.bin",
+        "offset": 61161440,
+        "size": 2146560,
+        "alignment": 32,
+        "source_offset": 70074336
+      },
+      {
+        "id": "unclassified_03f9e0e0",
+        "offset": 63308000,
+        "size": 7968,
+        "alignment": 1,
+        "source_offset": 72220896
+      },
+      {
+        "id": "tokenizer_header",
+        "offset": 63315968,
+        "size": 36,
+        "alignment": 512,
+        "source_offset": 72228864
+      },
+      {
+        "id": "tokenizer_byte_ids",
+        "offset": 63316004,
+        "size": 1024,
+        "alignment": 1,
+        "source_offset": 72228900
+      },
+      {
+        "id": "tokenizer_decode_index",
+        "offset": 63317028,
+        "size": 262144,
+        "alignment": 1,
+        "source_offset": 72229924
+      },
+      {
+        "id": "tokenizer_decode_pool_and_alignment",
+        "offset": 63579172,
+        "size": 217564,
+        "alignment": 1,
+        "source_offset": 72492068
+      },
+      {
+        "id": "tokenizer_merge_hash",
+        "offset": 63796736,
+        "size": 1048576,
+        "alignment": 1,
+        "source_offset": 72709632
+      },
+      {
+        "id": "tokenizer_controls",
+        "offset": 64845312,
+        "size": 40,
+        "alignment": 1,
+        "source_offset": 73758208
+      },
+      {
+        "id": "new_alignment_before_sd_row_descriptor_hypothesis",
+        "offset": 64845352,
+        "size": 24
+      },
+      {
+        "id": "sd_row_descriptor_hypothesis",
+        "offset": 64845376,
+        "size": 64,
+        "alignment": 32
+      }
+    ],
+    "descriptor_bytes_hypothesis": 64,
+    "rdram_sample_plus_sector": 6662592,
+    "strict_limit": 7597480,
+    "hard_limit": 8357228,
+    "rdram_status": "unknown_actual_peak",
+    "sd_geometry_hypothesis": {
+      "first_lba": 2932444,
+      "sectors": 32768,
+      "last_lba": 2965211,
+      "free_space_verified": false
+    },
+    "sd_status": "unknown_free_extents_and_runtime",
+    "relocations_validated_for_byte_accounting_only": true
+  },
+  {
+    "name": "nemo-mix-24576",
+    "vocab": 24576,
+    "source_size": 70877224,
+    "removed_row_extent": {
+      "id": "g3_rows.bin",
+      "offset": 934624,
+      "size": 6684672,
+      "alignment": 32,
+      "provenance": "shape-only; trained rows MISSING",
+      "cart_address": "0x100e42e0"
+    },
+    "cart_size": 64192640,
+    "cart_capacity": 67108864,
+    "cart_status": "conditional_shape_fit",
+    "sections": [
+      {
+        "id": "unclassified_00000000",
+        "offset": 0,
+        "size": 456672,
+        "alignment": 1,
+        "source_offset": 0
+      },
+      {
+        "id": "engram_kv_fused.bin",
+        "offset": 456672,
+        "size": 264192,
+        "alignment": 32,
+        "source_offset": 456672
+      },
+      {
+        "id": "unclassified_000affe0",
+        "offset": 720864,
+        "size": 256,
+        "alignment": 1,
+        "source_offset": 720864
+      },
+      {
+        "id": "engram_norms.bin",
+        "offset": 721120,
+        "size": 4096,
+        "alignment": 32,
+        "source_offset": 721120
+      },
+      {
+        "id": "unclassified_000b10e0",
+        "offset": 725216,
+        "size": 256,
+        "alignment": 1,
+        "source_offset": 725216
+      },
+      {
+        "id": "g3_router.bin",
+        "offset": 725472,
+        "size": 208896,
+        "alignment": 32,
+        "source_offset": 725472
+      },
+      {
+        "id": "unclassified_000e41e0",
+        "offset": 934368,
+        "size": 256,
+        "alignment": 1,
+        "source_offset": 934368
+      },
+      {
+        "id": "unclassified_005242e0",
+        "offset": 934624,
+        "size": 256,
+        "alignment": 1,
+        "source_offset": 7619296
+      },
+      {
+        "id": "prompts.bin",
+        "offset": 934880,
+        "size": 276,
+        "alignment": 32,
+        "source_offset": 7619552
+      },
+      {
+        "id": "unclassified_005244f4",
+        "offset": 935156,
+        "size": 492,
+        "alignment": 1,
+        "source_offset": 7619828
+      },
+      {
+        "id": "x5_resident.bin",
+        "offset": 935648,
+        "size": 67648,
+        "alignment": 32,
+        "source_offset": 7620320
+      },
+      {
+        "id": "unclassified_00534f20",
+        "offset": 1003296,
+        "size": 448,
+        "alignment": 1,
+        "source_offset": 7687968
+      },
+      {
+        "id": "x5v6_core_0.bin",
+        "offset": 1003744,
+        "size": 11673920,
+        "alignment": 32,
+        "source_offset": 7688416
+      },
+      {
+        "id": "unclassified_01057220",
+        "offset": 12677664,
+        "size": 448,
+        "alignment": 1,
+        "source_offset": 19362336
+      },
+      {
+        "id": "x5v6_core_1.bin",
+        "offset": 12678112,
+        "size": 11673920,
+        "alignment": 32,
+        "source_offset": 19362784
+      },
+      {
+        "id": "unclassified_01b79520",
+        "offset": 24352032,
+        "size": 448,
+        "alignment": 1,
+        "source_offset": 31036704
+      },
+      {
+        "id": "x5v6_core_2.bin",
+        "offset": 24352480,
+        "size": 11673920,
+        "alignment": 32,
+        "source_offset": 31037152
+      },
+      {
+        "id": "unclassified_0269b820",
+        "offset": 36026400,
+        "size": 448,
+        "alignment": 1,
+        "source_offset": 42711072
+      },
+      {
+        "id": "x5v6_core_3.bin",
+        "offset": 36026848,
+        "size": 11673920,
+        "alignment": 32,
+        "source_offset": 42711520
+      },
+      {
+        "id": "unclassified_031bdb20",
+        "offset": 47700768,
+        "size": 448,
+        "alignment": 1,
+        "source_offset": 54385440
+      },
+      {
+        "id": "x5v6_core_4.bin",
+        "offset": 47701216,
+        "size": 13459968,
+        "alignment": 32,
+        "source_offset": 54385888
+      },
+      {
+        "id": "unclassified_03e93ee0",
+        "offset": 61161184,
+        "size": 256,
+        "alignment": 1,
+        "source_offset": 67845856
+      },
+      {
+        "id": "z3_head.bin",
+        "offset": 61161440,
+        "size": 1618176,
+        "alignment": 32,
+        "source_offset": 67846112
+      },
+      {
+        "id": "unclassified_03f9e0e0",
+        "offset": 62779616,
+        "size": 7968,
+        "alignment": 1,
+        "source_offset": 69464288
+      },
+      {
+        "id": "tokenizer_header",
+        "offset": 62787584,
+        "size": 36,
+        "alignment": 512,
+        "source_offset": 69472256
+      },
+      {
+        "id": "tokenizer_byte_ids",
+        "offset": 62787620,
+        "size": 1024,
+        "alignment": 1,
+        "source_offset": 69472292
+      },
+      {
+        "id": "tokenizer_decode_index",
+        "offset": 62788644,
+        "size": 196608,
+        "alignment": 1,
+        "source_offset": 69473316
+      },
+      {
+        "id": "tokenizer_decode_pool_and_alignment",
+        "offset": 62985252,
+        "size": 158684,
+        "alignment": 1,
+        "source_offset": 69669924
+      },
+      {
+        "id": "tokenizer_merge_hash",
+        "offset": 63143936,
+        "size": 1048576,
+        "alignment": 1,
+        "source_offset": 69828608
+      },
+      {
+        "id": "tokenizer_controls",
+        "offset": 64192512,
+        "size": 40,
+        "alignment": 1,
+        "source_offset": 70877184
+      },
+      {
+        "id": "new_alignment_before_sd_row_descriptor_hypothesis",
+        "offset": 64192552,
+        "size": 24
+      },
+      {
+        "id": "sd_row_descriptor_hypothesis",
+        "offset": 64192576,
+        "size": 64,
+        "alignment": 32
+      }
+    ],
+    "descriptor_bytes_hypothesis": 64,
+    "rdram_sample_plus_sector": 6597056,
+    "strict_limit": 7597480,
+    "hard_limit": 8357228,
+    "rdram_status": "unknown_actual_peak",
+    "sd_geometry_hypothesis": {
+      "first_lba": 2932444,
+      "sectors": 24576,
+      "last_lba": 2957019,
+      "free_space_verified": false
+    },
+    "sd_status": "unknown_free_extents_and_runtime",
+    "relocations_validated_for_byte_accounting_only": true
+  },
+  {
+    "name": "nemo-mix-32768",
+    "vocab": 32768,
+    "source_size": 73758248,
+    "removed_row_extent": {
+      "id": "g3_rows.bin",
+      "offset": 934624,
+      "size": 8912896,
+      "alignment": 32,
+      "provenance": "shape-only; trained rows MISSING",
+      "cart_address": "0x100e42e0"
+    },
+    "cart_size": 64845440,
+    "cart_capacity": 67108864,
+    "cart_status": "conditional_shape_fit",
+    "sections": [
+      {
+        "id": "unclassified_00000000",
+        "offset": 0,
+        "size": 456672,
+        "alignment": 1,
+        "source_offset": 0
+      },
+      {
+        "id": "engram_kv_fused.bin",
+        "offset": 456672,
+        "size": 264192,
+        "alignment": 32,
+        "source_offset": 456672
+      },
+      {
+        "id": "unclassified_000affe0",
+        "offset": 720864,
+        "size": 256,
+        "alignment": 1,
+        "source_offset": 720864
+      },
+      {
+        "id": "engram_norms.bin",
+        "offset": 721120,
+        "size": 4096,
+        "alignment": 32,
+        "source_offset": 721120
+      },
+      {
+        "id": "unclassified_000b10e0",
+        "offset": 725216,
+        "size": 256,
+        "alignment": 1,
+        "source_offset": 725216
+      },
+      {
+        "id": "g3_router.bin",
+        "offset": 725472,
+        "size": 208896,
+        "alignment": 32,
+        "source_offset": 725472
+      },
+      {
+        "id": "unclassified_000e41e0",
+        "offset": 934368,
+        "size": 256,
+        "alignment": 1,
+        "source_offset": 934368
+      },
+      {
+        "id": "unclassified_005242e0",
+        "offset": 934624,
+        "size": 256,
+        "alignment": 1,
+        "source_offset": 9847520
+      },
+      {
+        "id": "prompts.bin",
+        "offset": 934880,
+        "size": 276,
+        "alignment": 32,
+        "source_offset": 9847776
+      },
+      {
+        "id": "unclassified_005244f4",
+        "offset": 935156,
+        "size": 492,
+        "alignment": 1,
+        "source_offset": 9848052
+      },
+      {
+        "id": "x5_resident.bin",
+        "offset": 935648,
+        "size": 67648,
+        "alignment": 32,
+        "source_offset": 9848544
+      },
+      {
+        "id": "unclassified_00534f20",
+        "offset": 1003296,
+        "size": 448,
+        "alignment": 1,
+        "source_offset": 9916192
+      },
+      {
+        "id": "x5v6_core_0.bin",
+        "offset": 1003744,
+        "size": 11673920,
+        "alignment": 32,
+        "source_offset": 9916640
+      },
+      {
+        "id": "unclassified_01057220",
+        "offset": 12677664,
+        "size": 448,
+        "alignment": 1,
+        "source_offset": 21590560
+      },
+      {
+        "id": "x5v6_core_1.bin",
+        "offset": 12678112,
+        "size": 11673920,
+        "alignment": 32,
+        "source_offset": 21591008
+      },
+      {
+        "id": "unclassified_01b79520",
+        "offset": 24352032,
+        "size": 448,
+        "alignment": 1,
+        "source_offset": 33264928
+      },
+      {
+        "id": "x5v6_core_2.bin",
+        "offset": 24352480,
+        "size": 11673920,
+        "alignment": 32,
+        "source_offset": 33265376
+      },
+      {
+        "id": "unclassified_0269b820",
+        "offset": 36026400,
+        "size": 448,
+        "alignment": 1,
+        "source_offset": 44939296
+      },
+      {
+        "id": "x5v6_core_3.bin",
+        "offset": 36026848,
+        "size": 11673920,
+        "alignment": 32,
+        "source_offset": 44939744
+      },
+      {
+        "id": "unclassified_031bdb20",
+        "offset": 47700768,
+        "size": 448,
+        "alignment": 1,
+        "source_offset": 56613664
+      },
+      {
+        "id": "x5v6_core_4.bin",
+        "offset": 47701216,
+        "size": 13459968,
+        "alignment": 32,
+        "source_offset": 56614112
+      },
+      {
+        "id": "unclassified_03e93ee0",
+        "offset": 61161184,
+        "size": 256,
+        "alignment": 1,
+        "source_offset": 70074080
+      },
+      {
+        "id": "z3_head.bin",
+        "offset": 61161440,
+        "size": 2146560,
+        "alignment": 32,
+        "source_offset": 70074336
+      },
+      {
+        "id": "unclassified_03f9e0e0",
+        "offset": 63308000,
+        "size": 7968,
+        "alignment": 1,
+        "source_offset": 72220896
+      },
+      {
+        "id": "tokenizer_header",
+        "offset": 63315968,
+        "size": 36,
+        "alignment": 512,
+        "source_offset": 72228864
+      },
+      {
+        "id": "tokenizer_byte_ids",
+        "offset": 63316004,
+        "size": 1024,
+        "alignment": 1,
+        "source_offset": 72228900
+      },
+      {
+        "id": "tokenizer_decode_index",
+        "offset": 63317028,
+        "size": 262144,
+        "alignment": 1,
+        "source_offset": 72229924
+      },
+      {
+        "id": "tokenizer_decode_pool_and_alignment",
+        "offset": 63579172,
+        "size": 217564,
+        "alignment": 1,
+        "source_offset": 72492068
+      },
+      {
+        "id": "tokenizer_merge_hash",
+        "offset": 63796736,
+        "size": 1048576,
+        "alignment": 1,
+        "source_offset": 72709632
+      },
+      {
+        "id": "tokenizer_controls",
+        "offset": 64845312,
+        "size": 40,
+        "alignment": 1,
+        "source_offset": 73758208
+      },
+      {
+        "id": "new_alignment_before_sd_row_descriptor_hypothesis",
+        "offset": 64845352,
+        "size": 24
+      },
+      {
+        "id": "sd_row_descriptor_hypothesis",
+        "offset": 64845376,
+        "size": 64,
+        "alignment": 32
+      }
+    ],
+    "descriptor_bytes_hypothesis": 64,
+    "rdram_sample_plus_sector": 6662592,
+    "strict_limit": 7597480,
+    "hard_limit": 8357228,
+    "rdram_status": "unknown_actual_peak",
+    "sd_geometry_hypothesis": {
+      "first_lba": 2932444,
+      "sectors": 32768,
+      "last_lba": 2965211,
+      "free_space_verified": false
+    },
+    "sd_status": "unknown_free_extents_and_runtime",
+    "relocations_validated_for_byte_accounting_only": true
+  }
+]

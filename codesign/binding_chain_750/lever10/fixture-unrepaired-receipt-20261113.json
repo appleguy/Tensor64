@@ -1,0 +1,187 @@
+{
+  "arms": {
+    "off": {
+      "command": [
+        "make",
+        "-f",
+        "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/emu-fixture-20261113/off/source/benchmarks/n64/e2e_decoder_v1/Makefile",
+        "-j4",
+        "PROJECT_ROOT=/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/emu-fixture-20261113/off/source",
+        "BUILD_DIR=obj",
+        "ROM_BUILD_ID=l10-emulator-fixture-off",
+        "T64_SOURCE_SHA=9fb961d8",
+        "X5V6_F=704",
+        "X5V6_G=5",
+        "X5V6_R=2",
+        "X5V6_ENGRAM_REAL=1",
+        "X5V6_MOE_E=10",
+        "X5V6_MOE_EXPERT=640",
+        "X5V6_MOE_ROUTER_GEMV=0",
+        "X5V6_SD_BRAM=0",
+        "X5V6_RDRAM_LIMIT=8357228",
+        "X5V6_OPT=",
+        "X5V6_A2=1",
+        "X5V6_TEXT_PAD=4096",
+        "X5V6_PI_FAST=1",
+        "X5V6_CTX=256",
+        "X5V6_VOCAB=16384",
+        "all"
+      ],
+      "elf_sha256": "256d6d1f36e8b0153a00a75c3e976c4e43d5ed2f38aefebbd33d1dabc7f57992",
+      "fixture_header_sha256": "f553c61cb9a3725f2691c4e71a600a76ed0aad3bdc35402a2a5969b58d1400fa",
+      "rom_sha256": "ccf38c86b19a68a158dd9a4afb7879b5928019c144611b5e3bbb8e3be284ca8a",
+      "source_main_after_sha256": "34539d263cd2375b3755d5f345677236091fc6e60a0cc2e14da3fda6786ea785",
+      "source_main_before_sha256": "021293049fa7a8d117f6ab28041999c9df817fc4329f56e57a10aa7a1e6f0cfc"
+    },
+    "on": {
+      "command": [
+        "make",
+        "-f",
+        "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/emu-fixture-20261113/on/source/benchmarks/n64/e2e_decoder_v1/Makefile",
+        "-j4",
+        "PROJECT_ROOT=/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever10/emu-fixture-20261113/on/source",
+        "BUILD_DIR=obj",
+        "ROM_BUILD_ID=l10-emulator-fixture-on",
+        "T64_SOURCE_SHA=9fb961d8",
+        "X5V6_F=704",
+        "X5V6_G=5",
+        "X5V6_R=2",
+        "X5V6_ENGRAM_REAL=1",
+        "X5V6_MOE_E=10",
+        "X5V6_MOE_EXPERT=640",
+        "X5V6_MOE_ROUTER_GEMV=0",
+        "X5V6_SD_BRAM=0",
+        "X5V6_RDRAM_LIMIT=8357228",
+        "X5V6_OPT=",
+        "X5V6_A2=1",
+        "X5V6_TEXT_PAD=4096",
+        "X5V6_PI_FAST=1",
+        "X5V6_CTX=256",
+        "X5V6_VOCAB=16384",
+        "all"
+      ],
+      "elf_sha256": "27ec0301325da72324db5ce24496a5f317d1e2b9f7a6f671775bfb6f5a8a3544",
+      "fixture_header_sha256": "f553c61cb9a3725f2691c4e71a600a76ed0aad3bdc35402a2a5969b58d1400fa",
+      "rom_sha256": "54f4e21a5539f031fffb64e9a71717ce86b3c413c960eb656a4410566306ea1f",
+      "source_main_after_sha256": "465affb5f41bd62755039285fc47a6134b9b329f85c4f74de35d912b368abe45",
+      "source_main_before_sha256": "0ee5bcb5d02e33c020332fe84cb38addb4dfcaab443b4f18334d19f90121366c"
+    }
+  },
+  "bank_sha256": "ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc",
+  "lookups": [
+    {
+      "entry": 4,
+      "j": 0,
+      "lba": 2144821,
+      "position": 0,
+      "sector_sha256": "8e83f7c55f23994a4aab0090fb18c5a6990f2a3fcaeeeae72accb8987fceeb03"
+    },
+    {
+      "entry": 1,
+      "j": 1,
+      "lba": 2193059,
+      "position": 0,
+      "sector_sha256": "603a0c827d039677b21dee7367f5a2c7e2920107c9f90b47a0fb917a60cc4cd0"
+    },
+    {
+      "entry": 4,
+      "j": 2,
+      "lba": 2262086,
+      "position": 0,
+      "sector_sha256": "ad9f1e782dbfc2af4982a8c65cb37773262ceb4ad0a464c2da9a626e9d3863b4"
+    },
+    {
+      "entry": 0,
+      "j": 3,
+      "lba": 2376126,
+      "position": 0,
+      "sector_sha256": "fae92eb91fa63a61caa2b946f8dfbe4cdbc8fa6578318d95e6f88002f2fbd76c"
+    },
+    {
+      "entry": 12,
+      "j": 4,
+      "lba": 2526905,
+      "position": 0,
+      "sector_sha256": "cb79b2b955e17ff49978e3ad13649af1631ccc2d2b48076e50d353f45668c40c"
+    },
+    {
+      "entry": 10,
+      "j": 5,
+      "lba": 2634016,
+      "position": 0,
+      "sector_sha256": "26f682eac084fc88d43ee2fccb81f13b8bb0ed296339022a726cbd088f33c64c"
+    },
+    {
+      "entry": 1,
+      "j": 6,
+      "lba": 2767635,
+      "position": 0,
+      "sector_sha256": "d4e6cf01a986090eb821cbcc8f071118f2409e40a05921e1819e5b54fc778111"
+    },
+    {
+      "entry": 13,
+      "j": 7,
+      "lba": 2843320,
+      "position": 0,
+      "sector_sha256": "be6f7e38520d8a20af69e49e23d114884a92a5ce7b4e29fda97980a4c0f7a9c0"
+    },
+    {
+      "entry": 4,
+      "j": 0,
+      "lba": 2123398,
+      "position": 1,
+      "sector_sha256": "26835ae08560464452f3fff84c7666e63e191d92deb2e85e8a05b43ac8ece82d"
+    },
+    {
+      "entry": 11,
+      "j": 1,
+      "lba": 2177989,
+      "position": 1,
+      "sector_sha256": "0b195c7b5589c17b7470f5b31071636278e343e4137002d1effc54d3acfc2f26"
+    },
+    {
+      "entry": 14,
+      "j": 2,
+      "lba": 2309713,
+      "position": 1,
+      "sector_sha256": "e3430b2c304aa1ef0aac74b18ff668828fb1e4f330f2e3e4e6c49ab30ecce601"
+    },
+    {
+      "entry": 2,
+      "j": 3,
+      "lba": 2397597,
+      "position": 1,
+      "sector_sha256": "bf2a945f2dfc6020b4f7947b62bbbce5d187fd5536bf95121072d9c363fdc0a4"
+    },
+    {
+      "entry": 4,
+      "j": 4,
+      "lba": 2527739,
+      "position": 1,
+      "sector_sha256": "b9cdfaeb44115a88971f9f2b8a6005eb23c98a389e3dd5870e87f258eeb58780"
+    },
+    {
+      "entry": 0,
+      "j": 5,
+      "lba": 2646818,
+      "position": 1,
+      "sector_sha256": "2e103c95250e6ca4a45e9b385f1c04089b0821f583474b118a1eb35098e36578"
+    },
+    {
+      "entry": 8,
+      "j": 6,
+      "lba": 2704208,
+      "position": 1,
+      "sector_sha256": "2c27057371bc0db1c713eec58a20a9c7cacdbbecfaf44988491cf192c04ef23b"
+    },
+    {
+      "entry": 4,
+      "j": 7,
+      "lba": 2930363,
+      "position": 1,
+      "sector_sha256": "26155115a0a366ce6ce139c3c31a51261b7bc227c9f3693f6897f55dddfd43b4"
+    }
+  ],
+  "positions": 2,
+  "prompt_sha256": "80dd5182131c7be3b12a9f89b1ce5d5209e6c1fc0ab203c5c91409810b5094fe"
+}

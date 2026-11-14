@@ -1,0 +1,11 @@
+d2c5f28b36aac9baace74e9ffd6e8d3e099585b895ad59031da2966c5331d444  /srv/wrx-windows/E/Tensor64/b-vi34-sft/out-C1/final.pt
+21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c  /srv/wrx-windows/E/Tensor64/g2b-prod-frozen/tokenizer.json
+e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92  /srv/wrx-windows/E/Tensor64/g2b-prod-frozen/architecture.json
+2748eae51f746df6cee0c7ba53bdc1db0907ad9c2e4a0751f082bc8e82ed10ac  /srv/wrx-windows/E/Tensor64/b-vi34-sft/code/experiments/g2b_sft_design/sft_open.py
+8eadf8c06c71e9d2efc63b6abb0cf138be8f9d2dcb64546339a9c75c95115cbf  /srv/wrx-windows/E/Tensor64/b-vi34-sft/code/experiments/g2b_sft_design/export_g3_checkpoint.py
+bd93761e278f6edc5bb05b047063fe35134f12ac6a9ab7462aba821cf78036dd  /srv/wrx-windows/T/Tensor64/b-vi34-sqresume/sft_panel_x.py
+570bc6dc5c95c9ec02a497083fc93d2902f1c19c03affac02c904f88348a5ab1  /srv/wrx-windows/E/Tensor64/b-vi34-sft/admitted.jsonl
+4c8ccd6f489f05945737861af3a8539f858678f7c5a180f6af7ae8fbe64cf798  /srv/wrx-windows/E/Tensor64/b-vi34-sft/sq-qwen.jsonl
+5bad14756bcac7729bf20e14b436f337e8e4af587122daa367300035cedbaed8  /srv/wrx-windows/E/Tensor64/b-vi34-sft/sq-nemo.jsonl
+539fec9d1388dc571a841cb845a5b1d63b651516de9e73fcd1ed21d65ae4d5b9  /srv/wrx-windows/E/Tensor64/b-vi34-sft/s4_replay3k.jsonl
+8679799943be14d1127b0a8d119332e68bf3d0c04fbfb040ac5adfa8eb533aa6  /srv/wrx-windows/T/Tensor64/b-vi34-sqresume/loop_eval_questions.jsonl

@@ -1,0 +1,51 @@
+{
+  "schema": "b-wza2-existing-kv-qat-checkpoint-v1",
+  "prompt_prefix_ids": [
+    0,
+    5,
+    4820,
+    449,
+    3355,
+    299,
+    2060,
+    294
+  ],
+  "shape": [
+    1,
+    8,
+    16384
+  ],
+  "default_after_byte_equal": true,
+  "state_keys_shapes_versions_unchanged": true,
+  "enabled_vs_default": {
+    "unequal": 131071,
+    "max_abs": 0.05637645721435547,
+    "mean_abs": 0.007631028940845386,
+    "max_flat_index": 115357
+  },
+  "checkpoint_sha256": "8f5d318a8d4f15c988b92ba89d4fc67ed5a8cf1da8575f0f2179b80db4217408",
+  "architecture_sha256": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92",
+  "export_manifest_sha256": "60c43f558e530c8225d40c7c767794c90e1a2039f37625c2afcf2aa77fe918fb",
+  "prompt_sha256": "80dd5182131c7be3b12a9f89b1ce5d5209e6c1fc0ab203c5c91409810b5094fe",
+  "bank_sha256": "ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc",
+  "prior_receipt_sha256": "00d0002f6c44fbc26c82371dc1d02845b0a45f23f8ec1beff665698715635dfa",
+  "sources_sha256": {
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/two_position_host/numerics/existing_kv_checkpoint.py": "93f7c24f78376c2e69c6ff5a37508535a436274ec25f22956e3bb9f096dc323c",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/two_position_host/numerics/test_existing_kv_qat.py": "02fe1416bc19a8cf17dfc4d525ec6e8ef70d90a50bdfa77d403c931dc7fb267f",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/numerics_v1/shared_qat.py": "69bab14e121f59d08ec2e337df132662cf47ded48dbfd21b9262124da6e195b0",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/numerics_v1/shared_qat_integration.py": "72ec4cede42e246ded36e462d9cdacfe59bdca20b2525d81c5497c57f37ae7b9",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/t64cs_hybrid.py": "a6d22b74da80c122748e32fbda2a340f47cc1f9545c203b4bfc6012d089c6a0f"
+  },
+  "outputs_sha256": {
+    "baseline": "30e4c208d489d1c851683048d2753d0d574e72ee03cc5ed84cbf2dcb6bf05e32",
+    "enabled": "b5a050aa3f6ca6989a2c53ef7c9f678f1de53fb34e969556f7cf91987d073bd3",
+    "after": "30e4c208d489d1c851683048d2753d0d574e72ee03cc5ed84cbf2dcb6bf05e32"
+  },
+  "python": "3.11.18 (main, Oct 25 2026, 19:41:29) [Clang 21.0.0 (clang-2100.3.34.2)]",
+  "torch": "2.1.1",
+  "numpy": "1.24.4",
+  "threads": 4,
+  "watchdog_seconds": 180,
+  "elapsed_seconds": 56.07490529200004,
+  "limitations": "8-token QAT checkpoint eval; shared-C context also changes projection and FFN arithmetic; no optimizer/resume, quality, GPU or full-prompt tests"
+}

@@ -1,0 +1,176 @@
+{
+  "schema": "lever9-build-lock-v1",
+  "arms": {
+    "A": {
+      "build": "build-off/g5l2",
+      "rom_sha256": "ad66a3d8ffbd080df2868b089ad96a9ffba35db405d7262235517bac4fed572a",
+      "compiled_source_sha256": {
+        "main.c": "021293049fa7a8d117f6ab28041999c9df817fc4329f56e57a10aa7a1e6f0cfc",
+        "x5v6_ring_sched.h": "6c34bb459c58a8adaeddfc817bc99c501ada3b4f0f0b8135473d797553b64427",
+        "x5v6_chain.h": "03188fd62ba2daed0b6de284859a69e2b29a178ac6c44ba455981d9d1e9bc008",
+        "e2e_core.c": "356680d05ca11b71482f0486b5a5d9fedfb84f8b1da5c02e9e911ee975111377",
+        "e2e_core.h": "f24569e60fd98fb46f330bcc67e483fc2a91b268aaa9e3cd9f7f8bae89efafa6"
+      }
+    },
+    "B": {
+      "build": "build-on/g5l2",
+      "rom_sha256": "f551ba4d59b3ec8c19241f5e643ac1f68825b18010172aef8fced54e43ee90de",
+      "compiled_source_sha256": {
+        "main.c": "6b5c0ebbffba4ebd13565b2ce1be0356313ef6e35353766cc596c3a7f92ae531",
+        "x5v6_ring_sched.h": "5b8d890a3efd2a98ff9e404cd9ff59055e14062ee9e835350c6538846153732b",
+        "x5v6_chain.h": "d15a8918636c8cbfce963c51cbd3ce0b5141bc39f5207e14eb972d7442fdc0e6",
+        "e2e_core.c": "806765e50954492036ccfa77e577241bb0bbfdb6d90027a18b72ca9998256f51",
+        "e2e_core.h": "a5f654e2fb3b4a5275d03355d16cfcc191e8dc9d6f1d13f6f1a68c50096ec673"
+      }
+    }
+  },
+  "bank_sha256": "ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc",
+  "expected_t75_sha256": "b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd",
+  "rdram_limit_bytes": 8357228,
+  "memory": {
+    "baseline_physical_highwater_bytes": 7579584,
+    "extra_ring_bytes": 685184,
+    "extra_linked_extent_bytes": 368,
+    "projected_highwater_bytes": 8265136,
+    "hard_limit_bytes": 8357228,
+    "projected_hard_margin_bytes": 92092,
+    "strict_tier_bytes": 7597480,
+    "strict_tier_optin_override": "tensor64-lead INBOX: allowed; hard cap unchanged",
+    "physical_highwater_bytes": null,
+    "off_elf": {
+      "sections": [
+        {
+          "name": ".intvectors",
+          "address": 2147483648,
+          "bytes": 392
+        },
+        {
+          "name": ".text",
+          "address": 2147484672,
+          "bytes": 289360
+        },
+        {
+          "name": ".eh_frame",
+          "address": 2147774032,
+          "bytes": 4
+        },
+        {
+          "name": ".rodata",
+          "address": 2147774040,
+          "bytes": 30496
+        },
+        {
+          "name": ".MIPS.abiflags",
+          "address": 2147804536,
+          "bytes": 24
+        },
+        {
+          "name": ".ctors",
+          "address": 2147804560,
+          "bytes": 24
+        },
+        {
+          "name": ".data",
+          "address": 2147804584,
+          "bytes": 18064
+        },
+        {
+          "name": ".sdata",
+          "address": 2147822648,
+          "bytes": 480
+        },
+        {
+          "name": ".lit8",
+          "address": 2147823128,
+          "bytes": 0
+        },
+        {
+          "name": ".lit4",
+          "address": 2147823128,
+          "bytes": 0
+        },
+        {
+          "name": ".sbss",
+          "address": 2147823128,
+          "bytes": 916
+        },
+        {
+          "name": ".bss",
+          "address": 2147824064,
+          "bytes": 1142680
+        }
+      ],
+      "allocated_bytes": 1482440,
+      "static_end": 2148966744
+    },
+    "on_elf": {
+      "sections": [
+        {
+          "name": ".intvectors",
+          "address": 2147483648,
+          "bytes": 392
+        },
+        {
+          "name": ".text",
+          "address": 2147484672,
+          "bytes": 289424
+        },
+        {
+          "name": ".eh_frame",
+          "address": 2147774096,
+          "bytes": 4
+        },
+        {
+          "name": ".rodata",
+          "address": 2147774104,
+          "bytes": 30744
+        },
+        {
+          "name": ".MIPS.abiflags",
+          "address": 2147804848,
+          "bytes": 24
+        },
+        {
+          "name": ".ctors",
+          "address": 2147804872,
+          "bytes": 24
+        },
+        {
+          "name": ".data",
+          "address": 2147804896,
+          "bytes": 18064
+        },
+        {
+          "name": ".sdata",
+          "address": 2147822960,
+          "bytes": 480
+        },
+        {
+          "name": ".lit8",
+          "address": 2147823440,
+          "bytes": 0
+        },
+        {
+          "name": ".lit4",
+          "address": 2147823440,
+          "bytes": 0
+        },
+        {
+          "name": ".sbss",
+          "address": 2147823440,
+          "bytes": 916
+        },
+        {
+          "name": ".bss",
+          "address": 2147824384,
+          "bytes": 1142728
+        }
+      ],
+      "allocated_bytes": 1482800,
+      "static_end": 2148967112
+    }
+  },
+  "default_off_byte_identical": true,
+  "stager_sha256": "c2f6577946d2090e79647d241f7711c330e22a30f80ff4210d35e1b76787da85",
+  "physical_console": "NOT RUN"
+}

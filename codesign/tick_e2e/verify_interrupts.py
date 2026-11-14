@@ -29,9 +29,7 @@ def verify_interrupt_schedule(graph: Graph, prices: Mapping[str, Quantity],
     present = {e.id for e in graph.events if e.alt_group is None or choices[e.alt_group] == e.alt_choice}
     if set(witness) != present:
         raise ValueError('witness event set does not match present events')
-    for lease in graph.leases:
-        if (lease.acquire in present) != (lease.release in present):
-            raise ValueError('alternative leaves an unclosed lease')
+    graph.validate_presence(present)
     resources = defaultdict(list)
     for key in present:
         e = events[key]

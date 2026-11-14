@@ -1,0 +1,32 @@
+{
+  "bank_sha256": "ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc",
+  "log_sha256": {
+    "off": "482e3c9b296eb82fc92c899d9be296a386525b910093252b738b682cccbe04d1",
+    "on": "4aba316ecf11ec2558f0e68c43bad5367b665bc749c9ffe196dee8fa1e395b2e"
+  },
+  "mismatch_groups": 0,
+  "read_records": 16,
+  "rom_sha256": {
+    "off": "57da20e303d1ac6d190de82f8e93716e31be41732841fd4843b22671fa3ab841",
+    "on": "4ee80020fe490358a917513cf626676e35b98e7a90eab8408520716ccc0cb99e"
+  },
+  "scope": "Ares software RDP fixture, two prompt prefill positions only",
+  "shadow_calls": 80,
+  "state_records": [
+    {
+      "input": "0",
+      "next": "0",
+      "pos": "0",
+      "sd_jobs": "1",
+      "state_x_crc": "c04ae5a8"
+    },
+    {
+      "input": "5",
+      "next": "0",
+      "pos": "1",
+      "sd_jobs": "1",
+      "state_x_crc": "08381c7c"
+    }
+  ],
+  "status": "PASS"
+}
