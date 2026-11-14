@@ -38,11 +38,11 @@ def patch_rsp(blob: bytes) -> bytes:
 def patch_pipeline(blob: bytes) -> bytes:
     s = blob.decode("ascii")
     s = _once(s,
-        """    for (unsigned half=0; half<2; half++)
+        """    G3SA_B(G3SA_KSUB); for (unsigned half=0; half<2; half++)
         rspq_write(kv_overlay, 0, w7_phys24(s->kc[l][h/4]+half*128*E_HD),
                    w7_phys24(s->qcodes+h*E_HD),
                    w7_phys24(raw+h*E_CTX*2+half*128*2), 128);""",
-        """    rspq_write(kv_overlay, 0, w7_phys24(s->kc[l][h/4]),
+        """    G3SA_B(G3SA_KSUB); rspq_write(kv_overlay, 0, w7_phys24(s->kc[l][h/4]),
                w7_phys24(s->qcodes+h*E_HD),
                w7_phys24(raw+h*E_CTX*2), E_CTX);""",
         "key producer")
