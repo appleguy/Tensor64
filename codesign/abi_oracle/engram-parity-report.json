@@ -1,0 +1,13 @@
+{
+ "positions": 256,
+ "mismatches": {
+  "rows": 0,
+  "q6": 0,
+  "x_after": 0
+ },
+ "first_bad": {
+  "rows": [],
+  "q6": [],
+  "x_after": []
+ }
+}
