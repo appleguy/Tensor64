@@ -15,9 +15,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import re
 from pathlib import Path
 import struct
 import zlib
+try: from scripts import t64_compact_log as compact_log
+except ImportError: import t64_compact_log as compact_log
 
 MAGIC=b"T64HW02\x00"
 DONE=0x444F4E45
@@ -39,7 +43,10 @@ def sha(path:Path)->str:
             h.update(chunk)
     return h.hexdigest()
 
-def read_crc_checked_payload(image:bytes)->tuple[str,dict]:
+def read_crc_checked_payload(image:bytes,build=None)->tuple[str,dict]:
+    """Return the CRC-checked payload text. A production ROM (X5V6_PROD) sends compact `R,<id>,...` records; `build`
+    (or env T64_COMPACT_BUILD) names the build dir whose staged source holds their formats, and they are decoded here
+    into the same text a debug build writes. Payloads without compact records need no build."""
     if len(image)!=IMAGE_BYTES or image[:8]!=MAGIC:
         raise ValueError("SRAM missing complete T64HW02 32KiB envelope")
     length,crc,marker,seq,hz,reserved=struct.unpack(">6I",image[8:32])
@@ -54,6 +61,12 @@ def read_crc_checked_payload(image:bytes)->tuple[str,dict]:
     text=b.decode("utf-8")
     if "\x00" in text or not text.endswith("\n"):
         raise ValueError("telemetry payload includes null or partial final line")
+    compact=re.search(r"^R,[0-9a-f]{4}(,|$)",text,re.M) is not None
+    if compact:
+        build=build or os.environ.get("T64_COMPACT_BUILD")
+        if not build:
+            raise ValueError("payload has compact records; pass build= (or set T64_COMPACT_BUILD) to decode them")
+        text=compact_log.decode_payload(text,compact_log.load_table(build))
     return text,{"sram_state":"DONE","sram_payload_crc32":f"{crc:08x}",
                  "sram_payload_bytes":length,"sram_sequence":seq,
                  "ticks_per_second":hz,"trailer_layout":reserved}

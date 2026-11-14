@@ -373,6 +373,24 @@ void t64_hwtelemetry_logf(const char *fmt, ...)
     }
 }
 
+#if defined(X5V6_PROD) && X5V6_PROD
+#include "t64_rec.h"
+/* Compact record (t64_rec.h) written straight into the payload. A record that does not fit is dropped whole and the
+ * log is marked truncated, like logf. */
+void t64_hwtelemetry_rec(uint32_t id, const t64_rec_arg *a)
+{
+    static const char truncated[] = "T64HW,TRUNCATED,1\n";
+    const uint32_t truncated_bytes = (uint32_t)sizeof(truncated) - 1u;
+    if (hw_log_truncated || hw_log_len > HW_PAYLOAD_CAP - truncated_bytes) {
+        hw_log_truncated = true;
+        return;
+    }
+    char *base = (char *)hw_log + HW_HEADER_BYTES + hw_log_len;
+    unsigned n = t64_rec_write(base, base + (HW_PAYLOAD_CAP - hw_log_len - truncated_bytes), id, a);
+    if (n) hw_log_len += n; else hw_log_truncated = true;
+}
+#endif
+
 void t64_hwtelemetry_flush(bool complete)
 {
     if (hw_log_truncated && !hw_truncated_row_written) {

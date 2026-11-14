@@ -31,7 +31,13 @@ enum { DOT_BYTES = 65536, GUARD_BYTES = 64 };
 static volatile unsigned w7_in_window;
 static unsigned w7_window_prints;
 /* Count and suppress every attempted record in a timed interval; failed intervals are rejected after the window closes. */
+#if defined(X5V6_PROD) && X5V6_PROD
+#include "t64_rec.h"
+/* Production: numeric records the host decodes (t64_rec.h); the format strings are not linked. ERROR/STATUS stay plain. */
+#define w7_log(...) do { if (w7_in_window) w7_window_prints++; else T64_LOG(__VA_ARGS__); } while (0)
+#else
 #define w7_log(...) do { if (w7_in_window) w7_window_prints++; else t64_hwtelemetry_logf(__VA_ARGS__); } while (0)
+#endif
 #if defined(X5V6_PROD) && X5V6_PROD
 /* Production: failure text is reduced to the step name; the formatted diagnostics (and their strings) are not linked.
  * Pass-path output is unchanged. Debug builds keep the full text below. */

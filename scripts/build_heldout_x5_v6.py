@@ -426,6 +426,10 @@ def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text
     geo = (ROOT / N64 / "sd_probe_geometry.h").read_bytes()
     (source / N64).mkdir(parents=True, exist_ok=True); (source / N64 / "sd_probe_geometry.h").write_bytes(geo)
     hashes[N64 + "sd_probe_geometry.h"] = w7.sha256(geo)
+    if os.environ.get("X5V6_PROD") == "1":  # compact console records (b-7bk.5.10); staged only for production builds
+        rec = (ROOT / N64 / "t64_rec.h").read_bytes()
+        (source / N64 / "t64_rec.h").write_bytes(rec)
+        hashes[N64 + "t64_rec.h"] = w7.sha256(rec)
     for name in ("hardware_telemetry.c", "hardware_telemetry.h", "sc64aux.c", "sc64aux.h", "crash_recovery.c", "crash_recovery.h"):
         live, staged = ROOT / N64 / name, source / N64 / name
         if not staged.exists() or staged.read_bytes() != live.read_bytes():

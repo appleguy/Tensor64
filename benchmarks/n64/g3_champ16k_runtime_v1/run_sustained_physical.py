@@ -197,7 +197,7 @@ def main():
         with (out/'capture.log').open('w') as log, contextlib.redirect_stdout(log), contextlib.redirect_stderr(log):
             rc=live.capture(ftdi,out/'capture',elf)
         if rc: raise RuntimeError('SRAM capture failed')
-        payload,sram=read_crc_checked_payload((out/'capture/telemetry.sav').read_bytes())
+        payload,sram=read_crc_checked_payload((out/'capture/telemetry.sav').read_bytes(), build=build)  # production ROM: compact records decoded to the T64BENCH text
         (out/'telemetry.txt').write_text(payload)
         lines=[line for line in payload.splitlines() if line.startswith('T64BENCH,G3_SUSTAINED_TOKEN,')]
         done=[line for line in payload.splitlines() if line.startswith('T64BENCH,G3_SUSTAINED_DONE,')]

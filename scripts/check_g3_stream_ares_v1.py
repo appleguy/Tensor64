@@ -17,7 +17,7 @@ def main():
     a = ap.parse_args()
     manifest = json.loads((a.build / 'manifest.json').read_text())
     expected = json.loads((a.build / 'expected.json').read_text())['cases']['p5_steady']
-    text, envelope = read_crc_checked_payload(a.sram.read_bytes())
+    text, envelope = read_crc_checked_payload(a.sram.read_bytes(), build=a.build)
     rows = text.splitlines()
     if 'T64BENCH,X5V6_EMU,cart_init=skipped,cases=p5_steady_rep0' not in rows:
         raise ValueError('not the scoped Ares p5_steady build')
