@@ -21,7 +21,9 @@ void l10_guest_quant_shadow(const int16_t *act, const int32_t *cpu_sums) {
     data_cache_hit_writeback(input, sizeof input);
     data_cache_hit_writeback_invalidate(output, sizeof output);
     t = TICKS_READ();
-    rspq_write(overlay, 1, PhysicalAddr(input), PhysicalAddr(output));
+    /* The overlay reserves 12 command bytes; the unused third word keeps the
+       queue aligned with RSPQ_DefineCommand QuantSums_Run,12. */
+    rspq_write(overlay, 1, PhysicalAddr(input), PhysicalAddr(output), 0);
     rspq_flush();
     stats.submit += (uint32_t)(TICKS_READ() - t);
     t = TICKS_READ(); rspq_wait(); stats.wait += (uint32_t)(TICKS_READ() - t);
@@ -31,7 +33,7 @@ void l10_guest_quant_shadow(const int16_t *act, const int32_t *cpu_sums) {
     /* Same overlay, argument count, flush and wait; no payload DMA or work.
        Order is fixed and hence this is a diagnostic, not a randomized control. */
     t = TICKS_READ();
-    rspq_write(overlay, 2, PhysicalAddr(input), PhysicalAddr(output));
+    rspq_write(overlay, 2, PhysicalAddr(input), PhysicalAddr(output), 0);
     rspq_flush();
     stats.control_submit += (uint32_t)(TICKS_READ() - t);
     t = TICKS_READ(); rspq_wait(); stats.control_wait += (uint32_t)(TICKS_READ() - t);

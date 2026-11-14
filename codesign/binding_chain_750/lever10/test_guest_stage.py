@@ -1,4 +1,5 @@
 import tempfile
+import re
 import unittest
 from pathlib import Path
 
@@ -9,6 +10,16 @@ ROOT = HERE.parents[2]
 REFERENCE = ROOT / 'codesign/binding_chain_750/build-phys/g5l2/source/benchmarks/n64/e2e_decoder_v1'
 
 class GuestStageTest(unittest.TestCase):
+    def test_shadow_commands_match_overlay_payload_size(self):
+        # A short payload makes the RSP queue consume the next command's word.
+        source = (HERE / 'guest_probe.c').read_text()
+        overlay = (HERE / 'rsp_offloads.S').read_text()
+        sizes = dict(re.findall(r'RSPQ_DefineCommand\s+(\w+),(\d+)', overlay))
+        self.assertEqual(int(sizes['QuantSums_Run']), 12)
+        for command in (1, 2):
+            pattern = rf'rspq_write\(overlay,\s*{command},\s*PhysicalAddr\(input\),\s*PhysicalAddr\(output\),\s*0\s*\)'
+            self.assertEqual(len(re.findall(pattern, source)), 1)
+
     def test_stage_and_repeat_rejected(self):
         if not (REFERENCE / 'main.c').is_file():
             self.skipTest('archived G3 staging reference unavailable')
