@@ -58,7 +58,7 @@ def save_host_bracket(out: Path, before: dict, after: dict, start_ns: int,
                       end_ns: int, terminal: str, port: str) -> None:
     """Save raw host observations only; independent evidence remains mandatory."""
     clock = time.get_clock_info("monotonic")
-    artifact = {"schema": "tensor64-x5v6-host-bracket-observation-v1",
+    artifact = {"schema": "tensor64-x5v6-host-bracket-observation-v2",
                 "scope": "before_decoder_upload_to_after_terminal_reader",
                 "run_directory": str(out.resolve()), "port": port,
                 "clock": {"implementation": clock.implementation,
@@ -67,10 +67,11 @@ def save_host_bracket(out: Path, before: dict, after: dict, start_ns: int,
                 "start_ns": start_ns, "end_ns": end_ns,
                 "duration_ns": end_ns - start_ns, "terminal": terminal,
                 "inputs_before": before, "inputs_after": after,
-                "inputs_unchanged": before == after,
+                "input_snapshots_match": before == after,
                 "guest_usb_sha256": sha(out / "guest_usb.log"),
                 "qualified_bound": False, "chronology_verified": False,
-                "limitations": ["host clock uncertainty and suspend continuity unverified",
+                "limitations": ["matching snapshots do not prove input stability during the interval",
+                                "host clock uncertainty and suspend continuity unverified",
                                 "frequency ceiling and hardware identity not established",
                                 "capture binding, guest resets and cross-writer ordering unverified"]}
     (out / "host_bracket_observation.json").write_text(json.dumps(artifact, indent=2, sort_keys=True) + "\n")

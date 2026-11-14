@@ -68,7 +68,8 @@ rejecting; the current anchors alone are NOT whole-run samples.
   surround upload through the successful terminal reader, and the output
   records the terminal, USB log digest, clock description, and before/after
   ROM, manifest, runner, deployer and terminal-reader hashes. It is explicitly
-  unqualified, including when the following SRAM capture fails. It does not
+  unqualified, including when the following SRAM capture fails. Matching input
+  snapshots do not prove the input bytes stayed unchanged between snapshots. It does not
   establish host suspend continuity or clock uncertainty, full helper identity,
   capture binding, setup identity, a frequency ceiling, or absence of guest
   resets. A consumer must not treat the observation as a bound certificate.

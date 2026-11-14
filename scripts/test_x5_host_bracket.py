@@ -17,7 +17,8 @@ class BracketTest(unittest.TestCase):
                                      'T64BENCH,SAVE_DMA_COMPLETE,DONE,seq=1', 'fake')
             result = json.loads((out / 'host_bracket_observation.json').read_text())
             self.assertEqual(result['duration_ns'], 30)
-            self.assertFalse(result['inputs_unchanged'])
+            self.assertFalse(result['input_snapshots_match'])
+            self.assertNotIn('inputs_unchanged', result)
             self.assertFalse(result['qualified_bound'])
             self.assertFalse(result['chronology_verified'])
             self.assertIn('capture binding', ' '.join(result['limitations']))
@@ -72,7 +73,8 @@ class BracketTest(unittest.TestCase):
                 return
             result = json.loads((out / 'host_bracket_observation.json').read_text())
             self.assertEqual(result['duration_ns'], 100)
-            self.assertTrue(result['inputs_unchanged'])
+            self.assertTrue(result['input_snapshots_match'])
+            self.assertIn('matching snapshots do not prove input stability during the interval', result['limitations'])
             self.assertFalse(result['qualified_bound'])
 
     def test_runner_brackets_upload_and_retains_observation_on_capture_failure(self):
