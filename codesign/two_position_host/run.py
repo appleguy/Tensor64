@@ -37,7 +37,7 @@ def bound_eos():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=('component', 'verify', 'eos-check'))
+    parser.add_argument('mode', choices=('component', 'verify', 'eos-check', 'resume'))
     parser.add_argument('--bank', type=Path, help='real Engram bank, required for verify')
     parser.add_argument('--timeout', type=float, default=30)
     parser.add_argument('--boundary', action='store_true', help='also test the actual end of resident context (verify only)')
@@ -46,22 +46,30 @@ def main():
     parser.add_argument('--causality', action='store_true', help='trace actual next-route publication and selection order')
     args = parser.parse_args()
     if not 0 < args.timeout <= 120: parser.error('timeout must be >0 and <=120 seconds')
-    if args.mode == 'verify' and not args.bank: parser.error('verify requires --bank')
+    if args.mode in ('verify', 'resume') and not args.bank: parser.error('verify and resume require --bank')
     if (args.boundary or args.controlled_boundary or args.lease_trace or args.causality) and args.mode != 'verify': parser.error('trace and boundary options require verify')
     if sum((args.boundary, args.controlled_boundary, args.lease_trace, args.causality)) > 1: parser.error('choose one trace or boundary option')
-    program = {'component': 'component_check', 'verify': 'verify', 'eos-check': 'eos_check'}[args.mode]
-    eos = bound_eos() if args.mode in ('verify', 'eos-check') else None
+    program = {'component': 'component_check', 'verify': 'verify', 'eos-check': 'eos_check', 'resume': 'resume_check'}[args.mode]
+    eos = bound_eos() if args.mode in ('verify', 'eos-check', 'resume') else None
     if eos is not None:
         print(f'tokenizer_bound_eos={eos} control_map=PROVISIONAL', flush=True)
     # Do not overwrite pre-existing binaries in this shared checkout.
     with tempfile.TemporaryDirectory(prefix='t64-two-position-') as tmp:
         binary = Path(tmp) / program
-        compile_command = ['cc', *FLAGS, '-I' + str(SRC), str(HERE / (program + '.c'))]
+        if args.mode == 'resume':
+            import causality
+            causality.pin_sources()
+            verify = (HERE / 'verify.c').read_text()
+            signature = 'int main(int argc,char **argv) {'
+            if verify.count(signature) != 1: raise ValueError('verify entry point drift')
+            (Path(tmp) / 'verify_for_resume.inc').write_text(verify.replace(signature, 'int t64_verify_main(int argc,char **argv) {', 1))
+        compile_command = ['cc', *FLAGS, '-I' + str(SRC), '-I' + str(HERE), '-I' + tmp, str(HERE / (program + '.c'))]
+        if args.mode == 'resume': compile_command += ['-pthread']
         if args.mode != 'eos-check': compile_command += [str(SRC / 'e2e_core.c'), '-lm']
         subprocess.run([*compile_command, '-o', str(binary)], check=True, cwd=ROOT)
         command = [str(binary), '--run']
         if args.mode == 'eos-check': command = [str(binary), str(eos)]
-        if args.mode == 'verify':
+        if args.mode in ('verify', 'resume'):
             command += [str(ARCHIVE / 'oracle/weights_full.bin'), str(ARCHIVE / 'oracle/prompts.bin'),
                         str(ARCHIVE / 'engram_kv_fused.bin'), str(ARCHIVE / 'engram_norms.bin'),
                         str(args.bank), str(ARCHIVE / 'oracle/moe_experts.bin'), str(eos)]

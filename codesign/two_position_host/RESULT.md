@@ -92,6 +92,8 @@ boundary. A `--boundary` regression recheck exited 11 and reproduced the prior
 EOS boundary log byte-for-byte. This host scaffold is not a layer-major implementation or evidence
 of physical behavior or speedup.
 
+**Single-position host suspension:** an opt-in callback-based adapter now pauses the preserved CPU call stack after next-route publication and resumes it under exclusive ownership. Two real-bank single-position comparisons matched full decoder/KV, routes and gates, logits/Q6, sampler and history, and guarded interference was rejected. This is not a concurrent or layer-major implementation; the ownership and asset immutability limits are in [RESUME.md](RESUME.md).
+
 **Route causality:** an observational real-bank host callback showed that the
 next-position routes are published only after the first selection callback and
 matched the second-position routes in accepted and wrong-draft cases. A

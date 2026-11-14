@@ -1,0 +1,12 @@
+tokenizer_bound_eos=1 control_map=PROVISIONAL
+prefill_position=0
+prefill_position=16
+prefill_position=32
+prefill_position=48
+prefill_position=64
+prefill_position=80
+prefill_position=96
+prefill_position=112
+resume position=127 winner=468 logits_crc=9e56d48b q6_crc=c4913c6f selects=20 state_kv_sampler_ids=identical model_replay_buffers=identical routes_gates=identical
+resume position=128 winner=1416 logits_crc=671f6a47 q6_crc=4e1bd27b selects=20 state_kv_sampler_ids=identical model_replay_buffers=identical routes_gates=identical
+interference=detected state_ids_model_backend=pass abort_before_resume=pass output_unchanged=pass owner_poisoned=pass competing_start_and_foreign_owner_rejected=pass
