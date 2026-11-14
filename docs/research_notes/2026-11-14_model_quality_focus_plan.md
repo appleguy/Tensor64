@@ -231,3 +231,13 @@
 | 3 | Combined retrain: larger clean corpus (C), chosen tokenizer, capacity per the headroom decision, best SFT; console ROM | GPU0 + GPU2, multi-day | new ROM beats `81bf07a6` on the scorecard, bit-exact on console |
 
 Speed work continues only where it frees bytes for capacity (H) or keeps the console path exact.
+
+## Update {{dt}}: root cause found (b-913l.2, fd676915)
+
+- **Cause:** the shipped `81bf07a6` never got SFT. The stage was skipped because the chat supply was empty.
+- **Decay chat:** 0.046% realized (198,912 targets) against 22.5% designed. That is exactly the four-use cap on 49,728 unique labels: the mixer worked as designed, and supply was the limit.
+- **Symptoms:** 0/32 greedy answers stop and 32/32 loop. EOS NLL is about 8 nats, against a uniform 9.7.
+- **Conclusion:** the model is effectively a base model, so area D (chat supply) is the first lever.
+- **Next:**
+  - first real SFT pilot on all existing chat (GPU0, tok-sonnet);
+  - bulk chat supply to at least 1M labels (b-913l.6, lane t64-chat-supply).
