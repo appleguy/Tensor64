@@ -30,7 +30,7 @@
 /data/*.t64f
 
 # Generated SummerCart64 payloads (ROMs, tools, firmware, and menu image)
-/dist/
+/dist
 
 # All physical and simulator datasets are private, including legacy working paths.
 # Both directories and symlinks into the Mac private store must stay untracked.
