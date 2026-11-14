@@ -13,11 +13,11 @@
 #ifndef X5V6_ROUTER_CHUNK
 #define X5V6_ROUTER_CHUNK 128u
 #endif
-_Static_assert(X5V6_ROUTER_CHUNK >= 32u && 512u % X5V6_ROUTER_CHUNK == 0u, "router chunk must divide 512");
+_Static_assert(X5V6_ROUTER_CHUNK >= 32u && E_D %  X5V6_ROUTER_CHUNK == 0u, "router chunk must divide E_D");
 #define X5V6_ROUTER_CHUNKS_PER_TOKEN (2u * X5V6_G * X5V6_MOE_E * (512u / X5V6_ROUTER_CHUNK))
 
 typedef struct {
-    float qx[512];
+    float qx[E_D];
     float sum, best, second;
     unsigned layers, l, e, d, arg;
     uint8_t routes[2 * X5V6_G];
@@ -29,7 +29,7 @@ typedef struct {
 static inline bool x5v6_router_begin(x5v6_router_job *j, const float *x, unsigned layers) {
     j->active = false;
     if (!x5v6_router_initialized || !x || layers > 2 * X5V6_G) return false;
-    for (unsigned d = 0; d < 512; ++d) {
+    for (unsigned d = 0; d < E_D; ++d) {
         if (!isfinite(x[d])) return false;
         float scaled = x[d] * X5V6_ROUTER_Q_SCALE;
         long q = scaled >= X5V6_ROUTER_Q_BOUND ? X5V6_ROUTER_Q_BOUND
@@ -50,7 +50,7 @@ static inline bool x5v6_router_step(x5v6_router_job *j) {
     float sum = j->sum;
     for (unsigned i = 0; i < X5V6_ROUTER_CHUNK; ++i) sum += w[i] * q[i];
     j->d += X5V6_ROUTER_CHUNK;
-    if (j->d < 512) { j->sum = sum; return false; }
+    if (j->d < E_D) { j->sum = sum; return false; }
     if (sum > j->best) { j->second = j->best; j->best = sum; j->arg = j->e; }
     else if (sum > j->second) j->second = sum;
     j->d = 0; j->sum = 0.0f;

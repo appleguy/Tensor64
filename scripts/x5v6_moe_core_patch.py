@@ -25,7 +25,7 @@ def patch(header: str, core: str, a2: bool = False, router_defer: bool = False) 
         core = replace_one(core, '#include "e2e_core.h"',
                            '#include "e2e_core.h"\n'
                            '#if X5V6_MOE_E == 10 && X5V6_MOE_ROUTER_GEMV\n'
-                           'float x5v6_router_weight[2 * X5V6_G][X5V6_MOE_E][512];\n'
+                           'float x5v6_router_weight[2 * X5V6_G][X5V6_MOE_E][E_D];\n'
                            'int x5v6_router_initialized;\n'
                        'int32_t x5v6_router_margin_units[2 * X5V6_G];\n'
                        '#endif')

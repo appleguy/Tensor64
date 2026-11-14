@@ -408,7 +408,6 @@ def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text
         hashes["x5v6_ffn_state_gap_after_gate_bytes"] = str(ffn_state_gap_after_gate_bytes)
     if base.D_MODEL != 512:
         header, core = patch_d_model(header, core, base.D_MODEL)
-        core = core.replace("x5v6_router_weight[2 * X5V6_G][X5V6_MOE_E][512]", f"x5v6_router_weight[2 * X5V6_G][X5V6_MOE_E][{base.D_MODEL}]")
     core_h.write_text(header); core_c.write_text(core)
     hashes["x5v6_patched_e2e_core.h"] = w7.sha256(header.encode())
     hashes["x5v6_patched_e2e_core.c"] = w7.sha256(core.encode())
