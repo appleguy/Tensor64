@@ -36,7 +36,7 @@
 #if X5V6_MOE_ROUTER_GEMV && X5V6_MOE_E
 /* Real FP32 512xE GEMV, synthetic deterministic weights. No quality claim.
  * Resident .bss = 2G x E x 512 x sizeof(float), NOT INT8 router storage. */
-extern float x5v6_router_weight[2 * X5V6_G][X5V6_MOE_E][E_D];
+extern float x5v6_router_weight[2 * X5V6_G][X5V6_MOE_E][E_D_CFG];
 extern int x5v6_router_initialized;
 extern int32_t x5v6_router_margin_units[2 * X5V6_G];
 /* Bin = 1/16 of a hidden-state unit. Bound |q| <= 63 guarantees every
@@ -48,7 +48,7 @@ static void x5v6_router_init(void) {
     if (x5v6_router_initialized) return;
     for (unsigned l=0; l<2*X5V6_G; ++l)
         for (unsigned e=0; e<X5V6_MOE_E; ++e)
-            for (unsigned d=0; d<E_D; ++d) {
+            for (unsigned d=0; d<E_D_CFG; ++d) {
                 uint32_t z=(l+1u)*0x9e3779b9u^(e+1u)*0x7feb352du^(d+1u)*0x846ca68bu;
                 z^=z>>16; z*=0x7feb352du; z^=z>>15;
                 x5v6_router_weight[l][e][d]=(float)((int)(z&1023u)-512) / 16384.0f;
@@ -62,8 +62,8 @@ static inline void x5v6_router_init(void) {}
 static inline bool x5v6_moe_routes(const float *x, unsigned layers, unsigned experts, uint8_t *routes) {
 #if X5V6_MOE_ROUTER_GEMV && X5V6_MOE_E
     if (!x5v6_router_initialized || layers > 2*X5V6_G || experts != X5V6_MOE_E || !routes || !x) return false;
-    float qx[E_D];
-    for (unsigned d=0; d<E_D; ++d) {
+    float qx[E_D_CFG];
+    for (unsigned d=0; d<E_D_CFG; ++d) {
         if (!isfinite(x[d])) return false;
         float scaled=x[d] * X5V6_ROUTER_Q_SCALE;
         long q=scaled >= X5V6_ROUTER_Q_BOUND ? X5V6_ROUTER_Q_BOUND
@@ -76,7 +76,7 @@ static inline bool x5v6_moe_routes(const float *x, unsigned layers, unsigned exp
         unsigned arg=0;
         for (unsigned e=0; e<experts; ++e) {
             float sum=0.0f;
-            for (unsigned d=0; d<E_D; ++d) sum+=x5v6_router_weight[l][e][d]*qx[d];
+            for (unsigned d=0; d<E_D_CFG; ++d) sum+=x5v6_router_weight[l][e][d]*qx[d];
             if (sum > best) { second=best; best=sum; arg=e; }
             else if (sum > second) second=sum;
         }
