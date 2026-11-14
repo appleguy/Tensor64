@@ -19,6 +19,7 @@ func TestBindAcceptedRejectsAmbiguityAndDrift(t *testing.T) {
 		{"changed digest", strings.Replace(base, sha, strings.Repeat("b", 64), 1), false},
 		{"missing candidate", strings.Replace(base, `"candidate_id":"c"`, `"candidate_id":"other"`, 1), false},
 		{"duplicate candidate", strings.Replace(base, `}]},"reviews"`, `},{"candidate_id":"c","candidate_sha256":"`+sha+`"}]},"reviews"`, 1), false},
+		{"conflicting reviews", strings.Replace(base, `"verdict":"accept"}]`, `"verdict":"accept"},{"candidate_id":"c","candidate_sha256":"`+sha+`","verdict":"reject"}]`, 1), false},
 		{"bad digest", strings.ReplaceAll(base, sha, "not-a-digest"), false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
