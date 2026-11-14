@@ -58,3 +58,13 @@ Next: per-callsite pricing of rsp_submit/syncpoint/flush (the lever8 six-capture
 | 191.5 | 803.33 | 732.50 | 777.09 (default run mean) |
 | 247.5 | 808.89 | 783.44 | 801.64 |
 Neither arbitration matches all three; id-tie slope (+11) and FIFO slope (+56) bracket physical (+25). Physical differs from replay in tail: after load 9's PI end the physical token needs 167.6 ms to reach next token start; replay 119 ms (kv 191), i.e. the pass 18-19 compute backlog is ~48 ms longer physically, while the startup gap is shorter (44 vs 73 ms at kv 255). Replay prices are contention-free (RSP group 'synthetic-resident', DMA 'no contention'); the missing ~48 ms tail is most plausibly RSP/PI/SP-DMA contention on the last passes, which needs an in-situ per-pass RSP window measurement (physical gemv windows are only enqueue-to-complete, 180 of 7,680 groups).
+
+## Pass 5: console per-pass probe (t64-tick-calib, ROM lever8-evidence `rom-passprobe`, run physical-sc64/t64-tick-calib-passprobe-r1, 128/128 T75 exact)
+Probe = per-(16-token kv window x pass x callsite class) CPU-span sums + per-pass wall + first PI issue/complete per token (`tick_evidence.h`, `pass_probe.py`, `PASS_PROBE_SUMMARY.json`). RSP group start/done are not CPU-visible and RDRAM has no room for raw per-group timestamps, so contention is read as sync_wait vs contention-free service.
+- rsp_sync_wait is ~2.27 ms/pass in every pass (0-2 and 17-19 alike) and does not grow with kv (w0 vs w7): passes 17-19 show no extra RSP contention versus passes 1-2. The ~48 ms physical tail is not in sync waits.
+- Per-pass submit 0.13-0.16, syncpoint 0.13-0.17, flush 0.03-0.04, cache 0.45-0.9 ms: the ~16 ms/token of pass 4 is spread uniformly, none concentrated at the tail.
+- softmax is the only kv-dependent class: pass 1 6.7 -> 12.4 ms (w0 -> w7), x20 passes = +112 ms/token CPU, of which the replay's +25 physical slope shows most is hidden behind PI.
+- Pass 19 wall 145 ms vs ~35 ms for passes 1-2/17-18 (it includes the post-pass token tail); pass 0 59.5 ms.
+- PI startup: first PI issue ~8.0 ms after token start, first completion ~79.7 ms (71.7 ms window, replay 73 ms; the 44 ms 'gap' of pass 3 is a different quantity). Pass 0 begins 8.9 ms after token start, i.e. before the first load completes.
+- Caveat: sum of the 20 pass walls (845 ms w0, 951 ms w7) exceeds the 777 ms physical cadence; wall accounting of this probe is unresolved (instrumented-token event 83..84 spans 820-922 ms), so absolute walls are not yet used for repricing.
+Replay repricing/arbitration choice NOT done this pass.
