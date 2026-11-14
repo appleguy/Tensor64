@@ -809,7 +809,7 @@ def host_mem_gib() -> Dict[str, float]:
         return {"peak_rss_gib": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (2**30 if sys.platform == "darwin" else 2**20), 2)}
 
 
-def main() -> None:
+def _main(kv_context_stack: contextlib.ExitStack) -> None:
     ap = argparse.ArgumentParser(description="T64-CS Hybrid extended training study")
     ap.add_argument("--data-dir", type=Path, required=True)
     ap.add_argument("--g2b-general-canary-bundle", type=Path, default=None,
@@ -978,6 +978,8 @@ def main() -> None:
                     help="Opt-in: TorchScript/NNC-fused RMSNorm/RoPE/SwiGLU-gate (comma list of rms,rope,swiglu); default eager")
     ap.add_argument("--g3-cuda-qat-export", type=Path, default=None,
                     help="Experimental FP32 G3 parity QAT: exported G3 asset directory")
+    ap.add_argument("--kv-only-qat", action="store_true",
+                    help="Experimental eager CPU KV-cache fake quantization; fresh run or matching resume only")
     ap.add_argument("--g3-cuda-qat-rope-sha256", default=None,
                     help="Required SHA256 of exported x5_resident.bin for G3 parity QAT")
     ap.add_argument("--torch-profile-dir", type=Path, default=None,
@@ -1049,6 +1051,24 @@ def main() -> None:
     ap.add_argument("--adamw-capturable", action="store_true",
                     help="Opt-in: set capturable=True on fused CUDA AdamW (default off)")
     args = ap.parse_args()
+    if args.kv_only_qat:
+        special = (args.g2b_cpu_fixture_train, args.g2b_production_bundle,
+                   args.g2b_general_canary_bundle, args.g2b_branch_bundle,
+                   args.g2b_sft_from, args.window_replay, args.g2b_replay_from,
+                   args.e3v2_spec, args.v2_corpus_root, args.g3_cuda_qat_export,
+                   args.kd_record, args.val_record)
+        if (torch.device(args.device).type != "cpu" or int(os.environ.get("WORLD_SIZE", "1")) != 1
+                or args.compile != "off" or args.jit_eltwise or args.opt_flags.strip()
+                or args.reset_optimizer or args.rewarm_steps or any(x is not None for x in special)
+                or args.kd_head_chunk_size or args.sdpa_backend != "auto" or args.sdpa_enable_gqa
+                or args.fused_ce != "off" or args.moe_fast != "off" or args.qat_fast
+                or args.qat_loop_cache or args.engram_fast or args.engram_sparse_adam
+                or args.engram_defer_scatter or args.engram_vector_hash or args.engram_pack_projections
+                or args.pinned_prefetch or args.pack_projections or args.adamw_capturable
+                or os.environ.get("T64_SDPA_BACKEND")):
+            ap.error("--kv-only-qat supports only ordinary single-process eager CPU runs, without forks, optimizer resets, or kernel overrides")
+        if args.no_resume and args.save_dir.exists() and any(args.save_dir.iterdir()):
+            ap.error("--kv-only-qat --no-resume requires an empty save directory")
     if (args.e3v2_prefetch or args.e3v2_global_target_ce or args.e3v2_resume) and args.e3v2_spec is None:
         ap.error("E3 v2 options require --e3v2-spec")
     if args.e3v2_resume and (args.no_resume or args.reset_optimizer or args.rewarm_steps or
@@ -1719,6 +1739,8 @@ def main() -> None:
     n_params = sum(p.numel() for p in model.parameters())
     fp = footprint_report(cfg)
     meta_args = vars(args).copy()
+    if not args.kv_only_qat:
+        meta_args.pop("kv_only_qat")
     if args.general_root is None:
         for key in ("general_root", "general_view_train", "general_view_val"):
             meta_args.pop(key, None)
@@ -1787,8 +1809,6 @@ def main() -> None:
             "sampler_schema": DDP_SAMPLER_SCHEMA,
         }
     if is_main:
-        if not args.e3v2_resume:
-            (save / "run_meta.json").write_text(json.dumps(run_meta, indent=2), encoding="utf-8")
         print(f"[*] T64-CS Hybrid: {n_params / 1e6:.1f}M params (incl. {fp['params']['engram_tables_sd'] / 1e6:.1f}M engram), "
               f"{fp['pi_stream']['bytes_per_token'] / 1e6:.2f} MB/token streamed, bus-bound {fp['pi_stream']['bus_bound_tok_s']:.2f} tok/s")
 
@@ -1833,6 +1853,35 @@ def main() -> None:
                 or ck.get("sampler_state", {}).get("replay_idx") != ck.get("step", 0) * args.grad_accum
                 or not ck.get("step")):
             raise ValueError("parent must be a complete, distinct bound replay with the same tokenizer")
+    # All checkpoint sources, including forks, must honor the same mode. The
+    # stock trainer deliberately does not offer mode-changing branches.
+    from codesign.two_position_host.numerics import kv_only_qat as kv_qat
+    kv_mode = kv_qat.resume_mode(ck, enabled=args.kv_only_qat)
+    kv_binding = None
+    if args.kv_only_qat:
+        from codesign.numerics_v1 import shared_qat
+        from experiments.t64_quality import model as model_source, t64cs_hybrid as hybrid_source
+        def source_hash(module):
+            return hashlib.sha256(Path(module.__file__).read_bytes()).hexdigest()
+        # Keep operational checkpoint/logging controls adjustable. All other
+        # parsed options are pinned conservatively; paths are identities, not
+        # hashes of the corpus bytes.
+        operational = {"save_dir", "no_resume", "pause_file", "log_every", "val_every", "val_seqs",
+                       "ckpt_every", "extra_ckpt_steps", "ckpt_at_tokens", "ckpt_every_minutes",
+                       "latest_generations", "step_timing"}
+        training_config = {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()
+                           if k not in operational}
+        kv_binding = {"hook_sha256": source_hash(kv_qat), "quantizer_sha256": source_hash(shared_qat),
+                      "model_sha256": source_hash(model_source), "hybrid_sha256": source_hash(hybrid_source),
+                      "trainer_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                      "torch_version": str(torch.__version__), "training_config": training_config,
+                      "arch_config": run_meta["arch_config"]}
+        if ck is not None and ck.get("b_wza2_kv_qat_binding") != kv_binding:
+            raise ValueError("checkpoint KV QAT implementation binding mismatch")
+    elif ck is not None and "b_wza2_kv_qat_binding" in ck:
+        raise ValueError("unexpected KV QAT binding on disabled checkpoint")
+    if is_main and not args.e3v2_resume:
+        (save / "run_meta.json").write_text(json.dumps(run_meta, indent=2), encoding="utf-8")
     trajectory_rule = production_binding.get("trajectory") if production else None
     trajectory_state = {}
     if trajectory_rule is not None and ck is not None:
@@ -1844,7 +1893,7 @@ def main() -> None:
         # Pin every parsed option other than the save directory and operational cadence.
         # Identical paths are required deliberately: the spec pins the data bytes.
         e3_contract = {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()
-                       if k not in {"save_dir", "e3v2_checkpoint_every", "pause_file"}}
+                       if k not in {"save_dir", "e3v2_checkpoint_every", "pause_file", "kv_only_qat"}}
         e3_contract["active_opt_flags"] = sorted(active_opt_flags)
         e3_contract["tokenizer_identities"] = sampler.tokenizer_identities
     saved_kd_cache_state = None
@@ -2040,6 +2089,8 @@ def main() -> None:
         if ck.get("g3_cuda_qat_rope_sha256") is not None and ck["g3_cuda_qat_rope_sha256"] != g3_rope_sha:
             raise ValueError("G3 CUDA QAT resident binding changed on resume")
         del ck  # Release temporary model weights and any discarded optimizer state.
+    if args.kv_only_qat:
+        kv_context_stack.enter_context(kv_qat.kv_only_qat(model, mode=kv_mode))
     if is_main and args.e3v2_resume and not (save / "run_meta.json").exists():
         (save / "run_meta.json").write_text(json.dumps(run_meta, indent=2), encoding="utf-8")
     if production and sft and scaled is not None and scaled["plan"]["status"] == "skipped":
@@ -2072,6 +2123,9 @@ def main() -> None:
             "finite_guard": args.finite_guard,
             "finite_guard_start_step": nf_cov_start if args.finite_guard != "off" else None,
         }
+        if args.kv_only_qat:
+            d = kv_mode.checkpoint(d)
+            d["b_wza2_kv_qat_binding"] = kv_binding
         if g3_rope_sha is not None:
             d["g3_cuda_qat_rope_sha256"] = g3_rope_sha
         if args.e3v2_resume and with_opt:
@@ -2587,6 +2641,11 @@ def main() -> None:
             print(f"[*] compile_backend_seconds={_COMPILE_BACKEND_SECONDS:.6f}", flush=True)
     if is_distributed:
         torch.distributed.destroy_process_group()
+
+
+def main() -> None:
+    with contextlib.ExitStack() as kv_context_stack:
+        _main(kv_context_stack)
 
 
 if __name__ == "__main__":

@@ -56,10 +56,10 @@ class TrainerBlockerTest(unittest.TestCase):
                 loaded,_=trainer.load_resume_checkpoint(path)
                 self.assertEqual(loaded[kv.KEY],value)
                 with self.assertRaises(ValueError):kv.resume_mode(loaded,enabled=False)
-    def test_actual_main_has_no_mode_integration(self):
+    def test_actual_main_checks_mode_and_saves_binding(self):
         source=Path(trainer.__file__).read_text()
-        self.assertNotIn(kv.KEY,source)
-        self.assertNotIn('kv_only_qat',source)
+        self.assertIn('kv_qat.resume_mode(ck, enabled=args.kv_only_qat)',source)
+        self.assertIn('b_wza2_kv_qat_binding',source)
         self.assertIn('def checkpoint_payload(step: int, with_opt: bool)',source)
         self.assertIn('ck, resume_path = (None, None) if args.no_resume else load_resume_checkpoint(latest)',source)
 

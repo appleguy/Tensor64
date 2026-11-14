@@ -1,5 +1,9 @@
 # KV-only trainer integration: blocked in numerics-only scope
 
+Historical note: this describes commit `d8e4db87`. The subsequent authorized
+stock-trainer integration supersedes the blocker; see `KV_TRAINER_INTEGRATION.md`.
+The source and test hashes in the old receipt identify that historical revision.
+
 The existing eager CPU KV-only hook is **not safely usable through the stock
 `train_t64cs.py` save/resume path**. No trainer integration was added. The
 requested real integration requires editing the trainer entrypoint, outside

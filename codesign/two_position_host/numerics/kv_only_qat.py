@@ -1,8 +1,9 @@
 """Explicit eager CPU KV-only QAT hook and opt-in checkpoint metadata.
 
-No model, trainer, or checkpoint defaults are changed. Callers must invoke the
-resume helper before applying the context and include its field in every save.
-This is not automatically integrated with any existing trainer or loader.
+No model or checkpoint defaults are changed. Callers must invoke the resume
+helper before applying the context and include its field in every save. The
+stock trainer integrates this protocol only with its explicit opt-in flag;
+other trainers and loaders do not automatically enforce it.
 """
 from collections.abc import Mapping
 from contextlib import contextmanager
