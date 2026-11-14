@@ -22,8 +22,18 @@ def read_row(f, index, count=COUNT):
         raise ValueError('truncated or corrupt sector')
     return b[:ROW]
 def geometry(start, count, sd):
-    if not isinstance(start,int) or not isinstance(count,int) or count <= 0 or start < sd['card_first_lba'] or start + count - 1 > sd['card_last_lba'] or start+count > 2**32: raise ValueError('LBA bounds')
-    for lba, n in sd['extents']:
+    # Match the reader's uint32 descriptor and reject malformed protection
+    # data rather than silently accepting an empty or inverted Engram extent.
+    def u32(x): return type(x) is int and 0 <= x < 2**32
+    first, last = sd['card_first_lba'], sd['card_last_lba']
+    if not u32(first) or not u32(last) or first > last: raise ValueError('card bounds')
+    if not u32(start) or not u32(count) or not count or start < first or start+count-1 > last: raise ValueError('LBA bounds')
+    extents = sd['extents']
+    if not isinstance(extents, list) or not extents: raise ValueError('missing Engram extents')
+    for extent in extents:
+        if not isinstance(extent, (list, tuple)) or len(extent) != 2: raise ValueError('invalid Engram extent')
+        lba, n = extent
+        if not u32(lba) or not u32(n) or not n or lba < first or lba+n-1 > last: raise ValueError('invalid Engram extent')
         if start < lba+n and lba < start+count: raise ValueError('Engram overlap')
     return {'first_lba':start, 'sectors':count, 'last_lba':start+count-1, 'free_space_verified':False}
 def generate():

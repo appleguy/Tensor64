@@ -13,6 +13,8 @@ Each logical token ID indexes one 512-byte sector: 272 exact exported bytes, 236
 * RDRAM: projected aggregate plus one 512-byte stage is 6,597,056 / 6,662,592 bytes, below both strict 7,597,480 and usable hard 8,357,228. These are sampled aggregates, not actual peak placements; allocator, stack, tokenizer, runtime buffers and lifetimes remain unknown. Physical 8,388,608 is not the usable hard ceiling.
 * SD: the separate Engram bank is 429,504,512 bytes at captured extent [2,093,568, 2,932,444) LBAs. Geometry tests reject overlap and outside-card ranges. The hypothetical row extent begins at 2,932,444 and reserves 24,576 / 32,768 sectors respectively; these alternatives are not simultaneous allocations. Its free-space status, filesystem allocation, device identity and persistence are unknown. Do not write media. Capacity is conditional; actual placement is unknown.
 
+The host geometry check also rejects missing, empty, malformed, out-of-card or non-u32 Engram extents, and card/row geometry that cannot be represented by the experimental C descriptor. It only checks the extents supplied to it; it cannot establish that the inventory is complete or that any filesystem space is owned.
+
 24k/32k weights and heads are shape-only, not trained or exported. Tokenizers are diagnostic visitor projections, not vocabulary decisions. Runtime pointers, filesystem metadata, code and sizes require rebuild and validation; no early vocabulary freeze. The existing physical eight-sector Engram SD-job mean 6.798574 ms/token is included in its measured anchor, and is not a price for a ninth read. Physical streaming latency, concurrency, cache coherency, quality and whole-image lifetime measurements remain open.
 
 ## Concrete next runtime hook (source-derived, untested)
