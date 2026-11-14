@@ -1,0 +1,16 @@
+# Lever10 original ROM failure trace
+
+Read-only Ares instruction traces of the exact off and on ROMs from 4bd675c4 identify the failure: both execute the `cart_init()` check in staged `main.c` (off line 1604, on line 1606), with `cart_init()` returning -1. The branch at `0x8001e500` is taken to `0x8001e514`; the error path reaches `0x8001e608` and the common `failed:` loop. The trace also shows 8 MiB memory, successful `dfs_init` (return zero), and PI register reads 5/5/15/1 before that call. The cart type load is -1 as well, though the nonzero return alone takes the branch. This establishes the observed guest control flow in this Ares configuration; it does not diagnose why cart detection returned -1 internally or say anything about physical SC64 behavior.
+
+ROM SHA-256 off `7a2894aa55071b42245a183cd95bffa48a9eeb42f49f0435a223bcf3768cd679`, on `c1ce676263cbc0698a3ac335b40456fb02472b24af1ee11c5f16c50db6cb729e`; ELF off `efd1ccab266a23624945fcec6c82276258eefe242d917a26efe8373dcac804d0`, on `261f97f2bdac8f7bb3350baeef80bd2ec4ff18e91c77cd03cbe2a80861815ea8`. These match the preserved build receipts. The [input comparison](guest-input-provenance-20261113.json) hashes every preserved fsroot file: all 12 relative names, lengths and SHA-256 values match. This compares the staged ROM filesystem inputs, not every build input, nor an SD bank or checkpoint-to-export derivation. ROM and code differ, as intended for the shadow probe; the off and on paths are different, and ELF debug paths may differ too.
+
+Reproduce using the preserved local build artifacts from repository root:
+
+```sh
+python3 codesign/binding_chain_750/lever10/run_guest_ares_trace.py codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/off/g5l2/x5v6_g5l2.z64
+python3 codesign/binding_chain_750/lever10/run_guest_ares_trace.py codesign/binding_chain_750/lever10/fresh-validation-20261113-175936/on/g5l2/x5v6_g5l2.z64
+```
+
+The committed off/on logs are raw filtered Ares instruction notifications, including pre-instruction register snapshots. The frontend enables the Ares CPU instruction tracer, which may reset its JIT cache, masks repeated instruction addresses, and prints notifications for `0x8001e2e0..0x8001e72f`; it does not write guest memory. It stops after observing `0x8001e440` and completing the current `cpu.main()` call, or at 1,200 calls / 90 seconds, with a 105-second process timeout. The addresses and range are specific to these ELFs; a stop or exit code is not a guest pass. Source identities and backend details are as in GUEST_PARTIAL.md. Both runs reported software RDP and passed the disabled-Vulkan checks. No GPU, console, network or flash was used.
+
+A functional shadow-probe run remains open. The existing X5 emulator mode skips cartridge initialization and selects the non-SD `p5_steady` case, while these sustained physical-layout builds select the SD-hold case and real Engram data. Simply bypassing the check would not provide those SD bytes or validate that workload. No emulator-only fixture was introduced in this bounded slice: a useful fixture needs explicitly pinned row data, a guest-visible input and telemetry path, and paired verification of actual shadow calls and mismatches. No numerical parity, SD scheduling, physical timing, or hardware fit follows from this trace. Ares guest timing is not physical timing.

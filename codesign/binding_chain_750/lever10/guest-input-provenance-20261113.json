@@ -1,0 +1,107 @@
+{
+  "changed": [],
+  "equal": true,
+  "method": "SHA-256 each regular file under preserved fsroot; compared relative names, sizes and bytes via digests; no proof of checkpoint derivation",
+  "off": {
+    "engram_kv_fused.bin": {
+      "sha256": "cecce22babcb396c47146292b3df2b45904da57ff1a3fa7cf77fa8e50c08095f",
+      "size": 264192
+    },
+    "engram_norms.bin": {
+      "sha256": "a13e51da629baee0988ff49b21107a966d41d78b0391a2d38142e79045eb7631",
+      "size": 4096
+    },
+    "g3_router.bin": {
+      "sha256": "2b950e101cc55700147a60fbddc5f973691ddb4293b14bcec991057a96c833a0",
+      "size": 208896
+    },
+    "g3_rows.bin": {
+      "sha256": "a7104e82dedac9527b5ef71e8dc9728f4898c50db6084bc3521aa61795cd0792",
+      "size": 4456448
+    },
+    "prompts.bin": {
+      "sha256": "80dd5182131c7be3b12a9f89b1ce5d5209e6c1fc0ab203c5c91409810b5094fe",
+      "size": 276
+    },
+    "x5_resident.bin": {
+      "sha256": "6aa66eae2eec85ea20b55d63b7aa741131123bfdd6408822d4f0fcd873286b5b",
+      "size": 67648
+    },
+    "x5v6_core_0.bin": {
+      "sha256": "bf89626892329924fc1486ae01a0252a8956ea301a9ace0647f01717d2f9b607",
+      "size": 11673920
+    },
+    "x5v6_core_1.bin": {
+      "sha256": "d1f568bc2d71d0942fdf0e4a247b47e1cd58682422bcbe4092a798847839b5d0",
+      "size": 11673920
+    },
+    "x5v6_core_2.bin": {
+      "sha256": "dd8f16bb20e95b0f6321ce4db8f69c2419b88a0cec29687da460b7f38583da9b",
+      "size": 11673920
+    },
+    "x5v6_core_3.bin": {
+      "sha256": "d134e3cdf755751ea4d568430e412a08eb530133b4444e71cfab01215819c4d0",
+      "size": 11673920
+    },
+    "x5v6_core_4.bin": {
+      "sha256": "20862288f7b96b4eafb3cffb8dc224806b8c9109fd230af91d8e4eebdda1ea72",
+      "size": 13459968
+    },
+    "z3_head.bin": {
+      "sha256": "6ab1830e5109a9e677cda3cf82475f80c675e069bccd65c7d01d9aa237c2cba5",
+      "size": 1089792
+    }
+  },
+  "off_only": [],
+  "on": {
+    "engram_kv_fused.bin": {
+      "sha256": "cecce22babcb396c47146292b3df2b45904da57ff1a3fa7cf77fa8e50c08095f",
+      "size": 264192
+    },
+    "engram_norms.bin": {
+      "sha256": "a13e51da629baee0988ff49b21107a966d41d78b0391a2d38142e79045eb7631",
+      "size": 4096
+    },
+    "g3_router.bin": {
+      "sha256": "2b950e101cc55700147a60fbddc5f973691ddb4293b14bcec991057a96c833a0",
+      "size": 208896
+    },
+    "g3_rows.bin": {
+      "sha256": "a7104e82dedac9527b5ef71e8dc9728f4898c50db6084bc3521aa61795cd0792",
+      "size": 4456448
+    },
+    "prompts.bin": {
+      "sha256": "80dd5182131c7be3b12a9f89b1ce5d5209e6c1fc0ab203c5c91409810b5094fe",
+      "size": 276
+    },
+    "x5_resident.bin": {
+      "sha256": "6aa66eae2eec85ea20b55d63b7aa741131123bfdd6408822d4f0fcd873286b5b",
+      "size": 67648
+    },
+    "x5v6_core_0.bin": {
+      "sha256": "bf89626892329924fc1486ae01a0252a8956ea301a9ace0647f01717d2f9b607",
+      "size": 11673920
+    },
+    "x5v6_core_1.bin": {
+      "sha256": "d1f568bc2d71d0942fdf0e4a247b47e1cd58682422bcbe4092a798847839b5d0",
+      "size": 11673920
+    },
+    "x5v6_core_2.bin": {
+      "sha256": "dd8f16bb20e95b0f6321ce4db8f69c2419b88a0cec29687da460b7f38583da9b",
+      "size": 11673920
+    },
+    "x5v6_core_3.bin": {
+      "sha256": "d134e3cdf755751ea4d568430e412a08eb530133b4444e71cfab01215819c4d0",
+      "size": 11673920
+    },
+    "x5v6_core_4.bin": {
+      "sha256": "20862288f7b96b4eafb3cffb8dc224806b8c9109fd230af91d8e4eebdda1ea72",
+      "size": 13459968
+    },
+    "z3_head.bin": {
+      "sha256": "6ab1830e5109a9e677cda3cf82475f80c675e069bccd65c7d01d9aa237c2cba5",
+      "size": 1089792
+    }
+  },
+  "on_only": []
+}
