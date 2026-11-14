@@ -81,6 +81,13 @@ func bindAccepted(b bundle) (map[string]candidate, error) {
 		if !ok || !digestFormat.MatchString(r.SHA) || c.SHA != r.SHA {
 			return nil, fmt.Errorf("accepted candidate %q has missing or mismatched digest", r.ID)
 		}
+		if strings.ContainsAny(c.ID, "\t\r\n") {
+			return nil, fmt.Errorf("accepted candidate ID contains a TSV delimiter")
+		}
+		if len(c.Messages) != 2 || c.Messages[0].Role != "user" || c.Messages[1].Role != "assistant" ||
+			strings.TrimSpace(c.Messages[0].Content) == "" || strings.TrimSpace(c.Messages[1].Content) == "" {
+			return nil, fmt.Errorf("accepted candidate %q must contain a nonempty user/assistant pair", r.ID)
+		}
 	}
 	return byID, nil
 }
@@ -196,6 +203,10 @@ func main() {
 	}
 	for _, root := range flag.Args() {
 		root = filepath.Clean(root)
+		if strings.ContainsAny(root, "\t\r\n") {
+			fmt.Fprintln(os.Stderr, "run root contains a TSV delimiter")
+			os.Exit(1)
+		}
 		dirs, _ := filepath.Glob(filepath.Join(root, "units", "*", "*"))
 		sort.Strings(dirs)
 		for _, dir := range dirs {
@@ -212,6 +223,10 @@ func main() {
 				continue
 			}
 			unit, label := filepath.Base(filepath.Dir(dir)), filepath.Base(dir)
+			if strings.ContainsAny(unit+label, "\t\r\n") {
+				fmt.Fprintln(os.Stderr, "unit or label contains a TSV delimiter")
+				os.Exit(1)
+			}
 			data, err := os.ReadFile(path)
 			if err != nil {
 				fmt.Fprintln(os.Stderr, err)
