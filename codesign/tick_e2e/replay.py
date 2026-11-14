@@ -46,9 +46,7 @@ def replay(graph: Graph, prices: Mapping[str, Quantity], *,
     if set(choices) != set(groups) or any(choices[g] not in opts for g, opts in groups.items()):
         raise ValueError('missing or unknown alternative choice')
     present = {e.id for e in graph.events if e.alt_group is None or choices[e.alt_group] == e.alt_choice}
-    for lease in graph.leases:
-        if (lease.acquire in present) != (lease.release in present):
-            raise ValueError('alternative leaves an unclosed lease')
+    graph.validate_presence(present)
     durations = {}
     for key in present:
         e = events[key]

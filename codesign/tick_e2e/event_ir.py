@@ -220,6 +220,18 @@ class Graph:
             if remaining:
                 raise ValueError(f'access outside lease lifetime: {key}')
 
+    def validate_presence(self, present: set[str]) -> None:
+        """Ensure selected accesses retain their corresponding lease."""
+        accesses = {key for e in self.events if e.id in present for key in e.reads + e.writes}
+        for lease in self.leases:
+            acquired = lease.acquire in present
+            if acquired != (lease.release in present):
+                raise ValueError('alternative leaves an unclosed lease')
+            if not acquired:
+                key = f'{lease.region}@{lease.generation}'
+                if key in accesses:
+                    raise ValueError(f'present access to absent lease: {key}')
+
     def bind_services(self, prices: Mapping[str, Quantity]) -> dict[str, Quantity]:
         """No scheduling is allowed when any required service is unpriced."""
         result = {}

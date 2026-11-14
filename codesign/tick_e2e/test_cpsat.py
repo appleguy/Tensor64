@@ -1,7 +1,7 @@
 import unittest
 
 from .cpsat import project_fixed_choices, solve
-from .event_ir import Event, Graph
+from .event_ir import Event, Graph, Lease
 from .inventory import Quantity
 from .replay import replay
 from .spec import UnpricedService
@@ -9,6 +9,35 @@ from .verify_schedule import Interval, verify_schedule
 
 
 class CPSATTest(unittest.TestCase):
+    def test_alternative_cannot_remove_lease_of_present_access(self):
+        from .verify_interrupts import verify_interrupt_schedule
+        graph = Graph((
+            Event('acquire', 'acquire', (), (), 'test', alt_group='path', alt_choice='owned'),
+            Event('read', 'read', ('acquire',), ('cpu',), 'test', 'read', reads=('slot@0',)),
+            Event('release', 'release', ('read',), (), 'test', alt_group='path', alt_choice='owned'),
+            Event('other', 'other', (), (), 'test', alt_group='path', alt_choice='other'),
+        ), (Lease('slot', 0, 'acquire', 'release'),), complete=True)
+        prices = {'read': Quantity(1, 'cp0_tick', 'fixture', 'fixture')}
+        bad = {'path': 'other'}
+        with self.assertRaisesRegex(ValueError, 'present access to absent lease'):
+            project_fixed_choices(graph, bad)
+        with self.assertRaisesRegex(ValueError, 'present access to absent lease'):
+            replay(graph, prices, choices=bad)
+        with self.assertRaisesRegex(ValueError, 'present access to absent lease'):
+            verify_interrupt_schedule(graph, prices,
+                                      {'read': (Interval(0, 1),), 'other': (Interval(0, 0),)},
+                                      choices=bad)
+        self.assertEqual(solve(graph, prices, choices=bad).status, 'INFEASIBLE')
+        self.assertEqual(solve(graph, prices).choices, {'path': 'owned'})
+        self.assertEqual(solve(graph, prices, choices={'path': 'owned'}).makespan, 1)
+        from dataclasses import replace
+        events = list(graph.events)
+        events[1] = replace(events[1], alt_group='path', alt_choice='owned')
+        optional = Graph(tuple(events), graph.leases, complete=True)
+        self.assertEqual(solve(optional, prices, choices=bad).makespan, 0)
+        project_fixed_choices(optional, bad)
+        replay(optional, prices, choices=bad)
+
     def test_certificate_rejects_malformed_bound_claims(self):
         from .cpsat import FalseProofError, verify_certified_schedule_and_placement
         g = Graph((Event('a', 'work', (), ('cpu',), 'test', 'a'),), complete=True)

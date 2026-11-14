@@ -92,8 +92,15 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
     def present(e):
         return 1 if e.alt_group is None else literals[e.alt_group, e.alt_choice]
     events = {e.id: e for e in graph.events}
+    accesses = {}
+    for event in graph.events:
+        for key in set(event.reads + event.writes):
+            accesses.setdefault(key, []).append(event)
     for lease in graph.leases:
         model.add(present(events[lease.acquire]) == present(events[lease.release]))
+        key = f'{lease.region}@{lease.generation}'
+        for event in accesses.get(key, ()):
+            model.add(present(event) <= present(events[lease.acquire]))
     starts, ends, claims = {}, {}, {}
     for e in graph.events:
         starts[e.id] = model.new_int_var(0, horizon, f'start:{e.id}')
@@ -203,8 +210,7 @@ def project_fixed_choices(graph: Graph, choices: Mapping[str, str] | None = None
     if set(choices) != set(groups) or any(choices[g] not in opts for g, opts in groups.items()):
         raise ValueError('missing or unknown alternative choice')
     present = {e.id for e in graph.events if e.alt_group is None or choices[e.alt_group] == e.alt_choice}
-    if any((lease.acquire in present) != (lease.release in present) for lease in graph.leases):
-        raise ValueError('alternative leaves an unclosed lease')
+    graph.validate_presence(present)
     # Access and lease structure is kept as validated in the original graph.
     events = tuple(replace(e, resources=(), service_ref=None, size=None,
                            kind='op', triggered_by=None, interruptible_at=(), priority=0,
