@@ -25,7 +25,7 @@ def check(d, base):
     card = '\n'.join(lines(os.path.join(d, 'TASK.md'))[:60]).lower()
     if 'type: survey' in card or 'type survey' in card:
         kind = 'survey'
-    budget_l = lines(os.path.join(d, 'BUDGET'))
+    budget_l = lines(os.path.join(d, 'PASS_BUDGET'))
     budget = int(budget_l[0]) if budget_l and budget_l[0].strip().isdigit() else (40 if kind == 'survey' else 12)
     # ATTEMPTS.tsv logs launches, not passes; passes come from the fleet RESULT line
     # "Incomplete: pass <k>, ..." relative to the k seen when steering began, or from RESULT changes.

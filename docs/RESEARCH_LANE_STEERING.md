@@ -35,7 +35,7 @@ These are the failure modes we observed:
    - `fact` is the single most decision-relevant new fact, with numbers.
    - `source` is a URL or a repo path.
 5. **Learning-rate stop (decision lanes).** Three consecutive `none` rows mean the lane is not learning. The next pass must do one of three things: switch to an experiment, fire its final Web round and write the synthesis, or write `Done:` with what is known and the remaining gap. A `resolved` row leads to synthesis and the integration trigger within one pass.
-6. **Pass budget.** The lane's `BUDGET` file holds the number of passes before a re-brief. The default is 12 for decision lanes and 40 for survey lanes. At the budget the lane writes `Incomplete: budget reached` plus its best answer. The lead then re-briefs it (a new question card) or closes it.
+6. **Pass budget.** The lane's `PASS_BUDGET` file (not `BUDGET`, which the supervisor reads as a token budget) holds the number of passes before a re-brief. The default is 12 for decision lanes and 40 for survey lanes. At the budget the lane writes `Incomplete: budget reached` plus its best answer. The lead then re-briefs it (a new question card) or closes it.
 7. **Integration.** As in the fleet standard: a Beads comment or `integrate` item on the decision's Beads id, plus a peer-mail section to the integrator.
 
 ## Oversight and the pace exemption
@@ -54,6 +54,7 @@ These are the failure modes we observed:
 
   The lead removes STOP to continue.
 - **Pace exemption.** A steered lane carries `PACE-EXEMPT`, and fleet pace parking skips it. The checker deletes `PACE-EXEMPT` when the lane trips `no-ledger`, because a lane without a ledger gets no exemption. The fleet's router-reported quota exhaustion still parks every lane.
+- **Token checkpoint (supervisor, b-gfsk):** the supervisor also parks a research lane when it spends its token `BUDGET` (default 2M). Steered lanes set `FILER` to `tensor64-lead`, so the checkpoint comes to the lead, who either resumes with `supervisor research-goal deeper LANE_DIR TOKENS` or integrates.
 - **Model choice.**
   - Luna medium: web search.
   - Local DeepSeek or Sabi: index digests and corpus reads.
