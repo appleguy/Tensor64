@@ -43,7 +43,8 @@ def pack_core(blob, shapes, experts, expert_width, moe):
             raise ValueError('shared matrix spans exceed record')
         for e in range(experts):
             start = ent['expert_off'] + e * ent['expert_bytes']
-            shape_list = [(expert_width, 512), (expert_width, 512), (512, expert_width)]
+            d = shapes['wg'][1]
+            shape_list = [(expert_width, d), (expert_width, d), (d, expert_width)]
             if matrices(start, shape_list) != start + ent['expert_bytes']:
                 raise ValueError('expert matrix spans disagree with record size')
     return bytes(out)
