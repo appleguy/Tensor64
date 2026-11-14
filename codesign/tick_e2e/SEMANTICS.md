@@ -5,8 +5,8 @@
 - Priority: an ISR preempts the running CPU main-line operation at its arrival tick. The interrupted op keeps `remaining = duration - elapsed` and resumes after ISR exit; its span is split in the timeline (cpu span up to arrival, isr span, cpu span for the rest).
 - ISR service order at equal ticks: ISR before main-line CPU issue (OrderedTick order ISR < COMPLETE < CPU as in engine.py).
 - Completion-to-next-issue: work that depends on the PI completion (e.g. next weight issue) is ready at ISR exit, not at PI end.
-- Preemption points: model exact mid-op preemption in the replay (remaining-time split). For CP-SAT, per design line 644-646: split interruptible CPU ops at declared checkpoints (op `interruptible_at` list; default: op is atomic) and forbid schedules that delay an ISR beyond its arrival; an atomic op with an arriving ISR means the ISR waits (state this as a wait reason `isr_blocked_by_atomic`), never silently reordered.
-- IR fields to add (additive): event.kind in {op, isr}; event.triggered_by (event id); event.interruptible_at (tuple of tick offsets, empty = atomic); event.priority (isr=1, main=0).
+- Preemption points: the replay and current single-ISR CP-SAT solver model exact mid-op preemption at ISR arrival. A nonempty `interruptible_at` marks an operation preemptible; neither implementation restricts preemption to its listed offsets. This differs from the checkpoint-restricted design in reply.txt lines 644-646. Do not use the current solver as evidence that declared checkpoints or their latency are modeled. An atomic op makes the ISR wait (reported as `isr_blocked_by_atomic`), never silently reordered.
+- IR fields: event.kind in {op, isr}; event.triggered_by (event id); event.interruptible_at (ordered positive offsets, empty = atomic; currently treated as a preemptibility flag); event.priority (isr=1, main=0).
 
 ## Alternatives / presence
 - An alternative group is a set of mutually exclusive implementations of one logical operation (e.g. transfer from RDRAM-resident vs cart PI, ring mode full vs split). IR: event.alt_group (str), event.alt_choice (str); exactly one choice per group is present in a schedule.
