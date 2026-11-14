@@ -83,9 +83,9 @@ class CartTests(unittest.TestCase):
     def test_manifest_layout_conversion(self):
         m = {'asset_layout': {'a.bin': {'bytes': 100, 'rom_offset': 64}, 'b.bin': {'bytes': 10, 'rom_offset': 192}}}
         lay = cl.layout_from_manifest(m)
-        self.assertEqual(cl.check_cart(lay, align=64, required=('a.bin',)), [])
+        self.assertEqual(cl.check_cart(lay, align=16, required=('a.bin',)), [])
         m['asset_layout']['b.bin']['rom_offset'] = 100
-        self.assertTrue(cl.check_cart(cl.layout_from_manifest(m), align=64))
+        self.assertTrue(cl.check_cart(cl.layout_from_manifest(m), align=16))
 
 
 if __name__ == '__main__':

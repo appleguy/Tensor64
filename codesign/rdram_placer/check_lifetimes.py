@@ -108,12 +108,12 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--ledger')
     p.add_argument('--spec')
-    p.add_argument('--cart-manifest', help='check asset_layout of a build manifest.json (64-byte aligned, no overlap, within cart)')
+    p.add_argument('--cart-manifest', help='check asset_layout of a build manifest.json (16-byte (DragonFS) aligned, no overlap, within cart)')
     p.add_argument('--require-asset', action='append', default=[])
     p.add_argument('--inject-bytes', type=int, default=0, help='forced overrun: add a transient region of this size to every phase')
     a = p.parse_args()
     if a.cart_manifest:
-        errs = check_cart(layout_from_manifest(json.load(open(a.cart_manifest))), align=64,
+        errs = check_cart(layout_from_manifest(json.load(open(a.cart_manifest))), align=16,
                           required=tuple(a.require_asset))
         print(json.dumps({'verdict': 'FAIL' if errs else 'PASS', 'errors': errs}, indent=2))
         return 1 if errs else 0
