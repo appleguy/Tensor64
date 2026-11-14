@@ -1,0 +1,99 @@
+"""Diff the physical token-127 PI timeline against the two-token prefetch replay.
+
+Physical: g3_tick_bound_real_capture.json (CPU-observed PI windows, instrumented
+783.7 ms/token run). Both timelines are aligned at the start of ring load 2
+(shared phase), which the capture shows in flight at the first layer-0 WQ.
+Reports PI busy/idle placement, not exclusive hardware edges.
+"""
+import argparse
+import json
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+
+from .analyze_capture_overlap import capture_intervals
+from .token_triage import TICKS_PER_MS
+
+CAPTURE = Path(__file__).with_name('g3_tick_bound_real_capture.json')
+
+
+def physical_phases(record=None):
+    """[(load_id, phase, start_ms, end_ms)] relative to the first window, plus token_ms."""
+    record = record or json.loads(CAPTURE.read_text())
+    capture = record['instrumented']
+    intervals, _ = capture_intervals(capture)
+    pi = sorted((x for x in intervals if x[0].startswith('pi_')), key=lambda x: x[1])
+    base = pi[0][1]
+    rows = [(ident, 'shared' if label == 'pi_shared_window' else 'expert',
+             (s - base) / TICKS_PER_MS, (e - base) / TICKS_PER_MS) for label, s, e, ident, _ in pi]
+    return rows, capture['ms_per_token']
+
+
+def idle_gaps(rows):
+    out, prev = [], None
+    for _, _, start, end in rows:
+        if prev is not None and start - prev > 0.5:
+            out.append((round(prev, 2), round(start - prev, 2)))
+        prev = max(prev or 0, end)
+    return out
+
+
+def replay_phases(pi_fifo, softmax_kv):
+    import re
+    from . import g3_recipe
+    from .inventory import Quantity
+    from .replay import replay
+    from .service_catalog import price_graph
+    from .spec import Spec
+    from .test_compiler import supported
+    from .token_sequence import compile_sequence
+    graph = compile_sequence(Spec.from_dict(supported()), 2, first_token=False,
+                             expanded_g3=True, cross_token_prefetch=True)
+    single = SimpleNamespace(events=tuple(replace(e, id=e.id.split('.', 1)[1]) for e in graph.events
+                                          if e.id.startswith('t0.')), complete=False, omissions=())
+    priced = price_graph(single, cache_profile='hot-traced', tile_profile='synthetic-cold',
+                         unpack_profile='synthetic-cold', wb_profile='dirty-traced',
+                         scaled_group_profile='synthetic-resident', numerics_profile='synthetic-warm',
+                         dma_profile='pi_idle_lower', softmax_kv_positions=softmax_kv).prices
+    zero = Quantity(0, 'cp0_tick', 'DIAGNOSTIC-ASSUMPTION', 'unpriced_zero')
+    prices = {e.id: priced.get(e.id.split('.', 1)[1], zero) for e in graph.events if e.service_ref is not None}
+    spans = replay(replace(graph, complete=True, omissions=()), {}, event_prices=prices, pi_fifo=pi_fifo)
+    by = {s.event_id: s for s in spans}
+    rows = []
+    for k in range(10):
+        for phase in ('shared', 'expert'):
+            s = by[f't1.load{k:02d}.{phase}']
+            rows.append((k, phase, s.start / TICKS_PER_MS, s.end / TICKS_PER_MS))
+    end = max(by[i].end for i in ('t0.token.bookkeeping_and_sync', 't1.token.bookkeeping_and_sync'))
+    t0 = by['t0.token.bookkeeping_and_sync'].end / TICKS_PER_MS
+    return rows, {'t0_end_ms': t0, 'last_t0_pi_end_ms': max(s.end for i, s in by.items()
+                  if i.startswith('t0.load') and i.endswith(('shared', 'expert'))) / TICKS_PER_MS,
+                  'cadence_ms': (end - by['t0.token.bookkeeping_and_sync'].end) / TICKS_PER_MS}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--softmax-kv', type=float, default=255.0, help='token 127 has 255 KV positions')
+    args = parser.parse_args()
+    rows, token_ms = physical_phases()
+    load2 = next(r for r in rows if r[0] % 10 == 2 and r[1] == 'shared')
+    shifted = [(i, p, s - load2[2], e - load2[2]) for i, p, s, e in rows]
+    last_t = max(r[3] for r in shifted if r[0] % 10 == 9)
+    print(json.dumps({'source': 'physical token 127', 'ms_per_token': token_ms,
+                      'pi_busy_ms': sum(e - s for _, _, s, e in rows),
+                      'idle_gaps_after_load2_start': idle_gaps(shifted),
+                      'last_load9_pi_end': round(last_t, 2),
+                      'next_token_load2_start_if_cadence': round(token_ms, 2),
+                      'tail_after_last_pi_ms': round(token_ms - last_t, 2)}))
+    for fifo in (False, True):
+        rr, extra = replay_phases(fifo, args.softmax_kv)
+        l2 = next(r for r in rr if r[0] == 2 and r[1] == 'shared')[2]
+        sh = [(i, p, s - l2, e - l2) for i, p, s, e in rr]
+        print(json.dumps({'source': 'replay t1', 'pi_fifo': fifo, 'softmax_kv': args.softmax_kv,
+                          'idle_gaps_after_load2_start': idle_gaps(sh),
+                          'cadence_ms': extra['cadence_ms'],
+                          't0_tail_after_last_pi_ms': extra['t0_end_ms'] - extra['last_t0_pi_end_ms']}))
+
+
+if __name__ == '__main__':
+    main()

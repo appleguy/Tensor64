@@ -36,3 +36,16 @@ New opt-in `replay(pi_fifo=True)` / `analyze_ring_prefetch --pi-fifo`: oldest-re
 | PI FIFO | 729.998 | -6.06% |
 
 Reference lies inside [730.0, 800.8]. FIFO leaves 22 ms PI idle vs ~63 ms physical (PI busy 714 of 777); the ~47 ms difference is exposed compute/IRQ work that is still unpriced (zero in replay: rsp_submit/syncpoint/flush/cache/q6, 14k events) or serial CPU-after-RSP waits, not yet separable. FIFO kv sweep (135.5/191.5/247.5: 724.4/730.0/780.9) is non-monotone, i.e. PI-stall dynamics, not trusted. Physical default-ROM arbitration order (sd/input vs ring phase) needs an IRQ-chain trace or probe: next console step.
+
+## Pass 3: physical token-127 PI timeline vs replay (`compare_pi_timeline.py`)
+Physical (instrumented run, 783.705 ms/token, CPU-observed PI windows, load 2 in flight at first WQ): PI busy 714.31 ms; one 44.38 ms idle gap after load 2
+(waiting for p02 retire); load 3..9 then next token's loads 0,1 run back-to-back, next token's load 2 starts ~783.7 ms after this one (tail 167.6 ms after load 9's PI end, partly filled by prefetch).
+Replay, token 127 geometry (softmax kv=255, two-token prefetch): 
+| arbitration | cadence ms | gap after load2 | vs physical 783.705 | vs 777.092 |
+|---|---|---|---|---|
+| event-id ties | 807.13 | 98.9 ms | +2.99% | +3.87% |
+| PI FIFO | 781.68 | 73.4 ms | -0.26% | +0.59% |
+FIFO + kv=255 lands within +-2% of the *instrumented token-127* cadence and of 777.092, but components do not match (startup gap 73.4 vs 44.4 physical), so this is partly compensating error and is NOT claimed as validated.
+Held-out fails: FIFO kv=135.5/247.5 cadences 724.4/780.9 (slope +56.5 ms) vs physical A windows 0-15/112-127 776.7/801.6 (+24.9 ms); at low kv replay is PI-bound (~724) while physical keeps ~69 ms PI idle at every kv.
+=> the missing piece is a roughly kv-independent ~45-50 ms of exposed work not in the replay (unpriced CPU/IRQ/RSP submit-sync-flush on the passes feeding PI retire), plus a kv slope that is too steep when compute is off the critical path.
+Next: per-callsite pricing of rsp_submit/syncpoint/flush (the lever8 six-capture evidence is unsegmented) or a console probe of those classes on the p00-p02 passes.
