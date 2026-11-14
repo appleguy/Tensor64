@@ -1,0 +1,27 @@
+{
+  "schema": "b-wza2-trainer-integration-blocker-v1",
+  "result": "blocked: stock trainer does not persist, interpret, or enforce KV mode; integration requires trainer entrypoint edits outside the numerics-only scope",
+  "scope": "synthetic CPU unit tests only; no actual trainer run or production checkpoint modification",
+  "tests": 16,
+  "test_log": "/Volumes/NVM/Tensor64-Private/working/b-wza2-trainer-blocker-20261113-v1/tests.log",
+  "test_log_sha256": "b71bfcb02bd02ec7d0ee6104964b32e0c00f6672bcab9c31be0e3b8c398bd04f",
+  "source_sha256": {
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/two_position_host/numerics/test_kv_trainer_blocker.py": "5cd3540b505b13a8c96e6a6e6863db2eb0c3b65f93c7ef2f8880f48268368dcd",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/two_position_host/numerics/test_kv_only_qat.py": "c6673857391493ddd4971fd142aff15107165f8ade4ab6b7b1c234342ec63464",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/two_position_host/numerics/test_existing_kv_qat.py": "02fe1416bc19a8cf17dfc4d525ec6e8ef70d90a50bdfa77d403c931dc7fb267f",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/two_position_host/numerics/kv_only_qat.py": "2666d466eb00dac74bb9de7f31ae0ecf800492c13ecd5a5c0a39febf16924f97",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/two_position_host/numerics/quant_ablation_probe.c": "2e2c1c71ab244529c009121e7aff72331c5e7ba3981dd895bbf5b82bf5295563",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/train_t64cs.py": "9254b3b4e06d5478b7a51da592c73b13959f393537d3edd198a75d25b1d6836f",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/t64cs_hybrid.py": "a6d22b74da80c122748e32fbda2a340f47cc1f9545c203b4bfc6012d089c6a0f",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/numerics_v1/shared_qat.py": "69bab14e121f59d08ec2e337df132662cf47ded48dbfd21b9262124da6e195b0",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/two_position_host/numerics/later_attention_result.json": "00d0002f6c44fbc26c82371dc1d02845b0a45f23f8ec1beff665698715635dfa"
+  },
+  "python": "3.11.18 (main, Oct 25 2026, 19:41:29) [Clang 21.0.0 (clang-2100.3.34.2)]",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "torch": "2.1.1",
+  "numpy": "1.24.4",
+  "omp_num_threads": "2",
+  "openblas_num_threads": "1",
+  "cuda_visible_devices": "",
+  "prior_c_comparison_receipt_sha256": "bc9fef9c8efbcc3f492a630aafe239a2ebf958b2f38e1845df5adda2967fdf67"
+}
