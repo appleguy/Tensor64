@@ -416,6 +416,13 @@ def verify_certified_schedule_and_placement(
     """
     if witness is None:
         raise FalseProofError("Missing schedule witness")
+
+    # A certificate must cover every event with its bound service duration,
+    # even when there is no placement request to validate the schedule for us.
+    try:
+        verify_schedule(graph, prices, witness)
+    except (ValueError, UnpricedService) as err:
+        raise FalseProofError(f"Invalid schedule witness: {err}") from err
     
     # 1. Verify precedence
     for e in graph.events:

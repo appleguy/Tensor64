@@ -288,6 +288,19 @@ class CPSATTest(unittest.TestCase):
         spans = replay(graph, {}, event_prices=prices)
         witness = {s.event_id: Interval(s.start, s.end) for s in spans}
         actual_makespan = max(s.end for s in spans)
+
+        self.assertEqual(verify_certified_schedule_and_placement(graph, prices, witness), actual_makespan)
+        priced = next(e.id for e in graph.events if prices[e.service_ref].value > 0)
+        bad_witness = dict(witness)
+        bad_witness[priced] = Interval(witness[priced].start, witness[priced].start)
+        with self.assertRaisesRegex(FalseProofError, 'incorrect duration'):
+            verify_certified_schedule_and_placement(graph, prices, bad_witness)
+        bad_witness = dict(witness)
+        del bad_witness[priced]
+        with self.assertRaisesRegex(FalseProofError, 'event set'):
+            verify_certified_schedule_and_placement(graph, prices, bad_witness)
+        with self.assertRaises(FalseProofError):
+            verify_certified_schedule_and_placement(graph, {}, witness)
         
         # Case 1: Claimed bound exceeds actual makespan
         with self.assertRaises(FalseProofError):
