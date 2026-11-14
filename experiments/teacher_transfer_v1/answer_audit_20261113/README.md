@@ -18,3 +18,27 @@
 Metric is lowercase Unicode word-token multiset F1, not the recovered legacy scorer and not a factuality metric. Calculate fixed-prompt mean per training seed, then paired arm difference, with exact percentile bootstrap over seed clusters (not prompts). Small seed counts have weak uncertainty; intervals condition on the frozen prompts. Never interpret these intervals as prompt-population uncertainty. Diagnostic human inspection is private and qualitative only.
 
 Test: `cd experiments/teacher_transfer_v1/answer_audit_20261113 && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v`.
+
+### Fixed-95 blind descriptive review
+
+The frozen protocol is `BLIND_REVIEW.md`; the private v2 packet and its
+separate key are recorded in the lead plan of record. Each independent reader
+returns UTF-8 JSONL: one row per item with `item_id`, `responsiveness`,
+`coherence`, and `repetition` (each `yes`, `no`, or `unclear`), optionally a
+string `comment`. Do not send the key to readers. Reader independence is an
+operational requirement, not something file validation can prove.
+
+After both reviews are fully complete, run:
+
+```sh
+python3 blind_collect.py --packet /private/path/review --key /private/path/key \
+  --reader1 /private/path/reader1.jsonl --reader2 /private/path/reader2.jsonl \
+  --out /private/path/summary.json
+```
+
+Run the command from this directory. It checks packet, mapping and protocol
+hashes and rejects unknown, duplicate, missing or invalid ratings. It reports
+reader agreement and separate per-reader, paired-seed counts, including unclear;
+it does not adjudicate, calculate factual accuracy, or pick a teacher. Keep the
+output and ratings private. Results describe prior-used development questions,
+not a clean holdout; execution and checkpoint provenance limitations apply.
