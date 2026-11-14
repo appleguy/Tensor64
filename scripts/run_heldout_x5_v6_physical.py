@@ -46,6 +46,36 @@ def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def host_bracket_inputs(rom: Path, manifest: Path) -> dict:
+    """Snapshot inputs outside the measured interval; this is not a certificate."""
+    paths = {"rom": rom, "manifest": manifest, "runner": Path(__file__).resolve(),
+             "deployer": Path(live.DEPLOYER).resolve(),
+             "terminal_reader": Path(sys.modules[wait_for_guest_save.__module__].__file__).resolve()}
+    return {name: {"path": str(path), "sha256": sha(path)} for name, path in paths.items()}
+
+
+def save_host_bracket(out: Path, before: dict, after: dict, start_ns: int,
+                      end_ns: int, terminal: str, port: str) -> None:
+    """Save raw host observations only; independent evidence remains mandatory."""
+    clock = time.get_clock_info("monotonic")
+    artifact = {"schema": "tensor64-x5v6-host-bracket-observation-v1",
+                "scope": "before_decoder_upload_to_after_terminal_reader",
+                "run_directory": str(out.resolve()), "port": port,
+                "clock": {"implementation": clock.implementation,
+                          "resolution_seconds": clock.resolution,
+                          "monotonic": clock.monotonic, "adjustable": clock.adjustable},
+                "start_ns": start_ns, "end_ns": end_ns,
+                "duration_ns": end_ns - start_ns, "terminal": terminal,
+                "inputs_before": before, "inputs_after": after,
+                "inputs_unchanged": before == after,
+                "guest_usb_sha256": sha(out / "guest_usb.log"),
+                "qualified_bound": False, "chronology_verified": False,
+                "limitations": ["host clock uncertainty and suspend continuity unverified",
+                                "frequency ceiling and hardware identity not established",
+                                "capture binding, guest resets and cross-writer ordering unverified"]}
+    (out / "host_bracket_observation.json").write_text(json.dumps(artifact, indent=2, sort_keys=True) + "\n")
+
+
 def validate_build(build: Path) -> dict:
     meta = json.loads((build / "manifest.json").read_text())
     if meta.get("schema") != "tensor64-x5v6-build-v1":
@@ -72,6 +102,8 @@ def main() -> None:
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--wait-lock", type=float, default=300.0)
     ap.add_argument("--session-limit", type=float, default=900.0)
+    ap.add_argument("--record-host-bracket", action="store_true",
+                    help="record provisional host timing around upload through terminal; does not certify chronology")
     a = ap.parse_args()
     live.guard()
     if a.session_limit <= 0 or a.session_limit > 900:
@@ -104,6 +136,8 @@ def main() -> None:
                       preflight_ping=True, teardown_reboot=True) as session:
         try:
             port = live.choose_port(); receipt["port"] = port; save_receipt()
+            bracket_before = host_bracket_inputs(rom_path, build / "manifest.json") if a.record_host_bracket else None
+            bracket_start_ns = time.monotonic_ns() if a.record_host_bracket else None
             cp = subprocess.run([str(live.DEPLOYER), "-p", port, "upload", "--reboot", "--save-type", "sram",
                                  "--no-shadow", str(rom_path)], stdin=subprocess.PIPE, text=True,
                                 capture_output=True, check=False, timeout=120)
@@ -133,12 +167,17 @@ def main() -> None:
             try:
                 with (out / "guest_usb.log").open("w") as log:
                     terminal, cancelled = wait_for_guest_save(proc, budget, None, log, emit=emit)
+                    bracket_end_ns = time.monotonic_ns() if a.record_host_bracket else None
             except GuestCrash as exc:
                 session.record_result("CRASH")
                 receipt.update(status="guest_crash", guest_crash=str(exc)); save_receipt(); raise
             live.terminate_child(proc); proc = None
             if (cancelled or terminal is None) and not fatal:
                 raise TimeoutError("guest did not emit a complete telemetry save marker")
+            if a.record_host_bracket and not cancelled and terminal is not None and not fatal:
+                bracket_after = host_bracket_inputs(rom_path, build / "manifest.json")
+                save_host_bracket(out, bracket_before, bracket_after, bracket_start_ns,
+                                  bracket_end_ns, terminal, port)
             receipt["terminal_usb_line"] = terminal
             receipt["passive_completion_observed"] = terminal is not None
             if fatal: receipt["guest_errors"] = list(fatal)
