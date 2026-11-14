@@ -1,3 +1,13 @@
+## Web quality architecture review (2026-11-14)
+
+Recommend: D640 / FFN 576 shared + 512 expert / E10 top1 / rank128 / ctx256 / ring3/3 / input rows on SD (**918.455 ms SIM upper**, **44,104,192 active / 132,577,792 total core params**). **Fallback:** D640 / 576+384 / E12 / ring3/3 / cart input, **852.676 ms SIM upper**, 41,659,392 / 122,760,192 params.
+Changed: `DESIGN_WEB.md` audits RDRAM residents, SD head/input/ring/KV reclaim, stretch safety, quality priorities and the 3-seed A/B pilot. `model.py` adds an additive resident ledger and fixes exact 34-byte-row Engram SD bank size; `test_sweep.py` adds 3 guards. Corrected the old false claim that moving input embeddings to SD frees RDRAM: it frees **4,456,448 B cartridge SDRAM**, not RDRAM.
+Verify: `PYTHONPATH=. .venv/bin/python -m pytest -q codesign/capacity_1000/test_sweep.py` (**12 passed, 1 skipped**); `PYTHONPATH=. .venv/bin/python -m compileall -q codesign/capacity_1000`; `git diff --check -- codesign/capacity_1000/`. Exact model, bank and Tick reproduction commands are in `DESIGN_WEB.md` §D.
+Measured: **SHIPPED MEASURED-PHYS 778.213142 ms/token**, RDRAM sampled 7,581,464 B. Primary **SIM-UNVALIDATED** Tick upper 918.455 ms, 15,582,400 streamed B/token, analytic resident 8,253,816 B (**103,412 B stretch free**, 134,792 B physical free), **~800.515 ms PI demand / 918.455 = 87.15% modeled PI demand/cadence, NOT physical utilization**. Primary ctx512 **SIM upper 1,098.460 ms**, RDRAM **8,950,136 B**, physically infeasible at present. Actual 1× Engram bank 429,504,512 B; 1.5× image 644,255,744 B, above a hypothetical 512 MiB allocation.
+Next: Once audited SFT/chat supply exists, run the **3 matched independent-seed, 2-arm, 50M-token/arm** screen with frozen blind and keyed scorecards before any full retrain; separately host-validate SD input and linked stretch footprint. No console, GPU, flash or model server used.
+
+---
+
 Done: sweep built, calibrated, run (9495 geometries, 2160 timing keys → 429 Tick replays x lower/upper). I ran no console, no GPU.
 
 Commits: see git log lane (cherry-pick of WIP 12704d73 + csv fix + results). Test: `PYTHONPATH=. .venv/bin/python -m pytest -q codesign/capacity_1000/test_sweep.py` → 9 passed, 1 skipped. Re-run: `PYTHONPATH=. python3 -m codesign.capacity_1000.sweep [--quick]` (needs simpy: Tensor64/.venv; full ~8 min).
@@ -6,7 +16,7 @@ Commits: see git log lane (cherry-pick of WIP 12704d73 + csv fix + results). Tes
 Shipped G2-B (d512, ffn 704/640, E10, rank128, ring 3/3) replays at lower 809.1 / upper 809.8 ms vs physical 778.2 → +4.1%/+4.0% over. Tick held-out error on record (tick_e2e/REPLAY_GAP.md): +3.05% (kv 191.5: 800.8 vs 777.1; outside ±2%), kv-slope under-predicted ~14 ms. So sweep ms is accurate to ~±4%; `ms_anchored` = ms_upper x 778.2/809.8 (anchored to the shipped point). All non-shipped rows are SIM-UNVALIDATED / EXTRAPOLATED (geometry-scaled prices, codesign/capacity_1000/tick_scale.py over the validated two-token graph). Ceiling applied to the UPPER profile.
 
 ## Headline
-The 1000 ms ceiling is NOT the binding constraint; RDRAM fit is. Shipped core has 16016 B strict headroom, so any wider d_model/ffn_shared/head_rank only fits in the stretch RDRAM tier or by moving embeddings to SD. Time headroom (~222 ms ≈ +4.3 MB raw) is not reachable on bytes alone: Pareto max active params is ~+9% (strict) to +18% (stretch) over shipped, at 925–990 ms upper. Experts are cheap (SC64 SDRAM, top-1, not streamed per extra expert): total params grow most by expert count at narrower ffn_expert (to 135–137M).
+The 1000 ms ceiling is NOT the binding constraint; RDRAM fit is. Shipped core has 16016 B strict headroom, so most wider d_model/ffn_shared/head_rank rows require stretch RDRAM or a ring/head/KV redesign. Moving input embeddings to SD frees cartridge SDRAM, **not RDRAM**. Time headroom (~222 ms ≈ +4.3 MB raw) is not reachable on bytes alone: Pareto max active params is ~+9% (strict) to +18% (stretch) over shipped, at 925–990 ms upper. Experts are cheap (SC64 SDRAM, top-1, not streamed per extra expert): total params grow most by expert count at narrower ffn_expert (to 135–137M).
 
 ## Pareto set at <=1000 ms upper — strict RDRAM tier (n=24)
 | d | ffn_sh | ffn_ex | E | rank | eng | ring | strm MB/tok | lower | upper | RDRAM tier (hdrm B) | SC64 MB | SD B/tok | binding time | next-step limit |
@@ -84,7 +94,7 @@ Recommended (stretch):
 - **max_active**: d=640 ffn_sh=704 ffn_ex=384 E=6 rank=192 ring=3/2 embed_on_sd=False → active 45.2M (shipped 38.3M), total 82.0M, stream 15.58 MB/tok, 985/988 ms (lower/upper), anchored 957; RDRAM stretch; binding time: PI bytes (81% of cadence); growth blocked by: d_model+1: RDRAM fit; ffn_shared+1: RDRAM fit; ffn_expert+1: RDRAM fit; head_rank+1: RDRAM fit; experts+1: RDRAM fit
 - **max_capacity**: d=640 ffn_sh=448 ffn_ex=384 E=14 rank=256 ring=3/2 embed_on_sd=True → active 41.4M (shipped 38.3M), total 137.2M, stream 13.11 MB/tok, 870/873 ms (lower/upper), anchored 841; RDRAM stretch; binding time: PI bytes (77% of cadence); growth blocked by: d_model+1: RDRAM fit; ffn_shared+1: RDRAM fit; ffn_expert+1: RDRAM fit; experts+1: RDRAM fit
 
-Columns: ring = shared/expert ring slots; emb-SD = embedding on SD (frees RDRAM); strm = INT4 active streamed bytes/token; RDRAM headroom in bytes vs the strict tier (rdram_ledger); SC64 = experts in SDRAM; SD = Engram bytes read/token (Engram table 805M stays on SD). Full data: results/all_candidates.csv, summary.json.
+Columns: ring = shared/expert ring slots; emb-SD = input embeddings on SD (**frees SC64 cartridge SDRAM, not RDRAM**; adds one modeled 512 B SD sector per token, runtime not implemented); strm = INT4 active streamed bytes/token; RDRAM headroom in bytes vs strict tier (delta ledger); SC64 = full cartridge image in SDRAM; SD = Engram lookup bytes plus any modeled input-row sector (Engram 805M-parameter tables stay on SD). Full data: results/all_candidates.csv, summary.json.
 
 ## Unknowns
 - Non-shipped ms is scaled-price replay, not measured; ±4% (calibration above), kv-slope under-predicted.

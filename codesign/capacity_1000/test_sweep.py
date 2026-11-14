@@ -32,6 +32,40 @@ def test_shipped_fit_ledgers():
     assert M.sd_extra_ms(R) == 0.0
 
 
+def test_ledger_is_additive_and_embedding_placement_is_not_rdram():
+    components = M.rdram_ledger(R)
+    assert components == {
+        'shared_ring': 2_649_984, 'expert_ring': 1_486_080,
+        'resident_head': 1_089_792, 'engram_projection': 264_192,
+        'router_fp32': 204_800, 'hot_kv': 696_320,
+        'width_scratch_delta': 0, 'fixed_anchor_including_code_ui_stack': 1_190_296,
+    }
+    assert sum(components.values()) == M.rdram_bytes(R)
+    primary = replace(R, d_model=640, ffn_shared=576, ffn_expert=512, experts=10)
+    on_sd = replace(primary, embed_on_sd=True)
+    assert M.rdram_bytes(primary) == M.rdram_bytes(on_sd) == 8_253_816
+    assert M.sdram_bytes(primary) - M.sdram_bytes(on_sd) == M.embedding_bytes(primary) == 4_456_448
+    assert sum(M.rdram_ledger(on_sd).values()) == M.rdram_bytes(on_sd)
+
+
+def test_hot_kv_512_and_stretch_risk():
+    longer = replace(R, ctx=512)
+    assert M.kv_bytes(R) == 696_320 and M.kv_bytes(longer) == 1_392_640
+    assert M.rdram_bytes(longer) - M.rdram_bytes(R) == 696_320
+    primary = replace(R, d_model=640, ffn_shared=576, ffn_expert=512, experts=10, embed_on_sd=True)
+    assert M.fits(primary)['rdram_stretch_headroom'] == 103_412
+    assert not M.fits(replace(primary, ctx=512))['rdram_ok_stretch']
+
+
+def test_engram_sd_uses_actual_34_byte_rows_not_streamed_weight_tiles():
+    # Frozen trained exporter lays out four 2-gram and four 3-gram heads.
+    assert M.engram_sd_bytes_int4(R) == 429_504_512
+    assert M.engram_sd_bytes_int4(replace(R, engram_scale=1.2)) == 515_403_776
+    assert M.engram_sd_bytes_int4(replace(R, engram_scale=1.25)) == 536_881_152
+    assert M.engram_sd_bytes_int4(replace(R, engram_scale=1.5)) == 644_255_744
+    assert M.engram_sd_bytes_int4(replace(R, engram_scale=1.5)) > 512 * 1024 * 1024
+
+
 def test_pi_law_matches_catalog_in_domain():
     for size in (512, 495_360, 883_328, 1_048_576):
         assert M.pi_transfer_ticks(size) == pi_v2_ticks(size)

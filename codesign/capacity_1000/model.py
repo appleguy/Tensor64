@@ -28,6 +28,14 @@ SHIPPED_RDRAM = STRICT - SHIPPED_STRICT_HEADROOM
 SCRATCH_CUT = 3_584                       # physically exact scratch reduction, same ledger
 FP32_VECTORS_PER_D = 16                   # ASSUMPTION: live D-wide FP32 vectors that grow with D
 SHIPPED_ENGRAM_PARAMS = 805_300_000
+# Actual trained G3 SD bank ABI: four 2-gram heads and four 3-gram heads,
+# 34-byte packed INT4+FP16 rows, 15 rows per 512-byte physical sector.
+# See benchmarks/n64/g3_champ16k_runtime_v1/EXPORT_ABI.md and test_sol11_bank.py.
+ENGRAM_ORDER2_ROWS = 1_179_649
+ENGRAM_ORDER3_ROWS = 1_966_123
+ENGRAM_HEADS_PER_ORDER = 4
+ENGRAM_ROWS_PER_SECTOR = 15
+ENGRAM_SECTOR_BYTES = 512
 SD_JOB_MS = 6.7                           # shipped 4,096 B / 8-sector Engram SD job, overlapped
 SD_SECTOR_MS = SD_JOB_MS / 8
 
@@ -172,6 +180,27 @@ def ring_bytes(g: Geometry) -> int:
     return g.shared_slots * shared_bytes(g) + g.expert_slots * expert_bytes(g)
 
 
+def rdram_ledger(g: Geometry) -> dict[str, int]:
+    """Additive analytic high-water projection, not a proven allocation map.
+
+    The fixed residual includes linked code/BSS, logits/scratch, UI, stack,
+    tokenizer and allocator/SD buffers, all anchored to the shipped G3 sample.
+    Input embeddings are in cartridge SDRAM and are *not* RDRAM residents.
+    The runtime may change fixed allocations at new widths or contexts.
+    """
+    r = REFERENCE
+    fixed = SHIPPED_RDRAM - (ring_bytes(r) + head_bytes(r) +
+                              engram_projection_bytes(r) + router_bytes(r) + kv_bytes(r))
+    return {'shared_ring': g.shared_slots * shared_bytes(g),
+            'expert_ring': g.expert_slots * expert_bytes(g),
+            'resident_head': head_bytes(g),
+            'engram_projection': engram_projection_bytes(g),
+            'router_fp32': router_bytes(g),
+            'hot_kv': kv_bytes(g),
+            'width_scratch_delta': FP32_VECTORS_PER_D * 4 * (g.d_model - r.d_model),
+            'fixed_anchor_including_code_ui_stack': fixed}
+
+
 def rdram_bytes(g: Geometry) -> int:
     """Shipped sustained RDRAM (STRICT - 16,016 B) plus per-component deltas.
 
@@ -244,7 +273,18 @@ def engram_params(g: Geometry) -> int:
 
 
 def engram_sd_bytes_int4(g: Geometry) -> int:
-    return round(engram_params(g) * TILE_BYTES / 512)
+    """Physical SD bank footprint under the frozen 8-head row/sector ABI.
+
+    This is *not* the streamed 8x64 258-byte weight tile representation.
+    Row-scale changes assume each head's source table scales proportionally;
+    a new table geometry needs regenerated hashes, exports and verification.
+    """
+    def sectors(rows: int) -> int:
+        scaled = round(rows * g.engram_scale)
+        return -(-scaled // ENGRAM_ROWS_PER_SECTOR)
+
+    return (ENGRAM_HEADS_PER_ORDER * (sectors(ENGRAM_ORDER2_ROWS) +
+             sectors(ENGRAM_ORDER3_ROWS)) * ENGRAM_SECTOR_BYTES)
 
 
 def params(g: Geometry) -> dict[str, int]:

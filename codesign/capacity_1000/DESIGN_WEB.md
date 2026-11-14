@@ -1,0 +1,83 @@
+# G2-B successor: quality-first architecture at 1,000 ms/token
+
+**Evidence boundary:** This is a CPU-only architectural recommendation for a **combined retrain after the missing SFT/data stage is fixed**, not a trained model or deployment approval. `81bf07a6` never received its planned SFT, and 32/32 greedy diagnostic answers looped. Until the repaired assistant-label supply, sealed quality panel, integer equivalence, and on-console verification exist, no geometry can claim improved coherence or a *physical* <=1,000 ms/token bound. Non-shipped timing is geometry-scaled **SIM-UNVALIDATED Tick**. Physical shipped baseline: **778.213142 ms/token**; Tick shipped upper **809.845867 ms/token**, about 4% high. Historical ring-policy timing misses can be much larger than 4%.
+
+## A. RDRAM resident ledger and credible reclaim
+
+The current capacity model is **a deltas-from-shipped high-water ledger**, not a linker-map partition. It anchors to the *sampled* 7,581,464-byte G3 physical value in `benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md` and `docs/research_notes/2026-11-11_path_to_2toks/01_ledger.md`. All amounts in the additive table below are **bytes at shipped D512, ctx256, ring 3/3, rank128**. `model.rdram_ledger()` reproduces the total; the fixed residual must not be separately added to ELF/heap or framebuffer numbers.
+
+| RDRAM resident / projection | Bytes | How priced / provenance |
+|---|---:|---|
+| Three shared weight PI ring slots | 2,649,984 | 3 × 883,328 B tiled shared records; `model.shared_bytes` |
+| Three expert PI ring slots | 1,486,080 | 3 × 495,360 B selected expert records; `model.expert_bytes` |
+| Factorized LM output head r128 | 1,089,792 | A 33,024 B + B 1,056,768 B, `EXPORT_ABI.md`; *untied* output head |
+| Engram fused projection | 264,192 | Resident K/V projection, no extra per-token PI weight stream |
+| Router FP32 | 204,800 | 10 layers × 10 experts × 512 × 4 B; real `g3_router.bin` includes 4,096 B metadata charged in the fixed anchor |
+| Hot KV, ctx256 | 696,320 | 10 layers × 2 streams × [128 INT8 codes + 2 head scales × 4 B] × 256; **2,720 B/position** |
+| D-width scratch delta at shipped D | 0 | Fixed 16 FP32 vector assumption; +8,192 B when D512→640, unverified static-map behavior |
+| Remaining code, data, BSS, allocator, logs/diagnostics, logits/scratch, tokenizer, SD buffers, framebuffer, stack | **1,190,296** | *Opaque sampled remainder*, not an exact allocation map; geometry-dependent code and UI changes unpriced |
+| **Sampled shipped resident peak** | **7,581,464** | Strict limit 7,597,480: **16,016 B** free |
+
+**Context 512:** hot KV doubles to **1,392,640 B**, adding **696,320 B** before attention-compute/timing changes. This is *not* already included in the shipped ctx256 anchor. The legacy `docs/research_notes/2026-10-21_cdb3_rdram_map_v1.md` separately documented a 256×240×16bpp **122,880 B framebuffer** and 65,536 B stack reserve in a **different** build. The current `benchmarks/n64/g3_champ16k_runtime_v1/rdram_ledger.py:status_display_comparison()` instead identifies a 320×64×16bpp **40,960 B display** plus 10,240 B strip BSS, and a **candidate** 160×32×16bpp 10,240 B display without the strip, projected **40,960 B reclaim**. These are subsets of fixed/heap allocations, *not additions* to 7,581,464. `visitor_layout_v2/MEASURED_STACK_PRODUCTION.md` saw **14,144 B painted stack high-water** in its matched painted ROM, versus a 65,536 B reservation in earlier ledgers. Reducing reserve or scratch requires a matched linked map, peak and guard test; **do not budget 51,392 B automatically**. The older G3 README gives overlapping linked `state`/ELF heap payloads; they cannot be summed into another “precise” RDRAM peak.
+
+**Input embeddings have always been elsewhere.** `g3_rows.bin`, **16,384 × 272 = 4,456,448 B**, currently lives in **SC64 cartridge SDRAM**, read by the G3 input-row path (`benchmarks/n64/g3_champ16k_runtime_v1/{EXPORT_ABI.md,guest_binding.h}`). It costs **zero persistent RDRAM** in the sweep's anchor. Moving one row per token to microSD frees **4,456,448 B of cartridge ROM image**, *not* RDRAM; budget an additional **512 B SD sector / ~0.8375 ms analytic isolated job** plus non-overlap, cache, fragmentation, code and error-recovery risk. The SD-input ABI and its latency are **unimplemented/unmeasured**. The sweep's original `RESULT.md` prose claiming it freed RDRAM was wrong; the actual model formulas were correct.
+
+**Reclaim choices, in priority order:**
+
+1. **UI/status and verified dead diagnostic buffers:** status 320×64 + strip to a 160×32 small status has **40,960 B analytic** potential; disabled debug trace and duplicate logits cannot be credited twice if the sustained build already omitted them (`GATE_GUEST_RUNBOOK.md`, `rdram_ledger.py`). This helps guard margin but not a 696 KB KV expansion.
+2. **Hot KV precision:** ctx512 at current INT8/FP32 scale costs **+696,320 B**; a hypothetical INT4-code/FP16-per-head-scale ctx512 would have a similar **696,320 B total** to today's ctx256 cache. This changes attention arithmetic, K/V storage, export and quality; no cost/timing or non-regression evidence. Do not assign this saving before a paired QAT+integer test.
+3. **Head staging to SC64 SDRAM:** frees **1,089,792 B** at r128, but must read/consume A+B once per token. Isolated fast-PI transfer service alone **~55.982 ms/token**, before setup/synchronization, new ring or staging space, RSP kernel and contention; no implementation/physical timing. Bulk SD head streaming is even less certain. Head r192 adds **~549,024 B** to D640 resident head; r256 **~1,098,048 B**. No current checkpoint BPB rank comparison has run. Keep r128 unless a controlled quality screen shows a deficit and memory is actually reclaimed.
+4. **Smaller rings:** at primary D640 expert512, 3/3→3/2 frees **495,360 B**; a shared ring slot is larger. But a historical physical 3/3→3/2 split was **+116.506 ms**, while Tick estimated **+3.068 ms**, with an I-cache layout confound; the full two-slot physical path was **+331.744 ms** vs Tick **+183.546 ms** (`docs/research_notes/2026-11-11_ring_pipeline_replay.json`). Do not use a ring-reduction Tick row as a certified subsecond model. Keep 3/3 for the primary and fallback.
+5. **Embeddings/cart relocation:** buys SC64 ROM image room with the above SD read; it cannot directly enlarge the RDRAM-resident core. It *is* necessary for the selected primary's ROM-image fit. Could instead make space with a verified ROM compaction / alternate cart-tail placement.
+
+**Stretch is a risk budget, not extra physical RAM.** Physical RDRAM **8,388,608 B**, strict **7,597,480 B**, stretch **8,357,228 B**, only **31,380 B** from stretch policy ceiling to physical limit. The primary's model peak has 103,412 B stretch margin (134,792 B to physical), with no bound for new D640 code, allocator fragmentation, stack/interrupt, framebuffer variants, KV lifetime, routing, cache conflict or linker/I-cache placement. A marginal physical fit does not certify stable decode. Pin exact ELF/link map, guarded peak/stack paint, SD and ROM bank, ring lifetime, and all 256 positions *before* accepting stretch. The 3/3 candidate avoids the historically bad split-ring extrapolation but is still **unbuilt**.
+
+## B. Recommend one geometry, one fallback
+
+| Choice | Geometry (all: L10 × visits2, KV128, p1 16K, top1, rank128, ctx256, Engram8, INT4) | Core active / total | Tick **SIM upper** | RDRAM projected | Cart SDRAM image | PI demand / upper cadence |
+|---|---|---:|---:|---:|---:|---:|
+| **Primary, conditional** | **D640; FFN shared576 / expert512; E10; ring 3 shared / 3 expert; embeddings on SD** | **44,104,192 / 132,577,792** | **918.455 ms** | **8,253,816 B** (103,412 B stretch free) | **62,564,288 B** (worst-layout fit) | **~87.15% modeled** |
+| **Fallback for runtime feasibility** | **D640; FFN shared576 / expert384; E12; ring 3/3; cart-resident embeddings** | **41,659,392 / 122,760,192** | **852.676 ms** | **7,933,496 B** (423,732 B stretch free) | **59,394,816 B** (worst-layout fit) | **~86.41% modeled** |
+| Shipped control | D512; shared704 / expert640; E10; ring3/3; cart embeddings | 38,324,224 / 126,797,824 | 809.846 ms SIM, **778.213 ms physical** | 7,581,464 B | 66,715,648 B | 708.259 ms modeled PI load |
+
+**Why this ordering:** both larger-width arms spend new compute on **D640 attention/residual mixing**, rather than merely growing dormant expert count. The primary keeps 10 experts, increases selected expert width to 512 (vs fallback 384), and has ~**5.9% higher active parameters** while retaining greater total stored expert capacity. It gives up original shared FFN704→576 and per-expert640→512, so neither arm is a monotonic enlargement of every layer. Primary also requires a **new SD input-row path** and consumes stretch memory aggressively. Fallback avoids that code path and has larger safety margin; it accepts **smaller per-token expert reasoning capacity**, despite 12 experts. Both run **256** context and retain r128; no rank gain is assumed. The 918.455 and 852.676 values include analytic SD job as appropriate but **exclude unforeseen new-runtime work**. A roughly 4% shipped-point error suggests nominal primary ~955 ms under an illustrative ratio, *not* a defensible worst-case guarantee.
+
+**Quality/resource priority (empirical status matters):**
+
+1. **Correct chat supply and actual SFT** on both arms first: the shipped checkpoint never got it; any geometry-only comparison with uncorrected chat is confounded. This is plausibly the largest coherence/EOS lever but has **no measured delta yet**.
+2. **Engram row capacity at fixed 8 lookups** has best *observed general-NLL gain per new RDRAM/PI byte* (mean **−0.0171 NLL** for 1×→1.5×, three older matched seeds). It draws **SD storage and training tokens**, not more resident RDRAM, and factual/assistant-quality improvement is not established. **Fix the bank budget:** exact trained 1× 34-byte-row/sector image **429,504,512 B**, 1.2× **515,403,776 B**, 1.25× **536,881,152 B**, 1.5× **644,255,744 B**. Under a hypothetical **512 MiB** allowance, 1.25× already overflows by **10,240 B**, and 1.5× cannot fit; under **512 MB decimal**, even 1.2× exceeds allowance. The actual SD card size/free space and allocated partition are not verified by this study; pick a larger proven store or an independently tested smaller growth step. Enlarged tables change hashes/indices and training, not the eight-lookup runtime count.
+3. **D512→640 core width** likely helps compositional expression across every token but has **no matched local D640 quality result**. Gains cost head projection, attention work, resident scratch, wider layer records and possibly I-cache. The choice is a hypothesis, not NLL credits imported from unrelated FFN widening.
+4. **Selected expert width vs number:** prior **MoE −0.0250 general NLL** vs dense is *one-seed* evidence for sparse capacity, not for E10×512 over E12×384. Wider experts spend selected compute on every route; 12/14 narrower experts raise dormant parameters but can starve each expert of training tokens or reduce general reasoning. Main falsifying contrast is the two proposed arms.
+5. **Shared FFN expansion** can benefit all tokens but the cart/PI/RDRAM costs are binding. Here shrinking 704→576 buys D640; train specifically for whether that trade pays. **Head rank192/256** is an unmeasured resident-memory-heavy gamble and **12/16 Engram lookups** add SD jobs and hash semantics without a quality result. Retain rank128/8 lookups until independently measured.
+6. **Native ctx512** would protect longer conversations but adds **696,320 B** at INT8 and attention time. Direct Tick replay: shipped 3/3 ctx256→512 **809.846→949.076 ms SIM**, whereas *primary* 3/3 ctx512 **1,098.460 ms SIM** and **8,950,136 B RDRAM**, exceeding physical. Fallback ctx512 is **8,629,816 B RDRAM**, also over physical. Do not squeeze 512 into this architecture with an unvalidated ring cut. Support long conversations now via visitor-host turn trimming, summaries and prompt-window tests; separately prototype KV compression + targeted context training if measurements demand it.
+
+A strict-only model is not safely established by the tempting D640/3/2 Tick front: one candidate has only **35,504 B strict margin** at a modeled **929.974 ms**, and physical split-ring evidence makes the estimate unreliable. If stretch is vetoed, keep shipped ring3/3 and pursue data/SFT quality while the residency/3-slot design is reworked. Do not silently relabel the fallback as strict.
+
+## C. Smallest falsifiable paired training screen (no training authorized here)
+
+**One primary contrast only:** A primary E10×512 vs B fallback E12×384, both D640/shared576/r128/context256/Engram 1× eight lookups/p1 tokenizer/top1 and same INT4 QAT recipe, losses, output EOS contract. Embedding **storage placement is a runtime-only difference**; score identical embedding values in the trainer. Do **not** simultaneously alter head rank, vocabulary, teacher, Engram size, context or sampler. Precondition: usable chat corpus/at least an audited 250k supervised-label pilot and frozen sealed eval; otherwise fix SFT supply first and call results diagnostic only.
+
+Run **3 independent matched initialization/data seeds**, e.g. 1996/1997/1998 (only when actual independent prefixes exist), **50,000,000 pretraining tokens/arm/seed** plus identically sized and ordered SFT masks/labels. Six arms total **300,000,000 pretraining tokens**; no continuation/training run was launched in this task. Same raw unique documents/splits, exposure count, optimizer method, schedule, shuffle, QAT and full last-token/EOS masking. If the pilot is useful, extending each arm to **200M total** pretraining tokens is **1.2B total** across six arms (**900M additional** beyond the 300M screen), under a preregistered continuation rule. Otherwise the small pilot can reject severe loss but cannot prove equal or better quality or final 3B-token performance. Report per-seed and paired differences, not bootstrapped-document pseudoseeds.
+
+**Preregister separate endpoints:** general + factual validation NLL, heldout answer **BPB** on byte-identical masks, MC600 and keyed facts, correct instruction/relevance, **20 blind owner-rated** coherent/persona/2002-frame/length answers alongside **two independent judges** with per-dimension agreement κ (target ≥0.60); clean EOS/stop rate, max repeated 4-gram and loop incidence, **10 source-disjoint conversations of 5–8 turns** testing retained facts within the 256-token host window; per-expert route entropy, min/max token exposure, collapse and numeric/rare-token errors; exported integer-runtime parity vs intended trainer quantized semantics and paired PI/SD/heap probes *on host only* first. Freeze prompts and judge instructions before looking. Failure/reject A: reproducible worse heldout BPB/NLL, EOS/loop or keyed correctness across paired seeds, collapsed expert usage, or no implementable 1,000-ms/physical-memory path. A tie/inconclusive CI is **not** a primary win. Do not turn the 20 owner answers into 20 independent training replicates.
+
+## D. Reproduce and handoff
+
+From repo root, with no console/GPU/model server:
+
+```sh
+PYTHONPATH=. .venv/bin/python -m pytest -q codesign/capacity_1000/test_sweep.py
+PYTHONPATH=. .venv/bin/python -m compileall -q codesign/capacity_1000
+PYTHONPATH=. .venv/bin/python - <<'PY'
+from dataclasses import replace
+from codesign.capacity_1000 import model as m
+r = m.REFERENCE
+for name, g in [('primary', replace(r,d_model=640,ffn_shared=576,ffn_expert=512,experts=10,embed_on_sd=True)), ('fallback', replace(r,d_model=640,ffn_shared=576,ffn_expert=384,experts=12))]:
+    print(name, m.params(g), m.fits(g), m.stream_bytes_per_token(g), sum(m.rdram_ledger(g).values()))
+print('Engram SD 1x and 1.5x', m.engram_sd_bytes_int4(r), m.engram_sd_bytes_int4(replace(r,engram_scale=1.5)))
+PY
+```
+
+Existing `results/all_candidates.csv` has the unchanged 3/3 Tick replay at fixed ctx256. The source `sweep.py` does not import the corrected SD bank helper, so full replays are **not** necessary to validate the bank arithmetic and RDRAM audit. The staged `RefTick` ctx512 replays described above used `RefTick(...).cadence('upper', g)` on the Mac CPU, without touching the console. No optimizer, tokenizer export or deploy was modified.
+
+**Single next step:** after verified chat data/SFT supply is ready, register and launch the **3-seed A/B 50M-token screen** with its frozen scorecard; separately validate SD input-row reading and bounded memory on a host-only path before asserting hardware fit.
