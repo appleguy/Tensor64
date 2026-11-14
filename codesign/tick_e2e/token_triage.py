@@ -118,7 +118,7 @@ def main():
     profiles = (dict(cache_profile='hot-traced', tile_profile='synthetic-cold',
                      unpack_profile='synthetic-cold', wb_profile='dirty-traced',
                      scaled_group_profile='synthetic-resident', numerics_profile=args.numerics_profile,
-                     dma_profile=args.dma_profile)
+                     dma_profile=args.dma_profile, attention_chunk_profile='in-situ-dp')
                 if args.conservative else None)
     result = diagnose(graph, bounds, pricing_profiles=profiles)
     if profiles:

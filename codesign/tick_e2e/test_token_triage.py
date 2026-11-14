@@ -31,8 +31,8 @@ class TokenTriageTest(unittest.TestCase):
         graph = Graph(events, (), False, ('partial',))
         self.assertEqual(0, len(price_graph(graph).prices))
         pricing = price_graph(graph, numerics_profile='synthetic-warm')
-        self.assertEqual({'p00.norm_q', 'p00.o_quant', 'p00.wg.tile0.counter'}, set(pricing.prices))
-        self.assertEqual('p00.shared_down_quant', pricing.unpriced[0]['event_id'])
+        self.assertEqual({'p00.norm_q', 'p00.o_quant', 'p00.shared_down_quant', 'p00.wg.tile0.counter'}, set(pricing.prices))
+        self.assertEqual((), pricing.unpriced)
 
     def test_conditional_dma_profiles(self):
         from .service_catalog import price_graph, SCALED_GROUP_SOURCE, SP_ATTENTION_SOURCE

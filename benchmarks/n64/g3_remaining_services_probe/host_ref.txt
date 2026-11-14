@@ -1,0 +1,16 @@
+op=step_embed,pat=0,n=256,crc=cfb80434
+op=step_embed,pat=0,n=512,crc=440f5110
+op=step_embed,pat=0,n=768,crc=ba613def
+op=step_embed,pat=0,n=1024,crc=cdf292f6
+op=step_embed,pat=1,n=256,crc=ba97ab26
+op=step_embed,pat=1,n=512,crc=4dc674bd
+op=step_embed,pat=1,n=768,crc=fe17306c
+op=step_embed,pat=1,n=1024,crc=7f6c06b2
+op=rope,pat=0,n=2,crc=3061fc83
+op=rope,pat=0,n=4,crc=f5cc6920
+op=rope,pat=0,n=8,crc=afef547b
+op=rope,pat=0,n=12,crc=26885377
+op=rope,pat=1,n=2,crc=39b6ec47
+op=rope,pat=1,n=4,crc=11df8e38
+op=rope,pat=1,n=8,crc=e07f701f
+op=rope,pat=1,n=12,crc=1d08c67a

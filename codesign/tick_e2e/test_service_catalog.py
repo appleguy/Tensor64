@@ -44,14 +44,15 @@ class CatalogTest(unittest.TestCase):
     def test_partial_and_provenance(self):
         result = price_graph(self.graph)
         self.assertFalse(result.graph_complete)
-        self.assertEqual(len(result.prices), 21)
+        self.assertEqual(len(result.prices), 22)
         self.assertTrue(result.unpriced)
         sampler = result.prices['token.sample_t75']
         self.assertEqual(sampler.value, 299951)
         self.assertIn('guest-0.log', sampler.source)
         self.assertIn('guest-1.log', sampler.uncertainty)
         self.assertIn('synthetic', sampler.calibration_domain)
-        self.assertTrue(all(q.source == PI_SOURCE and q.unit == 'cp0_tick' for k, q in result.prices.items() if k != 'token.sample_t75'))
+        self.assertEqual(result.prices['token.input_pi'].source, 'codesign/tick_e2e/g3_remaining_services_calibration.json')
+        self.assertTrue(all(q.source == PI_SOURCE and q.unit == 'cp0_tick' for k, q in result.prices.items() if k not in ('token.sample_t75', 'token.input_pi')))
         self.assertTrue(all(x['reason'] == 'UNPRICED_SERVICE' for x in result.unpriced))
         with self.assertRaisesRegex(ValueError, 'contention'): price_graph(self.graph, contention='stress')
 

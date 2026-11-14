@@ -36,6 +36,9 @@ SCALED_GROUP_RECORD = json.loads(Path(__file__).with_name('scaled_group_calibrat
 WHOLE_NUMERICS_RECORD = json.loads(Path(__file__).with_name('cpu_whole_numerics_calibration.json').read_text())
 TILE_COUNTER_RECORD = json.loads(Path(__file__).with_name('rsp_tile_counter_calibration.json').read_text())
 DMA_OCCUPANCY_RECORD = json.loads(Path(__file__).with_name('g3_sp_dma_occupancy_calibration.json').read_text())
+SOFTMAX_WEIGHT_RECORD = json.loads(Path(__file__).with_name('softmax_weight_calibration.json').read_text())
+ATTENTION_SERVICE_RECORD = json.loads(Path(__file__).with_name('attention_service_calibration.json').read_text())
+REMAINING_SERVICES_RECORD = json.loads(Path(__file__).with_name('g3_remaining_services_calibration.json').read_text())
 SCALED_GROUP_SOURCE = 'benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch'
 
 
@@ -74,7 +77,8 @@ class Pricing:
 def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | None = None,
                 tile_profile: str | None = None, unpack_profile: str | None = None, wb_profile: str | None = None,
                 scaled_group_profile: str | None = None, numerics_profile: str | None = None,
-                dma_profile: str | None = None, imem_profile: str | None = None) -> Pricing:
+                dma_profile: str | None = None, imem_profile: str | None = None,
+                attention_chunk_profile: str | None = None) -> Pricing:
     if contention != 'none':
         raise ValueError('unsupported contention: no calibrated runtime model')
     if cache_profile not in (None, 'cold-traced', 'hot-traced'):
@@ -93,6 +97,8 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
         raise ValueError('unsupported DMA profile')
     if imem_profile not in (None, 'resident-pager'):
         raise ValueError('unsupported IMEM profile')
+    if attention_chunk_profile not in (None, 'in-situ-dp'):
+        raise ValueError('unsupported attention chunk profile')
     prices, missing = {}, []
     for e in graph.events:
         if e.service_ref is None:
@@ -245,20 +251,87 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
         elif (numerics_profile is not None and e.source == G3_PI_SOURCE and
               e.resources == ('cpu',) and e.size is None and
               ((e.operation == 'norm_quant' and re.fullmatch(r'p(?:0[0-9]|1[0-9])\.(norm_q|norm_ffn)', e.id)) or
-               (e.operation == 'activation_quant' and re.fullmatch(r'p(?:0[0-9]|1[0-9])\.(o_quant|expert_requant)', e.id)))):
-            # The source recipe fixes these model-width vectors at 512 elements.
+               (e.operation == 'residual_add' and re.fullmatch(r'p(?:0[0-9]|1[0-9])\.attention_residual', e.id)) or
+               (e.operation == 'activation_quant' and re.fullmatch(r'p(?:0[0-9]|1[0-9])\.(o_quant|expert_requant|shared_down_quant|expert_down_quant)', e.id)))):
+            if e.id.endswith('.shared_down_quant'):
+                elements = 704
+            elif e.id.endswith('.expert_down_quant'):
+                elements = 640
+            else:
+                elements = 512
             model = WHOLE_NUMERICS_RECORD['cases'][e.operation]
-            ticks = Fraction(str(model['intercept_ticks'])) + 512 * Fraction(str(model['ticks_per_element']))
+            ticks = Fraction(str(model['intercept_ticks'])) + elements * Fraction(str(model['ticks_per_element']))
             if numerics_profile != 'synthetic-warm':
                 mode = numerics_profile.removeprefix('synthetic-').replace('-', '_')
-                ratio = next(x['ratio_to_prior_warm'] for x in DMA_OCCUPANCY_RECORD['numerics']
-                             if x['operation'] == e.operation and x['elements'] == 512 and x['mode'] == 'rsp_' + mode)
-                ticks *= Fraction(str(ratio))
+                ratios = {x['elements']: Fraction(str(x['ratio_to_prior_warm']))
+                          for x in DMA_OCCUPANCY_RECORD['numerics']
+                          if x['operation'] == e.operation and x['mode'] == 'rsp_' + mode}
+                if elements in ratios:
+                    ticks *= ratios[elements]
+                else:
+                    lo_e, hi_e = 512, 1024
+                    ratio = ratios[lo_e] + Fraction(elements - lo_e, hi_e - lo_e) * (ratios[hi_e] - ratios[lo_e])
+                    ticks *= ratio
             prices[e.id] = Quantity(-(-ticks.numerator // ticks.denominator), 'cp0_tick',
                                     'ANALYTIC-from-MEASURED-PHYS',
                                     'codesign/tick_e2e/cpu_whole_numerics_calibration.json',
-                                    '512 elements; conditional profile=' + numerics_profile,
+                                    '%d elements; conditional profile=%s' % (elements, numerics_profile),
                                     'held-out max absolute error %.1f ticks; excludes runtime cache and contention differences' % model['max_heldout_absolute_error_ticks'])
+        elif (numerics_profile is not None and e.operation == 'ordered_softmax_quant' and
+              e.source == ATTENTION_SOURCE and e.resources == ('cpu',) and e.size is None):
+            ticks = SOFTMAX_WEIGHT_RECORD['bound_ticks_per_head_n256']
+            prices[e.id] = Quantity(ticks, 'cp0_tick',
+                                    'PHYSICAL-CONSOLE-CAPTURE',
+                                    'codesign/tick_e2e/softmax_weight_calibration.json',
+                                    'n=256 smooth-worst physical capture; warm cache, no RSP/PI contention; profile=' + numerics_profile,
+                                    'held-out n=32/128/200 max relative error %.4f; smooth worst exceeds old 37133 bound' % SOFTMAX_WEIGHT_RECORD['cases']['smooth_worst']['max_heldout_relative_error'])
+        elif (attention_chunk_profile is not None and e.operation == 'rsp_attention_chunk' and
+              e.source == SP_ATTENTION_SOURCE and e.resources == ('rsp',) and
+              'rsp_attention_chunk_in_situ' in ATTENTION_SERVICE_RECORD):
+            m = re.search(r'\.attention\.(key|value)\d+\..*\.compute(\d+)$', e.id)
+            if m:
+                insitu = ATTENTION_SERVICE_RECORD['rsp_attention_chunk_in_situ']
+                arm = insitu['arms']['K' if m.group(1) == 'key' else 'V']
+                fit = arm['affine_fit']
+                dp = Fraction(str(fit['intercept_dp_clocks'])) + int(m.group(2)) * Fraction(str(fit['slope_dp_clocks_per_chunk_index']))
+                ticks = dp * Fraction(46875000) / Fraction(str(insitu['dp_clock_hz']))
+                prices[e.id] = Quantity(-(-ticks.numerator // ticks.denominator), 'cp0_tick',
+                                        'MEASURED-PHYS-INSITU-CANDIDATE',
+                                        'codesign/tick_e2e/attention_service_calibration.json',
+                                        'RSP body incl. stalls, DP clock bridged to Count; profile=' + attention_chunk_profile,
+                                        'held-out MAE %.2f DP clocks; null-bracket/perturbation pending' % arm['heldout']['mae_dp_clocks'])
+        elif (numerics_profile is not None and e.operation == 'step_embedding' and
+              e.source == G3_PI_SOURCE and e.resources == ('cpu',) and e.size is None and
+              re.fullmatch(r'p(?:0[0-9]|1[0-9])\.step_embedding', e.id)):
+            model = REMAINING_SERVICES_RECORD['cases']['step_embedding']
+            ticks = Fraction(str(model['intercept_ticks'])) + 512 * Fraction(str(model['slope_ticks_per_unit']))
+            prices[e.id] = Quantity(-(-ticks.numerator // ticks.denominator), 'cp0_tick',
+                                    'PHYSICAL-CONSOLE-CAPTURE',
+                                    'codesign/tick_e2e/g3_remaining_services_calibration.json',
+                                    '512-element float add; warm cache, no contention; profile=' + numerics_profile,
+                                    'held-out max relative error %.6f' % model['max_heldout_relative_error'])
+        elif (e.operation == 'input_pi' and e.source == G3_PI_SOURCE and
+              e.resources == ('pi',) and e.size is not None and e.size.unit == 'byte' and
+              e.size.value == 272):
+            model = REMAINING_SERVICES_RECORD['cases']['input_pi']
+            ticks = Fraction(str(model['intercept_ticks'])) + 272 * Fraction(str(model['slope_ticks_per_unit']))
+            prices[e.id] = Quantity(-(-ticks.numerator // ticks.denominator), 'cp0_tick',
+                                    'PHYSICAL-CONSOLE-CAPTURE',
+                                    'codesign/tick_e2e/g3_remaining_services_calibration.json',
+                                    '272-byte raw PI DMA + cache wbi/inv; idle fast bus',
+                                    'held-out max relative error %.6f; excludes deferred SD/chain quiesce' % model['max_heldout_relative_error'])
+        elif (numerics_profile is not None and e.operation == 'rope' and
+              e.source == G3_PI_SOURCE and e.resources == ('cpu',) and e.size is None and
+              re.fullmatch(r'p(?:0[0-9]|1[0-9])\.rope_kv', e.id)):
+            idx = int(e.id[1:3])
+            heads = 10 if (idx % 4) < 2 else 8
+            model = REMAINING_SERVICES_RECORD['cases']['rope']
+            ticks = Fraction(str(model['intercept_ticks'])) + heads * Fraction(str(model['slope_ticks_per_unit']))
+            prices[e.id] = Quantity(-(-ticks.numerator // ticks.denominator), 'cp0_tick',
+                                    'PHYSICAL-CONSOLE-CAPTURE',
+                                    'codesign/tick_e2e/g3_remaining_services_calibration.json',
+                                    '%d heads; warm cache, no contention; profile=%s' % (heads, numerics_profile),
+                                    'held-out max relative error %.6f' % model['max_heldout_relative_error'])
         elif (numerics_profile is not None and e.operation == 'tile_counter_publish' and
               e.source == TILE_SOURCE and e.resources == ('rsp',) and e.size is None and
               re.fullmatch(r'p(?:0[0-9]|1[0-9])\.(wg|wu)\.tile[0-9]+\.counter', e.id)):
