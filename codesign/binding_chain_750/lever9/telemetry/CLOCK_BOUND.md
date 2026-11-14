@@ -45,10 +45,16 @@ rejecting; the current anchors alone are NOT whole-run samples.
   identity/scope/terminal/overflow rejects; `require_chronology` still rejects.
   Any alternate transformed source must pass exact-anchor matching and have
   all other token/warmup loops audited before claiming equivalent coverage.
-* Host hook must bracket the *actual* decoder upload/boot, starting before
-  `subprocess.run(upload_args+[str(rom)])` in
-  `benchmarks/n64/g3_champ16k_runtime_v1/run_sustained_physical.py`, ending
-  after `wait_for_guest_save` returns successful terminal evidence. Existing
+* For the staged X5 v6 heartbeat builds described below, the host hook must
+  bracket the *actual* decoder upload/boot in
+  `scripts/run_heldout_x5_v6_physical.py`: start before its decoder upload
+  `subprocess.run(...)` and end after `wait_for_guest_save` returns successful
+  terminal evidence. The earlier reference to the G3 sustained runner was
+  incorrect for these builds: their manifest schema is
+  `tensor64-x5v6-build-v1`, and the X5 runner's `validate_build` accepts the
+  retained A-stamp build. The G3 runner is a different workflow; its hook
+  would not instrument this X5 session. Any alternate runner needs its own
+  verified before-upload through terminal boundary. Existing
   debug reception starts after upload and its timeout clock does not bracket
   boot. Preserve session/PI ownership and don't issue AUX/USB calibration in
   flight. Bind monotonic clock identity/resolution/uncertainty, terminal frame,
