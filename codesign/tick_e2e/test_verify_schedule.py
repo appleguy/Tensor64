@@ -35,3 +35,16 @@ class VerifyScheduleTest(unittest.TestCase):
         self.witness['pi'] = Interval(0, 1)
         with self.assertRaisesRegex(ValueError, 'duration'):
             verify_schedule(self.graph, self.prices, self.witness)
+
+    def test_rejects_unresolved_choices_and_interrupt_priority(self):
+        alternative = Graph((Event('a', 'work', (), ('CPU',), 'fixture', 'cpu',
+                                   alt_group='path', alt_choice='a'),), complete=True)
+        with self.assertRaisesRegex(ValueError, 'fixed alternative'):
+            verify_schedule(alternative, self.prices, {'a': Interval(0, 3)})
+        interrupt = Graph((Event('trigger', 'work', (), (), 'fixture'),
+                           Event('handler', 'interrupt', ('trigger',), ('cpu',),
+                                 'fixture', 'isr', kind='isr',
+                                 triggered_by='trigger', priority=1)), complete=True)
+        with self.assertRaisesRegex(ValueError, 'interrupt verifier'):
+            verify_schedule(interrupt, self.prices,
+                            {'trigger': Interval(0, 0), 'handler': Interval(0, 1)})
