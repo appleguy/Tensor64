@@ -61,3 +61,13 @@ gate, console ms per completed answer as tiebreak. Status of the e3v2 P16 vs C16
 | Gemma4-26B-A4B (GGUF Q4_K_M) | 1.50 | 1.0376 | 1.50 | 1.4871 |
 
 Reading: Qwen and Nemotron are the top two on both arms and split them (Qwen ahead by 0.025 on DS, Nemotron ahead by 0.022 on human); no CI yet, so under D01 the two are UNRESOLVED, not tied. Granite, Gemma4 and LFM are clearly behind on both arms. Qwen's GGUF and AWQ numbers agree within about 2%, so the engine gap is small for Qwen (larger for LFM, cause open). Ling, Mellum2 and Xing remain unscored. Pick stays Qwen as the provisional teacher (already trained against, best on the harder-to-fit DS arm), and Nemotron is the live alternative; the BPB ranking is a proxy, and the CE-vs-KD seed test (b-tox) decides whether any teacher beats CE.
+
+## Qwen vs Nemotron justification skeleton (2026-11-14, b-tox; results slot in when the GPU2 arms land)
+
+Arms (sqqwen vs sqnemo, same recipe, seeds 11-14 paired, plus 19; answers filtered identically): each must supply, per arm and seed:
+1. Loop rate (max_4gram>=3, greedy, 400 prompts; script t64-seeds/loopci.py), EOS rate; evalq (95 unseen) reported separately from trainq (305).
+2. Fixed95 teacher-forced nats/token and bits/byte, neutral and ultra references (fixed95_ce.py, seeds/f95-<arm><seed>/); references are model-written, not human gold.
+3. Blind descriptive packet (protocol 358e9b10, `blind_packet.py --arms sqqwen,sqnemo --seeds 11-14`): responsiveness, coherence, repetition, two independent readers.
+4. Panel F1/EOS/loops (seed_equiv.py) as a secondary, flagged as favouring the reviewed-answer family by construction.
+
+Decision rule (predeclared): per metric, paired cluster bootstrap over prompts (CE/BPB: over the 95 items), band +-5pp for loop/EOS, +-0.03 BPB-equivalent for CE (set before reading results). A teacher wins only if it is better on loop/EOS AND not worse on fixed95 CE AND not worse in blind ratings, each with its CI outside the band; all metrics inside the band = TIE (keep Qwen, the provisional pick; no default change); mixed signs = UNRESOLVED with the cheapest discriminating run named. Tokenizer: teacher choice does not change the vocab (12K/16K per-teacher fits differ <0.1%); candidates stay open, nothing frozen: P16 16K, qwen-mix/nemo-mix 12K and 16K (bytes/token 4.60-4.80 Qwen text, 4.69-4.93 Nemotron text; decode table 122-167 KB; control ids 0..8 identical to P16; byte-level so zero unknown tokens).
