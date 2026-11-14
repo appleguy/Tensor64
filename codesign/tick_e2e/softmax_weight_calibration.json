@@ -1,0 +1,77 @@
+{
+ "bound_ticks_per_head_n256": 43595,
+ "capture_path": "/Volumes/NVM/Tensor64-Private/working/g3_softmax_weight_probe/t64-tick-calib-20261113",
+ "cases": {
+  "peaky_random": {
+   "heldout": [
+    {
+     "measured_ticks": 3340.0,
+     "n": 32,
+     "predicted_ticks": 3319.5,
+     "relative_error": 0.00614
+    },
+    {
+     "measured_ticks": 8688.0,
+     "n": 128,
+     "predicted_ticks": 8613.0,
+     "relative_error": 0.00863
+    },
+    {
+     "measured_ticks": 12726.0,
+     "n": 200,
+     "predicted_ticks": 12583.1,
+     "relative_error": 0.01123
+    }
+   ],
+   "intercept_ticks": 1555.0,
+   "max_heldout_relative_error": 0.01123,
+   "max_sample_ticks_n256": 15711,
+   "ticks_per_key": 55.140625,
+   "training_n": [
+    64,
+    256
+   ]
+  },
+  "smooth_worst": {
+   "heldout": [
+    {
+     "measured_ticks": 6808.0,
+     "n": 32,
+     "predicted_ticks": 6743.9,
+     "relative_error": 0.00941
+    },
+    {
+     "measured_ticks": 22518.0,
+     "n": 128,
+     "predicted_ticks": 22522.7,
+     "relative_error": 0.00021
+    },
+    {
+     "measured_ticks": 34345.0,
+     "n": 200,
+     "predicted_ticks": 34356.7,
+     "relative_error": 0.00034
+    }
+   ],
+   "intercept_ticks": 1484.333333333334,
+   "max_heldout_relative_error": 0.00941,
+   "max_sample_ticks_n256": 43595,
+   "ticks_per_key": 164.36197916666666,
+   "training_n": [
+    64,
+    256
+   ]
+  }
+ },
+ "evidence": "PHYSICAL-CONSOLE-CAPTURE",
+ "log_sha256": [
+  "b345b650dab07a6fa157af0fca719445880fa5bbba99721b1874b9d10edc586c",
+  "1b77250d44db49194ef5c0726ff2c34ae1010924e045e7e2749ee0860e5882b0"
+ ],
+ "method": "Verbatim CPU softmax/weight block of g3_attention_pipeline, one head per call, 8 reps x 2 captures x 3 input patterns x n in {32,64,128,200,256}; every output (int16 codes CRC + weight-scale bits) exact vs host_ref.txt in both captures; endpoint fit n=64,256, n=32/128/200 and second capture held out. Count bracket includes call overhead; warm cache, no RSP/PI contention.",
+ "note": "smooth-input worst case exceeds the SPEED_PROFILE-derived 37133 tick/head bound; that bound is not an upper bound for smooth attention rows.",
+ "operation": "ordered_softmax_quant",
+ "rom_sha256": "fa8308dfa2d0a6625ec9b142e162d22fb9d67417a6690beed7fd79076ebe4dfa",
+ "schema": "tensor64-softmax-weight-v1",
+ "supplied_bound_ticks_replaced": 37133
+}
