@@ -51,3 +51,23 @@ SeqKD (C) is deferred: text-response SFT may be an exploratory future comparison
 4. Confirm no existing launch preregistration already supersedes the proposed arms; the extant production prereg is marked UNCLEAN and has multiple unresolved gates.
 
 Pass ledger and lane RESULT/M1/M2 artifacts still need synchronization; this file is only the first-pass evidence substrate, not a complete research deliverable or integration handoff.
+
+
+## Pass 2 — primary-source checks and local supply audit
+
+### Corrections to pass-1 notes
+The earlier note said the chat-supply RESULT and small-model config were still absent/unread. They have now been located and read; this section supersedes those specific availability statements without changing the historic pass-1 record. The lane result confirms 1,189,567 store labels across 23,074 records but explicitly says `admission_verified=false`, lexical screening only, rights not cleared. Only 492,267 labels are in the strict <=60-word / 1–3 sentence tier; a 1.0M target therefore requires the relaxed tier or more sources. Receipt and per-source table are local lane files; record/source counts are supply, not approved run targets.
+
+The store was inspected read-only via SQLite metadata and aggregate queries: 23,074 records; labels/record min 5, median 45, p75 56, p90 103, max 218; source aggregates sum to the receipt total. This count does not independently validate rights, admission, dedup policy or exact generation behavior. The missing `g2b_sft_skipped.json` and a GPU pilot result remain unlocated.
+
+### Public evidence that changes confidence
+- Hugging Face's maintainer `config_smol.yaml` explicitly says its 360M config is used for 135M too: 2 epochs, cosine schedule, 10% warmup, and `learning_rate: 1e-3` with a commented `# 3e-4`; batch 4 × accumulation 4, max sequence 8192. The official SmolLM2 135M SFT-only trainer state records epoch 2/global step 784. This is a real ~135M SFT precedent, but no label-dose curve, EOS-stop rate, loop score, or architecture/QAT equivalence. Treat it as a broad sanity prior, not a reason to replace the local pre-registered LR 1e-4. The config comment conflict and absence of a paired recipe comparison limit hyperparameter inference.
+- The SmolTalk official dataset card reports roughly 460k training rows and Apache-2.0; it is a different, curated synthetic corpus, not proof that our 23k-record supply is sufficient or rights-cleared.
+- A controlled midtraining paper finds mixture timing/weight interact, with clearest benefits in distant code/math domains. It does not show decay-phase chat mix beats a matched post-hoc chat SFT on a general assistant; B remains unproven.
+- DITTO (NeurIPS 2022) uses pseudo-repeated sentences to train against sentence loops and reports improvements on Wikitext-103 and CNN/DailyMail; its analysis includes a 750M LM. Earlier unlikelihood work finds lower repetition after likelihood/UL training and GPT-2 sequence-level finetuning. Both validate anti-repeat objectives as technically plausible, not the requested small chat-SFT treatment effect. Hence retain “no D in first arm”; if A passes all but loop metrics, preregister D1 with a single method and paired controls.
+- NVIDIA docs reinforce assistant-only target masks and explicit packing boundaries as implementation contracts; it is large-model documentation, not an outcome study.
+
+### Pass-2 impact
+Recommendation stays A for first branch, but LR confidence is reduced: a directly relevant 135M recipe uses a 10× higher nominal LR and 2 epochs, while our local 1e-4 amendment is owner-selected for its own QAT/checkpoint and schedule. Preserve 1e-4 for the first causal test; expose LR only as a later matched arm if stability/underfitting evidence warrants it. The acceptance requires three shard sizes: measure one matched full trajectory at exact 0.25M, 0.5M, 1.0M supervised-label checkpoints, with full eligible supply as an additional endpoint (not four separately resampled shards). If training implementation cannot checkpoint exact label counts, use nested, deterministically frozen eligible shards with identical record order across seeds and declare schedule differences.
+
+The first arm still needs all data gates and all stop/quality outcomes. Never equate lower heldout loss or EOS NLL with successful greedy stopping. Evidence for C (teacher-response SFT) and data-scale saturation is not yet sufficient; next research pass prioritizes local store eligibility details, T5 and matched-size dose studies.
