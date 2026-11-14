@@ -92,6 +92,13 @@ boundary. A `--boundary` regression recheck exited 11 and reproduced the prior
 EOS boundary log byte-for-byte. This host scaffold is not a layer-major implementation or evidence
 of physical behavior or speedup.
 
+**Route causality:** an observational real-bank host callback showed that the
+next-position routes are published only after the first selection callback and
+matched the second-position routes in accepted and wrong-draft cases. A
+source-pinned symbolic checker fails closed on unavailable routes and refuses
+unsupported second-layer execution/full certification. See
+[CAUSALITY.md](CAUSALITY.md) for the blocker and concrete next adapter step.
+
 **Host selection and modeled leases:** the opt-in `--lease-trace` run captures
 ordered real-bank expert selections for acceptance and rejection. A separate
 CPU model derives per-group expert unions, explicit hypothetical lease events,

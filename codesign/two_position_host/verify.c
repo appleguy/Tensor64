@@ -6,17 +6,25 @@
 #include <inttypes.h>
 #include "pair.h"
 static unsigned eos_id;
-static bool lease_trace;
+static bool lease_trace, causality_trace;
 
 struct snapshot { e_state state; t64_t75 sampler; uint8_t ids[sizeof sustained_ids]; bool stopped; };
 /* Keep the ordered selection trace, not just the last per-layer route and a
  * call count: a future backend may select more than once per layer. */
 #define MAX_SELECT_TRACE 256
 struct select_event { uint8_t layer, expert; };
-struct result { unsigned winner; uint32_t logits, q6; uint8_t routes[E_LAYERS]; float gates[E_LAYERS]; unsigned calls; struct select_event trace[MAX_SELECT_TRACE]; };
+struct result { unsigned winner; uint32_t logits, q6; uint8_t routes[E_LAYERS]; float gates[E_LAYERS]; unsigned calls; struct select_event trace[MAX_SELECT_TRACE]; uint8_t published[E_LAYERS]; unsigned published_pos, publish_after_selects; };
 static struct snapshot base, trial, after_first, reference, eos_scratch, eos_saved;
 static e_model model;
-static unsigned select_calls;
+static unsigned select_calls, expected_publish_pos, publish_count, publish_after_selects, published_pos;
+static uint8_t published_routes[E_LAYERS];
+static bool publish_invalid;
+static void tracked_routes_ready(void *ctx,unsigned next_pos,const uint8_t *routes,unsigned n) {
+    (void)ctx;
+    if(++publish_count!=1 || next_pos!=expected_publish_pos || n!=E_LAYERS || !routes) { publish_invalid=true; return; }
+    published_pos=next_pos; publish_after_selects=select_calls;
+    memcpy(published_routes,routes,E_LAYERS);
+}
 static struct select_event select_trace[MAX_SELECT_TRACE];
 static bool tracked_select(void *ctx,e_model *m,void *state,unsigned layer) {
     e_state *s = state;
@@ -33,12 +41,15 @@ static bool step(struct snapshot *p,unsigned token,struct result *out) {
     sustained_ids[2*pos]=(uint8_t)(token>>8); sustained_ids[2*pos+1]=(uint8_t)token;
     if(!sustained_load_rows(pos)) return false;
     g_state=&p->state; g_tok_pass=0; g_timed=0; select_calls=0;
-    if(e_step(&model,&p->state,&backend,token,true)<0) return false;
+    expected_publish_pos=pos+1; publish_count=0; publish_invalid=false;
+    if(e_step(&model,&p->state,&backend,token,true)<0 || publish_invalid || publish_count!=1) return false;
     if(!t64_t75_select(&p->sampler,p->state.q6,E_VOCAB,&out->winner)) return false;
     out->logits=e_crc32_be_floats(p->state.logits,E_VOCAB);
     out->q6=crc_i32be(p->state.q6,E_VOCAB);
     memcpy(out->routes,p->state.moe_current,sizeof out->routes);
     memcpy(out->gates,p->state.g3_gate_current,sizeof out->gates);
+    memcpy(out->published,published_routes,sizeof out->published);
+    out->published_pos=published_pos; out->publish_after_selects=publish_after_selects;
     out->calls=select_calls;
     memcpy(out->trace,select_trace,select_calls*sizeof select_trace[0]);
     save_ids(p);
@@ -60,6 +71,8 @@ static bool pair_step(void *p,unsigned token,void *out,unsigned *winner) {
 static bool pair_observe(void *p,unsigned token) { return emit(p,token); }
 static bool same_result(const struct result *a,const struct result *b) {
     return a->winner==b->winner && a->logits==b->logits && a->q6==b->q6 &&
+      a->published_pos==b->published_pos && a->publish_after_selects==b->publish_after_selects &&
+      !memcmp(a->published,b->published,sizeof a->published) &&
       a->calls==b->calls && !memcmp(a->trace,b->trace,a->calls*sizeof a->trace[0]) &&
       !memcmp(a->routes,b->routes,sizeof a->routes) &&
       !memcmp(a->gates,b->gates,sizeof a->gates);
@@ -88,11 +101,24 @@ static bool run_case(const char *name,unsigned input,unsigned draft1,unsigned dr
         next=r1.winner;
     }
     if(!same_snapshot(&trial,&reference)) return false;
+    if(pr.evaluated_second && memcmp(t0.published,t1.routes,E_LAYERS)) return false;
     if(!trial.stopped && (!step(&trial,next,&tn) || !step(&reference,next,&rn) || !same_result(&tn,&rn) || !same_snapshot(&trial,&reference))) return false;
     if(trial.stopped && (step(&trial,next,&tn) || !same_snapshot(&trial,&reference))) return false;
     unsigned different=0; if(pr.evaluated_second) for(unsigned i=0;i<E_LAYERS;i++) different += t0.routes[i]!=t1.routes[i];
     printf("case=%s accepted=%u,%u first=%u second=%u second_evaluated=%u stopped=%u crc=%08x q6=%08x expert_calls=%u,%u different_route_layers=%u rollback_next=pass state=pass\n",
            name,pr.accept1,pr.accept2,t0.winner,pr.evaluated_second?t1.winner:0,pr.evaluated_second,pr.stopped,t0.logits,t0.q6,t0.calls,pr.evaluated_second?t1.calls:0,different);
+    if(causality_trace) {
+        if(t0.publish_after_selects!=1 || !t0.calls || t0.trace[0].layer!=0) return false;
+        printf("causal_case name=%s draft1=%u winner0=%u accepted1=%u evaluated_second=%u published_pos=%u publish_after_selects=%u first_current=",
+               name,draft1,t0.winner,pr.accept1,pr.evaluated_second,t0.published_pos,t0.publish_after_selects);
+        for(unsigned i=0;i<E_LAYERS;i++) printf("%s%u",i?",":"",t0.routes[i]);
+        printf(" published=");
+        for(unsigned i=0;i<E_LAYERS;i++) printf("%s%u",i?",":"",t0.published[i]);
+        printf(" second_current=");
+        if(pr.evaluated_second) for(unsigned i=0;i<E_LAYERS;i++) printf("%s%u",i?",":"",t1.routes[i]);
+        else printf("none");
+        putchar('\n');
+    }
     if(lease_trace) {
         printf("lease_case case=%s accepted1=%u accepted2=%u evaluated_second=%u stopped=%u snapshot_bytes=%zu snapshot_count=6\n",
                name,pr.accept1,pr.accept2,pr.evaluated_second,pr.stopped,sizeof(struct snapshot));
@@ -188,8 +214,9 @@ static bool controlled_boundary(unsigned input) {
 }
 int main(int argc,char **argv) {
     if (argc==2 && !strcmp(argv[1],"--sizes")) { printf("state=%zu sampler=%zu snapshot=%zu six_snapshots=%zu\n",sizeof(e_state),sizeof(t64_t75),sizeof(struct snapshot),6*sizeof(struct snapshot)); return 0; }
-    if((argc!=9 && argc!=10) || strcmp(argv[1],"--run") || (argc==10 && strcmp(argv[9],"--boundary") && strcmp(argv[9],"--controlled-boundary") && strcmp(argv[9],"--lease-trace"))) { fprintf(stderr,"usage: %s --run weights prompts fused norms bank experts eos_id [--boundary|--controlled-boundary|--lease-trace]\n",argv[0]); return 2; }
+    if((argc!=9 && argc!=10) || strcmp(argv[1],"--run") || (argc==10 && strcmp(argv[9],"--boundary") && strcmp(argv[9],"--controlled-boundary") && strcmp(argv[9],"--lease-trace") && strcmp(argv[9],"--causality"))) { fprintf(stderr,"usage: %s --run weights prompts fused norms bank experts eos_id [--boundary|--controlled-boundary|--lease-trace|--causality]\n",argv[0]); return 2; }
     lease_trace=argc==10 && !strcmp(argv[9],"--lease-trace");
+    causality_trace=argc==10 && !strcmp(argv[9],"--causality");
     char *end; unsigned long parsed=strtoul(argv[8],&end,10);
     if(!*argv[8] || *end || parsed>=E_VOCAB) return 2; eos_id=(unsigned)parsed;
     size_t wn=0,pn=0,fn=0,nn=0;
@@ -219,6 +246,7 @@ int main(int argc,char **argv) {
         g_state=&base.state; g_tok_pass=0; g_timed=0; select_calls=0;
         if(e_step(&model,&base.state,&backend,id,false)<0) return 7;
     }
+    backend.moe_routes_ready=tracked_routes_ready; /* observational, after prefill */
     unsigned input=((unsigned)base.ids[254]<<8)|base.ids[255];
     struct result a,b; trial=base;
     if(!step(&trial,input,&a) || !emit(&trial,a.winner) || !step(&trial,a.winner,&b)) return 8;
