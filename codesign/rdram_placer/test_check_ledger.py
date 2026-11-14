@@ -1,4 +1,5 @@
 import copy
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -6,7 +7,31 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'benchmarks/n64/g3_
 import rdram_ledger
 from check_ledger import check_ledger
 
+V2 = Path(__file__).resolve().parent / 'visitor_layout_v2' / 'solved_ledger_v2.json'
+
 class LedgerTests(unittest.TestCase):
+    def v2(self):
+        return json.loads(V2.read_text())
+
+    def test_visitor_v2_passes_and_rejects_unjustified_rows(self):
+        doc = self.v2()
+        self.assertEqual(check_ledger(doc)['verdict'], 'PASS_LEDGER_V2_LIMITED')
+        for field, value in (('criterion', None), ('criterion', 'bogus'),
+                             ('criterion_reason', 'short'), ('touches_per_token', 'unknown')):
+            bad = self.v2()
+            bad['rows'][0][field] = value
+            res = check_ledger(bad)
+            self.assertEqual(res['verdict'], 'FAIL', field)
+            self.assertTrue(any(bad['rows'][0]['name'] in e for e in res['errors']), field)
+
+    def test_visitor_v2_requires_cart_tokenizer_asset(self):
+        bad = self.v2()
+        bad['tokenizer_cart_asset'] = None
+        self.assertEqual(check_ledger(bad)['verdict'], 'FAIL')
+        bad = self.v2()
+        bad['tokenizer_location'] = 'rdram'
+        self.assertEqual(check_ledger(bad)['verdict'], 'FAIL')
+
     def test_partition(self):
         alloc = [('.text', 0x80000000, 16)]
         part = [dict(name='.text', section='.text', start=0x80000000, end=0x80000010, source='test', map_line=1)]
