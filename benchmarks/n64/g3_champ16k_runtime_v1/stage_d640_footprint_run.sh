@@ -5,10 +5,10 @@
 set -euo pipefail
 arch=$1 export_dir=$2 ckpt=$3 prompt=$4 extents=$5 out=$6
 cd /Volumes/NVM/AI_Coding_Projects/Tensor64
-# 1. build with stack paint on (the builder's STACK_PAINT switch; grep STACK_PAINT in the builder for the flag spelling)
+# 1. build with stack paint on (the builder's STACK_PAINT switch; --g3-stack-paint)
 python3 scripts/build_g3_stream_decoder_v1.py --output-root "$out/build" --builds g5l2 --ctx 256 --vocab 16384 \
   --engram real --text-pad 4096 --prompts "$prompt" --trained-export "$export_dir" --trained-checkpoint "$ckpt" \
-  --g3-architecture "$arch" --g3-sustained --g3-physical --g3-sustained-profile --g3-t75 --g3-ring-regions \
+  --g3-architecture "$arch" --g3-sustained --g3-physical --g3-sustained-profile --g3-t75 --g3-ring-regions --g3-stack-paint \
   --g3-sd-extents "$extents"
 # 2. one console run over the 256 positions (bank/verify ROM args per GATE_GUEST_RUNBOOK.md)
 #    python3 benchmarks/n64/g3_champ16k_runtime_v1/run_sustained_physical.py --build ... --output "$out/run1" ...
