@@ -153,35 +153,43 @@ subprocess.run = native_run
 old_generate = upstream.generate_inputs
 payload = {}
 host_head = None
+def geom_d_e():
+    """(d_model, num_experts) from the architecture; D512/E10 without one."""
+    return (SD_GEOMETRY['d_model'], SD_GEOMETRY['num_experts']) if SD_GEOMETRY else (512, 10)
+
+
 def generate(*args, **kwargs):
     global host_head
+    D, E = geom_d_e()
+    upstream.base.set_d_model(D)
     widths = (SD_GEOMETRY['shared_ffn_hidden'], SD_GEOMETRY['expert_ffn_hidden']) if SD_GEOMETRY else (704, 640)
-    if tuple(args[2:7]) != (5, 2, 10, *widths):
+    if tuple(args[2:7]) != (5, 2, E, *widths):
         raise ValueError('G3 runtime geometry disagrees with architecture')
     if kwargs.get('vocab', 8192) != 16384:
         raise ValueError('G3 runtime requires vocab 16384')
     if TRAINED_EXPORT is not None:
         from scripts.g3_trained_assets import oracle_inputs
-        result = oracle_inputs(TRAINED_EXPORT, widths[0], widths[1], args[1])
+        result = oracle_inputs(TRAINED_EXPORT, widths[0], widths[1], args[1], E)
         for g, gap in upstream.MOE_GAPS.items():
             if gap:
                 blob = bytearray(result['x5_cores'][g])
-                records = upstream.moe.validate_group(blob, 10, widths[1])
+                records = upstream.moe.validate_group(blob, E, widths[1])
                 offset = records[1]['shared_off']
                 blob[offset:offset] = bytes(gap)
                 for header_offset in (32, 40):
                     struct.pack_into('>I', blob, header_offset, struct.unpack_from('>I', blob, header_offset)[0] + gap)
-                upstream.moe.validate_group(blob, 10, widths[1])
+                upstream.moe.validate_group(blob, E, widths[1])
                 result['x5_cores'][g] = bytes(blob)
         payload['g3_rows.bin'] = (TRAINED_EXPORT / 'g3_rows.bin').read_bytes()
         host_head = (TRAINED_EXPORT / 'z3_head.bin').read_bytes()
-        ac, asc = host_head[:32768], host_head[32768:33024]
-        bc, bsc = host_head[33024:1081600], host_head[1081600:]
+        ha, hs = 128 * D // 2, 128 * D // 256
+        ac, asc = host_head[:ha], host_head[ha:ha + hs]
+        bc, bsc = host_head[ha + hs:ha + hs + 1048576], host_head[ha + hs + 1048576:]
         if RSP_GEMV_PAIRED:
             from benchmarks.n64.g3_champ16k_runtime_v1.pack_paired_gemv import pack_matrix, pack_core
             result['x5_cores'] = [pack_core(blob, upstream.base.MAT_SHAPE, args[4], args[6], upstream.moe)
                                   for blob in result['x5_cores']]
-            payload['z3_head.bin'] = pack_matrix(ac,128,512) + asc + pack_matrix(bc,16384,128) + bsc
+            payload['z3_head.bin'] = pack_matrix(ac,128,D) + asc + pack_matrix(bc,16384,128) + bsc
         else:
             payload['z3_head.bin'] = host_head
         payload['g3_router.bin'] = ROUTER_PAYLOAD
@@ -190,14 +198,14 @@ def generate(*args, **kwargs):
     resident = result['x5_resident']
     payload['g3_rows.bin'] = assets.packed_rows(assets.section(resident, 0), assets.section(resident, 1))
     rng = np.random.default_rng(args[0] + 70)
-    ac, asc = assets.rand_mat(rng, 128, 512, 0.5 / np.sqrt(512))
+    ac, asc = assets.rand_mat(rng, 128, D, 0.5 / np.sqrt(D))
     bc, bsc = assets.rand_mat(rng, 16384, 128, 0.5 / np.sqrt(128))
     host_head = ac + asc + bc + bsc
     if RSP_GEMV_PAIRED:
         from benchmarks.n64.g3_champ16k_runtime_v1.pack_paired_gemv import pack_matrix, pack_core
         result['x5_cores'] = [pack_core(blob, upstream.base.MAT_SHAPE, args[4], args[6], upstream.moe)
                               for blob in result['x5_cores']]
-        payload['z3_head.bin'] = pack_matrix(ac, 128, 512) + asc + pack_matrix(bc, 16384, 128) + bsc
+        payload['z3_head.bin'] = pack_matrix(ac, 128, D) + asc + pack_matrix(bc, 16384, 128) + bsc
     else:
         payload['z3_head.bin'] = host_head
     if ROUTER_PAYLOAD is not None: payload['g3_router.bin'] = ROUTER_PAYLOAD
@@ -1353,5 +1361,5 @@ if __name__ == '__main__':
         upstream.CASES = upstream.SD_CASES = upstream.STEADY_CASES = ['p5_sd8_hold_steady']
     # Restrict this wrapper to the shape its factor ABI and guest binding implement.
     widths = (SD_GEOMETRY['shared_ffn_hidden'], SD_GEOMETRY['expert_ffn_hidden']) if SD_GEOMETRY else (704, 640)
-    sys.argv[1:1] = (['--a2-flex-widths'] if widths != (704, 640) else []) + ['--builds', 'g5l2', '--moe-e', '10', '--moe-shared', str(widths[0]), '--moe-expert', str(widths[1])] + ([] if TRAINED_ROUTER_ONLY else ['--moe-router-gemv', '--a2-router-defer']) + ['--engram', 'real', '--vocab', '16384'] + ([] if PHYSICAL else ['--emu'])
+    sys.argv[1:1] = (['--a2-flex-widths'] if widths != (704, 640) else []) + ['--builds', 'g5l2', '--moe-e', str(geom_d_e()[1]), '--moe-shared', str(widths[0]), '--moe-expert', str(widths[1])] + ([] if TRAINED_ROUTER_ONLY else ['--moe-router-gemv', '--a2-router-defer']) + ['--engram', 'real', '--vocab', '16384'] + ([] if PHYSICAL else ['--emu'])
     upstream.main()

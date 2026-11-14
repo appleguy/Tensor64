@@ -85,9 +85,9 @@ REAL_STATIC_BYTES = 4 * 1024 * 4 + 2 * 4 * 512 * 4 + 4 * 8 * 34 + 4096 + 2048 + 
 
 def set_ffn_width(f: int) -> None:
     """Retarget the shared v3 generators in place (they read base.MAT_SHAPE at call time)."""
-    base.MAT_SHAPE["wg"] = (f, 512)
-    base.MAT_SHAPE["wu"] = (f, 512)
-    base.MAT_SHAPE["wd"] = (512, f)
+    base.MAT_SHAPE["wg"] = (f, base.D_MODEL)
+    base.MAT_SHAPE["wu"] = (f, base.D_MODEL)
+    base.MAT_SHAPE["wd"] = (base.D_MODEL, f)
 
 
 def validate_ffn_data_pad(n: int) -> None:
@@ -245,11 +245,11 @@ def extend_sections(x5: dict[str, bytes], seed: int, groups: int, loops: int) ->
             out[f"L{layer}.{name}.codes"] = code
             out[f"L{layer}.{name}.scales"] = scale
     for name in ("attn_norm", "ffn_norm"):
-        extra = base.f32be(1.0 + 0.1 * rng.normal(size=(layers - V5_LAYERS, 512))) if layers > V5_LAYERS else b""
+        extra = base.f32be(1.0 + 0.1 * rng.normal(size=(layers - V5_LAYERS, base.D_MODEL))) if layers > V5_LAYERS else b""
         out[name] = x5[name] + extra
-    extra_steps = base.f32be(0.1 * rng.normal(size=(steps - V5_STEPS, 512)))
+    extra_steps = base.f32be(0.1 * rng.normal(size=(steps - V5_STEPS, base.D_MODEL)))
     out["step_embed"] = x5["step_embed"] + extra_steps
-    if len(out["attn_norm"]) != layers * 2048 or len(out["step_embed"]) != steps * 2048:
+    if len(out["attn_norm"]) != layers * 4 * base.D_MODEL or len(out["step_embed"]) != steps * 4 * base.D_MODEL:
         raise ValueError("extended section sizes are wrong")
     return out
 
@@ -269,12 +269,12 @@ def make_group_blob(sections: dict[str, bytes], group: int, loops: int, ffn_data
                 data = sections[f"L{global_layer}.{name}.{part}"]
                 rec.extend(b"\0" * (base.align(len(rec)) - len(rec))); rec.extend(data)
         for name in ("attn_norm", "ffn_norm"):
-            floats = sections[name][global_layer * 512 * 4:(global_layer + 1) * 512 * 4]
+            floats = sections[name][global_layer * base.D_MODEL * 4:(global_layer + 1) * base.D_MODEL * 4]
             rec.extend(b"\0" * (base.align(len(rec)) - len(rec))); rec.extend(floats)
         step_start = group * loops * lpg + layer
         for r in range(loops):
             idx = step_start + r * lpg
-            floats = sections["step_embed"][idx * 512 * 4:(idx + 1) * 512 * 4]
+            floats = sections["step_embed"][idx * base.D_MODEL * 4:(idx + 1) * base.D_MODEL * 4]
             rec.extend(b"\0" * (base.align(len(rec)) - len(rec))); rec.extend(floats)
         rec.extend(b"\0" * (base.align(len(rec)) - len(rec)))
         records.append(bytes(rec))
@@ -326,7 +326,7 @@ def generate_inputs(seed: int, prompts_path: Path, groups: int, loops: int, moe_
                 key = f"L{layer}.{name}"
                 codes, scales = w7.repack_chunks(
                     {"codes": x5[key + ".codes"], "scales": x5[key + ".scales"]},
-                    FFN, 512, 192)
+                    FFN, base.D_MODEL, 192)
                 x5[key + ".codes"], x5[key + ".scales"] = codes, scales
     shared = [make_group_blob(x5, g, loops, ffn_data_pad) for g in range(groups)]
     cores = [moe.make_group(blob, experts[2*g:2*g+2], moe_e, moe_expert, MOE_GAPS.get(g, 0))
@@ -553,7 +553,7 @@ def extra_state_bytes(groups: int, loops: int, ctx: int = 128) -> int:
     """Static-state growth over v5's 6 layers / 12 step rows (the 512000 B allowance is calibrated on v5)."""
     layers, steps = 2 * groups, 2 * groups * loops
     kv = (layers - V5_LAYERS) * (2 * 2 * ctx * 64 + 2 * 2 * 2 * ctx * 4)       # kc+vc int8, ks+vs float32 per layer
-    model = (layers - V5_LAYERS) * (7 * 24 + 2 * 512 * 4) + max(steps - V5_STEPS, 0) * 512 * 4
+    model = (layers - V5_LAYERS) * (7 * 24 + 2 * base.D_MODEL * 4) + max(steps - V5_STEPS, 0) * base.D_MODEL * 4
     return kv + model
 
 

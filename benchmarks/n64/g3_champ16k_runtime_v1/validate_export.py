@@ -22,9 +22,15 @@ sys.path.insert(0, str(ROOT))
 from scripts.x5v6_moe import validate_group
 from codesign.tools.sol11_sd_bank import architecture_geometry
 
-SIZES = {'g3_rows.bin': 4456448, 'z3_head.bin': 1089792,
-         'g3_router.bin': 208896, 'engram_kv_fused.bin': 264192,
-         'engram_norms.bin': 4096, 'sol11_bank.bin': 429504512}
+def sizes(d=512, experts=10):
+    """Fixed ABI file sizes for model width d and expert count (D512/E10 = the shipped constants)."""
+    return {'g3_rows.bin': 16384 * (d // 2 + d // 32), 'z3_head.bin': 128 * d // 2 + 128 * d // 256 + 1048576 + 8192,
+            'g3_router.bin': 4 * (2 * d + 10 * experts * d), 'engram_kv_fused.bin': 264192,
+            'engram_norms.bin': 4096,  # Engram works on the fixed 512-wide concat at any D
+            'sol11_bank.bin': 429504512}
+
+
+SIZES = sizes()
 CORES = [f'x5v6_core_{i}.bin' for i in range(5)]
 FILES = set(SIZES) | set(CORES) | {'x5_resident.bin', 'sol11_bank.bin.json'}
 
@@ -50,7 +56,10 @@ def validate(directory, checkpoint, architecture):
         require(manifest.get(key) == sha(path), f'{key} mismatch')
     geometry = architecture_geometry(architecture)
     shared, expert = geometry['shared_ffn_hidden'], geometry['expert_ffn_hidden']
-    require((shared, expert) in ((704, 640), (448, 384)), 'unsupported export geometry')
+    d, experts = geometry['d_model'], geometry['num_experts']
+    require((d, shared, expert) in ((512, 704, 640), (512, 448, 384), (640, 576, 512), (640, 576, 384)),
+            'unsupported export geometry')
+    SZ = sizes(d, experts)
     require(geometry['rows'] == [1179649] * 4 + [1966123] * 4, 'bank prime moduli')
     files = manifest.get('files')
     require(isinstance(files, dict) and set(files) == FILES, 'manifest file set')
@@ -59,7 +68,7 @@ def validate(directory, checkpoint, architecture):
         require(path.is_file() and not path.is_symlink(), f'{name}: missing or symlink')
         size = path.stat().st_size
         require(isinstance(record, dict) and record.get('bytes') == size, f'{name}: size')
-        require(name not in SIZES or size == SIZES[name], f'{name}: ABI size')
+        require(name not in SZ or size == SZ[name], f'{name}: ABI size')
         digest = record.get('sha256')
         require(isinstance(digest, str) and re.fullmatch('[0-9a-f]{64}', digest) and sha(path) == digest,
                 f'{name}: SHA-256')
@@ -67,7 +76,7 @@ def validate(directory, checkpoint, architecture):
     resident = (directory / 'x5_resident.bin').read_bytes()
     require(len(resident) >= 64 and resident[:8] == b'T64X5R01' and
             struct.unpack_from('>I', resident, 8)[0] == 5, 'resident header')
-    expected = [0, 0, 2048, manifest['context'] * 128, manifest['context'] * 128]
+    expected = [0, 0, 4 * d, manifest['context'] * 128, manifest['context'] * 128]
     end = 64
     for i, size in enumerate(expected):
         off, n = struct.unpack_from('>II', resident, 16 + 8 * i)
@@ -77,9 +86,9 @@ def validate(directory, checkpoint, architecture):
     require(end == len(resident), 'resident trailing bytes')
     # Infer the fixed shared record size from an actual geometry; each width unit
     # contributes three matrices of 512 i4 values plus their Q15 tile scales.
-    shared_bytes = 330240 + 3 * shared * 258 + 8192
+    shared_bytes = 645 * d + 3 * shared * (d // 2 + d // 256) + 16 * d
     for name in CORES:
-        records = validate_group((directory / name).read_bytes(), 10, expert)
+        records = validate_group((directory / name).read_bytes(), experts, expert)
         require(all(r['shared_bytes'] == shared_bytes for r in records), f'{name}: shared width')
     sidecar = json.loads((directory / 'sol11_bank.bin.json').read_text())
     require(sidecar.get('schema') == 't64-sol11-sd-bank-v1' and

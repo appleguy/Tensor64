@@ -30,8 +30,16 @@ OWN = N64 + "heldout_x5_pingpong_v3/"
 KERNELS = ["t64_kernels.h", "gemv_i4.c", "norm_quant.c", "swiglu.c", "rope.c", "attn_gqa.c",
            "head_argmax.c", "kv_store.c", "utils.c"]
 ENTRY_MATS = ("wq", "wk", "wv", "wo", "wg", "wu", "wd")
+D_MODEL = 512   # model width; set_d_model() retargets (attention q/o inner width stays 512)
 MAT_SHAPE = {"wq": (512, 512), "wk": (128, 512), "wv": (128, 512), "wo": (512, 512),
              "wg": (1024, 512), "wu": (1024, 512), "wd": (512, 1024)}
+
+
+def set_d_model(d: int) -> None:
+    global D_MODEL
+    f = MAT_SHAPE["wg"][0]
+    D_MODEL = d
+    MAT_SHAPE.update(wq=(512, d), wk=(128, d), wv=(128, d), wo=(d, 512), wg=(f, d), wu=(f, d), wd=(d, f))
 HEADER_BYTES = 1024
 ALIGN = 64
 RDRAM_LIMIT = 7_597_480
@@ -80,20 +88,20 @@ def sections_for_seed(seed: int, layers: int, loops_by_group: list[int], *, shar
         sections["rope_cos"] = shared["rope_cos"]
         sections["rope_sin"] = shared["rope_sin"]
     else:
-        code, scale = rand_mat(rng, 8192, 512, 0.1)
+        code, scale = rand_mat(rng, 8192, D_MODEL, 0.1)
         if vocab != 8192:
             extra_rng = np.random.default_rng(seed + 101)
-            ecode, escale = rand_mat(extra_rng, vocab - 8192, 512, 0.1)
+            ecode, escale = rand_mat(extra_rng, vocab - 8192, D_MODEL, 0.1)
             code, scale = code + ecode, scale + escale
         sections["emb.codes"], sections["emb.scales"] = code, scale
-        sections["final_norm"] = f32be(1.0 + 0.1 * rng.normal(size=512))
+        sections["final_norm"] = f32be(1.0 + 0.1 * rng.normal(size=D_MODEL))
         pos = np.arange(ctx, dtype=np.float64)[:, None]
         inv = 10000.0 ** (-np.arange(32, dtype=np.float64) / 32.0)[None, :]
         sections["rope_cos"], sections["rope_sin"] = f32be(np.cos(pos * inv)), f32be(np.sin(pos * inv))
-    sections["attn_norm"] = f32be(1.0 + 0.1 * rng.normal(size=(layers, 512)))
-    sections["ffn_norm"] = f32be(1.0 + 0.1 * rng.normal(size=(layers, 512)))
+    sections["attn_norm"] = f32be(1.0 + 0.1 * rng.normal(size=(layers, D_MODEL)))
+    sections["ffn_norm"] = f32be(1.0 + 0.1 * rng.normal(size=(layers, D_MODEL)))
     total_steps = 3 * sum(loops_by_group)
-    sections["step_embed"] = f32be(0.1 * rng.normal(size=(total_steps, 512)))
+    sections["step_embed"] = f32be(0.1 * rng.normal(size=(total_steps, D_MODEL)))
     return sections
 
 
@@ -137,12 +145,12 @@ def make_group_blob(sections: dict[str, bytes], group: int) -> bytes:
                 data = sections[f"L{global_layer}.{name}.{part}"]
                 rec.extend(b"\0" * (align(len(rec)) - len(rec))); rec.extend(data)
         for name in ("attn_norm", "ffn_norm"):
-            floats = sections[name][global_layer * 512 * 4:(global_layer + 1) * 512 * 4]
+            floats = sections[name][global_layer * D_MODEL * 4:(global_layer + 1) * D_MODEL * 4]
             rec.extend(b"\0" * (align(len(rec)) - len(rec))); rec.extend(floats)
         step_start = group * LOOPS_PER_GROUP * LAYERS_PER_GROUP + layer
         for r in range(LOOPS_PER_GROUP):
             idx = step_start + r * LAYERS_PER_GROUP
-            floats = sections["step_embed"][idx * 512 * 4:(idx + 1) * 512 * 4]
+            floats = sections["step_embed"][idx * D_MODEL * 4:(idx + 1) * D_MODEL * 4]
             rec.extend(b"\0" * (align(len(rec)) - len(rec))); rec.extend(floats)
         rec.extend(b"\0" * (align(len(rec)) - len(rec)))
         records.append(bytes(rec))
@@ -264,13 +272,13 @@ def generate_inputs(seed: int, prompts_path: Path, vocab: int = 8192, ctx: int =
         for name, (rows, cols) in MAT_SHAPE.items():
             x5[f"L{layer + 3}.{name}.codes"] = b_layers[f"L{layer}.{name}.codes"]
             x5[f"L{layer + 3}.{name}.scales"] = b_layers[f"L{layer}.{name}.scales"]
-    x5["attn_norm"] = f32be(1.0 + 0.1 * rng.normal(size=(6, 512)))
-    x5["ffn_norm"] = f32be(1.0 + 0.1 * rng.normal(size=(6, 512)))
-    group_a_steps = np.frombuffer(a["step_embed"], dtype=">f4").reshape(12, 512)[:6]
-    group_b_steps = 0.1 * rng.normal(size=(6, 512))
+    x5["attn_norm"] = f32be(1.0 + 0.1 * rng.normal(size=(6, D_MODEL)))
+    x5["ffn_norm"] = f32be(1.0 + 0.1 * rng.normal(size=(6, D_MODEL)))
+    group_a_steps = np.frombuffer(a["step_embed"], dtype=">f4").reshape(12, D_MODEL)[:6]
+    group_b_steps = 0.1 * rng.normal(size=(6, D_MODEL))
     x5["step_embed"] = f32be(np.concatenate([group_a_steps.astype(np.float32), group_b_steps.astype(np.float32)], axis=0))
     # Control reuses the first half of group A's recurrence embeddings, then gets two more deterministic loops.
-    ctrl_extra = 0.1 * rng.normal(size=(6, 512))
+    ctrl_extra = 0.1 * rng.normal(size=(6, D_MODEL))
     ctrl = dict(a); ctrl["step_embed"] = f32be(np.concatenate([group_a_steps.astype(np.float32), ctrl_extra.astype(np.float32)], axis=0))
     prompt_blob, ids = repeated_prompt(prompts_path, vocab=vocab)
     return {
