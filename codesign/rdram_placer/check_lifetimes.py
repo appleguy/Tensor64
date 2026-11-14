@@ -98,12 +98,27 @@ def check_cart(layout, cart_bytes=CART_BYTES, align=4096, required=('visitor_tok
     return errors
 
 
+def layout_from_manifest(manifest):
+    """Cart layout from a build manifest's asset_layout ({name: {bytes, rom_offset}})."""
+    return [{'name': n, 'offset': a['rom_offset'], 'bytes': a['bytes']}
+            for n, a in manifest['asset_layout'].items()]
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--ledger', required=True)
-    p.add_argument('--spec', required=True)
+    p.add_argument('--ledger')
+    p.add_argument('--spec')
+    p.add_argument('--cart-manifest', help='check asset_layout of a build manifest.json (64-byte aligned, no overlap, within cart)')
+    p.add_argument('--require-asset', action='append', default=[])
     p.add_argument('--inject-bytes', type=int, default=0, help='forced overrun: add a transient region of this size to every phase')
     a = p.parse_args()
+    if a.cart_manifest:
+        errs = check_cart(layout_from_manifest(json.load(open(a.cart_manifest))), align=64,
+                          required=tuple(a.require_asset))
+        print(json.dumps({'verdict': 'FAIL' if errs else 'PASS', 'errors': errs}, indent=2))
+        return 1 if errs else 0
+    if not (a.ledger and a.spec):
+        p.error('--ledger and --spec are required without --cart-manifest')
     ledger = json.load(open(a.ledger))
     spec = json.load(open(a.spec))
     if a.inject_bytes:
