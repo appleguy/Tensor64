@@ -38,9 +38,13 @@ layers. A preceding attempt returned 7 because the bounded route counter
 accumulated across prefill tokens; resetting it per step fixed the scaffold.
 The bank SHA-256 was independently read as
 `ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc`, matching
-its manifest, whose checkpoint-to-row provenance is explicitly unattested.
+its manifest, whose original checkpoint-to-row provenance is explicitly
+unattested. A subsequent independent reproduction with the current exporter
+and packer matched all eight checkpoint-derived row files and the full bank
+byte-for-byte; see [lineage/RESULT.md](lineage/RESULT.md). That reproduction
+does not establish the historical invocation or numerical runtime equivalence.
 This does not establish layer-major reuse, N64 memory fit, EOS/context
-coverage, physical timing or checkpoint derivation.
+coverage, physical timing or historical checkpoint derivation.
 
 Earlier real-input replay attempt: `run.py verify --bank ... --timeout 5` printed
 `prefill_position=0`, then timed out while reading the Engram bank; process was
