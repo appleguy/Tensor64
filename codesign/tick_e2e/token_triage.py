@@ -140,7 +140,8 @@ def main():
             'sp_dma_leave_one_size_out_max_relative_error': {
                 d: max(x['relative_error'] for x in group_pricing.sp_dma_leave_one_size_out(d))
                 for d in ('to_dmem', 'from_dmem')},
-            'cache_unpack_max_relative_error': result_group_errors()}
+            'cache_unpack_max_relative_error': result_group_errors(),
+            'console_probe_leave_one_shape_out': group_pricing.probe_heldout()}
     if profiles:
         result['dma_heldout_half_max_busy_median_difference_ticks'] = max(
             abs(x['heldout_half_median_lower_ticks'] - x['median_busy_lower_ticks'])

@@ -26,6 +26,7 @@ ATTN_INV = json.loads((HERE / 'attention_cache_calibration.json').read_text())
 WB = json.loads((HERE / 'cache_wb_calibration.json').read_text())
 UNPACK = json.loads((HERE / 'unpack_calibration.json').read_text())
 NUMERICS = json.loads((HERE / 'cpu_whole_numerics_calibration.json').read_text())
+PROBE = json.loads((HERE / 'console_probe_calibration.json').read_text())
 G3_SIM = 'codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention'
 SWIGLU_ELEMENTS = {'swiglu_shared': 704, 'swiglu_expert': 640}
 
@@ -41,7 +42,67 @@ def _insitu_rows(direction):
         for x in rec['occupancy']:
             if x['direction'] == direction and x['mode'] == 'pi_idle' and x['height'] == 1:
                 rows.setdefault(x['width'], {p: x[k] for p, k in key.items()})
+    # price-tick console geometry2 captures (3 guests, PI idle); only shapes not already measured
+    for x in PROBE['sp_dma_geometry2']:
+        if x['direction'] == direction and x['height'] == 1:
+            rows.setdefault(x['width'], {'lower': x['lower_ticks'], 'upper': x['upper_ticks']})
     return rows
+
+
+def insitu_leave_one_size_out(direction):
+    """Relative error of predicting each interior in-situ row's upper ticks from its two neighbours."""
+    pts = sorted((w, Fraction(str(r['upper']))) for w, r in _insitu_rows(direction).items())
+    out = []
+    for i in range(1, len(pts) - 1):
+        pred = interpolate([pts[i - 1], pts[i + 1]], pts[i][0])
+        out.append({'size': pts[i][0], 'measured': float(pts[i][1]), 'predicted': float(pred),
+                    'relative_error': float(abs(pred - pts[i][1]) / pts[i][1])})
+    return out
+
+
+# Console CPU-group probe (b-7bk.8.3.5/.6): exact measured shapes, else piecewise-linear between shapes.
+PROBE_CPU = {}
+for _r in PROBE['cpu']:
+    PROBE_CPU.setdefault(_r['op'], {})[_r['n']] = _r
+# Event id suffix -> (probe op, shape n); sizes are source-derived (ffn_overlap.h, g3_sim.MATRICES rows).
+PROBE_EVENTS = {
+    'expert_wb_act': ('cache_wb', 1280), 'expert_wb_sums': ('cache_wb', 40),
+    'expert_raw_prepare': ('cache_wbi', 2560), 'eg.unpack': ('unpack_and_scale', 640), 'eu.unpack': ('unpack_and_scale', 640),
+    'k.convert': ('q6_to_float', 128), 'v.convert': ('q6_to_float', 128),
+    'q.convert': ('q6_to_float', 512), 'o.convert': ('q6_to_float', 512),
+    'wd.convert': ('q6_to_float', 512), 'ed.convert': ('q6_to_float', 512),
+}
+PROBE_EVENT_OPS = {'cache_writeback', 'cache_writeback_invalidate', 'unpack_and_scale', 'q6_to_float'}
+
+
+def probe_cpu_ticks(op, n, profile):
+    """(ticks, label, note) from the console probe, or None. lower=p25, upper=p75 of pooled samples."""
+    shapes = PROBE_CPU.get(op, {})
+    key = 'p25' if profile == 'lower' else 'p75'
+    if n in shapes:
+        r = shapes[n]
+        return (Fraction(str(r[key])), 'ANALYTIC-from-MEASURED-PHYS',
+                'console probe %s n=%d: median %.0f, min %d, max %d ticks over %d samples' % (op, n, r['median'], r['min'], r['max'], r['count']))
+    ticks = interpolate([(m, Fraction(str(r[key]))) for m, r in sorted(shapes.items())], n)
+    if ticks is None or len(shapes) < 3:
+        return None
+    return (ticks, 'INTERPOLATED-from-MEASURED-PHYS',
+            'console probe %s n=%d: linear between measured shapes %s; leave-one-shape-out error in probe_heldout()' % (op, n, sorted(shapes)))
+
+
+def probe_heldout():
+    """Leave-one-shape-out relative error of the median per op (interpolation needs an interior shape)."""
+    out = {}
+    for op, shapes in PROBE_CPU.items():
+        pts = [(m, Fraction(str(r['median']))) for m, r in sorted(shapes.items())]
+        errs = []
+        for i in range(1, len(pts) - 1):
+            pred = interpolate([pts[i - 1], pts[i + 1]], pts[i][0])
+            errs.append({'n': pts[i][0], 'measured': float(pts[i][1]), 'predicted': float(pred),
+                         'relative_error': float(abs(pred - pts[i][1]) / pts[i][1])})
+        out[op] = errs or 'not defined: fewer than 3 shapes; exact shapes only'
+    out['sp_dma_insitu_upper'] = {d: insitu_leave_one_size_out(d) for d in ('to_dmem', 'from_dmem')}
+    return out
 
 
 def spin_rows(direction):
@@ -114,6 +175,16 @@ def price_group_event(e, profile):
                         'contiguous SP DMA by size, profile=' + profile, note)
     if e.resources != ('cpu',):
         return None
+    pe = PROBE_EVENTS.get(e.id.split('.', 1)[-1]) if e.operation in PROBE_EVENT_OPS else None
+    if pe is None and e.operation == 'cache_writeback' and size in PROBE_CPU['cache_wb']:
+        pe = ('cache_wb', size)
+    if pe is not None:
+        got = probe_cpu_ticks(*pe, profile)
+        if got is None:
+            return None
+        ticks, label, note = got
+        return Quantity(_ceil(ticks), 'cp0_tick', label, 'codesign/tick_e2e/console_probe_calibration.json',
+                        '%s n=%d, profile=%s' % (pe[0], pe[1], profile), note + '; warm, no RSP/PI contention')
     pi = 1 if profile == 'upper' else 0
     if e.operation == 'cache_invalidate' and size:
         rec = ATTN_INV if size >= 512 else CACHE_INV

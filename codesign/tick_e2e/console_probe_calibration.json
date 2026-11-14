@@ -1,0 +1,232 @@
+{
+ "schema": "tensor64-console-probe-v1",
+ "evidence": "PHYSICAL-CONSOLE-CAPTURE",
+ "ticks_per_ms": 46875.0,
+ "cpu_capture_dir": "/Volumes/NVM/Tensor64-Private/working/g3_cpu_group_probe/t64-probe-console-price-tick-cpu-groups",
+ "sp_capture_dir": "/Volumes/NVM/Tensor64-Private/working/g3_sp_dma_occupancy_probe/t64-probe-console-price-tick-sp-geometry2",
+ "cpu": [
+  {
+   "op": "cache_wb",
+   "n": 40,
+   "count": 54,
+   "min": 76,
+   "p25": 77.0,
+   "median": 77.0,
+   "p75": 77.0,
+   "max": 138,
+   "median_ms": 0.0016426666666666666
+  },
+  {
+   "op": "cache_wb",
+   "n": 1280,
+   "count": 54,
+   "min": 879,
+   "p25": 952.5,
+   "median": 967.0,
+   "p75": 982.0,
+   "max": 1014,
+   "median_ms": 0.020629333333333333
+  },
+  {
+   "op": "cache_wbi",
+   "n": 2560,
+   "count": 54,
+   "min": 1726,
+   "p25": 1884.0,
+   "median": 1905.0,
+   "p75": 1921.0,
+   "max": 2523,
+   "median_ms": 0.04064
+  },
+  {
+   "op": "cache_wbi",
+   "n": 5120,
+   "count": 54,
+   "min": 3449,
+   "p25": 3744.5,
+   "median": 3756.5,
+   "p75": 3788.0,
+   "max": 3836,
+   "median_ms": 0.08013866666666666
+  },
+  {
+   "op": "q6_to_float",
+   "n": 128,
+   "count": 54,
+   "min": 1683,
+   "p25": 1710.0,
+   "median": 1846.5,
+   "p75": 1964.5,
+   "max": 2019,
+   "median_ms": 0.039392
+  },
+  {
+   "op": "q6_to_float",
+   "n": 640,
+   "count": 54,
+   "min": 7623,
+   "p25": 7837.0,
+   "median": 8831.5,
+   "p75": 9151.0,
+   "max": 9198,
+   "median_ms": 0.18840533333333334
+  },
+  {
+   "op": "q6_to_float",
+   "n": 704,
+   "count": 54,
+   "min": 5635,
+   "p25": 5636.0,
+   "median": 6690.0,
+   "p75": 6691.0,
+   "max": 7240,
+   "median_ms": 0.14272
+  },
+  {
+   "op": "unpack_and_scale",
+   "n": 640,
+   "count": 54,
+   "min": 10209,
+   "p25": 10381.5,
+   "median": 10422.0,
+   "p75": 10445.0,
+   "max": 10666,
+   "median_ms": 0.222336
+  }
+ ],
+ "sp_dma_geometry2": [
+  {
+   "direction": "to_dmem",
+   "width": 8,
+   "height": 2,
+   "bytes": 16,
+   "events": 192,
+   "lower_ticks": 0.0,
+   "upper_ticks": 62.0,
+   "upper_p25": 61.0,
+   "upper_p75": 63.0
+  },
+  {
+   "direction": "to_dmem",
+   "width": 8,
+   "height": 10,
+   "bytes": 80,
+   "events": 192,
+   "lower_ticks": 63.0,
+   "upper_ticks": 153.0,
+   "upper_p25": 135.0,
+   "upper_p75": 156.0
+  },
+  {
+   "direction": "to_dmem",
+   "width": 8,
+   "height": 11,
+   "bytes": 88,
+   "events": 192,
+   "lower_ticks": 81.0,
+   "upper_ticks": 155.0,
+   "upper_p25": 145.75,
+   "upper_p75": 172.0
+  },
+  {
+   "direction": "to_dmem",
+   "width": 32,
+   "height": 1,
+   "bytes": 32,
+   "events": 192,
+   "lower_ticks": 0.0,
+   "upper_ticks": 60.0,
+   "upper_p25": 42.0,
+   "upper_p75": 61.0
+  },
+  {
+   "direction": "to_dmem",
+   "width": 40,
+   "height": 1,
+   "bytes": 40,
+   "events": 192,
+   "lower_ticks": 0.0,
+   "upper_ticks": 60.0,
+   "upper_p25": 42.0,
+   "upper_p75": 60.0
+  },
+  {
+   "direction": "to_dmem",
+   "width": 48,
+   "height": 1,
+   "bytes": 48,
+   "events": 192,
+   "lower_ticks": 0.0,
+   "upper_ticks": 60.0,
+   "upper_p25": 60.0,
+   "upper_p75": 61.0
+  },
+  {
+   "direction": "from_dmem",
+   "width": 8,
+   "height": 2,
+   "bytes": 16,
+   "events": 192,
+   "lower_ticks": 0.0,
+   "upper_ticks": 60.0,
+   "upper_p25": 41.0,
+   "upper_p75": 60.0
+  },
+  {
+   "direction": "from_dmem",
+   "width": 8,
+   "height": 10,
+   "bytes": 80,
+   "events": 192,
+   "lower_ticks": 60.0,
+   "upper_ticks": 134.0,
+   "upper_p25": 118.0,
+   "upper_p75": 136.0
+  },
+  {
+   "direction": "from_dmem",
+   "width": 8,
+   "height": 11,
+   "bytes": 88,
+   "events": 192,
+   "lower_ticks": 61.0,
+   "upper_ticks": 133.0,
+   "upper_p25": 118.0,
+   "upper_p75": 138.0
+  },
+  {
+   "direction": "from_dmem",
+   "width": 32,
+   "height": 1,
+   "bytes": 32,
+   "events": 192,
+   "lower_ticks": 0.0,
+   "upper_ticks": 60.0,
+   "upper_p25": 41.0,
+   "upper_p75": 60.0
+  },
+  {
+   "direction": "from_dmem",
+   "width": 40,
+   "height": 1,
+   "bytes": 40,
+   "events": 192,
+   "lower_ticks": 0.0,
+   "upper_ticks": 60.0,
+   "upper_p25": 41.0,
+   "upper_p75": 60.0
+  },
+  {
+   "direction": "from_dmem",
+   "width": 48,
+   "height": 1,
+   "bytes": 48,
+   "events": 192,
+   "lower_ticks": 0.0,
+   "upper_ticks": 59.0,
+   "upper_p25": 41.0,
+   "upper_p75": 60.0
+  }
+ ],
+ "scope": "warm, no RSP/PI contention; pooled over 3 guests (CPU: x2 data patterns x9 reps); lower=p25, upper=p75 of samples"
+}

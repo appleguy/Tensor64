@@ -1,6 +1,6 @@
 import unittest
 from .event_ir import Event, Quantity
-from .group_pricing import (G3_SIM, interpolate, price_group_event, sp_dma_leave_one_size_out, sp_dma_ticks, spin_rows)
+from .group_pricing import (G3_SIM, interpolate, price_group_event, probe_heldout, sp_dma_leave_one_size_out, sp_dma_ticks, spin_rows)
 from .service_catalog import price_graph, G3_PI_SOURCE
 from .g3_recipe import compile_g3_reference
 from .full_expansion import expand_all
@@ -33,7 +33,6 @@ class GroupPricingTest(unittest.TestCase):
         self.assertGreater(q.value, 0)
         q = price_group_event(ev('cpu', None, ('cpu',), 'p00.swiglu_shared', G3_SIM), 'lower')
         self.assertGreater(q.value, 0)
-        self.assertIsNone(price_group_event(ev('q6_to_float', 640, ('cpu',)), 'lower'))
 
     def test_invalid_profile(self):
         with self.assertRaises(ValueError):
@@ -57,3 +56,19 @@ class GroupPricingTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+    def test_console_probe_events(self):
+        for eid, op, ticks in (('p00.expert_wb_act', 'cache_writeback', 967), ('p00.expert_raw_prepare', 'cache_writeback_invalidate', 1905),
+                               ('p00.eg.unpack', 'unpack_and_scale', 10422), ('p00.k.convert', 'q6_to_float', 1846)):
+            lo = price_group_event(ev(op, None, ('cpu',), eid), 'lower')
+            hi = price_group_event(ev(op, None, ('cpu',), eid), 'upper')
+            self.assertLessEqual(lo.value, ticks); self.assertGreaterEqual(hi.value, ticks); self.assertIn('ANALYTIC', lo.label)
+        q = price_group_event(ev('q6_to_float', None, ('cpu',), 'p00.q.convert'), 'lower')
+        self.assertIn('INTERPOLATED', q.label)
+        self.assertIsNone(price_group_event(ev('q6_to_float', None, ('cpu',), 'p00.zz.convert'), 'lower'))
+
+    def test_probe_cache_writeback_size_and_heldout(self):
+        self.assertIn('console_probe', price_group_event(ev('cache_writeback', 1280, ('cpu',)), 'lower').source)
+        h = probe_heldout()
+        self.assertGreater(h['q6_to_float'][0]['relative_error'], 0)
+        self.assertIsNotNone(sp_dma_ticks('to_dmem', 48, 'upper'))
