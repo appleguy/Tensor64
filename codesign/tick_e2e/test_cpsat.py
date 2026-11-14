@@ -9,6 +9,18 @@ from .verify_schedule import Interval, verify_schedule
 
 
 class CPSATTest(unittest.TestCase):
+    def test_critical_path_uses_dependency_order_and_requires_priced_fixed_graph(self):
+        from .cpsat import compute_critical_path
+        a = Event('a', 'work', (), ('cpu',), 'test', 'a')
+        b = Event('b', 'work', ('a',), ('rsp',), 'test', 'b')
+        prices = {k: Quantity(v, 'cp0_tick', 'fixture', 'fixture') for k, v in [('a', 3), ('b', 5)]}
+        self.assertEqual(compute_critical_path(Graph((b, a), complete=True), prices), 8)
+        with self.assertRaises(UnpricedService):
+            compute_critical_path(Graph((a, b), complete=True), {'a': prices['a']})
+        alternative = Event('c', 'work', (), ('cpu',), 'test', 'a', alt_group='g', alt_choice='x')
+        with self.assertRaisesRegex(ValueError, 'fixed alternative'):
+            compute_critical_path(Graph((alternative,), complete=True), prices)
+
     def test_fixed_choices_and_replay(self):
         graph = Graph((
             Event('a', 'work', (), ('cpu',), 'test', 'cpu'),

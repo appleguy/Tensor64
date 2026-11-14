@@ -388,15 +388,18 @@ class FalseProofError(ValueError):
 
 
 def compute_critical_path(graph: Graph, prices: Mapping[str, Quantity]) -> int:
-    """Compute longest path lower bound for a directed acyclic event graph."""
-    lengths = {}
-    for e in graph.events:
-        price = prices.get(e.service_ref) if e.service_ref else None
-        lengths[e.id] = price.value if isinstance(price, Quantity) else 0
+    """Compute the fixed-choice graph's priced precedence lower bound."""
+    from graphlib import TopologicalSorter
+    if any(e.alt_group is not None for e in graph.events):
+        raise ValueError('critical path requires fixed alternative choices')
+    bound_prices = graph.bind_services(prices)
+    events = {e.id: e for e in graph.events}
+    order = TopologicalSorter({e.id: e.prerequisites for e in graph.events}).static_order()
     earliest_end = {}
-    for e in graph.events:
-        pred_end = max((earliest_end.get(p, 0) for p in e.prerequisites), default=0)
-        earliest_end[e.id] = pred_end + lengths[e.id]
+    for event_id in order:
+        e = events[event_id]
+        pred_end = max((earliest_end[p] for p in e.prerequisites), default=0)
+        earliest_end[event_id] = pred_end + (bound_prices[event_id].value if e.service_ref else 0)
     return max(earliest_end.values(), default=0)
 
 
@@ -509,7 +512,8 @@ def solve_decomposed_g3(
     arbitrate_pi_sp_dma: bool = False, forbidden_icache_pairs=None
 ) -> ScheduleResult:
     """Solve joint G3 token schedule + placement via decomposition and replay warm starts.
-    Independent verifier certifies schedule, placement, and global optimality gap.
+    The verifier checks the schedule, placement, and bound consistency; the
+    CP-SAT lower bound itself remains solver-reported.
     """
     from graphlib import TopologicalSorter
     from .replay import replay
