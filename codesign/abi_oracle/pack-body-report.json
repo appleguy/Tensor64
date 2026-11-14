@@ -1,0 +1,13 @@
+{
+ "wfull_codes": "70/70",
+ "wfull_scales": "70/70",
+ "attn_norm": "1/1",
+ "ffn_norm": "1/1",
+ "final_norm": "1/1",
+ "step_embed": "1/1",
+ "bank_codes": "300/300",
+ "bank_scales": "300/300",
+ "router_asset": "1/1",
+ "input_rows": "0/1",
+ "engram_norms": "1/1"
+}
