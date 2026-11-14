@@ -18,6 +18,8 @@ def audit(panel, tokenizer_paths):
     if tuple(hashlib.sha256(p.read_bytes()).hexdigest() for p in paths) != PINS:
         raise ValueError('input digest mismatch')
     tokenizers = [Tokenizer.from_file(str(p)) for p in tokenizer_paths]
+    for tokenizer in tokenizers:
+        tokenizer.encode_special_tokens = True  # match the scorer's load_tokenizer
     rows = [json.loads(line) for line in panel.read_text(encoding='utf-8').splitlines() if line.strip()]
     clipped = [0, 0]
     mismatches = []

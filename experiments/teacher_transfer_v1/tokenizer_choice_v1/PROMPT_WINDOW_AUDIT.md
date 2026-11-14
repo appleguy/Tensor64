@@ -28,6 +28,27 @@ indices and byte lengths, not panel text. It refuses non-roundtripping input.
 The installed tokenizer version was 0.23.3. The original scoring environment
 and exact execution remain unverified.
 
+## Later answer boundaries
+
+The companion `audit_answer_windows.py` reconstructs the scorer's actual
+chunk starts and compares the two left-context tokens separately from the
+main model input at common, decodable answer-byte boundaries. Both
+tokenizers use the scorer's `encode_special_tokens=True` setting; the
+first-answer script now uses it too, and its three-row result is unchanged.
+Among 38,295 common boundaries in 1,107 rows, 664 reconstructed contexts
+differ, including 661 after the first answer boundary, across 15 rows. This
+comparison includes the division between the n-gram-only left context and
+the main input, so a difference need not mean different concatenated text.
+It excludes lossy partial-byte decoding and does not compare non-common token
+boundaries; equal rendered text does not imply equal model state across
+tokenizers. It reads no model outputs. These counts show why the three-row
+first-prompt exclusion above is not a full answer-window sensitivity analysis;
+they do not change the original BPB or select a tokenizer.
+
+Use the same three arguments as the first-answer command, replacing the script
+with `-m experiments.teacher_transfer_v1.tokenizer_choice_v1.audit_answer_windows`.
+The inputs, historical-execution and quality limitations above still apply.
+
 ## Exploratory sensitivity
 
 Removing those three original row indices from the retained score JSONs and
