@@ -15,3 +15,10 @@ Results (2026-11-13): see `parity-report.json`, `pack-check-report.txt`.
 - No mismatch found; neither side was wrong in anything covered.
 
 Not covered (needs the decoder body, next step): attention/RoPE/KV-int8 body, MoE top-1 previous-token router and its ties, shared FFN, Engram bank lookups/hash, 128->256 position KV rollover in the body. Ids and CRCs for steps 2..127 therefore remain unreproduced by the oracle, and the physical-seed acceptance is not yet met by this oracle (no hw-sonnet request filed).
+
+## FFN + MoE router stage (t-train.17.4)
+`ffn_moe.py` (numpy, reuses oracle.py helpers; no exporter/trainer/C imports) + `check_ffn.py` (bisect vs per-pass dumps) -> `ffn-parity-report.json`.
+Run: `/opt/homebrew/bin/python3.11 check_ffn.py --dump /Volumes/NVM/Tensor64-Private/working/abi-oracle-dumps-20261113 --build <lever9 build-off-direct-archive/g5l2> --out ffn-parity-report.json` (~13 s).
+Stages, each fed the dumped stage input, compared bit-for-bit (f32 bit patterns): shared FFN (ffn_norm+quant, gate/up, swiglu F=704, down) vs kind 3; router (rmsnorm(x+shared) * early_norm, 10x10 sequential-f32 dots, strict-max top-1 with tie=error, gate=1/sum(e_expf(l-best))) vs kind 8 and vs next pos kind 5; routed expert (bank record, swiglu F=640, down) vs kind 4; mix `x+(shared+routed*gate)` vs kind 1.
+Result, pos 0..255 (= T75 steps 0..128 are pos 127..255, incl. the 128/256 rollover): shared 5120/5120, router logits+gate 257/257 (256 next-pos + initial default_h), router ids 256/256, route vs next-pos kind 5 5120/5120, routed 5120/5120, mix 5120/5120. No mismatch; neither oracle nor C wrong in anything covered. No router ties occurred in the trace (C returns failure on a tie; oracle raises).
+Not covered here: attention/KV (t-train.17.3), Engram, embedding/step-embed input, full-chain composition.

@@ -1,0 +1,12 @@
+{
+ "positions": 256,
+ "stages": {
+  "shared": "5120/5120",
+  "route_logits_gate": "257/257",
+  "route_ids": "256/256",
+  "route_vs_next_kind5": "5120/5120",
+  "routed": "5120/5120",
+  "mix": "5120/5120"
+ },
+ "first_bad": {}
+}
