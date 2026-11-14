@@ -448,7 +448,7 @@ def compile_oracle(source: Path, work: Path, f: int, groups: int, loops: int, mo
         raise RuntimeError("host C compiler is unavailable")
     cdir = source / CORE
     out = work / f"host_oracle_f{f}_g{groups}r{loops}"
-    cmd = [cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}", f"-DX5V6_MOE_E={moe_e}", f"-DX5V6_MOE_EXPERT={moe_expert}", f"-DX5V6_MOE_ROUTER_GEMV={int(moe_router_gemv)}", f"-DX5V6_A2={int(moe_e == 10)}"]
+    cmd = [cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", f"-DE_D_CFG={base.D_MODEL}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}", f"-DX5V6_MOE_E={moe_e}", f"-DX5V6_MOE_EXPERT={moe_expert}", f"-DX5V6_MOE_ROUTER_GEMV={int(moe_router_gemv)}", f"-DX5V6_A2={int(moe_e == 10)}"]
     if vocab != 8192:
         cmd.append(f"-DX5V6_VOCAB={vocab}")
     if ctx != 128:
@@ -465,7 +465,7 @@ def compile_replay(source: Path, work: Path, f: int, groups: int, loops: int, mo
         raise RuntimeError("host C compiler is unavailable")
     cdir = source / CORE
     out = work / f"host_engram_replay_f{f}_g{groups}r{loops}{'_rows12' if engram_rows12 else ''}"
-    cmd = [cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}",
+    cmd = [cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", f"-DE_D_CFG={base.D_MODEL}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}",
            f"-DX5V6_MOE_E={moe_e}", f"-DX5V6_MOE_EXPERT={moe_expert}", f"-DX5V6_MOE_ROUTER_GEMV={int(moe_router_gemv)}", f"-DX5V6_A2={int(moe_e == 10)}"]
     if engram_rows12:
         cmd.append("-DX5V6_ENGRAM_ROWS12=1")
@@ -728,7 +728,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         host_check = work / "host_overlap_check"
         cc = shutil.which("cc") or shutil.which("gcc")
         subprocess.run([cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off",
-                        f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}",
+                        f"-DE_F_CFG={f}", f"-DE_D_CFG={base.D_MODEL}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}",
                         f"-DX5V6_R={loops}", "-I"+str(cdir),
                         str(cdir / "host_overlap_check.c"), str(cdir / "e2e_core.c"),
                         "-lm", "-o", str(host_check)], check=True, cwd=ROOT)
@@ -798,7 +798,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     fingerprint = hashlib.sha256(json.dumps(id_hashes, sort_keys=True).encode()).hexdigest()
     build_id = f"t64rom1:x5v6{build}{'real' if real else ''}moe{moe_e}f{f}{fingerprint[:18]}" if moe_e else f"t64rom1:x5v6{build}{'real' if real else ''}f{f}{fingerprint[:18]}"
     cmd = ["make", "-f", str(cdir / "Makefile"), "-j4", f"PROJECT_ROOT={source}", "BUILD_DIR=obj", f"ROM_BUILD_ID={build_id}", f"T64_SOURCE_SHA={subprocess.check_output(['git', 'rev-parse', '--short=8', 'HEAD'], cwd=ROOT, text=True).strip()}",
-           f"X5V6_F={f}", f"X5V6_G={groups}", f"X5V6_R={loops}", f"X5V6_ENGRAM_REAL={int(real)}", f"X5V6_MOE_E={moe_e}", f"X5V6_MOE_EXPERT={moe_expert}", f"X5V6_MOE_ROUTER_GEMV={int(moe_router_gemv)}", f"X5V6_SD_BRAM={int(sd_bram)}", f"X5V6_RDRAM_LIMIT={cfg['limit']}", f"X5V6_OPT={opt}", "all"]
+           f"X5V6_F={f}", f"X5V6_D={base.D_MODEL}", f"X5V6_G={groups}", f"X5V6_R={loops}", f"X5V6_ENGRAM_REAL={int(real)}", f"X5V6_MOE_E={moe_e}", f"X5V6_MOE_EXPERT={moe_expert}", f"X5V6_MOE_ROUTER_GEMV={int(moe_router_gemv)}", f"X5V6_SD_BRAM={int(sd_bram)}", f"X5V6_RDRAM_LIMIT={cfg['limit']}", f"X5V6_OPT={opt}", "all"]
     if os.environ.get("X5V6_PROD") == "1":
         cmd.insert(-1, "X5V6_PROD=1")
     if os.environ.get("X5V6_STATUS_SMALL") == "1":
@@ -943,7 +943,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         "rdram_estimated_bytes": estimate, "asset_layout": layout, "estimated_session_seconds": 0,
         "sram_payload_budget_bytes": 31_900,
         "build_command": cmd, "build_flags": ["-O2", "-fno-fast-math", "-ffp-contract=off", "N64_ROM_ELFCOMPRESS=0",
-                                              f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}", f"-DX5V6_MOE_E={moe_e}",
+                                              f"-DE_F_CFG={f}", f"-DE_D_CFG={base.D_MODEL}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}", f"-DX5V6_MOE_E={moe_e}",
                                               f"-DX5V6_RDRAM_LIMIT={cfg['limit']}", f"-DX5V6_SD_BRAM={int(sd_bram)}"],
         "physical_upload_performed": False, "physical_measurement_taken": False,
         "alias_check": f"scripts/check_icache_alias.py --pair {' --pair '.join(ICACHE_PAIRS)} (icache_alias_check.txt)",
