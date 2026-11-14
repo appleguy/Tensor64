@@ -12,4 +12,21 @@ class DecoderTest(unittest.TestCase):
         with self.assertRaises(ValueError): decode(meta + rec)
         with self.assertRaises(ValueError): decode(meta + 'T64PROF,DONE\n')
 
+    def test_lossless_4k_summary(self):
+        meta = ('T64PROF,META,mode=0,len=4096,count=1,status=0,records=1,'
+                'loss=0,waits=0,failures=0,first_loss=0,last_loss=0\n')
+        words = [2, 0, 8, 0, 0x1234, 1, 0, 0, 0x2345, 1, 0, 0,
+                 0, 0x1021, 4096, 0]
+        rec = 'T64PROF,REC,0,' + ','.join(f'{w:04x}' for w in words) + '\n'
+        capture = meta + rec + 'T64PROF,DONE\n'
+        decoded = decode(capture)[0]
+        self.assertEqual(decoded['schema'], 'sc64_profiler_summary_v2')
+        self.assertEqual((decoded['window_count'], decoded['bytes'], decoded['loss']),
+                         (8, 4096, 0))
+        self.assertNotIn('sequence', decoded)
+        with self.assertRaises(ValueError):
+            decode(capture.replace('loss=0', 'loss=1', 1))
+        with self.assertRaises(ValueError):
+            decode(capture.replace('REC,0,0002,0000,0008', 'REC,0,0002,0000,0000'))
+
 if __name__ == '__main__': unittest.main()

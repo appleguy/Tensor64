@@ -155,7 +155,10 @@ int main(void) {
         debugf("T64PROF,DONE\n");
         goto done;
     }
-    reg16_write(0, 1);
+    /* Schema 2 aggregates every ALEL..end_op PI window for one 4 KiB DMA.
+     * A 16-cycle raw-record serializer cannot guarantee lossless capture. */
+    const unsigned summary_4k = mode == 0;
+    reg16_write(0, summary_4k ? 5 : 1);
     unsigned armed = reg16_read(0);
     if (!(armed & 2)) { debugf("T64PROF,ERROR,reason=arm,status=%04x\n", armed); screen_status.phase="FAILED"; screen_status.reason="ARM"; t64_status_update(&screen_status); goto done; }
     uint32_t t0 = TICKS_READ();
@@ -164,17 +167,30 @@ int main(void) {
     debugf("T64PROF,TIME,mode=%u,bytes=%u,ticks=%" PRIu32 ",ticks_per_sec=%u\n", mode, len * count, t1 - t0, (unsigned)TICKS_PER_SECOND);
     reg16_write(0, 2);
     if (!wait_idle()) { debugf("T64PROF,ERROR,reason=drain_busy\n"); screen_status.phase="FAILED"; screen_status.reason="DRAIN"; t64_status_update(&screen_status); goto done; }
-    unsigned status = reg16_read(0), records = reg16_read(6);
+    unsigned status = reg16_read(0), raw_records = reg16_read(6);
+    /* Physical 64 KiB captures have read records=loss=124 on a four-slot
+     * image: this second halfword is not reliable. Schema-2 mode always
+     * emits one record after disarm; verify its header and full byte count. */
+    unsigned records = summary_4k ? 1 : raw_records;
     uint32_t loss = reg32(8), waits = reg32(12), failures = reg32(16);
     uint64_t first_loss = reg64(0x20), last_loss = reg64(0x28);
-    debugf("T64PROF,META,mode=%u,len=%u,count=%u,status=%u,records=%u,loss=%" PRIu32 ",waits=%" PRIu32 ",failures=%" PRIu32 ",first_loss=%" PRIu64 ",last_loss=%" PRIu64 "\n", mode, len, count, status, records, loss, waits, failures, first_loss, last_loss);
-    if (records > 4 || (status & 14)) { debugf("T64PROF,ERROR,reason=invalid_status\n"); screen_status.phase="FAILED"; screen_status.reason="STATUS"; t64_status_update(&screen_status); goto done; }
+    debugf("T64PROF,META,mode=%u,len=%u,count=%u,status=%u,records=%u,raw_records=%u,loss=%" PRIu32 ",waits=%" PRIu32 ",failures=%" PRIu32 ",first_loss=%" PRIu64 ",last_loss=%" PRIu64 "\n", mode, len, count, status, records, raw_records, loss, waits, failures, first_loss, last_loss);
+    if (records > 4 || (status & 14) || (summary_4k && loss != 0)) { debugf("T64PROF,ERROR,reason=invalid_status\n"); screen_status.phase="FAILED"; screen_status.reason="STATUS"; t64_status_update(&screen_status); goto done; }
     for (unsigned i = 0; i < records; ++i) {
         uint16_t w[16];
         for (unsigned j = 0; j < 16; ++j) {
             reg16_write(2, i * 16 + j);
             /* The PI transaction itself gives the synchronous RAM time to settle. */
             w[j] = reg16_read(4);
+        }
+        if (summary_4k) {
+            uint32_t windows = (uint32_t)w[2] | ((uint32_t)w[3] << 16);
+            uint32_t bytes = (uint32_t)w[14] | ((uint32_t)w[15] << 16);
+            if ((w[0] & 0xffu) != 2 || windows == 0 || bytes != len) {
+                debugf("T64PROF,ERROR,reason=summary_schema,header=%04x,windows=%" PRIu32 ",bytes=%" PRIu32 "\n", w[0], windows, bytes);
+                screen_status.phase="FAILED"; screen_status.reason="SCHEMA";
+                t64_status_update(&screen_status); goto done;
+            }
         }
         char line[128];
         int pos = snprintf(line, sizeof(line), "T64PROF,REC,%u", i);

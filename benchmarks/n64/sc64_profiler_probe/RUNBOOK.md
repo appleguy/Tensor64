@@ -1,6 +1,6 @@
 # SC64 profiler console run
 
-Only t64-probe-console runs this. Requires profiler bitstream 4d450c6e867a loaded, normal SC64 session protocol, and the standard deployer. No flashing. From the Tensor64 worktree, build with `make -C benchmarks/n64/sc64_profiler_probe` if the ROM is absent. Ares cannot model this profiler; the host test is not console validation.
+Only t64-probe-console runs this. **The old 4d450c6e867a bitstream is NOT summary-capable**, and the physical 4 KiB test on it produced records=5/loss=5. This branch requests schema 2 (control=5) for mode 0, so it requires the revised gateware, with owner/lead-authorized flash separately. **Do not flash, deploy or run this ROM against old gateware while assessing summary correctness.** Other modes retain the original raw-record behavior. From the Tensor64 worktree, build with `make -C benchmarks/n64/sc64_profiler_probe` when the new image is approved. All RTL tests are host-only. Ares cannot model this profiler; the host test is not console validation.
 
 ```
 python3 benchmarks/n64/sc64_profiler_probe/capture.py --mode 4k --out /Volumes/NVM/Tensor64-Private/working/profiler-4k-NEW
