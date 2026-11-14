@@ -7,6 +7,11 @@ second-position layer execution and full-schedule certification because this
 scaffold cannot demonstrate the required per-layer prefix and causal KV state.
 No GPU, console, emulator, physical timing or Tick price is involved.
 
+A later host experiment executes a bounded second-position layer-0 prefix
+with real kernels and demonstrates the next KV blocker; see
+[FRONTIER.md](FRONTIER.md). The symbolic checker remains fail-closed for a
+complete second-position schedule.
+
 ## Actual host evidence and counterexample
 
 The source-pinned preserved G3 host core starts each `e_step` by copying

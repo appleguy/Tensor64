@@ -144,6 +144,7 @@ static bool compare_one(unsigned input) {
     base=reference;
     return true;
 }
+#ifndef T64_RESUME_NO_MAIN
 int main(int argc,char **argv) {
     if(argc!=9 || strcmp(argv[1],"--run")) return 2;
     char *end; unsigned long parsed=strtoul(argv[8],&end,10);
@@ -189,3 +190,5 @@ int main(int argc,char **argv) {
     printf("interference=detected state_ids_model_backend=pass abort_before_resume=pass output_unchanged=pass owner_poisoned=pass competing_start_and_foreign_owner_rejected=pass\n");
     return 0;
 }
+
+#endif
