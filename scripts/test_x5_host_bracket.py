@@ -22,7 +22,7 @@ class BracketTest(unittest.TestCase):
             self.assertFalse(result['chronology_verified'])
             self.assertIn('capture binding', ' '.join(result['limitations']))
 
-    def test_runner_brackets_upload_and_terminal_and_keeps_observation_on_capture_failure(self):
+    def run_fake_capture(self, completed):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             build, out = root / 'build', root / 'out'
@@ -46,8 +46,11 @@ class BracketTest(unittest.TestCase):
                 return SimpleNamespace(stdout='', stderr='', returncode=0)
             def terminal(proc, budget, cancel, log, emit):
                 events.append('terminal')
-                log.write('T64BENCH,SAVE_DMA_COMPLETE,DONE,seq=1\n')
-                return 'T64BENCH,SAVE_DMA_COMPLETE,DONE,seq=1', False
+                if completed:
+                    log.write('T64BENCH,SAVE_DMA_COMPLETE,DONE,seq=1\n')
+                    return 'T64BENCH,SAVE_DMA_COMPLETE,DONE,seq=1', False
+                log.write('partial guest output\n')
+                return None, False
             argv = ['runner', '--build', str(build), '--output', str(out), '--record-host-bracket']
             with patch.object(runner.sys, 'argv', argv), patch.object(runner.live, 'guard'), \
                  patch.object(runner, 'validate_build', return_value=meta), \
@@ -60,13 +63,23 @@ class BracketTest(unittest.TestCase):
                  patch.object(runner, 'wait_for_guest_save', side_effect=terminal), \
                  patch.object(runner.live, 'terminate_child'), patch.object(runner.live, 'capture', return_value=1), \
                  patch.object(runner, 'collect_screens', return_value=[]), patch.object(runner, 'write_screens'):
-                with self.assertRaisesRegex(RuntimeError, 'SRAM capture failed'):
+                with self.assertRaisesRegex(RuntimeError if completed else TimeoutError,
+                                            'SRAM capture failed' if completed else 'complete telemetry save'):
                     runner.main()
             self.assertEqual(events, ['clock', 'upload', 'terminal', 'clock'])
+            if not completed:
+                self.assertFalse((out / 'host_bracket_observation.json').exists())
+                return
             result = json.loads((out / 'host_bracket_observation.json').read_text())
             self.assertEqual(result['duration_ns'], 100)
             self.assertTrue(result['inputs_unchanged'])
             self.assertFalse(result['qualified_bound'])
+
+    def test_runner_brackets_upload_and_retains_observation_on_capture_failure(self):
+        self.run_fake_capture(True)
+
+    def test_missing_terminal_does_not_create_a_bracket(self):
+        self.run_fake_capture(False)
 
 
 if __name__ == '__main__':
