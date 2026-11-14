@@ -1,0 +1,21 @@
+timing keys 2160, stage-1 survivors 429
+built ring variant (2, 2) in 44s
+built ring variant (3, 2) in 55s
+built ring variant (3, 3) in 49s
+  replayed 200/858 (79s)
+  replayed 400/858 (156s)
+  replayed 600/858 (230s)
+  replayed 800/858 (306s)
+Traceback (most recent call last):
+  File "<frozen runpy>", line 201, in _run_module_as_main
+  File "<frozen runpy>", line 87, in _run_code
+  File "/Volumes/NVM/AI_Agent_Runtime/tmp/wt-capacity-1000/codesign/capacity_1000/sweep.py", line 289, in <module>
+  File "/Volumes/NVM/AI_Agent_Runtime/tmp/wt-capacity-1000/codesign/capacity_1000/sweep.py", line 276, in main
+  File "/Volumes/NVM/AI_Agent_Runtime/tmp/wt-capacity-1000/codesign/capacity_1000/sweep.py", line 238, in write_csv
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/csv.py", line 226, in writerows
+    return self.writer.writerows(map(self._dict_to_list, rowdicts))
+           ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/csv.py", line 218, in _dict_to_list
+    raise ValueError("dict contains fields not in fieldnames: "
+                     + ", ".join([repr(x) for x in wrong_fields]))
+ValueError: dict contains fields not in fieldnames: 'engram_sensitivity_ms_upper'

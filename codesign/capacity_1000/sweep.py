@@ -233,7 +233,7 @@ def shipped_row(tick_by_variant_key: dict) -> dict:
 
 def write_csv(path: Path, rows: list[dict]):
     with path.open('w', newline='') as fh:
-        writer = csv.DictWriter(fh, list(rows[0]), lineterminator='\n')
+        writer = csv.DictWriter(fh, list(dict.fromkeys(k for r in rows for k in r)), restval='', lineterminator='\n')
         writer.writeheader()
         writer.writerows(rows)
 
