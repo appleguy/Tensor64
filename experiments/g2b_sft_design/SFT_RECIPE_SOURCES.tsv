@@ -1,0 +1,4 @@
+url	accessed (UTC date)	kind	one-line takeaway
+https://openreview.net/pdf?id=3JiCl2A14H	{{d}}	paper	SmolLM2 COLM paper reports 135M/360M filtered SmolTalk SFT; its primary detailed SFT recipe (2 epochs, global batch 128, LR 3e-4) is for 1.7B, not explicitly the smaller models.
+https://github.com/huggingface/alignment-handbook/blob/main/recipes/smollm2/README.md	{{d}}	repo	Maintainer recipe distinguishes 1.7B SmolTalk from 135M/360M SFT dataset/config and names the runnable config files.
+https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct	{{d}}	product	Official 135M instruct model card identifies Apache-2.0 license and links the paper; not evidence of a local stop/loop outcome.

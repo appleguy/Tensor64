@@ -1,0 +1,2 @@
+pass	utc	kind	new_facts	decision_delta	fact	source	next
+1	{{dt}}	ground-truth	T1 first-pass; T2 first primary-source lead	shift	Local shipped checkpoint skipped SFT; 1.189567M store labels are not verified-eligible; active owner recipe is 1e-4 scaled post-hoc SFT.	docs/research_notes/2026-11-14_model_quality_focus_plan.md; experiments/g2b_sft_design/chat_supply_receipt_20261114.json; experiments/g2b_sft_design/PREREG_AMENDMENT_sft_chat_scaled.md	Read absent skip receipt/chat-supply RESULT and continue independent T2-T6 evidence.
