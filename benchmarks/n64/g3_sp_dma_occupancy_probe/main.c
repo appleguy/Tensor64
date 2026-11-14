@@ -150,7 +150,13 @@ static unsigned compare_output(void)
 #define SP_BUSY (*(volatile uint32_t *)0xA4040018u)
 #define SP_FULL (*(volatile uint32_t *)0xA4040014u)
 #define EVENTS 32
-#ifdef G3_DMA_GEOMETRY
+#if defined(G3_DMA_GEOMETRY) && G3_DMA_GEOMETRY==2
+/* Shapes with no in-situ row (b-7bk.8.3.5): pitch-256 scales_2d at 2/10/11 rows
+ * (16/80/88 B) and contiguous sums at 32/40/48 B. */
+static const unsigned widths[]={8,8,8,32,40,48};
+static const unsigned heights[]={2,10,11,1,1,1};
+static const unsigned pitches[]={256,256,256,32,40,48};
+#elif defined(G3_DMA_GEOMETRY)
 /* Contiguous transfers and row-pitch/group-count combinations used by G3. */
 static const unsigned widths[]={8,128,256,8,8,8,8,8,8,8};
 static const unsigned heights[]={1,1,1,8,8,8,8,10,11,16};

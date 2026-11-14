@@ -87,6 +87,15 @@ def diagnose(graph: Graph, bounds: dict | None = None, *, pricing_profiles: dict
             'missing_bound_operations': sorted(missing_ops), 'supplied_bounds': bounds}
 
 
+def result_group_errors() -> dict:
+    from . import group_pricing as g
+    return {'cache_invalidate_x5t_on': max(g.CACHE_INV['models'][m]['max_relative_error'] for m in ('1:0', '1:1')),
+            'attention_cache_invalidate_x5t_on': max(g.ATTN_INV['models'][m]['max_relative_error'] for m in ('1:0', '1:1')),
+            'cache_writeback_x5t_on': max(g.WB['models'][m]['max_relative_error'] for m in ('1:0', '1:1')),
+            'unpack_dots': g.UNPACK['max_relative_error'],
+            'swiglu_max_abs_ticks': g.NUMERICS['cases']['swiglu']['max_heldout_absolute_error_ticks']}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--expanded', action='store_true', help='expand supported SP kernel classes')
@@ -97,6 +106,8 @@ def main():
     parser.add_argument('--conservative', action='store_true',
                         help='load labeled conservative bounds from physical evidence')
     parser.add_argument('--dma-profile', choices=('pi_idle_lower', 'pi_stream_lower', 'pi_idle_upper', 'pi_stream_upper'), default='pi_idle_lower', help='conditional CPU-polled DMA scenario (with --conservative)')
+    parser.add_argument('--group-profile', choices=('lower', 'upper'),
+                        help='opt-in size-based prices for SP DMA and CPU/cache groups (with --conservative)')
     parser.add_argument('--numerics-profile', choices=('synthetic-warm', 'synthetic-pi-idle', 'synthetic-pi-stream'), default='synthetic-warm')
     args = parser.parse_args()
     if args.overlap and not args.expanded:
@@ -120,7 +131,16 @@ def main():
                      scaled_group_profile='synthetic-resident', numerics_profile=args.numerics_profile,
                      dma_profile=args.dma_profile, attention_chunk_profile='in-situ-dp')
                 if args.conservative else None)
+    if profiles and args.group_profile:
+        profiles['group_profile'] = args.group_profile
     result = diagnose(graph, bounds, pricing_profiles=profiles)
+    if profiles and args.group_profile:
+        from . import group_pricing
+        result['group_pricing_heldout'] = {
+            'sp_dma_leave_one_size_out_max_relative_error': {
+                d: max(x['relative_error'] for x in group_pricing.sp_dma_leave_one_size_out(d))
+                for d in ('to_dmem', 'from_dmem')},
+            'cache_unpack_max_relative_error': result_group_errors()}
     if profiles:
         result['dma_heldout_half_max_busy_median_difference_ticks'] = max(
             abs(x['heldout_half_median_lower_ticks'] - x['median_busy_lower_ticks'])

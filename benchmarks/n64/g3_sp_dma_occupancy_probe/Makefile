@@ -4,7 +4,11 @@ export N64_INST
 PROJECT_ROOT := ../../..
 SOURCE_DIR := .
 BUILD_DIR := obj
-ifeq ($(GEOMETRY),1)
+ifeq ($(GEOMETRY),2)
+BUILD_DIR := obj_geometry2
+CFLAGS += -DG3_DMA_GEOMETRY=2
+ROM := g3_sp_dma_geometry2_probe.z64
+else ifeq ($(GEOMETRY),1)
 BUILD_DIR := obj_geometry
 CFLAGS += -DG3_DMA_GEOMETRY=1
 ROM := g3_sp_dma_geometry_probe.z64

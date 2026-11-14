@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Mapping
 
 from codesign.event_sim import g3_edges
-from . import imem_paging
+from . import group_pricing, imem_paging
 from .event_ir import Graph
 from .inventory import Quantity
 
@@ -79,7 +79,8 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
                 scaled_group_profile: str | None = None, numerics_profile: str | None = None,
                 dma_profile: str | None = None, imem_profile: str | None = None,
                 attention_chunk_profile: str | None = None,
-                softmax_kv_positions: float | None = None) -> Pricing:
+                softmax_kv_positions: float | None = None,
+                group_profile: str | None = None) -> Pricing:
     if contention != 'none':
         raise ValueError('unsupported contention: no calibrated runtime model')
     if cache_profile not in (None, 'cold-traced', 'hot-traced'):
@@ -100,6 +101,8 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
         raise ValueError('unsupported IMEM profile')
     if attention_chunk_profile not in (None, 'in-situ-dp'):
         raise ValueError('unsupported attention chunk profile')
+    if group_profile not in (None, *group_pricing.PROFILES):
+        raise ValueError('unsupported group profile')
     prices, missing = {}, []
     for e in graph.events:
         if e.service_ref is None:
@@ -376,6 +379,8 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
                                     'resident pager, issue->entry, 1-3 KiB measured; explicit profile=' + imem_profile,
                                     'median fit; interval %.0f..%.0f ticks; single console run, no contention' % (
                                         cost.low_ticks, cost.high_ticks))
+        elif group_profile is not None and (group_price := group_pricing.price_group_event(e, group_profile)) is not None:
+            prices[e.id] = group_price
         else:
             item = {'event_id': e.id, 'service_ref': e.service_ref,
                     'operation': e.operation, 'resources': list(e.resources),

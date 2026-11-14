@@ -12,9 +12,9 @@ def reserve_console():
  finally:
   if fd>=0: os.close(fd)
   busy.unlink()
-geometry=os.environ.get('G3_DMA_GEOMETRY')=='1'
-rom=pathlib.Path(os.environ.get('G3_DMA_ROM',root/'benchmarks/n64/g3_sp_dma_occupancy_probe'/('g3_sp_dma_geometry_probe.z64' if geometry else 'g3_sp_dma_occupancy_probe.z64')))
-out=pathlib.Path('/Volumes/NVM/Tensor64-Private/working/g3_sp_dma_occupancy_probe')/('t64-probe-console-20261111-sp-geometry' if geometry else 't64-probe-console-20261111-sp-occupancy')
+geometry=os.environ.get('G3_DMA_GEOMETRY') in ('1','2'); geometry2=os.environ.get('G3_DMA_GEOMETRY')=='2'
+rom=pathlib.Path(os.environ.get('G3_DMA_ROM',root/'benchmarks/n64/g3_sp_dma_occupancy_probe'/('g3_sp_dma_geometry2_probe.z64' if geometry2 else 'g3_sp_dma_geometry_probe.z64' if geometry else 'g3_sp_dma_occupancy_probe.z64')))
+out=pathlib.Path('/Volumes/NVM/Tensor64-Private/working/g3_sp_dma_occupancy_probe')/('t64-probe-console-price-tick-sp-geometry2' if geometry2 else 't64-probe-console-20261111-sp-geometry' if geometry else 't64-probe-console-20261111-sp-occupancy')
 out.mkdir(parents=True,exist_ok=True)
 run=int(sys.argv[1]); log=out/f'guest-{run}.log'
 if log.exists(): raise SystemExit('capture exists')
@@ -43,5 +43,5 @@ with sc64_session('PI group probe',wait_timeout=3600,hold_timeout=300,preflight_
  if not done: raise RuntimeError('missing DONE')
 lines=log.read_text().splitlines(); samples=[x for x in lines if x.startswith('T64OCC,SAMPLE,')]
 nums=[x for x in lines if x.startswith('T64OCC,NUM,')]
-if len(samples)!=(80 if geometry else 48) or len(nums)!=(0 if geometry else 32) or any('errors=0' not in x for x in samples+nums): raise RuntimeError('invalid samples')
+if len(samples)!=(48 if geometry2 else 80 if geometry else 48) or len(nums)!=(0 if geometry else 32) or any('errors=0' not in x for x in samples+nums): raise RuntimeError('invalid samples')
 print('physical run',run,'samples',len(samples),'ok')
