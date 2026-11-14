@@ -1,0 +1,249 @@
+{
+  "schema": "b-wza2-value-attention-singleton-v1",
+  "position": 0,
+  "token_id": 0,
+  "reference_comparison": {
+    "v_act": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "v_sums": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "v_scale": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "v_q6": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "v": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "vc": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "vs": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "wc": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "ws": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "vdots": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "a": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "o_act": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "o_sums": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "o_scale": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "o_q6": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "out": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "raw": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "alternate_q6": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "alternate": {
+      "unequal": 0,
+      "first_unequal": null,
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    }
+  },
+  "metrics": {
+    "kv_dequant_vs_repeated_c_value": {
+      "unequal": 504,
+      "first_unequal": 0,
+      "max_abs": 0.0026952624320983887,
+      "mean_abs": 0.0012313320971770736
+    },
+    "attention_vs_kv_dequant": {
+      "unequal": 56,
+      "first_unequal": 29,
+      "max_abs": 2.9802322387695312e-08,
+      "mean_abs": 8.36735125631094e-10
+    },
+    "v_c_vs_qat_trace": {
+      "unequal": 128,
+      "first_unequal": 0,
+      "max_abs": 0.00021438859403133392,
+      "mean_abs": 6.397682523129333e-05
+    },
+    "v_integer_vs_float_same_input": {
+      "unequal": 128,
+      "first_unequal": 0,
+      "max_abs": 0.000214381143450737,
+      "mean_abs": 6.397258539436734e-05
+    },
+    "attention_vs_repeated_c_value": {
+      "unequal": 504,
+      "first_unequal": 0,
+      "max_abs": 0.0026952624320983887,
+      "mean_abs": 0.0012313322354202683
+    },
+    "o_quantized_kv_vs_unquantized_same_integer_projection": {
+      "unequal": 512,
+      "first_unequal": 0,
+      "max_abs": 0.019089937210083008,
+      "mean_abs": 0.0037597606752513
+    },
+    "o_integer_vs_float_same_quantized_attention": {
+      "unequal": 512,
+      "first_unequal": 0,
+      "max_abs": 0.00034046173095703125,
+      "mean_abs": 6.450188894291387e-05
+    },
+    "o_integer_vs_float_same_unquantized_attention": {
+      "unequal": 512,
+      "first_unequal": 0,
+      "max_abs": 0.0002838894724845886,
+      "mean_abs": 5.731132841901854e-05
+    },
+    "o_c_vs_qat_trace": {
+      "unequal": 512,
+      "first_unequal": 0,
+      "max_abs": 0.018956653773784637,
+      "mean_abs": 0.003738872008710814
+    },
+    "o_unquantized_c_value_vs_qat_trace": {
+      "unequal": 512,
+      "first_unequal": 0,
+      "max_abs": 0.0009674131870269775,
+      "mean_abs": 0.00022085087834966544
+    },
+    "o_float_unquantized_c_value_vs_qat_trace": {
+      "unequal": 512,
+      "first_unequal": 0,
+      "max_abs": 0.0009447336196899414,
+      "mean_abs": 0.0002123621613918658
+    }
+  },
+  "trace_inputs_sha256": {
+    "c.00.attn_norm.bin": "4757f70568f6bfe80a1b88e63d6d1d87bdde9f6fe2b4bb9aaa0cfe8ea4e78fdf",
+    "c.00.q_proj.bin": "078f1cd487c81a025c13a4aa2550b6c917c14420567cb165e79a625a23c85de8",
+    "c.00.k_proj.bin": "fd4ab230ddeb24dcb6f5bbb4332cbb581a855394375be6a5e301f8ca21636ff0",
+    "c.00.v_proj.bin": "4667147b707321aaa7c0fed87472e3c20ea4c4b918a604c9e26851566857baf4",
+    "c.00.attn_out.bin": "2f368fe757885fc9757f00a0829b27d8dd514b49150176b8a7e101446825011c",
+    "qat.00.v_proj.bin": "ffe0c8136c07991f5cd0949cd6fd4cf952d44f23e840b38d8e014aac4cd7b884",
+    "qat.00.attn_out.bin": "a264584ddf7d238ad5e623adb8097f6661919276017b96ad21246157c38672b3"
+  },
+  "trace_receipt_sha256": "68b62f81a267c2b58e21c3c241f10d4a9050e123bfa8a706d6bfa1337400e2a0",
+  "weights_full_sha256": "68723b6b5eee6cf6c12a9a656b84edbd2229ab469b9bd75ad9cb7ce2dfd75ccb",
+  "sections_sha256": {
+    "v_codes": "0427c027490c43dd8b00c9400fd3ea763533de585e545f0d7dd6b2300bf3b79b",
+    "v_scales": "966d78d9d7609ef5daf46292ce90bfc7aa30a25fcad6cdd355374bff2bfec1df",
+    "o_codes": "8a8b99ab983319ddf8cb6e7d2490198dea81c3f1f393d73f70856166edd29c1f",
+    "o_scales": "eaac6568febe87611ea5d98a9bb2dad50a5d0dcb3c912c1bd0d0ac4b4b429678"
+  },
+  "checkpoint_sha256": "8f5d318a8d4f15c988b92ba89d4fc67ed5a8cf1da8575f0f2179b80db4217408",
+  "export_manifest_sha256": "60c43f558e530c8225d40c7c767794c90e1a2039f37625c2afcf2aa77fe918fb",
+  "architecture_sha256": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92",
+  "prompt_sha256": "80dd5182131c7be3b12a9f89b1ce5d5209e6c1fc0ab203c5c91409810b5094fe",
+  "build_manifest_sha256": "a9a44cdefcca57f41661e2b1b93fab48d2c6eb9373a6c722b8f96d7f56c06c29",
+  "source_sha256": {
+    "compare_value_attention.py": "0545acb90f77c54ce56a44cee712c3a5550fec17783cd9f8218b47f0f3f0c132",
+    "value_attention_probe.c": "fe71d9708dafdd4b7aa3acd524c784a75c37461da087f74a4adc09fa8aa602fb",
+    "value_attention_reference.py": "b1046b7e3151037fca147703eca09e76139307d18f851677745f719b99002e5d",
+    "query_reference.py": "64ed6bb432b7f1cb203a442410ed80e8898eb856d5eba898bd292cc3748c9206",
+    "e2e_core.c": "356680d05ca11b71482f0486b5a5d9fedfb84f8b1da5c02e9e911ee975111377",
+    "e2e_core.h": "f24569e60fd98fb46f330bcc67e483fc2a91b268aaa9e3cd9f7f8bae89efafa6",
+    "../kernels/gemv_i4.c": "61514c6efb8dfcb40ca0837f77eb5969cd4e18435129523bb6976647af801333",
+    "../kernels/norm_quant.c": "b7ee2ebee25e49a21471858720ad662bba165cde174ca932214fc4dcc2fb8c9b",
+    "../kernels/kv_store.c": "2d9244152581504607f5edd5ba8a2269fae0d7866afaff5bf516c98a6cb49b7f",
+    "../kernels/utils.c": "2797e75c35ab875e0618e4505b7740d0a097228a5d829690a838f39ba6ed1fb7",
+    "../kernels/rope.c": "c5a85267533e09a4190fe529259d2fdf76ce05883a60714e87150b8b1b0bd382"
+  },
+  "git_head": "c83e1bc2f95badd217cc1d4a35552509038e0535",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "flags": [
+    "-O2",
+    "-std=c11",
+    "-fno-fast-math",
+    "-ffp-contract=off",
+    "-DE_F_CFG=704",
+    "-DE_LOOPS_CFG=4",
+    "-DX5V6_G=5",
+    "-DX5V6_R=2",
+    "-DX5V6_MOE_E=10",
+    "-DX5V6_MOE_EXPERT=640",
+    "-DX5V6_MOE_ROUTER_GEMV=0",
+    "-DX5V6_A2=1",
+    "-DX5V6_VOCAB=16384",
+    "-DX5V6_CTX=256"
+  ],
+  "python": "3.11.18 (main, Oct 25 2026, 19:41:29) [Clang 21.0.0 (clang-2100.3.34.2)]",
+  "numpy": "1.24.4",
+  "torch": "2.1.1",
+  "threads": 4,
+  "watchdog_seconds": 120,
+  "elapsed_seconds": 7.0249644159994205,
+  "limitations": "first position only; singleton attention assumes finite scores; saved trace intermediates were not individually hashed at original capture; float controls are counterfactuals, not full QAT parity"
+}
