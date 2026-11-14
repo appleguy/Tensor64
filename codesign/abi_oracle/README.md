@@ -19,7 +19,7 @@ Not covered (needs the decoder body, next step): attention/RoPE/KV-int8 body, Mo
 ## Body slices
 - `fp32.py`: shared float32-exact primitives (expf, sequential sums, norm+quant, packed GEMV epilogue, weights_full.bin and g3_rows readers). Reuse from FFN/MoE and Engram slices.
 - `body_attn.py` (t-train.17.3): RMSNorm+13-bit quant, WQ/WK/WV, rope, int8 KV store in the packed planar-K/linear-V layout, per-head q quant (divide+RNE), int dots, float32 score chain, expf softmax, 15-bit weight quant, WO, residual.
-- `verify_attn.py` -> `attn-parity-report.json`: feeds each pass's dumped input (embedding row / previous post-layer x / post-Engram x, + step embedding) and compares post-attention x bit for bit against the host C dumps. Result: 2560/2560 passes (pos 0..255 x 10 passes, incl. 128 and 255 KV boundary) bit-exact, 0 mismatches. No C-side bug found; the only mismatches during development were oracle bugs (uint8 wraparound in the nibble decode).
+- `verify_attn.py` -> `attn-parity-report.json`: feeds each pass's dumped input (embedding row / previous post-layer x / post-Engram x, + step embedding) and compares post-attention x bit for bit against the host C dumps. Result: 5120/5120 passes (pos 0..255 x 20 passes: 5 groups x r x l, incl. 128 and 255 KV boundary) bit-exact, 0 mismatches. No C-side bug found; the only mismatches during development were oracle bugs (uint8 wraparound in the nibble decode).
 - Tests: `python3 -m unittest test_body_attn test_oracle`.
 
 ## FFN + MoE router stage (t-train.17.4)

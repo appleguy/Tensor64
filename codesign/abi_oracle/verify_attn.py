@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bit-exact attention+KV stage check vs the host C per-pass dumps: for every pos 0..255 and each of the 10 passes feed the
+"""Bit-exact attention+KV stage check vs the host C per-pass dumps: for every pos 0..255 and each of the 20 passes feed the
 dumped stage input (embedding / previous post-layer x / post-Engram x, + step embedding) and compare post-attention x (kind 0).
 usage: python3 verify_attn.py [--run DIR] [--build DIR] [--json OUT] [--maxpos N]"""
 import argparse, json, sys
@@ -30,7 +30,7 @@ for pos in range(128, 256):
 kvs = [body_attn.KV() for _ in range(10)]
 bad = []; checked = 0; byloop = {}
 for pos in range(min(a.maxpos, 256)):
-    for p in range(10):
+    for p in range(20):
         g, r, l = p // 4, p % 4 // 2, p % 2
         if p == 0: base = fp32.input_row(rows, tokens[pos])
         elif p == 1: base = x2[pos]
