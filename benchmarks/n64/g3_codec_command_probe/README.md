@@ -100,3 +100,46 @@ corresponding ROM bytes. Ares is
 functional evidence, not console timing. Keep ROMs, packed PI payloads and
 logs in private storage. `pack_pi_records.py` requires the SHA-bound private
 trained export and is not a general model exporter.
+
+### Headless software-RDP check (2026-11-14 UTC)
+
+The `04c713d9` ROMs passed the complete three-format `verify_logs.py` check
+using `run_ares_cpu.py`. Each guest reported success, including 20 ring
+records, two independently oracle-checked visits per record (99,840 output
+visits per format), and 144 sample cases. Q4 and lossless output CRCs match;
+Q3 matches its own integer oracle. This is emulator functional evidence only.
+
+The harness is adapted from `codesign/binding_chain_750/lever10/guest_ares_fixture.cpp`.
+It disables GPU acceleration, checks that Ares's Vulkan implementation remains
+null before and after backend initialization, and uses the software RDP. It
+stops on guest success/failure, at 50,000 CPU-loop iterations or 240 seconds,
+with a 250-second subprocess limit and a separate 120-second build limit.
+It uses the existing local Ares `build_t64` objects and link settings; it does
+not build or verify that entire dependency tree from source.
+
+The local Ares source checkout was clean at
+`ad783fafb6237cc0a157110733c624152a5b622a`; Apple clang was 21.0.0.
+The pre-existing RSP object SHA-256 was
+`bb7f958d44f40430256f9155c2e22dbb39b75c9c972c85ec6e1e8f7e020059a5`,
+and `build.ninja` SHA-256 was
+`1a43fd3f271151b29f4500f74db8783bfe4fe17ddc762d2b7e1064142200fe7c`.
+The three parallel runs completed in 80.868 / 142.992 / 119.789 seconds of
+host wall time. Those durations are not N64 performance measurements.
+
+Private artifacts are under `/Volumes/NVM/Tensor64-Private/working/`:
+
+| Format | Directory | ROM SHA-256 | Log SHA-256 |
+| --- | --- | --- | --- |
+| Q4 | `codec-two-visit-f0-aBHDKGkh` | `bf3eead055ffa9e7f45683a24c0f58c8abb51c1806756088da7b9a1888d454b9` | `f7acfe6e5f741b3d79070bd4d239da0f3882ac78bc801cdb52673786a4908f55` |
+| Lossless | `codec-two-visit-f1-AouLL0Dp` | `30fc9298998daa6785d548c0259bf0e82999517e5c23bc27ca5e421efd2e6af1` | `0b8531c11aff587df67c0c5492801e0c46096688bed13eaddbbc35b4b8d3967d` |
+| Q3 | `codec-two-visit-f2-TXIrkXqE` | `e958e8417f87f60bfe045517d567b7aad77538b8d71cdeb1279bde482edd8006` | `201647b8a36e89e0db1e6fd8a96c2c81068be168100c8512d3c111c7b99a0515` |
+
+Each log contains 249 Ares homebrew-mode warnings that PI wrote to an address
+with a resident CPU cache line, starting during the ring test. At the Ares
+revision above, `ares/n64/rdram/debugger.cpp` reports a cache-line hit; that
+warning alone does not establish whether the line was dirty. The probe
+invalidates the slot after PI completion, but does not invalidate it at release
+before its next PI write. Passing CRCs in Ares do not settle physical cache or
+DMA ordering; investigate the warnings before physical use. The fixed expert-0
+route, repeated identical synthetic inputs, record-local ordering, serialized
+compressed SP pipeline, and lack of physical timing remain limitations.
