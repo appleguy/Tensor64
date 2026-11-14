@@ -77,9 +77,27 @@ static bool run_case(const char *name,unsigned input,unsigned draft1,unsigned dr
            name,accept1,accept2,t0.winner,t1.winner,t0.logits,t0.q6,t0.calls,t1.calls,different);
     return true;
 }
+/* Exercise the actual resident KV context limit, without fabricating an
+ * almost-full state: advance a serial real-bank trajectory to the last slot. */
+static bool run_context_boundary(unsigned input) {
+    struct result a,b;
+    trial=base;
+    while (trial.state.pos < E_CTX-1) {
+        if (!step(&trial,input,&a) || !t64_t75_observe(&trial.sampler,a.winner)) return false;
+        input=a.winner;
+    }
+    if (trial.state.pos != E_CTX-1) return false;
+    reference=trial;
+    if (!step(&trial,input,&a) || !step(&reference,input,&b) ||
+        !same_result(&a,&b) || !same_snapshot(&trial,&reference) || trial.state.pos!=E_CTX) return false;
+    after_first=trial;
+    if (step(&trial,a.winner,&a) || !same_snapshot(&trial,&after_first)) return false;
+    printf("context_boundary=pass last_position=%u next_position=%u rejected_without_mutation=1\n",E_CTX-1,E_CTX);
+    return true;
+}
 int main(int argc,char **argv) {
     if (argc==2 && !strcmp(argv[1],"--sizes")) { printf("state=%zu sampler=%zu snapshot=%zu four_snapshots=%zu\n",sizeof(e_state),sizeof(t64_t75),sizeof(struct snapshot),4*sizeof(struct snapshot)); return 0; }
-    if(argc!=8 || strcmp(argv[1],"--run")) { fprintf(stderr,"usage: %s --run weights prompts fused norms bank experts\n",argv[0]); return 2; }
+    if((argc!=8 && argc!=9) || strcmp(argv[1],"--run") || (argc==9 && strcmp(argv[8],"--boundary"))) { fprintf(stderr,"usage: %s --run weights prompts fused norms bank experts [--boundary]\n",argv[0]); return 2; }
     size_t wn=0,pn=0,fn=0,nn=0;
     uint8_t *weights=read_file(argv[2],&wn), *prompts=read_file(argv[3],&pn);
     uint8_t *fused=read_file(argv[4],&fn), *norms=read_file(argv[5],&nn);
@@ -119,5 +137,6 @@ int main(int argc,char **argv) {
     if(!run_case("accept_both",input,a.winner,b.winner) ||
        !run_case("reject_first",input,wrong1,b.winner) ||
        !run_case("reject_second",input,a.winner,wrong2)) return 10;
+    if(argc==9 && !run_context_boundary(input)) return 11;
     return 0;
 }

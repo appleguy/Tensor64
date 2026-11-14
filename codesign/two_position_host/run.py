@@ -21,9 +21,11 @@ def main():
     parser.add_argument('mode', choices=('component', 'verify'))
     parser.add_argument('--bank', type=Path, help='real Engram bank, required for verify')
     parser.add_argument('--timeout', type=float, default=30)
+    parser.add_argument('--boundary', action='store_true', help='also test the actual end of resident context (verify only)')
     args = parser.parse_args()
     if not 0 < args.timeout <= 120: parser.error('timeout must be >0 and <=120 seconds')
     if args.mode == 'verify' and not args.bank: parser.error('verify requires --bank')
+    if args.boundary and args.mode != 'verify': parser.error('--boundary requires verify')
     program = 'component_check' if args.mode == 'component' else 'verify'
     binary = HERE / program
     subprocess.run(['cc', *FLAGS, '-I' + str(SRC), str(HERE / (program + '.c')),
@@ -33,6 +35,7 @@ def main():
         command += [str(ARCHIVE / 'oracle/weights_full.bin'), str(ARCHIVE / 'oracle/prompts.bin'),
                     str(ARCHIVE / 'engram_kv_fused.bin'), str(ARCHIVE / 'engram_norms.bin'),
                     str(args.bank), str(ARCHIVE / 'oracle/moe_experts.bin')]
+        if args.boundary: command.append('--boundary')
     env = dict(os.environ, T64_G3_ASSETS=str(ASSETS))
     proc = subprocess.Popen(command, cwd=ROOT, env=env, start_new_session=True)
     try:

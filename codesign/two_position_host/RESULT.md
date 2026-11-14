@@ -16,7 +16,7 @@ sampler and token history. It requires the first two preserved T75 logit CRCs
 and token IDs. Those checks passed on the single run described below.
 It is not a layer-major implementation. The snapshot
 includes whole host state; it does not prove an N64 allocation fits. It lacks
-EOS handling, resident-context boundary tests, explicit weight leases, route
+EOS handling, general resident-context boundary coverage, explicit weight leases, route
 collision coverage and a measured maximum-live allocation ledger. It is not
 safe to promote as an exact speculative verifier without those and further
 review. Host backend callbacks and replay globals require independent audit;
@@ -45,6 +45,21 @@ byte-for-byte; see [lineage/RESULT.md](lineage/RESULT.md). That reproduction
 does not establish the historical invocation or numerical runtime equivalence.
 This does not establish layer-major reuse, N64 memory fit, EOS/context
 coverage, physical timing or historical checkpoint derivation.
+
+**Resident-context check, 2026-11-13:** the same pinned 128-token prompt and
+real bank were replayed with `run.py verify --bank <bank> --boundary --timeout
+120`. Starting at the prefilled state, the scaffold serially consumed its T75
+outputs until position 255, copied that actual history, and checked that two
+independent steps at position 255 returned identical results and complete
+snapshots. At position 256, a further step was refused without changing the
+saved decoder, sampler or token-history snapshot. The run also reproduced the
+two pinned output anchors and all three existing accept/reject cases. It treats
+tokens as ordinary IDs even if one is EOS; it does not test generation stop
+semantics, a two-position speculative batch across the boundary, N64 memory
+fit, or physical behavior. The bank input is still subject to the pinned SHA
+and lineage limits above.
+The [run log](context-boundary-20261113.log) has SHA-256
+`0a19ab896c7e2533c7217f7a18fe3dc15f1e737a7e6b353b3b24ace09fee9c1a`.
 
 Earlier real-input replay attempt: `run.py verify --bank ... --timeout 5` printed
 `prefill_position=0`, then timed out while reading the Engram bank; process was
