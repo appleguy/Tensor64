@@ -66,13 +66,31 @@ def main():
     rec('router_asset', want == ra)
     # input rows (g3_rows.bin): per token 256 B nibbles (low nibble = even col) + 8 BE q15 scales; per-64-col group scale=absmax/7?
     rows_b = (a.build / 'build/obj/fsroot/g3_rows.bin').read_bytes(); emb = g('embedding.weight')
-    t = emb.reshape(-1, 8, 64); step = np.abs(t).max(2) / F(7); q15 = np.clip(np.rint(step * F(32768)), 0, 32767).astype(np.int64)
-    st_ = np.where(step == 0, F(1), step)[:, :, None]; code = (np.clip(np.rint(t / st_), -8, 7).astype(np.int64) + 8).reshape(-1, 512)
+    t = emb.reshape(-1, 8, 8, 64)                                   # [row tile, row in tile, col group, col]: 8x64 tile scale
+    step = np.abs(t).max(axis=(1, 3)) / F(7); q15 = np.clip(np.rint(step * F(32768)), 0, 32767).astype(np.int64)   # [tiles, 8 groups]
+    st_ = np.where(step == 0, F(1), step)[:, None, :, None]; code = (np.clip(np.rint(t / st_), -8, 7).astype(np.int64) + 8).reshape(-1, 512)
     nib = (code[:, 0::2] | (code[:, 1::2] << 4)).astype(np.uint8)
-    mine = np.concatenate([nib, q15.astype('>u2').view(np.uint8).reshape(-1, 16)], 1)
+    mine = np.concatenate([nib, np.repeat(q15, 8, 0).astype('>u2').view(np.uint8).reshape(-1, 16)], 1)
     rec('input_rows', mine.tobytes() == rows_b)
     nr = (a.build / 'engram_norms.bin').read_bytes()
     rec('engram_norms', f32be(np.concatenate([g('engram.h_norm.weight'), g('engram.k_norm.weight')])) == nr)
+    # Engram: fused K|V (k_proj rows then v_proj rows, same tile packer) and every touched bank row
+    fu = (a.build / 'engram_kv_fused.bin').read_bytes(); c, s_ = pack(np.ascontiguousarray(np.concatenate([g('engram.k_proj.weight'), g('engram.v_proj.weight')])))
+    rec('engram_fused_codes', c == fu[:262144]); rec('engram_fused_scales', s_ == fu[262144:262144 + 2048])
+    import engram as E
+    bk = np.memmap(P / 'exp-e1/sol11_bank.bin', np.uint8, 'r'); bank_ok = bank_n = bank_untouched = 0
+    for j in range(8):
+        tab = sd[f'engram.tables.{j}']; tch = sd[f'engram.touched{j}'].numpy()
+        for c0 in range(0, tab.shape[0], 131072):
+            t = tab[c0:c0 + 131072].float().numpy(); m = tch[c0:c0 + 131072]
+            if not m.any(): bank_untouched += len(t); continue
+            t = t[m]; ii = np.nonzero(m)[0] + c0
+            sc = (np.abs(t).max(1) / F(7)).astype(np.float16); st = np.where(sc == 0, F(1), sc.astype(F))[:, None]
+            code = np.clip(np.rint(t / st), -8, 7).astype(np.int64) + 8
+            mine = np.concatenate([((code[:, 0::2] << 4) | code[:, 1::2]).astype(np.uint8), sc.astype('>f2').view(np.uint8).reshape(-1, 2)], 1)
+            off = np.array([E.bank_offset(j, int(i)) for i in ii]); got = np.stack([bk[o_:o_ + 34] for o_ in off])
+            bank_ok += int((mine == got).all(1).sum()); bank_n += len(t)
+    res['engram_bank_touched_rows'] = [bank_ok, bank_n]
     out = {k: f'{v[0]}/{v[1]}' for k, v in res.items()}; print(json.dumps(out, indent=1))
     if a.json: a.json.write_text(json.dumps(out, indent=1) + '\n')
 main()

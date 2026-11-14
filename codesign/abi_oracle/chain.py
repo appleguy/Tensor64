@@ -9,7 +9,7 @@ import argparse, json, sys
 from pathlib import Path
 import numpy as np
 sys.path.insert(0, str(Path(__file__).parent / 'dump'))
-import oracle as o, fp32, body_attn, ffn_moe as M, read_dump
+import oracle as o, engram, fp32, body_attn, ffn_moe as M, read_dump
 F = np.float32
 ROOT = Path('/Volumes/NVM/Tensor64-Private/working')
 
@@ -18,7 +18,7 @@ def main():
     ap.add_argument('--run', type=Path, default=ROOT / 'abi-oracle-dumps-20261113/run')
     ap.add_argument('--build', type=Path, default=Path('/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever9/build-off-direct-archive/g5l2'))
     ap.add_argument('--rom', type=Path, default=ROOT / 'b-vi34-sft-rom')
-    ap.add_argument('--engram', default='standin', choices=['standin']); ap.add_argument('--steps', type=int, default=128)
+    ap.add_argument('--engram', default='real', choices=['real', 'standin']); ap.add_argument('--steps', type=int, default=128)
     ap.add_argument('--json', type=Path); a = ap.parse_args()
     b = a.build; W = fp32.Weights((b / 'oracle/weights_full.bin').read_bytes()); ex = M.Experts(b / 'oracle/moe_experts.bin')
     router = M.load_router(b / 'build/obj/fsroot/g3_router.bin'); rows = (b / 'build/obj/fsroot/g3_rows.bin').read_bytes()
@@ -30,6 +30,7 @@ def main():
     x2 = {}
     for kind, pos, g, r, l, arr in read_dump.records(a.run / 'trace.bin'):
         if kind == 2: x2[pos] = arr.copy()
+    est = engram.EngramState(np.memmap(a.rom / 'exp-e1/sol11_bank.bin', np.uint8, 'r'), (b / 'engram_kv_fused.bin').read_bytes(), (b / 'engram_norms.bin').read_bytes())
     sampler = o.T75(); sampler.observe(tokens)
     kvs = [body_attn.KV() for _ in range(10)]
     ids, gate, _ = M.route(router, None, True)           # route for pos 0 = default_h
@@ -47,7 +48,12 @@ def main():
             rt = M.routed_ffn(None, ex, layer, int(ids[layer]), (n_act, n_sc))
             x = M.mix(xa, sh, rt, gate[layer])
             if p == 0:
-                pre = x.copy(); x = x2[pos].copy()         # Engram stand-in (teacher forced post-Engram x)
+                pre = x.copy()
+                if a.engram == 'standin': x = x2[pos].copy(); ekv = None            # teacher-forced post-Engram x
+                else:
+                    rows_e, _ = engram.lookup_rows(est, tokens, pos); x, eq6, _ = engram.engram_mix(pre, rows_e, est)
+                    ekv = [f'{o.crc_i32be(eq6[:512]):08x}', f'{o.crc_i32be(eq6[512:]):08x}']
+                post_crc = f'{o.crc_f32be(x):08x}'
         ids, gate = nids, ngate
         if pos < 127: continue
         step = pos - 127
@@ -56,11 +62,12 @@ def main():
         e = expected[step]; h = host[step]
         res = dict(step=step, input=tokens[pos], winner=win, win_ok=win == e[2], logits_crc=f'{o.crc_f32be(logits):08x}',
                    logits_ok=f'{o.crc_f32be(logits):08x}' == e[3][0], pre_engram_ok=f'{o.crc_f32be(pre):08x}' == e[3][1],
+                   engram_ok=(a.engram == 'standin') or (ekv == e[3][2:4] and post_crc == e[3][4]),
                    q6_ok=f'{o.crc_i32be(q6):08x}' == h['q6_crc'])
-        rep.append(res); nbad += not all(res[k] for k in ('win_ok', 'logits_ok', 'pre_engram_ok', 'q6_ok'))
+        rep.append(res); nbad += not all(res[k] for k in ('win_ok', 'logits_ok', 'pre_engram_ok', 'engram_ok', 'q6_ok'))
         tokens.append(win)
-        print(res if not all(res[k] for k in ('win_ok', 'logits_ok', 'pre_engram_ok', 'q6_ok')) else step, flush=True)
-    summ = {k: sum(r[k] for r in rep) for k in ('win_ok', 'logits_ok', 'pre_engram_ok', 'q6_ok')}
+        print(res if not all(res[k] for k in ('win_ok', 'logits_ok', 'pre_engram_ok', 'engram_ok', 'q6_ok')) else step, flush=True)
+    summ = {k: sum(r[k] for r in rep) for k in ('win_ok', 'logits_ok', 'pre_engram_ok', 'engram_ok', 'q6_ok')}
     out = dict(engram=a.engram, steps=len(rep), **summ, first_bad=[r for r in rep if not all(r[k] for k in summ)][:3])
     print(json.dumps(out)); a.json and a.json.write_text(json.dumps(out, indent=1) + '\n')
 

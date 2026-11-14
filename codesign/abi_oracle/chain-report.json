@@ -1,9 +1,10 @@
 {
- "engram": "standin",
+ "engram": "real",
  "steps": 128,
  "win_ok": 128,
  "logits_ok": 128,
  "pre_engram_ok": 128,
+ "engram_ok": 128,
  "q6_ok": 128,
  "first_bad": []
 }
