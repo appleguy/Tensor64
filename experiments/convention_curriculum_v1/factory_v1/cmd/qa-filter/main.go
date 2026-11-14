@@ -1,6 +1,7 @@
 // qa-filter drops critic-accepted Q&A drafts that carry the defects found in
 // the Lead audit (QA-AUDIT.md) and lists the clean ones. It reads the latest
 // reviewed-v*.json of every unit bundle under each run root and never edits them.
+// Requires python3 to verify canonical Python-JSON candidate and bundle seals.
 package main
 
 import (
@@ -55,7 +56,7 @@ var (
 )
 
 // bindAccepted rejects ambiguous or stale review references before filtering.
-// This checks the recorded digest binding, not the cryptographic bundle seal.
+// Seal verification must precede this recorded digest binding check.
 func bindAccepted(b bundle) (map[string]candidate, error) {
 	byID := make(map[string]candidate, len(b.Drafts.Candidates))
 	for _, c := range b.Drafts.Candidates {
@@ -217,7 +218,7 @@ func main() {
 				os.Exit(1)
 			}
 			var b bundle
-			if err := json.Unmarshal(data, &b); err != nil {
+			if b, err = verifiedBundle(data); err != nil {
 				fmt.Fprintf(os.Stderr, "%s: %v\n", path, err)
 				os.Exit(1)
 			}
