@@ -6,6 +6,9 @@
  * test_x5v6_a2_router.py checks routes and margins against x5v6_moe_routes(). */
 #ifndef X5V6_ROUTER_DEFER_H
 #define X5V6_ROUTER_DEFER_H
+#ifndef E_D_CFG
+#define E_D_CFG 512 /* residual width (router/qx dim) */
+#endif
 #include "x5v6_moe.h"
 #if !(X5V6_A2 && X5V6_MOE_ROUTER_GEMV && X5V6_MOE_E == 10)
 #error "X5V6_A2_ROUTER_DEFER needs the A2 FP32 router (X5V6_A2, X5V6_MOE_ROUTER_GEMV, X5V6_MOE_E=10)"

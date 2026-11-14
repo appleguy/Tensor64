@@ -6,6 +6,9 @@
  */
 #ifndef X5V6_MOE_H
 #define X5V6_MOE_H
+#ifndef E_D_CFG
+#define E_D_CFG 512 /* residual width (router/qx dim) */
+#endif
 #include <stdint.h>
 #include <stdbool.h>
 #include <math.h>
