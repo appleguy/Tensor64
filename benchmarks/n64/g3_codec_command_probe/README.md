@@ -50,6 +50,13 @@ all ten trained layers, in a three-slot PI ring. The ISR pauses when the next
 slot is leased; the foreground releases it after checking the CRC and fencing
 the RSP consumer. It checks every output of every matrix in every record
 against per-layer scalar oracles: 100 matrices and 49,920 outputs per format.
+The current probe repeats the complete consumer for each record twice under
+the same PI-slot lease, checking 200 matrix visits and 99,840 output visits per
+format. Both visits use the same synthetic activation and the existing oracle;
+the log includes separate output CRCs and the verifier requires them to match.
+Each consumer fences its RSP commands before the slot is released. This is a
+record-local lifetime stress case: it does not interleave shared and expert
+matrices in actual layer execution order or compute a second-visit input.
 The output CRC is a rotate/XOR fold of per-matrix, per-128-row-block CRCs.
 Payload sizes are 13,792,000 / 11,784,064 /
 10,392,320 bytes, and the maximum ring slot sizes are 883,648 / 757,504 /

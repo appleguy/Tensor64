@@ -375,13 +375,16 @@ static bool check_record_ring(void)
         record_source_bytes[record]=bytes;
         uint32_t consumer_start=TICKS_READ();
         bool valid=true;
-        uint32_t output_crc=0;
+        uint32_t output_crc[2]={0,0};
         unsigned row_offset=0;
-        for (unsigned matrix=0;matrix<matrix_counts[record];matrix++) {
-            ring_oracle=ring_expected[i]+row_offset;
-            valid &= check_trained_record(record,matrix);
-            output_crc=(output_crc<<1 | output_crc>>31) ^ matrix_output_crc;
-            row_offset+=matrix_rows[record][matrix];
+        for (unsigned visit=0;visit<2;visit++) {
+            row_offset=0;
+            for (unsigned matrix=0;matrix<matrix_counts[record];matrix++) {
+                ring_oracle=ring_expected[i]+row_offset;
+                valid &= check_trained_record(record,matrix);
+                output_crc[visit]=(output_crc[visit]<<1 | output_crc[visit]>>31) ^ matrix_output_crc;
+                row_offset+=matrix_rows[record][matrix];
+            }
         }
         uint32_t consumer_end=TICKS_READ();
         ring_oracle=NULL;
@@ -389,7 +392,7 @@ static bool check_record_ring(void)
         record_source[record]=record ? expert_record : shared_record;
         record_source_bytes[record]=record ? PI_EXPERT : PI_BYTES;
         ok &= valid && crc==ring_crc[i];
-        debugf("T64IRQ,RING,index=%u,slot=%u,record=%u,matrices=%u,rows=%u,bytes=%u,crc=%08" PRIx32 ",output_crc=%08" PRIx32 ",ok=%u,pi_start=%" PRIu32 ",pi_end=%" PRIu32 ",consumer_start=%" PRIu32 ",consumer_end=%" PRIu32 "\n",i,slot,record,matrix_counts[record],row_offset,bytes,crc,output_crc,(unsigned)(valid && crc==ring_crc[i]),pi_events[i].start,pi_events[i].end,consumer_start,consumer_end);
+        debugf("T64IRQ,RING,index=%u,slot=%u,record=%u,visits=2,matrices=%u,rows=%u,bytes=%u,crc=%08" PRIx32 ",output_crc=%08" PRIx32 ",output_crc_visit1=%08" PRIx32 ",ok=%u,pi_start=%" PRIu32 ",pi_end=%" PRIu32 ",consumer_start=%" PRIu32 ",consumer_end=%" PRIu32 "\n",i,slot,record,matrix_counts[record],row_offset,bytes,crc,output_crc[0],output_crc[1],(unsigned)(valid && crc==ring_crc[i]),pi_events[i].start,pi_events[i].end,consumer_start,consumer_end);
         disable_interrupts();
         ring_state[slot]=0;
         if (!ring_inflight && pi_count<20 && !ring_state[pi_count%3]) pi_issue();

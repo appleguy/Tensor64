@@ -4,6 +4,13 @@ import hashlib
 import zlib
 from pathlib import Path
 
+def check_visits(item):
+    """Require two explicit, equal CRCs for the same synthetic activation."""
+    assert item['visits'] == '2'
+    first, second = item['output_crc'], item['output_crc_visit1']
+    assert len(first) == 8 and all(c in '0123456789abcdef' for c in first)
+    assert second == first
+
 def read(path, expected_format, rom_path):
     text=Path(path).read_text(errors='replace')
     assert f'T64IRQ,FORMAT,format={expected_format}' in text and 'T64IRQ,DONE,ok=1' in text
@@ -50,9 +57,10 @@ def read(path, expected_format, rom_path):
         assert (item['pi_end']-item['pi_start'])&0xffffffff
         assert (item['consumer_end']-item['consumer_start'])&0xffffffff
         assert ((item['consumer_start']-item['pi_end'])&0xffffffff)<0x80000000
-        assert len(item['output_crc'])==8
-        assert {k:v for k,v in item.items() if k not in ('pi_start','pi_end','consumer_start','consumer_end','output_crc')}=={
+        check_visits(item)
+        assert {k:v for k,v in item.items() if k not in ('pi_start','pi_end','consumer_start','consumer_end','output_crc','output_crc_visit1')}=={
             'index':str(i), 'slot':str(i%3), 'record':str(i%2),
+            'visits':'2',
             'matrices':str((7,3)[i%2]), 'rows':str((3200,1792)[i%2]), 'bytes':str(size),
             'crc':f'{zlib.crc32(record):08x}', 'ok':'1'}
         offset+=size
@@ -85,8 +93,9 @@ def read(path, expected_format, rom_path):
             assert len({r['crc'] for r in selected})==1
     return ({(fixture,groups):{r['crc'] for r in rows if r['fixture']==fixture and r['groups']==groups} for fixture in range(3) for groups in (1,2,11 if fixture==2 else 8)}, trained, [r['output_crc'] for r in ring])
 
-assert len(sys.argv)==7, "usage: verify_logs.py log0 log1 log2 rom0 rom1 rom2"
-a,b,c=[read(sys.argv[i+1],i,sys.argv[i+4]) for i in range(3)]
-assert a==b, (a,b)
-assert all(len(x)==1 for x in c[0].values())
-print('PASS: legacy Run; mixed lossless; 3 x 144 samples; Q4/lossless CRCs equal; Q3 integer oracle; 3 x 49,920 ring outputs; PI CRCs and event geometry')
+if __name__ == '__main__':
+    assert len(sys.argv)==7, "usage: verify_logs.py log0 log1 log2 rom0 rom1 rom2"
+    a,b,c=[read(sys.argv[i+1],i,sys.argv[i+4]) for i in range(3)]
+    assert a==b, (a,b)
+    assert all(len(x)==1 for x in c[0].values())
+    print('PASS: legacy Run; mixed lossless; 3 x 144 samples; Q4/lossless CRCs equal; Q3 integer oracle; 3 x 99,840 ring visit outputs; PI CRCs and event geometry')
