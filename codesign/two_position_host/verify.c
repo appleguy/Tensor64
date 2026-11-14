@@ -6,12 +6,19 @@
 #include <inttypes.h>
 
 struct snapshot { e_state state; t64_t75 sampler; uint8_t ids[sizeof sustained_ids]; };
-struct result { unsigned winner; uint32_t logits, q6; uint8_t routes[E_LAYERS]; float gates[E_LAYERS]; unsigned calls; };
+/* Keep the ordered selection trace, not just the last per-layer route and a
+ * call count: a future backend may select more than once per layer. */
+#define MAX_SELECT_TRACE 256
+struct select_event { uint8_t layer, expert; };
+struct result { unsigned winner; uint32_t logits, q6; uint8_t routes[E_LAYERS]; float gates[E_LAYERS]; unsigned calls; struct select_event trace[MAX_SELECT_TRACE]; };
 static struct snapshot base, trial, after_first, reference;
 static e_model model;
 static unsigned select_calls;
+static struct select_event select_trace[MAX_SELECT_TRACE];
 static bool tracked_select(void *ctx,e_model *m,void *state,unsigned layer) {
-    ++select_calls;
+    e_state *s = state;
+    if (select_calls >= MAX_SELECT_TRACE || layer >= E_LAYERS || layer > UINT8_MAX) return false;
+    select_trace[select_calls++] = (struct select_event){(uint8_t)layer,s->moe_current[layer]};
     return select_expert(ctx,m,state,layer);
 }
 static e_backend backend;
@@ -30,12 +37,14 @@ static bool step(struct snapshot *p,unsigned token,struct result *out) {
     memcpy(out->routes,p->state.moe_current,sizeof out->routes);
     memcpy(out->gates,p->state.g3_gate_current,sizeof out->gates);
     out->calls=select_calls;
+    memcpy(out->trace,select_trace,select_calls*sizeof select_trace[0]);
     save_ids(p);
     return true;
 }
 static bool same_result(const struct result *a,const struct result *b) {
     return a->winner==b->winner && a->logits==b->logits && a->q6==b->q6 &&
-      a->calls==b->calls && !memcmp(a->routes,b->routes,sizeof a->routes) &&
+      a->calls==b->calls && !memcmp(a->trace,b->trace,a->calls*sizeof a->trace[0]) &&
+      !memcmp(a->routes,b->routes,sizeof a->routes) &&
       !memcmp(a->gates,b->gates,sizeof a->gates);
 }
 static bool same_snapshot(const struct snapshot *a,const struct snapshot *b) {

@@ -21,6 +21,12 @@ safe to promote as an exact speculative verifier without those and further
 review. Host backend callbacks and replay globals require independent audit;
 no physical ring/PI ownership is represented.
 
+The scaffold also records and compares the ordered layer/expert selection
+trace, with a fail-closed 256-event bound. A host-only fixture checked that
+changes to an expert, layer, or trace length fail comparison. This fixture does
+not execute a target trajectory; the trace comparison remains unverified on
+the real bank and does not by itself demonstrate weight reuse.
+
 Real-input replay attempt: `run.py verify --bank ... --timeout 5` printed
 `prefill_position=0`, then timed out while reading the Engram bank; process was
 sent SIGKILL and exited. An earlier manual attempt was also stopped after a
