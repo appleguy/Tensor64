@@ -162,3 +162,23 @@ In format order, ROM SHA-256 values are `b76760c79a39d5a8e4af68ef5420bd20f32279a
 log hashes are `4f638fb3a65083df25625fd3425121b4fb8e8cf3f0320f059ff9809277c39f58`,
 `6afefd54be3b9de20336368e85993a9563c080d4e5eb70615c62d417416497bb`, and
 `dc94e1501140b37ae99266e8f72318e44bae3278c28713d37498fdf0847a4451`.
+
+### Legacy accumulation cache retirement (2026-11-14 UTC)
+
+The eight remaining SP warnings pointed to `output`, read by the CPU when it
+compared the first legacy accumulation pass and then written by the RSP in
+the second pass. The probe now invalidates those read-only comparison lines
+before the next RSP accumulation. Fresh independent builds in all three
+formats pass the complete combined oracle verifier, with no PI or SP
+cached-destination warnings in these Ares runs. Passing emulation still does
+not certify physical cache coherence, scheduling, or timing.
+
+Artifacts are in `/Volumes/NVM/Tensor64-Private/working/codec-sp-retire-dNBuqh0q/`.
+In format order ROM SHA-256 values are
+`951c0b799601dca41f5a5768fa5f6689979a95c0316457d6f5d2f551e624615c`,
+`ff8d3adc39fd024a10b1d5eeb61764dda5c260b23b4427bc808e2fb95df4a057`, and
+`ba7dd4987e24039614be67474b8a78da153ff2d5a902a1cd5f3721026663badd`;
+log SHA-256 values are
+`7479d30753e4d3194e0f8bbbd9d0bb8676884c9631e74c18c3a20e5f6f5bbad8`,
+`a16b4fc65bf2be92655d51e3353d868a92efc694527047c138a96b6b747d5931`, and
+`170e44354b75454a16a770f47090615c9cd79083a480a6d359d1283ffda34e93`.

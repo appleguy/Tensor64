@@ -135,6 +135,9 @@ static bool check_legacy_run(void)
         data_cache_hit_invalidate(output,sizeof(output));
         for (unsigned r=0;r<NROWS;r++) expected_sum[r]=64*(pass+1);
         errors+=compare_output();
+        /* The next RSP accumulation reads the same physical output before
+         * writing it back; discard the CPU's read-only comparison lines. */
+        data_cache_hit_invalidate(output,sizeof(output));
     }
     debugf("T64IRQ,LEGACY,passes=2,rows=32,errors=%u\n",errors);
     return errors==0;
