@@ -1,5 +1,49 @@
 # Offline guest probe: partial integration
 
+## 2026-11-13 fresh build validation
+
+Four bounded fresh builds completed successfully (600-second limit each): the
+direct G3 builder, default-off wrapper, opt-in wrapper, and a second
+default-off wrapper build at the direct builder's original output path. The
+preserved command lines and full logs are in
+`fresh-validation-20261113-175936/` beneath lever10; output directories are
+`direct-archive`, `off`, `on`, and `direct`, respectively. Before the last
+build, the first output was renamed from `direct` to `direct-archive` so the
+same path could be reused without losing it. Inputs were the private
+`working/b-vi34-sft-rom` export, architecture, extents and prompt, and the
+Vault checkpoint named below; the builder verified its hash and export
+structural/hash bindings. These bindings do not establish that the exporter
+derived the weights from the checkpoint. The preserved commands use context
+256, sustained physical-layout T75, text pad 4096 and MoE gap 4:1786048.
+
+- The direct and same-path default-off wrapper ROMs compare byte-for-byte,
+  as do their ELFs. Both ROMs are 66,715,648 bytes, SHA-256
+  `84f38894930692c9ad067f592b5eee02e506720175d6accba2f0e5292d7580ec`;
+  both ELFs hash to `29d2469168f33884cef8d39d023867503b251124f4b77c9f6b6800acb09a8d6e`.
+- The separate-path off ROM hashes to
+  `7a2894aa55071b42245a183cd95bffa48a9eeb42f49f0435a223bcf3768cd679`
+  and differs from the direct ROM; the staged source trees compare equal,
+  and embedded symbol data contains output-specific absolute source paths.
+  The same-path comparison controls this path dependence.
+- The opt-in ROM is 66,715,648 bytes, SHA-256
+  `c1ce676263cbc0698a3ac335b40456fb02472b24af1ee11c5f16c50db6cb729e`;
+  its ELF hashes to `261f97f2bdac8f7bb3350baeef80bd2ec4ff18e91c77cd03cbe2a80861815ea8`.
+  The wrapper receipt records one staging operation, final source hashes and
+  the actual suffixed build ID. The upstream manifest retains pre-staging
+  hashes and the unsuffixed ID; use `on/lever10-build.json` for staged values.
+  The builder completed its ROM post-processing, including the SRAM header
+  patch. Its 6,820,256-byte RDRAM estimate is calculated upstream before
+  probe staging and is not an opt-in runtime high-water measurement.
+- The opt-in linked ELF reports text 290,744 B, data 53,564 B and BSS
+  1,144,724 B; the RSP overlay reports text 1,080 B and data 3,104 B,
+  within the separate 4,096-byte linked regions. These are link results,
+  not dynamic fit or execution evidence. Five focused stage/wrapper tests
+  passed. Compiler warnings are retained in the build logs.
+
+No GPU, emulator, console, flash or service was accessed. Guest numerical
+parity, cache coherence, queue/DMA behavior, dynamic RDRAM fit, physical
+timings and the <=750 ms goal remain unverified; no hardware parity is claimed.
+
 ## 2026-11-13 continuation
 
 `build_optin.py` delegates to the G3 builder and stages the probe only with
