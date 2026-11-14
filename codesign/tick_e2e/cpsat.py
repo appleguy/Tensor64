@@ -78,8 +78,8 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
             raise ValueError('joint placement requires fixed choices and resident buffers')
         order = tuple(TopologicalSorter({e.id: e.prerequisites for e in graph.events}).static_order())
         spaces, capacities = _joint_spaces(graph, order, buffers, capacity, memory_spaces)
-    elif capacity is not None or memory_spaces is not None:
-        raise ValueError('capacity and memory spaces require buffers')
+    elif capacity is not None or memory_spaces is not None or forbidden_icache_pairs:
+        raise ValueError('capacity, memory spaces and I-cache pairs require buffers')
     horizon = sum(lengths.values()) + (len(buffers) if buffers is not None else 0)
     model = cp_model.CpModel()
     literals = {}
@@ -428,6 +428,11 @@ def verify_certified_schedule_and_placement(
     """
     if witness is None:
         raise FalseProofError("Missing schedule witness")
+    if not graph.complete:
+        raise FalseProofError('Cannot certify an incomplete graph')
+    if buffers is None and (capacity is not None or placement is not None
+                            or memory_spaces is not None or forbidden_icache_pairs):
+        raise FalseProofError('Placement constraints require buffers')
 
     # A certificate must cover every event with its bound service duration,
     # even when there is no placement request to validate the schedule for us.

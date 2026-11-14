@@ -9,6 +9,23 @@ from .verify_schedule import Interval, verify_schedule
 
 
 class CPSATTest(unittest.TestCase):
+    def test_certificate_rejects_partial_graph_and_unchecked_placement(self):
+        from .cpsat import FalseProofError, verify_certified_schedule_and_placement
+        event = Event('a', 'work', (), ('cpu',), 'test', 'a')
+        prices = {'a': Quantity(3, 'cp0_tick', 'fixture', 'fixture')}
+        witness = {'a': Interval(0, 3)}
+        with self.assertRaisesRegex(FalseProofError, 'incomplete graph'):
+            verify_certified_schedule_and_placement(
+                Graph((event,), omissions=('missing work',)), prices, witness)
+        graph = Graph((event,), complete=True)
+        for kwargs in ({'capacity': 8}, {'placement': {}}, {'memory_spaces': {}},
+                       {'forbidden_icache_pairs': [('a', 'b')]}):
+            with self.subTest(kwargs=kwargs), self.assertRaisesRegex(FalseProofError, 'require buffers'):
+                verify_certified_schedule_and_placement(graph, prices, witness, **kwargs)
+        with self.assertRaisesRegex(ValueError, 'require buffers'):
+            solve(graph, prices, forbidden_icache_pairs=[('a', 'b')])
+        self.assertEqual(verify_certified_schedule_and_placement(graph, prices, witness), 3)
+
     def test_alternative_cannot_remove_lease_of_present_access(self):
         from .verify_interrupts import verify_interrupt_schedule
         graph = Graph((
