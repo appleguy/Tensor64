@@ -13,6 +13,8 @@ from . import compare_pi_timeline as c
 from . import replay as R
 from .token_triage import TICKS_PER_MS
 
+import sys
+MODES = [m if m in ('input_first',) else m == 'fifo' for m in (sys.argv[1:] or ['fifo', 'idtie'])]
 SUMMARY = Path(__file__).with_name('PASS_PROBE_SUMMARY.json')
 
 
@@ -40,12 +42,12 @@ def replay_passes(fifo, kv):
 def main():
     probe = json.loads(SUMMARY.read_text())
     out = {}
-    for kv, win in ((135.5, 'w0'), (247.5, 'w7')):
+    for kv, win in ((135.5, 'w0'), (191.5, 'w4'), (247.5, 'w7')):
         phys = {int(p): v['wall_ms'] for p, v in probe['passes'][win].items()}
-        for fifo in (True, False):
+        for fifo in MODES:
             sp, cad, gap = replay_passes(fifo, kv)
             rows = {p: {'replay_ms': round(b - a, 1), 'phys_wall_ms': round(phys[p], 1)} for p, (a, b) in sp.items() if p in phys}
-            out[f'kv{kv}_{"fifo" if fifo else "idtie"}'] = {
+            out[f'kv{kv}_{fifo if isinstance(fifo, str) else ("fifo" if fifo else "idtie")}'] = {
                 'cadence_ms': round(cad, 1), 'gap_load2_to_load3_ms': round(gap, 1),
                 'pass0_start_ms_after_load2_issue': round(sp[0][0], 1), 'passes': rows}
     print(json.dumps(out, indent=1))

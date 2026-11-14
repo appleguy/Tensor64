@@ -47,16 +47,33 @@ static volatile bool g3_tick_on;
 /* t64-tick-calib per-pass probe: CPU-observed spans split by 16-token kv window x pass x class.
  * RSP group start/done are not CPU-visible; sync_wait minus contention-free service is the contention window. */
 enum { G3PP_WIN=8, G3PP_PASS=24, G3PP_PI=6 };
-static volatile uint32_t g3pp_tok, g3pp_pass=UINT32_MAX, g3pp_t0, g3pp_tokt0;
-static uint32_t g3pp_ticks[G3PP_WIN][G3PP_PASS][G3TK_KINDS], g3pp_calls[G3PP_WIN][G3PP_PASS][G3TK_KINDS];
-static uint32_t g3pp_wall[G3PP_WIN][G3PP_PASS], g3pp_first[128], g3pp_wall_n[G3PP_WIN][G3PP_PASS];
 typedef struct { uint32_t off; uint8_t type, k, pass, pad; } g3pp_pi_ev;
-static g3pp_pi_ev g3pp_pi[128][G3PP_PI]; static uint8_t g3pp_pi_n[128];
+/* One 32768-byte block (a multiple of the 4 KB D-cache way): every later .bss symbol keeps its cache colour, so the
+ * probe does not move the hot attention/ring buffers relative to the clean build's cache sets. */
+typedef struct {
+    volatile uint32_t tok, pass, t0, tokt0;
+    uint32_t ticks[G3PP_WIN][G3PP_PASS][G3TK_KINDS], calls[G3PP_WIN][G3PP_PASS][G3TK_KINDS];
+    uint32_t wall[G3PP_WIN][G3PP_PASS], first[128], wall_n[G3PP_WIN][G3PP_PASS];
+    g3pp_pi_ev pi[128][G3PP_PI]; uint8_t pi_n[128];
+} g3pp_core;
+static union { g3pp_core c; uint8_t raw[32768]; } g3pp_u; /* zero-init .bss; pass is armed by g3pp_token_begin */
+_Static_assert(sizeof(g3pp_core) <= 32768, "probe block exceeds the cache-neutral size");
+#define g3pp_tok g3pp_u.c.tok
+#define g3pp_pass g3pp_u.c.pass
+#define g3pp_t0 g3pp_u.c.t0
+#define g3pp_tokt0 g3pp_u.c.tokt0
+#define g3pp_ticks g3pp_u.c.ticks
+#define g3pp_calls g3pp_u.c.calls
+#define g3pp_wall g3pp_u.c.wall
+#define g3pp_first g3pp_u.c.first
+#define g3pp_wall_n g3pp_u.c.wall_n
+#define g3pp_pi g3pp_u.c.pi
+#define g3pp_pi_n g3pp_u.c.pi_n
 static void g3pp_pass_close(uint32_t now) {
     if (g3pp_pass<G3PP_PASS && g3pp_tok<128) { g3pp_wall[g3pp_tok>>4][g3pp_pass]+=now-g3pp_t0; ++g3pp_wall_n[g3pp_tok>>4][g3pp_pass]; }
 }
 static void g3pp_token_begin(unsigned tok) {
-    uint32_t now=TICKS_READ(); g3pp_pass_close(now);
+    uint32_t now=TICKS_READ(); if (g3pp_t0) g3pp_pass_close(now);
     g3pp_pass=UINT32_MAX; g3pp_tok=tok<128?tok:127; g3pp_tokt0=now;
 }
 static void g3pp_pass_begin(unsigned pidx) {
