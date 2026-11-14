@@ -6,12 +6,12 @@ reference (single-turn only; multi-turn memory probes get an `expected` hint fro
 The judge never sees the checkpoint name. Resumable; parallel workers.
   judge.py --gen G --out OUT --judge sabi|deepseek [--url U --model M]
 """
-import argparse, json, re, sys, urllib.request
+import argparse, json, re, sys, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 JUDGES = {"sabi": ("http://10.0.1.194:19129/v1/chat/completions", "w680/sabi-noema-native"),
-          "deepseek": ("http://10.0.0.100:19000/v1/chat/completions", "deepseek")}
+          "deepseek": ("http://10.0.0.100:19000/v1/chat/completions", "deepseek-v4.1-flash")}
 RUBRIC = ("You grade one reply from a small chat model that is meant to speak as an assistant in the year 2002.\n"
           "COHERENT 1: readable, grammatical, not repetitive gibberish; 0 otherwise.\n"
           "CORRECT 2: factually right (and, when a reference is given, consistent with it); 1 partly right; 0 wrong or no checkable content.\n"
@@ -36,8 +36,14 @@ def parse(text):
 def chat(url, model, msgs):
     body = json.dumps({"model": model, "temperature": 0, "max_tokens": 3000, "messages": msgs}).encode()
     req = urllib.request.Request(url, body, {"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=600) as r:
-        return json.load(r)["choices"][0]["message"].get("content", "")
+    for wait in (15, 30, 60, 120, 240, 480, 0):  # 429/503 while the router loads or queues the model
+        try:
+            with urllib.request.urlopen(req, timeout=600) as r:
+                return json.load(r)["choices"][0]["message"].get("content", "")
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 503) or not wait:
+                raise
+            time.sleep(wait)
 
 
 def main():
