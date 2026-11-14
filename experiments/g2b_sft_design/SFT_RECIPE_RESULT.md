@@ -13,3 +13,9 @@ Pass 9 clarification (`b-913l.3` comment `2d21da1c`): reported EOS 91.3% / loop 
 Pass 10 adds no matched evidence for B/C or 100M chat dose saturation. Staged instruction training and reasoning-data repetition are cross-scale/task-specific; generic low-resource LR defaults (5e-6–5e-5 in a 2026 review) lower confidence in treating 1e-4 as universal but do not overturn the local owner amendment or pilot. Keep 1e-4 for a clean paired A replication only after current gates clear; any LR sweep is separate and paired. See `SFT_RECIPE_RESEARCH.md` §Pass 10.
 
 Pass 11: primary UL evidence exists (dialogue seq2seq and GPT-2 175M/345M generic text), but it is adjacent rather than matched; local A reports zero loops. D stays conditional on a clean paired residual-repeat failure, with a single preregistered UL intervention; no EOS reweighting evidence. See `SFT_RECIPE_RESEARCH.md` §Pass 11.
+
+Incomplete: pass 12, synthesis decision written; M1/M2 Extra High Web rounds and paired-seed/frozen-gate integration remain outstanding
+
+Best answer: use A as the first recipe only after rights/admission, grounded-target quality, and frozen evaluation gates clear: assistant-only loss including true terminal EOS, complete packed records with boundaries, fresh AdamW, local amendment LR 1e-4 and two epochs. Measure 0.25M/0.5M/1.0M/full eligible labels as checkpoints, not presumed saturation points. Do not add anti-loop loss absent a clean residual-loop failure; defer B/C. No GPU work was run. Evidence and pilot proposal are in `SFT_RECIPE_RESEARCH.md`; sources in `SFT_RECIPE_SOURCES.tsv`.
+
+The remaining decision-critical evidence is seed 1997 plus frozen per-seed quality/stop/loop/BPB gates, judge reread for κ=0.44, and admitted-data/rights audit. The reported seed-1996 panel is not a promotion result. M1/M2 Web rounds remain outstanding; see integration item `b-913l.3` and training-seat mail history.
