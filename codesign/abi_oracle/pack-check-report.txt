@@ -1,0 +1,2 @@
+head_a tile-scale/code match fraction by absmax divisor: {7.0: {'scale': 1.0, 'code_q15step': 0.9973297119140625, 'code_fp32_unrounded_step': 1.0}, 8.0: {'scale': 0.0, 'code_q15step': 0.6180267333984375, 'code_fp32_unrounded_step': 0.618072509765625}}
+head_b tile-scale/code match fraction by absmax divisor: {7.0: {'scale': 1.0, 'code_q15step': 0.9990906715393066, 'code_fp32_unrounded_step': 1.0}, 8.0: {'scale': 0.0, 'code_q15step': 0.6419711112976074, 'code_fp32_unrounded_step': 0.6419382095336914}}

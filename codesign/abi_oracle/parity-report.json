@@ -1,0 +1,34 @@
+{
+ "expected_chain_bad": [],
+ "expected_rows": 128,
+ "eos_rows": [
+  20,
+  28,
+  56
+ ],
+ "final_norm_keys": [
+  "final_norm.weight"
+ ],
+ "steps": [
+  {
+   "step": 0,
+   "q6_equal": true,
+   "q6_unequal": 0,
+   "crc_logits": "9e56d48b",
+   "logits_equal": true,
+   "expected_crc0": "9e56d48b",
+   "winner": 468,
+   "expected_out": 468
+  },
+  {
+   "step": 1,
+   "q6_equal": true,
+   "q6_unequal": 0,
+   "crc_logits": "671f6a47",
+   "logits_equal": true,
+   "expected_crc0": "671f6a47",
+   "winner": 1416,
+   "expected_out": 1416
+  }
+ ]
+}
