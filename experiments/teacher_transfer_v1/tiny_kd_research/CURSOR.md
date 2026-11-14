@@ -1,5 +1,9 @@
 # Cursor
 
+## Current integration correction — 2026-11-14 UTC
+
+The pass entries below are historical. Seed 18 finished and the complete matched 11–18 fixed-95 loop/EOS aggregate landed in `../loop_quality_20261113/seed18_closeout/paired_11_18.json` (SHA-256 `2e2417db18e0cd2d57eaaf7251ad3cdafe03dbf1d54ab68715e15f5913df8610`): sqmix−sqce loop −0.658 pp, CI [−3.553,+1.974], EOS +0.395 pp, CI [−0.921,+1.579]. This passes the existing ±5 pp *diagnostic* gate only. `../answer_audit_20261113/fixed95_lineage_receipt.json` identifies the ordered 95/95 source questions and both existing reference variants; it does not verify their correctness, authorship, exposure independence or historical execution. Some references demonstrably miss prompt-format constraints. Both 17 and 18 checkpoint pairs were retained; 15 and 16 were not. See `RESULT.md` and the answer-audit lineage for current gates and the prepared, unrated blind descriptive protocol. Do not repeat seed-18 waiting or claim the reference texts are missing. Actual teacher/execution lineage, exposure and independently valid answer-quality evidence remain open. M2 was not fired; no saturation claimed.
+
 Pass 1: broad primary-source scan; synthesis and experiment proposal drafted. Topic status: API/source contracts=first-pass; implementation/data constraints=first-pass; negative cases/domain limits=first-pass; integration/experiment=first-pass. No topic saturated.
 
 Queries (round 1): “Distilling step-by-step small language models sequence-level knowledge distillation student paper code”; “TinyStories language models 10M 100M overfitting training dataset paper”; “knowledge distillation small language models soft targets sequence level data contamination held out evaluation seeds”; “language model evaluation bootstrap confidence intervals clustered prompts seeds”. Only 4 distinct queries: saturation round requirements unmet.

@@ -1,5 +1,9 @@
-Incomplete: pass 25 sharpened rubric and low-seed limits; 94 opened URL identities, 1 failed open; M2 not fired, saturation unestablished.
-Decision: text-answer SFT remains implementable; no teacher/default or quality winner; ±5pp applies only to existing entire-loop gate, not answer-quality equivalence.
-Commit: `f6515c8a` updates synthesis/cursor; `git show --check` passed; no tests run; reopened sources were already in SOURCES.tsv.
-Outstanding: evalq95 key/scorer, authenticated teacher/execution and actual exposure lineage, seed-18 result; no GPU, paid judge or model evaluation.
-M1 reply received/read; M2 not fired. Resume on valid quality-scoring/provenance artifact or seed-18 completion/error receipt.
+Incomplete: research has an actionable boundary; M1 reply received/read, M2 not fired and saturation unestablished. The earlier pass-25 handoff is superseded where it called the 95 reference texts missing and seed 18 unfinished.
+
+Current evidence:
+
+- The matched seed 11–18 loop/EOS analysis is complete: `../loop_quality_20261113/seed18_closeout/paired_11_18.json`, SHA-256 `2e2417db18e0cd2d57eaaf7251ad3cdafe03dbf1d54ab68715e15f5913df8610`. On fixed 95 questions, sqmix minus sqce loop is −0.658 percentage points, paired-seed 95% interval [−3.553, +1.974]; EOS is +0.395 [−0.921, +1.579]. Both meet the existing ±5 pp diagnostic gate. This is neither answer-quality equivalence nor a teacher choice; actual historical invocation remains unverified.
+- `../answer_audit_20261113/fixed95_lineage_receipt.json` binds an exact ordered 95/95 source-question join and two recovered reference variants. The source bundle is prior-used development material, not a fresh lockbox; reference authorship and independent verification remain open. Direct reference-format errors have been found. See `../answer_audit_20261113/LINEAGE.md`, `REFERENCE_PILOT.md`, and `REFERENCE_REVIEW_16_95.md`; those model reviews are not a human gold key.
+- Seeds 17 and 18 have retained checkpoint/export receipts; 15 and 16 checkpoints were lost. Retention alone does not authenticate run lineage or prove quality. Teacher19's continuation was interrupted by the outage; its GPU lease was lifted, and recovery needs fresh allocation and inspection of its attempt state.
+
+Decision: answer-text SFT remains the implemented comparison, not evidence of logits distillation. No teacher/default or vocabulary freeze is justified by the loop diagnostic. Outstanding work is a valid quality-scoring protocol and adjudicated references, actual teacher/execution and realized exposure lineage, and matched evaluable checkpoints. The blind descriptive packet and collector are prepared, but no reader ratings are claimed. M1 was verified; no new Web search or M2 is implied by this reconciliation.
