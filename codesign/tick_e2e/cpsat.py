@@ -4,6 +4,7 @@ Result bounds certify only this fixed-choice scheduling model. Interrupts and
 preemptible work are rejected until their priority semantics can be encoded.
 """
 from dataclasses import dataclass, replace
+import math
 from typing import Mapping
 
 from ortools.sat.python import cp_model
@@ -476,10 +477,21 @@ def verify_certified_schedule_and_placement(
             raise FalseProofError(f"Historical false-proof in placement: {err}") from err
 
     actual_makespan = max((iv.end for iv in witness.values()), default=0)
+    if claimed_makespan is not None and (type(claimed_makespan) is not int or claimed_makespan < 0):
+        raise FalseProofError('Invalid claimed makespan')
     if claimed_makespan is not None and claimed_makespan != actual_makespan:
         raise FalseProofError(f"Claimed makespan {claimed_makespan} != actual makespan {actual_makespan}")
     
     # 4. Check the reported bound and gap for internal consistency only.
+    if type(claimed_optimal) is not bool:
+        raise FalseProofError('Invalid optimality flag')
+    for name, value in (('bound', claimed_bound), ('gap', claimed_gap)):
+        if value is not None and (type(value) not in (int, float) or not math.isfinite(value) or value < 0):
+            raise FalseProofError(f'Invalid claimed {name}')
+    if claimed_bound is None and (claimed_gap is not None or claimed_optimal):
+        raise FalseProofError('Gap or optimality claim requires a bound')
+    if claimed_gap is not None and claimed_gap > 1:
+        raise FalseProofError('Invalid claimed gap')
     if claimed_bound is not None:
         if claimed_bound < 0:
             raise FalseProofError(f"Historical false-proof: negative bound {claimed_bound}")
@@ -503,6 +515,8 @@ def verify_certified_schedule_and_placement(
                     f"Historical false-proof: claimed gap {claimed_gap} contradicts bound {claimed_bound} "
                     f"and makespan {actual_makespan} (expected {expected_gap})"
                 )
+        if claimed_gap is not None and actual_makespan == 0 and claimed_gap != 0:
+            raise FalseProofError('Nonzero gap for zero makespan')
     return actual_makespan
 
 

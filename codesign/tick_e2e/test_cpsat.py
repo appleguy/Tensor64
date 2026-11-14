@@ -9,6 +9,26 @@ from .verify_schedule import Interval, verify_schedule
 
 
 class CPSATTest(unittest.TestCase):
+    def test_certificate_rejects_malformed_bound_claims(self):
+        from .cpsat import FalseProofError, verify_certified_schedule_and_placement
+        g = Graph((Event('a', 'work', (), ('cpu',), 'test', 'a'),), complete=True)
+        prices = {'a': Quantity(3, 'cp0_tick', 'fixture', 'fixture')}
+        witness = {'a': Interval(0, 3)}
+        cases = ({'claimed_bound': float('nan')}, {'claimed_bound': float('inf')},
+                 {'claimed_gap': float('nan'), 'claimed_bound': 3},
+                 {'claimed_gap': -0.01, 'claimed_bound': 3},
+                 {'claimed_gap': 0}, {'claimed_optimal': True},
+                 {'claimed_optimal': 1}, {'claimed_makespan': True})
+        for kwargs in cases:
+            with self.subTest(kwargs=kwargs), self.assertRaises(FalseProofError):
+                verify_certified_schedule_and_placement(g, prices, witness, **kwargs)
+        self.assertEqual(verify_certified_schedule_and_placement(
+            g, prices, witness, claimed_makespan=3, claimed_bound=3,
+            claimed_gap=0, claimed_optimal=True), 3)
+        with self.assertRaises(FalseProofError):
+            verify_certified_schedule_and_placement(Graph((), complete=True), {}, {},
+                                                    claimed_bound=0, claimed_gap=0.5)
+
     def test_critical_path_uses_dependency_order_and_requires_priced_fixed_graph(self):
         from .cpsat import compute_critical_path
         a = Event('a', 'work', (), ('cpu',), 'test', 'a')
