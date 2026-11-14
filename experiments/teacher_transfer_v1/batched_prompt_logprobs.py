@@ -9,6 +9,19 @@ top-K ids/logprobs (normalized over the full vocab, so logZ is implicit) and the
 import argparse, json, random, time
 
 
+def extract_rows(seq, prompt_logprobs, k):
+    """Per position: None (no logprobs, position 0) or {tgt: target logprob, top: [[id, logprob]] ranked, rank <= k}."""
+    rows = []
+    for tok, lp in zip(seq, prompt_logprobs):
+        if lp is None:
+            rows.append(None)
+            continue
+        top = sorted(lp.items(), key=lambda kv: kv[1].rank)
+        rows.append({"tgt": lp[tok].logprob if tok in lp else None,
+                     "top": [[i, round(v.logprob, 5)] for i, v in top if v.rank is not None and v.rank <= k]})
+    return rows
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("--model", required=True)
@@ -44,14 +57,7 @@ def main():
     if a.out:
         with open(a.out, "w") as f:
             for s, o in zip(seqs, outs):
-                rows = []
-                for tok, lp in zip(s, o.prompt_logprobs):
-                    if lp is None:
-                        rows.append(None)
-                        continue
-                    top = sorted(lp.items(), key=lambda kv: kv[1].rank)
-                    rows.append({"tgt": lp[tok].logprob if tok in lp else None,
-                                 "top": [[i, round(v.logprob, 5)] for i, v in top if v.rank is not None and v.rank <= a.k]})
+                rows = extract_rows(s, o.prompt_logprobs, a.k)
                 f.write(json.dumps({"ids": s, "rows": rows}) + "\n")
 
 
