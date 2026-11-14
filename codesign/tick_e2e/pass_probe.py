@@ -17,7 +17,7 @@ KINDS = ['chain_poll', 'pi_isr', 'rsp_submit', 'rsp_syncpoint_issue', 'rsp_flush
 def parse(log: str):
     passes, pi = {}, {}
     for line in log.splitlines():
-        m = re.search(r'T64PASS,win=(\d+),tok0=\d+,pass=(\d+),n=(\d+),wall=(\d+)((?:,k\d+=\d+/\d+)+)', line)
+        m = re.search(r'T64PASS,win=(\d+),tok0=\d+,pass=(\d+),n=(\d+),wall=(\d+)((?:,k\d+=\d+/\d+)*)', line)
         if m:
             w, p, n, wall = map(int, m.groups()[:4])
             ks = {int(a): (int(b), int(c)) for a, b, c in re.findall(r',k(\d+)=(\d+)/(\d+)', m.group(5))}
@@ -31,6 +31,15 @@ def parse(log: str):
                   re.findall(r',([IC])(\d+)@(\d+)/p(\d+)', m.group(4))]
             pi[tok] = {'first_pass_off_ms': int(m.group(2)) / HZ * 1e3, 'events': ev}
     return passes, pi
+
+
+def parse_ps(log: str):
+    """T64PS in-pass stamps -> {(tok, pass): [e0..e6 ms from token start, None if not reached]}. Slot 'pass' 1 = pass 0's tail (prepare of pass 1)."""
+    out = {}
+    for m in re.finditer(r'T64PS,tok=(\d+),pass=(\d+)((?:,e\d+=\d+)+)', log):
+        e = [int(x) / HZ * 1e3 or None for x in re.findall(r'=(\d+)', m.group(3))]
+        out[(int(m.group(1)), int(m.group(2)))] = e
+    return out
 
 
 def summary(passes, pi):

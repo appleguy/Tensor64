@@ -49,6 +49,17 @@ def patch_main(s: str) -> str:
     if c1<3 or c2<1:
         raise ValueError(f"missing chain poll calls: {c1},{c2}")
     s=s.replace(old,"g3_tick_poll_probe();").replace(old2,"g3_tick_poll_probe();")
+    # In-pass stamps (pass 0 tail = prepare of pass 1; PI-wait passes 4/8/12/16/20): prepare entry, sd_pass1_ready, chain_pass_start, fence, map.
+    s=once(s,"    unsigned pidx = s->tok_pass++;\n","    unsigned pidx = s->tok_pass++; g3pp_ps(pidx,0);\n")
+    s=once(s,"    if (s->sd_active && pidx == 1 && !sd_pass1_ready(s)) return false;\n",
+           "    if (s->sd_active && pidx == 1 && !sd_pass1_ready(s)) return false;\n    g3pp_ps(pidx,1);\n")
+    s=once(s,"    if (!sd_done || sd_failed) { X5_STEP_FAIL(\"engram_rows_not_ready\"",
+           "    g3pp_ps(1,6);\n    if (!sd_done || sd_failed) { X5_STEP_FAIL(\"engram_rows_not_ready\"")
+    s=once(s,"    bool loaded = false;\n    uint32_t map_ticks = 0;\n    if (pass == 0) {\n        x5t(EV_FENCE_BEG",
+           "    g3pp_ps(pidx,2);\n    bool loaded = false;\n    uint32_t map_ticks = 0;\n    if (pass == 0) {\n        x5t(EV_FENCE_BEG")
+    s=once(s,"        x5t(EV_FENCE_END, (uint16_t)k);\n        if (irq) chain_cache_finalize(k);",
+           "        x5t(EV_FENCE_END, (uint16_t)k); g3pp_ps(pidx,3);\n        if (irq) chain_cache_finalize(k);")
+    s=once(s,"        loaded = true;\n    }\n    if (s->trace_decode_boundaries","        loaded = true;\n    }\n    g3pp_ps(pidx,4);\n    if (s->trace_decode_boundaries")
     s=once(s,"static void p5_pi_isr(void) {",
            "static void g3_tick_poll_probe(void) {\n"
            "    g3_tick_mark m=g3_tick_begin(G3TK_POLL);\n"

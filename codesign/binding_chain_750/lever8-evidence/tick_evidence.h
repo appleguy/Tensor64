@@ -49,13 +49,16 @@ static unsigned g3_tick_sample_mask(unsigned kind) {
 static volatile bool g3_tick_on;
 /* t64-tick-calib per-pass probe: CPU-observed spans split by 16-token kv window x pass x class.
  * RSP group start/done are not CPU-visible; sync_wait minus contention-free service is the contention window. */
-enum { G3PP_WIN=8, G3PP_PASS=24, G3PP_PI=6 };
+enum { G3PP_WIN=8, G3PP_PASS=24, G3PP_PI=6, G3PP_PS_SLOTS=6, G3PP_PS_N=7 };
 typedef struct { uint32_t off; uint8_t type, k, pass, pad; } g3pp_pi_ev;
 /* One 32768-byte block (a multiple of the 4 KB D-cache way): every later .bss symbol keeps its cache colour, so the
  * probe does not move the hot attention/ring buffers relative to the clean build's cache sets. */
 typedef struct {
     volatile uint32_t tok, pass, t0, tokt0;
+#ifdef G3PP_CLASSES
     uint32_t ticks[G3PP_WIN][G3PP_PASS][G3TK_KINDS], calls[G3PP_WIN][G3PP_PASS][G3TK_KINDS];
+#endif
+    uint32_t ps[128][G3PP_PS_SLOTS][G3PP_PS_N]; /* in-pass stamps: offsets from token start, 0 = not reached */
     uint32_t wall[G3PP_WIN][G3PP_PASS], first[128], wall_n[G3PP_WIN][G3PP_PASS];
     g3pp_pi_ev pi[128][G3PP_PI]; uint8_t pi_n[128];
 } g3pp_core;
@@ -65,13 +68,23 @@ _Static_assert(sizeof(g3pp_core) <= 32768, "probe block exceeds the cache-neutra
 #define g3pp_pass g3pp_u.c.pass
 #define g3pp_t0 g3pp_u.c.t0
 #define g3pp_tokt0 g3pp_u.c.tokt0
+#ifdef G3PP_CLASSES
 #define g3pp_ticks g3pp_u.c.ticks
 #define g3pp_calls g3pp_u.c.calls
+#endif
+#define g3pp_psb g3pp_u.c.ps
 #define g3pp_wall g3pp_u.c.wall
 #define g3pp_first g3pp_u.c.first
 #define g3pp_wall_n g3pp_u.c.wall_n
 #define g3pp_pi g3pp_u.c.pi
 #define g3pp_pi_n g3pp_u.c.pi_n
+/* In-pass stamp e (0 entry, 1 after sd_pass1_ready, 2 after chain_pass_start, 3 after fence, 4 after map, 5 pass begin, 6 after sd_service):
+ * slot 0 = pass 1 (closes pass 0), slots 1..5 = passes 4/8/12/16/20 (PI-wait passes). One mfc0 + one store. */
+static inline void g3pp_ps(unsigned pidx, unsigned e) {
+    int sl = pidx==1 ? 0 : (pidx>=4 && pidx<=20 && (pidx&3)==0) ? (int)(pidx>>2) : -1;
+    if (sl<0 || !g3_tick_on || g3pp_tok>=128) return;
+    g3pp_psb[g3pp_tok][sl][e]=TICKS_READ()-g3pp_tokt0;
+}
 static void g3pp_pass_close(uint32_t now) {
     if (g3pp_pass<G3PP_PASS && g3pp_tok<128) { g3pp_wall[g3pp_tok>>4][g3pp_pass]+=now-g3pp_t0; ++g3pp_wall_n[g3pp_tok>>4][g3pp_pass]; }
 }
@@ -83,7 +96,7 @@ static void g3pp_pass_begin(unsigned pidx) {
     if (!g3_tick_on) return;
     uint32_t now=TICKS_READ(); g3pp_pass_close(now);
     if (g3pp_pass==UINT32_MAX) g3pp_first[g3pp_tok]=now-g3pp_tokt0;
-    g3pp_pass=pidx; g3pp_t0=now;
+    g3pp_pass=pidx; g3pp_t0=now; g3pp_ps(pidx,5);
 }
 static void g3pp_pi_note(unsigned type, unsigned k) {
     if (!g3_tick_on || g3pp_tok>=128 || g3pp_pi_n[g3pp_tok]>=G3PP_PI) return;
@@ -151,7 +164,14 @@ static void g3_tick_dump(void) {
     for (unsigned w=0;w<G3PP_WIN;w++) for (unsigned ps=0;ps<G3PP_PASS;ps++) {
         if (!g3pp_wall_n[w][ps]) continue;
         debugf("T64PASS,win=%u,tok0=%u,pass=%u,n=%u,wall=%u",w,w*16u,ps,(unsigned)g3pp_wall_n[w][ps],(unsigned)g3pp_wall[w][ps]);
+#ifdef G3PP_CLASSES
         for (unsigned k=0;k<G3TK_KINDS;k++) debugf(",k%u=%u/%u",k,(unsigned)g3pp_ticks[w][ps][k],(unsigned)g3pp_calls[w][ps][k]);
+#endif
+        debugf("\n");
+    }
+    for (unsigned t=0;t<128;t++) for (unsigned sl=0;sl<G3PP_PS_SLOTS;sl++) {
+        debugf("T64PS,tok=%u,pass=%u",t,sl?4u*sl:1u);
+        for (unsigned e=0;e<G3PP_PS_N;e++) debugf(",e%u=%u",e,(unsigned)g3pp_psb[t][sl][e]);
         debugf("\n");
     }
     for (unsigned t=0;t<128;t++) {
