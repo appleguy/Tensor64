@@ -1,0 +1,339 @@
+{
+  "schema": "b-wza2-kv-c-comparison-v1",
+  "scope": "first-layer first-pass actual C attention vs QAT SDPA on same prompt prefix, separate numerical states",
+  "prompt_prefix_ids": [
+    0,
+    5,
+    4820,
+    449,
+    3355,
+    299,
+    2060,
+    294
+  ],
+  "c_tokens": [
+    0,
+    5,
+    4820,
+    449,
+    3355,
+    299,
+    2060,
+    294
+  ],
+  "route_history_mismatch": null,
+  "compared_positions": [
+    {
+      "position": 0,
+      "input_id": 0,
+      "route_ids": [
+        3,
+        4,
+        5,
+        4,
+        1,
+        6,
+        4,
+        5,
+        2,
+        4
+      ],
+      "ordinary": {
+        "max_abs": 0.0026689916849136353,
+        "mean_abs": 0.0012287639890473656,
+        "unequal": 512
+      },
+      "kv_only": {
+        "max_abs": 0.005068987607955933,
+        "mean_abs": 5.2698207582579926e-05,
+        "unequal": 508
+      },
+      "mean_abs_delta": -0.0011760657814647857,
+      "max_abs_delta": 0.0023999959230422974
+    },
+    {
+      "position": 1,
+      "input_id": 5,
+      "route_ids": [
+        1,
+        3,
+        6,
+        5,
+        1,
+        5,
+        0,
+        8,
+        6,
+        4
+      ],
+      "ordinary": {
+        "max_abs": 0.003356143832206726,
+        "mean_abs": 0.0012303030250091496,
+        "unequal": 512
+      },
+      "kv_only": {
+        "max_abs": 0.0024270564317703247,
+        "mean_abs": 1.0721008541320857e-05,
+        "unequal": 512
+      },
+      "mean_abs_delta": -0.0012195820164678287,
+      "max_abs_delta": -0.0009290874004364014
+    },
+    {
+      "position": 2,
+      "input_id": 4820,
+      "route_ids": [
+        2,
+        0,
+        6,
+        8,
+        9,
+        7,
+        3,
+        1,
+        2,
+        5
+      ],
+      "ordinary": {
+        "max_abs": 0.008203983306884766,
+        "mean_abs": 0.0030450532224008953,
+        "unequal": 512
+      },
+      "kv_only": {
+        "max_abs": 0.015528619289398193,
+        "mean_abs": 0.00012430954174647013,
+        "unequal": 512
+      },
+      "mean_abs_delta": -0.002920743680654425,
+      "max_abs_delta": 0.007324635982513428
+    },
+    {
+      "position": 3,
+      "input_id": 449,
+      "route_ids": [
+        6,
+        5,
+        8,
+        9,
+        9,
+        8,
+        3,
+        6,
+        4,
+        1
+      ],
+      "ordinary": {
+        "max_abs": 0.011694639921188354,
+        "mean_abs": 0.0021031504890061115,
+        "unequal": 512
+      },
+      "kv_only": {
+        "max_abs": 0.005091309547424316,
+        "mean_abs": 7.816532331617054e-05,
+        "unequal": 512
+      },
+      "mean_abs_delta": -0.002024985165689941,
+      "max_abs_delta": -0.006603330373764038
+    },
+    {
+      "position": 4,
+      "input_id": 3355,
+      "route_ids": [
+        0,
+        8,
+        4,
+        2,
+        0,
+        9,
+        3,
+        9,
+        3,
+        5
+      ],
+      "ordinary": {
+        "max_abs": 0.0164797306060791,
+        "mean_abs": 0.003293130903699648,
+        "unequal": 512
+      },
+      "kv_only": {
+        "max_abs": 0.01435863971710205,
+        "mean_abs": 0.00013231060131602135,
+        "unequal": 512
+      },
+      "mean_abs_delta": -0.0031608203023836268,
+      "max_abs_delta": -0.0021210908889770508
+    },
+    {
+      "position": 5,
+      "input_id": 299,
+      "route_ids": [
+        4,
+        5,
+        9,
+        7,
+        9,
+        7,
+        1,
+        6,
+        4,
+        9
+      ],
+      "ordinary": {
+        "max_abs": 0.0064906105399131775,
+        "mean_abs": 0.0017050719910427503,
+        "unequal": 512
+      },
+      "kv_only": {
+        "max_abs": 0.0017941147089004517,
+        "mean_abs": 5.745221259534361e-05,
+        "unequal": 512
+      },
+      "mean_abs_delta": -0.0016476197784474067,
+      "max_abs_delta": -0.004696495831012726
+    },
+    {
+      "position": 6,
+      "input_id": 2060,
+      "route_ids": [
+        1,
+        4,
+        2,
+        7,
+        4,
+        9,
+        0,
+        8,
+        3,
+        8
+      ],
+      "ordinary": {
+        "max_abs": 0.008367806673049927,
+        "mean_abs": 0.003231080369147321,
+        "unequal": 512
+      },
+      "kv_only": {
+        "max_abs": 0.01638898253440857,
+        "mean_abs": 0.00015145873467758975,
+        "unequal": 512
+      },
+      "mean_abs_delta": -0.0030796216344697314,
+      "max_abs_delta": 0.008021175861358643
+    },
+    {
+      "position": 7,
+      "input_id": 294,
+      "route_ids": [
+        3,
+        5,
+        9,
+        9,
+        9,
+        8,
+        3,
+        6,
+        0,
+        1
+      ],
+      "ordinary": {
+        "max_abs": 0.005202770233154297,
+        "mean_abs": 0.0018198548240206947,
+        "unequal": 512
+      },
+      "kv_only": {
+        "max_abs": 0.0012835115194320679,
+        "mean_abs": 6.281987714373827e-05,
+        "unequal": 512
+      },
+      "mean_abs_delta": -0.0017570349468769564,
+      "max_abs_delta": -0.003919258713722229
+    }
+  ],
+  "identity_attention_logits_and_routes_exact": true,
+  "asset_pins": {
+    "checkpoint": "8f5d318a8d4f15c988b92ba89d4fc67ed5a8cf1da8575f0f2179b80db4217408",
+    "architecture": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92",
+    "export_manifest": "60c43f558e530c8225d40c7c767794c90e1a2039f37625c2afcf2aa77fe918fb",
+    "prompt": "80dd5182131c7be3b12a9f89b1ce5d5209e6c1fc0ab203c5c91409810b5094fe",
+    "bank": "ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc"
+  },
+  "sources_sha256": {
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/two_position_host/numerics/kv_c_compare.py": "c9bb905b8ceb4c00a8b56903e335bb7baefe82f2925bad62a42cd392588c74a9",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/two_position_host/numerics/test_kv_c_compare.py": "cc19aea1cec9163a3d22c5821fb4dc41e62c6c84cb692c2b629130af2c0b1b1f",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/two_position_host/numerics/kv_only_qat.py": "2666d466eb00dac74bb9de7f31ae0ecf800492c13ecd5a5c0a39febf16924f97",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/two_position_host/numerics/later_capture.c": "86628b7ed63a428c2578847ee5ee7cb5bd02cbfbe85706cdc008e5110612f9c4",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/two_position_host/numerics/t75_probe.c": "8eeb0a7a1da3e400890a0142ef966d372b90109d93d73694a098dbadea7a043a",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/two_position_host/numerics/later_attention_result.json": "00d0002f6c44fbc26c82371dc1d02845b0a45f23f8ec1beff665698715635dfa",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/two_position_host/numerics/kv_only_checkpoint_result.json": "190f2b4b6c8e036fb544f6dcbf688e225f542e637eab3ae0bfd8b8e121a13a00",
+    "/Volumes/NVM/Tensor64-Private/working/b-wza2-kv-c-20261113-v1/instrumented_core.c": "93a10808233b231dd60af519c8d404a1ca7aa577f668fddc6b61766e7f4f682a"
+  },
+  "artifacts_sha256": {
+    "c.attention.0": "85d82cf52c336246b0bc4c3ff5b656a34b12380f9790e53e98fea05e1b1fd51b",
+    "c.attention.1": "1b0ab135bd69d6d25a1e988936b5304ab1282a462497204fde18b7845486c446",
+    "c.attention.2": "df07e59456af43a96b392c96e68c7282043864a9c09dcc1eba61f24957820702",
+    "c.attention.3": "d0d077eab8f4ed8e685e949a71991251fb0a64af6de6025532af720f7a1e366d",
+    "c.attention.4": "b00f6f6bba9d83745b1abf1ec9041f2d001ba3bdc1c415b10252dfe26725efd4",
+    "c.attention.5": "f8fc645f66142ea83b63d03552e48b6499d958d95063ad62b2745e229c3d31f3",
+    "c.attention.6": "529ea456b9ea72b91c390430501a6305bbc0fc6779b5313549d5b1d43a448706",
+    "c.attention.7": "100f2c5daf24f2537f92533ffcf8a1a0e2a4414e0db1dcf5797aeaf4694bd1e3",
+    "c.history.0": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+    "c.history.1": "eca75f8497701d6223817cde38bf42cdd1124e01ef6b705bcfe9a584f7b42f0f",
+    "c.history.2": "5ade7349398563e3548e0b3428f073561e7ad6baf580c7d687482a4b7f8eda6b",
+    "c.history.3": "b42d0f2a72014ed9ba85fa90f80514fbb7805ed9d3eceac4ce0e3626d5255630",
+    "c.history.4": "ac2052c09f2a150c37bfee2fa5906d9e3059843f765dcee9070bb379ab190233",
+    "c.history.5": "9039e2a28a73f36c4aff5615afae2b51480c22c7df5dee8d124ef187bd8aabd4",
+    "c.history.6": "b6f78d239d41d256c78298a5c5085c714df8559e25d43b43d6e5cd159bbbb3b4",
+    "c.history.7": "25b0fbc8671e49031b4707878175d202cf6fc5af96d7278a0e54345763a36390",
+    "c.query.0": "078f1cd487c81a025c13a4aa2550b6c917c14420567cb165e79a625a23c85de8",
+    "c.query.1": "05e2831ade6062364ca25b7a9b4794a59f7b9af9739e2144cc5a14a3c1b52168",
+    "c.query.2": "16589f3e1910bcfd39e5e87a80f3e8f1bad3be3e60c6d13a5abe570cb21fe9ca",
+    "c.query.3": "1a3b6be54d988be865eb30d053f786c02f6d02a9c3ee439deaa66546ff4dd9b7",
+    "c.query.4": "2c53e5481ed032dceac65430a12b7f917cabd5b4f36d99dded8558420d753114",
+    "c.query.5": "99de56d6ce710a232277be4a2a7e39515b9c402dad5700a3fdc8071a3f177997",
+    "c.query.6": "2f1d70b1851a4a70a91bc2dab64b407c885ff53941c821630568f59232a91478",
+    "c.query.7": "0af23d7aa8825f68b3fa4f8248e67e783e78ad4bf5b2d61a4a0dc18b0796868b",
+    "c.routes.0": "b9290daf8adf2f00e2990dc27221c7ff19aadb5da97f9a17592e6714c3dfa60d",
+    "c.routes.1": "bb3ced3a6f09342254469b676ecf5eeecd08b27b5a6a769a49910a73bca374a5",
+    "c.routes.2": "8bbfd7d4fdb7c8c42cf5a774582e34188cdbbc88e9be0981a0df6491289c5a58",
+    "c.routes.3": "f6b4459430c0325607fc2572f32cea8ba757576eafbac9684609191940247ce2",
+    "c.routes.4": "f786aecaaf89ba082dea3361cf4dc526c808c52d7774b9888fe4b71f66577e31",
+    "c.routes.5": "bf50533913be56cb6b016928654070f77e9231a79489e5f3295650b0e12a7d0b",
+    "c.routes.6": "b2e8799280e6cf7dd82649143f8be1c10e171ec9a0f30912595624551e511dd5",
+    "c.routes.7": "254861ebf2cbfc3b383221ddae9134e4146145f4dbcc3260ee5596215334c475",
+    "enabled.attention": "085af3f2bae30dc3709f5ff396eced7ef8a905b27294b00194319fd7429fa30f",
+    "identity.attention": "4919b9966612e34bc5009471ce50f2bdb5ff92ecef39d8d06c88877b0c0a421d",
+    "ordinary.attention": "4919b9966612e34bc5009471ce50f2bdb5ff92ecef39d8d06c88877b0c0a421d",
+    "enabled.logits": "bfa2a680e6c9c55a0d06b993a58114837bb56b24dd53910c149026556b457f0a",
+    "identity.logits": "30e4c208d489d1c851683048d2753d0d574e72ee03cc5ed84cbf2dcb6bf05e32",
+    "ordinary.logits": "30e4c208d489d1c851683048d2753d0d574e72ee03cc5ed84cbf2dcb6bf05e32",
+    "runtime.0.logits": "c5169f9425607168cf894bbc099eac3fc9e1aa26a36fc51d0ef52735bedec84f",
+    "runtime.1.logits": "e030a95a377035c3a925957674bb8e3b3ae3967d5650fe8bfe75405e35d5d3b8",
+    "enabled.routes": "be1f13ad775e93186266bf7fcdd04f8bf749a0901b39ab5effb5a90741762f72",
+    "identity.routes": "be1f13ad775e93186266bf7fcdd04f8bf749a0901b39ab5effb5a90741762f72",
+    "ordinary.routes": "be1f13ad775e93186266bf7fcdd04f8bf749a0901b39ab5effb5a90741762f72"
+  },
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "flags": [
+    "-O2",
+    "-std=c11",
+    "-fno-fast-math",
+    "-ffp-contract=off",
+    "-DE_F_CFG=704",
+    "-DE_LOOPS_CFG=4",
+    "-DX5V6_G=5",
+    "-DX5V6_R=2",
+    "-DX5V6_MOE_E=10",
+    "-DX5V6_MOE_EXPERT=640",
+    "-DX5V6_MOE_ROUTER_GEMV=0",
+    "-DX5V6_A2=1",
+    "-DX5V6_VOCAB=16384",
+    "-DX5V6_CTX=256"
+  ],
+  "python": "3.11.18 (main, Oct 25 2026, 19:41:29) [Clang 21.0.0 (clang-2100.3.34.2)]",
+  "torch": "2.1.1",
+  "numpy": "1.24.4",
+  "threads": 4,
+  "watchdog_seconds": 240,
+  "elapsed_seconds": 69.32324833299936,
+  "limitations": "same token and expert-ID history through each reported position; distinct numerical KV caches, gates and arithmetic; first-layer pass only; teacher forced; no full output, training, or parity claim",
+  "private_output": "/Volumes/NVM/Tensor64-Private/working/b-wza2-kv-c-20261113-v1"
+}
