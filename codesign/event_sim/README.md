@@ -241,3 +241,22 @@ validation and may slow execution. The lean manifest has trace buffer omitted
 and one-way input row cache; do not count the old 278,528 B trace allocation
 as available relief. The old three-logits-snapshot maximum 196,608 B is a
 prior-build allocation, not established live in the lean sustained path.
+
+## Rich N64 Perfetto trace (`perfetto_n64`)
+
+Native Perfetto protobuf with one process per source (MEAS-PHYS console capture, SIM-TICK replay, SIM-CPSAT static
+schedule, MEAS-PHYS run tokens), unit tracks (VR4300 CPU, RSP, RSP IMEM overlay, PI DMA, SP DMA, RDRAM/RI, SC64 SDRAM/SD, USB),
+token > pass > layer > kernel nesting, DMA issue -> DMA -> completion -> consumer flows, and counters (PI queue depth,
+PI bytes in flight, DMEM occupancy, ms/token). PI bytes, DMA issue time, layer and overlay id are derived and labelled in args.
+
+```
+python3 -m venv /Volumes/NVM/AI_Agent_Runtime/venvs/t64-perfetto && /Volumes/NVM/AI_Agent_Runtime/venvs/t64-perfetto/bin/pip install perfetto protobuf simpy numpy pytest
+PY=/Volumes/NVM/AI_Agent_Runtime/venvs/t64-perfetto/bin/python
+$PY -m codesign.event_sim.perfetto_n64 --capture /Volumes/NVM/Tensor64-Private/physical-sc64/t64-tick-calib-control-route-v2 \
+    --tick --schedule --out /Volumes/NVM/Tensor64-Private/working/perfetto/n64_kv135.pftrace   # .json suffix writes Chrome JSON
+$PY -m pytest -q codesign/event_sim/test_perfetto_n64.py
+```
+
+Open on the M5: `scp` the file to `m5max:~/Perfetto/`, serve it once on 127.0.0.1:9001 (`open_n64_trace.py`, exits after the fetch),
+then `open -a "Google Chrome" "https://ui.perfetto.dev/#!/?url=http://127.0.0.1:9001/<file>"`. Nothing is uploaded.
+`--fpga-profiler FILE.json` is the input hook for SC64 FPGA profiler summary records (b-7bk.16).
