@@ -1,5 +1,8 @@
 # Real-kernel layer-0 speculative frontier
 
+A later experiment retains the candidate stack and completes an accepted second
+position after a first-KV fence; see [PAIR_RESUME.md](PAIR_RESUME.md).
+
 The opt-in `run.py frontier --bank <real-bank> --timeout 120` experiment
 executes a **second-position layer-0 prefix** while the first position's CPU
 worker is suspended immediately after publishing its next-position routes.

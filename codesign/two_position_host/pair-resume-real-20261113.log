@@ -1,0 +1,13 @@
+tokenizer_bound_eos=1 control_map=PROVISIONAL
+prefill_position=0
+prefill_position=16
+prefill_position=32
+prefill_position=48
+prefill_position=64
+prefill_position=80
+prefill_position=96
+prefill_position=112
+draft=468 accepted=1 committed=two_serial second_winner=1416 logits_crc=671f6a47 q6_crc=4e1bd27b full_state_sampler_routes_kv=identical kv_gated_visits=20
+draft=469 accepted=0 committed=first_serial second_resumed=0 discarded_layer0_expert=1 prefix_serial=identical
+controlled_first_eos=pass candidate_aborted_before_resume=1 sampler_no_draft_observation=1
+admission_eos_capacity_stopped=pass candidate_interference_abort=pass foreign_owner_rejected=pass wrong_draft_not_observed=pass no_concurrent_backend=pass

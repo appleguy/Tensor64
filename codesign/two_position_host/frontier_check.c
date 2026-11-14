@@ -82,6 +82,7 @@ static bool abort_first(void) {
     if(guard_ok()) owned.state.pos ^= 1;
     return !finish(&actual,&r) && phase==POISONED;
 }
+#ifndef T64_FRONTIER_NO_MAIN
 int main(int argc,char **argv) {
     if(argc!=9 || strcmp(argv[1],"--run")) return 2;
     char *end; unsigned long parsed=strtoul(argv[8],&end,10);
@@ -166,3 +167,5 @@ int main(int argc,char **argv) {
     printf("first_full_state_result=identical eos_capacity_forged_kv_rejected=pass owner_restored=pass interference_abort=pass no_second_commit=pass\n");
     return 0;
 }
+
+#endif

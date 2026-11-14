@@ -92,6 +92,8 @@ boundary. A `--boundary` regression recheck exited 11 and reproduced the prior
 EOS boundary log byte-for-byte. This host scaffold is not a layer-major implementation or evidence
 of physical behavior or speedup.
 
+**Resumable host pair:** an opt-in CPU experiment now retains the second stack, gates its per-layer visits on first-position KV, and matches full serial state for a controlled accepted draft. A wrong draft is discarded at the first missing-KV fence, with its layer-0 expert work counted; controlled EOS and interference aborts pass. The first position is advanced to completion before later candidate layers, so this is not demonstrated layer-major reuse. See [PAIR_RESUME.md](PAIR_RESUME.md).
+
 **Layer-0 speculative frontier:** an opt-in CPU probe executes a real second-position layer-0 prefix while the first position is paused after route publication. Matching and wrong controlled drafts matched serial-prefix reference fields; first-position full serial equivalence and abort checks passed. Later-layer KV is observably unavailable, and the candidate is discarded rather than resumed. See [FRONTIER.md](FRONTIER.md).
 
 **Single-position host suspension:** an opt-in callback-based adapter now pauses the preserved CPU call stack after next-route publication and resumes it under exclusive ownership. Two real-bank single-position comparisons matched full decoder/KV, routes and gates, logits/Q6, sampler and history, and guarded interference was rejected. This is not a concurrent or layer-major implementation; the ownership and asset immutability limits are in [RESUME.md](RESUME.md).
