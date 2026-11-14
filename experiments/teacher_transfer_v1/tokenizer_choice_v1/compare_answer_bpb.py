@@ -35,6 +35,8 @@ def compare(docs, replicates=10000):
     raise ValueError('invalid answer byte count')
    if type(row.get('nll_nats')) not in (int, float) or not math.isfinite(row['nll_nats']) or row['nll_nats'] < 0:
     raise ValueError('invalid answer NLL')
+   if type(row.get('prompt_clipped')) is not bool:
+    raise ValueError('missing or invalid prompt clipping flag')
  sizes = [[r['bytes'] for r in rows] for rows in records]
  if any(s != sizes[0] for s in sizes):
   raise ValueError('paired answer bytes differ')
@@ -44,7 +46,11 @@ def compare(docs, replicates=10000):
  observed=deltas.sum(axis=1)/(math.log(2)*b.sum()); rng=np.random.default_rng(1996); bootstrap=np.empty(replicates)
  for i in range(replicates):
   ix=rng.integers(len(b),size=len(b)); bootstrap[i]=deltas[:,ix].sum()/(2*math.log(2)*b[ix].sum())
+ clipped = [[row['prompt_clipped'] for row in rows] for rows in records]
  return {'seed_1996_12k_minus_16k_bpb':float(observed[0]),'seed_1997_12k_minus_16k_bpb':float(observed[1]),'paired_prompt_bootstrap_95pct':np.quantile(bootstrap,[.025,.975]).tolist(),'replicates':replicates,'bootstrap_seed':1996,
+         'prompt_clipping': {'counts_by_input': [sum(flags) for flags in clipped],
+                             'paired_seed_mismatch_counts': [sum(a != b for a, b in zip(clipped[i], clipped[i+2])) for i in range(2)],
+                             'note': 'Equal clipping flags do not establish equal visible prompt text across tokenizers.'},
          'uncertainty_note':'Prompt bootstrap conditional on these two training seeds; does not quantify training-seed or prompt-population independence.'}
 
 
