@@ -19,8 +19,8 @@ static uint32_t rd32(const uint8_t *p) { return ((uint32_t)p[0] << 24) | ((uint3
 static float rdf(const uint8_t *p) { uint32_t u = rd32(p); float f; memcpy(&f, &u, 4); return f; }
 
 enum { N_ENTRIES_V1 = E_LAYERS * E_NMAT * 2 + 8, N_ENTRIES_V2 = E_LAYERS * E_NMAT * 2 + 18 };
-static const unsigned MROWS[E_NMAT] = {512, 128, 128, 512, E_F, E_F, 512};
-static const unsigned MCOLS[E_NMAT] = {512, 512, 512, 512, 512, 512, E_F};
+static const unsigned MROWS[E_NMAT] = {E_QD, 128, 128, E_D, E_F, E_F, E_D};
+static const unsigned MCOLS[E_NMAT] = {E_D, E_D, E_D, E_QD, E_D, E_D, E_F};
 
 bool e_model_load(e_model *m, const uint8_t *b, size_t len) {
     if (len < 1024) return false;
@@ -47,20 +47,20 @@ bool e_model_load(e_model *m, const uint8_t *b, size_t len) {
     m->emb.codes = b + off[e]; m->emb.scales = b + off[e + 1]; e += 2;
 
     if (is_v2) {
-        m->head_a.rows = 128; m->head_a.cols = 512;
-        if (sz[e] != 128 * 512 / 2 || sz[e + 1] != 128 * 512 / 256) return false;
+        m->head_a.rows = 128; m->head_a.cols = E_D;
+        if (sz[e] != 128 * E_D / 2 || sz[e + 1] != 128 * E_D / 256) return false;
         m->head_a.codes = b + off[e]; m->head_a.scales = b + off[e + 1]; e += 2;
 
         m->head_b.rows = E_VOCAB; m->head_b.cols = 128;
         if (sz[e] != E_VOCAB * 128 / 2 || sz[e + 1] != E_VOCAB * 128 / 256) return false;
         m->head_b.codes = b + off[e]; m->head_b.scales = b + off[e + 1]; e += 2;
 
-        m->engram_k_proj.rows = E_D; m->engram_k_proj.cols = E_D;
-        if (sz[e] != E_D * E_D / 2 || sz[e + 1] != E_D * E_D / 256) return false;
+        m->engram_k_proj.rows = E_D; m->engram_k_proj.cols = E_EM;
+        if (sz[e] != E_D * E_EM / 2 || sz[e + 1] != E_D * E_EM / 256) return false;
         m->engram_k_proj.codes = b + off[e]; m->engram_k_proj.scales = b + off[e + 1]; e += 2;
 
-        m->engram_v_proj.rows = E_D; m->engram_v_proj.cols = E_D;
-        if (sz[e] != E_D * E_D / 2 || sz[e + 1] != E_D * E_D / 256) return false;
+        m->engram_v_proj.rows = E_D; m->engram_v_proj.cols = E_EM;
+        if (sz[e] != E_D * E_EM / 2 || sz[e + 1] != E_D * E_EM / 256) return false;
         m->engram_v_proj.codes = b + off[e]; m->engram_v_proj.scales = b + off[e + 1]; e += 2;
     }
 
@@ -414,7 +414,7 @@ extern void t64_gate_pa_mid_token(void);
                         rms_norm(s->engram_k, m->engram_k_norm, k_norm_k);
                         float dot = 0.0f;
                         for (int d = 0; d < E_D; d++) dot += h_norm_x[d] * k_norm_k[d];
-                        float scaled = dot / 22.627416997969522f; /* sqrtf(512.0f) */
+                        float scaled = dot / E_SQRT_D;
                         float gate = 1.0f / (1.0f + e_expf(-scaled));
                         for (int d = 0; d < E_D; d++) s->x[d] += gate * s->engram_v[d];
                     }

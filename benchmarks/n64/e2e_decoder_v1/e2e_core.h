@@ -15,15 +15,26 @@
 #ifndef E_LOOPS_CFG
 #define E_LOOPS_CFG 4
 #endif
+#ifndef E_D_CFG
+#define E_D_CFG 512 /* residual width; attention width stays E_NH*E_HD (512), Engram concat stays 8*64 */
+#endif
+#if E_D_CFG != 512 && E_D_CFG != 640
+#error "E_D_CFG must be 512 or 640"
+#endif
 #ifndef E_CTX_CFG
 #define E_CTX_CFG 128
 #endif
 #if E_CTX_CFG != 128 && E_CTX_CFG != 256
 #error "E_CTX_CFG must be 128 or 256"
 #endif
-enum { E_D = 512, E_F = E_F_CFG, E_NH = 8, E_NKV = 2, E_HD = 64, E_CTX = E_CTX_CFG, E_VOCAB = 8192,
+enum { E_D = E_D_CFG, E_QD = 512, E_EM = 512, E_F = E_F_CFG, E_NH = 8, E_NKV = 2, E_HD = 64, E_CTX = E_CTX_CFG, E_VOCAB = 8192,
        E_LAYERS = 3, E_LOOPS = E_LOOPS_CFG, E_STEPS = 3 * E_LOOPS_CFG, E_NMAT = 7,
-       E_MAXCOLS = (E_F_CFG > 512 ? E_F_CFG : 512) };
+       E_MAXCOLS = (E_F_CFG > E_D_CFG ? E_F_CFG : E_D_CFG) };
+#if E_D_CFG == 640
+#define E_SQRT_D 25.298221281347036f /* sqrtf(640.0f) */
+#else
+#define E_SQRT_D 22.627416997969522f /* sqrtf(512.0f) */
+#endif
 enum { M_WQ, M_WK, M_WV, M_WO, M_WG, M_WU, M_WD };
 
 typedef struct { unsigned rows, cols; const uint8_t *codes, *scales; } e_mat;
@@ -62,7 +73,7 @@ typedef struct e_backend {
 } e_backend;
 
 typedef struct {
-    float x[E_D], n[E_D], q[E_D], k[128], v[128], a[E_D], o[E_D], gate[E_F], up[E_F], ff[E_F], down[E_D];
+    float x[E_D], n[E_D], q[E_QD], k[128], v[128], a[E_QD], o[E_D], gate[E_F], up[E_F], ff[E_F], down[E_D];
     float logits[E_VOCAB];
     int32_t q6[E_VOCAB];
     int16_t qcodes[E_NH * E_HD] __attribute__((aligned(16))), wcodes[E_NH * E_CTX] __attribute__((aligned(16)));

@@ -15,6 +15,8 @@ ROWS = (98317,) * 4 + (163841,) * 4
 ROW_BYTES = 34
 SLOTS = 4
 SECTOR = 512
+# (d_model, num_experts): shipped D512/E10, D640 primary E10, D640 fallback E12
+SUPPORTED_D_EXPERTS = ((512, 10), (640, 10), (640, 12))
 
 
 def architecture_geometry(path: Path) -> dict:
@@ -25,15 +27,18 @@ def architecture_geometry(path: Path) -> dict:
     """
     raw = path.read_bytes()
     arch = json.loads(raw)
-    required = {'vocab_size':16384, 'd_model':512, 'n_heads':8, 'n_kv_heads':2,
+    required = {'vocab_size':16384, 'n_heads':8, 'n_kv_heads':2,
                 'head_dim':64, 'n_groups':5, 'n_physical_layers':2, 'loops':2,
-                'kv_share_loops':True, 'use_moe':True, 'num_experts':10,
-                'top_k':1,
+                'kv_share_loops':True, 'use_moe':True, 'top_k':1,
                 'head_rank':128, 'head_tied_input':False,
                 'moe_route_source':'prev_token_early', 'moe_top1_raw_gate':True,
                 'moe_top1_st_gate':False, 'rms_norm_eps':1e-6, 'engram_after_step':0}
     if any(arch.get(k) != v or type(arch.get(k)) is not type(v) for k,v in required.items()):
         raise ValueError('architecture contains unsupported decoder geometry or routing')
+    d_model, experts = arch.get('d_model'), arch.get('num_experts')
+    if (type(d_model) is not int or type(experts) is not int or
+            (d_model, experts) not in SUPPORTED_D_EXPERTS):
+        raise ValueError('architecture contains unsupported d_model/num_experts')
     shared, expert = arch.get('shared_ffn_hidden'), arch.get('expert_ffn_hidden')
     if (type(shared) is not int or type(expert) is not int or
             shared < 64 or shared > 4096 or shared % 64 or
@@ -56,6 +61,7 @@ def architecture_geometry(path: Path) -> dict:
             n += 1
     primes = [next_prime(n) for n in rows]
     return dict(rows=[primes[0]] * 4 + [primes[1]] * 4,
+                d_model=d_model, num_experts=experts,
                 shared_ffn_hidden=shared, expert_ffn_hidden=expert,
                 slots=15, stride=34, exact_fp16=True,
                 architecture_max_seq_len=arch['max_seq_len'],
