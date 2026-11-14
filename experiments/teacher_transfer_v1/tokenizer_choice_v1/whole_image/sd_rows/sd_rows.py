@@ -11,6 +11,14 @@ OUT = Path('/Volumes/NVM/Tensor64-Private/working/t64-sd-rows')
 SECTOR, ROW, COUNT = 512, 272, 16384
 
 def sha(b): return hashlib.sha256(b).hexdigest()
+def section_index(sections):
+    result = {}
+    for section in sections:
+        name = section.get('id')
+        if not isinstance(name, str) or not name or name in result:
+            raise ValueError('missing or duplicate section identity')
+        result[name] = section
+    return result
 def sector(row):
     if len(row) != ROW: raise ValueError('row size')
     body = row + bytes(SECTOR-ROW-4)
@@ -52,9 +60,11 @@ def generate():
     return {'rows':COUNT,'row_bytes':ROW,'sector_bytes':SECTOR,'input_sha256':sha(raw),'packed_sha256':sha(out.read_bytes()),'packed_bytes':out.stat().st_size,'exhaustive_roundtrip':True}
 def layouts():
     baseline=json.loads((WHOLE/'pinned_16k.json').read_text()); data=json.loads((WHOLE/'counterfactual_layouts.json').read_text()); physical=json.loads((WHOLE/'physical_16k_spaces.json').read_text())
+    byid=section_index(baseline['sections'])
     result=[]
     for v in data['variants']:
         original=v['cart']; sections=original['sections']; pos=0
+        variant_byid=section_index(sections)
         for s in sections:
             if s['offset']!=pos or s['size']<=0 or s['offset']%s['alignment']: raise ValueError('bad source partition')
             pos+=s['size']
@@ -62,17 +72,20 @@ def layouts():
         rows=[s for s in sections if s['id']=='g3_rows.bin']
         if len(rows)!=1 or rows[0]['size']!=v['vocab']*ROW: raise ValueError('row extent')
         # Validate each original retained baseline extent by identity and digest, not a sum.
-        byid={s['id']:s for s in baseline['sections']}
         for s in sections:
             if s['id'] in byid and s['id'] not in ('g3_rows.bin','z3_head.bin'):
                 b=byid[s['id']]
                 if s['size']!=b['size'] or s.get('sha256')!=b['sha256']: raise ValueError('unvalidated retained extent '+s['id'])
-        if not set(byid).issubset({s['id'] for s in sections}): raise ValueError('missing baseline extent')
+        if not set(byid).issubset(variant_byid): raise ValueError('missing baseline extent')
+        if 'sd_row_descriptor_hypothesis' in variant_byid: raise ValueError('descriptor identity collision')
         dst=[]; cursor=0
         def put(id,n,align,source=None):
             nonlocal cursor
             pad=(-cursor)%align
-            if pad: dst.append({'id':'new_alignment_before_'+id,'offset':cursor,'size':pad}); cursor+=pad
+            if pad:
+                pad_id='new_alignment_before_'+id
+                if pad_id in variant_byid or pad_id=='sd_row_descriptor_hypothesis': raise ValueError('alignment identity collision')
+                dst.append({'id':pad_id,'offset':cursor,'size':pad}); cursor+=pad
             entry={'id':id,'offset':cursor,'size':n,'alignment':align}
             if source is not None: entry['source_offset']=source
             dst.append(entry); cursor+=n

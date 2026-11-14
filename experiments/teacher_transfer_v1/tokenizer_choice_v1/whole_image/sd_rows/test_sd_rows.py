@@ -1,4 +1,5 @@
 import io, json, unittest
+from unittest.mock import patch
 from pathlib import Path
 import sd_rows as m
 
@@ -41,5 +42,23 @@ class TestRows(unittest.TestCase):
                 self.assertEqual(s['offset'],p); p+=s['size']
             self.assertEqual(p,x['cart_size'])
             self.assertEqual(x['removed_row_extent']['size'],x['vocab']*m.ROW)
+
+    def test_layout_rejects_duplicate_and_generated_id_collisions(self):
+        original = Path.read_text
+        for case in ('baseline_duplicate', 'variant_duplicate', 'descriptor', 'padding'):
+            def altered(path, *args, **kwargs):
+                raw = original(path, *args, **kwargs)
+                if path.name == 'pinned_16k.json' and case == 'baseline_duplicate':
+                    obj = json.loads(raw); obj['sections'][1]['id'] = obj['sections'][0]['id']
+                    return json.dumps(obj)
+                if path.name == 'counterfactual_layouts.json' and case != 'baseline_duplicate':
+                    obj = json.loads(raw); sections = obj['variants'][0]['cart']['sections']
+                    if case == 'variant_duplicate': sections[1]['id'] = sections[0]['id']
+                    elif case == 'descriptor': sections[-1]['id'] = 'sd_row_descriptor_hypothesis'
+                    else: sections[-1]['id'] = 'new_alignment_before_sd_row_descriptor_hypothesis'
+                    return json.dumps(obj)
+                return raw
+            with self.subTest(case=case), patch.object(Path, 'read_text', altered), self.assertRaisesRegex(ValueError, 'identity'):
+                m.layouts()
 
 if __name__=='__main__': unittest.main()
