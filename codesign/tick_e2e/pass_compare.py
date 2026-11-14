@@ -13,7 +13,9 @@ from . import compare_pi_timeline as c
 from . import replay as R
 from .token_triage import TICKS_PER_MS
 
+import os
 import sys
+ENTRY_GATE = os.environ.get('ENTRY_GATE') == '1'
 MODES = [m if m in ('input_first',) else m == 'fifo' for m in (sys.argv[1:] or ['fifo', 'idtie'])]
 SUMMARY = Path(__file__).with_name('PASS_PROBE_SUMMARY.json')
 
@@ -23,7 +25,7 @@ def replay_passes(fifo, kv):
     orig = R.replay
     R.replay = lambda *a, **k: cap.setdefault('s', orig(*a, **k))
     try:
-        rows, extra = c.replay_phases(fifo, kv, True)
+        rows, extra = c.replay_phases(fifo, kv, True, entry_gate=ENTRY_GATE)
     finally:
         R.replay = orig
     by = {s.event_id: s for s in cap['s']}

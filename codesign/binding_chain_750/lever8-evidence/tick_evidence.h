@@ -105,7 +105,9 @@ static void g3_tick_end(unsigned kind, g3_tick_mark m) {
     if (!m.active) return;
     uint32_t end = TICKS_READ();
     g3_tick_ticks[kind] += (uint32_t)(end - m.begin);
+#ifdef G3PP_CLASSES /* per-call class accumulation perturbs the token kv-dependently (r1/r2 +15..+86 ms); off by default */
     { unsigned w=g3pp_tok>>4, ps=g3pp_pass; if (w<G3PP_WIN && ps<G3PP_PASS) { g3pp_ticks[w][ps][kind]+=(uint32_t)(end-m.begin); ++g3pp_calls[w][ps][kind]; } }
+#endif
     if (m.emit) { g3_edge_event(97+2*kind,m.sequence,0); ++g3_tick_perturb_stamps; }
 }
 /* A status sample is a point observation, never an RSP start/end or a

@@ -38,7 +38,7 @@ def idle_gaps(rows):
     return out
 
 
-def replay_phases(pi_fifo, softmax_kv, in_situ=False):
+def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False):
     import re
     from . import g3_recipe
     from .inventory import Quantity
@@ -49,6 +49,13 @@ def replay_phases(pi_fifo, softmax_kv, in_situ=False):
     from .token_sequence import compile_sequence
     graph = compile_sequence(Spec.from_dict(supported()), 2, first_token=False,
                              expanded_g3=True, cross_token_prefetch=True)
+    if entry_gate:
+        # Console PI window lines: the next token's first ring load issues at token start (+8.0 ms, flat in kv), never
+        # ahead of the token boundary. Gate t1's load 2 (loads 0-1 are prefetched before the boundary) on t0's token boundary.
+        gate = 't0.token.bookkeeping_and_sync'
+        graph = replace(graph, events=tuple(
+            replace(e, prerequisites=e.prerequisites + (gate,)) if re.fullmatch(r't1\.load02\.(shared|expert_allowed)', e.id)
+            else e for e in graph.events))
     single = SimpleNamespace(events=tuple(replace(e, id=e.id.split('.', 1)[1]) for e in graph.events
                                           if e.id.startswith('t0.')), complete=False, omissions=())
     priced = price_graph(single, cache_profile='hot-traced', tile_profile='synthetic-cold',
