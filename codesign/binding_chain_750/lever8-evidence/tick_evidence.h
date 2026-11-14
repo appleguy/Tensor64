@@ -23,6 +23,9 @@ static uint32_t g3_tick_perturb_stamps, g3_tick_status_samples;
  * are retained across all 128 tokens regardless of mask. */
 static bool g3_tick_edge_allowed(unsigned event) {
     if (event==83 || event==84) return true; /* two token boundaries */
+#if G3TK_LIGHT
+    return false; /* pass walls + PI lines only: no detail edges */
+#endif
     if (event>=96 && event<=115)
         return (G3TK_CLASS_MASK & (1u<<((event-96)/2)))!=0;
     if (event==118 || event==119)
@@ -91,6 +94,9 @@ static void g3pp_pi_note(unsigned type, unsigned k) {
 typedef struct { uint32_t begin; uint16_t sequence; uint8_t emit, active; } g3_tick_mark;
 static g3_tick_mark g3_tick_begin(unsigned kind) {
     g3_tick_mark m = {0, 0, 0, 0};
+#if G3TK_LIGHT
+    (void)kind; return m; /* no per-call hooks (they cost ~1% at long kv) */
+#endif
     if (!g3_tick_on || kind>=G3TK_KINDS) return m;
     uint32_t n = ++g3_tick_calls[kind];
     m.sequence = (uint16_t)n;

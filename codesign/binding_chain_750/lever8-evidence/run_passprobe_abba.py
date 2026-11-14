@@ -7,6 +7,7 @@ reentrantly into the outer session, so the hardware lock is held once for all
 four runs and teardown parks on either success or failure.
 """
 import argparse
+import os
 import hashlib
 import json
 from pathlib import Path
@@ -25,7 +26,7 @@ EXPECTED_SHA="b897aa0165ea44a75c0929b1402359ccb2b1c41dd2f9b95e1e3a89823b7930dd"
 PINS={}
 MODE_DEPTH=4
 CANON=Path("/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever8-evidence")
-ARMS=(("A1",CANON/"rom-off-wrapper"), ("B1",HERE/"rom-passprobe-v4"), ("B2",HERE/"rom-passprobe-v4"), ("A2",CANON/"rom-off-wrapper"))
+ARMS=(("A1",CANON/"rom-off-wrapper"), ("B1",HERE/os.environ.get("T64_PROBE_ROM","rom-passprobe-v4")), ("B2",HERE/os.environ.get("T64_PROBE_ROM","rom-passprobe-v4")), ("A2",CANON/"rom-off-wrapper"))
 
 
 def sha256(path):
@@ -118,6 +119,13 @@ def main():
             toks=row["tokens"]
             tok_hz=int(toks[0].get("ticks_per_sec") or hz or 0)
             token_ms=round(1000*sum(int(t["total_ticks"]) for t in toks)/tok_hz/len(toks),6) if tok_hz else None
+            wins=[sum(int(t["total_ticks"]) for t in toks[16*w:16*w+16])/16/tok_hz*1e3 for w in range(8)]
+            if run=="A1": base=wins
+            elif run.startswith("B"):
+                dev=[100*(wins[w]/base[w]-1) for w in range(8)]
+                print(f"  {run} per-16-token-window cadence vs A1 (%): "+" ".join(f"{d:+.2f}" for d in dev),flush=True)
+                if run=="B1" and max(abs(d) for d in dev)>1.0:
+                    raise RuntimeError(f"ABBA stop: B1 window cadence >1% from A1, probe rejected")
             results.append(dict(run=run,rom_sha256=sha256(build/"x5v6_g5l2.z64"),
                                 ms_per_token=token_ms,
                                 token_count=128,crc_exact=True,guards=255))

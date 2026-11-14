@@ -5,6 +5,7 @@ The guest RSP command START/END and SP DMA edges remain unmeasured; snapshots of
 SP registers and enqueue-to-sync wall must NOT be mistaken for those edges.
 """
 from __future__ import annotations
+import os
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -22,6 +23,7 @@ def patch_header(raw: bytes, *, class_mask: int = 0, route: bool = True) -> byte
     s=raw.decode("utf-8")
     s=(f"#define G3TK_CLASS_MASK {class_mask}u\n"
        f"#define G3TK_ROUTE_DETAIL {int(route)}\n"
+       f"#define G3TK_LIGHT {int(os.environ.get('T64_G3TK_LIGHT')=='1')}\n"
        "static bool g3_tick_edge_allowed(unsigned event);\n"+s)
     s=once(s,"static g3_edge g3_edge_main[640], g3_edge_irq[256];",
            "static g3_edge g3_edge_main[704], g3_edge_irq[192];")
