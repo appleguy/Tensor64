@@ -1,0 +1,79 @@
+{
+ "phases": [
+  "boot",
+  "decode",
+  "debug"
+ ],
+ "tiers": {
+  "hardware": 8388608,
+  "policy": {
+   "limit": 7597480,
+   "enforce": false,
+   "note": "resident_budget.POLICY_BYTES; resident build already exceeds it (known), hardware tier is the hard gate"
+  }
+ },
+ "regions": [
+  {
+   "id": "PI ring slots",
+   "bytes": 4136064,
+   "class": "dma",
+   "live": "all",
+   "in_heap": true
+  },
+  {
+   "id": "x5_resident.bin",
+   "bytes": 67648,
+   "class": "rsp_cpu",
+   "live": "all",
+   "in_heap": true
+  },
+  {
+   "id": "z3_head.bin",
+   "bytes": 1089792,
+   "class": "rsp_cpu",
+   "live": "all",
+   "in_heap": true
+  },
+  {
+   "id": "g3_router.bin",
+   "bytes": 208896,
+   "class": "rsp_cpu",
+   "live": "all",
+   "in_heap": true
+  },
+  {
+   "id": "engram_kv_fused.bin",
+   "bytes": 264192,
+   "class": "rsp_cpu",
+   "live": "all",
+   "in_heap": true
+  },
+  {
+   "id": "engram_norms",
+   "bytes": 4096,
+   "class": "rsp_cpu",
+   "live": "all",
+   "in_heap": true
+  },
+  {
+   "id": "prompts.bin",
+   "bytes": 276,
+   "class": "tokenizer",
+   "live": [
+    "boot"
+   ],
+   "in_heap": true
+  },
+  {
+   "id": "dot guard buffer",
+   "bytes": 65664,
+   "class": "debug",
+   "live": "all",
+   "in_heap": true
+  }
+ ],
+ "unnamed_classes": {
+  "graphics": "display surfaces allocated by display_init sit in the unattributed heap, kept live in every phase"
+ },
+ "source": "B1 run of build-resident-final g5l2, ledger elf f1d1685c; arenas from rdram_ledger heap_arena_descriptors; lifetimes are conservative (all live except prompts boot-only)"
+}

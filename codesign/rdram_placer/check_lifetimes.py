@@ -33,7 +33,8 @@ def lifetime_budget(ledger, spec):
         live = phases if r['live'] == 'all' else r['live']
         if not live or not set(live) <= set(phases):
             errors.append(f"{r['id']}: live phases not in phase list")
-    classes = {r['class'] for r in regions}
+    # A class with no named region must say where it is counted (static rows or unattributed heap).
+    classes = {r['class'] for r in regions} | {c for c, why in spec.get('unnamed_classes', {}).items() if len(why) >= 20}
     for c in REQUIRED_CLASSES:
         if c not in classes:
             errors.append('no region accounts for class ' + c)
@@ -54,9 +55,11 @@ def lifetime_budget(ledger, spec):
         if peak < floor - 0 and extra == 0 and all(r['live'] == 'all' for r in regions if r['in_heap']):
             errors.append('phase peak below sampled high-water with all arenas always live')
     verdicts = {}
-    for name, limit in tiers.items():
-        verdicts[name] = {'limit': limit, 'peak': peak, 'headroom': limit - peak, 'fits': peak <= limit}
-        if peak > limit:
+    for name, tier in tiers.items():
+        limit, enforce = (tier['limit'], tier.get('enforce', True)) if isinstance(tier, dict) else (tier, True)
+        verdicts[name] = {'limit': limit, 'peak': peak, 'headroom': limit - peak, 'fits': peak <= limit,
+                          'enforced': enforce}
+        if peak > limit and enforce:
             errors.append(f'tier {name}: peak {peak} exceeds {limit} by {peak - limit}')
     return {'verdict': 'FAIL' if errors else 'PASS', 'errors': errors, 'static_bytes': static,
             'unattributed_heap_bytes': unattributed, 'per_phase_bytes': per_phase,

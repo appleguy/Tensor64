@@ -48,6 +48,23 @@ class LifetimeTests(unittest.TestCase):
         self.assertTrue(any('exceeds' in e for e in res['errors']))
         self.assertFalse(res['tiers']['hardware']['fits'])
 
+    def test_unenforced_tier_reports_but_does_not_fail(self):
+        spec = self.spec()
+        spec['tiers']['policy'] = {'limit': 1000, 'enforce': False}
+        res = cl.lifetime_budget(LEDGER, spec)
+        self.assertEqual(res['verdict'], 'PASS')
+        self.assertFalse(res['tiers']['policy']['fits'])
+        spec['tiers']['policy']['enforce'] = True
+        self.assertEqual(cl.lifetime_budget(LEDGER, spec)['verdict'], 'FAIL')
+
+    def test_unnamed_class_needs_stated_location(self):
+        spec = self.spec()
+        spec['regions'] = [r for r in spec['regions'] if r['class'] != 'graphics']
+        spec['unnamed_classes'] = {'graphics': 'short'}
+        self.assertEqual(cl.lifetime_budget(LEDGER, spec)['verdict'], 'FAIL')
+        spec['unnamed_classes'] = {'graphics': 'display surfaces inside unattributed heap'}
+        self.assertEqual(cl.lifetime_budget(LEDGER, spec)['verdict'], 'PASS')
+
     def test_missing_class_and_bad_phase_rejected(self):
         spec = self.spec()
         spec['regions'] = [r for r in spec['regions'] if r['class'] != 'tokenizer']
