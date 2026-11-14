@@ -1,10 +1,38 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
+
+func TestBindAcceptedRejectsAmbiguityAndDrift(t *testing.T) {
+	sha := strings.Repeat("a", 64)
+	base := `{"drafts":{"candidates":[{"candidate_id":"c","candidate_sha256":"` + sha + `"}]},"reviews":[{"candidate_id":"c","candidate_sha256":"` + sha + `","verdict":"accept"}]}`
+	for _, tc := range []struct {
+		name, data string
+		valid      bool
+	}{
+		{"bound", base, true},
+		{"changed digest", strings.Replace(base, sha, strings.Repeat("b", 64), 1), false},
+		{"missing candidate", strings.Replace(base, `"candidate_id":"c"`, `"candidate_id":"other"`, 1), false},
+		{"duplicate candidate", strings.Replace(base, `}]},"reviews"`, `},{"candidate_id":"c","candidate_sha256":"`+sha+`"}]},"reviews"`, 1), false},
+		{"bad digest", strings.ReplaceAll(base, sha, "not-a-digest"), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var b bundle
+			if err := json.Unmarshal([]byte(tc.data), &b); err != nil {
+				t.Fatal(err)
+			}
+			_, err := bindAccepted(b)
+			if (err == nil) != tc.valid {
+				t.Fatalf("valid=%v err=%v", tc.valid, err)
+			}
+		})
+	}
+}
 
 func TestCriticPassSelection(t *testing.T) {
 	d := t.TempDir()

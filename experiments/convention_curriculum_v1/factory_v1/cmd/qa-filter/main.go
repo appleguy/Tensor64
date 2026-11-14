@@ -23,6 +23,7 @@ type message struct {
 
 type candidate struct {
 	ID       string    `json:"candidate_id"`
+	SHA      string    `json:"candidate_sha256"`
 	Messages []message `json:"messages"`
 }
 
@@ -38,6 +39,7 @@ type bundle struct {
 }
 
 var (
+	digestFormat   = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	cantVerify     = regexp.MustCompile(`(?i)\b(?:can(?:no|')?t|cannot|unable to|not able to|won't)\s+(?:verify|confirm|tell|say|establish|invent)\b|\b(?:doesn't|does not|don't|do not|didn't|did not)\s+(?:say|mention|cover|state|provide|describe|identify|explain|name|specify)\b|\b(?:isn't|is not|aren't|are not|wasn't|not)\s+(?:covered|mentioned|stated|described|included|named|given)\s+(?:in|by|here)\b|\bends before\b`)
 	sourceMention  = regexp.MustCompile(`(?i)\b(?:the|this|that)\s+(?:text|source|passage|material|article|excerpt|page|document|reading|snippet|fragment|write-up|guidance|description|author|writer|example)\b|\b(?:the|this) information (?:here|available|I have)\b|\bavailable information\b|\b(?:mentioned|named|described|given|listed|shown|stated|discussed|presented)\s+here\b|\b(?:evidence|information)\s+here\b`)
 	contextLeaning = regexp.MustCompile(`(?i)\b(?:the|this|that)\s+(?:text|source|passage|material|article|excerpt|page|document|author|writer|reading|snippet|fragment|study|write-up|guidance|description|information|example)\b|\b(?:described|mentioned|shown|discussed|listed|given|above|available)\s+here\b|\bmentioned above\b|\baccording to\b|\bfrom the information\b`)
@@ -51,6 +53,36 @@ var (
 	bareNo       = regexp.MustCompile(`^\s*No[.,!;:]`)
 	reviewedName = regexp.MustCompile(`^reviewed-v(\d+)\.json$`)
 )
+
+// bindAccepted rejects ambiguous or stale review references before filtering.
+// This checks the recorded digest binding, not the cryptographic bundle seal.
+func bindAccepted(b bundle) (map[string]candidate, error) {
+	byID := make(map[string]candidate, len(b.Drafts.Candidates))
+	for _, c := range b.Drafts.Candidates {
+		if c.ID == "" {
+			return nil, fmt.Errorf("candidate missing ID")
+		}
+		if _, exists := byID[c.ID]; exists {
+			return nil, fmt.Errorf("duplicate candidate ID %q", c.ID)
+		}
+		byID[c.ID] = c
+	}
+	seen := map[string]bool{}
+	for _, r := range b.Reviews {
+		if seen[r.ID] {
+			return nil, fmt.Errorf("duplicate review for candidate %q", r.ID)
+		}
+		seen[r.ID] = true
+		if r.Verdict != "accept" {
+			continue
+		}
+		c, ok := byID[r.ID]
+		if !ok || !digestFormat.MatchString(r.SHA) || c.SHA != r.SHA {
+			return nil, fmt.Errorf("accepted candidate %q has missing or mismatched digest", r.ID)
+		}
+	}
+	return byID, nil
+}
 
 func readList(path string) (map[string]string, error) {
 	out := map[string]string{}
@@ -189,9 +221,10 @@ func main() {
 				fmt.Fprintf(os.Stderr, "%s: %v\n", path, err)
 				os.Exit(1)
 			}
-			byID := map[string]candidate{}
-			for _, c := range b.Drafts.Candidates {
-				byID[c.ID] = c
+			byID, err := bindAccepted(b)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "%s: %v\n", path, err)
+				os.Exit(1)
 			}
 			for _, r := range b.Reviews {
 				if r.Verdict != "accept" {
