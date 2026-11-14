@@ -16,7 +16,7 @@ sampler and token history. It requires the first two preserved T75 logit CRCs
 and token IDs. Those checks passed on the single run described below.
 It is not a layer-major implementation. The snapshot
 includes whole host state; it does not prove an N64 allocation fits. It lacks
-EOS handling, general resident-context boundary coverage, explicit weight leases, route
+general resident-context boundary coverage under EOS semantics, explicit weight leases, route
 collision coverage and a measured maximum-live allocation ledger. It is not
 safe to promote as an exact speculative verifier without those and further
 review. Host backend callbacks and replay globals require independent audit;
@@ -27,6 +27,41 @@ trace, with a fail-closed 256-event bound. A host-only fixture checked that
 changes to an expert, layer, or trace length fail comparison. The real-bank
 run compared 20 selected experts per decoded step and does not demonstrate
 weight reuse.
+
+**EOS-aware follow-up, 2026-11-13:** `run.py` SHA-checks the existing
+`experiments/g2b_tokenizer/p1_v1/{tokenizer.json,id_map.json}` and requires the
+EOS ID and special-token text to agree with the tokenizer vocabulary and added
+special-token record. Their SHA-256 values are respectively
+`21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c` and
+`3757296ddc6931f471e28e7f010bb8b7177a0c19747f4e134678fedc0444f4d0`.
+They give EOS ID 1. The map itself says **PROVISIONAL; bind with prereg R8**;
+this checks the repository visitor-tokenizer contract, not an independently
+attested historical checkpoint-to-tokenizer binding. Direct C callers are
+responsible for supplying the verified control ID; use the Python runner.
+
+The shared `pair.h` controller emits an actual EOS once, never evaluates a
+continuation after it, and rejects a proposed first EOS without observing it
+when the actual first winner is different. Stop state is part of snapshots and
+prevents later steps and observations. Controlled CPU fixtures exercise EOS at
+both positions, accepted and rejected proposals, false EOS proposals, rollback,
+and repeated calls after stopping. These fixtures control winners; they are not
+measurements of the target model. `test_binding.py` checks both digest failures.
+The real-bank path uses the same controller and unchanged integer target kernels.
+The runner builds into a temporary directory so existing shared binaries survive.
+
+With `verify --boundary --timeout 120`, the real-bank trajectory emitted EOS
+at decoder position 147. Replaying that actual snapshot with accepted and
+rejected first EOS proposals matched the serial target result and full snapshot,
+and repeated pair calls and observation were refused after stop. The earlier
+three accept/reject cases and added false-EOS draft cases also passed. The
+boundary itself was **not reached** under this EOS-aware contract: the command
+intentionally exits 11, rather than reporting a boundary pass. The historical
+boundary runs below were EOS-unaware diagnostics. This EOS run does not exercise
+a real second-position EOS or prove general exactness. The ordinary `verify`
+run exited 0 ([log](eos-real-20261113.log), SHA-256
+`9636282dd026f8432c7f7696f7e34c2d80b7da1032a54b02c796fa3d7d81b5ec`);
+the EOS-aware boundary attempt exited 11 ([log](eos-boundary-20261113.log),
+SHA-256 `1f694ce692935f8060332be2c263259b7d7d72276defb27b3ee8f64d699276a6`).
 
 **Real-input host run 2026-11-13:** `python3 codesign/two_position_host/run.py
 verify --bank /Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom/exp-e1/sol11_bank.bin
@@ -101,7 +136,7 @@ first two actual serial-output anchors expected by the compiled scaffold are
 The host compiler is Apple clang 21.0.0 with `-O2 -fno-fast-math
 -ffp-contract=off`; no GPU, emulator, SC64, server or device was used. On this
 host ABI, `sizeof(e_state)=868320`, `sizeof(t64_t75)=2052`, and one snapshot
-is 870896 bytes; the scaffold reserves four snapshots (3,483,584 B), excluding
+is 870896 bytes; the EOS-aware scaffold reserves six snapshots (5,225,376 B), excluding
 model, weights, backend and temporary allocations. These are host sizeof values,
 not a peak-live measurement or N64 memory estimate.
 
