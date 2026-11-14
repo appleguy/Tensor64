@@ -49,6 +49,13 @@ actual student runs. Keep both reference variants; do not silently pick the
 one that gives a better score or feed this bundle into the independent-human
 scorer contract. No correctness metric or teacher winner is claimed.
 
+An independent local audit traced the five panels to their introduction in
+commit `8e9fcf8513088fa438e0816ca6776f50b3faad5e` ("Add G2-B evaluation
+bindings", 2026-11-05). Its Git author identifies the bundle commit, not the
+author or fact-checker of each reference. The panel schema has no per-reference
+source citation; individual author lineage and independent verification remain
+open.
+
 The historical `score_g2b.py` expects blinded reader ratings for its 20-item
 gate, seeds 1996/1997 and a specific checkpoint allowlist. It neither scores
 factual correctness automatically nor accepts this 95-item, seeds 11–19 study
