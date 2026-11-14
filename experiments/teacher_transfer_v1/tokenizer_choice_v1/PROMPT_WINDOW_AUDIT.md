@@ -27,3 +27,23 @@ The script verifies all three SHA-256 pins before reading and reports row
 indices and byte lengths, not panel text. It refuses non-roundtripping input.
 The installed tokenizer version was 0.23.3. The original scoring environment
 and exact execution remain unverified.
+
+## Exploratory sensitivity
+
+Removing those three original row indices from the retained score JSONs and
+recomputing the same prompt bootstrap gives the following 12K-minus-16K BPB:
+
+| Arm | Seed 1996 full / filtered | Seed 1997 full / filtered | Bootstrap 95% full / filtered |
+|---|---|---|---|
+| Main | 0.010561 / 0.010469 | 0.036608 / 0.036635 | [0.020534, 0.026639] / [0.020477, 0.026652] |
+| CE | -0.004681 / -0.004801 | 0.025977 / 0.025977 | [0.005516, 0.015886] / [0.005507, 0.015849] |
+
+The exclusion was chosen after inspecting the data and is a sensitivity
+analysis, not a replacement for the original comparison. Both bootstraps are
+conditional on the two seeds; they do not establish answer quality or a
+tokenizer choice. `window_sensitivity.py` validates the four full input
+reports before exclusion and prints their SHA-256 digests. Run it with the
+four `answer-bpb.json` files in `p1-1996`, `p1-1997`, `t12-1996`,
+`t12-1997` order, using matching flags; their retained directories are under
+`/Volumes/NVM/Tensor64-Private/working/tokenizer_control_v1/results/` and
+begin `wrx-main-` or `wrx-ce-`, followed by seed and `p1-16k` or `refit-12k`.
