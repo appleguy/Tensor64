@@ -211,15 +211,33 @@ def observe(args):
         atomic_json(state_file, state)
         code = Path(__file__).read_bytes()
         helper = str(BASE / 'attempts' / args.attempt / ('recovery-' + hashlib.sha256(code).hexdigest()[:16] + '.py'))
-        remote('tee', helper, data=code)
-        initial = json.loads(remote(PYTHON, '-s', helper, 'probe', args.attempt, '--pid', str(args.pid)))
-        validate_snapshot(initial, args)
         guard_cmd = ('nohup setsid %s -s %s guard %s --pid %d --pgid %d --start %s --deadline %.9f '
                      '> %s/recovery-guard.log 2>&1 < /dev/null & echo $!\n') % (
                          PYTHON, helper, args.attempt, args.pid, args.pgid, args.start, args.deadline,
                          BASE / 'attempts' / args.attempt)
-        state['guard_launch_reply'] = remote('bash', '-s', data=guard_cmd.encode()).decode().strip()
         state['observer_source_sha256'] = hashlib.sha256(code).hexdigest()
+        startup_failures = 0
+        while time.time() < args.deadline - 60:
+            try:
+                remote('tee', helper, data=code)
+                initial = json.loads(remote(PYTHON, '-s', helper, 'probe', args.attempt, '--pid', str(args.pid)))
+                validate_snapshot(initial, args)
+                state['guard_launch_reply'] = remote('bash', '-s', data=guard_cmd.encode()).decode().strip()
+                state['helper_installed'] = True
+                break
+            except Exception as exc:
+                startup_failures += 1
+                state.update(helper_installed=False, startup_failures=startup_failures,
+                             error=str(exc)[:600])
+                atomic_json(state_file, state)
+                if startup_failures == 3:
+                    notify(args.attempt, 'recovery helper NOT installed; destination unavailable or identity check failed: ' + str(exc)[:250])
+                time.sleep(min(30, max(.1, args.deadline - 60 - time.time())))
+        else:
+            state['terminal'] = 'RECOVERY_STARTUP_DEADLINE; remote state unverified'
+            atomic_json(state_file, state)
+            notify(args.attempt, state['terminal'])
+            return
         atomic_json(state_file, state)
         failures = 0
         while time.time() < args.deadline + 900:
