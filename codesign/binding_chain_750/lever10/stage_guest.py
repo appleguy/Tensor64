@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Apply the opt-in shadow probe to a disposable, fully staged G3 source tree.
 
-This is intentionally not wired into the G3 builder: call it before make on a
-private staged copy. It fails closed on source drift or a repeated application.
+Used by the opt-in lever10 builder wrapper before the guest make, or directly
+on a disposable staged copy. It fails closed on source drift or repetition.
 """
 from pathlib import Path
 import argparse

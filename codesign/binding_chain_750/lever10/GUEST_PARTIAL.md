@@ -1,4 +1,56 @@
-# Offline guest probe: partial, not a ROM result
+# Offline guest probe: partial integration
+
+## 2026-11-13 continuation
+
+`build_optin.py` delegates to the G3 builder and stages the probe only with
+`--g3-l10-guest-shadow`, immediately before guest make. It requires a lever10
+output root and sustained/physical-layout/T75 options; no hardware operation
+is implied by that build option. The enabled ROM build ID gets a source-hash
+suffix. The upstream manifest is calculated before staging and consequently
+contains pre-staging source hashes and the unsuffixed ID; the wrapper's
+`lever10-build.json` records the actual staged hashes and ID after a successful
+build. The wrapper has unit coverage but has not completed a real builder run.
+
+Three fresh pinned-input builds (direct, wrapper default-off, wrapper opt-in)
+were stopped after blocking while reading the existing local
+`/Volumes/Vault/Agentic/Tensor64/working/b-vi34-sft-rom/final-e1.pt` checkpoint;
+the cause is unconfirmed. They produced no ROM, so default-off byte equivalence
+and full fresh builder validation remain **NOT VERIFIED**. All three processes
+were terminated. The source checkout and unrelated work remain untouched.
+
+A separate fallback copied the preserved local lever9
+`build-off-direct-archive/g5l2/source` and `build/obj/fsroot` into
+`guest-archive-build-20261113/`, applied the stager, and invoked guest make
+with the archived G3 physical-layout T75 geometry. The first attempt failed
+because target `uint32_t` arguments did not match `%u` under `-Werror=format`;
+`guest_probe.c` now casts the count fields and uses 64-bit DMA totals, and the
+retry compiled and linked. Logs: `guest-archive-build-20261113/build.log` and
+`build-retry.log`. This is an archived-source diagnostic, not a successful
+fresh G3 builder run. The raw make ROM has **not** had the builder's telemetry
+header patch or other post-build checks applied and must not be treated as a
+capture-ready image.
+
+- Diagnostic raw ROM: 66,715,648 B, SHA-256
+  `b205f15d8b750831a8d4299495be5645e78ff98a7d1f0968a0f59e231bcd36a0`.
+- ELF: SHA-256 `244451ca446c5f5f5cc51ffa11b7e610cf3d064b5035bb2cc5565629f449effe`;
+  section totals text 321,484 B, data 22,784 B, BSS 1,144,724 B.
+- RSP overlay ELF text 1,080 B and data 3,104 B; both fit their respective
+  4,096-byte regions as linked, subject to runtime validation.
+- `__bss_end` is 0x8016baf8 vs 0x8016a158 in the preserved off ELF, a
+  6,560-byte linked static extent increase. The builds use different build
+  IDs/source tags; this is a diagnostic comparison, not a controlled memory
+  fit or a physical high-water. The four builder I-cache alias pairs pass;
+  the static hotset audit also runs, and is not a performance measurement.
+- Five stage/wrapper tests pass. The direct default-off ROM comparison,
+  guest execution, actual queue/DMA/switch timings, numerical parity, dynamic
+  RDRAM fit and <=750 ms physical goal remain unverified. No emulator, device,
+  GPU, flash or server was used.
+
+The following is the original prototype description, retained for context;
+its statements about the wrapper and absence of a linked guest are superseded
+by the continuation above.
+
+## Original prototype record
 
 This is a default-off staging prototype. It is **not yet wired into
 `build_g3_stream_decoder_v1.py` or lever9's wrapper**; no new default-off or

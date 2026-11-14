@@ -39,9 +39,9 @@ void l10_guest_quant_shadow(const int16_t *act, const int32_t *cpu_sums) {
 }
 
 void l10_guest_report(void) {
-    debugf("L10_GUEST,quant_calls=%u,mismatch_groups=%u,submit_ticks=%llu,wait_ticks=%llu,control_calls=%u,control_submit_ticks=%llu,control_wait_ticks=%llu,payload_dma_count=%u,payload_dma_bytes=%u,ticks_per_sec=%u\n",
-        stats.calls, stats.errors, (unsigned long long)stats.submit,
-        (unsigned long long)stats.wait, stats.controls,
+    debugf("L10_GUEST,quant_calls=%u,mismatch_groups=%u,submit_ticks=%llu,wait_ticks=%llu,control_calls=%u,control_submit_ticks=%llu,control_wait_ticks=%llu,payload_dma_count=%llu,payload_dma_bytes=%llu,ticks_per_sec=%u\n",
+        (unsigned)stats.calls, (unsigned)stats.errors, (unsigned long long)stats.submit,
+        (unsigned long long)stats.wait, (unsigned)stats.controls,
         (unsigned long long)stats.control_submit, (unsigned long long)stats.control_wait,
-        stats.calls * 2u, stats.calls * 1056u, (unsigned)TICKS_PER_SECOND);
+        (unsigned long long)stats.calls * 2u, (unsigned long long)stats.calls * 1056u, (unsigned)TICKS_PER_SECOND);
 }
