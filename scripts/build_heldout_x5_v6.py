@@ -358,6 +358,21 @@ def add_stage_hook(header: str, core: str) -> tuple[str, str]:
     return header, core.replace(old_tick, new_tick)
 
 
+def patch_d_model(header: str, core: str, d: int) -> tuple[str, str]:
+    """Retarget the staged (pinned-ref) e2e core to residual width d; attention q/o inner width stays 512.
+    Not applied at d=512, so D512 staged text is untouched."""
+    def one(text: str, old: str, new: str) -> str:
+        if text.count(old) != 1:
+            raise ValueError(f"staged D-model patch drift: {old[:48]!r}")
+        return text.replace(old, new)
+    header = one(header, "enum { E_D = 512,", f"enum {{ E_D = {d}, E_QD = 512, E_EM = 512,")
+    header = one(header, "(E_F_CFG > 512 ? E_F_CFG : 512)", f"(E_F_CFG > {d} ? E_F_CFG : {d})")
+    header = one(header, "q[E_D], k[128], v[128], a[E_D],", "q[E_QD], k[128], v[128], a[E_QD],")
+    core = one(core, "{512, 128, 128, 512, E_F, E_F, 512};", "{E_QD, 128, 128, E_D, E_F, E_F, E_D};")
+    core = one(core, "{512, 512, 512, 512, 512, 512, E_F};", "{E_D, E_D, E_D, E_QD, E_D, E_D, E_F};")
+    return header, core
+
+
 def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text_pad: int = 0, overlap: bool = False,
                   wcheck: bool = False, ffn_state_gap_after_gate_bytes: int = 0, vocab: int = 8192, ctx: int = 128) -> dict[str, str]:
     hashes = base.stage_sources(source, SOURCE_REF)
@@ -391,6 +406,9 @@ def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text
     if ffn_state_gap_after_gate_bytes:
         header = patch_ffn_state_gap_after_gate(header, ffn_state_gap_after_gate_bytes)
         hashes["x5v6_ffn_state_gap_after_gate_bytes"] = str(ffn_state_gap_after_gate_bytes)
+    if base.D_MODEL != 512:
+        header, core = patch_d_model(header, core, base.D_MODEL)
+        core = core.replace("x5v6_router_weight[2 * X5V6_G][X5V6_MOE_E][512]", f"x5v6_router_weight[2 * X5V6_G][X5V6_MOE_E][{base.D_MODEL}]")
     core_h.write_text(header); core_c.write_text(core)
     hashes["x5v6_patched_e2e_core.h"] = w7.sha256(header.encode())
     hashes["x5v6_patched_e2e_core.c"] = w7.sha256(core.encode())
