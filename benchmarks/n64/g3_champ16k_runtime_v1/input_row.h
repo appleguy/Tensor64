@@ -5,7 +5,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum { G3_INPUT_DIM = 512, G3_INPUT_ROW_BYTES = 272 };
+#ifndef E_D_CFG
+#define E_D_CFG 512 /* residual width; row = D/2 code bytes + D/64 BE16 scales */
+#endif
+enum { G3_INPUT_DIM = E_D_CFG, G3_INPUT_ROW_BYTES = E_D_CFG / 2 + E_D_CFG / 32 };
 
 /* A 16-aligned ROM base and 272-byte rows keep every split destination
  * 16-aligned. The PI source must not cross a 64 KiB cartridge boundary. */
@@ -21,7 +24,7 @@ static inline int g3_input_code(const uint8_t *row, unsigned col) {
     return (int)((byte >> (4 * (col & 1))) & 15u) - 8;
 }
 static inline unsigned g3_input_scale(const uint8_t *row, unsigned group) {
-    const uint8_t *p = row + 256 + group * 2;
+    const uint8_t *p = row + G3_INPUT_DIM / 2 + group * 2;
     return ((unsigned)p[0] << 8) | p[1];
 }
 static inline void g3_input_decode(const uint8_t *row, float *out) {
