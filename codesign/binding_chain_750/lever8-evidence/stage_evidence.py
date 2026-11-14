@@ -82,6 +82,13 @@ def patch_main(s: str) -> str:
                "    uint32_t t = TICKS_READ(); "+call+";\n"
                "    g3_tick_end(G3TK_CACHE,cm);")
     # Record real CPU call spans for non-pipelined fallback as well.
+    s=once(s,"    x5t(EV_PASS_BEG, (uint16_t)pidx);\n    return true;",
+           "    x5t(EV_PASS_BEG, (uint16_t)pidx); g3pp_pass_begin(pidx);\n    return true;")
+    # PI issue/complete notes; the shared and expert ring paths each carry one pair.
+    for ev,ty in (("EV_PI_ISSUE",0),("EV_PI_COMPLETE",1)):
+        old=f"    x5t({ev}, (uint16_t)k);"
+        if s.count(old)!=2: raise ValueError(f"PI note anchor drift {ev}: {s.count(old)}")
+        s=s.replace(old,old+f" g3pp_pi_note({ty},(unsigned)k);")
     s=s.replace("rspq_flush();", "g3_tick_rsp_flush();")
     if s.count("g3_tick_rsp_flush();")<3:
         raise ValueError("RSP flush staging missed")
@@ -177,5 +184,6 @@ def patch_generated_main(raw: bytes) -> bytes:
         raise ValueError("generated main timing already staged")
     s=once(s,"        uint32_t t0=TICKS_READ();",
            "        g3_tick_on=(pos>=127); /* exact sustained 128-token window */\n"
+           "        if (pos>=127) g3pp_token_begin(pos-127);\n"
            "        uint32_t t0=TICKS_READ();")
     return s.encode()

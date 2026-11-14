@@ -44,6 +44,33 @@ static unsigned g3_tick_sample_mask(unsigned kind) {
            kind==G3TK_ISR ? 7u : 15u;
 }
 static volatile bool g3_tick_on;
+/* t64-tick-calib per-pass probe: CPU-observed spans split by 16-token kv window x pass x class.
+ * RSP group start/done are not CPU-visible; sync_wait minus contention-free service is the contention window. */
+enum { G3PP_WIN=8, G3PP_PASS=24, G3PP_PI=6 };
+static volatile uint32_t g3pp_tok, g3pp_pass=UINT32_MAX, g3pp_t0, g3pp_tokt0;
+static uint32_t g3pp_ticks[G3PP_WIN][G3PP_PASS][G3TK_KINDS], g3pp_calls[G3PP_WIN][G3PP_PASS][G3TK_KINDS];
+static uint32_t g3pp_wall[G3PP_WIN][G3PP_PASS], g3pp_first[128], g3pp_wall_n[G3PP_WIN][G3PP_PASS];
+typedef struct { uint32_t off; uint8_t type, k, pass, pad; } g3pp_pi_ev;
+static g3pp_pi_ev g3pp_pi[128][G3PP_PI]; static uint8_t g3pp_pi_n[128];
+static void g3pp_pass_close(uint32_t now) {
+    if (g3pp_pass<G3PP_PASS && g3pp_tok<128) { g3pp_wall[g3pp_tok>>4][g3pp_pass]+=now-g3pp_t0; ++g3pp_wall_n[g3pp_tok>>4][g3pp_pass]; }
+}
+static void g3pp_token_begin(unsigned tok) {
+    uint32_t now=TICKS_READ(); g3pp_pass_close(now);
+    g3pp_pass=UINT32_MAX; g3pp_tok=tok<128?tok:127; g3pp_tokt0=now;
+}
+static void g3pp_pass_begin(unsigned pidx) {
+    if (!g3_tick_on) return;
+    uint32_t now=TICKS_READ(); g3pp_pass_close(now);
+    if (g3pp_pass==UINT32_MAX) g3pp_first[g3pp_tok]=now-g3pp_tokt0;
+    g3pp_pass=pidx; g3pp_t0=now;
+}
+static void g3pp_pi_note(unsigned type, unsigned k) {
+    if (!g3_tick_on || g3pp_tok>=128 || g3pp_pi_n[g3pp_tok]>=G3PP_PI) return;
+    g3pp_pi_ev *e=&g3pp_pi[g3pp_tok][g3pp_pi_n[g3pp_tok]++];
+    e->off=TICKS_READ()-g3pp_tokt0; e->type=(uint8_t)type; e->k=(uint8_t)k;
+    e->pass=(uint8_t)(g3pp_pass<255?g3pp_pass:255);
+}
 typedef struct { uint32_t begin; uint16_t sequence; uint8_t emit, active; } g3_tick_mark;
 static g3_tick_mark g3_tick_begin(unsigned kind) {
     g3_tick_mark m = {0, 0, 0, 0};
@@ -61,6 +88,7 @@ static void g3_tick_end(unsigned kind, g3_tick_mark m) {
     if (!m.active) return;
     uint32_t end = TICKS_READ();
     g3_tick_ticks[kind] += (uint32_t)(end - m.begin);
+    { unsigned w=g3pp_tok>>4, ps=g3pp_pass; if (w<G3PP_WIN && ps<G3PP_PASS) { g3pp_ticks[w][ps][kind]+=(uint32_t)(end-m.begin); ++g3pp_calls[w][ps][kind]; } }
     if (m.emit) { g3_edge_event(97+2*kind,m.sequence,0); ++g3_tick_perturb_stamps; }
 }
 /* A status sample is a point observation, never an RSP start/end or a
@@ -95,5 +123,16 @@ static void g3_tick_dump(void) {
                k,g3_tick_names[k],(unsigned)g3_tick_calls[k],
                (unsigned long long)g3_tick_ticks[k],
                k==G3TK_RSP_WAIT ? "cpu_observed_inclusive" : "cpu_software_span");
+    for (unsigned w=0;w<G3PP_WIN;w++) for (unsigned ps=0;ps<G3PP_PASS;ps++) {
+        if (!g3pp_wall_n[w][ps]) continue;
+        debugf("T64PASS,win=%u,tok0=%u,pass=%u,n=%u,wall=%u",w,w*16u,ps,(unsigned)g3pp_wall_n[w][ps],(unsigned)g3pp_wall[w][ps]);
+        for (unsigned k=0;k<G3TK_KINDS;k++) debugf(",k%u=%u/%u",k,(unsigned)g3pp_ticks[w][ps][k],(unsigned)g3pp_calls[w][ps][k]);
+        debugf("\n");
+    }
+    for (unsigned t=0;t<128;t++) {
+        debugf("T64PIWIN,tok=%u,first_pass_off=%u,n=%u",t,(unsigned)g3pp_first[t],(unsigned)g3pp_pi_n[t]);
+        for (unsigned i=0;i<g3pp_pi_n[t];i++) debugf(",%c%u@%u/p%u",g3pp_pi[t][i].type?'C':'I',(unsigned)g3pp_pi[t][i].k,(unsigned)g3pp_pi[t][i].off,(unsigned)g3pp_pi[t][i].pass);
+        debugf("\n");
+    }
 }
 #endif
