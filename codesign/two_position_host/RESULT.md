@@ -1,7 +1,8 @@
 # b-wza2: host two-position scaffold, incomplete
 
-**Status:** The opt-in serial reference scaffold compiles, but it has not
-completed target execution and is not a validated exact verifier. No layer-major
+**Status:** The opt-in serial reference scaffold completed one real-input host
+replay and three serial accept/reject checks; it is not a validated general
+exact verifier. No layer-major
 scheduler, weight reuse, measured lease trace, timing or speedup is established.
 Only the source and evidence files in this directory are intended for version control.
 
@@ -12,8 +13,8 @@ rollback for both acceptance, first rejection and second rejection, then run
 one subsequent step. It compares target token, logit and Q6 CRC, current route
 IDs and gate bytes, expert-select calls, full decoder state (including KV),
 sampler and token history. It requires the first two preserved T75 logit CRCs
-and token IDs. This code is **compiled only**: none of those comparisons has
-been observed passing. It is not a layer-major implementation. The snapshot
+and token IDs. Those checks passed on the single run described below.
+It is not a layer-major implementation. The snapshot
 includes whole host state; it does not prove an N64 allocation fits. It lacks
 EOS handling, resident-context boundary tests, explicit weight leases, route
 collision coverage and a measured maximum-live allocation ledger. It is not
@@ -23,20 +24,32 @@ no physical ring/PI ownership is represented.
 
 The scaffold also records and compares the ordered layer/expert selection
 trace, with a fail-closed 256-event bound. A host-only fixture checked that
-changes to an expert, layer, or trace length fail comparison. This fixture does
-not execute a target trajectory; the trace comparison remains unverified on
-the real bank and does not by itself demonstrate weight reuse.
+changes to an expert, layer, or trace length fail comparison. The real-bank
+run compared 20 selected experts per decoded step and does not demonstrate
+weight reuse.
 
-Real-input replay attempt: `run.py verify --bank ... --timeout 5` printed
+**Real-input host run 2026-11-13:** `python3 codesign/two_position_host/run.py
+verify --bank /Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom/exp-e1/sol11_bank.bin
+--timeout 60` returned 0 after 127 prefill positions. It reproduced token
+468 / logit CRC `9e56d48b`, then token 1416 / logit CRC `671f6a47`. The
+accept-both, reject-first and reject-second cases passed serial snapshot,
+route-trace and next-step checks; the first/second routes differed in three
+layers. A preceding attempt returned 7 because the bounded route counter
+accumulated across prefill tokens; resetting it per step fixed the scaffold.
+The bank SHA-256 was independently read as
+`ab2179bc8beaee0e460eed67199647ee2a99a279d41a135053617fe063205cdc`, matching
+its manifest, whose checkpoint-to-row provenance is explicitly unattested.
+This does not establish layer-major reuse, N64 memory fit, EOS/context
+coverage, physical timing or checkpoint derivation.
+
+Earlier real-input replay attempt: `run.py verify --bank ... --timeout 5` printed
 `prefill_position=0`, then timed out while reading the Engram bank; process was
 sent SIGKILL and exited. An earlier manual attempt was also stopped after a
 bounded wait. A 34-byte read at bank offset zero had succeeded, but subsequent
 row reads stalled. The cause is unknown. No checkpoint was opened or hashed.
-The preserved prior T75 log exists, but is prior evidence and not this run's
-output. The bank is `/Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom/exp-e1/sol11_bank.bin`,
-which resolves to the local Vault mount; the actual accessed rows were not
-successfully obtained. No active or stalled verifier processes remained when
-this note was written.
+The preserved prior T75 log is the source of the anchors reproduced above. The bank is `/Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom/exp-e1/sol11_bank.bin`,
+which resolves to the local Vault mount. No active or stalled verifier processes
+remained after the completed run.
 
 **Actual host component check:** `python3 codesign/two_position_host/run.py component --timeout 10`
 passed using the archived trained router and rank head with the real prompt's
@@ -53,8 +66,7 @@ to the rank head is not a decoder hidden state. It is not evidence of actual
 T75 token 8903, two-position correctness, route collisions or performance. The
 first two actual serial-output anchors expected by the compiled scaffold are
 468 / `9e56d48b` and 1416 / `671f6a47`, sourced from the prior preserved
-`codesign/binding_chain_750/lever10/shadow-off/host-t75.txt`; these anchors
-have not been reproduced by this slice.
+`codesign/binding_chain_750/lever10/shadow-off/host-t75.txt`; the host run above reproduced these anchors.
 
 The host compiler is Apple clang 21.0.0 with `-O2 -fno-fast-math
 -ffp-contract=off`; no GPU, emulator, SC64, server or device was used. On this
@@ -78,6 +90,6 @@ SHA-256 pins for inputs actually used by the component check:
 The first five filenames after the first share its source directory. The prompt
 binary SHA-256 is `80dd5182131c7be3b12a9f89b1ce5d5209e6c1fc0ab203c5c91409810b5094fe`;
 token 6 was checked against that preserved prompt, not read by the component
-executable. The bank was not hashed in this slice. `run.py` defaults to a
+executable. The bank hash is recorded above. `run.py` defaults to a
 30-second execution deadline, max 120 seconds; a kernel-blocked process can
 remain present briefly after SIGKILL, so check the handle after timeout.

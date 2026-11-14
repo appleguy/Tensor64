@@ -103,7 +103,8 @@ int main(int argc,char **argv) {
         if ((pos & 15u)==0) fprintf(stderr,"prefill_position=%u\n",pos);
         unsigned id=((unsigned)base.ids[2*pos]<<8)|base.ids[2*pos+1];
         if(!sustained_load_rows(pos)) return 6;
-        g_state=&base.state; g_tok_pass=0; g_timed=0;
+        /* Each prefill step has its own bounded trace, just like step(). */
+        g_state=&base.state; g_tok_pass=0; g_timed=0; select_calls=0;
         if(e_step(&model,&base.state,&backend,id,false)<0) return 7;
     }
     unsigned input=((unsigned)base.ids[254]<<8)|base.ids[255];
