@@ -46,6 +46,15 @@ Linker script and memory map
             self.assertIsNone(row['address'])
         with self.assertRaises(ValueError): l.framebuffer_descriptor(161, 120, 'invalid')
 
+    def test_status_display_comparison(self):
+        r = l.status_display_comparison()
+        self.assertEqual(r['arms']['legacy_256x240']['total_bytes'], 122880)
+        self.assertEqual(r['arms']['current_320x64']['plane']['size_bytes'], 40960)
+        self.assertEqual(r['arms']['current_320x64']['total_bytes'], 40960 + 10240)
+        self.assertEqual(r['arms']['small_160x32']['total_bytes'], 10240)
+        self.assertEqual(r['freed_vs_legacy_bytes'], 112640)
+        self.assertEqual(r['freed_vs_current_bytes'], 40960)
+
     def test_missing_and_overlap_fail_closed(self):
         parts = l.contributions(self.map, self.sec)
         total = l.END-65536-64-0x80000420

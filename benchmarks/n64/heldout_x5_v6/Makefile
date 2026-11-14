@@ -84,6 +84,10 @@ CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -f
 ifeq ($(X5V6_PROD),1)
 CFLAGS += -DT64_HW_LOG_BYTES=31744u
 endif
+# Opt-in 160x32 status plane (t64_status.c); no extra CFLAGS in legacy builds.
+ifeq ($(X5V6_STATUS_SMALL),1)
+CFLAGS += -DT64_STATUS_SMALL=1
+endif
 include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off $(X5V6_OPT)

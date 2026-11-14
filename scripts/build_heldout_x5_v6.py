@@ -801,6 +801,9 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
            f"X5V6_F={f}", f"X5V6_G={groups}", f"X5V6_R={loops}", f"X5V6_ENGRAM_REAL={int(real)}", f"X5V6_MOE_E={moe_e}", f"X5V6_MOE_EXPERT={moe_expert}", f"X5V6_MOE_ROUTER_GEMV={int(moe_router_gemv)}", f"X5V6_SD_BRAM={int(sd_bram)}", f"X5V6_RDRAM_LIMIT={cfg['limit']}", f"X5V6_OPT={opt}", "all"]
     if os.environ.get("X5V6_PROD") == "1":
         cmd.insert(-1, "X5V6_PROD=1")
+    if os.environ.get("X5V6_STATUS_SMALL") == "1":
+        cmd.insert(-1, "X5V6_STATUS_SMALL=1")
+        hashes["x5v6_status_small"] = "160x32_rom8x8_v1"
     if stage_check:
         cmd.insert(-1, "X5V6_SD_STAGE_CHECK=1")
     if vi_off:

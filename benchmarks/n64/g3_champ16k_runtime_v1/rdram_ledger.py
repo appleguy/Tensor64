@@ -113,6 +113,28 @@ def framebuffer_comparison():
                 note='Pixel planes only; candidate is not evidence of visitor migration or TV legibility.')
 
 
+def status_display_comparison():
+    """Pixel planes (heap, libdragon surface_alloc) and the SD-font strip buffer (.bss) per arm.
+
+    legacy 256x240: pre-status single buffer; current: t64_status 320x64 workload HUD plus its
+    16-row strip buffer; small: T64_STATUS_SMALL 160x32, ROM 8x8 font, no strip buffer.
+    """
+    strip_current = 16 * 320 * 2
+    arms = dict(
+        legacy_256x240=dict(plane=framebuffer_descriptor(256, 240, 'legacy 256x240 RGBA16 single buffer'), strip_bss_bytes=0),
+        current_320x64=dict(plane=framebuffer_descriptor(320, 64, 't64_status.c workload HUD, display_init 320x64'),
+                            strip_bss_bytes=strip_current),
+        small_160x32=dict(plane=framebuffer_descriptor(160, 32, 't64_status.c T64_STATUS_SMALL, display_init 160x32'),
+                          strip_bss_bytes=0))
+    for arm in arms.values():
+        arm['total_bytes'] = arm['plane']['size_bytes'] + arm['strip_bss_bytes']
+    small = arms['small_160x32']['total_bytes']
+    return dict(arms=arms,
+                freed_vs_legacy_bytes=arms['legacy_256x240']['total_bytes'] - small,
+                freed_vs_current_bytes=arms['current_320x64']['total_bytes'] - small,
+                note='Plane is heap (libdragon surface_alloc), not address-pinned; strip buffer is linked .bss.')
+
+
 def classify_visitor(row):
     """Unproven linked residency is MOVE:review, never a blanket 1 or 3."""
     name, section = row['name'], row.get('section', '')
@@ -180,12 +202,16 @@ def main():
     p.add_argument('build', nargs='?', type=Path, help='g5l2 build directory')
     p.add_argument('--physical-run', type=Path)
     p.add_argument('--framebuffer-comparison', action='store_true', help='compare legacy and candidate pixel-plane bytes')
+    p.add_argument('--status-display-comparison', action='store_true', help='legacy 256x240 vs current 320x64 vs small 160x32 status bytes')
     p.add_argument('--tool-prefix', default='mips64-elf-')
     p.add_argument('--visitor', action='store_true', help='visitor build and its visitor-run receipt')
     p.add_argument('--base', type=Path, help='visitor source base build (for runtime arena sizes)')
     p.add_argument('--stack-proxy-build', type=Path, help='separately linked painted visitor ELF')
     p.add_argument('--stack-proxy-run', type=Path, help='matching physical stack-paint receipt; proxy only')
     a = p.parse_args()
+    if a.status_display_comparison:
+        print(json.dumps(status_display_comparison(), indent=2))
+        return 0
     if a.framebuffer_comparison:
         if a.build is not None or a.physical_run is not None:
             p.error('--framebuffer-comparison does not take a build or capture')

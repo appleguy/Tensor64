@@ -1123,6 +1123,8 @@ if __name__ == '__main__':
     if GUARD_PROFILE: sys.argv.remove('--g3-guard-profile')
     if '--g3-production' in sys.argv[1:]:
         sys.argv.remove('--g3-production'); os.environ['X5V6_PROD'] = '1'
+    if '--g3-status-small' in sys.argv[1:]:  # opt-in 160x32 status plane (b-7bk.13); default builds unchanged
+        sys.argv.remove('--g3-status-small'); os.environ['X5V6_STATUS_SMALL'] = '1'
     RESIDENT_PREFIX = '--g3-resident-prefix' in sys.argv[1:]
     if RESIDENT_PREFIX: sys.argv.remove('--g3-resident-prefix')
     ATTN_FUSED = '--g3-attention-fused-halves' in sys.argv[1:]

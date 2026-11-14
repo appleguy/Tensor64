@@ -5,6 +5,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef T64_STATUS_SMALL
+#ifndef T64_STATUS_SMALL_W
+#define T64_STATUS_SMALL_W 160
+#endif
+#ifndef T64_STATUS_SMALL_H
+#define T64_STATUS_SMALL_H 32
+#endif
+#endif
+
 /* Referenced from init so the upload guard can identify the linked module. */
 static volatile const char marker[] __attribute__((used)) = "T64STATUS1";
 
@@ -119,7 +128,12 @@ static inline uint16_t blend_pixel(uint16_t bg, uint16_t fg, unsigned alpha15) {
  * and copied whole into the single scanned-out framebuffer, so the VI never
  * scans a cleared (blank) region mid-redraw. 10 KB instead of a second buffer. */
 #define STRIP_ROWS 16
+#ifdef T64_STATUS_SMALL
+/* The SD-font strip path is never taken in the small plane: no 10 KB strip buffer. */
+static uint16_t strip_buf[8] __attribute__((aligned(16)));
+#else
 static uint16_t strip_buf[STRIP_ROWS * 320] __attribute__((aligned(16)));
+#endif
 static int strip_y0 = -1; /* -1: draw straight into the framebuffer */
 static int strip_h;
 
@@ -230,7 +244,11 @@ static void draw_beat(void) {
 }
 
 unsigned t64_status_framebuffer_bytes(void) {
+#ifdef T64_STATUS_SMALL
+    return screen ? (screen->stride * screen_h) : (mode_is_park ? (320 * 240 * 2) : (T64_STATUS_SMALL_W * T64_STATUS_SMALL_H * 2));
+#else
     return screen ? (screen->stride * screen_h) : (mode_is_park ? (320 * 240 * 2) : (320 * 64 * 2));
+#endif
 }
 
 /* Run layout() once per strip and copy each finished strip into the frame.
@@ -350,11 +368,39 @@ static void boot_layout(const void *arg) {
     draw_beat();
 }
 
+#ifdef T64_STATUS_SMALL
+/* Opt-in 160x32 plane, ROM 8x8 font (20 columns): row 1 state + token index,
+ * row 2 ms/token, then a progress bar. Redrawn between tokens only. */
+static void small_boot_layout(const void *arg) {
+    (void)arg;
+    draw_text(2, 1, "BOOT", COLOR_TEXT_WHITE, true);
+}
+
+static void small_layout(const void *arg) {
+    const t64_status_data *d = arg;
+    char s[24];
+    draw_text(2, 1, phase_str, get_phase_color(d->phase), true);
+    int n = snprintf(s, sizeof(s), "%u/%u", d->token, d->tokens);
+    draw_text((int)screen_w - 2 - 8 * n, 1, s, COLOR_TEXT_MUTED, false);
+    if (d->measured_tokens > 0 && d->total_ticks > 0) {
+        double ms_tok = (double)d->total_ticks / (d->measured_tokens * (TICKS_PER_SECOND / 1000.0));
+        snprintf(s, sizeof(s), "%.1f ms/t", ms_tok);
+    } else {
+        snprintf(s, sizeof(s), "-- ms/t");
+    }
+    draw_text(2, 11, s, COLOR_TEXT_MUTED, false);
+    draw_bar(2, 22, (int)screen_w - 4, 6, d->token, d->tokens, get_phase_color(d->phase), COLOR_TRACK_BG);
+}
+#endif
+
 void t64_status_init_mode(const char *rom, const char *sha8, bool is_park) {
     (void)marker[0];
     mode_is_park = is_park;
     screen_w = 320;
     screen_h = is_park ? 240 : 64;
+#ifdef T64_STATUS_SMALL
+    if (!is_park) { screen_w = T64_STATUS_SMALL_W; screen_h = T64_STATUS_SMALL_H; }
+#endif
     
     /* VI Settings:
      * Full Park mode: standard 320x240 NTSC active field (lines 34..274).
@@ -371,6 +417,12 @@ void t64_status_init_mode(const char *rom, const char *sha8, bool is_park) {
     const char *reg_name = is_park ? "sd:/fonts/sf-mono/sf_mono_regular_8x16.bin" : "sd:/fonts/sf-mono/sf_mono_regular_7x14.bin";
     const char *bold_name = is_park ? "sd:/fonts/sf-mono/sf_mono_semibold_8x16.bin" : "sd:/fonts/sf-mono/sf_mono_semibold_7x14.bin";
     
+#ifdef T64_STATUS_SMALL
+    if (!is_park) {
+        snprintf(font_status_msg, sizeof(font_status_msg), "ROM 8x8 small");
+        graphics_set_default_font();
+    } else
+#endif
     if (sdfs_ok) {
         font_loaded = load_sd_font(reg_name, &font_reg);
         if (font_loaded) {
@@ -397,7 +449,11 @@ void t64_status_init_mode(const char *rom, const char *sha8, bool is_park) {
     if (is_park) {
         draw_park_full(deploy_stamp, rom, sha8, "BOOT");
     } else {
+#ifdef T64_STATUS_SMALL
+        compose(small_boot_layout, NULL);
+#else
         compose(boot_layout, NULL);
+#endif
     }
     
     screen_ready = 1;
@@ -501,7 +557,11 @@ void t64_status_update(const t64_status_data *d) {
     if (mode_is_park) {
         draw_park_full(deploy_stamp, heading, phase_str, d->reason ? d->reason : phase_str);
     } else {
+#ifdef T64_STATUS_SMALL
+        compose(small_layout, d);
+#else
         compose(workload_layout, d);
+#endif
 
 #ifndef T64_STATUS_NO_SCREENSHOTS
         static int snap_mid_taken = 0;
@@ -540,6 +600,9 @@ void t64_status_crash(const char *kind, int code, uint32_t epc) {
     snprintf(phase_str, sizeof(phase_str), "CRASH");
     int margin_x = 26;
     int margin_y = mode_is_park ? 20 : 5;
+#ifdef T64_STATUS_SMALL
+    if (!mode_is_park) { margin_x = 2; margin_y = 0; }
+#endif
     
     draw_rect(margin_x, margin_y + 16, screen_w - margin_x - 30, screen_h - margin_y - 18, 0x8001);
     char s[48];
