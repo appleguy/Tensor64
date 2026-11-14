@@ -68,3 +68,17 @@ four `answer-bpb.json` files in `p1-1996`, `p1-1997`, `t12-1996`,
 `t12-1997` order, using matching flags; their retained directories are under
 `/Volumes/NVM/Tensor64-Private/working/tokenizer_control_v1/results/` and
 begin `wrx-main-` or `wrx-ce-`, followed by seed and `p1-16k` or `refit-12k`.
+
+An additional post-hoc sensitivity removes all 15 rows flagged at common
+decodable boundaries, leaving 1,092 rows. Use the same command with
+`--exclude all-reconstructed` (the default `first` retains the original
+three-row analysis). Results are 12K minus 16K BPB:
+
+| Arm | Seed 1996 | Seed 1997 | Paired prompt bootstrap 95% |
+|---|---:|---:|---|
+| Main | 0.010876 | 0.034668 | [0.019707, 0.025800] |
+| CE | -0.002573 | 0.024668 | [0.006065, 0.016095] |
+
+This is also selected after the comparison and conditional on only two seeds.
+The filtered results do not validate unobserved token boundaries or the
+historical scorer invocation and are not a replacement for the full panel.
