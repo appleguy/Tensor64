@@ -16,6 +16,12 @@ Results (2026-11-13): see `parity-report.json`, `pack-check-report.txt`.
 
 Not covered (needs the decoder body, next step): attention/RoPE/KV-int8 body, MoE top-1 previous-token router and its ties, shared FFN, Engram bank lookups/hash, 128->256 position KV rollover in the body. Ids and CRCs for steps 2..127 therefore remain unreproduced by the oracle, and the physical-seed acceptance is not yet met by this oracle (no hw-sonnet request filed).
 
+## Body slices
+- `fp32.py`: shared float32-exact primitives (expf, sequential sums, norm+quant, packed GEMV epilogue, weights_full.bin and g3_rows readers). Reuse from FFN/MoE and Engram slices.
+- `body_attn.py` (t-train.17.3): RMSNorm+13-bit quant, WQ/WK/WV, rope, int8 KV store in the packed planar-K/linear-V layout, per-head q quant (divide+RNE), int dots, float32 score chain, expf softmax, 15-bit weight quant, WO, residual.
+- `verify_attn.py` -> `attn-parity-report.json`: feeds each pass's dumped input (embedding row / previous post-layer x / post-Engram x, + step embedding) and compares post-attention x bit for bit against the host C dumps. Result: 2560/2560 passes (pos 0..255 x 10 passes, incl. 128 and 255 KV boundary) bit-exact, 0 mismatches. No C-side bug found; the only mismatches during development were oracle bugs (uint8 wraparound in the nibble decode).
+- Tests: `python3 -m unittest test_body_attn test_oracle`.
+
 ## FFN + MoE router stage (t-train.17.4)
 `ffn_moe.py` (numpy, reuses oracle.py helpers; no exporter/trainer/C imports) + `check_ffn.py` (bisect vs per-pass dumps) -> `ffn-parity-report.json`.
 Run: `/opt/homebrew/bin/python3.11 check_ffn.py --dump /Volumes/NVM/Tensor64-Private/working/abi-oracle-dumps-20261113 --build <lever9 build-off-direct-archive/g5l2> --out ffn-parity-report.json` (~13 s).
