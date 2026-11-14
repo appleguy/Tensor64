@@ -49,3 +49,12 @@ FIFO + kv=255 lands within +-2% of the *instrumented token-127* cadence and of 7
 Held-out fails: FIFO kv=135.5/247.5 cadences 724.4/780.9 (slope +56.5 ms) vs physical A windows 0-15/112-127 776.7/801.6 (+24.9 ms); at low kv replay is PI-bound (~724) while physical keeps ~69 ms PI idle at every kv.
 => the missing piece is a roughly kv-independent ~45-50 ms of exposed work not in the replay (unpriced CPU/IRQ/RSP submit-sync-flush on the passes feeding PI retire), plus a kv slope that is too steep when compute is off the critical path.
 Next: per-callsite pricing of rsp_submit/syncpoint/flush (the lever8 six-capture evidence is unsegmented) or a console probe of those classes on the p00-p02 passes.
+
+## Pass 4: pricing the unpriced CPU classes does not close it
+`in_situ_unpriced.py` (`compare_pi_timeline --in-situ-unpriced`): lever8 in-situ means for cache (0.00365 ms/call), q6 (10.09 ms/token), rsp_submit 2.46, syncpoint 1.50, flush 0.29 ms/token = ~16 ms/token, conditional (software spans, not per-callsite). Added to the replay they move cadence only +2..+5 ms (mostly off the PI critical path):
+| softmax kv | id-tie | PI FIFO | physical A window |
+|---|---|---|---|
+| 135.5 | 797.76 | 726.94 | 776.72 |
+| 191.5 | 803.33 | 732.50 | 777.09 (default run mean) |
+| 247.5 | 808.89 | 783.44 | 801.64 |
+Neither arbitration matches all three; id-tie slope (+11) and FIFO slope (+56) bracket physical (+25). Physical differs from replay in tail: after load 9's PI end the physical token needs 167.6 ms to reach next token start; replay 119 ms (kv 191), i.e. the pass 18-19 compute backlog is ~48 ms longer physically, while the startup gap is shorter (44 vs 73 ms at kv 255). Replay prices are contention-free (RSP group 'synthetic-resident', DMA 'no contention'); the missing ~48 ms tail is most plausibly RSP/PI/SP-DMA contention on the last passes, which needs an in-situ per-pass RSP window measurement (physical gemv windows are only enqueue-to-complete, 180 of 7,680 groups).

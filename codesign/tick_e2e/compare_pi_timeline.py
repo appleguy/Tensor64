@@ -38,7 +38,7 @@ def idle_gaps(rows):
     return out
 
 
-def replay_phases(pi_fifo, softmax_kv):
+def replay_phases(pi_fifo, softmax_kv, in_situ=False):
     import re
     from . import g3_recipe
     from .inventory import Quantity
@@ -55,6 +55,10 @@ def replay_phases(pi_fifo, softmax_kv):
                          unpack_profile='synthetic-cold', wb_profile='dirty-traced',
                          scaled_group_profile='synthetic-resident', numerics_profile='synthetic-warm',
                          dma_profile='pi_idle_lower', softmax_kv_positions=softmax_kv).prices
+    note = None
+    if in_situ:
+        from .in_situ_unpriced import price_in_situ
+        priced, note = price_in_situ(single, priced)
     zero = Quantity(0, 'cp0_tick', 'DIAGNOSTIC-ASSUMPTION', 'unpriced_zero')
     prices = {e.id: priced.get(e.id.split('.', 1)[1], zero) for e in graph.events if e.service_ref is not None}
     spans = replay(replace(graph, complete=True, omissions=()), {}, event_prices=prices, pi_fifo=pi_fifo)
@@ -68,13 +72,21 @@ def replay_phases(pi_fifo, softmax_kv):
     t0 = by['t0.token.bookkeeping_and_sync'].end / TICKS_PER_MS
     return rows, {'t0_end_ms': t0, 'last_t0_pi_end_ms': max(s.end for i, s in by.items()
                   if i.startswith('t0.load') and i.endswith(('shared', 'expert'))) / TICKS_PER_MS,
-                  'cadence_ms': (end - by['t0.token.bookkeeping_and_sync'].end) / TICKS_PER_MS}
+                  'cadence_ms': (end - by['t0.token.bookkeeping_and_sync'].end) / TICKS_PER_MS, 'in_situ_note': note}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--softmax-kv', type=float, default=255.0, help='token 127 has 255 KV positions')
+    parser.add_argument('--in-situ-unpriced', action='store_true')
+    parser.add_argument('--cadence-only', action='store_true')
     args = parser.parse_args()
+    if args.cadence_only:
+        for fifo in (False, True):
+            rr, extra = replay_phases(fifo, args.softmax_kv, args.in_situ_unpriced)
+            print(json.dumps({'pi_fifo': fifo, 'softmax_kv': args.softmax_kv, 'in_situ': args.in_situ_unpriced,
+                              'cadence_ms': extra['cadence_ms'], 'note': extra['in_situ_note']}))
+        return
     rows, token_ms = physical_phases()
     load2 = next(r for r in rows if r[0] % 10 == 2 and r[1] == 'shared')
     shifted = [(i, p, s - load2[2], e - load2[2]) for i, p, s, e in rows]
@@ -86,7 +98,7 @@ def main():
                       'next_token_load2_start_if_cadence': round(token_ms, 2),
                       'tail_after_last_pi_ms': round(token_ms - last_t, 2)}))
     for fifo in (False, True):
-        rr, extra = replay_phases(fifo, args.softmax_kv)
+        rr, extra = replay_phases(fifo, args.softmax_kv, args.in_situ_unpriced)
         l2 = next(r for r in rr if r[0] == 2 and r[1] == 'shared')[2]
         sh = [(i, p, s - l2, e - l2) for i, p, s, e in rr]
         print(json.dumps({'source': 'replay t1', 'pi_fifo': fifo, 'softmax_kv': args.softmax_kv,
