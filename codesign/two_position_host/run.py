@@ -42,11 +42,12 @@ def main():
     parser.add_argument('--timeout', type=float, default=30)
     parser.add_argument('--boundary', action='store_true', help='also test the actual end of resident context (verify only)')
     parser.add_argument('--controlled-boundary', action='store_true', help='test one remaining slot using teacher-forced history (verify only)')
+    parser.add_argument('--lease-trace', action='store_true', help='emit actual selection traces for modeled leases (verify only)')
     args = parser.parse_args()
     if not 0 < args.timeout <= 120: parser.error('timeout must be >0 and <=120 seconds')
     if args.mode == 'verify' and not args.bank: parser.error('verify requires --bank')
-    if (args.boundary or args.controlled_boundary) and args.mode != 'verify': parser.error('boundary options require verify')
-    if args.boundary and args.controlled_boundary: parser.error('choose one boundary option')
+    if (args.boundary or args.controlled_boundary or args.lease_trace) and args.mode != 'verify': parser.error('trace and boundary options require verify')
+    if sum((args.boundary, args.controlled_boundary, args.lease_trace)) > 1: parser.error('choose one trace or boundary option')
     program = {'component': 'component_check', 'verify': 'verify', 'eos-check': 'eos_check'}[args.mode]
     eos = bound_eos() if args.mode in ('verify', 'eos-check') else None
     if eos is not None:
@@ -65,6 +66,7 @@ def main():
                         str(args.bank), str(ARCHIVE / 'oracle/moe_experts.bin'), str(eos)]
             if args.boundary: command.append('--boundary')
             if args.controlled_boundary: command.append('--controlled-boundary')
+            if args.lease_trace: command.append('--lease-trace')
         env = dict(os.environ, T64_G3_ASSETS=str(ASSETS))
         proc = subprocess.Popen(command, cwd=ROOT, env=env, start_new_session=True)
         try:

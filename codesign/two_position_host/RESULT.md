@@ -16,7 +16,7 @@ sampler and token history. It requires the first two preserved T75 logit CRCs
 and token IDs. Those checks passed on the single run described below.
 It is not a layer-major implementation. The snapshot
 includes whole host state; it does not prove an N64 allocation fits. It lacks
-general resident-context and EOS coverage, explicit weight leases, route
+general resident-context and EOS coverage, validated weight leases, route
 collision coverage and a measured maximum-live allocation ledger. It is not
 safe to promote as an exact speculative verifier without those and further
 review. Host backend callbacks and replay globals require independent audit;
@@ -91,6 +91,14 @@ generated trajectory still stops at EOS at position 147; it did not reach the
 boundary. A `--boundary` regression recheck exited 11 and reproduced the prior
 EOS boundary log byte-for-byte. This host scaffold is not a layer-major implementation or evidence
 of physical behavior or speedup.
+
+**Host selection and modeled leases:** the opt-in `--lease-trace` run captures
+ordered real-bank expert selections for acceptance and rejection. A separate
+CPU model derives per-group expert unions, explicit hypothetical lease events,
+and a conservative ledger for declared components. It is not a demonstrated
+layer-major schedule, total-memory bound, Tick price, or physical measurement.
+The modeled work includes the evaluated wrong-first candidate. See
+[LEASES.md](LEASES.md) for byte counts, raw traces, assumptions and omissions.
 
 **Real-input host run 2026-11-13:** `python3 codesign/two_position_host/run.py
 verify --bank /Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom/exp-e1/sol11_bank.bin

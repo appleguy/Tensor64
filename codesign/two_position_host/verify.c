@@ -6,6 +6,7 @@
 #include <inttypes.h>
 #include "pair.h"
 static unsigned eos_id;
+static bool lease_trace;
 
 struct snapshot { e_state state; t64_t75 sampler; uint8_t ids[sizeof sustained_ids]; bool stopped; };
 /* Keep the ordered selection trace, not just the last per-layer route and a
@@ -68,6 +69,12 @@ static bool same_snapshot(const struct snapshot *a,const struct snapshot *b) {
       !memcmp(&a->sampler,&b->sampler,sizeof a->sampler) &&
       !memcmp(a->ids,b->ids,sizeof a->ids);
 }
+static void print_routes(const char *name,unsigned slot,const struct result *r) {
+    printf("lease_routes case=%s slot=%u selects=",name,slot);
+    for(unsigned i=0;i<r->calls;i++)
+        printf("%s%u:%u",i?",":"",r->trace[i].layer,r->trace[i].expert);
+    putchar('\n');
+}
 static bool run_case(const char *name,unsigned input,unsigned draft1,unsigned draft2) {
     struct result t0,t1,r0,r1,tn,rn;
     pair_ops ops={sizeof trial,pair_stopped,pair_remaining,pair_step,pair_observe}; pair_result pr;
@@ -86,6 +93,12 @@ static bool run_case(const char *name,unsigned input,unsigned draft1,unsigned dr
     unsigned different=0; if(pr.evaluated_second) for(unsigned i=0;i<E_LAYERS;i++) different += t0.routes[i]!=t1.routes[i];
     printf("case=%s accepted=%u,%u first=%u second=%u second_evaluated=%u stopped=%u crc=%08x q6=%08x expert_calls=%u,%u different_route_layers=%u rollback_next=pass state=pass\n",
            name,pr.accept1,pr.accept2,t0.winner,pr.evaluated_second?t1.winner:0,pr.evaluated_second,pr.stopped,t0.logits,t0.q6,t0.calls,pr.evaluated_second?t1.calls:0,different);
+    if(lease_trace) {
+        printf("lease_case case=%s accepted1=%u accepted2=%u evaluated_second=%u stopped=%u snapshot_bytes=%zu snapshot_count=6\n",
+               name,pr.accept1,pr.accept2,pr.evaluated_second,pr.stopped,sizeof(struct snapshot));
+        print_routes(name,0,&t0);
+        if(pr.evaluated_second) print_routes(name,1,&t1);
+    }
     return true;
 }
 /* Exercise the actual resident KV context limit, without fabricating an
@@ -175,7 +188,8 @@ static bool controlled_boundary(unsigned input) {
 }
 int main(int argc,char **argv) {
     if (argc==2 && !strcmp(argv[1],"--sizes")) { printf("state=%zu sampler=%zu snapshot=%zu six_snapshots=%zu\n",sizeof(e_state),sizeof(t64_t75),sizeof(struct snapshot),6*sizeof(struct snapshot)); return 0; }
-    if((argc!=9 && argc!=10) || strcmp(argv[1],"--run") || (argc==10 && strcmp(argv[9],"--boundary") && strcmp(argv[9],"--controlled-boundary"))) { fprintf(stderr,"usage: %s --run weights prompts fused norms bank experts eos_id [--boundary|--controlled-boundary]\n",argv[0]); return 2; }
+    if((argc!=9 && argc!=10) || strcmp(argv[1],"--run") || (argc==10 && strcmp(argv[9],"--boundary") && strcmp(argv[9],"--controlled-boundary") && strcmp(argv[9],"--lease-trace"))) { fprintf(stderr,"usage: %s --run weights prompts fused norms bank experts eos_id [--boundary|--controlled-boundary|--lease-trace]\n",argv[0]); return 2; }
+    lease_trace=argc==10 && !strcmp(argv[9],"--lease-trace");
     char *end; unsigned long parsed=strtoul(argv[8],&end,10);
     if(!*argv[8] || *end || parsed>=E_VOCAB) return 2; eos_id=(unsigned)parsed;
     size_t wn=0,pn=0,fn=0,nn=0;

@@ -1,0 +1,4091 @@
+{
+  "cases": {
+    "accept_both": {
+      "candidate_count": 2,
+      "chain_payload_bytes_assuming_one_fetch_per_union": 15272960,
+      "declared_components_peak_bytes": 8478112,
+      "group_payload_slack_only": 883328,
+      "groups": [
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l0"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l0.e2"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7487392,
+              "live_group_payload_bytes": 2262016,
+              "op": "acquire",
+              "region": "shared.l1"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "expert.l1.e0"
+            },
+            {
+              "candidate": 0,
+              "layer": 0,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l0",
+                "expert.l0.e2"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 1,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l1",
+                "expert.l1.e0"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 0,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l0",
+                "expert.l0.e2"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 1,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l1",
+                "expert.l1.e0"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 0,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l0",
+                "expert.l0.e2"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 1,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l1",
+                "expert.l1.e0"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 0,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l0",
+                "expert.l0.e2"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 1,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l1",
+                "expert.l1.e0"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "shared.l0"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l0.e2"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l1"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l1.e0"
+            }
+          ],
+          "experts_by_layer": {
+            "0": [
+              2
+            ],
+            "1": [
+              0
+            ]
+          },
+          "group": 0,
+          "payload_bytes": 2757376
+        },
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l2"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l2.e6"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7487392,
+              "live_group_payload_bytes": 2262016,
+              "op": "acquire",
+              "region": "shared.l3"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "expert.l3.e0"
+            },
+            {
+              "candidate": 0,
+              "layer": 2,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l2",
+                "expert.l2.e6"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 3,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l3",
+                "expert.l3.e0"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 2,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l2",
+                "expert.l2.e6"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 3,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l3",
+                "expert.l3.e0"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 2,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l2",
+                "expert.l2.e6"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 3,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l3",
+                "expert.l3.e0"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 2,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l2",
+                "expert.l2.e6"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 3,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l3",
+                "expert.l3.e0"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "shared.l2"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l2.e6"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l3"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l3.e0"
+            }
+          ],
+          "experts_by_layer": {
+            "2": [
+              6
+            ],
+            "3": [
+              0
+            ]
+          },
+          "group": 1,
+          "payload_bytes": 2757376
+        },
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l4"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l4.e6"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "acquire",
+              "region": "expert.l4.e9"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "shared.l5"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "acquire",
+              "region": "expert.l5.e7"
+            },
+            {
+              "candidate": 0,
+              "layer": 4,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l4",
+                "expert.l4.e9"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 5,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l5",
+                "expert.l5.e7"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 4,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l4",
+                "expert.l4.e9"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 5,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l5",
+                "expert.l5.e7"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 4,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l4",
+                "expert.l4.e6"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 5,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l5",
+                "expert.l5.e7"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 4,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l4",
+                "expert.l4.e6"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 5,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l5",
+                "expert.l5.e7"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7594784,
+              "live_group_payload_bytes": 2369408,
+              "op": "release",
+              "region": "shared.l4"
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "expert.l4.e6"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l4.e9"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l5"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l5.e7"
+            }
+          ],
+          "experts_by_layer": {
+            "4": [
+              6,
+              9
+            ],
+            "5": [
+              7
+            ]
+          },
+          "group": 2,
+          "payload_bytes": 3252736
+        },
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l6"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l6.e2"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "acquire",
+              "region": "expert.l6.e3"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "shared.l7"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "acquire",
+              "region": "expert.l7.e1"
+            },
+            {
+              "candidate": 0,
+              "layer": 6,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l6",
+                "expert.l6.e3"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 7,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l7",
+                "expert.l7.e1"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 6,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l6",
+                "expert.l6.e3"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 7,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l7",
+                "expert.l7.e1"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 6,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l6",
+                "expert.l6.e2"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 7,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l7",
+                "expert.l7.e1"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 6,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l6",
+                "expert.l6.e2"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 7,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l7",
+                "expert.l7.e1"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7594784,
+              "live_group_payload_bytes": 2369408,
+              "op": "release",
+              "region": "shared.l6"
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "expert.l6.e2"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l6.e3"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l7"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l7.e1"
+            }
+          ],
+          "experts_by_layer": {
+            "6": [
+              2,
+              3
+            ],
+            "7": [
+              1
+            ]
+          },
+          "group": 3,
+          "payload_bytes": 3252736
+        },
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l8"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l8.e2"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "acquire",
+              "region": "expert.l8.e8"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "shared.l9"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "acquire",
+              "region": "expert.l9.e5"
+            },
+            {
+              "candidate": 0,
+              "layer": 8,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l8",
+                "expert.l8.e8"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 9,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l9",
+                "expert.l9.e5"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 8,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l8",
+                "expert.l8.e8"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 9,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l9",
+                "expert.l9.e5"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 8,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l8",
+                "expert.l8.e2"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 9,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l9",
+                "expert.l9.e5"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 8,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l8",
+                "expert.l8.e2"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 9,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l9",
+                "expert.l9.e5"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7594784,
+              "live_group_payload_bytes": 2369408,
+              "op": "release",
+              "region": "shared.l8"
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "expert.l8.e2"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l8.e8"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l9"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l9.e5"
+            }
+          ],
+          "experts_by_layer": {
+            "8": [
+              2,
+              8
+            ],
+            "9": [
+              5
+            ]
+          },
+          "group": 4,
+          "payload_bytes": 3252736
+        }
+      ],
+      "historical_three_slot_payload_bytes": 4136064,
+      "host_snapshots_bytes": 5225376,
+      "maximum_group_payload_bytes": 3252736,
+      "outcome": {
+        "accepted1": 1,
+        "accepted2": 1,
+        "evaluated_second": 1,
+        "snapshot_bytes": 870896,
+        "snapshot_count": 6,
+        "stopped": 0
+      },
+      "wrong_first_candidate_evaluated_and_discarded": false
+    },
+    "reject_first": {
+      "candidate_count": 2,
+      "chain_payload_bytes_assuming_one_fetch_per_union": 15272960,
+      "declared_components_peak_bytes": 8478112,
+      "group_payload_slack_only": 883328,
+      "groups": [
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l0"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l0.e2"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7487392,
+              "live_group_payload_bytes": 2262016,
+              "op": "acquire",
+              "region": "shared.l1"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "expert.l1.e0"
+            },
+            {
+              "candidate": 0,
+              "layer": 0,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l0",
+                "expert.l0.e2"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 1,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l1",
+                "expert.l1.e0"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 0,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l0",
+                "expert.l0.e2"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 1,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l1",
+                "expert.l1.e0"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 0,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l0",
+                "expert.l0.e2"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 1,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l1",
+                "expert.l1.e0"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 0,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l0",
+                "expert.l0.e2"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 1,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l1",
+                "expert.l1.e0"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "shared.l0"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l0.e2"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l1"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l1.e0"
+            }
+          ],
+          "experts_by_layer": {
+            "0": [
+              2
+            ],
+            "1": [
+              0
+            ]
+          },
+          "group": 0,
+          "payload_bytes": 2757376
+        },
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l2"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l2.e6"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7487392,
+              "live_group_payload_bytes": 2262016,
+              "op": "acquire",
+              "region": "shared.l3"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "expert.l3.e0"
+            },
+            {
+              "candidate": 0,
+              "layer": 2,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l2",
+                "expert.l2.e6"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 3,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l3",
+                "expert.l3.e0"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 2,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l2",
+                "expert.l2.e6"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 3,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l3",
+                "expert.l3.e0"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 2,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l2",
+                "expert.l2.e6"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 3,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l3",
+                "expert.l3.e0"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 2,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l2",
+                "expert.l2.e6"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 3,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l3",
+                "expert.l3.e0"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "shared.l2"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l2.e6"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l3"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l3.e0"
+            }
+          ],
+          "experts_by_layer": {
+            "2": [
+              6
+            ],
+            "3": [
+              0
+            ]
+          },
+          "group": 1,
+          "payload_bytes": 2757376
+        },
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l4"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l4.e6"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "acquire",
+              "region": "expert.l4.e9"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "shared.l5"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "acquire",
+              "region": "expert.l5.e7"
+            },
+            {
+              "candidate": 0,
+              "layer": 4,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l4",
+                "expert.l4.e9"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 5,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l5",
+                "expert.l5.e7"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 4,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l4",
+                "expert.l4.e9"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 5,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l5",
+                "expert.l5.e7"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 4,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l4",
+                "expert.l4.e6"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 5,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l5",
+                "expert.l5.e7"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 4,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l4",
+                "expert.l4.e6"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 5,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l5",
+                "expert.l5.e7"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7594784,
+              "live_group_payload_bytes": 2369408,
+              "op": "release",
+              "region": "shared.l4"
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "expert.l4.e6"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l4.e9"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l5"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l5.e7"
+            }
+          ],
+          "experts_by_layer": {
+            "4": [
+              6,
+              9
+            ],
+            "5": [
+              7
+            ]
+          },
+          "group": 2,
+          "payload_bytes": 3252736
+        },
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l6"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l6.e2"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "acquire",
+              "region": "expert.l6.e3"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "shared.l7"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "acquire",
+              "region": "expert.l7.e1"
+            },
+            {
+              "candidate": 0,
+              "layer": 6,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l6",
+                "expert.l6.e3"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 7,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l7",
+                "expert.l7.e1"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 6,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l6",
+                "expert.l6.e3"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 7,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l7",
+                "expert.l7.e1"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 6,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l6",
+                "expert.l6.e2"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 7,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l7",
+                "expert.l7.e1"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 6,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l6",
+                "expert.l6.e2"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 7,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l7",
+                "expert.l7.e1"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7594784,
+              "live_group_payload_bytes": 2369408,
+              "op": "release",
+              "region": "shared.l6"
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "expert.l6.e2"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l6.e3"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l7"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l7.e1"
+            }
+          ],
+          "experts_by_layer": {
+            "6": [
+              2,
+              3
+            ],
+            "7": [
+              1
+            ]
+          },
+          "group": 3,
+          "payload_bytes": 3252736
+        },
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l8"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l8.e2"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "acquire",
+              "region": "expert.l8.e8"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "shared.l9"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "acquire",
+              "region": "expert.l9.e5"
+            },
+            {
+              "candidate": 0,
+              "layer": 8,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l8",
+                "expert.l8.e8"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 9,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l9",
+                "expert.l9.e5"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 8,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l8",
+                "expert.l8.e8"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 9,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l9",
+                "expert.l9.e5"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 8,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l8",
+                "expert.l8.e2"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 9,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l9",
+                "expert.l9.e5"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 8,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l8",
+                "expert.l8.e2"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 9,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l9",
+                "expert.l9.e5"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7594784,
+              "live_group_payload_bytes": 2369408,
+              "op": "release",
+              "region": "shared.l8"
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "expert.l8.e2"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l8.e8"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l9"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l9.e5"
+            }
+          ],
+          "experts_by_layer": {
+            "8": [
+              2,
+              8
+            ],
+            "9": [
+              5
+            ]
+          },
+          "group": 4,
+          "payload_bytes": 3252736
+        }
+      ],
+      "historical_three_slot_payload_bytes": 4136064,
+      "host_snapshots_bytes": 5225376,
+      "maximum_group_payload_bytes": 3252736,
+      "outcome": {
+        "accepted1": 0,
+        "accepted2": 0,
+        "evaluated_second": 1,
+        "snapshot_bytes": 870896,
+        "snapshot_count": 6,
+        "stopped": 0
+      },
+      "wrong_first_candidate_evaluated_and_discarded": true
+    },
+    "reject_first_eos_draft": {
+      "candidate_count": 1,
+      "chain_payload_bytes_assuming_one_fetch_per_union": 13786880,
+      "declared_components_peak_bytes": 7982752,
+      "group_payload_slack_only": 1378688,
+      "groups": [
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l0"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l0.e2"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7487392,
+              "live_group_payload_bytes": 2262016,
+              "op": "acquire",
+              "region": "shared.l1"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "expert.l1.e0"
+            },
+            {
+              "candidate": 0,
+              "layer": 0,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l0",
+                "expert.l0.e2"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 1,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l1",
+                "expert.l1.e0"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 0,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l0",
+                "expert.l0.e2"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 1,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l1",
+                "expert.l1.e0"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "shared.l0"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l0.e2"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l1"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l1.e0"
+            }
+          ],
+          "experts_by_layer": {
+            "0": [
+              2
+            ],
+            "1": [
+              0
+            ]
+          },
+          "group": 0,
+          "payload_bytes": 2757376
+        },
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l2"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l2.e6"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7487392,
+              "live_group_payload_bytes": 2262016,
+              "op": "acquire",
+              "region": "shared.l3"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "expert.l3.e0"
+            },
+            {
+              "candidate": 0,
+              "layer": 2,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l2",
+                "expert.l2.e6"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 3,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l3",
+                "expert.l3.e0"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 2,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l2",
+                "expert.l2.e6"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 3,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l3",
+                "expert.l3.e0"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "shared.l2"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l2.e6"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l3"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l3.e0"
+            }
+          ],
+          "experts_by_layer": {
+            "2": [
+              6
+            ],
+            "3": [
+              0
+            ]
+          },
+          "group": 1,
+          "payload_bytes": 2757376
+        },
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l4"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l4.e9"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7487392,
+              "live_group_payload_bytes": 2262016,
+              "op": "acquire",
+              "region": "shared.l5"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "expert.l5.e7"
+            },
+            {
+              "candidate": 0,
+              "layer": 4,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l4",
+                "expert.l4.e9"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 5,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l5",
+                "expert.l5.e7"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 4,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l4",
+                "expert.l4.e9"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 5,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l5",
+                "expert.l5.e7"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "shared.l4"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l4.e9"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l5"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l5.e7"
+            }
+          ],
+          "experts_by_layer": {
+            "4": [
+              9
+            ],
+            "5": [
+              7
+            ]
+          },
+          "group": 2,
+          "payload_bytes": 2757376
+        },
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l6"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l6.e3"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7487392,
+              "live_group_payload_bytes": 2262016,
+              "op": "acquire",
+              "region": "shared.l7"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "expert.l7.e1"
+            },
+            {
+              "candidate": 0,
+              "layer": 6,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l6",
+                "expert.l6.e3"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 7,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l7",
+                "expert.l7.e1"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 6,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l6",
+                "expert.l6.e3"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 7,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l7",
+                "expert.l7.e1"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "shared.l6"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l6.e3"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l7"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l7.e1"
+            }
+          ],
+          "experts_by_layer": {
+            "6": [
+              3
+            ],
+            "7": [
+              1
+            ]
+          },
+          "group": 3,
+          "payload_bytes": 2757376
+        },
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l8"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l8.e8"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7487392,
+              "live_group_payload_bytes": 2262016,
+              "op": "acquire",
+              "region": "shared.l9"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "expert.l9.e5"
+            },
+            {
+              "candidate": 0,
+              "layer": 8,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l8",
+                "expert.l8.e8"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 9,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l9",
+                "expert.l9.e5"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 8,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l8",
+                "expert.l8.e8"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 9,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l9",
+                "expert.l9.e5"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "shared.l8"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l8.e8"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l9"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l9.e5"
+            }
+          ],
+          "experts_by_layer": {
+            "8": [
+              8
+            ],
+            "9": [
+              5
+            ]
+          },
+          "group": 4,
+          "payload_bytes": 2757376
+        }
+      ],
+      "historical_three_slot_payload_bytes": 4136064,
+      "host_snapshots_bytes": 5225376,
+      "maximum_group_payload_bytes": 2757376,
+      "outcome": {
+        "accepted1": 0,
+        "accepted2": 0,
+        "evaluated_second": 0,
+        "snapshot_bytes": 870896,
+        "snapshot_count": 6,
+        "stopped": 0
+      },
+      "wrong_first_candidate_evaluated_and_discarded": false
+    },
+    "reject_second": {
+      "candidate_count": 2,
+      "chain_payload_bytes_assuming_one_fetch_per_union": 15272960,
+      "declared_components_peak_bytes": 8478112,
+      "group_payload_slack_only": 883328,
+      "groups": [
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l0"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l0.e2"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7487392,
+              "live_group_payload_bytes": 2262016,
+              "op": "acquire",
+              "region": "shared.l1"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "expert.l1.e0"
+            },
+            {
+              "candidate": 0,
+              "layer": 0,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l0",
+                "expert.l0.e2"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 1,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l1",
+                "expert.l1.e0"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 0,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l0",
+                "expert.l0.e2"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 1,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l1",
+                "expert.l1.e0"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 0,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l0",
+                "expert.l0.e2"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 1,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l1",
+                "expert.l1.e0"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 0,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l0",
+                "expert.l0.e2"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 1,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l1",
+                "expert.l1.e0"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "shared.l0"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l0.e2"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l1"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l1.e0"
+            }
+          ],
+          "experts_by_layer": {
+            "0": [
+              2
+            ],
+            "1": [
+              0
+            ]
+          },
+          "group": 0,
+          "payload_bytes": 2757376
+        },
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l2"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l2.e6"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7487392,
+              "live_group_payload_bytes": 2262016,
+              "op": "acquire",
+              "region": "shared.l3"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "expert.l3.e0"
+            },
+            {
+              "candidate": 0,
+              "layer": 2,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l2",
+                "expert.l2.e6"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 3,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l3",
+                "expert.l3.e0"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 2,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l2",
+                "expert.l2.e6"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 3,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l3",
+                "expert.l3.e0"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 2,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l2",
+                "expert.l2.e6"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 3,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l3",
+                "expert.l3.e0"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 2,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l2",
+                "expert.l2.e6"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 3,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l3",
+                "expert.l3.e0"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "shared.l2"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l2.e6"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l3"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l3.e0"
+            }
+          ],
+          "experts_by_layer": {
+            "2": [
+              6
+            ],
+            "3": [
+              0
+            ]
+          },
+          "group": 1,
+          "payload_bytes": 2757376
+        },
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l4"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l4.e6"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "acquire",
+              "region": "expert.l4.e9"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "shared.l5"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "acquire",
+              "region": "expert.l5.e7"
+            },
+            {
+              "candidate": 0,
+              "layer": 4,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l4",
+                "expert.l4.e9"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 5,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l5",
+                "expert.l5.e7"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 4,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l4",
+                "expert.l4.e9"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 5,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l5",
+                "expert.l5.e7"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 4,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l4",
+                "expert.l4.e6"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 5,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l5",
+                "expert.l5.e7"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 4,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l4",
+                "expert.l4.e6"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 5,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l5",
+                "expert.l5.e7"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7594784,
+              "live_group_payload_bytes": 2369408,
+              "op": "release",
+              "region": "shared.l4"
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "expert.l4.e6"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l4.e9"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l5"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l5.e7"
+            }
+          ],
+          "experts_by_layer": {
+            "4": [
+              6,
+              9
+            ],
+            "5": [
+              7
+            ]
+          },
+          "group": 2,
+          "payload_bytes": 3252736
+        },
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l6"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l6.e2"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "acquire",
+              "region": "expert.l6.e3"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "shared.l7"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "acquire",
+              "region": "expert.l7.e1"
+            },
+            {
+              "candidate": 0,
+              "layer": 6,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l6",
+                "expert.l6.e3"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 7,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l7",
+                "expert.l7.e1"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 6,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l6",
+                "expert.l6.e3"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 7,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l7",
+                "expert.l7.e1"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 6,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l6",
+                "expert.l6.e2"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 7,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l7",
+                "expert.l7.e1"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 6,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l6",
+                "expert.l6.e2"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 7,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l7",
+                "expert.l7.e1"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7594784,
+              "live_group_payload_bytes": 2369408,
+              "op": "release",
+              "region": "shared.l6"
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "expert.l6.e2"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l6.e3"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l7"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l7.e1"
+            }
+          ],
+          "experts_by_layer": {
+            "6": [
+              2,
+              3
+            ],
+            "7": [
+              1
+            ]
+          },
+          "group": 3,
+          "payload_bytes": 3252736
+        },
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l8"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l8.e2"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "acquire",
+              "region": "expert.l8.e8"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "shared.l9"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "acquire",
+              "region": "expert.l9.e5"
+            },
+            {
+              "candidate": 0,
+              "layer": 8,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l8",
+                "expert.l8.e8"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 9,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l9",
+                "expert.l9.e5"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 8,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l8",
+                "expert.l8.e8"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 9,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l9",
+                "expert.l9.e5"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 8,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l8",
+                "expert.l8.e2"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 9,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l9",
+                "expert.l9.e5"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 8,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l8",
+                "expert.l8.e2"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 9,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l9",
+                "expert.l9.e5"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7594784,
+              "live_group_payload_bytes": 2369408,
+              "op": "release",
+              "region": "shared.l8"
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "expert.l8.e2"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l8.e8"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l9"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l9.e5"
+            }
+          ],
+          "experts_by_layer": {
+            "8": [
+              2,
+              8
+            ],
+            "9": [
+              5
+            ]
+          },
+          "group": 4,
+          "payload_bytes": 3252736
+        }
+      ],
+      "historical_three_slot_payload_bytes": 4136064,
+      "host_snapshots_bytes": 5225376,
+      "maximum_group_payload_bytes": 3252736,
+      "outcome": {
+        "accepted1": 1,
+        "accepted2": 0,
+        "evaluated_second": 1,
+        "snapshot_bytes": 870896,
+        "snapshot_count": 6,
+        "stopped": 0
+      },
+      "wrong_first_candidate_evaluated_and_discarded": false
+    },
+    "reject_second_eos_draft": {
+      "candidate_count": 2,
+      "chain_payload_bytes_assuming_one_fetch_per_union": 15272960,
+      "declared_components_peak_bytes": 8478112,
+      "group_payload_slack_only": 883328,
+      "groups": [
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l0"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l0.e2"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7487392,
+              "live_group_payload_bytes": 2262016,
+              "op": "acquire",
+              "region": "shared.l1"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "expert.l1.e0"
+            },
+            {
+              "candidate": 0,
+              "layer": 0,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l0",
+                "expert.l0.e2"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 1,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l1",
+                "expert.l1.e0"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 0,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l0",
+                "expert.l0.e2"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 1,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l1",
+                "expert.l1.e0"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 0,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l0",
+                "expert.l0.e2"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 1,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l1",
+                "expert.l1.e0"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 0,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l0",
+                "expert.l0.e2"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 1,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l1",
+                "expert.l1.e0"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "shared.l0"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l0.e2"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l1"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l1.e0"
+            }
+          ],
+          "experts_by_layer": {
+            "0": [
+              2
+            ],
+            "1": [
+              0
+            ]
+          },
+          "group": 0,
+          "payload_bytes": 2757376
+        },
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l2"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l2.e6"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7487392,
+              "live_group_payload_bytes": 2262016,
+              "op": "acquire",
+              "region": "shared.l3"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "expert.l3.e0"
+            },
+            {
+              "candidate": 0,
+              "layer": 2,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l2",
+                "expert.l2.e6"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 3,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l3",
+                "expert.l3.e0"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 2,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l2",
+                "expert.l2.e6"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 3,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l3",
+                "expert.l3.e0"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 2,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l2",
+                "expert.l2.e6"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 3,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l3",
+                "expert.l3.e0"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 2,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l2",
+                "expert.l2.e6"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 3,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "read",
+              "regions": [
+                "shared.l3",
+                "expert.l3.e0"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "shared.l2"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l2.e6"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l3"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l3.e0"
+            }
+          ],
+          "experts_by_layer": {
+            "2": [
+              6
+            ],
+            "3": [
+              0
+            ]
+          },
+          "group": 1,
+          "payload_bytes": 2757376
+        },
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l4"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l4.e6"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "acquire",
+              "region": "expert.l4.e9"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "shared.l5"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "acquire",
+              "region": "expert.l5.e7"
+            },
+            {
+              "candidate": 0,
+              "layer": 4,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l4",
+                "expert.l4.e9"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 5,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l5",
+                "expert.l5.e7"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 4,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l4",
+                "expert.l4.e9"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 5,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l5",
+                "expert.l5.e7"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 4,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l4",
+                "expert.l4.e6"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 5,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l5",
+                "expert.l5.e7"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 4,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l4",
+                "expert.l4.e6"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 5,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l5",
+                "expert.l5.e7"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7594784,
+              "live_group_payload_bytes": 2369408,
+              "op": "release",
+              "region": "shared.l4"
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "expert.l4.e6"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l4.e9"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l5"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l5.e7"
+            }
+          ],
+          "experts_by_layer": {
+            "4": [
+              6,
+              9
+            ],
+            "5": [
+              7
+            ]
+          },
+          "group": 2,
+          "payload_bytes": 3252736
+        },
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l6"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l6.e2"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "acquire",
+              "region": "expert.l6.e3"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "shared.l7"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "acquire",
+              "region": "expert.l7.e1"
+            },
+            {
+              "candidate": 0,
+              "layer": 6,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l6",
+                "expert.l6.e3"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 7,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l7",
+                "expert.l7.e1"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 6,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l6",
+                "expert.l6.e3"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 7,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l7",
+                "expert.l7.e1"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 6,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l6",
+                "expert.l6.e2"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 7,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l7",
+                "expert.l7.e1"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 6,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l6",
+                "expert.l6.e2"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 7,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l7",
+                "expert.l7.e1"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7594784,
+              "live_group_payload_bytes": 2369408,
+              "op": "release",
+              "region": "shared.l6"
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "expert.l6.e2"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l6.e3"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l7"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l7.e1"
+            }
+          ],
+          "experts_by_layer": {
+            "6": [
+              2,
+              3
+            ],
+            "7": [
+              1
+            ]
+          },
+          "group": 3,
+          "payload_bytes": 3252736
+        },
+        {
+          "events": [
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 6108704,
+              "live_group_payload_bytes": 883328,
+              "op": "acquire",
+              "region": "shared.l8"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "acquire",
+              "region": "expert.l8.e2"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "acquire",
+              "region": "expert.l8.e8"
+            },
+            {
+              "bytes": 883328,
+              "live_declared_components_bytes": 7982752,
+              "live_group_payload_bytes": 2757376,
+              "op": "acquire",
+              "region": "shared.l9"
+            },
+            {
+              "bytes": 495360,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "acquire",
+              "region": "expert.l9.e5"
+            },
+            {
+              "candidate": 0,
+              "layer": 8,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l8",
+                "expert.l8.e8"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 9,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l9",
+                "expert.l9.e5"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 0,
+              "layer": 8,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l8",
+                "expert.l8.e8"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 0,
+              "layer": 9,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l9",
+                "expert.l9.e5"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 8,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l8",
+                "expert.l8.e2"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 9,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l9",
+                "expert.l9.e5"
+              ],
+              "visit": 0
+            },
+            {
+              "candidate": 1,
+              "layer": 8,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l8",
+                "expert.l8.e2"
+              ],
+              "visit": 1
+            },
+            {
+              "candidate": 1,
+              "layer": 9,
+              "live_declared_components_bytes": 8478112,
+              "live_group_payload_bytes": 3252736,
+              "op": "read",
+              "regions": [
+                "shared.l9",
+                "expert.l9.e5"
+              ],
+              "visit": 1
+            },
+            {
+              "live_declared_components_bytes": 7594784,
+              "live_group_payload_bytes": 2369408,
+              "op": "release",
+              "region": "shared.l8"
+            },
+            {
+              "live_declared_components_bytes": 7099424,
+              "live_group_payload_bytes": 1874048,
+              "op": "release",
+              "region": "expert.l8.e2"
+            },
+            {
+              "live_declared_components_bytes": 6604064,
+              "live_group_payload_bytes": 1378688,
+              "op": "release",
+              "region": "expert.l8.e8"
+            },
+            {
+              "live_declared_components_bytes": 5720736,
+              "live_group_payload_bytes": 495360,
+              "op": "release",
+              "region": "shared.l9"
+            },
+            {
+              "live_declared_components_bytes": 5225376,
+              "live_group_payload_bytes": 0,
+              "op": "release",
+              "region": "expert.l9.e5"
+            }
+          ],
+          "experts_by_layer": {
+            "8": [
+              2,
+              8
+            ],
+            "9": [
+              5
+            ]
+          },
+          "group": 4,
+          "payload_bytes": 3252736
+        }
+      ],
+      "historical_three_slot_payload_bytes": 4136064,
+      "host_snapshots_bytes": 5225376,
+      "maximum_group_payload_bytes": 3252736,
+      "outcome": {
+        "accepted1": 1,
+        "accepted2": 0,
+        "evaluated_second": 1,
+        "snapshot_bytes": 870896,
+        "snapshot_count": 6,
+        "stopped": 0
+      },
+      "wrong_first_candidate_evaluated_and_discarded": false
+    }
+  },
+  "certified": false,
+  "limits": [
+    "serial host selection traces; modeled leases, not observed loads",
+    "pre-known routes and group-by-group traversal are hypothetical, causality not proven",
+    "one group at a time; no prefetch; no timing or Tick pricing",
+    "declared peak includes only modeled group payload and six host snapshots; total is unknown",
+    "alignment, model, backend, activations, DMA/PI and other allocations omitted"
+  ],
+  "schema": "host-route-union-lease-model-v1"
+}
