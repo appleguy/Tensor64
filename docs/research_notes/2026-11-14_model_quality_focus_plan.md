@@ -19,7 +19,14 @@
   - **Loops and EOS:** the fixed95 diagnostics are unresolved. Loop failures moved −0.66 pp, CI [−3.55, +1.97].
   - **KD teacher screen:** Qwen scored 1.72 and Nemotron 1.48, CI [−0.42, −0.06]. That rests on one judge and 128 prompts.
 
-**Headroom:** the owner's operating target is 1–2 tok/s. At 1.0 tok/s, the gap between 1,000 ms and 778 ms leaves 222 ms. At the measured PI rate that is about 4.3 MB more streamed weights per token, +31% active bytes (raw-transfer bound, tool-computed). Whether to spend it is an owner decision (question 1 below).
+**Headroom:** the owner's operating target is 1–2 tok/s. At 1.0 tok/s, the gap between 1,000 ms and 778 ms leaves 222 ms. At the measured PI rate that is about 4.3 MB more streamed weights per token, +31% active bytes (raw-transfer bound, tool-computed). **Owner decision ({{d}}): spend it.** The next retrain may run as slow as 1.0 tok/s to buy a bigger model.
+
+**Owner decisions ({{d}}):**
+- The speed budget goes down to 1.0 tok/s for capacity.
+- Speed and hardware lanes keep going in parallel.
+- The owner blind-rates about 20 answers per round alongside the two model judges.
+
+**First matched score (t-train.18, tok-sonnet, {{d}}):** on 20 clean prompts with a blind Sabi judge across 5 paired seeds, the Qwen-answer students scored 0.29/2 and the Nemotron-answer students 0.34/2. The difference is +0.05, CI [−0.08, +0.19], so the teachers can't be told apart. The absolute level is very low, which confirms that data and capacity matter more than teacher choice.
 
 ## Guiding rules (from our own evidence)
 
@@ -157,7 +164,7 @@
   1. Head-rank evaluation on the real checkpoint (already built, CPU).
   2. Engram row growth at a fixed lookup count.
   3. More experts at fixed active width.
-  4. If the owner releases speed headroom (question 1), a wider shared or expert FFN, sized by Tick to fit the agreed latency.
+  4. The owner released the headroom down to 1.0 tok/s. Size a wider shared or expert FFN and core with Tick to fit about 1,000 ms/token, then design it with Web Extra High.
 - **Lanes:** Web Extra High for the architecture design. Tick sizing by hw-sonnet. Training on GPU0, with GPU2 when free.
 
 ### I. Context and long conversations
