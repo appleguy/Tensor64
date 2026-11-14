@@ -19,14 +19,17 @@ def main():
     ap.add_argument('--build', type=Path, default=Path('/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/binding_chain_750/lever9/build-off-direct-archive/g5l2'))
     ap.add_argument('--rom', type=Path, default=ROOT / 'b-vi34-sft-rom')
     ap.add_argument('--engram', default='real', choices=['real', 'standin']); ap.add_argument('--steps', type=int, default=128)
+    ap.add_argument('--prompt-json', type=Path, help='builder --prompts file (first prompt, 128 ids): predict a different prompt'); ap.add_argument('--predict', type=Path, help='write predicted rows (expected-t75.txt format) here; no expected/host compare')
     ap.add_argument('--json', type=Path); a = ap.parse_args()
     b = a.build; W = fp32.Weights((b / 'oracle/weights_full.bin').read_bytes()); ex = M.Experts(b / 'oracle/moe_experts.bin')
     router = M.load_router(b / 'build/obj/fsroot/g3_router.bin'); rows = (b / 'build/obj/fsroot/g3_rows.bin').read_bytes()
     hb = (a.rom / 'exp-e1/z3_head.bin').read_bytes()
     HA = o.decode_tiles(hb[:32768], hb[32768:33024], 128, 512); HB = o.decode_tiles(hb[33024:33024 + 1048576], hb[33024 + 1048576:], 16384, 128)
     pr = (b / 'oracle/prompts.bin').read_bytes(); tokens = [int.from_bytes(pr[20 + 2 * i:22 + 2 * i], 'big') for i in range(128)]
+    if a.prompt_json: tokens = json.loads(a.prompt_json.read_text())['prompts'][0]['ids']; assert len(tokens) == 128
     expected = o.parse_expected((a.rom / 'expected-t75.txt').read_text())
     host = [dict(kv.split('=') for kv in ln.split()) for ln in (a.run / 'host_trace.txt').read_text().split('\n') if ln.startswith('step=')]
+    lines = []
     x2 = {}
     for kind, pos, g, r, l, arr in read_dump.records(a.run / 'trace.bin'):
         if kind == 2: x2[pos] = arr.copy()
@@ -59,6 +62,8 @@ def main():
         step = pos - 127
         act, sc = o.rmsnorm_quant(x, W.final_norm); q6, sc2 = o.rank_head(HA, HB, act, sc)
         logits = o.q6_to_f(q6, sc2); win = sampler.select(q6); sampler.observe([win])
+        if a.predict:
+            lines.append(f"{step} {tokens[pos]} {win} {o.crc_f32be(logits):08x} {o.crc_f32be(pre):08x} {ekv[0]} {ekv[1]} {post_crc} 0"); tokens.append(win); print(lines[-1], flush=True); continue
         e = expected[step]; h = host[step]
         res = dict(step=step, input=tokens[pos], winner=win, win_ok=win == e[2], logits_crc=f'{o.crc_f32be(logits):08x}',
                    logits_ok=f'{o.crc_f32be(logits):08x}' == e[3][0], pre_engram_ok=f'{o.crc_f32be(pre):08x}' == e[3][1],
@@ -67,6 +72,7 @@ def main():
         rep.append(res); nbad += not all(res[k] for k in ('win_ok', 'logits_ok', 'pre_engram_ok', 'engram_ok', 'q6_ok'))
         tokens.append(win)
         print(res if not all(res[k] for k in ('win_ok', 'logits_ok', 'pre_engram_ok', 'engram_ok', 'q6_ok')) else step, flush=True)
+    if a.predict: a.predict.write_text('\n'.join(lines) + '\n'); return
     summ = {k: sum(r[k] for r in rep) for k in ('win_ok', 'logits_ok', 'pre_engram_ok', 'engram_ok', 'q6_ok')}
     out = dict(engram=a.engram, steps=len(rep), **summ, first_bad=[r for r in rep if not all(r[k] for k in summ)][:3])
     print(json.dumps(out)); a.json and a.json.write_text(json.dumps(out, indent=1) + '\n')
