@@ -61,6 +61,17 @@ and lineage limits above.
 The [run log](context-boundary-20261113.log) has SHA-256
 `0a19ab896c7e2533c7217f7a18fe3dc15f1e737a7e6b353b3b24ace09fee9c1a`.
 
+**Two-step boundary follow-up:** the same real-bank trajectory was advanced to
+position 254. The serial scaffold executed positions 254 and 255 on independent
+snapshots, checked result and full snapshot equality after observing both
+winners, and refused position 256 without mutation. It also speculated a
+wrong first draft at 255, restored the snapshot after position 254, and replayed
+the true winner to the same final state. This is a boundary-specific serial
+scaffold check, not an integrated layer-major batch or an EOS test. It does not
+establish memory fit or physical behavior. The
+[run log](context-pair-20261113.log) has SHA-256
+`b9d610d60b57f201085d050e70a860b4dbda4854810c87eca708150c695052d2`.
+
 Earlier real-input replay attempt: `run.py verify --bank ... --timeout 5` printed
 `prefill_position=0`, then timed out while reading the Engram bank; process was
 sent SIGKILL and exited. An earlier manual attempt was also stopped after a

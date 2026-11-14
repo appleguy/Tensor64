@@ -80,19 +80,35 @@ static bool run_case(const char *name,unsigned input,unsigned draft1,unsigned dr
 /* Exercise the actual resident KV context limit, without fabricating an
  * almost-full state: advance a serial real-bank trajectory to the last slot. */
 static bool run_context_boundary(unsigned input) {
-    struct result a,b;
+    struct result a,b,c,d;
     trial=base;
-    while (trial.state.pos < E_CTX-1) {
+    while (trial.state.pos < E_CTX-2) {
         if (!step(&trial,input,&a) || !t64_t75_observe(&trial.sampler,a.winner)) return false;
         input=a.winner;
     }
-    if (trial.state.pos != E_CTX-1) return false;
+    if (trial.state.pos != E_CTX-2) return false;
     reference=trial;
-    if (!step(&trial,input,&a) || !step(&reference,input,&b) ||
-        !same_result(&a,&b) || !same_snapshot(&trial,&reference) || trial.state.pos!=E_CTX) return false;
+    if (!step(&trial,input,&a)) return false;
     after_first=trial;
-    if (step(&trial,a.winner,&a) || !same_snapshot(&trial,&after_first)) return false;
-    printf("context_boundary=pass last_position=%u next_position=%u rejected_without_mutation=1\n",E_CTX-1,E_CTX);
+    if (!t64_t75_observe(&trial.sampler,a.winner) || !step(&trial,a.winner,&b) ||
+        !t64_t75_observe(&trial.sampler,b.winner)) return false;
+    if (!step(&reference,input,&c) || !t64_t75_observe(&reference.sampler,c.winner) ||
+        !step(&reference,c.winner,&d) || !t64_t75_observe(&reference.sampler,d.winner) ||
+        !same_result(&a,&c) || !same_result(&b,&d) || !same_snapshot(&trial,&reference) ||
+        trial.state.pos!=E_CTX) return false;
+    reference=trial;
+    if (step(&trial,b.winner,&c) || !same_snapshot(&trial,&reference)) return false;
+    /* A wrong first draft may fill the last slot speculatively. Discard it,
+       then replay the accepted winner and compare with the serial state. */
+    trial=after_first;
+    unsigned wrong=(a.winner+1)%E_VOCAB;
+    if (!t64_t75_observe(&trial.sampler,wrong) || !step(&trial,wrong,&c)) return false;
+    trial=after_first;
+    if (!t64_t75_observe(&trial.sampler,a.winner) || !step(&trial,a.winner,&c) ||
+        !t64_t75_observe(&trial.sampler,c.winner) || !same_result(&b,&c) ||
+        !same_snapshot(&trial,&reference)) return false;
+    if (step(&trial,c.winner,&d) || !same_snapshot(&trial,&reference)) return false;
+    printf("context_boundary=pass positions=%u,%u next_position=%u accept_and_rollback=pass rejected_without_mutation=1\n",E_CTX-2,E_CTX-1,E_CTX);
     return true;
 }
 int main(int argc,char **argv) {
