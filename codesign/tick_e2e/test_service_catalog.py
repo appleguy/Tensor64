@@ -206,7 +206,6 @@ class CatalogTest(unittest.TestCase):
 
 class SoftmaxInSituKvTest(unittest.TestCase):
     def test_kv_scaled_price_is_below_n256_bound_and_monotonic(self):
-        from .attention import compile_attention
         from .service_catalog import SOFTMAX_WEIGHT_RECORD
         self.assertEqual(SOFTMAX_WEIGHT_RECORD['in_situ']['ticks_per_head_g3_128tok_mean'], 38937)
         self.assertLess(38937, SOFTMAX_WEIGHT_RECORD['bound_ticks_per_head_n256'])
