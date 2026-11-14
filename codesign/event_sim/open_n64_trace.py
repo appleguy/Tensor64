@@ -19,7 +19,8 @@ class H(http.server.BaseHTTPRequestHandler):
         if self.path.lstrip("/") != f.name:
             return self.send_error(404)
         self.send_response(200)
-        for k, v in (("Access-Control-Allow-Origin", "*"), ("Content-Type", "application/octet-stream"),
+        for k, v in (("Access-Control-Allow-Origin", "*"), ("Access-Control-Allow-Private-Network", "true"),
+                     ("Content-Type", "application/octet-stream"),
                      ("Content-Length", str(f.stat().st_size))):
             self.send_header(k, v)
         self.end_headers()
@@ -34,12 +35,14 @@ class H(http.server.BaseHTTPRequestHandler):
 
     def do_OPTIONS(self):
         self.send_response(204)
-        for k in ("Access-Control-Allow-Origin", "Access-Control-Allow-Headers"):
+        for k in ("Access-Control-Allow-Origin", "Access-Control-Allow-Headers", "Access-Control-Allow-Methods"):
             self.send_header(k, "*")
+        # Chrome Private Network Access: an https page fetching loopback sends this preflight.
+        self.send_header("Access-Control-Allow-Private-Network", "true")
         self.end_headers()
 
-    def log_message(self, *x):
-        pass
+    def log_message(self, fmt, *x):
+        print(fmt % x, flush=True)
 
 
 s = http.server.HTTPServer(("127.0.0.1", a.port), H)
