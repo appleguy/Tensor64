@@ -10,7 +10,7 @@
 #define E_D_CFG 512 /* residual width (router/qx dim) */
 #endif
 #include "x5v6_moe.h"
-#if !(X5V6_A2 && X5V6_MOE_ROUTER_GEMV && X5V6_MOE_E == 10)
+#if !(X5V6_A2 && X5V6_MOE_ROUTER_GEMV && (X5V6_MOE_E == 10 || X5V6_MOE_E == 12))
 #error "X5V6_A2_ROUTER_DEFER needs the A2 FP32 router (X5V6_A2, X5V6_MOE_ROUTER_GEMV, X5V6_MOE_E=10)"
 #endif
 #ifndef X5V6_ROUTER_CHUNK

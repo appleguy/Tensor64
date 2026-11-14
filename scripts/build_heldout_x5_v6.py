@@ -59,6 +59,7 @@ SCRIPT_FILES = ["scripts/build_heldout_x5_v6.py", "scripts/run_heldout_x5_v6_phy
                 "experiments/t64_quality/test_x5v6_moe_layout.py", "scripts/x5v6_moe.py", "scripts/x5v6_moe_core_patch.py"]
 CASES = ["p5_steady", "p5_sd8_hold_steady", "p5_sd8_sched_steady"]
 FFN = 1344
+A2_E = (10, 12)                      # expert counts using the A2 (router-GEMV, streamed expert) path
 RDRAM_LIMIT = 8_357_228              # owner stretch tier
 RDRAM_STRICT = 7_597_480             # strict tier; overshoot is reported, not failed
 BUILDS = {                           # name -> (groups G, loops per group R)
@@ -400,7 +401,7 @@ def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text
     header, core = w7.add_schedule_hooks(core_h.read_text(), core_c.read_text())
     header, core = add_stage_hook(header, core)
     header, core = patch_gr(header, core)
-    if moe_e: header, core = x5v6_moe_core_patch.patch(header, core, a2=moe_e == 10, router_defer=router_defer)
+    if moe_e: header, core = x5v6_moe_core_patch.patch(header, core, a2=moe_e in A2_E, router_defer=router_defer)
     if vocab != 8192 or ctx != 128:
         header = patch_ctx_vocab(header)
     if ffn_state_gap_after_gate_bytes:
@@ -465,7 +466,7 @@ def compile_oracle(source: Path, work: Path, f: int, groups: int, loops: int, mo
         raise RuntimeError("host C compiler is unavailable")
     cdir = source / CORE
     out = work / f"host_oracle_f{f}_g{groups}r{loops}"
-    cmd = [cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", f"-DE_D_CFG={base.D_MODEL}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}", f"-DX5V6_MOE_E={moe_e}", f"-DX5V6_MOE_EXPERT={moe_expert}", f"-DX5V6_MOE_ROUTER_GEMV={int(moe_router_gemv)}", f"-DX5V6_A2={int(moe_e == 10)}"]
+    cmd = [cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", f"-DE_D_CFG={base.D_MODEL}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}", f"-DX5V6_MOE_E={moe_e}", f"-DX5V6_MOE_EXPERT={moe_expert}", f"-DX5V6_MOE_ROUTER_GEMV={int(moe_router_gemv)}", f"-DX5V6_A2={int(moe_e in A2_E)}"]
     if vocab != 8192:
         cmd.append(f"-DX5V6_VOCAB={vocab}")
     if ctx != 128:
@@ -483,7 +484,7 @@ def compile_replay(source: Path, work: Path, f: int, groups: int, loops: int, mo
     cdir = source / CORE
     out = work / f"host_engram_replay_f{f}_g{groups}r{loops}{'_rows12' if engram_rows12 else ''}"
     cmd = [cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", f"-DE_D_CFG={base.D_MODEL}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}",
-           f"-DX5V6_MOE_E={moe_e}", f"-DX5V6_MOE_EXPERT={moe_expert}", f"-DX5V6_MOE_ROUTER_GEMV={int(moe_router_gemv)}", f"-DX5V6_A2={int(moe_e == 10)}"]
+           f"-DX5V6_MOE_E={moe_e}", f"-DX5V6_MOE_EXPERT={moe_expert}", f"-DX5V6_MOE_ROUTER_GEMV={int(moe_router_gemv)}", f"-DX5V6_A2={int(moe_e in A2_E)}"]
     if engram_rows12:
         cmd.append("-DX5V6_ENGRAM_ROWS12=1")
     if vocab != 8192:
@@ -694,7 +695,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         raise ValueError("--ffn-data-pad is not supported with --wcheck")
     if ffn_state_gap_after_gate_bytes and moe_e:
         raise ValueError("--ffn-state-gap-after-gate is supported for dense FFN builds only")
-    if moe_e and engram == "real" and moe_e != 10:
+    if moe_e and engram == "real" and moe_e not in A2_E:
         raise ValueError("real Engram combines only with A2 MoE 10; legacy 8/14 MoE stays stand-in Engram")
     real = engram == "real"
     if overlap and (moe_e or f != 1344):
@@ -727,7 +728,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     hashes.update(staged_source(source, moe_e, router_defer, text_pad, overlap, wcheck,
                                 ffn_state_gap_after_gate_bytes, vocab=vocab, ctx=ctx))
     cdir = source / CORE
-    (cdir / "main.c").write_bytes(staged_main_bytes(vi_off=vi_off, a2=moe_e == 10, stage_check=stage_check,
+    (cdir / "main.c").write_bytes(staged_main_bytes(vi_off=vi_off, a2=moe_e in A2_E, stage_check=stage_check,
                                                       router_defer=router_defer, emu=emu, pi_fast=pi_fast, overlap=overlap, wcheck=wcheck))
     hashes["selected_main"] = w7.sha256((cdir / "main.c").read_bytes())
     oracle = compile_oracle(source, work, f, groups, loops, moe_e, moe_expert, moe_router_gemv, vocab=vocab, ctx=ctx)
@@ -825,7 +826,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         cmd.insert(-1, "X5V6_SD_STAGE_CHECK=1")
     if vi_off:
         cmd.insert(-1, "X5V6_VI_OFF=1")
-    if moe_e == 10:
+    if moe_e in A2_E:
         cmd.insert(-1, "X5V6_A2=1")
     if text_pad:
         cmd.insert(-1, f"X5V6_TEXT_PAD={text_pad}")
@@ -1044,7 +1045,7 @@ def main() -> None:
     ap.add_argument("--builds", nargs="+", choices=sorted(BUILDS), default=list(BUILDS))
     ap.add_argument("--prompts", type=Path, default=base.PRIVATE / "e2e_L30_v1/prompts_v1.json")
     ap.add_argument("--seed", type=int, default=20261019)
-    ap.add_argument("--moe-e", type=int, choices=(0, 8, 10, 14), default=0, help="0=dense; 8/14 legacy, 10=A2")
+    ap.add_argument("--moe-e", type=int, choices=(0, 8, 10, 12, 14), default=0, help="0=dense; 8/14 legacy, 10=A2, 12=A2 fallback (D640)")
     ap.add_argument("--ffn", type=int, default=1344, help="dense FFN width (multiple of 64); default 1344 builds the existing ROMs byte for byte")
     ap.add_argument("--ffn-data-pad", type=int, default=0, metavar="BYTES",
                     help="dense layer-record zero padding before WU and WD (multiple of 64; 0 = none; not with --wcheck)")
@@ -1106,13 +1107,13 @@ def main() -> None:
         MOE_GAPS[g] = n
     if a.ffn != 1344 and (a.moe_e or a.ffn % 64 or a.ffn < 64):
         raise ValueError("--ffn is dense only and must be a positive multiple of 64")
-    if a.moe_e == 10 and (a.moe_shared % 64 or a.moe_expert % 64 or a.moe_shared < 64 or a.moe_expert < 64):
+    if a.moe_e in A2_E and (a.moe_shared % 64 or a.moe_expert % 64 or a.moe_shared < 64 or a.moe_expert < 64):
         raise ValueError("MoE FFN widths must be positive multiples of 64")
-    if a.moe_e == 10 and (a.builds != ["g5l2"] or
+    if a.moe_e in A2_E and (a.builds != ["g5l2"] or
                             (not a.a2_flex_widths and (a.moe_shared, a.moe_expert) != (704, 640)) or
                             (a.a2_flex_widths and a.moe_expert > a.moe_shared)):
         raise ValueError("A2 requires g5l2 and S704/F640 unless --a2-flex-widths selects aligned widths with expert <= shared")
-    if a.a2_router_defer and not (a.moe_e == 10 and a.moe_router_gemv):
+    if a.a2_router_defer and not (a.moe_e in A2_E and a.moe_router_gemv):
         raise ValueError("--a2-router-defer needs --moe-e 10 --moe-router-gemv")
     if a.text_pad < 0 or a.text_pad % 32 or a.text_pad > 65536:
         raise ValueError("--text-pad must be a multiple of 32 in 0..65536")

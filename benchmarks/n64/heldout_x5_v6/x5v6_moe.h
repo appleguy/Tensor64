@@ -17,7 +17,7 @@
 #define X5V6_MOE_E 0
 #endif
 
-#if X5V6_MOE_E != 0 && X5V6_MOE_E != 8 && X5V6_MOE_E != 10 && X5V6_MOE_E != 14
+#if X5V6_MOE_E != 0 && X5V6_MOE_E != 8 && X5V6_MOE_E != 10 && X5V6_MOE_E != 12 && X5V6_MOE_E != 14
 #error "X5V6_MOE_E must be 0, 8, 10, or 14"
 #endif
 
