@@ -143,3 +143,22 @@ before its next PI write. Passing CRCs in Ares do not settle physical cache or
 DMA ordering; investigate the warnings before physical use. The fixed expert-0
 route, repeated identical synthetic inputs, record-local ordering, serialized
 compressed SP pipeline, and lack of physical timing remain limitations.
+
+### Ring cache retirement follow-up (2026-11-14 UTC)
+
+The probe now invalidates each read-only PI slot after its last RSP consumer
+and CRC read, before marking the slot free for the interrupt-driven producer.
+Fresh isolated builds for all three formats passed the same combined verifier:
+99,840 oracle-checked output visits and 144 samples per format. The previous
+249 PI cached-destination warnings per format fell to zero in these runs. Each
+still emitted eight SP cached-destination warnings, which are unresolved.
+This is emulator evidence, not proof of physical cache or DMA ordering.
+
+The fresh ROMs and logs are retained under
+`/Volumes/NVM/Tensor64-Private/working/codec-cache-release-46XPBkmc/`.
+In format order, ROM SHA-256 values are `b76760c79a39d5a8e4af68ef5420bd20f32279a98849082f279c469697268c4c`,
+`bfaf6d7bb621390e94a89c136258e822e611c430b2b4770af7096bcc96ddee33`, and
+`c086de717a5122ea0094e8e63db78bdc4b71848e045c128fc095bf2a9814f75b`;
+log hashes are `4f638fb3a65083df25625fd3425121b4fb8e8cf3f0320f059ff9809277c39f58`,
+`6afefd54be3b9de20336368e85993a9563c080d4e5eb70615c62d417416497bb`, and
+`dc94e1501140b37ae99266e8f72318e44bae3278c28713d37498fdf0847a4451`.

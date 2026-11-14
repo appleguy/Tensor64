@@ -393,6 +393,9 @@ static bool check_record_ring(void)
         record_source_bytes[record]=record ? PI_EXPERT : PI_BYTES;
         ok &= valid && crc==ring_crc[i];
         debugf("T64IRQ,RING,index=%u,slot=%u,record=%u,visits=2,matrices=%u,rows=%u,bytes=%u,crc=%08" PRIx32 ",output_crc=%08" PRIx32 ",output_crc_visit1=%08" PRIx32 ",ok=%u,pi_start=%" PRIu32 ",pi_end=%" PRIu32 ",consumer_start=%" PRIu32 ",consumer_end=%" PRIu32 "\n",i,slot,record,matrix_counts[record],row_offset,bytes,crc,output_crc[0],output_crc[1],(unsigned)(valid && crc==ring_crc[i]),pi_events[i].start,pi_events[i].end,consumer_start,consumer_end);
+        /* The slot is read-only and the final RSP consumer has completed.
+         * Retire its cached lines before publishing it free to the PI ISR. */
+        data_cache_hit_invalidate(record_ring[slot], PI_BUFFER_BYTES);
         disable_interrupts();
         ring_state[slot]=0;
         if (!ring_inflight && pi_count<20 && !ring_state[pi_count%3]) pi_issue();
