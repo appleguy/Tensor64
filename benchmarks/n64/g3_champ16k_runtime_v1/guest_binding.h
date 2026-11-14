@@ -15,7 +15,7 @@ static void g3_router_native(uint8_t *p) {
 #endif
 static uint8_t *g3_factors;
 static uint32_t g3_rows_rom;
-static uint8_t g3_row[320] __attribute__((aligned(64)));
+static uint8_t g3_row[(G3_INPUT_ROW_BYTES + 63) / 64 * 64] __attribute__((aligned(64)));
 #ifndef G3_INPUT_ROW_CACHE
 #define G3_INPUT_ROW_CACHE 0
 #endif
