@@ -73,7 +73,7 @@ def synth_experts(seed: int, layers: int, count: int) -> list[list[dict[str, byt
         for e in range(count):
             mats = {}
             for name in FFN_MATS:
-                rows, cols = (SOURCE_F, 512) if name != "wd" else (512, SOURCE_F)
+                rows, cols = (SOURCE_F, base.D_MODEL) if name != "wd" else (base.D_MODEL, SOURCE_F)
                 c, s = base.rand_mat(rng, rows, cols, 0.5 / np.sqrt(cols))
                 c, s = compact_704(name, c, s)
                 mats[name + ".codes"] = c
@@ -94,7 +94,7 @@ def synth_experts_aligned(seed: int, layers: int, count: int, width: int) -> lis
         for _ in range(count):
             mats = {}
             for name in FFN_MATS:
-                rows, cols = (width, 512) if name != "wd" else (512, width)
+                rows, cols = (width, base.D_MODEL) if name != "wd" else (base.D_MODEL, width)
                 codes, scales = base.rand_mat(rng, rows, cols, 0.5 / np.sqrt(cols))
                 mats[name + ".codes"] = codes
                 mats[name + ".scales"] = scales
@@ -116,7 +116,7 @@ def pack_expert(mats: Mapping[str, bytes]) -> bytes:
 def expert_size(width: int = F) -> int:
     o = 0
     for name in FFN_MATS:
-        rows, cols = (width, 512) if name != "wd" else (512, width)
+        rows, cols = (width, base.D_MODEL) if name != "wd" else (base.D_MODEL, width)
         for size in (code_bytes(rows, cols), scale_bytes(rows, cols)):
             o = base.align(o) + size
     return base.align(o)

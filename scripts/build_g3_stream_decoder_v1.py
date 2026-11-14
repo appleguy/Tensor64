@@ -196,7 +196,7 @@ def generate(*args, **kwargs):
         return result
     result = old_generate(*args, **kwargs)
     resident = result['x5_resident']
-    payload['g3_rows.bin'] = assets.packed_rows(assets.section(resident, 0), assets.section(resident, 1))
+    payload['g3_rows.bin'] = assets.packed_rows(assets.section(resident, 0), assets.section(resident, 1), D)
     rng = np.random.default_rng(args[0] + 70)
     ac, asc = assets.rand_mat(rng, 128, D, 0.5 / np.sqrt(D))
     bc, bsc = assets.rand_mat(rng, 16384, 128, 0.5 / np.sqrt(128))
