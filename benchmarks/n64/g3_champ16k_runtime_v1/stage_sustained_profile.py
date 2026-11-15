@@ -14,13 +14,15 @@ def stage(left, body, compact=False):
 static bool g3_busy_on, g3_busy_pi, g3_busy_wait;
 static uint32_t g3_busy_last;
 static uint64_t g3_busy_bins[4];
+static unsigned g3_prof_layer=E_LAYERS;
+static uint64_t g3_busy_lbins[E_LAYERS+1][4];
 static void g3_busy_update(bool pi, bool wait) {
     uint32_t now=TICKS_READ();
-    if (g3_busy_on) g3_busy_bins[(g3_busy_pi?2:0)|(g3_busy_wait?1:0)] += (uint32_t)(now-g3_busy_last);
+    if (g3_busy_on) { unsigned bi=(g3_busy_pi?2:0)|(g3_busy_wait?1:0); uint32_t dt=(uint32_t)(now-g3_busy_last); g3_busy_bins[bi]+=dt; g3_busy_lbins[g3_prof_layer][bi]+=dt; }
     g3_busy_last=now; g3_busy_pi=pi; g3_busy_wait=wait;
 }
 static bool g3_prof_on;
-static unsigned g3_prof_layer=E_LAYERS, g3_prof_stage=S_NSTAGE;
+static unsigned g3_prof_stage=S_NSTAGE;
 static uint32_t g3_prof_start;
 static uint64_t g3_prof_stage_ticks[E_LAYERS+1][S_NSTAGE];
 static uint64_t g3_prof_rsp_wait[E_LAYERS+1][S_NSTAGE+1];
@@ -88,9 +90,9 @@ static bool g3_prof_sp_wait(rspq_syncpoint_t sp, uint64_t *acc) {
         raise ValueError('sustained profiler RSP wait source drift')
     left = left.replace('rspq_wait(); x5t(EV_RSP_WAIT_END', 'g3_prof_rspq_wait(); x5t(EV_RSP_WAIT_END')
     left = once(left, '    s->prepare_visits++;\n    unsigned pidx = s->tok_pass++;',
-                '    s->prepare_visits++;\n    g3_prof_layer=group*LAYERS_PER_GROUP+layer;\n    unsigned pidx = s->tok_pass++;')
+                '    s->prepare_visits++;\n    disable_interrupts(); g3_busy_update(g3_busy_pi,g3_busy_wait); enable_interrupts();\n    g3_prof_layer=group*LAYERS_PER_GROUP+layer;\n    unsigned pidx = s->tok_pass++;')
     left = once(left, 'static bool stream_token_end(void *ctx, e_model *m) {',
-                'static bool stream_token_end(void *ctx, e_model *m) {\n    g3_prof_layer=E_LAYERS;')
+                'static bool stream_token_end(void *ctx, e_model *m) {\n    disable_interrupts(); g3_busy_update(g3_busy_pi,g3_busy_wait); enable_interrupts();\n    g3_prof_layer=E_LAYERS;')
     body = once(body, '        uint64_t eng_begin=stream.engram_ticks;',
                 '''        g3_prof_on=(pos>=127); g3_prof_layer=E_LAYERS; g3_prof_stage=S_NSTAGE;
         disable_interrupts();
@@ -108,6 +110,8 @@ static bool g3_prof_sp_wait(rspq_syncpoint_t sp, uint64_t *acc) {
     body = once(body, '    w7_log("T64BENCH,G3_SUSTAINED_DONE,', r'''    w7_log("T64BENCH,G3_BUSY_CHAIN,bins_ticks=%llu:%llu:%llu:%llu,ticks_per_sec=%u\n",
            (unsigned long long)g3_busy_bins[0],(unsigned long long)g3_busy_bins[1],
            (unsigned long long)g3_busy_bins[2],(unsigned long long)g3_busy_bins[3],(unsigned)TICKS_PER_SECOND);
+    for (unsigned layer=0;layer<=E_LAYERS;layer++)
+        w7_log("T64BENCH,G3_BUSY_LAYER,layer=%u,bins_ticks=%llu:%llu:%llu:%llu\n",layer,(unsigned long long)g3_busy_lbins[layer][0],(unsigned long long)g3_busy_lbins[layer][1],(unsigned long long)g3_busy_lbins[layer][2],(unsigned long long)g3_busy_lbins[layer][3]);
     w7_log("T64BENCH,G3_PROFILE_IO,tokens=128,pi_bytes=%llu,pi_wait_ticks=%llu,pi_window_ticks=%llu,ticks_per_sec=%u\n",
            (unsigned long long)g3_prof_pi_bytes,(unsigned long long)g3_prof_pi_wait,(unsigned long long)g3_prof_pi_window,(unsigned)TICKS_PER_SECOND);
     for (unsigned layer=0;layer<=E_LAYERS;layer++) for (unsigned st=0;st<=S_NSTAGE;st++) {
