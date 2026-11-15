@@ -479,7 +479,7 @@ def staged(source, *args, **kwargs):
         payload['engram_kv_fused.bin'] = pack_matrix(raw[:kv_rows * 256], kv_rows, 512) + raw[kv_rows * 256:]
     if HEAD_B_PI:
         # B region -> V/512 records [codes(g,T) | scales], each a 512-row sub-matrix; size unchanged.
-        ac_n = 128 * D // 2 + 128 * D // 256
+        D = upstream.base.D_MODEL; ac_n = 128 * D // 2 + 128 * D // 256
         head = payload['z3_head.bin']; b_codes = 16384 * 128 // 2
         bc = np.frombuffer(head[ac_n:ac_n + b_codes], np.uint8).reshape(2, -1); bs = head[ac_n + b_codes:]
         t = 512 // 32 * 1024
