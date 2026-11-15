@@ -27,7 +27,7 @@ static void g3_rsp_trace_prepare(void) {
 static void g3_rsp_trace_set(bool enabled) {
     g3_rsp_cpu_capture=enabled;
     uint32_t p = enabled ? w7_phys24(g3_rsp_trace) : 0;
-    rspq_write(scaled_overlay, 3, p, enabled ? p + sizeof(g3_rsp_trace) : 0);
+    rspq_write(scaled_overlay, 3, 0, p, enabled ? p + sizeof(g3_rsp_trace) : 0);
     rspq_flush();
 }
 static void g3_rsp_trace_dump(void) {

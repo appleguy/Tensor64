@@ -17,7 +17,7 @@ def instrument(asm):
 
     replace(' RSPQ_DefineCommand ScaledGemv_FenceInit, 4\n',
             ' RSPQ_DefineCommand ScaledGemv_FenceInit, 4\n'
-            ' RSPQ_DefineCommand ScaledGemv_TraceInit, 8\n')
+            ' RSPQ_DefineCommand ScaledGemv_TraceInit, 12\n')
     # Eleven pairs, trace pointers, then one sampled prefetch and group count.
     replace('GV_STATE: .ds.b 0xD10', 'GV_STATE: .ds.b 0xD80')
     replace('#define GV_PARAM (%lo(GV_STATE)+0xCE0)',
@@ -100,11 +100,12 @@ def instrument(asm):
  jr ra
  nop
 
-# a0/a1: 8-byte-aligned physical start/end, or a0=0 to disable.
+# a0 is the command word (id in the top byte), not an argument.
+# a1/a2: 8-byte-aligned physical start/end, or a1=0 to disable.
 ScaledGemv_TraceInit:
  li t0, GV_TRACE_NEXT
- sw a0, 0(t0)
- sw a1, 4(t0)
+ sw a1, 0(t0)
+ sw a2, 4(t0)
  jr ra
  nop
 '''
