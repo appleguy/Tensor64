@@ -17,14 +17,14 @@ enum { X5R_ROWS_O2 = 1179648, X5R_ROWS_O3 = 1966080, X5R_PER_SECTOR = 15, X5R_EN
        X5R_SECTORS_O2 = (X5R_ROWS_O2 + 14) / 15, X5R_SECTORS_O3 = (X5R_ROWS_O3 + 14) / 15,
        X5R_SENTINEL = 8192, X5R_BASE_LBA = 8192,
        X5R_LAST_LBA = X5R_BASE_LBA + 4 * X5R_SECTORS_O2 + 4 * X5R_SECTORS_O3 - 1,
-       X5R_ROW_BYTES = 34, X5R_KV_ROWS = 1024, X5R_KV_CODES = 1024 * 512 / 2, X5R_KV_SCALES = 1024 * 512 / 256,
+       X5R_ROW_BYTES = 34, X5R_KV_ROWS = 2 * X5E_D, X5R_KV_CODES = 2 * X5E_D * 512 / 2, X5R_KV_SCALES = 2 * X5E_D * 512 / 256,
        X5R_KV_BYTES = X5R_KV_CODES + X5R_KV_SCALES };
 #else
 enum { X5R_ROWS_O2 = 98317, X5R_ROWS_O3 = 163841, X5R_PER_SECTOR = 4, X5R_ENTRY_STRIDE = 128,
        X5R_SECTORS_O2 = (X5R_ROWS_O2 + 3) / 4, X5R_SECTORS_O3 = (X5R_ROWS_O3 + 3) / 4,
        X5R_SENTINEL = 8192, X5R_BASE_LBA = 8192,
        X5R_LAST_LBA = X5R_BASE_LBA + 4 * X5R_SECTORS_O2 + 4 * X5R_SECTORS_O3 - 1,
-       X5R_ROW_BYTES = 34, X5R_KV_ROWS = 1024, X5R_KV_CODES = 1024 * 512 / 2, X5R_KV_SCALES = 1024 * 512 / 256,
+       X5R_ROW_BYTES = 34, X5R_KV_ROWS = 2 * X5E_D, X5R_KV_CODES = 2 * X5E_D * 512 / 2, X5R_KV_SCALES = 2 * X5E_D * 512 / 256,
        X5R_KV_BYTES = X5R_KV_CODES + X5R_KV_SCALES };
 #endif
 
@@ -87,20 +87,20 @@ static inline void x5r_decode_row(const uint8_t *entry128, float *out64, unsigne
     }
 }
 
-/* CPU epilogue. q6 = 1024 Q6 sums (K = 0..511, V = 512..1023), act_scale from t64_quantize_act. x_in is the model state; the
+/* CPU epilogue. q6 = 2*E_D Q6 sums (K = 0..E_D-1, V = E_D..2*E_D-1), act_scale from t64_quantize_act. x_in is the model state; the
  * updated state goes to x_out (may equal x_in). Exactly the e2e_core.c Engram block: float(q6) * (act_scale/64), RMSNorm
- * eps 1e-6 (t64_rmsnorm), serial FP32 dot, gate = 1/(1+exp(-dot/sqrt(512))), x += gate*V. t64_expf is e_expf's body. */
+ * eps 1e-6 (t64_rmsnorm), serial FP32 dot, gate = 1/(1+exp(-dot/sqrt(E_D))), x += gate*V. t64_expf is e_expf's body. */
 static inline void x5r_epilogue(const float *x_in, const int32_t *q6, float act_scale, const float *h_norm, const float *k_norm,
                                 float *x_out) {
-    float k[X5E_VEC], v[X5E_VEC], hx[X5E_VEC], kn[X5E_VEC];
+    float k[X5E_D], v[X5E_D], hx[X5E_D], kn[X5E_D];
     float f = act_scale / 64.0f;
-    for (unsigned r = 0; r < X5E_VEC; ++r) { k[r] = (float)q6[r] * f; v[r] = (float)q6[X5E_VEC + r] * f; }
-    t64_rmsnorm(x_in, h_norm, X5E_VEC, hx);
-    t64_rmsnorm(k, k_norm, X5E_VEC, kn);
+    for (unsigned r = 0; r < X5E_D; ++r) { k[r] = (float)q6[r] * f; v[r] = (float)q6[X5E_D + r] * f; }
+    t64_rmsnorm(x_in, h_norm, X5E_D, hx);
+    t64_rmsnorm(k, k_norm, X5E_D, kn);
     float dot = 0.0f;
-    for (unsigned d = 0; d < X5E_VEC; ++d) dot += hx[d] * kn[d];
-    float scaled = dot / 22.627416997969522f; /* sqrtf(512.0f), as e2e_core.c */
+    for (unsigned d = 0; d < X5E_D; ++d) dot += hx[d] * kn[d];
+    float scaled = dot / X5E_SQRT_D; /* sqrtf(E_D), as e2e_core.c */
     float gate = 1.0f / (1.0f + t64_expf(-scaled));
-    for (unsigned d = 0; d < X5E_VEC; ++d) x_out[d] = x_in[d] + gate * v[d];
+    for (unsigned d = 0; d < X5E_D; ++d) x_out[d] = x_in[d] + gate * v[d];
 }
 #endif

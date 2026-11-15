@@ -23,6 +23,16 @@
 
 enum { X5E_START_LBA = 8192, X5E_LBA_MAX = 524288, X5E_SECTORS = X5E_LBA_MAX - X5E_START_LBA + 1,
        X5E_ENTRIES_PER_SECTOR = 4, X5E_ENTRY_BYTES = 128, X5E_ROW_ELEMS = 64, X5E_LOOKUPS = 8, X5E_VEC = 512 };
+/* Engram input vector stays 8 x 64 = X5E_VEC; the K/V outputs, norms and the residual update are residual-width wide (E_D_CFG). */
+#ifndef E_D_CFG
+#define E_D_CFG 512
+#endif
+#if E_D_CFG == 640
+#define X5E_SQRT_D 25.298221281347036f /* sqrtf(640.0f), as e2e_core.h E_SQRT_D */
+#else
+#define X5E_SQRT_D 22.627416997969522f /* sqrtf(512.0f) */
+#endif
+enum { X5E_D = E_D_CFG };
 
 static inline uint32_t x5e_murmur2(const uint8_t *key, size_t len, uint32_t seed) {
     const uint32_t m = 0x5BD1E995u; const int r = 24;
