@@ -49,3 +49,32 @@ def residual_causes(bins: dict, priced_pi_ms: float, replay_cadence_ms: float, p
     exposed_obs = bins['wait_only_ms'] + bins['neither_ms']
     return {'pi_occupancy_under_ms': pi_under, 'exposed_replay_ms': exposed_replay, 'exposed_obs_ms': exposed_obs,
             'residual_ms': phys_cadence_ms - replay_cadence_ms}
+
+
+def load_layer_csv(path) -> dict:
+    """token127_perlayer.csv (b-s1iu): {layer: {'pi_busy_ms', 'overlap_ms', 'rsp_cmd_window_ms'}} for ROM layers 0..N-1, plus 'tail'."""
+    out = {}
+    for line in Path(path).read_text().splitlines()[1:]:
+        f = line.split(',')
+        if f[0].isdigit() or f[0] == 'tail':
+            out[int(f[0]) if f[0].isdigit() else 'tail'] = {'pi_busy_ms': float(f[4]), 'overlap_ms': float(f[5]),
+                                                            'rsp_cmd_window_ms': float(f[3])}
+    return out
+
+
+def layer_pi_scales(observed_pi_ms: dict, priced_pi_ms: dict) -> dict:
+    """Per-ROM-layer PI occupancy factors observed/priced; each refuses < 1 like pi_scale (priced is an idle-bus lower bound)."""
+    return {k: pi_scale(observed_pi_ms[k], priced_pi_ms[k]) for k in priced_pi_ms}
+
+
+def layer_wait_only_ms(telemetry_text: str, tokens: int = 128) -> dict:
+    """T64BENCH,BL,<layer>,<wait_only>:<pi_only>:<both> (ticks>>8, idle omitted) -> RSP-wait-only ms per layer (last = 'tail')."""
+    rows = re.findall(r'T64BENCH,BL,(\d+),(\d+):\d+:\d+', telemetry_text)
+    ms = lambda t: (int(t) << 8) / tokens / HZ * 1e3
+    return {(int(i) if n < len(rows) - 1 else 'tail'): ms(w) for n, (i, w) in enumerate(rows)}
+
+
+def cpu_only_per_layer(layer_spans_ms: dict, layer_csv: dict, wait_only_ms: dict) -> dict:
+    """Observed CPU-only (neither PI nor RSP-wait) ms per layer = span (first RSP command of the layer to the first of the next)
+    - RSP-wait-only - PI busy. Spans are token-127 stamps; the bins are 128-token means, so single-layer values carry that jitter."""
+    return {k: layer_spans_ms[k] - wait_only_ms[k] - layer_csv[k]['pi_busy_ms'] for k in layer_spans_ms}

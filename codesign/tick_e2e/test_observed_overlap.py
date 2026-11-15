@@ -35,3 +35,13 @@ def test_group_profile_is_opt_in_and_only_adds_priced_cpu_groups():
     low = replay_phases(False, 191.5, group_profile='lower')[1]['cadence_ms']
     up = replay_phases(False, 191.5, group_profile='upper')[1]['cadence_ms']
     assert low >= base and up >= low
+
+
+def test_cpu_only_per_layer_is_span_minus_wait_and_pi():
+    from codesign.event_sim.observed_overlap import cpu_only_per_layer, layer_wait_only_ms, load_layer_csv
+    hz = 46_875_000
+    tel = 'T64BENCH,BL,0,%d:1:1\nT64BENCH,BL,1,1:1:1' % (int(10e-3 * hz * 128) >> 8)
+    w = layer_wait_only_ms(tel)
+    assert w[0] == pytest.approx(10.0, abs=0.01) and 'tail' in w
+    csv = {0: {'pi_busy_ms': 50.0, 'overlap_ms': 5.0, 'rsp_cmd_window_ms': 40.0}}
+    assert cpu_only_per_layer({0: 80.0}, csv, w)[0] == pytest.approx(20.0, abs=0.01)
