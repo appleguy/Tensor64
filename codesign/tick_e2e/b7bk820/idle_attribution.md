@@ -11,3 +11,12 @@ KV dependence: model CPU busy is 421.2/458.3/495.4/500.4 ms (lower) at KV135.5/1
 
 Held-out: no other token or ROM trace with CPU stamps exists under results/ (only token 127, runs r2/r3 of one ROM). Nothing to hold out since no rule was added.
 Console-probe request: stamp-ROM trace (same b-nt89/b-7bk8181 stamps) at a lower-KV token (e.g. token ~40, KV~135) plus stamps splitting head/post bookkeeping (CRC/status/guard/heap) from compute and an SD-start/PI-start stamp; then per-window unpriced CPU can be tested against KV.
+
+## Console follow-up: pos 40 and pos 127 traces with head/post/SD/PI stamps (b-7bk.8.20, f3650b2f build)
+Raw: /Volumes/NVM/Tensor64-Private/results/b-7bk820-tick-probe (abba order p,pos40,pos127,p; all 128 tokens exact). Tables: events_pos40.csv, events_pos127_new.csv, pos*_ops.csv, pos_window_compare.csv (compare_positions.py). Replay (attribute_idle.py) NOT rerun at pos 40: the Tick replay only models the PI-fast timed regime, and pos 40 is prefill (slow PI, no logits); comparison is trace-side. pos 40 = KV~168 (KV = pos+128), not 135.
+ABBA total_ticks (128 tokens): p 4724.50M / 4724.54M; pos40 +0.42%; pos127 +0.51%; traced token itself +0.10% (pos127).
+Head at pos127 (43.0 ms unpriced): PI fast set 33.5 + SD token start 7.26 + input decode 0.35 + ~1.9 other; pos40 head 9.7 = SD start 7.4 + decode 0.36. So the head excess over a prefill token is the PI-fast timing switch (33.5 ms), not CPU compute.
+Post/bookkeeping at pos127 (62.6 ms outside elapsed): logits CRC 49.58, status 12.95, guard 0.015, heap/aux 0.08; PI fast clear 2.31 in-token. pos40 (no logits): status 12.16, guard 0.016, heap 0.074.
+Fixed ops identical at both tokens (KV-independent): router 16.88/16.89, engram 6.10/6.07, SD start 7.26/7.39, status update 12.95/12.16.
+Per window unpriced CPU, pos127 minus pos40 (KV +87): odd layers L1/L3/L5/L7 +1.8/+2.3/+2.1/+2.4, L9 +7.0, tail_cmds +0.2 (command wall +14.4, waits +14.4); even layers -47..-57 and L0 -33.5 because pos 40 runs with slow PI (PI regime, not CPU). Waits and command windows differ by <0.4 ms per layer.
+Mechanism backed at both tokens: the fixed-cost ops above (router, engram, SD start, status update) and an odd-layer unpriced CPU of ~29-31 ms/layer that grows ~0.026 ms per KV; even-layer unpriced differs by PI regime so no KV slope can be taken from pos40. Tick replay untouched (t64-tick-idle owns it).

@@ -38,7 +38,8 @@ def layer_starts(groups):
         if groups[i:i + 7] == FFN:
             starts.append(prev); prev = i + 7
     starts.append(prev)
-    return [starts[2 * k] for k in range(10)] + [starts[20]]
+    # prefill-regime tokens (pos<127) run no logits/tail commands: no tail window, its start is the last command end
+    return [starts[2 * k] for k in range(10)] + ([starts[20]] if len(starts) > 20 else [len(groups)])
 
 
 def join(text):
@@ -47,7 +48,7 @@ def join(text):
     cmds = [tuple(map(int, m)) for m in re.findall(r'T64RSPTRACE,COMMAND,index=\d+,start=(\d+),end=(\d+),groups=(\d+)', text)]
     c = [((a - o) & 0xffffffff, (b - o) & 0xffffffff, g) for a, b, g in cmds]
     first = layer_starts([x[2] for x in c])
-    edges = [0] + [c[i][0] for i in first] + [c[-1][1], r['token_ticks']]
+    edges = [0] + [c[i][0] if i < len(c) else c[-1][1] for i in first] + [c[-1][1], r['token_ticks']]
     ev = [(iv['event'], SITES[(iv['event'], iv['arg'])], iv['start_ticks'], iv['start_ticks'] + iv['ticks']) for iv in r['intervals']]
     out = {}
     for w, name in enumerate(WINDOWS):
