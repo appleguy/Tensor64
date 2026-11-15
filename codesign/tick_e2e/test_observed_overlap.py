@@ -27,3 +27,11 @@ def test_residual_causes():
     r = residual_causes(b, 708.3, 736.3, 777.1)
     assert r['pi_occupancy_under_ms'] == pytest.approx(7.4) and r['exposed_replay_ms'] == pytest.approx(28.0)
     assert r['exposed_obs_ms'] == pytest.approx(68.3) and r['residual_ms'] == pytest.approx(40.8)
+
+
+def test_group_profile_is_opt_in_and_only_adds_priced_cpu_groups():
+    from codesign.tick_e2e.compare_pi_timeline import replay_phases
+    base = replay_phases(False, 191.5)[1]['cadence_ms']
+    low = replay_phases(False, 191.5, group_profile='lower')[1]['cadence_ms']
+    up = replay_phases(False, 191.5, group_profile='upper')[1]['cadence_ms']
+    assert low >= base and up >= low

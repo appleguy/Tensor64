@@ -38,7 +38,7 @@ def idle_gaps(rows):
     return out
 
 
-def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mode=None, observed_pi_busy_ms=None):
+def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mode=None, observed_pi_busy_ms=None, group_profile=None):
     import re
     from . import g3_recipe
     from .inventory import Quantity
@@ -67,7 +67,8 @@ def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mod
     priced = price_graph(single, cache_profile='hot-traced', tile_profile='synthetic-cold',
                          unpack_profile='synthetic-cold', wb_profile='dirty-traced',
                          scaled_group_profile='synthetic-resident', numerics_profile='synthetic-warm',
-                         dma_profile='pi_idle_lower', softmax_kv_positions=softmax_kv).prices
+                         dma_profile='pi_idle_lower', softmax_kv_positions=softmax_kv,
+                         group_profile=group_profile).prices
     note = None
     if in_situ:
         from .in_situ_unpriced import price_in_situ
@@ -101,11 +102,13 @@ def main():
     parser.add_argument('--cadence-only', action='store_true')
     parser.add_argument('--poll-mode', choices=('input', 'retire', 'both'),
                         help='opt-in firmware pass-poll ring release / token-input PI fence')
+    parser.add_argument('--group-profile', choices=('lower', 'upper'),
+                        help='opt-in console-probe CPU/cache/SP-DMA group prices (group_pricing.py); default unchanged')
     args = parser.parse_args()
     if args.cadence_only:
         for fifo in (False, True):
             rr, extra = replay_phases(fifo, args.softmax_kv, args.in_situ_unpriced,
-                                      poll_mode=args.poll_mode)
+                                      poll_mode=args.poll_mode, group_profile=args.group_profile)
             print(json.dumps({'pi_fifo': fifo, 'softmax_kv': args.softmax_kv, 'in_situ': args.in_situ_unpriced,
                               'cadence_ms': extra['cadence_ms'], 'note': extra['in_situ_note']}))
         return
