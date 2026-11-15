@@ -1,5 +1,5 @@
-Incomplete: pass 73, no new research; parked at token quota pending filer resume; T1–T7 saturation evidence is in CURSOR.md.
+Incomplete: pass 73, checkpoint diagnostics revise T1/T6/T7; M1 delivery/review and lead-owned M2 Pro remain outstanding.
 SYNTHESIS: /Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/t64_engram_research/SYNTHESIS.md
-180 source URLs; last three five-query rounds found no new candidate; M1 remains queued (sent:false), M1 review and lead-owned M2 Pro remain undone.
-Integration Beads: b-913l.8; no final handoff until M1/M2 requirements are met. Read SYNTHESIS.md first; unresolved gaps: row-update/gate utility histogram and matched ≤500M fixed-total test.
-Next-difficulty: 3.0 — integrate Web feedback and execute the lead-owned Pro synthesis once filer resumes the lane.
+180 web URLs; all 12,583,088 row-touch flags are set (not effective updates); order-3 contribution is smaller but positive; fake-Q15 gain 0.75 improves two small subsets, no integer parity. Research commit: 5b947e84.
+M1 draft archived unsent after Web cap; do not retry. Beads b-913l.8 commented and tensor64-lead mailed; final integration awaits M1/M2. Test `python3 -m unittest experiments.g2b_sft_design.engram_redteam.test_redteam` could not import because PyTorch is absent.
+Next-difficulty: 3.0 — broader gain/generation validation and fold lead-owned Pro output after Web slots clear.
