@@ -488,8 +488,8 @@ static bool read_resident_x5(e_model *m, const uint8_t *b, size_t n) {
     return true;
 }
 
-static const unsigned MAT_ROWS[E_NMAT] = {512, 128, 128, 512, E_F, E_F, 512};
-static const unsigned MAT_COLS[E_NMAT] = {512, 512, 512, 512, 512, 512, E_F};
+static const unsigned MAT_ROWS[E_NMAT] = {E_QD, 128, 128, E_D, E_F, E_F, E_D};
+static const unsigned MAT_COLS[E_NMAT] = {E_D, E_D, E_D, E_QD, E_D, E_D, E_F};
 /* Offset of the first CPU-read byte in a layer record: the norms and step embeds follow the 7 matrices' codes+scales.
  * Everything before it is read only by the RSP (via e_mat codes/scales), never by the CPU. */
 static size_t layer_cpu_off(void) {

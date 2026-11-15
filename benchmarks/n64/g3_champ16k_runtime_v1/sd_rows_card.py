@@ -16,7 +16,7 @@ Rows are packed back to back, so a row may span two sectors.
 import argparse, hashlib, os, struct, sys
 
 SECT = 512
-ROWS_LBA = 1048576   # G3_SD_ROWS_LBA
+ROWS_LBA = int(os.environ.get('G3_SD_ROWS_LBA', 1048576))   # G3_SD_ROWS_LBA (env or --rows-lba)
 BANK_LBA = 8192      # SD_BASE in build_g3_stream_decoder_v1.py
 ROWS = 16384
 BANK_BYTES = 429504512   # sol11_bank.bin (LBA 8192..8192+838876-1)
@@ -155,7 +155,7 @@ class SC64SD:
             print(f'deinit failed: {e}', file=sys.stderr)
 
 
-def usb_rows(rows_path, sd, write, bank_bytes=BANK_BYTES):
+def usb_rows(rows_path, sd, write, bank_bytes=BANK_BYTES, extra_guards=()):
     """Guard-check, write the rows extent at ROWS_LBA, read it back. Writes only inside the extent."""
     data = open(rows_path, 'rb').read()
     n = (len(data) + SECT - 1) // SECT
@@ -168,7 +168,7 @@ def usb_rows(rows_path, sd, write, bank_bytes=BANK_BYTES):
     print(f'card capacity: {cap} sectors = {cap * SECT} B ({cap * SECT / 2**30:.2f} GiB); rows extent LBA {lo}..{hi - 1} ({n} sectors); need >= {need} B, bank+rows tail ok={cap >= hi}')
     if cap < hi:
         sys.exit('card too small for the rows extent')
-    guards = {l: sd.read(l, 1) for l in (BANK_LBA, bank_last)}
+    guards = {l: sd.read(l, 1) for l in (BANK_LBA, bank_last, *extra_guards)}
     hexs = {l: hashlib.sha256(b).hexdigest()[:16] for l, b in guards.items()}
     print('guard before:', hexs)
     cur = sd.read(lo, n)
@@ -195,9 +195,13 @@ def main():
     ap.add_argument('rows')
     ap.add_argument('target', nargs='?')
     ap.add_argument('--bank')
+    ap.add_argument('--rows-lba', type=int, help='rows extent LBA (G3_SD_ROWS_LBA build constant; default 1048576)')
+    ap.add_argument('--guard-lba', type=int, action='append', default=[], help='usb: extra sector(s) hashed before/after (bank first/last)')
     ap.add_argument('--dry-run', action='store_true', help='usb: read target + guard sectors only')
     ap.add_argument('--yes', action='store_true', help='required for device mode: overwrites sectors on the device')
     a = ap.parse_args()
+    global ROWS_LBA
+    if a.rows_lba is not None: ROWS_LBA = a.rows_lba
     if a.mode == 'usb-image':
         sd = SDImage(a.target)
         rc = usb_rows(a.rows, sd, True, bank_bytes=16 * SECT)
@@ -213,7 +217,7 @@ def main():
             with live.RawSC64Serial(sess.port.removeprefix('serial://'), 5.0) as link:
                 sd = SC64SD(link)
                 try:
-                    return usb_rows(a.rows, sd, not a.dry_run)
+                    return usb_rows(a.rows, sd, not a.dry_run, extra_guards=a.guard_lba)
                 finally:
                     sd.close()
     if a.mode == 'verify':

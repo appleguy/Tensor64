@@ -69,6 +69,7 @@ SUSTAINED = False
 SUSTAINED_DEBUG = False
 SUSTAINED_PROFILE = False
 INPUT_ROW_CACHE = False
+SD_ROWS_LBA = None  # --g3-sd-rows-lba N: rows extent LBA (default: guest header's 1048576)
 ROWS_ON_SD = False  # --g3-rows-on-sd: g3_rows.bin read from microSD (LBA G3_SD_ROWS_LBA), not in ROM
 INPUT_CACHE_WAYS = 1
 TRAINED_ROUTER_ONLY = False
@@ -485,7 +486,7 @@ def staged(source, *args, **kwargs):
             if content.count(b'z3_head.bin') != 1: raise ValueError('host head asset anchor drift')
             content = content.replace(b'z3_head.bin', b'../z3_head_host.bin')
         if name == 'guest_binding.h' and ROWS_ON_SD:
-            content = b'#define G3_INPUT_SD 1\n' + content
+            content = b'#define G3_INPUT_SD 1\n' + (f'#define G3_SD_ROWS_LBA {SD_ROWS_LBA}u\n'.encode() if SD_ROWS_LBA is not None else b'') + content
         if name == 'guest_binding.h' and INPUT_ROW_CACHE:
             content = f'#define G3_INPUT_ROW_CACHE 1\n#define G3_INPUT_CACHE_WAYS {INPUT_CACHE_WAYS}\n'.encode() + content
         target.write_bytes(content)
@@ -599,7 +600,7 @@ def staged(source, *args, **kwargs):
         # host/oracle keep reading fsroot/g3_rows.bin; the SD image is the same bytes, written at LBA G3_SD_ROWS_LBA
         os.environ['T64_G3_ROWS_ON_SD'] = '1'  # upstream build_one moves fsroot/g3_rows.bin to obj/g3_rows_sd_lba.bin before the ROM make
         hashes['g3_sd_rows'] = hashlib.sha256(payload['g3_rows.bin']).hexdigest()
-        print(f'g3 rows on SD: write <build>/build/obj/g3_rows_sd_lba.bin raw to LBA 1048576 (G3_SD_ROWS_LBA); not in ROM')
+        print(f'g3 rows on SD: write <build>/build/obj/g3_rows_sd_lba.bin raw to LBA {SD_ROWS_LBA or 1048576} (G3_SD_ROWS_LBA); not in ROM')
     for name in ('host_oracle.c', 'host_engram_replay.c'):
         host = cdir / name
         stage.replace_once(host, 'int main(int argc, char **argv) {', '#include "host_binding.h"\nint main(int argc, char **argv) {')
@@ -1328,6 +1329,10 @@ if __name__ == '__main__':
     if RING_REGIONS and TWO_SLOT_RING: raise SystemExit('--g3-ring-regions requires the three-slot ring')
     ROWS_ON_SD = '--g3-rows-on-sd' in sys.argv[1:]
     if ROWS_ON_SD: sys.argv.remove('--g3-rows-on-sd')
+    if '--g3-sd-rows-lba' in sys.argv[1:]:
+        i = sys.argv.index('--g3-sd-rows-lba')
+        if i + 1 == len(sys.argv) or not ROWS_ON_SD: raise SystemExit('--g3-sd-rows-lba N requires --g3-rows-on-sd')
+        SD_ROWS_LBA = int(sys.argv[i + 1]); del sys.argv[i:i + 2]
     INPUT_ROW_CACHE = '--g3-input-cache' in sys.argv[1:]
     if INPUT_ROW_CACHE: sys.argv.remove('--g3-input-cache')
     cache_args = [i for i, arg in enumerate(sys.argv[1:], 1) if arg == '--g3-input-cache-ways']
