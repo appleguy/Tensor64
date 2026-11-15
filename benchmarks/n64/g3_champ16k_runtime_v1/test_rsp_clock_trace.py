@@ -36,6 +36,19 @@ class ClockTraceTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 parse_cpu_events(bad, 1000)
 
+    def test_cpu_op_spans(self):
+        def log(r):
+            return ('T64RSPTRACE,CPUEV_META,count=%d,lost=0,capacity=16\n' % len(r) +
+                    ''.join('T64RSPTRACE,CPUEV,index=%d,kind=%d,arg=%d,tick=%d\n' % (i, k, a, t)
+                            for i, (k, a, t) in enumerate(r)))
+        rows = [(0, 0, 0), (10, 11, 1), (10, 2, 2), (11, 2, 5), (4, 0, 6), (5, 0, 8), (11, 11, 12), (1, 0, 20)]
+        r = parse_cpu_events(log(rows), 1000)
+        self.assertEqual([(o['op'], o['ticks']) for o in r['ops']], [('head_input_decode', 3), ('engram', 11)])
+        self.assertEqual(len(r['intervals']), 1)
+        for bad in (rows[:3] + rows[4:], rows[:2] + [(10, 11, 3)] + rows[2:], [(0, 0, 0), (10, 99, 1), (11, 99, 2), (1, 0, 3)]):
+            with self.assertRaises(ValueError):
+                parse_cpu_events(log(bad), 1000)
+
     def test_command_bounds_allow_wrap_and_reject_ambiguity(self):
         groups = [{'start_clock': MODULUS - 4, 'end_clock': 1},
                   {'start_clock': 3, 'end_clock': 8}]

@@ -9,7 +9,7 @@ static unsigned g3_rsp_command_count, g3_rsp_command_lost;
 static bool g3_rsp_cpu_capture;
 /* CPU event stamps (CP0 Count), token 127 only: kind 0/1 token start/end, 2/3 submit
  * (arg 0 rspq_write, 1 rspq_flush), 4/5 sync wait (arg 0 syncpoint, 1 rspq_wait, 2 tile counter,
- * 3 w7_sp_wait), 6/7 cache writeback, 8/9 CPU tail accumulate with overflow check. */
+ * 3 w7_sp_wait), 6/7 cache writeback, 8/9 CPU tail accumulate with overflow check, 10/11 per-op span. */
 #define G3_CPU_EV_CAP 16384u
 typedef struct { uint32_t tick; uint16_t kind, arg; } g3_cpu_ev_rec;
 static g3_cpu_ev_rec g3_cpu_evs[G3_CPU_EV_CAP];
@@ -19,6 +19,12 @@ static inline void g3_cpu_ev(unsigned kind, unsigned arg) {
     if (g3_cpu_ev_count == G3_CPU_EV_CAP) { ++g3_cpu_ev_lost; return; }
     g3_cpu_evs[g3_cpu_ev_count++] = (g3_cpu_ev_rec){TICKS_READ(), (uint16_t)kind, (uint16_t)arg};
 }
+/* Per-op spans (kind 10/11, arg = op id, see rsp_clock_trace.CPU_OP_NAMES); also callable from e2e_core.c. */
+void g3_cpu_ev_ext(unsigned kind, unsigned arg) { g3_cpu_ev(kind, arg); }
+#ifndef G3_OP_B
+#define G3_OP_B(id) g3_cpu_ev_ext(10,(id))
+#define G3_OP_E(id) g3_cpu_ev_ext(11,(id))
+#endif
 static unsigned g3_rsp_command_begin(unsigned rows, unsigned cols) {
     if (!g3_rsp_cpu_capture) return UINT32_MAX;
     if (g3_rsp_command_count == G3_RSP_COMMAND_CAP || rows % 32 || cols < 64) {

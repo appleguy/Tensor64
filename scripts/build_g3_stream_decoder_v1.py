@@ -349,6 +349,34 @@ def staged(source, *args, **kwargs):
                 '    if (!m || !m->g3_router_asset) return -1; /* no synthetic-router fallback */')
         hashes['g3_source:trained_router'] = hashlib.sha256((HERE / 'trained_router.h').read_bytes() + (HERE / 'stage_trained_router.py').read_bytes()).hexdigest()
     cdir = source / upstream.CORE
+    if RSP_GROUP_TRACE:
+        # Token-127 per-op CPU stamps (kind 10/11) in e_step head/post; trace ROM only.
+        (cdir / 'g3_cpu_op.h').write_text('#ifdef __mips__\nvoid g3_cpu_ev_ext(unsigned kind, unsigned arg);\n#ifndef G3_OP_B\n'
+            '#define G3_OP_B(id) g3_cpu_ev_ext(10,(id))\n#define G3_OP_E(id) g3_cpu_ev_ext(11,(id))\n#endif\n'
+            '#else\n#define G3_OP_B(id) ((void)0)\n#define G3_OP_E(id) ((void)0)\n#endif\n')
+        path = cdir / 'e2e_core.c'
+        for old, new in (
+            ('#include "g3_trained_router.h"', '#include "g3_trained_router.h"\n#include "g3_cpu_op.h"'),
+            ('    memcpy(s->moe_current, s->moe_next, E_LAYERS);\n    if (m->g3_router_asset) memcpy(s->g3_gate_current,s->g3_gate_next,sizeof s->g3_gate_current);\n',
+             '    G3_OP_B(1);\n    memcpy(s->moe_current, s->moe_next, E_LAYERS);\n    if (m->g3_router_asset) memcpy(s->g3_gate_current,s->g3_gate_next,sizeof s->g3_gate_current);\n    G3_OP_E(1);\n'),
+            ('            if (!m->g3_read_input(m->g3_input_ctx, token, s->x)) return -1;',
+             '            G3_OP_B(2); bool g3_in_ok = m->g3_read_input(m->g3_input_ctx, token, s->x); G3_OP_E(2);\n            if (!g3_in_ok) return -1;'),
+            ('                    float src[E_D], tmp[E_D];\n', '                    float src[E_D], tmp[E_D];\n                    G3_OP_B(3);\n'),
+            ('                    if (be->moe_routes_ready) be->moe_routes_ready(be->ctx,s->pos+1u,s->moe_next,E_LAYERS);\n                } else {',
+             '                    G3_OP_E(3); G3_OP_B(4);\n                    if (be->moe_routes_ready) be->moe_routes_ready(be->ctx,s->pos+1u,s->moe_next,E_LAYERS);\n                    G3_OP_E(4);\n                } else {'),
+            ('    if (m->is_streamed && be->token_end && !be->token_end(be->ctx, (e_model *)m)) return -1;',
+             '    G3_OP_B(5); bool g3_te_ok = !(m->is_streamed && be->token_end && !be->token_end(be->ctx, (e_model *)m)); G3_OP_E(5);\n    if (!g3_te_ok) return -1;'),
+            ('        e_quant *q = &s->quant; bool ok = true;\n', '        e_quant *q = &s->quant; bool ok = true;\n        G3_OP_B(6);\n'),
+            ('        if (!ok) return -1;\n        if (m->g3_read_input) {', '        G3_OP_E(6);\n        if (!ok) return -1;\n        if (m->g3_read_input) {'),
+            ('            TICK(s, S_HEAD, best = g3_rank_head(', '            G3_OP_B(7);\n            TICK(s, S_HEAD, best = g3_rank_head('),
+            ('q, s->q6, rank, s->logits));', 'q, s->q6, rank, s->logits)); G3_OP_E(7);'),
+        ):
+            stage.replace_once(path, old, new)
+        path = cdir / 'g3_rank_head.h'
+        stage.replace_once(path, '#include "e2e_core.h"', '#include "e2e_core.h"\n#include "g3_cpu_op.h"')
+        stage.replace_once(path, '    f = q->scale / 64.0f;\n    int best = 0;', '    f = q->scale / 64.0f;\n    int best = 0;\n    G3_OP_B(8);')
+        stage.replace_once(path, '    return best;\n}', '    G3_OP_E(8);\n    return best;\n}')
+        hashes['g3_source:cpu_op_stamps'] = hashlib.sha256(path.read_bytes() + (cdir / 'e2e_core.c').read_bytes()).hexdigest()
     if ATTN_TAIL_CLEAR:
         path = cdir / 'e2e_core.c'
         stage.replace_once(path, '''            for (unsigned t = 0; t < E_CTX; t++) {
@@ -995,6 +1023,19 @@ def main_bytes(*args, **kwargs):
         if body.count(old) != 1: raise ValueError('RSP trace GEMV completion drift')
         body = body.replace(old, old + ' g3_rsp_command_end(g3_cmd);', 1)
         s = left + marker + body + 'static bool rsp_key(' + right
+        for old, new in (
+            ('            bool selected_ok=t64_t75_select(&g3_t75,state.q6,E_VOCAB,&selected);\n            if (selected_ok) selected_ok=t64_t75_observe(&g3_t75,selected);',
+             '            G3_OP_B(9); bool selected_ok=t64_t75_select(&g3_t75,state.q6,E_VOCAB,&selected); G3_OP_E(9);\n            G3_OP_B(10);\n            if (selected_ok) selected_ok=t64_t75_observe(&g3_t75,selected);\n            G3_OP_E(10);'),
+            ('        bool ok=sd_token_start(&stream,pos);\n', '        G3_OP_B(16); bool ok=sd_token_start(&stream,pos); G3_OP_E(16);\n'),
+            ('            rec[j].crc=e_crc32_be_floats(state.logits,E_VOCAB);', '            G3_OP_B(12); rec[j].crc=e_crc32_be_floats(state.logits,E_VOCAB); G3_OP_E(12);'),
+            ('        t64_status_update(&x5_screen);\n        if (!g3_guard_check()) {',
+             '        G3_OP_B(13); t64_status_update(&x5_screen); G3_OP_E(13);\n        G3_OP_B(14); bool g3_guard_ok=g3_guard_check(); G3_OP_E(14);\n        if (!g3_guard_ok) {'),
+            ('        sample_heap(); sc64aux_poll();', '        G3_OP_B(15); sample_heap(); sc64aux_poll(); G3_OP_E(15);'),
+            ('static bool engram_real(stream_context *s) {\n    x5t(EV_ENGRAM_BEG, 0);', 'static bool engram_real(stream_context *s) {\n    G3_OP_B(11);\n    x5t(EV_ENGRAM_BEG, 0);'),
+            ('(eng_tok_rec){t1 - t, t2 - t1, t3 - t2, epi, (t3 - t) + epi, ev_snap, rewritten};\n    x5t(EV_ENGRAM_END, 0);',
+             '(eng_tok_rec){t1 - t, t2 - t1, t3 - t2, epi, (t3 - t) + epi, ev_snap, rewritten};\n    x5t(EV_ENGRAM_END, 0); G3_OP_E(11);')):
+            if s.count(old) != 1: raise ValueError('RSP trace op stamp anchor drift: ' + old[:40])
+            s = s.replace(old, new, 1)
         marker = '    for (unsigned pos=0; pos<255; ++pos) {'
         if s.count(marker) != 1: raise ValueError('RSP trace prepare drift')
         s = s.replace(marker, '    g3_rsp_trace_prepare();\n' + marker, 1)
