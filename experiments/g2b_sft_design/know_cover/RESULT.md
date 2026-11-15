@@ -1,5 +1,5 @@
 Done: (a), leaning — held-out answer facts are mostly present in the 81bf07a6 pretraining data and per-item coverage does not predict NLL (Spearman +0.15 [0.00,0.30] base, wrong sign for (b)); N64-specific facts are thin, so (b) is not excluded.
-Commit: 
+Commit: 3fa5e843
 
 ## What trained (ground truth)
 - Base 81bf07a6 = g2b seed-1996-main final.pt, step 21900, 2.87B tokens seen, data `g2b-prod-frozen/p2` = P2 TRAIN: 789,952 docs, 3.62 GB, 851.8M unique tokens, ~3.4 epochs. 100% `dclm_edu0` (DCLM-edu web text); topic `retro_games_hardware` is 7,892 docs / 6.8M tokens = 0.8% (target was 35%).
