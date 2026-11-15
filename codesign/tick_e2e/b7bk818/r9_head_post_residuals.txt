@@ -1,0 +1,9 @@
+135.5 lower 749.48 resid 27.22 3.5 idle 375.1
+135.5 upper 750.41 resid 26.29 3.39 idle 373.6
+191.5 lower 755.05 resid 22.05 2.84 idle 343.5
+191.5 upper 755.97 resid 21.13 2.72 idle 342.0
+247.5 lower 768.74 resid 32.86 4.1 idle 320.1
+247.5 upper 773.25 resid 28.35 3.54 idle 322.2
+255.0 lower 772.47 resid 102.73 11.74 idle 318.9
+# r9 finding: r8 "+66 on layers" compared Tick total CPU compute to console uncovered (outside RSP cmds+stamped events). Same metric (Tick CPU outside rsp/stamped spans): L0-9 379.9 vs 360.9 observed = +19.
+# head 43.4 and post 96.9 observed; mapped group prices cover ~16 ms (decode, norm, rank, logits, router, engram); cadence +2.8 ms, modeled idle 324.5 -> 318.9 (measured 270.5).
