@@ -22,3 +22,9 @@ Cause of pass-6 tile_wait_timeout: guest polled DMEM 0xA4000F24 (D512 GV_PARAM+3
 Run (run5_out/raw-1): PASS, 128 token IDs + logit CRCs exact vs host oracle; bank re-verified in-session.
 Peak stack 17,240 B (paint 62,848 B, hit=1). RDRAM high-water 8,033,392 B: over strict 7,597,480 by 435,912 B; under stretch 8,357,228 with 323,836 B headroom. heap peak 6,451,224 B.
 Time: phase start->end 3,418,851,127 ticks = 36.47 s for 128 prompt + 128 generated positions = ~142 ms/position, ~285 ms per generated token (ticks counter assumed 93.75 MHz).
+
+## Pass 8: split ring (--g3-expert-slots 2) PASS on console (build_e10_runJ, 1c73b893)
+Run (run6_out/raw-2): PASS, 128 token IDs + logit CRCs exact; peak stack 17,280 B (paint hit=1).
+RDRAM high-water 7,533,936 B: under strict 7,597,480 by 63,544 B (-499,456 B vs pass 7). heap peak 5,955,864 B (-495,360 B), heap total 6,810,536 B.
+Time: phase start->end 2,819,887,519 ticks (pass 7: 3,418,851,127; same 93.75 MHz assumption: 30.08 s, ~235 ms/generated token vs ~285 baseline, -17.5%). No prefetch-overlap regression measured.
+Tests: test_x5v6_sched and test_ring_regions pass with X5V6_EXPERT_SLOTS=3 (old timing asserts kept) and =2 (split-ring fence asserts).

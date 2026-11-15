@@ -150,7 +150,11 @@ static void test_sd8_hold_prevents_load_2Gt_plus_2(void) {
             w7_chain_poll(&c, &h);
             /* Once hold is released, load 2G*step + 2 can now issue */
             if (step > 0) {
+#if X5V6_EXPERT_SLOTS == RING_SLOTS
                 assert(f.starts >= LOADS_STEP * step + 3);
+#else
+                assert(f.starts >= LOADS_STEP * step + 2);   /* split ring: expert slot fence may defer load +2 */
+#endif
             }
         }
 
@@ -297,6 +301,15 @@ static void test_sched_early_gap_and_resume(void) {
     w7_chain_poll(&c, &h);
     assert(c.pending && c.pending_k == 1 && c.next_load == 2 && f.starts == 2);
     f.busy = false; w7_chain_isr(&c, &h);
+#if X5V6_EXPERT_SLOTS < RING_SLOTS
+    /* split ring: load 2 reuses expert slot 0 and waits for load 0 to retire */
+    assert(!c.pending && c.next_load == 2 && f.starts == 2);
+    c.ring.finished[0] = 0;
+    w7_chain_poll(&c, &h);
+    assert(c.pending && c.pending_k == 2 && f.starts == 3);
+    assert(f.dma_during_sd == 0 && c.max_in_flight == 1);
+    return;
+#endif
     assert(c.pending && c.pending_k == 2 && f.starts == 3);
     f.busy = false; w7_chain_isr(&c, &h);
     assert(!c.pending && c.next_load == 3); /* slot 0 still owned by load 0 */

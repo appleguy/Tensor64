@@ -32,14 +32,27 @@ int main(void) {
     w7_chain_poll(&c,&h); assert(!p.shared); /* first visit remains live */
     ring_pass_start(&c.ring,0,0,1,0); ring_retire_shared(&c.ring);
     c.sd_hold=1; w7_chain_poll(&c,&h); assert(!p.shared); /* hold gates new issue */
-    c.sd_hold=0; w7_chain_poll(&c,&h); assert(p.shared==1 && c.pending && p.busy);
+#if X5V6_EXPERT_SLOTS < 3
+    /* split ring: load 3 needs load 3-ES retired before any issue */
+    c.sd_hold=0; w7_chain_poll(&c,&h); assert(!p.shared && !c.pending);
+    for (unsigned l=3-X5V6_EXPERT_SLOTS; l<3; ++l) c.ring.finished[l%3]=(int64_t)l;
+#else
+    c.sd_hold=0;
+#endif
+    w7_chain_poll(&c,&h); assert(p.shared==1 && c.pending && p.busy);
     p.busy=false; w7_chain_isr(&c,&h);
+#if X5V6_EXPERT_SLOTS < 3
+    /* expert slot already free: the expert DMA follows the shared one without a phase-3 block */
+    if (!p.expert) { c.sd_hold=1; w7_chain_poll(&c,&h); }
+    assert(p.expert==1 && p.busy && c.pending && c.finalized==3 && blocked_expert==0);
+#else
     assert(c.pending && c.dma_phase==3 && !p.expert && c.finalized==3);
     for (int i=0;i<10;i++) { w7_chain_poll(&c,&h); assert(!p.expert && c.finalized==3); }
     assert(phase_enter==1 && phase_exit==0 && shared_retired==1 && retired==0 && blocked_expert==10);
     ring_retire_prev(&c.ring); c.sd_hold=1; w7_chain_poll(&c,&h);
     assert(phase_enter==1 && phase_exit==1 && shared_retired==1 && retired==1);
     assert(p.expert==1 && p.busy && c.pending && c.finalized==3);
+#endif
     p.busy=false; w7_chain_isr(&c,&h);
     assert(p.done==1 && c.finalized==4 && !c.pending && c.max_in_flight==1);
     puts("ring regions: ok");
