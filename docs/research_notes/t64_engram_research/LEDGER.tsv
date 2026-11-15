@@ -1,0 +1,2 @@
+pass	utc	kind	new_facts	decision_delta	fact	source	next
+1	{{t}}	ground-truth	9	shift	Archive run uses AdamW Engram group lr×5 and WD=0; 805.3M table params, 2.87B tokens do not prove few row updates; uniform occupancy implies ~1.46k–2.43k lookups/row	/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-engram-redteam-20261115/engram_arch_packet.zip; experiments/t64_quality/train_t64cs.py	Verify exact checkpoint update coverage; pursue primary small-model and sparse-memory evidence

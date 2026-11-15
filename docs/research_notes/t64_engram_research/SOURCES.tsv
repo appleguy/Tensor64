@@ -1,0 +1,7 @@
+url	accessed (UTC date)	kind	one-line takeaway
+https://arxiv.org/abs/2601.07372	{{d}}	paper	DeepSeek Engram paper; conditional hashed n-gram lookup with canonicalization, multi-head hashing and context gate; large-scale study, not automatically evidence for <=500M.
+https://arxiv.org/abs/2502.01637	{{d}}	paper	SCONE trains a separate f-gram generator then precomputes frequent n-gram embeddings, avoiding direct sparse-update problem in massive tables.
+https://arxiv.org/abs/2501.16975	{{d}}	paper	Over-Encoding reports input n-gram scaling benefits; paper includes 400M vs 1B matching-loss result and acknowledges larger tables need longer training.
+https://arxiv.org/abs/1907.05242	{{d}}	paper	Product Key Memory replaces FFN with sparse key-value retrieval; reported 12-layer memory model beats 24-layer same-width baseline in large-data language modeling.
+https://docs.pytorch.org/docs/stable/generated/torch.optim.SparseAdam.html	{{d}}	docs	SparseAdam requires sparse-layout gradients and updates only entries represented in those gradients; dense gradients with zeros are not equivalent.
+https://docs.pytorch.org/docs/2.15/generated/torch.nn.modules.sparse.Embedding.html	{{d}}	docs	Embedding emits sparse-layout gradients only with sparse=True; docs list optimizer support limits.
