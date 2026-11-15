@@ -9,13 +9,21 @@ Rows are packed back to back, so a row may span two sectors.
   sd_rows_card.py image ROWS OUT.img [--bank BANK.bin]   sparse card image (byte 0 = LBA 0)
   sd_rows_card.py device ROWS /dev/rdiskN --yes          write the rows extent to a raw device (and bank with --bank)
   sd_rows_card.py verify ROWS IMG_OR_DEVICE              read every row back sector-wise, compare byte-exact
+  sd_rows_card.py usb ROWS [--dry-run | --yes]           write the rows extent over SC64 USB (raw SD sector commands, card stays in the
+                                                         cart); one sc64_session; guards bank sectors LBA 8192 / bank-last before+after
+  sd_rows_card.py usb-image ROWS IMG                     host test: run the usb path against a sparse image file instead of the SC64
 """
-import argparse, sys
+import argparse, hashlib, os, struct, sys
 
 SECT = 512
 ROWS_LBA = 1048576   # G3_SD_ROWS_LBA
 BANK_LBA = 8192      # SD_BASE in build_g3_stream_decoder_v1.py
 ROWS = 16384
+BANK_BYTES = 429504512   # sol11_bank.bin (LBA 8192..8192+838876-1)
+USB_CHUNK = 128 * 1024   # SC64 SDRAM staging buffer length (sc64deployer SD_CARD_BUFFER_LENGTH)
+USB_BUF = 0x03FE_0000    # sc64deployer SD_CARD_BUFFER_ADDRESS
+USB_INFO = 0x0500_2BE0   # sc64deployer SD_CARD_INFO_BUFFER_ADDRESS (CSD+CID, 32 B)
+SD_ERR = {1: 'no card', 2: 'not initialized', 3: 'invalid argument', 4: 'invalid address', 5: 'invalid operation'}
 
 
 def row_bytes(path):
@@ -53,14 +61,161 @@ def verify(rows_path, target):
     return bad
 
 
+class SDImage:
+    """Same interface as SC64SD, backed by a file (host test of the usb path)."""
+    def __init__(self, path):
+        self.f = open(path, 'r+b')
+        self.log = []
+    def capacity_sectors(self):
+        return os.path.getsize(self.f.name) // SECT
+    def read(self, lba, n):
+        self.f.seek(lba * SECT)
+        return self.f.read(n * SECT).ljust(n * SECT, b'\0')
+    def write(self, lba, data):
+        self.log.append((lba, len(data) // SECT))
+        self.f.seek(lba * SECT)
+        self.f.write(data)
+    def close(self):
+        self.f.close()
+
+
+class SC64SD:
+    """Raw SD sectors over the SC64 USB protocol: i (SD_CARD_OP), s (SD_READ), S (SD_WRITE), m/M (SDRAM)."""
+    def __init__(self, link):
+        self.l = link
+        self.l.resync()
+        try:
+            self.op(1)                              # init (arg1=1; the doc table has 0/1 swapped)
+        except RuntimeError as e:
+            if 'result 30' not in str(e):           # 30 = Locked (N64 side holds the SD lock)
+                raise
+            print('SD locked; STATE_RESET (R) releases the lock, retrying', file=sys.stderr)
+            self.l._write_all(b'CMDR' + bytes(8))
+            import time
+            time.sleep(0.5)
+            self.l.resync()
+            self.op(1)
+
+    def cmd(self, cid, a0, a1, data=b'', timeout=30.0):
+        import time
+        l = self.l
+        l._write_all(b'CMD' + cid + struct.pack('>II', a0, a1) + data)
+        deadline = time.monotonic() + timeout
+        while True:
+            ident, c, body = l._frame(deadline)
+            if c == cid and ident in (b'CMP', b'ERR'):
+                return ident == b'ERR', body
+
+    def op(self, op, addr=0):
+        err, b = self.cmd(b'i', addr, op)
+        res, status = struct.unpack('>II', b[:8])
+        if res:
+            raise RuntimeError(f'SD op {op}: result {res} ({SD_ERR.get(res, "see sd_error_t")})')
+        return status
+
+    def capacity_sectors(self):
+        self.op(3, USB_INFO)
+        err, b = self.cmd(b'm', USB_INFO, 32)
+        csd = int.from_bytes(b[:16], 'big')
+        st = (csd >> 126) & 3
+        if st == 0:
+            return ((csd >> 62 & 0xFFF) + 1) * 2 ** ((csd >> 47 & 7) + 2) * 2 ** (csd >> 80 & 0xF) // SECT
+        return ((csd >> 48 & (0x3FFFFF if st == 1 else 0xFFFFFFF)) + 1) * 1024
+
+    def read(self, lba, n):
+        out = bytearray()
+        while n:
+            k = min(n, USB_CHUNK // SECT)
+            err, b = self.cmd(b's', USB_BUF, k, struct.pack('>I', lba))
+            if err or struct.unpack('>I', b[:4])[0]:
+                raise RuntimeError(f'SD_READ lba={lba} n={k}: result {b[:4].hex()}')
+            err, b = self.cmd(b'm', USB_BUF, k * SECT)
+            if err or len(b) != k * SECT:
+                raise RuntimeError(f'mem read lba={lba}: err={err} len={len(b)}')
+            out += b
+            lba += k
+            n -= k
+        return bytes(out)
+
+    def write(self, lba, data):
+        n = len(data) // SECT
+        for i in range(0, n, USB_CHUNK // SECT):
+            k = min(n - i, USB_CHUNK // SECT)
+            err, b = self.cmd(b'M', USB_BUF, k * SECT, data[i * SECT:(i + k) * SECT])
+            if err:
+                raise RuntimeError(f'mem write lba={lba + i}')
+            err, b = self.cmd(b'S', USB_BUF, k, struct.pack('>I', lba + i))
+            if err or struct.unpack('>I', b[:4])[0]:
+                raise RuntimeError(f'SD_WRITE lba={lba + i} n={k}: result {b[:4].hex()}')
+
+    def close(self):
+        try:
+            self.op(0)                              # deinit: releases the SD lock for the N64
+        except Exception as e:
+            print(f'deinit failed: {e}', file=sys.stderr)
+
+
+def usb_rows(rows_path, sd, write, bank_bytes=BANK_BYTES):
+    """Guard-check, write the rows extent at ROWS_LBA, read it back. Writes only inside the extent."""
+    data = open(rows_path, 'rb').read()
+    n = (len(data) + SECT - 1) // SECT
+    data = data.ljust(n * SECT, b'\0')
+    lo, hi = ROWS_LBA, ROWS_LBA + n          # [lo, hi)
+    bank_last = BANK_LBA + (bank_bytes + SECT - 1) // SECT - 1
+    assert lo >= ROWS_LBA and bank_last < ROWS_LBA
+    cap = sd.capacity_sectors()
+    need = hi * SECT
+    print(f'card capacity: {cap} sectors = {cap * SECT} B ({cap * SECT / 2**30:.2f} GiB); rows extent LBA {lo}..{hi - 1} ({n} sectors); need >= {need} B, bank+rows tail ok={cap >= hi}')
+    if cap < hi:
+        sys.exit('card too small for the rows extent')
+    guards = {l: sd.read(l, 1) for l in (BANK_LBA, bank_last)}
+    hexs = {l: hashlib.sha256(b).hexdigest()[:16] for l, b in guards.items()}
+    print('guard before:', hexs)
+    cur = sd.read(lo, n)
+    print(f'target already equal: {cur == data}; dry-read {n} sectors ok')
+    if write:
+        if cur != data:
+            for i in range(0, n, 1024):       # per-write bound check, then 512 KiB writes
+                k = min(1024, n - i)
+                assert lo <= lo + i and lo + i + k <= hi
+                sd.write(lo + i, data[i * SECT:(i + k) * SECT])
+        back = sd.read(lo, n)
+        bad = sum(back[i:i + SECT] != data[i:i + SECT] for i in range(0, len(data), SECT))
+        print(f'readback: {n} sectors, mismatched sectors={bad}, sha256={hashlib.sha256(back).hexdigest()[:16]}')
+        after = {l: hashlib.sha256(sd.read(l, 1)).hexdigest()[:16] for l in guards}
+        print('guard after: ', after, 'IDENTICAL' if after == hexs else 'CHANGED')
+        if bad or after != hexs:
+            return 1
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('mode', choices=['image', 'device', 'verify'])
+    ap.add_argument('mode', choices=['image', 'device', 'verify', 'usb', 'usb-image'])
     ap.add_argument('rows')
-    ap.add_argument('target')
+    ap.add_argument('target', nargs='?')
     ap.add_argument('--bank')
+    ap.add_argument('--dry-run', action='store_true', help='usb: read target + guard sectors only')
     ap.add_argument('--yes', action='store_true', help='required for device mode: overwrites sectors on the device')
     a = ap.parse_args()
+    if a.mode == 'usb-image':
+        sd = SDImage(a.target)
+        rc = usb_rows(a.rows, sd, True, bank_bytes=16 * SECT)
+        print('write log:', min(l for l, n in sd.log), max(l + n for l, n in sd.log) - 1)
+        return rc or (1 if verify(a.rows, a.target) else 0)
+    if a.mode == 'usb':
+        if not (a.dry_run or a.yes):
+            sys.exit('usb mode writes sectors; use --dry-run or --yes')
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'scripts'))
+        import sc64_live as live
+        from sc64_lock import sc64_session
+        with sc64_session('sd-rows-usb', wait_timeout=3600.0, hold_timeout=3000.0) as sess:
+            with live.RawSC64Serial(sess.port.removeprefix('serial://'), 5.0) as link:
+                sd = SC64SD(link)
+                try:
+                    return usb_rows(a.rows, sd, not a.dry_run)
+                finally:
+                    sd.close()
     if a.mode == 'verify':
         return 1 if verify(a.rows, a.target) else 0
     row_bytes(a.rows)
