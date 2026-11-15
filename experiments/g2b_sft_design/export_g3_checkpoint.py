@@ -49,7 +49,7 @@ def resident(model, context):
 def common_assets(model, context):
     """Return the checkpoint-derived input, head, projection and router files."""
     cfg = model.cfg
-    if (cfg.vocab_size, cfg.d_model, cfg.head_rank, cfg.head_tied_input) != (16384, 512, 128, False):
+    if (cfg.vocab_size, cfg.head_rank, cfg.head_tied_input) != (16384, 128, False) or cfg.d_model not in (512, 640):
         raise ValueError('unsupported input/head geometry')
     ec, es = matrix(model.embedding.weight)
     ac, asc = matrix(model.head_a.t()); bc, bsc = matrix(model.head_b.t())
@@ -59,7 +59,7 @@ def common_assets(model, context):
     norms = f32(model.engram.h_norm.weight) + f32(model.engram.k_norm.weight)
     router = f32(model.lookahead.default_h) + f32(model.lookahead.early_norm.weight)
     router += b''.join(f32(r.weight) for r in model.routers)
-    return {'g3_rows.bin': packed_rows(ec, es), 'z3_head.bin': ac + asc + bc + bsc,
+    return {'g3_rows.bin': packed_rows(ec, es, cfg.d_model), 'z3_head.bin': ac + asc + bc + bsc,
             'engram_kv_fused.bin': kc + ks, 'engram_norms.bin': norms,
             'g3_router.bin': router, 'x5_resident.bin': resident(model, context)}
 
@@ -97,7 +97,7 @@ def export(model, checkpoint, architecture, tokenizer, tokenizer_sha, context, o
     out = Path(out); geometry = architecture_geometry(Path(architecture))
     if ((model.cfg.shared_ffn_hidden, model.cfg.expert_ffn_hidden) !=
             (geometry['shared_ffn_hidden'], geometry['expert_ffn_hidden']) or
-            (model.cfg.shared_ffn_hidden, model.cfg.expert_ffn_hidden) not in ((704, 640), (448, 384))):
+            (model.cfg.shared_ffn_hidden, model.cfg.expert_ffn_hidden) not in ((704, 640), (448, 384), (576, 512), (576, 384))):
         raise ValueError('unsupported FFN widths')
     if [x.shape[0] for x in model.engram.tables] != geometry['rows']:
         raise ValueError('checkpoint Engram prime row geometry mismatch')

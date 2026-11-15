@@ -25,8 +25,8 @@ from codesign.tools.sol11_sd_bank import architecture_geometry
 def sizes(d=512, experts=10):
     """Fixed ABI file sizes for model width d and expert count (D512/E10 = the shipped constants)."""
     return {'g3_rows.bin': 16384 * (d // 2 + d // 32), 'z3_head.bin': 128 * d // 2 + 128 * d // 256 + 1048576 + 8192,
-            'g3_router.bin': 4 * (2 * d + 10 * experts * d), 'engram_kv_fused.bin': 264192,
-            'engram_norms.bin': 4096,  # Engram works on the fixed 512-wide concat at any D
+            'g3_router.bin': 4 * (2 * d + 10 * experts * d), 'engram_kv_fused.bin': 2 * d * (512 // 2 + 512 // 256),  # K/V rows are D wide, input is the fixed 512-wide concat
+            'engram_norms.bin': 2 * d * 4,
             'sol11_bank.bin': 429504512}
 
 
@@ -86,7 +86,8 @@ def validate(directory, checkpoint, architecture):
     require(end == len(resident), 'resident trailing bytes')
     # Infer the fixed shared record size from an actual geometry; each width unit
     # contributes three matrices of 512 i4 values plus their Q15 tile scales.
-    shared_bytes = 645 * d + 3 * shared * (d // 2 + d // 256) + 16 * d
+    al = lambda n: (n + 63) // 64 * 64   # each code/scale section is 64-aligned (576x640 scales are 1440 B -> 1472)
+    shared_bytes = 645 * d + 3 * (al(shared * d // 2) + al(shared * d // 256)) + 16 * d
     for name in CORES:
         records = validate_group((directory / name).read_bytes(), experts, expert)
         require(all(r['shared_bytes'] == shared_bytes for r in records), f'{name}: shared width')
