@@ -7,7 +7,7 @@
           response seen set, lowest-ID ties) on the exported-G3 integer CPU path of cond_gap_nll_b.py. Caps as the gate:
           gate answer_cap_tokens (64, 96 story), 64 for the other fixed95 items. Prefix recompute, batch padded to its longest row.
   pack    --label S --ckpt-sha S --score DIR --answers DIR --baseline JSON --meta JSON --out answers.md [--nll-out JSON]
-  compare --a DIR --b DIR --a-name S --b-name S --a-prior S --b-prior S --tokens S --out compare.md   (two review-<tokens> dirs)
+  compare --dir NAME=DIR ... [--gain 'B:A' ...] --tokens S --seen S --out compare.md   (runs x branches, earlier reviews)
 """
 from __future__ import annotations
 
@@ -164,33 +164,44 @@ def cmd_pack(a):
 
 
 def cmd_compare(a):
-    """Side-by-side pack for two runs reviewed at the same step: NLL (nats/token and bits/byte) and both answers per prompt."""
+    """Side-by-side pack over reviewed dirs (runs x branches at one step, plus earlier reviews): held-out answer NLL in bits/byte
+    (tokenizer-independent) and nats/token, DCLM-dev bits/byte when DIR/dclm_dev.json exists, every answer per prompt, and
+    decision lines: --gain 'B:A' reports heldout200 bits/byte of A minus B (positive = B is better)."""
     runs = []
-    for d, name, prior in ((a.a, a.a_name, a.a_prior), (a.b, a.b_name, a.b_prior)):
+    for spec in a.dir:
+        name, d = spec.split('=', 1); d = Path(d)
         meta = json.loads((d / 'meta.json').read_text())
-        runs.append({'name': name, 'prior': prior, 'meta': meta, 'nll': nll_table(d / 'score'),
+        dclm = json.loads((d / 'dclm_dev.json').read_text()) if (d / 'dclm_dev.json').exists() else None
+        runs.append({'name': name, 'meta': meta, 'nll': nll_table(d / 'score'), 'dclm': dclm,
                      'answers': {r['id']: r for r in load(d / 'answers' / 'answers.jsonl')}})
+    by = {r['name']: r for r in runs}
     f = lambda x: f"{x['mean']:.3f} [{x['lo']:.2f}, {x['hi']:.2f}]"
-    L = [f"# Side-by-side review at {a.tokens} run tokens: {runs[0]['name']} vs {runs[1]['name']}", '']
+    L = [f"# Side-by-side review at {a.tokens} run tokens", '']
     for r in runs:
-        L.append(f"- **{r['name']}**: `{r['meta']['source']}` (sha {r['meta']['source_sha'][:8]}); {a.tokens} run tokens + "
-                 f"{r['prior']} prior = total seen; cooldown {r['meta']['cooldown']}.")
-    L += ['- Same prompts, scorer (cg_run_b.sh) and t75 sampler for both. Per-token NLL is not comparable across tokenizers '
-          '(8K gives ~1.13x the tokens of 16K for the same text); compare **bits per byte**.', '',
-          '## Held-out answer NLL', '', '| set | items | ' + ' | '.join(f"{r['name']} bits/byte" for r in runs) + ' | ' +
-          ' | '.join(f"{r['name']} nats/token" for r in runs) + ' |', '|---|---|---|---|---|---|']
-    for k in ('fixed95', 'panel391', 'heldout200'):
-        L.append(f"| {k} | {runs[0]['nll'][k]['items']} | " + ' | '.join(f(r['nll'][k]['bpb']) for r in runs) + ' | ' +
-                 ' | '.join(f(r['nll'][k]['nll']) for r in runs) + ' |')
-    A, B = runs[0]['answers'], runs[1]['answers']
+        L.append(f"- **{r['name']}**: `{r['meta']['source']}` (sha {r['meta']['source_sha'][:8]}); cooldown {r['meta']['cooldown']}.")
+    L += [f"- Tokens seen: {a.seen}", '- Same prompts, scorer (cg_run_b.sh) and t75 sampler for all. Per-token NLL is not comparable '
+          'across tokenizers (8K gives ~1.13x the tokens of 16K for the same text); compare **bits per byte**.', '',
+          '## Held-out answer bits/byte (lower is better)', '', '| model | fixed95 | panel391 | heldout200 | DCLM-dev | heldout200 nats/token |',
+          '|---|---|---|---|---|---|']
+    for r in runs:
+        n = r['nll']; dc = f"{r['dclm']['bpb']:.3f}" if r['dclm'] else 'n/a'
+        L.append(f"| {r['name']} | {f(n['fixed95']['bpb'])} | {f(n['panel391']['bpb'])} | {f(n['heldout200']['bpb'])} | {dc} | "
+                 f"{f(n['heldout200']['nll'])} |")
+    first = runs[0]['answers']
     for title, sel in (('The 20 G2-B review prompts', 'gate'), ('fixed95: the other 75 items', 'fixed95')):
         L += ['', f'## {title}', '']
-        for i, rid in enumerate((k for k, v in A.items() if v['set'] == sel), 1):
-            x, y = A[rid], B.get(rid, {})
-            L += [f"### {i}. {rid}", '', f"**Question:** {x['question']}", '',
-                  f"**{runs[0]['name']}:** {x['answer'] or '(empty)'} *({x['n_tokens']} tokens, {x['stop']})*", '',
-                  f"**{runs[1]['name']}:** {y.get('answer') or '(empty)'} *({y.get('n_tokens', 0)} tokens, {y.get('stop', 'n/a')})*", '',
-                  f"**Reference:** {x['reference']}", '']
+        for i, rid in enumerate((k for k, v in first.items() if v['set'] == sel), 1):
+            L += [f"### {i}. {rid}", '', f"**Question:** {first[rid]['question']}", '']
+            for r in runs:
+                x = r['answers'].get(rid, {})
+                L += [f"**{r['name']}:** {x.get('answer') or '(empty)'} *({x.get('n_tokens', 0)} tokens, {x.get('stop', 'n/a')})*", '']
+            L += [f"**Reference:** {first[rid]['reference']}", '']
+    L += ['## Decision', '']
+    for g in a.gain:
+        b, base = g.split(':', 1)
+        if b in by and base in by:
+            d = by[base]['nll']['heldout200']['bpb']['mean'] - by[b]['nll']['heldout200']['bpb']['mean']
+            L.append(f"- {b} over {base}: {d:+.3f} bits/byte on heldout200 ({'better' if d > 0 else 'not better'}).")
     Path(a.out).write_text('\n'.join(L), encoding='utf8')
 
 
@@ -209,10 +220,9 @@ def main():
         s.add_argument('--' + n.replace('_', '-'), type=Path, required=n not in ('baseline', 'nll_out'))
     s.add_argument('--label', required=True); s.add_argument('--ckpt-sha', required=True)
     s = sub.add_parser('compare')
-    for n in ('a', 'b', 'out'):
-        s.add_argument('--' + n, type=Path, required=True)
-    for n in ('a-name', 'b-name', 'a-prior', 'b-prior', 'tokens'):
-        s.add_argument('--' + n, required=True)
+    s.add_argument('--dir', action='append', required=True, help="'NAME=DIR' of a review dir; repeat")
+    s.add_argument('--gain', action='append', default=[], help="'B:A' decision line, e.g. 'D640 anneal:D640 plain'")
+    s.add_argument('--tokens', required=True); s.add_argument('--seen', required=True); s.add_argument('--out', type=Path, required=True)
     a = ap.parse_args()
     {'sets': cmd_sets, 'answers': cmd_answers, 'pack': cmd_pack, 'compare': cmd_compare}[a.cmd](a)
 

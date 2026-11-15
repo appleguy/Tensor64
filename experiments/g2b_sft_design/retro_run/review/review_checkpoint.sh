@@ -9,6 +9,8 @@
 #      ONLY_COOLDOWN=1  stop after the cooldown;  AFTER_COOLDOWN  command run once the host cooldown's final.pt exists
 #      POSTTRAIN  post-training script (default: experiments/g2b_sft_design/posttrain/posttrain.sh when it exists), called as
 #      posttrain.sh <cooled final.pt> <out dir> and expected to leave <out dir>/final.pt; its pack is review-<tokens>-post/.
+#      BRANCH=anneal  instruction-anneal cooldown (same length, ANNEAL_MIX dir + ANNEAL_WEIGHTS from the profile: half
+#      instruction data, half run mix) into review-<tokens>-anneal (pack: review-<tokens>[/d640]/anneal/).
 #      NO_POSTTRAIN=1 skips it;  HOST_PROFILE wrx80|m5max (D512/16K) or wrx80-d640|m5max-d640 (D640/8K); default from hostname.
 #      The profile sets TOK/ARCH and their pins TOK_SHA/ARCH_SHA, TRAINER, MIX, code trees and POD_INPUTS.
 set -euo pipefail
@@ -36,17 +38,17 @@ if [ -n "${REVIEW_HOST:-}" ]; then
   SRC_SHA=
   if [ -z "${NO_COOLDOWN:-}" ] && [ "${COOLDOWN_ON:-pod}" = pod ]; then
     PI=$(source "$HERE/hosts/$P.env"; echo "${POD_INPUTS:-}")
-    read -r R SRC < <(POD_INPUTS=$PI bash "$HERE/pod_cooldown.sh" "$CKPT" "$LABEL" "$(cooldown_updates)")
+    read -r R SRC < <(POD_INPUTS=$PI BRANCH=${BRANCH:-} bash "$HERE/pod_cooldown.sh" "$CKPT" "$LABEL" "$(cooldown_updates)")
     SRC_SHA=$(shasum -a 256 "$SRC" | cut -d' ' -f1)
-    ssh -o BatchMode=yes "$H" "mkdir -p $W/review-$LABEL/cooldown"
-    scp -q "$R/final.pt" "$R/cooldown.env" "$R/progress.jsonl" "$R/train.log" "$H:$W/review-$LABEL/cooldown/"
+    RD=$W/review-$LABEL${BRANCH:+-$BRANCH}/cooldown; ssh -o BatchMode=yes "$H" "mkdir -p $RD"
+    scp -q "$R/final.pt" "$R/cooldown.env" "$R/progress.jsonl" "$R/train.log" "$H:$RD/"
   fi
-  ssh -o BatchMode=yes "$H" "HOST_PROFILE=$P SRC_SHA=$SRC_SHA LAST_REVIEW_TOKENS=${LAST_REVIEW_TOKENS:-0} COOLDOWN_STEPS=${COOLDOWN_STEPS:-} NO_COOLDOWN=${NO_COOLDOWN:-} ONLY_COOLDOWN=${ONLY_COOLDOWN:-} NO_POSTTRAIN=${NO_POSTTRAIN:-} AFTER_COOLDOWN=$(printf %q "${AFTER_COOLDOWN:-}") bash $RB/review_checkpoint.sh '$CKPT' '$LABEL'"
+  ssh -o BatchMode=yes "$H" "HOST_PROFILE=$P SRC_SHA=$SRC_SHA LAST_REVIEW_TOKENS=${LAST_REVIEW_TOKENS:-0} COOLDOWN_STEPS=${COOLDOWN_STEPS:-} NO_COOLDOWN=${NO_COOLDOWN:-} ONLY_COOLDOWN=${ONLY_COOLDOWN:-} NO_POSTTRAIN=${NO_POSTTRAIN:-} BRANCH=${BRANCH:-} AFTER_COOLDOWN=$(printf %q "${AFTER_COOLDOWN:-}") bash $RB/review_checkpoint.sh '$CKPT' '$LABEL'"
   [ -z "${ONLY_COOLDOWN:-}" ] || exit 0
-  for L in "$LABEL" "$LABEL-post"; do
+  for L in "$LABEL${BRANCH:+-$BRANCH}" "$LABEL${BRANCH:+-$BRANCH}-post"; do
     ssh -o BatchMode=yes "$H" "test -f $W/review-$L/answers.md" || continue
-    PD=$PACK_ROOT/review-$L${SUB:+/$SUB}; mkdir -p "$PD"
-    rsync -a --exclude cooldown/ --exclude export/ --exclude posttrain/ --exclude d640/ "$H:$W/review-$L/" "$PD/"
+    PD=$PACK_ROOT/review-$LABEL${SUB:+/$SUB}${BRANCH:+/$BRANCH}; [ "$L" = "${L%-post}" ] || PD=$PD/post; mkdir -p "$PD"
+    rsync -a --exclude cooldown/ --exclude export/ --exclude posttrain/ --exclude d640/ --exclude anneal/ --exclude post/ "$H:$W/review-$L/" "$PD/"
     echo "pack: $PD/answers.md"
   done
   exit 0
@@ -55,7 +57,8 @@ fi
 P=${HOST_PROFILE:-$(case $(hostname -s) in *wrx80*|*WRX80*) echo wrx80;; *) echo m5max;; esac)}
 source "$HERE/hosts/$P.env"
 DATA=${DATA:-$HERE/data} CODE_EXPORT=${CODE_EXPORT:-$CODE_SFT} TRAINER=${TRAINER:-experiments/t64_quality/train_t64cs_retro.py}
-D=$WORK/review-$LABEL; mkdir -p "$D"
+D=$WORK/review-$LABEL${BRANCH:+-$BRANCH}; mkdir -p "$D"
+if [ "${BRANCH:-}" = anneal ]; then [ -n "${ANNEAL_MIX:-}" ] || { echo "profile $P has no ANNEAL_MIX"; exit 1; }; MIX=$ANNEAL_MIX; export MIX_WEIGHTS=$ANNEAL_WEIGHTS; fi
 log() { echo "[$(date -u +%FT%TZ)] $*" | tee -a "$D/review.log"; }
 sha() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
 log "start $P ckpt=$CKPT label=$LABEL"
@@ -68,7 +71,7 @@ else
   CDS=$D/cooldown
   if [ ! -f "$CDS/final.pt" ]; then  # pod results are copied here by the driver; otherwise cool down on this host
     C=$(cooldown_updates); log "cooldown on $P ($TRAIN_DEVICE): $C updates"
-    PY=$PY CUDA_DEV=${CUDA_DEV:-} bash "$HERE/cooldown.sh" "$CKPT" "$CDS" "$C" "$CODE_TRAIN" "$MIX" "$TOK" "$ARCH" "$TRAIN_DEVICE" "" "$TRAINER" > "$CDS.log" 2>&1 \
+    PY=$PY CUDA_DEV=${CUDA_DEV:-} bash "$HERE/cooldown.sh" "$CKPT" "$CDS" "$C" "$CODE_TRAIN" "$MIX" "$TOK" "$ARCH" "$TRAIN_DEVICE" "" "$TRAINER" "${MIX_WEIGHTS:-}" > "$CDS.log" 2>&1 \
       || { log "FAIL cooldown (see $CDS.log)"; exit 1; }
   fi
   source "$CDS/cooldown.env"
@@ -113,5 +116,5 @@ PT=${POSTTRAIN:-$HERE/posttrain.sh}
 if [ -z "${NO_COOLDOWN:-}${NO_POSTTRAIN:-}" ] && [ -f "$PT" ]; then
   [ -f "$D/posttrain/final.pt" ] || { log "posttrain $PT"; bash "$PT" "$MODEL" "$D/posttrain" > "$D/posttrain.log" 2>&1 || true; }
   [ -f "$D/posttrain/final.pt" ] || { log "FAIL posttrain: no $D/posttrain/final.pt (see posttrain.log)"; exit 1; }
-  NO_COOLDOWN=1 NO_POSTTRAIN=1 SRC_SHA=$SHA HOST_PROFILE=$P bash "$0" "$D/posttrain/final.pt" "$LABEL-post"
+  NO_COOLDOWN=1 NO_POSTTRAIN=1 BRANCH= SRC_SHA=$SHA HOST_PROFILE=$P bash "$0" "$D/posttrain/final.pt" "$LABEL${BRANCH:+-$BRANCH}-post"
 fi

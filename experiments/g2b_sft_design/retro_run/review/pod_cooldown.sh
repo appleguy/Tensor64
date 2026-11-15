@@ -19,15 +19,17 @@ case $1 in
   *) CK=$1 ;;
 esac
 mkdir -p "$IN/review" && cp "$HERE/cooldown.sh" "$IN/review/cooldown.sh"
-JOB=${POD_JOB:-b913l8-cd-$(echo "$LABEL" | tr 'A-Z' 'a-z')-$(date -u +%m%d%H%M)}
-python3 - "$IN" "$CK" "$C" "$JOB" "$(cat "$IN/source_sha")" "$(cat "$IN/trainer")" > "$S/$JOB-input.json" <<'PYEOF'
+MIXD=mix WEIGHTS=fineweb=0.17,tinystories=0.53,instruct=0.30
+[ "${BRANCH:-}" != anneal ] || { MIXD=mix-anneal; WEIGHTS=$(cat "$IN/anneal_weights"); }  # instruction-anneal branch inputs
+JOB=${POD_JOB:-b913l8-cd-$(echo "$LABEL${BRANCH:+-$BRANCH}" | tr 'A-Z' 'a-z')-$(date -u +%m%d%H%M)}
+python3 - "$IN" "$CK" "$C" "$JOB" "$(cat "$IN/source_sha")" "$(cat "$IN/trainer")" "$MIXD" "$WEIGHTS" > "$S/$JOB-input.json" <<'PYEOF'
 import json, sys
 from pathlib import Path
-inp, ck, C, job, src, trainer = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3]), sys.argv[4], sys.argv[5], sys.argv[6]
+inp, ck, C, job, src, trainer, mixd, weights = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3]), *sys.argv[4:9]
 A = lambda p, d, r: {'path': str(p), 'destination': d, 'sha256': 'filled by pin', 'role': r}
 assets = [A(inp / 'tokenizer.json', 'tokenizer/tokenizer.json', 'tokenizer'), A(inp / 'architecture.json', 'data/architecture.json', 'metadata'),
           A(ck, 'data/ckpt/source.pt', 'metadata'), A(inp / 'review/cooldown.sh', 'data/review/cooldown.sh', 'metadata')]
-for f in sorted((inp / 'mix').iterdir()):
+for f in sorted((inp / mixd).iterdir()):
     assets.append(A(f, 'data/' + f.name, 'train' if f.name.startswith('train_') else 'validation' if f.name.startswith('val_') else 'metadata'))
 for f in sorted((inp / 'overlay').rglob('*.py')):
     assets.append(A(f, 'data/overlay/' + str(f.relative_to(inp / 'overlay')), 'metadata'))
@@ -42,7 +44,7 @@ print(json.dumps({
     'source_sha': src, 'image': 'runpod/pytorch:1.0.3-cu1281-torch291-ubuntu2404',
     'gpu_preferences': ['NVIDIA GeForce RTX 4090'],
     'command': ['bash', f'{W}/data/review/cooldown.sh', f'{W}/data/ckpt/source.pt', '/root/cooldown', str(C), '.', f'{W}/data',
-                f'{W}/tokenizer/tokenizer.json', f'{W}/data/architecture.json', 'cuda', f'{W}/results', trainer],
+                f'{W}/tokenizer/tokenizer.json', f'{W}/data/architecture.json', 'cuda', f'{W}/results', trainer, weights],
     'assets': assets}, indent=1))
 PYEOF
 "$T" pin --arm "$S/$JOB-input.json" --output "$S/$JOB-pinned.json" >&2
