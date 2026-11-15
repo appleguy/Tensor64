@@ -7,11 +7,13 @@
           response seen set, lowest-ID ties) on the exported-G3 integer CPU path of cond_gap_nll_b.py. Caps as the gate:
           gate answer_cap_tokens (64, 96 story), 64 for the other fixed95 items. Prefix recompute, batch padded to its longest row.
   pack    --label S --ckpt-sha S --score DIR --answers DIR --baseline JSON --meta JSON --out answers.md [--nll-out JSON]
+  compare --a DIR --b DIR --a-name S --b-name S --a-prior S --b-prior S --tokens S --out compare.md   (two review-<tokens> dirs)
 """
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import random
 from pathlib import Path
 
@@ -108,13 +110,17 @@ def boot(xs, reps=2000, seed=0):  # same estimator as cond_gap_nll_b.py
 
 
 def nll_table(score):
-    """fixed95 / panel391 own-question answer NLL from the cond-gap rows; heldout200 is their 95 + 105 item subset."""
+    """fixed95 / panel391 own-question answer NLL from the cond-gap rows; heldout200 is their 95 + 105 item subset.
+    nll: nats per answer token; bpb: bits per UTF-8 byte of the reference answer (tokenizer-independent, for D512/16K vs D640/8K)."""
     rows = {'fixed95': load(score / 'train_rows.jsonl'), 'panel391': load(score / 'heldout_rows.jsonl')}
-    h200 = {r['id'] for r in load(score.parent / 'sets' / 'heldout200_ids.jsonl')}
+    sets = score.parent / 'sets'
+    nbytes = {r['id']: len(r['answer'].encode('utf8')) for f in ('fixed95.jsonl', 'panel391_ids.jsonl') for r in load(sets / f)}
+    h200 = {r['id'] for r in load(sets / 'heldout200_ids.jsonl')}
     rows['heldout200'] = [r for r in rows['fixed95'] + rows['panel391'] if r['id'] in h200]
     out = {}
     for k, rs in rows.items():
         out[k] = {'items': len(rs), 'nll': boot([r['own']['ans_nats'] / r['own']['n'] for r in rs]),
+                  'bpb': boot([r['own']['ans_nats'] / math.log(2) / nbytes[r['id']] for r in rs]),
                   'gap_mis': boot([r['mis']['ans_nats'] / r['mis']['n'] - r['own']['ans_nats'] / r['own']['n'] for r in rs]),
                   'eos_nats': sum(r['own']['eos_nats'] for r in rs) / len(rs)}
     return out
@@ -136,13 +142,15 @@ def cmd_pack(a):
          '', '## Held-out answer NLL', '',
          'Nats per answer token, lower is better, 95% bootstrap CI. Gap = NLL under a wrong question minus NLL under the '
          'right one; higher means the model uses the question.', '',
-         '| set | items | this checkpoint | 81bf07a6 baseline | change | gap (this) | EOS nats (this / base) |',
-         '|---|---|---|---|---|---|---|']
+         '| set | items | this checkpoint | 81bf07a6 baseline | change | bits/byte (this / base) | gap (this) | EOS nats (this / base) |',
+         '|---|---|---|---|---|---|---|---|']
     for k in ('fixed95', 'panel391', 'heldout200'):
         n, b = nll[k], (base or {}).get(k)
         cmp = f"{f(b['nll'])} | {n['nll']['mean'] - b['nll']['mean']:+.3f}" if b else 'n/a | n/a'
         be = f"{b['eos_nats']:.2f}" if b else 'n/a'
-        L.append(f"| {k} | {n['items']} | {f(n['nll'])} | {cmp} | {n['gap_mis']['mean']:.2f} | {n['eos_nats']:.2f} / {be} |")
+        bb = f"{b['bpb']['mean']:.3f}" if b and 'bpb' in b else 'n/a'
+        L.append(f"| {k} | {n['items']} | {f(n['nll'])} | {cmp} | {n['bpb']['mean']:.3f} / {bb} | {n['gap_mis']['mean']:.2f} | "
+                 f"{n['eos_nats']:.2f} / {be} |")
     eos = sum(r['stop'] == 'eos' for r in rows)
     L += ['', f"Stopped on its own: {eos}/{len(rows)} answers; the rest hit the cap.", '']
     for title, sel in (('The 20 G2-B review prompts', 'gate'), ('fixed95: the other 75 items (the 20 above are fixed95 items too)', 'fixed95')):
@@ -152,6 +160,37 @@ def cmd_pack(a):
                   f"**Question:** {r['question']}", '', f"**Model:** {r['answer'] or '(empty)'}", '',
                   f"*{r['n_tokens']} tokens, {'stopped' if r['stop'] in ('eos', 'eot') else 'hit the cap'}*", '',
                   f"**Reference:** {r['reference']}", '']
+    Path(a.out).write_text('\n'.join(L), encoding='utf8')
+
+
+def cmd_compare(a):
+    """Side-by-side pack for two runs reviewed at the same step: NLL (nats/token and bits/byte) and both answers per prompt."""
+    runs = []
+    for d, name, prior in ((a.a, a.a_name, a.a_prior), (a.b, a.b_name, a.b_prior)):
+        meta = json.loads((d / 'meta.json').read_text())
+        runs.append({'name': name, 'prior': prior, 'meta': meta, 'nll': nll_table(d / 'score'),
+                     'answers': {r['id']: r for r in load(d / 'answers' / 'answers.jsonl')}})
+    f = lambda x: f"{x['mean']:.3f} [{x['lo']:.2f}, {x['hi']:.2f}]"
+    L = [f"# Side-by-side review at {a.tokens} run tokens: {runs[0]['name']} vs {runs[1]['name']}", '']
+    for r in runs:
+        L.append(f"- **{r['name']}**: `{r['meta']['source']}` (sha {r['meta']['source_sha'][:8]}); {a.tokens} run tokens + "
+                 f"{r['prior']} prior = total seen; cooldown {r['meta']['cooldown']}.")
+    L += ['- Same prompts, scorer (cg_run_b.sh) and t75 sampler for both. Per-token NLL is not comparable across tokenizers '
+          '(8K gives ~1.13x the tokens of 16K for the same text); compare **bits per byte**.', '',
+          '## Held-out answer NLL', '', '| set | items | ' + ' | '.join(f"{r['name']} bits/byte" for r in runs) + ' | ' +
+          ' | '.join(f"{r['name']} nats/token" for r in runs) + ' |', '|---|---|---|---|---|---|']
+    for k in ('fixed95', 'panel391', 'heldout200'):
+        L.append(f"| {k} | {runs[0]['nll'][k]['items']} | " + ' | '.join(f(r['nll'][k]['bpb']) for r in runs) + ' | ' +
+                 ' | '.join(f(r['nll'][k]['nll']) for r in runs) + ' |')
+    A, B = runs[0]['answers'], runs[1]['answers']
+    for title, sel in (('The 20 G2-B review prompts', 'gate'), ('fixed95: the other 75 items', 'fixed95')):
+        L += ['', f'## {title}', '']
+        for i, rid in enumerate((k for k, v in A.items() if v['set'] == sel), 1):
+            x, y = A[rid], B.get(rid, {})
+            L += [f"### {i}. {rid}", '', f"**Question:** {x['question']}", '',
+                  f"**{runs[0]['name']}:** {x['answer'] or '(empty)'} *({x['n_tokens']} tokens, {x['stop']})*", '',
+                  f"**{runs[1]['name']}:** {y.get('answer') or '(empty)'} *({y.get('n_tokens', 0)} tokens, {y.get('stop', 'n/a')})*", '',
+                  f"**Reference:** {x['reference']}", '']
     Path(a.out).write_text('\n'.join(L), encoding='utf8')
 
 
@@ -169,8 +208,13 @@ def main():
     for n in ('score', 'answers', 'baseline', 'meta', 'out', 'nll_out'):
         s.add_argument('--' + n.replace('_', '-'), type=Path, required=n not in ('baseline', 'nll_out'))
     s.add_argument('--label', required=True); s.add_argument('--ckpt-sha', required=True)
+    s = sub.add_parser('compare')
+    for n in ('a', 'b', 'out'):
+        s.add_argument('--' + n, type=Path, required=True)
+    for n in ('a-name', 'b-name', 'a-prior', 'b-prior', 'tokens'):
+        s.add_argument('--' + n, required=True)
     a = ap.parse_args()
-    {'sets': cmd_sets, 'answers': cmd_answers, 'pack': cmd_pack}[a.cmd](a)
+    {'sets': cmd_sets, 'answers': cmd_answers, 'pack': cmd_pack, 'compare': cmd_compare}[a.cmd](a)
 
 
 if __name__ == '__main__':

@@ -1,13 +1,14 @@
 #!/bin/bash
 # Cooldown branch of a retro-run checkpoint; shared by review_checkpoint.sh (local fallback) and the RunPod pod (pod_cooldown.sh).
-# usage: cooldown.sh CKPT SAVE C CODE MIX TOK ARCH INIT DEVICE [OUT]        env: PY (python), CUDA_DEV (GPU index, local only)
+# usage: cooldown.sh CKPT SAVE C CODE MIX TOK ARCH DEVICE [OUT] [TRAINER]    env: PY (python), CUDA_DEV (GPU index, local only)
+#   TRAINER: experiments/t64_quality/train_t64cs_retro.py (D512/16K, default) or train_t64cs_d640.py (D640/8K)
 #   resumable latest.pt: continue its data stream and AdamW state, WSD 4e-4 -> 4e-5 over C updates from its own step S;
 #   model-only ckpt_step_*.pt: --init-from (fresh AdamW, warmup 1, sampler from the seed). Same mix, trainer and args as
 #   run_retro.sh; DEVICE cuda keeps its speed flags, mps drops the CUDA-only ones. Rerunning resumes SAVE.
 #   MIX/overlay/ (pod: the live run's uncommitted trainer files over the 6748f8c8 archive) is copied over CODE first;
 #   OUT, if given, receives final.pt, cooldown.env, progress.jsonl and train.log.
 set -euo pipefail
-CKPT=$1 SAVE=$2 C=$3 CODE=$4 MIX=$5 TOK=$6 ARCH=$7 INIT=$8 DEVICE=$9 OUT=${10:-}
+CKPT=$1 SAVE=$2 C=$3 CODE=$4 MIX=$5 TOK=$6 ARCH=$7 DEVICE=$8 OUT=${9:-} TRAINER=${10:-experiments/t64_quality/train_t64cs_retro.py}
 PY=${PY:-python}
 mkdir -p "$SAVE"
 [ ! -d "$MIX/overlay" ] || cp -R "$MIX/overlay/." "$CODE/"
@@ -26,7 +27,7 @@ PYEOF
   mv "$SAVE/cooldown.env.tmp" "$SAVE/cooldown.env"
 fi
 source "$SAVE/cooldown.env"
-INIT_FROM=$([ "$MODE" = resume ] && echo "$INIT" || echo "$CKPT")  # resume still needs --init-from set (retro guard)
+INIT_FROM=$CKPT  # init mode loads it; resume loads SAVE/latest.pt first but still needs --init-from set (retro guard)
 if [ "$DEVICE" = cuda ]; then
   FLAGS=(--compile model --defer-telemetry --fused-ce chunked --pinned-prefetch --moe-fast compact --engram-vector-hash
     --device-telemetry --defer-stats --moe-telemetry-log-only --s2-no-sync --step-timing --ckpt-every-minutes 20 --latest-generations 2)
@@ -38,7 +39,7 @@ fi
 if [ ! -f "$SAVE/final.pt" ]; then
   echo "[$(date -u +%FT%TZ)] cooldown mode=$MODE S=$S C=$C steps=$STEPS frac=$FRAC device=$DEVICE" | tee -a "$SAVE/train.log"
   cd "$CODE"
-  PYTHONPATH=$PWD PYTHONDONTWRITEBYTECODE=1 "$PY" experiments/t64_quality/train_t64cs_retro.py \
+  PYTHONPATH=$PWD PYTHONDONTWRITEBYTECODE=1 "$PY" "$TRAINER" \
     --data-dir "$MIX" --save-dir "$SAVE" --tokenizer "$TOK" --arch-file "$ARCH" --init-from "$INIT_FROM" \
     --seed 1996 --steps "$STEPS" --batch-size 16 --seq-len 256 --grad-accum 32 \
     --mix fineweb=0.17,tinystories=0.53,instruct=0.30 --no-persona-eval --device "$DEVICE" \

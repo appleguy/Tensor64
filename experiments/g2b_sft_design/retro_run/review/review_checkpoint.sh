@@ -9,12 +9,12 @@
 #      ONLY_COOLDOWN=1  stop after the cooldown;  AFTER_COOLDOWN  command run once the host cooldown's final.pt exists
 #      POSTTRAIN  post-training script (default: experiments/g2b_sft_design/posttrain/posttrain.sh when it exists), called as
 #      posttrain.sh <cooled final.pt> <out dir> and expected to leave <out dir>/final.pt; its pack is review-<tokens>-post/.
-#      NO_POSTTRAIN=1 skips it;  HOST_PROFILE wrx80|m5max (default from hostname)
+#      NO_POSTTRAIN=1 skips it;  HOST_PROFILE wrx80|m5max (D512/16K) or wrx80-d640|m5max-d640 (D640/8K); default from hostname.
+#      The profile sets TOK/ARCH and their pins TOK_SHA/ARCH_SHA, TRAINER, MIX, code trees and POD_INPUTS.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 CKPT=$1 LABEL=$2
 PACK_ROOT=${PACK_ROOT:-/Volumes/NVM/Tensor64-Private/results/b-913l8-retro}
-TOKSHA=21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c
 cooldown_updates() {
   [ -z "${COOLDOWN_STEPS:-}" ] && python3 -c 'import math,sys; s=sys.argv[1].upper(); m={"K":1e3,"M":1e6,"B":1e9}
 now=int(float(s[:-1])*m[s[-1]]) if s[-1] in m else int(s); print(math.ceil(0.15*(now-int(sys.argv[2]))/131072))' "$LABEL" "${LAST_REVIEW_TOKENS:-0}" \
@@ -25,7 +25,7 @@ if [ -n "${REVIEW_HOST:-}" ]; then
   H=${REVIEW_HOST}; P=${HOST_PROFILE:-$([ "$H" = wrx80 ] && echo wrx80 || echo m5max)}; RB=b913l8-review-bin/$LABEL
   REPO=$(cd "$HERE/../../../.." && pwd); PT=${POSTTRAIN:-$REPO/experiments/g2b_sft_design/posttrain/posttrain.sh}
   ssh -o BatchMode=yes "$H" "mkdir -p $RB/hosts $RB/data"
-  scp -q "$HERE"/review_checkpoint.sh "$HERE"/cooldown.sh "$HERE"/cg_run_b.sh "$HERE"/review_pack.py "$HERE"/resume_live.sh "$H:$RB/"
+  scp -q "$HERE"/review_checkpoint.sh "$HERE"/cooldown.sh "$HERE"/cg_run_b.sh "$HERE"/review_pack.py "$HERE"/export_ckpt.py "$HERE"/resume_live.sh "$H:$RB/"
   [ ! -f "$HERE/baseline_81bf07a6_nll.json" ] || scp -q "$HERE/baseline_81bf07a6_nll.json" "$H:$RB/"
   [ -z "${NO_POSTTRAIN:-}" ] && [ -f "$PT" ] && scp -q "$PT" "$H:$RB/posttrain.sh"
   scp -q "$HERE"/hosts/*.env "$H:$RB/hosts/"
@@ -34,7 +34,8 @@ if [ -n "${REVIEW_HOST:-}" ]; then
   W=$(ssh -o BatchMode=yes "$H" "source $RB/hosts/$P.env; echo \$WORK")
   SRC_SHA=
   if [ -z "${NO_COOLDOWN:-}" ] && [ "${COOLDOWN_ON:-pod}" = pod ]; then
-    read -r R SRC < <(bash "$HERE/pod_cooldown.sh" "$CKPT" "$LABEL" "$(cooldown_updates)")
+    PI=$(source "$HERE/hosts/$P.env"; echo "${POD_INPUTS:-}")
+    read -r R SRC < <(POD_INPUTS=$PI bash "$HERE/pod_cooldown.sh" "$CKPT" "$LABEL" "$(cooldown_updates)")
     SRC_SHA=$(shasum -a 256 "$SRC" | cut -d' ' -f1)
     ssh -o BatchMode=yes "$H" "mkdir -p $W/review-$LABEL/cooldown"
     scp -q "$R/final.pt" "$R/cooldown.env" "$R/progress.jsonl" "$R/train.log" "$H:$W/review-$LABEL/cooldown/"
@@ -52,7 +53,7 @@ fi
 
 P=${HOST_PROFILE:-$(case $(hostname -s) in *wrx80*|*WRX80*) echo wrx80;; *) echo m5max;; esac)}
 source "$HERE/hosts/$P.env"
-DATA=${DATA:-$HERE/data}
+DATA=${DATA:-$HERE/data} CODE_EXPORT=${CODE_EXPORT:-$CODE_SFT} TRAINER=${TRAINER:-experiments/t64_quality/train_t64cs_retro.py}
 D=$WORK/review-$LABEL; mkdir -p "$D"
 log() { echo "[$(date -u +%FT%TZ)] $*" | tee -a "$D/review.log"; }
 sha() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
@@ -66,7 +67,7 @@ else
   CDS=$D/cooldown
   if [ ! -f "$CDS/final.pt" ]; then  # pod results are copied here by the driver; otherwise cool down on this host
     C=$(cooldown_updates); log "cooldown on $P ($TRAIN_DEVICE): $C updates"
-    PY=$PY CUDA_DEV=${CUDA_DEV:-} bash "$HERE/cooldown.sh" "$CKPT" "$CDS" "$C" "$CODE_TRAIN" "$MIX" "$TOK" "$ARCH" "$INIT" "$TRAIN_DEVICE" > "$CDS.log" 2>&1 \
+    PY=$PY CUDA_DEV=${CUDA_DEV:-} bash "$HERE/cooldown.sh" "$CKPT" "$CDS" "$C" "$CODE_TRAIN" "$MIX" "$TOK" "$ARCH" "$TRAIN_DEVICE" "" "$TRAINER" > "$CDS.log" 2>&1 \
       || { log "FAIL cooldown (see $CDS.log)"; exit 1; }
   fi
   source "$CDS/cooldown.env"
@@ -84,8 +85,9 @@ printf '{"source": "%s", "source_sha": "%s", "model": "%s", "model_sha": "%s", "
 EXP=$D/export
 if [ ! -f "$EXP/manifest.json" ]; then
   log "export $SHA"
-  ( cd "$CODE_SFT"; CUDA_VISIBLE_DEVICES= PYTHONPATH=$CODE_SFT PYTHONDONTWRITEBYTECODE=1 "$PY" -m experiments.g2b_sft_design.export_g3_checkpoint \
-      --checkpoint "$MODEL" --checkpoint-sha "$SHA" --architecture "$ARCH" --tokenizer "$TOK" --tokenizer-sha $TOKSHA --out "$EXP" ) > "$D/export.log" 2>&1
+  ( cd "$CODE_EXPORT"; CUDA_VISIBLE_DEVICES= PYTHONPATH=$CODE_EXPORT PYTHONDONTWRITEBYTECODE=1 "$PY" "$HERE/export_ckpt.py" \
+      --checkpoint "$MODEL" --checkpoint-sha "$SHA" --architecture "$ARCH" --architecture-sha "$ARCH_SHA" \
+      --tokenizer "$TOK" --tokenizer-sha "$TOK_SHA" --out "$EXP" ) > "$D/export.log" 2>&1
 fi
 
 HALF=$(( THREADS / 2 ))
