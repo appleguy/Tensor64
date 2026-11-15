@@ -20,6 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from scripts.x5v6_moe import validate_group
+from scripts import build_heldout_x5_pingpong_v3 as base
 from codesign.tools.sol11_sd_bank import architecture_geometry
 
 def sizes(d=512, experts=10):
@@ -59,6 +60,7 @@ def validate(directory, checkpoint, architecture):
     d, experts = geometry['d_model'], geometry['num_experts']
     require((d, shared, expert) in ((512, 704, 640), (512, 448, 384), (640, 576, 512), (640, 576, 384)),
             'unsupported export geometry')
+    base.set_d_model(d)  # validate_group sizes records from the module-wide width
     SZ = sizes(d, experts)
     require(geometry['rows'] == [1179649] * 4 + [1966123] * 4, 'bank prime moduli')
     files = manifest.get('files')
