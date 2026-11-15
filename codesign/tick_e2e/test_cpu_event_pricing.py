@@ -16,6 +16,7 @@ def test_layer_csv_matches_token127_aggregates():
 def test_window_of():
     assert window_of('t1.p05.q.submit') == 'L2' and window_of('t0.load07.expert_address') == 'L7'
     assert window_of('t1.token.input_decode') == 'head' and window_of('t1.token.sample_t75') == 'post'
+    assert window_of('t1.token.engram_apply') == 'L0' and window_of('t1.token.engram_projection.submit') == 'L0'
     assert window_of('t1.token.rank_b.submit') == 'tail_cmds' and window_of('t1.load02.shared') == 'L2'
 
 
@@ -27,3 +28,18 @@ def test_price_events_preserves_layer_total_and_leaves_waits_unpriced():
     out = price_events(ev, base, L)
     assert sum(out[e.id].value for e in ev[:14]) / TICKS_PER_MS == pytest.approx(L['L0']['rspq_write_ms'], abs=1e-3)
     assert out['t1.p00.attention.key0.wait'].value == 0
+
+
+def test_head_post_pricing_maps_existing_groups_and_is_opt_in():
+    from codesign.tick_e2e.head_post_pricing import head_post_ticks, price_head_post
+    t = head_post_ticks()
+    assert set(t) >= {'input_decode', 'logits_and_argmax', 'engram_cpu', 'engram_apply', 'router_input', 'router_next', 'final_norm_quant', 'head_rank_quant'}
+    assert all(v[0] > 0 for v in t.values())
+    ev = [NS(id='t1.token.logits_and_argmax', operation='logits_conversion', resources=('cpu',)),
+          NS(id='t1.token.sample_t75', operation='sampler', resources=('cpu',)),
+          NS(id='t1.token.runtime_end', operation='runtime_token_end', resources=('cpu',))]
+    base = {e.id: Quantity(0, 'cp0_tick', 'X', 's') for e in ev}
+    base['t1.token.sample_t75'] = Quantity(300000, 'cp0_tick', 'X', 's')
+    out = price_head_post(ev, base)
+    assert out['t1.token.logits_and_argmax'].value > 100000 and out['t1.token.sample_t75'].value == 300000
+    assert out['t1.token.runtime_end'].value == 0

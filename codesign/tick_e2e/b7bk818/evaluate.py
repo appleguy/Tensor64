@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""b-7bk.8.14 r8: replay residuals with opt-in CPU event prices, modeled vs measured stall, uncovered-time split (prints JSON).
+"""b-7bk.8.14 r9: replay residuals with opt-in CPU event prices, modeled vs measured stall, uncovered-time split (prints JSON).
 usage: evaluate.py [out.json]   (kv 255 = token 127 for the per-window split; physical cadences 776.7/777.1/801.6 at kv 135.5/191.5/247.5)"""
 import json, os, sys
 from collections import defaultdict
@@ -12,8 +12,8 @@ STAMPED = set(SITE_OF_OP)
 layers = load_layers()
 
 
-def run(kv, profile, events):
-    _, x = replay_phases(False, kv, poll_mode='both', observed_pi_busy_ms=PI_OBS, group_profile=profile, cpu_events=events)
+def run(kv, profile, events, hp=False):
+    _, x = replay_phases(False, kv, poll_mode='both', observed_pi_busy_ms=PI_OBS, group_profile=profile, cpu_events=events, head_post=hp)
     return x
 
 
@@ -39,10 +39,10 @@ def split(x):
 res = {'physical': PHYS, 'measured_stall_ms': sum(measured_stall_ms(layers).values()), 'kv': {}}
 for kv in [float(k) for k in os.environ['KV'].split(',')] if 'KV' in os.environ else list(PHYS) + [255.0]:
     for profile in ('lower', 'upper'):
-        for events in (False, True):
+        for events, hp in ((False, False), (True, False), (True, True)):
             if kv == 255.0 and (profile == 'upper' or not events):
                 continue
-            x = run(kv, profile, events)
+            x = run(kv, profile, events, hp)
             ev = x['graph'].events
             st = stall_ms_by_window(x['spans'], ev)
             row = {'cadence_ms': x['cadence_ms'], 'modeled_cpu_idle_ms': x['cadence_ms'] - sum(v['cpu_busy_ms'] for v in st.values())}
@@ -51,6 +51,6 @@ for kv in [float(k) for k in os.environ['KV'].split(',')] if 'KV' in os.environ 
             if kv == 255.0:
                 row['stall_by_window'] = st
                 row['split'], row['zero_priced_ops'] = split(x)
-            res['kv'][f'{kv}/{profile}/events={events}'] = row
-            print(kv, profile, events, round(x['cadence_ms'], 2), flush=True)
+            res['kv'][f'{kv}/{profile}/events={events}' + ('/head_post' if hp else '')] = row
+            print(kv, profile, events, hp, round(x['cadence_ms'], 2), flush=True)
 json.dump(res, open(sys.argv[1] if len(sys.argv) > 1 else '/dev/stdout', 'w'), indent=1)

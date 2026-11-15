@@ -20,7 +20,7 @@ CSV = Path(__file__).with_name('b7bk818') / 'token127_event_layers.csv'
 TICKS_PER_MS = 46875.0
 SITE_OF_OP = {'rsp_submit': 'rspq_write', 'rsp_flush': 'rspq_flush', 'cache_writeback': 'wb', 'cache_writeback_invalidate': 'wbi'}
 STALL_SITES = ('g3_prof_sp_wait', 'rspq_wait', 'tile_counter', 'w7_sp_wait')
-POST = ('logits_and_argmax', 'sample_t75', 'history_observe', 'engram_apply', 'runtime_end', 'router_input', 'router_next',
+POST = ('logits_and_argmax', 'sample_t75', 'history_observe', 'runtime_end', 'router_input', 'router_next',
         'next_routes_published')
 
 
@@ -37,6 +37,8 @@ def window_of(event_id: str):
     if not re.match(r't\d\.token\.', event_id):
         return None
     name = event_id.split('.', 2)[2]
+    if name.startswith('engram_'):
+        return 'L0'   # engram_real runs at layer-pass 1 start (sd_pass1_ready), inside the first layer's command window
     if name.startswith('input_'):
         return 'head'
     return 'post' if name in POST else 'tail_cmds'
