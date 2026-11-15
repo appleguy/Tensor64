@@ -875,9 +875,12 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     image = bytearray(rom_path.read_bytes())
     image[:4] = bytes.fromhex("801f0705")
     rom_path.write_bytes(image)
-    if moe_e and len(image) > 64 * 1024 * 1024:
+    # T64_ALLOW_OVERSIZE_ROM=1: host link/footprint only (D640 primary keeps g3_rows.bin in the ROM until the SD input-row
+    # path exists, 32,768 B over 64 MiB); such a ROM cannot be loaded on the SC64.
+    oversize_ok = os.environ.get("T64_ALLOW_OVERSIZE_ROM") == "1"
+    if moe_e and len(image) > 64 * 1024 * 1024 and not oversize_ok:
         raise ValueError(f"MoE ROM uses {len(image)} B, exceeds 64 MiB SC64 SDRAM")
-    if len(image) >= base.SC64_CART_SIZE or image[0x3B:0x3E] != b"NZL" or build_id.encode() not in image:
+    if (len(image) >= base.SC64_CART_SIZE and not oversize_ok) or image[0x3B:0x3E] != b"NZL" or build_id.encode() not in image:
         raise ValueError("ROM header, size, or build id check failed")
     final_rom, final_elf = out / f"x5v6_{build}.z64", out / f"x5v6_{build}.elf"
     shutil.copyfile(rom_path, final_rom); shutil.copyfile(elf_path, final_elf)

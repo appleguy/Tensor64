@@ -607,7 +607,7 @@ def layout(image, files):
         if host_kv is not None: files['engram_kv_fused.bin'] = host_kv
     for name in payload:
         start = found[name]['rom_offset']; end = start + found[name]['bytes']
-        if start < 0x3900000 and end > 0x3800000 or end > 0x3fe0000:
+        if (start < 0x3900000 and end > 0x3800000 or end > 0x3fe0000) and os.environ.get('T64_ALLOW_OVERSIZE_ROM') != '1':
             raise ValueError(f'{name} overlaps reserved cartridge window: {start:#x}..{end:#x}')
     return found
 upstream.w7.find_asset_layout = layout
