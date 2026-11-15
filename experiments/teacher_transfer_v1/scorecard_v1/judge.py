@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 JUDGES = {"sabi": ("http://10.0.1.194:19129/v1/chat/completions", "w680/sabi-noema-native"),
+          "qwen": ("http://10.0.1.194:19459/v1/chat/completions", "w680/flash-next-hybrid2"),
           "deepseek": ("http://10.0.0.100:19000/v1/chat/completions", "deepseek-v4.1-flash")}
 RUBRIC = ("You grade one reply from a small chat model that is meant to speak as an assistant in the year 2002.\n"
           "COHERENT 1: readable, grammatical, not repetitive gibberish; 0 otherwise.\n"

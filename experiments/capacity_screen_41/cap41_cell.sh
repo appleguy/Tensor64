@@ -42,6 +42,6 @@ done
 SC=$W/experiments/teacher_transfer_v1/scorecard_v1; B=$D/b-913l1-20261114
 sha=$(shasum -a 256 $tok | cut -d' ' -f1)
 $PY $SC/gen_baseline.py --checkpoint $O/$run-sft/final.pt --tokenizer $tok --tokenizer-sha $sha --single $B/single20.jsonl --multi $SC/multiturn_panel10.jsonl --out $O/$run.gen.jsonl --threads 8 >> $O/logs/$run.gen.log 2>&1
-for j in sabi deepseek; do $PY $SC/judge.py --gen $O/$run.gen.jsonl --out $O/$run.judge_$j.jsonl --judge $j >> $O/logs/$run.judge.log 2>&1; done
-$PY $SC/aggregate.py --gen $O/$run.gen.jsonl --judge sabi=$O/$run.judge_sabi.jsonl --judge deepseek=$O/$run.judge_deepseek.jsonl --out $O/$run.scorecard.json >> $O/logs/$run.judge.log 2>&1
+for j in qwen deepseek; do $PY $SC/judge.py --gen $O/$run.gen.jsonl --out $O/$run.judge_$j.jsonl --judge $j >> $O/logs/$run.judge.log 2>&1; done
+$PY $SC/aggregate.py --gen $O/$run.gen.jsonl --judge qwen=$O/$run.judge_qwen.jsonl --judge deepseek=$O/$run.judge_deepseek.jsonl --out $O/$run.scorecard.json >> $O/logs/$run.judge.log 2>&1
 touch $O/$run.done; log "DONE"
