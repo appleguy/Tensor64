@@ -34,7 +34,7 @@ def validate_extents(extents, sectors=SECTORS):
     return result
 
 
-def configure(path: Path, base: int, extents=None, geometry=None) -> None:
+def configure(path: Path, base: int, extents=None, geometry=None, vocab: int = VOCAB) -> None:
     sectors = geometry_sectors(geometry)
     base_max = 0xffffffff - sectors + 1
     if not BASE_MIN <= base <= base_max:
@@ -78,11 +78,11 @@ static inline float g3_exact_fp16(uint16_t h) {
         if s.count(old_scale) != 1: raise ValueError('SOL11 scale decoder source drift')
         s = s.replace(old_scale, new_scale)
     old = 'X5R_SENTINEL = 8192, X5R_BASE_LBA = 8192,'
-    new = f'X5R_SENTINEL = {VOCAB}, X5R_BASE_LBA = {base}u,'
+    new = f'X5R_SENTINEL = {vocab}, X5R_BASE_LBA = {base}u,'
     if s.count(old) != 2:
         raise ValueError(f'{path}: SOL11 layout source drift or already configured')
     s = s.replace(old, new).replace('absent context = E_VOCAB = 8192',
-                                    f'absent context = E_VOCAB = {VOCAB} (G3 overlay)')
+                                    f'absent context = E_VOCAB = {vocab} (G3 overlay)')
     if extents is not None:
         extents = validate_extents(extents, sectors)
         if base != BASE_MIN:

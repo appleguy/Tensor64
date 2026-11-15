@@ -61,6 +61,7 @@ FPGA_PROF = False
 FFN_OVERLAP = False
 FFN_TILE = False
 SD_BASE = 8192
+G3_VOCAB = 16384  # set from the --g3-architecture vocab_size (8192 for the D640 8K tokenizer)
 SD_EXTENTS = None
 SD_GEOMETRY = None
 PHYSICAL = False
@@ -115,7 +116,7 @@ def g3_json_write(path, value):
         layout = value['engram_layout']
         layout['start_lba'] = SD_BASE
         layout['last_lba'] = SD_BASE + sol11.geometry_sectors(SD_GEOMETRY) - 1
-        layout['missing_context_token'] = sol11.VOCAB
+        layout['missing_context_token'] = G3_VOCAB
         layout['sd_index_contract'] = 'g3-sol11-full-128-slot-v1'
         if SD_GEOMETRY is not None:
             r = SD_GEOMETRY['rows']
@@ -170,8 +171,8 @@ def generate(*args, **kwargs):
     widths = (SD_GEOMETRY['shared_ffn_hidden'], SD_GEOMETRY['expert_ffn_hidden']) if SD_GEOMETRY else (704, 640)
     if tuple(args[2:7]) != (5, 2, E, *widths):
         raise ValueError('G3 runtime geometry disagrees with architecture')
-    if kwargs.get('vocab', 8192) != 16384:
-        raise ValueError('G3 runtime requires vocab 16384')
+    if kwargs.get('vocab', 8192) != G3_VOCAB:
+        raise ValueError(f'G3 runtime vocab disagrees with architecture ({G3_VOCAB})')
     if TRAINED_EXPORT is not None:
         from scripts.g3_trained_assets import oracle_inputs
         result = oracle_inputs(TRAINED_EXPORT, widths[0], widths[1], args[1], E)
@@ -189,12 +190,12 @@ def generate(*args, **kwargs):
         host_head = (TRAINED_EXPORT / 'z3_head.bin').read_bytes()
         ha, hs = 128 * D // 2, 128 * D // 256
         ac, asc = host_head[:ha], host_head[ha:ha + hs]
-        bc, bsc = host_head[ha + hs:ha + hs + 1048576], host_head[ha + hs + 1048576:]
+        bc, bsc = host_head[ha + hs:ha + hs + G3_VOCAB * 64], host_head[ha + hs + G3_VOCAB * 64:]
         if RSP_GEMV_PAIRED:
             from benchmarks.n64.g3_champ16k_runtime_v1.pack_paired_gemv import pack_matrix, pack_core
             result['x5_cores'] = [pack_core(blob, upstream.base.MAT_SHAPE, args[4], args[6], upstream.moe)
                                   for blob in result['x5_cores']]
-            payload['z3_head.bin'] = pack_matrix(ac,128,D) + asc + pack_matrix(bc,16384,128) + bsc
+            payload['z3_head.bin'] = pack_matrix(ac,128,D) + asc + pack_matrix(bc,G3_VOCAB,128) + bsc
         else:
             payload['z3_head.bin'] = host_head
         payload['g3_router.bin'] = ROUTER_PAYLOAD
@@ -204,13 +205,13 @@ def generate(*args, **kwargs):
     payload['g3_rows.bin'] = assets.packed_rows(assets.section(resident, 0), assets.section(resident, 1), D)
     rng = np.random.default_rng(args[0] + 70)
     ac, asc = assets.rand_mat(rng, 128, D, 0.5 / np.sqrt(D))
-    bc, bsc = assets.rand_mat(rng, 16384, 128, 0.5 / np.sqrt(128))
+    bc, bsc = assets.rand_mat(rng, G3_VOCAB, 128, 0.5 / np.sqrt(128))
     host_head = ac + asc + bc + bsc
     if RSP_GEMV_PAIRED:
         from benchmarks.n64.g3_champ16k_runtime_v1.pack_paired_gemv import pack_matrix, pack_core
         result['x5_cores'] = [pack_core(blob, upstream.base.MAT_SHAPE, args[4], args[6], upstream.moe)
                               for blob in result['x5_cores']]
-        payload['z3_head.bin'] = pack_matrix(ac, 128, D) + asc + pack_matrix(bc, 16384, 128) + bsc
+        payload['z3_head.bin'] = pack_matrix(ac, 128, D) + asc + pack_matrix(bc, G3_VOCAB, 128) + bsc
     else:
         payload['z3_head.bin'] = host_head
     if ROUTER_PAYLOAD is not None: payload['g3_router.bin'] = ROUTER_PAYLOAD
@@ -465,7 +466,7 @@ def staged(source, *args, **kwargs):
             (cdir / name).write_bytes(content)
             hashes['g3_source:' + name] = hashlib.sha256(content).hexdigest()
         hashes['g3_source:stage_t75'] = hashlib.sha256((HERE / 'stage_t75.py').read_bytes()).hexdigest()
-    sol11.configure(cdir / 'x5v6_engram_real.h', SD_BASE, SD_EXTENTS, SD_GEOMETRY)
+    sol11.configure(cdir / 'x5v6_engram_real.h', SD_BASE, SD_EXTENTS, SD_GEOMETRY, G3_VOCAB)
     hashes['g3_source:configured_sol11'] = hashlib.sha256((cdir / 'x5v6_engram_real.h').read_bytes()).hexdigest()
     hashes['g3_source:configure_sol11'] = hashlib.sha256((HERE / 'configure_sol11.py').read_bytes()).hexdigest()
     fs = source.parent / 'build/obj/fsroot'
@@ -480,10 +481,10 @@ def staged(source, *args, **kwargs):
     if HEAD_B_PI:
         # B region -> V/512 records [codes(g,T) | scales], each a 512-row sub-matrix; size unchanged.
         D = upstream.base.D_MODEL; ac_n = 128 * D // 2 + 128 * D // 256
-        head = payload['z3_head.bin']; b_codes = 16384 * 128 // 2
+        head = payload['z3_head.bin']; b_codes = G3_VOCAB * 128 // 2
         bc = np.frombuffer(head[ac_n:ac_n + b_codes], np.uint8).reshape(2, -1); bs = head[ac_n + b_codes:]
         t = 512 // 32 * 1024
-        recs = b''.join(bc[:, c * t:(c + 1) * t].tobytes() + bs[c * 256:(c + 1) * 256] for c in range(16384 // 512))
+        recs = b''.join(bc[:, c * t:(c + 1) * t].tobytes() + bs[c * 256:(c + 1) * 256] for c in range(G3_VOCAB // 512))
         if len(recs) != len(head) - ac_n: raise ValueError('head B repack size drift')
         payload['z3_head.bin'] = head[:ac_n] + recs
         hashes['g3_head_b_pi_layout'] = hashlib.sha256(payload['z3_head.bin']).hexdigest()
@@ -1424,6 +1425,7 @@ if __name__ == '__main__':
         i=arch_args[0]
         if i+1 == len(sys.argv): raise SystemExit('--g3-architecture requires JSON file')
         SD_GEOMETRY = architecture_geometry(Path(sys.argv[i+1]))
+        G3_VOCAB = int(SD_GEOMETRY.get('vocab_size', 16384))
         del sys.argv[i:i+2]
     if ROUTER_PAYLOAD is not None and SD_GEOMETRY is None:
         raise SystemExit('--g3-router-intermediate requires --g3-architecture for routing semantics')
@@ -1493,5 +1495,5 @@ if __name__ == '__main__':
         upstream.CASES = upstream.SD_CASES = upstream.STEADY_CASES = ['p5_sd8_hold_steady']
     # Restrict this wrapper to the shape its factor ABI and guest binding implement.
     widths = (SD_GEOMETRY['shared_ffn_hidden'], SD_GEOMETRY['expert_ffn_hidden']) if SD_GEOMETRY else (704, 640)
-    sys.argv[1:1] = (['--a2-flex-widths'] if widths != (704, 640) else []) + ['--builds', 'g5l2', '--moe-e', str(geom_d_e()[1]), '--moe-shared', str(widths[0]), '--moe-expert', str(widths[1])] + ([] if TRAINED_ROUTER_ONLY else ['--moe-router-gemv', '--a2-router-defer']) + ['--engram', 'real', '--vocab', '16384'] + ([] if PHYSICAL else ['--emu'])
+    sys.argv[1:1] = (['--a2-flex-widths'] if widths != (704, 640) else []) + ['--builds', 'g5l2', '--moe-e', str(geom_d_e()[1]), '--moe-shared', str(widths[0]), '--moe-expert', str(widths[1])] + ([] if TRAINED_ROUTER_ONLY else ['--moe-router-gemv', '--a2-router-defer']) + ['--engram', 'real', '--vocab', str(G3_VOCAB)] + ([] if PHYSICAL else ['--emu'])
     upstream.main()

@@ -45,7 +45,7 @@ static void g3_cache_clear(void) { g3_cached_token=E_VOCAB; }
 #endif
 
 enum { G3_AC = 128 * G3_INPUT_DIM / 2, G3_AS = 128 * G3_INPUT_DIM / 256,
-       G3_BC = 16384 * 128 / 2, G3_BS = 16384 * 128 / 256,
+       G3_BC = E_VOCAB * 128 / 2, G3_BS = E_VOCAB * 128 / 256,
        G3_FACTOR_BYTES = G3_AC + G3_AS + G3_BC + G3_BS };
 
 #if G3_INPUT_PRIORITY
