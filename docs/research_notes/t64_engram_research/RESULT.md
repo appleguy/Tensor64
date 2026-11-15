@@ -1,2 +1,2 @@
-Incomplete: pass 2, T2–T6 deepened and T5 first-pass, 5 new sources; next broaden ≤500M and N64 evidence.
+Incomplete: pass 3, T3–T7 deepened; 10 new opened sources changed T5/T6; next verify implementation evidence and N64 cost.
 SYNTHESIS: /Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/t64_engram_research/SYNTHESIS.md

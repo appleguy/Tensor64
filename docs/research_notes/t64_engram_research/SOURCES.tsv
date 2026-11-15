@@ -10,3 +10,13 @@ https://github.com/facebookresearch/memory	{{d}}	repo	Official Meta repository i
 https://arxiv.org/abs/2610.31646	{{d}}	paper	Low-bit n-gram embeddings evaluate 26M–322M models but study post-training table compression rather than table/core balance.
 https://arxiv.org/abs/2207.06366	{{d}}	paper	N-Grammer trains latent n-gram tables with Adagrad; table learning-rate changes have a narrow stability range in reported experiments.
 https://arxiv.org/abs/1709.03933	{{d}}	paper	Hash Embeddings combine shared hashed vectors and per-item weighting; evidence is general word representations, not LM n-gram memory.
+https://arxiv.org/html/2610.20456	{{d}}	paper	COUNT: paper directly compares learned n-gram tables against frozen corpus-count memory over 60M–1B backbones; appendix gives sparse row-wise AdamW recipe and 1:1 budget.
+https://github.com/IanMagnusson/COUNT	{{d}}	repo	Author repo is Apache-2.0; reproduction README says learned n-gram embedding code uses dense optimizer despite paper's sparse row-wise AdamW description.
+https://arxiv.org/html/2605.16893	{{d}}	paper	NGM reuses frozen token embeddings with causal local n-gram pooling and cosine/ReLU gating; Qwen3-0.6B is its smallest evaluated backbone.
+https://arxiv.org/html/2605.20948	{{d}}	paper	Memory Grafting extracts frozen hidden states for frequent n-grams and uses exact longest-match lookup with Engram fallback.
+https://arxiv.org/html/2610.31646	{{d}}	paper	Low-Bit small-model appendix: 26M–322M counts exclude tables; table rows zero-initialized, table AdamW has explicit larger LR; 262k-row model trains 0.5B–1B targets.
+https://arxiv.org/html/2501.16975	{{d}}	paper	Over-Tokenized 400M/1B comparison uses 128x input vocabulary; model is trained 400B tokens and tables are n-gram input vocabulary, not DeepSeek-gated Engram.
+https://arxiv.org/html/2502.01637	{{d}}	paper	SCONE paper source opened for update-skew evidence; large direct vocab table entries receive fewer frequent updates than 32k control.
+https://github.com/dualverse-ai/lowbit-ngram	{{d}}	repo	Official Low-Bit N-Gram experiment repository; paper provides reproducible small-model configs and code link.
+https://www.reddit.com/r/LocalLLaMA/comments/1x34nyx/i_trained_a_102m_recursive_bitnetv2_model_from/	{{d}}	forum	Author-reported 102M recursive BitNet N-Gram model: 1.6M hashed n-gram params and 1.216B-token continuation; not controlled independent evidence.
+https://news.ycombinator.com/item?id=46592363	{{d}}	forum	Discussion of DeepSeek Engram raises hashing/generalization tradeoffs; anecdotal user views, not validation evidence.

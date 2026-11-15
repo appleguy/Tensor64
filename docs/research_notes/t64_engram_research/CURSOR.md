@@ -6,13 +6,13 @@ Decision: choose how checkpoint 81bf07a6's Engram should be trained, balanced an
 
 | Topic | Status | Evidence / open work |
 |---|---|---|
-| T1 our trained Engram | first-pass | Confirmed archived configuration and trainer; exact checkpoint per-row histogram still absent. |
-| T2 DeepSeek Engram recipe/small results | first-pass | Paper confirms Adam table LR×5, WD=0; allocation studies start at multi-billion total / 568M active, not a <=500M total model. |
-| T3 memory layers / product keys | first-pass | PKM uses Adam values LR4× base and sparse retrieval; Meta memory layers reach much larger scale, not a small-model recipe. |
-| T4 over-tokenized n-grams / hash embeddings | first-pass | 400M over-tokenized result and N-Grammer provide adjacent evidence; hash embeddings reduce vocab footprint, not direct LM table-population evidence. |
-| T5 memory/core balance <=500M | first-pass | Evidence exists for 400M over-tokenized and 26–322M low-bit table models, but not a controlled Engram table/core share sweep in <=500M total. |
-| T6 warm-start / sparse optimization / row counts | first-pass | SparseAdam requires sparse-layout gradients; our path is dense. SCONE sparsity evidence and N-Grammer Adagrad are alternatives, not proof direct ngram-statistics warm-start helps. Run histogram unavailable. |
-| T7 N64 ranking | first-pass | Grounded limits: 8 MB RDRAM core, external SDRAM/SD lookup, integer-exact runtime; quantify costs and compatible designs. |
+| T1 our trained Engram | deep | Recipe confirmed; exact checkpoint per-row effective-update histogram remains unavailable. |
+| T2 DeepSeek Engram recipe/small results | deep | Confirms Adam LR×5/WD=0, but published allocation tests are multi-billion total. |
+| T3 memory layers / product keys | deep | PKM/Meta plus COUNT, NGM, Memory Grafting show alternatives; no direct N64 fit and mostly larger backbones. |
+| T4 over-tokenized n-grams / hash embeddings | deep | Over-Tokenized, Low-Bit, N-Grammer and COUNT cover small-core tables; low-bit baseline zero-initializes rows. |
+| T5 memory/core balance <=500M | deep | COUNT controlled ladder includes 60M/100M/190M backbones with 1:1 ngram-to-remaining learned-parameter budget; total-parameter 190M arm is ~380M, but not a ratio sweep. |
+| T6 warm-start / sparse optimization / row counts | deep | COUNT paper specifies sparse row-wise AdamW, same LR schedule/betas and WD=0; released reproduction code says it uses dense optimizer. No primary direct-statistics initialization of learned rows found. Run histogram unavailable. |
+| T7 N64 ranking | deep | Local capacity model fixes 8 SD sectors/token (4,096 B), 34-byte packed rows / 15 per 512B sector; integer-exact feasibility needs physical checks. |
 
 Saturation rule: per topic, two consecutive passes adding no source that changes a conclusion. Latest three distinct-query search rounds and M1/M2 still required by the lane standard. Decision-lane learning-rate stop also applies.
 
@@ -44,6 +44,10 @@ Saturation rule: per topic, two consecutive passes adding no source that changes
 
 - Round 2 (pass 2): `Meta Memory Layers at Scale 2412.09764 128B memory params`; `facebookresearch/memory config 373m license commit`; `Low-Bit N-Gram Embeddings 2610.31646 26M 322M`; `N-Grammer 2207.06366 Adagrad table learning rate`; `Hash Embeddings 1709.03933 sparse representation`; candidate leads `N-Gram Memories at Two Bits 2610.21810` and `small Engram 245M 2026`. Candidate-producing, not saturation.
 - Total opened sources: 11 (8 papers, 2 official docs, 1 official repository). M1 first-pass gate met; final saturation not met.
+
+- Round 3 (pass 3): `N-Gram Memories at Two Bits 2610.21810 trained table source statistics`; `small Engram n-gram 245M model parameters ratio`; `small language model n-gram memory 100M 300M paper`; `github Engram ngram embedding language model 100M 2026`; `Over-Tokenized Transformer 400M ngram scaling tokens`; plus COUNT, NGM and Memory Grafting leads. New candidates and changed T5/T6 interpretation; not saturation.
+- Opened primary sources this pass: COUNT paper+repo, NGM paper, Memory Grafting paper, Low-Bit paper source sections (already abstract-level logged), lowbit implementation repo. Community leads include one Reddit 102M model report and one HN thread, not treated as verified comparative results.
+- Current total opened sources: 16 distinct URLs logged after source ledger update. Topics advanced to deep; none saturated because this pass changed T5/T6 evidence.
 
 ## Milestones
 
