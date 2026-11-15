@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Owner review pack for the b-913l.8 retro run (step 3 of lanes/t64-retro-run/TASK.md).
+
+  sets    --heldout200 F --panel391 F --out DIR      fixed95.jsonl + panel391_ids.jsonl in cond_gap format {id,question,answer}
+  answers --ckpt F --export DIR --tokenizer F --gate F --fixed95 F --out DIR
+          t75 host sampler (sft_panel.pick, the Python twin of t75_sampler.c: Q6 logits, 130/100/169 ranks, full prompt +
+          response seen set, lowest-ID ties) on the exported-G3 integer CPU path of cond_gap_nll_b.py. Caps as the gate:
+          gate answer_cap_tokens (64, 96 story), 64 for the other fixed95 items. Prefix recompute, batch padded to its longest row.
+  pack    --label S --ckpt-sha S --score DIR --answers DIR --baseline JSON --meta JSON --out answers.md [--nll-out JSON]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import random
+from pathlib import Path
+
+
+def load(p):
+    return [json.loads(l) for l in Path(p).read_text(encoding='utf8').splitlines() if l.strip()]
+
+
+def dump(p, rows):
+    Path(p).write_text(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in rows), encoding='utf8')
+
+
+def cmd_sets(a):
+    h = load(a.heldout200)
+    panel = [{'id': f'panel391-{i}', 'question': r['prompt'], 'answer': r['answer'], 'src': 'panel391'}  # heldout200's ids
+             for i, r in enumerate(load(a.panel391))]
+    fixed = [r for r in h if r['src'] == 'fixed95']
+    byid = {r['id']: r for r in panel}
+    assert len(fixed) == 95 and len(panel) == 391 and all(
+        byid[r['id']]['question'] == r['question'] for r in h if r['src'] == 'panel391')
+    a.out.mkdir(parents=True, exist_ok=True)
+    dump(a.out / 'fixed95.jsonl', fixed); dump(a.out / 'panel391_ids.jsonl', panel)
+    dump(a.out / 'heldout200_ids.jsonl', [{'id': r['id']} for r in h])
+
+
+def cmd_answers(a):
+    import time
+    import torch
+    torch.set_num_threads(a.threads)
+    from codesign.numerics_v1.cuda_qat import linear_batched_fp64_ste
+    from codesign.numerics_v1.g3_rope import exported_rope_context
+    from codesign.numerics_v1.shared_qat_integration import shared_c_qat
+    from experiments.g2b_sft_design.sft_open import SEQ
+    from experiments.g2b_sft_design.sft_panel import pick, prompt_ids
+    from experiments.g2b_sft_design.templates import EOS, EOT, PAD, load_tokenizer, text_ids
+    from experiments.t64_quality.t64cs_hybrid import build_model
+    tok = load_tokenizer(a.tokenizer)
+    gate = load(a.gate)
+    caps = {r['id']: r['answer_cap_tokens'] for r in gate}
+    items = [{'id': r['id'], 'set': 'gate', 'question': r['question'], 'reference': r['neutral_reference'],
+              'topic': f"{r.get('topic_class', '')}: {r.get('topic', '')}", 'cap': r['answer_cap_tokens']} for r in gate]
+    items += [{'id': r['id'], 'set': 'fixed95', 'question': r['question'], 'reference': r['answer'], 'cap': 64}
+              for r in load(a.fixed95) if r['id'] not in caps]
+    if a.limit:
+        items = items[:a.limit]
+    prompts = [prompt_ids(tok, [('user', it['question'])]) for it in items]
+    ck = torch.load(a.ckpt, map_location='cpu', weights_only=False)
+    model = build_model(ck['arch_config'])
+    model.load_state_dict(ck['model_state_dict'], strict=True)
+    model.eval(); model.enable_qat(True); model.set_qat_scale('q15'); model.moe_dispatch = 'static'
+    for blk in model.blocks:
+        if blk.experts is not None:
+            blk.experts.dispatch_mode = 'static'
+    cfg = model.cfg
+    left_len = max(2, max(cfg.engram_v2.get('orders', (2, 3))) - 1) if cfg.engram_v2 else 2
+    seqs, stop = [list(p) for p in prompts], [None] * len(items)
+    t0 = time.time()
+    with torch.no_grad(), exported_rope_context(model, a.export), shared_c_qat(
+            model, g3_attention=True, g3_ops=True, g3_head=True, g3_engram_epilogue=model.engram is not None, g3_router=True,
+            _linear=linear_batched_fp64_ste, _device='cpu'):
+        for step in range(max(it['cap'] for it in items)):
+            act = sorted((i for i, s in enumerate(stop) if s is None), key=lambda i: len(seqs[i]))
+            if not act:
+                break
+            for c in range(0, len(act), a.batch):
+                idx = act[c:c + a.batch]
+                T = max(len(seqs[i]) for i in idx)
+                x = torch.tensor([seqs[i] + [PAD] * (T - len(seqs[i])) for i in idx])
+                logits = model(x, left_ctx=torch.full((len(idx), left_len), PAD))[0].float()
+                for j, i in enumerate(idx):
+                    t = pick(logits[j, len(seqs[i]) - 1], set(seqs[i]), 't75')
+                    seqs[i].append(t)
+                    n = len(seqs[i]) - len(prompts[i])
+                    if t in (EOS, EOT):
+                        stop[i] = 'eos' if t == EOS else 'eot'
+                    elif n >= items[i]['cap'] or len(seqs[i]) >= SEQ:
+                        stop[i] = 'cap'
+            print(f'step {step + 1}: {len(act)} active, {time.time() - t0:.0f}s', flush=True)
+    rows = []
+    for it, p, s, st in zip(items, prompts, seqs, stop):
+        gen = s[len(p):]
+        rows.append({**it, 'answer': tok.decode([t for t in gen if t not in (EOS, EOT)], skip_special_tokens=True).strip(),
+                     'n_tokens': len(gen), 'stop': st})
+    a.out.mkdir(parents=True, exist_ok=True)
+    dump(a.out / 'answers.jsonl', rows)
+    (a.out / 'summary.json').write_text(json.dumps({'items': len(rows), 'eos': sum(r['stop'] == 'eos' for r in rows),
+                                                    'cap': sum(r['stop'] == 'cap' for r in rows), 'seconds': round(time.time() - t0)}))
+
+
+def boot(xs, reps=2000, seed=0):  # same estimator as cond_gap_nll_b.py
+    rng = random.Random(seed); n = len(xs)
+    bs = sorted(sum(xs[rng.randrange(n)] for _ in range(n)) / n for _ in range(reps))
+    return {'mean': sum(xs) / n, 'lo': bs[int(.025 * reps)], 'hi': bs[int(.975 * reps) - 1]}
+
+
+def nll_table(score):
+    """fixed95 / panel391 own-question answer NLL from the cond-gap rows; heldout200 is their 95 + 105 item subset."""
+    rows = {'fixed95': load(score / 'train_rows.jsonl'), 'panel391': load(score / 'heldout_rows.jsonl')}
+    h200 = {r['id'] for r in load(score.parent / 'sets' / 'heldout200_ids.jsonl')}
+    rows['heldout200'] = [r for r in rows['fixed95'] + rows['panel391'] if r['id'] in h200]
+    out = {}
+    for k, rs in rows.items():
+        out[k] = {'items': len(rs), 'nll': boot([r['own']['ans_nats'] / r['own']['n'] for r in rs]),
+                  'gap_mis': boot([r['mis']['ans_nats'] / r['mis']['n'] - r['own']['ans_nats'] / r['own']['n'] for r in rs]),
+                  'eos_nats': sum(r['own']['eos_nats'] for r in rs) / len(rs)}
+    return out
+
+
+def cmd_pack(a):
+    nll = nll_table(a.score)
+    if a.nll_out:
+        Path(a.nll_out).write_text(json.dumps(nll, indent=1))
+    base = json.loads(Path(a.baseline).read_text()) if a.baseline and Path(a.baseline).exists() else None
+    meta = json.loads(Path(a.meta).read_text())
+    rows = load(a.answers / 'answers.jsonl')
+    f = lambda x: f"{x['mean']:.3f} [{x['lo']:.2f}, {x['hi']:.2f}]"
+    L = [f"# Review pack: {a.label}", '',
+         f"- Checkpoint: `{meta['source']}` (sha {meta['source_sha'][:8]}); reviewed model sha {a.ckpt_sha[:8]}.",
+         f"- Cooldown: {meta['cooldown']}.",
+         '- Answers: t75 sampler (`t75-q6-rep13-full-history-v1`, host twin of t75_sampler.c), exported G3 integer path, '
+         'caps 64 tokens (96 for story prompts). "cap" means the answer hit the cap without stopping.',
+         '', '## Held-out answer NLL', '',
+         'Nats per answer token, lower is better, 95% bootstrap CI. Gap = NLL under a wrong question minus NLL under the '
+         'right one; higher means the model uses the question.', '',
+         '| set | items | this checkpoint | 81bf07a6 baseline | change | gap (this) | EOS nats (this / base) |',
+         '|---|---|---|---|---|---|---|']
+    for k in ('fixed95', 'panel391', 'heldout200'):
+        n, b = nll[k], (base or {}).get(k)
+        cmp = f"{f(b['nll'])} | {n['nll']['mean'] - b['nll']['mean']:+.3f}" if b else 'n/a | n/a'
+        be = f"{b['eos_nats']:.2f}" if b else 'n/a'
+        L.append(f"| {k} | {n['items']} | {f(n['nll'])} | {cmp} | {n['gap_mis']['mean']:.2f} | {n['eos_nats']:.2f} / {be} |")
+    eos = sum(r['stop'] == 'eos' for r in rows)
+    L += ['', f"Stopped on its own: {eos}/{len(rows)} answers; the rest hit the cap.", '']
+    for title, sel in (('The 20 G2-B review prompts', 'gate'), ('fixed95: the other 75 items (the 20 above are fixed95 items too)', 'fixed95')):
+        L += [f'## {title}', '']
+        for i, r in enumerate((r for r in rows if r['set'] == sel), 1):
+            L += [f"### {i}. {r['id']}" + (f" ({r['topic']})" if r.get('topic') else ''), '',
+                  f"**Question:** {r['question']}", '', f"**Model:** {r['answer'] or '(empty)'}", '',
+                  f"*{r['n_tokens']} tokens, {'stopped' if r['stop'] in ('eos', 'eot') else 'hit the cap'}*", '',
+                  f"**Reference:** {r['reference']}", '']
+    Path(a.out).write_text('\n'.join(L), encoding='utf8')
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    s = sub.add_parser('sets'); s.add_argument('--heldout200', type=Path, required=True)
+    s.add_argument('--panel391', type=Path, required=True); s.add_argument('--out', type=Path, required=True)
+    s = sub.add_parser('answers')
+    for n in ('ckpt', 'export', 'tokenizer', 'gate', 'fixed95', 'out'):
+        s.add_argument('--' + n, type=Path, required=True)
+    s.add_argument('--threads', type=int, default=16); s.add_argument('--batch', type=int, default=24)
+    s.add_argument('--limit', type=int, default=0)
+    s = sub.add_parser('pack')
+    for n in ('score', 'answers', 'baseline', 'meta', 'out', 'nll_out'):
+        s.add_argument('--' + n.replace('_', '-'), type=Path, required=n not in ('baseline', 'nll_out'))
+    s.add_argument('--label', required=True); s.add_argument('--ckpt-sha', required=True)
+    a = ap.parse_args()
+    {'sets': cmd_sets, 'answers': cmd_answers, 'pack': cmd_pack}[a.cmd](a)
+
+
+if __name__ == '__main__':
+    main()
