@@ -16,7 +16,7 @@ GROUP = {'head_route_handoff': 'head', 'head_input_decode': 'head', 'router': 'm
          'token_end': 'mid', 'post_final_norm': 'post', 'post_logits_head': 'post', 'post_logits_argmax': 'post',
          'sampler_select': 'post', 'sampler_observe': 'post', 'engram': 'mid',
          'post_logits_crc': 'post', 'post_status_update': 'post', 'post_guard_check': 'post', 'post_heap_sample_aux': 'post',
-         'head_sd_token_start': 'head'}
+         'head_sd_token_start': 'head', 'head_pi_fast_set': 'head', 'post_pi_fast_clear': 'post'}
 
 
 # ops that run after t0..elapsed closes (inside the stamp span, outside the reported total_ticks)
