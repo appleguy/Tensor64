@@ -49,7 +49,7 @@ def resident(model, context):
 def common_assets(model, context):
     """Return the checkpoint-derived input, head, projection and router files."""
     cfg = model.cfg
-    if (cfg.vocab_size, cfg.head_rank, cfg.head_tied_input) != (16384, 128, False) or cfg.d_model not in (512, 640):
+    if cfg.vocab_size not in (16384, 8192) or (cfg.head_rank, cfg.head_tied_input) != (128, False) or cfg.d_model not in (512, 640):
         raise ValueError('unsupported input/head geometry')
     ec, es = matrix(model.embedding.weight)
     ac, asc = matrix(model.head_a.t()); bc, bsc = matrix(model.head_b.t())
@@ -59,7 +59,7 @@ def common_assets(model, context):
     norms = f32(model.engram.h_norm.weight) + f32(model.engram.k_norm.weight)
     router = f32(model.lookahead.default_h) + f32(model.lookahead.early_norm.weight)
     router += b''.join(f32(r.weight) for r in model.routers)
-    return {'g3_rows.bin': packed_rows(ec, es, cfg.d_model), 'z3_head.bin': ac + asc + bc + bsc,
+    return {'g3_rows.bin': packed_rows(ec, es, cfg.d_model, cfg.vocab_size), 'z3_head.bin': ac + asc + bc + bsc,
             'engram_kv_fused.bin': kc + ks, 'engram_norms.bin': norms,
             'g3_router.bin': router, 'x5_resident.bin': resident(model, context)}
 

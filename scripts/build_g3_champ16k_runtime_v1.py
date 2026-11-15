@@ -34,15 +34,15 @@ def section(blob: bytes, index: int) -> bytes:
     return blob[off:off + size]
 
 
-def packed_rows(codes: bytes, scales: bytes, d: int = D) -> bytes:
-    if len(codes) != VOCAB * d // 2 or len(scales) != VOCAB * d // 256:
-        raise ValueError('resident is not 16K x D i4/q15')
-    c, s = unpack_tiles(codes, scales, VOCAB, d)
+def packed_rows(codes: bytes, scales: bytes, d: int = D, vocab: int = VOCAB) -> bytes:
+    if len(codes) != vocab * d // 2 or len(scales) != vocab * d // 256:
+        raise ValueError('resident is not vocab x D i4/q15')
+    c, s = unpack_tiles(codes, scales, vocab, d)
     nib = (c.astype(np.int16) + 8).astype(np.uint8)
     packed = nib[:, 0::2] | (nib[:, 1::2] << 4)
-    out = np.empty((VOCAB, d // 2 + d // 32), dtype=np.uint8)
+    out = np.empty((vocab, d // 2 + d // 32), dtype=np.uint8)
     out[:, :d // 2] = packed
-    out[:, d // 2:] = np.repeat(s, 8, axis=0).astype('>u2').view(np.uint8).reshape(VOCAB, d // 32)
+    out[:, d // 2:] = np.repeat(s, 8, axis=0).astype('>u2').view(np.uint8).reshape(vocab, d // 32)
     return out.tobytes()
 
 

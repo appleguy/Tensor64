@@ -23,9 +23,9 @@ from scripts.x5v6_moe import validate_group
 from scripts import build_heldout_x5_pingpong_v3 as base
 from codesign.tools.sol11_sd_bank import architecture_geometry
 
-def sizes(d=512, experts=10):
-    """Fixed ABI file sizes for model width d and expert count (D512/E10 = the shipped constants)."""
-    return {'g3_rows.bin': 16384 * (d // 2 + d // 32), 'z3_head.bin': 128 * d // 2 + 128 * d // 256 + 1048576 + 8192,
+def sizes(d=512, experts=10, vocab=16384):
+    """Fixed ABI file sizes for model width d, expert count and vocab (D512/E10/16K = the shipped constants)."""
+    return {'g3_rows.bin': vocab * (d // 2 + d // 32), 'z3_head.bin': 128 * d // 2 + 128 * d // 256 + vocab * 64 + vocab // 2,
             'g3_router.bin': 4 * (2 * d + 10 * experts * d), 'engram_kv_fused.bin': 2 * d * (512 // 2 + 512 // 256),  # K/V rows are D wide, input is the fixed 512-wide concat
             'engram_norms.bin': 2 * d * 4,
             'sol11_bank.bin': 429504512}
@@ -61,7 +61,7 @@ def validate(directory, checkpoint, architecture):
     require((d, shared, expert) in ((512, 704, 640), (512, 448, 384), (640, 576, 512), (640, 576, 384)),
             'unsupported export geometry')
     base.set_d_model(d)  # validate_group sizes records from the module-wide width
-    SZ = sizes(d, experts)
+    SZ = sizes(d, experts, geometry['vocab_size'])
     require(geometry['rows'] == [1179649] * 4 + [1966123] * 4, 'bank prime moduli')
     files = manifest.get('files')
     require(isinstance(files, dict) and set(files) == FILES, 'manifest file set')

@@ -1,0 +1,66 @@
+{
+ "seed": 1996,
+ "plan_tokens": 3000000000,
+ "tokenizer": {
+  "path": "d640/tokenizer_8k.json",
+  "sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611",
+  "vocab_size": 8192
+ },
+ "p2_source_tokenizer_sha256": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c",
+ "sources": {
+  "retro": {
+   "docs": 34947,
+   "tokens": 139191488,
+   "dropped_p2_dup": 0,
+   "slot": "fineweb"
+  },
+  "cosmopedia_v2": {
+   "docs": 273982,
+   "tokens": 247894362,
+   "dropped_p2_dup": 0,
+   "slot": "tinystories"
+  },
+  "fineweb_edu_dedup": {
+   "docs": 568321,
+   "tokens": 485571475,
+   "dropped_p2_dup": 290,
+   "slot": "tinystories"
+  },
+  "dclm_edu": {
+   "docs": 489560,
+   "tokens": 539635740,
+   "dropped_p2_dup": 62236,
+   "slot": "tinystories"
+  },
+  "p2": {
+   "docs": 788952,
+   "tokens": 960930718,
+   "slot": "instruct",
+   "heldout_val_docs": 1000
+  }
+ },
+ "slot_tokens": {
+  "fineweb": 139191488,
+  "tinystories": 1273101577,
+  "instruct": 960930718
+ },
+ "mix_shares": {
+  "fineweb": 0.17,
+  "tinystories": 0.53,
+  "instruct": 0.3
+ },
+ "epochs_at_plan": {
+  "fineweb": 3.6640171559916084,
+  "tinystories": 1.2489184121087613,
+  "instruct": 0.9365919760304717
+ },
+ "files": {
+  "train_fineweb.bin": "6dbc3a88e9cfb0757d6a37b2ef11082e66243b7ac50f252c38809f909ac7dc6b",
+  "train_tinystories.bin": "b37ed83d01c0fc3a86ed56ca75ccc255281f0c6a35ae76a579dad25ffc69e9e6",
+  "train_instruct.bin": "99982aaaa41302b9c9cbbb4e2b7eba88b498f7ccd73973c02fb4f675e72dbab7",
+  "val_*.bin": {
+   "tokens": 1151410,
+   "sha256": "a8ece41c1b020f60878572047af6155ead930845dc39e0d9fab2d03ae718b0fe"
+  }
+ }
+}

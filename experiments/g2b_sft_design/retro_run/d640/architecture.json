@@ -1,7 +1,7 @@
 {
  "vocab_size": 8192,
  "d_model": 640,
- "n_heads": 10,
+ "n_heads": 8,
  "n_kv_heads": 2,
  "head_dim": 64,
  "max_seq_len": 512,

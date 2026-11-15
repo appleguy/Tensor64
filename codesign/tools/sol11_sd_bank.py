@@ -17,6 +17,7 @@ SLOTS = 4
 SECTOR = 512
 # (d_model, num_experts): shipped D512/E10, D640 primary E10, D640 fallback E12
 SUPPORTED_D_EXPERTS = ((512, 10), (640, 10), (640, 12))
+SUPPORTED_VOCAB = (16384, 8192)  # p1 16K; mix-8K for the D640 long run (b-913l.8)
 
 
 def architecture_geometry(path: Path) -> dict:
@@ -27,7 +28,7 @@ def architecture_geometry(path: Path) -> dict:
     """
     raw = path.read_bytes()
     arch = json.loads(raw)
-    required = {'vocab_size':16384, 'n_heads':8, 'n_kv_heads':2,
+    required = {'n_heads':8, 'n_kv_heads':2,
                 'head_dim':64, 'n_groups':5, 'n_physical_layers':2, 'loops':2,
                 'kv_share_loops':True, 'use_moe':True, 'top_k':1,
                 'head_rank':128, 'head_tied_input':False,
@@ -35,6 +36,9 @@ def architecture_geometry(path: Path) -> dict:
                 'moe_top1_st_gate':False, 'rms_norm_eps':1e-6, 'engram_after_step':0}
     if any(arch.get(k) != v or type(arch.get(k)) is not type(v) for k,v in required.items()):
         raise ValueError('architecture contains unsupported decoder geometry or routing')
+    vocab = arch.get('vocab_size')
+    if type(vocab) is not int or vocab not in SUPPORTED_VOCAB:
+        raise ValueError('architecture contains unsupported vocab_size')
     d_model, experts = arch.get('d_model'), arch.get('num_experts')
     if (type(d_model) is not int or type(experts) is not int or
             (d_model, experts) not in SUPPORTED_D_EXPERTS):
@@ -61,7 +65,7 @@ def architecture_geometry(path: Path) -> dict:
             n += 1
     primes = [next_prime(n) for n in rows]
     return dict(rows=[primes[0]] * 4 + [primes[1]] * 4,
-                d_model=d_model, num_experts=experts,
+                d_model=d_model, num_experts=experts, vocab_size=vocab,
                 shared_ffn_hidden=shared, expert_ffn_hidden=expert,
                 slots=15, stride=34, exact_fp16=True,
                 architecture_max_seq_len=arch['max_seq_len'],

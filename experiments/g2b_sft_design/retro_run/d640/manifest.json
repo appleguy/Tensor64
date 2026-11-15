@@ -1,0 +1,48 @@
+{
+ "bead": "b-913l.8",
+ "design": "fe2f7fd4 primary D640 sh576/ex512/E10; console layout of d6ef7241 (8 q heads x 64, KV 2x64, rank128 head)",
+ "tokenizer": {
+  "name": "mix-8K (owner pick 2026-11-14 16:33 PST)",
+  "vocab_size": 8192,
+  "sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611",
+  "frozen": [
+   "/Volumes/NVM/Tensor64-Private/working/d640-8k-frozen/tokenizer.json",
+   "/Volumes/Vault/Tensor64/b-913l8-d640/tokenizer.json",
+   "wrx80:/srv/wrx-windows/E/Tensor64/d640-8k-frozen/tokenizer.json"
+  ],
+  "source": "/Volumes/NVM/AI_Agent_Runtime/tmp/t913l2/tokt/mix-8192.json (cap41 8k arm)"
+ },
+ "architecture": {
+  "file": "architecture.json",
+  "sha256": "315ec5b67d99d98d2f25f4c19b49f1ddad15d64aab5cedce488774a0ce3b20bf",
+  "derived_from": "codesign/capacity_1000/arch_d640_e10.json with vocab_size 8192",
+  "alternative": {
+   "file": "arch_cap41_p8_h10.json",
+   "sha256": "0652528902f22eb7eeddb97af2103af68b32c0a707e2c3aeab4c28d634e24620",
+   "note": "cap41 P8 screen arch, 10 q heads; not the console layout (validate_export/sol11_sd_bank pin 8 q heads)"
+  }
+ },
+ "data": {
+  "builder": "build_mix_8k.py (M5 Max, ~/b913l8)",
+  "same_as": "../mix_manifest.json (D512 run) sources, slots, shares 17/53/30, seed 1996, 1000 P2 held-out docs",
+  "paths": [
+   "wrx80:/srv/wrx-windows/T/Tensor64/b-913l8-retro/mix8k",
+   "/Volumes/Vault/Tensor64/b-913l8-d640/mix8k",
+   "m5max:~/b913l8/mix8k"
+  ],
+  "mix_manifest": "mix_manifest.json",
+  "slot_tokens": {
+   "fineweb": 139191488,
+   "tinystories": 1273101577,
+   "instruct": 960930718
+  },
+  "epochs_at_3B": {
+   "fineweb": 3.6640171559916084,
+   "tinystories": 1.2489184121087613,
+   "instruct": 0.9365919760304717
+  }
+ },
+ "init": "from scratch (RESULT.md); INIT=<ckpt> env warm-starts",
+ "launcher": "run_d640.sh -> wrx80:/srv/wrx-windows/T/Tensor64/b-913l8-retro/run_d640.sh",
+ "review_profile": "wrx80-d640.env -> wrx80:/srv/wrx-windows/T/Tensor64/b-913l8-retro/review/hosts/wrx80-d640.env"
+}
