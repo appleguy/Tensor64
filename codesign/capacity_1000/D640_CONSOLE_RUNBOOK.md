@@ -13,3 +13,5 @@ Run (hold the SC64 lock only for the run; sc64_session wait_timeout=3600):
 python3 benchmarks/n64/g3_champ16k_runtime_v1/run_sustained_physical.py --build <D640 build>/g5l2 --verify-rom <sd verify ROM for the new bank> --bank <bank> --bank-sha256 <sha> --expected <D640 prediction> --output <results dir>/raw-N --verify-timeout 1200 --wait-timeout 3600 --hold-timeout 3600
 Pass: 128 token IDs and logit CRCs match; the stack-paint line gives peak stack and guard margin. Then park the console and release the lock.
 Reject: any mismatch, or stack-paint guard hit; report the numbers and stop (two failed rebuilds or runs: stop and comment).
+
+Card is exFAT (part@2048, spc=256). D640 bank /tensor64/d640-e10-synth.bin extent [[3771392,838876]]; rows LBA 8388608 (build `--g3-sd-rows-lba 8388608`, sd_rows_card `--rows-lba 8388608 --guard-lba ...`), already written. Old bank at LBA 414208..1253119: do not touch. See D640_E10_RUN_PREP.md pass 6.
