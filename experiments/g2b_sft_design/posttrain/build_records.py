@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""Post-training inputs for sft_open.py from the Nemotron teacher job (t-train): SFT records + token-level KD cache.
+
+Records (one file, so the pair-aware hold-out covers both): every admitted chat-supply record, plus a teacher-written
+record `nemo:<id>` for the same prompt (sequence-level KD = CE on teacher text), pair_id = the prompt id.
+Teacher answers: finish=eos, no <think>, markdown emphasis/headings stripped (`**`, `__`, line-leading `#`), and the
+complete chat window must fit 256 P16 tokens (templates.chat never truncates).
+
+KD cache (sft_open --kd-cache): the teacher's own top-k logprobs per answer token (nemotron_gen_cache.py `top`) mapped to
+P16 like kd_cache_qwen.py: a teacher token whose first byte lands where a P16 assistant token starts (after markdown
+stripping) gives one target for that student position; each candidate string maps to its FIRST P16 token and probs sum
+per P16 id. Positions where the teacher token ends before the student token (e.g. digit pieces) are skipped; candidates carrying markup are dropped; positions keeping < --min-mass of the listed mass are skipped.
+The teacher <|im_end|> maps to the student's final EOS. Rows: {id, kd: [[y_index, [p16 ids], [probs]], ...]}.
+
+usage: build_records.py --teacher items.jsonl --supply chat1m_records.jsonl --tokenizer P16.json --teacher-tokenizer
+       nemotron/tokenizer.json --out DIR [--limit N]      writes DIR/records.jsonl, DIR/kd.jsonl.gz, DIR/build.json
+"""
+import argparse, gzip, json, re
+from collections import Counter
+from pathlib import Path
+
+from experiments.g2b_sft_design.templates import load_tokenizer, text_ids, chat
+from experiments.g2b_sft_design.kd_cache_qwen import byte_decoder, student_spans
+
+SEQ = 256
+EOT_IDS = {'<|im_end|>', '</s>', '<|endoftext|>'}
+MARK = re.compile(rb'\*\*|__|(?m:^[ \t]*#{1,6}[ \t]+)')
+
+
+def clean_map(raw):
+    """Strip markdown emphasis/headings and outer whitespace from bytes; returns (clean bytes, m) with m[i] = clean index
+    of raw byte i (or -1 when deleted), m[len(raw)] = len(clean); kept[i] = clean bytes before raw byte i."""
+    keep = bytearray(b'\1' * len(raw))
+    for mt in MARK.finditer(raw):
+        keep[mt.start():mt.end()] = b'\0' * (mt.end() - mt.start())
+    idx = [i for i in range(len(raw)) if keep[i]]
+    while idx and raw[idx[0]] in b' \t\r\n':
+        keep[idx.pop(0)] = 0
+    while idx and raw[idx[-1]] in b' \t\r\n':
+        keep[idx.pop()] = 0
+    m, kept, out = [-1] * (len(raw) + 1), [0] * (len(raw) + 1), bytearray()
+    for i in range(len(raw)):
+        kept[i] = len(out)
+        if keep[i]:
+            m[i] = len(out); out.append(raw[i])
+    m[len(raw)] = kept[len(raw)] = len(out)
+    return bytes(out), m, kept
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--teacher', type=Path, required=True); ap.add_argument('--supply', type=Path, required=True)
+    ap.add_argument('--tokenizer', type=Path, required=True); ap.add_argument('--teacher-tokenizer', type=Path, required=True)
+    ap.add_argument('--out', type=Path, required=True)
+    ap.add_argument('--limit', type=int, default=0, help='first N teacher prompts (and only their supply pairs); 0 = all')
+    ap.add_argument('--keep', type=int, default=24); ap.add_argument('--min-mass', type=float, default=0.5)
+    a = ap.parse_args()
+    stok = load_tokenizer(a.tokenizer)
+    tj = json.loads(a.teacher_tokenizer.read_text())
+    tvocab = {i: s for s, i in tj['model']['vocab'].items()}
+    special = {t['id']: t['content'] for t in tj['added_tokens'] if t.get('special', True)}
+    bdec = byte_decoder()
+    tbytes, first = {}, {}
+
+    def tb(tid):  # teacher id -> bytes, 'EOT', or None (other special / unknown)
+        if tid not in tbytes:
+            s = special.get(tid, tvocab.get(tid))
+            if s in EOT_IDS:
+                tbytes[tid] = 'EOT'
+            elif s is None or tid in special:
+                tbytes[tid] = None
+            else:
+                try:
+                    tbytes[tid] = bytes(bdec[c] for c in s)
+                except KeyError:
+                    tbytes[tid] = None
+        return tbytes[tid]
+
+    def p16_first(b):
+        if b not in first:
+            try:
+                ids = text_ids(stok, b.decode('utf8'))
+            except UnicodeDecodeError:
+                ids = []
+            first[b] = ids[0] if ids else None
+        return first[b]
+
+    def fits(turns):
+        try:
+            chat(stok, turns, max_tokens=SEQ); return True
+        except ValueError:
+            return False
+
+    st = Counter()
+    supply = {}
+    for l in a.supply.open(encoding='utf8'):
+        if l.strip():
+            r = json.loads(l)
+            if r.get('accepted_for_training') is not False:
+                supply[r['record_id']] = r
+    a.out.mkdir(parents=True, exist_ok=True)
+    seen, prompts = set(), []
+    rec_out = (a.out / 'records.jsonl').open('w', encoding='utf8')
+    kd_out = gzip.open(a.out / 'kd.jsonl.gz', 'wt', encoding='utf8')
+    with a.teacher.open(encoding='utf8') as f:
+        for l in f:
+            if a.limit and len(prompts) >= a.limit:
+                break
+            try:
+                r = json.loads(l)
+            except json.JSONDecodeError:
+                st['t_partial_line'] += 1; continue  # live file: the last line may be mid-write
+            if r['id'] in seen:
+                continue
+            seen.add(r['id']); st['t_read'] += 1
+            ids, (tid, tlp) = r['ids'], r['top']
+            if r.get('finish') != 'eos' or not ids or tb(ids[-1]) != 'EOT':
+                st['t_drop_not_eos'] += 1; continue
+            parts = [tb(t) for t in ids[:-1]]
+            if any(not isinstance(p, bytes) for p in parts) or b'<think' in b''.join(parts):
+                st['t_drop_special'] += 1; continue
+            starts, raw = [], b''
+            for p in parts:
+                starts.append(len(raw)); raw += p
+            starts.append(len(raw))  # the final <|im_end|> position
+            clean, m, kpre = clean_map(raw)
+            try:
+                text = clean.decode('utf8')
+            except UnicodeDecodeError:
+                st['t_drop_utf8'] += 1; continue
+            if not text:
+                st['t_drop_empty'] += 1; continue
+            st['t_markdown_stripped'] += len(clean) != len(raw.strip())
+            sup = supply.get(r['id'])
+            turns = [['user', r['prompt']], ['assistant', text]]
+            if sup is not None and sup['turns'][-1][0] == 'assistant' and len(sup['turns']) == 2:
+                turns[0] = list(sup['turns'][0])  # identical prompt text as the supply record
+            if not fits(turns):
+                st['t_drop_window'] += 1; continue
+            prompts.append(r['id'])
+            rid = 'nemo:' + r['id']
+            rec_out.write(json.dumps({'record_id': rid, 'pair_id': r['id'], 'source_family': 'nemotron_teacher',
+                                      'accepted_for_training': True, 'turns': turns}, ensure_ascii=False) + '\n')
+            st['t_kept'] += 1
+            (_, sstarts, end_y, _), = [s for s in student_spans(stok, turns) if s[3]]
+            ystart = dict(sstarts); ystart[len(clean)] = end_y
+            bs = [b for b, _ in sstarts] + [len(clean)]
+            send = dict(zip(bs, bs[1:] + [len(clean)]))  # student token byte end
+            kd = []
+            for j, b0 in enumerate(starts):
+                st['kd_teacher_pos'] += 1
+                cb = m[b0] if b0 < len(raw) else m[len(raw)]
+                y = ystart.get(cb) if (b0 == len(raw) or m[b0] >= 0) else None
+                if y is None or j >= len(tid):
+                    continue
+                if b0 < len(raw) and kpre[starts[j + 1]] < send[cb]:  # teacher token is a strict prefix of the student token:
+                    st['kd_short_teacher'] += 1; continue           # its candidates are sub-token pieces, not P16 targets
+                agg, tot, kept = {}, 0.0, 0.0
+                for c, lp in zip(tid[j], tlp[j]):
+                    p = 2.718281828459045 ** lp; tot += p
+                    cbytes = tb(c)
+                    if cbytes == 'EOT':
+                        sid = 1 if y == end_y else None  # templates.EOS
+                    elif isinstance(cbytes, bytes) and not MARK.search(cbytes) and b'*' not in cbytes and b'#' not in cbytes:
+                        sid = p16_first(cbytes)
+                    else:
+                        sid = None
+                    if sid is not None:
+                        agg[sid] = agg.get(sid, 0.0) + p; kept += p
+                if not agg or kept < a.min_mass * tot:
+                    st['kd_low_mass'] += 1; continue
+                top = sorted(agg.items(), key=lambda kv: -kv[1])[:a.keep]
+                kd.append([y, [k for k, _ in top], [round(v, 5) for _, v in top]])
+            st['kd_pos'] += len(kd)
+            if kd:
+                kd_out.write(json.dumps({'id': rid, 'kd': kd}) + '\n')
+    for pid in (prompts if a.limit else supply):
+        s = supply.get(pid)
+        if s is None:
+            continue
+        if fits(s['turns']):
+            q = dict(s); q.setdefault('pair_id', s['record_id']); rec_out.write(json.dumps(q, ensure_ascii=False) + '\n'); st['s_kept'] += 1
+        else:
+            st['s_drop_window'] += 1
+    rec_out.close(); kd_out.close()
+    st['kd_aligned_frac'] = round(st['kd_pos'] / max(1, st['kd_teacher_pos']), 4)
+    info = {'teacher': str(a.teacher), 'supply': str(a.supply), 'limit': a.limit, **st}
+    (a.out / 'build.json').write_text(json.dumps(info, indent=1) + '\n')
+    print(json.dumps(info))
+
+
+if __name__ == '__main__':
+    main()

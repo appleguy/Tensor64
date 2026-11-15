@@ -235,7 +235,7 @@ def _train():
             for g in opt.param_groups:
                 g['lr'] = lr * g['_mult']
             if a.profile and step == 3:
-                prof = torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CPU, torch.profiler.ProfilerActivity.CUDA]); prof.__enter__()
+                prof = torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CPU] + ([torch.profiler.ProfilerActivity.CUDA] if device.type == 'cuda' else [])); prof.__enter__()
             t0 = time.time()
             nlab = sum(w['labels'] for w in batch)
             nkd = sum(1 for w in batch for r in (kd.get(w['id'], ()) if kd else ()) if w['y'][r[0]] != IGNORE) if kd else 0
@@ -271,7 +271,8 @@ def _train():
                 prof.export_chrome_trace(str(a.out / 'profile_trace.json'))
                 (a.out / 'profile_top.txt').write_text(prof.key_averages().table(sort_by='cuda_time_total' if device.type == 'cuda' else 'cpu_time_total', row_limit=25))
                 prof = None
-            rec = {'step': step, 'epoch': epoch, 'lr': lr, 'train_ce': tot_nll / nlab, 'kd_ce': (kd_tot / nkd if nkd else None), 'kd_pos': nkd, 'gnorm': float(gn), 'sec': round(time.time() - t0, 2)}
+            rec = {'step': step, 'epoch': epoch, 'lr': lr, 'train_ce': tot_nll / nlab, 'kd_ce': (kd_tot / nkd if nkd else None), 'kd_pos': nkd, 'gnorm': float(gn), 'sec': round(time.time() - t0, 2),
+                   'tok_s': round(sum(w['tokens'] for w in batch) / max(time.time() - t0, 1e-9), 1)}
             log.write(json.dumps(rec) + '\n'); log.flush()
             if step % 5 == 0 or step == total:
                 print(json.dumps(rec), flush=True)
