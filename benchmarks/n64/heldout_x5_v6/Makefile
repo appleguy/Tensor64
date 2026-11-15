@@ -90,6 +90,11 @@ ifeq ($(X5V6_STATUS_SMALL),1)
 CFLAGS += -DT64_STATUS_SMALL=1
 endif
 include $(N64_INST)/include/n64.mk
+# A non-default residual width must reach the RSP overlay too, not only C.
+# No new flag for D512: preserve the shipped assembler command and binaries.
+ifneq ($(X5V6_D),512)
+RSPASFLAGS += -DE_D_CFG=$(X5V6_D)
+endif
 LDFLAGS += --wrap=debug_assert_func_f
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off $(X5V6_OPT)
 X5V6_TITLE_TAG = $(if $(filter 1,$(X5V6_ENGRAM_REAL)),R,)$(if $(filter-out 0,$(X5V6_MOE_E)),M$(X5V6_MOE_E),)

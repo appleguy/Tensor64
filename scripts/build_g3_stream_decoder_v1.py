@@ -226,8 +226,12 @@ old_stage = upstream.staged_source
 def instrument_group_counter(asm):
     """Count completed paired groups in unused overlay DMEM, preserving live registers."""
     start = 'ScaledGemv_Batch:\n move s7, ra\n'
-    group_done = '\n move t0, s3\n move s3, k0\n'
-    if asm.count(start) != 1 or asm.count(group_done) != 1:
+    # Before the D512/D640 conditional tail, so D640's serialized-DMA path
+    # increments too. D512 compiles to exactly the old pre-swap instruction
+    # stream, even though the source now has conditional memory maps.
+    group_done = '\n#if E_D_CFG == 640\n /* The only W0 DMA is issued AFTER the preceding K group\'s VU reads. */\n'
+    legacy_tail = '\n move t0, s3\n move s3, k0\n'
+    if asm.count(start) != 1 or asm.count(group_done) != 1 or asm.count(legacy_tail) != 1:
         raise ValueError('group counter assembly drift')
     asm = asm.replace(start, start + ' li t0, GV_PARAM\n lw t1, 40(t0)\n sw t1, 44(t0)\n sw zero, 40(t0)\n', 1)
     return asm.replace(group_done, '\n li t0, GV_PARAM\n lw t1, 40(t0)\n addiu t1, t1, 1\n sw t1, 40(t0)\n' + group_done, 1)

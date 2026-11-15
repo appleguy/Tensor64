@@ -6,10 +6,34 @@
  * VMULF/VMACF + two VMADH reconstruct exact 48-bit 2*D*S, not a narrowed dot.
  * Output is BE planar low/high halves of signed32 Q6. Model startup checks an
  * absolute-sum bound so the signed high-word VADD can never saturate. */
-/* Small commands cache <=512 activation columns. Wide commands reuse the
- * unused activation-cache tail for scales and group sums. The command-local
- * union is safe because its mode is fixed until the final DMA fence.
- * Legacy command 0 uses only the first 128 activation bytes. */
+/* D512 keeps the shipped ping-pong weight-bank layout byte-for-byte.
+ * D640 caches ten 128-byte activation groups; DMEM cannot simultaneously
+ * hold those 1,280 bytes and TWO 1,024-byte weight banks plus output and
+ * per-group scales. D640 Batch therefore serializes weights in W0, reusing
+ * the otherwise idle W1 region for Batch output, metadata, and parameters.
+ * Legacy Run keeps both weight banks; its parameters live in the unused
+ * activation tail and its separate output stays beyond W1.
+ * The command-local union is safe through the final DMA fence. */
+#ifndef E_D_CFG
+#define E_D_CFG 512
+#endif
+#if E_D_CFG == 640
+#define GV_ACT  (%lo(GV_STATE)+0x000)
+#define GV_W0   (%lo(GV_STATE)+0x500)
+#define GV_W1   (%lo(GV_STATE)+0x900)
+#define GV_OUT  (%lo(GV_STATE)+0xD00) /* Run only */
+#define GV_SUM  (%lo(GV_STATE)+0x0A0)
+#define GV_M0   (%lo(GV_STATE)+0x080)
+#define GV_M1   (%lo(GV_STATE)+0x090)
+#define GV_BATCH_OUT (%lo(GV_STATE)+0x900)
+#define GV_CACHE_META (%lo(GV_STATE)+0x980)
+#define GV_CACHE_SUMS (%lo(GV_STATE)+0x9D0)
+#define GV_PARAM (%lo(GV_STATE)+0xA00)
+#define GV_RUN_PARAM (%lo(GV_STATE)+0x200)
+#define GV_SUMS  (%lo(GV_STATE)+0xA40)
+#define GV_CACHE_GROUP_CUTOFF 11
+#define GV_STATE_BYTES 0xD80
+#elif E_D_CFG == 512
 #define GV_ACT  (%lo(GV_STATE)+0x000)
 #define GV_W0   (%lo(GV_STATE)+0x400)
 #define GV_W1   (%lo(GV_STATE)+0x800)
@@ -21,6 +45,13 @@
 #define GV_CACHE_SUMS (%lo(GV_STATE)+0xCC0)
 #define GV_PARAM (%lo(GV_STATE)+0xCE0)
 #define GV_SUMS  (%lo(GV_STATE)+0x280)
+#define GV_BATCH_OUT GV_OUT
+#define GV_RUN_PARAM GV_PARAM
+#define GV_CACHE_GROUP_CUTOFF 9
+#define GV_STATE_BYTES 0xD10
+#else
+#error "G3 scaled RSP overlay supports only E_D_CFG 512 or 640"
+#endif
 #define GV_CONSTS (%lo(GV_CONST_DATA))
 .set noreorder
 .set at
@@ -31,7 +62,7 @@ RSPQ_BeginOverlayHeader
 RSPQ_EndOverlayHeader
 RSPQ_BeginSavedState
  .align 4
-GV_STATE: .ds.b 0xD10
+GV_STATE: .ds.b GV_STATE_BYTES
 RSPQ_EndSavedState
 .align 4
 GV_CONST_DATA:
@@ -133,7 +164,7 @@ ScaledGemv_Run:
  lw v0,CMD_ADDR(16,32)
  lw t2,CMD_ADDR(20,32)
  lw t0,CMD_ADDR(24,32)
- li t1,GV_PARAM
+ li t1,GV_RUN_PARAM
  sw t0,0(t1)
  sll t2,t2,3
  sw t2,4(t1)
@@ -178,7 +209,7 @@ ScaledGemv_Run:
 .Ls_chunk:
  jal DMAWaitIdle
  nop
- li t0,GV_PARAM
+ li t0,GV_RUN_PARAM
  lw t0,0(t0)
  beqz t0,.Ls_zero_sum
  nop
@@ -227,7 +258,7 @@ ScaledGemv_Run:
  nop
  addiu v0,8
 .Ls_no_prefetch:
- li t0,GV_PARAM
+ li t0,GV_RUN_PARAM
  lw t2,4(t0)
  sra t3,t2,16
  move t4,v1
@@ -417,7 +448,7 @@ ScaledGemv_Batch:
  sw t3, 20(t4)
  sw t1, 24(t4)
  sw s6, 28(t4)
- sltiu a3, t1, 9             # a3 is dead after saving row geometry
+ sltiu a3, t1, GV_CACHE_GROUP_CUTOFF             # a3 is dead after saving row geometry
  sw a3, 32(t4)
  beqz a3, .Lcache_sums_wide
  li s4, GV_SUMS
@@ -460,7 +491,7 @@ ScaledGemv_Batch:
  bnez t2, .Lbatch_chunk_wait_idle
  nop
  vxor $v00, $v00, $v00
- li t0, GV_OUT
+ li t0, GV_BATCH_OUT
  sqv $v00, 0, 0x00, t0
  sqv $v00, 0, 0x10, t0
  sqv $v00, 0, 0x20, t0
@@ -543,6 +574,7 @@ ScaledGemv_Batch:
  andi t2, t2, (SP_STATUS_DMA_BUSY | SP_STATUS_DMA_FULL)
  bnez t2, .Lbatch_group_wait_idle
  nop
+#if E_D_CFG == 512
  beqz t0, .Lbatch_no_prefetch
  move s4, k0
  li t0, 1023
@@ -552,6 +584,7 @@ ScaledGemv_Batch:
  li t4, GV_PARAM
  lw t2, 16(t4)
  addu s5, s5, t2
+#endif
 
 
 .Lbatch_no_prefetch:
@@ -561,9 +594,9 @@ ScaledGemv_Batch:
  sra t3, t2, 16
 
  move t4, v1
- li t5, GV_OUT
+ li t5, GV_BATCH_OUT
  move t8, s3
- li t9, GV_OUT
+ li t9, GV_BATCH_OUT
  li t6, 4
  lhu t7, 0(t4)              # first scale; later scales arrive in the store tail
  lqv $v03, 0, 0x00, t8
@@ -930,6 +963,25 @@ ScaledGemv_Batch:
 
 #endif
 
+#if E_D_CFG == 640
+ /* The only W0 DMA is issued AFTER the preceding K group's VU reads. */
+ addiu v1, v1, 8
+ addiu s6, -1
+ beqz s6, .Lbatch_groups_done
+ nop
+ move s0, s5
+ li s4, GV_W0
+ li t0, 1023
+ move t1, zero
+ jal DMAInAsync
+ nop
+ li t4, GV_PARAM
+ lw t2, 16(t4)
+ addu s5, s5, t2
+ b .Lbatch_group_loop
+ nop
+.Lbatch_groups_done:
+#else
  move t0, s3
  move s3, k0
  move k0, t0
@@ -938,12 +990,13 @@ ScaledGemv_Batch:
  addiu s6, -1
  bnez s6, .Lbatch_group_loop
  nop
+#endif
 
  li t4, GV_PARAM
  lw a2, 8(t4)
  sll t0, s2, 7
  addu s0, a2, t0
- li s4, GV_OUT
+ li s4, GV_BATCH_OUT
  li t0, 127
  move t1, zero
  jal DMAOutAsync

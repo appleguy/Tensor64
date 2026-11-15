@@ -25,7 +25,15 @@ fenced = fenced.replace(' jal DMAWaitIdle\n nop\n move ra, s7\n jr ra\n nop',
                         ' jal DMAWaitIdle\n nop\n li t4, GV_PARAM\n sw s2, 36(t4)\n move ra, s7\n jr ra\n nop', 1)
 fenced += '\nScaledGemv_FenceInit:\n li t0, GV_PARAM\n sw zero, 36(t0)\n jr ra\n nop\n'
 probe_overlay = Path(__file__).parent.parent / 'g3_group_counter_probe/rsp_scaled_i4.S'
-assert builder.instrument_group_counter(fenced) == probe_overlay.read_text()
+# D640 adds conditional memory maps and a serialized DMA branch, so the
+# generated source is intentionally different from this frozen D512 fixture.
+# test_d640_rsp.py checks their D512 *assembled images* byte-for-byte.
+instrumented = builder.instrument_group_counter(fenced)
+legacy = probe_overlay.read_text()
+for anchor in (' RSPQ_DefineCommand ScaledGemv_FenceInit, 4',
+               'sw zero, 40(t0)', 'addiu t1, t1, 1\n sw t1, 40(t0)',
+               'ScaledGemv_FenceInit:'):
+    assert instrumented.count(anchor) == legacy.count(anchor) == 1
 
 builder.PHYSICAL = True
 builder.SUSTAINED = True
