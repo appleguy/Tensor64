@@ -482,9 +482,9 @@ def staged(source, *args, **kwargs):
         # B region -> V/512 records [codes(g,T) | scales], each a 512-row sub-matrix; size unchanged.
         D = upstream.base.D_MODEL; ac_n = 128 * D // 2 + 128 * D // 256
         head = payload['z3_head.bin']; b_codes = G3_VOCAB * 128 // 2
-        bc = np.frombuffer(head[ac_n:ac_n + b_codes], np.uint8).reshape(2, -1); bs = head[ac_n + b_codes:]
+        bc = np.frombuffer(head[ac_n:ac_n + b_codes], np.uint8).reshape(2, -1); bs = np.frombuffer(head[ac_n + b_codes:], np.uint8).reshape(2, -1)  # scales are g-major (g*rows/4 + r/4)
         t = 512 // 32 * 1024
-        recs = b''.join(bc[:, c * t:(c + 1) * t].tobytes() + bs[c * 256:(c + 1) * 256] for c in range(G3_VOCAB // 512))
+        recs = b''.join(bc[:, c * t:(c + 1) * t].tobytes() + bs[:, c * 128:(c + 1) * 128].tobytes() for c in range(G3_VOCAB // 512))
         if len(recs) != len(head) - ac_n: raise ValueError('head B repack size drift')
         payload['z3_head.bin'] = head[:ac_n] + recs
         hashes['g3_head_b_pi_layout'] = hashlib.sha256(payload['z3_head.bin']).hexdigest()
