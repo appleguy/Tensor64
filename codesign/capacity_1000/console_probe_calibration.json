@@ -1,0 +1,36 @@
+{
+ "b-7bk.8.17_head_b_pi": {
+  "stack": "D640 E10 split ring V=16384 exact 128 tok",
+  "order": "c,h,h,c",
+  "ctl_rom": "991332a6",
+  "hbpi_rom": "bcc8bbc3",
+  "ctl_phase_ticks": [
+   2819790978,
+   2819730898
+  ],
+  "hbpi_phase_ticks": [
+   3440898632,
+   3441211941
+  ],
+  "tick_hz_assumed": 93750000.0,
+  "ctl_ms_per_tok": 234.98,
+  "hbpi_ms_per_tok": 286.75,
+  "delta_ms_per_tok": 51.77,
+  "price_table_delta_ms": [
+   27.5,
+   45.2
+  ],
+  "hidden_fraction": 0.0,
+  "rdram_highwater": {
+   "ctl": 7533936,
+   "hbpi": 6547312,
+   "strict_limit": 7597480
+  },
+  "exact": true,
+  "v8k_v12k_scaled_delta_ms": {
+   "8192": 25.9,
+   "12288": 38.8
+  },
+  "note": "8K/12K scaled linearly from V=16384 measured delta; no timing-only build"
+ }
+}
