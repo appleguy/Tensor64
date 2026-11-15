@@ -257,6 +257,8 @@ $PY -m codesign.event_sim.perfetto_n64 --capture /Volumes/NVM/Tensor64-Private/p
 $PY -m pytest -q codesign/event_sim/test_perfetto_n64.py
 ```
 
-Open on the M5: `scp` the file to `m5max:~/Perfetto/`, serve it once on 127.0.0.1:9001 (`open_n64_trace.py`, exits after the fetch),
-then `open -a "Google Chrome" "https://ui.perfetto.dev/#!/?url=http://127.0.0.1:9001/<file>"`. Nothing is uploaded.
+Open on the M5: `scp` the file and `open_n64_trace.py` to `m5max:~/Perfetto/`, then run `python3 open_n64_trace.py <file>` there
+(from the Mac Pro: `ssh m5max 'cd ~/Perfetto && nohup python3 open_n64_trace.py <file> >serve.log 2>&1 &'`). It serves the file on
+127.0.0.1:9001 for 15 minutes (`--timeout`), repeat fetches included, and opens Chrome on the Perfetto URL; approving Chrome's
+local-network prompt late still works. Nothing is uploaded.
 `--fpga-profiler FILE.json` is the input hook for SC64 FPGA profiler summary records (b-7bk.16).

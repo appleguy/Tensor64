@@ -1,17 +1,21 @@
-"""Serve one trace file on 127.0.0.1:9001 (CORS for ui.perfetto.dev) and exit after it is fetched. Run on the viewing machine:
-python3 open_n64_trace.py FILE [--timeout 120]; then open https://ui.perfetto.dev/#!/?url=http://127.0.0.1:9001/<FILE name>."""
+"""Serve one trace file on 127.0.0.1:9001 (CORS for ui.perfetto.dev) and open it in Chrome. Run on the viewing machine:
+python3 open_n64_trace.py FILE [--timeout 900] [--no-open]
+It keeps serving repeated fetches until the timeout: Chrome's local-network permission prompt can take minutes to
+approve, and the UI may refetch after approval, so the server must not exit on the first fetch."""
 import argparse
 import http.server
+import subprocess
 import threading
+import time
 from pathlib import Path
 
 ap = argparse.ArgumentParser()
 ap.add_argument("file")
 ap.add_argument("--port", type=int, default=9001)
-ap.add_argument("--timeout", type=float, default=120)
+ap.add_argument("--timeout", type=float, default=900)
+ap.add_argument("--no-open", action="store_true", help="print the URL instead of opening Chrome")
 a = ap.parse_args()
 f = Path(a.file).resolve()
-done = threading.Event()
 
 
 class H(http.server.BaseHTTPRequestHandler):
@@ -26,7 +30,6 @@ class H(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         if body:
             self.wfile.write(f.read_bytes())
-            done.set()
 
     do_GET = _h
 
@@ -47,5 +50,9 @@ class H(http.server.BaseHTTPRequestHandler):
 
 s = http.server.HTTPServer(("127.0.0.1", a.port), H)
 threading.Thread(target=s.serve_forever, daemon=True).start()
-done.wait(a.timeout)
+url = f"https://ui.perfetto.dev/#!/?url=http://127.0.0.1:{a.port}/{f.name}"
+print(url, flush=True)
+if not a.no_open:
+    subprocess.run(["open", "-a", "Google Chrome", url], check=False)
+time.sleep(a.timeout)
 s.shutdown()
