@@ -421,6 +421,10 @@ def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text
         hashes["x5v6_ffn_state_gap_after_gate_bytes"] = str(ffn_state_gap_after_gate_bytes)
     if base.D_MODEL != 512:
         header, core = patch_d_model(header, core, base.D_MODEL)
+    else:
+        # x5v6_main.c (66cdc6d5) names E_QD; at D512 it is the same 512, so the image is unchanged.
+        if header.count("enum { E_D = 512,") != 1: raise ValueError("staged D512 E_QD anchor drift")
+        header = header.replace("enum { E_D = 512,", "enum { E_D = 512, E_QD = 512,")
     core_h.write_text(header); core_c.write_text(core)
     hashes["x5v6_patched_e2e_core.h"] = w7.sha256(header.encode())
     hashes["x5v6_patched_e2e_core.c"] = w7.sha256(core.encode())
