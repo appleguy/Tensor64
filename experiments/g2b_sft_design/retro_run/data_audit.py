@@ -118,9 +118,9 @@ def bins(work, N=13):
             else: runs[-1][1] = pos_
             last = pos_
         ex = []
-        for s, e, r in runs[:5]:
+        for s, e, r in [x for x in runs if x[2][2] != "question"][:8] + [x for x in runs if x[2][2] == "question"][:3]:
             ex.append({"eval": r, "tokens": e - s + 13, "text": tok.decode(np.asarray(a[max(0, s - 20):e + 33]).tolist())[:400]})
-        by = collections.Counter(r[0] for _, r in hits)
+        by = collections.Counter(f"{r[0]}:{'question' if r[2] == 'question' else 'answer_side'}" for _, r in hits)
         res[os.path.basename(p)] = {"tokens": int(len(a)), "ngram_hits": len(hits), "runs": len(runs), "by_eval_file": dict(by), "examples": ex}
         print(os.path.basename(p), len(hits), len(runs), dict(by), flush=True)
     json.dump(res, open(f"{work}/bins13.json", "w"), indent=1)

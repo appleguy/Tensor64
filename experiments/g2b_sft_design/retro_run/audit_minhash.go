@@ -298,6 +298,25 @@ func main() {
 	for _, d := range docs {
 		stats[names[d.src]].Docs++
 	}
+	// acquisition docs that sit in a cluster with a p2 doc (near-duplicate of replay data): src<TAB>line
+	pf, _ := os.Create(filepath.Join(*out, "dups_in_p2.tsv"))
+	pw := bufio.NewWriter(pf)
+	for _, m := range cl {
+		if len(m) < 2 {
+			continue
+		}
+		hasP2 := false
+		for _, i := range m {
+			hasP2 = hasP2 || names[docs[i].src] == "p2"
+		}
+		for _, i := range m {
+			if hasP2 && names[docs[i].src] != "p2" {
+				fmt.Fprintf(pw, "%s\t%d\n", names[docs[i].src], docs[i].line)
+			}
+		}
+	}
+	pw.Flush()
+	pf.Close()
 	dc, _ := os.Create(filepath.Join(*out, "dup_clusters.jsonl"))
 	dw := bufio.NewWriter(dc)
 	written := 0

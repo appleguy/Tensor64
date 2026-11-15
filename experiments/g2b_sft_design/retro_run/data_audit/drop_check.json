@@ -1,0 +1,95 @@
+{
+ "cosmopedia_v2": {
+  "dropped_total": 101100,
+  "by_reason": {
+   "keyngram+anchor": 46479,
+   "keywords+anchor": 54603,
+   "shingle8": 18
+  },
+  "checked": 200,
+  "with_8gram": 0,
+  "with_13gram": 0,
+  "examples_no_overlap": [
+   {
+    "id": "cosmopedia_v2:1395",
+    "reason": "keywords+anchor:fixed95_references.jsonl#22",
+    "eval": "What did I tell you in our conversation last month? I do not have memory of that earlier conversation here. I do not have memory of that earlier conversation he",
+    "doc": " Welcome to our taxidermy adventure! Today, we're going to learn about something called \"mammal mounting,\" which might sound a little strange at first, but trust us \u2013 it's fascinating! You know how sometimes people collect things like stamps, coins, or even ro"
+   },
+   {
+    "id": "cosmopedia_v2:2906",
+    "reason": "keyngram+anchor:fixed95_references.jsonl#57",
+    "eval": "What dessert do I always order? You should remember from last time. I do not have the earlier visit\u2019s details, so I do not know your usual dessert. I don\u2019t have",
+    "doc": " Every spring, Mia and her little brother Billy looked forward to helping their mom prepare for the neighborhood Easter egg hunt. Their favorite task was decorating the eggs! This year, however, they faced a big challenge. Mom asked them to decorate 170 eggs -"
+   },
+   {
+    "id": "cosmopedia_v2:3652",
+    "reason": "keyngram+anchor:panel391.jsonl#54",
+    "eval": "What qualities are given as reasons for the longhorn's renewed popularity? Longhorns produce lean meat, calve easily, live a long time, and are surprisingly doc",
+    "doc": " Introduction:\n\nIn today's fast-paced world, it has become increasingly important to find creative and engaging ways to learn and retain information. One such method is through general knowledge quizzes, which have gained popularity in recent years due to thei"
+   }
+  ]
+ },
+ "fineweb_edu_dedup": {
+  "dropped_total": 241019,
+  "by_reason": {
+   "keyngram+anchor": 74847,
+   "keywords+anchor": 166130,
+   "shingle8": 42
+  },
+  "checked": 200,
+  "with_8gram": 0,
+  "with_13gram": 0,
+  "examples_no_overlap": [
+   {
+    "id": "fineweb_edu_dedup:2861",
+    "reason": "keywords+anchor:fixed95_references.jsonl#90",
+    "eval": "What is the plural of \u201cchild\u201d? Children. Children.",
+    "doc": "Bullying is any behavior person(s) exhibit that intends to harm or distress a targeted person(s) consistently.\nThe types of bullying are: Physical - Verbal - Cyber - Relational (Social Aggression)\nYour child feels sad about attending school - Refusal to go to "
+   },
+   {
+    "id": "fineweb_edu_dedup:5170",
+    "reason": "keyngram+anchor:panel391.jsonl#38",
+    "eval": "What should I do to avoid giving away a letterbox's hiding place? Search discreetly when others are nearby, then move the box away from its hiding place before ",
+    "doc": "Malathion Pesticide Exposure and Its Effects\nAttention and behavior disorders are some of the most common conditions among young children, and some of the most concerning for parents. Researchers have long been looking for causes of these types of conditions, "
+   },
+   {
+    "id": "fineweb_edu_dedup:16317",
+    "reason": "keywords+anchor:fixed95_references.jsonl#26",
+    "eval": "Can you see the card in my hand? I cannot see your hand or the card. I cannot see your hand or the card.",
+    "doc": "Sometimes the average is anything but average\nFacts About Factorials\nIt all begins with the factorial function, a familiar item of furniture in several areas of mathematics, including combinatorics and probability theory. The factorial of a positive whole numb"
+   }
+  ]
+ },
+ "dclm_edu": {
+  "dropped_total": 209154,
+  "by_reason": {
+   "keywords+anchor": 138587,
+   "keyngram+anchor": 70484,
+   "shingle8": 83
+  },
+  "checked": 200,
+  "with_8gram": 0,
+  "with_13gram": 0,
+  "examples_no_overlap": [
+   {
+    "id": "dclm_edu:8127",
+    "reason": "keyngram+anchor:panel391.jsonl#256",
+    "eval": "If a team wants to understand stakeholders, should it avoid using any prior knowledge? Not necessarily. Stored knowledge used while trying to overcome self-cent",
+    "doc": "Katy Perry just might be onto something. Not only does the pop starlet have a string of hits, but it seems she's figured out one of the keys to financial success: putting your money where your mouth is.\n\nAnd Perry's not the only singer to croon about financial"
+   },
+   {
+    "id": "dclm_edu:19064",
+    "reason": "keywords+anchor:heldout200.jsonl#77",
+    "eval": "My bag is somewhere in the building. Which room is it in? I cannot know which room from the information given.",
+    "doc": "Opinion | Column\n\nWhat\u2019s in a name?\n\n\u201cA white man is superior to a negro.\u201d\n\nWhat would you do if these words were etched in marble over the entrance to your freshman dorm? How would you feel about Duke? Would you stand for it because it had always been there? "
+   },
+   {
+    "id": "dclm_edu:23048",
+    "reason": "keyngram+anchor:heldout200.jsonl#132",
+    "eval": "What should a writer pay attention to when beginning a piece after outlining? Once the outline is finished, you\u2019re ready to begin writing. Two important element",
+    "doc": "Wednesday, August 24, 2016\n\nWar Crimes Tribunal For Islamic State\n\n\u00a0\"The Defense Rests\"\n\nThe military campaign against the Islamic State has jelled, and ISIS defeats continue to mount. As shown in the ouster of Islamic State forces last week from Manbij in Syr"
+   }
+  ]
+ }
+}

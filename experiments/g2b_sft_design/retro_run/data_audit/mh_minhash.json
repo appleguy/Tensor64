@@ -1,0 +1,54 @@
+{
+ "eval13_by_source_file": {
+  "p2": {
+   "heldout200.jsonl": 4,
+   "panel391.jsonl": 3
+  }
+ },
+ "eval13_docs_by_source": {
+  "p2": 7
+ },
+ "eval_13grams": 12624,
+ "minhash": {
+  "cosmopedia_v2": {
+   "Docs": 273982,
+   "InWithin": 6,
+   "InCross": 0,
+   "Cross": {}
+  },
+  "dclm_edu": {
+   "Docs": 551796,
+   "InWithin": 132,
+   "InCross": 64888,
+   "Cross": {
+    "fineweb_edu_dedup": 1748,
+    "p2": 63519
+   }
+  },
+  "fineweb_edu_dedup": {
+   "Docs": 568611,
+   "InWithin": 16,
+   "InCross": 5062,
+   "Cross": {
+    "dclm_edu": 1748,
+    "p2": 3693
+   }
+  },
+  "p2": {
+   "Docs": 788952,
+   "InWithin": 187,
+   "InCross": 66845,
+   "Cross": {
+    "dclm_edu": 63531,
+    "fineweb_edu_dedup": 3693
+   }
+  },
+  "retro": {
+   "Docs": 34947,
+   "InWithin": 43,
+   "InCross": 0,
+   "Cross": {}
+  }
+ },
+ "total_docs": 2218288
+}

@@ -200,12 +200,35 @@ func isEnglish(t string) bool {
 	return float64(c)/float64(len(ws)) >= 0.12
 }
 
+// keyNeed is the number of distinct key words that must sit near an anchor for the keywords+anchor drop. An item with fewer than
+// minKeys non-common key words never fires that rule (one generic word beside an anchor dropped ~28% of general web docs with no
+// 8-gram overlap in the 2026-11-15 audit); it is still caught by shingle8 and by a key n-gram run.
+func keyNeed(c, minKeys int) int {
+	if c < minKeys {
+		return 0
+	}
+	return max(minKeys, int(math.Ceil(0.5*float64(c))))
+}
+
+// distinctIn counts distinct words (by hash) at the positions that fall in [lo, hi].
+func distinctIn(hs []uint64, pos []int, lo, hi int) int {
+	d := map[uint64]bool{}
+	for _, k := range pos {
+		if k >= lo && k <= hi {
+			d[hs[k]] = true
+		}
+	}
+	return len(d)
+}
+
 func main() {
 	out := flag.String("out", "", "out dir")
 	gf := flag.String("gamefaqs", "", "gamefaqs normalized.jsonl")
 	scr := flag.String("screened", "", "glob of screened jsonl")
 	evals := flag.String("evals", "", "comma list of eval jsonl")
 	dfcap := flag.Float64("dfcap", 0.2, "")
+	minKeys := flag.Int("minkeys", 3, "min distinct key words for keywords+anchor (1 = pre-audit behaviour)")
+	minKN := flag.Int("minkn", 2, "min distinct key n-gram starts near an anchor for keyngram+anchor (1 = pre-audit behaviour)")
 	flag.Parse()
 	os.MkdirAll(*out, 0o755)
 	rc := map[string]any{}
@@ -461,7 +484,7 @@ func main() {
 			}
 		}
 		it.nKeyEff = c
-		it.need = int(math.Ceil(0.5 * float64(c)))
+		it.need = keyNeed(c, *minKeys)
 		for _, h := range it.anchU {
 			if !common[h] {
 				uniMap[h] = append(uniMap[h], ref{int32(i), 2})
@@ -523,24 +546,11 @@ func main() {
 					continue
 				}
 				for _, a := range p.as {
-					for _, k := range p.kn {
-						if k >= a-W && k <= a+W {
-							reason[i] = "keyngram+anchor:" + items[it].ID
-						}
+					if distinctIn(hs, p.kn, a-W, a+W) >= *minKN {
+						reason[i] = "keyngram+anchor:" + items[it].ID
 					}
 					if reason[i] == "" && items[it].need > 0 {
-						d := map[int]bool{}
-						for _, k := range p.ks {
-							if k >= a-W && k <= a+W {
-								d[k] = true
-							}
-						}
-						// distinct key words approximated by distinct positions' hashes
-						dw := map[uint64]bool{}
-						for k := range d {
-							dw[hs[k]] = true
-						}
-						if len(dw) >= items[it].need {
+						if distinctIn(hs, p.ks, a-W, a+W) >= items[it].need {
 							reason[i] = "keywords+anchor:" + items[it].ID
 						}
 					}

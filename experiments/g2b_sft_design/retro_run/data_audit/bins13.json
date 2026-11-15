@@ -1,0 +1,208 @@
+{
+ "train_fineweb.bin": {
+  "tokens": 127965095,
+  "ngram_hits": 15,
+  "runs": 15,
+  "by_eval_file": {
+   "fixed95_references.jsonl:question": 15
+  },
+  "examples": [
+   {
+    "eval": [
+     "fixed95_references.jsonl",
+     "SEL-001",
+     "question"
+    ],
+    "tokens": 13,
+    "text": "anged e-mail address to Version ): - Walkthrough is complete, and everything is new - The Legend of Zelda: Ocarina of Time - Nintendo is probably the best game developer there is, and the Zelda"
+   },
+   {
+    "eval": [
+     "fixed95_references.jsonl",
+     "SEL-001",
+     "question"
+    ],
+    "tokens": 13,
+    "text": " FAQ. If you want to use it or just ask me some questions, e-mail me at The Legend of Zelda: Ocarina of Time is a trademark of Nintendo of America, Inc., \u00a9 1998. All other"
+   },
+   {
+    "eval": [
+     "fixed95_references.jsonl",
+     "SEL-001",
+     "question"
+    ],
+    "tokens": 13,
+    "text": "qs/3482 GANON CASTLE WALKTHROUGH The Legend of Zelda: Ocarina of Time Version: 1.7: Updated: AIM: SliderMSU WARNING TO"
+   }
+  ]
+ },
+ "train_instruct.bin": {
+  "tokens": 852324658,
+  "ngram_hits": 49,
+  "runs": 22,
+  "by_eval_file": {
+   "panel391.jsonl:answer_side": 38,
+   "fixed95_references.jsonl:question": 9,
+   "panel391.jsonl:question": 2
+  },
+  "examples": [
+   {
+    "eval": [
+     "panel391.jsonl",
+     "289",
+     "answer"
+    ],
+    "tokens": 13,
+    "text": ", and areca varieties): Palms not only are top performers in removing airborne toxins but can add up to a liter of moisture to the air per day\u2014perfect for counteracting the desert-dry effects of indoor heating systems.\n\n"
+   },
+   {
+    "eval": [
+     "panel391.jsonl",
+     "52",
+     "answer"
+    ],
+    "tokens": 15,
+    "text": " the fluid remains in the sinuses, it becomes warm, dark and wet\u2014a perfect place for germs or bacteria to grow, possibly leading to rhinosinusitis.\n\nHow do I know if I have sinusitis?\u00a0 What are the symptoms?\n\n"
+   },
+   {
+    "eval": [
+     "panel391.jsonl",
+     "167",
+     "answer"
+    ],
+    "tokens": 13,
+    "text": " A mythographologist should take a mature view that aspires to reach beyond mythologies.Tooth Decay From Soda Common In Appalachia\n\nEleni Lazares\n\nUpdated Thu, Dec 13, 2012 4"
+   },
+   {
+    "eval": [
+     "panel391.jsonl",
+     "292",
+     "answer"
+    ],
+    "tokens": 13,
+    "text": " Index is good news. But a low UV Index\u2014especially during the winter\u2014can make it tough to get enough sun exposure to maintain a minimal recommended vitamin D level in the body. Inadequate vitamin D levels and sun exposure may contribute not only to poor mood"
+   },
+   {
+    "eval": [
+     "panel391.jsonl",
+     "189",
+     "answer"
+    ],
+    "tokens": 13,
+    "text": "\u2019re not actually berries? Strawberries are\u00a0accessory\u00a0fruits. This means that they come from a part of the flower besides the ovary. In the case of strawberries, some of the fleshy part comes from the receptacle, just"
+   },
+   {
+    "eval": [
+     "panel391.jsonl",
+     "7",
+     "answer"
+    ],
+    "tokens": 14,
+    "text": " renewable energy globally. But today the integration of renewables is still progressing very slowly in many countries. The report \u201cThe Limits to Renewable Energy\u201d explores the use of renewables today and the obstacles for further expansion.\n\nThe UN Intergovernmental"
+   },
+   {
+    "eval": [
+     "panel391.jsonl",
+     "181",
+     "answer"
+    ],
+    "tokens": 19,
+    "text": "Probiotics offer many immune benefits: They enhance the innate immune system; modulate inflammation; and promote a healthy gut barrier, which blocks harmful bacteria from adhering to the digestive tract.\n\n\nWhen there is an imbalance in good v. bad bacteria in the gut, this is known"
+   },
+   {
+    "eval": [
+     "panel391.jsonl",
+     "112",
+     "answer"
+    ],
+    "tokens": 15,
+    "text": "a California 20 m.y. ago. The shifting position, nature, and amount of volcanism may correspond to changes in lithospheric plate motions in the east Pacific region, and 45 m.y., 32 m.y., and 23 m.y. ago appear"
+   },
+   {
+    "eval": [
+     "fixed95_references.jsonl",
+     "SEL-001",
+     "question"
+    ],
+    "tokens": 14,
+    "text": " an ocarina was chosen for the primary sound synthesis instrument mostly stemmed from the video game, The Legend of Zelda: Ocarina of Time, and the prominence an ocarina plays in the game. \u00a0We thought it would be"
+   },
+   {
+    "eval": [
+     "fixed95_references.jsonl",
+     "SEL-001",
+     "question"
+    ],
+    "tokens": 13,
+    "text": "es created Hyrule and the world of Zelda at large. This mythology was established in The Legend of Zelda: Ocarina of Time (1998). They were Din, the goddess of power, Naryu, the goddess"
+   },
+   {
+    "eval": [
+     "fixed95_references.jsonl",
+     "SEL-001",
+     "question"
+    ],
+    "tokens": 14,
+    "text": " 300, respectively, but different entries in the series switch which color corresponds to which amount). In The Legend of Zelda: Ocarina of Time, Silver Rupees found in certain dungeons that are used to open doors are worth"
+   }
+  ]
+ },
+ "train_tinystories.bin": {
+  "tokens": 1133307456,
+  "ngram_hits": 12,
+  "runs": 9,
+  "by_eval_file": {
+   "fixed95_references.jsonl:question": 12
+  },
+  "examples": [
+   {
+    "eval": [
+     "fixed95_references.jsonl",
+     "SEL-001",
+     "question"
+    ],
+    "tokens": 13,
+    "text": " classics recommended by GameRankings.\n\nMia suggested, \"How about starting with The Legend of Zelda: Ocarina of Time?\"\nEthan hesitated, \"But I heard it's really hard.\"\nLucy"
+   },
+   {
+    "eval": [
+     "fixed95_references.jsonl",
+     "SEL-001",
+     "question"
+    ],
+    "tokens": 14,
+    "text": "isp phenomena have appeared in Gothic II: Night of the Raven, EverQuest, The Legend of Zelda: Ocarina of Time, Super Mario RPG, Ultima Online, World of Warcraft, Quest for Gl"
+   },
+   {
+    "eval": [
+     "fixed95_references.jsonl",
+     "SEL-001",
+     "question"
+    ],
+    "tokens": 13,
+    "text": " and setup which allows multiple people to play in the same game at the same time.\n\n\n- The Legend of Zelda: Ocarina of Time. Also commonly used to refer to the Ocarina of Time item or location.\n\n\n\n-"
+   }
+  ]
+ },
+ "val_fineweb.bin": {
+  "tokens": 1021034,
+  "ngram_hits": 0,
+  "runs": 0,
+  "by_eval_file": {},
+  "examples": []
+ },
+ "val_instruct.bin": {
+  "tokens": 1021034,
+  "ngram_hits": 0,
+  "runs": 0,
+  "by_eval_file": {},
+  "examples": []
+ },
+ "val_tinystories.bin": {
+  "tokens": 1021034,
+  "ngram_hits": 0,
+  "runs": 0,
+  "by_eval_file": {},
+  "examples": []
+ }
+}
