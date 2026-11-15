@@ -1,3 +1,3 @@
-Incomplete: pass 51; memory-layer alternatives updated, but saturation, M1/M2 and integration remain.
+Incomplete: pass 52; count-warm-start search negative, but topic saturation, row telemetry, M1/M2 and integration remain.
 SYNTHESIS: /Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/t64_engram_research/SYNTHESIS.md
-Next: identify remaining ≤500M controlled allocation/coherence evidence; finish saturation rounds and milestones.
+Next: seek ≤500M coherent allocation evidence; complete saturation rounds and required milestones.
