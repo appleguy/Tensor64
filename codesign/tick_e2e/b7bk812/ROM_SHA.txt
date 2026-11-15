@@ -1,0 +1,5 @@
+plain  bd9f58609185cc78d7aecd858b807a93f0ec9431f8b14314986e55c765a1b4d2  /Volumes/NVM/Tensor64-Private/working/b-7bk812/p/build/g5l2/x5v6_g5l2.z64
+trace  7b2161cbc8b40e245e637ad3bd822561353b4b6dd44ef7a62d38e7431f93932b  /Volumes/NVM/Tensor64-Private/working/b-7bk812/t/build/g5l2/x5v6_g5l2.z64
+build script: /Volumes/NVM/Tensor64-Private/working/b-7bk812/build.sh (trace adds --g3-rsp-group-trace)
+ABBA p,t,t,p all 128/128 exact. T75 total_ticks: 38647003 38654455 38648273 38646773 (trace +0.01% vs plain: accepted)
+Trace DMA buffer: META count=0 on hardware (still 0xffffffff, unfilled); per-group stamps absent. CPU command windows (183, lost=0, 27232 groups) valid.
