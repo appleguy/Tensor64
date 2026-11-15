@@ -8,7 +8,7 @@
 set -euo pipefail
 MIN=$1 LABEL=$2 MODE=${3:-copy} RUN=${4:-d640}
 E=/srv/wrx-windows/E/Tensor64; T=/srv/wrx-windows/T/Tensor64/b-913l8-retro
-if [ "$RUN" = d640 ]; then SAVE=$E/b-913l8-d640-run LOG=$T/run_d640.log PAT="train_t64cs_d640.py --data-dir $T/mix8k --save-dir $SAVE"
+if [ "$RUN" = d640 ]; then SAVE=/srv/wNVM/AI_Agent_Runtime/t64-d640-run LOG=$T/run_d640.log PAT="train_t64cs_d640.py --data-dir $T/mix8k --save-dir $SAVE"
 else SAVE=$E/b-913l8-retro-run LOG=$T/run_retro.log PAT="train_t64cs_retro.py --data-dir $T/mix --save-dir $SAVE"; fi
 PID=$(pgrep -f "$PAT" | head -1) || { echo "live run not running"; exit 1; }
 if [ "$MODE" = copy ]; then
@@ -24,6 +24,7 @@ else
   while kill -0 $PID 2>/dev/null; do sleep 5; done
 fi
 grep -o '\[ckpt\] latest.pt step [0-9]*' "$LOG" | tail -1
-mkdir -p $E/b-913l8-review && cp $SAVE/latest.pt $E/b-913l8-review/pre-$LABEL-$RUN.pt
+F=/srv/wNVM/AI_Agent_Runtime/t64-review-frozen  # not E: (full); wNVM is RAID0: the Mac pulls this copy for the pod
+mkdir -p $F && cp $SAVE/latest.pt $F/pre-$LABEL-$RUN.pt
 [ "$MODE" = copy ] || nvidia-smi -i 2 --query-gpu=memory.used --format=csv,noheader
-echo "frozen: $E/b-913l8-review/pre-$LABEL-$RUN.pt"
+echo "frozen: $F/pre-$LABEL-$RUN.pt"
