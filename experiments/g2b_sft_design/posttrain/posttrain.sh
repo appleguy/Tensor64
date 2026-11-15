@@ -40,6 +40,8 @@ if [ -n "${POSTTRAIN_HOST:-}" ]; then
 fi
 
 P=${HOST_PROFILE:-$(case $(hostname -s) in *wrx80*|*WRX80*) echo wrx80;; *) echo m5max;; esac)}
+# host profile: the review dir's (m5max, wrx80) or this dir's (w680); review_checkpoint.sh reads it from its own hosts/
+[ -f "$REVIEW_DIR/hosts/$P.env" ] || cp "$HERE/hosts/$P.env" "$REVIEW_DIR/hosts/"
 source "$REVIEW_DIR/hosts/$P.env"   # PY CODE_SFT TOK ARCH WORK TRAIN_DEVICE THREADS
 PT_IN=${PT_IN:-$HOME/b913l8/posttrain/in}
 TEACHER=${TEACHER:-$PT_IN/items.jsonl} SUPPLY=${SUPPLY:-$PT_IN/chat1m_records.jsonl} TEACHER_TOK=${TEACHER_TOK:-$PT_IN/nemotron_tokenizer.json}
@@ -68,9 +70,9 @@ if [ ! -f "$OUT/sft/final.pt" ]; then
   KD=(); [ "$KD_WEIGHT" = 0 ] || KD=(--kd-cache "$OUT/data/kd.jsonl.gz" --kd-weight "$KD_WEIGHT")
   CF=(); [ "$COMPILE" = 0 ] || CF=(--compile)
   log "sft: epochs ${EPOCHS:-2} lr ${LR:-1e-4} batch ${BATCH:-32}/${MICRO:-16} QAT int4 q15"
-  "$PY" "$SFT_PY" --base "$CKPT" --base-sha "$SHA" --tokenizer "$TOK" --records "$OUT/data/records.jsonl" "${KD[@]}" \
+  "$PY" "$SFT_PY" --base "$CKPT" --base-sha "$SHA" --tokenizer "$TOK" --records "$OUT/data/records.jsonl" ${KD[@]+"${KD[@]}"} \
     --epochs "${EPOCHS:-2}" --lr "${LR:-1e-4}" --batch "${BATCH:-32}" --micro "${MICRO:-16}" --warmup 8 --seed 1996 \
-    --device "$DEV" "${CF[@]}" --profile --out "$OUT/sft" > "$OUT/sft.log" 2>&1 || { log "FAIL sft (see sft.log)"; exit 1; }
+    --device "$DEV" ${CF[@]+"${CF[@]}"} --profile --out "$OUT/sft" > "$OUT/sft.log" 2>&1 || { log "FAIL sft (see sft.log)"; exit 1; }
 fi
 POST_SHA=$(sha "$OUT/sft/final.pt")
 "$PY" - "$OUT" "$SHA" "$POST_SHA" "$CKPT" <<'PYEOF'
