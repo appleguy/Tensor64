@@ -179,3 +179,8 @@ https://arxiv.org/html/2610.31125	{{d}}	paper	Delta N-gram full text: D1 block-a
 https://github.com/af-74413592/delta-ngram	{{d}}	repo	Author implementation README and configs describe raw-text training, sparse patch, 0.6B and Qwen3.8 paths; small new repo, no releases
 https://arxiv.org/abs/2606.19172	{{d}}	paper	User as Engram proposes exact-trigger user-fact edits to hash rows with shared reasoning adapter; primary author preprint, not general LM training
 https://github.com/19PINE-AI/user-as-engram	{{d}}	repo	Paper-linked Apache-2.0 code/data/results repository; reports 178M–1.22B checkpoints and per-user fact editing experiments
+https://github.com/initial-d/ngram-store/activity	{{d}}	repo	Activity page opened to inspect maintenance; no release or issue activity claims inferred from this view.
+https://github.com/initial-d/ngram-store/blob/main/LICENSE	{{d}}	repo	Repository license page identifies MIT while noting bundled FastText-derived support code may carry separate terms.
+https://github.com/initial-d/ngram-store/blob/main/evidence/ngram_identity_evidence_20261107/README.md	{{d}}	repo	Author archive reports exact n-gram rows outperform hash controls for frozen-Qwen factual edits at 20,877 edits, but not full-model pretraining.
+https://github.com/initial-d/ngram-store/blob/main/evidence/tinyengram_qwen_evidence_20261030/README.md	{{d}}	repo	Author reports a 32-step TinyEngram/Qwen checkpoint integration smoke test, explicitly not convergence or quality evidence.
+https://rstation.ai/problems/general_pretraining/papers/6	{{d}}	paper	Version 4 preregistered row-training tests report continued updates matter, lazy Adam is within null, and 0.1x LR retains most gain in a 26M-core OE setup.
