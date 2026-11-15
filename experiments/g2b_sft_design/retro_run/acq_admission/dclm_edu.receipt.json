@@ -1,0 +1,38 @@
+{
+ "admitted_chars_by_class": {
+  "gamefaqs/n64=false": 2196270279,
+  "gamefaqs/n64=true": 1657495
+ },
+ "admitted_passages_by_class": {
+  "gamefaqs/n64=false": 551589,
+  "gamefaqs/n64=true": 207
+ },
+ "after_english": 764366,
+ "after_exact_dedup": 762876,
+ "after_near_dedup": 760950,
+ "common_word_df_cut": 152190,
+ "decontam_dropped": 209154,
+ "decontam_dropped_by_class": {
+  "gamefaqs/n64=false": 209154
+ },
+ "decontam_dropped_keyanchor": 209071,
+ "decontam_dropped_shingle8": 83,
+ "eval_files_sha256": [
+  "fixed95_references.jsonl:1679373d1f996bc21c05c3c06c133988717a0151f4f2edf450e172ab1227eac4",
+  "loop_eval_questions95.jsonl:c2022e0e7406e3c1792ce9a4897bae58d5a36600229063446e9c3f337c847292",
+  "blind_screen_128_prompts.jsonl:e95a483b0092a2540dfd9d131bebe6611e942ce5fd8af467a176f431087acecb",
+  "panel391.jsonl:5593b9d1ff926eaf3ad2ce0ed2e963d77a026144e80fa6c045985a5380aaecd1",
+  "heldout200.jsonl:9391b7002e89ea266413f6ec52301c07db5fb5eaab7e45ef31bcbf78b3b48cc7"
+ ],
+ "eval_items_blind_screen_128_prompts.jsonl": 128,
+ "eval_items_fixed95_references.jsonl": 95,
+ "eval_items_heldout200.jsonl": 200,
+ "eval_items_loop_eval_questions95.jsonl": 95,
+ "eval_items_panel391.jsonl": 391,
+ "eval_key_units": 813,
+ "input_chars": 4709778993,
+ "input_passages": 776000,
+ "near_dup_removed": 1926,
+ "sha256_admitted.jsonl": "d092c872b1f55cdf6f2151fa6a812c8a9425e295e21c9cf6a30ca77219d78f3c",
+ "sha256_dropped_decontam.jsonl": "ea37c32fd79787fcd613364b33d61e043a44d96db58b5881709ff6e6486bc9eb"
+}

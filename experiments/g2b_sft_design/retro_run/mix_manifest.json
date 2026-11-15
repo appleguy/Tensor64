@@ -1,0 +1,60 @@
+{
+ "seed": 1996,
+ "plan_tokens": 3000000000,
+ "sources": {
+  "retro": {
+   "docs": 34947,
+   "tokens": 127965095,
+   "dropped_p2_dup": 0,
+   "slot": "fineweb"
+  },
+  "cosmopedia_v2": {
+   "docs": 273982,
+   "tokens": 220769845,
+   "dropped_p2_dup": 0,
+   "slot": "tinystories"
+  },
+  "fineweb_edu_dedup": {
+   "docs": 568357,
+   "tokens": 431093763,
+   "dropped_p2_dup": 254,
+   "slot": "tinystories"
+  },
+  "dclm_edu": {
+   "docs": 489863,
+   "tokens": 481443848,
+   "dropped_p2_dup": 61933,
+   "slot": "tinystories"
+  },
+  "p2": {
+   "docs": 788952,
+   "tokens": 852324658,
+   "slot": "instruct",
+   "heldout_val_docs": 1000
+  }
+ },
+ "slot_tokens": {
+  "fineweb": 127965095,
+  "tinystories": 1133307456,
+  "instruct": 852324658
+ },
+ "mix_shares": {
+  "fineweb": 0.17,
+  "tinystories": 0.53,
+  "instruct": 0.3
+ },
+ "epochs_at_plan": {
+  "fineweb": 3.9854618167555773,
+  "tinystories": 1.4029732104753752,
+  "instruct": 1.0559356596720684
+ },
+ "files": {
+  "train_fineweb.bin": "2ae3d57e96fe65986db584859d4ebf8475c894aae62fb77d6ff76a660aa381a7",
+  "train_tinystories.bin": "b048adeab8a38abdf22fcf307444bb204225723b741dffa6ce9ea9c1a4f5de22",
+  "train_instruct.bin": "5c03efdb8ca904f3e416f0ae7e6a2636bb62eb75fac6faf8fe1deffb21ec78f2",
+  "val_*.bin": {
+   "tokens": 1021034,
+   "sha256": "3fdfab178d50a81e9e8cb0be29b6caea7af7eb1dfe48803b5f7b78bd3cde504f"
+  }
+ }
+}
