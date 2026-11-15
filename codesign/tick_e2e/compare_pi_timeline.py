@@ -38,7 +38,7 @@ def idle_gaps(rows):
     return out
 
 
-def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mode=None, observed_pi_busy_ms=None, group_profile=None):
+def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mode=None, observed_pi_busy_ms=None, group_profile=None, cpu_events=False):
     import re
     from . import g3_recipe
     from .inventory import Quantity
@@ -75,6 +75,10 @@ def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mod
         priced, note = price_in_situ(single, priced)
     zero = Quantity(0, 'cp0_tick', 'DIAGNOSTIC-ASSUMPTION', 'unpriced_zero')
     prices = {e.id: priced.get(e.id.split('.', 1)[1], zero) for e in graph.events if e.service_ref is not None}
+    if cpu_events:
+        # Opt-in b-nt89 token-127 stamps: rsp_submit/flush and cache writeback priced per ROM layer from observed counts (cpu_event_pricing.py).
+        from .cpu_event_pricing import price_events
+        prices = price_events(graph.events, prices)
     if observed_pi_busy_ms is not None:
         # Opt-in observed overlap (codesign.event_sim.observed_overlap): one kv-flat PI occupancy factor from the measured aggregate.
         from codesign.event_sim.observed_overlap import pi_scale
