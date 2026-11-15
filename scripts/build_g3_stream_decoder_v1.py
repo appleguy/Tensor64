@@ -75,6 +75,7 @@ INPUT_CACHE_WAYS = 1
 TRAINED_ROUTER_ONLY = False
 NO_TRACE_BUFFER = False
 TWO_SLOT_RING = False
+EXPERT_SLOTS = 0   # --g3-expert-slots N (<3): split ring, 3 shared slots + N expert slots
 RSP_ATTN_SCHED = False
 RSP_GEMV_SCHED = False
 RSP_GEMV_PAIRED = False
@@ -448,6 +449,10 @@ def staged(source, *args, **kwargs):
             '            if (!linear(s, be, &W[M_WD], s->ff, s->down)) return -1;\n'
             '            if (be->shared_retire) be->shared_retire(be->ctx);')
         hashes['g3_source:ring_regions_core'] = hashlib.sha256(path.read_bytes()).hexdigest()
+    if EXPERT_SLOTS:
+        path = cdir / 'x5v6_ring_sched.h'
+        stage.replace_once(path, '#ifndef X5V6_EXPERT_SLOTS', f'#define X5V6_EXPERT_SLOTS {EXPERT_SLOTS}u\n#ifndef X5V6_EXPERT_SLOTS')
+        hashes['g3_source:ring_expert_slots'] = hashlib.sha256(path.read_bytes()).hexdigest()
     if TWO_SLOT_RING:
         path = cdir / 'x5v6_ring_sched.h'
         stage.replace_once(path, '#define RING_SLOTS 3u', '#define RING_SLOTS 2u')
@@ -716,6 +721,8 @@ def write_json(path, data):
         data['g3_runtime']['attention_tail_clear'] = ATTN_TAIL_CLEAR
         data['g3_runtime']['trace_buffer_omitted'] = NO_TRACE_BUFFER
         data['g3_runtime']['ring_slots'] = 2 if TWO_SLOT_RING else 3
+        if EXPERT_SLOTS:
+            data['g3_runtime']['expert_slots'] = EXPERT_SLOTS
         if TWO_SLOT_RING:
             geom = data['geometry']
             if geom['slots'] == 3:
@@ -1324,6 +1331,9 @@ if __name__ == '__main__':
     if NO_TRACE_BUFFER: sys.argv.remove('--g3-no-trace-buffer')
     TWO_SLOT_RING = '--g3-two-slot-ring' in sys.argv[1:]
     if TWO_SLOT_RING: sys.argv.remove('--g3-two-slot-ring')
+    if '--g3-expert-slots' in sys.argv[1:]:
+        i = sys.argv.index('--g3-expert-slots'); EXPERT_SLOTS = int(sys.argv[i + 1]); del sys.argv[i:i + 2]
+        if EXPERT_SLOTS not in (1, 2) or not RING_REGIONS: raise SystemExit('--g3-expert-slots N (1|2) requires --g3-ring-regions')
     SD_VERIFY_REUSE = '--g3-sd-verify-reuse' in sys.argv[1:]
     if SD_VERIFY_REUSE: sys.argv.remove('--g3-sd-verify-reuse')
     if RING_REGIONS and TWO_SLOT_RING: raise SystemExit('--g3-ring-regions requires the three-slot ring')

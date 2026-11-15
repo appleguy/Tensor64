@@ -99,6 +99,9 @@ typedef struct {
 #endif
     sched_policy policy;
     size_t slot_bytes, cpu_off;
+#if X5V6_MOE_E && X5V6_EXPERT_SLOTS < RING_SLOTS
+    size_t shared_stride, expert_stride;   /* split ring (X5V6_EXPERT_SLOTS < RING_SLOTS) only */
+#endif
     ring_sched ring;                       /* RING control only; P5 uses chain.ring */
     unsigned active_group, prepare_visits, model_pass_index, token_rep;
     uint64_t next_load, finalized, total_loads, pending_k;
@@ -503,7 +506,16 @@ static size_t layer_cpu_off(void) {
 }
 /* CPU reads of slot memory (audited): attn_norm, ffn_norm and the two step embeds, read here as big-endian floats.
  * Matrix codes/scales are only passed to the RSP; the embedding/head is resident, not in a slot. */
-static bool map_stream_layer(e_model *m, unsigned group, unsigned local_layer, const uint8_t *p, size_t layer_bytes) {
+#if X5V6_MOE_E && X5V6_EXPERT_SLOTS < RING_SLOTS
+#define MAP_EXPERT_PARAM , const uint8_t *expert_base
+#define MAP_EXPERT_ARG(k, layer_bytes) , expert_ptr(k)
+#define MAP_EXPERT_BASE expert_base
+#else
+#define MAP_EXPERT_PARAM
+#define MAP_EXPERT_ARG(k, layer_bytes)
+#define MAP_EXPERT_BASE (p + layer_bytes)
+#endif
+static bool map_stream_layer(e_model *m, unsigned group, unsigned local_layer, const uint8_t *p, size_t layer_bytes MAP_EXPERT_PARAM) {
     unsigned global_layer = group * LAYERS_PER_GROUP + local_layer;
     const uint8_t *q = p;
     for (unsigned k = 0; k < E_NMAT; ++k) {
@@ -529,7 +541,7 @@ static bool map_stream_layer(e_model *m, unsigned group, unsigned local_layer, c
     bool ok = record_end <= layer_bytes && (layer_bytes - record_end) < 64;
 #if X5V6_MOE_E
     if (ok) {
-        const uint8_t *expert = p + layer_bytes, *e = expert;
+        const uint8_t *expert = MAP_EXPERT_BASE, *e = expert;
         for (unsigned i = 0; i < 3; ++i) {
             e_mat *w = &m->moe_w[global_layer][i];
             w->rows = i < 2 ? E_F : E_D; w->cols = i < 2 ? E_D : E_F;
@@ -553,7 +565,18 @@ static bool map_stream_layer(e_model *m, unsigned group, unsigned local_layer, c
 
 /* ---- streaming: load k = step*2G + group*2 + layer, in first-use order across groups and tokens ---- */
 static inline unsigned slot_of(uint64_t k) { return ring_slot(k); }
+#if X5V6_MOE_E && X5V6_EXPERT_SLOTS < RING_SLOTS
+static inline uint8_t *slot_ptr(uint64_t k) { return stream.buffer + (size_t)slot_of(k) * stream.shared_stride; }
+static inline uint8_t *expert_ptr(uint64_t k) {
+    return stream.buffer + RING_SLOTS * stream.shared_stride + (size_t)(k % X5V6_EXPERT_SLOTS) * stream.expert_stride;
+}
+#define RING_TOTAL_BYTES (RING_SLOTS * stream.shared_stride + X5V6_EXPERT_SLOTS * stream.expert_stride)
+#define EXPERT_PTR(k, layer_bytes) expert_ptr(k)
+#else
 static inline uint8_t *slot_ptr(uint64_t k) { return stream.buffer + (size_t)slot_of(k) * stream.slot_bytes; }
+#define RING_TOTAL_BYTES (RING_SLOTS * stream.slot_bytes)
+#define EXPERT_PTR(k, layer_bytes) (slot_ptr(k) + (layer_bytes))
+#endif
 static inline unsigned load_group(uint64_t k) { return (unsigned)((k % LOADS_PER_STEP) / LAYERS_PER_GROUP); }
 static inline unsigned load_layer(uint64_t k) { return (unsigned)(k % LAYERS_PER_GROUP); }
 
@@ -583,7 +606,7 @@ static void fence_pending(void) {
     const core_image *im = &stream.images[load_group(k)];
     unsigned layer = load_layer(k), expert = stream.slot_route[ring_slot(k)];
     if (expert < X5V6_MOE_E) {
-        dma_read_async(slot_ptr(k) + im->layer_bytes[layer],
+        dma_read_async(EXPERT_PTR(k, im->layer_bytes[layer]),
                        im->rom_addr + im->expert_off[layer] + expert * im->expert_bytes[layer],
                        im->expert_bytes[layer]);
         stream.pi_bytes += im->expert_bytes[layer]; stream.transfers++;
@@ -694,7 +717,7 @@ static bool chain_hw_second(void *hw, uint64_t k) {
     unsigned l = load_layer(k), expert = stream.slot_route[ring_slot(k)];
     if (expert >= X5V6_MOE_E) return false;
     stream.pi_reset_at_issue = sc64aux_pi_reset_count();
-    PI_REG_DRAM = w7_phys24(slot_ptr(k) + im->layer_bytes[l]);
+    PI_REG_DRAM = w7_phys24(EXPERT_PTR(k, im->layer_bytes[l]));
     PI_REG_CART = im->rom_addr + im->expert_off[l] + expert * im->expert_bytes[l];
     PI_REG_WR_LEN = im->expert_bytes[l] - 1u;
     stream.pi_bytes += im->expert_bytes[l];
@@ -1270,7 +1293,11 @@ static bool stream_prepare_layer(void *ctx, e_model *m, unsigned group, unsigned
         if (!wc_check_pack(k, group, layer)) return false;
 /* X5V6_WCHECK_BLOCK_END */
         uint32_t t = TICKS_READ();
-        bool mapped = map_stream_layer(m, group, layer, slot_ptr(k), s->images[group].layer_bytes[layer]);
+        bool mapped = map_stream_layer(m, group, layer, slot_ptr(k), s->images[group].layer_bytes[layer]
+#if X5V6_MOE_E
+                                      MAP_EXPERT_ARG(k, s->images[group].layer_bytes[layer])
+#endif
+                                      );
         map_ticks = TICKS_READ() - t; s->map_ticks += map_ticks;
         if (!mapped) {
             X5_STEP_FAIL("prepare_map", "group=%u,layer=%u,pass=%u", group, layer, s->model_pass_index);
@@ -1504,14 +1531,25 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
                 ;
     }
     stream.slot_bytes = align64(max_layer); stream.cpu_off = layer_cpu_off();
+#if X5V6_MOE_E && X5V6_EXPERT_SLOTS < RING_SLOTS
+    {
+        size_t max_sh = 0, max_ex = 0;
+        for (unsigned g = 0; g < X5_GROUPS; ++g)
+            for (unsigned l = 0; l < LAYERS_PER_GROUP; ++l) {
+                if (stream.images[g].layer_bytes[l] > max_sh) max_sh = stream.images[g].layer_bytes[l];
+                if (stream.images[g].expert_bytes[l] > max_ex) max_ex = stream.images[g].expert_bytes[l];
+            }
+        stream.shared_stride = align64(max_sh); stream.expert_stride = align64(max_ex);
+    }
+#endif
     if (stream.cpu_off % 64 || stream.cpu_off >= max_layer) {
         X5_STEP_FAIL("cpu_off", "cpu_off=%u,max_layer=%u", (unsigned)stream.cpu_off, (unsigned)max_layer);
         goto fail;
     }
-    core_buffer = memalign(64, RING_SLOTS * stream.slot_bytes);
-    if (!core_buffer) { X5_STEP_FAIL("core_buffer_alloc", "case=%s,rep=%u,bytes=%u", name, rep, (unsigned)(RING_SLOTS * stream.slot_bytes)); goto fail; }
+    core_buffer = memalign(64, RING_TOTAL_BYTES);
+    if (!core_buffer) { X5_STEP_FAIL("core_buffer_alloc", "case=%s,rep=%u,bytes=%u", name, rep, (unsigned)(RING_TOTAL_BYTES)); goto fail; }
     /* cpu_read_ranges: once, outside timing, so no dirty line can exist in slot memory; DMA then needs no pre-op. */
-    kernel_cache_wbi(core_buffer, RING_SLOTS * stream.slot_bytes);
+    kernel_cache_wbi(core_buffer, RING_TOTAL_BYTES);
     stream.buffer = core_buffer;
     if (sd) { memset(sd_buf, 0, sizeof sd_buf); kernel_cache_wbi(sd_buf, sizeof sd_buf); }
     sample_heap();

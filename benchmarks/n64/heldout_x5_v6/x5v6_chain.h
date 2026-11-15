@@ -93,7 +93,7 @@ static inline bool w7_chain_advance(w7_chain *c, const w7_chain_hw *h) {
 #ifdef G3_RING_REGIONS
         /* A finished shared transfer may have reused the front while the old
          * expert still runs. Keep the load pending and do not expose it. */
-        if (!ring_slot_free(&c->ring, c->pending_k)) {
+        if (!ring_expert_free(&c->ring, c->pending_k)) {
 #ifdef W7_CHAIN_TRACE_EDGES
             if (c->dma_phase != 3)
                 W7_CHAIN_OBSERVE(W7_EDGE_PHASE3_ENTER, c->pending_k, 0);

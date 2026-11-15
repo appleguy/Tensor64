@@ -26,6 +26,15 @@ enum { W7_RING_SHARED_RETIRED = 1, W7_RING_RETIRED };
 #define X5V6_R 2
 #endif
 #define RING_SLOTS 3u
+/* Expert-region slots (MoE). Default = RING_SLOTS (expert shares the shared slot, legacy layout). A smaller value splits
+ * the ring: RING_SLOTS shared slots + X5V6_EXPERT_SLOTS expert slots; expert of load k uses expert slot k mod
+ * X5V6_EXPERT_SLOTS and may be written only after load k-X5V6_EXPERT_SLOTS fully retired. */
+#ifndef X5V6_EXPERT_SLOTS
+#define X5V6_EXPERT_SLOTS RING_SLOTS
+#endif
+#if X5V6_EXPERT_SLOTS < 1 || X5V6_EXPERT_SLOTS > RING_SLOTS
+#error X5V6_EXPERT_SLOTS must be 1..RING_SLOTS
+#endif
 #define RING_LAYERS_PER_GROUP 2u
 #define RING_LOADS_PER_STEP (RING_LAYERS_PER_GROUP * (unsigned)(X5V6_G))
 #define RING_LOOPS_PER_GROUP ((unsigned)(X5V6_R))
@@ -88,12 +97,29 @@ static inline void ring_token_end(ring_sched *r) { ring_retire_prev(r); }
 static inline bool ring_slot_free(const ring_sched *r, uint64_t load) {
     return load < RING_SLOTS || r->finished[ring_slot(load)] >= (int64_t)load - (int64_t)RING_SLOTS;
 }
+/* The expert region of `load` may be written: its previous occupant (load - X5V6_EXPERT_SLOTS) has fully retired. */
+#if X5V6_EXPERT_SLOTS < RING_SLOTS
+static inline bool ring_expert_free(const ring_sched *r, uint64_t load) {
+    return load < X5V6_EXPERT_SLOTS ||
+           r->finished[ring_slot(load - X5V6_EXPERT_SLOTS)] >= (int64_t)load - (int64_t)X5V6_EXPERT_SLOTS;
+}
+#else
+#define ring_expert_free ring_slot_free   /* legacy: expert shares the shared slot */
+#endif
 static inline bool ring_may_issue(const ring_sched *r, uint64_t next_load, uint64_t total_loads, bool pending) {
 #ifdef G3_RING_REGIONS
     return !pending && next_load < total_loads && (next_load < RING_SLOTS ||
-        r->shared_finished[ring_slot(next_load)] >= (int64_t)next_load - (int64_t)RING_SLOTS);
+        r->shared_finished[ring_slot(next_load)] >= (int64_t)next_load - (int64_t)RING_SLOTS)
+#if X5V6_EXPERT_SLOTS < 3
+        && ring_expert_free(r, next_load)   /* blocking RING path issues the expert DMA right after the shared one */
+#endif
+        ;
 #else
-    return !pending && next_load < total_loads && ring_slot_free(r, next_load);
+    return !pending && next_load < total_loads && ring_slot_free(r, next_load)
+#if X5V6_EXPERT_SLOTS < 3
+        && ring_expert_free(r, next_load)
+#endif
+        ;
 #endif
 }
 #endif
