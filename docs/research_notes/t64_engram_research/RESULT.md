@@ -1,2 +1,2 @@
-Incomplete: pass 1, T1 ground truth + first literature pass, 6 primary sources opened; next verify per-row updates and deepen <=500M evidence.
-SYNTHESIS: /Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/t64_engram_research_20261115/SYNTHESIS.md
+Incomplete: pass 2, T2–T6 deepened and T5 first-pass, 5 new sources; next broaden ≤500M and N64 evidence.
+SYNTHESIS: /Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/t64_engram_research/SYNTHESIS.md

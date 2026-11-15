@@ -6,12 +6,12 @@ Decision: choose how checkpoint 81bf07a6's Engram should be trained, balanced an
 
 | Topic | Status | Evidence / open work |
 |---|---|---|
-| T1 our trained Engram | first-pass | Confirmed from archived run metadata + trainer/model: AdamW, base LR .002 WSD/100 warmup, Engram LR multiplier 5, WD 0; 8 multi-head order tables, normal(.02), zero-init V, gated residual after executed step 0. Need verify exact 81bf07a6 checkpoint metadata/table update coverage. |
-| T2 DeepSeek Engram recipe/small results | first-pass | Paper opened; extract optimizer/training config, small-model ablations and scope limits. |
-| T3 memory layers / product keys | first-pass | PKM paper opened; scale and optimizer details remain. |
-| T4 over-tokenized n-grams / hash embeddings | first-pass | Over-tokenized paper opened; explicit 400M/1B result; SCONE opened; detailed recipes remain. |
-| T5 memory/core balance <=500M | none | Need small-scale primary ablations and valid parameter budget comparison. |
-| T6 warm-start / sparse optimization / row counts | first-pass | PyTorch official docs distinguish sparse-layout gradients required by SparseAdam from merely sparse-valued dense grads; our trainer's in-place scatter writes a dense `.grad`. Need published warm-start/update-count evidence and actual run row histogram. |
+| T1 our trained Engram | first-pass | Confirmed archived configuration and trainer; exact checkpoint per-row histogram still absent. |
+| T2 DeepSeek Engram recipe/small results | first-pass | Paper confirms Adam table LR×5, WD=0; allocation studies start at multi-billion total / 568M active, not a <=500M total model. |
+| T3 memory layers / product keys | first-pass | PKM uses Adam values LR4× base and sparse retrieval; Meta memory layers reach much larger scale, not a small-model recipe. |
+| T4 over-tokenized n-grams / hash embeddings | first-pass | 400M over-tokenized result and N-Grammer provide adjacent evidence; hash embeddings reduce vocab footprint, not direct LM table-population evidence. |
+| T5 memory/core balance <=500M | first-pass | Evidence exists for 400M over-tokenized and 26–322M low-bit table models, but not a controlled Engram table/core share sweep in <=500M total. |
+| T6 warm-start / sparse optimization / row counts | first-pass | SparseAdam requires sparse-layout gradients; our path is dense. SCONE sparsity evidence and N-Grammer Adagrad are alternatives, not proof direct ngram-statistics warm-start helps. Run histogram unavailable. |
 | T7 N64 ranking | first-pass | Grounded limits: 8 MB RDRAM core, external SDRAM/SD lookup, integer-exact runtime; quantify costs and compatible designs. |
 
 Saturation rule: per topic, two consecutive passes adding no source that changes a conclusion. Latest three distinct-query search rounds and M1/M2 still required by the lane standard. Decision-lane learning-rate stop also applies.
@@ -27,12 +27,24 @@ Saturation rule: per topic, two consecutive passes adding no source that changes
 - 805.3M/932.1M = ~86.4% total params in tables; this is not the small-model <=500M setting asked by the literature comparison. Existing 81bf07a6 evidence also says planned SFT skipped; Engram cannot yet be credited with coherent generation.
 - Workspace constraint: user explicitly says all writes/commits must stay in canonical Tensor64 repo, while the lane bootstrap points at an AO lane directory outside it. This record and eventual deliverables therefore live under `docs/research_notes/t64_engram_research_20261115/`; do not write to the AO sandbox.
 
+## Pass 2: literature deepening
+
+- DeepSeek Engram appendix reports table Adam LR×5 and zero decay; controlled memory allocation evidence is at 5.7B+ total (568M active at its low point), so do not extrapolate as a <=500M total-model optimum.
+- SCONE reports after 100M tokens only 7.3% of entries in a 2,097,152-entry direct vocab table get >100 updates, versus 97.6% for 32,768 entries. This is evidence of sparse direct-embedding updates, not a measured hash-table row histogram for our corpus.
+- Over-Tokenized Transformer includes 400M vs 1B matching-loss results with 128× larger input vocabulary; larger tables may require more training. Low-Bit N-Gram paper evaluates 26M–322M models, but its intervention is post-training compression, not a memory/core allocation sweep.
+- Product Key Memory reports sparse memory values trained with Adam at 4× base LR; N-Grammer uses Adagrad for tables at .1 vs backbone Adam .001 and reports instability at 10× higher/lower table rates. These support optimizer-specific tuning, not copying rates across architectures.
+- Meta Memory Layers at Scale demonstrates token-conditioned key-value memory at much larger scale; it does not establish N64-compatible <=500M gains. Hash Embeddings use shared hash buckets plus per-token weights, but evidence is word-representation/classification-oriented.
+- T5 moves from none to first-pass; all topics now have initial evidence and M1 is eligible.
+
 ## Search rounds
 
 - Round 1 (pass 1): `DeepSeek Engram 2601.07372 optimizer learning rate weight decay`; `SCONE 2502.01637 training recipe ngram embeddings`; `Over-Tokenized Transformer 2501.16975 ngram scaling`; `Large Memory Layers Product Keys 1907.05242 optimizer`. Four distinct queries, four arXiv pages opened; candidate-producing, not saturation.
 - Supplemental query (not a saturation round): `PyTorch SparseAdam sparse gradients embedding optimizer dense parameters limitations`; `PyTorch Embedding sparse True sparse gradients SparseAdam only few optimizers`. Opened two official PyTorch pages. They confirm `nn.Embedding(sparse=True)` emits sparse-layout gradients and that SparseAdam masks parameter/moment updates; our custom scatter path does not satisfy that contract because it explicitly allocates a dense gradient.
 - Total opened sources: 6 (4 papers, 2 official docs). Need three final distinct-query rounds of at least five queries each; none completed yet.
 
+- Round 2 (pass 2): `Meta Memory Layers at Scale 2412.09764 128B memory params`; `facebookresearch/memory config 373m license commit`; `Low-Bit N-Gram Embeddings 2610.31646 26M 322M`; `N-Grammer 2207.06366 Adagrad table learning rate`; `Hash Embeddings 1709.03933 sparse representation`; candidate leads `N-Gram Memories at Two Bits 2610.21810` and `small Engram 245M 2026`. Candidate-producing, not saturation.
+- Total opened sources: 11 (8 papers, 2 official docs, 1 official repository). M1 first-pass gate met; final saturation not met.
+
 ## Milestones
 
-Not fired. M1 waits for first-pass coverage of all topics; M2 waits for saturation. Final-web is Pro per task; lead sends Synthesis as continuation of existing thread.
+M1 fired: queued draft once all topics reached first-pass. M1 reply/gaps not yet received or reviewed. M2 waits for saturation; Final-web is Pro and lead sends Synthesis as continuation of existing thread.
