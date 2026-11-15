@@ -29,3 +29,5 @@ Scale-matched CLASS-IT full-text audit (`5d457590`) qualifies the abstract summa
 T5 follow-up (`0c505c8e`): a 1B openPangu study with a 7B same-tokenizer teacher reports teacher-response-logit KD improving its benchmark average by 3.27 points over curriculum SFT. It is not plain SeqKD and does not assess ~100M general chat stopping/loops; keep C as a later, higher-cost comparison. Opened source count: 35; M1 draft remains queued and its gaps are not yet reviewed.
 
 Prepared the required final Extra High brief in `experiments/g2b_sft_design/briefs/FINAL_BRIEF.md` (commit `a850e16d`); it is intentionally not queued until the M1 reply/gaps are reviewed. M1 draft remains at `queue/t64/01-t64-r-sft-recipe-draft.md` (29-source snapshot), with later source updates committed through `0c505c8e` (35 opened sources total).
+
+M1 dispatch was still behind an active unrelated Web turn; because the Beads integration is P0, the queued draft is now tagged `Priority: P0` and recopied exactly from the repo brief (`4a1f9995`). It remains queued; the pump's current P0 send is another lane. The final brief is prepared but M2 must wait for M1 review.
