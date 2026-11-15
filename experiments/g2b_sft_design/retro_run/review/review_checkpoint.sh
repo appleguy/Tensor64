@@ -32,6 +32,7 @@ if [ -n "${REVIEW_HOST:-}" ]; then
   rsync -q --chmod=F644 "$REPO/experiments/g2b_evaluation_v1/gate_panel.jsonl" /Volumes/NVM/Tensor64-Private/results/b-913l3-cond-gap/heldout200.jsonl \
     /Volumes/NVM/Tensor64-Private/working/t-train18-20261114/sealed-holdout-v1/panel391.jsonl "$H:$RB/data/"
   W=$(ssh -o BatchMode=yes "$H" "source $RB/hosts/$P.env; echo \$WORK")
+  SUB=$(source "$HERE/hosts/$P.env"; echo "${PACK_SUB:-}")  # D640 packs go to review-<tokens>/d640/, next to D512
   SRC_SHA=
   if [ -z "${NO_COOLDOWN:-}" ] && [ "${COOLDOWN_ON:-pod}" = pod ]; then
     PI=$(source "$HERE/hosts/$P.env"; echo "${POD_INPUTS:-}")
@@ -44,9 +45,9 @@ if [ -n "${REVIEW_HOST:-}" ]; then
   [ -z "${ONLY_COOLDOWN:-}" ] || exit 0
   for L in "$LABEL" "$LABEL-post"; do
     ssh -o BatchMode=yes "$H" "test -f $W/review-$L/answers.md" || continue
-    mkdir -p "$PACK_ROOT/review-$L"
-    rsync -a --exclude cooldown/ --exclude export/ --exclude sets/ --exclude posttrain/ "$H:$W/review-$L/" "$PACK_ROOT/review-$L/"
-    echo "pack: $PACK_ROOT/review-$L/answers.md"
+    PD=$PACK_ROOT/review-$L${SUB:+/$SUB}; mkdir -p "$PD"
+    rsync -a --exclude cooldown/ --exclude export/ --exclude posttrain/ --exclude d640/ "$H:$W/review-$L/" "$PD/"
+    echo "pack: $PD/answers.md"
   done
   exit 0
 fi
