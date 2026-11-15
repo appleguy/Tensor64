@@ -977,6 +977,14 @@ def main_bytes(*args, **kwargs):
         old = '    rspq_write(scaled_overlay, 1, w7_phys24(m->codes)'
         if s.count(old) != 1: raise ValueError('RSP trace GEMV enqueue drift')
         s = s.replace(old, '    unsigned g3_cmd=g3_rsp_command_begin(m->rows,m->cols);\n' + old, 1)
+        for old, new in (('#define G3_TILE_WAIT_BEGIN() ', '#define G3_TILE_WAIT_BEGIN() g3_cpu_ev(4,2); '),
+                         ('#define G3_TILE_WAIT_END() ', '#define G3_TILE_WAIT_END() g3_cpu_ev(5,2); '),
+                         ('    if (m->cols & 63u) {\n        unsigned g = m->cols / 64;',
+                          '    if (m->cols & 63u) {\n        g3_cpu_ev(8,0);\n        unsigned g = m->cols / 64;'),
+                         ('            out[row] = (int32_t)sum;\n        }\n    }\n',
+                          '            out[row] = (int32_t)sum;\n        }\n        g3_cpu_ev(9,0);\n    }\n')):
+            if s.count(old) != 1: raise ValueError('RSP trace CPU event anchor drift: ' + old[:40])
+            s = s.replace(old, new, 1)
         left, body = s.split(marker, 1)
         body, right = body.split('static bool rsp_key(', 1)
         old = 'x5t(EV_RSP_WAIT_END, id);'

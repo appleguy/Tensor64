@@ -7,6 +7,18 @@ typedef struct { uint32_t start, end, groups; } g3_rsp_command;
 static g3_rsp_command g3_rsp_commands[G3_RSP_COMMAND_CAP];
 static unsigned g3_rsp_command_count, g3_rsp_command_lost;
 static bool g3_rsp_cpu_capture;
+/* CPU event stamps (CP0 Count), token 127 only: kind 0/1 token start/end, 2/3 submit
+ * (arg 0 rspq_write, 1 rspq_flush), 4/5 sync wait (arg 0 syncpoint, 1 rspq_wait, 2 tile counter,
+ * 3 w7_sp_wait), 6/7 cache writeback, 8/9 CPU tail accumulate with overflow check. */
+#define G3_CPU_EV_CAP 8192u
+typedef struct { uint32_t tick; uint16_t kind, arg; } g3_cpu_ev_rec;
+static g3_cpu_ev_rec g3_cpu_evs[G3_CPU_EV_CAP];
+static unsigned g3_cpu_ev_count, g3_cpu_ev_lost;
+static inline void g3_cpu_ev(unsigned kind, unsigned arg) {
+    if (!g3_rsp_cpu_capture) return;
+    if (g3_cpu_ev_count == G3_CPU_EV_CAP) { ++g3_cpu_ev_lost; return; }
+    g3_cpu_evs[g3_cpu_ev_count++] = (g3_cpu_ev_rec){TICKS_READ(), (uint16_t)kind, (uint16_t)arg};
+}
 static unsigned g3_rsp_command_begin(unsigned rows, unsigned cols) {
     if (!g3_rsp_cpu_capture) return UINT32_MAX;
     if (g3_rsp_command_count == G3_RSP_COMMAND_CAP || rows % 32 || cols < 64) {
@@ -25,10 +37,12 @@ static void g3_rsp_trace_prepare(void) {
     kernel_cache_wbi(g3_rsp_trace, sizeof(g3_rsp_trace));
 }
 static void g3_rsp_trace_set(bool enabled) {
+    if (!enabled) g3_cpu_ev(1,0);
     g3_rsp_cpu_capture=enabled;
     uint32_t p = enabled ? w7_phys24(g3_rsp_trace) : 0;
     rspq_write(scaled_overlay, 3, 0, p, enabled ? p + sizeof(g3_rsp_trace) : 0);
     rspq_flush();
+    g3_cpu_ev(0,0);
 }
 static void g3_rsp_trace_dump(void) {
     rspq_wait();
@@ -48,4 +62,18 @@ static void g3_rsp_trace_dump(void) {
     for (unsigned i=0;i<g3_rsp_command_count;i++)
         debugf("T64RSPTRACE,COMMAND,index=%u,start=%u,end=%u,groups=%u\n",i,
                (unsigned)g3_rsp_commands[i].start,(unsigned)g3_rsp_commands[i].end,(unsigned)g3_rsp_commands[i].groups);
+    debugf("T64RSPTRACE,CPUEV_META,count=%u,lost=%u,capacity=%u\n",g3_cpu_ev_count,g3_cpu_ev_lost,G3_CPU_EV_CAP);
+    for (unsigned i=0;i<g3_cpu_ev_count;i++)
+        debugf("T64RSPTRACE,CPUEV,index=%u,kind=%u,arg=%u,tick=%u\n",i,
+               (unsigned)g3_cpu_evs[i].kind,(unsigned)g3_cpu_evs[i].arg,(unsigned)g3_cpu_evs[i].tick);
 }
+/* Wrap the traced call sites; these only record while g3_rsp_cpu_capture is set. */
+#undef rspq_write
+#define rspq_write(ovl_id, cmd_id, ...) ({ g3_cpu_ev(2,0); \
+    __PPCAT(_rspq_write, __HAS_VARARGS(__VA_ARGS__)) (ovl_id, cmd_id, ##__VA_ARGS__); g3_cpu_ev(3,0); })
+#define rspq_flush() do { g3_cpu_ev(2,1); rspq_flush(); g3_cpu_ev(3,1); } while (0)
+#define kernel_cache_wb(p,n) do { g3_cpu_ev(6,0); kernel_cache_wb(p,n); g3_cpu_ev(7,0); } while (0)
+#define kernel_cache_wbi(p,n) do { g3_cpu_ev(6,1); kernel_cache_wbi(p,n); g3_cpu_ev(7,1); } while (0)
+#define g3_prof_rspq_wait() do { g3_cpu_ev(4,1); g3_prof_rspq_wait(); g3_cpu_ev(5,1); } while (0)
+#define g3_prof_sp_wait(sp,acc) ({ g3_cpu_ev(4,0); bool g3_r_=g3_prof_sp_wait(sp,acc); g3_cpu_ev(5,0); g3_r_; })
+#define w7_sp_wait(sp,acc) ({ g3_cpu_ev(4,3); bool g3_r_=w7_sp_wait(sp,acc); g3_cpu_ev(5,3); g3_r_; })

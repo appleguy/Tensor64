@@ -201,6 +201,57 @@ def parse_captured_windows(text, groups, cpu_hz=46875000, dp_hz=62500000):
     return result
 
 
+CPU_EVENT_KINDS = {2: 'rsp_submit', 4: 'syncpoint_wait', 6: 'cache_writeback', 8: 'checked_add'}
+
+
+def parse_cpu_events(text, cpu_hz=46875000):
+    """Parse token-127 CPU stamps (CP0 Count) into token span and paired enter/exit intervals.
+
+    Kinds 0/1 bracket the token, 2/3 submit, 4/5 sync wait, 6/7 cache writeback and 8/9 the
+    checked CPU tail add. Pairs may not nest or interleave; ticks are 32-bit and unwrapped
+    in order (each step must be under one wrap).
+    """
+    metas = re.findall(r'^T64RSPTRACE,CPUEV_META,count=(\d+),lost=(\d+),capacity=(\d+)$', text, re.MULTILINE)
+    if len(metas) != 1 or int(metas[0][1]):
+        raise ValueError('missing or lost CPU events')
+    rows = re.findall(r'^T64RSPTRACE,CPUEV,index=(\d+),kind=(\d+),arg=(\d+),tick=(\d+)$', text, re.MULTILINE)
+    if len(rows) != int(metas[0][0]) or len(rows) != sum(l.startswith('T64RSPTRACE,CPUEV,') for l in text.splitlines()):
+        raise ValueError('incomplete CPU events')
+    if len(rows) < 2:
+        raise ValueError('CPU events missing')
+    ms = 1000.0 / cpu_hz
+    events, open_ev, intervals = [], {}, []
+    elapsed = previous = origin = None
+    for i, (index, kind, arg, tick) in enumerate(rows):
+        index, kind, arg, tick = int(index), int(kind), int(arg), int(tick)
+        if index != i or kind > 9 or tick > 0xffffffff:
+            raise ValueError('invalid CPU event')
+        if origin is None:
+            origin = tick
+        elapsed = 0 if previous is None else elapsed + ((tick - previous) & 0xffffffff)
+        previous = tick
+        events.append({'kind': kind, 'arg': arg, 'ticks': elapsed})
+        if kind == 0 and i or kind == 1 and i != len(rows) - 1 or (i == 0) != (kind == 0):
+            raise ValueError('token start/end not first/last')
+        if kind in (0, 1):
+            continue
+        base = kind & ~1
+        if not kind & 1:
+            if base in open_ev:
+                raise ValueError('nested CPU event')
+            open_ev[base] = (arg, elapsed)
+        else:
+            if base not in open_ev or open_ev[base][0] != arg:
+                raise ValueError('unmatched CPU event exit')
+            a, start = open_ev.pop(base)
+            intervals.append({'event': CPU_EVENT_KINDS[base], 'arg': arg, 'start_ticks': start,
+                              'ticks': elapsed - start, 'ms': (elapsed - start) * ms})
+    if open_ev or events[-1]['kind'] != 1:
+        raise ValueError('unterminated CPU event')
+    return {'origin_tick': origin, 'token_ticks': elapsed, 'token_ms': elapsed * ms, 'events': events, 'intervals': intervals,
+            'scope': 'CP0 Count stamps inside token 127; stamping cost is included in each interval.'}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('input', type=Path)

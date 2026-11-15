@@ -1,6 +1,6 @@
 import unittest
 
-from rsp_clock_trace import analyze, parse_group_log, parse_captured_windows, unwrap_command_windows, MODULUS
+from rsp_clock_trace import analyze, parse_group_log, parse_captured_windows, parse_cpu_events, unwrap_command_windows, MODULUS
 
 
 class ClockTraceTest(unittest.TestCase):
@@ -19,6 +19,22 @@ class ClockTraceTest(unittest.TestCase):
                     log.replace('prefetch=00ffffff', 'prefetch=00000009')):
             with self.assertRaises(ValueError):
                 parse_captured_windows(bad, groups, 3, 4)
+
+    def test_cpu_events_pair_and_reject(self):
+        rows = [(0, 0, 4294967290), (2, 1, 4294967294), (3, 1, 2), (4, 0, 3), (5, 0, 13), (1, 0, 20)]
+        def log(r, lost=0):
+            return ('T64RSPTRACE,CPUEV_META,count=%d,lost=%d,capacity=8\n' % (len(r), lost) +
+                    ''.join('T64RSPTRACE,CPUEV,index=%d,kind=%d,arg=%d,tick=%d\n' % (i, k, a, t)
+                            for i, (k, a, t) in enumerate(r)))
+        r = parse_cpu_events(log(rows), 1000)
+        self.assertEqual(r['token_ticks'], 26)
+        self.assertEqual([(x['event'], x['ticks']) for x in r['intervals']],
+                         [('rsp_submit', 4), ('syncpoint_wait', 10)])
+        self.assertAlmostEqual(r['token_ms'], 26.0)
+        for bad in (log(rows, 1), log(rows[:2] + rows[3:]), log(rows[1:]),
+                    log(rows[:2] + rows[1:2] + rows[2:])):
+            with self.assertRaises(ValueError):
+                parse_cpu_events(bad, 1000)
 
     def test_command_bounds_allow_wrap_and_reject_ambiguity(self):
         groups = [{'start_clock': MODULUS - 4, 'end_clock': 1},
