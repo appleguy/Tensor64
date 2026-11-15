@@ -82,6 +82,7 @@ RSP_GEMV_PAIRED = False
 CPU_GEMV_SPLIT = False
 TILE_EPILOGUE = False
 INPUT_PRIORITY = False
+HEAD_B_PI = False   # --g3-head-b-pi: head B streamed from the cart image over PI (b-7bk.8.17)
 RUNTIME_GUARD = False
 GUARD_PROFILE = False
 RING_REGIONS = False
@@ -476,6 +477,16 @@ def staged(source, *args, **kwargs):
         kv_rows = 2 * upstream.base.D_MODEL   # K then V, D rows each, 512 cols (264,192 B at D512)
         if len(raw) != kv_rows * 258: raise ValueError('unexpected fused Engram geometry')
         payload['engram_kv_fused.bin'] = pack_matrix(raw[:kv_rows * 256], kv_rows, 512) + raw[kv_rows * 256:]
+    if HEAD_B_PI:
+        # B region -> V/512 records [codes(g,T) | scales], each a 512-row sub-matrix; size unchanged.
+        ac_n = 128 * D // 2 + 128 * D // 256
+        head = payload['z3_head.bin']; b_codes = 16384 * 128 // 2
+        bc = np.frombuffer(head[ac_n:ac_n + b_codes], np.uint8).reshape(2, -1); bs = head[ac_n + b_codes:]
+        t = 512 // 32 * 1024
+        recs = b''.join(bc[:, c * t:(c + 1) * t].tobytes() + bs[c * 256:(c + 1) * 256] for c in range(16384 // 512))
+        if len(recs) != len(head) - ac_n: raise ValueError('head B repack size drift')
+        payload['z3_head.bin'] = head[:ac_n] + recs
+        hashes['g3_head_b_pi_layout'] = hashlib.sha256(payload['z3_head.bin']).hexdigest()
     for name, data in payload.items():
         (fs / name).write_bytes(data)
         hashes['g3_asset:' + name] = hashlib.sha256(data).hexdigest()
@@ -486,6 +497,21 @@ def staged(source, *args, **kwargs):
     for name in ('input_row.h', 'guest_binding.h', 'host_binding.h'):
         target = cdir / ('g3_' + name if name == 'input_row.h' else name)
         content = (HERE / name).read_bytes()
+        if name == 'guest_binding.h' and HEAD_B_PI:
+            ld = b'    if (!load_asset("z3_head.bin", (void **)&g3_factors, &n) || n != G3_FACTOR_BYTES) return false;\n'
+            hb = b'    m->g3_head_b = (e_mat){E_VOCAB, 128, g3_factors + G3_AC + G3_AS,\n                           g3_factors + G3_AC + G3_AS + G3_BC};'
+            if content.count(ld) != 1 or content.count(hb) != 1 or content.count(b'static uint8_t *g3_factors;\n') != 1:
+                raise ValueError('head B PI guest binding anchor drift')
+            content = content.replace(ld, b'''    /* --g3-head-b-pi: only head A resident; head B stays in the cart image (g3_head_pi.h). */
+    n = G3_AC + G3_AS;
+    g3_factors = memalign(64, (n + 63u) & ~63u);
+    if (!g3_factors) return false;
+    kernel_cache_wbi(g3_factors, (n + 63u) & ~63u);
+    dma_read(g3_factors, head_addr, n);
+    kernel_cache_inv(g3_factors, (n + 63u) & ~63u);
+    g3_head_b_rom = head_addr + G3_AC + G3_AS;
+''').replace(hb, b'    m->g3_head_b = (e_mat){E_VOCAB, 128, g3_factors, g3_factors}; /* placeholder, never read */')
+            content = content.replace(b'static uint8_t *g3_factors;\n', b'static uint8_t *g3_factors;\nstatic uint32_t g3_head_b_rom;\n')
         if name == 'guest_binding.h' and INPUT_PRIORITY:
             content = b'#define G3_INPUT_PRIORITY 1\n' + content
         if name == 'host_binding.h' and RSP_GEMV_PAIRED:
@@ -624,6 +650,15 @@ def staged(source, *args, **kwargs):
     if RESIDENT_PREFIX:
         hashes['g3_source:resident_prefix'] = hashlib.sha256((HERE / 'stage_resident_prefix.py').read_bytes()).hexdigest()
     hashes['g3_source:rank_head.h'] = hashlib.sha256((HERE / 'rank_head.h').read_bytes()).hexdigest()
+    if HEAD_B_PI:
+        content = (HERE / 'head_pi.h').read_bytes()
+        (cdir / 'g3_head_pi.h').write_bytes(content)
+        hashes['g3_source:head_pi.h'] = hashlib.sha256(content).hexdigest()
+        stage.replace_once(cdir / 'e2e_core.h', '    void (*moe_routes_ready)(void *ctx, unsigned next_pos, const uint8_t *routes, unsigned n);',
+            '    void (*moe_routes_ready)(void *ctx, unsigned next_pos, const uint8_t *routes, unsigned n);\n'
+            '    bool (*gemv_head_b)(void *ctx, const e_mat *m, const e_quant *q, int32_t *out);')
+        stage.replace_once(cdir / 'g3_rank_head.h', '    if (!be->gemv(ctx, b, q, q6)) return -1;',
+            '    if (!(be->gemv_head_b ? be->gemv_head_b(ctx, b, q, q6) : be->gemv(ctx, b, q, q6))) return -1;')
     # The two opt-in probes must not re-seed the legacy ROM build ID when off.
     # Pin only the unchanged stage_decoder.py ABI; a real stage change restores
     # the normal composite source fingerprint instead of silently hiding it.
@@ -753,7 +788,7 @@ def main_bytes(*args, **kwargs):
         if n != 1: raise ValueError('physical case list source drift')
     changes = [
         ('sz[0] != E_VOCAB * E_D / 2 || sz[1] != E_VOCAB * E_D / 256', 'sz[0] != 0 || sz[1] != 0'),
-        ('static void chain_resume(void)', '#include "guest_binding.h"\nstatic void chain_resume(void)'),
+        ('static void chain_resume(void)', '#include "guest_binding.h"\n' + ('#include "g3_head_pi.h"\n' if HEAD_B_PI else '') + 'static void chain_resume(void)'),
         ('    if (!read_resident_x5(&model, resident, resident_n)) goto fail;',
          '    if (!read_resident_x5(&model, resident, resident_n) || !g3_setup(&model)) goto fail;'),
         ('static void free_case_memory(void **resident) {', 'static void free_case_memory(void **resident) {\n    g3_free();'),
@@ -843,6 +878,10 @@ def main_bytes(*args, **kwargs):
         old = '    .sync_out = rsp_sync, .stream_group = stream_group,'
         if s.count(old) != 1: raise ValueError('tile epilogue backend drift')
         s = s.replace(old, '    .gemv_tile = g3_tile_epilogue,\n' + old, 1)
+    if HEAD_B_PI:
+        old = '    .sync_out = rsp_sync, .stream_group = stream_group,'
+        if s.count(old) != 1: raise ValueError('head B PI backend drift')
+        s = s.replace(old, '    .gemv_head_b = g3_head_b_pi,\n' + old, 1)
     if ATTN_PIPELINE:
         marker = 'static void rsp_sync(void *ctx, const void *p, size_t n)'
         if s.count(marker) != 1: raise ValueError('attention pipeline source drift')
@@ -1274,6 +1313,8 @@ if __name__ == '__main__':
     if RESOURCE_SAMPLE and not RUNTIME_GUARD: raise SystemExit('--g3-resource-sample requires guarded physical sustained mode')
     INPUT_PRIORITY = '--g3-input-priority' in sys.argv[1:]
     if INPUT_PRIORITY: sys.argv.remove('--g3-input-priority')
+    HEAD_B_PI = '--g3-head-b-pi' in sys.argv[1:]
+    if HEAD_B_PI: sys.argv.remove('--g3-head-b-pi')
     CPU_GEMV_SPLIT = '--g3-cpu-gemv-split' in sys.argv[1:]
     if CPU_GEMV_SPLIT: sys.argv.remove('--g3-cpu-gemv-split')
     if CPU_GEMV_SPLIT and '--g3-rsp-gemv-sched' not in sys.argv: raise SystemExit('--g3-cpu-gemv-split requires --g3-rsp-gemv-sched')
