@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """b-913l.4.1 on a multi-GPU Runpod pod (t64pod kind=experiment): GPU i runs seed 1996+i, cells P8, F8, P16 in that order, so each seed's
 three arms share one GPU. Per cell: 50M-token pretrain (compile, then eager on retry) -> chat1m SFT (+profile) -> held-out BPB.
-Outputs under /workspace/t64/results/<run>/: SFT final.pt, BPB json, logs, progress. Pretrain checkpoints stay in /workspace/t64/scratch (not returned).
+Outputs under /workspace/t64/results/<run>/: SFT final.pt, BPB json, logs, progress. Scratch (pretrain checkpoints, caches) stays on the container disk /root/t64scratch (not returned): the network volume quota is far below the ~15 GB/cell of checkpoints.
 Scorecards run locally on the returned SFT checkpoints."""
 import hashlib, json, os, shutil, subprocess, sys, threading, time
 from pathlib import Path
 
-T = Path("/workspace/t64"); R = T / "repo"; S = T / "scratch"; O = T / "results"; D = T / "data"
+T = Path("/workspace/t64"); R = T / "repo"; S = Path("/root/t64scratch"); O = T / "results"; D = T / "data"
 X = "experiments/capacity_screen_41"; PY = sys.executable
 TOK = {"P8": T / "tokenizer/mix-8192.json", "F8": T / "tokenizer/mix-8192.json", "P16": T / "tokenizer/p1_tokenizer.json"}
 ARCH = {"P8": "arch_primary_8k.json", "F8": "arch_fallback_8k.json", "P16": "arch_primary_16k.json"}
@@ -34,7 +34,7 @@ def cell(gpu, arm, seed):
         run([PY, "-m", "experiments.t64_quality.train_t64cs", "--data-dir", str(D / tag), "--tokenizer", str(tok), "--arch-file", f"{X}/{ARCH[arm]}", "--save-dir", str(sd),
              "--seed", str(seed), "--device", "cuda", "--no-persona-eval", "--mix", "fineweb=1", "--batch-size", "16", "--grad-accum", "4", "--seq-len", "256", "--steps", str(STEPS),
              "--warmup", "100", "--lr", "1e-3", "--lr-schedule", "wsd", "--wsd-cooldown-frac", "0.15", "--min-lr-frac", "0.1", "--qat-bits", "4", "--qat-scale", "q15",
-             "--finite-guard", "abort", "--ckpt-every", "250", "--latest-generations", "2", "--val-every", "500", "--val-seqs", "256", "--log-every", "20", "--g2b-diagnostic-screen", *perf],
+             "--finite-guard", "abort", "--ckpt-every", "500", "--keep-ckpts", "1", "--latest-generations", "1", "--val-every", "500", "--val-seqs", "256", "--log-every", "20", "--g2b-diagnostic-screen", *perf],
             od / "pretrain.log", gpu)
     if not (sd / "final.pt").exists():
         log("FAIL pretrain"); return
@@ -64,6 +64,8 @@ def chain(gpu, seed):
 
 
 def main():
+    for k, d in (("TMPDIR", "tmp"), ("TORCHINDUCTOR_CACHE_DIR", "inductor"), ("TRITON_CACHE_DIR", "triton"), ("HF_HOME", "hf"), ("PIP_CACHE_DIR", "pip"), ("XDG_CACHE_HOME", "xdg")):
+        os.environ[k] = str(S / d); (S / d).mkdir(parents=True, exist_ok=True)
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 3
     ths = [threading.Thread(target=chain, args=(i, 1996 + i)) for i in range(n)]
     [t.start() for t in ths]; [t.join() for t in ths]
