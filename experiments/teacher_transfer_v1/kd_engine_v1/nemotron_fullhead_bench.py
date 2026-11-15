@@ -123,6 +123,7 @@ def main():
             raise RuntimeError('benchmark port already in use')
     args.out.mkdir(parents=True, exist_ok=False)
     key = secrets.token_urlsafe(32)
+    (args.out / 'key.txt').write_text(key + '\n', encoding='utf8')
     env = os.environ.copy()
     env['CUDA_VISIBLE_DEVICES'] = GPU_UUID
     env['CUDA_DEVICE_ORDER'] = 'PCI_BUS_ID'
