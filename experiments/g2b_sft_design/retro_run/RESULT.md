@@ -1,5 +1,5 @@
 Incomplete: stage 2 token count; clean N64-relevant tokens 6,068,968 < 30M floor, so no training run; plan flips to synthetic N64 spec text
-Commit: PENDING
+Commit: 8443b83c
 
 - Input 166,593 passages (2.33G chars) -> English 164,712 -> exact dedup 46,525 (GameFAQs scrape holds each guide ~3-4x across title dirs; 46,528 distinct of 166,003) -> near-dup 46,114 (-411) -> decontam drop 11,167 (11,157 key-phrase+anchor per cover.go logic W=40, 10 by 8-word shingle overlap) -> admitted 34,947 passages.
 - Eval sets: fixed95 (+ultra refs), evalq95, screen128, panel391 (sealed-holdout-v1), heldout200; 1,394 answer/key units.
