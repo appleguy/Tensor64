@@ -129,7 +129,7 @@ def main():
     env['GGML_CUDA_ENABLE_UNIFIED_MEMORY'] = '0'
     env['PATH'] = str(args.runtime) + os.pathsep + env['PATH']
     cmd = [str(args.runtime / 'llama-server.exe'), '--model', str(args.model),
-           '--offline', '--host', '127.0.0.1', '--port', str(PORT), '--api-key', key,
+           '--offline', '--host', '127.0.0.1', '--port', str(PORT), '--api-key-file', str(args.out / 'key.txt'),
            '--no-webui', '--device', 'CUDA0', '--main-gpu', '0', '--split-mode', 'none',
            '--fit', 'off', '--n-gpu-layers', '99', '--n-cpu-moe', '0',
            '--ctx-size', '512', '--parallel', '1', '--batch-size', '128',
