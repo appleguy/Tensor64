@@ -39,7 +39,7 @@ def window_of(event_id: str):
     name = event_id.split('.', 2)[2]
     if name.startswith('engram_'):
         return 'L0'   # engram_real runs at layer-pass 1 start (sd_pass1_ready), inside the first layer's command window
-    if name.startswith('input_'):
+    if name == 'sd_token_start' or name.startswith('input_'):
         return 'head'
     return 'post' if name in POST else 'tail_cmds'
 

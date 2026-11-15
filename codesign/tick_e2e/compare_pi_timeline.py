@@ -38,7 +38,9 @@ def idle_gaps(rows):
     return out
 
 
-def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mode=None, observed_pi_busy_ms=None, group_profile=None, cpu_events=False, head_post=False):
+def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mode=None, observed_pi_busy_ms=None, group_profile=None, cpu_events=False, head_post=False, cpu_op_stamps=False):
+    if head_post and cpu_op_stamps:
+        raise ValueError('head_post group estimates and console CPU-op stamps are alternate price sources')
     import re
     from . import g3_recipe
     from .inventory import Quantity
@@ -73,6 +75,11 @@ def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mod
     if in_situ:
         from .in_situ_unpriced import price_in_situ
         priced, note = price_in_situ(single, priced)
+    if cpu_op_stamps:
+        # The measured sd_token_start CPU call precedes SD/PI, and has no event in the ordinary recipe.
+        # Insert only for this explicit evidence mode, after default graph service pricing.
+        from .cpu_op_stamp_pricing import add_sd_token_start
+        graph = add_sd_token_start(graph)
     zero = Quantity(0, 'cp0_tick', 'DIAGNOSTIC-ASSUMPTION', 'unpriced_zero')
     prices = {e.id: priced.get(e.id.split('.', 1)[1], zero) for e in graph.events if e.service_ref is not None}
     if cpu_events:
@@ -83,6 +90,10 @@ def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mod
         # Opt-in head/post CPU events priced from mapped existing group prices (head_post_pricing.py).
         from .head_post_pricing import price_head_post
         prices = price_head_post(graph.events, prices)
+    if cpu_op_stamps:
+        # Opt-in token-127 per-op console stamps, excluding nested and outside-elapsed work.
+        from .cpu_op_stamp_pricing import price_console_ops
+        prices = price_console_ops(graph.events, prices)
     if observed_pi_busy_ms is not None:
         # Opt-in observed overlap (codesign.event_sim.observed_overlap): one kv-flat PI occupancy factor from the measured aggregate.
         from codesign.event_sim.observed_overlap import pi_scale

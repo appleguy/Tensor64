@@ -538,5 +538,20 @@
   }
  ],
  "cpu_ops_csv": "/Volumes/NVM/Tensor64-Private/results/b-7bk8181-cpu-op-prices/token127_ops.csv",
+ "cpu_ops_token127_exclusive": {
+  "evidence": "PHYSICAL-CONSOLE-CAPTURE; ABBA trace runs r2/r3; no fitted residual",
+  "method": "subtract interval union of RSP COMMAND, already-priced CPU rsp_submit/cache_writeback, and nested argmax from enclosing op stamp",
+  "derivation": "codesign/tick_e2e/b7bk818/derive_op_overlap.py",
+  "trace_logs": [
+   "/Volumes/NVM/Tensor64-Private/results/b-7bk8181-cpu-op-prices/log-2-t.txt",
+   "/Volumes/NVM/Tensor64-Private/results/b-7bk8181-cpu-op-prices/log-3-t.txt"
+  ],
+  "runs": 2,
+  "engram_cpu_exclusive_ms": 2.963712,
+  "engram_excluded_nested_ms": 3.1128426666666664,
+  "head_rank_cpu_exclusive_ms": 5.964970666666666,
+  "post_logits_head_excluded_nested_ms": 34.94245333333333,
+  "kv_dependent": false
+ },
  "scope": "warm, no RSP/PI contention; pooled over 3 guests (CPU: x2 data patterns x9 reps); lower=p25, upper=p75 of samples"
 }
