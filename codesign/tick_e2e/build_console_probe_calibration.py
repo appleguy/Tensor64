@@ -16,6 +16,7 @@ PRIVATE = Path('/Volumes/NVM/Tensor64-Private/working')
 CPU_DIR = PRIVATE / 'g3_cpu_group_probe/t64-probe-console-price-tick-cpu-groups'
 SP_DIR = PRIVATE / 'g3_sp_dma_occupancy_probe/t64-probe-console-price-tick-sp-geometry2'
 TICKS_PER_MS = 46875.0
+EVENTS_CSV = Path('/Volumes/NVM/Tensor64-Private/results/b-7bk818-cpu-event-prices/token127_events.csv')
 OUT = HERE / 'console_probe_calibration.json'
 
 
@@ -72,10 +73,22 @@ def sp_shapes():
     return out
 
 
+def cpu_events():
+    """b-nt89 token-127 CPU event prices (avg of 2 trace runs): count/total ms per token, mean/p50 ms per event."""
+    import csv
+    out = []
+    for r in csv.DictReader(EVENTS_CSV.open()):
+        if r['run'] == 'avg':
+            out.append(dict(event=r['event'], site=r['site'], count=float(r['count']), total_ms=float(r['total_ms']),
+                            mean_ms=float(r['mean_ms']) if r['mean_ms'] else None, p50_ms=float(r['p50_ms']) if r['p50_ms'] else None))
+    return out
+
+
 def main():
     rec = {'schema': 'tensor64-console-probe-v1', 'evidence': 'PHYSICAL-CONSOLE-CAPTURE', 'ticks_per_ms': TICKS_PER_MS,
            'cpu_capture_dir': str(CPU_DIR), 'sp_capture_dir': str(SP_DIR),
            'cpu': cpu_shapes(), 'sp_dma_geometry2': sp_shapes(),
+           'cpu_events_token127': cpu_events(), 'cpu_events_csv': str(EVENTS_CSV),
            'scope': 'warm, no RSP/PI contention; pooled over 3 guests (CPU: x2 data patterns x9 reps); lower=p25, upper=p75 of samples'}
     OUT.write_text(json.dumps(rec, indent=1) + '\n')
     for r in rec['cpu']:

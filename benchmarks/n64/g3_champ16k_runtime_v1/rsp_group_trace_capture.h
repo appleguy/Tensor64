@@ -10,7 +10,7 @@ static bool g3_rsp_cpu_capture;
 /* CPU event stamps (CP0 Count), token 127 only: kind 0/1 token start/end, 2/3 submit
  * (arg 0 rspq_write, 1 rspq_flush), 4/5 sync wait (arg 0 syncpoint, 1 rspq_wait, 2 tile counter,
  * 3 w7_sp_wait), 6/7 cache writeback, 8/9 CPU tail accumulate with overflow check. */
-#define G3_CPU_EV_CAP 8192u
+#define G3_CPU_EV_CAP 16384u
 typedef struct { uint32_t tick; uint16_t kind, arg; } g3_cpu_ev_rec;
 static g3_cpu_ev_rec g3_cpu_evs[G3_CPU_EV_CAP];
 static unsigned g3_cpu_ev_count, g3_cpu_ev_lost;

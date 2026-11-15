@@ -228,5 +228,104 @@
    "upper_p75": 60.0
   }
  ],
+ "cpu_events_token127": [
+  {
+   "event": "checked_add",
+   "site": "all",
+   "count": 0.0,
+   "total_ms": 0.0,
+   "mean_ms": null,
+   "p50_ms": null
+  },
+  {
+   "event": "cache_writeback",
+   "site": "all",
+   "count": 568.0,
+   "total_ms": 5.161365333333333,
+   "mean_ms": 0.009086910798122065,
+   "p50_ms": 0.009002666666666667
+  },
+  {
+   "event": "cache_writeback",
+   "site": "wb",
+   "count": 546.0,
+   "total_ms": 4.473930666666667,
+   "mean_ms": 0.00819401221001221,
+   "p50_ms": 0.008768
+  },
+  {
+   "event": "cache_writeback",
+   "site": "wbi",
+   "count": 22.0,
+   "total_ms": 0.6874346666666666,
+   "mean_ms": 0.0312470303030303,
+   "p50_ms": 0.033664
+  },
+  {
+   "event": "rsp_submit",
+   "site": "all",
+   "count": 1266.0,
+   "total_ms": 3.016096,
+   "mean_ms": 0.002382382306477093,
+   "p50_ms": 0.00096
+  },
+  {
+   "event": "rsp_submit",
+   "site": "rspq_flush",
+   "count": 303.0,
+   "total_ms": 0.5126186666666667,
+   "mean_ms": 0.001691810781078108,
+   "p50_ms": 0.002069333333333333
+  },
+  {
+   "event": "rsp_submit",
+   "site": "rspq_write",
+   "count": 963.0,
+   "total_ms": 2.5034773333333336,
+   "mean_ms": 0.0025996649359640014,
+   "p50_ms": 0.000896
+  },
+  {
+   "event": "syncpoint_wait",
+   "site": "all",
+   "count": 2723.0,
+   "total_ms": 270.47498666666667,
+   "mean_ms": 0.09932977843065248,
+   "p50_ms": 0.07511466666666666
+  },
+  {
+   "event": "syncpoint_wait",
+   "site": "g3_prof_sp_wait",
+   "count": 480.0,
+   "total_ms": 56.971104,
+   "mean_ms": 0.1186898,
+   "p50_ms": 0.018208
+  },
+  {
+   "event": "syncpoint_wait",
+   "site": "rspq_wait",
+   "count": 3.0,
+   "total_ms": 17.442506666666667,
+   "mean_ms": 5.814168888888889,
+   "p50_ms": 3.0856106666666667
+  },
+  {
+   "event": "syncpoint_wait",
+   "site": "tile_counter",
+   "count": 2240.0,
+   "total_ms": 196.061376,
+   "mean_ms": 0.0875274,
+   "p50_ms": 0.07547733333333333
+  },
+  {
+   "event": "token_span",
+   "site": "start_to_end",
+   "count": 1.0,
+   "total_ms": 875.2458133333334,
+   "mean_ms": null,
+   "p50_ms": null
+  }
+ ],
+ "cpu_events_csv": "/Volumes/NVM/Tensor64-Private/results/b-7bk818-cpu-event-prices/token127_events.csv",
  "scope": "warm, no RSP/PI contention; pooled over 3 guests (CPU: x2 data patterns x9 reps); lower=p25, upper=p75 of samples"
 }

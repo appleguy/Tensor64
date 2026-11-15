@@ -63,6 +63,9 @@ def main():
                  ['r%d' % (i + 1), 'check_uncovered', 'token_minus_union(events,commands)', 1, ms(r['token_ticks'] - cover), '', ''],
                  ['r%d' % (i + 1), 'check_residual_naive', 'token_minus_sum(events)_minus_sum(commands)', 1, ms(r['token_ticks'] - ev_sum - cmd_sum), '', '']]
     n = len(runs)
+    for ev in ('rsp_submit', 'syncpoint_wait', 'cache_writeback', 'checked_add'):  # an event never hit still gets a zero row
+        if (ev, None) not in pooled:
+            rows.append(['avg', ev, 'all', 0, 0.0, '', ''])
     for (ev, site), vs in sorted(pooled.items(), key=lambda x: (x[0][0], x[0][1] or '')):
         allv = [t for v in vs for t in v]
         rows.append(['avg', ev, site or 'all', sum(len(v) for v in vs) / n, ms(sum(allv)) / n, ms(statistics.mean(allv)), ms(statistics.median(allv))])
