@@ -1,3 +1,4 @@
-Incomplete: pass 46; MoME adds a sub-billion challenger and dense-depth counterevidence; topic saturation, M1 review, M2 Pro, and integration remain.
+Incomplete: pass 48; Qwen fixed-budget evidence incorporated, but coverage saturation, M1/M2 and integration remain.
 SYNTHESIS: /Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/t64_engram_research/SYNTHESIS.md
-Next: validate 125M/350M allocations and coherent-generation evidence; continue saturation rounds.
+Commit: 72e4e63c (pass 48 research updates).
+Next: pursue small-model coherence/allocation evidence; finish saturation rounds, Pro M2 and integration.
