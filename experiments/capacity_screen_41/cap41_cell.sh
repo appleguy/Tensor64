@@ -10,7 +10,7 @@ dev=$1; arm=$2; s=$3; run=$arm-s$s
 case $arm in
   P8)  tag=8k;  arch=arch_primary_8k.json;  tok=/Volumes/NVM/AI_Agent_Runtime/tmp/t913l2/tokt/mix-8192.json ;;
   F8)  tag=8k;  arch=arch_fallback_8k.json; tok=/Volumes/NVM/AI_Agent_Runtime/tmp/t913l2/tokt/mix-8192.json ;;
-  P16) tag=16k; arch=arch_primary_16k.json; tok=$D/cap41-shards/p1_tokenizer.json ;;
+  P16) tag=16k; arch=arch_primary_16k.json; tok=/Volumes/NVM/Tensor64-Private/working/teacher19-wsl-canonical/original/tokenizer/tokenizer.json ;;
   *) echo "bad arm $arm"; exit 2 ;;
 esac
 export PYTHONPATH=$W PYTHONDONTWRITEBYTECODE=1 PYTORCH_ENABLE_MPS_FALLBACK=1
