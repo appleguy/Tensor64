@@ -201,3 +201,12 @@ The full 9-page CLASS-IT paper was opened after the abstract-level note above; i
 |---|---|---|
 | CLASS-IT uses answer-target-only loss with 2e-5 LR and 10 epochs on ~100.68M/140.23M decoder-only models. | [Capone et al., full ACL PDF](https://aclanthology.org/2025.babylm-main.30.pdf) | Near-scale recipe precedent, but BabyLM datasets/evaluations and tokenizer/architecture differ. |
 | Merged IT gives the highest median in its fine-tuning aggregate; sequential IT has lower IQR and wins in combined IT+zero-shot summary. | Same paper, Sections 4–6 | Outcome varies by evaluation; dataset quantity/order confounded; no open-ended assistant scoring. |
+
+## T5 follow-up — teacher-response distillation has a 1B precedent, not a ~100M chat win
+
+Rang et al. report a 1B openPangu post-training pipeline: two-stage reasoning→fast-response SFT, then KD from a 7B teacher sharing the tokenizer. “Distillation by Teacher” conditions teacher logits on its own generated responses and improves the reported average benchmark score from 56.28 after two-stage SFT to 59.55 (+3.27 points); their student-conditioned variant performs better still. This is a concrete positive precedent for C-like teacher-response KD, but not plain text-only SeqKD: it uses token-level soft logits and expensive teacher inference, a curated 3:1 reasoning/non-reasoning mixture, long 8K decoding and 1B student architecture. Its benchmarks target math, reasoning, code, general-language and Chinese tasks; no 100M-scale general-chat response quality, EOS-stop, or repetition result is reported. Thus C is credible for a later experiment if a suitable post-trained teacher, token alignment, compute, and rights/data gates are available, but it does not beat the simpler local A first discriminator.
+
+| Claim | Primary source | Scale / boundary |
+|---|---|---|
+| Teacher-generated-response logits after curriculum SFT improved the paper's average benchmark score +3.27 points vs SFT alone. | [Rang et al., arXiv:2509.26497](https://arxiv.org/abs/2509.26497) | 1B student, 7B teacher; same tokenizer; logits-based KD, domain/reasoning-focused scorecard, not ~100M plain chat SeqKD. |
+| The paper's best student-conditioned KD uses teacher top-k logits and student-generated prompts/responses, with two student refreshes. | Same source | More complex and costly than assistant-only SFT; not a first intervention for the local stopping/loop diagnosis. |
