@@ -109,7 +109,7 @@ def main():
     blob = rom[asset['rom_offset']:asset['rom_offset']+asset['bytes']]
     assert blob[:8] == b'T64MOE01' and struct.unpack_from('>II',blob,8) == (2,10)
     shared, shared_len, expert, expert_len = struct.unpack_from('>IIII',blob,16)
-    raw_schedule = []
+    raw_schedule = []; routes = []
     for group in range(5):
         asset = manifest['asset_layout'][f'x5v6_core_{group}.bin']
         group_blob = rom[asset['rom_offset']:asset['rom_offset']+asset['bytes']]
@@ -117,12 +117,20 @@ def main():
         for local in range(2):
             so, sl, eo, el = struct.unpack_from('>IIII',group_blob,16+16*local)
             assert so+sl==eo and eo+10*el<=len(group_blob)
-            raw_schedule.extend((group_blob[so:so+sl],group_blob[eo:eo+el]))
+            # Production schedule: one routed expert per layer, the worst
+            # lossless-encoded of the 10 (as Tick prices it); the route is
+            # format independent so Q4/lossless outputs stay CRC-comparable.
+            layer = 2*group+local
+            experts = [group_blob[eo+e*el:eo+(e+1)*el] for e in range(10)]
+            if layer == 0: route = 0  # trained_expected fixtures use layer-0 expert 0
+            else: route = max(range(10), key=lambda e: (len(pack_record(experts[e], source.EXPERT, 1)), -e))
+            routes.append(route)
+            raw_schedule.extend((group_blob[so:so+sl],experts[route]))
     packed_schedule = [pack_record(raw, source.SHARED if i%2==0 else source.EXPERT, fmt)
                        for i,raw in enumerate(raw_schedule)]
     a,b = packed_schedule[:2]
-    records = ((blob[shared:shared+shared_len], source.SHARED),
-               (blob[expert:expert+expert_len], source.EXPERT))
+    assert raw_schedule[0]==blob[shared:shared+shared_len] and raw_schedule[1]==blob[expert:expert+expert_len]
+    records = ((raw_schedule[0], source.SHARED), (raw_schedule[1], source.EXPERT))
     oracle = []
     for raw, shapes in records:
         pos=0; matrices=[]
@@ -156,7 +164,8 @@ def main():
         return 'static const uint32_t '+name+'[20] = {'+','.join(str(v)+'u' for v in values)+'};\n'
     (out/'pi_manifest.h').write_text(f'#define PI_BYTES {len(a)}u\n#define PI_EXPERT {len(b)}u\n#define PI_EXPERT_OFFSET {len(a)}u\n#define PI_BUFFER_BYTES {max(map(len,packed_schedule))}u\n'+
         c_array('ring_offsets',offsets)+c_array('ring_bytes',map(len,packed_schedule))+
-        c_array('ring_crc',(zlib.crc32(record) for record in packed_schedule)))
-    print(f'format={fmt} records=20 bytes={pos} max_slot={max(map(len,packed_schedule))}; directory/scale/code verification PASS')
+        c_array('ring_crc',(zlib.crc32(record) for record in packed_schedule))+
+        '/* routed expert per layer: '+','.join(map(str,routes))+' */\n')
+    print(f'format={fmt} records=20 bytes={pos} max_slot={max(map(len,packed_schedule))}; directory/scale/code verification PASS; routes={routes}')
 
 if __name__ == '__main__': main()

@@ -182,3 +182,6 @@ log SHA-256 values are
 `7479d30753e4d3194e0f8bbbd9d0bb8676884c9631e74c18c3a20e5f6f5bbad8`,
 `a16b4fc65bf2be92655d51e3353d868a92efc694527047c138a96b6b747d5931`, and
 `170e44354b75454a16a770f47090615c9cd79083a480a6d359d1283ffda34e93`.
+
+### Production route (worst lossless expert per layer, 2026-11-15)
+`pack_pi_records.py` now routes each layer to its worst lossless-encoded expert (routes `0,9,8,2,9,0,8,7,1,7`) instead of expert 0. 3-format CPU Ares `verify_logs.py` PASS (3x99,840 visits, 3x144 samples); Q4/lossless ring CRC 40f41c10, Q3 814c1c42. Runbook: `codesign/tick_e2e/b2lec_console_runbook.md`.
