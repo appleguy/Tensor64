@@ -69,6 +69,7 @@ SUSTAINED = False
 SUSTAINED_DEBUG = False
 SUSTAINED_PROFILE = False
 INPUT_ROW_CACHE = False
+ROWS_ON_SD = False  # --g3-rows-on-sd: g3_rows.bin read from microSD (LBA G3_SD_ROWS_LBA), not in ROM
 INPUT_CACHE_WAYS = 1
 TRAINED_ROUTER_ONLY = False
 NO_TRACE_BUFFER = False
@@ -451,6 +452,8 @@ def staged(source, *args, **kwargs):
         if name == 'host_binding.h' and RSP_GEMV_PAIRED:
             if content.count(b'z3_head.bin') != 1: raise ValueError('host head asset anchor drift')
             content = content.replace(b'z3_head.bin', b'../z3_head_host.bin')
+        if name == 'guest_binding.h' and ROWS_ON_SD:
+            content = b'#define G3_INPUT_SD 1\n' + content
         if name == 'guest_binding.h' and INPUT_ROW_CACHE:
             content = f'#define G3_INPUT_ROW_CACHE 1\n#define G3_INPUT_CACHE_WAYS {INPUT_CACHE_WAYS}\n'.encode() + content
         target.write_bytes(content)
@@ -556,9 +559,15 @@ def staged(source, *args, **kwargs):
             target.write_bytes(b'#define G3_TRAINED_ROUTER 1\n' + target.read_bytes())
             hashes['g3_source:' + name] = hashlib.sha256(target.read_bytes()).hexdigest()
     make = cdir / 'Makefile'
-    stage.replace_once(make, 'DFS_FILES = x5_resident.bin ', 'DFS_FILES = g3_rows.bin z3_head.bin x5_resident.bin ')
+    rows_dfs = '' if ROWS_ON_SD else 'g3_rows.bin '
+    stage.replace_once(make, 'DFS_FILES = x5_resident.bin ', f'DFS_FILES = {rows_dfs}z3_head.bin x5_resident.bin ')
     if ROUTER_PAYLOAD is not None:
-        stage.replace_once(make, 'DFS_FILES = g3_rows.bin z3_head.bin ', 'DFS_FILES = g3_router.bin g3_rows.bin z3_head.bin ')
+        stage.replace_once(make, f'DFS_FILES = {rows_dfs}z3_head.bin ', f'DFS_FILES = g3_router.bin {rows_dfs}z3_head.bin ')
+    if ROWS_ON_SD:
+        # host/oracle keep reading fsroot/g3_rows.bin; the SD image is the same bytes, written at LBA G3_SD_ROWS_LBA
+        os.environ['T64_G3_ROWS_ON_SD'] = '1'  # upstream build_one moves fsroot/g3_rows.bin to obj/g3_rows_sd_lba.bin before the ROM make
+        hashes['g3_sd_rows'] = hashlib.sha256(payload['g3_rows.bin']).hexdigest()
+        print(f'g3 rows on SD: write <build>/build/obj/g3_rows_sd_lba.bin raw to LBA 1048576 (G3_SD_ROWS_LBA); not in ROM')
     for name in ('host_oracle.c', 'host_engram_replay.c'):
         host = cdir / name
         stage.replace_once(host, 'int main(int argc, char **argv) {', '#include "host_binding.h"\nint main(int argc, char **argv) {')
@@ -619,6 +628,7 @@ def write_json(path, data):
         data['g3_runtime'] = {'input': 'g3_rows.bin', 'head': 'z3_head.bin',
                               'resident_dense_input_bytes': 0, 'synthetic': TRAINED_EXPORT is None,
                               'physical_fit': 'not established', 'physical_sd_case_only': PHYSICAL}
+        if ROWS_ON_SD: data['g3_runtime']['rows_on_sd'] = True
         if TRAINED_MANIFEST is not None:
             data['g3_runtime']['trained_export'] = TRAINED_MANIFEST
             actual = manifest_timing(data)
@@ -1262,6 +1272,8 @@ if __name__ == '__main__':
     SD_VERIFY_REUSE = '--g3-sd-verify-reuse' in sys.argv[1:]
     if SD_VERIFY_REUSE: sys.argv.remove('--g3-sd-verify-reuse')
     if RING_REGIONS and TWO_SLOT_RING: raise SystemExit('--g3-ring-regions requires the three-slot ring')
+    ROWS_ON_SD = '--g3-rows-on-sd' in sys.argv[1:]
+    if ROWS_ON_SD: sys.argv.remove('--g3-rows-on-sd')
     INPUT_ROW_CACHE = '--g3-input-cache' in sys.argv[1:]
     if INPUT_ROW_CACHE: sys.argv.remove('--g3-input-cache')
     cache_args = [i for i, arg in enumerate(sys.argv[1:], 1) if arg == '--g3-input-cache-ways']

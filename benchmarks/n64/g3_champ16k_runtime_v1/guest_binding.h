@@ -15,6 +15,9 @@ static void g3_router_native(uint8_t *p) {
 #endif
 static uint8_t *g3_factors;
 static uint32_t g3_rows_rom;
+#ifdef G3_INPUT_SD
+static uint8_t g3_sd_sect[1024] __attribute__((aligned(64)));
+#endif
 static uint8_t g3_row[(G3_INPUT_ROW_BYTES + 63) / 64 * 64] __attribute__((aligned(64)));
 #ifndef G3_INPUT_ROW_CACHE
 #define G3_INPUT_ROW_CACHE 0
@@ -113,6 +116,18 @@ static bool g3_read_input(void *ctx, unsigned token, float *out) {
         }
         return false;
     }
+#ifdef G3_INPUT_SD
+    bool ok = true;
+    uint32_t reset_count = sc64aux_pi_reset_count();
+    uint32_t lba; unsigned in, ns = g3_input_sd_span(token, g3_rows_rom, &lba, &in);
+    kernel_cache_wbi(g3_sd_sect, sizeof g3_sd_sect);
+    for (unsigned i = 0; i < ns && ok; i++) {
+        if (cart_card_rd_dram(g3_sd_sect + 512 * i, lba + i, 1u) != 0) ok = false;
+        if (sc64aux_pi_reset_count() != reset_count) ok = false;
+    }
+    kernel_cache_inv(g3_sd_sect, sizeof g3_sd_sect);
+    if (ok) memcpy(g3_row, g3_sd_sect + in, G3_INPUT_ROW_BYTES);
+#else
     uint32_t source = g3_rows_rom + token * G3_INPUT_ROW_BYTES;
     unsigned done = 0;
     bool ok = true;
@@ -125,6 +140,7 @@ static bool g3_read_input(void *ctx, unsigned token, float *out) {
         if (sc64aux_pi_reset_count() != reset_count) { ok = false; break; }
     }
     kernel_cache_inv(g3_row, sizeof g3_row);
+#endif
     if (ok) g3_input_decode(g3_row, out);
 #if G3_INPUT_ROW_CACHE
     if (ok) g3_cached_token = token;
@@ -140,11 +156,19 @@ static bool g3_read_input(void *ctx, unsigned token, float *out) {
 }
 static bool g3_setup(e_model *m) {
     uint32_t addr, size;
+#ifdef G3_INPUT_SD
+    addr = G3_SD_ROWS_LBA; size = E_VOCAB * G3_INPUT_ROW_BYTES;
+    if (cart_card_rd_dram(g3_sd_sect, addr, 1u) != 0) return false; /* SD present / geometry */
+    kernel_cache_inv(g3_sd_sect, 512);
+#else
     if (!file_info("g3_rows.bin", &addr, &size) || size != E_VOCAB * G3_INPUT_ROW_BYTES) return false;
     addr &= 0x1fffffffu;
+#endif
     /* No ROM read may overlap the SC64 USB debug aperture. */
+#ifndef G3_INPUT_SD
     if ((addr & 15u) || addr < 0x10000000u || (uint64_t)addr + size > 0x13fe0000u ||
         (addr < 0x13900000u && (uint64_t)addr + size > 0x13800000u)) return false;
+#endif
     uint32_t head_addr, head_size;
     if (!file_info("z3_head.bin", &head_addr, &head_size) || head_size != G3_FACTOR_BYTES) return false;
     head_addr &= 0x1fffffffu;

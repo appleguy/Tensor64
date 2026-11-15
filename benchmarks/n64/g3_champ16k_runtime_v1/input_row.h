@@ -19,6 +19,17 @@ static inline unsigned g3_input_chunk(uint32_t source, unsigned done) {
     return n < left ? n : left;
 }
 
+/* SD layout (G3_INPUT_SD): the rows file is a raw extent at LBA G3_SD_ROWS_LBA, row r at byte r*272.
+ * Returns the first sector, byte offset within it and sector count (1 or 2) covering row r. */
+#ifndef G3_SD_ROWS_LBA
+#define G3_SD_ROWS_LBA 1048576u
+#endif
+static inline unsigned g3_input_sd_span(uint32_t row, uint32_t base_lba, uint32_t *lba, unsigned *in) {
+    uint32_t off = row * G3_INPUT_ROW_BYTES;
+    *lba = base_lba + off / 512u; *in = off % 512u;
+    return *in + G3_INPUT_ROW_BYTES > 512u ? 2u : 1u;
+}
+
 static inline int g3_input_code(const uint8_t *row, unsigned col) {
     unsigned byte = row[col / 2];
     return (int)((byte >> (4 * (col & 1))) & 15u) - 8;

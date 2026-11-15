@@ -867,6 +867,10 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         cmd.insert(-1, "X5V6_A2_ROUTER_DEFER=1")
         if router_chunk != 128:  # chunk-size calibration probe; 128 keeps the P3 make line
             cmd.insert(-1, f"X5V6_ROUTER_CHUNK={router_chunk}")
+    if os.environ.get("T64_G3_ROWS_ON_SD") == "1":
+        # libdragon mkdfs packs all of obj/fsroot: host steps are done, so move the SD-resident rows out of the ROM image.
+        rows = work / "obj/fsroot/g3_rows.bin"
+        if rows.is_file(): rows.rename(work / "obj/g3_rows_sd_lba.bin")
     subprocess.run(cmd, cwd=work, env=env, check=True)
     rom_path, elf_path = work / "e2e_decoder_v1.z64", work / "obj/e2e_decoder_v1.elf"
     if not rom_path.is_file() or not elf_path.is_file():
