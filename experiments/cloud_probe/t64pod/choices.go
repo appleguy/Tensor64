@@ -108,11 +108,11 @@ func makeQuote(p plan, catalog []gpu, measurements []measurement, spent USD) (qu
 		if q.EstimatedTrainSeconds > p.TrainSeconds {
 			return q, errors.New("measured training estimate exceeds train_seconds cap")
 		}
-		q.DollarsPerBillion = prorate(q.Hourly, 1, 1_000_000_000, 3600*m.PositionsPerSecond)
+		q.DollarsPerBillion = prorate(q.Hourly, p.gpuN(), 1_000_000_000, 3600*m.PositionsPerSecond)
 	}
 	// Reserve the most expensive ALLOWED fallback, including SKUs unavailable
 	// at quote time. This prevents later availability changes breaking the cap.
-	q.GPUCost = prorate(worstRate, 1, q.WallSeconds, 3600)
+	q.GPUCost = prorate(worstRate, p.gpuN(), q.WallSeconds, 3600)
 	hours := (q.WallSeconds+3599)/3600 + 1
 	q.StorageCost = prorate(p.DiskRate, p.DiskGB, hours, 720)
 	if p.VolumeGB > 0 {

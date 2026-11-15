@@ -170,7 +170,7 @@ func run(ctx context.Context, args []string) error {
 	if err = json.Unmarshal(b, &measurements); err != nil {
 		return err
 	}
-	cat, err := p.catalog(ctx)
+	cat, err := p.catalog(ctx, arm.gpuN())
 	if err != nil {
 		return err
 	}

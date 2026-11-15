@@ -18,7 +18,7 @@ func podBody(arm plan, job string, c gpuChoice, pub, serviceToken, volumeID stri
 	body := map[string]any{
 		"name": "t64pod-" + job, "image": arm.Image, "disk": arm.DiskGB,
 		"cloud": "SECURE", "dataCenterIds": []string{c.DataCenter},
-		"gpu": map[string]any{"id": c.ID, "count": 1, "minCudaVersion": "12.8"},
+		"gpu": map[string]any{"id": c.ID, "count": arm.gpuN(), "minCudaVersion": "12.8"},
 	}
 	if arm.jobKind() == "serve" {
 		body["ports"] = []string{"8000/http"}
@@ -40,7 +40,7 @@ func (p *provider) createWithFallback(ctx context.Context, l *ledger, arm plan, 
 	var empty pod
 	// Refresh capacity exactly before placement, after the reservation. Quote
 	// bounds cover the most expensive configured GPU even if its stock changed.
-	cat, err := p.catalog(ctx)
+	cat, err := p.catalog(ctx, arm.gpuN())
 	if err != nil {
 		return empty, gpuChoice{}, false, err
 	}
@@ -59,7 +59,7 @@ func (p *provider) createWithFallback(ctx context.Context, l *ledger, arm plan, 
 		}
 	}
 	for _, c := range choices {
-		if prorate(c.Hourly, 1, q.WallSeconds, 3600) > q.GPUCost {
+		if prorate(c.Hourly, arm.gpuN(), q.WallSeconds, 3600) > q.GPUCost {
 			return empty, c, false, errors.New("refreshed GPU rate exceeds reserved worst-case bound")
 		}
 		volumeID := ""
