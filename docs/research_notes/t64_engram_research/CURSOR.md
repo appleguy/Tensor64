@@ -47,7 +47,13 @@ Saturation rule: per topic, two consecutive passes adding no source that changes
 
 - Round 3 (pass 3): `N-Gram Memories at Two Bits 2610.21810 trained table source statistics`; `small Engram n-gram 245M model parameters ratio`; `small language model n-gram memory 100M 300M paper`; `github Engram ngram embedding language model 100M 2026`; `Over-Tokenized Transformer 400M ngram scaling tokens`; plus COUNT, NGM and Memory Grafting leads. New candidates and changed T5/T6 interpretation; not saturation.
 - Opened primary sources this pass: COUNT paper+repo, NGM paper, Memory Grafting paper, Low-Bit paper source sections (already abstract-level logged), lowbit implementation repo. Community leads include one Reddit 102M model report and one HN thread, not treated as verified comparative results.
-- Current total opened sources: 16 distinct URLs logged after source ledger update. Topics advanced to deep; none saturated because this pass changed T5/T6 evidence.
+- Current total opened sources: 21 distinct URLs logged after source ledger update. Topics advanced to deep; none saturated because this pass changed T5/T6 evidence.
+
+## Pass 4: emerging alternatives and negative reports
+
+- TN-gram (arXiv:2606.08347) introduces CP-factorized shared latents across n-gram orders. In the reported experiments, adding Engram heads gives modest validation-loss returns while higher CP rank improves more consistently; this challenges “more independent heads/rows” but is not yet evidence in Tensor64's 512-width/corpus regime. Need inspect model scale, tokens, parameter counts, recipe, code and release status before considering as shortlist.
+- Independent Engram replication report on GitHub (t-hertel/Engram) claims 22–30% lower held-out perplexity at 0.5B–4B but no significant downstream benchmark gains (deltas within ±2 points); 0.5B is model backbone and uses very large mmap tables, so it is not evidence for ≤500M total size. Treat as reported, not peer-reviewed. TinyEngram is domain-specific Qwen-0.6B adaptation and not a general-pretraining comparator. NGramStore is a serving/compression backend, not a table-training substitute.
+- Pass 4 adds 8 opened pages; total ledger now has 29 URLs. The new search round generated relevant candidates; no saturation.
 
 ## Milestones
 

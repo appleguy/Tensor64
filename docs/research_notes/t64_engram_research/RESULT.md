@@ -1,2 +1,2 @@
-Incomplete: pass 3, T3–T7 deepened; 10 new opened sources changed T5/T6; next verify implementation evidence and N64 cost.
+Incomplete: pass 4, T3–T7 deepened; 8 new sources add TN-gram and a negative replication; next verify candidate reproducibility and N64 fit.
 SYNTHESIS: /Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/t64_engram_research/SYNTHESIS.md
