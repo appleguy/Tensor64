@@ -35,7 +35,7 @@ static uint32_t crc_i32be(const int32_t *v, unsigned n) { return x5e_crc32_i32be
 
 static e_state *g_state;
 static const uint8_t *g_fused, *g_rows;
-static float g_norms[2 * X5E_VEC];
+static float g_norms[2 * X5E_D];
 static unsigned g_tok_pass;               /* layer-pass index inside the current token */
 static int g_timed = -1;                  /* timed-token index, -1 = prefill (no update) */
 static uint32_t g_crc[4], g_rewritten;    /* x_before, k, v, x_after */
@@ -44,9 +44,9 @@ static bool replay_prepare_layer(void *ctx, e_model *m, unsigned group, unsigned
     (void)ctx; (void)m; (void)group; (void)layer;
     unsigned pidx = g_tok_pass++;
     if (pidx != 1 || g_timed < 0) return true;
-    static float x[X5E_VEC], xo[X5E_VEC];
+    static float x[X5E_VEC], xo[X5E_D];
     static int16_t act[X5E_VEC] __attribute__((aligned(16)));
-    static int32_t sums[X5E_VEC / 64], q6[2 * X5E_VEC];
+    static int32_t sums[X5E_VEC / 64], q6[2 * X5E_D];
     unsigned rw = 0;
     for (unsigned r = 0; r < X5E_LOOKUPS; ++r) {
         uint8_t entry[X5E_ENTRY_BYTES]; memset(entry, 0, sizeof entry);
@@ -56,11 +56,11 @@ static bool replay_prepare_layer(void *ctx, e_model *m, unsigned group, unsigned
     t64_quant q = {act, sums, 0.0f, X5E_VEC};
     t64_mat km = {X5R_KV_ROWS, 512, g_fused, g_fused + X5R_KV_CODES};
     if (!t64_quantize_act(x, X5E_VEC, &q) || !t64_gemv_i4_q6(&km, &q, q6)) return false;
-    g_crc[0] = e_crc32_be_floats(g_state->x, X5E_VEC);
-    x5r_epilogue(g_state->x, q6, q.scale, g_norms, g_norms + X5E_VEC, xo);
+    g_crc[0] = e_crc32_be_floats(g_state->x, X5E_D);
+    x5r_epilogue(g_state->x, q6, q.scale, g_norms, g_norms + X5E_D, xo);
     memcpy(g_state->x, xo, sizeof xo);
-    g_crc[1] = crc_i32be(q6, X5E_VEC); g_crc[2] = crc_i32be(q6 + X5E_VEC, X5E_VEC);
-    g_crc[3] = e_crc32_be_floats(g_state->x, X5E_VEC); g_rewritten = rw;
+    g_crc[1] = crc_i32be(q6, X5E_D); g_crc[2] = crc_i32be(q6 + X5E_D, X5E_D);
+    g_crc[3] = e_crc32_be_floats(g_state->x, X5E_D); g_rewritten = rw;
     return true;
 }
 
@@ -121,8 +121,8 @@ int main(int argc, char **argv) {
             *norms = read_file(argv[4], &nn), *rows = read_file(argv[5], &rn);
     if (!weights || !prompts || !fused || !norms || !rows || pn < 276 || memcmp(prompts, "T64PRM01", 8) ||
         rd32be(prompts + 8) != 1 || rd32be(prompts + 12) != 1 || rd32be(prompts + 16) != 128) return 3;
-    if (fn != X5R_KV_BYTES || nn != 2 * X5E_VEC * 4 || rn != 4 * X5E_LOOKUPS * X5R_ROW_BYTES) return 3;
-    for (unsigned i = 0; i < 2 * X5E_VEC; ++i) { uint32_t u = rd32be(norms + 4 * i); memcpy(&g_norms[i], &u, 4); }
+    if (fn != X5R_KV_BYTES || nn != 2 * X5E_D * 4 || rn != 4 * X5E_LOOKUPS * X5R_ROW_BYTES) return 3;
+    for (unsigned i = 0; i < 2 * X5E_D; ++i) { uint32_t u = rd32be(norms + 4 * i); memcpy(&g_norms[i], &u, 4); }
     g_fused = fused; g_rows = rows;
     static e_model m; static e_state s;
     if (!e_model_load(&m, weights, wn) || (m.n_layers != 3 && m.n_layers != 2 * X5V6_G)) return 4;

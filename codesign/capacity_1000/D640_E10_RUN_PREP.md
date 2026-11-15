@@ -1,0 +1,10 @@
+# D640 E10 console run prep (b-a7fo.1), host side done; console run pending (rows not on card)
+
+Build: /Volumes/NVM/Tensor64-Private/working/d640-synth/build_e10_run2/g5l2 (HEAD dac9c33e + host_engram_replay D640 fix), ROM 66,813,952 B = 0x3FB8000 <= 0x3FE0000, sha256 431a5d1c4bf42c6a..., --moe-gap 4:5236544 confirmed (cart_windows check pass, read ranges end 17,104,640 in core4; no extent over 0x3800000).
+Flags: --g3-sustained --g3-physical --g3-t75 --g3-ring-regions --g3-stack-paint --g3-rows-on-sd --g3-sd-extents bank_extents.json ([[8192,838876]]) --moe-gap 4:5236544.
+Expected (host oracle, 128 lines idx/in/out + 5 crc): /Volumes/NVM/Tensor64-Private/working/d640-synth/e10_expected-t75.txt; run with T64_G3_ASSETS=/Volumes/NVM/Tensor64-Private/working/d640-synth/build_e10_run2/host_assets_root/fsroot (needs g3_rows.bin and ../z3_head_host.bin; rows-on-SD moves rows out of fsroot).
+Bank: /Volumes/NVM/Tensor64-Private/working/d640-synth/e10/sol11_bank.bin 429,504,512 B sha256 f8746c4ab531fec074fcdea65078a26e4f53e4be3b20a5db37c1a9f651e388dc.
+Verify ROM: /Volumes/NVM/Tensor64-Private/working/d640-synth/verify_e10/sd_file_verify.z64, BANK_PATH /tensor64/d640-e10-synth.bin (the bank must be on the card under this FAT name at LBA 8192), BANK_BYTES 429504512.
+Fixed: host_engram_replay.c used X5E_VEC (512) for D-sized norms/k/v/crc (oracle exit 3 at D640); guest G3_DIAG crc in stage_sustained_guest.py likewise.
+Run: python3 benchmarks/n64/g3_champ16k_runtime_v1/run_sustained_physical.py --build /Volumes/NVM/Tensor64-Private/working/d640-synth/build_e10_run2/g5l2 --verify-rom /Volumes/NVM/Tensor64-Private/working/d640-synth/verify_e10/sd_file_verify.z64 --bank /Volumes/NVM/Tensor64-Private/working/d640-synth/e10/sol11_bank.bin --bank-sha256 f8746c4ab531fec074fcdea65078a26e4f53e4be3b20a5db37c1a9f651e388dc --expected /Volumes/NVM/Tensor64-Private/working/d640-synth/e10_expected-t75.txt --output <dir>/raw-1 --verify-timeout 1200 --wait-timeout 3600 --hold-timeout 3600
+Console numbers (peak stack, RDRAM high-water, headroom, exact, ms/token): not measured; t64-sd-usb has not written rows (SD init Locked twice).
