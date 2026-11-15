@@ -864,6 +864,9 @@ def _main(kv_context_stack: contextlib.ExitStack) -> None:
     ap.add_argument("--e3v2-prefetch", action="store_true", help="Prepare one future E3 v2 update in a CPU worker thread")
     ap.add_argument("--e3v2-resume", action="store_true", help="Enable exact E3 v2 checkpoint and resume")
     ap.add_argument("--e3v2-checkpoint-every", type=int, default=250)
+    ap.add_argument("--g2b-diagnostic-screen", action="store_true",
+                    help="LABELLED unbound diagnostic (b-913l.4.1 capacity screen): allow a G2-B-envelope tokenizer with a token-only export "
+                         "(train_N.bin, val.bin, export_manifest.json) and --no-persona-eval --mix fineweb=1; never production admission")
     ap.add_argument("--e3v2-spec", type=Path, default=None)
     ap.add_argument("--e3v2-spec-sha", default=None)
     ap.add_argument("--e3v2-arm", choices=("p16", "c16"), default=None)
@@ -1338,7 +1341,13 @@ def _main(kv_context_stack: contextlib.ExitStack) -> None:
                     or args.v2_corpus_root is not None or args.accum_ramp is not None
                     or args.kd_cache is not None or args.window_replay is not None):
                 ap.error("E3 v2 requires a SHA-bound single-process fresh run with --no-resume --no-persona-eval --mix general=1")
-        if is_g2b_tokenizer and not fixture and not production and not canary and not replay_binding and args.e3v2_spec is None:
+        if args.g2b_diagnostic_screen:
+            if (not is_g2b_tokenizer or not args.no_persona_eval or args.mix != "fineweb=1" or is_distributed or fixture or production
+                    or canary or replay_binding or sft or args.e3v2_spec is not None or args.g2b_branch_bundle is not None
+                    or not (args.data_dir / "export_manifest.json").is_file() or not (args.data_dir / "val.bin").is_file()):
+                ap.error("--g2b-diagnostic-screen needs a G2-B tokenizer, a token-only export in --data-dir, --no-persona-eval --mix fineweb=1 (the token-only export), and no production/canary/fixture/replay/SFT/E3 mode")
+            print("[G2-B SCREEN] unbound diagnostic run; not production admission", flush=True)
+        elif is_g2b_tokenizer and not fixture and not production and not canary and not replay_binding and args.e3v2_spec is None:
             raise RuntimeError("G2-B missing stable-chat admission binding; production replay, DEV and resume path is not yet wired; refusing training")
         if (fixture or production or canary) and not is_g2b_tokenizer:
             raise ValueError("G2-B CPU fixture requires the G2-B tokenizer ABI")

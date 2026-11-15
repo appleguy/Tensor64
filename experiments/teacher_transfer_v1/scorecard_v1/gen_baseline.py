@@ -52,10 +52,11 @@ def main():
         p.add_argument("--" + n, type=Path, required=True)
     p.add_argument("--limit", type=int, default=64)
     p.add_argument("--threads", type=int, default=8)
+    p.add_argument("--tokenizer-sha", default=PROD_TOK, help="expected tokenizer sha256 (screen arms with a non-p1 tokenizer pass theirs)")
     a = p.parse_args()
     torch.set_num_threads(a.threads)
     tok = t.load_tokenizer(a.tokenizer)
-    assert sha(a.tokenizer) == PROD_TOK
+    assert sha(a.tokenizer) == a.tokenizer_sha
     ck = torch.load(a.checkpoint, map_location="cpu", weights_only=False)
     model = T64CSHybrid(T64CSConfig(**ck["arch_config"]))
     model.load_state_dict(ck["model_state_dict"], strict=True)
