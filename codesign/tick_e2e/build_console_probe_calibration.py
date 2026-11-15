@@ -80,7 +80,7 @@ def cpu_events():
     out = []
     for r in csv.DictReader(EVENTS_CSV.open()):
         if r['run'] == 'avg':
-            out.append(dict(event=r['event'], site=r['site'], count=float(r['count']), total_ms=float(r['total_ms']),
+            out.append(dict(event=r['event'], site=r['site'], count=float(r['count'] or 0), total_ms=float(r['total_ms']),
                             mean_ms=float(r['mean_ms']) if r['mean_ms'] else None, p50_ms=float(r['p50_ms']) if r['p50_ms'] else None))
     return out
 
@@ -88,7 +88,7 @@ def cpu_events():
 def cpu_ops():
     """b-7bk.8.18.1 token-127 per-op CPU prices (avg of 2 trace runs): count/total ms per token, mean/p50 ms per op."""
     import csv
-    return [dict(op=r['op'], group=r['group'], count=float(r['count']), total_ms=float(r['total_ms']),
+    return [dict(op=r['op'], group=r['group'], count=float(r['count'] or 0), total_ms=float(r['total_ms']),
                  mean_ms=float(r['mean_ms']) if r['mean_ms'] else None, p50_ms=float(r['p50_ms']) if r['p50_ms'] else None)
             for r in csv.DictReader(OPS_CSV.open()) if r['run'] == 'avg']
 

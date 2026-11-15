@@ -19,6 +19,10 @@ GROUP = {'head_route_handoff': 'head', 'head_input_decode': 'head', 'router': 'm
          'head_sd_token_start': 'head'}
 
 
+# ops that run after t0..elapsed closes (inside the stamp span, outside the reported total_ticks)
+OUTSIDE = {'post_logits_crc', 'post_status_update', 'post_guard_check', 'post_heap_sample_aux'}
+
+
 def union(spans):
     total, end = 0, None
     for a, b in sorted(spans):
@@ -66,6 +70,8 @@ def main():
     rows += [['avg', 'plain_token127_span', 'total_ticks_idx0', len(plain), ms(statistics.mean(plain)), '', ''],
              ['avg', 'traced_token127_span', 'total_ticks_idx0', n, ms(statistics.mean(tr)), '', ''],
              ['avg', 'trace_overhead_estimate', 'traced_minus_plain', '', ms(statistics.mean(tr) - statistics.mean(plain)), '', ''],
+             ['avg', 'outside_elapsed_bookkeeping', 'crc+status+guard+heap_aux', n,
+              ms(mean(lambda r: sum(x['ticks'] for x in r['ops'] if x['op'] in OUTSIDE))), '', ''],
              ['avg', 'traced_stamp_span', 'start_to_end', n, mean(lambda r: r['token_ms']), '', ''],
              ['avg', 'check_uncovered_events_rsp', 'token_minus_union(events,commands)', n, ms(mean(lambda r: r['unc_ev_cmd'])), '', ''],
              ['avg', 'check_uncovered_with_ops', 'token_minus_union(events,commands,ops)', n, ms(mean(lambda r: r['unc_all'])), '', '']]
