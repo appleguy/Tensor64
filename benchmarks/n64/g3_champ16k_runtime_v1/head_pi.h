@@ -5,6 +5,7 @@
  * chain is quiesced for the scan like g3_read_input (PI is owned by this thread). */
 enum { G3_HB_ROWS = 512, G3_HB_CODES = G3_HB_ROWS * 64, G3_HB_SCALES = G3_HB_ROWS / 2,
        G3_HB_REC = G3_HB_CODES + G3_HB_SCALES, G3_HB_CHUNKS = E_VOCAB / G3_HB_ROWS };
+static uint32_t g3_hb_xfers;
 static uint8_t g3_hb_buf[2][G3_HB_REC] __attribute__((aligned(64)));
 
 static bool g3_head_b_pi(void *ctx, const e_mat *b, const e_quant *q, int32_t *out) {
@@ -25,7 +26,7 @@ static bool g3_head_b_pi(void *ctx, const e_mat *b, const e_quant *q, int32_t *o
     for (unsigned c = 0; ok && c < G3_HB_CHUNKS; ++c) {
         uint8_t *cur = g3_hb_buf[c & 1];
         dma_wait(); inflight = false;
-        stream.pi_bytes += G3_HB_REC; stream.transfers++;
+        g3_hb_xfers++; /* not stream.transfers: sustained accounting is loads*2 */
         if (sc64aux_pi_reset_count() != reset_count) { ok = false; break; }
         kernel_cache_inv(cur, G3_HB_REC);
         if (c + 1 < G3_HB_CHUNKS) {
