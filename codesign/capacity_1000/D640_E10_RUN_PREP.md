@@ -16,3 +16,9 @@ Build: build_e10_run4/g5l2 (commit 69359674), ROM 66,813,952 B = 0x3FB8000, flag
 Runs (run_sustained_physical, run3_out/): #1 map_layer_size record_end=786304 vs 980416: x5v6_main.c MAT_ROWS/COLS were D512 literals; fixed to E_QD/E_D (69359674). #2 (run4 ROM) bank verify OK, guest fails ERROR X5_STEP step=tile_wait_timeout rows=512 tile=0 at pos 0 (first RSP tile at D640 never completes on hardware). Stopped after two failures.
 Numbers: peak stack, RDRAM high-water, headroom, exact, ms/token: not measured (no token completed).
 Next: debug the D640 first RSP tile on hardware (kernel c1f4fd8d passes host oracle; suspect guest-side D512 literals in the RSP dispatch/DMEM layout for 640-wide qx/attention, e.g. x5v6_main.c ENGRAM_PROJ / rows=512 tile path); sd_release not needed again unless rows rewritten.
+
+## Pass 7: PASS on console (build_e10_run5, d78267f9)
+Cause of pass-6 tile_wait_timeout: guest polled DMEM 0xA4000F24 (D512 GV_PARAM+36); D640 GV_STATE=0x220, GV_PARAM=+0xA00 so the counter is at 0xC44. tile_epilogue.h/ffn_overlap.h now derive it from E_D_CFG. ROM unchanged size 0x3FB8000, sha 0ebf4a74.
+Run (run5_out/raw-1): PASS, 128 token IDs + logit CRCs exact vs host oracle; bank re-verified in-session.
+Peak stack 17,240 B (paint 62,848 B, hit=1). RDRAM high-water 8,033,392 B: over strict 7,597,480 by 435,912 B; under stretch 8,357,228 with 323,836 B headroom. heap peak 6,451,224 B.
+Time: phase start->end 3,418,851,127 ticks = 36.47 s for 128 prompt + 128 generated positions = ~142 ms/position, ~285 ms per generated token (ticks counter assumed 93.75 MHz).
