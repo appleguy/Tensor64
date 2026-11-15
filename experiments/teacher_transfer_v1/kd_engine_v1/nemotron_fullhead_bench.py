@@ -103,13 +103,17 @@ def answer_prefixes(tokens, answer_start, eos=EOT):
 
 
 def main():
+    global GPU_UUID
     p = argparse.ArgumentParser()
     p.add_argument('--model', required=True, type=Path)
     p.add_argument('--runtime', required=True, type=Path)
     p.add_argument('--input', required=True, type=Path)
     p.add_argument('--student-tokenizer', required=True, type=Path)
     p.add_argument('--out', required=True, type=Path)
+    p.add_argument('--gpu-uuid', default=GPU_UUID)
+    p.add_argument('--gpu-name', default='RTX 4090')
     args = p.parse_args()
+    GPU_UUID = args.gpu_uuid
     from tokenizers import Tokenizer
     student = Tokenizer.from_file(str(args.student_tokenizer))
     if gpu_processes() or memory() > 512:
@@ -202,7 +206,7 @@ def main():
                         break
             if windows < 200:
                 raise RuntimeError('only %d valid windows, skipped %d' % (windows, skipped))
-            result = {'gpu': GPU_UUID, 'gpu_name': 'RTX 4090', 'model_sha256': MODEL_SHA,
+            result = {'gpu': GPU_UUID, 'gpu_name': args.gpu_name, 'model_sha256': MODEL_SHA,
                       'startup_seconds': startup, 'targets': targets, 'windows': windows,
                       'score_seconds': score_seconds, 'heads_per_second': targets / score_seconds,
                       'gpu_seconds_per_head_wall_proxy': score_seconds / targets,
