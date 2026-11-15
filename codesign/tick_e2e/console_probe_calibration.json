@@ -538,22 +538,6 @@
   }
  ],
  "cpu_ops_csv": "/Volumes/NVM/Tensor64-Private/results/b-7bk8181-cpu-op-prices/token127_ops.csv",
- "cpu_ops_token127_exclusive": {
-  "evidence": "PHYSICAL-CONSOLE-CAPTURE; ABBA trace runs r2/r3; no fitted residual",
-  "method": "subtract interval union of RSP COMMAND, already-priced CPU rsp_submit/cache_writeback, and nested argmax from enclosing op stamp",
-  "derivation": "codesign/tick_e2e/b7bk818/derive_op_overlap.py",
-  "trace_logs": [
-   "/Volumes/NVM/Tensor64-Private/results/b-7bk8181-cpu-op-prices/log-2-t.txt",
-   "/Volumes/NVM/Tensor64-Private/results/b-7bk8181-cpu-op-prices/log-3-t.txt"
-  ],
-  "runs": 2,
-  "engram_cpu_exclusive_ms": 2.963712,
-  "engram_excluded_nested_ms": 3.1128426666666664,
-  "head_rank_cpu_exclusive_ms": 5.964970666666666,
-  "post_logits_head_excluded_nested_ms": 34.94245333333333,
-  "kv_dependent": false
- },
- "scope": "warm, no RSP/PI contention; pooled over 3 guests (CPU: x2 data patterns x9 reps); lower=p25, upper=p75 of samples",
  "cpu_ops_pos127_b7bk820": [
   {
    "op": "engram",
@@ -949,5 +933,232 @@
    "mean_ms": null,
    "p50_ms": null
   }
- ]
+ ],
+ "cpu_ops_pos190_b7bk820": [
+  {
+   "op": "engram",
+   "group": "mid",
+   "count": 1.0,
+   "total_ms": 6.083338666666666,
+   "mean_ms": 6.083338666666666,
+   "p50_ms": 6.083338666666666
+  },
+  {
+   "op": "head_input_decode",
+   "group": "head",
+   "count": 1.0,
+   "total_ms": 0.3544213333333333,
+   "mean_ms": 0.3544213333333333,
+   "p50_ms": 0.3544213333333333
+  },
+  {
+   "op": "head_pi_fast_set",
+   "group": "head",
+   "count": 1.0,
+   "total_ms": 0.010794666666666666,
+   "mean_ms": 0.010794666666666666,
+   "p50_ms": 0.010794666666666666
+  },
+  {
+   "op": "head_route_handoff",
+   "group": "head",
+   "count": 1.0,
+   "total_ms": 0.007168,
+   "mean_ms": 0.007168,
+   "p50_ms": 0.007168
+  },
+  {
+   "op": "head_sd_token_start",
+   "group": "head",
+   "count": 1.0,
+   "total_ms": 7.384938666666667,
+   "mean_ms": 7.384938666666667,
+   "p50_ms": 7.384938666666667
+  },
+  {
+   "op": "post_final_norm",
+   "group": "post",
+   "count": 1.0,
+   "total_ms": 0.9164693333333334,
+   "mean_ms": 0.9164693333333334,
+   "p50_ms": 0.9164693333333334
+  },
+  {
+   "op": "post_guard_check",
+   "group": "post",
+   "count": 1.0,
+   "total_ms": 0.01632,
+   "mean_ms": 0.01632,
+   "p50_ms": 0.01632
+  },
+  {
+   "op": "post_heap_sample_aux",
+   "group": "post",
+   "count": 1.0,
+   "total_ms": 0.079936,
+   "mean_ms": 0.079936,
+   "p50_ms": 0.079936
+  },
+  {
+   "op": "post_logits_argmax",
+   "group": "post",
+   "count": 1.0,
+   "total_ms": 20.376362666666665,
+   "mean_ms": 20.376362666666665,
+   "p50_ms": 20.376362666666665
+  },
+  {
+   "op": "post_logits_crc",
+   "group": "post",
+   "count": 1.0,
+   "total_ms": 49.614112,
+   "mean_ms": 49.614112,
+   "p50_ms": 49.614112
+  },
+  {
+   "op": "post_logits_head",
+   "group": "post",
+   "count": 1.0,
+   "total_ms": 40.779328,
+   "mean_ms": 40.779328,
+   "p50_ms": 40.779328
+  },
+  {
+   "op": "post_pi_fast_clear",
+   "group": "post",
+   "count": 1.0,
+   "total_ms": 0.010826666666666667,
+   "mean_ms": 0.010826666666666667,
+   "p50_ms": 0.010826666666666667
+  },
+  {
+   "op": "post_status_update",
+   "group": "post",
+   "count": 1.0,
+   "total_ms": 13.42496,
+   "mean_ms": 13.42496,
+   "p50_ms": 13.42496
+  },
+  {
+   "op": "route_publish",
+   "group": "mid",
+   "count": 1.0,
+   "total_ms": 0.009216,
+   "mean_ms": 0.009216,
+   "p50_ms": 0.009216
+  },
+  {
+   "op": "router",
+   "group": "mid",
+   "count": 1.0,
+   "total_ms": 16.990005333333333,
+   "mean_ms": 16.990005333333333,
+   "p50_ms": 16.990005333333333
+  },
+  {
+   "op": "sampler_observe",
+   "group": "post",
+   "count": 1.0,
+   "total_ms": 0.00304,
+   "mean_ms": 0.00304,
+   "p50_ms": 0.00304
+  },
+  {
+   "op": "sampler_select",
+   "group": "post",
+   "count": 1.0,
+   "total_ms": 6.524864,
+   "mean_ms": 6.524864,
+   "p50_ms": 6.524864
+  },
+  {
+   "op": "token_end",
+   "group": "mid",
+   "count": 1.0,
+   "total_ms": 0.021408,
+   "mean_ms": 0.021408,
+   "p50_ms": 0.021408
+  },
+  {
+   "op": "head_total",
+   "group": "sum",
+   "count": 0.0,
+   "total_ms": 7.757322666666667,
+   "mean_ms": null,
+   "p50_ms": null
+  },
+  {
+   "op": "mid_total",
+   "group": "sum",
+   "count": 0.0,
+   "total_ms": 23.103968,
+   "mean_ms": null,
+   "p50_ms": null
+  },
+  {
+   "op": "post_total",
+   "group": "sum",
+   "count": 0.0,
+   "total_ms": 131.74621866666666,
+   "mean_ms": null,
+   "p50_ms": null
+  },
+  {
+   "op": "plain_token127_span",
+   "group": "total_ticks_idx0",
+   "count": 2.0,
+   "total_ms": 810.1623786666667,
+   "mean_ms": null,
+   "p50_ms": null
+  },
+  {
+   "op": "traced_token127_span",
+   "group": "total_ticks_idx0",
+   "count": 2.0,
+   "total_ms": 809.886048,
+   "mean_ms": null,
+   "p50_ms": null
+  },
+  {
+   "op": "trace_overhead_estimate",
+   "group": "traced_minus_plain",
+   "count": 0.0,
+   "total_ms": -0.27633066666666667,
+   "mean_ms": null,
+   "p50_ms": null
+  },
+  {
+   "op": "outside_elapsed_bookkeeping",
+   "group": "crc+status+guard+heap_aux",
+   "count": 2.0,
+   "total_ms": 63.135328,
+   "mean_ms": null,
+   "p50_ms": null
+  },
+  {
+   "op": "traced_stamp_span",
+   "group": "start_to_end",
+   "count": 2.0,
+   "total_ms": 851.1959786666666,
+   "mean_ms": null,
+   "p50_ms": null
+  },
+  {
+   "op": "check_uncovered_events_rsp",
+   "group": "token_minus_union(events,commands)",
+   "count": 2.0,
+   "total_ms": 481.83102933333333,
+   "mean_ms": null,
+   "p50_ms": null
+  },
+  {
+   "op": "check_uncovered_with_ops",
+   "group": "token_minus_union(events,commands,ops)",
+   "count": 2.0,
+   "total_ms": 357.15984,
+   "mean_ms": null,
+   "p50_ms": null
+  }
+ ],
+ "scope": "warm, no RSP/PI contention; pooled over 3 guests (CPU: x2 data patterns x9 reps); lower=p25, upper=p75 of samples"
 }

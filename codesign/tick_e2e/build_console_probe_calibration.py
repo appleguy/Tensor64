@@ -101,7 +101,7 @@ def main():
            'cpu_events_token127': cpu_events(), 'cpu_events_csv': str(EVENTS_CSV),
            'cpu_ops_token127': cpu_ops(), 'cpu_ops_csv': str(OPS_CSV),
            # b-7bk.8.20: ops incl. PI fast set/clear (17/18); pos40 = prefill-regime trace (no PI fast/logits), its idx0 span fields are the untraced timed token
-           'cpu_ops_pos127_b7bk820': cpu_ops(OPS_DIR820 / 'pos127_ops.csv'), 'cpu_ops_pos40_b7bk820': cpu_ops(OPS_DIR820 / 'pos40_ops.csv'),
+           'cpu_ops_pos127_b7bk820': cpu_ops(OPS_DIR820 / 'pos127_ops.csv'), 'cpu_ops_pos40_b7bk820': cpu_ops(OPS_DIR820 / 'pos40_ops.csv'), 'cpu_ops_pos190_b7bk820': cpu_ops(OPS_DIR820 / 'pos190_ops.csv'),
            'scope': 'warm, no RSP/PI contention; pooled over 3 guests (CPU: x2 data patterns x9 reps); lower=p25, upper=p75 of samples'}
     OUT.write_text(json.dumps(rec, indent=1) + '\n')
     for r in rec['cpu']:
