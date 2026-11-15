@@ -11,9 +11,8 @@ enum { ROWS = 16384, SECT = 512 };
 static uint8_t *img;                          /* "SD card": file at LBA 0 */
 static void sd_read_sector(uint32_t lba, uint8_t *dst) { memcpy(dst, img + (size_t)lba * SECT, SECT); }
 static void sd_fetch_row(uint32_t r, uint8_t *row) {
-    uint32_t off = r * G3_INPUT_ROW_BYTES, lba = off / SECT, in = off % SECT;
+    uint32_t lba; unsigned in, n = g3_input_sd_span(r, 0, &lba, &in);   /* the guest's span helper (base LBA 0 = file start) */
     uint8_t s[2 * SECT];
-    unsigned n = in + G3_INPUT_ROW_BYTES > SECT ? 2 : 1;
     for (unsigned i = 0; i < n; i++) sd_read_sector(lba + i, s + i * SECT);
     memcpy(row, s + in, G3_INPUT_ROW_BYTES);
 }
@@ -42,6 +41,9 @@ int main(void) {
         if (memcmp(a, img + (size_t)r * G3_INPUT_ROW_BYTES, G3_INPUT_ROW_BYTES)) bad++;
         if ((r * G3_INPUT_ROW_BYTES) % SECT + G3_INPUT_ROW_BYTES > SECT) two_sector++;
     }
+    /* guest ABI: rows at G3_SD_ROWS_LBA, last row's sectors stay inside the extent */
+    uint32_t llba; unsigned lin, ln = g3_input_sd_span(ROWS - 1, G3_SD_ROWS_LBA, &llba, &lin);
+    if (llba + ln > G3_SD_ROWS_LBA + (uint32_t)(bytes / SECT) + 1 || G3_SD_ROWS_LBA < 8192u + 838876u) bad++;
     printf("rows=%u bytes=%zu mismatches=%u two_sector_rows=%u split64k_rows=%u sectors_total=%zu\n",
            ROWS, bytes, bad, two_sector, split64k, bytes / SECT);
     return bad != 0;
