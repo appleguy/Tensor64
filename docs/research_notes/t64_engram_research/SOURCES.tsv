@@ -174,3 +174,8 @@ https://github.com/slvDev/esp32-ai/blob/main/README.md	{{d}}	docs	Project README
 https://github.com/slvDev/esp32-ai/blob/main/RESULTS.md	{{d}}	docs	Detailed project report claims core-matched 559K controls, 25M table +0.098 nats over baseline (2 seeds), 20.3us 512B flash row reads on ESP32-S3, and explicitly limits capability claims.
 https://github.com/slvDev/esp32-ai/blob/main/src/model.py	{{d}}	repo	Source implements PLE and matched baseline/no-table/fat-embedding/big-core arms with zeroed residual norm gains; token-indexed per-layer table differs from Engram's n-gram memory.
 https://arxiv.org/abs/2503.19786	{{d}}	paper	Gemma 3 technical report does not document Gemma 3n PLE; distinguish the later Gemma 3n official documentation from Gemma 3 and avoid misattribution.
+https://arxiv.org/abs/2610.31125	{{d}}	paper	Delta N-gram abstract: writer-driven forward patch on native hash rows; primary single-author preprint reports limited continual-write results
+https://arxiv.org/html/2610.31125	{{d}}	paper	Delta N-gram full text: D1 block-averaged gated convex row update, writer trained offline on raw-text next-token objective; reports constraints and failures
+https://github.com/af-74413592/delta-ngram	{{d}}	repo	Author implementation README and configs describe raw-text training, sparse patch, 0.6B and Qwen3.8 paths; small new repo, no releases
+https://arxiv.org/abs/2606.19172	{{d}}	paper	User as Engram proposes exact-trigger user-fact edits to hash rows with shared reasoning adapter; primary author preprint, not general LM training
+https://github.com/19PINE-AI/user-as-engram	{{d}}	repo	Paper-linked Apache-2.0 code/data/results repository; reports 178M–1.22B checkpoints and per-user fact editing experiments
