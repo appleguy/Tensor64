@@ -33,27 +33,34 @@ def build_ids(prompt, answer):
 
 
 @torch.no_grad()
-def nll(logits_fn, ids, first, n_ans):
-    logits = logits_fn(ids + [PAD] * (SEQ - len(ids))).float()
-    lp = F.log_softmax(logits[first - 1:len(ids) - 1], dim=-1)
-    t = torch.tensor(ids[first:])
-    x = -lp.gather(1, t[:, None])[:, 0]
-    return float(x[:n_ans].sum()), float(x[n_ans:].sum()), n_ans
-
-
-def score_set(logits_fn, tok, items, prompt_ids, log):
-    perm = derangement(len(items), 0)
+def nll_batch(logits_fn, jobs):
+    """jobs: [(ids, first, n_ans)]; one forward padded to the batch's longest row, not SEQ.
+    Causal model: right padding leaves real positions unchanged."""
+    T = max(len(ids) for ids, _, _ in jobs)
+    logits = logits_fn([ids + [PAD] * (T - len(ids)) for ids, _, _ in jobs]).float()
     out = []
+    for b, (ids, first, n_ans) in enumerate(jobs):
+        lp = F.log_softmax(logits[b, first - 1:len(ids) - 1], dim=-1)
+        x = -lp.gather(1, torch.tensor(ids[first:])[:, None])[:, 0]
+        out.append((float(x[:n_ans].sum()), float(x[n_ans:].sum()), n_ans))
+    return out
+
+
+def score_set(logits_fn, tok, items, prompt_ids, log, batch=24):
+    perm = derangement(len(items), 0)
+    jobs, keys, out = [], [], []
     for i, it in enumerate(items):
         ans = text_ids(tok, it['answer'])
-        rec = {'id': it['id'], 'mismatch_id': items[perm[i]]['id']}
+        out.append({'id': it['id'], 'mismatch_id': items[perm[i]]['id']})
         for name, q in (('own', it['question']), ('mis', items[perm[i]]['question']), ('empty', '')):
-            ids, first, n = build_ids(prompt_ids(tok, [('user', q)]), ans)
-            a, e, n = nll(logits_fn, ids, first, n)
-            rec[name] = {'ans_nats': a, 'eos_nats': e, 'n': n}
-        out.append(rec)
-        if (i + 1) % 20 == 0:
-            log(f'{i + 1}/{len(items)}')
+            jobs.append(build_ids(prompt_ids(tok, [('user', q)]), ans)); keys.append((i, name))
+    order = sorted(range(len(jobs)), key=lambda j: len(jobs[j][0]))  # similar lengths share a batch
+    for s in range(0, len(order), batch):
+        sel = order[s:s + batch]
+        for j, (a, e, n) in zip(sel, nll_batch(logits_fn, [jobs[j] for j in sel])):
+            i, name = keys[j]
+            out[i][name] = {'ans_nats': a, 'eos_nats': e, 'n': n}
+        log(f'{min(s + batch, len(jobs))}/{len(jobs)} sequences')
     return out
 
 
@@ -88,7 +95,7 @@ def main():
     ap.add_argument('--tokenizer', type=Path, required=True); ap.add_argument('--heldout', type=Path, required=True)
     ap.add_argument('--train', type=Path, required=True); ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--device', default='cpu'); ap.add_argument('--limit', type=int, default=0)
-    ap.add_argument('--threads', type=int, default=16)
+    ap.add_argument('--threads', type=int, default=16); ap.add_argument('--batch', type=int, default=24)
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
     from codesign.numerics_v1.cuda_qat import linear_batched_fp64_ste
@@ -111,9 +118,9 @@ def main():
     cfg = model.cfg
     left_len = max(2, max(cfg.engram_v2.get('orders', (2, 3))) - 1) if cfg.engram_v2 else 2
 
-    def logits_fn(ids):
-        x = torch.tensor([ids], device=a.device); left = torch.full((1, left_len), PAD, device=a.device)
-        return model(x, left_ctx=left)[0][0].cpu()
+    def logits_fn(batch_ids):
+        x = torch.tensor(batch_ids, device=a.device); left = torch.full((len(batch_ids), left_len), PAD, device=a.device)
+        return model(x, left_ctx=left)[0].cpu()
     log = lambda m: print(m, flush=True)
     a.out.mkdir(parents=True, exist_ok=True)
     summary = {'ckpt': str(a.ckpt)}
@@ -122,7 +129,7 @@ def main():
             _linear=linear_batched_fp64_ste, _device=a.device.split(':')[0]):
         for name, items in sets.items():
             log(name)
-            rows = score_set(logits_fn, tok, items, prompt_ids, log)
+            rows = score_set(logits_fn, tok, items, prompt_ids, log, a.batch)
             (a.out / f'{name}_rows.jsonl').write_text('\n'.join(json.dumps(r) for r in rows) + '\n')
             summary[name] = summarize(rows)
             (a.out / 'summary.json').write_text(json.dumps(summary, indent=1))
