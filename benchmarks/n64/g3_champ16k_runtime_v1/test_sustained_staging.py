@@ -40,12 +40,20 @@ builder.SUSTAINED = True
 builder.RUNTIME_GUARD = True
 builder.TILE_EPILOGUE = True
 builder.RSP_GROUP_TRACE = True
+builder.T75 = True
 trace_main = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
 assert trace_main.count('g3_rsp_trace_prepare();') == 1
 assert trace_main.count('g3_rsp_trace_set(true);') == 1
 assert trace_main.count('g3_rsp_trace_set(false);') == 1
 assert trace_main.count('g3_rsp_trace_dump();') == 1
+assert 'if (pos==127) g3_rsp_trace_set(true);' in trace_main and 'else if (pos==128) g3_rsp_trace_set(false);' in trace_main
+assert 'G3_OP_B(17); bool g3_pi_ok=pos<127 || x5_pi_fast_set(true); G3_OP_E(17);' in trace_main
+assert 'G3_OP_B(18); bool cleared=x5_pi_fast_set(false); G3_OP_E(18);' in trace_main
+builder.RSP_TRACE_TOKEN = 40
+assert 'if (pos==40) g3_rsp_trace_set(true);' in builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
+builder.RSP_TRACE_TOKEN = 127
 builder.RSP_GROUP_TRACE = False
+builder.T75 = False
 builder.TILE_EPILOGUE = False
 builder.RUNTIME_GUARD = False
 s = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()

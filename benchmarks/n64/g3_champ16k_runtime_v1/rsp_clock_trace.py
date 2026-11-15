@@ -207,7 +207,8 @@ CPU_EVENT_KINDS = {2: 'rsp_submit', 4: 'syncpoint_wait', 6: 'cache_writeback', 8
 CPU_OP_NAMES = {1: 'head_route_handoff', 2: 'head_input_decode', 3: 'router', 4: 'route_publish', 5: 'token_end',
                 6: 'post_final_norm', 7: 'post_logits_head', 8: 'post_logits_argmax', 9: 'sampler_select',
                 10: 'sampler_observe', 11: 'engram', 12: 'post_logits_crc', 13: 'post_status_update',
-                14: 'post_guard_check', 15: 'post_heap_sample_aux', 16: 'head_sd_token_start'}
+                14: 'post_guard_check', 15: 'post_heap_sample_aux', 16: 'head_sd_token_start',
+                17: 'head_pi_fast_set', 18: 'post_pi_fast_clear'}
 
 
 def parse_cpu_events(text, cpu_hz=46875000):

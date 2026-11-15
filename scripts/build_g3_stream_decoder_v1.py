@@ -92,6 +92,7 @@ EDGE_TRACE = False
 EDGE_RING_PROBE = False
 EDGE_GROUP_COUNT = False
 RSP_GROUP_TRACE = False
+RSP_TRACE_TOKEN = 127
 EDGE_TOKEN_SUMMARY = False
 EDGE_STALL_PROBE = False
 EDGE_STALL_EMU = False
@@ -1034,6 +1035,8 @@ def main_bytes(*args, **kwargs):
         for old, new in (
             ('            bool selected_ok=t64_t75_select(&g3_t75,state.q6,E_VOCAB,&selected);\n            if (selected_ok) selected_ok=t64_t75_observe(&g3_t75,selected);',
              '            G3_OP_B(9); bool selected_ok=t64_t75_select(&g3_t75,state.q6,E_VOCAB,&selected); G3_OP_E(9);\n            G3_OP_B(10);\n            if (selected_ok) selected_ok=t64_t75_observe(&g3_t75,selected);\n            G3_OP_E(10);'),
+            ('        if (pos>=127 && !x5_pi_fast_set(true)) {', '        G3_OP_B(17); bool g3_pi_ok=pos<127 || x5_pi_fast_set(true); G3_OP_E(17);\n        if (pos>=127 && !g3_pi_ok) {'),
+            ('            bool cleared=x5_pi_fast_set(false);', '            G3_OP_B(18); bool cleared=x5_pi_fast_set(false); G3_OP_E(18);'),
             ('        bool ok=sd_token_start(&stream,pos);\n', '        G3_OP_B(16); bool ok=sd_token_start(&stream,pos); G3_OP_E(16);\n'),
             ('            rec[j].crc=e_crc32_be_floats(state.logits,E_VOCAB);', '            G3_OP_B(12); rec[j].crc=e_crc32_be_floats(state.logits,E_VOCAB); G3_OP_E(12);'),
             ('        t64_status_update(&x5_screen);\n        if (!g3_guard_check()) {',
@@ -1049,8 +1052,8 @@ def main_bytes(*args, **kwargs):
         s = s.replace(marker, '    g3_rsp_trace_prepare();\n' + marker, 1)
         marker = '        uint32_t t0=TICKS_READ();'
         if s.count(marker) != 1: raise ValueError('RSP trace start drift')
-        s = s.replace(marker, '        if (pos==127) g3_rsp_trace_set(true);\n'
-                      '        else if (pos==128) g3_rsp_trace_set(false);\n' + marker, 1)
+        s = s.replace(marker, '        if (pos==%u) g3_rsp_trace_set(true);\n'
+                      '        else if (pos==%u) g3_rsp_trace_set(false);\n' % (RSP_TRACE_TOKEN, RSP_TRACE_TOKEN + 1) + marker, 1)
         marker = '    for (unsigned j=0;j<128;j++)\n        w7_log("T64BENCH,G3_SUSTAINED_TOKEN,'
         if s.count(marker) != 1: raise ValueError('RSP trace dump drift')
         s = s.replace(marker, '    g3_rsp_trace_dump();\n' + marker, 1)
@@ -1171,6 +1174,12 @@ if __name__ == '__main__':
         raise SystemExit('--g3-edge-ring-probe requires --g3-edge-trace')
     RSP_GROUP_TRACE = '--g3-rsp-group-trace' in sys.argv[1:]
     if RSP_GROUP_TRACE: sys.argv.remove('--g3-rsp-group-trace')
+    if '--g3-rsp-trace-token' in sys.argv:
+        i = sys.argv.index('--g3-rsp-trace-token')
+        RSP_TRACE_TOKEN = int(sys.argv[i + 1])
+        if not RSP_GROUP_TRACE or not 0 <= RSP_TRACE_TOKEN < 254:
+            raise SystemExit('--g3-rsp-trace-token N (0..253) requires --g3-rsp-group-trace')
+        del sys.argv[i:i + 2]
     EDGE_GROUP_COUNT = '--g3-edge-group-count' in sys.argv[1:]
     if EDGE_GROUP_COUNT: sys.argv.remove('--g3-edge-group-count')
     if EDGE_GROUP_COUNT and not EDGE_TRACE:
