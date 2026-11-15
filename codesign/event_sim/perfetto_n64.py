@@ -25,6 +25,9 @@ HERE = Path(__file__).resolve().parent
 TICK_E2E = HERE.parent / "tick_e2e"
 CANON = Path("/Volumes/NVM/AI_Coding_Projects/Tensor64")
 TICKS_HZ = 46_875_000
+T127_DIR = Path("/Volumes/NVM/Tensor64-Private/results/b-7bk812-pi-rsp-overlap")
+T127_LOG = T127_DIR / "raw-5-u" / "guest_usb.log"
+CMP = "SIM-vs-MEAS"  # comparison process
 PI_BYTES_PER_TOKEN = 13_786_880  # historical_replay.modeled_logical_pi_bytes
 DMEM_RESERVED, DMEM_WINDOW = 2048, 2048  # tick-baseline/placement.json: capacity 4096, reserved 2048
 RING = 3
@@ -210,7 +213,8 @@ def build_sim(model, proc, events, makespan_ms=None):
             p, st, _, _ = parse_name(n)
             if unit == "rsp" and e <= s:
                 continue
-            evs.append((s, e, n, p, st, {"src": proc, "overlay": st if unit == "rsp" else None, "unit": unit}))
+            evs.append((s, e, n, p, st, {"src": proc, "overlay": st if unit == "rsp" else None, "unit": unit,
+                                         "layer": p // 2 if p is not None else None, "pass": p, "kernel": n}))
         if evs:
             leaves[unit] = place(model, proc, UNIT_OF[unit], [x for x in evs if x[1] > x[0]])
         for s, e, n, p, st, a in evs:
@@ -276,6 +280,9 @@ def build_sim(model, proc, events, makespan_ms=None):
         model.add(proc, "USB", n, s, e - s, 0, src=proc)
     model.count(proc, "ms/token", 0, 0)
     model.count(proc, "ms/token", end_all, (makespan_ms or end_all / 1e6))
+    return {"pass_span": pass_span,
+            "rsp": [(s, e) for s, e, n in by_unit["rsp"] if e > s],
+            "pi": [(s, e) for s, e, n in by_unit["pi"] if e > s]}
 
 
 def dmem_counter(model, proc, intervals, end_all):
@@ -294,7 +301,7 @@ def dmem_counter(model, proc, intervals, end_all):
 
 # ---------------------------------------------------------------- MEAS-PHYS
 
-def build_meas(model, capture_dir, pass_probe=None, events_json=None, window="w0", fpga=None):
+def build_meas(model, capture_dir, pass_probe=None, events_json=None, window="w0", fpga=None, t127=None):
     proc = "MEAS-PHYS"
     model.proc(proc)
     cap = Path(capture_dir)
@@ -318,6 +325,8 @@ def build_meas(model, capture_dir, pass_probe=None, events_json=None, window="w0
             b = open_ev.pop(key, None)
             if b:
                 wins.append((beg, ident, b[0], rel(r), b[1]["detail"]))
+    if t127:  # RSP/PI/CPU lanes come from the G3 token-127 stamps instead of the instrumented capture
+        wins = [w for w in wins if w[0] not in (1, 10, 65, 66, 120)]
     end_all = max((w[3] for w in wins), default=0)
     ms_tok = float(inst["ms_per_token"])
     pi = sorted(w for w in wins if w[0] in (65, 66))
@@ -354,9 +363,11 @@ def build_meas(model, capture_dir, pass_probe=None, events_json=None, window="w0
     st = probe["pi_startup"][window]
     t = round((st["first_pass_begin_ms"] - st["first_issue_ms"]) * 1e6)
     cats = ("chain_poll", "pi_isr", "rsp_submit", "rsp_syncpoint_issue", "rsp_flush", "softmax", "value_reduce", "rsp_sync_wait", "q6", "cache")
+    pass_start, pass_wall = {}, {}
     for p in sorted(pp, key=int):
         v = pp[p]
         wall = round(v["wall_ms"] * 1e6)
+        pass_start[int(p)], pass_wall[int(p)] = t, wall
         model.add(proc, "Token/Pass", f"pass {p}", t, wall, 1, layer=int(p) // 2, wall_ms=v["wall_ms"], window=window,
                   kv=135.5 if window == "w0" else None, basis="probe mean over 16 tokens; pass-begin to next pass-begin", **{"pass": int(p)})
         off = t
@@ -398,7 +409,133 @@ def build_meas(model, capture_dir, pass_probe=None, events_json=None, window="w0
             tr = "USB" if r.get("unit") == "usb" else "SC64 SDRAM/SD"
             model.add(proc, tr, r.get("name", r.get("unit", "fpga")), r["ts_ns"], r.get("dur_ns", 0), 0, src="fpga-profiler",
                       **r.get("args", {}))
+    layer_start = {p // 2: pass_start[p] for p in sorted(pass_start) if p % 2 == 0}
+    layer_wall = {L: sum(pass_wall.get(q, 0) for q in (2 * L, 2 * L + 1)) for L in layer_start}
+    meas_layer = {}
+    if t127:
+        for L, r in build_token127(model, proc, layer_start, layer_wall, log_path=t127).items():
+            meas_layer[L] = dict(r, wall_ms=layer_wall[L] / 1e6)
+        total = max((layer_start[L] + layer_wall[L] for L in layer_start), default=0)
+        for tr in ("RSP", "PI DMA", "VR4300 CPU", "RDRAM/RI", "SC64 SDRAM/SD"):
+            model.add(proc, tr, "token", 0, total, 0, source="G3 token127 (guest_usb.log, token127_perlayer.csv)")
     model.meta.update(capture=str(cap), probe_window=window, rom=res.get("done"), tokens_run=len(res["tokens"]))
+    return {"pass_wall_ms": {p: w / 1e6 for p, w in pass_wall.items()}, "layer": meas_layer}
+
+
+def _union_ms(ivs, lo, hi):
+    """Length (ns) of the union of intervals clipped to [lo, hi]."""
+    tot, cur = 0, lo
+    for s_, e_ in sorted((max(s_, lo), min(e_, hi)) for s_, e_ in ivs if e_ > lo and s_ < hi):
+        if e_ > cur:
+            tot += e_ - max(s_, cur)
+            cur = e_
+    return tot
+
+
+def read_token127(log_path=T127_LOG, csv_path=None):
+    """G3 token-127 command windows + per-group stamps (guest_usb.log) and per-layer PI busy (token127_perlayer.csv)."""
+    log = Path(log_path).read_text(errors="replace")
+    cmds = [tuple(map(int, m)) for m in re.findall(r"^T64RSPTRACE,COMMAND,index=\d+,start=(\d+),end=(\d+),groups=(\d+)$", log, re.M)]
+    groups = [(int(i), int(a, 16) & 0xFFFFFF, int(b, 16) & 0xFFFFFF)
+              for i, a, b in re.findall(r"^T64RSPTRACE,GROUP,index=(\d+),start=(\w+),end=(\w+)$", log, re.M)]
+    groups.sort()
+    g = [c[2] for c in cmds]
+    ffn = [128, 176, 176, 160, 160, 176, 160]  # analyze_perlayer.py: 7-command FFN block ends a layer
+    ends = [i + 7 for i in range(len(g) - 6) if g[i:i + 7] == ffn]
+    spans, prev = [], 0
+    for e in ends:
+        spans.append((prev, e))
+        prev = e
+    spans.append((prev, len(g)))  # tail: lm-head / engram
+    tail_idx = len(spans) - 1
+    rows = {}
+    csv = Path(csv_path or T127_DIR / "token127_perlayer.csv")
+    for ln in csv.read_text().splitlines()[1:]:
+        c = ln.split(",")
+        if c[0].isdigit() or c[0] == "tail":
+            rows[int(c[0]) if c[0].isdigit() else tail_idx] = {"rsp_ms": float(c[3]), "pi_busy_ms": float(c[4]), "overlap_ms": float(c[5])}
+    return cmds, groups, spans, rows
+
+
+def build_token127(model, proc, layer_start, layer_wall, log_path=T127_LOG, csv_path=None):
+    """MEAS-PHYS RSP/PI lanes from G3 token-127 stamps. layer_start/wall (ns) come from the per-pass probe timeline so the
+    layers line up with SIM-TICK at token start; commands keep their measured offset inside the layer window."""
+    cmds, groups, spans, rows = read_token127(log_path, csv_path)
+    gi = 0
+    out = {}
+    for L, (a, b) in enumerate(spans):
+        if L not in layer_start:
+            gi += sum(c[2] for c in cmds[a:b])
+            continue
+        c0 = cmds[a][0]
+        l0 = layer_start[L]
+        lay_end = l0 + layer_wall[L]
+        busy = 0
+        for k in range(a, b):
+            st, en, ng = cmds[k]
+            s0 = l0 + ((st - c0) & 0xFFFFFFFF) * 1e9 / TICKS_HZ
+            d = ((en - st) & 0xFFFFFFFF) * 1e9 / TICKS_HZ
+            s0 = min(s0, lay_end - 1)
+            d = min(d, lay_end - s0)
+            busy += d
+            model.add(proc, "RSP", f"RSP cmd {k} ({ng} groups)", s0, d, 2, layer=L, cmd=k, groups=ng, src="G3 token127 guest_usb.log")
+            gs = groups[gi:gi + ng]
+            gi += ng
+            wd = [((e_ - s_) & 0xFFFFFF) or 1 for _, s_, e_ in gs]
+            tot = sum(wd)
+            x = s0
+            for (idx, _, _), w in zip(gs, wd):
+                gd = d * w / tot
+                model.add(proc, "RSP", f"group {idx}", x, gd, 3, layer=L, cmd=k, group=idx, group_ticks=w,
+                          basis="24-bit per-group stamp, scaled to the command window")
+                x += gd
+        model.add(proc, "RSP", f"layer {L} RSP commands", l0, min(layer_wall[L], max(busy, 1)), 1, layer=L, rsp_cmd_window_ms=rows.get(L, {}).get("rsp_ms"))
+        if L in rows:
+            r = rows[L]
+            model.add(proc, "PI DMA", f"layer {L} PI busy", l0, min(r["pi_busy_ms"] * 1e6, layer_wall[L]), 1, layer=L,
+                      pi_busy_ms=r["pi_busy_ms"], overlap_ms=r["overlap_ms"], basis="per-layer PI busy (token127_perlayer.csv); start = layer start",
+                      src="G3 token127 per-layer bins")
+            by = round(PI_BYTES_PER_TOKEN * r["pi_busy_ms"] / sum(x["pi_busy_ms"] for x in rows.values()))
+            w = min(r["pi_busy_ms"] * 1e6, layer_wall[L])
+            model.add(proc, "RDRAM/RI", f"RDRAM write layer {L}", l0, w, 1, dir="PI->RDRAM", bytes=by, layer=L, basis="PI busy x prorated bytes")
+            model.add(proc, "SC64 SDRAM/SD", f"cart read layer {L}", l0, w, 1, dir="cart->PI", bytes=by, layer=L, basis="PI busy x prorated bytes")
+            cpu = max(0.0, layer_wall[L] / 1e6 - (r["rsp_ms"] + r["pi_busy_ms"] - r["overlap_ms"]))
+            model.add(proc, "VR4300 CPU", f"layer {L} CPU-only (no PI/RSP)", l0, cpu * 1e6, 1, layer=L, cpu_only_ms=cpu,
+                      basis="layer wall - (RSP window + PI busy - overlap); duration only, start = layer start")
+            out[L] = r
+    return out
+
+
+def build_compare(model, proc, sim, meas_pass_wall, meas_layer, sim_name="SIM-TICK"):
+    """Residual counters (SIM - MEAS, ms) per pass and per layer, plus CPU-only time neither PI nor RSP covers."""
+    model.proc(proc)
+    pi_rsp = sim["rsp"] + sim["pi"]
+    lay = defaultdict(lambda: [None, None])
+    for p, (s_, e_) in sorted(sim["pass_span"].items()):
+        w = meas_pass_wall.get(p)
+        if w is not None:
+            model.count(proc, "pass residual SIM-MEAS (ms)", s_, (e_ - s_) / 1e6 - w)
+            model.count(proc, "pass wall MEAS (ms)", s_, w)
+            model.count(proc, "pass wall SIM (ms)", s_, (e_ - s_) / 1e6)
+        cpu = ((e_ - s_) - _union_ms(pi_rsp, s_, e_)) / 1e6
+        model.count(proc, "CPU-only SIM (ms/pass, no PI or RSP)", s_, cpu)
+        a = lay[p // 2]
+        a[0] = s_ if a[0] is None else min(a[0], s_)
+        a[1] = e_ if a[1] is None else max(a[1], e_)
+    for L, (s_, e_) in sorted(lay.items()):
+        m = meas_layer.get(L)
+        sim_ms = (e_ - s_) / 1e6
+        cpu_sim = ((e_ - s_) - _union_ms(pi_rsp, s_, e_)) / 1e6
+        args = {"layer": L, "sim_ms": sim_ms, "cpu_only_sim_ms": cpu_sim}
+        if m:
+            args.update(meas_ms=m["wall_ms"], residual_ms=sim_ms - m["wall_ms"], pi_busy_meas_ms=m["pi_busy_ms"],
+                        rsp_meas_ms=m["rsp_ms"], overlap_meas_ms=m["overlap_ms"],
+                        cpu_only_meas_ms=m["wall_ms"] - (m["rsp_ms"] + m["pi_busy_ms"] - m["overlap_ms"]))
+            model.count(proc, "layer residual SIM-MEAS (ms)", s_, sim_ms - m["wall_ms"])
+            model.count(proc, "CPU-only MEAS (ms/layer, wall - (RSP + PI - overlap))", s_, args["cpu_only_meas_ms"])
+        model.count(proc, "CPU-only SIM (ms/layer, no PI or RSP)", s_, cpu_sim)
+        model.add(proc, "Per-layer residual", f"layer {L}: SIM {sim_ms:.1f} ms vs MEAS {m['wall_ms']:.1f} ms" if m else f"layer {L}: SIM {sim_ms:.1f} ms",
+                  s_, e_ - s_, 0, **args)
 
 
 # ---------------------------------------------------------------- writers
@@ -413,7 +550,9 @@ def write_protobuf(model, path):
         uid[0] += 1
         return uid[0]
 
-    proc_uuid, track_uuid, ctr_uuid = {}, {}, {}
+    # Descriptors first, one sequence, incremental state cleared on the first packet. Unit tracks are named *threads*
+    # of their process (the UI always labels thread tracks from thread_name); counters are named process-scoped tracks.
+    proc_uuid, track_uuid, ctr_uuid, tids = {}, {}, {}, {}
     for i, p in enumerate(model.procs):
         pk = trace.packet.add()
         pk.trusted_packet_sequence_id = seq
@@ -422,16 +561,27 @@ def write_protobuf(model, path):
         d.name = p
         d.process.pid = i + 1
         d.process.process_name = p
+        pk = trace.packet.add()  # name the process's main thread too (otherwise an unnamed tid=pid thread appears)
+        pk.trusted_packet_sequence_id = seq
+        d = pk.track_descriptor
+        d.uuid = new()
+        d.name = p
+        d.thread.pid = d.thread.tid = i + 1
+        d.thread.thread_name = p
     order = {u: i for i, u in enumerate(UNITS)}
     keys = sorted({(s.proc, s.track) for s in model.slices}, key=lambda k: (model.procs.index(k[0]), order.get(k[1].split(" #")[0], 99), k[1]))
     for p, t in keys:
+        assert t.strip(), f"empty track name in {p}"
         pk = trace.packet.add()
         pk.trusted_packet_sequence_id = seq
         d = pk.track_descriptor
         d.uuid = track_uuid[(p, t)] = new()
-        d.parent_uuid = proc_uuid[p]
         d.name = t
+        d.thread.pid = model.procs.index(p) + 1
+        d.thread.tid = tids[(p, t)] = 1000 * (model.procs.index(p) + 1) + len(tids) + 1
+        d.thread.thread_name = t
     for p, t in sorted({(c.proc, c.track) for c in model.counters}):
+        assert t.strip(), f"empty counter name in {p}"
         pk = trace.packet.add()
         pk.trusted_packet_sequence_id = seq
         d = pk.track_descriptor
@@ -439,6 +589,7 @@ def write_protobuf(model, path):
         d.parent_uuid = proc_uuid[p]
         d.name = t
         d.counter.unit_name = t
+    trace.packet[0].sequence_flags = pb.TracePacket.SEQ_INCREMENTAL_STATE_CLEARED
     # (ts, order, depth key, payload)
     items = []
     for s in model.slices:
@@ -454,6 +605,7 @@ def write_protobuf(model, path):
         pk = trace.packet.add()
         pk.trusted_packet_sequence_id = seq
         pk.timestamp = ts
+        pk.sequence_flags = pb.TracePacket.SEQ_NEEDS_INCREMENTAL_STATE
         te = pk.track_event
         if kind == "c":
             te.type = pb.TrackEvent.TYPE_COUNTER
@@ -517,10 +669,11 @@ def _find(rel):
 
 def build(capture, tick=None, schedule=None, **kw):
     m = Model()
-    build_meas(m, capture, **kw)
+    meas = build_meas(m, capture, **kw)
     if tick:
         ev = sim_events_tick(tick)
-        build_sim(m, "SIM-TICK", ev)
+        sim = build_sim(m, "SIM-TICK", ev)
+        build_compare(m, CMP, sim, meas["pass_wall_ms"], meas["layer"])
     if schedule:
         ev, ms = sim_events_schedule(schedule)
         build_sim(m, "SIM-CPSAT", [e for e in ev if e[0] != "_sync"], ms)
@@ -533,12 +686,13 @@ def main(argv=None):
     ap.add_argument("--tick", nargs="?", const="default", help="Tick replay timeline JSON (default tick_e2e/pass26_full_token.perfetto.json)")
     ap.add_argument("--schedule", nargs="?", const="default", help="static schedule.json (default binding_chain_750/tick-baseline)")
     ap.add_argument("--pass-probe"), ap.add_argument("--events"), ap.add_argument("--window", default="w0")
+    ap.add_argument("--token127", nargs="?", const=str(T127_LOG), help="G3 token-127 guest_usb.log (per-group RSP stamps; per-layer PI busy from token127_perlayer.csv)")
     ap.add_argument("--fpga-profiler", help="SC64 FPGA profiler summary records JSON (b-7bk.16)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     tick = _find("codesign/tick_e2e/pass26_full_token.perfetto.json") if a.tick == "default" else a.tick
     sched = _find("codesign/binding_chain_750/tick-baseline/schedule.json") if a.schedule == "default" else a.schedule
-    m = build(a.capture, tick, sched, pass_probe=a.pass_probe, events_json=a.events, window=a.window, fpga=a.fpga_profiler)
+    m = build(a.capture, tick, sched, pass_probe=a.pass_probe, events_json=a.events, window=a.window, fpga=a.fpga_profiler, t127=a.token127)
     (write_json if a.out.endswith(".json") else write_protobuf)(m, a.out)
     print(f"{a.out}: {len(m.slices)} slices, {len(m.counters)} counter samples, {len(m.procs)} processes, "
           f"{Path(a.out).stat().st_size} bytes")

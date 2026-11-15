@@ -94,3 +94,39 @@ def test_json_path_small(tmp_path):
     import json
     d = json.loads((tmp_path / "t.json").read_text())
     assert any(e["ph"] == "X" for e in d["traceEvents"])
+
+
+@pytest.fixture(scope="module")
+def tp_full(tmp_path_factory):
+    from perfetto.trace_processor import TraceProcessor, TraceProcessorConfig
+    if not P.T127_LOG.exists():
+        pytest.skip("token127 log not present")
+    out = tmp_path_factory.mktemp("pf2") / "t.pftrace"
+    P.write_protobuf(P.build(CAP, tick=P._find("codesign/tick_e2e/pass26_full_token.perfetto.json"), t127=P.T127_LOG), out)
+    tp = TraceProcessor(trace=str(out), config=TraceProcessorConfig(bin_path=None))
+    yield tp
+    tp.close()
+
+
+def test_every_track_and_process_named(tp_full):
+    q = lambda s: list(tp_full.query(s))
+    assert not [r for r in q("select upid from process where upid>0 and (name is null or name='')")]
+    assert not [r for r in q("select utid from thread where utid>0 and (name is null or name='')")]
+    assert not [r for r in q("select id from track where type!='thread_execution' and (name is null or name='')")]
+    # every slice sits on a named thread track
+    assert not [r for r in q("select s.id from slice s join thread_track tt on s.track_id=tt.id join thread t using(utid) "
+                             "where t.name is null or t.name=''")]
+    assert next(iter(q("select count(*) c from slice s where s.track_id not in (select id from thread_track)"))).c == 0
+
+
+def test_meas_and_sim_share_pi_and_rsp_tracks(tp_full):
+    rows = list(tp_full.query("select p.name pn, t.name tn, count(s.id) n from slice s join thread_track tt on s.track_id=tt.id "
+                              "join thread t using(utid) join process p using(upid) group by 1,2"))
+    have = {(r.pn, r.tn): r.n for r in rows}
+    for proc in ("MEAS-PHYS", "SIM-TICK"):
+        for unit in ("PI DMA", "RSP", "VR4300 CPU"):
+            assert have.get((proc, unit), 0) > 0, (proc, unit)
+    assert "SIM-vs-MEAS" in {r.pn for r in rows}
+    names = {r.name for r in tp_full.query("select name from counter_track")}
+    assert {"pass residual SIM-MEAS (ms)", "layer residual SIM-MEAS (ms)"} <= names
+    assert any(n.startswith("CPU-only") for n in names)

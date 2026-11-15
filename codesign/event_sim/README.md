@@ -261,4 +261,19 @@ Open on the M5: `scp` the file and `open_n64_trace.py` to `m5max:~/Perfetto/`, t
 (from the Mac Pro: `ssh m5max 'cd ~/Perfetto && nohup python3 open_n64_trace.py <file> >serve.log 2>&1 &'`). It serves the file on
 127.0.0.1:9001 for 15 minutes (`--timeout`), repeat fetches included, and opens Chrome on the Perfetto URL; approving Chrome's
 local-network prompt late still works. Nothing is uploaded.
+Why the UI showed bare track numbers: unit tracks were child TrackDescriptors without a thread, and the packets carried no sequence
+flags. Unit tracks are now named threads (`thread_name`) of their process, the first packet carries `SEQ_INCREMENTAL_STATE_CLEARED`, the
+rest `SEQ_NEEDS_INCREMENTAL_STATE`, and each process main thread is named. `--token127 [guest_usb.log]` swaps the MEAS-PHYS RSP/PI/CPU
+lanes to the G3 token-127 stamps (183 command windows, 27,232 per-group stamps, `token127_perlayer.csv` PI busy); layers are placed
+on the per-pass probe timeline (`--window w0..w7`, kv = 135.5 + 16 x window; w7 = kv247, kv191 has no probe window), so both sources start at token start.
+The token-127 lanes are the same for every window; only the probe pass timeline and CPU categories change. Per-group stamps are 24-bit raw
+values scaled into their command window.
+
+What each track means:
+- MEAS-PHYS / SIM-TICK / SIM-CPSAT: measured console, Tick replay (observed-PI-overlap, CPU/cache group prices, CPU-only placement opt-ins stay in the replay inputs), static schedule.
+- VR4300 CPU: CPU spans, DMA issue/complete marks; MEAS has per-layer "CPU-only (no PI/RSP)" durations. "VR4300 CPU (probe categories)" is per-pass probe time by category.
+- RSP: token > layer > command > group (MEAS) or token > pass > layer-stage > kernel (SIM). RSP IMEM overlay: overlay residency runs.
+- PI DMA: cart-bus DMA (MEAS: per-layer PI busy; SIM: per load); SP DMA: DMEM/IMEM transfers; RDRAM/RI and SC64 SDRAM/SD: the memory side of the same PI transfers (bytes prorated); USB: SD/USB stream.
+- Token/Pass: token and pass windows. SIM-vs-MEAS: per-layer residual slices and counters (pass/layer residual SIM-MEAS ms, pass walls, CPU-only ms that neither PI nor RSP covers).
+
 `--fpga-profiler FILE.json` is the input hook for SC64 FPGA profiler summary records (b-7bk.16).
