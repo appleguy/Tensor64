@@ -38,7 +38,7 @@ def idle_gaps(rows):
     return out
 
 
-def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mode=None):
+def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mode=None, observed_pi_busy_ms=None):
     import re
     from . import g3_recipe
     from .inventory import Quantity
@@ -74,6 +74,12 @@ def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mod
         priced, note = price_in_situ(single, priced)
     zero = Quantity(0, 'cp0_tick', 'DIAGNOSTIC-ASSUMPTION', 'unpriced_zero')
     prices = {e.id: priced.get(e.id.split('.', 1)[1], zero) for e in graph.events if e.service_ref is not None}
+    if observed_pi_busy_ms is not None:
+        # Opt-in observed overlap (codesign.event_sim.observed_overlap): one kv-flat PI occupancy factor from the measured aggregate.
+        from codesign.event_sim.observed_overlap import pi_scale
+        loads = [i for i in prices if re.fullmatch(r't\d\.load\d+\.(shared|expert)', i)]
+        s_ = pi_scale(observed_pi_busy_ms, sum(prices[i].value for i in loads if i.startswith('t0.')) / TICKS_PER_MS)
+        prices = {i: replace(q, value=round(q.value * s_)) if i in loads else q for i, q in prices.items()}
     spans = replay(replace(graph, complete=True, omissions=()), {}, event_prices=prices, pi_fifo=pi_fifo)
     by = {s.event_id: s for s in spans}
     rows = []

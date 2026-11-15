@@ -1,0 +1,50 @@
+{
+ "bins": {
+  "neither_ms": 54.14629166666666,
+  "wait_only_ms": 23.373199,
+  "pi_only_ms": 485.52155200000004,
+  "overlap_ms": 230.176109,
+  "pi_busy_ms": 715.697661,
+  "rsp_wait_ms": 253.54930799999997,
+  "cadence_ms": 793.2171516666666
+ },
+ "csv": {
+  "rsp_window_ms": 424.155,
+  "scaled_groups": 27232,
+  "rsp_wait_ms": 253.537,
+  "pi_busy_ms": 715.698,
+  "overlap_ms": 230.176
+ },
+ "kv": {
+  "135.5": {
+   "phys_ms": 776.7,
+   "replay_ms": 730.69,
+   "replay_observed_pi_ms": 737.44,
+   "resid_pct": -5.05,
+   "pi_occupancy_under_ms": 7.4,
+   "exposed_replay_ms": 29.14,
+   "exposed_obs_ms": 77.52,
+   "residual_ms": 39.26
+  },
+  "191.5": {
+   "phys_ms": 777.1,
+   "replay_ms": 736.26,
+   "replay_observed_pi_ms": 743.01,
+   "resid_pct": -4.39,
+   "pi_occupancy_under_ms": 7.4,
+   "exposed_replay_ms": 34.71,
+   "exposed_obs_ms": 77.52,
+   "residual_ms": 34.09
+  },
+  "247.5": {
+   "phys_ms": 801.6,
+   "replay_ms": 741.83,
+   "replay_observed_pi_ms": 748.58,
+   "resid_pct": -6.61,
+   "pi_occupancy_under_ms": 7.4,
+   "exposed_replay_ms": 40.28,
+   "exposed_obs_ms": 77.52,
+   "residual_ms": 53.02
+  }
+ }
+}
