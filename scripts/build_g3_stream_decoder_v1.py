@@ -433,8 +433,9 @@ def staged(source, *args, **kwargs):
         # Keep the host replay's top-level fused asset legacy; only the ROM
         # payload is transformed. Its Q15 scales stay at the original offset.
         raw = (fs / 'engram_kv_fused.bin').read_bytes()
-        if len(raw) != 264192: raise ValueError('unexpected fused Engram geometry')
-        payload['engram_kv_fused.bin'] = pack_matrix(raw[:262144], 1024, 512) + raw[262144:]
+        kv_rows = 2 * upstream.base.D_MODEL   # K then V, D rows each, 512 cols (264,192 B at D512)
+        if len(raw) != kv_rows * 258: raise ValueError('unexpected fused Engram geometry')
+        payload['engram_kv_fused.bin'] = pack_matrix(raw[:kv_rows * 256], kv_rows, 512) + raw[kv_rows * 256:]
     for name, data in payload.items():
         (fs / name).write_bytes(data)
         hashes['g3_asset:' + name] = hashlib.sha256(data).hexdigest()

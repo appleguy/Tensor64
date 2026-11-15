@@ -84,6 +84,17 @@ RUNTIME_STATE_ESTIMATE = 512_000
 REAL_STATIC_BYTES = 4 * 1024 * 4 + 2 * 4 * 512 * 4 + 4 * 8 * 34 + 4096 + 2048 + 4096
 
 
+def engram_real_sizes() -> tuple[int, int, int]:
+    """(K/V rows, fused asset bytes, norms bytes, statics) follow the residual width: input stays 512, K/V/norms are D wide."""
+    d = base.D_MODEL
+    return 2 * d, 2 * d * 258, 2 * d * 4
+
+
+def real_static_bytes() -> int:
+    d = base.D_MODEL   # eng_q6 4x2Dx4 + eng_xb/xa 2x4xDx4 + eng_rows 4x8x34 + prefill q6 2Dx4 + eng_xtmp Dx4 + norms copy 2Dx4
+    return 4 * 2 * d * 4 + 2 * 4 * d * 4 + 4 * 8 * 34 + 2 * d * 4 + d * 4 + 2 * d * 4
+
+
 def set_ffn_width(f: int) -> None:
     """Retarget the shared v3 generators in place (they read base.MAT_SHAPE at call time)."""
     base.MAT_SHAPE["wg"] = (f, base.D_MODEL)
@@ -175,14 +186,15 @@ def engram_real_assets(seed: int) -> dict[str, bytes]:
     """Deterministic synthetic SOL11 assets: Wk, Wv ~ N(0, 0.02) FP32 512x512 quantized per contract and fused (264,192 B);
     h_norm, k_norm = 1 + 0.01 N(0,1) as 512 BE f32 each."""
     rng = np.random.default_rng(seed + 11)
-    wk = rng.normal(0.0, 0.02, (512, 512)).astype(np.float32)
-    wv = rng.normal(0.0, 0.02, (512, 512)).astype(np.float32)
+    kv_rows, kv_bytes, norms_bytes = engram_real_sizes()
+    wk = rng.normal(0.0, 0.02, (base.D_MODEL, 512)).astype(np.float32)
+    wv = rng.normal(0.0, 0.02, (base.D_MODEL, 512)).astype(np.float32)
     kc, ks = quantize_proj_q15(wk)
     vc, vs = quantize_proj_q15(wv)
     fused = sol11_fusion().fuse(kc + ks, vc + vs)
     nrng = np.random.default_rng(seed + 12)
-    norms = base.f32be(1.0 + 0.01 * nrng.normal(size=512)) + base.f32be(1.0 + 0.01 * nrng.normal(size=512))
-    if len(fused) != KV_FUSED_BYTES or len(norms) != NORMS_BYTES:
+    norms = base.f32be(1.0 + 0.01 * nrng.normal(size=base.D_MODEL)) + base.f32be(1.0 + 0.01 * nrng.normal(size=base.D_MODEL))
+    if len(fused) != kv_bytes or len(norms) != norms_bytes:
         raise ValueError("engram real asset sizes are wrong")
     return {"engram_kv_fused.bin": fused, "engram_norms.bin": norms}
 
@@ -897,7 +909,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     main_cap = 32768 if overlap else TRACE_MAIN_CAP  # overlap events overflow 16384 (Makefile -DX5V6_TRACE_MAIN_CAP)
     trace_bytes = (main_cap + TRACE_ISR_CAP) * 8
     static_state = 2 * 8 * 512 + 512 * 4 + 512 * 4 + 2 * 1344 * 2 + (8 * 512 + 4 * 8 * 512 + 2048 if sd_bram else 0)
-    estimate = (len(assets["x5_resident.bin"]) + geometry["ring_bytes"] + (KV_FUSED_BYTES + NORMS_BYTES + REAL_STATIC_BYTES if real else ENGRAM_PROJ_BYTES) + trace_bytes + static_state
+    estimate = (len(assets["x5_resident.bin"]) + geometry["ring_bytes"] + (engram_real_sizes()[1] + engram_real_sizes()[2] + real_static_bytes() if real else ENGRAM_PROJ_BYTES) + trace_bytes + static_state
                 + RUNTIME_STATE_ESTIMATE + extra_state_bytes(groups, loops, ctx))
     estimate += ffn_state_gap_after_gate_bytes
     if moe_e and moe_router_gemv:
