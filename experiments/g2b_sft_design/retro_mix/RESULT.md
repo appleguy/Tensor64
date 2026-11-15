@@ -1,5 +1,5 @@
 Done: (a) continued pretraining from 81bf07a6, 600M seen tokens, retro 35% (~560M est. unique retro tokens exist, ~21.5M N64-explicit); N64 slice capped at 4 epochs; ~2.5 GPU-h on a 4090 / ~4.2 h on a 3090 (est.). Gated on a rights/decontamination admission pass.
-Commit: see git log (count_supply.py + RESULT.md)
+Commit: 556b54ad
 
 ## 1. Why P2 had 0.8% retro (ground truth)
 - Cause: supply was never admitted, not a wiring bug. P2 selection drew only from the G1/G2 DCLM-edu pool: pool_receipt.json candidate_documents 986,494, all `dclm_edu0`; selection_receipt.json by_source {dclm_edu0: 789952}, by_topic retro_games_hardware 7,892 (0.80% of 851,765,788 tokens). Target stop was a token count (850M), not topic shares.
