@@ -15,12 +15,17 @@ from scripts import build_heldout_x5_pingpong_v3 as base
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('architecture', type=Path); p.add_argument('tokenizer', type=Path); p.add_argument('out', type=Path)
 p.add_argument('--seed', type=int, default=640)
+p.add_argument('--perturb-norms', action='store_true', help='make norm weights non-uniform (all-ones norms make the ROM asset locator ambiguous)')
 a = p.parse_args()
 cfg = json.loads(a.architecture.read_text())
 assert load_tokenizer(a.tokenizer).get_vocab_size() == cfg['vocab_size']
 base.set_d_model(cfg['d_model'])  # moe.pack_expert/expert_size read the global width
 torch.manual_seed(a.seed)
 model = build_model(cfg)
+if a.perturb_norms:
+    with torch.no_grad():
+        for n_, p_ in model.named_parameters():
+            if n_.endswith('norm.weight'): p_.mul_(1 + 0.1 * torch.randn_like(p_))
 a.out.mkdir(parents=True, exist_ok=False)
 ckpt = a.out / 'random_init.pt'
 torch.save({'arch': 't64cs_hybrid', 'arch_config': {k: v for k, v in vars(T64CSConfig(**cfg)).items()},

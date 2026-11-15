@@ -18,7 +18,7 @@ import argparse, hashlib, os, struct, sys
 SECT = 512
 ROWS_LBA = int(os.environ.get('G3_SD_ROWS_LBA', 1048576))   # G3_SD_ROWS_LBA (env or --rows-lba)
 BANK_LBA = 8192      # SD_BASE in build_g3_stream_decoder_v1.py
-ROWS = 16384
+ROWS = int(os.environ.get('G3_ROWS', 16384))   # vocab rows (G3_ROWS=8192 for the D640 8K tokenizer)
 BANK_BYTES = 429504512   # sol11_bank.bin (LBA 8192..8192+838876-1)
 USB_CHUNK = 128 * 1024   # SC64 SDRAM staging buffer length (sc64deployer SD_CARD_BUFFER_LENGTH)
 USB_BUF = 0x03FE_0000    # sc64deployer SD_CARD_BUFFER_ADDRESS
