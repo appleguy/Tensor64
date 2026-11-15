@@ -609,12 +609,13 @@ def layout(image, files):
     # The builder later exports this asset for the CPU replay. Locate the
     # transformed ROM copy without replacing the caller's legacy host copy.
     host_kv = files.get('engram_kv_fused.bin') if RSP_GEMV_PAIRED else None
-    files.update(payload)
+    rom_payload = {k: v for k, v in payload.items() if not (ROWS_ON_SD and k == 'g3_rows.bin')}
+    files.update(rom_payload)
     try:
         found = old_layout(image, files)
     finally:
         if host_kv is not None: files['engram_kv_fused.bin'] = host_kv
-    for name in payload:
+    for name in rom_payload:
         start = found[name]['rom_offset']; end = start + found[name]['bytes']
         if (start < 0x3900000 and end > 0x3800000 or end > 0x3fe0000) and os.environ.get('T64_ALLOW_OVERSIZE_ROM') != '1':
             raise ValueError(f'{name} overlaps reserved cartridge window: {start:#x}..{end:#x}')
