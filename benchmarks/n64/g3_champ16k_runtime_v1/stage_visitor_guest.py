@@ -77,8 +77,8 @@ def stage(main, driver):
     main = once(main, '    if (!engram_norms) goto failed;',
                 '    if (!engram_norms) { free(norms_raw); goto failed; }')
     main = once(main,
-                '    for (unsigned i = 0; i < 2 * X5E_VEC; ++i) engram_norms[i] = rdf32be((const uint8_t *)norms_raw + 4 * i);',
-                '    for (unsigned i = 0; i < 2 * X5E_VEC; ++i) engram_norms[i] = rdf32be((const uint8_t *)norms_raw + 4 * i);\n    free(norms_raw);')
+                '    for (unsigned i = 0; i < 2 * X5E_D; ++i) engram_norms[i] = rdf32be((const uint8_t *)norms_raw + 4 * i);',
+                '    for (unsigned i = 0; i < 2 * X5E_D; ++i) engram_norms[i] = rdf32be((const uint8_t *)norms_raw + 4 * i);\n    free(norms_raw);')
     return strip_visitor_engram_evidence(main)
 
 def main():
