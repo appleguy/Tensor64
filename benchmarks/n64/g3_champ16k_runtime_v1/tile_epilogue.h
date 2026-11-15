@@ -2,7 +2,15 @@
  * only after each 128-byte output DMA is idle. This word is in the overlay's
  * saved DMEM, not RDRAM; the init command and its syncpoint make its ownership
  * unambiguous even after a different overlay ran. */
-#define G3_TILE_COUNTER ((volatile uint32_t *)0xA4000F24u)
+/* GV_PARAM+36: DMEM 0x220 (GV_STATE) + 0xCE0 (D512) or 0xA00 (D640), +36. */
+#if E_D_CFG == 640
+#define G3_GV_PARAM_DMEM 0xA4000C20u
+#else
+#define G3_GV_PARAM_DMEM 0xA4000F00u
+#endif
+#define G3_TILE_COUNTER ((volatile uint32_t *)(G3_GV_PARAM_DMEM+36u))
+#define G3_GROUP_COUNTER ((volatile uint32_t *)(G3_GV_PARAM_DMEM+40u))
+#define G3_GROUP_COUNTER_PREV ((volatile uint32_t *)(G3_GV_PARAM_DMEM+44u))
 #ifdef G3_EDGE_GROUP_COUNT
 static unsigned g3_edge_group_shape_for(const e_mat *m, unsigned path) {
     if (!g3_edge_capture) return UINT32_MAX;
@@ -20,7 +28,7 @@ static void g3_edge_group_observe_value(const e_mat *m, unsigned path, uint32_t 
     g3_edge_group_record(g3_edge_group_shape_for(m,path),groups);
 }
 static void g3_edge_group_observe(const e_mat *m, unsigned path) {
-    g3_edge_group_observe_value(m,path,*(volatile uint32_t *)0xA4000F28u);
+    g3_edge_group_observe_value(m,path,*G3_GROUP_COUNTER);
 }
 #endif
 static bool g3_tile_epilogue(void *ctx, const e_mat *m, const e_quant *q, float *out) {

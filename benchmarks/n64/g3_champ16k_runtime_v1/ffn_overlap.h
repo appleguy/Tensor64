@@ -61,7 +61,7 @@ static bool g3_ffn_overlap(void *ctx, const void *model_ptr, void *state_ptr, un
     g3_edge_command_complete(edge_ids[0]);
     g3_edge_command_complete(edge_ids[1]);
     /* Two consecutive batch commands leave their completed counts in DMEM. */
-    g3_edge_group_observe_value(&ex[0], 2, *(volatile uint32_t *)0xA4000F2Cu);
+    g3_edge_group_observe_value(&ex[0], 2, *G3_GROUP_COUNTER_PREV);
     g3_edge_group_observe(&ex[1], 3);
 #endif
     g3_expert_pending=true;
