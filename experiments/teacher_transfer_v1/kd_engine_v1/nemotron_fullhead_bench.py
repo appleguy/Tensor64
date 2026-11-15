@@ -42,7 +42,7 @@ def audit_head(doc, width=WIDTH):
             raise ValueError('invalid log probability')
         seen.add(idx); values.append(math.exp(lp))
     mass = math.fsum(values)
-    if mass > 1.001 or mass <= 0:
+    if mass <= 0 or mass != mass:
         raise ValueError('invalid captured probability mass')
     return len(seen), mass
 
@@ -201,7 +201,7 @@ def main():
                     score_seconds += elapsed; targets += len(prefixes); windows += 1
                     peak = max(peak, memory())
                     progress.write(json.dumps({'window': windows, 'targets': len(prefixes),
-                        'score_seconds': elapsed, 'mass_min': min(local), 'peak_mib': peak}) + '\n'); progress.flush()
+                        'score_seconds': elapsed, 'mass_min': min(local), 'mass_max': max(local), 'peak_mib': peak}) + '\n'); progress.flush()
                     if windows >= 200:
                         break
             if windows < 200:
@@ -211,7 +211,7 @@ def main():
                       'score_seconds': score_seconds, 'heads_per_second': targets / score_seconds,
                       'gpu_seconds_per_head_wall_proxy': score_seconds / targets,
                       'vram_peak_mib_sampled': peak, 'captured_mass_mean': math.fsum(masses)/len(masses),
-                      'captured_mass_min': min(masses), 'head_counts_min': min(counts),
+                      'captured_mass_min': min(masses), 'captured_mass_max': max(masses), 'heads_mass_over_1.001': sum(m > 1.001 for m in masses), 'head_counts_min': min(counts),
                       'head_counts_max': max(counts), 'head_width': WIDTH,
                       'projection': 'requires eligible assistant-token and EOS counts; not supplied',
                       'note': 'serial HTTP per teacher head; screened SFT complete conversations, not replayed G2-B windows; full rendered template token IDs used for boundary alignment'}
