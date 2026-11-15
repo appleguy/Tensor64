@@ -415,6 +415,75 @@ def _blocking_reservation(wait_timeout: float) -> dict | None:
     return others[0] if others else None
 
 
+SUPERVISOR_BIN = os.environ.get("T64_SUPERVISOR_BIN", "/Users/tech/.local/bin/supervisor")
+LEASE_RESOURCE = "mac/sc64/console"
+LEASE_TTL = "30m"
+LEASE_RENEW_S = 600.0
+
+
+class _LeaseHeld(Exception):
+    """supervisor reports mac/sc64/console held by someone else."""
+
+
+def _lease_seat() -> str:
+    return os.environ.get("T64_SEAT") or os.environ.get("T64_LEASE_HOLDER") or "t64-hw-sonnet"
+
+
+def _lease_acquire(action: str) -> dict | None:
+    """Take the fleet lease after the flock. Returns {id, token} or None if supervisor is unavailable
+    (best effort: the flock stays the gate); raises _LeaseHeld when another holder has it."""
+    seat = _lease_seat()
+    cmd = [SUPERVISOR_BIN, "lease", "acquire", "-ttl", LEASE_TTL, "-free-on-lapse", "-notify", seat,
+           "-purpose", action, LEASE_RESOURCE, seat]
+    prio = os.environ.get("T64_LEASE_PRIORITY")
+    if prio:
+        cmd[3:3] = ["-priority", prio, "-preempt", "-grace", os.environ.get("T64_LEASE_GRACE", "5m")]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"[sc64_lock] lease acquire unavailable ({exc}); continuing on flock only", file=sys.stderr, flush=True)
+        return None
+    if r.returncode != 0:
+        if "resource held" in (r.stderr or ""):
+            raise _LeaseHeld(r.stderr.strip())
+        print(f"[sc64_lock] lease acquire failed rc={r.returncode}: {r.stderr.strip()[:200]}; continuing on flock only",
+              file=sys.stderr, flush=True)
+        return None
+    try:
+        d = json.loads(r.stdout)
+        return {"id": str(d["id"]), "token": str(d["token"])}
+    except (ValueError, KeyError, TypeError):
+        print(f"[sc64_lock] lease acquire: unparsable output {r.stdout[:120]!r}", file=sys.stderr, flush=True)
+        return None
+
+
+def _lease_start_renewer(lease: dict) -> threading.Event:
+    stop = threading.Event()
+
+    def _run() -> None:
+        while not stop.wait(LEASE_RENEW_S):
+            try:
+                subprocess.run([SUPERVISOR_BIN, "lease", "renew", lease["id"], lease["token"]],
+                               capture_output=True, timeout=15)
+            except (OSError, subprocess.SubprocessError):
+                pass
+
+    threading.Thread(target=_run, daemon=True).start()
+    return stop
+
+
+def _lease_release(lease: dict | None, stop: threading.Event | None) -> None:
+    if stop is not None:
+        stop.set()
+    if not lease:
+        return
+    try:
+        subprocess.run([SUPERVISOR_BIN, "lease", "release", lease["id"], lease["token"]],
+                       capture_output=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def acquire_sc64_lock(action: str, wait_timeout: float = 0.0) -> TextIO:
     """Acquire the shared SC64 lock with optional bounded waiting and record owner metadata."""
     LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -441,6 +510,16 @@ def acquire_sc64_lock(action: str, wait_timeout: float = 0.0) -> TextIO:
             continue
         try:
             fcntl.flock(fp.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            try:
+                lease = _lease_acquire(action)
+            except _LeaseHeld as held:
+                # fleet lease held elsewhere: yield exactly like a held flock
+                fcntl.flock(fp.fileno(), fcntl.LOCK_UN)
+                if wait_timeout <= 0.0 or time.monotonic() - start >= wait_timeout:
+                    fp.close()
+                    raise SC64LockError(f"SC64 fleet lease held: {held}") from held
+                time.sleep(5.0)
+                continue
             break
         except BlockingIOError as exc:
             fp.seek(0)
@@ -490,11 +569,14 @@ def acquire_sc64_lock(action: str, wait_timeout: float = 0.0) -> TextIO:
         "started": dt.datetime.now().astimezone().isoformat(),
     }))
     fp.flush()
+    fp._lease = lease
+    fp._lease_stop = _lease_start_renewer(lease) if lease else None
     return fp
 
 
 def release_sc64_lock(fp: TextIO) -> None:
     """Release the shared lock without unlinking its inode/path."""
+    _lease_release(getattr(fp, "_lease", None), getattr(fp, "_lease_stop", None))
     try:
         fp.seek(0)
         fp.truncate()
