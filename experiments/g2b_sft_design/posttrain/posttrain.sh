@@ -7,7 +7,7 @@
 #   From the Mac Pro: POSTTRAIN_HOST=<ssh host> posttrain.sh <ckpt on that host> <out dir on that host>
 #   ships this dir, sft_open.py, the review scripts and eval sets, runs there, then copies the pack to $PACK_ROOT/<label>/.
 # env: PT_IN dir with items.jsonl (teacher job output), chat1m_records.jsonl (chat supply), nemotron_tokenizer.json
-#        (or TEACHER / SUPPLY / TEACHER_TOK individually)
+#        (or TEACHER / SUPPLY / TEACHER_TOK individually); CLEANED=1 when items.jsonl is tok-sonnet's cleaned set
 #      LIMIT (0 = every teacher prompt)  EPOCHS (2)  LR (1e-4)  KD_WEIGHT (0.5; 0 = sequence-level KD only)  BATCH (32)  MICRO (16)
 #      COMPILE (1 on cuda, else 0)  LABEL (post-<basename out>)  NO_SCORE=1 stop after training  SCORE_BASE=1 also score <base ckpt>
 #      HOST_PROFILE wrx80|m5max|...  REVIEW_DIR (../retro_run/review: hosts/*.env, review_checkpoint.sh, cg_run_b.sh, review_pack.py)
@@ -17,7 +17,7 @@ CKPT=$1 OUT=$2
 LABEL=${LABEL:-post-$(basename "$OUT")}
 PACK_ROOT=${PACK_ROOT:-/Volumes/NVM/Tensor64-Private/results/b-913l8-retro}
 REVIEW_DIR=${REVIEW_DIR:-$HERE/../retro_run/review}
-PASS=(LIMIT EPOCHS LR KD_WEIGHT BATCH MICRO COMPILE LABEL NO_SCORE SCORE_BASE PT_IN TEACHER SUPPLY TEACHER_TOK)
+PASS=(CLEANED LIMIT EPOCHS LR KD_WEIGHT BATCH MICRO COMPILE LABEL NO_SCORE SCORE_BASE PT_IN TEACHER SUPPLY TEACHER_TOK)
 
 if [ -n "${POSTTRAIN_HOST:-}" ]; then
   H=$POSTTRAIN_HOST RB=b913l8-posttrain-bin
@@ -40,7 +40,7 @@ if [ -n "${POSTTRAIN_HOST:-}" ]; then
 fi
 
 P=${HOST_PROFILE:-$(case $(hostname -s) in *wrx80*|*WRX80*) echo wrx80;; *) echo m5max;; esac)}
-# host profile: the review dir's (m5max, wrx80) or this dir's (w680); review_checkpoint.sh reads it from its own hosts/
+# host profile: the review dir's (m5max, wrx80) or this dir's (runpod); review_checkpoint.sh reads it from its own hosts/
 [ -f "$REVIEW_DIR/hosts/$P.env" ] || cp "$HERE/hosts/$P.env" "$REVIEW_DIR/hosts/"
 source "$REVIEW_DIR/hosts/$P.env"   # PY CODE_SFT TOK ARCH WORK TRAIN_DEVICE THREADS
 PT_IN=${PT_IN:-$HOME/b913l8/posttrain/in}
@@ -62,7 +62,7 @@ log "start $P ckpt=$CKPT sha=${SHA:0:8} label=$LABEL limit=${LIMIT:-0} kd=$KD_WE
 if [ ! -f "$OUT/data/build.json" ]; then
   log "data: teacher $TEACHER + supply $SUPPLY"
   "$PY" "$HERE/build_records.py" --teacher "$TEACHER" --supply "$SUPPLY" --tokenizer "$TOK" --teacher-tokenizer "$TEACHER_TOK" \
-    --out "$OUT/data" --limit "${LIMIT:-0}" > "$OUT/data.log" 2>&1 || { log "FAIL data (see data.log)"; exit 1; }
+    --out "$OUT/data" --limit "${LIMIT:-0}" ${CLEANED:+--cleaned} > "$OUT/data.log" 2>&1 || { log "FAIL data (see data.log)"; exit 1; }
 fi
 log "data: $(cat "$OUT/data/build.json" | tr -d '\n ' | cut -c1-400)"
 

@@ -53,6 +53,8 @@ def main():
     ap.add_argument('--tokenizer', type=Path, required=True); ap.add_argument('--teacher-tokenizer', type=Path, required=True)
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--limit', type=int, default=0, help='first N teacher prompts (and only their supply pairs); 0 = all')
+    ap.add_argument('--cleaned', action='store_true', help="tok-sonnet's cleaned set: its `answer` is final (cut/plain text); "
+                    'truncated rows kept, KD only where our own clean decode of `ids` equals that answer')
     ap.add_argument('--keep', type=int, default=24); ap.add_argument('--min-mass', type=float, default=0.5)
     a = ap.parse_args()
     stok = load_tokenizer(a.tokenizer)
@@ -114,9 +116,10 @@ def main():
                 continue
             seen.add(r['id']); st['t_read'] += 1
             ids, (tid, tlp) = r['ids'], r['top']
-            if r.get('finish') != 'eos' or not ids or tb(ids[-1]) != 'EOT':
+            eos = r.get('finish') == 'eos' and ids and tb(ids[-1]) == 'EOT'
+            if not eos and not a.cleaned:
                 st['t_drop_not_eos'] += 1; continue
-            parts = [tb(t) for t in ids[:-1]]
+            parts = [tb(t) for t in (ids[:-1] if eos else ids)]
             if any(not isinstance(p, bytes) for p in parts) or b'<think' in b''.join(parts):
                 st['t_drop_special'] += 1; continue
             starts, raw = [], b''
@@ -128,7 +131,12 @@ def main():
                 text = clean.decode('utf8')
             except UnicodeDecodeError:
                 st['t_drop_utf8'] += 1; continue
-            if not text:
+            kd_ok = eos
+            if a.cleaned:
+                kd_ok = eos and r['answer'].strip() == text
+                text = r['answer'].strip()
+                st['t_cleaned_kd_text_match'] += kd_ok
+            if not text or '<think' in text:
                 st['t_drop_empty'] += 1; continue
             st['t_markdown_stripped'] += len(clean) != len(raw.strip())
             sup = supply.get(r['id'])
@@ -147,7 +155,7 @@ def main():
             bs = [b for b, _ in sstarts] + [len(clean)]
             send = dict(zip(bs, bs[1:] + [len(clean)]))  # student token byte end
             kd = []
-            for j, b0 in enumerate(starts):
+            for j, b0 in enumerate(starts if kd_ok else ()):
                 st['kd_teacher_pos'] += 1
                 cb = m[b0] if b0 < len(raw) else m[len(raw)]
                 y = ystart.get(cb) if (b0 == len(raw) or m[b0] >= 0) else None
