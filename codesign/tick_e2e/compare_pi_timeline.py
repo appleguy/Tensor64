@@ -92,7 +92,8 @@ def replay_phases(pi_fifo, softmax_kv, in_situ=False, entry_gate=False, poll_mod
     t0 = by['t0.token.bookkeeping_and_sync'].end / TICKS_PER_MS
     return rows, {'t0_end_ms': t0, 'last_t0_pi_end_ms': max(s.end for i, s in by.items()
                   if i.startswith('t0.load') and i.endswith(('shared', 'expert'))) / TICKS_PER_MS,
-                  'cadence_ms': (end - by['t0.token.bookkeeping_and_sync'].end) / TICKS_PER_MS, 'in_situ_note': note}
+                  'cadence_ms': (end - by['t0.token.bookkeeping_and_sync'].end) / TICKS_PER_MS, 'in_situ_note': note,
+                  'spans': by, 'prices': prices, 'graph': graph}
 
 
 def main():
