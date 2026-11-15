@@ -58,3 +58,12 @@ Saturation rule: per topic, two consecutive passes adding no source that changes
 ## Milestones
 
 M1 fired: queued draft once all topics reached first-pass. M1 reply/gaps not yet received or reviewed. M2 waits for saturation; Final-web is Pro and lead sends Synthesis as continuation of existing thread.
+
+
+## Pass 5–6: local editing and small-model table leads
+
+- Pass 5 opened User as Engram, EngramEdit, ENGRAFT and Meta memory implementation. Editing work is post-training, assumes an Engram base, and is not evidence for pretraining balance. ENGRAFT reports a removable overlay on a Qwen MoE runtime; N64 compatibility unverified.
+- Pass 6 searched small-model n-gram tables, statistical initialization, sparse optimization, and <=500M models. Found an author-reported 102M BitNet+hashed-n-gram model, low-bit small-core work already tracked, SCONE, COUNT, and frozen vocabulary-table comparisons. In-domain word embedding initialization is adjacent and does not establish n-gram-row warm-start.
+- Search rounds 5 and 6 each used five distinct queries. These remain candidate-producing rounds, not final saturation rounds.
+- Current logged sources: 41 rows plus header; pass 6 introduced 5 URLs.
+- Open leads: inspect ubermenchh/engram and QLNI artifact claims; inspect Meta repo license/commit/user report; derive/check N64 storage and access constraints; find direct small-model learned n-gram row count/update evidence.
