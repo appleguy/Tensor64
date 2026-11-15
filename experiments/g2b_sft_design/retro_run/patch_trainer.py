@@ -14,4 +14,7 @@ rep('    main_to_replay = False\n    if replay_fork and ck is None:',
 rep('if not args.reset_optimizer and not main_to_sft and not main_to_replay:', 'if not args.reset_optimizer and not main_to_sft and not main_to_replay and not main_to_init:')
 rep('start_step, tokens_seen = ((0, 0) if main_to_replay else', 'start_step, tokens_seen = ((0, 0) if (main_to_replay or main_to_init) else')
 rep('if not (main_to_sft or main_to_replay) and (saved_schedule', 'if not (main_to_sft or main_to_replay or main_to_init) and (saved_schedule')
+rep('if is_g2b_tokenizer and not fixture and not production and not canary and not replay_binding:', 'if is_g2b_tokenizer and not fixture and not production and not canary and not replay_binding and args.init_from is None:  # retro run: raw-bin continuation sanctioned by lead')
+rep('            if not main_to_replay:\n                sampler.set_state(ck["sampler_state"])', '            if not (main_to_replay or main_to_init):\n                sampler.set_state(ck["sampler_state"])')
+rep('            torch.set_rng_state(ck["torch_rng"].cpu())', '            if not main_to_init:\n                torch.set_rng_state(ck["torch_rng"].cpu())')
 open(dst, "w", encoding="utf-8").write(s)
