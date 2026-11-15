@@ -110,8 +110,8 @@ static bool g3_prof_sp_wait(rspq_syncpoint_t sp, uint64_t *acc) {
     body = once(body, '    w7_log("T64BENCH,G3_SUSTAINED_DONE,', r'''    w7_log("T64BENCH,G3_BUSY_CHAIN,bins_ticks=%llu:%llu:%llu:%llu,ticks_per_sec=%u\n",
            (unsigned long long)g3_busy_bins[0],(unsigned long long)g3_busy_bins[1],
            (unsigned long long)g3_busy_bins[2],(unsigned long long)g3_busy_bins[3],(unsigned)TICKS_PER_SECOND);
-    for (unsigned layer=0;layer<=E_LAYERS;layer++)
-        w7_log("T64BENCH,G3_BUSY_LAYER,layer=%u,bins_ticks=%llu:%llu:%llu:%llu\n",layer,(unsigned long long)g3_busy_lbins[layer][0],(unsigned long long)g3_busy_lbins[layer][1],(unsigned long long)g3_busy_lbins[layer][2],(unsigned long long)g3_busy_lbins[layer][3]);
+    for (unsigned layer=0;layer<=E_LAYERS;layer++)  /* compact: ticks>>8 of bins 1..3 (SRAM receipt is small) */
+        w7_log("T64BENCH,BL,%u,%llu:%llu:%llu\n",layer,(unsigned long long)(g3_busy_lbins[layer][1]>>8),(unsigned long long)(g3_busy_lbins[layer][2]>>8),(unsigned long long)(g3_busy_lbins[layer][3]>>8));
     w7_log("T64BENCH,G3_PROFILE_IO,tokens=128,pi_bytes=%llu,pi_wait_ticks=%llu,pi_window_ticks=%llu,ticks_per_sec=%u\n",
            (unsigned long long)g3_prof_pi_bytes,(unsigned long long)g3_prof_pi_wait,(unsigned long long)g3_prof_pi_window,(unsigned)TICKS_PER_SECOND);
     for (unsigned layer=0;layer<=E_LAYERS;layer++) for (unsigned st=0;st<=S_NSTAGE;st++) {

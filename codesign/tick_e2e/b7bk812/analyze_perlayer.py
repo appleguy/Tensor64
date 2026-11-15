@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Per-layer RSP windows (trace) joined with per-layer PI busy bins (G3_BUSY_LAYER).
 usage: analyze_perlayer.py <trace_raw_dir> <out.csv> <bins_divisor>
-bins = [idle, rsp_wait only, pi_busy only, pi_busy+rsp_wait] ticks; pi_busy=b2+b3, overlap=b3."""
+bins (per-layer: >>8 quantised, idle omitted) = [idle, rsp_wait only, pi_busy only, pi_busy+rsp_wait] ticks; pi_busy=b2+b3, overlap=b3."""
 import re, sys
 HZ = 46875000
 d, out, div = sys.argv[1], sys.argv[2], float(sys.argv[3])
@@ -16,16 +16,17 @@ ends = [i + 7 for i in range(len(g) - 6) if g[i:i + 7] == ffn]
 layers, prev = [], 0
 for e in ends: layers.append((prev, e)); prev = e
 layers.append((prev, len(g)))  # tail
-lb = {int(a): list(map(int, b.split(':'))) for a, b in re.findall(r'G3_BUSY_LAYER,layer=(\d+),bins_ticks=([\d:]+)', tel)}
+lb = {int(a): [0] + [x << 8 for x in map(int, b.split(':'))] for a, b in re.findall(r'T64BENCH,BL,(\d+),([\d:]+)', tel)}  # ticks>>8, bins 1..3
 agg = list(map(int, re.search(r'G3_BUSY_CHAIN,bins_ticks=(\d+):(\d+):(\d+):(\d+)', tel).groups()))
-assert len(lb) == len(layers), (len(lb), len(layers))
+# ROM has E_LAYERS bins + tail; the trace splits each ROM layer into 2 command blocks (attention-side + FFN-side)
+assert len(layers) == 2 * (len(lb) - 1) + 1, (len(lb), len(layers))
+rows = [(str(k), layers[2*k][0], layers[2*k+1][1]) for k in range(len(lb) - 1)] + [('tail',) + layers[-1]]
 ms = lambda t: t / div / HZ * 1e3
-tot = [sum(lb[i][k] for i in lb) for k in range(4)]
-assert tot == agg, (tot, agg)
+tot = [sum(lb[i][k] for i in lb) for k in range(1, 4)]
+assert all(abs(t - a) <= 256 * len(lb) for t, a in zip(tot, agg[1:])), (tot, agg)
 with open(out, 'w') as f:
     f.write('layer,commands,scaled_groups,rsp_cmd_window_ms,pi_busy_ms,overlap_ms\n')
-    for n, (a, b) in enumerate(layers):
-        name = str(n) if n < len(layers) - 1 else 'tail'
+    for n, (name, a, b) in enumerate(rows):
         f.write(f'{name},{b-a},{sum(g[a:b])},{sum(dt[a:b])/HZ*1e3:.3f},{ms(lb[n][2]+lb[n][3]):.3f},{ms(lb[n][3]):.3f}\n')
     f.write(f'token127_total,{len(g)},{sum(g)},{sum(dt)/HZ*1e3:.3f},{ms(agg[2]+agg[3]):.3f},{ms(agg[3]):.3f}\n')
 print(len(layers) - 1, 'layers', sum(g), 'groups', 'bins_total_ms_raw', sum(agg) / HZ * 1e3, 'pi_ms', ms(agg[2] + agg[3]))
