@@ -152,3 +152,13 @@ https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-NVFP4	{{d}}	produc
 https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/resolve/main/DeepSeek_V41_Tech_Report.pdf	{{d}}	paper	Official DeepSeek model-repository PDF downloaded and saved as sources/S151.pdf; browser redirect failed, full text read from arXiv HTML.
 https://borowiecki.dev/pdf/2611.11820	{{d}}	paper	Primary preprint maps Engram into irregular hash/lookup and dense GEMM/gate stages; reports inference-only Trainium operator speedups and states tables are trained offline.
 https://arxiv.org/abs/2611.11820	{{d}}	paper	Official arXiv record identifies He and Cong preprint (v1, 9 Nov 2026) and reports up to 4.95x table-retrieval but 1.14x whole-Engram inference speedup on Trainium 3.
+https://github.com/dualverse-ai/lowbit-ngram	{{d}}	repo	Primary artifact documents 5 scratch-trained models, low-bit QAT/finetune controls, Apache-2.0; two commits, one star and no releases.
+https://github.com/dualverse-ai/lowbit-ngram/blob/main/docs/experiments.md	{{d}}	docs	Experiment protocol specifies matched three-seed controls, BPB/memory reporting, BF16 master + STE, and codebook refit cadence.
+https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/trees/main?recursive=1	{{d}}	repo	Repository tree enumerates implementation modules, experiment docs and tests; tree saved in sources/S156.tree.json.
+https://raw.githubusercontent.com/dualverse-ai/lowbit-ngram/main/lowbit_ngram/quantization.py	{{d}}	repo	Source implements quantized retrieval output with identity STE and recomputes codebook from current master weights.
+https://api.github.com/repos/dualverse-ai/lowbit-ngram	{{d}}	repo	Metadata confirms Apache-2.0, one star, zero issues and last push 2026-10-22; raw JSON saved.
+https://raw.githubusercontent.com/dualverse-ai/lowbit-ngram/main/lowbit_ngram/experiments.py	{{d}}	repo	Source uses distinct table AdamW and backbone optimizer in joint updates, codebook refit schedule, and separate norm-1 clipping for backbone and table.
+https://raw.githubusercontent.com/dualverse-ai/lowbit-ngram/main/lowbit_ngram/models.py	{{d}}	repo	Model source confirms paper experiment families; no D640/EngramV2 implementation.
+https://raw.githubusercontent.com/dualverse-ai/lowbit-ngram/main/lowbit_ngram/cli.py	{{d}}	repo	CLI makes 16-bit training default and exposes low-bit train/finetune/evaluate modes explicitly.
+https://arxiv.org/abs/2104.04552	{{d}}	paper	LookupLM primary abstract reports hashed n-gram table scaling in RNN LMs and long-tail ASR gains.
+https://arxiv.org/html/2104.04552	{{d}}	paper	LookupLM full text says n-gram table and all parameters train from scratch; tests injection at layer 0 versus every layer in an RNN.

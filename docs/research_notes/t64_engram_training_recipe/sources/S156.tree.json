@@ -1,0 +1,266 @@
+{
+  "sha": "a1d5f4d5ecc7e1a82d86de5f355e5e9c4831506d",
+  "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/trees/a1d5f4d5ecc7e1a82d86de5f355e5e9c4831506d",
+  "tree": [
+    {
+      "path": ".gitignore",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c95de0694a5a1dd245b52251436a27a79524f09d",
+      "size": 141,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/c95de0694a5a1dd245b52251436a27a79524f09d"
+    },
+    {
+      "path": "LICENSE",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0e0e521ec13a0ef4ab3ae8e76b188300dd866328",
+      "size": 11338,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/0e0e521ec13a0ef4ab3ae8e76b188300dd866328"
+    },
+    {
+      "path": "NOTICE.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0118f2abbec5c67e4f28f8851add43551f19a9a5",
+      "size": 814,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/0118f2abbec5c67e4f28f8851add43551f19a9a5"
+    },
+    {
+      "path": "README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b81488d261dd7026d434a4f24fcb583eb67ba527",
+      "size": 3044,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/b81488d261dd7026d434a4f24fcb583eb67ba527"
+    },
+    {
+      "path": "docs",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "da75baab4728a0a34469efb061105019f5a33fd9",
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/trees/da75baab4728a0a34469efb061105019f5a33fd9"
+    },
+    {
+      "path": "docs/experiments.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c38372329f86fcad9ceca654bb74118bcf44c100",
+      "size": 6510,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/c38372329f86fcad9ceca654bb74118bcf44c100"
+    },
+    {
+      "path": "docs/large-models.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8d8ab62fb2b6071286934975e2bfcd288845e16d",
+      "size": 3124,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/8d8ab62fb2b6071286934975e2bfcd288845e16d"
+    },
+    {
+      "path": "licenses",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "caddb81555d2c86406c4bfd930acd57531dfdf1b",
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/trees/caddb81555d2c86406c4bfd930acd57531dfdf1b"
+    },
+    {
+      "path": "licenses/nanochat-MIT.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "72d95c190c0d14341d5b0720e28c88fb58690821",
+      "size": 1072,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/72d95c190c0d14341d5b0720e28c88fb58690821"
+    },
+    {
+      "path": "lowbit_ngram",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "cadc0789eee0a7da82bd895633d8a6c418c2edd3",
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/trees/cadc0789eee0a7da82bd895633d8a6c418c2edd3"
+    },
+    {
+      "path": "lowbit_ngram/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "size": 0,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "lowbit_ngram/attention.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e2cf1ebe348296d35695040ec1b4e4fa7ba2727d",
+      "size": 985,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/e2cf1ebe348296d35695040ec1b4e4fa7ba2727d"
+    },
+    {
+      "path": "lowbit_ngram/backbone_configs.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3607d9bc0f74e0443d78596ab6c619887b992212",
+      "size": 1512,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/3607d9bc0f74e0443d78596ab6c619887b992212"
+    },
+    {
+      "path": "lowbit_ngram/cli.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "04950f39741dff2670f5ac49af99603420f4a8a1",
+      "size": 4942,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/04950f39741dff2670f5ac49af99603420f4a8a1"
+    },
+    {
+      "path": "lowbit_ngram/data.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d495fbb8d78624c5ca282f0ff9d48d79cf0bd67e",
+      "size": 4888,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/d495fbb8d78624c5ca282f0ff9d48d79cf0bd67e"
+    },
+    {
+      "path": "lowbit_ngram/experiments.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4607a700efd1102abe332d0bc8ebcc0efbd0ba41",
+      "size": 11820,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/4607a700efd1102abe332d0bc8ebcc0efbd0ba41"
+    },
+    {
+      "path": "lowbit_ngram/large",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "05862bb71093815bd7152e9e0694a7e642f2f2d0",
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/trees/05862bb71093815bd7152e9e0694a7e642f2f2d0"
+    },
+    {
+      "path": "lowbit_ngram/large/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "size": 0,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "lowbit_ngram/large/evaluate.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9993211f610dea9268f05b0aadb444870c43943f",
+      "size": 10256,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/9993211f610dea9268f05b0aadb444870c43943f"
+    },
+    {
+      "path": "lowbit_ngram/large/extended_codec.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "31bb8832eba463528c56d638c186d580ece9b2c9",
+      "size": 3645,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/31bb8832eba463528c56d638c186d580ece9b2c9"
+    },
+    {
+      "path": "lowbit_ngram/large/lowbit_kernels.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f33ccfe9559b8ad1e07e22703beb10e8591a7fc2",
+      "size": 5413,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/f33ccfe9559b8ad1e07e22703beb10e8591a7fc2"
+    },
+    {
+      "path": "lowbit_ngram/large/qwen_codec.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1fbdaf5b46d633cf7559f7221f0c71e468354b41",
+      "size": 5684,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/1fbdaf5b46d633cf7559f7221f0c71e468354b41"
+    },
+    {
+      "path": "lowbit_ngram/large/worker.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5fc34e5d92a97159f12c994bb6e99e7e59f34262",
+      "size": 14945,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/5fc34e5d92a97159f12c994bb6e99e7e59f34262"
+    },
+    {
+      "path": "lowbit_ngram/models.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8f4f7028f688b93631134bc9d66f500a97fd7147",
+      "size": 5456,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/8f4f7028f688b93631134bc9d66f500a97fd7147"
+    },
+    {
+      "path": "lowbit_ngram/nanochat.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "52e6790b33864553ddd336b000a895f74ec8a093",
+      "size": 21558,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/52e6790b33864553ddd336b000a895f74ec8a093"
+    },
+    {
+      "path": "lowbit_ngram/quantization.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d91601016e42ed69c354a2a53c478aec513f2fc0",
+      "size": 7092,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/d91601016e42ed69c354a2a53c478aec513f2fc0"
+    },
+    {
+      "path": "lowbit_ngram/tokenizer.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "969d96c0b70eed978c1dcd5ce5062363a52e8db7",
+      "size": 5391,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/969d96c0b70eed978c1dcd5ce5062363a52e8db7"
+    },
+    {
+      "path": "pyproject.toml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e5baeed69178eada37cda7ac1ae066e841af40b1",
+      "size": 686,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/e5baeed69178eada37cda7ac1ae066e841af40b1"
+    },
+    {
+      "path": "requirements-large.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "13f139c8dd9c4a3d3d6019487e435cfc6860e85a",
+      "size": 139,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/13f139c8dd9c4a3d3d6019487e435cfc6860e85a"
+    },
+    {
+      "path": "tests",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "861b678ce69c278aeb02a214c46de6b50081bc5c",
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/trees/861b678ce69c278aeb02a214c46de6b50081bc5c"
+    },
+    {
+      "path": "tests/test_large_metrics.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "46923c3fe7bb84e4131e2b111046a6b84488d747",
+      "size": 895,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/46923c3fe7bb84e4131e2b111046a6b84488d747"
+    },
+    {
+      "path": "tests/test_models.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d16181a8d675754d41b120f396c7be62a7313476",
+      "size": 1964,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/d16181a8d675754d41b120f396c7be62a7313476"
+    },
+    {
+      "path": "tests/test_quantization.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1782091d25456b53d7d5d7387076c371f6882486",
+      "size": 2635,
+      "url": "https://api.github.com/repos/dualverse-ai/lowbit-ngram/git/blobs/1782091d25456b53d7d5d7387076c371f6882486"
+    }
+  ],
+  "truncated": false
+}
