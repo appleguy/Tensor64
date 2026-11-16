@@ -111,3 +111,6 @@ https://github.com/PipeNetwork/deepseek-v41-mlx	{{d}}	repo	Apache-2.0, 5-commit 
 https://github.com/PipeNetwork/deepseek-v41-mlx/issues	{{d}}	forum	Issue tracker has one user report; no independent controlled Engram quantization-quality result.
 https://github.com/PipeNetwork/deepseek-v41-mlx/releases	{{d}}	repo	No published releases listed for the small Engram quantization implementation.
 https://github.com/PipeNetwork/deepseek-v41-mlx/issues/2	{{d}}	forum	User reports a 427 GB model server stalled on a 512 GB Mac; operational memory report, not quantization-quality evidence.
+https://arxiv.org/abs/2610.21810	{{d}}	paper	Conditional Program reports 2-bit post-training n-gram-table compression with lower output KL than RTN across three trained memory families; not QAT.
+https://github.com/vllm-project/vllm/blob/main/docs/features/engram.md	{{d}}	docs	Official vLLM serving docs describe checkpoint-selected packed MXFP4 Engram tables and CPU offload; inference format, not training.
+https://ai.meta.com/research/publications/training-with-low-precision-embedding-tables/	{{d}}	paper	Meta publication reports FP32 SGD updates with stochastic-rounded FP16 embedding storage for recommender systems; adjacent, not 4-bit Engram QAT.
