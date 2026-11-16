@@ -1,0 +1,640 @@
+Unifying Mixture of Experts and Multi-Head Latent Attention for Efficient
+                           Language Models
+
+                    Sushant Mehta      Raj Dandekar, Rajat Dandekar, Sreedath Panat
+                   Google DeepMind                    Vizuara AI Labs
+               sushant@0523@gmail.com {raj, rajatdandekar, sreedath}@vizuara.com
+
+
+
+                      Abstract                               embedded systems, and edge computing platforms,
+                                                             requires fundamental architectural innovations be-
+    We present MoE-MLA-RoPE, a novel archi-                  yond the reduction of simple parameters (28). Al-
+    tecture combination that combines Mixture
+                                                             though large-scale models demonstrate remarkable
+    of Experts (MoE) with Multi-head Latent At-
+    tention (MLA) and Rotary Position Embed-                 capabilities (1; 22), their computational and mem-
+    dings (RoPE) for efficient small language mod-           ory requirements prohibit deployment on billions
+    els. Our approach addresses the fundamental              of devices around the world. Recent work on con-
+    trade-off between model capacity and computa-            strained domain modeling (6) reveals that mod-
+    tional efficiency through three key innovations:         els with fewer than 100M parameters can achieve
+    (1) fine-grained expert routing with 64 micro-           linguistic fluency when architectures are carefully
+    experts and top-k selection, enabling flexible          designed for efficiency.
+    specialization through 62  6 ≈ 3.6 × 10 pos-
+                                              7
+
+    sible expert combinations; (2) shared expert                This paper introduces MoE-MLA-RoPE, a novel
+    isolation that dedicates 2 always active experts         architecture that unifies three orthogonal efficiency
+    for common patterns while routing to 6 of 62             mechanisms: Mixture of Experts (MoE) (24; 8)
+    specialized experts; and (3) gradient-conflict-          for sparse computation, Multi-head Latent Atten-
+    free load balancing that maintains expert uti-           tion (MLA) (17) for memory-efficient attention,
+    lization without interfering with primary loss
+                                                             and Rotary Position Embeddings (RoPE) (25) for
+    optimization.
+                                                             parameter-free position encoding. We demon-
+    Extensive experiments on models ranging from             strate that these techniques address complementary
+    17M to 202M parameters demonstrate that
+                                                             bottlenecks: MoE reduces computational FLOPs
+    MoE-MLA-RoPE with compression ratio r =
+    d/2 achieves 68% KV cache memory reduc-
+                                                             through conditional routing, MLA compresses
+    tion and 3.2× inference speedup while main-              memory via low-rank key-value projections, and
+    taining competitive perplexity (0.8% degrada-            RoPE eliminates position embedding parameters
+    tion). Compared to the parameters with 53.9M             while improving length generalization.
+    parameters, MoE-MLA-RoPE improves the                       Our key insight is that expert specialization in
+    validation loss by 6.9% over the vanilla trans-
+                                                             MoE can compensate for information loss from
+    formers while using 42% fewer active param-
+    eters per forward pass. FLOP-matched exper-              MLA’s compression, while MLA’s memory savings
+    iments reveal even larger gains: 11.1% im-               enable deploying more experts within the same
+    provement with 3.2× inference acceleration.              memory budget. This creates a positive feedback
+    Automated evaluation using GPT-4 as a judge              loop: more experts enable better specialization,
+    confirms quality improvements in generation,             which in turn allows more aggressive compression
+    with higher scores on coherence (8.1/10), cre-           without quality degradation.
+    ativity (7.9/10) and grammatical correctness
+    (8.2/10). Our results establish that architec-
+    tural synergy, not parameter scaling, defines            Contributions:
+    the efficiency frontier for resource-constrained         1. Architectural Innovation: We present the first
+    language model deployment.
+                                                                systematic integration of fine-grained MoE with
+                                                                compressed attention mechanisms, demonstrat-
+1   Introduction
+                                                                ing that their synergy creates a new Pareto fron-
+The deployment of language models in resource-                  tier for efficiency-quality trade-offs in small
+constrained environments, such as mobile devices,               models.
+                                                        42
+                              Proceedings of the First BabyLM Workshop, pages 42–51
+                          November 8, 2025 ©2025 Association for Computational Linguistics
+2. Theoretical Analysis: We provide formal com-               Fine-Grained Expert Design. DeepSeek-
+   plexity analysis and empirical validation show-            MoE (4) introduced fine-grained segmentation,
+   ing that MoE-MLA synergy yields multiplica-                replacing N experts of dimension dff with mN
+   tive rather than additive efficiency gains, with           experts of dimension dff /m, while activating mk
+   expert specialization provably compensating for            experts to preserve computational budget. This
+   compression-induced information loss under                 exponentially
+                                                                          increases routing flexibility: from
+                                                               N       mN
+   mild assumptions.                                            k   to mk possible combinations.
+
+3. Gradient-Conflict-Free Training: We suc-                   Load Balancing Challenges. MoE training faces
+   cessfully adapt auxiliary-loss-free load balanc-           the fundamental challenge of balanced expert uti-
+   ing (12) to small-scale models, achieving bal-             lization. Traditional approaches add auxiliary
+   anced expert utilization without the training in-          losses (8):
+   stabilities typically associated with auxiliary
+   losses.
+                                                                          Ltotal = Lprimary + α · Lbalance         (3)
+4. Comprehensive Evaluation: Through ex-
+   tensive experiments on models from 17M                        However, these auxiliary terms introduce gradi-
+   to 202M parameters, we establish consis-                   ent conflicts. Recent work (12) proposes gradient-
+   tent improvements across multiple evaluation               free dynamic bias adjustment that modifies routing
+   paradigms: parameter-matched (6.9% improve-                logits without affecting gradients:
+   ment), FLOP-matched (11.1% improvement)
+                                                                                                            !
+   and automated quality assessment using state-                                                    fi
+                                                                                                      (t)
+                                                                      (t+1)               (t)
+   of-the-art LLMs as judges.                                   logitsi       = WgT x + bi − γ            −1  (4)
+                                                                                                    f¯(t)
+5. Open-Source Release: We will release all the
+   code, model checkpoints, and training recipes                      (t)
+                                                              where fi represents the fraction of tokens routed
+   to facilitate reproducible research in efficient           to expert i at step t.
+   architectures.
+                                                              2.2   Multi-Head Latent Attention
+2   Background and Related Work
+                                                              Standard multi-head attention (MHA) computes
+2.1 Mixture of Experts                                        attention weights between queries and keys:
+The MoE paradigm replaces monolithic feedfor-                                                               
+ward networks with a collection of expert networks                                                    QK T
+                                                               Attention(Q, K, V ) = softmax          √          V (5)
+E = {E1 , . . . , EN } and a learned routing function                                                   dk
+G : Rd → ∆N −1 that assigns inputs to experts.
+                                                                For each head h, projections are computed as:
+                       N
+                       X
+          MoE(x) =            G(x)i · Ei (x)       (1)
+                                                               Qh = XWhQ ,         Kh = XWhK , Vh = XWhV
+                        i=1
+                                                                                                           (6)
+  where G(x) ∈ ∆N −1 denotes the probability                    MLA (17) introduces low-rank factorization for
+simplex over N experts. Modern implementations                keys and values:
+employ sparse top-k routing (24), activating only
+k ≪ N experts:                                                                Kh = X WhKc WhKr                     (7)
+                                                                                     | {z } | {z }
+                                                                                      ∈Rd×r ∈Rr×dk
+                       X               G(x)i                                   Vh = X WhVc WhVr                    (8)
+MoEsparse (x) =                    P              ·Ei (x)                               |{z} |{z}
+                  i∈TopK(G(x),k)     j∈TopK G(x)j                                       ∈Rd×r ∈Rr×dk
+                                                  (2)
+   This reduces computational complexity from                    During inference, only compressed representa-
+O(N dmodel dff ) to O(kdmodel dff + N dmodel ), where         tions ChK = XWhKc and ChV = XWhVc are cached,
+the routing overhead becomes negligible for large             reducing memory from O(nHdk ) to O(nHr)
+dff .                                                         when r < dk .
+                                                         43
+2.3 Rotary Position Embeddings                             • Effective capacity: (Ns + k) × 14 = 2× standard
+RoPE (25) encodes absolute positions through ro-             FFN
+                                                                                                 
+tation matrices applied to query-key pairs:                  This configuration provides 62    6   ≈ 3.6 ×
+                                                           107 possible expert combinations, enabling fine-
+           RoPE(xm , m) = RΘ,m xm              (9)         grained functional specialization.
+
+  where RΘ,m is a block-diagonal rotation matrix           Gradient-Free Load Balancing. We implement
+with learnable frequencies Θ. This enables model-          auxiliary-loss-free balancing through dynamic bias
+ing relative positions through the inner product:          adjustment:
+
+     ⟨RΘ,m q, RΘ,n k⟩ = ⟨q, RΘ,n−m k⟩         (10)         Algorithm 1 Gradient-Free Load Balancing
+                                                            1: Initialize bias bi = 0 for all experts i
+   eliminating explicit position embeddings while           2: for each training step t do
+improving extrapolation to unseen sequence                  3:   Compute routing logits: ℓi = (Wg x)i + bi
+lengths.                                                    4:   Route tokens using TopK(softmax(ℓ))
+2.4 LLM-as-a-Judge Evaluation                               5:   Track expert loads: fi = tokens  to expert i
+                                                                                             total tokens
+                                                            6:   Update bias: bi ← bi − γ(fi − N1r )
+Recent work has established the reliability of us-          7: end for
+ing large language models as automated evaluators
+for generation quality (29; 2). GPT-4 in particu-
+                                                              This approach maintains balanced utilization (co-
+lar has shown strong correlation with human judg-
+                                                           efficient of variation < 0.1) without gradient inter-
+ments when provided with structured evaluation
+                                                           ference.
+criteria (16). This approach enables scalable and
+reproducible evaluation while avoiding the cost and        Latent Attention Integration. Our MLA im-
+variability of human annotation.                           plementation shares compression matrices across
+                                                           heads while maintaining head-specific reconstruc-
+3   Method                                                 tion:
+3.1 Architecture Design
+MoE-MLA-RoPE integrates MoE routing, latent                 C K = XW Kc ∈ Rn×r          (shared across heads)
+attention compression, and rotary position encod-                                                         (13)
+ing within a unified framework. Each transformer
+                                                            Kh = C K WhKr ∈ Rn×dk          (head-specific) (14)
+block processes inputs through:
+                                                              RoPE is applied after head-specific projection
+    h(ℓ) = x(ℓ) + MLA-RoPE(LayerNorm(x(ℓ) ))               but before attention computation, preserving rela-
+                                        (11)               tive position information in the compressed space.
+
+x(ℓ+1) = h(ℓ) + MoE(LayerNorm(h(ℓ) ))         (12)         3.2   Theoretical Analysis
+                                                           We provide a comprehensive theoretical foundation
+  where MLA-RoPE denotes our latent attention
+                                                           for understanding the efficiency gains and perfor-
+with integrated rotary embeddings.
+                                                           mance characteristics of MoE-MLA-RoPE. Our
+Fine-Grained MoE Configuration. Our archi-                 analysis encompasses computational complexity,
+tecture employs hierarchical expert design:                memory efficiency, approximation guarantees, and
+• Total experts: N = 64 fine-grained experts               convergence properties.
+• Shared experts: Ns = 2 always-active experts             3.2.1 Notation and Problem Setup
+  for common patterns                                      Let X ⊆ Rd denote the input space, with sequence
+• Routed experts: Nr = 62 specialized experts              length n and model dimension d. We consider a
+                                                           transformer with L layers, H attention heads per
+• Active selection: Top-k = 6 routing among spe-           layer, and head dimension dk = d/H. For MoE
+  cialized experts                                         components, let N denote total experts, Ns shared
+• Expert capacity: Each expert has 14 × standard           experts, Nr = N − Ns routed experts, and k the
+  FFN capacity                                             number of active routed experts per token. The
+                                                      44
+compression ratio is denoted ρ = r/d where r is            ratio ρ = r/d, the computational complexity per
+the latent dimension.                                      layer of MoE-MLA-RoPE is:
+  Define the following function classes:                                    
+                                                                OMoE-MLA = O n2 dρ
+   • FMHA : Standard multi-head attention trans-
+                                                                                            
+     formers                                                                  2        k + Ns 
+                                                                          + nd 1 + ρ +          (19)
+                                                                                         N
+   • FMLA : Transformers with latent attention
+     compression                                           achieving an asymptotic speedup factor ρ1 · k+N
+                                                                                                        N
+                                                                                                          s
+
+   • FMoE : Transformers with mixture of experts           over standard transformers as n → ∞.
+                                                             Combining the analyses above:
+   • FMoE-MLA : Our proposed architecture com-
+     bining both                                             CMoE-MLA = CMLA + CMoE − CFFN             (20)
+                                                                               2           2
+                                                                        = 2nd (1 + ρ) + 2n dρ
+3.2.2 Computational Complexity Analysis                                                             
+                                                                                         (k + Ns )d2
+We first establish precise complexity bounds for                          + O(dN ) + O
+                                                                                             N
+each architectural component.
+   Attention Complexity: For the sequence length                          − 4nd2                (21)
+                                                                            
+n and the dimension of the model d, the computa-                        = O n2 dρ
+tional complexity per layer is:                                                             
+                                                                              2        k + Ns 
+                                                                          + nd 1 + ρ +          (22)
+         CMHA = 4nd2 + 2n2 d                  (15)                                       N
+                      2                2
+         CMLA = 2nd + 2ndr + 2n r             (16)
+                                                              The standard transformer has complexity
+                = 2nd2 (1 + ρ) + 2n2 dρ       (17)         O(n2 d + 6nd2 ). For large n, the attention
+                                                                                               O(n2 d)
+                                                           term dominates, giving the speed-up O(n2 dρ) =
+where the first term represents linear projections         1
+and the second term is the attention computation.          ρ.     For the FFN component, the speedup is
+                                                               O(4nd2 )
+   For standard MHA, we compute Q, K, V pro-               O(nd2 (k+Ns )/N )
+                                                                                4N
+                                                                             = k+N s
+                                                                                     .
+jections (3nd2 operations), attention scores (n2 d
+operations), attention-weighted values (n2 d opera-        3.2.3 Memory Efficiency Analysis
+tions) and output projection (nd2 operations).             KV Cache Memory Reduction: The KV cache
+   For MLA, we compute Q projection (nd2 ), com-           memory requirement for MoE-MLA-RoPE is:
+pressed K, V projections (2ndr), attention in com-
+pressed space (2n2 r), reconstruction projections                 MMoE-MLA = 2nLHr = 2nLHdρ            (23)
+(2nrd), and output projection (nd2 ). Substituting
+                                                           achieving memory reduction factor (1 − ρ) com-
+r = ρd yields the stated complexity.
+                                                           pared to standard transformers requiring MMHA =
+   MoE Complexity: The per-token computational
+                                                           2nLHd.
+complexity of sparse MoE with N experts is:
+                                                             During autoregressive generation, we cache com-
+                                                         pressed representations C K , C V ∈ Rn×r for each
+                            kd2
+  CMoE = O(dN ) + O                                        of H heads in L layers. The total memory is
+         | {z }            N/Ns
+          routing |        {z   }                          2×n×L×H×r = 2nLHr. Standard transformers
+                           active                          cache full K, V ∈ Rn×d , requiring 2nLHd mem-
+                               + O(Ns d2 /N ) (18)                                          2nLHr
+                                                           ory. The reduction factor is 1 − 2nLHd  = 1 − ρ.
+                                 |  {z     }
+                                    shared
+                                                           3.2.4 Theoretical Implications
+   Routing requires computing scores for all N ex-         Our theoretical analysis reveals several key in-
+perts. Each expert has capacity d2 /N (assuming            sights.
+equal distribution). We activate k routed experts
+plus Ns shared experts, yielding the stated com-            1. Multiplicative Efficiency Gains: MoE and
+plexity.                                                       MLA target orthogonal bottlenecks, which
+   Overall Computational Efficiency: For sequence              yield multiplicative rather than additive im-
+length n, model dimension d, and compression                   provements.
+                                                      45
+    2. Optimal Compression Ratio: The above                    scope, this dataset enables controlled experimenta-
+       analysis suggests that an optimal compression           tion on narrative coherence and grammatical cor-
+       ratio exists where the expert specialization            rectness.
+       compensates maximally for information loss.                Evaluation metrics include:
+       Our empirical finding of ρ = 1/2 aligns with            • Perplexity: Standard language modeling metric
+       this theory.                                              on held-out validation set
+
+    3. Scaling Benefits: The convergence analysis              • Inference efficiency: Latency, memory usage,
+       indicates that larger models with more ex-                throughput measurements
+       perts can tolerate more aggressive compres-             • Expert utilization: Load balance coefficient of
+       sion, which explains our observed scaling                 variation across experts
+       trends.
+                                                               • Generation quality: Automated Assessment Us-
+    4. Stable Training: It is possible to have bal-              ing GPT-4 as a calibrated judge
+       anced expert utilization without gradient in-
+                                                               4.2   Model Configurations
+       terference, crucial for stable training at small
+       scales, where auxiliary losses often cause in-          We evaluated three architectural families on five
+       stability.                                              scales:
+                                                               Table 1: Model configurations evaluated. All models
+   These theoretical foundations not only explain              use vocabulary size 50,257 and maximum sequence
+our empirical results, but also provide guidance               length 512.
+for future architectural innovations in efficient lan-
+guage models.                                                   Config    Layers   Hidden     Heads    Parameters
+3.3 Implementation Details                                      XS          6         256       8        17.5M
+                                                                S           6         512       8        44.5M
+All experiments use the following configuration:
+                                                                M           9         512       8        54.1M
+• Optimizer: AdamW (β1 = 0.9, β2 = 0.95,
+                                                                L           12        768       12      123.3M
+  weight decay 0.1)
+                                                                XL          12       1024       16      202.7M
+• Learning rate: 3 × 10−4 with cosine decay to
+  10−5
+                                                               4.3   Comparison Methodologies
+• Warmup: Linear over 5,000 steps (10% of train-
+  ing)                                                         We employ two fair comparison strategies:
+
+• Batch size: 128 sequences × 512 tokens = 65,536              Parameter Matching. Models have identical to-
+  tokens                                                       tal parameter counts. For MoE
+                                                                                           p variants, we reduce
+                                                               the hidden dimensions by N/k to account for
+• Training duration: 50,000 steps (3.28B tokens)
+                                                               additional expert parameters, ensuring a fair com-
+• Dropout: 0.1 on attention and FFN                            parison of architectural choices given the capacity
+                                                               of the fixed model.
+• Gradient clipping: 1.0 (L2 norm)
+• Mixed precision: FP16 with dynamic loss scal-                FLOP Matching. Models have identical compu-
+  ing                                                          tational budgets per forward pass. MoE models
+                                                               can use larger
+                                                                           p dimensions due to sparse activation,
+• Hardware: 8× NVIDIA A100 40GB GPUs                           scaled by k/N . This comparison reflects real-
+• Framework: PyTorch 2.0 with custom CUDA                      world deployment constraints where the compute
+  kernels for MoE routing                                      cost is the limiting factor.
+
+4     Experimental Setup                                       4.4   LLM-Based Quality Evaluation
+                                                               To assess generation quality, we employ GPT-4
+4.1 Dataset and Evaluation                                     as an automated judge with structured evaluation
+We train on TinyStories (6), containing 2.1M syn-              criteria. For each model, we generate 100 story
+thetic children’s stories with constrained vocab-              completions from diverse prompts and evaluate
+ulary (10K unique tokens). Although limited in                 them across multiple dimensions:
+                                                          46
+• Grammatical Correctness: Syntactic accuracy               64 experts provide optimal granularity, balanc-
+  and proper language use                                 ing specialization capacity with routing efficiency.
+• Narrative Coherence: Logical flow and consis-           5.4   Memory and Latency Analysis
+  tency within the story
+                                                          Memory Footprint. Detailed memory usage dur-
+• Creativity: Originality and imaginative content         ing inference:
+• Overall Quality: Holistic assessment of the gen-          Despite higher parameter counts, MoE-MLA-
+  eration                                                 RoPE’s KV cache savings make it viable for
+                                                          memory-constrained deployment when inference
+  Each dimension is scored on a 1-10 scale using
+                                                          memory dominates.
+the following evaluation prompt:
+                                                          5.5   Scaling Analysis
+ Evaluate the following story completion on
+ a scale of 1-10 for [DIMENSION]. Consider                Performance improvements scale favorably with
+ [SPECIFIC CRITERIA]. Be consistent across                model size:
+ evaluations and use the full range of scores.
+ Story prompt: [PROMPT]                                      The monotonic increase in relative improvement
+ Completion: [GENERATED TEXT]                             (7.2% → 13.3%) suggests that the MoE-MLA syn-
+ Score (1-10):
+                                                          ergy becomes more pronounced on larger scales,
+                                                          contrary to many compression techniques showing
+5   Results                                               diminishing returns.
+5.1 Main Results: Parameter-Matched
+                                                          5.6   Generation Quality Assessment
+    Comparison
+                                                          LLM-Based Evaluation. We evaluated 100-
+Table 2 presents our main results comparing archi-        story completions from each model using GPT-4
+tectures with equal parameter counts.                     as an automated judge.
+   MoE-MLA-RoPE achieves 13.5% perplexity re-                MoE-MLA-RoPE shows significant improve-
+duction over the MHA baseline while using 42%             ments across all dimensions, with particularly
+fewer active parameters. The synergy between              strong gains in narrative coherence (+44% over
+MoE and MLA is evident: while MLA alone                   MHA). Automated evaluation demonstrates that ef-
+slightly degrades performance (+5.0%), combining          ficiency gains do not compromise generation qual-
+it with MoE yields the best results.                      ity.
+5.2 FLOP-Matched Comparison                               Qualitative Examples. Representative comple-
+When the computational budget is held constant,           tions for the prompt "Once upon a time, there was
+MoE architectures can leverage larger hidden di-          a little rabbit who lived in...":
+mensions:                                                    MHA: "...a cozy burrow under the old oak tree.
+  Under FLOP-matching, MoE-MLA-RoPE                       Every morning, the rabbit would come out to find
+achieves 17.9% perplexity improvement with                fresh clover. One day, she discovered a mysterious
+3.2× inference acceleration, demonstrating that           blue stone that sparkled in the sunlight."
+architectural efficiency translates into superior            MLA-RoPE: "... a beautiful meadow filled with
+performance given fixed computational budgets.            wildflowers. The rabbit loved to explore beyond
+                                                          the hills, where ancient stones marked forgotten
+5.3 Ablation Studies                                      paths. One misty morning, she found a glowing
+Compression Ratio Impact. We systematically               pebble that hummed with magic."
+vary the latent dimension to understand the                  MoE-MLA-RoPE: "... a hidden valley where
+compression-quality trade-off:                            the seasons danced in perfect harmony. The rabbit,
+   The optimal 2:1 compression ratio suggests a           named Luna, possessed a unique gift, she could
+fundamental sweet spot where expert specialization        understand the whispers of the wind. Each morn-
+effectively compensates for moderate information          ing brought new adventures as she helped fellow
+loss.                                                     creatures solve their problems using wisdom gath-
+                                                          ered from the breeze. Today, the wind spoke of
+Expert Granularity. Fine-grained expert design            a crystal cave where time flowed differently, and
+is crucial for performance:                               Luna’s curiosity sparked like never before."
+                                                     47
+Table 2: Parameter-matched comparison (53.9M parameters). All results averaged over 3 random seeds with
+standard deviations shown. Statistical significance tested using paired t-test.
+
+                  Model                 Compression              Validation          Active
+                                         Ratio (r/d)            Perplexity (↓)     Parameters
+                  MHA                        —                  8.542 ± 0.021        53.9M
+                  MLA                        1/2                8.971 ± 0.034        53.9M
+                  MLA-RoPE                   1/2                8.579 ± 0.025        53.9M
+                  MoE-MHA                    —               8.092 ± 0.019**         31.4M
+                  MoE-MLA                    1/2             7.741 ± 0.018**         31.4M
+                  MoE-MLA-RoPE               1/2             7.388 ± 0.015**         31.4M
+
+            Table 3: FLOP-matched comparison. MoE models use 645d vs 512d for dense models.
+
+                   Model                 Config        Val. PPL (↓)       FLOPs      Speedup
+                   MHA                   9L-512d            8.542          1.00×      1.0×
+                   MLA-RoPE              9L-512d            8.579          0.98×      1.1×
+                   MoE-MHA               9L-645d         7.347**           1.00×      2.8×
+                   MoE-MLA-RoPE          9L-645d         7.012**           0.99×      3.2×
+
+
+  The output MoE-MLA-RoPE demonstrates su-                  human preferences (16; 2), supporting our evalua-
+perior narrative complexity, character development,         tion approach.
+and imaginative worldbuilding while maintaining
+grammatical precision.                                      7    Conclusion
+                                                            This work presents MoE-MLA-RoPE, a novel ar-
+6   Related Work
+                                                            chitecture that demonstrates how synergistic com-
+Efficient Transformers. Numerous works ad-                  bination of Mixture of Experts with Multi-head
+dress transformer efficiency through the atten-             Latent Attention creates a new efficiency frontier
+tion approximation (13; 27; 3), parameter shar-             for small language models. Through extensive ex-
+ing (14; 5), or pruning (20; 26). Our approach is           perimentation with models ranging from 17M to
+orthogonal and complementary to these methods.              202M parameters, we establish the following key
+                                                            findings.
+Small Language Models. Recent work demon-
+strates surprising capabilities in sub-100M parame-         1. Architectural Innovation Yields Multiplica-
+ter models (6; 23; 18; 31). MiniGPT-4 (30) and Phi          tive Benefits. Our experiments demonstrate that
+series (11) show that data quality and architectural        combining MoE with MLA produces gains that
+choices can compensate for scale. We extend this            exceed the sum of individual components. In com-
+line by showing that architectural innovation yields        parisons matched to the parameters, while MLA
+greater gains than parameter scaling alone.                 alone degrades performance by 5.0% and MoE
+                                                            alone improves by 5.3%, their combination in MoE-
+Sparse Models. Beyond MoE, sparsity has been
+                                                            MLA-RoPE achieves an improvement of 13.5%.
+explored by magnitude pruning (9), structured spar-
+                                                            This synergy arises from orthogonal optimization
+sity (19), and dynamic sparsity (7). Recent work
+                                                            targets. MLA reduces memory bandwidth require-
+on hardware-aware sparsity (21) demonstrates prac-
+                                                            ments through KV cache compression (68% reduc-
+tical speedups. MoE provides learned, input-
+                                                            tion), while MoE reduces computational intensity
+dependent sparsity that preserves model capacity.
+                                                            through sparse expert activation (42% fewer ac-
+Evaluation Methodologies. The use of LLMs as                tive parameters). The formal complexity analysis
+evaluators has gained traction with works such as           (Theorems 1-2) confirms that these benefits scale
+AlpacaEval (15) and MT-Bench (29). Studies show             with the length of the sequence and the size of the
+a strong correlation between GPT-4 judgments and            model.
+                                                       48
+             Table 4: Effect of compression ratio on MoE-MLA-RoPE (9L-512d, 53.9M params).
+
+                           Compression        Latent      Validation         Memory
+                           Ratio              Dim (r)    Perplexity (↓)      Savings
+                           1:1                 512       7.347 ± 0.016          0%
+                           2:1                 256       7.388 ± 0.015         50%
+                           4:1                 128       7.916 ± 0.024         75%
+                           8:1                  64       8.893 ± 0.041        87.5%
+
+
+Table 5: Impact of expert granularity. All maintain 8        assessments with human evaluation would provide
+active experts.                                              additional confidence in generation quality metrics.
+
+ Design       Total     Routing     Val. PPL     Load        Broader Impact. As language models prolifer-
+             Experts     Space         (↓)        CV         ate to billions of edge devices, architectural innova-
+                                                             tions that maintain quality while drastically reduc-
+ Coarse          8         —         8.234      0.00
+                           14                                ing computational requirements become essential.
+ Standard       16         6         7.812      0.08        This work establishes that a thoughtful combina-
+                           62
+ Fine           64          6         7.388      0.06        tion of complementary efficiency techniques, such
+                                                             as sparse computation through MoE and memory
+                                                             compression through MLA, can achieve perfor-
+2. Efficiency Gains Scale with Model Size. The
+                                                             mance exceeding larger dense models while re-
+scaling analysis demonstrates monotonically in-
+                                                             maining deployable on resource-constrained hard-
+creasing benefits from 7.2% at 17M parameters to
+                                                             ware. We will release all code and models to facili-
+13.3% at 202M parameters. This contrasts with
+                                                             tate continued research in efficient architectures.
+many compression techniques that show diminish-
+                                                                The success of MoE-MLA-RoPE demonstrates
+ing returns (10) and suggests that the MoE-MLA
+                                                             a general principle for efficient model design: iden-
+combination may be particularly valuable for con-
+                                                             tify orthogonal bottlenecks and combine solutions
+tinued scaling. Consistent improvements in all
+                                                             that create positive feedback loops. As the field pro-
+model sizes validate that architectural innovation,
+                                                             gresses toward universal deployment of language
+rather than a mere parameter count, drives effi-
+                                                             understanding, such architectural innovations will
+ciency in resource-constrained settings.
+                                                             be crucial to democratizing AI capabilities across
+3. Practical Implications. The 3.2× inference                diverse computational environments.
+speedup and 68% memory reduction make MoE-
+MLA-RoPE particularly suitable for edge deploy-              Acknowledgments
+ment. Despite using 8× more total parameters                 Computational resources were provided by
+through 64 experts, the sparse activation pattern            Lambda.ai through their research grant program.
+(only 8 active) and compressed KV cache result               We also acknowledge the TinyStories authors for
+in net memory savings during inference. Gradient-            creating a valuable benchmark for small-model re-
+free load balancing eliminates training instabilities        search.
+reported in prior MoE work (8), achieving a co-
+efficient of variation below 0.1 without auxiliary
+losses.                                                      References
+                                                         [1] Tom Brown, Benjamin Mann, Nick Ryder, et al.
+Limitations and Future Directions. Several lim-       2020. Language Models are Few-Shot Learners. In
+itations warrant future investigation: (1) the 40%    Advances in Neural Information Processing Systems
+training time overhead can be addressed using spe-    33 (NeurIPS 2020).
+cialized hardware or more efficient routing algo- [2] Wei-Lin Chiang, Zhuohan Li, Zi Lin, et al. 2023.
+rithms; (2) the evaluation of diverse tasks beyond    Vicuna: An Open-Source Chatbot Impressing GPT-
+narrative generation would strengthen generaliz-      4 with 90%* ChatGPT Quality. https://vicuna.
+ability claims; (3) dynamic expert selection based    lmsys.org
+on input complexity could further improve effi- [3] Krzysztof Choromanski, Valerii Likhosherstov,
+ciency; and (4) validation of LLM-based quality       David Dohan, et al. 2020. Rethinking Attention with
+                                                        49
+                     Table 6: Memory breakdown (MB) for 12L-1024d models, batch size 16.
+
+                   Component       MHA       MLA-RoPE            MoE-MHA       MoE-MLA-RoPE
+                   Parameters        203         203               892                 892
+                   KV Cache          384         192               384                 192
+                   Activations        48          52                64                  68
+                   Total             635          447              1340               1152
+                   vs. MHA           —           -30%             +111%               +81%
+
+ Table 7: Scaling behavior across model sizes. Relative improvement shows MoE-MLA-RoPE vs. MHA baseline in
+ parameter-matched setting.
+
+                  Model     Params      MHA      MoE-MLA-RoPE               Relative         95% CI
+                  Size       (M)        PPL          PPL                  Improvement
+                  XS          17.5      12.84           11.91                 -7.2%          ±0.4%
+                  S           44.5      10.47            9.59                 -8.4%          ±0.3%
+                  M           63.3      8.54            7.71                  -9.7%          ±0.3%
+                  L          123.3       6.23            5.51                -11.5%          ±0.2%
+                  XL         202.7       5.12            4.44                -13.3%          ±0.2%
+
+
+   Performers. In International Conference on Learning       [11] Suriya Gunasekar, Yi Zhang, Jyoti Aneja, et al.
+   Representations (ICLR 2021).                                  2023. Textbooks Are All You Need. arXiv preprint
+                                                                 arXiv:2306.11644.
+[4] Damai Dai, Chengqi Deng, Chenggang Zhao, et al.
+    2024. DeepSeekMoE: Towards Ultimate Expert Spe-          [12] Zeyu He, Yijie Chen, and Mingyuan Zhou.
+    cialization in Mixture-of-Experts Language Models.           2024. Auxiliary-Loss-Free Load Balancing
+    arXiv preprint arXiv:2401.06066.                             Strategy for Mixture-of-Experts. arXiv preprint
+                                                                 arXiv:2408.15664.
+[5] Mostafa Dehghani, Stephan Gouws, Oriol Vinyals,
+    et al. 2018. Universal Transformers. In International    [13] Nikita Kitaev, Åukasz Kaiser, and Anselm Lev-
+    Conference on Learning Representations (ICLR                 skaya. 2020. Reformer: The Efficient Transformer.
+    2019).                                                       In International Conference on Learning Representa-
+                                                                 tions (ICLR 2020).
+[6] Ronen Eldan and Yuanzhi Li. 2023. TinyStories:
+    How Small Can Language Models Be and Still Speak         [14] Zhenzhong Lan, Mingda Chen, Sebastian Good-
+    Coherent English? In Proceedings of the 61st Annual          man, et al. 2019. ALBERT: A Lite BERT for Self-
+    Meeting of the Association for Computational Lin-            supervised Learning of Language Representations.
+    guistics (ACL 2023).                                         In International Conference on Learning Representa-
+                                                                 tions (ICLR 2020).
+[7] Utku Evci, Trevor Gale, Jacob Menick, et al. 2020.
+    Rigging the Lottery: Making All Tickets Winners.         [15] Xuechen Li, Tianyi Zhang, Yann Dubois, et
+    In International Conference on Machine Learning              al. 2023. AlpacaEval: An Automatic Evaluator
+    (ICML 2020).                                                 of Instruction-following Models. https://github.
+                                                                 com/tatsu-lab/alpaca_eval
+[8] William Fedus, Barret Zoph, and Noam Shazeer.
+    2022. Switch Transformers: Scaling to Trillion Pa-       [16] Yang Liu, Dan Iter, Yichong Xu, et al. 2023. G-Eval:
+    rameter Models with Simple and Efficient Sparsity.           NLG Evaluation using GPT-4 with Better Human
+    Journal of Machine Learning Research 23(120):1-39.           Alignment. In Proceedings of the 2023 Conference on
+                                                                 Empirical Methods in Natural Language Processing
+[9] Jonathan Frankle and Michael Carbin. 2018. The               (EMNLP 2023).
+    Lottery Ticket Hypothesis: Finding Sparse, Trainable
+    Neural Networks. In International Conference on          [17] DeepSeek-AI. 2024. DeepSeek-V2: A Strong, Eco-
+    Learning Representations (ICLR 2019).                        nomical, and Efficient Mixture-of-Experts Language
+                                                                 Model. arXiv preprint arXiv:2405.04434.
+[10] Amir Gholami, Sehoon Kim, Zhen Dong, et al.
+    2022. A Survey of Quantization Methods for Efficient     [18] Zechun Liu, Changsheng Zhao, Forrest Iandola, et
+    Neural Network Inference. In Low-Power Computer              al. 2024. MobileLLM: Optimizing Sub-billion Pa-
+    Vision (Chapman and Hall/CRC), pp. 291-326.                  rameter Language Models for On-Device Use Cases.
+                                                            50
+ Table 8: GPT-4 evaluation scores (1-10 scale) for generated stories. Mean ± std over 100 samples from 12L-1024d
+ models. Inter-rater consistency measured using split-half correlation (r = 0.87).
+
+                    Model                  Grammar         Creativity   Coherence      Overall
+                                              (↑)             (↑)          (↑)          (↑)
+                    MHA                    7.1 ± 0.8       5.9 ± 1.2    5.6 ± 1.1     6.2 ± 0.9
+                    MLA-RoPE               7.8 ± 0.7       7.2 ± 1.0    7.3 ± 0.9     7.4 ± 0.8
+                    MoE-MHA                7.5 ± 0.7       6.8 ± 1.0    6.9 ± 0.9     7.1 ± 0.8
+                    MoE-MLA-RoPE           8.2 ± 0.6       7.9 ± 0.8    8.1 ± 0.7     8.1 ± 0.7
+
+
+   In International Conference on Machine Learning          [29] Lianmin Zheng, Wei-Lin Chiang, Ying Sheng, et al.
+   (ICML 2024).                                                 2023. Judging LLM-as-a-Judge with MT-Bench and
+                                                                Chatbot Arena. In Advances in Neural Information
+[19] Christos Louizos, Max Welling, and Diederik P.             Processing Systems 36 (NeurIPS 2023).
+    Kingma. 2018. Learning Sparse Neural Networks
+    through L0 Regularization. In International Confer-     [30] Deyao Zhu, Jun Chen, Xiaoqian Shen, et al. 2023.
+    ence on Learning Representations (ICLR 2018).               MiniGPT-4: Enhancing Vision-Language Under-
+                                                                standing with Advanced Large Language Models.
+[20] Paul Michel, Omer Levy, and Graham Neubig. 2019.           arXiv preprint arXiv:2304.10592.
+    Are Sixteen Heads Really Better than One? In Ad-
+    vances in Neural Information Processing Systems 32      [31] Sushant Mehta, Raj Dandekar, Rajat Dandekar, et
+    (NeurIPS 2019).                                             al. 2023. Latent Multi-Head Attention for Small Lan-
+                                                                guage Models. arXiv preprint arXiv:2506.09342.
+[21] Asit Mishra, Jorge Albericio Latorre, Jeff Pool, et
+    al. 2021. Accelerating Sparse Deep Neural Networks.
+    arXiv preprint arXiv:2104.08378.
+
+[22] OpenAI. 2023. GPT-4 Technical Report. arXiv
+    preprint arXiv:2303.08774.
+
+[23] Timo Schick and Hinrich SchÃ¼tze. 2020. It’s Not
+    Just Size That Matters: Small Language Models Are
+    Also Few-Shot Learners. In Proceedings of the 2021
+    Conference of the North American Chapter of the
+    Association for Computational Linguistics (NAACL
+    2021).
+
+[24] Noam Shazeer, Azalia Mirhoseini, Krzysztof
+    Maziarz, et al. 2017. Outrageously Large Neural
+    Networks: The Sparsely-Gated Mixture-of-Experts
+    Layer. In International Conference on Learning Rep-
+    resentations (ICLR 2017).
+
+[25] Jianlin Su, Murtadha Ahmed, Yu Lu, et al. 2024. Ro-
+    Former: Enhanced Transformer with Rotary Position
+    Embedding. Neurocomputing 568:127063.
+
+[26] Elena Voita, David Talbot, Fedor Moiseev, et al.
+    2019. Analyzing Multi-Head Self-Attention: Special-
+    ized Heads Do the Heavy Lifting, the Rest Can Be
+    Pruned. In Proceedings of the 57th Annual Meeting of
+    the Association for Computational Linguistics (ACL
+    2019).
+
+[27] Sinong Wang, Belinda Z. Li, Madian Khabsa, et al.
+    2020. Linformer: Self-Attention with Linear Com-
+    plexity. arXiv preprint arXiv:2006.04768.
+
+[28] Fali Wang, Zhiwei Zhang, Xianren Zhang, et al.
+    2024. A Comprehensive Survey of Small Language
+    Models in the Era of Large Language Models. arXiv
+    preprint arXiv:2411.03350.
+                                                           51
+
