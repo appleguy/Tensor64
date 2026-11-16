@@ -184,3 +184,6 @@ https://arxiv.org/abs/2610.01153	{{d}}	paper	Reopened LOOM abstract: 100M–1.7B
 https://arxiv.org/abs/2611.15271	{{d}}	paper	Reopened small-MoE study: 25M–117M models show parallelism changes near-tie routing decisions without measurable quality change beyond seed effects.
 https://arxiv.org/abs/2511.10676	{{d}}	paper	Reopened pre-attention predictor paper: same-token pre-attention prediction with ranking-aware loss reports 93.03–97.62% route accuracy on three larger MoEs; this predicts prefetch and leaves execution routing native.
 https://arxiv.org/abs/2605.09165	{{d}}	paper	Reopened looped-MoE scaling study: routing divergence across recurrent passes helps recover expressivity; does not compare D640's top-1 shared versus per-loop router.
+ssh://wrx80/srv/wNVM/AI_Agent_Runtime/t64-d640-run/progress.jsonl	{{d}}	repo	Read-only step-20500 snapshot: aux 1.0071, balance .9931, z .1401, no sampled drops/overflow, high routing entropy; per-expert histogram absent.
+https://arxiv.org/abs/2604.07030	{{d}}	paper	Primary abstract for controlled small-scale MoE routing/balancing testbed; balancing scope matters to utilization-specialization tradeoff.
+https://arxiv.org/pdf/2604.07030	{{d}}	paper	Full primary PDF saved as sources/S220.pdf and extracted as S220.txt; 98 configurations and global-batch balance-scope findings.

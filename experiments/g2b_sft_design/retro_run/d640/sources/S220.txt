@@ -1,0 +1,1356 @@
+                                        Preprint. Under review.
+
+
+
+
+                                        MoE Routing Testbed: Studying Expert Specialization and
+                                        Routing Behavior at Small Scale
+
+                                            Tobias Falke∗ Nicolas Anastassacos∗ Samson Tan Chankrisna Richy Meas
+                                            Chandana Satya Prakash Nitesh Sekhar M Saiful Bari Krishna Kompella
+                                            Gamaleldin F. Elsayed∗
+                                            Amazon AGI
+                                            falket@amazon.com
+
+
+
+
+arXiv:2604.07030v1 [cs.LG] 8 Apr 2026
+                                                                                  Abstract
+
+                                                  Sparse Mixture-of-Experts (MoE) architectures are increasingly popular
+                                                  for frontier large language models (LLM) but they introduce training chal-
+                                                  lenges due to routing complexity. Fully leveraging parameters of an MoE
+                                                  model requires all experts to be well-trained and to specialize in non-
+                                                  redundant ways. Assessing this, however, is complicated due to lack of
+                                                  established metrics and, importantly, many routing techniques exhibit
+                                                  similar performance at smaller sizes, which is often not reflective of their
+                                                  behavior at large scale. To address this challenge, we propose the MoE
+                                                  Routing Testbed, a setup that gives clearer visibility into routing dynamics
+                                                  at small scale while using realistic data. The testbed pairs a data mix with
+                                                  clearly distinguishable domains with a reference router that prescribes ideal
+                                                  routing based on these domains, providing a well-defined upper bound for
+                                                  comparison. This enables quantifiable measurement of expert specializa-
+                                                  tion. To demonstrate the value of the testbed, we compare various MoE
+                                                  routing approaches and show that balancing scope is the crucial factor that
+                                                  allows specialization while maintaining high expert utilization. We confirm
+                                                  that this observation generalizes to models 35x larger.
+
+
+                                        1     Introduction
+
+                                        In recent years, sparse Mixture-of-Experts (MoE) architectures (Shazeer et al., 2017) have
+                                        become increasingly popular for frontier large language models (LLMs) such as Gemini
+                                        (Comanici et al., 2025), DeepSeekV3 (DeepSeek-AI et al., 2025) and Qwen3 (Yang et al.,
+                                        2025). Their sparse nature enables scaling model capacity without proportional increases
+                                        in computation, improving training and inference efficiency and allowing model size to
+                                        grow to scales otherwise impossible (Fedus et al., 2022; DeepSeek-AI et al., 2025). However,
+                                        compared to dense architectures, MoEs are harder to train as their routing mechanisms
+                                        introduce additional hyper-parameters that require careful tuning. Furthermore, perplexity-
+                                        based metrics may not reveal meaningful differences between routing techniques when
+                                        token budget and model size are small, posing a risk when scaling up.
+                                        Expert specialization has been identified as essential for leveraging the increased capacity
+                                        of sparse MoE models and preventing learning redundant knowledge representations (Dai
+                                        et al., 2024; Guo et al., 2025; Lv et al., 2025). Yet, despite various attempts to measure expert
+                                        specialization, so far no widely accepted metric has been established.
+                                        To address these challenges, we introduce the MoE Routing Testbed, which consists of two
+                                        key components: a highly separated data mix composed of distinct domains and a reference
+                                        router created for that mix (Figure 1). We verify that this reference router outperforms all
+                                        learned routing methods tested, providing an upper bound for quantitative comparison. We
+                                        can identify experts that receive all their tokens from a single domain as highly specialized,
+                                             * Core contributors
+
+
+
+                                                                                       1
+Preprint. Under review.
+
+
+
+
+                                                                                   0.8
+                               Sequence Length
+
+
+
+
+                                                           Expert Specialization
+       Batch                                                                       0.6
+
+
+                                   Router                                                       Scope
+                                                                                   0.4          1 sequence
+                                                                                                2 sequences
+                                                                                                8 sequences
+                        E4       E3    E2        E1                                             16 sequences
+                                                                                   0.2
+                Util    High    Low    Low   Med
+
+               Purity
+                                                                                         0.5   0.6      0.7     0.8       0.9   1
+                        Low     High   Med   High
+                                                                                                     Expert Utilization
+
+Figure 1: Testbed design: Domains (color-                 Figure 2: The routing testbed can clearly
+coded) in the data mix are used to define                 capture the utilization vs. specialization
+a reference routing for domain-specific to-               trade-off inherent to MoE training even at
+kens (but not generic tokens). For learned                small scale. As fewer balancing is applied
+routers, the domain purity of tokens sent to              ( to ), utilization is traded off for special-
+a specific expert can then capture the degree             ization. Better trade-offs are possible when
+of specialization, along with its utilization.            balancing over more token sequences.
+
+
+whereas experts receiving cross-domain tokens as less specialized. We refer to this property
+as routing purity. The testbed provides three main advantages: (1) it enables directly
+measuring expert specialization through routing purity, (2) it uses realistic natural language
+data rather than synthetic sequences, staying close to the real-world language modeling
+task, and (3) can be used reliably at small scale.
+We use the routing testbed to study load balancing methods in MoE training. Balancing
+mechanisms serve two purposes: enabling efficient expert parallelism and preventing router
+collapse. Yet both can conflict with specialization. Various balancing methods have been
+proposed, including auxiliary losses (Lepikhin et al., 2021), expert biases (Wang et al., 2024),
+and assignment algorithms (Lewis et al., 2021; Clark et al., 2022). As Figure 2 shows, our
+testbed clearly captures that decreasing balancing strength trades expert utilization for
+specialization. A crucial factor is the scope of tokens (or sequences) over which balance is
+encouraged (Qiu et al., 2025). In our testbed, this effect is clearly visible: as scope increases,
+we are able to achieve better utilization-specialization trade-offs. All data points in the
+figure were obtained with small-scale models of only 50M active (270M total) parameters.
+Beyond the crucial role of scope, we find that allowing sufficient tokens-per-expert at local
+scope (and thereby avoiding token dropping) is necessary to benefit from specialization.
+The choice of balancing method itself in fact plays a minor role, all methods perform well at
+sufficiently large scope. Furthermore, we verify that findings from our efficient small scale
+setup also hold at larger scale (270M → 9.6B, 35x larger).
+To summarize, we make the following contributions: 1) We introduce the MoE Routing
+Testbed, enabling discovery of effective routing configurations from small-scale experiments.
+2) The testbed directly measures expert specialization and utilization, providing insights
+beyond standard perplexity metrics. 3) We show that balancing scope matters more than
+method choice, and that sufficient local tokens-per-expert is critical for specialization. 4) We
+demonstrate that routing decisions identified at small scale generalize to larger models.
+
+
+2     Background
+
+2.1   Mixture-of-Experts
+
+Transformer-based MoE models replace each feed-forward MLP block with E MLP experts,
+activating only a subset of experts for each token. Given a token representation x ∈ Rd (from
+
+
+                                                      2
+Preprint. Under review.
+
+
+
+
+a batch of T tokens), a routing network R : Rd → RE computes routing logits z = R(x).
+In top-k token choice routing, the k highest-scoring experts are selected per token and
+their corresponding logits are normalized using a softmax to obtain routing weights, w( x ).
+The final output is computed as a weighted combination of the selected expert outputs,
+y = ∑i∈top-k(x) wi (x) · Ei (x).
+
+
+2.2     Load Balancing
+
+Training MoE models typically requires mechanisms to balance token assignments across
+experts. Without such mechanisms, routers tend to collapse, directing most tokens to a
+small subset of experts, which can significantly degrade both model quality and efficiency.
+
+2.2.1    Load Balancing Methods
+
+We compare four token balancing approaches from the literature: Load Balancing Loss
+(LBL) (Lepikhin et al., 2021; Fedus et al., 2022) adds an auxiliary loss LLBL = E · ∑iE f i · Pi
+to penalize uneven distributions; Balanced Assignment (BA) (Lewis et al., 2021) uses an
+auction algorithm to enforce exactly T/E tokens per expert; Sinkhorn Routing (SH) (Clark
+et al., 2022) applies optimal transport with iterative normalization for approximate balance;
+and Expert Bias (EB) (DeepSeek-AI et al., 2025) adjusts expert-specific biases based on
+utilization to converge towards balance over time. These methods differ in whether they
+enforce strict vs. approximate balance, affect routing immediately vs. with delay, and offer
+explicit strength control. See Appendix A.1 for detailed descriptions.
+
+2.2.2    Balancing Scope
+
+In addition to the balancing method and the strength with which it is applied, a third
+important factor is the scope of tokens T over which balancing is enforced or encouraged.
+Tokens can be selected across sequence and batch dimensions. If the scope is small, such
+as spanning just a single token sequence from one data source, applying balancing can
+introduce a direct conflict with expert specialization since closely related tokens are forced
+to be routed to different experts. Our experiments in Section 4 clearly demonstrate this.
+As recently pointed out by Qiu et al. (2025), many publicly available training frameworks,
+by default, balance over the tokens locally present on one device. In large-scale distributed
+training, where gradient accumulation or pipeline parallelism are commonly used, the
+per-device micro-batch often contains just a single sequence, making expert specialization
+challenging. It is therefore important to carefully control the scope of token balancing,
+especially when also applying sequence parallelism, and to add cross-device communication
+if needed. Controlling scope is also crucial for fair comparisons of balancing methods. EB
+was originally claimed to be superior to LBL (DeepSeek-AI et al., 2025), but later shown to
+be on par when used at the same scope (Qiu et al., 2025). Our experiments in the routing
+testbed explicitly control scope and confirm this finding using only a fraction of the compute.
+The conflict between specialization and single-sequence balancing assumes a (packed)
+sequence is from a single source. Mixing multiple sources into a single training sequence
+can reduce this challenge, but only to a limited extent. See A.2 for a more detailed discussion.
+
+2.3     Expert Specialization
+
+While early work showed that experts naturally specialize to well-defined clusters in syn-
+thetic data (Chen et al., 2022), measuring specialization in MoEs trained on real-world data
+remains challenging. Early approaches compared token distributions across domains (Jiang
+et al., 2024) or measured the impact of excluding top experts (Dai et al., 2024). Recent work
+has developed more precise metrics: routing consistency and score variance (Guo et al.,
+2025), expert activation norm matrices (Lv et al., 2025) and expert output similarities (Omi
+et al., 2025), yet these works struggle with interpretability of their metrics. Most relevant
+to our work, Dikkala et al. (2023) use synthetic data with well-defined specialization as a
+
+
+                                               3
+Preprint. Under review.
+
+
+
+
+          #   Data Source                           Domains              R1   R2    R3
+                                                                         √√         √
+          1   Mixture of Gaussians                  Gaussians            √√   ××    √
+          2   Samples from context-free grammars    Distinct vocabs or         ×
+                                                    grammars             √    √     √
+          3   Any human language text corpus        Languages            √    √     √
+          4   Any human language text corpus        Text genres          √    √
+          5   Text classification datasets          Classes                   √     ×
+                                                                                    √
+          6   Typical LLM training mix              unknown              ×
+
+
+ Table 1: Potential data sources for the routing testbed mix. See main text for discussion.
+
+
+reference for comparing routing approaches. However, whether findings from synthetic
+data transfer to real language distributions remains unclear.
+
+
+3     Routing Testbed
+
+A core challenge in evaluating MoE training is the absence of ground truth for optimal rout-
+ing decisions. We address this by introducing a routing testbed with two key components:
+(a) a data mix M composed of D clearly separable domains M = M1 ∪ M2 ∪ · · · ∪ M D ,
+and (b) a reference router that prescribes ideal expert assignments based on these domains.
+We verify that this reference router outperforms all learned routing methods tested and, in
+that sense, provides an upper bound for quantitative comparison.
+The reference router enables direct measurement of two critical properties. First, expert
+specialization can be quantified by comparing learned routing assignments against the
+reference: experts receiving tokens primarily from a single domain are highly specialized,
+while those receiving cross-domain tokens are less specialized. Second, expert utilization
+measures whether all experts receive a comparable number of tokens. While domains
+provide a strong prior for specialization, not all tokens are equally domain-specific—some
+appear across all domains. The reference router accounts for this by treating tokens differ-
+ently based on their domain-specificity (see Section 3.1.3). The following sections discuss
+these components of the testbed in detail.
+
+
+3.1     Data Mix Construction
+
+3.1.1    Desiderata
+
+A data mix for the routing testbed needs to satisfy the following requirements:
+
+        • R1 - Separate Domains: The mix needs to have clearly defined domains against
+          which routing can be evaluated. This separation needs to exist even at the token
+          level, since routing in MoEs happens per token.
+
+        • R2 - Natural Text: To make the testbed as close as possible to the target task, which
+          is general language modeling on large-scale data, we require the data to be natural
+          human language data, rather than artificial or synthetic data.
+
+        • R3 - Sufficient Volume: We need a sufficient amount of data to train language
+          models on the mix to obtain interpretable results.
+
+R3 is easy to satisfy as we train only small models. But R1 and R2 tend to form a conflict:
+the more natural a data source is, the less separable its domains tend to be. We considered
+different options, listed in Table 1, to finally arrive at the routing testbed data mix. A
+discussion on the discarded alternatives is provided in Appendix A.3.
+
+
+                                                4
+Preprint. Under review.
+
+
+
+
+3.1.2    Data Mix
+To build the proposed routing testbed, we construct a data mix based on option 3 in Table 1.
+The mix uses Wikipedia articles1 as the source. As Wikipedia exists in many different
+languages, we can rely on languages to obtain distinct domains. To maximize domain
+separability, we opted to use languages with different scripts. The data mix has 8 domains:
+German, Korean, Japanese, Chinese, Hebrew, Thai, Hindi and Arabic portions of Wikipedia
+data. Using different scripts provides better separability but is limited in domain coverage.
+In this mix, each domain comprises 1/D-th of the mix, such that they are all of equal
+importance to the model and balancing objectives do not conflict with expert specialization.
+
+3.1.3    Token Split
+While our domain-separated data mix provides a strong prior for expert specialization, not
+all tokens are equally domain-specific. Generic tokens like digits, punctuation or named
+entities appear across all languages and cannot be meaningfully attributed to a single
+domain. Naively treating all tokens as domain-specific would force the reference router to
+make arbitrary assignments for these generic tokens, likely creating a suboptimal reference.
+We empirically observe this in Section 3.4.
+To address that challenge, we split tokens into a domain-specific (T D ) and a generic (TG )
+subset. We train a feed-forward network as a token classifier on the data mix using domains
+as target labels, achieving 79% test accuracy (model details in A.4). We then use classification
+confidence as a proxy for domain-specificity: tokens with high-confidence correct predic-
+tions are assigned to T D , while incorrectly classified tokens and low-confidence predictions
+are assigned to TG . The reference router applies domain-based routing only to tokens in
+T D , while tokens in TG are routed freely. We test various setups to determine the optimal
+confidence threshold for the split and discuss the results in Section 3.4.
+
+3.2     MoE Model
+
+We pair our D-domain data mix with a transformer MoE model having E experts and top-k
+routing such that D = E/k. In our setup, we use 32 experts with top-4 routing on an
+8-domain data mix. Since every token is routed to k experts and domains have equal sizes,
+this matched setup allows distinct groups of k experts to specialize in different domains.
+To enable fast experimentation at small scale and examine routing behavior in the simplest
+possible setup, our default model uses just a single MoE layer. This single-layer design acts
+as a bottleneck in the network where the routing testbed can provide more interpretable
+results. Training details as well as variations of this base model are discussed in Section 4
+with additional details in Appendix A.5.
+
+3.3     Metrics
+
+Given the routing decisions provided by a learned router that assigns tokens to experts,
+we want to compute the “accuracy” of these assignments against the reference router’s
+decisions. For that purpose, we define a metric named routing purity as follows
+
+                                                1 E maxd∈ D f id
+                                                E ∑i
+                             Routing Purity =                                                 (1)
+                                                        fi
+
+where f i denotes the fraction of tokens routed to expert i and f id the fraction of that subset
+that is also from domain d. It measures to what extent the tokens routed to an expert are all
+from the same domain, thereby quantifying expert specialization along domain boundaries.2
+   1 https://www.wikipedia.org/, licensed under CC-BY-SA 4.0
+   2 Our purity metric differs from traditional accuracy by focusing on within-expert consistency
+rather than specific expert assignments. Tokens from the same domain should be routed together;
+which expert serves them is irrelevant.
+
+
+                                               5
+Preprint. Under review.
+
+
+
+
+                  2.89                                                                                     2.89
+
+
+
+Validation Loss                                                                          Validation Loss
+                  2.88                                                                                     2.88
+
+
+                  2.87                                                                                     2.87
+                         0   0.2           0.4         0.6             0.8       1                                        Domain-   Our    Learned
+                                                         |T D |                                                           specific Routing Routing
+                                   Token split ratio ( |T ∪T       )                                                      Routing Testbed
+                                                         D      G|
+
+
+Figure 3: (Left) Validation loss under reference routing at varying token splits into T D
+and TG , with gray points showing the loss range for fully learned routing. (Right) Naive
+domain-specific routing (split ratio 1.0) performs worst, fully learned routing improves but
+is sensitive to tuning, while our reference routing (split ratio 0.5) achieves lowest loss.
+
+
+Importantly, we compute the metrics only over domain-specific tokens T D . Routing purity
+is our key metric to quantify expert specialization.
+Our second metric, expert utilization, captures the idea that parts of the MoE’s total model
+capacity is ”lost” if experts are not evenly utilized (i.e., when an expert only receives few
+tokens then it can be undertrained). It is based on the per-expert token load as follows:
+                                                                                                                         
+                                                                                     E                                1
+                                                 Expert Utilization = ∑i min                                   fi ,                                  (2)
+                                                                                                                      E
+
+Utilization of an expert is maximized if the routing is perfectly balanced as the over-
+utilization of an expert implies under-utilization of other experts.
+Both metrics have a range of [1/E, 1]. Since they rely on per-expert token loads ( f i ), they
+vary significantly based on what scope of tokens is used for computation. We always
+compute them over the full global batch. Note also that routing purity relies on a token’s
+assigned domain provided by the reference router and thus is specific to our routing testbed
+setup, whereas expert utilization can always be computed. As a third metric, we rely on
+validation loss, the cross-entropy loss on a held-out portion of the routing testbed data mix,
+to measure a model’s quality as a language model.
+
+3.4                 Reference Router Verification
+
+The reference router must provide an upper bound on performance to serve as a meaningful
+comparison target. We verify this by training MoE models where router logits are masked
+to enforce domain-based routing for domain-specific tokens:
+                                                          
+                                                              zti        i f t ∈ TG ∨ ⌊i/k ⌋ = d
+                                                  zti =                                                                                              (3)
+                                                              −∞         otherwise
+
+It ensures domain-specific tokens of domain d are restricted to k experts specific to d.
+Figure 3 shows validation loss as we vary the split point between T D and TG based on
+                                                                               |T D |
+classifier confidence thresholds (see Section 3.1.3). When the split ratio |T ∪T         = 0, no
+                                                                               D      G|
+tokens are treated as domain-specific (all routing is learned); when the ratio is 1, all tokens
+follow domain-based routing. We find that forcing all tokens to follow domain-based
+routing yields suboptimal performance. The optimal split occurs at approximately 50:50,
+where roughly half the tokens (those with the highest classifier confidence) are treated
+as domain-specific. With this configuration, the reference router outperforms all learned
+routing methods tested, confirming it provides a valid upper bound for comparison.
+
+
+                                                                             6
+Preprint. Under review.
+
+
+
+
+                                                                                           2.89
+
+
+
+Specialization                                                                                    Validation Loss
+                 0.6                                      0.6
+
+
+                                                                                           2.88
+                 0.4                                      0.4
+
+
+                 0.2                                      0.2                              2.87
+                          0.6         0.8            1          0.6         0.8        1
+                                 Utilization                          Utilization
+                                     Scope          1     2      8     16         64
+                                     Method         LBL   EB     SH    BA
+Figure 4: Utilization-specialization trade-offs (left) and validation losses (right) captured by
+the routing testbed across MoEs with different balancing methods, scopes and strengths.
+Methods are indicated by marker style, scopes by color and strength decreases across points
+connected by a line (bottom-right to top-left, LBL only). As balancing is enforced less,
+utilization is traded off for specialization. Better trade-offs are possible when balancing over
+more token sequences. Validation loss correlates strongly with that trade-off.
+
+
+4                Load Balancing Experiments
+
+In this section, we demonstrate the utility of our proposed testbed to identify better routing
+from small scale experiments. We study the impact of the token balancing dimensions
+introduced earlier (Section 2.2) by systematically exploring the corresponding search space.
+
+4.1               Experimental Setup
+
+We explore a 3-dimensional token balancing search space: 1) Method: LBL, EB, SH and
+BA. 2) Scope: balancing over 1, 2, 8, 16 or all 64 sequences in the global batch by varying
+per-device micro batch size and aggregation across data-parallel ranks. 3) Strength: for LBL
+and EB, we vary λ ∈ 2−15 , 2−14 , . . . , 20 . In total, we evaluate 98 configurations.3
+Our default model is a 1-layer transformer MoE with 50M active parameters (270M total):
+2048 hidden size, 16 attention heads and top-4 routing over 32 fine-grained experts with
+1280 intermediate size. We use AdamW with a tuned learning rate of 2.44 × 10−4 and train
+for 20k steps on approximately 10.5B tokens with global batch size 64 and sequence length
+8192. We observe that our key metrics—routing purity and expert utilization—stabilize after
+25-30% of training, confirming this horizon is sufficient. See A.4 for more details. For all
+results, we report utilization and specialization averaged over the final 100 training steps.
+
+4.2               Results
+
+4.2.1                  Balancing Scope is Crucial
+Figure 4 shows specialization, utilization and loss for the models trained across the balancing
+grid. At the smallest scope (1 sequence), LBL runs form an almost straight line from bottom-
+right to top-left as we decrease the strength, illustrating how less balancing trades off
+utilization for specialization. As the balancing scope increases, the conflict between these
+two goals is reduced and better trade-offs can be achieved. As shown on the right side of
+the figure, these trade-offs correlate strongly with validation loss, underlining the relevance
+   3 Not all combinations are possible: SH and BA have no strength parameter; EB is applied only at
+global scope as originally proposed (DeepSeek-AI et al., 2025); for LBL at global scope we use the
+approximation from Qiu et al. (2025).
+
+
+                                                           7
+Preprint. Under review.
+
+
+
+
+                   tokens-per-expert=∞       tokens-per-expert= E2 T   tokens-per-expert= E1 T
+
+
+
+
+ Specialization                                                                                         Validation Loss
+                  0.8                       0.6                        0.5                       2.92
+                  0.6                                                  0.4                       2.91
+                                            0.4
+                  0.4                                                  0.3                       2.9
+                  0.2                       0.2                        0.2                       2.89
+
+                        0.6 0.7 0.8 0.9            0.6   0.8                  0.6   0.8
+                         Utilization               Utilization               Utilization
+Figure 5: Distribution of validation loss over the utilization-specialization landscape under
+different token-per-expert load constraints. Brighter is lower. The left plot matches Figure 4
+but shows only a subset of the methods and scopes. As stricter per-expert load constraints
+are enforced (middle and right), best losses shift from top-right to bottom-right.
+
+
+
+of measuring that trade-off and the importance of balancing scope, a factor that has not
+received much attention in previous literature.
+
+4.2.2               Balancing Method is Minor Factor
+
+Figure 4 also compares the four balancing methods we tested. Since we cannot vary strength
+for methods other than LBL4 , they appear as individual points. As expected, BA achieves
+the best utilization as it always enforces perfect balancing, while SH and EB show trade-offs
+close to LBL at its best strength. Most notably, the differences between methods are minor
+compared to the effect of scope. At sufficiently large scope, all four methods work well.
+With that conclusion, we also confirm the finding of Qiu et al. (2025) showing LBL and EB
+to be on par when compared at the same scope.
+
+4.2.3               Token Dropping Prevents Specialization
+
+A common approach in MoE training is to limit the local token imbalance to a certain
+capacity per expert and ”drop” tokens above that limit by not processing them with any
+expert (Zoph et al., 2022). A capacity factor hyper-parameter typically defines this limit as a
+multiple of a perfectly balanced load of E1 T tokens per expert. Our previous experiments
+applied no such limit, but Figure 5 shows results under this additional constraint.
+We observe that such load constraints prevent specialization, as the highest obtained special-
+ization values decrease with stricter constraints. In addition, the lowest validation loss shifts
+from coinciding with the best utilization-specialization trade-off (top-right) to strongest
+balancing at small scope (bottom-right). This is expected, as only strong local balancing can
+satisfy the (also local) token-per-expert load constraint and thereby avoid token dropping.
+The negative effect from token dropping is so significant that it more than offsets the benefits
+of specialization. This implies that the specialization benefits of larger scopes can only be
+realized if load constraints are loose enough to avoid substantial token dropping.
+
+4.2.4               Default Validation Loss is Insufficient
+
+We train the same 98 small-scale MoEs also on Dolma3 (Olmo et al., 2025), a publicly avail-
+able training data mix constructed for the OLMo 3 family of models. While the utilization-
+specialization trade-offs measured in our testbed correlate strongly with validation loss
+on our mix, the validation loss on Dolma3 does not. Thus, the default validation loss of a
+normal training mix cannot provide the same insights at small scale, underlining the value
+of the proposed routing testbed (see Section A.5.1 for full experimental results).
+
+   4We varied λ
+                   EB but found it to not control balancing strength smoothly. Instead, within a certain
+range of λ EB , the degree of balancing remains constant. If above or below that range, EB quickly stops
+working completely and no longer achieves balance.
+
+
+                                                           8
+Preprint. Under review.
+
+
+
+
+                        1.000
+
+                                                                                   Validation Set
+                                                                                   Overall
+
+    Validation Loss
+                                                                                   Common Crawl
+                        0.995                                                      olmOCR Science PDFs
+                                                                                   Stack-Edu
+
+    (rel. to scope=4)
+                                                                                   FineMath 3+
+                                                                                   arXiv
+                                                                                   Wikipedia
+                        0.990
+
+
+                                22       23        24        25     26
+                                          Scope (num. sequences)
+
+Figure 6: Normalized validation losses after 2T tokens for MoE with 0.8B active (9.6B total)
+parameters. We can see clear improvements in performance with an increased balancing
+scope across all validation sets. Black shows validation loss across the full mix.
+
+
+4.2.5                   Findings Remain At Scale
+To verify the impact of balancing scope at scale, we train larger MoEs, also using Dolma3
+as the data mix. The model configuration is as follows: 2048 hidden dimension, 18 layers,
+top-4 routing over 128 experts in every other layer with 1280 intermediate size, resulting in
+0.8B active and 9.6B total parameters (see A.4 for full details). This is 35x larger than the
+models trained in the routing testbed. We train all models using load balancing loss with
+auxiliary loss weight 2 × 10−3 , global batch size 2240 and for 2T tokens. Figure 6 shows
+validation loss5 across balancing scopes of 4, 16, and 64 sequences. With this auxiliary loss
+weight, all runs achieve roughly 0.96 expert utilization. Despite identical utilization, larger
+scope yields substantially better validation loss, demonstrating that increased scope enables
+better utilization-specialization trade-offs, confirming our routing testbed findings at scale.
+Notably, the largest improvements occur on specialized validation sets such as Proof-pile
+Arxiv and Finemath compared to the Common Crawl subset, indicating that improved
+expert specialization particularly benefits evaluation on specialized domains. Absolute loss
+plots are shown in A.5.2.
+
+4.2.6                   Less Ideal Expert-Domain-Pairings, Expert Granularity, Multiple Layers
+We show additional results for mismatched numbers of experts vs. domains, for varying
+expert granularity and for increasing the number of layers in appendices A.5.3, A.5.4 and
+A.5.5. Our general findings regarding the interaction of balancing scope, strength and
+method remain the same also under these additional conditions.
+
+5             Conclusion
+We introduced the MoE Routing Testbed, a framework for evaluating routing approaches in
+sparse MoE models at small scale while producing insights that generalize to larger models.
+The testbed pairs a carefully curated data mix with distinct, equally-sized domains with a
+reference router that provides an upper bound on performance. This design enables direct
+quantification of expert specialization through routing purity and expert utilization metrics,
+providing visibility into routing dynamics that standard perplexity metrics cannot capture.
+Through extensive experiments, we identified balancing scope as the crucial factor in MoE
+training—more important than the choice of balancing method itself. When balancing
+is applied over sufficiently large token scopes, models can achieve favorable utilization-
+specialization trade-offs regardless of whether load balancing loss, expert bias or assignment
+        5We create custom held-out validation splits for the available mix subsets of Dolma3.
+
+
+
+                                                              9
+Preprint. Under review.
+
+
+
+
+algorithms are used. We further found that allowing sufficient tokens-per-expert at local
+scope is necessary for specialization to emerge, while strict token limits that trigger dropping
+negate these benefits. These findings remained consistent across variations in the number of
+domains and when scaling model depth or expert granularity. Standard validation losses
+offer no comparable insights at small scale. We further verified the role of scope generalizes
+to larger modes with a 0.8B active (9.6B total) parameter MoE (35x larger).
+Our work demonstrates that small-scale experiments, when properly designed, can provide
+reliable insights into MoE routing behavior. The routing testbed methodology addresses
+a fundamental challenge in MoE research: the difficulty of distinguishing effective from
+ineffective routing configurations before committing substantial computational resources.
+By establishing clear ground truth through domain-separated data and reference routing,
+we enable principled comparison of routing approaches.
+
+Acknowledgments
+
+We thank Saleh Soltan, Wael Hamza, Abhishek Kumar, Orchid Majumder, Thomas Gueudre
+and Shankar Ananthakrishnan for useful discussions and feedback on this work.
+
+References
+Zeyuan Allen-Zhu and Yuanzhi Li. Physics of language models: Part 1, learning hierarchical
+  language structures, 2023. URL http://dx.doi.org/10.2139/ssrn.5250639.
+Zixiang Chen, Yihe Deng, Yue Wu, Quanquan Gu, and Yuanzhi Li. Towards un-
+  derstanding the mixture-of-experts layer in deep learning. In S. Koyejo, S. Mo-
+  hamed, A. Agarwal, D. Belgrave, K. Cho, and A. Oh (eds.), Advances in Neu-
+  ral Information Processing Systems, volume 35, pp. 23049–23062. Curran Associates,
+  Inc., 2022.    URL https://proceedings.neurips.cc/paper files/paper/2022/file/
+  91edff07232fb1b55a505a9e9f6c0ff3-Paper-Conference.pdf.
+Aidan Clark, Diego De Las Casas, Aurelia Guy, Arthur Mensch, Michela Paganini, Jordan
+  Hoffmann, Bogdan Damoc, Blake Hechtman, Trevor Cai, Sebastian Borgeaud, George Bm
+  Van Den Driessche, Eliza Rutherford, Tom Hennigan, Matthew J Johnson, Albin Cas-
+  sirer, Chris Jones, Elena Buchatskaya, David Budden, Laurent Sifre, Simon Osindero,
+  Oriol Vinyals, Marc’Aurelio Ranzato, Jack Rae, Erich Elsen, Koray Kavukcuoglu, and
+  Karen Simonyan. Unified scaling laws for routed language models. In Kamalika
+  Chaudhuri, Stefanie Jegelka, Le Song, Csaba Szepesvari, Gang Niu, and Sivan Sabato
+  (eds.), Proceedings of the 39th International Conference on Machine Learning, volume 162
+  of Proceedings of Machine Learning Research, pp. 4057–4086. PMLR, 17–23 Jul 2022. URL
+  https://proceedings.mlr.press/v162/clark22a.html.
+Gheorghe Comanici, Eric Bieber, Mike Schaekermann, Ice Pasupat, Noveen Sachdeva, Inder-
+ jit Dhillon, Marcel Blistein, Ori Ram, Dan Zhang, Evan Rosen, Luke Marris, Sam Petulla,
+ Colin Gaffney, Asaf Aharoni, Nathan Lintz, Tiago Cardal Pais, Henrik Jacobsson, Idan
+ Szpektor, Nan-Jiang Jiang, Krishna Haridasan, Ahmed Omran, Nikunj Saunshi, Dara
+ Bahri, Gaurav Mishra, Eric Chu, Toby Boyd, Brad Hekman, Aaron Parisi, Chaoyi Zhang,
+ Kornraphop Kawintiranon, Tania Bedrax-Weiss, Oliver Wang, Ya Xu, Ollie Purkiss, Uri
+ Mendlovic, Ilaı̈ Deutel, Nam Nguyen, Adam Langley, Flip Korn, Lucia Rossazza, Alexan-
+ dre Ramé, Sagar Waghmare, Helen Miller, Nathan Byrd, Ashrith Sheshan, Raia Hadsell,
+ Sangnie Bhardwaj, Pawel Janus, Tero Rissa, Dan Horgan, Alvin Abdagic, Lior Belenki,
+ James Allingham, Anima Singh, Theo Guidroz, Srivatsan Srinivasan, Herman Schmit,
+ Kristen Chiafullo, Andre Elisseeff, Nilpa Jha, Prateek Kolhar, Leonard Berrada, Frank
+ Ding, Xiance Si, Shrestha Basu Mallick, Franz Och, Sofia Erell, Eric Ni, Tejasi Latkar, Sherry
+ Yang, Petar Sirkovic, Ziqiang Feng, Robert Leland, Rachel Hornung, Gang Wu, Charles
+ Blundell, Hamidreza Alvari, Po-Sen Huang, Cathy Yip, Sanja Deur, Li Liu, Gabriela Surita,
+ Pablo Duque, Dima Damen, Johnson Jia, Arthur Guez, Markus Mircea, Animesh Sinha,
+ Alberto Magni, Paweł Stradomski, Tal Marian, Vlado Galić, Wenhu Chen, Hisham Husain,
+ Achintya Singhal, Dominik Grewe, François-Xavier Aubet, Shuang Song, Lorenzo Blanco,
+
+
+                                              10
+Preprint. Under review.
+
+
+
+
+  Leland Rechis, Lewis Ho, Rich Munoz, Kelvin Zheng, Jessica Hamrick, Kevin Mather,
+  Hagai Taitelbaum, Eliza Rutherford, Yun Lei, Kuangyuan Chen, Anand Shukla, Erica Mor-
+  eira, Eric Doi, Berivan Isik, Nir Shabat, Dominika Rogozińska, Kashyap Kolipaka, Jason
+  Chang, Eugen Vušak, Srinivasan Venkatachary, Shadi Noghabi, Tarun Bharti, Younghoon
+  Jun, Aleksandr Zaks, Simon Green, Jeshwanth Challagundla, William Wong, Muqthar Mo-
+  hammad, Dean Hirsch, Yong Cheng, Iftekhar Naim, Lev Proleev, Damien Vincent, Aayush
+  Singh, Maxim Krikun, Dilip Krishnan, Zoubin Ghahramani, Aviel Atias, Rajeev Aggarwal,
+  Christo Kirov, Dimitrios Vytiniotis, Christy Koh, Alexandra Chronopoulou, Pawan Dogra,
+  Vlad-Doru Ion, Gladys Tyen, Jason Lee, Felix Weissenberger, Trevor Strohman, Ashwin
+  Balakrishna, Jack Rae, Marko Velic, Raoul de Liedekerke, Oded Elyada, Wentao Yuan,
+  Canoee Liu, Lior Shani, Sergey Kishchenko, Bea Alessio, Yandong Li, Richard Song, Sam
+  Kwei, Orion Jankowski, Aneesh Pappu, Youhei Namiki, Yenai Ma, Nilesh Tripuraneni,
+  Colin Cherry, Marissa Ikonomidis, Yu-Cheng Ling, Colin Ji, Beka Westberg, Auriel Wright,
+  Da Yu, David Parkinson, Swaroop Ramaswamy, Jerome Connor, Soheil Hassas Yeganeh,
+  Snchit Grover, George Kenwright, Lubo Litchev, Chris Apps, Alex Tomala, Felix Halim,
+  Alex Castro-Ros, Zefei Li, Anudhyan Boral, Pauline Sho, Michal Yarom, Eric Malmi,
+  David Klinghoffer, Rebecca Lin, Alan Ansell, Pradeep Kumar S, Shubin Zhao, Siqi Zuo,
+  Adam Santoro, Heng-Tze Cheng, Solomon Demmessie, Yuchi Liu, Nicole Brichtova, Allie
+  Culp, Nathaniel Braun, Dan Graur, Will Ng, Nikhil Mehta, Aaron Phillips, Patrik Sund-
+  berg, Varun Godbole, Fangyu Liu, Yash Katariya, David Rim, Mojtaba Seyedhosseini,
+  Sean Ammirati, Jonas Valfridsson, Mahan Malihi, Timothy Knight, Andeep Toor, Thomas
+  Lampe, Abe Ittycheriah, Lewis Chiang, Chak Yeung, Alexandre Fréchette, Jinmeng Rao,
+  Huisheng Wang, Himanshu Srivastava, Richard Zhang, Rocky Rhodes, Ariel Brand, Dean
+  Weesner, Ilya Figotin, Felix Gimeno, Rachana Fellinger, Pierre Marcenac, José Leal, Eyal
+  Marcus, Victor Cotruta, Rodrigo Cabrera, Sheryl Luo, Dan Garrette, Vera Axelrod, Sorin
+  Baltateanu, David Barker, Dongkai Chen, Horia Toma, Ben Ingram, Jason Riesa, Chin-
+  may Kulkarni, Yujing Zhang, Hongbin Liu, Chao Wang, Martin Polacek, Will Wu, Kai
+  Hui, Adrian N Reyes, Yi Su, Megan Barnes, Ishaan Malhi, Anfal Siddiqui, Qixuan Feng,
+  Mihai Damaschin, Daniele Pighin, Andreas Steiner, Samuel Yang, Ramya Sree Boppana,
+  Simeon Ivanov, Arun Kandoor, Aditya Shah, Asier Mujika, Da Huang, Christopher A.
+  Choquette-Choo, Mohak Patel, Tianhe Yu, Toni Creswell, Jerry, Liu, Catarina Barros,
+  Yasaman Razeghi, Aurko Roy, Phil Culliton, Binbin Xiong, Jiaqi Pan, Thomas Strohmann,
+  Tolly Powell, Babi Seal, Doug DeCarlo, Pranav Shyam, Kaan Katircioglu, Xuezhi Wang,
+  Cassidy Hardin, Immanuel Odisho, Josef Broder, Oscar Chang, Arun Nair, Artem Shtefan,
+  Maura O’Brien, Manu Agarwal, Sahitya Potluri, Siddharth Goyal, Amit Jhindal, Saksham
+  Thakur, Yury Stuken, James Lyon, Kristina Toutanova, Fangxiaoyu Feng, Austin Wu,
+  Ben Horn, Alek Wang, Alex Cullum, Gabe Taubman, Disha Shrivastava, Chongyang
+  Shi, Hamish Tomlinson, Roma Patel, Tao Tu, Ada Maksutaj Oflazer, Francesco Pongetti,
+  Mingyao Yang, Adrien Ali Taı̈ga, Vincent Perot, Nuo Wang Pierse, Feng Han, Yoel Drori,
+  Iñaki Iturrate, Ayan Chakrabarti, Legg Yeung, Dave Dopson, Yi ting Chen, Apoorv
+  Kulshreshtha, Tongfei Guo, Philip Pham, Tal Schuster, Junquan Chen, Alex Polozov,
+  Jinwei Xing, Huanjie Zhou, Praneeth Kacham, Doron Kukliansky, Antoine Miech, Sergey
+  Yaroshenko, Ed Chi, Sholto Douglas, Hongliang Fei, Mathieu Blondel, Preethi Myla, Lior
+  Madmoni, Xing Wu, Daniel Keysers, Kristian Kjems, Isabela Albuquerque, Lijun Yu, Joel
+  D’sa, Michelle Plantan, Vlad Ionescu, Jaume Sanchez Elias, Abhirut Gupta, Manish Reddy
+  Vuyyuru, Fred Alcober, Tong Zhou, Kaiyang Ji, Florian Hartmann, Subha Puttagunta,
+  Hugo Song, Ehsan Amid, Anca Stefanoiu, Andrew Lee, Paul Pucciarelli, Emma Wang,
+  Amit Raul, Slav Petrov, Isaac Tian, Valentin Anklin, Nana Nti, Victor Gomes, Max Schu-
+  macher, Grace Vesom, Alex Panagopoulos, Konstantinos Bousmalis, Daniel Andor, Josh
+  Jacob, Yuan Zhang, Bill Rosgen, Matija Kecman, Matthew Tung, Alexandra Belias, Noah
+  Goodman, Paul Covington, Brian Wieder, Nikita Saxena, Elnaz Davoodi, Muhuan Huang,
+  Sharath Maddineni, Vincent Roulet, Folawiyo Campbell-Ajala, Pier Giuseppe Sessa, Xin-
+  tian, Wu, Guangda Lai, Paul Collins, Alex Haig, Vytenis Sakenas, Xiaowei Xu, Marissa
+  Giustina, Laurent El Shafey, Pichi Charoenpanit, Shefali Garg, Joshua Ainslie, Boone
+  Severson, Montse Gonzalez Arenas, Shreya Pathak, Sujee Rajayogam, Jie Feng, Michiel
+  Bakker, Sheng Li, Nevan Wichers, Jamie Rogers, Xinyang Geng, Yeqing Li, Rolf Jagerman,
+  Chao Jia, Nadav Olmert, David Sharon, Matthew Mauger, Sandeep Mariserla, Hongxu
+  Ma, Megha Mohabey, Kyuyeun Kim, Alek Andreev, Scott Pollom, Juliette Love, Vihan
+  Jain, Priyanka Agrawal, Yannick Schroecker, Alisa Fortin, Manfred Warmuth, Ji Liu,
+
+
+                                            11
+Preprint. Under review.
+
+
+
+
+  Andrew Leach, Irina Blok, Ganesh Poomal Girirajan, Roee Aharoni, Benigno Uria, Andrei
+  Sozanschi, Dan Goldberg, Lucian Ionita, Marco Tulio Ribeiro, Martin Zlocha, Vighnesh
+  Birodkar, Sami Lachgar, Liangzhe Yuan, Himadri Choudhury, Matt Ginsberg, Fei Zheng,
+  Gregory Dibb, Emily Graves, Swachhand Lokhande, Gabriel Rasskin, George-Cristian
+  Muraru, Corbin Quick, Sandeep Tata, Pierre Sermanet, Aditya Chawla, Itay Karo, Yan
+  Wang, Susan Zhang, Orgad Keller, Anca Dragan, Guolong Su, Ian Chou, Xi Liu, Yiqing
+  Tao, Shruthi Prabhakara, Marc Wilson, Ruibo Liu, Shibo Wang, Georgie Evans, David
+  Du, Alfonso Castaño, Gautam Prasad, Mona El Mahdy, Sebastian Gerlach, Machel Reid,
+  Jarrod Kahn, Amir Zait, Thanumalayan Sankaranarayana Pillai, Thatcher Ulrich, Guanyu
+  Wang, Jan Wassenberg, Efrat Farkash, Kiran Yalasangi, Congchao Wang, Maria Bauza,
+  Simon Bucher, Ting Liu, Jun Yan, Gary Leung, Vikas Sindhwani, Parker Barnes, Avi Singh,
+  Ivan Jurin, Jichuan Chang, Niket Kumar Bhumihar, Sivan Eiger, Gui Citovsky, Ben With-
+  broe, Zhang Li, Siyang Xue, Niccolò Dal Santo, Georgi Stoyanov, Yves Raimond, Steven
+  Zheng, Yilin Gao, Vı́t Listı́k, Sławek Kwasiborski, Rachel Saputro, Adnan Ozturel, Ganesh
+  Mallya, Kushal Majmundar, Ross West, Paul Caron, Jinliang Wei, Lluis Castrejon, Sharad
+  Vikram, Deepak Ramachandran, Nikhil Dhawan, Jiho Park, Sara Smoot, George van den
+  Driessche, Yochai Blau, Chase Malik, Wei Liang, Roy Hirsch, Cicero Nogueira dos Santos,
+  Eugene Weinstein, Aäron van den Oord, Sid Lall, Nicholas FitzGerald, Zixuan Jiang, Xuan
+  Yang, Dale Webster, Ali Elqursh, Aedan Pope, Georges Rotival, David Raposo, Wanzheng
+  Zhu, Jeff Dean, Sami Alabed, Dustin Tran, Arushi Gupta, Zach Gleicher, Jessica Austin,
+  Edouard Rosseel, Megh Umekar, Dipanjan Das, Yinghao Sun, Kai Chen, Karolis Misiunas,
+  Xiang Zhou, Yixian Di, Alyssa Loo, Josh Newlan, Bo Li, Vinay Ramasesh, Ying Xu, Alex
+  Chen, Sudeep Gandhe, Radu Soricut, Nikita Gupta, Shuguang Hu, Seliem El-Sayed,
+  Xavier Garcia, Idan Brusilovsky, Pu-Chin Chen, Andrew Bolt, Lu Huang, Alex Gurney,
+  Zhiying Zhang, Alexander Pritzel, Jarek Wilkiewicz, Bryan Seybold, Bhargav Kanagal
+  Shamanna, Felix Fischer, Josef Dean, Karan Gill, Ross Mcilroy, Abhishek Bhowmick,
+  Jeremy Selier, Antoine Yang, Derek Cheng, Vladimir Magay, Jie Tan, Dhriti Varma, Chris-
+  tian Walder, Tomas Kocisky, Ryo Nakashima, Paul Natsev, Mike Kwong, Ionel Gog,
+  Chiyuan Zhang, Sander Dieleman, Thomas Jimma, Andrey Ryabtsev, Siddhartha Brahma,
+  David Steiner, Dayou Du, Ante Žužul, Mislav Žanić, Mukund Raghavachari, Willi Gierke,
+  Zeyu Zheng, Dessie Petrova, and Yann Dauphin. Gemini 2.5: Pushing the frontier with
+  advanced reasoning, multimodality, long context, and next generation agentic capabilities,
+  2025. URL https://arxiv.org/abs/2507.06261.
+
+Damai Dai, Chengqi Deng, Chenggang Zhao, R.x. Xu, Huazuo Gao, Deli Chen, Jiashi
+ Li, Wangding Zeng, Xingkai Yu, Y. Wu, Zhenda Xie, Y.k. Li, Panpan Huang, Fuli Luo,
+ Chong Ruan, Zhifang Sui, and Wenfeng Liang. DeepSeekMoE: Towards ultimate expert
+ specialization in mixture-of-experts language models. In Lun-Wei Ku, Andre Martins,
+ and Vivek Srikumar (eds.), Proceedings of the 62nd Annual Meeting of the Association for
+ Computational Linguistics (Volume 1: Long Papers), pp. 1280–1297, Bangkok, Thailand,
+ August 2024. Association for Computational Linguistics. doi: 10.18653/v1/2024.acl-long.
+ 70. URL https://aclanthology.org/2024.acl-long.70/.
+
+DeepSeek-AI, Aixin Liu, Bei Feng, Bing Xue, Bingxuan Wang, Bochao Wu, Chengda Lu,
+ Chenggang Zhao, Chengqi Deng, Chenyu Zhang, Chong Ruan, Damai Dai, Daya Guo,
+ Dejian Yang, Deli Chen, Dongjie Ji, Erhang Li, Fangyun Lin, Fucong Dai, Fuli Luo,
+ Guangbo Hao, Guanting Chen, Guowei Li, H. Zhang, Han Bao, Hanwei Xu, Haocheng
+ Wang, Haowei Zhang, Honghui Ding, Huajian Xin, Huazuo Gao, Hui Li, Hui Qu, J. L.
+ Cai, Jian Liang, Jianzhong Guo, Jiaqi Ni, Jiashi Li, Jiawei Wang, Jin Chen, Jingchang
+ Chen, Jingyang Yuan, Junjie Qiu, Junlong Li, Junxiao Song, Kai Dong, Kai Hu, Kaige Gao,
+ Kang Guan, Kexin Huang, Kuai Yu, Lean Wang, Lecong Zhang, Lei Xu, Leyi Xia, Liang
+ Zhao, Litong Wang, Liyue Zhang, Meng Li, Miaojun Wang, Mingchuan Zhang, Minghua
+ Zhang, Minghui Tang, Mingming Li, Ning Tian, Panpan Huang, Peiyi Wang, Peng Zhang,
+ Qiancheng Wang, Qihao Zhu, Qinyu Chen, Qiushi Du, R. J. Chen, R. L. Jin, Ruiqi Ge,
+ Ruisong Zhang, Ruizhe Pan, Runji Wang, Runxin Xu, Ruoyu Zhang, Ruyi Chen, S. S. Li,
+ Shanghao Lu, Shangyan Zhou, Shanhuang Chen, Shaoqing Wu, Shengfeng Ye, Shengfeng
+ Ye, Shirong Ma, Shiyu Wang, Shuang Zhou, Shuiping Yu, Shunfeng Zhou, Shuting Pan,
+ T. Wang, Tao Yun, Tian Pei, Tianyu Sun, W. L. Xiao, Wangding Zeng, Wanjia Zhao, Wei
+ An, Wen Liu, Wenfeng Liang, Wenjun Gao, Wenqin Yu, Wentao Zhang, X. Q. Li, Xiangyue
+
+
+                                            12
+Preprint. Under review.
+
+
+
+
+  Jin, Xianzu Wang, Xiao Bi, Xiaodong Liu, Xiaohan Wang, Xiaojin Shen, Xiaokang Chen,
+  Xiaokang Zhang, Xiaosha Chen, Xiaotao Nie, Xiaowen Sun, Xiaoxiang Wang, Xin Cheng,
+  Xin Liu, Xin Xie, Xingchao Liu, Xingkai Yu, Xinnan Song, Xinxia Shan, Xinyi Zhou, Xinyu
+  Yang, Xinyuan Li, Xuecheng Su, Xuheng Lin, Y. K. Li, Y. Q. Wang, Y. X. Wei, Y. X. Zhu,
+  Yang Zhang, Yanhong Xu, Yanhong Xu, Yanping Huang, Yao Li, Yao Zhao, Yaofeng Sun,
+  Yaohui Li, Yaohui Wang, Yi Yu, Yi Zheng, Yichao Zhang, Yifan Shi, Yiliang Xiong, Ying
+  He, Ying Tang, Yishi Piao, Yisong Wang, Yixuan Tan, Yiyang Ma, Yiyuan Liu, Yongqiang
+  Guo, Yu Wu, Yuan Ou, Yuchen Zhu, Yuduan Wang, Yue Gong, Yuheng Zou, Yujia He,
+  Yukun Zha, Yunfan Xiong, Yunxian Ma, Yuting Yan, Yuxiang Luo, Yuxiang You, Yuxuan
+  Liu, Yuyang Zhou, Z. F. Wu, Z. Z. Ren, Zehui Ren, Zhangli Sha, Zhe Fu, Zhean Xu, Zhen
+  Huang, Zhen Zhang, Zhenda Xie, Zhengyan Zhang, Zhewen Hao, Zhibin Gou, Zhicheng
+  Ma, Zhigang Yan, Zhihong Shao, Zhipeng Xu, Zhiyu Wu, Zhongyu Zhang, Zhuoshu Li,
+  Zihui Gu, Zijia Zhu, Zijun Liu, Zilin Li, Ziwei Xie, Ziyang Song, Ziyi Gao, and Zizheng
+  Pan. Deepseek-v3 technical report, 2025. URL https://arxiv.org/abs/2412.19437.
+Nishanth Dikkala, Nikhil Ghosh, Raghu Meka, Rina Panigrahy, Nikhil Vyas, and Xin Wang.
+  On the benefits of learning to route in mixture-of-experts models. In Houda Bouamor,
+  Juan Pino, and Kalika Bali (eds.), Proceedings of the 2023 Conference on Empirical Methods
+  in Natural Language Processing, pp. 9376–9396, Singapore, December 2023. Association
+  for Computational Linguistics. doi: 10.18653/v1/2023.emnlp-main.583. URL https:
+ //aclanthology.org/2023.emnlp-main.583/.
+William Fedus, Barret Zoph, and Noam Shazeer. Switch transformers: Scaling to trillion
+ parameter models with simple and efficient sparsity. Journal of Machine Learning Research,
+ 23(120):1–39, 2022. URL http://jmlr.org/papers/v23/21-0998.html.
+Hongcan Guo, Haolang Lu, Guoshun Nan, Bolun Chu, Jialin Zhuang, Yuan Yang, Wenhao
+ Che, Sicong Leng, Qimei Cui, and Xudong Jiang. Advancing expert specialization for
+ better moe, 2025. URL https://arxiv.org/abs/2505.22323.
+Albert Q. Jiang, Alexandre Sablayrolles, Antoine Roux, Arthur Mensch, Blanche Savary,
+  Chris Bamford, Devendra Singh Chaplot, Diego de las Casas, Emma Bou Hanna, Florian
+  Bressand, Gianna Lengyel, Guillaume Bour, Guillaume Lample, Lélio Renard Lavaud,
+  Lucile Saulnier, Marie-Anne Lachaux, Pierre Stock, Sandeep Subramanian, Sophia Yang,
+  Szymon Antoniak, Teven Le Scao, Théophile Gervet, Thibaut Lavril, Thomas Wang,
+  Timothée Lacroix, and William El Sayed. Mixtral of experts, 2024. URL https://arxiv.
+  org/abs/2401.04088.
+Jakub Krajewski, Jan Ludziejewski, Kamil Adamczewski, Maciej Pióro, Michał Krutul,
+  Szymon Antoniak, Kamil Ciebiera, Krystian Król, Tomasz Odrzygóźdź, Piotr Sankowski,
+  Marek Cygan, and Sebastian Jaszczur. Scaling laws for fine-grained mixture of experts,
+  2024. URL https://arxiv.org/abs/2402.07871.
+Dmitry Lepikhin, HyoukJoong Lee, Yuanzhong Xu, Dehao Chen, Orhan Firat, Yanping
+ Huang, Maxim Krikun, Noam Shazeer, and Zhifeng Chen. {GS}hard: Scaling giant
+ models with conditional computation and automatic sharding. In International Conference
+ on Learning Representations, 2021. URL https://openreview.net/forum?id=qrwe7XHTmYb.
+Mike Lewis, Shruti Bhosale, Tim Dettmers, Naman Goyal, and Luke Zettlemoyer. Base
+ layers: Simplifying training of large, sparse models. In Marina Meila and Tong Zhang
+ (eds.), Proceedings of the 38th International Conference on Machine Learning, volume 139
+ of Proceedings of Machine Learning Research, pp. 6265–6274. PMLR, 18–24 Jul 2021. URL
+ https://proceedings.mlr.press/v139/lewis21a.html.
+Ang Lv, Jin Ma, Yiyuan Ma, and Siyuan Qiao. Coupling experts and routers in mixture-of-
+ experts via an auxiliary loss, 2025. URL https://arxiv.org/abs/2512.23447.
+Team Olmo, :, Allyson Ettinger, Amanda Bertsch, Bailey Kuehl, David Graham, David
+  Heineman, Dirk Groeneveld, Faeze Brahman, Finbarr Timbers, Hamish Ivison, Jacob
+  Morrison, Jake Poznanski, Kyle Lo, Luca Soldaini, Matt Jordan, Mayee Chen, Michael
+  Noukhovitch, Nathan Lambert, Pete Walsh, Pradeep Dasigi, Robert Berry, Saumya Malik,
+  Saurabh Shah, Scott Geng, Shane Arora, Shashank Gupta, Taira Anderson, Teng Xiao,
+
+
+                                            13
+Preprint. Under review.
+
+
+
+
+    Tyler Murray, Tyler Romero, Victoria Graf, Akari Asai, Akshita Bhagia, Alexander Wettig,
+    Alisa Liu, Aman Rangapur, Chloe Anastasiades, Costa Huang, Dustin Schwenk, Harsh
+    Trivedi, Ian Magnusson, Jaron Lochner, Jiacheng Liu, Lester James V. Miranda, Maarten
+    Sap, Malia Morgan, Michael Schmitz, Michal Guerquin, Michael Wilson, Regan Huff,
+    Ronan Le Bras, Rui Xin, Rulin Shao, Sam Skjonsberg, Shannon Zejiang Shen, Shuyue Stella
+    Li, Tucker Wilde, Valentina Pyatkin, Will Merrill, Yapei Chang, Yuling Gu, Zhiyuan Zeng,
+    Ashish Sabharwal, Luke Zettlemoyer, Pang Wei Koh, Ali Farhadi, Noah A. Smith, and
+    Hannaneh Hajishirzi. Olmo 3, 2025. URL https://arxiv.org/abs/2512.13961.
+Nabil Omi, Siddhartha Sen, and Ali Farhadi. Load balancing mixture of experts with
+ similarity preserving routers, 2025. URL https://arxiv.org/abs/2506.14038.
+Zihan Qiu, Zeyu Huang, Bo Zheng, Kaiyue Wen, Zekun Wang, Rui Men, Ivan Titov, Day-
+  iheng Liu, Jingren Zhou, and Junyang Lin. Demons in the detail: On implementing
+  load balancing loss for training specialized mixture-of-expert models. In Wanxiang
+  Che, Joyce Nabende, Ekaterina Shutova, and Mohammad Taher Pilehvar (eds.), Pro-
+  ceedings of the 63rd Annual Meeting of the Association for Computational Linguistics (Volume
+  1: Long Papers), pp. 5005–5018, Vienna, Austria, July 2025. Association for Computa-
+  tional Linguistics. ISBN 979-8-89176-251-0. doi: 10.18653/v1/2025.acl-long.249. URL
+  https://aclanthology.org/2025.acl-long.249/.
+Noam Shazeer, *Azalia Mirhoseini, *Krzysztof Maziarz, Andy Davis, Quoc Le, Geoffrey
+ Hinton, and Jeff Dean. Outrageously large neural networks: The sparsely-gated mixture-
+ of-experts layer. In International Conference on Learning Representations, 2017. URL https:
+ //openreview.net/forum?id=B1ckMDqlg.
+Lean Wang, Huazuo Gao, Chenggang Zhao, Xu Sun, and Damai Dai. Auxiliary-loss-free
+  load balancing strategy for mixture-of-experts, 2024. URL https://arxiv.org/abs/2408.
+  15664.
+An Yang, Anfeng Li, Baosong Yang, Beichen Zhang, Binyuan Hui, Bo Zheng, Bowen Yu,
+ Chang Gao, Chengen Huang, Chenxu Lv, Chujie Zheng, Dayiheng Liu, Fan Zhou, Fei
+ Huang, Feng Hu, Hao Ge, Haoran Wei, Huan Lin, Jialong Tang, Jian Yang, Jianhong Tu,
+ Jianwei Zhang, Jianxin Yang, Jiaxi Yang, Jing Zhou, Jingren Zhou, Junyang Lin, Kai Dang,
+ Keqin Bao, Kexin Yang, Le Yu, Lianghao Deng, Mei Li, Mingfeng Xue, Mingze Li, Pei
+ Zhang, Peng Wang, Qin Zhu, Rui Men, Ruize Gao, Shixuan Liu, Shuang Luo, Tianhao Li,
+ Tianyi Tang, Wenbiao Yin, Xingzhang Ren, Xinyu Wang, Xinyu Zhang, Xuancheng Ren,
+ Yang Fan, Yang Su, Yichang Zhang, Yinger Zhang, Yu Wan, Yuqiong Liu, Zekun Wang,
+ Zeyu Cui, Zhenru Zhang, Zhipeng Zhou, and Zihan Qiu. Qwen3 technical report, 2025.
+ URL https://arxiv.org/abs/2505.09388.
+Barret Zoph, Irwan Bello, Sameer Kumar, Nan Du, Yanping Huang, Jeff Dean, Noam
+  Shazeer, and William Fedus. St-moe: Designing stable and transferable sparse expert
+  models, 2022. URL https://arxiv.org/abs/2202.08906.
+
+
+A     Appendix
+
+A.1    Balancing Methodologies
+
+To demonstrate the utility of the developed routing test-bed, we compare the following
+token balancing approaches from the literature:
+Load Balancing Loss (LBL), used in GShard (Lepikhin et al., 2021) and Switch Transformers
+(Fedus et al., 2022), adds an auxiliary loss that penalizes uneven token distribution across
+experts. For a batch of T tokens, let f i denote the fraction of tokens routed to expert i, and
+let Pi = T1 ∑x gi (x) denote the average routing probability for expert i. The balancing loss is
+defined as:
+
+                                                   E
+                                     LLBL = E · ∑i f i · Pi                                  (4)
+
+
+                                              14
+Preprint. Under review.
+
+
+
+
+This auxiliary loss is added to the primary loss with a weight λ LBL : Ltotal = LCE + λ LBL ·
+L LBL , enabling control over the balancing strength. LBL is the most commonly used method
+among recent MoE models.
+Balanced Assignment (BA), proposed in BASE layers (Lewis et al., 2021), formulates routing
+as a linear assignment problem: given a batch of T tokens with routing scores g, find an
+assignment of exactly T/E tokens to each expert that minimizes the sum ∑ g. An auction
+algorithm is used to find a solution. This approach enforces a perfect balance across experts.
+Sinkhorn Routing (SH) was proposed as a more efficient alternative to BA (Clark et al.,
+2022). It formulates expert assignment as an optimal transport problem. Given the routing
+logits Z ∈ RT × E , Sinkhorn iteratively normalizes the rows and columns of Z, converging to
+a state where each expert receives approximately T/E tokens. The resulting matrix is used
+to select experts.
+Expert Bias (EB) is the most recently proposed load-balancing method (DeepSeek-AI et al.,
+2025). It adds an expert-specific bias to logits z′ = z + b before the top-k selection step,
+enabling control over expert utilization by increasing/decreasing the bias. The biases are
+updated after each training step based on previous expert utilization with a update rate
+λ EB , such that training converges to a balanced state over time. The routing scores used are
+without expert bias.
+These four methods differ in several aspects: Only BA strictly enforces perfect load balancing,
+while the others tolerate some degree of imbalance. BA and SH affect the routing mechanism
+immediately, whereas LBL and EB have a delayed impact via parameter or bias updates.
+Among the four methods, only LBL relies on gradients for the balancing mechanism. With
+its auxiliary loss weight λ LBL , the strength of the balancing can be controlled, which λ EB
+enables to some extent also for EB, while BA and SH do not have an explicit mechanism to
+adjust balancing strength.
+
+A.2   Balancing Scope and Sequence Packing
+
+The T tokens over which balancing methods are applied during MoE training are typically
+the product of a batch and a sequence dimension. The conflict between expert specialization
+and balancing at small batch-dimension scope (e.g. over a single sequence) only exists if
+there is no useful variation across the sequence dimension that allows effective specialization.
+If a training sequence is a single document, that tends to be the case. However, most
+documents are typically shorter than the full training sequence length and are packed
+together to increase training efficiency. Whether the group of documents that is packed
+together into a single sequence originates from a single data domain or multiple ones is
+therefore another important factor for balancing.
+In this work, we exclusively use sequences of 8192 tokens packed from single domains,
+which leaves the batch dimension as the only one to study for balancing purposes. We
+emphasize that sequence-level domain mixing via packing would introduce only very
+limited additional flexibility: Documents of Dolma3 have 1650 tokens on average, such that
+8192 token sequences contain on average 5 documents and could thus potentially enable
+specialization over 5 domains across the sequence dimension. The batch dimension, on the
+other hand, is orders of magnitude larger (we use global batch sizes of 64 and 2240) and
+therefore significantly more relevant for studying specialization under changing balancing
+scopes. In addition, the batch dimension provides a constant degree of diversity while the
+diversity within the sequence dimension would vary heavily from sequence to sequence.
+
+A.3   Data Mix: Explored Options
+
+We considered several data sources (Table 1). Option 1 has been used in prior routing
+work (Dikkala et al., 2023) where input embeddings are sampled directly from Gaussian
+mixtures. While this provides controllable separated domains, the data is highly synthetic
+as it does not even consist of token sequences. Option 2 involves sampling from context-
+free grammars (Allen-Zhu & Li, 2023) and moves closer to human language but remains
+highly synthetic. We tested this approach by reusing grammars from the referenced work
+
+
+                                              15
+Preprint. Under review.
+
+
+
+
+                       Small MoE (Base)            Larger MoE                 Token Classifier
+ Architecture          Llama-style Trans-          Llama-style Trans-         FFN (Transformer
+                       former Decoder              former Decoder             block w/o attention)
+ Output Layer          LM Head                     LM Head                    Classification Head
+ Active Parameters     50M                         0.8B                       30M
+ Total Parameters      270M                        9.6B                       30M
+ Num. Layers           1                           18                         1
+ Hidden Size           2048                        2048                       2048
+ Attention Heads       16                          16                         -
+ Query Groups          16                          8                          -
+ FFN hidden size       -                           5120                       5120
+ MoE Layers            1                           9 (alternating)            -
+ Num. Experts          32                          128                        -
+ Expert hidden size    1280                        1280                       -
+ Experts per Token     4                           4                          -
+ Sequence Length       8192                        8192                       8192
+ Global Batch Size     64                          2240                       128
+ Training Steps        20k (≈10.5B tokens)         110k (≈2T tokens)          2 epochs
+ Optimizer             AdamW with β =              AdamW with β =             AdamW with β =
+                       (0.9, 0.95), ϵ =1 × 10−8    (0.9, 0.95), ϵ =1 × 10−8   (0.9, 0.99), ϵ =1 × 10−8
+ Weight Decay          0.1                         0.1                        0.01
+ Max. Learning Rate    2.44 × 10−4                 4 × 10−4                   2.4 × 10−4
+ Warmup Step           2000                        2000                       73
+ Decay Schedule        none                        none                       linear to 0
+
+
+Table 2: Architecture and training hyperparameters for all models used in this work. For
+the small MoE we show the base setup, note some experiments vary selected parameters.
+
+
+
+
+but discarded it due to unusual training behavior with non-smooth loss curves. Option
+5 uses text classification datasets which offer clearly labeled domains, though the dataset
+sizes and sample lengths are significantly smaller than required to enable strong model
+performance. In comparison, option 6 represents standard LLM training, where data is
+natural and vast but lacks clearly defined domains. Domains also likely vary significantly
+in size and importance, making their mapping to experts unclear.
+
+
+
+A.4   Model Hyperparameters
+
+Table 2 shows the detailed model configuration and training hyperparameters used
+for the experiments reported in this work. All models are trained with PyTorch in
+bfloat16 precision on NVIDIA H100 GPUs. We train with a multi-lingual vocabulary
+of roughly 250k tokens. For the small MoE, we tuned the learning rate by sweeping
+[−13.5, −13, −12.5, −12, −11, −10] in log-2 space for one point of the grid (LBL, 1 sequence,
+λ LBL = 0.1). The learning rate ramps up over the first 2000 steps and then stays constant.
+We observe that our metrics of interest, routing purity capturing expert specialization, and
+expert utilization, which we track for every step throughout the training, stabilize early,
+typically after about 25%-30% of the 20k steps horizon. We therefore conclude that a 20k
+step horizon is sufficient and also do not add a learning rate decay phase.
+For the token classifier that we train to determine the token split into domain-specific and
+generic tokens, we use an architecture similar to the small base MoE, but make it a dense
+model. Additionally, we found that we also have to remove attention since the model will
+otherwise learn to label generic tokens with their correct domain as long as a domain-specific
+token is present in the attention window, resulting in near-perfect accuracy on the task (and
+no value for our use case of splitting the tokens). Hence, the resulting classifier is essentially
+just a feed-forward layer.
+
+
+                                                  16
+Preprint. Under review.
+
+
+
+
+                                                      2.89
+
+
+
+Specialization                                                                                     Validation Loss
+                 0.60                                        0.60                           4
+
+
+                                                      2.88
+                 0.40                                        0.40
+                                                                                            3.99
+
+                 0.20                                 2.87 0.20
+                        0.6         0.8          1                  0.6        0.8      1
+                               Utilization                                Utilization
+Figure 7: We compare our small-scale models trained on the routing testbed data mix
+(left, matching Figure 4) and Dolma3 (right). The color-coding shows validation loss on
+corresponding held-out validation sets (testbed vs. Dolma3) while the points are in both
+cases positioned based on testbed-measured specialization and utilization. While the trade-
+offs correlate strongly with validation loss on the testbed, this is not the case for Dolma3.
+
+
+A.5               Additional Experiments
+
+A.5.1               Default Validation Loss Alone is Insufficient
+
+Validation loss is typically used to evaluate model performance and compare training
+recipes or architectures. However, at small scales, validation loss can be unreliable due to
+noisy signals. This noise becomes more problematic when the data mix contains natural
+imbalances or when underlying factors interact in complex ways (see Section 4.2.3). We
+verify here the importance of our curated data mix for correctly assessing the relationship
+between specialization and utilization.
+To illustrate this, we trained our small-scale models on Dolma3 (Olmo et al., 2025), a realistic
+web-scale data mix with natural domain imbalances and compared this with the results from
+our testbed data mix. The results are shown in Figure 7. On this mix, the model achieving the
+best validation loss does not align with our specialization and utilization metrics. Across the
+98 configurations of our grid, Spearman’s rank correlation coefficient between a combined
+specialization-utilization-metric and validation loss is only -0.28 while it is at -0.80 on the
+testbed (Kendall’s tau -0.18 vs. -0.58). It demonstrates why the MoE Routing Testbed
+requires a carefully balanced data mix with distinct, equally-sized domains. In such a setup,
+the best-performing model should naturally exhibit both high expert utilization and high
+expert specialization, making our metrics informative and interpretable.
+
+
+A.5.2               Dolma3 Validation Losses for Larger Model
+
+In Figure 8 we show the absolute validation losses of all Dolma3 validation sets across
+various balancing scopes (4, 16, and 64 sequences). Increasing the scope results in clear and
+meaningful improvements in performance overall across all validation sets.
+
+
+A.5.3               Findings Remain Under Less Idealistic Expert-Domain-Pairings
+
+The routing testbed is ideal as it uses exactly 8 equal-sized data domains to train 32 experts
+with top-4 routing, allowing distinct groups of 4 experts to specialize in each domain.
+To assess how much the results change as we deviate from this ideal state, we tested
+mismatched setups in which either the number of domains or experts is different. Figure 9
+shows similar plots as before for such settings. While the absolute values and exact shapes of
+the curves differ, the general observations still hold: balancing scope is the most important
+factor that allows specialization at high utilization whereas the difference between balancing
+methods is minor.
+
+
+                                                        17
+Preprint. Under review.
+
+
+
+
+                                                                                               Overall
+
+                                                                             2.156
+
+
+
+                                                           Validation Loss
+                                                                             2.154
+                                                                             2.152
+                                                                             2.150
+
+                                                                                     22          24         26
+
+                                  Common Crawl                                       olmOCR Science PDFs                                      Stack-Edu
+
+                                                                                                                       1.130
+
+
+
+ Validation Loss
+                   2.340
+                                                                             1.792
+                   2.338                                                                                               1.125
+                                                                             1.790
+                   2.336
+                                                                                                                       1.120
+                   2.334                                                     1.788
+
+                             22        24        26                                  22          24         26                     22            24         26
+
+                                   FineMath 3+                                                 arXiv                                          Wikipedia
+
+                   1.560                                                     1.595                                     2.255
+
+
+
+ Validation Loss
+                                                                             1.590
+                   1.555                                                                                               2.250
+                                                                             1.585
+                   1.550                                                     1.580
+                                                                                                                       2.245
+
+                             22        24        26                                  22          24         26                     22      24        26
+                             Scope (num. sequences)                                  Scope (num. sequences)                       Scope (num. sequences)
+
+Figure 8: Validation losses on Dolma3 validation sets after 2T tokens for 0.8B active MoE.
+
+                                      32 experts with 7 clusters                                                   40 experts with 8 clusters
+                    0.8                          0.8                                              0.8                         0.8
+
+
+
+ Specialization
+                    0.6                          0.6                                              0.6                                   0.6
+                    0.4                          0.4                                              0.4                                   0.4
+                    0.2                          0.2                                              0.2                                   0.2
+                           0.6 0.7 0.8 0.9 1           0.6 0.7 0.8 0.9 1                                   0.6   0.8         1                  0.6   0.8        1
+                              Utilization                                Utilization                       Utilization                          Utilization
+
+
+                          Scope           1            2                        8         16          64               2.8       2.85     2.9     2.95      3
+                          Method         LBL          EB                       SH         BA                                     Validation Loss
+
+Figure 9: Alternative testbed configurations with 32 experts trained on only 7 domains or 40
+experts trained on 8 domains. Utilization-specialization and loss patterns remain consistent
+with the default 32 experts 8 domains setup.
+
+
+
+A.5.4                     Higher Expert Granularity Requires Less Token Balancing
+
+Expert granularity, or fine-grained-ness, is a known dimension along which the performance
+of MoEs increases (Dai et al., 2024; Krajewski et al., 2024). Increasing granularity refers to
+increasing the number of experts and top-k by a factor g and dividing the intermediate size
+of each expert by g. The model can then choose from a larger pool of smaller experts. This
+
+
+                                                                                          18
+Preprint. Under review.
+
+
+
+
+                                    Expert Granularity = 8                                Expert Granularity = 16
+
+
+
+
+ Specialization
+                  0.6                          0.6                         0.6                          0.6
+
+                  0.4                          0.4                         0.4                          0.4
+
+                  0.2                          0.2                         0.2                          0.2
+                          0.6   0.8     1               0.6   0.8     1          0.6 0.7 0.8 0.9 1            0.6 0.7 0.8 0.9 1
+                          Utilization                   Utilization                 Utilization                  Utilization
+
+
+Figure 10: As expert granularity increases, we observe a shift towards lower utilization for
+the best performing model. See Figure 4 for legend. Granularity 16 uses a smaller grid.
+
+
+                                     Scope = 1 Sequence                                     Scope = 8 Sequence
+                  0.8                                                      0.8
+                                Layer
+                                2
+                                4
+                                6
+                  0.6           8                                          0.6
+
+
+
+ Specialization
+                  0.4                                                      0.4
+
+
+
+
+                  0.2                                                      0.2
+
+                          0.4            0.6           0.8            1             0.4           0.6           0.8            1
+                                         Utilization                                              Utilization
+
+
+Figure 11: Per-layer utilization-specialization trade-offs for 8-layer transformers with al-
+ternating dense and MoE layers. The obtained specialization and utilization values differ
+significantly between early and late layers. To illustrate the differences between layers, we
+separate scopes into different plots but instead combine all layers.
+
+
+modification keeps both total and active parameters constant but yields better performing
+models. Our base experiment in Figure 4 uses a granularity of 4. Figure 10 shows corre-
+sponding results for granularities 8 and 16. Again, the relationships between balancing
+methods, scopes and strengths remain consistent with previous results. Interestingly though,
+we notice that the utilization-specialization trade-off that results in the best validation loss
+shifts towards the top-left corner of the plot, which suggests that achieving high expert
+utilization becomes less important as the expert granularity increases.
+
+A.5.5                   Specialization And Utilization Differ By Layer In Deeper Models
+
+So far, all presented results were for our default 1-layer MoE model. We now increase the
+model depth to compare routing behavior across layers. Figure 11 shows expert utilization
+and specialization for an 8-layer transformer with alternating dense and MoE layers (390M
+active, 1.27B total). Most notably, the value range for both utilization and specialization
+differs significantly across layers. In the first MoE layer, all models achieve only low
+specialization, whereas the last MoE layer has specialization higher than all previously
+shown results. At the same time, utilization varies widely across models in the first layer
+
+
+                                                                      19
+Preprint. Under review.
+
+
+
+
+but is very high for every model in the final layer. This observation raises the question
+whether effective balancing should be layer-specific, e.g. by setting layer-wise balancing
+strengths or even using different scopes at different layers. We leave further exploration of
+this to future work.
+
+A.6   Extended Discussion: Throughput, Balancing and the impact on Specialization
+
+In this work we have emphasized the importance of specialization for training MoEs and,
+though we argue that MoEs can naturally specialize under relatively simple constraints
+(significant token scope), we have not clearly outlined the reasons as to why models have
+typically opted for more aggressive balancing strategies, overlooking a key detail.
+The emphasis on aggressive token balancing in MoE training stems from a key development:
+expert parallelism (EP). In traditional data parallelism (DP) with dense models, a global
+batch is sharded into local batches, each processed by a copy of the model on a separate
+rank. Expert parallelism modifies this for MoEs: rather than replicating all experts on every
+rank, each rank initializes only a subset of experts. Tokens are then communicated across
+ranks so that each expert processes tokens from the entire global batch, amortizing expert
+parameter costs across the data-parallel group. What remains is the communication cost of
+moving activations between ranks via all-to-all operations.
+This architecture strongly favors balanced routing since if one expert receives most tokens
+while others sit idle, compute utilization collapses. Balancing has become central for two
+largely independent motivations:
+1. Training stability: Without balancing, learned routers are prone to collapse: a small
+subset of experts attracts most tokens, starving other experts of gradient signal. These ”dead
+experts” waste parameters and degrade model quality. Auxiliary balancing losses prevent
+this, ensuring all experts see sufficient signal for stable training.
+2. Throughput: Expert parallelism is most efficient when each expert processes equal tokens.
+From a throughput perspective, perfect balance at every micro-batch is strictly optimal.
+Both observations pushed the field toward defaulting towards aggressive balancing but
+mixing them has obscured an important fact: preventing dead experts requires only that
+experts receive meaningful gradient signal over training, while maximizing throughput
+demands near-perfect balance at every micro-batch. These are not the same requirement.
+To further maximize throughput, many implementations introduced expert capacity limits:
+if an expert is oversubscribed, excess tokens are dropped. While this guarantees predictable
+compute, it’s a severe overcorrection. Tokens are discarded not because they’re uninforma-
+tive, but because they violate a throughput constraint, actively preventing the specialization
+that motivates MoEs.
+Both requirements conflict with specialization. Many balancing implementations enforce
+balance within each micro-batch. For high-quality data sources, a micro-batch may contain
+only a single sequence from one domain. Forcing tokens from a semantically coherent
+sequence to spread uniformly across all experts directly conflicts with specialization: that
+similar tokens should be routed together.
+The combination of micro-batch balancing and capacity limits has inadvertently suppressed
+specialization. Compounding this, the field has lacked metrics to quantify specialization.
+In this work, we disentangle these effects through controlled experiments, measuring the
+contribution of each mechanism to performance and specialization. We show that balancing
+at larger scope preserves both training stability and throughput while enabling meaningful
+specialization, and that scope matters more than method choice.
+
+
+
+
+                                             20
+Preprint. Under review.
+
+
+
+
+Figure 12: Load balancing loss aggregation over local scope versus global scope. Global, in
+this case, refers to computing loss across all DP ranks.
+
+
+
+
+                                            21
+
