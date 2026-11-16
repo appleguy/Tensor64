@@ -268,3 +268,6 @@ https://proceedings.mlr.press/v267/chen25aa.html	{{d}}	paper	ICML 2025 MoEQuant 
 https://huggingface.co/facebook/MobileMoE-L-QAT/blob/main/README.md	{{d}}	docs	Official MobileMoE-L QAT card documents top-4 group-32 INT4, FP32 router, staged QAT and a non-commercial research license; much larger than D640.
 https://arxiv.org/abs/2605.27358	{{d}}	paper	MobileMoE primary report abstract: on-device MoE scaling and PT→MT→SFT→QAT pipeline across 0.3B–0.9B active models.
 https://arxiv.org/html/2605.27358v1	{{d}}	paper	MobileMoE full report: large on-device top-4 INT4 QAT models; confirms feasibility context but not D640/N64 transfer.
+https://aclanthology.org/2025.acl-long.249.pdf	{{d}}	paper	ACL 2025 primary study finds global-batch/gradient-accumulation balance scope improved specialization and quality at large top-4 scales; scope can matter more than method.
+https://arxiv.org/abs/2609.28053	{{d}}	paper	EQB/LEI preprint separates global and local MoE balance objectives; 7.5B experiments, not a D640 prescription.
+https://arxiv.org/abs/2608.11212	{{d}}	paper	Causal quantized-MoE study: router margin can detect route flips but does not predict harmfulness; evaluate paired quality, not agreement alone.
