@@ -1,4 +1,4 @@
-Incomplete: pass 70, small-scale upcycling transition budgets and quantization-induced route-flip evidence advanced (5 opened records); next matched Top-1 controls, executed stale-route quality, expert-only QAT, and recurrent route replay.
+Incomplete: pass 71, five targeted searches found no new relevant candidate beyond the logged corpus; next cross-check small Top-1 compute-matched models, executed stale-route quality, expert-only QAT, and recurrent route replay.
 
 ## Final verdicts
 
@@ -19,7 +19,7 @@ Incomplete: pass 70, small-scale upcycling transition budgets and quantization-i
 
 The recipe is deliberately conservative: no sourced paper or local result isolates a numeric quality gain for a proposed D640 MoE change. Local checkpoint evidence also shows the same-token route swap is not a trained-router experiment, float/fake-QAT is not packed INT4, and the 256-token-trained checkpoint degrades at longer positions; follow the separately recorded seq-512 stage decision (`CHECKPOINT_EVALS.md`; `SEQ512_SWITCH.md`). No GPU jobs were run.
 
-Research remains incomplete: `SOURCES.tsv` contains 312 opened-page/access records and `SEARCHES.tsv` contains 70 rounds. Pass 70 adds upcycling and quantization-routing evidence (`S394–S398`); passes 67–70 all added relevant evidence, so the two-consecutive-no-new-source saturation criterion is unmet. The repository recipe is delivered, but the active native research goal is not satisfied; the lead GOAL.md finalization note conflicts with that active objective and is not treated as evidence of saturation. M1 review and M2 are not claimed.
+Research remains incomplete: `SOURCES.tsv` contains 312 opened-page/access records and `SEARCHES.tsv` contains 71 rounds. Pass 71 searched five targeted variants but found no unlogged relevant source; pass 70 had added relevant evidence, so this is only one no-new-source turn, not saturation. Pass 70 adds upcycling and quantization-routing evidence (`S394–S398`); passes 67–70 added relevant evidence, while pass 71 found no new source; the two-consecutive-no-new-source saturation criterion is unmet. The repository recipe is delivered, but the active native research goal is not satisfied; the lead GOAL.md finalization note conflicts with that active objective and is not treated as evidence of saturation. M1 review and M2 are not claimed.
 
 Blocker: Web ticket `df8d70` is still queued and unsent (`sent:false`, position 5); the pump reports 7 unresolved turns over its cap of 2 and says not to retry. There is no conversation URL, so the actual M1 reply cannot be reviewed and the same-thread M2 round cannot be fired.
 
