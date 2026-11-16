@@ -8,3 +8,20 @@ UTC	query	opened URLs	S-ids
 2026-11-16	ST-MoE router z-loss coefficient 0.001 training stability paper	NONE	NONE
 2026-11-16	low learning rate router experts MoE fine tuning expert-specific learning rate empirical paper language model	arxiv.org/abs/2402.13089	S08
 2026-11-16	D640 training late data annealing quality data curriculum heldout perplexity language model study	science direct 403; no page opened	NONE
+2026-11-16	ST-MoE Designing Stable and Transferable Sparse Expert Models router z-loss coefficient 0.001 original paper	arxiv.org/abs/2202.08906	S10
+2026-11-16	DeepSeek Engram table learning rate multiplier 5 optimizer weight decay official technical report	NONE	NONE
+2026-11-16	language model pretraining checkpoint averaging spaced checkpoint weight averaging LLM high learning rates primary paper	arxiv.org/abs/2306.03241	S11
+2026-11-16	language model pretraining data curriculum ordering learning to learn harder examples heldout perplexity primary study	arxiv.org/abs/2601.21698; arxiv.org/abs/2604.08510; aclanthology.org/2025.babylm-main.26.pdf	S12,S13,S14
+2026-11-16	continued pretraining long context sequence length annealing length curriculum language model 256 512 paper	aclanthology.org/2025.acl-long.366.pdf	prior search result only; not opened this pass
+2026-11-16	LLM teacher-scored synthetic instruction data distillation response filtering student evaluation heldout benchmark paper	reddit.com/r/LocalLLaMA/comments/1v4hogf/i_distilled_an_8b_teacher_into_a_06b_on_my_mac/	search result only; not opened this pass
+2026-11-16	WSM decay-free learning rate schedule via checkpoint merging LLM pretraining official paper 16B MoE	arxiv.org/abs/2507.17634; arxiv.org/html/2507.17634v2; pith.science/paper/2507.17634	S15,S16,S17
+2026-11-16	LLM recurrent looped MoE recurrent depth per-loop router residual stability training recipe LOOM arxiv 2610.01153	tarxiv.org/abs/2610.01153	S18
+2026-11-16	Muon optimizer MoE large language model scaling weight decay per parameter update scale primary paper	tarxiv.org/abs/2502.16982	S19
+2026-11-16	Engram n-gram embedding low bit quantization table memory savings language model primary paper	tarxiv.org/abs/2610.31646	S20
+2026-11-16	Engram conditional memory official implementation README license issues recent activity deepseek-ai/Engram	github.com/deepseek-ai/Engram	search opened repo S20 context; no additional file source
+2026-11-16	recurrent looped MoE sparse expert routing divergence recurrence scaling language models early exit	tarxiv.org/abs/2605.09165	S22
+2026-11-16	looped language model recurrent depth knowledge reasoning generalization inference training horizon	tarxiv.org/abs/2609.36636	S23
+2026-11-16	looped transformer recurrent feedback state stability residual interpolation rectified loop transformer	tarxiv.org/abs/2611.16265	S24
+2026-11-16	recurrence value iso-depth scaling law looped language models truncated backpropagation hyperconnections	tarxiv.org/abs/2604.21106	S25
+2026-11-16	LLM variable sequence length curriculum document length buckets long context training dataset decomposition	tarxiv.org/abs/2405.13226	S26
+2026-11-16	teacher scored SFT response completeness filtering on-policy distillation synthetic instruction data reliability	tarxiv.org/abs/2610.20989	S27
