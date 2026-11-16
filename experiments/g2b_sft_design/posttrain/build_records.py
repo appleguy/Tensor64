@@ -110,11 +110,9 @@ def main():
         `base_y` is the y index of the first one. A teacher token starting where a student token starts gives that
         position one target; a teacher token strictly shorter than the student token has no valid target.
         `boundary` adds the end-of-span position (its top-k predicts EOS from the teacher's EOT row)."""
-        smap, b = {}, 0
+        smap, total = {}, 0
         for k, sb in enumerate(student):
-            smap[b] = (base_y + k, b + len(sb)); b += len(sb)
-        if boundary:
-            smap[b if m[len(parts and b'')] >= 0 else b] = (end_y, b)
+            smap[total] = (base_y + k, total + len(sb)); total += len(sb)
         starts, raw = [], b''
         for p in parts:
             starts.append(len(raw)); raw += p
@@ -124,10 +122,15 @@ def main():
             st['kd_teacher_pos'] += 1
             if j >= len(tids) or m[b0] < 0:
                 continue
-            hit = smap.get(m[b0]) if b0 < len(raw) else ((end_y, len(student) and b) if boundary and m[b0] == len(clean) else None)
-            if hit is None:
-                continue
-            y, cend = hit
+            if b0 == len(raw) and boundary:  # end-of-span position: the teacher's EOT row
+                if m[b0] != total:
+                    continue
+                y, cend = end_y, total
+            else:
+                hit = smap.get(m[b0])
+                if hit is None:
+                    continue
+                y, cend = hit
             if b0 < len(raw) and kpre[starts[j + 1]] < cend:  # teacher token is a strict prefix of the student token:
                 st['kd_short_teacher'] += 1; continue         # its candidates are sub-token pieces, not P16 targets
             agg, tot, kept = {}, 0.0, 0.0
@@ -250,7 +253,7 @@ def main():
                     kd.extend(span_rows(think_parts, [c for c, _ in teacher_think], [p for _, p in teacher_think],
                                         tclean, tm, tkpre, tok_bytes(think_ids), a_idx + 1, None, think_end_y))
                     if th.get('natural') and th.get('close'):
-                        row = close_row(th['close']['ids'], th['close']['top'], think_end_y)
+                        row = close_row(th['close']['top'][0], th['close']['top'][1], think_end_y)
                         if row:
                             kd.append(row); st['kd_close_pos'] += 1
                     kd.extend(span_rows(parts, tid, tlp, clean, m, kpre, ans_student, t_end, len(all_ids) - 2,
