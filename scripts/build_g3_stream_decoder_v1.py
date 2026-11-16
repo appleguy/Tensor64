@@ -283,7 +283,6 @@ def patch_fast_lrintf(source, hashes):
 
 def staged(source, *args, **kwargs):
     hashes = old_stage(source, *args, **kwargs)
-    patch_fast_lrintf(source, hashes)
     if RUNTIME_GUARD:
         # Guard code changes link layout; keep the quantizer off lrintf's
         # direct-mapped I-cache lines (the builder still checks the result).
@@ -710,6 +709,7 @@ def staged(source, *args, **kwargs):
     hashes['g3_overlay'] = (original_overlay_sha if not (ATTN_CHUNK_PROBE or FPGA_PROF)
         and hashlib.sha256(stage_blob).hexdigest() == original_stage_sha
         else hashlib.sha256(stage_blob + Path(__file__).read_bytes()).hexdigest())
+    patch_fast_lrintf(source, hashes)
     return hashes
 upstream.staged_source = staged
 
