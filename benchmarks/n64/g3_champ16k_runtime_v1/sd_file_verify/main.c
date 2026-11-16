@@ -13,6 +13,9 @@
 #ifndef BANK_BYTES
 #define BANK_BYTES 134227968u
 #endif
+#ifndef BANK_RAW_LBA
+#define BANK_RAW_LBA 0u   /* nonzero: bank occupies raw sectors at this LBA (no exFAT file) */
+#endif
 _Static_assert(BANK_BYTES > 0 && BANK_BYTES % 512u == 0, "bank must contain whole sectors");
 #define BANK_SECTORS (BANK_BYTES / 512u)
 uint32_t extent_lba[32], extent_sectors[32], extent_count;
@@ -25,12 +28,22 @@ int main(void) {
     t64_status_update(&status);
     if (!debug_init_usblog()) { status.phase="FAILED"; status.reason="USB"; t64_status_update(&status); return 1; }
     wait_ms(2000);
-    bool mounted = debug_init_sdfs("sd:/", -1);
+    bool mounted = BANK_RAW_LBA == 0u && debug_init_sdfs("sd:/", -1);
     FIL file;
     FRESULT rc = mounted ? f_open(&file, BANK_PATH, FA_READ) : FR_NOT_READY;
     uint32_t base = 0;
     bool valid = false;
-    if (rc == FR_OK) {
+    if (BANK_RAW_LBA != 0u) {
+        /* Unallocated raw extent: one contiguous run, no exFAT file or FAT chain. */
+        int cart_result = cart_init();
+        if (cart_result) { status.phase="FAILED"; status.reason="CART"; t64_status_update(&status); return 1; }
+        extent_lba[0] = BANK_RAW_LBA; extent_sectors[0] = BANK_SECTORS; extent_count = 1;
+        base = BANK_RAW_LBA; valid = true;
+        debugf("T64BENCH,G3_SD_FILE_CHAIN,clusters=0,checked=1,extents=1,valid=1\n");
+        debugf("T64BENCH,G3_SD_EXTENT,index=0,lba=%lu,sectors=%lu\n", (unsigned long)BANK_RAW_LBA, (unsigned long)BANK_SECTORS);
+        debugf("T64BENCH,G3_SD_FILE,fs_type=0,chain_status=0,start_cluster=0,sectors_per_cluster=0,base_lba=%lu,sectors=%u,valid=1\n",
+               (unsigned long)base, BANK_SECTORS);
+    } else if (rc == FR_OK) {
         FATFS *fs = file.obj.fs;
         uint64_t start = (uint64_t)fs->database + (uint64_t)(file.obj.sclust - 2) * fs->csize;
         uint64_t end = start + BANK_SECTORS - 1;

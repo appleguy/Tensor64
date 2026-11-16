@@ -118,6 +118,7 @@ def main():
     ap.add_argument('--hold-timeout', type=int, default=1200, help='SC64 lease timeout, including verification and decode')
     ap.add_argument('--wait-timeout', type=int, default=60, help='seconds to queue for the SC64 lease')
     ap.add_argument('--park-readback', type=Path, help='require a matching park ROM readback at this new path')
+    ap.add_argument('--dry-run', action='store_true', help='host-side preflight only: validate build, bank, extents and expected output, then stop')
     ap.add_argument('--edge-timer', choices=('off','on'), help='SRAM boot control for an edge-trace ROM')
     ap.add_argument('--edge-capture', choices=('off','on'), default='on', help='gate edge observations in an edge-trace ROM')
     a = ap.parse_args()
@@ -148,6 +149,11 @@ def main():
     (out/'inputs.json').write_text(json.dumps({'rom_sha256':sha(rom),'elf_sha256':sha(elf),
         'verify_rom_sha256':sha(a.verify_rom),'bank_sha256':expected_sha, 'bank_bytes':bank_size, 'verify_timeout':a.verify_timeout,'expected_sha256':sha(a.expected),
         'extents':extents,'model_sha256':sha(build/'oracle/weights_full.bin'), 'synthetic':synthetic},indent=2)+'\n')
+    if a.dry_run:
+        print(json.dumps({'dry_run':True,'build':str(build),'rom_sha256':sha(rom),'rom_bytes':rom.stat().st_size,
+                          'verify_rom':str(a.verify_rom.resolve()),'bank_bytes':bank_size,'bank_sha256':expected_sha,
+                          'extents':extents,'expected':str(a.expected.resolve()),'output':str(out)},indent=2))
+        return 0
     live.guard()
     require_rom_status(a.verify_rom)
     require_rom_status(rom)
