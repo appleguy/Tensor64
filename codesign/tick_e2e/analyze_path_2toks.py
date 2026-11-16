@@ -26,6 +26,10 @@ from .test_compiler import supported
 from .token_sequence import compile_sequence
 
 TICKS_PER_MS = 46875
+# b-2lec console ABBA (4acd65c7): production-route paired Q4 body, ticks per 32-row-stripe tile-group.
+PAIRED_BODY_TICKS = 524
+# Legacy standalone paired probe (IRQ chain, 434.2 rounds to 435); NOT reproduced by the production-route ROM. Kept for comparison only.
+LEGACY_PAIRED_BODY_TICKS = 435
 PI_SETUP = Fraction(57967, 1000)
 PI_SLOPE = Fraction(2407765, 1000000)
 PROFILES = dict(cache_profile='hot-traced', tile_profile='synthetic-cold',
@@ -263,7 +267,7 @@ def scenarios():
         Scenario('setup_zero', 'Impossible best case: remove every fitted request intercept', pi_setup='0'),
         Scenario('fast_pi', 'Five vs six PI cycles/word; data slope 5/6, setup retained', pi_slope='5/6'),
         Scenario('resident_19600', 'Current free plus scratch cut; stable shared prefixes only', resident_budget_bytes=19600),
-        Scenario('paired_body', 'Different resident paired-kernel body calibration, not in-situ replacement', group_ticks=435),
+        Scenario('paired_body', 'Different resident paired-kernel body calibration, not in-situ replacement', group_ticks=PAIRED_BODY_TICKS),
         Scenario('cpu_half', 'Sensitivity: halve only currently priced CPU services', cpu_factor='1/2'),
         Scenario('sp_dma_zero', 'Diagnostic: remove only currently priced SP DMA service', sp_dma_factor='0'),
         Scenario('q3_expert', 'Three-bit routed expert codes, preserve scale metadata', expert_bits=3),
@@ -274,8 +278,8 @@ def scenarios():
         Scenario('fast_q2_all', 'Five-cycle PI plus two-bit matrix codes', pi_slope='5/6', attention_bits=2, shared_bits=2, expert_bits=2),
         Scenario('shape_a_traffic', 'Shared448/expert384 bytes only; old compute retained, not a new architecture graph', shape_a_traffic_only=True),
         Scenario('fast_shape_a_traffic', 'Shape-A traffic-only plus five-cycle PI', pi_slope='5/6', shape_a_traffic_only=True),
-        Scenario('fast_paired', 'Five-cycle PI plus separate paired-body sensitivity', pi_slope='5/6', group_ticks=435),
-        Scenario('fast_q3_paired', 'Five-cycle PI, Q3 payload, paired-body sensitivity', pi_slope='5/6', attention_bits=3, shared_bits=3, expert_bits=3, group_ticks=435),
+        Scenario('fast_paired', 'Five-cycle PI plus separate paired-body sensitivity', pi_slope='5/6', group_ticks=PAIRED_BODY_TICKS),
+        Scenario('fast_q3_paired', 'Five-cycle PI, Q3 payload, paired-body sensitivity', pi_slope='5/6', attention_bits=3, shared_bits=3, expert_bits=3, group_ticks=PAIRED_BODY_TICKS),
     ]
     for factor in ('0.95', '0.9', '0.875', '0.8', '0.75', '2/3', '0.5'):
         suffix = factor.replace('.', 'p').replace('/', 'of')
@@ -291,6 +295,7 @@ def scenarios():
                          pi_slope='5/6', traffic_factor='2/3', encoded_ring=True,
                          resident_budget_bytes=524288, resident_policy='early', decode_scratch_bytes=8192))
     # b-2lec console ABBA (12 sessions): paired Q4 body 524/tile-group; serial RSP decode +51,200 lossless, +40,800 Q3 (non-overlapped)
+    base.append(Scenario('fast_paired_legacy435', 'Legacy 435-tick standalone paired body, five-cycle PI', pi_slope='5/6', group_ticks=LEGACY_PAIRED_BODY_TICKS))
     base.append(Scenario('fast_paired_measured524', 'Five-cycle PI plus b-2lec measured paired Q4 body 524', pi_slope='5/6', group_ticks=524))
     base.append(Scenario('fast_q3_measured_decode', 'Q3 + measured 524 body + measured serial decode +40800/group',
                          pi_slope='5/6', attention_bits=3, shared_bits=3, expert_bits=3, group_ticks=524, decode_extra_group_ticks=40800))
@@ -300,7 +305,7 @@ def scenarios():
     for extra in (32, 64, 128):
         base.append(Scenario(f'fast_q3_paired_decode{extra}', 'Q3 paired-body sensitivity plus explicit extra decode ticks per streamed RSP group',
                              pi_slope='5/6', attention_bits=3, shared_bits=3, expert_bits=3,
-                             group_ticks=435, decode_extra_group_ticks=extra))
+                             group_ticks=PAIRED_BODY_TICKS, decode_extra_group_ticks=extra))
         base.append(Scenario(f'fast_bytes_2of3_cache524288_decode{extra}', 'Lossless compressed ring/cache with explicit unvalidated decode overhead',
                              pi_slope='5/6', traffic_factor='2/3', encoded_ring=True,
                              resident_budget_bytes=524288, decode_scratch_bytes=8192,
@@ -392,7 +397,7 @@ def main():
             'Compression is hypothetical: ratio and decode cost must be measured on current export.',
             'Encoded ring/cache scenarios require a new decoder, layout and verified memory leases.',
             'Q3/Q2/shape-A change model quality; this tool says nothing about equal quality.',
-            '435-tick paired body is a different-kernel standalone calibration, not an in-situ exclusive service.',
+            'Paired body 524 ticks/tile-group is the b-2lec production-route measurement (legacy 435 was a different-kernel standalone probe); in-situ chain not measured.',
             'Head/router/Engram projection are already resident: no per-token PI byte reduction is credited.',
             'SP DMA sizes stay decoded; traffic savings never silently reduce compute or SP DMA.',
             'No graph for MTP/causal speculative verification or new architecture is implemented; no latency is claimed for them.',
