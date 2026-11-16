@@ -1,0 +1,1390 @@
+{
+ "unsupported_teachers": {
+  "Gemma4": "SentencePiece-style, not ByteLevel",
+  "Xing4.0": "tokenizer.model (not ByteLevel)"
+ },
+ "expert_bytes_d640_est": 522240,
+ "ms_model": "linear through measured 8K 190.6 / 16K 235.0",
+ "train_answers": 21003,
+ "heldout_answers": 3687,
+ "rows": [
+  {
+   "student": "4K",
+   "vocab": 4096,
+   "kind": "mix",
+   "sha8": "6140ab15",
+   "text": {
+    "panel391": {
+     "answers": 391,
+     "tok_per_answer": 47.923273657289,
+     "bytes_per_token": 3.8110790906179957
+    },
+    "chat1m5k": {
+     "answers": 5000,
+     "tok_per_answer": 56.0592,
+     "bytes_per_token": 3.7924087393327053
+    }
+   },
+   "kd": {
+    "Nemotron": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 18738,
+      "soft": 0.7357241968192977,
+      "short_teacher": 0.004269399082079198,
+      "inside_teacher_token": 0.26000640409862313,
+      "teacher_boundaries_in_student": 0.9866230254731749
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 280296,
+      "soft": 0.7801395667437281,
+      "short_teacher": 0.004612980563404401,
+      "inside_teacher_token": 0.21524745269286755,
+      "teacher_boundaries_in_student": 0.9893136156949524
+     }
+    },
+    "Qwen3.6": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 18738,
+      "soft": 0.7253175365567296,
+      "short_teacher": 0.004002561639449248,
+      "inside_teacher_token": 0.2706799018038211,
+      "teacher_boundaries_in_student": 0.9872137542440222
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 280296,
+      "soft": 0.7697148728487028,
+      "short_teacher": 0.004402488797556868,
+      "inside_teacher_token": 0.22588263835374034,
+      "teacher_boundaries_in_student": 0.9901930808511803
+     }
+    },
+    "Ling": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 18738,
+      "soft": 0.7221688547336962,
+      "short_teacher": 0.0035756217312413277,
+      "inside_teacher_token": 0.27425552353506244,
+      "teacher_boundaries_in_student": 0.9899541384581786
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 280296,
+      "soft": 0.7676777406741445,
+      "short_teacher": 0.003995775894054856,
+      "inside_teacher_token": 0.22832648343180068,
+      "teacher_boundaries_in_student": 0.991778623504058
+     }
+    },
+    "Mellum": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 18738,
+      "soft": 0.7017291066282421,
+      "short_teacher": 0.021560465364499945,
+      "inside_teacher_token": 0.276710428007258,
+      "teacher_boundaries_in_student": 0.964008819972971
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 280296,
+      "soft": 0.7428682535605218,
+      "short_teacher": 0.02938679110654451,
+      "inside_teacher_token": 0.22774495533293376,
+      "teacher_boundaries_in_student": 0.9596432038942557
+     }
+    }
+   },
+   "tok_per_answer_heldout3687": 56.16436126932465,
+   "n64": {
+    "ms_per_token": 168.39999999999998,
+    "sec_per_answer_chat1m": 9.440369279999999,
+    "embed_bytes_d640": 1392640,
+    "head_b_bytes": 264192,
+    "head_a_bytes_d640": 41216,
+    "logits_q6_bytes": 32768,
+    "rdram_head_total": 338176,
+    "freed_rdram_vs_8k": 296960,
+    "freed_embed_vs_8k": 1392640,
+    "freed_embed_in_experts": 2.6666666666666665,
+    "freed_rdram_in_experts": 0.5686274509803921
+   }
+  },
+  {
+   "student": "6K",
+   "vocab": 6144,
+   "kind": "mix",
+   "sha8": "c6eb9f3e",
+   "text": {
+    "panel391": {
+     "answers": 391,
+     "tok_per_answer": 43.9462915601023,
+     "bytes_per_token": 4.1559681080137345
+    },
+    "chat1m5k": {
+     "answers": 5000,
+     "tok_per_answer": 51.8486,
+     "bytes_per_token": 4.100388438646367
+    }
+   },
+   "kd": {
+    "Nemotron": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 17183,
+      "soft": 0.8009660711168015,
+      "short_teacher": 0.00494674969446546,
+      "inside_teacher_token": 0.19408717918873306,
+      "teacher_boundaries_in_student": 0.9853422513163512
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 259243,
+      "soft": 0.8420709527354644,
+      "short_teacher": 0.005419625602234197,
+      "inside_teacher_token": 0.1525094216623014,
+      "teacher_boundaries_in_student": 0.9881577231165023
+     }
+    },
+    "Qwen3.6": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 17183,
+      "soft": 0.7899668276785194,
+      "short_teacher": 0.004597567363091428,
+      "inside_teacher_token": 0.2054356049583891,
+      "teacher_boundaries_in_student": 0.9862746514483854
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 259243,
+      "soft": 0.8312124146071447,
+      "short_teacher": 0.005041601894747399,
+      "inside_teacher_token": 0.16374598349810796,
+      "teacher_boundaries_in_student": 0.989330583075877
+     }
+    },
+    "Ling": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 17183,
+      "soft": 0.7868823837513822,
+      "short_teacher": 0.003957399755572368,
+      "inside_teacher_token": 0.20916021649304545,
+      "teacher_boundaries_in_student": 0.9892261774768872
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 259243,
+      "soft": 0.8293377256087917,
+      "short_teacher": 0.004489995872598296,
+      "inside_teacher_token": 0.16617227851860994,
+      "teacher_boundaries_in_student": 0.9911687835297355
+     }
+    },
+    "Mellum": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 17183,
+      "soft": 0.7639527439911541,
+      "short_teacher": 0.023918989699121224,
+      "inside_teacher_token": 0.21212826630972473,
+      "teacher_boundaries_in_student": 0.962941887758731
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 259243,
+      "soft": 0.8015838421866743,
+      "short_teacher": 0.032448320687540264,
+      "inside_teacher_token": 0.16596783712578547,
+      "teacher_boundaries_in_student": 0.9585658995491282
+     }
+    }
+   },
+   "tok_per_answer_heldout3687": 51.927040954705724,
+   "n64": {
+    "ms_per_token": 179.5,
+    "sec_per_answer_chat1m": 9.306823699999999,
+    "embed_bytes_d640": 2088960,
+    "head_b_bytes": 396288,
+    "head_a_bytes_d640": 41216,
+    "logits_q6_bytes": 49152,
+    "rdram_head_total": 486656,
+    "freed_rdram_vs_8k": 148480,
+    "freed_embed_vs_8k": 696320,
+    "freed_embed_in_experts": 1.3333333333333333,
+    "freed_rdram_in_experts": 0.28431372549019607
+   }
+  },
+  {
+   "student": "8K",
+   "vocab": 8192,
+   "kind": "mix",
+   "sha8": "27ac228a",
+   "text": {
+    "panel391": {
+     "answers": 391,
+     "tok_per_answer": 41.71355498721228,
+     "bytes_per_token": 4.37841814837523
+    },
+    "chat1m5k": {
+     "answers": 5000,
+     "tok_per_answer": 49.5012,
+     "bytes_per_token": 4.294833256567517
+    }
+   },
+   "kd": {
+    "Nemotron": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 16310,
+      "soft": 0.8416922133660331,
+      "short_teacher": 0.0057633353770692826,
+      "inside_teacher_token": 0.1525444512568976,
+      "teacher_boundaries_in_student": 0.9834922442009393
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 247506,
+      "soft": 0.879740289124304,
+      "short_teacher": 0.006634182605674206,
+      "inside_teacher_token": 0.11362552827002173,
+      "teacher_boundaries_in_student": 0.9867049865295787
+     }
+    },
+    "Qwen3.6": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 16310,
+      "soft": 0.8306560392397302,
+      "short_teacher": 0.005211526670754138,
+      "inside_teacher_token": 0.16413243408951564,
+      "teacher_boundaries_in_student": 0.9848298779166366
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 247506,
+      "soft": 0.8697041687878274,
+      "short_teacher": 0.005587743327434487,
+      "inside_teacher_token": 0.12470808788473815,
+      "teacher_boundaries_in_student": 0.9886323705911076
+     }
+    },
+    "Ling": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 16310,
+      "soft": 0.8278356836296751,
+      "short_teacher": 0.004291845493562232,
+      "inside_teacher_token": 0.1678724708767627,
+      "teacher_boundaries_in_student": 0.9879886438086919
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 247506,
+      "soft": 0.8679708774736774,
+      "short_teacher": 0.0048847300671498875,
+      "inside_teacher_token": 0.1271443924591727,
+      "teacher_boundaries_in_student": 0.9905864551332019
+     }
+    },
+    "Mellum": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 16310,
+      "soft": 0.8031269160024525,
+      "short_teacher": 0.02581238503985285,
+      "inside_teacher_token": 0.17106069895769466,
+      "teacher_boundaries_in_student": 0.961661569101643
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 247506,
+      "soft": 0.8384726026843794,
+      "short_teacher": 0.034378964550354336,
+      "inside_teacher_token": 0.1271484327652663,
+      "teacher_boundaries_in_student": 0.9577634629793007
+     }
+    }
+   },
+   "tok_per_answer_heldout3687": 49.580960130187144,
+   "n64": {
+    "ms_per_token": 190.6,
+    "sec_per_answer_chat1m": 9.43492872,
+    "embed_bytes_d640": 2785280,
+    "head_b_bytes": 528384,
+    "head_a_bytes_d640": 41216,
+    "logits_q6_bytes": 65536,
+    "rdram_head_total": 635136,
+    "freed_rdram_vs_8k": 0,
+    "freed_embed_vs_8k": 0,
+    "freed_embed_in_experts": 0.0,
+    "freed_rdram_in_experts": 0.0
+   }
+  },
+  {
+   "student": "12K",
+   "vocab": 12288,
+   "kind": "mix",
+   "sha8": "4f7b2b49",
+   "text": {
+    "panel391": {
+     "answers": 391,
+     "tok_per_answer": 39.04859335038363,
+     "bytes_per_token": 4.677233429394812
+    },
+    "chat1m5k": {
+     "answers": 5000,
+     "tok_per_answer": 46.992,
+     "bytes_per_token": 4.5241615594143685
+    }
+   },
+   "kd": {
+    "Nemotron": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 15268,
+      "soft": 0.8942232119465549,
+      "short_teacher": 0.008318050825255436,
+      "inside_teacher_token": 0.09745873722818968,
+      "teacher_boundaries_in_student": 0.9805037711683506
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 234960,
+      "soft": 0.9183350357507661,
+      "short_teacher": 0.01071671773918965,
+      "inside_teacher_token": 0.07094824651004426,
+      "teacher_boundaries_in_student": 0.9817890698437971
+     }
+    },
+    "Qwen3.6": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 15268,
+      "soft": 0.8843332460047157,
+      "short_teacher": 0.006746135708671732,
+      "inside_teacher_token": 0.10892061828661252,
+      "teacher_boundaries_in_student": 0.9828071949721882
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 234960,
+      "soft": 0.9105081716036773,
+      "short_teacher": 0.008337589376915219,
+      "inside_teacher_token": 0.08115423901940756,
+      "teacher_boundaries_in_student": 0.9852188873322351
+     }
+    },
+    "Ling": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 15268,
+      "soft": 0.8826303379617501,
+      "short_teacher": 0.00537070998166099,
+      "inside_teacher_token": 0.11199895205658894,
+      "teacher_boundaries_in_student": 0.9869694984348839
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 234960,
+      "soft": 0.9104230507320396,
+      "short_teacher": 0.006843718079673136,
+      "inside_teacher_token": 0.08273323118828736,
+      "teacher_boundaries_in_student": 0.9882204594433491
+     }
+    },
+    "Mellum": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 15268,
+      "soft": 0.856300759758973,
+      "short_teacher": 0.028163479172124705,
+      "inside_teacher_token": 0.11553576106890227,
+      "teacher_boundaries_in_student": 0.9605235080731204
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 234960,
+      "soft": 0.8802477017364658,
+      "short_teacher": 0.037572352740892066,
+      "inside_teacher_token": 0.08217994552264216,
+      "teacher_boundaries_in_student": 0.9560566227617118
+     }
+    }
+   },
+   "tok_per_answer_heldout3687": 47.12096555465148,
+   "n64": {
+    "ms_per_token": 212.8,
+    "sec_per_answer_chat1m": 9.9998976,
+    "embed_bytes_d640": 4177920,
+    "head_b_bytes": 792576,
+    "head_a_bytes_d640": 41216,
+    "logits_q6_bytes": 98304,
+    "rdram_head_total": 932096,
+    "freed_rdram_vs_8k": -296960,
+    "freed_embed_vs_8k": -1392640,
+    "freed_embed_in_experts": -2.6666666666666665,
+    "freed_rdram_in_experts": -0.5686274509803921
+   }
+  },
+  {
+   "student": "16K",
+   "vocab": 16384,
+   "kind": "mix",
+   "sha8": "8d818427",
+   "text": {
+    "panel391": {
+     "answers": 391,
+     "tok_per_answer": 37.69309462915601,
+     "bytes_per_token": 4.845433573076401
+    },
+    "chat1m5k": {
+     "answers": 5000,
+     "tok_per_answer": 45.721,
+     "bytes_per_token": 4.649928916690361
+    }
+   },
+   "kd": {
+    "Nemotron": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 14738,
+      "soft": 0.92169900936355,
+      "short_teacher": 0.010245623558149003,
+      "inside_teacher_token": 0.068055367078301,
+      "teacher_boundaries_in_student": 0.9773018357762915
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 228605,
+      "soft": 0.9379278668445572,
+      "short_teacher": 0.013687364668314342,
+      "inside_teacher_token": 0.04838476848712845,
+      "teacher_boundaries_in_student": 0.9784338330207476
+     }
+    },
+    "Qwen3.6": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 14738,
+      "soft": 0.9140317546478491,
+      "short_teacher": 0.0077351065273442805,
+      "inside_teacher_token": 0.07823313882480662,
+      "teacher_boundaries_in_student": 0.9813624214404392
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 228605,
+      "soft": 0.9337940989917106,
+      "short_teacher": 0.009470484022659173,
+      "inside_teacher_token": 0.056735416985630234,
+      "teacher_boundaries_in_student": 0.9840460728970342
+     }
+    },
+    "Ling": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 14738,
+      "soft": 0.9134210883430588,
+      "short_teacher": 0.005699552178043154,
+      "inside_teacher_token": 0.08087935947889809,
+      "teacher_boundaries_in_student": 0.9860959452573342
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 228605,
+      "soft": 0.9342446578158833,
+      "short_teacher": 0.0075982590057085365,
+      "inside_teacher_token": 0.05815708317840817,
+      "teacher_boundaries_in_student": 0.9872529689577697
+     }
+    },
+    "Mellum": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 14738,
+      "soft": 0.886212511874067,
+      "short_teacher": 0.029583389876509703,
+      "inside_teacher_token": 0.08420409824942326,
+      "teacher_boundaries_in_student": 0.9600256063731417
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 228605,
+      "soft": 0.9029242579996063,
+      "short_teacher": 0.039465453511515494,
+      "inside_teacher_token": 0.0576102884888782,
+      "teacher_boundaries_in_student": 0.9550990188993762
+     }
+    }
+   },
+   "tok_per_answer_heldout3687": 45.90968266883645,
+   "n64": {
+    "ms_per_token": 235.0,
+    "sec_per_answer_chat1m": 10.744435,
+    "embed_bytes_d640": 5570560,
+    "head_b_bytes": 1056768,
+    "head_a_bytes_d640": 41216,
+    "logits_q6_bytes": 131072,
+    "rdram_head_total": 1229056,
+    "freed_rdram_vs_8k": -593920,
+    "freed_embed_vs_8k": -2785280,
+    "freed_embed_in_experts": -5.333333333333333,
+    "freed_rdram_in_experts": -1.1372549019607843
+   }
+  },
+  {
+   "student": "Nemotron-T4",
+   "vocab": 4096,
+   "kind": "teacher-closure",
+   "sha8": "15c7bad2",
+   "text": {
+    "panel391": {
+     "answers": 391,
+     "tok_per_answer": 49.29667519181586,
+     "bytes_per_token": 3.7049027237354086
+    },
+    "chat1m5k": {
+     "answers": 5000,
+     "tok_per_answer": 59.8892,
+     "bytes_per_token": 3.5498787761399386
+    }
+   },
+   "kd": {
+    "Nemotron": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 19275,
+      "soft": 0.7285084306095979,
+      "short_teacher": 0.00020752269779507134,
+      "inside_teacher_token": 0.27128404669260703,
+      "teacher_boundaries_in_student": 0.9994307670414116
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 299446,
+      "soft": 0.741983529584633,
+      "short_teacher": 0.00013691951136431945,
+      "inside_teacher_token": 0.2578795509040027,
+      "teacher_boundaries_in_student": 0.9994872694399093
+     }
+    },
+    "Qwen3.6": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 19275,
+      "soft": 0.7151750972762646,
+      "short_teacher": 0.00025940337224383917,
+      "inside_teacher_token": 0.28456549935149156,
+      "teacher_boundaries_in_student": 0.9961713501408654
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 299446,
+      "soft": 0.7301750566045297,
+      "short_teacher": 0.00025380202106556777,
+      "inside_teacher_token": 0.26957114137440474,
+      "teacher_boundaries_in_student": 0.9981426635209076
+     }
+    },
+    "Ling": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 19275,
+      "soft": 0.7105058365758755,
+      "short_teacher": 0.0003631647211413748,
+      "inside_teacher_token": 0.28913099870298314,
+      "teacher_boundaries_in_student": 0.99745213656548
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 299446,
+      "soft": 0.7271761853556233,
+      "short_teacher": 0.00018033301496764024,
+      "inside_teacher_token": 0.272643481629409,
+      "teacher_boundaries_in_student": 0.9986886147920583
+     }
+    },
+    "Mellum": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 19275,
+      "soft": 0.6874708171206225,
+      "short_teacher": 0.019559014267185475,
+      "inside_teacher_token": 0.29297016861219194,
+      "teacher_boundaries_in_student": 0.969343481044171
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 299446,
+      "soft": 0.7019162052590451,
+      "short_teacher": 0.02505961007994764,
+      "inside_teacher_token": 0.2730241846610073,
+      "teacher_boundaries_in_student": 0.9650962258881111
+     }
+    }
+   },
+   "tok_per_answer_heldout3687": 60.03553024138866,
+   "n64": {
+    "ms_per_token": 168.39999999999998,
+    "sec_per_answer_chat1m": 10.085341279999998,
+    "embed_bytes_d640": 1392640,
+    "head_b_bytes": 264192,
+    "head_a_bytes_d640": 41216,
+    "logits_q6_bytes": 32768,
+    "rdram_head_total": 338176,
+    "freed_rdram_vs_8k": 296960,
+    "freed_embed_vs_8k": 1392640,
+    "freed_embed_in_experts": 2.6666666666666665,
+    "freed_rdram_in_experts": 0.5686274509803921
+   }
+  },
+  {
+   "student": "Nemotron-T8",
+   "vocab": 8192,
+   "kind": "teacher-closure",
+   "sha8": "ae3a4b40",
+   "text": {
+    "panel391": {
+     "answers": 391,
+     "tok_per_answer": 42.51662404092072,
+     "bytes_per_token": 4.2957170356111645
+    },
+    "chat1m5k": {
+     "answers": 5000,
+     "tok_per_answer": 52.5086,
+     "bytes_per_token": 4.048849140902633
+    }
+   },
+   "kd": {
+    "Nemotron": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 16624,
+      "soft": 0.8446823869104908,
+      "short_teacher": 0.00018046198267564965,
+      "inside_teacher_token": 0.1551371511068335,
+      "teacher_boundaries_in_student": 0.9993596129215881
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 262543,
+      "soft": 0.8463451701245129,
+      "short_teacher": 9.903139676167333e-05,
+      "inside_teacher_token": 0.15355579847872539,
+      "teacher_boundaries_in_student": 0.9995007623493855
+     }
+    },
+    "Qwen3.6": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 16624,
+      "soft": 0.8281400384985563,
+      "short_teacher": 0.0010226179018286814,
+      "inside_teacher_token": 0.17083734359961503,
+      "teacher_boundaries_in_student": 0.9957379180813407
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 262543,
+      "soft": 0.8319703819945685,
+      "short_teacher": 0.000586570580819142,
+      "inside_teacher_token": 0.16744304742461236,
+      "teacher_boundaries_in_student": 0.9974946493193569
+     }
+    },
+    "Ling": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 16624,
+      "soft": 0.8232074109720885,
+      "short_teacher": 0.0006616939364773821,
+      "inside_teacher_token": 0.17613089509143406,
+      "teacher_boundaries_in_student": 0.9970153599767052
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 262543,
+      "soft": 0.8288889819953303,
+      "short_teacher": 0.00035422768841675457,
+      "inside_teacher_token": 0.17075679031625296,
+      "teacher_boundaries_in_student": 0.9982667705992939
+     }
+    },
+    "Mellum": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 16624,
+      "soft": 0.792769489894129,
+      "short_teacher": 0.024723291626564003,
+      "inside_teacher_token": 0.18250721847930704,
+      "teacher_boundaries_in_student": 0.9666405861014297
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 262543,
+      "soft": 0.798116879901578,
+      "short_teacher": 0.029709419028501997,
+      "inside_teacher_token": 0.17217370106991997,
+      "teacher_boundaries_in_student": 0.9635445529630303
+     }
+    }
+   },
+   "tok_per_answer_heldout3687": 52.62082994304313,
+   "n64": {
+    "ms_per_token": 190.6,
+    "sec_per_answer_chat1m": 10.00813916,
+    "embed_bytes_d640": 2785280,
+    "head_b_bytes": 528384,
+    "head_a_bytes_d640": 41216,
+    "logits_q6_bytes": 65536,
+    "rdram_head_total": 635136,
+    "freed_rdram_vs_8k": 0,
+    "freed_embed_vs_8k": 0,
+    "freed_embed_in_experts": 0.0,
+    "freed_rdram_in_experts": 0.0
+   }
+  },
+  {
+   "student": "Qwen3.6-T4",
+   "vocab": 4096,
+   "kind": "teacher-closure",
+   "sha8": "3466b8af",
+   "text": {
+    "panel391": {
+     "answers": 391,
+     "tok_per_answer": 49.10230179028133,
+     "bytes_per_token": 3.719568727537893
+    },
+    "chat1m5k": {
+     "answers": 5000,
+     "tok_per_answer": 59.8374,
+     "bytes_per_token": 3.552951832800222
+    }
+   },
+   "kd": {
+    "Nemotron": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 19199,
+      "soft": 0.7265482577217564,
+      "short_teacher": 0.0011979790614094483,
+      "inside_teacher_token": 0.2722537632168342,
+      "teacher_boundaries_in_student": 0.9941653621744699
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 299187,
+      "soft": 0.7406103874834133,
+      "short_teacher": 0.0005615217238716922,
+      "inside_teacher_token": 0.2588280907927149,
+      "teacher_boundaries_in_student": 0.9973463944697062
+     }
+    },
+    "Qwen3.6": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 19199,
+      "soft": 0.7207667065993021,
+      "short_teacher": 5.2086046148236886e-05,
+      "inside_teacher_token": 0.2791812073545497,
+      "teacher_boundaries_in_student": 0.9997110452936502
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 299187,
+      "soft": 0.732174192060484,
+      "short_teacher": 6.350543305691758e-05,
+      "inside_teacher_token": 0.26776230250645916,
+      "teacher_boundaries_in_student": 0.9997490085839065
+     }
+    },
+    "Ling": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 19199,
+      "soft": 0.7127975415386218,
+      "short_teacher": 0.0003646023230376582,
+      "inside_teacher_token": 0.28683785613834056,
+      "teacher_boundaries_in_student": 0.9967241755841887
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 299187,
+      "soft": 0.727628540010094,
+      "short_teacher": 0.0001637771694625769,
+      "inside_teacher_token": 0.2722076828204434,
+      "teacher_boundaries_in_student": 0.9984226695400982
+     }
+    },
+    "Mellum": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 19199,
+      "soft": 0.6889421324027293,
+      "short_teacher": 0.02041773009010886,
+      "inside_teacher_token": 0.29064013750716183,
+      "teacher_boundaries_in_student": 0.968703321715627
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 299187,
+      "soft": 0.702617426559309,
+      "short_teacher": 0.02504119497170666,
+      "inside_teacher_token": 0.27234137846898426,
+      "teacher_boundaries_in_student": 0.9651671595075434
+     }
+    }
+   },
+   "tok_per_answer_heldout3687": 59.98752373203146,
+   "n64": {
+    "ms_per_token": 168.39999999999998,
+    "sec_per_answer_chat1m": 10.076618159999999,
+    "embed_bytes_d640": 1392640,
+    "head_b_bytes": 264192,
+    "head_a_bytes_d640": 41216,
+    "logits_q6_bytes": 32768,
+    "rdram_head_total": 338176,
+    "freed_rdram_vs_8k": 296960,
+    "freed_embed_vs_8k": 1392640,
+    "freed_embed_in_experts": 2.6666666666666665,
+    "freed_rdram_in_experts": 0.5686274509803921
+   }
+  },
+  {
+   "student": "Qwen3.6-T8",
+   "vocab": 8192,
+   "kind": "teacher-closure",
+   "sha8": "6ad34a7c",
+   "text": {
+    "panel391": {
+     "answers": 391,
+     "tok_per_answer": 42.42455242966752,
+     "bytes_per_token": 4.305039787798409
+    },
+    "chat1m5k": {
+     "answers": 5000,
+     "tok_per_answer": 52.2944,
+     "bytes_per_token": 4.06543339248562
+    }
+   },
+   "kd": {
+    "Nemotron": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 16588,
+      "soft": 0.8397034000482276,
+      "short_teacher": 0.0017482517482517483,
+      "inside_teacher_token": 0.15854834820352062,
+      "teacher_boundaries_in_student": 0.9931692044969403
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 261472,
+      "soft": 0.8465342369355036,
+      "short_teacher": 0.0007801982621466161,
+      "inside_teacher_token": 0.15268556480234977,
+      "teacher_boundaries_in_student": 0.9964468671713015
+     }
+    },
+    "Qwen3.6": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 16588,
+      "soft": 0.8337955148299976,
+      "short_teacher": 0.00024113817217265494,
+      "inside_teacher_token": 0.16596334699782975,
+      "teacher_boundaries_in_student": 0.9994220905873005
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 261472,
+      "soft": 0.8376422714478032,
+      "short_teacher": 0.00012620854240607025,
+      "inside_teacher_token": 0.16223152000979071,
+      "teacher_boundaries_in_student": 0.9996440485371764
+     }
+    },
+    "Ling": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 16588,
+      "soft": 0.8240897034000483,
+      "short_teacher": 0.0006028454304316373,
+      "inside_teacher_token": 0.17530745116952012,
+      "teacher_boundaries_in_student": 0.995850622406639
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 261472,
+      "soft": 0.8321502876024967,
+      "short_teacher": 0.00030596010280259454,
+      "inside_teacher_token": 0.16754375229470078,
+      "teacher_boundaries_in_student": 0.998046677976982
+     }
+    },
+    "Mellum": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 16588,
+      "soft": 0.7935857246202074,
+      "short_teacher": 0.02531950807812877,
+      "inside_teacher_token": 0.18109476730166385,
+      "teacher_boundaries_in_student": 0.9662138132157337
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 261472,
+      "soft": 0.8013592277567005,
+      "short_teacher": 0.029834934524538,
+      "inside_teacher_token": 0.16880583771876148,
+      "teacher_boundaries_in_student": 0.9635179528557432
+     }
+    }
+   },
+   "tok_per_answer_heldout3687": 52.41768375372932,
+   "n64": {
+    "ms_per_token": 190.6,
+    "sec_per_answer_chat1m": 9.96731264,
+    "embed_bytes_d640": 2785280,
+    "head_b_bytes": 528384,
+    "head_a_bytes_d640": 41216,
+    "logits_q6_bytes": 65536,
+    "rdram_head_total": 635136,
+    "freed_rdram_vs_8k": 0,
+    "freed_embed_vs_8k": 0,
+    "freed_embed_in_experts": 0.0,
+    "freed_rdram_in_experts": 0.0
+   }
+  },
+  {
+   "student": "Ling-T4",
+   "vocab": 4096,
+   "kind": "teacher-closure",
+   "sha8": "d0d0f5f7",
+   "text": {
+    "panel391": {
+     "answers": 391,
+     "tok_per_answer": 49.02557544757033,
+     "bytes_per_token": 3.7253899525275185
+    },
+    "chat1m5k": {
+     "answers": 5000,
+     "tok_per_answer": 59.8574,
+     "bytes_per_token": 3.5517646940896195
+    }
+   },
+   "kd": {
+    "Nemotron": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 19169,
+      "soft": 0.7281548333246387,
+      "short_teacher": 0.0013041890552454483,
+      "inside_teacher_token": 0.2705409776201158,
+      "teacher_boundaries_in_student": 0.9949480574925288
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 299287,
+      "soft": 0.7401056510974416,
+      "short_teacher": 0.0007083501789252457,
+      "inside_teacher_token": 0.2591859987236332,
+      "teacher_boundaries_in_student": 0.9971979724654694
+     }
+    },
+    "Qwen3.6": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 19169,
+      "soft": 0.7181386613803536,
+      "short_teacher": 0.000730345870937451,
+      "inside_teacher_token": 0.28113099274870884,
+      "teacher_boundaries_in_student": 0.995448963374991
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 299287,
+      "soft": 0.7301486532993414,
+      "short_teacher": 0.0004878260666183296,
+      "inside_teacher_token": 0.26936352063404023,
+      "teacher_boundaries_in_student": 0.9978962355851067
+     }
+    },
+    "Ling": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 19169,
+      "soft": 0.7158954562053316,
+      "short_teacher": 0.0003130053732589076,
+      "inside_teacher_token": 0.2837915384214096,
+      "teacher_boundaries_in_student": 0.9994176312149669
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 299287,
+      "soft": 0.7285615479456174,
+      "short_teacher": 3.3412744288926685e-05,
+      "inside_teacher_token": 0.27140503931009363,
+      "teacher_boundaries_in_student": 0.9998578568480903
+     }
+    },
+    "Mellum": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 19169,
+      "soft": 0.6894465021649538,
+      "short_teacher": 0.020710522197297722,
+      "inside_teacher_token": 0.28984297563774847,
+      "teacher_boundaries_in_student": 0.968276548829931
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 299287,
+      "soft": 0.7016910189884625,
+      "short_teacher": 0.02540705075729985,
+      "inside_teacher_token": 0.2729019302542376,
+      "teacher_boundaries_in_student": 0.9647459911421643
+     }
+    }
+   },
+   "tok_per_answer_heldout3687": 59.99213452671549,
+   "n64": {
+    "ms_per_token": 168.39999999999998,
+    "sec_per_answer_chat1m": 10.079986159999999,
+    "embed_bytes_d640": 1392640,
+    "head_b_bytes": 264192,
+    "head_a_bytes_d640": 41216,
+    "logits_q6_bytes": 32768,
+    "rdram_head_total": 338176,
+    "freed_rdram_vs_8k": 296960,
+    "freed_embed_vs_8k": 1392640,
+    "freed_embed_in_experts": 2.6666666666666665,
+    "freed_rdram_in_experts": 0.5686274509803921
+   }
+  },
+  {
+   "student": "Ling-T8",
+   "vocab": 8192,
+   "kind": "teacher-closure",
+   "sha8": "76a60a4a",
+   "text": {
+    "panel391": {
+     "answers": 391,
+     "tok_per_answer": 42.28644501278772,
+     "bytes_per_token": 4.31910003628886
+    },
+    "chat1m5k": {
+     "answers": 5000,
+     "tok_per_answer": 52.2448,
+     "bytes_per_token": 4.069293020549414
+    }
+   },
+   "kd": {
+    "Nemotron": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 16534,
+      "soft": 0.8418410547961775,
+      "short_teacher": 0.0023587758558122657,
+      "inside_teacher_token": 0.15580016934801016,
+      "teacher_boundaries_in_student": 0.9931692044969403
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 261224,
+      "soft": 0.8470201819128411,
+      "short_teacher": 0.0009800018375034454,
+      "inside_teacher_token": 0.15199981624965547,
+      "teacher_boundaries_in_student": 0.9963074404400487
+     }
+    },
+    "Qwen3.6": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 16534,
+      "soft": 0.8310753598645216,
+      "short_teacher": 0.001814442966009435,
+      "inside_teacher_token": 0.16711019716946898,
+      "teacher_boundaries_in_student": 0.994798815285704
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 261224,
+      "soft": 0.8358458640859951,
+      "short_teacher": 0.0007732826999050623,
+      "inside_teacher_token": 0.16338085321409979,
+      "teacher_boundaries_in_student": 0.9973258005485304
+     }
+    },
+    "Ling": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 16534,
+      "soft": 0.8300471755171163,
+      "short_teacher": 0.0003024071610015725,
+      "inside_teacher_token": 0.16965041732188219,
+      "teacher_boundaries_in_student": 0.9994176312149669
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 261224,
+      "soft": 0.8346935963004931,
+      "short_teacher": 5.359385048846967e-05,
+      "inside_teacher_token": 0.16525280984901847,
+      "teacher_boundaries_in_student": 0.9998441010591957
+     }
+    },
+    "Mellum": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 16534,
+      "soft": 0.7947260191121326,
+      "short_teacher": 0.026127978710535866,
+      "inside_teacher_token": 0.17914600217733156,
+      "teacher_boundaries_in_student": 0.9653602674443417
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 261224,
+      "soft": 0.8018367378188834,
+      "short_teacher": 0.03005466572749824,
+      "inside_teacher_token": 0.16810859645361836,
+      "teacher_boundaries_in_student": 0.9634115524265948
+     }
+    }
+   },
+   "tok_per_answer_heldout3687": 52.363167887171144,
+   "n64": {
+    "ms_per_token": 190.6,
+    "sec_per_answer_chat1m": 9.95785888,
+    "embed_bytes_d640": 2785280,
+    "head_b_bytes": 528384,
+    "head_a_bytes_d640": 41216,
+    "logits_q6_bytes": 65536,
+    "rdram_head_total": 635136,
+    "freed_rdram_vs_8k": 0,
+    "freed_embed_vs_8k": 0,
+    "freed_embed_in_experts": 0.0,
+    "freed_rdram_in_experts": 0.0
+   }
+  },
+  {
+   "student": "Mellum-T4",
+   "vocab": 4096,
+   "kind": "teacher-closure",
+   "sha8": "91a62691",
+   "text": {
+    "panel391": {
+     "answers": 391,
+     "tok_per_answer": 50.69565217391305,
+     "bytes_per_token": 3.6026637069922307
+    },
+    "chat1m5k": {
+     "answers": 5000,
+     "tok_per_answer": 61.9084,
+     "bytes_per_token": 3.434096180809066
+    }
+   },
+   "kd": {
+    "Nemotron": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 19822,
+      "soft": 0.7009888003228736,
+      "short_teacher": 0.0008576329331046312,
+      "inside_teacher_token": 0.29815356674402177,
+      "teacher_boundaries_in_student": 0.9898961149850576
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 309542,
+      "soft": 0.7134928378055321,
+      "short_teacher": 0.0007398026762119519,
+      "inside_teacher_token": 0.285767359518256,
+      "teacher_boundaries_in_student": 0.9943599638390026
+     }
+    },
+    "Qwen3.6": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 19822,
+      "soft": 0.6924629199878922,
+      "short_teacher": 0.0005549389567147614,
+      "inside_teacher_token": 0.306982141055393,
+      "teacher_boundaries_in_student": 0.9923427002817309
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 309542,
+      "soft": 0.7049285718900827,
+      "short_teacher": 0.00044905053272253844,
+      "inside_teacher_token": 0.29462237757719467,
+      "teacher_boundaries_in_student": 0.9964085410097157
+     }
+    },
+    "Ling": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 19822,
+      "soft": 0.6880234083341742,
+      "short_teacher": 0.0005549389567147614,
+      "inside_teacher_token": 0.3114216527091111,
+      "teacher_boundaries_in_student": 0.9935939433646357
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 309542,
+      "soft": 0.7025734795278186,
+      "short_teacher": 0.00015829838923312508,
+      "inside_teacher_token": 0.29726822208294834,
+      "teacher_boundaries_in_student": 0.9974093264248705
+     }
+    },
+    "Mellum": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 19822,
+      "soft": 0.7091615376854,
+      "short_teacher": 0.0,
+      "inside_teacher_token": 0.2908384623145999,
+      "teacher_boundaries_in_student": 0.9998577423714347
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 309542,
+      "soft": 0.7284633426158648,
+      "short_teacher": 5.815042869788268e-05,
+      "inside_teacher_token": 0.2714785069554374,
+      "teacher_boundaries_in_student": 0.9997561656832016
+     }
+    }
+   },
+   "tok_per_answer_heldout3687": 62.0995389205316,
+   "n64": {
+    "ms_per_token": 168.39999999999998,
+    "sec_per_answer_chat1m": 10.425374559999998,
+    "embed_bytes_d640": 1392640,
+    "head_b_bytes": 264192,
+    "head_a_bytes_d640": 41216,
+    "logits_q6_bytes": 32768,
+    "rdram_head_total": 338176,
+    "freed_rdram_vs_8k": 296960,
+    "freed_embed_vs_8k": 1392640,
+    "freed_embed_in_experts": 2.6666666666666665,
+    "freed_rdram_in_experts": 0.5686274509803921
+   }
+  },
+  {
+   "student": "Mellum-T8",
+   "vocab": 8192,
+   "kind": "teacher-closure",
+   "sha8": "256856e7",
+   "text": {
+    "panel391": {
+     "answers": 391,
+     "tok_per_answer": 43.75703324808184,
+     "bytes_per_token": 4.173943538488515
+    },
+    "chat1m5k": {
+     "answers": 5000,
+     "tok_per_answer": 54.0756,
+     "bytes_per_token": 3.9315217954123485
+    }
+   },
+   "kd": {
+    "Nemotron": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 17109,
+      "soft": 0.8108597814016015,
+      "short_teacher": 0.0013443217020281722,
+      "inside_teacher_token": 0.18779589689637033,
+      "teacher_boundaries_in_student": 0.988757649067881
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 270378,
+      "soft": 0.8154435641953117,
+      "short_teacher": 0.0011835282456412874,
+      "inside_teacher_token": 0.18337290755904698,
+      "teacher_boundaries_in_student": 0.9930691421657919
+     }
+    },
+    "Qwen3.6": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 17109,
+      "soft": 0.8010403880998305,
+      "short_teacher": 0.001168975393067976,
+      "inside_teacher_token": 0.19779063650710152,
+      "teacher_boundaries_in_student": 0.9914758361626815
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 270378,
+      "soft": 0.806219440930845,
+      "short_teacher": 0.0008247712461812722,
+      "inside_teacher_token": 0.19295578782297376,
+      "teacher_boundaries_in_student": 0.995783344209628
+     }
+    },
+    "Ling": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 17109,
+      "soft": 0.7957799988310246,
+      "short_teacher": 0.0010520778537611783,
+      "inside_teacher_token": 0.20316792331521422,
+      "teacher_boundaries_in_student": 0.9924292057945694
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 270378,
+      "soft": 0.8036748552027162,
+      "short_teacher": 0.0003402643706218701,
+      "inside_teacher_token": 0.19598488042666193,
+      "teacher_boundaries_in_student": 0.9967811453986886
+     }
+    },
+    "Mellum": {
+     "panel391": {
+      "docs": 391,
+      "student_positions": 17109,
+      "soft": 0.8216143550178269,
+      "short_teacher": 5.844876965339879e-05,
+      "inside_teacher_token": 0.17832719621251972,
+      "teacher_boundaries_in_student": 0.9999288711857174
+     },
+     "chat1m5k": {
+      "docs": 5000,
+      "student_positions": 270378,
+      "soft": 0.8340471488064858,
+      "short_teacher": 5.177936074680632e-05,
+      "inside_teacher_token": 0.16590107183276745,
+      "teacher_boundaries_in_student": 0.9998182326002049
+     }
+    }
+   },
+   "tok_per_answer_heldout3687": 54.25250881475454,
+   "n64": {
+    "ms_per_token": 190.6,
+    "sec_per_answer_chat1m": 10.306809359999999,
+    "embed_bytes_d640": 2785280,
+    "head_b_bytes": 528384,
+    "head_a_bytes_d640": 41216,
+    "logits_q6_bytes": 65536,
+    "rdram_head_total": 635136,
+    "freed_rdram_vs_8k": 0,
+    "freed_embed_vs_8k": 0,
+    "freed_embed_in_experts": 0.0,
+    "freed_rdram_in_experts": 0.0
+   }
+  }
+ ]
+}
