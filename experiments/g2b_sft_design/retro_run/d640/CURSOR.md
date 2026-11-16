@@ -337,3 +337,9 @@
 
 ## Pass 37 update
 - Added four opened-source records; ledger now has 198 rows across 39 rounds (duplicates included). Per-loop route diversity gains a new controlled 3B/9B comparator, but D640's per-loop router quality and N64/prefetch costs remain unmeasured. New candidate means saturation streak resets to zero; M1, M2 and integration still pending.
+
+## Round 40
+- Five searches covered 100M top-1 small MoE, collapse, loop routing, GitHub issues and community training reports. Reopened Three Phases of Expert Routing and Data Scarcity/Model Sparsity; neither changed prior conclusions. Found and opened an ICLR-2026-under-review Memory-Aware Routing manuscript with 150M/200M total top-2 setups (S236): potentially relevant size band, but tiny PTB/batch configuration, α=.4 and under-review status make transfer weak. No current top-1 D640 prescription.
+
+## Pass 38 update
+- Added one source row, bringing the ledger to 199 rows across 40 search rounds (duplicates included). The under-review size-neighbor strengthens evidence coverage but not a D640 change; no saturation streak because a relevant manuscript appeared. M1 ticket remains unsent; M2 and integration pending.

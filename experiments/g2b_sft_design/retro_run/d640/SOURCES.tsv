@@ -197,3 +197,4 @@ https://arxiv.org/abs/2606.04438	{{d}}	paper	LoopMoE tests shared MoE recurrence
 https://huggingface.co/papers/2606.04438	{{d}}	product	Secondary paper-card duplicate for LoopMoE; no independent evidence beyond arXiv primary source.
 https://proceedings.mlr.press/v306/zasada26a.html	{{d}}	paper	ICML 2026 SoftMoE learns layerwise active-expert allocation via soft routing; incompatible with D640 hard top-1 execution without redesign.
 https://aclanthology.org/2026.acl-long.2065.pdf	{{d}}	paper	Reopened ACL 2026 GMoE primary paper; exact 204M configuration is CF 1.25 and aux .01, but architecture is path-aware and non-D640.
+https://openreview.net/pdf/22f51173db7b50b7b3f2ec168aa1ee028975aeaa.pdf	{{d}}	paper	ICLR 2026-under-review Memory-Aware Routing manuscript includes 150M/200M total top-2 pretraining; small PTB setup and review status make transfer weak.
