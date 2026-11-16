@@ -1,0 +1,10 @@
+# RSP SU/VU pairing: first physical capture (b-7bk.12.2, t64-hw-sonnet, 2026-11-16)
+
+[MEASURED-PHYS] ROM t64_rsp_pairing_ident_probe.z64 (sha ba904c0b...) ran once on the SC64 console: 2,156 rows, 1,078 pairs, status passed, strict `verify_capture.py` integrity PASS (order, output hashes, completion flags). Capture and verify.json: Tensor64-Private/working/rsp_pairing_ident_probe/run_20261116_1. Single capture, no independent review, no repeat yet. The probe's own verifier certifies integrity only.
+
+[MEASURED-PHYS] Frozen preregistration screen (`rsp_pairing_physical_screen.py`, thresholds untouched): a projection is contradicted when all seven paired residuals share a sign and the median exceeds max(16 ticks, 10% of projection).
+- ares_registers_v1: 17 of 152 priced cases contradicted (median |residual| 14 ticks). 135 pass.
+- conservative_v1: 24 of 154 contradicted (median 16). Its misses are over-penalties (RAW forwarding: lqv/mtc2/mfc2 raw -81..-103 ticks, dependent second -72..+72), so forwarding and pairing are real and cheaper than the conservative profile.
+- ares_registers_v1 misses cluster in control-register moves: ctc2_1_0 and ctc2_1_1 are +122/+124 ticks slower than projected (other ctc2/cfc2 cases +22..24), plus MTC2/LQV WAW (+23..28), same-unit VU-VU (+22), acc_chain_g2, flags_carry_g2, vector_raw_g3 (+17..21).
+
+Use: the Tick RSP pairing parameters should follow ares_registers_v1 except add the CTC2/CFC2 control-move costs above; do not adopt conservative_v1. Open: repeat the capture (only one run), then land the corrected control-move costs into Tick with provenance.

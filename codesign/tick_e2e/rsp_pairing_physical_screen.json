@@ -1,0 +1,1865 @@
+{
+  "capture": "/Volumes/NVM/Tensor64-Private/working/rsp_pairing_ident_probe/run_20261116_1",
+  "evidence": "MEASURED-PHYS (2026-11-16, one console capture, strict integrity verify PASS)",
+  "profiles": {
+    "ares_registers_v1": {
+      "acc_chain_g0": {
+        "contradicted": false,
+        "measured_median": -99,
+        "median_residual": -3.0,
+        "projected": -96.0
+      },
+      "acc_chain_g1": {
+        "contradicted": false,
+        "measured_median": -127,
+        "median_residual": 17.0,
+        "projected": -144.0
+      },
+      "acc_chain_g2": {
+        "contradicted": true,
+        "measured_median": -127,
+        "median_residual": 17.0,
+        "projected": -144.0
+      },
+      "acc_chain_g3": {
+        "contradicted": false,
+        "measured_median": -132,
+        "median_residual": 12.0,
+        "projected": -144.0
+      },
+      "acc_chain_g4": {
+        "contradicted": false,
+        "measured_median": -125,
+        "median_residual": 19.0,
+        "projected": -144.0
+      },
+      "branch_t0_fill0_target0": {
+        "contradicted": false,
+        "measured_median": -26,
+        "median_residual": 22.0,
+        "projected": -48.0
+      },
+      "branch_t0_fill0_target4": {
+        "contradicted": false,
+        "measured_median": -33,
+        "median_residual": 15.0,
+        "projected": -48.0
+      },
+      "branch_t0_fill1_target0": {
+        "contradicted": true,
+        "measured_median": -28,
+        "median_residual": 20.0,
+        "projected": -48.0
+      },
+      "branch_t0_fill1_target4": {
+        "contradicted": false,
+        "measured_median": -33,
+        "median_residual": 15.0,
+        "projected": -48.0
+      },
+      "branch_t1_fill0_target0": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "branch_t1_fill0_target4": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "branch_t1_fill1_target0": {
+        "contradicted": false,
+        "measured_median": 7,
+        "median_residual": 7.0,
+        "projected": 0.0
+      },
+      "branch_t1_fill1_target4": {
+        "contradicted": false,
+        "measured_median": 7,
+        "median_residual": 7.0,
+        "projected": 0.0
+      },
+      "control_cfc2_0_0": {
+        "contradicted": false,
+        "measured_median": 22,
+        "median_residual": 23.5,
+        "projected": -1.5
+      },
+      "control_cfc2_0_1": {
+        "contradicted": true,
+        "measured_median": 21,
+        "median_residual": 22.5,
+        "projected": -1.5
+      },
+      "control_cfc2_1_0": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 1.5,
+        "projected": -1.5
+      },
+      "control_cfc2_1_1": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 1.5,
+        "projected": -1.5
+      },
+      "control_cfc2_2_0": {
+        "contradicted": true,
+        "measured_median": 22,
+        "median_residual": 23.5,
+        "projected": -1.5
+      },
+      "control_cfc2_2_1": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 1.5,
+        "projected": -1.5
+      },
+      "control_ctc2_0_0": {
+        "contradicted": false,
+        "measured_median": 99,
+        "median_residual": 4.5,
+        "projected": 94.5
+      },
+      "control_ctc2_0_1": {
+        "contradicted": false,
+        "measured_median": 99,
+        "median_residual": 4.5,
+        "projected": 94.5
+      },
+      "control_ctc2_1_0": {
+        "contradicted": true,
+        "measured_median": 121,
+        "median_residual": 122.5,
+        "projected": -1.5
+      },
+      "control_ctc2_1_1": {
+        "contradicted": true,
+        "measured_median": 123,
+        "median_residual": 124.5,
+        "projected": -1.5
+      },
+      "control_ctc2_2_0": {
+        "contradicted": true,
+        "measured_median": 21,
+        "median_residual": 22.5,
+        "projected": -1.5
+      },
+      "control_ctc2_2_1": {
+        "contradicted": true,
+        "measured_median": 22,
+        "median_residual": 23.5,
+        "projected": -1.5
+      },
+      "dmem_ldv_400": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "dmem_ldv_408": {
+        "contradicted": false,
+        "measured_median": 22,
+        "median_residual": 22.0,
+        "projected": 0.0
+      },
+      "dmem_ldv_410": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "dmem_ldv_418": {
+        "contradicted": false,
+        "measured_median": 2,
+        "median_residual": 2.0,
+        "projected": 0.0
+      },
+      "dmem_ldv_480": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "dmem_ldv_488": {
+        "contradicted": false,
+        "measured_median": 1,
+        "median_residual": 1.0,
+        "projected": 0.0
+      },
+      "dmem_lqv_400": {
+        "contradicted": false,
+        "measured_median": 23,
+        "median_residual": 23.0,
+        "projected": 0.0
+      },
+      "dmem_lqv_408": {
+        "contradicted": false,
+        "measured_median": 1,
+        "median_residual": 1.0,
+        "projected": 0.0
+      },
+      "dmem_lqv_410": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "dmem_lqv_418": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "dmem_lqv_480": {
+        "contradicted": false,
+        "measured_median": 1,
+        "median_residual": 1.0,
+        "projected": 0.0
+      },
+      "dmem_lqv_488": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "dmem_lw_400": {
+        "contradicted": false,
+        "measured_median": 23,
+        "median_residual": 23.0,
+        "projected": 0.0
+      },
+      "dmem_lw_408": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "dmem_lw_410": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "dmem_lw_418": {
+        "contradicted": false,
+        "measured_median": 22,
+        "median_residual": 22.0,
+        "projected": 0.0
+      },
+      "dmem_lw_480": {
+        "contradicted": false,
+        "measured_median": 22,
+        "median_residual": 22.0,
+        "projected": 0.0
+      },
+      "dmem_lw_488": {
+        "contradicted": false,
+        "measured_median": 10,
+        "median_residual": 10.0,
+        "projected": 0.0
+      },
+      "dmem_sqv_400": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "dmem_sqv_408": {
+        "contradicted": false,
+        "measured_median": 22,
+        "median_residual": 22.0,
+        "projected": 0.0
+      },
+      "dmem_sqv_410": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "dmem_sqv_418": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "dmem_sqv_480": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "dmem_sqv_488": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "fake_vmov_lqv_de12": {
+        "contradicted": false,
+        "measured_median": -49,
+        "median_residual": -1.0,
+        "projected": -48.0
+      },
+      "fake_vmov_lqv_de20": {
+        "contradicted": false,
+        "measured_median": -27,
+        "median_residual": 21.0,
+        "projected": -48.0
+      },
+      "fake_vmov_lqv_de28": {
+        "contradicted": false,
+        "measured_median": -28,
+        "median_residual": 20.0,
+        "projected": -48.0
+      },
+      "fake_vmov_lqv_de4": {
+        "contradicted": false,
+        "measured_median": -49,
+        "median_residual": -1.0,
+        "projected": -48.0
+      },
+      "fake_vmov_mtc2_de12": {
+        "contradicted": false,
+        "measured_median": -49,
+        "median_residual": -1.0,
+        "projected": -48.0
+      },
+      "fake_vmov_mtc2_de20": {
+        "contradicted": false,
+        "measured_median": -29,
+        "median_residual": 19.0,
+        "projected": -48.0
+      },
+      "fake_vmov_mtc2_de28": {
+        "contradicted": false,
+        "measured_median": -28,
+        "median_residual": 20.0,
+        "projected": -48.0
+      },
+      "fake_vmov_mtc2_de4": {
+        "contradicted": false,
+        "measured_median": -27,
+        "median_residual": 21.0,
+        "projected": -48.0
+      },
+      "fake_vnop_lqv_vd12": {
+        "contradicted": false,
+        "measured_median": -28,
+        "median_residual": 20.0,
+        "projected": -48.0
+      },
+      "fake_vnop_lqv_vd20": {
+        "contradicted": false,
+        "measured_median": -28,
+        "median_residual": 20.0,
+        "projected": -48.0
+      },
+      "fake_vnop_lqv_vd28": {
+        "contradicted": false,
+        "measured_median": -50,
+        "median_residual": -2.0,
+        "projected": -48.0
+      },
+      "fake_vnop_lqv_vd4": {
+        "contradicted": false,
+        "measured_median": -49,
+        "median_residual": -1.0,
+        "projected": -48.0
+      },
+      "fake_vnop_mtc2_vd12": {
+        "contradicted": false,
+        "measured_median": -29,
+        "median_residual": 19.0,
+        "projected": -48.0
+      },
+      "fake_vnop_mtc2_vd20": {
+        "contradicted": false,
+        "measured_median": -49,
+        "median_residual": -1.0,
+        "projected": -48.0
+      },
+      "fake_vnop_mtc2_vd28": {
+        "contradicted": false,
+        "measured_median": -27,
+        "median_residual": 21.0,
+        "projected": -48.0
+      },
+      "fake_vnop_mtc2_vd4": {
+        "contradicted": false,
+        "measured_median": -26,
+        "median_residual": 22.0,
+        "projected": -48.0
+      },
+      "flags_carry_g0": {
+        "contradicted": false,
+        "measured_median": -75,
+        "median_residual": 21.0,
+        "projected": -96.0
+      },
+      "flags_carry_g1": {
+        "contradicted": false,
+        "measured_median": -96,
+        "median_residual": 0.0,
+        "projected": -96.0
+      },
+      "flags_carry_g2": {
+        "contradicted": true,
+        "measured_median": -78,
+        "median_residual": 18.0,
+        "projected": -96.0
+      },
+      "flags_carry_g3": {
+        "contradicted": false,
+        "measured_median": -82,
+        "median_residual": 14.0,
+        "projected": -96.0
+      },
+      "flags_carry_g4": {
+        "contradicted": false,
+        "measured_median": -75,
+        "median_residual": 21.0,
+        "projected": -96.0
+      },
+      "flags_compare_merge_g0": {
+        "contradicted": false,
+        "measured_median": -77,
+        "median_residual": 19.0,
+        "projected": -96.0
+      },
+      "flags_compare_merge_g1": {
+        "contradicted": false,
+        "measured_median": -77,
+        "median_residual": 19.0,
+        "projected": -96.0
+      },
+      "flags_compare_merge_g2": {
+        "contradicted": false,
+        "measured_median": -82,
+        "median_residual": 14.0,
+        "projected": -96.0
+      },
+      "flags_compare_merge_g3": {
+        "contradicted": false,
+        "measured_median": -99,
+        "median_residual": -3.0,
+        "projected": -96.0
+      },
+      "flags_compare_merge_g4": {
+        "contradicted": false,
+        "measured_median": -99,
+        "median_residual": -3.0,
+        "projected": -96.0
+      },
+      "group_wait_dependent_second": {
+        "contradicted": false,
+        "measured_median": 120,
+        "median_residual": 24.0,
+        "projected": 96.0
+      },
+      "group_wait_independent_second": {
+        "contradicted": false,
+        "measured_median": -33,
+        "median_residual": 15.0,
+        "projected": -48.0
+      },
+      "imem_short_loop": {
+        "contradicted": false,
+        "measured_median": 1,
+        "median_residual": 2.5,
+        "projected": -1.5
+      },
+      "imem_unrolled": {
+        "contradicted": false,
+        "measured_median": -83,
+        "median_residual": 13.0,
+        "projected": -96.0
+      },
+      "mtc2_use_g0": {
+        "contradicted": false,
+        "measured_median": 99,
+        "median_residual": 3.0,
+        "projected": 96.0
+      },
+      "mtc2_use_g1": {
+        "contradicted": false,
+        "measured_median": 54,
+        "median_residual": 6.0,
+        "projected": 48.0
+      },
+      "mtc2_use_g2": {
+        "contradicted": false,
+        "measured_median": 1,
+        "median_residual": 1.0,
+        "projected": 0.0
+      },
+      "mtc2_use_g3": {
+        "contradicted": false,
+        "measured_median": -29,
+        "median_residual": 19.0,
+        "projected": -48.0
+      },
+      "mtc2_use_g4": {
+        "contradicted": false,
+        "measured_median": -99,
+        "median_residual": -3.0,
+        "projected": -96.0
+      },
+      "pair_alu_su_vu": {
+        "contradicted": false,
+        "measured_median": -78,
+        "median_residual": 18.0,
+        "projected": -96.0
+      },
+      "pair_alu_vu_su": {
+        "contradicted": false,
+        "measured_median": -76,
+        "median_residual": 20.0,
+        "projected": -96.0
+      },
+      "pair_cfc2_su_vu": {
+        "contradicted": false,
+        "measured_median": 1,
+        "median_residual": 2.5,
+        "projected": -1.5
+      },
+      "pair_cfc2_vu_su": {
+        "contradicted": true,
+        "measured_median": 20,
+        "median_residual": 21.5,
+        "projected": -1.5
+      },
+      "pair_ctc2_su_vu": {
+        "contradicted": true,
+        "measured_median": 22,
+        "median_residual": 23.5,
+        "projected": -1.5
+      },
+      "pair_ctc2_vu_su": {
+        "contradicted": true,
+        "measured_median": 22,
+        "median_residual": 23.5,
+        "projected": -1.5
+      },
+      "pair_mfc2_su_vu": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 1.5,
+        "projected": -1.5
+      },
+      "pair_mfc2_vu_su": {
+        "contradicted": false,
+        "measured_median": 8,
+        "median_residual": 9.5,
+        "projected": -1.5
+      },
+      "pair_mtc2_su_vu": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 1.5,
+        "projected": -1.5
+      },
+      "pair_mtc2_vu_su": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 1.5,
+        "projected": -1.5
+      },
+      "pair_scalar_load_su_vu": {
+        "contradicted": false,
+        "measured_median": -77,
+        "median_residual": 19.0,
+        "projected": -96.0
+      },
+      "pair_scalar_load_vu_su": {
+        "contradicted": false,
+        "measured_median": -98,
+        "median_residual": -2.0,
+        "projected": -96.0
+      },
+      "pair_scalar_store_su_vu": {
+        "contradicted": false,
+        "measured_median": -98,
+        "median_residual": -2.0,
+        "projected": -96.0
+      },
+      "pair_scalar_store_vu_su": {
+        "contradicted": false,
+        "measured_median": -77,
+        "median_residual": 19.0,
+        "projected": -96.0
+      },
+      "pair_vector_load_su_vu": {
+        "contradicted": false,
+        "measured_median": -99,
+        "median_residual": -3.0,
+        "projected": -96.0
+      },
+      "pair_vector_load_vu_su": {
+        "contradicted": false,
+        "measured_median": -75,
+        "median_residual": 21.0,
+        "projected": -96.0
+      },
+      "pair_vector_store_su_vu": {
+        "contradicted": false,
+        "measured_median": -78,
+        "median_residual": 18.0,
+        "projected": -96.0
+      },
+      "pair_vector_store_vu_su": {
+        "contradicted": false,
+        "measured_median": -75,
+        "median_residual": 21.0,
+        "projected": -96.0
+      },
+      "reciprocal_high": {
+        "contradicted": false,
+        "measured_median": -77,
+        "median_residual": 19.0,
+        "projected": -96.0
+      },
+      "reciprocal_high_low_high": {
+        "contradicted": false,
+        "measured_median": -82,
+        "median_residual": 14.0,
+        "projected": -96.0
+      },
+      "register_reuse_ring1": {
+        "contradicted": false,
+        "measured_median": 1160,
+        "median_residual": 11.75,
+        "projected": 1148.25
+      },
+      "register_reuse_ring2": {
+        "contradicted": false,
+        "measured_median": 396,
+        "median_residual": 15.0,
+        "projected": 381.0
+      },
+      "register_reuse_ring4": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 1.5,
+        "projected": -1.5
+      },
+      "register_reuse_ring8": {
+        "contradicted": false,
+        "measured_median": 7,
+        "median_residual": 8.5,
+        "projected": -1.5
+      },
+      "same_unit_memory_memory": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "same_unit_su_su": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "same_unit_vu_vu": {
+        "contradicted": true,
+        "measured_median": 21,
+        "median_residual": 22.5,
+        "projected": -1.5
+      },
+      "scalar_alu_use_g0": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "scalar_alu_use_g1": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "scalar_alu_use_g2": {
+        "contradicted": false,
+        "measured_median": 8,
+        "median_residual": 8.0,
+        "projected": 0.0
+      },
+      "scalar_alu_use_g3": {
+        "contradicted": false,
+        "measured_median": 7,
+        "median_residual": 7.0,
+        "projected": 0.0
+      },
+      "scalar_alu_use_g4": {
+        "contradicted": false,
+        "measured_median": 22,
+        "median_residual": 22.0,
+        "projected": 0.0
+      },
+      "scalar_load_use_g0": {
+        "contradicted": false,
+        "measured_median": 99,
+        "median_residual": 3.0,
+        "projected": 96.0
+      },
+      "scalar_load_use_g1": {
+        "contradicted": false,
+        "measured_median": 57,
+        "median_residual": 9.0,
+        "projected": 48.0
+      },
+      "scalar_load_use_g2": {
+        "contradicted": false,
+        "measured_median": 7,
+        "median_residual": 7.0,
+        "projected": 0.0
+      },
+      "scalar_load_use_g3": {
+        "contradicted": false,
+        "measured_median": 8,
+        "median_residual": 8.0,
+        "projected": 0.0
+      },
+      "scalar_load_use_g4": {
+        "contradicted": false,
+        "measured_median": 22,
+        "median_residual": 22.0,
+        "projected": 0.0
+      },
+      "single_lane_to_reader": {
+        "contradicted": false,
+        "measured_median": 99,
+        "median_residual": 3.0,
+        "projected": 96.0
+      },
+      "store_after_scalar_load_g0": {
+        "contradicted": false,
+        "measured_median": 1,
+        "median_residual": 1.0,
+        "projected": 0.0
+      },
+      "store_after_scalar_load_g1": {
+        "contradicted": false,
+        "measured_median": 33,
+        "median_residual": -15.0,
+        "projected": 48.0
+      },
+      "store_after_scalar_load_g2": {
+        "contradicted": false,
+        "measured_median": 8,
+        "median_residual": 8.0,
+        "projected": 0.0
+      },
+      "store_after_scalar_load_g3": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "store_after_scalar_load_g4": {
+        "contradicted": false,
+        "measured_median": 22,
+        "median_residual": 22.0,
+        "projected": 0.0
+      },
+      "store_after_vector_load_g0": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "store_after_vector_load_g1": {
+        "contradicted": false,
+        "measured_median": 49,
+        "median_residual": 1.0,
+        "projected": 48.0
+      },
+      "store_after_vector_load_g2": {
+        "contradicted": false,
+        "measured_median": 7,
+        "median_residual": 7.0,
+        "projected": 0.0
+      },
+      "store_after_vector_load_g3": {
+        "contradicted": false,
+        "measured_median": 8,
+        "median_residual": 8.0,
+        "projected": 0.0
+      },
+      "store_after_vector_load_g4": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "vector_load_use_g0": {
+        "contradicted": false,
+        "measured_median": 104,
+        "median_residual": 8.0,
+        "projected": 96.0
+      },
+      "vector_load_use_g1": {
+        "contradicted": false,
+        "measured_median": 49,
+        "median_residual": 1.0,
+        "projected": 48.0
+      },
+      "vector_load_use_g2": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "vector_load_use_g3": {
+        "contradicted": false,
+        "measured_median": -28,
+        "median_residual": 20.0,
+        "projected": -48.0
+      },
+      "vector_load_use_g4": {
+        "contradicted": false,
+        "measured_median": -78,
+        "median_residual": 18.0,
+        "projected": -96.0
+      },
+      "vector_lqv_raw_forward": {
+        "contradicted": false,
+        "measured_median": 205,
+        "median_residual": 13.0,
+        "projected": 192.0
+      },
+      "vector_lqv_raw_reverse": {
+        "contradicted": false,
+        "measured_median": 182,
+        "median_residual": -7.75,
+        "projected": 189.75
+      },
+      "vector_lqv_waw_forward": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.75,
+        "projected": -0.75
+      },
+      "vector_lqv_waw_reverse": {
+        "contradicted": true,
+        "measured_median": 22,
+        "median_residual": 22.75,
+        "projected": -0.75
+      },
+      "vector_mtc2_raw_forward": {
+        "contradicted": false,
+        "measured_median": 198,
+        "median_residual": 6.0,
+        "projected": 192.0
+      },
+      "vector_mtc2_raw_reverse": {
+        "contradicted": false,
+        "measured_median": 204,
+        "median_residual": 14.25,
+        "projected": 189.75
+      },
+      "vector_mtc2_waw_forward": {
+        "contradicted": true,
+        "measured_median": 122,
+        "median_residual": 27.5,
+        "projected": 94.5
+      },
+      "vector_mtc2_waw_reverse": {
+        "contradicted": true,
+        "measured_median": 120,
+        "median_residual": 25.5,
+        "projected": 94.5
+      },
+      "vector_raw_g0": {
+        "contradicted": false,
+        "measured_median": 56,
+        "median_residual": 8.0,
+        "projected": 48.0
+      },
+      "vector_raw_g1": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "vector_raw_g2": {
+        "contradicted": false,
+        "measured_median": -12,
+        "median_residual": 36.0,
+        "projected": -48.0
+      },
+      "vector_raw_g3": {
+        "contradicted": true,
+        "measured_median": -75,
+        "median_residual": 21.0,
+        "projected": -96.0
+      },
+      "vector_raw_g4": {
+        "contradicted": false,
+        "measured_median": -98,
+        "median_residual": -2.0,
+        "projected": -96.0
+      },
+      "vector_to_mfc2_0": {
+        "contradicted": false,
+        "measured_median": 198,
+        "median_residual": 6.0,
+        "projected": 192.0
+      },
+      "vector_to_mfc2_1": {
+        "contradicted": false,
+        "measured_median": 182,
+        "median_residual": -7.75,
+        "projected": 189.75
+      }
+    },
+    "conservative_v1": {
+      "acc_chain_g0": {
+        "contradicted": false,
+        "measured_median": -99,
+        "median_residual": -3.0,
+        "projected": -96.0
+      },
+      "acc_chain_g1": {
+        "contradicted": false,
+        "measured_median": -127,
+        "median_residual": 17.0,
+        "projected": -144.0
+      },
+      "acc_chain_g2": {
+        "contradicted": true,
+        "measured_median": -127,
+        "median_residual": 17.0,
+        "projected": -144.0
+      },
+      "acc_chain_g3": {
+        "contradicted": false,
+        "measured_median": -132,
+        "median_residual": 12.0,
+        "projected": -144.0
+      },
+      "acc_chain_g4": {
+        "contradicted": false,
+        "measured_median": -125,
+        "median_residual": 19.0,
+        "projected": -144.0
+      },
+      "branch_t0_fill0_target0": {
+        "contradicted": false,
+        "measured_median": -26,
+        "median_residual": 22.0,
+        "projected": -48.0
+      },
+      "branch_t0_fill0_target4": {
+        "contradicted": false,
+        "measured_median": -33,
+        "median_residual": 15.0,
+        "projected": -48.0
+      },
+      "branch_t0_fill1_target0": {
+        "contradicted": true,
+        "measured_median": -28,
+        "median_residual": 20.0,
+        "projected": -48.0
+      },
+      "branch_t0_fill1_target4": {
+        "contradicted": false,
+        "measured_median": -33,
+        "median_residual": 15.0,
+        "projected": -48.0
+      },
+      "branch_t1_fill0_target0": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "branch_t1_fill0_target4": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "branch_t1_fill1_target0": {
+        "contradicted": false,
+        "measured_median": 7,
+        "median_residual": 7.0,
+        "projected": 0.0
+      },
+      "branch_t1_fill1_target4": {
+        "contradicted": false,
+        "measured_median": 7,
+        "median_residual": 7.0,
+        "projected": 0.0
+      },
+      "control_cfc2_0_0": {
+        "contradicted": true,
+        "measured_median": 22,
+        "median_residual": -72.5,
+        "projected": 94.5
+      },
+      "control_cfc2_0_1": {
+        "contradicted": true,
+        "measured_median": 21,
+        "median_residual": -73.5,
+        "projected": 94.5
+      },
+      "control_cfc2_1_0": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 1.5,
+        "projected": -1.5
+      },
+      "control_cfc2_1_1": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 1.5,
+        "projected": -1.5
+      },
+      "control_cfc2_2_0": {
+        "contradicted": true,
+        "measured_median": 22,
+        "median_residual": 23.5,
+        "projected": -1.5
+      },
+      "control_cfc2_2_1": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 1.5,
+        "projected": -1.5
+      },
+      "control_ctc2_0_0": {
+        "contradicted": false,
+        "measured_median": 99,
+        "median_residual": 4.5,
+        "projected": 94.5
+      },
+      "control_ctc2_0_1": {
+        "contradicted": false,
+        "measured_median": 99,
+        "median_residual": 4.5,
+        "projected": 94.5
+      },
+      "control_ctc2_1_0": {
+        "contradicted": false,
+        "measured_median": 121,
+        "median_residual": 26.5,
+        "projected": 94.5
+      },
+      "control_ctc2_1_1": {
+        "contradicted": true,
+        "measured_median": 123,
+        "median_residual": 28.5,
+        "projected": 94.5
+      },
+      "control_ctc2_2_0": {
+        "contradicted": true,
+        "measured_median": 21,
+        "median_residual": 22.5,
+        "projected": -1.5
+      },
+      "control_ctc2_2_1": {
+        "contradicted": true,
+        "measured_median": 22,
+        "median_residual": 23.5,
+        "projected": -1.5
+      },
+      "dmem_ldv_400": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "dmem_ldv_408": {
+        "contradicted": false,
+        "measured_median": 22,
+        "median_residual": 22.0,
+        "projected": 0.0
+      },
+      "dmem_ldv_410": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "dmem_ldv_418": {
+        "contradicted": false,
+        "measured_median": 2,
+        "median_residual": 2.0,
+        "projected": 0.0
+      },
+      "dmem_ldv_480": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "dmem_ldv_488": {
+        "contradicted": false,
+        "measured_median": 1,
+        "median_residual": 1.0,
+        "projected": 0.0
+      },
+      "dmem_lqv_400": {
+        "contradicted": false,
+        "measured_median": 23,
+        "median_residual": 23.0,
+        "projected": 0.0
+      },
+      "dmem_lqv_408": {
+        "contradicted": false,
+        "measured_median": 1,
+        "median_residual": 1.0,
+        "projected": 0.0
+      },
+      "dmem_lqv_410": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "dmem_lqv_418": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "dmem_lqv_480": {
+        "contradicted": false,
+        "measured_median": 1,
+        "median_residual": 1.0,
+        "projected": 0.0
+      },
+      "dmem_lqv_488": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "dmem_lw_400": {
+        "contradicted": false,
+        "measured_median": 23,
+        "median_residual": 23.0,
+        "projected": 0.0
+      },
+      "dmem_lw_408": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "dmem_lw_410": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "dmem_lw_418": {
+        "contradicted": false,
+        "measured_median": 22,
+        "median_residual": 22.0,
+        "projected": 0.0
+      },
+      "dmem_lw_480": {
+        "contradicted": false,
+        "measured_median": 22,
+        "median_residual": 22.0,
+        "projected": 0.0
+      },
+      "dmem_lw_488": {
+        "contradicted": false,
+        "measured_median": 10,
+        "median_residual": 10.0,
+        "projected": 0.0
+      },
+      "dmem_sqv_400": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "dmem_sqv_408": {
+        "contradicted": false,
+        "measured_median": 22,
+        "median_residual": 22.0,
+        "projected": 0.0
+      },
+      "dmem_sqv_410": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "dmem_sqv_418": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "dmem_sqv_480": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "dmem_sqv_488": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "fake_vmov_lqv_de12": {
+        "contradicted": false,
+        "measured_median": -49,
+        "median_residual": -1.0,
+        "projected": -48.0
+      },
+      "fake_vmov_lqv_de20": {
+        "contradicted": false,
+        "measured_median": -27,
+        "median_residual": 21.0,
+        "projected": -48.0
+      },
+      "fake_vmov_lqv_de28": {
+        "contradicted": false,
+        "measured_median": -28,
+        "median_residual": 20.0,
+        "projected": -48.0
+      },
+      "fake_vmov_lqv_de4": {
+        "contradicted": false,
+        "measured_median": -49,
+        "median_residual": -1.0,
+        "projected": -48.0
+      },
+      "fake_vmov_mtc2_de12": {
+        "contradicted": false,
+        "measured_median": -49,
+        "median_residual": -1.0,
+        "projected": -48.0
+      },
+      "fake_vmov_mtc2_de20": {
+        "contradicted": false,
+        "measured_median": -29,
+        "median_residual": 19.0,
+        "projected": -48.0
+      },
+      "fake_vmov_mtc2_de28": {
+        "contradicted": false,
+        "measured_median": -28,
+        "median_residual": 20.0,
+        "projected": -48.0
+      },
+      "fake_vmov_mtc2_de4": {
+        "contradicted": false,
+        "measured_median": -27,
+        "median_residual": 21.0,
+        "projected": -48.0
+      },
+      "fake_vnop_lqv_vd12": {
+        "contradicted": false,
+        "measured_median": -28,
+        "median_residual": 20.0,
+        "projected": -48.0
+      },
+      "fake_vnop_lqv_vd20": {
+        "contradicted": false,
+        "measured_median": -28,
+        "median_residual": 20.0,
+        "projected": -48.0
+      },
+      "fake_vnop_lqv_vd28": {
+        "contradicted": false,
+        "measured_median": -50,
+        "median_residual": -2.0,
+        "projected": -48.0
+      },
+      "fake_vnop_lqv_vd4": {
+        "contradicted": false,
+        "measured_median": -49,
+        "median_residual": -1.0,
+        "projected": -48.0
+      },
+      "fake_vnop_ltv": {
+        "contradicted": false,
+        "measured_median": -27,
+        "median_residual": 21.0,
+        "projected": -48.0
+      },
+      "fake_vnop_ltv_disjoint": {
+        "contradicted": false,
+        "measured_median": -28,
+        "median_residual": 20.0,
+        "projected": -48.0
+      },
+      "fake_vnop_mtc2_vd12": {
+        "contradicted": false,
+        "measured_median": -29,
+        "median_residual": 19.0,
+        "projected": -48.0
+      },
+      "fake_vnop_mtc2_vd20": {
+        "contradicted": false,
+        "measured_median": -49,
+        "median_residual": -1.0,
+        "projected": -48.0
+      },
+      "fake_vnop_mtc2_vd28": {
+        "contradicted": false,
+        "measured_median": -27,
+        "median_residual": 21.0,
+        "projected": -48.0
+      },
+      "fake_vnop_mtc2_vd4": {
+        "contradicted": false,
+        "measured_median": -26,
+        "median_residual": 22.0,
+        "projected": -48.0
+      },
+      "flags_carry_g0": {
+        "contradicted": false,
+        "measured_median": -75,
+        "median_residual": 21.0,
+        "projected": -96.0
+      },
+      "flags_carry_g1": {
+        "contradicted": false,
+        "measured_median": -96,
+        "median_residual": 0.0,
+        "projected": -96.0
+      },
+      "flags_carry_g2": {
+        "contradicted": true,
+        "measured_median": -78,
+        "median_residual": 18.0,
+        "projected": -96.0
+      },
+      "flags_carry_g3": {
+        "contradicted": false,
+        "measured_median": -82,
+        "median_residual": 14.0,
+        "projected": -96.0
+      },
+      "flags_carry_g4": {
+        "contradicted": false,
+        "measured_median": -75,
+        "median_residual": 21.0,
+        "projected": -96.0
+      },
+      "flags_compare_merge_g0": {
+        "contradicted": false,
+        "measured_median": -77,
+        "median_residual": 19.0,
+        "projected": -96.0
+      },
+      "flags_compare_merge_g1": {
+        "contradicted": false,
+        "measured_median": -77,
+        "median_residual": 19.0,
+        "projected": -96.0
+      },
+      "flags_compare_merge_g2": {
+        "contradicted": false,
+        "measured_median": -82,
+        "median_residual": 14.0,
+        "projected": -96.0
+      },
+      "flags_compare_merge_g3": {
+        "contradicted": false,
+        "measured_median": -99,
+        "median_residual": -3.0,
+        "projected": -96.0
+      },
+      "flags_compare_merge_g4": {
+        "contradicted": false,
+        "measured_median": -99,
+        "median_residual": -3.0,
+        "projected": -96.0
+      },
+      "group_wait_dependent_second": {
+        "contradicted": true,
+        "measured_median": 120,
+        "median_residual": 72.0,
+        "projected": 48.0
+      },
+      "group_wait_independent_second": {
+        "contradicted": false,
+        "measured_median": -33,
+        "median_residual": 15.0,
+        "projected": -48.0
+      },
+      "imem_short_loop": {
+        "contradicted": false,
+        "measured_median": 1,
+        "median_residual": 2.5,
+        "projected": -1.5
+      },
+      "imem_unrolled": {
+        "contradicted": false,
+        "measured_median": -83,
+        "median_residual": 13.0,
+        "projected": -96.0
+      },
+      "mtc2_use_g0": {
+        "contradicted": false,
+        "measured_median": 99,
+        "median_residual": 3.0,
+        "projected": 96.0
+      },
+      "mtc2_use_g1": {
+        "contradicted": false,
+        "measured_median": 54,
+        "median_residual": 6.0,
+        "projected": 48.0
+      },
+      "mtc2_use_g2": {
+        "contradicted": false,
+        "measured_median": 1,
+        "median_residual": 1.0,
+        "projected": 0.0
+      },
+      "mtc2_use_g3": {
+        "contradicted": false,
+        "measured_median": -29,
+        "median_residual": 19.0,
+        "projected": -48.0
+      },
+      "mtc2_use_g4": {
+        "contradicted": false,
+        "measured_median": -99,
+        "median_residual": -3.0,
+        "projected": -96.0
+      },
+      "pair_alu_su_vu": {
+        "contradicted": false,
+        "measured_median": -78,
+        "median_residual": 18.0,
+        "projected": -96.0
+      },
+      "pair_alu_vu_su": {
+        "contradicted": false,
+        "measured_median": -76,
+        "median_residual": 20.0,
+        "projected": -96.0
+      },
+      "pair_cfc2_su_vu": {
+        "contradicted": false,
+        "measured_median": 1,
+        "median_residual": 2.5,
+        "projected": -1.5
+      },
+      "pair_cfc2_vu_su": {
+        "contradicted": true,
+        "measured_median": 20,
+        "median_residual": 21.5,
+        "projected": -1.5
+      },
+      "pair_ctc2_su_vu": {
+        "contradicted": true,
+        "measured_median": 22,
+        "median_residual": 23.5,
+        "projected": -1.5
+      },
+      "pair_ctc2_vu_su": {
+        "contradicted": true,
+        "measured_median": 22,
+        "median_residual": 23.5,
+        "projected": -1.5
+      },
+      "pair_mfc2_su_vu": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 1.5,
+        "projected": -1.5
+      },
+      "pair_mfc2_vu_su": {
+        "contradicted": false,
+        "measured_median": 8,
+        "median_residual": 9.5,
+        "projected": -1.5
+      },
+      "pair_mtc2_su_vu": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 1.5,
+        "projected": -1.5
+      },
+      "pair_mtc2_vu_su": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 1.5,
+        "projected": -1.5
+      },
+      "pair_scalar_load_su_vu": {
+        "contradicted": false,
+        "measured_median": -77,
+        "median_residual": 19.0,
+        "projected": -96.0
+      },
+      "pair_scalar_load_vu_su": {
+        "contradicted": false,
+        "measured_median": -98,
+        "median_residual": -2.0,
+        "projected": -96.0
+      },
+      "pair_scalar_store_su_vu": {
+        "contradicted": false,
+        "measured_median": -98,
+        "median_residual": -2.0,
+        "projected": -96.0
+      },
+      "pair_scalar_store_vu_su": {
+        "contradicted": false,
+        "measured_median": -77,
+        "median_residual": 19.0,
+        "projected": -96.0
+      },
+      "pair_vector_load_su_vu": {
+        "contradicted": false,
+        "measured_median": -99,
+        "median_residual": -3.0,
+        "projected": -96.0
+      },
+      "pair_vector_load_vu_su": {
+        "contradicted": false,
+        "measured_median": -75,
+        "median_residual": 21.0,
+        "projected": -96.0
+      },
+      "pair_vector_store_su_vu": {
+        "contradicted": false,
+        "measured_median": -78,
+        "median_residual": 18.0,
+        "projected": -96.0
+      },
+      "pair_vector_store_vu_su": {
+        "contradicted": false,
+        "measured_median": -75,
+        "median_residual": 21.0,
+        "projected": -96.0
+      },
+      "reciprocal_high": {
+        "contradicted": false,
+        "measured_median": -77,
+        "median_residual": 19.0,
+        "projected": -96.0
+      },
+      "reciprocal_high_low_high": {
+        "contradicted": false,
+        "measured_median": -82,
+        "median_residual": 14.0,
+        "projected": -96.0
+      },
+      "register_reuse_ring1": {
+        "contradicted": false,
+        "measured_median": 1160,
+        "median_residual": 11.75,
+        "projected": 1148.25
+      },
+      "register_reuse_ring2": {
+        "contradicted": false,
+        "measured_median": 396,
+        "median_residual": 15.0,
+        "projected": 381.0
+      },
+      "register_reuse_ring4": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 1.5,
+        "projected": -1.5
+      },
+      "register_reuse_ring8": {
+        "contradicted": false,
+        "measured_median": 7,
+        "median_residual": 8.5,
+        "projected": -1.5
+      },
+      "same_unit_memory_memory": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "same_unit_su_su": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "same_unit_vu_vu": {
+        "contradicted": true,
+        "measured_median": 21,
+        "median_residual": 22.5,
+        "projected": -1.5
+      },
+      "scalar_alu_use_g0": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "scalar_alu_use_g1": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "scalar_alu_use_g2": {
+        "contradicted": false,
+        "measured_median": 8,
+        "median_residual": 8.0,
+        "projected": 0.0
+      },
+      "scalar_alu_use_g3": {
+        "contradicted": false,
+        "measured_median": 7,
+        "median_residual": 7.0,
+        "projected": 0.0
+      },
+      "scalar_alu_use_g4": {
+        "contradicted": false,
+        "measured_median": 22,
+        "median_residual": 22.0,
+        "projected": 0.0
+      },
+      "scalar_load_use_g0": {
+        "contradicted": false,
+        "measured_median": 99,
+        "median_residual": 3.0,
+        "projected": 96.0
+      },
+      "scalar_load_use_g1": {
+        "contradicted": false,
+        "measured_median": 57,
+        "median_residual": 9.0,
+        "projected": 48.0
+      },
+      "scalar_load_use_g2": {
+        "contradicted": false,
+        "measured_median": 7,
+        "median_residual": 7.0,
+        "projected": 0.0
+      },
+      "scalar_load_use_g3": {
+        "contradicted": false,
+        "measured_median": 8,
+        "median_residual": 8.0,
+        "projected": 0.0
+      },
+      "scalar_load_use_g4": {
+        "contradicted": false,
+        "measured_median": 22,
+        "median_residual": 22.0,
+        "projected": 0.0
+      },
+      "single_lane_to_reader": {
+        "contradicted": false,
+        "measured_median": 99,
+        "median_residual": 3.0,
+        "projected": 96.0
+      },
+      "store_after_scalar_load_g0": {
+        "contradicted": false,
+        "measured_median": 1,
+        "median_residual": 1.0,
+        "projected": 0.0
+      },
+      "store_after_scalar_load_g1": {
+        "contradicted": false,
+        "measured_median": 33,
+        "median_residual": -15.0,
+        "projected": 48.0
+      },
+      "store_after_scalar_load_g2": {
+        "contradicted": false,
+        "measured_median": 8,
+        "median_residual": 8.0,
+        "projected": 0.0
+      },
+      "store_after_scalar_load_g3": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.0,
+        "projected": 0.0
+      },
+      "store_after_scalar_load_g4": {
+        "contradicted": false,
+        "measured_median": 22,
+        "median_residual": 22.0,
+        "projected": 0.0
+      },
+      "store_after_vector_load_g0": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "store_after_vector_load_g1": {
+        "contradicted": false,
+        "measured_median": 49,
+        "median_residual": 1.0,
+        "projected": 48.0
+      },
+      "store_after_vector_load_g2": {
+        "contradicted": false,
+        "measured_median": 7,
+        "median_residual": 7.0,
+        "projected": 0.0
+      },
+      "store_after_vector_load_g3": {
+        "contradicted": false,
+        "measured_median": 8,
+        "median_residual": 8.0,
+        "projected": 0.0
+      },
+      "store_after_vector_load_g4": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "vector_load_use_g0": {
+        "contradicted": false,
+        "measured_median": 104,
+        "median_residual": 8.0,
+        "projected": 96.0
+      },
+      "vector_load_use_g1": {
+        "contradicted": false,
+        "measured_median": 49,
+        "median_residual": 1.0,
+        "projected": 48.0
+      },
+      "vector_load_use_g2": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "vector_load_use_g3": {
+        "contradicted": false,
+        "measured_median": -28,
+        "median_residual": 20.0,
+        "projected": -48.0
+      },
+      "vector_load_use_g4": {
+        "contradicted": false,
+        "measured_median": -78,
+        "median_residual": 18.0,
+        "projected": -96.0
+      },
+      "vector_lqv_raw_forward": {
+        "contradicted": true,
+        "measured_median": 205,
+        "median_residual": -82.25,
+        "projected": 287.25
+      },
+      "vector_lqv_raw_reverse": {
+        "contradicted": true,
+        "measured_median": 182,
+        "median_residual": -103.0,
+        "projected": 285.0
+      },
+      "vector_lqv_waw_forward": {
+        "contradicted": false,
+        "measured_median": 0,
+        "median_residual": 0.75,
+        "projected": -0.75
+      },
+      "vector_lqv_waw_reverse": {
+        "contradicted": true,
+        "measured_median": 22,
+        "median_residual": 22.75,
+        "projected": -0.75
+      },
+      "vector_mtc2_raw_forward": {
+        "contradicted": true,
+        "measured_median": 198,
+        "median_residual": -89.25,
+        "projected": 287.25
+      },
+      "vector_mtc2_raw_reverse": {
+        "contradicted": true,
+        "measured_median": 204,
+        "median_residual": -81.0,
+        "projected": 285.0
+      },
+      "vector_mtc2_waw_forward": {
+        "contradicted": true,
+        "measured_median": 122,
+        "median_residual": 27.5,
+        "projected": 94.5
+      },
+      "vector_mtc2_waw_reverse": {
+        "contradicted": true,
+        "measured_median": 120,
+        "median_residual": 25.5,
+        "projected": 94.5
+      },
+      "vector_raw_g0": {
+        "contradicted": false,
+        "measured_median": 56,
+        "median_residual": 8.0,
+        "projected": 48.0
+      },
+      "vector_raw_g1": {
+        "contradicted": false,
+        "measured_median": 21,
+        "median_residual": 21.0,
+        "projected": 0.0
+      },
+      "vector_raw_g2": {
+        "contradicted": false,
+        "measured_median": -12,
+        "median_residual": 36.0,
+        "projected": -48.0
+      },
+      "vector_raw_g3": {
+        "contradicted": true,
+        "measured_median": -75,
+        "median_residual": 21.0,
+        "projected": -96.0
+      },
+      "vector_raw_g4": {
+        "contradicted": false,
+        "measured_median": -98,
+        "median_residual": -2.0,
+        "projected": -96.0
+      },
+      "vector_to_mfc2_0": {
+        "contradicted": true,
+        "measured_median": 198,
+        "median_residual": -89.25,
+        "projected": 287.25
+      },
+      "vector_to_mfc2_1": {
+        "contradicted": true,
+        "measured_median": 182,
+        "median_residual": -103.0,
+        "projected": 285.0
+      }
+    }
+  },
+  "rom_sha256": "ba904c0b29978fa87f0743c4ba38a0f62506b0423e8ada422235e4b386c6ad88",
+  "summary": {
+    "ares_registers_v1": {
+      "cases": 152,
+      "contradicted": 17,
+      "median_abs_residual": 14.0
+    },
+    "conservative_v1": {
+      "cases": 154,
+      "contradicted": 24,
+      "median_abs_residual": 16.0
+    }
+  },
+  "unpriced": {
+    "ares_registers_v1": [
+      "fake_vnop_ltv",
+      "fake_vnop_ltv_disjoint"
+    ]
+  }
+}
