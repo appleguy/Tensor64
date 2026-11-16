@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Open (owner-waived) chat SFT from the G2-B seed-1996 base for b-vi34.
+"""Open chat SFT for the G2-B P16 path or the D640 8K path (--d640).
 
 Why not the production --g2b-sft-from path: it is bundle-pinned (512 windows/update, 4-epoch cap, min-16-update
 schedule), which turns 1,676 records into 13 updates. This script is the owner-waived branch: smaller batches, N epochs.
 
 Reuses the production model, q15 INT4 QAT (on from step 0, as in production SFT), AdamW groups and bf16 autocast.
 Targets come from templates.chat(): assistant text and the final assistant EOS are supervised; user/system/markers masked.
-Pair-aware (pair_id) hold-out reports validation CE per epoch. Each record is one complete window padded to 256
-(x pad id = PAD, y = -100, left context = [PAD]*left_len), never truncated.
+Pair-aware (pair_id) hold-out reports validation CE per epoch. The legacy path uses complete 256-token windows;
+D640 uses 512-token sequence-packed windows with trainer-style left context and preserves truncated-completion masks.
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ import torch
 import torch.nn.functional as F
 
 from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid, bf16_autocast
-from experiments.g2b_sft_design.templates import PAD, IGNORE, chat, load_tokenizer
+from experiments.g2b_sft_design.templates import EOS, PAD, IGNORE, chat, load_tokenizer
 from experiments.g2b_sft_design import sft_exec_record
 
 SEQ = 256
@@ -35,17 +35,62 @@ def sha16(s):
     return int(hashlib.sha256(s.encode()).hexdigest(), 16)
 
 
-def load_windows(path, tok, seq=SEQ):
+def load_documents(path, tok, seq=SEQ, max_tokens=None):
     rows = [json.loads(l) for l in Path(path).read_text(encoding='utf8').splitlines() if l.strip()]
     out = []
     for r in rows:
         if r.get('accepted_for_training') is False:
             continue
-        x, y = chat(tok, [(role, text) for role, text in r['turns']], max_tokens=seq)
-        n = len(x)
-        out.append({'id': r['record_id'], 'group': r.get('pair_id') or r['record_id'], 'x': x + [PAD] * (seq - n),
-                    'y': y + [IGNORE] * (seq - n), 'labels': sum(1 for t in y if t != IGNORE), 'tokens': n})
+        x, y = chat(tok, [(role, text) for role, text in r['turns']], max_tokens=max_tokens)
+        if r.get('completion_finished') is False:
+            y[-1] = IGNORE  # preserve the truncated stream; never teach an invented EOS
+        out.append({'id': r['record_id'], 'group': r.get('pair_id') or r['record_id'], 'x': x, 'y': y,
+                    'labels': sum(t != IGNORE for t in y), 'tokens': len(x)})
     return out
+
+
+def load_windows(path, tok, seq=SEQ):
+    out = []
+    for w in load_documents(path, tok, seq, max_tokens=seq):
+        n = len(w['x'])
+        out.append({**w, 'x': w['x'] + [PAD] * (seq - n), 'y': w['y'] + [IGNORE] * (seq - n)})
+    return out
+
+
+def pack_documents(docs, kd, seq, left_len, tag):
+    """Pack complete chat documents into trainer-style contiguous seq_len windows with left history."""
+    stream_x, stream_y, stream_kd = [], [], []
+    for doc in docs:
+        offset = len(stream_x)
+        stream_x.extend(doc['x']); stream_y.extend(doc['y'])
+        for y_idx, ids, probs in kd.get(doc['id'], ()):
+            if y_idx < len(doc['y']) and doc['y'][y_idx] != IGNORE:
+                stream_kd.append((offset + y_idx, ids, probs))
+        stream_x.append(EOS); stream_y.append(IGNORE)
+    windows, packed_kd, cursor = [], {}, 0
+    for start in range(0, len(stream_x), seq):
+        end = min(start + seq, len(stream_x))
+        x, y = stream_x[start:end], stream_y[start:end]
+        labels = sum(t != IGNORE for t in y)
+        if not labels:
+            continue
+        history = stream_x[max(0, start - left_len):start]
+        left = [PAD] * (left_len - len(history)) + history
+        wid = f'pack-{tag}-{len(windows):06d}'
+        windows.append({'id': wid, 'group': wid, 'x': x + [PAD] * (seq - len(x)),
+                        'y': y + [IGNORE] * (seq - len(y)), 'left': left,
+                        'labels': labels, 'tokens': len(x)})
+        while cursor < len(stream_kd) and stream_kd[cursor][0] < start:
+            cursor += 1
+        rows = []
+        while cursor < len(stream_kd) and stream_kd[cursor][0] < end:
+            pos, ids, probs = stream_kd[cursor]
+            if y[pos - start] != IGNORE:
+                rows.append([pos - start, ids, probs])
+            cursor += 1
+        if rows:
+            packed_kd[wid] = rows
+    return windows, packed_kd
 
 
 def split(windows, holdout_frac):
@@ -65,7 +110,7 @@ def batches(ws, bs, rng):
 def tensors(batch, left_len, device):
     x = torch.tensor([w['x'] for w in batch], dtype=torch.long, device=device)
     y = torch.tensor([w['y'] for w in batch], dtype=torch.long, device=device)
-    left = torch.full((len(batch), left_len), PAD, dtype=torch.long, device=device)
+    left = torch.tensor([w.get('left', [PAD] * left_len) for w in batch], dtype=torch.long, device=device)
     return x, y, left
 
 
@@ -82,6 +127,7 @@ def load_kd(path):
 def kd_targets(mb, kd, device, keep=24):
     """Sparse teacher targets for a micro-batch: (rows, cols, ids [N,keep], probs [N,keep]) restricted to supervised y."""
     rows, cols, ids, probs = [], [], [], []
+    keep = max(keep, max((len(tids) for w in mb for _, tids, _ in kd.get(w['id'], ())), default=0))
     for b, w in enumerate(mb):
         for y_idx, tid, p in kd.get(w['id'], ()):
             if w['y'][y_idx] == IGNORE:
@@ -125,6 +171,10 @@ def _train():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--base', type=Path, required=True)
     ap.add_argument('--base-sha', required=True)
+    ap.add_argument('--d640', action='store_true', help='D640 8K checkpoint contract; implies sequence packing and 512-token windows')
+    ap.add_argument('--seq-len', type=int, default=SEQ)
+    ap.add_argument('--sequence-pack', action='store_true', help='pack records into contiguous trainer-style windows')
+    ap.add_argument('--threads', type=int, default=0, help='CPU thread count (D640 defaults to 8)')
     ap.add_argument('--tokenizer', type=Path, required=True)
     ap.add_argument('--records', type=Path, required=True)
     ap.add_argument('--extra-records', type=Path, default=None, help='extra records, always train (val stays that of --records)')
@@ -144,36 +194,56 @@ def _train():
     ap.add_argument('--device', default='cuda:0')
     ap.add_argument('--compile', action='store_true')
     ap.add_argument('--profile', action='store_true', help='torch profiler over updates 3-4')
-    ap.add_argument('--kd-cache', type=Path, default=None, help='Qwen->P16 first-token KD cache (kd_cache_qwen.py)')
+    ap.add_argument('--kd-cache', type=Path, default=None, help='teacher top-k first-student-token cache (build_records.py)')
     ap.add_argument('--kd-weight', type=float, default=0.5, help='loss = (1-w)*CE + w*KD on aligned positions')
     ap.add_argument('--smoke', action='store_true', help='tiny random model on CPU; no base checkpoint')
     ap.add_argument('--execution-record', action='store_true', help='opt-in: write execution_start.json/execution_batches.jsonl/execution_record.json '
                     'into --out (fresh dir only; see sft_exec_record.py). Future runs only; no historical authentication.')
     ap.add_argument('--run-id', default=None, help='execution-record run id (default random)')
     a = ap.parse_args()
+    if a.d640:
+        if a.seq_len != 512:
+            ap.error('--d640 requires --seq-len 512')
+        a.sequence_pack = True
+        if a.threads <= 0:
+            a.threads = 8
+    if a.sequence_pack and a.seq_len < 2:
+        ap.error('--seq-len must be at least 2')
     global _REC
     if a.execution_record:
         sft_exec_record.check_fresh(a.out)
         _REC = sft_exec_record.Recorder(a.out, a.run_id)
     device = torch.device(a.device)
+    if a.threads > 0:
+        torch.set_num_threads(a.threads)
     random.seed(a.seed); torch.manual_seed(a.seed)
     from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid, bf16_autocast
     from experiments.t64_quality.qat_bits_v1 import apply_qat_bits
-    from experiments.t64_quality.train_t64cs import param_groups
+    if a.d640:
+        from experiments.t64_quality.train_t64cs_d640 import param_groups
+    else:
+        from experiments.t64_quality.train_t64cs import param_groups
     input_paths = {'tokenizer': a.tokenizer, 'records': a.records, 'extra_records': a.extra_records, 'kd_cache': a.kd_cache}
     if not a.smoke:
         input_paths['base'] = a.base
     input_ids = {k: sft_exec_record.input_identity(p) for k, p in input_paths.items()} if _REC is not None else {}
     tok = load_tokenizer(a.tokenizer)
-    kd = load_kd(a.kd_cache) if a.kd_cache else None
-    windows = load_windows(a.records, tok)
+    kd_cache = load_kd(a.kd_cache) if a.kd_cache else None
+    def load(path):
+        if a.sequence_pack:
+            return load_documents(path, tok, a.seq_len)
+        if a.seq_len == SEQ:
+            return load_windows(path, tok)
+        return load_windows(path, tok, a.seq_len)
+    windows = load(a.records)
+    source_records = len(windows)
     train, val = split(windows, a.holdout_frac)
     n_main = len(train)
     if a.extra_records:
-        train += load_windows(a.extra_records, tok)
+        train += load(a.extra_records)
     extra_ids = {id(w) for w in train[n_main:]}
     if a.smoke:
-        cfg = T64CSConfig(vocab_size=tok.get_vocab_size(), d_model=64, n_heads=2, n_kv_heads=1, head_dim=32, max_seq_len=SEQ,
+        cfg = T64CSConfig(vocab_size=tok.get_vocab_size(), d_model=64, n_heads=2, n_kv_heads=1, head_dim=32, max_seq_len=a.seq_len,
                           n_physical_layers=1, loops=1, shared_ffn_hidden=64, num_experts=2, expert_ffn_hidden=64, top_k=1,
                           use_engram=False, core_resident=False, n_groups=1)
         ck = None
@@ -184,6 +254,12 @@ def _train():
             raise ValueError('base checkpoint SHA mismatch')
         ck = torch.load(a.base, map_location='cpu', weights_only=False)
         cfg = T64CSConfig(**ck['arch_config'])
+        if a.d640 and (cfg.vocab_size, cfg.d_model, cfg.max_seq_len, cfg.n_physical_layers, cfg.loops, cfg.num_experts) != (8192, 640, 512, 2, 2, 10):
+            raise ValueError('base checkpoint is not the supported D640 8K geometry')
+        if a.d640 and (not cfg.use_moe or not cfg.engram_v2 or cfg.moe_route_source != 'prev_token_early' or ck.get('qat_scale') != 'q15'):
+            raise ValueError('base checkpoint lacks D640 MoE/EngramV2/prev-token/q15 contract')
+    if a.d640 and tok.get_vocab_size() != 8192:
+        raise ValueError('D640 requires the frozen 8K tokenizer')
     apply_qat_bits(4)
     model = T64CSHybrid(cfg).to(device)
     model.set_qat_scale('q15')
@@ -194,8 +270,19 @@ def _train():
     if ck is not None:
         model.load_state_dict(ck['model_state_dict'], strict=True)
     model.enable_qat(True)
+    if a.d640:
+        names = [(n, p.requires_grad) for n, p in model.named_parameters()]
+        if not model.qat_enabled or not any('experts' in n and rg for n, rg in names) or not any('engram' in n.lower() and rg for n, rg in names):
+            raise ValueError('D640 QAT, MoE experts, and EngramV2 must all be trainable')
     model.train()
     left_len = max(2, max(cfg.engram_v2.get('orders', (2, 3))) - 1) if cfg.engram_v2 else 2
+    if a.sequence_pack:
+        train, kd_train = pack_documents(train, kd_cache or {}, a.seq_len, left_len, 'train')
+        val, _ = pack_documents(val, {}, a.seq_len, left_len, 'val')
+        kd = kd_train if kd_cache is not None else None
+        extra_ids = set()
+    else:
+        kd = kd_cache
     fwd = torch.compile(model) if a.compile else model
     opt = torch.optim.AdamW(param_groups(model, a.weight_decay, a.engram_lr_mult), lr=a.lr, betas=(0.9, 0.95), eps=1e-8,
                             fused=device.type == 'cuda')
@@ -204,19 +291,22 @@ def _train():
     accum = max(1, a.batch // a.micro)
     per_epoch = len(train) // a.batch
     total = per_epoch * a.epochs
+    if total <= 0:
+        raise ValueError('not enough packed windows for one update; lower --batch or add records')
     a.out.mkdir(parents=True, exist_ok=True)
     if _REC is not None:
         for k, p in input_paths.items():
             sft_exec_record.verify_input(p, input_ids[k])
         inputs = dict(input_ids)
         inputs['base'] = dict(input_ids.get('base') or {}, sha256_verified=base_digest, claimed=a.base_sha, smoke=bool(a.smoke))
-        inputs.update(windows=len(windows), train=len(train), val=len(val))
+        inputs.update(windows=source_records, train=len(train), val=len(val))
         cfg_rec = {k: (str(v) if isinstance(v, Path) else v) for k, v in vars(a).items()}
         _REC.start(sys.argv[:], cfg_rec, inputs, sft_exec_record.source_identities(Path(__file__).resolve().parents[2]),
                    sft_exec_record.runtime_identity(device), train, extra_ids)
     log = open(a.out / 'sft_log.jsonl', 'a', encoding='utf8')
-    meta = {'records': len(windows), 'train': len(train), 'val': len(val), 'epochs': a.epochs, 'updates': total,
-            'batch': a.batch, 'labels_train': sum(w['labels'] for w in train), 'lr': a.lr, 'base_sha': a.base_sha}
+    meta = {'records': source_records, 'train': len(train), 'val': len(val), 'seq_len': a.seq_len,
+            'packed': a.sequence_pack, 'epochs': a.epochs, 'updates': total, 'batch': a.batch,
+            'labels_train': sum(w['labels'] for w in train), 'lr': a.lr, 'base_sha': a.base_sha}
     print(json.dumps(meta), flush=True)
     log.write(json.dumps({'meta': meta}) + '\n')
     rng = random.Random(a.seed)
@@ -284,7 +374,9 @@ def _train():
                         'arch_config': ck.get('arch_config') if ck else None}, a.out / 'latest.pt')
     out = ck if ck is not None else {}
     out = {k: v for k, v in out.items() if k not in ('optimizer', 'model_state_dict')}
-    out.update({'model_state_dict': model.state_dict(), 'sft_meta': meta, 'sft_parent_sha256': a.base_sha, 'step': step})
+    out.update({'model_state_dict': model.state_dict(), 'sft_meta': meta, 'sft_parent_sha256': a.base_sha,
+                'sft_steps': step, 'step': int(ck.get('step', 0) if ck else 0) + step,
+                'qat_enabled': model.qat_enabled, 'qat_scale': 'q15'})
     if _REC is not None:
         out.update(_REC.binding())
     torch.save(out, a.out / 'final.pt')

@@ -2,20 +2,20 @@
 """Post-training inputs for sft_open.py from the Nemotron teacher job (t-train): SFT records + token-level KD cache.
 
 Records (one file, so the pair-aware hold-out covers both): every admitted chat-supply record, plus a teacher-written
-record `nemo:<id>` for the same prompt (sequence-level KD = CE on teacher text), pair_id = the prompt id.
+record `nemo:<id>` for the same prompt (sequence-level KD = CE on teacher text), pair_id = the prompt id. The tokenizer and sequence length are selectable for D640 8K.
 Teacher answers: finish=eos, no <think>, markdown emphasis/headings stripped (`**`, `__`, line-leading `#`), and the
-complete chat window must fit 256 P16 tokens (templates.chat never truncates).
+records are tokenized for the configured student sequence and may be packed across windows (templates.chat never truncates).
 
 KD cache (sft_open --kd-cache): the teacher's own top-k logprobs per answer token (nemotron_gen_cache.py `top`) mapped to
-P16 like kd_cache_qwen.py: a teacher token whose first byte lands where a P16 assistant token starts (after markdown
-stripping) gives one target for that student position; each candidate string maps to its FIRST P16 token and probs sum
-per P16 id. Positions where the teacher token ends before the student token (e.g. digit pieces) are skipped; candidates carrying markup are dropped; positions keeping < --min-mass of the listed mass are skipped.
-The teacher <|im_end|> maps to the student's final EOS. Rows: {id, kd: [[y_index, [p16 ids], [probs]], ...]}.
+the selected student vocabulary: a teacher token whose first byte lands where a student token starts (after markdown
+stripping) gives one target for that student position; each candidate string maps to its first student token and probs sum
+per student id. Positions where the teacher token ends before the student token (e.g. digit pieces) are skipped; candidates carrying markup are dropped; positions keeping < --min-mass of the listed mass are skipped.
+The teacher <|im_end|> maps to the student's final EOS. Rows: {id, kd: [[y_index, [student ids], [probs]], ...]}.
 
-usage: build_records.py --teacher items.jsonl --supply chat1m_records.jsonl --tokenizer P16.json --teacher-tokenizer
-       nemotron/tokenizer.json --out DIR [--limit N]      writes DIR/records.jsonl, DIR/kd.jsonl.gz, DIR/build.json
+usage: build_records.py --teacher items.jsonl --tokenizer STUDENT.json --teacher-tokenizer nemotron/tokenizer.json
+       --out DIR [--supply chat1m_records.jsonl] [--seq-len N] [--keep K]  writes records.jsonl, kd.jsonl.gz, build.json
 """
-import argparse, gzip, json, math, re
+import argparse, gzip, hashlib, json, math, re
 from collections import Counter
 from pathlib import Path
 
@@ -54,13 +54,17 @@ def clean_map(raw, markdown=True):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--teacher', type=Path, required=True); ap.add_argument('--supply', type=Path, required=True)
+    ap.add_argument('--teacher', type=Path, required=True); ap.add_argument('--supply', type=Path)
     ap.add_argument('--tokenizer', type=Path, required=True); ap.add_argument('--teacher-tokenizer', type=Path, required=True)
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--limit', type=int, default=0, help='first N teacher prompts (and only their supply pairs); 0 = all')
     ap.add_argument('--cleaned', action='store_true', help="tok-sonnet's cleaned set: its `answer` is final (cut/plain text); "
                     'truncated rows kept, KD only where our own clean decode of `ids` equals that answer')
-    ap.add_argument('--keep', type=int, default=24); ap.add_argument('--min-mass', type=float, default=0.5)
+    ap.add_argument('--seq-len', type=int, default=SEQ); ap.add_argument('--keep', type=int, default=24)
+    ap.add_argument('--min-mass', type=float, default=0.5)
+    ap.add_argument('--allow-truncated', action='store_true', help='keep non-EOS generations; mask their invented final EOS')
+    ap.add_argument('--pack-long', action='store_true', help='allow a record to span multiple packed training windows')
+    ap.add_argument('--max-think', type=int, default=MAX_THINK)
     a = ap.parse_args()
     stok = load_tokenizer(a.tokenizer)
     tj = json.loads(a.teacher_tokenizer.read_text())
@@ -87,7 +91,7 @@ def main():
                     tbytes[tid] = None
         return tbytes[tid]
 
-    def p16_first(b):
+    def student_first(b):
         if b not in first:
             try:
                 ids = text_ids(stok, b.decode('utf8'))
@@ -98,7 +102,7 @@ def main():
 
     def fits(turns):
         try:
-            chat(stok, turns, max_tokens=SEQ); return True
+            chat(stok, turns, max_tokens=None if a.pack_long else a.seq_len); return True
         except ValueError:
             return False
 
@@ -136,7 +140,7 @@ def main():
                     continue
                 y, cend = hit
             if b0 < len(raw) and kpre[starts[j + 1]] < cend:  # teacher token is a strict prefix of the student token:
-                st['kd_short_teacher'] += 1; continue         # its candidates are sub-token pieces, not P16 targets
+                st['kd_short_teacher'] += 1; continue         # its candidates are sub-token pieces, not student-token targets
             agg, tot, kept = {}, 0.0, 0.0
             for c, lp in zip(tids[j], tlps[j]):
                 p = math.exp(lp); tot += p
@@ -147,7 +151,7 @@ def main():
                     sid = THINK_END if y == think_end_y else None
                 elif isinstance(cbytes, bytes) and (not markup or not (
                         MARK.search(cbytes) or b'*' in cbytes or b'#' in cbytes)):
-                    sid = p16_first(cbytes)
+                    sid = student_first(cbytes)
                 else:
                     sid = None
                 if sid is not None:
@@ -168,7 +172,7 @@ def main():
                 sid = THINK_END
             elif isinstance(cb, bytes) and (not markup or not (
                     MARK.search(cb) or b'*' in cb or b'#' in cb)):
-                sid = p16_first(cb)
+                sid = student_first(cb)
             else:
                 sid = None
             if sid is not None:
@@ -180,13 +184,15 @@ def main():
 
     st = Counter()
     supply = {}
-    for l in a.supply.open(encoding='utf8'):
-        if l.strip():
-            r = json.loads(l)
-            if r.get('accepted_for_training') is not False:
-                supply[r['record_id']] = r
+    if a.supply:
+        for l in a.supply.open(encoding='utf8'):
+            if l.strip():
+                r = json.loads(l)
+                if r.get('accepted_for_training') is not False:
+                    supply[r['record_id']] = r
     a.out.mkdir(parents=True, exist_ok=True)
     seen, prompts = set(), []
+    think_lengths = []
     rec_out = (a.out / 'records.jsonl').open('w', encoding='utf8')
     kd_out = gzip.open(a.out / 'kd.jsonl.gz', 'wt', encoding='utf8')
     with a.teacher.open(encoding='utf8') as f:
@@ -202,7 +208,7 @@ def main():
             seen.add(r['id']); st['t_read'] += 1
             ids, (tid, tlp) = r['ids'], r['top']
             eos = r.get('finish') == 'eos' and ids and tb(ids[-1]) == 'EOT'
-            if not eos and not a.cleaned:
+            if not eos and not (a.cleaned or a.allow_truncated):
                 st['t_drop_not_eos'] += 1; continue
             parts = [tb(t) for t in (ids[:-1] if eos else ids)]
             if any(not isinstance(p, bytes) for p in parts) or b'<think' in b''.join(parts):
@@ -213,9 +219,9 @@ def main():
                 text = clean.decode('utf8')
             except UnicodeDecodeError:
                 st['t_drop_utf8'] += 1; continue
-            kd_ok = eos
+            kd_ok = eos or a.allow_truncated
             if a.cleaned:
-                kd_ok = eos and r['answer'].strip() == text
+                kd_ok = kd_ok and r['answer'].strip() == text
                 text = r['answer'].strip()
                 st['t_cleaned_kd_text_match'] += kd_ok
             if not text or '<think' in text or '</think>' in text:
@@ -242,7 +248,7 @@ def main():
             if sup is not None and sup['turns'][-1][0] == 'assistant' and len(sup['turns']) == 2:
                 turns[0] = list(sup['turns'][0])  # identical prompt text as the supply record
             try:
-                all_ids, all_y = chat(stok, turns, max_tokens=SEQ)
+                all_ids, all_y = chat(stok, turns, max_tokens=None if a.pack_long else a.seq_len)
             except ValueError:
                 st['t_drop_window'] += 1; continue
             a_idx = max(i for i, v in enumerate(all_ids) if v == ASSISTANT)
@@ -250,9 +256,10 @@ def main():
             if think_text:
                 t_end = all_ids.index(THINK_END, a_idx + 2)
                 think_ids = all_ids[a_idx + 2:t_end]
-                if not MIN_THINK <= len(think_ids) <= MAX_THINK:
+                if not MIN_THINK <= len(think_ids) <= a.max_think:
                     st['t_drop_think_short' if len(think_ids) < MIN_THINK else 't_drop_think_long'] += 1; continue
-                ans_student = tok_bytes(all_ids[t_end + 1:-1])
+                think_lengths.append(len(think_ids))
+                ans_student = tok_bytes(all_ids[t_end + 1:])
                 if kd_ok:
                     think_end_y = t_end - 1
                     teacher_think = list(zip(think_top[0], think_top[1]))
@@ -263,18 +270,18 @@ def main():
                         row = close_row(th['close']['top'][0], th['close']['top'][1], think_end_y, markup=False)
                         if row:
                             kd.append(row); st['kd_close_pos'] += 1
-                    kd.extend(span_rows(parts, tid, tlp, clean, m, kpre, ans_student, t_end, len(all_ids) - 2,
-                                        boundary=True))
+                    kd.extend(span_rows(parts, tid, tlp, clean, m, kpre, ans_student, t_end, len(all_ids) - 1,
+                                        boundary=eos))
                 answer_y = t_end
             else:
-                answer_y = a_idx + 1
+                answer_y = a_idx
                 if kd_ok:
-                    kd.extend(span_rows(parts, tid, tlp, clean, m, kpre, tok_bytes(all_ids[a_idx + 1:-1]),
-                                        answer_y, len(all_ids) - 2, boundary=True))
+                    kd.extend(span_rows(parts, tid, tlp, clean, m, kpre, tok_bytes(all_ids[a_idx + 1:]),
+                                        answer_y, len(all_ids) - 1, boundary=eos))
             prompts.append(r['id'])
             rid = 'nemo:' + r['id']
             rec_out.write(json.dumps({'record_id': rid, 'pair_id': r['id'], 'source_family': 'nemotron_teacher',
-                                      'accepted_for_training': True, 'turns': turns}, ensure_ascii=False) + '\n')
+                                      'accepted_for_training': True, 'completion_finished': bool(eos), 'turns': turns}, ensure_ascii=False) + '\n')
             st['t_kept'] += 1
             st['t_think_kept'] += bool(think_text)
             kd.sort(key=lambda row: row[0])
@@ -292,7 +299,10 @@ def main():
             st['s_drop_window'] += 1
     rec_out.close(); kd_out.close()
     st['kd_aligned_frac'] = round(st['kd_pos'] / max(1, st['kd_teacher_pos']), 4)
-    info = {'teacher': str(a.teacher), 'supply': str(a.supply), 'limit': a.limit, **st}
+    info = {'teacher': str(a.teacher), 'supply': str(a.supply) if a.supply else None, 'limit': a.limit,
+            'seq_len': a.seq_len, 'kd_keep': a.keep, 'student_vocab_size': stok.get_vocab_size(),
+            'student_tokenizer_sha256': hashlib.sha256(a.tokenizer.read_bytes()).hexdigest(),
+            'think_span_lengths': sorted(think_lengths), **st}
     (a.out / 'build.json').write_text(json.dumps(info, indent=1) + '\n')
     print(json.dumps(info))
 
