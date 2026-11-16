@@ -251,3 +251,12 @@ https://arxiv.org/abs/2606.07597	{{d}}	paper	Primary paper: matching repetition 
 https://arxiv.org/abs/2608.14071	{{d}}	paper	Primary paper: at fixed tokens/parameter the best domain repeat count shifts by model scale and domain validation loss; not MoE-specific.
 https://arxiv.org/abs/2205.10487	{{d}}	paper	Dense repetition study finds a double-descent loss penalty from particular repeat frequencies; counters monotonic repeat-risk assumptions.
 https://arxiv.org/html/2606.07597	{{d}}	paper	Full primary text reiterates repetition-rate matching as a first-class variable in small-to-target mixture prediction.
+https://arxiv.org/abs/2606.16825	{{d}}	paper	Primary paper proposes tied expert weights across adjacent layers with independent attention/routers; controlled 148M/top-8 ablation and scale-specific limitations in full text S342.
+https://arxiv.org/abs/2605.09165	{{d}}	paper	Primary looped-MoE study attributes scaling advantage to different expert choices on repeated passes; supports telemetry hypothesis, not D640 top-1 prescription.
+https://arxiv.org/abs/2610.01153	{{d}}	paper	Primary LOOM paper reports selection collapse under shared loop routers and per-loop routers in a bundled recurrent recipe across 100M–1.7B.
+https://arxiv.org/html/2606.16825	{{d}}	paper	Full primary text: 148M expert-tie configuration has +0.058 loss vs untied, independent router cuts cross-loop top-1 agreement substantially with ≤0.009 loss movement.
+https://arxiv.org/html/2610.01153	{{d}}	paper	Full primary text: 100M-active~70M LOOM uses top-6; ~350M-active~141M uses top-8, per-loop FP32 sigmoid routers, CF 1.5 and z-loss 1e-3.
+https://github.com/epfml/looped-moe	{{d}}	repo	Official tied-expert implementation: Apache-2.0, 15 stars, 3 commits, latest 833fa17a (2026-06-16), no releases; no user report evident.
+https://github.com/epfml/looped-moe/issues	{{d}}	repo	Official issue tracker shows zero open issues; no real user report found, so candidate adoption evidence is weak.
+https://raw.githubusercontent.com/epfml/looped-moe/main/LICENSE	{{d}}	repo	Official raw repository license text confirms Apache-2.0.
+https://github.com/epfml/looped-moe/releases	{{d}}	repo	Official releases page has no releases; repo shows only three commits.
