@@ -1,0 +1,131 @@
+{
+  "data_dir": "/srv/wNVM/AI_Agent_Runtime/t64-mix8k-v2",
+  "tokens_per_step": 131072,
+  "eos": 1,
+  "bos": 0,
+  "prefix_tokens": 64,
+  "mix": {
+    "fineweb": 0.047,
+    "tinystories": 0.653,
+    "instruct": 0.3
+  },
+  "sources": {
+    "fineweb": {
+      "source": "fineweb",
+      "file_tokens": 139191488,
+      "docs": 34947,
+      "tokens": 139121594,
+      "unique_docs": 34947,
+      "exact_dup_docs": 0,
+      "distinct_repeated_texts": 0,
+      "near_unique_docs": 34919,
+      "near_dup_docs": 28,
+      "prefix_tokens": 64,
+      "unique_tokens": 139121594,
+      "near_unique_tokens": 138989883,
+      "unique_utf8_bytes": null,
+      "eos_stats": {
+        "eos": 34947,
+        "eos_then_bos": 34946
+      },
+      "top_repeated": [],
+      "exposure": {
+        "15264": {
+          "tokens_seen_source": 140047810.56,
+          "exposure_unique": 1.0066576045699993,
+          "exposure_raw": 1.0066576045699993
+        },
+        "42500": {
+          "tokens_seen_source": 307832029.184,
+          "exposure_unique": 2.212683310572189,
+          "exposure_raw": 2.212683310572189
+        },
+        "50000": {
+          "tokens_seen_source": 354034909.184,
+          "exposure_unique": 2.5447876135174243,
+          "exposure_raw": 2.5447876135174243
+        }
+      }
+    },
+    "tinystories": {
+      "source": "tinystories",
+      "file_tokens": 11723668361,
+      "docs": 8842759,
+      "tokens": 11705982843,
+      "unique_docs": 8842759,
+      "exact_dup_docs": 0,
+      "distinct_repeated_texts": 0,
+      "near_unique_docs": 8812689,
+      "near_dup_docs": 30070,
+      "prefix_tokens": 64,
+      "unique_tokens": 11705982843,
+      "near_unique_tokens": 11643396647,
+      "unique_utf8_bytes": null,
+      "eos_stats": {
+        "eos": 8842759,
+        "eos_then_bos": 8842758
+      },
+      "top_repeated": [],
+      "exposure": {
+        "15264": {
+          "tokens_seen_source": 1260430295.04,
+          "exposure_unique": 0.10767402549147918,
+          "exposure_raw": 0.10767402549147918
+        },
+        "42500": {
+          "tokens_seen_source": 3591559970.816,
+          "exposure_unique": 0.3068140470548954,
+          "exposure_raw": 0.3068140470548954
+        },
+        "50000": {
+          "tokens_seen_source": 4233485090.816,
+          "exposure_unique": 0.36165140062097045,
+          "exposure_raw": 0.36165140062097045
+        }
+      }
+    },
+    "instruct": {
+      "source": "instruct",
+      "file_tokens": 960930718,
+      "docs": 788952,
+      "tokens": 959352814,
+      "unique_docs": 788952,
+      "exact_dup_docs": 0,
+      "distinct_repeated_texts": 0,
+      "near_unique_docs": 784592,
+      "near_dup_docs": 4360,
+      "prefix_tokens": 64,
+      "unique_tokens": 959352814,
+      "near_unique_tokens": 950633818,
+      "unique_utf8_bytes": null,
+      "eos_stats": {
+        "eos": 788952,
+        "eos_then_bos": 788951
+      },
+      "top_repeated": [],
+      "exposure": {
+        "15264": {
+          "tokens_seen_source": 600204902.4,
+          "exposure_unique": 0.625635213282441,
+          "exposure_raw": 0.625635213282441
+        },
+        "42500": {
+          "tokens_seen_source": 1671168000.0,
+          "exposure_unique": 1.7419743556409686,
+          "exposure_raw": 1.7419743556409686
+        },
+        "50000": {
+          "tokens_seen_source": 1966080000.0,
+          "exposure_unique": 2.0493815948717278,
+          "exposure_raw": 2.0493815948717278
+        }
+      }
+    }
+  },
+  "pre_mix": {
+    "fineweb": 0.07,
+    "tinystories": 0.63,
+    "instruct": 0.3
+  },
+  "swap_step": 15264
+}
