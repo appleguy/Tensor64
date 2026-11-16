@@ -114,3 +114,7 @@ https://github.com/PipeNetwork/deepseek-v41-mlx/issues/2	{{d}}	forum	User report
 https://arxiv.org/abs/2610.21810	{{d}}	paper	Conditional Program reports 2-bit post-training n-gram-table compression with lower output KL than RTN across three trained memory families; not QAT.
 https://github.com/vllm-project/vllm/blob/main/docs/features/engram.md	{{d}}	docs	Official vLLM serving docs describe checkpoint-selected packed MXFP4 Engram tables and CPU offload; inference format, not training.
 https://ai.meta.com/research/publications/training-with-low-precision-embedding-tables/	{{d}}	paper	Meta publication reports FP32 SGD updates with stochastic-rounded FP16 embedding storage for recommender systems; adjacent, not 4-bit Engram QAT.
+https://arxiv.org/abs/2610.15882	{{d}}	paper	Title collision only: studies temporal facts in LoRA adapters, not hashed n-gram Engram tables; excluded.
+https://github.com/t-hertel/Engram/blob/main/train_qwen35.py	{{d}}	repo	Research code trains Engram-only against a frozen pretrained base with AdamW and warmup; companion report sees no consistent downstream gain.
+https://github.com/t-hertel/Engram/blob/main/train_qwen35_fullft.py	{{d}}	repo	Companion code joint-finetunes base and Engram with separate LR groups; 50x LR ratio and WDecay are experiment-specific.
+file:///Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/cloud_probe/t64cs_hybrid.py	{{d}}	repo	Local implementation shows `engram_v2` presence instantiates and forwards EngramV2 even when legacy `use_engram=false`; local D640 manifest has the V2 spec and step-0 hook.
