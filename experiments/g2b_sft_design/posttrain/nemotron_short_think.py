@@ -8,7 +8,7 @@ THINK_END spans) and the KD cache (soft KD on aligned thinking/answer positions,
 
   nemotron_short_think.py --model GGUF --runtime llama-server --prompts prompts.jsonl --out DIR \
       --teacher-tokenizer nemotron/tokenizer.json [--block block.jsonl] [--topk 32] [--parallel 4] \
-      [--think-max 36] [--answer-max 384] [--temp 0.7] [--limit N] [--extra ...]
+      [--think-max 36] [--answer-max 384] [--temp 0.7] [--limit N] [--extra ...] [--server-args "FLAGS"]
 
 prompts.jsonl rows: {"id", "prompt"}. Output rows: {"id", "prompt", "think": {"text", "ids", "top": [ids, logprobs],
 "natural", "close": {"top": [ids, logprobs]}}, "answer", "ids", "top", "n", "finish"}.
@@ -160,7 +160,9 @@ def main():
     ap.add_argument('--temp', type=float, default=0.7); ap.add_argument('--limit', type=int, default=0)
     ap.add_argument('--answer-mode', choices=('span', 'direct'), default='span')
     ap.add_argument('--extra', nargs='*', default=[])
+    ap.add_argument('--server-args', default='', help='extra llama-server flags as one string (later flags win), e.g. "--batch-size 2048 -fa on"')
     a = ap.parse_args()
+    a.extra = a.extra + a.server_args.split()
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
     from tokenizers import Tokenizer
     ttok = Tokenizer.from_file(str(a.teacher_tokenizer))
