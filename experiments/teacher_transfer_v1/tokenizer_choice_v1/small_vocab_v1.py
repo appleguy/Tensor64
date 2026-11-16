@@ -31,9 +31,9 @@ TEACHERS = {'Nemotron': W / 'teacher_instruction_transfer_20261101/nemotron-post
             'Mellum': TT / 'Mellum2-12B-A2.5B-Instruct.tokenizer.json'}
 UNSUPPORTED = {'Gemma4': 'SentencePiece-style, not ByteLevel', 'Xing4.0': 'tokenizer.model (not ByteLevel)'}
 PER_TEACHER = {'Nemotron': 'Nemotron3.5', 'Qwen3.6': 'Qwen3.6', 'Ling': 'Ling3.0', 'Mellum': 'Mellum2'}
-ROW_D640, HEAD_A_D640, HEAD_A_D512 = 340, 41216, 33024   # i4 row + ten scales; head A is 128xD i4 + scales
+ROW_D640, HEAD_A_D640, HEAD_A_D512 = 340, 41280, 33024   # i4 row + ten scales; head A is 128xD i4 + one q15 scale per 8x64 tile
 MS = {8192: 190.6, 16384: 235.0}                          # measured N64 ms/token; other sizes linear between/through these
-EXPERT_B = 3 * (512 * 640 // 2 + 512 * 640 // 64 * 2)     # D640 expert: wg/wu/wd i4 codes + 2-byte scale per 64 (estimate)
+EXPERT_B = 2 * (512 * 640 // 2 + (512 // 8) * (640 // 64) * 2) + (640 * 512 // 2 + (640 // 8) * (512 // 64) * 2)  # D640 expert (wg/wu 512x640, wd 640x512; one q15 scale per 8x64 tile)
 
 
 def norm(t):

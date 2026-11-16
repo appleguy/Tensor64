@@ -3,7 +3,7 @@
   "Gemma4": "SentencePiece-style, not ByteLevel",
   "Xing4.0": "tokenizer.model (not ByteLevel)"
  },
- "expert_bytes_d640_est": 522240,
+ "expert_bytes_d640_est": 495360,
  "ms_model": "linear through measured 8K 190.6 / 16K 235.0",
  "train_answers": 21003,
  "heldout_answers": 3687,
@@ -105,13 +105,13 @@
     "sec_per_answer_chat1m": 9.440369279999999,
     "embed_bytes_d640": 1392640,
     "head_b_bytes": 264192,
-    "head_a_bytes_d640": 41216,
+    "head_a_bytes_d640": 41280,
     "logits_q6_bytes": 32768,
-    "rdram_head_total": 338176,
+    "rdram_head_total": 338240,
     "freed_rdram_vs_8k": 296960,
     "freed_embed_vs_8k": 1392640,
-    "freed_embed_in_experts": 2.6666666666666665,
-    "freed_rdram_in_experts": 0.5686274509803921
+    "freed_embed_in_experts": 2.8113695090439275,
+    "freed_rdram_in_experts": 0.599483204134367
    }
   },
   {
@@ -211,13 +211,13 @@
     "sec_per_answer_chat1m": 9.306823699999999,
     "embed_bytes_d640": 2088960,
     "head_b_bytes": 396288,
-    "head_a_bytes_d640": 41216,
+    "head_a_bytes_d640": 41280,
     "logits_q6_bytes": 49152,
-    "rdram_head_total": 486656,
+    "rdram_head_total": 486720,
     "freed_rdram_vs_8k": 148480,
     "freed_embed_vs_8k": 696320,
-    "freed_embed_in_experts": 1.3333333333333333,
-    "freed_rdram_in_experts": 0.28431372549019607
+    "freed_embed_in_experts": 1.4056847545219637,
+    "freed_rdram_in_experts": 0.2997416020671835
    }
   },
   {
@@ -317,9 +317,9 @@
     "sec_per_answer_chat1m": 9.43492872,
     "embed_bytes_d640": 2785280,
     "head_b_bytes": 528384,
-    "head_a_bytes_d640": 41216,
+    "head_a_bytes_d640": 41280,
     "logits_q6_bytes": 65536,
-    "rdram_head_total": 635136,
+    "rdram_head_total": 635200,
     "freed_rdram_vs_8k": 0,
     "freed_embed_vs_8k": 0,
     "freed_embed_in_experts": 0.0,
@@ -423,13 +423,13 @@
     "sec_per_answer_chat1m": 9.9998976,
     "embed_bytes_d640": 4177920,
     "head_b_bytes": 792576,
-    "head_a_bytes_d640": 41216,
+    "head_a_bytes_d640": 41280,
     "logits_q6_bytes": 98304,
-    "rdram_head_total": 932096,
+    "rdram_head_total": 932160,
     "freed_rdram_vs_8k": -296960,
     "freed_embed_vs_8k": -1392640,
-    "freed_embed_in_experts": -2.6666666666666665,
-    "freed_rdram_in_experts": -0.5686274509803921
+    "freed_embed_in_experts": -2.8113695090439275,
+    "freed_rdram_in_experts": -0.599483204134367
    }
   },
   {
@@ -529,13 +529,13 @@
     "sec_per_answer_chat1m": 10.744435,
     "embed_bytes_d640": 5570560,
     "head_b_bytes": 1056768,
-    "head_a_bytes_d640": 41216,
+    "head_a_bytes_d640": 41280,
     "logits_q6_bytes": 131072,
-    "rdram_head_total": 1229056,
+    "rdram_head_total": 1229120,
     "freed_rdram_vs_8k": -593920,
     "freed_embed_vs_8k": -2785280,
-    "freed_embed_in_experts": -5.333333333333333,
-    "freed_rdram_in_experts": -1.1372549019607843
+    "freed_embed_in_experts": -5.622739018087855,
+    "freed_rdram_in_experts": -1.198966408268734
    }
   },
   {
@@ -635,13 +635,13 @@
     "sec_per_answer_chat1m": 10.085341279999998,
     "embed_bytes_d640": 1392640,
     "head_b_bytes": 264192,
-    "head_a_bytes_d640": 41216,
+    "head_a_bytes_d640": 41280,
     "logits_q6_bytes": 32768,
-    "rdram_head_total": 338176,
+    "rdram_head_total": 338240,
     "freed_rdram_vs_8k": 296960,
     "freed_embed_vs_8k": 1392640,
-    "freed_embed_in_experts": 2.6666666666666665,
-    "freed_rdram_in_experts": 0.5686274509803921
+    "freed_embed_in_experts": 2.8113695090439275,
+    "freed_rdram_in_experts": 0.599483204134367
    }
   },
   {
@@ -741,9 +741,9 @@
     "sec_per_answer_chat1m": 10.00813916,
     "embed_bytes_d640": 2785280,
     "head_b_bytes": 528384,
-    "head_a_bytes_d640": 41216,
+    "head_a_bytes_d640": 41280,
     "logits_q6_bytes": 65536,
-    "rdram_head_total": 635136,
+    "rdram_head_total": 635200,
     "freed_rdram_vs_8k": 0,
     "freed_embed_vs_8k": 0,
     "freed_embed_in_experts": 0.0,
@@ -847,13 +847,13 @@
     "sec_per_answer_chat1m": 10.076618159999999,
     "embed_bytes_d640": 1392640,
     "head_b_bytes": 264192,
-    "head_a_bytes_d640": 41216,
+    "head_a_bytes_d640": 41280,
     "logits_q6_bytes": 32768,
-    "rdram_head_total": 338176,
+    "rdram_head_total": 338240,
     "freed_rdram_vs_8k": 296960,
     "freed_embed_vs_8k": 1392640,
-    "freed_embed_in_experts": 2.6666666666666665,
-    "freed_rdram_in_experts": 0.5686274509803921
+    "freed_embed_in_experts": 2.8113695090439275,
+    "freed_rdram_in_experts": 0.599483204134367
    }
   },
   {
@@ -953,9 +953,9 @@
     "sec_per_answer_chat1m": 9.96731264,
     "embed_bytes_d640": 2785280,
     "head_b_bytes": 528384,
-    "head_a_bytes_d640": 41216,
+    "head_a_bytes_d640": 41280,
     "logits_q6_bytes": 65536,
-    "rdram_head_total": 635136,
+    "rdram_head_total": 635200,
     "freed_rdram_vs_8k": 0,
     "freed_embed_vs_8k": 0,
     "freed_embed_in_experts": 0.0,
@@ -1059,13 +1059,13 @@
     "sec_per_answer_chat1m": 10.079986159999999,
     "embed_bytes_d640": 1392640,
     "head_b_bytes": 264192,
-    "head_a_bytes_d640": 41216,
+    "head_a_bytes_d640": 41280,
     "logits_q6_bytes": 32768,
-    "rdram_head_total": 338176,
+    "rdram_head_total": 338240,
     "freed_rdram_vs_8k": 296960,
     "freed_embed_vs_8k": 1392640,
-    "freed_embed_in_experts": 2.6666666666666665,
-    "freed_rdram_in_experts": 0.5686274509803921
+    "freed_embed_in_experts": 2.8113695090439275,
+    "freed_rdram_in_experts": 0.599483204134367
    }
   },
   {
@@ -1165,9 +1165,9 @@
     "sec_per_answer_chat1m": 9.95785888,
     "embed_bytes_d640": 2785280,
     "head_b_bytes": 528384,
-    "head_a_bytes_d640": 41216,
+    "head_a_bytes_d640": 41280,
     "logits_q6_bytes": 65536,
-    "rdram_head_total": 635136,
+    "rdram_head_total": 635200,
     "freed_rdram_vs_8k": 0,
     "freed_embed_vs_8k": 0,
     "freed_embed_in_experts": 0.0,
@@ -1271,13 +1271,13 @@
     "sec_per_answer_chat1m": 10.425374559999998,
     "embed_bytes_d640": 1392640,
     "head_b_bytes": 264192,
-    "head_a_bytes_d640": 41216,
+    "head_a_bytes_d640": 41280,
     "logits_q6_bytes": 32768,
-    "rdram_head_total": 338176,
+    "rdram_head_total": 338240,
     "freed_rdram_vs_8k": 296960,
     "freed_embed_vs_8k": 1392640,
-    "freed_embed_in_experts": 2.6666666666666665,
-    "freed_rdram_in_experts": 0.5686274509803921
+    "freed_embed_in_experts": 2.8113695090439275,
+    "freed_rdram_in_experts": 0.599483204134367
    }
   },
   {
@@ -1377,9 +1377,9 @@
     "sec_per_answer_chat1m": 10.306809359999999,
     "embed_bytes_d640": 2785280,
     "head_b_bytes": 528384,
-    "head_a_bytes_d640": 41216,
+    "head_a_bytes_d640": 41280,
     "logits_q6_bytes": 65536,
-    "rdram_head_total": 635136,
+    "rdram_head_total": 635200,
     "freed_rdram_vs_8k": 0,
     "freed_embed_vs_8k": 0,
     "freed_embed_in_experts": 0.0,
