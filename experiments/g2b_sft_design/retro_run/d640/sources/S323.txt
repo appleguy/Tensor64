@@ -1,0 +1,1274 @@
+                                                                         Mixture of Universal Experts:
+                                                            Scaling Virtual Width via Depth-Width Transformation
+
+
+                                                Yilong Chen 1 2 * Naibin Gu 1 2 * Junyuan Shang 3 Zhenyu Zhang 3 Yuchen Feng 1 2 Jiawei Sheng 1 2
+                                                              Tingwen Liu 1 2 Shuohuan Wang 3 Yu Sun 3 Hua Wu 3 Haifeng Wang 3
+
+
+                                                                   Abstract                                       The Old Paradigm:
+                                                                                                                    Local Experts
+                                                                                                                                                                                                                         The New Paradigm:
+                                                                                                                                                                                                                          Universal Experts
+
+
+
+
+arXiv:2603.04971v1 [cs.LG] 5 Mar 2026
+                                               Mixture-of-Experts (MoE) decouples model ca-                                                                                    ……
+                                                                                                                  𝐋𝐚𝐲𝐞𝐫𝒍'𝟑
+                                               pacity from per-token computation, yet their scal-
+
+
+                                                                                                                                                                                                         Load Balance Control
+                                                                                                                                                                                                                                    ……
+                                               ability remains limited by the physical dimensions                                                                              ……
+                                                                                                                  𝐋𝐚𝐲𝐞𝐫𝒍'𝟐
+                                               of depth and width. To overcome this, we pro-
+                                                                                                                                                                               ……
+                                               pose Mixture of Universal Experts (M O UE),
+                                                                                                                                                   Depth Scaling
+                                                                                                                  𝐋𝐚𝐲𝐞𝐫𝒍'𝟏
+
+                                               a MoE generalization introducing a novel scal-                                                                                  ……                                               g
+                                                                                                                                                                                                                in
+                                                                                                                                                                                                         al
+                                               ing dimension: Virtual Width. In general, MoUE                     𝐋𝐚𝐲𝐞𝐫𝒍
+                                                                                                                                               g                                               th
+                                                                                                                                                                                                    Sc
+                                                                                                                                          al
+                                                                                                                                             in                                      g    id
+                                                                                                                                                                                   in l W
+                                               aims to reuse a universal layer-agnostic expert                                   id
+                                                                                                                                   th
+                                                                                                                                        Sc
+                                                                                                                                                                         th
+                                                                                                                                                                                al
+                                                                                                                                                                              Sc ua
+                                                                                                                                                                                    rt
+                                                                                                                                                                                                                Universal Expert Pool
+                                                                                                                                                                                                                    {𝑬𝑼𝟎 … 𝑬𝑼𝑵$𝟏 }
+                                                                                                                             W
+                                                                                                                                                                   W
+                                                                                                                                                                       id      Vi
+                                               pool across layers, converting depth into virtual
+                                               width under a fixed per-token activation budget.                 Figure 1. Overview of M O UE. A shared pool of Universal Experts
+                                               However, two challenges remain: a routing path                   is accessible from multiple layers, enabling recursive reuse under
+                                               explosion from recursive expert reuse, and a mis-                a fixed activation budget.
+                                               match between the exposure induced by reuse and
+                                               the conventional load-balancing objectives. We                   dense Transformers incurs a structural cost: increasing pa-
+                                               address these with three core components: a Stag-                rameters tends to increase both computation (FLOPs) and
+                                               gered Rotational Topology for structured expert                  memory footprint proportionally. The Mixture-of-Experts
+                                               sharing, a Universal Expert Load Balance for                     (MoE) framework alleviates this tension by introducing con-
+                                               depth-aware exposure correction, and a Univer-                   ditional computation (Fedus et al., 2022; DeepSeek-AI et al.,
+                                               sal Router with lightweight trajectory state for                 2024; Feng et al., 2025; Wang et al., 2026), decoupling the
+                                               coherent multi-step routing. Empirically, MoUE                   total parameters from the per-token activated parameters.
+                                               consistently outperforms matched MoE baselines                   Despite their efficiency, standard MoE architectures remain
+                                               by up to 1.3% across scaling regimes, enables                    constrained along two dimensions (Shazeer et al., 2017b;
+                                               progressive conversion of existing MoE check-                    Lepikhin et al., 2021b; Fedus et al., 2022). In the depth
+                                               points with up to 4.2% gains, and reveals a new                  dimension, they rely on a fixed layer stacking, which makes
+                                               scaling dimension for MoE architectures.                         it difficult to fully exploit depth for optimizing deep param-
+                                                                                                                eters (Shazeer et al., 2017b; Lepikhin et al., 2021b); more-
+                                                                                                                over, without an explicit recursive structure, they are not
+                                        1. Introduction                                                         naturally suited to fitting complex algorithms that require
+                                        Large language models, predominantly built on the Trans-                reusable multi-step computation (Dehghani et al., 2019;
+                                        former architecture (Vaswani et al., 2017), have driven rapid           Chen et al., 2025b). In the width dimension, performance
+                                        progress in natural language processing. This progress can              is often bounded by the number of experts, yet scaling ex-
+                                        be shaped by scaling laws, where improvements are closely               perts brings substantial system overhead and engineering
+                                        coupled to increases in model size and training compute (Ka-            cost (Fedus et al., 2022; Li et al., 2023). This motivates a
+                                        plan et al., 2020; Hoffmann et al., 2022). However, scaling             fundamental question:
+
+                                           1                                                                    Is there an architecture that can expand model capacity by
+                                            Institute of Information Engineering, Chinese Academy of Sci-
+                                        ences 2 School of Cyber Security, University of Chinese Academy         reusing a model’s own depth, while introducing as little
+                                        of Sciences 3 Baidu Inc. *Equal contribution. Correspondence            additional compute or memory overhead as possible?
+                                        to: Tingwen Liu <liutingwen@iie.ac.cn>. Project lead: Junyuan
+                                        Shang <shangjunyuan@baidu.com>.                                         For a solution, we view depth and width as two physical
+                                                                                                                scaling dimensions. M O UE introduces a new understand-
+                                        Preprint. March 6, 2026.                                                ing dimension for MoE, which we call Virtual Width: by
+
+                                                                                                            1
+                    Mixture of Universal Experts: Scaling Virtual Width via Depth-Width Transformation
+
+reusing a shared pool of layer-agnostic Universal Experts            ducing conditional computation (Fedus et al., 2022). For-
+(UEs) across layers, M O UE turns additional depth into ad-          mally, an MoE layer replaces the static feed-forward net-
+ditional effective width through composable expert paths,            work (FFN) with a parameterized set of expert functions
+while keeping the per-token activation budget fixed. Intu-           E = {Ei }N                                                 d
+                                                                                i=1 . Given an input token representation x ∈ R ,
+                                                                                                 d       N −1
+itively, M O UE can be seen as converting a deep, narrow             a gating network Gθ : R → ∆              computes a routing
+MoE into an extremely wide MoE layer that performs re-               distribution P (x) = softmax(Wg x). To decouple model
+cursive computation over depth. Importantly, M O UE is a             capacity from inference cost, a sparse selection mechanism
+strict superset of standard MoE and is seamlessly compati-           T (x) = TopK(P (x), k) is applied, activating only a subset
+ble: disabling cross-layer reuse recovers the conventional           of experts. The layer output is the probability-weighted sum
+layer-local MoE, whereas enabling reuse decouples physical           of these activated experts:
+parameter storage from functional connectivity and unlocks                               X            Pi (x)
+path-composition capacity without requiring expert memory                          y=             P                   Ei (x).   (1)
+                                                                                        i∈T (x)   j∈T (x) Pj (x)
+to grow in lockstep.
+However, realizing this potential raises two key training            While this architecture successfully scales parameter count,
+challenges. First, cross-layer reuse induces a combinatorial         it remains bound by a fixed depth topology and linear mem-
+explosion of routing paths, making optimization harder               ory growth with respect to expert count, limiting its ability
+and less stable. Second, the standard load-balancing ob-             to model complex recursive dependencies or scale width
+jective does not account for balanced reuse across depth,            efficiently without prohibitive resource costs.
+which introduces bias toward repeatedly exposed experts              Standard Load Balancing Optimization. A critical chal-
+and can suppress the shared pool. We address these chal-             lenge in training MoE models is the expert collapse phe-
+lenges with three complementary components: (i) a Stag-              nomenon. To counteract this, standard protocols optimize an
+gered Rotational Topology that groups multiple layers into           auxiliary load-balancing loss Lbalance alongside the task loss.
+shared connectivity windows, where layers within a win-              This is typically formulated as the dot product of the aver-
+dow share the same reachable UE set while the window                 age routing probability vector P and the expert utilization
+assignment evolves with depth; (ii) a Universal Expert               fraction vector f over a batch of N tokens:
+Load Balance (UELB) strategy that explicitly introduces                                                N
+a depth-wise balancing dimension for experts under multi-
+                                                                                                       X
+                                                                                        Lbalance = N           fi · P i .       (2)
+layer reuse, combined with a warmup schedule to stabilize                                               i=1
+early exploration; and (iii) a Universal Router that main-           This objective inherently assumes a uniform prior over ex-
+tains a lightweight trajectory state to make routing decisions       pert utility. However, as we shall distinguish in subsequent
+coherent across recursive computation steps.                         sections, this formulation is structurally inadequate for ar-
+For evaluation, we pre-train M O UE models at multiple               chitectures employing recursive expert reuse, where expert
+scales and compare them with matched MoE baselines. In               utility can be inherently heterogeneous by design.
+a width-expansion setting, training M O UE from scratch
+achieves a 1.3% relative performance gain over MoE with-             3. Motivation: Case for Parameter Reuse
+out increasing parameters or compute. In a depth-expansion
+setting, M O UE improves performance by 2.5% while keep-             Standard practice implicitly assumes that increasing com-
+ing FFN parameters unchanged. Across scaling experiments,            putational depth must come from introducing new, layer-
+M O UE establishes a new frontier under both activated-              specific parameters at every layer. We challenge this view
+parameter and total-parameter budgets. Moreover, thanks to           and posit that deep networks exhibit substantial functional
+its compatibility, M O UE can be warm-started from arbitrary         redundancy: certain specialized operators are repeatedly
+MoE checkpoints, with gains increasing as the universal ex-          required and invoked across different levels of semantic
+pert pool grows; in continual pre-training, this progressive         abstraction, so strict layer-wise parameter partitioning is
+conversion yields an average 4.2% relative improvement,              neither necessary nor efficient.
+and the advantage persists through large-scale supervised            To evaluate this hypothesis, we analyze the CKA similarity
+fine-tuning. In short, M O UE reframes MoE scaling with              of expert weights in a trained standard MoE (Chen et al.,
+Virtual Width, turning depth into reusable capacity via              2024a;b). First, we observe clear local functional per-
+cross-layer expert reuse under a fixed activation budget.            sistence: within the consecutive window of L2–L4, many
+                                                                     expert pairs achieve CKA larger than 0.4, and the overall
+2. Preliminary                                                       CKA similarity is commonly above 0.3. We further repeat
+                                                                     the same analysis on a larger Qwen-30B (Activated 3B)
+The Mixture-of-Experts (MoE) architecture transforms                 model after SFT, where expert similarities are even higher;
+the dense computational paradigm of Transformers by intro-           detailed results are provided in the appendix.
+
+                                                                 2
+                     Mixture of Universal Experts: Scaling Virtual Width via Depth-Width Transformation
+
+                                                                        creasing physical width (more experts per layer, and thus
+                                                                        linear memory growth with depth), allowing a shared pool
+                                                                        of Nu experts at each layer enables the router to form expo-
+                                                                        nentially many depth-L expert paths:
+                                                                                                                 !!L
+                                                                                                            Nu
+                                                                                          |T |M O UE ≈                 .             (4)
+                                                                                                            k
+Figure 2. Expert similarity heatmap across shallow (L2, L3) and
+deep (L8, L9) layers in a trained MoE. Adjacent layers exhibit          This exponential growth leverages depth-wise composition
+strong similarity, and specific experts re-emerge across distant        without increasing expert storage beyond Nu . However,
+layers, motivating cross-layer expert reuse.                            such Virtual Width introduces optimization challenges: un-
+                                                                        constrained reuse creates a vast routing space, weakens gra-
+                                                                        dient signals, and may cause repeated selection of the same
+More importantly, we find pronounced long-range similar-
+                                                                        experts. Thus, effective utilization of this capacity requires
+ity. While adjacent layers are indeed much more similar,
+                                                                        structural constraints and tailored training objectives.
+the very first layers and the very last layers still retain more
+than 30% similarity. This suggests that certain functional
+operators are not simply replaced as depth increases, but               4.2. Structural Optimization: Staggered Connectivity
+persist (or reappear) across large depth gaps.                          To make Virtual Width trainable, we need to constrain con-
+These findings suggest that enabling cross-layer expert reuse           nectivity. In principle, there are many possible reuse topolo-
+can mitigate the redundancy caused by repeatedly learning               gies; in our exploration, we found that a simple yet struc-
+similar expert functions at different depths in standard MoE,           tured design works best in practice: the Staggered Rota-
+thereby allowing more efficient utilization of depth and                tional Topology. It acts as a structural regularizer on the
+increased effective capacity through parameter sharing and              connectivity map C, enforcing a controlled evolution of the
+path composition under a fixed activation budget.                       reachable expert space with depth.
+                                                                        Two-Level Expert Ring with Staggered Rotation. We
+4. The Mixture of Universal Experts (M O UE)                            organize the expert pool using a hierarchical two-level ring
+                                                                        structure. At the coarse level, a large sliding window de-
+4.1. General Framework                                                  fines the union of experts accessible to a connectivity group
+To relax the rigid layer-partitioning assumption in standard            comprising G consecutive layers, ensuring that all layers
+MoEs, we propose M O UE, which reinterprets a deep MoE                  within the group share the same set of reachable experts.
+not as a static stack of disjoint expert sets, but as a recursive       Within this window, a smaller sliding window allocates a
+computation over a unified addressable expert space.                    private subset of experts to each layer, while the remain-
+                                                                        ing experts constitute a shared pool of Universal Experts
+Recursive Formulation. Consider a Transformer of depth                  (UEs) available for cross-layer reuse. To further enhance
+L. We decompose experts into layer-local sets Eℓlocal and               flexibility and diversity in expert reuse, we index all UEs
+aSshared pool of Universal Experts (UEs) E u , with E ⋆ =               on a ring and apply a staggered rotation mechanism: for
+( ℓ Eℓlocal ) ∪ E u . M O UE is defined by a connectivity map-          each connectivity group, the shared UE window shifts by a
+ping C : E ⋆ × {1, . . . , L} → {0, 1} that specifies which             stride s along the ring, such that the set of accessible UEs
+experts are reachable at each layer. The MoE update at layer            for group g(ℓ) = ⌊(ℓ − 1)/G⌋ at layer ℓ is given by
+ℓ becomes a conditional query over this topology:
+                                                                         C(Ej , ℓ) =
+      h(ℓ) = h(ℓ−1) +                                                      I (j ∈ [g(ℓ) · s, . . . , g(ℓ) · s + W − 1]     (mod Nu )) ,
+                             (ℓ)                             (3)
+           X
+                C(Ei , ℓ) · πi (h(ℓ−1) ) · Ei (h(ℓ−1) ).                                                                             (5)
+           Ei ∈E ⋆
+                                                                        where Nu is the total number of UEs and W is the window
+For UEs, C(u, ℓ) can be active for multiple layers, enabling            size. This design enforces local specialization via layer-
+cross-layer reuse: the same expert parameters can be in-                private experts while enabling controlled, smoothly evolving
+voked at different semantic stages, decoupling parameter                cross-layer reuse through staggered rotation of the shared
+storage from depth-wise computation.                                    expert pool. As a result, the model achieves a principled
+                                                                        balance between specialization and reuse, supporting both
+Theoretical Capacity and Optimization Bottleneck: Vir-
+                                                                        efficient optimization and rich compositional capacity.
+tual Width Cross-layer expert reuse unlocks substantial
+combinatorial capacity, which we term Virtual Width.                    Implementation. We realize C as per-layer allow-lists over
+While standard MoE expands compositional space by in-                   global expert IDs, masking unreachable experts (routing
+
+                                                                    3
+                                            Mixture of Universal Experts: Scaling Virtual Width via Depth-Width Transformation
+
+                                                     (A) Conceptual Overview                                                                                                          (B) Stagger Topology
+
+                     Local Experts                                                                                                                         L3                                 L7                                    LN-1
+                                                                                                                  Universal Expert Pool                    L2                                 L6                                    LN-2
+                         {𝑬𝑳𝟒 }                                                                                       {𝑬𝑼𝟎 … 𝑬𝑼𝑵$𝟏 }        Layers         L1                                 L5                                    LN-3
+                                                                                                                                                           L0                                 L4                           ……       LN-4
+                                              Layer 4                                                                                                                                                                                                            Universal Expert
+                                                                                                                                                                                                                                                                Pool {𝑬𝑼𝟎 … 𝑬𝑼𝑵'𝟏 }
+
+                     Local Experts                                                                                                                                     Window Size 𝑊                        Window Size 𝑊                     Window Size 𝑊
+                         {𝑬𝑳𝟑 }                                                                                                                                                                                                   ……
+                                                                                                                           ……
+                                              Layer 3                                                                                            Local Experts Local Experts Local Experts Local Experts                  ……            Local Experts Local Experts
+                                                                                                                                                     {𝑬𝑳𝟎}         {𝑬𝑳𝟏}         {𝑬𝑳𝟐}         {𝑬𝑳𝟑}                                       {𝑬𝑳𝑵&𝟐}       {𝑬𝑳𝑵&𝟏}
+                                                                                                                                                                                                                      Window Shift
+
+                     Local Experts
+
+
+
+
+     Depth Scaling
+                                                                                                                                             Layer 2 Blowout
+                         {𝑬𝑳𝟐 }
+                                                                                                                                                                                                     Universal Router
+                                              Layer 2
+                                                                                                                                                                                                     Semanic Pathway
+                                                                                                                                                                                                       (Static, ℎ∗ 𝑾* )
+                     Local Experts
+                         {𝑬𝑳𝟏 }                                                                                                           𝒉(𝟏)                                                                                                                           𝒉(𝟐)
+                                                                                                                                                                                                    Contextual Pathway
+                                              Layer 1                                                                                                                                                (Dynamic State 𝑼(")       Gating
+                                                                                                                                                                                                       Fase-Weights)
+                                                                                                                                                                    {𝑬𝑳𝟎 }                                                                             {𝑬𝑳𝟎 }
+                                                  Universal Router
+                     Local Experts
+                         {𝑬𝑳𝟎 }
+                                                                                                                                                                                                                   Parameter
+                                              Layer 0                                                                                                            UELB Strategy                                      Update
+                                                                                                                                                            (Connectivity-Normalized Loss)
+                                                                                                                                                                                                                                Online State Update
+                                                                                                                                                                             𝟏                      Update 𝑼 based on               (Fast-Weights 𝑼)
+                                                                                     Virtual Width Scaling                                                      𝑳𝒐𝒔𝒔 ~ +        ∗ 𝒇𝒋 ∗ 𝑷𝒋
+                           Width Scaling             Width Scaling                                                                                                           𝒄𝒋                      alignment error
+                                                                                                               UELB Strategy
+                           Standard MoE                    Mixture of Universal Experts                                                                                               (C) Universal Router
+
+
+Figure 3. An illustration of M O UE. Each layer routes tokens to a small set of experts, consisting of layer-local experts and a shared
+pool of Universal Experts (UEs). UEs are connected to multiple layers (under a constrained topology), enabling cross-layer reuse while
+keeping the per-token activation budget fixed.
+
+
+                     Standard LBL                                                  Universal LBL
+                                                                                                                                          not only intra-layer balance but also inter-layer diversity
+  𝐋𝐚𝐲𝐞𝐫𝒍"𝟑                                      ……                                                           ……                           and path coverage. Traditional load balancing struggles
+                                      Unbalance in Depth                             Encourage Broader Exploration
+                                                                                                                                          due to (i) Heterogeneous Exposure: shared experts are
+
+                                                                Balance in Depth
+  𝐋𝐚𝐲𝐞𝐫𝒍"𝟐                                      ……                                                           ……
+                                                                                                                           UELB           over-penalized for being reachable from many layers; and
+  𝐋𝐚𝐲𝐞𝐫𝒍"𝟏                                      ……                                                           ……                           (ii) Combinatorics Blindness: it ignores path redundancy
+                                     Shared Universal Experts                                   Shared Universal Experts
+                                                                                                                                          across layers, causing underutilization of Virtual Width.
+  𝐋𝐚𝐲𝐞𝐫𝒍                                        ……                                                           ……
+
+
+                               Balance in Width                                             Balance in Width                              Based on these observations, we propose Universal Expert
+                                                                                                                                          Load Balance (UELB). The core innovation is to introduce
+Figure 4. LBL only focuses on balancing expert selection within                                                                           a reuse-aware depth-wise balancing dimension: “balance”
+each layer, while ULBL promotes balanced and diverse expert
+selection both across depth and width.                                                                                                    is no longer defined purely within a layer, but is calibrated
+                                                                                                                                          across recursive reuse opportunities over depth. The guid-
+                                                                                                                                          ing principle is simple: load balancing should be enforced
+                                                                                                                                          relative to topological opportunity. That is, the objective
+logits set to −∞) before Top-k selection. This reduces the                                                                                should penalize an expert only when it is over-preferred
+per-layer routing space from Nu to W , transforming global                                                                                within the contexts where it is available, rather than because
+routing into a sequence of localized decisions and improv-                                                                                it is reachable more often by design.
+ing optimization stability.1 Additional design variants are                                                                                                     P
+discussed in Appendix C.In practice, the maximum window                                                                                   Concretely, let cj = ℓ C(Ej , ℓ) denote expert j’s topolog-
+size can be chosen based on the expert-parallel (EP) size so                                                                              ical degree (exposure count). UELB rescales the universal
+that all experts within the same node are reachable. This                                                                                 branch by 1/cj , so the objective reflects per-exposure uti-
+keeps routing within a single node and avoids introducing                                                                                 lization rather than cross-layer aggregated usage:
+additional inter-node communication overhead.                                                                                                                                                X X
+                                                                                                                                                            LUELB = αloc                                          f¯i P̄i
+                                                                                                                                                                                                ℓ     i∈E loc
+4.3. Universal Expert Load Balance (UELB)                                                                                                                                                                            L
+                                                                                                                                                                                                                                                                      !               (6)
+                                                                                                                                                                                                X 1                  X                     (ℓ) (ℓ)
+While staggered connectivity makes routing feasible, it                                                                                                                           + αu                                         C(Ej , ℓ) f¯j P̄j                          .
+                                                                                                                                                                                               j∈E u
+                                                                                                                                                                                                           cj
+                                                                                                                                                                                                                     ℓ=1
+exposes a fundamental mismatch: standard load balanc-
+ing offers weak optimization signals for recursive, multi-
+                                                                                                                                          where f¯ and P̄ are the average routing frequency and ex-
+step expert reuse. Because M O UE relies on exponentially
+                                                                                                                                          pected utilization. The normalization serves two purposes:
+many depth-wise expert paths, the objective must encourage
+                                                                                                                                          it removes architecture-induced penalties from heteroge-
+  1
+    Routing complexity is reduced from O(L · Nu ) (all-to-all) to                                                                         neous exposure (decoupling reachability from preference),
+O(L · W ).                                                                                                                                and it provides an optimizable depth-wise balance signal
+
+                                                                                                                                    4
+                    Mixture of Universal Experts: Scaling Virtual Width via Depth-Width Transformation
+
+that encourages more uniform coverage of the shared expert          2. Curriculum Routing Warmup via Logit Suppression.
+space across recursive steps, thereby converting combinato-         To introduce cross-layer reuse without disrupting the pre-
+rial path complexity into usable capacity.                          trained feature space, we keep the original local router and
+                                                                    add a parallel universal projection. We then apply a time-
+In practice, we estimate UELB group-wise (layers sharing
+                                                                    dependent negative bias to the universal branch:
+the same reachability mask) and compute a group-level
+auxiliary loss with a scale correction to avoid an artificial                  (
+loss shrinkage due to concatenation. We further apply a                  (ℓ)       h(ℓ−1) · Wrlocal [·, i]    if Ei ∈ Eℓlocal
+                                                                        zi =                                                    (9)
+lightweight warmup to encourage early exploration of the                           h(ℓ−1) · Wru [·, i] − β(t) if Ei ∈ E u
+shared pool and prevent premature path collapse.
+                                                                    with β(t) ≥ 0 annealed from a large value (suppressing UE
+4.4. Universal Router                                               usage at the start) to 0, so the model gradually shifts from
+                                                                    the original layer-local behavior to topology-aware reuse.
+Staggered connectivity makes the routing search space local,
+                                                                    Full details in Appendix F.
+and UELB removes exposure-induced bias while promot-
+ing depth-wise balance. Still, a standard router treats layer
+decisions as independent, which is at odds with M O UE: use-        5. Experiments
+ful capacity comes from coherent multi-step compositions
+                                                                    5.1. Experimental Setup
+over depth. We therefore introduce the Universal Router,
+which augments routing with a lightweight trajectory state          Data and Training. We pre-train on samples from OLMo 2
+so decisions can depend on the evolving computation path.           Mix 1124 (3.4T tokens) and follow a fixed data-to-parameter
+                                                                    ratio, reserving 2M tokens for validation. All models are
+Dual-Pathway Routing. We decompose routing logits into
+                                                                    trained with Megatron on H800 GPUs using sequence
+a semantic pathway and a contextual pathway:
+                                                                    length 4096; we match tokens and activated budgets for
+        z (ℓ) = h(ℓ) Wg + bg + β · Sim(h(ℓ) , U (ℓ) ).    (7)       iso-parameter and iso-compute comparisons. For warm-
+                                                                    start conversion, we initialize from MoE checkpoints and
+The semantic term performs standard affine matching. The
+                                                                    perform continued training under matched settings.
+contextual term uses a state matrix U (ℓ) as fast weights
+over depth: with a projected key k (ℓ) = h(ℓ) Wk , we define        Baselines and Scaling Settings. We evaluate with lm-
+                        (ℓ)
+Sim(h(ℓ) , U (ℓ) )j = ⟨uj , k (ℓ) ⟩, biasing selection toward       evaluation-harness (Gao et al., 2023) against two Qwen-3
+experts consistent with the current trajectory.                     style MoE backbones spanning different scales and routing
+                                                                    granularities: (i) MoE-160M with 12 experts and top-2 rout-
+Online Fast-Weight Update. After routing, we update U (ℓ)           ing, and (ii) MoE-700M with 64 experts and top-8 routing.
+online as a forward-only state without backpropagation. Let         Our main comparisons study two settings. Width expan-
+K be the token key matrix, p∗ be a detached routing target,         sion: M O UE increases capacity only through Virtual Width
+p̂ = softmax(KU ⊤ ), and δ = p̂ − p∗ . We apply                     (larger path space), without increasing activated parameters
+                                       δ⊤ K                         or total physical parameters. Depth expansion: M O UE
+                U (ℓ) ← U (ℓ) − ηℓ ·        .             (8)       performs depth scaling by sharing FFN parameters across
+                                       Ntok
+                                                                    depth. We report three budgets: activated parameters (Act),
+This keeps activation memory unchanged relative to a stan-
+                                                                    total physical parameters (TP), and virtual parameters (VP),
+dard MoE and adds only a small per-layer overhead com-
+                                                                    where VP counts the effective capacity including Virtual
+pared to expert FFNs. Full description in Appendix E.
+                                                                    Width. Full details are in Appendix G.
+4.5. Progressive Warm-Start
+                                                                    5.2. Main Result
+Training M O UE from scratch is the cleanest setting but can
+                                                                    Width Expansion We investigate width expansion, where
+be costly. We therefore propose a Progressive Transfor-
+                                                                    MoUE increases effective capacity by enlarging the Univer-
+mation Strategy to convert an existing pre-trained MoE
+                                                                    sal Expert pool without raising activated or total parameters;
+checkpoint into M O UE with a curriculum-style transition.
+                                                                    only virtual parameters grow, reflecting more compositional
+1. Initializing the Universal Pool. We construct the initial        paths. As shown in Table 1, this yields consistent accuracy
+UE pool E u by cloning a representative subset of experts           gains at fixed compute budgets: for MoE 12A2, Avg. im-
+from the source MoE. Rather than expensive clustering, we           proves from 41.0 to 42.3, and for MoE 64A8, from 43.8 to
+use a simple heuristic: experts with high activation rates in       44.7, with notable improvements on LogiQA, BoolQ, and
+intermediate layers, which tend to be more general-purpose,         LAMBADA. Performance scales further as VP increases,
+are selected as UEs; the remaining experts stay layer-local         demonstrating that MoUE effectively translates additional
+to preserve layer-specific knowledge.                               virtual capacity into measurable improvements.
+
+                                                                5
+                    Mixture of Universal Experts: Scaling Virtual Width via Depth-Width Transformation
+
+Table 1. Main results of MoUE width/depth expansion on two Qwen-3 style MoE baselines (MoE-0.16B and MoE-0.7B). We expand the
+virtual width (×2, ×3, ×4) and depth (×2, ×3) via cross-layer expert reuse.
+
+
+                                                        Commonsense & Reading Comprehension            Continued      LM
+     Model               Act.    TP.      VP.                                                                                Avg.
+                                                 SciQ     PIQA    WG     ARC-E    ARC-C   Hella.     LogiQA   BoolQ   Lam.
+
+     MoE 12A2 L12       0.1B    0.16B    0.16B   52.0     62.9   49.4     41.3     19.9       30.1    19.7    57.3    36.4   41.0
+     Width scaling
+     M O UE 18A2        0.1B    0.16B    0.19B   52.6     62.6   50.2     41.1     21.6       30.1    21.4    57.6    36.2   41.5
+     M O UE 24A2        0.1B    0.16B    0.22B   52.5     63.3   50.9     41.8     21.6       29.3    19.7    59.6    36.1   41.6
+     M O UE 36A2        0.1B    0.16B    0.28B   52.6     63.3   51.2     41.4     20.4       31.0    23.2    60.1    37.1   42.3
+     Depth scaling
+     M O UE L18         0.12B   0.16B     0.2B   52.8     62.4   52.2     40.0     22.2       30.4    24.6    60.9    37.4   42.5
+     M O UE L24         0.13B   0.18B    0.24B   55.1     62.8   52.8     39.0     23.2       30.7    25.8    60.3    38.8   43.2
+     M O UE L36         0.16B   0.19B    0.32B   56.0     63.7   53.7     39.9     24.1       31.5    26.7    61.2    39.6   44.0
+     MoE 64A8 L16       0.3B     0.7B    0.7B    56.2     65.5   51.5     43.7     22.1       32.9    23.0    57.6    41.8   43.8
+     Width scaling
+     M O UE 96A8        0.3B     0.7B     0.9B   56.7     65.5   51.6     43.2     22.4       33.1    23.8    57.7    42.6   44.1
+     M O UE 128A8       0.3B     0.7B    1.16B   57.2     65.1   51.7     44.7     22.7       32.4    24.5    57.8    43.4   44.4
+     M O UE 192A8       0.3B     0.7B    1.61B   57.8     64.7   52.8     44.4     23.1       32.8    25.3    57.9    43.3   44.7
+     Depth scaling
+     M O UE L24         0.38B   0.75B    0.98B   57.2     65.3   52.9     42.7     23.8       33.2    26.4    59.3    42.8   44.8
+     M O UE L32         0.46B    0.8B    1.25B   57.2     65.6   53.6     43.2     24.8       33.5    27.8    60.2    43.5   45.5
+     M O UE L48         0.61B    0.9B     1.8B   58.3     65.2   54.3     44.0     25.8       33.9    28.8    61.0    44.2   46.2
+
+
+
+
+Figure 5. Left: LM training loss versus training steps. Middle: Validation loss versus training FLOPs. Right: Max/Mean ratio versus
+training steps (routing skew / load-balance indicator).
+
+
+Depth Expansion We next examine depth expansion, where                 controlled, consistent with stable routing dynamics induced
+MoUE scales the number of computation steps by reusing                 by staggered connectivity and UELB.
+experts across layers, thus increasing depth with mini-
+                                                                       Scaling Analysis across TP, VP, and Act. Figure 6 sum-
+mal growth in FFN parameters. This approach is highly
+                                                                       marizes scaling trends across three budgets: total parame-
+parameter-efficient: for the 12A2 backbone, M O UE L36
+                                                                       ters (TP), virtual parameters (VP), and activated parameters
+achieves Avg. 44.0 (+3.0) with TP only slightly above base-
+                                                                       (Act). M O UE consistently achieves higher average accu-
+line; for 64A8, M O UE L48 reaches Avg. 46.2 (+2.4) at
+                                                                       racy than MoE at matched TP, VP, or Act. For TP, width
+TP=0.9B. Gains increase with model depth and scale, and
+                                                                       scaling improves accuracy without increasing physical stor-
+notably, M O UE L36 surpasses MoE 64A8 L16 in accuracy
+                                                                       age, while depth scaling yields even larger gains with only
+while using about half as activated and total parameters,
+                                                                       modest TP growth, demonstrating parameter efficiency. For
+demonstrating strong scalability under constrained budgets.
+                                                                       VP, increasing virtual parameters leads to clear accuracy
+Training Dynamics and Stability. Figure 5 summarizes                   improvements, with depth expansion showing a steeper ac-
+the training-time behavior. Under width expansion, MoUE                curacy gain than width expansion, indicating more effective
+achieves better validation loss at the same FLOPs, indicat-            use of virtual capacity. For Act, M O UE outperforms stan-
+ing improved compute efficiency without increasing Act                 dard MoE at the same activated budget, and the advantage
+or TP. Under depth expansion, MoUE overtakes the base-                 grows as Act increases, showing that MoUE leverages com-
+line early and the gap continues to widen as training pro-             binatorial computation to better utilize activated parameters.
+ceeds, suggesting a higher performance ceiling with longer
+                                                                       Progressive Warm-Start Training M O UE from scratch
+training. Across settings, the Max/Mean ratio remains well-
+
+                                                                  6
+                     Mixture of Universal Experts: Scaling Virtual Width via Depth-Width Transformation
+
+Table 2. Comprehensive evaluation of open-source MoE baselines and corresponding M O UE settings. Each baseline is an open-source
+MoE model; below each are three M O UE variants with their specific metrics.
+
+
+ Model           Act.     VP.    ARC-c     ARC-e     GSM8K      HellaS.   HumanE.      NQ     Tri.QA    Wino.    MMLU       AVG
+  JetMoE-8E, adapted by supervised fine-tuning.
+ Vanilla MoE   2.2B 8.0B        64.4       79.0        44.7       78.7       42.7      20.4     49.5     56.6      47.7     53.7
+ M O UE 10A2 2.2B 9.7B          66.8       78.8        42.2       78.4       48.2      20.9     50.7     54.1      46.3     54.1
+ M O UE 12A2 2.2B 11.3B         65.1       79.4        45.1       80.3       42.7      21.4     50.5     56.8      48.2     54.4
+ M O UE 16A2 2.2B 14.6B         65.8       79.9        45.0       79.5       45.7      20.5     51.2     57.9      47.9     54.8
+  OLMoE-64E, adapted by supervised fine-tuning.
+ Vanilla MoE  1.3B 6.9B        57.0       76.7         36.3       62.1       24.2      18.1     45.3     52.3      47.1     46.5
+ M O UE 68A8 1.3B 7.3B         61.0       79.2         34.0       59.4       27.4      18.1     44.1     54.4      47.3     47.2
+ M O UE 72A8 1.3B 7.7B         61.4       79.5         35.5       58.7       29.3      18.0     44.5     56.5      46.0     47.7
+ M O UE 76A8 1.3B 8.1B         62.7       79.9         34.0       62.1       27.4      19.1     47.6     55.3      47.7     48.4
+  OLMoE-64E, adapted by continued pre-training.
+ Vanilla MoE  1.3B 6.9B        37.3      40.2          31.0       26.3       13.4       9.6     18.4     49.1      46.3     30.2
+ M O UE 68A8 1.3B 7.3B         43.7      45.9          33.5       26.2       14.0       9.3     22.0     49.9      47.5     32.4
+ M O UE 72A8 1.3B 7.7B         42.0      48.9          30.0       29.4       13.4      10.7     30.2     48.5      50.4     33.7
+ M O UE 76A8 1.3B 8.1B         50.9      58.2          31.5       26.4       14.6       8.0     22.9     50.4      47.1     34.4
+
+
+
+
+Figure 6. Left: Average accuracy versus total parameters, with point size representing activated parameters. Middle: Average accuracy
+versus virtual parameters, with point size representing activated parameters. Right: Average accuracy versus activated parameters.
+
+
+is ideal but costly, so we investigate converting existing           quires structured connectivity for effective optimization;
+MoE checkpoints into M O UE with minimal extra training              omitting universal experts also hurts performance, confirm-
+and unchanged compute budgets. As shown in Table 2,                  ing the importance of cross-layer reuse. Among topology
+M O UE consistently surpasses the original MoE baselines,            variants, our staggered rotational design consistently out-
+with average gains of 1.1% for JetMoE-8E and 1.9% for                performs alternatives. For load balancing, replacing the
+OLMoE-64E, and up to +4.2% on OLMoE-64E-CPT. Im-                     proposed UELB with standard methods substantially in-
+portantly, increasing the size of the universal expert pool          creases perplexity (+0.97), and dropping connectivity nor-
+leads to monotonic accuracy improvements, highlighting               malization further degrades results, due to biased expert
+the benefit of recursive virtual width and the effectiveness         exposure and reduced path diversity. Probabilistic warmup
+of our progressive warm-start strategy.                              helps early training. Finally, ablations on the router show
+                                                                     that removing the contextual pathway or the fast-weight
+5.3. Ablation Studies                                                update both impair performance, indicating that coherent
+                                                                     multi-step routing decisions—rather than shallow, stateless
+Setup. We evaluate ablations under matched training to-              choices—are critical for leveraging recursive reuse. To-
+kens and a fixed activated-parameter budget on the M O UE            gether, these findings validate the necessity of structured
+36A2 setting, and report validation perplexity. This isolates        connectivity, connectivity-aware load balancing, and state-
+whether each component is necessary to make Virtual Width            ful routing for realizing the benefits of Virtual Width.
+usable rather than merely expressible.
+                                                                     Warm-Start Warmup Ablation. The warm-start conver-
+Components Ablation. Ablation results in Table 3 high-               sion relies on a logit-suppression curriculum β(t) (Sec-
+light the necessity of each key component in MoUE. Remov-            tion F): at the beginning, universal experts are strongly
+ing the staggered rotational topology leads to the largest           suppressed so the converted model behaves like the source
+degradation (+2.54 PPL), showing that Virtual Width re-              MoE; β(t) is then annealed to 0 to gradually introduce reuse.
+
+                                                                 7
+                       Mixture of Universal Experts: Scaling Virtual Width via Depth-Width Transformation
+
+ Table 3. Eval perplexity for ablations on the M O UE framework         Table 4. Ablation study on connectivity topologies. We compare
+ under matched training tokens and a fixed activated-parameter          our Staggered Rotational design against alternative connectiv-
+ budget. “w/o” denotes removing the corresponding component             ity schemes under matched training tokens and a fixed activated-
+ from the full M O UE model.                                            parameter budget.
+
+
+Method                                              Perplexity ↓       Topology Scheme                   Perplexity ↓     Circuit Pattern
+M O UE 36A2 (full model)                               25.40           Staggered Rotational (Ours)          25.40        Re-entrant Loops
+Connectivity / Expert Topology                                         Forward Sliding Window            25.87 (+0.47)    Sequential Drift
+w/o Staggered Rotational Topology                  27.94 (+2.54)       Reverse-Order Connection          25.93 (+0.53)    Disordered Flow
+w/o Universal Experts                              26.05 (+0.65)       Sandwich Architecture             25.61 (+0.21)   Rigid Stratification
+                                                                       Full All-to-All (Unconstrained)   27.94 (+2.54)   Random / Unstable
+Routing Mechanism
+w/o Contextual Pathway                             25.83 (+0.43)
+w/o Fast-Weight Update                             25.59 (+0.19)
+Load Balancing Strategy
+w/o UELB (standard load balance)                   26.37 (+0.97)
+w/o Connectivity Normalization                     25.75 (+0.35)
+w/o Probabilistic Warmup                           25.66 (+0.26)
+MoE 12A2 (iso-activate / full parameter)           26.25 (+0.85)
+
+
+                                                                        Figure 7. Expert Utilization Heatmap. LE: Local Expert, UE:
+ If we ablate this warmup and turn on universal routing                 Universal Expert
+ immediately, the pre-trained representations are disrupted
+ and routing becomes unstable, which degrades convergence
+ and downstream quality. This confirms that warm-starting               erences (e.g., some specialize in Math, others in Code),
+ M O UE is not merely a parameter copy, but requires a con-             indicating spontaneous functional specialization and vali-
+ trolled transition to the recursive reuse topology.                    dating the Universal Router’s ability to dynamically match
+                                                                        tokens to relevant experts.
+ 5.4. Analysis                                                          Layer-wise Utilization of Universal Experts. In Figure 8,
+                                                                        that UEs are used sparsely in early layers but much more in
+ Universal Expert Utilization. We analyze the activa-
+                                                                        deeper layers, suggesting the model learns to rely on LEs
+ tion frequency of Universal Experts across layers to assess
+                                                                        for low-level features and on UEs for high-level reasoning.
+ whether M O UE achieves cross-layer reuse. As shown in
+ Figure 7, UELB enables Universal Experts to be activated               Topology Impact and Functional Circuits. Table 4 shows
+ broadly in both shallow and deep layers, with usage pat-               that the staggered rotational topology yields the best perfor-
+ terns comparable to layer-private experts. In deeper layers,           mance and forms stable expert circuits, while other topolo-
+ private experts show specialization but are still selected by          gies introduce instability or disordered expert flow, high-
+ multiple layers, demonstrating effective parameter sharing.            lighting the importance of structured connectivity for com-
+                                                                        positional capacity.
+ UELB Improves Load Balance Dynamics. To assess train-
+ ing stability, we monitor routing skew via the Max/Mean
+ ratio. Figure 5 (right) shows that without UELB, routing               6. Related Work
+ quickly collapses, while UELB maintains low skew through-
+                                                                        Sparse MoE models (Shazeer et al., 2017a) employ learn-
+ out. By normalizing for expert exposure and enforcing
+                                                                        able gating to activate a subset of experts per token, enabling
+ depth-wise balance, UELB ensures that Virtual Width trans-
+                                                                        efficient scaling (Lepikhin et al., 2021a; Fedus et al., 2022;
+ lates to capacity rather than repeated paths.
+                                                                        Jiang et al., 2024; Gu et al., 2025; Chen et al., 2025a). Rout-
+ Effect of Universal Expert Pool Size. Figure 10 shows                  ing approaches span load balancing (Fedus et al., 2022;
+ that increasing the number of Universal Experts (UEs) per              Lepikhin et al., 2021a), hash-based (Roller et al., 2021),
+ layer in the warm-start setting improves performance up                expert-choice (Zhou et al., 2022), BASE layers (Lewis et al.,
+ to an optimal point (12 UEs), after which further increases            2021), and soft mixtures (Puigcerver et al., 2024), but do
+ degrade results. This demonstrates that moderate sharing               not address the recursive, multi-layer exposure of universal
+ effectively exploits cross-layer redundancy, but excessive             experts in MoUE.
+ sharing can harm layer-specific specialization.
+                                                                        Universal Transformers (Dehghani et al., 2019; Lan et al.,
+ Domain Specialization of Universal Experts. As shown                   2020; Ng & Wang, 2024) and earlier works on recur-
+ in Figure 9, universal experts develop distinct domain pref-           rence (Braitenberg, 1986; Gers et al., 2000) introduce re-
+
+                                                                   8
+                    Mixture of Universal Experts: Scaling Virtual Width via Depth-Width Transformation
+
+currence via shared transformations, with recent research              2024, NeurIPS 2024, Vancouver, BC, Canada, December
+revisiting recurrence for implicit reasoning (Deng et al.,             10 - 15, 2024, 2024b.      URL http://papers.
+2023; Hao et al., 2024) and test-time scaling (Geiping et al.,         nips.cc/paper_files/paper/2024/hash/
+2025). Further Discussion in Appendix A.                               518a75257f37b32f711082dff33c2ffc-Abstract-Conferen
+                                                                       html.
+7. Conclusion                                                        Chen, Y., Shang, J., Zhang, Z., Sheng, J., Liu, T., Wang,
+In this work, we introduce Mixture of Universal Ex-                    S., Sun, Y., Wu, H., and Wang, H. Mixture of hidden-
+perts (M O UE), a novel framework that scales Mixture-of-              dimensions: Not all hidden-states’ dimensions are needed
+Experts models through cross-layer expert reuse and virtual            in transformer. In Forty-second International Confer-
+width. By leveraging a structured connectivity topology,               ence on Machine Learning, 2025a. URL https://
+connectivity-normalized load balancing, and a stateful rout-           openreview.net/forum?id=H9CDAY3DPW.
+ing mechanism, M O UE significantly expands model capac-             Chen, Y., Shang, J., Zhang, Z., Xie, Y., Sheng, J., Liu,
+ity without increasing the activated parameter or compute              T., Wang, S., Sun, Y., Wu, H., and Wang, H. Inner
+budget. Extensive experiments demonstrate that M O UE                  thinking transformer: Leveraging dynamic depth scaling
+consistently outperforms standard MoE baselines in both                to foster adaptive internal thinking, 2025b. URL https:
+width and depth expansion settings, achieving greater effi-            //arxiv.org/abs/2502.13842.
+ciency and scalability.
+                                                                     Clark, C., Lee, K., Chang, M.-W., Kwiatkowski, T., Collins,
+                                                                       M., and Toutanova, K. BoolQ: Exploring the surpris-
+References                                                             ing difficulty of natural yes/no questions. In Burstein,
+Bisk, Y., Zellers, R., LeBras, R., Gao, J., and Choi, Y.               J., Doran, C., and Solorio, T. (eds.), Proceedings of the
+  PIQA: reasoning about physical commonsense in nat-                   2019 Conference of the North American Chapter of the
+  ural language. In The Thirty-Fourth AAAI Conference                  Association for Computational Linguistics: Human Lan-
+  on Artificial Intelligence, AAAI 2020, The Thirty-Second             guage Technologies, Volume 1 (Long and Short Papers),
+  Innovative Applications of Artificial Intelligence Confer-           pp. 2924–2936, Minneapolis, Minnesota, 2019. Associ-
+  ence, IAAI 2020, The Tenth AAAI Symposium on Edu-                    ation for Computational Linguistics. doi: 10.18653/v1/
+  cational Advances in Artificial Intelligence, EAAI 2020,             N19-1300. URL https://aclanthology.org/
+  New York, NY, USA, February 7-12, 2020, pp. 7432–7439.               N19-1300.
+  AAAI Press, 2020. URL https://aaai.org/ojs/
+  index.php/AAAI/article/view/6239.                                  Clark, P., Cowhey, I., Etzioni, O., Khot, T., Sabharwal, A.,
+                                                                       Schoenick, C., and Tafjord, O. Think you have solved
+Braitenberg, V. Vehicles: Experiments in Synthetic Psy-                question answering? try arc, the AI2 reasoning challenge.
+  chology. MIT Press, Cambridge, MA, 1986. ISBN                        ArXiv preprint, abs/1803.05457, 2018a. URL https:
+  9780262521123. URL https://mitpress.mit.                             //arxiv.org/abs/1803.05457.
+  edu/9780262521123/vehicles/.                                       Clark, P., Cowhey, I., Etzioni, O., Khot, T., Sabharwal, A.,
+                                                                       Schoenick, C., and Tafjord, O. Think you have solved
+Chen, Y., Shang, J., Zhang, Z., Cui, S., Liu, T., Wang,
+                                                                       question answering? try arc, the ai2 reasoning challenge.
+  S., Sun, Y., and Wu, H. LEMON: Reviving stronger
+                                                                       ArXiv preprint, abs/1803.05457, 2018b. URL https:
+  and smaller LMs from larger LMs with linear param-
+                                                                       //arxiv.org/abs/1803.05457.
+  eter fusion. In Ku, L.-W., Martins, A., and Sriku-
+  mar, V. (eds.), Proceedings of the 62nd Annual Meet-               Dai, D., Deng, C., Zhao, C., Xu, R. X., Gao, H., Chen,
+  ing of the Association for Computational Linguistics                 D., Li, J., Zeng, W., Yu, X., Wu, Y., Xie, Z., Li, Y. K.,
+ (Volume 1: Long Papers), pp. 8005–8019, Bangkok,                      Huang, P., Luo, F., Ruan, C., Sui, Z., and Liang, W.
+  Thailand, 2024a. Association for Computational Linguis-              Deepseekmoe: Towards ultimate expert specialization in
+  tics. doi: 10.18653/v1/2024.acl-long.434. URL https:                 mixture-of-experts language models, 2024. URL https:
+  //aclanthology.org/2024.acl-long.434.                               //arxiv.org/abs/2401.06066.
+Chen, Y., Zhang, L., Shang, J., Zhang, Z., Liu, T., Wang,            DeepSeek-AI, Liu, A., Feng, B., Wang, B., Wang, B., Liu,
+  S., and Sun, Y. DHA: learning decoupled-head attention               B., Zhao, C., Dengr, C., Ruan, C., Dai, D., Guo, D., Yang,
+  from transformer checkpoints via adaptive heads fusion.              D., Chen, D., Ji, D., Li, E., Lin, F., Luo, F., Hao, G.,
+  In Globersons, A., Mackey, L., Belgrave, D., Fan, A., Pa-            Chen, G., Li, G., Zhang, H., Xu, H., Yang, H., Zhang,
+  quet, U., Tomczak, J. M., and Zhang, C. (eds.), Advances             H., Ding, H., Xin, H., Gao, H., Li, H., Qu, H., Cai, J. L.,
+  in Neural Information Processing Systems 38: Annual                  Liang, J., Guo, J., Ni, J., Li, J., Chen, J., Yuan, J., Qiu, J.,
+  Conference on Neural Information Processing Systems                  Song, J., Dong, K., Gao, K., Guan, K., Wang, L., Zhang,
+
+                                                                 9
+                    Mixture of Universal Experts: Scaling Virtual Width via Depth-Width Transformation
+
+  L., Xu, L., Xia, L., Zhao, L., Zhang, L., Li, M., Wang,               Goldstein, T. Scaling up test-time compute with latent
+  M., Zhang, M., Zhang, M., Tang, M., Li, M., Tian, N.,                 reasoning: A recurrent depth approach, 2025. URL
+  Huang, P., Wang, P., Zhang, P., Zhu, Q., Chen, Q., Du,                https://arxiv.org/abs/2502.05171.
+  Q., Chen, R. J., Jin, R. L., Ge, R., Pan, R., Xu, R., Chen,
+  R., Li, S. S., Lu, S., Zhou, S., Chen, S., Wu, S., Ye, S.,          Gers, F. A., Schmidhuber, J., and Cummins, F. Learning
+  Ma, S., Wang, S., Zhou, S., Yu, S., Zhou, S., Zheng, S.,              to forget: Continual prediction with lstm. Neural Com-
+  Wang, T., Pei, T., Yuan, T., Sun, T., Xiao, W. L., Zeng,              putation, 12:2451–2471, 2000. URL https://api.
+  W., An, W., Liu, W., Liang, W., Gao, W., Zhang, W.,                   semanticscholar.org/CorpusID:11598600.
+  Li, X. Q., Jin, X., Wang, X., Bi, X., Liu, X., Wang, X.,            Gu, N., Zhang, Z., Feng, Y., Chen, Y., Fu, P., Lin, Z., Wang,
+  Shen, X., Chen, X., Chen, X., Nie, X., Sun, X., Wang,                 S., Sun, Y., Wu, H., Wang, W., and Wang, H. Elastic
+  X., Liu, X., Xie, X., Yu, X., Song, X., Zhou, X., Yang,               moe: Unlocking the inference-time scalability of mixture-
+  X., Lu, X., Su, X., Wu, Y., Li, Y. K., Wei, Y. X., Zhu,               of-experts, 2025. URL https://arxiv.org/abs/
+  Y. X., Xu, Y., Huang, Y., Li, Y., Zhao, Y., Sun, Y., Li, Y.,          2509.21892.
+  Wang, Y., Zheng, Y., Zhang, Y., Xiong, Y., Zhao, Y., He,
+  Y., Tang, Y., Piao, Y., Dong, Y., Tan, Y., Liu, Y., Wang,           Hao, S., Sukhbaatar, S., Su, D., Li, X., Hu, Z., Weston, J.,
+  Y., Guo, Y., Zhu, Y., Wang, Y., Zou, Y., Zha, Y., Ma, Y.,             and Tian, Y. Training large language models to reason
+  Yan, Y., You, Y., Liu, Y., Ren, Z. Z., Ren, Z., Sha, Z.,              in a continuous latent space, 2024. URL https://
+  Fu, Z., Huang, Z., Zhang, Z., Xie, Z., Hao, Z., Shao, Z.,             arxiv.org/abs/2412.06769.
+  Wen, Z., Xu, Z., Zhang, Z., Li, Z., Wang, Z., Gu, Z., Li,
+  Z., and Xie, Z. Deepseek-v2: A strong, economical, and              Hoffmann, J., Borgeaud, S., Mensch, A., Buchatskaya, E.,
+  efficient mixture-of-experts language model, 2024. URL                Cai, T., Rutherford, E., Casas, D. d. L., Hendricks, L. A.,
+  https://arxiv.org/abs/2405.04434.                                    Welbl, J., Clark, A., et al. Training compute-optimal large
+                                                                        language models. ArXiv preprint, abs/2203.15556, 2022.
+Dehghani, M., Gouws, S., Vinyals, O., Uszkoreit, J., and                URL https://arxiv.org/abs/2203.15556.
+  Kaiser, L. Universal transformers. In 7th International
+  Conference on Learning Representations, ICLR 2019,                  Jiang, A. Q., Sablayrolles, A., Roux, A., Mensch, A.,
+  New Orleans, LA, USA, May 6-9, 2019. OpenReview.net,                   Savary, B., Bamford, C., Chaplot, D. S., Casas, D.
+  2019. URL https://openreview.net/forum?                                d. l., Hanna, E. B., Bressand, F., et al. Mixtral of ex-
+  id=HyzdRiR9Y7.                                                         perts. ArXiv preprint, abs/2401.04088, 2024. URL
+                                                                         https://arxiv.org/abs/2401.04088.
+Deng, Y., Prasad, K., Fernandez, R., Smolensky, P., Chaud-
+  hary, V., and Shieber, S. Implicit chain of thought rea-            Kaplan, J., McCandlish, S., Henighan, T., Brown, T. B.,
+  soning via knowledge distillation, 2023. URL https:                   Chess, B., Child, R., Gray, S., Radford, A., Wu, J., and
+ //arxiv.org/abs/2311.01460.                                            Amodei, D. Scaling laws for neural language models.
+                                                                       ArXiv preprint, abs/2001.08361, 2020. URL https:
+Fedus, W., Zoph, B., and Shazeer, N. Switch transform-
+                                                                       //arxiv.org/abs/2001.08361.
+  ers: Scaling to trillion parameter models with simple
+  and efficient sparsity. The Journal of Machine Learning             Lan, Z., Chen, M., Goodman, S., Gimpel, K., Sharma, P.,
+  Research, 23(1):5232–5270, 2022.                                      and Soricut, R. ALBERT: A lite BERT for self-supervised
+Feng, Y., Shen, B., Gu, N., Zhao, J., Fu, P., Lin, Z., and              learning of language representations. In 8th International
+  Wang, W. Dive into moe: Diversity-enhanced reconstruc-                Conference on Learning Representations, ICLR 2020, Ad-
+  tion of large language models from dense into mixture-                dis Ababa, Ethiopia, April 26-30, 2020. OpenReview.net,
+  of-experts. ArXiv preprint, abs/2506.09351, 2025. URL                 2020. URL https://openreview.net/forum?
+  https://arxiv.org/abs/2506.09351.                                     id=H1eA7AEtvS.
+
+Gao, L., Tow, J., Abbasi, B., Biderman, S., Black, S.,                Lepikhin, D., Lee, H., Xu, Y., Chen, D., Firat, O., Huang, Y.,
+  DiPofi, A., Foster, C., Golding, L., Hsu, J., Le Noac’h,              Krikun, M., Shazeer, N., and Chen, Z. Gshard: Scaling
+  A., Li, H., McDonell, K., Muennighoff, N., Ociepa,                    giant models with conditional computation and automatic
+  C., Phang, J., Reynolds, L., Schoelkopf, H., Skowron,                 sharding. In 9th International Conference on Learning
+  A., Sutawika, L., Tang, E., Thite, A., Wang, B., Wang,                Representations, ICLR 2021, Virtual Event, Austria, May
+  K., and Zou, A. A framework for few-shot language                     3-7, 2021. OpenReview.net, 2021a. URL https://
+  model evaluation, 2023. URL https://zenodo.                           openreview.net/forum?id=qrwe7XHTmYb.
+  org/records/10256836.
+                                                                      Lepikhin, D., Lee, H., Xu, Y., Chen, D., Firat, O., Huang, Y.,
+Geiping, J., McLeish, S., Jain, N., Kirchenbauer, J., Singh,            Krikun, M., Shazeer, N., and Chen, Z. Gshard: Scaling
+  S., Bartoldson, B. R., Kailkhura, B., Bhatele, A., and                giant models with conditional computation and automatic
+
+                                                                 10
+                    Mixture of Universal Experts: Scaling Virtual Width via Depth-Width Transformation
+
+  sharding. In 9th International Conference on Learning                 K. and Smith, N. A. (eds.), Proceedings of the 54th
+  Representations (ICLR 2021), Virtual Event, Austria, May              Annual Meeting of the Association for Computational
+  3-7, 2021. OpenReview.net, 2021b. URL https://                        Linguistics (Volume 1: Long Papers), pp. 1525–1534,
+  openreview.net/forum?id=qrwe7XHTmYb.                                  Berlin, Germany, 2016. Association for Computational
+                                                                        Linguistics. doi: 10.18653/v1/P16-1144. URL https:
+Lewis, M., Bhosale, S., Dettmers, T., Goyal, N., and                    //aclanthology.org/P16-1144.
+  Zettlemoyer, L. BASE layers: Simplifying training
+  of large, sparse models. In Meila, M. and Zhang, T.                 Puigcerver, J., Ruiz, C. R., Mustafa, B., and Houlsby, N.
+  (eds.), Proceedings of the 38th International Confer-                 From sparse to soft mixtures of experts. In The Twelfth
+  ence on Machine Learning, ICML 2021, 18-24 July                       International Conference on Learning Representations,
+  2021, Virtual Event, volume 139 of Proceedings of Ma-                 ICLR 2024, Vienna, Austria, May 7-11, 2024. OpenRe-
+  chine Learning Research, pp. 6265–6274. PMLR, 2021.                   view.net, 2024. URL https://openreview.net/
+  URL http://proceedings.mlr.press/v139/                                forum?id=jxpsAj7ltE.
+  lewis21a.html.
+                                                                      Roller, S., Sukhbaatar, S., Szlam, A., and Weston, J. Hash
+Li, J., Jiang, Y., Zhu, Y., Wang, C., and Xu, H. Ac-                    layers for large sparse models. In Ranzato, M., Beygelz-
+  celerating distributed MoE training and inference with                imer, A., Dauphin, Y. N., Liang, P., and Vaughan, J. W.
+  lina. In 2023 USENIX Annual Technical Conference                      (eds.), Advances in Neural Information Processing Sys-
+  (USENIX ATC 23), pp. 945–959, Boston, MA, July                        tems 34: Annual Conference on Neural Information Pro-
+  2023. USENIX Association. ISBN 978-1-939133-35-9.                     cessing Systems 2021, NeurIPS 2021, December 6-14,
+  URL https://www.usenix.org/conference/                                2021, virtual, pp. 17555–17566, 2021.
+  atc23/presentation/li-jiamin.
+                                                                      Sakaguchi, K., Bras, R. L., Bhagavatula, C., and Choi, Y.
+Liu, J., Cui, L., Liu, H., Huang, D., Wang, Y., and Zhang,              Winogrande: An adversarial winograd schema challenge
+  Y. Logiqa: A challenge dataset for machine reading                    at scale. In The Thirty-Fourth AAAI Conference on Ar-
+  comprehension with logical reasoning. In Bessiere, C.                 tificial Intelligence, AAAI 2020, The Thirty-Second In-
+  (ed.), Proceedings of the Twenty-Ninth International Joint            novative Applications of Artificial Intelligence Confer-
+  Conference on Artificial Intelligence, IJCAI 2020, pp.                ence, IAAI 2020, The Tenth AAAI Symposium on Edu-
+  3622–3628. ijcai.org, 2020. doi: 10.24963/ijcai.2020/                 cational Advances in Artificial Intelligence, EAAI 2020,
+  501. URL https://doi.org/10.24963/ijcai.                              New York, NY, USA, February 7-12, 2020, pp. 8732–8740.
+  2020/501.                                                             AAAI Press, 2020. URL https://aaai.org/ojs/
+                                                                        index.php/AAAI/article/view/6399.
+Ludziejewski, J., Krajewski, J., Adamczewski, K., Pióro,
+  M., Krutul, M., Antoniak, S., Ciebiera, K., Król, K.,               Shazeer, N., Mirhoseini, A., Maziarz, K., Davis, A., Le,
+  Odrzygózdz, T., Sankowski, P., Cygan, M., and Jaszczur,               Q. V., Hinton, G. E., and Dean, J. Outrageously large
+  S. Scaling laws for fine-grained mixture of experts. In               neural networks: The sparsely-gated mixture-of-experts
+  Forty-first International Conference on Machine Learn-                layer. In 5th International Conference on Learning Rep-
+  ing, ICML 2024, Vienna, Austria, July 21-27, 2024.                    resentations, ICLR 2017, Toulon, France, April 24-26,
+  OpenReview.net, 2024. URL https://openreview.                         2017, Conference Track Proceedings. OpenReview.net,
+  net/forum?id=yoqdlynCRs.                                              2017a. URL https://openreview.net/forum?
+                                                                        id=B1ckMDqlg.
+Muennighoff, N., Soldaini, L., Groeneveld, D., Lo, K., Mor-
+ rison, J., Min, S., Shi, W., Walsh, P., Tafjord, O., Lambert,        Shazeer, N., Mirhoseini, A., Maziarz, K., Davis, A., Le,
+ N., Gu, Y., Arora, S., Bhagia, A., Schwenk, D., Wadden,                Q. V., Hinton, G. E., and Dean, J. Outrageously large neu-
+ D., Wettig, A., Hui, B., Dettmers, T., Kiela, D., Farhadi,             ral networks: The sparsely-gated mixture-of-experts layer.
+ A., Smith, N. A., Koh, P. W., Singh, A., and Hajishirzi, H.            In 5th International Conference on Learning Represen-
+ Olmoe: Open mixture-of-experts language models, 2024.                  tations (ICLR 2017), Toulon, France, April 24-26, 2017,
+ URL https://arxiv.org/abs/2409.02060.                                  Conference Track Proceedings, 2017b. URL https:
+                                                                        //openreview.net/forum?id=B1ckMDqlg.
+Ng, K.-S. and Wang, Q. Loop neural networks for parame-
+  ter sharing, 2024. URL https://arxiv.org/abs/                       Shen, Y., Guo, Z., Cai, T., and Qin, Z. Jetmoe: Reach-
+  2409.14199.                                                           ing llama2 performance with 0.1m dollars, 2024. URL
+                                                                        https://arxiv.org/abs/2404.07413.
+Paperno, D., Kruszewski, G., Lazaridou, A., Pham, N. Q.,
+  Bernardi, R., Pezzelle, S., Baroni, M., Boleda, G., and             Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones,
+  Fernández, R. The LAMBADA dataset: Word pre-                          L., Gomez, A. N., Kaiser, L., and Polosukhin, I. Attention
+  diction requiring a broad discourse context. In Erk,                  is all you need. In Guyon, I., von Luxburg, U., Bengio,
+
+                                                                 11
+                      Mixture of Universal Experts: Scaling Virtual Width via Depth-Width Transformation
+
+  S., Wallach, H. M., Fergus, R., Vishwanathan, S. V. N.,                    Wang, X., Wang, X., Luo, X., Ma, X., Tan, X., Lin, X.,
+  and Garnett, R. (eds.), Advances in Neural Information                     Wang, X., Peng, X., Wu, X., Xu, X., Yuan, X., Cui, X.,
+  Processing Systems 30: Annual Conference on Neural                         Han, X., Liu, X., Fei, X., Wu, X., Wang, X., Zhang, X.,
+  Information Processing Systems 2017, December 4-9,                         Sun, X., Wang, X., Huang, X., Zhu, X., Yu, X., Xu, X.,
+  2017, Long Beach, CA, USA, pp. 5998–6008, 2017.                            Wang, X., Li, X., Zhu, X., Xu, X., Lv, X., Li, X., Wei,
+                                                                             X., Chen, X., Shi, Y., Wang, Y., Li, Y., Liu, Y., Cheng,
+Wang, H., Wu, H., Wu, T., Sun, Y., Liu, J., Yu, D., Ma, Y.,                  Y., Gao, Y., Liang, Y., Wang, Y., Wang, Y., Yang, Y., Liu,
+ He, J., He, Z., Hong, D., Liu, Q., Wang, S., Shang, J.,                     Y., Fu, Y., Wang, Y., Lin, Y., Chen, Y., Shen, Y., Han, Y.,
+ Zhang, Z., Ding, Y., Zeng, J., Yang, J., Shen, L., Chen,                    Yang, Y., Chai, Y., Wang, Y., Song, Y., Zhang, Y., Wang,
+ R., Yin, W., Ding, S., Dai, D., Feng, S., Bao, S., He, B.,                  Y., Guo, Y., Kou, Y., Chen, Y., Guo, Y., Wang, Y., Chen,
+ Chen, Y., Jiao, Z., Zhang, R., Chen, Z., Dang, Q., Deng,                    Y., Wang, Y., Wu, Y., Lin, Y., Yang, Y., Xing, Y., Lei, Y.,
+ K., Jiang, J., Gong, E., Wang, G., Sha, Y., Liu, Y., Zheng,                 Tu, Y., Chen, Y., Zhang, Y., Li, Y., Ma, Y., Dai, Y., Zhang,
+ Y., Xu, W., Liu, J., Zeng, Z., Qu, Y., Li, Z., Zhang, Z.,                   Y., Ran, Y., Sun, Y., Zhang, Y.-W. M., Liu, Y., Liu, Y.,
+ Wang, X., Xu, Z., Xu, X., Huang, Z., Wang, D., Chen,                        Zhou, Y., Zhang, Y., Han, Y., Wang, Y., Gao, Y., Luo, Y.,
+ B., Chang, Y., Yuan, X., Huang, S., Zhao, Q., Ding, X.,                     Dong, Y., Hu, Y., Cao, Y., Yun, Y., Chen, Y., Gao, Y., Li,
+ Qiao, S., Yang, B., Tang, B., Li, B., Wang, B., Tang, B.,                   Y., Zhang, Y., Fan, Y., Ma, Y., Zhang, Y., Xie, Y., Xu,
+ Zheng, B., Cui, B., Ke, B., Zhang, B., Zhang, B., Zhang,                    Y., Zhang, Y., Liu, Y., Li, Y., Wang, Y., Lu, Y., Cai, Z.,
+ B., Liu, B., Zhang, C., Li, C., Xu, C., Pang, C., Zhang,                    Zhao, Z., Zhang, Z., Lin, Z., Dong, Z., Pan, Z., Liu, Z.,
+ C., Yuan, C., Chen, C., Cui, C., Yin, C., Gan, C., Chai,                    Dong, Z., Zhang, Z., Zhang, Z., Wu, Z., Wei, Z., Ning,
+ C., Fang, C., Han, C., Zhang, D., Feng, D., Zhu, D., Sun,                   Z., Li, Z., Li, Z., Qian, Z., Li, Z., Li, Z., Chen, Z., Dong,
+ D., Li, D., Li, D., Liu, D., Liu, D., Ding, F., Hu, F., Li, F.,             Z., Feng, Z., Feng, Z., Deng, Z., Yu, Z., Chen, Z., Zheng,
+ Mo, F., Wu, F., Liu, F., Hu, G., Lu, G., Yong, G., Tian, G.,                Z., Guo, Z., Zhang, Z., Sun, Z., Liu, Z., Lin, Z., Huang,
+ Wang, G., Ni, G., Wu, G., Wang, G., Liu, G., Li, G., Li,                    Z., Zhu, Z., Zhao, Z., Chen, Z., Zhu, Z., Xu, Z., Liang,
+ H., Liang, H., Ming, H., Wang, H., Lu, H., Lin, H., Zhou,                   Z., and Gao, Z. Ernie 5.0 technical report, 2026. URL
+ H., Lou, H., Du, H., Zhang, H., Chen, H., Du, H., Liu, H.,                  https://arxiv.org/abs/2602.04705.
+ Zhou, H., Jiang, H., Tian, H., Wang, H., Geng, H., Yin,                   Welbl, J., Liu, N. F., and Gardner, M. Crowdsourcing
+ H., Chen, H., Xue, H., Liu, H., Zhang, H., Xu, H., Chen,                   multiple choice science questions. In Derczynski, L.,
+ H., Zhang, H., Zhang, H., Lu, H., Chen, H., Wang, H.,                      Xu, W., Ritter, A., and Baldwin, T. (eds.), Proceedings
+ He, H., Liu, H., Zhong, H., Ruan, H., Lu, J., Liang, J.,                   of the 3rd Workshop on Noisy User-generated Text, pp.
+ Hu, J., Hu, J., Yang, J., Li, J., Chen, J., Wu, J., Yang, J.,              94–106, Copenhagen, Denmark, 2017. Association for
+ Jiang, J., Wang, J., Chen, J., Liu, J., Zhou, J., Lv, J., Zhou,            Computational Linguistics. doi: 10.18653/v1/W17-4413.
+ J., Liu, J., Han, J., Sun, J., Fang, J., Liu, J., Liu, J., Hu, J.,         URL https://aclanthology.org/W17-4413.
+ Qian, J., Yan, J., Du, J., Wang, J., Wu, J., Li, J., Wang, J.,
+ Li, J., Lu, J., Yu, J., Liu, J., Feng, J., Huang, J., Zhang,              Zellers, R., Holtzman, A., Bisk, Y., Farhadi, A., and Choi,
+ J., Liang, J., Xia, J., Yu, J., Chen, J., Feng, J., Xiang, J.,              Y. HellaSwag: Can a machine really finish your sen-
+ Li, J., Liu, K., Chen, K., Su, K., Hu, K., Zhou, K., Chen,                  tence? In Korhonen, A., Traum, D., and Màrquez,
+ K., Wei, K., Huang, K., Wu, K., Chen, K., Han, L., Sun,                     L. (eds.), Proceedings of the 57th Annual Meeting of
+ L., Wen, L., Meng, L., Yu, L., Ouyang, L., Zhang, L.,                       the Association for Computational Linguistics, pp. 4791–
+ Ji, L., Wang, L., Sun, M., Tian, M., Li, M., Zeng, M.,                      4800, Florence, Italy, 2019. Association for Computa-
+ Zhang, M., Hong, M., Zhou, M., Huang, M., Chen, M.,                         tional Linguistics. doi: 10.18653/v1/P19-1472. URL
+ Cai, M., Gu, N., Qiu, N., Wang, N., Qiu, P., Zhao, P.,                      https://aclanthology.org/P19-1472.
+ Zou, P., Wang, Q., Xin, Q., Wang, Q., Zhu, Q., Luo, Q.,
+ Yang, Q., He, Q., Wu, Q., Li, Q., Bao, Q., Zhang, Q., Liu,                Zhou, Y., Lei, T., Liu, H., Du, N., Huang, Y., Zhao, V. Y.,
+ Q., Xie, Q., Zhan, R., Dai, R., Peng, R., Liu, R., Xu, R.,                  Dai, A. M., Chen, Z., Le, Q. V., and Laudon, J. Mixture-
+ Wang, R., Zhang, R., Liu, R., Shi, R., Wang, R., Kang, S.,                  of-experts with expert choice routing. In Koyejo, S.,
+ Lu, S., Yu, S., Gong, S., Hu, S., Zheng, S., Guo, S., Fan,                  Mohamed, S., Agarwal, A., Belgrave, D., Cho, K., and
+ S., Liu, S., Gu, S., Zhang, S., Yao, S., Zhang, S., Liu, S.,                Oh, A. (eds.), Advances in Neural Information Processing
+ Liang, S., He, S., Yang, S., He, S., Dai, S., Wu, S., Long,                 Systems 35: Annual Conference on Neural Information
+ S., Deng, S., Dong, S., Liang, S., Hu, T., Xu, T., Lv, T.,                  Processing Systems 2022, NeurIPS 2022, New Orleans,
+ Yang, T., Wei, T., Gao, T., Sun, T., Zhang, T., Luo, T., He,                LA, USA, November 28 - December 9, 2022, 2022.
+ W., Luan, W., Yin, W., Zhang, W., Zhou, W., Gong, W.,
+ Li, W., Huang, W., Dang, W., Zhu, W., Zhang, W., Tan,
+ W., Huang, W., Chang, W., Du, W., Miao, W., Luo, W.,
+ Wu, W., Shi, X., Zhao, X., Gao, X., Zhang, X., Yu, X.,
+
+                                                                      12
+                    Mixture of Universal Experts: Scaling Virtual Width via Depth-Width Transformation
+
+A. Related Work                                                       B.1. General Framework
+A.1. Mixture-of-Experts and Conditional Computation                   To transcend the architectural rigidities of standard MoEs,
+                                                                      we propose the M O UE. This framework reinterprets the
+Sparse MoE models activate a small subset of experts per              deep neural network not as a static stack of heterogeneous
+token to scale total parameters without proportional com-             layers, but as a recursive computational process over a uni-
+pute growth. The sparsely-gated MoE layer (Shazeer et al.,            fied, globally accessible expert space.
+2017a) introduced learnable gating for conditional compu-
+tation. Subsequent work scale this paradigm to hundreds               Recursive Formulation via Connectivity Topology Let
+of billions of parameters (Lepikhin et al., 2021a; Fedus              us consider a Transformer of conceptual depth L. We de-
+et al., 2022; Jiang et al., 2024) and demonstrate strong open-        compose the expert space into two disjoint sets: a set of
+source performance with a moderate number of experts.                 layer-specific local experts Eℓlocal and a globally shared pool
+Recent work has explored finer-grained expert specializa-             of Universal ExpertsS (UEs),   E u . The total expert universe is
+                                                                                    ⋆
+tion (Dai et al., 2024) and unified scaling laws for MoE              denoted by E = ( ℓ Eℓ ) ∪ E u .
+                                                                                               local
+
+models (Ludziejewski et al., 2024). Despite this progress,            The architecture of M O UE is defined by a flexible Connec-
+standard designs typically partition experts by layer, mak-           tivity Topology Mapping C : E ⋆ × {1, . . . , L} → {0, 1},
+ing total expert memory scale linearly with the number of             which prescribes the adjacency matrix of the bipartite graph
+experts and limiting the reuse of learned operators across            between computational layers and the expert pool. Con-
+depth.                                                                cretely, for a local expert E ∈ Eℓlocal we set C(E, ℓ) = 1 and
+                                                                      C(E, m) = 0 for m ̸= ℓ; for a universal expert u ∈ E u , the
+A.2. Routing and Load Balancing                                       topology decides the set of layers where C(u, ℓ) = 1. The
+Training MoE models requires careful routing design to                forward propagation at layer ℓ is modeled as a conditional
+avoid expert collapse and improve utilization. Prior work             query over this topology:
+commonly uses auxiliary load-balancing losses (Fedus et al.,
+                                                                          h(ℓ) = h(ℓ−1) +
+2022; Lepikhin et al., 2021a), capacity constraints, and rout-
+                                                                                                 (ℓ)                              (10)
+                                                                               X
+ing regularization. Alternative routing strategies include                          C(Ei , ℓ) · πi (h(ℓ−1) ) · Ei (h(ℓ−1) ).
+hash-based assignment (Roller et al., 2021), expert-choice                     Ei ∈E ⋆
+routing (Zhou et al., 2022), and BASE layers (Lewis et al.,
+                                                                      Crucially, for universal experts, the mapping C(u, ℓ) can
+2021). Soft mixture approaches (Puigcerver et al., 2024)
+                                                                      be active across multiple layers. This enables the router to
+relax discrete routing entirely. M O UE introduces a struc-
+                                                                      learn a dynamic policy that reuses parameters at varying
+turally new challenge: universal experts are exposed to
+                                                                      levels of semantic abstraction, effectively decoupling the
+multiple layers by design, which breaks the uniform prior
+                                                                      parameter space from the computational depth.
+assumption behind standard load balancing. Our UELB ob-
+jective explicitly normalizes for connectivity and stabilizes         Theoretical Capacity: The Virtual Width Hypothesis
+routing under recursive reuse.                                        The defining advantage of the M O UE framework is the
+                                                                      exponential expansion of model capacity through combina-
+A.3. Recurrence and Parameter Reuse Across Depth                      torics, a property we term Virtual Width. In a standard
+                                                                      MoE, the number of functional paths is constrained by the
+Universal Transformers (Dehghani et al., 2019) explore re-            physical width of the layer. In contrast, under a fully con-
+currence across depth by reapplying a shared transformation,          nected M O UE topology where universal experts are accessi-
+offering an inductive bias of iterative refinement but often          ble at every step, the router constructs a computational path
+requiring additional width to maintain capacity. M O UE               by selecting any k experts from Nu at each of the L steps.
+retains the iterative refinement perspective while relaxing
+strict parameter tying: it reuses a shared set of experts with        The magnitude of the functional path space T scales accord-
+learned routing over a constrained topology, enabling richer          ing to:
+                                                                                                   L
+compositions than repeatedly applying an identical block.                                             Nu
+                                                                                     |T |M O UE ≈              .             (11)
+                                                                                                       k
+B. General Framework                                                  This formulation highlights that the functional path space
+                                                                      can grow exponentially with depth, even though parameter
+This appendix contains the full version of Section 4.1, in-           storage grows only linearly with the number of universal
+cluding an extended discussion condensed in the main paper.           experts. In other words, M O UE can support a much larger
+                                                                      set of composable expert paths without proportionally in-
+                                                                      creasing physical expert memory.
+                                                                      We describe this as a free lunch in physical expert memory:
+
+                                                                 13
+                    Mixture of Universal Experts: Scaling Virtual Width via Depth-Width Transformation
+
+once the activated-parameter budget is fixed, increasing              Algorithm 1 Progressive Warm-Start (MoE → M O UE)
+reuse opportunities can increase effective capacity without            1: Input: MoE checkpoint; topology (G, W, s); warmup
+requiring expert memory to grow in lockstep. This does not                  schedule β(t)
+mean optimization is free—the rest of this section focuses             2: Initialize E u by copying selected MoE experts; keep
+on the constraints needed to make this capacity usable in                   others as local experts
+practice.                                                              3: for t = 1 to T do
+                                                                                                          (ℓ)
+Depth–Width Exchange via Loop MoE Virtual Width can                    4:   Compute local routing logits zlocal
+                                                                                                                  (ℓ)
+be interpreted as a depth–width exchange. Consider a win-              5:   Compute universal routing logits zu − β(t)
+dow of W consecutive layers that share the same accessible             6:   Route with combined logits; apply staggered connec-
+universal expert set (i.e., the same expert mask). If we con-               tivity C
+ceptually tie this window into a loop, then routing within             7:   Optimize task loss + UELB (connectivity-normalized
+the window resembles a Loop MoE: instead of allocating                      auxiliary loss)
+distinct experts for each layer, the model repeatedly queries          8: end for
+a reusable expert pool over multiple steps. Increasing the             9: Output: Warm-started M O UE checkpoint
+number of steps (depth) enlarges the space of expert com-
+positions, playing a role analogous to increasing width in a
+conventional MoE. This exchange is the core of the fourth-
+dimension scaling: we turn additional depth into additional           C.1. Structural Optimization: Staggered Connectivity
+effective width by reuse, while keeping the activated expert          To bridge the gap between the theoretical potential of
+budget per token unchanged.                                           M O UE and its practical optimization difficulties, we pro-
+The Optimization Bottleneck However, this theoretical                 pose the Staggered Rotational Topology. This design acts
+capacity comes at the cost of severe Optimization Com-                as a structural regularizer on the connectivity map C, enforc-
+plexity. If the connectivity C permits all-to-all access, the         ing a controlled evolution of the expert space.
+router confronts a massive search space at every layer, cre-          Topology Design Space. The connectivity map C admits
+ating a dimensionality problem of size L × Nu .                       many plausible designs (e.g., all-to-all, fixed window shar-
+This highlights an important modeling perspective: M O UE             ing, random sparsification, block-circulant masks). In our
+induces a rapidly growing space of possible expert composi-           exploration, we found that a compact, ring-based construc-
+tions over depth, which can translate into increased effective        tion strikes the best balance between expressivity and train-
+capacity without requiring the physical expert memory to              ability. The key is to make reuse structured: the router
+grow at the same rate. This is an idealized statement about           should not face an unstructured global search at every layer,
+combinatorics; in practice, the challenge is to make the              yet the reachable set should evolve with depth to avoid trivial
+router reliably discover diverse, useful paths.                       loops.
+This introduces two distinct failure modes. First, as Nu              Two-Level Expert Ring (Coarse Shared Window + Fine
+grows to increase capacity, the router must discriminate              Private Window). We structure the expert universe on a
+among a vast number of experts at every step. This dilutes            two-level ring. First, a large sliding window defines the
+the gradient signal, leading to high variance and training            set of experts visible to a connectivity group of G consec-
+instability. Second, without structural constraints, recursive        utive layers: all layers in the group share the same reach-
+reuse can precipitate a “Deep Equilibrium Trap,” where the            able set. Second, within this group-visible set, a small
+model converges to a fixed-point solution by selecting the            sliding window assigns a disjoint subset as layer-private ex-
+same subset of generic experts repeatedly. This repetitive            perts for each layer; the remaining experts form the shared
+dependency prevents the model from exploiting the com-                UE bucket that can be reused across the group (and, via
+binatorial potential of Virtual Width, effectively collapsing         rotation, across depth). This construction gives a simple
+the deep network into a shallow recurrent loop. Thus, re-             specialization–reuse decomposition while keeping masks
+alizing the benefits of combinatorial path capacity requires          easy to implement and analyze.
+structural constraints that render optimization tractable.            Staggered Rotational Topology We structure the universal
+                                                                      expert pool E u as a logical ring buffer (experts are indexed
+C. Staggered Connectivity                                             on a ring). We first group consecutive layers into connec-
+                                                                      tivity groups of size G (e.g., G = 3 layers share the same
+This appendix contains the full version of Section 4.2, in-           universal expert mask). Let g(ℓ) = ⌊(ℓ − 1)/G⌋ be the
+cluding details that are condensed in the main paper.                 group index of layer ℓ. We enforce a sliding window over
+                                                                      the expert ring with expert-window size W and stride s
+                                                                      (shift per group). The connectivity function for universal
+
+                                                                 14
+                     Mixture of Universal Experts: Scaling Virtual Width via Depth-Width Transformation
+
+experts is strictly constrained as:                                    D. Universal Expert Load Balance (UELB)
+ C(Ej , ℓ) =                                                           This appendix contains the full version of Section 4.3. Ad-
+   I (j ∈ [g(ℓ) · s, . . . , g(ℓ) · s + W − 1]   (mod Nu )) .          ditional implementation details on group-wise estimation
+                                                          (12)         and scale correction are provided in Appendix G.
+
+This imposition creates a band-diagonal structure on the               D.1. Universal Expert Load Balance (UELB)
+expert-layer adjacency matrix, ensuring that the set of acces-
+sible experts shifts progressively with network depth, while           While the Staggered Topology resolves structural complex-
+remaining constant within each G-layer group.                          ity, it introduces a severe statistical imbalance which we
+                                                                       identify as the Heterogeneous Exposure Problem. This
+Implementation: Layer-wise Reachability Lists In im-                   represents a core theoretical conflict between recursive ar-
+plementation, we instantiate C as a per-layer reachability             chitectures and standard optimization objectives.
+allow-list over global expert IDs. Each MoE layer masks out
+experts that are not in its allow-list by setting their routing        The Principle of Architectural Bias Correction The stan-
+logits to −∞ before Top-k selection, so the allow-list only            dard Load Balancing Loss (Eq. 2) operates on the assump-
+controls reachability and does not encode any ordering or              tion of Homogeneous Prior Utility: it presumes that in an
+preference. A connectivity group corresponds to a contigu-             initialized state, every expert should be selected with uni-
+ous block of G layers that share an identical allow-list; the          form probability 1/N . The M O UE topology, however, ex-
+staggered rotation is implemented by shifting the universal            plicitly violates this assumption. A universal expert Eu is
+window start by stride s between adjacent groups. To align             structurally connected to cu layers, while a local expert is
+with our notation, we partition global IDs into a contiguous           connected to only one.
+local block per layer plus a universal block shared across             If the standard LBL is applied directly, the loss function
+layers, so that Nu , W , G, s, and Top-k map directly to a             aggregates probability mass for Eu from cu distinct sources.
+concrete mask construction.                                            It misinterprets this architecturally induced accumulation
+From Window Sharing to Staggered Sharing The sim-                      as “over-utilization” and heavily penalizes the universal
+plest window-sharing scheme fixes a single universal mask              experts. This results in a gradient bias that is not a penalty
+and applies it to all layers. This directly implements the             on suboptimal routing, but a penalty on the architecture
+depth–width exchange, but scales poorly when extended                  itself. The optimization process consequently suppresses
+globally: the router repeatedly faces a large, unstructured            universal experts to equalize their total usage with local
+search space, and reuse can collapse to trivial loops. The             experts, effectively dismantling the shared pool and negating
+staggered design keeps G (layers per group), W (reach-                 the Virtual Width advantage.
+able universal experts), and the per-token top-k fixed, but            Universal Expert Load Balance Strategy To rectify this
+rotates the reachable experts across groups via stride s. This         structural misalignment, we propose the UELB strategy,
+retains the local loop property (reuse within a small depth            which introduces a Connectivity-Normalization Principle.
+range), while reducing global complexity and improving                 We posit that load balancing must be enforced relative to
+optimization stability.                                                topological opportunity rather than absolute usage.
+Solving the Optimization Bottleneck This topological con-              We formulate the UELB objective as a composite function:
+straint directly addresses the optimization bottleneck dis-
+cussed above by transforming the global routing problem                                X X
+                                                                         LUELB =αloc                    f¯i P̄i
+into a sequence of localized sub-problems. By reducing
+                                                                                          ℓ   i∈E loc
+the active search space at any layer from Nu to W (where
+                                                                                                           L
+                                                                                                                                          !       (13)
+W ≪ Nu ), we ensure that the router learns to discriminate                                X 1              X                    (ℓ) (ℓ)
+only among a locally relevant subset of experts.                                   + αu                           C(Ej , ℓ) · f¯j P̄j         ,
+                                                                                                  cj
+                                                                                          j∈E u            ℓ=1
+Furthermore, the sliding window mechanism serves to break                            P
+repetitive sequential dependencies. Since the window shifts,           where cj = ℓ C(Ej , ℓ) represents the topological degree
+a specific expert Ej appears in different relative positions           of expert j, f¯i and P̄i denote the average routing frequency
+within the window at different layers. This forces the expert          and expected load (or utilization probability) for expert i
+to function as a “position-agnostic operator,” robust to vary-         at the local branch, respectively. The term 1/cj acts as a
+ing contexts. Despite this reduction in instantaneous search           theoretical correction factor that transforms the cumulative
+space, the Virtual Width remains exponential.    The
+                                                  number              probability sum back into an average layer-wise utilization
+of unique paths is preserved as |T | ≈ ℓ W
+                                          Q
+                                                k , allowing           rate. By optimizing this objective, we ensure that the router
+the model to retain massive capacity scaling while ensuring            is penalized only if an expert is over-utilized within the
+optimization feasibility.                                              contexts where it is available. This effectively decouples
+
+                                                                  15
+                    Mixture of Universal Experts: Scaling Virtual Width via Depth-Width Transformation
+
+“architectural popularity” (designed by topology) from “rout-         and long-range correlations distinct to the M O UE frame-
+ing popularity” (learned from data), enabling the model to            work. To bridge this gap, we propose the Universal Router,
+fully leverage universal expert recurrence without gradient           a dynamic decision-making module designed to maintain
+interference.                                                         trajectory coherence across the depth of the network by inte-
+                                                                      grating historical state information into the expert selection.
+How We Estimate f¯ and P̄ in Practice In implementation,
+we estimate f¯ and P̄ at the granularity of a connectivity            Dual-Pathway Routing Mechanism To navigate the com-
+group: a set of layers that share the same universal expert           plex path space defined in Section 2, we introduce a stateful
+mask (i.e., identical C(·, ℓ)). Concretely, for each group we         Universal Router. We decompose the routing process into
+collect, across all tokens in the batch and all layers in the         two distinct pathways:
+group, (i) the router probabilities over the reachable experts
+                                                                              z (ℓ) = h(ℓ) Wg + bg + β · Sim(h(ℓ) , U (ℓ) ) .   (14)
+and (ii) the discrete token assignments (Top-k indices) used                          |     {z   } |         {z          }
+to compute per-expert token counts. We then concatenate                               Semantic Pathway   Contextual Pathway
+
+these tensors and compute a single Switch-style auxiliary             The Semantic Pathway handles the static, affine matching
+loss for the group.                                                   between token features and expert capabilities. The Con-
+Probabilistic Warmup as Regularization Complementing                  textual Pathway incorporates a dynamic state matrix U (ℓ)
+this objective, we address the exploration dilemma inher-             (depth fast-weights) to capture trajectory history. We com-
+ent to the expanded Virtual Width. Early in training, the             pute similarity using a projected key k (ℓ) = h(ℓ) Wk ∈ Rdk
+                                                                                                  (ℓ)
+router tends to collapse to local minima before exploring the         and Sim(h(ℓ) , U (ℓ) )j = ⟨uj , k (ℓ) ⟩. Here, K is the matrix
+full combinatorial potential. We introduce a probabilistic            of projected keys for all tokens in the batch and p∗ denotes
+warmup bias added to the universal logits, which boosts               a detached routing target distribution.
+exploration of the universal pool in the initial phase and is         Online State Update We implement fast weights as a
+annealed away later. We implement warmup by adding a                  forward-only state and update them online after routing.
+shared-expert logit bias to the universal bucket before the           Concretely, we detach U (ℓ) from autograd and perform a
+softmax: at training progress t, we multiply the pre-softmax          no-gradient update using the current token keys K and a de-
+mass of universal experts by a scalar ratio ρ(t) and equiva-          tached routing target p∗ (either masked router probabilities
+lently add b(t) = log ρ(t) to their logits.                           or the hard routing map). Let p̂ = softmax(KU ⊤ ) be the
+Calibrating αloc and αu Because group-wise aggregation                contextual prediction and δ = p̂ − p∗ . We update with:
+changes the scale of the auxiliary loss, we calibrate αloc and                                                δ⊤ K
+αu as deterministic functions of (i) the number of layers per                          U (ℓ) ← U (ℓ) − ηℓ ·        ,            (15)
+                                                                                                              Ntok
+connectivity group, (ii) the number of shared experts, and
+(iii) Top-k, so the auxiliary-loss magnitude transfers across         where Ntok is the number of tokens used for normalization,
+model sizes and reuse topologies.                                     and ηℓ can optionally decay with depth. Importantly, we do
+                                                                      not backpropagate gradients through this update, keeping
+Strict Control Baseline To isolate the effect of UELB from            activation memory unchanged relative to the MoE baseline.
+other factors, our primary control baseline uses the same
+topology C and the same router, and only swaps the auxiliary          State Sharing Within Connectivity Groups To align the
+objective: UELB vs. the standard load-balancing loss.                 router state with the reuse topology, we share the fast-weight
+                                                                      state across layers that have the same reachability mask.
+                                                                      Layers with identical allow-lists reuse a single U instance,
+E. Universal Router                                                   so the contextual pathway tracks trajectories within a fixed
+This appendix contains the full version of Section 4.4, in-           local subgraph of reachable experts rather than resetting per
+cluding connectivity-group state sharing and the stateless-           layer.
+router control.                                                       Stateless Router Baseline Our stateless-router control dis-
+                                                                      ables the contextual pathway by setting β = 0 and skipping
+E.1. Universal Router                                                 the fast-weight update, while keeping the same topology,
+While the Staggered Topology effectively constrains the               expert parameters, and training setup. This baseline isolates
+instantaneous search space to a tractable subset, navigating          whether trajectory state is necessary for navigating the reuse
+the resulting high-dimensional combinatorial manifold re-             graph.
+quires a routing mechanism capable of context awareness
+beyond immediate local representations. Standard stateless            F. Progressive Warm-Start
+routers, which treat layer-wise decisions as independent
+events, inherently fail to capture the recursive dependencies         This appendix contains the full version of the progressive
+                                                                      warm-start procedure summarized in the main paper.
+
+                                                                 16
+                     Mixture of Universal Experts: Scaling Virtual Width via Depth-Width Transformation
+
+F.1. Progressive Warm-Start                                                                            6
+While training M O UE from scratch yields optimal topology-                                            5
+
+
+
+
+                                                                                Activation Ratio (%)
+aware representations, the computational cost can be pro-
+                                                                                                       4
+hibitive. To leverage existing high-performance checkpoints,
+we propose a Progressive Transformation Strategy that                                                  3
+converts a standard pre-trained MoE into M O UE via a three-
+stage warm-start process. This approach relies on the ob-                                              2
+servation that standard MoEs naturally develop redundant                                               1
+functional clusters across layers (as shown in Figure 2).
+                                                                                                       0
+Spectral Initialization of the Universal Pool To leverage                                                    0 1 2 3 4 5 6 7 8 9 101112131415
+the capabilities of pre-trained standard MoE models and                                                                  Layer Index
+accelerate convergence, we propose a streamlined Progres-               Figure 8. Token Routing Proportion to Universal Experts per Layer
+sive Transformation Strategy. This approach initializes                 after SFT warm-start training.
+the M O UE architecture by inheriting weights from a source
+MoE and employing a curriculum-based transition to the
+recursive topology.
+                                                                                                       0.4
+
+
+
+                                                                                Proportion (%)
+1. Heuristic Initialization of Universal Experts We con-
+struct the initial Universal Expert pool E u by selecting a                                            0.3
+representative subset of experts from the pre-trained model.
+                                                                                                       0.2
+Rather than complex clustering, we employ a simplified
+heuristic: experts with the highest activation rates across                                            0.1
+intermediate layers (indicating high generalizability) are
+cloned to initialize E u . The remaining experts serve as the                                          0.0
+                                                                                                                math           code      commonsense
+initial Local Experts E local , preserving the layer-specific
+semantic knowledge of the original model.                                                                          Expert Index 0      Expert Index 2
+                                                                                                                   Expert Index 1      Expert Index 3
+2. Curriculum Routing Warmup via Logit Suppression
+                                                                        Figure 9. Activation differences of universal experts across do-
+To integrate the Universal Experts without disrupting the               mains. Experiments are conducted with 4 universal experts per
+pre-trained feature space, we introduce a dedicated router              layer.
+projection Wru at each layer, running in parallel with the
+preserved local router Wrlocal . To manage the transition,
+we employ a Logit Suppression Strategy that imposes a
+time-dependent negative bias on the universal branch.
+                                                                        G. Experimental Setup
+                         ⋆
+Formally, let z (ℓ) ∈ R|E | denote the routing logits at layer          This appendix contains the full version of Section 5.1.
+          (ℓ)
+ℓ. Here, zi for expert Ei is computed as:
+                                                                        G.1. Experimental Setup
+                                                                        Scope of this appendix. Data/training protocol and iso-
+                                                                        parameter / iso-compute definitions are already given in
+        (
+    (ℓ)  h(ℓ−1) · Wrlocal [·, i]    if Ei ∈ Eℓlocal
+   zi =                                                    (16)         Section 5.1; we do not repeat them here.
+         h(ℓ−1) · Wru [·, i] − β(t) if Ei ∈ E u
+                                                                        Evaluation. We employed the lm-evaluation-harness (Gao
+                                                                        et al., 2023) to evaluate our models. For common sense
+                                                                        and reading comprehension tasks, we report 0-shot accu-
+where β(t) ≥ 0 is a scalar bias controlled by a curriculum
+                                                                        racy results for SciQ (Welbl et al., 2017), PIQA (Bisk et al.,
+scheduler. The final gating probabilities are obtained via
+                                                                        2020), WinoGrande (WG) (Sakaguchi et al., 2020), ARC
+π (ℓ) = Softmax(z (ℓ) ).
+                                                                        Easy (ARC-E) (Clark et al., 2018b), and 10-shot HellaSwag
+At the beginning of training (t = 0), we initialize β(0) →              (Hella.) (Zellers et al., 2019), alongside 25-shot accuracy
+∞ (e.g., 104 ), which suppresses the activation probability             for ARC Challenge (ARC-C) (Clark et al., 2018a). In the
+of E u to near-zero, forcing the model to rely solely on Eℓlocal        assessments of continued QA and text understanding, we
+and preserving the original behavior. As training proceeds,             report 0-shot accuracy for LogiQA (Liu et al., 2020), 32-
+β(t) is linearly annealed to 0, allowing the gradients to               shot BoolQ (Clark et al., 2019), and 0-shot LAMBADA
+gradually warm up the parameters of the universal router                (Lam.) (Paperno et al., 2016). All reported results are calcu-
+Wru and smoothly integrate the recursive topology.                      lated with the mean and stderr of multiple experiments.
+
+                                                                   17
+                                    Mixture of Universal Experts: Scaling Virtual Width via Depth-Width Transformation
+
+                           50                                                   H. Topology Settings and Fair Comparisons
+                                   Vanilla MoE
+                           49      MoUE
+
+
+
+
+        Avg. Performance
+                                                                                When comparing connectivity schemes (e.g., all-to-all, fixed
+                           48                                                   window sharing, and staggered rotational sharing), we keep
+                                                                                the window size W and the number of activatable ex-
+                           47                                                   perts per layer fixed. The only difference is the connec-
+                                                                                tivity structure (which experts are reachable at each layer).
+                           46
+                                                                                This ensures that topology ablations reflect optimization and
+                           45                                                   routing effects rather than changes in activated-parameter
+                                0 4 8 12 16      24   32       48
+                                     Number of UEs per Layer                    budgets.
+
+Figure 10. Effect of the number of universal experts in warm-start
+experiments.
+
+
+
+Baseline. Following the architecture of Qwen-3, we evalu-
+ate two MoE backbones, both using standard top-k routing
+with experts local to each layer:
+
+
+• MoE-160M: 18 layers, hidden size 768, 12 attention
+  heads, 4 query groups, 12 experts per layer, top-k = 2,
+  and MoE FFN hidden size 192.
+
+
+• MoE-700M: 16 layers, hidden size 1536, 16 attention
+  heads, 4 query groups, 64 experts per layer, top-k = 8,
+  and MoE FFN hidden size 96.
+
+
+All non-M O UE components (tokenization, optimizer,
+learning-rate schedule, data sampling, and evaluation har-
+ness) are kept identical between MoE and M O UE. Detailed
+configurations are summarized in Table 5. For the pro-
+gressive warm-start experiments with existing checkpoints,
+we utilize JetMoE-8B (Shen et al., 2024) and OLMoE-
+7B (Muennighoff et al., 2024) as our base models and con-
+vert them into the UE architecture.
+Scaling Settings and Budget Metrics. Our goal is to as-
+sess whether M O UE provides consistent benefits across
+both model scale and routing granularity. The two base-
+lines above correspond to fine-grained routing (12 experts
+with top-2) and coarse-grained routing (64 experts with top-
+8), respectively. We study two expansion settings: width
+expansion, where M O UE does not increase activated pa-
+rameters or total physical parameters and only enlarges the
+expressivity via Virtual Width; and depth expansion, where
+M O UE performs depth scaling by sharing FFN parameters
+across depth. We report results under three budgets: Act
+(activated parameters), TP (total physical parameters), and
+VP (virtual parameters), where VP accounts for the effective
+capacity when Virtual Width is considered. This protocol
+directly tests whether M O UE yields a better scaling frontier
+under both fine-grained and coarse-grained MoE regimes.
+
+                                                                           18
+                     Mixture of Universal Experts: Scaling Virtual Width via Depth-Width Transformation
+
+
+
+
+Table 5. Training and routing hyperparameters used in our experiments. Values are reported for the Qwen-3 style MoE backbones and are
+kept identical between MoE and M O UE unless explicitly noted.
+
+
+Hyperparameter                                              Value                                                Notes
+Sequence length                                              4096                                              shared
+Global batch size                                             256                                              shared
+Optimizer                                                  AdamW                                  β = (0.9, 0.95), weight decay 0.1
+LR schedule                                                 cosine                                             shared
+Peak LR                                                   5 × 10−4                                             shared
+Warmup fraction                                           5% tokens                                            shared
+MoE aux loss coef.                                          10−3                                            MoE baseline
+DN (data/param ratio)                                         200                                              shared
+Connectivity group size G                                      5                                 layers sharing the same expert mask
+MoE-160M: layers                                               18                                            Qwen-3 style
+MoE-160M: hidden size                                         768                                            Qwen-3 style
+MoE-160M: heads / groups                                     12/4                                      attention / query groups
+MoE-160M: experts / top-k                                    12/2                                              per layer
+MoE-160M: MoE FFN hidden                                      192                                              per expert
+MoE-700M: layers                                              16                                             Qwen-3 style
+MoE-700M: hidden size                                        1536                                            Qwen-3 style
+MoE-700M: heads / groups                                     16/4                                      attention / query groups
+MoE-700M: experts / top-k                                    64/8                                              per layer
+MoE-700M: MoE FFN hidden                                      96                                               per expert
+UELB αloc                                                     1.0                                               calibrated
+UELB αu                                                       0.5                                               calibrated
+UELB warmup b0                                               0.75                                      initial universal logit bias
+UELB warmup r                                                5%                                                  token %
+Universal Router β                                           0.1                                      contextual pathway weight
+Fast-weight lr η                                             0.1                                      online update learning rate
+
+
+
+
+                                                                   19
+

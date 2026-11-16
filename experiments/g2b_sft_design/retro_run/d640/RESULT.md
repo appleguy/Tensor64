@@ -1,4 +1,4 @@
-Incomplete: pass 53, near-scale shared-expert-pool evidence for recurrent routing advanced; next: continue topic saturation and resolve M1/M2 Web milestone.
+Incomplete: pass 54, topology-specific shared-expert balance evidence advanced; next: continue saturation and resolve M1/M2 Web milestone.
 
 Committed research and recipe updates in `6b5f7c09` (`Advance D640 MoE recipe research`). PR2 trains a short-horizon router-evolution predictor for off-policy RL rollout/training mismatch, then replays predicted routes; this is not evidence for D640's previous-token execution routing or same-token early-layer prediction (`sources/S312.md`). Reopened route-history and counterfactual-routing papers confirm earlier conclusions (`S066`, `S313`).
 
@@ -24,3 +24,9 @@ Pass 53 added MoRE, a COLM 2026 study at 114M total parameters: adjacent-layer e
 M1 df8d70 remains queued and unsent (`sent:false`, position 5), with no conversation URL. Do not retry/requeue. M1 has not been reviewed and M2 has not fired. Resume on pump dispatch with a thread URL, or explicit lead settlement/change of milestone. Integration remains `b-913l.9` / t64-train-recipe INBOX / Agent Mail 3909.
 
 Next-difficulty: 4.0 — remaining work requires further topic saturation and the unresolved Web draft/final-round integration; D640-specific causal ablations remain unmeasured.
+
+Pass 54 adds MoUE, a 0.16B-total/0.1B-active top-2 architecture using globally shared experts, staggered connectivity, exposure-normalized balancing and a stateful router (`S323–S324`). Its paper reports standard balance loss suppressing experts that have higher topological exposure and a +0.97 PPL cost without UELB on its 36A2 ablation. This is a relevant topology-conditioned warning, not a D640 aux-loss prescription: D640 does not use globally shared experts. Recipe records that boundary and rejects wholesale import. The ledger now has 238 page records and 54 five-query rounds; new evidence means saturation remains unmet.
+
+M1 df8d70 remains queued and unsent (`sent:false`, position 5), with no thread URL. Do not retry/requeue. No M1 review or M2 final round. Resume when the Web pump dispatches and returns the conversation URL, or on explicit lead settlement/change of milestone. Integration remains `b-913l.9` / t64-train-recipe INBOX / Agent Mail 3909.
+
+Next-difficulty: 4.0 — topic saturation and the queued Web milestones remain; D640-specific causal training ablations are still unmeasured.

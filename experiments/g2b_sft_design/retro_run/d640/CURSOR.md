@@ -451,3 +451,11 @@
 - Official code is Apache-2.0, latest listed commit 24 Sep 2026, five commits, no release, one star, and zero open issues; training specifies Hopper/CUDA 12.9 and transformers 5.1.0. No meaningful user report found. Source ledger now has 236 page records and 53 five-query rounds; newly relevant evidence means saturation remains unmet.
 - M1 df8d70 remains queued (`sent:false`, position 5), no thread URL. No retry, reply review, or M2 claim. Integration remains recorded as `b-913l.9` / t64-train-recipe INBOX / Agent Mail 3909.
 - Next: continue fresh source discovery across all six topics; recheck the pump status before considering same-thread M2.
+
+
+## Round 54 / Pass 54
+- Ran five queries on MoUE, universal expert pools, topology-aware load balancing, 100M-active results and implementation availability. Opened its primary arXiv abstract/HTML and archived the complete PDF/text as S323–S324.
+- MoUE presents a new small-scale cross-loop counterexample: its 0.16B-total/0.1B-active top-2 model uses universal experts, staggered topology, exposure-normalized balance and stateful routing. Standard balancing suppresses shared experts only under that topology; removing its UELB raises PPL 0.97 on a 36A2 ablation. This identifies a conditional failure mode, not grounds to alter D640's local top-1 aux loss. Recipe records the topology-specific warning and rejects importing the architecture wholesale.
+- Source ledger now has 238 page records and 54 five-query rounds. This new relevant result resets saturation; six topic coverage continues, no saturation claim.
+- M1 df8d70 remains queued and unsent, without conversation URL; no retry, M1 review or M2. Integration handoff remains `b-913l.9` / t64-train-recipe INBOX / Agent Mail 3909.
+- Next: search distinct counterexamples on balancing/top-1 shared experts, then assess saturation progress and recheck the M1 queue.

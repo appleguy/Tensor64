@@ -235,3 +235,5 @@ https://github.com/EricQiu6/MoRE	{{d}}	repo	Official COLM 2026 implementation ex
 https://github.com/EricQiu6/MoRE/issues	{{d}}	forum	Official issue tracker showed zero open issues; no user report located. S320.
 https://github.com/EricQiu6/MoRE/commits/main/	{{d}}	repo	Five-commit repository history; latest listed commit 24 Sep 2026; no release listed. S321.
 https://raw.githubusercontent.com/EricQiu6/MoRE/main/LICENSE	{{d}}	repo	Official repository license text confirms Apache-2.0. S322.
+https://arxiv.org/pdf/2603.04971	{{d}}	paper	MoUE combines cross-layer universal experts, topology-aware UELB and stateful routing; 0.16B-total/0.1B-active evidence is top-2 and architecture-specific, not a D640 balance prescription. Full PDF/text S323.
+https://arxiv.org/html/2603.04971	{{d}}	paper	MoUE full text details heterogeneous expert exposure, topology-normalized balance and stateful router; its specialized corrections apply only if shared-pool topology is used. S324.
