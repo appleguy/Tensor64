@@ -1,4 +1,4 @@
-Incomplete: topic coverage and saturation, M1 review/M2, local probes/audits, deployed trainer parity, complete sibling Done sections, and integration remain.
+Incomplete: topic coverage and saturation, M1 review/M2, local probes/audits,  complete sibling Done sections, and integration remain.
 Pass 35: added adaptive-LR and effective-LR primary evidence; six primary pages archived, no-new-source streak 0.
 Next-difficulty: 4.8 continue source-saturation searches; retain WSD and probe groupwise ELR/SOLAR only after implementation audit; M1/M2 and sibling completion pending.
 Pass 36: CompleteP/loop-stability searches rechecked existing evidence; no new relevant conclusion; first consecutive no-new-source turn.
@@ -14,3 +14,6 @@ Next-difficulty: 4.8 continue coverage; no-new-source streak 0; sibling Done sec
 
 Pass 41: Added MoE repetition/mix-allocation evidence and audited phased live exposure; 5 records added, exact retro slot projects to 3.98 passes by plan.
 Next-difficulty: 4.8 preserve phase-adjusted mix pending repeat/quality audit; sibling Done sections, trainer parity, M1/M2, saturation and integration remain.
+
+Pass 42: Reconciled live trainer and wrapper hashes with tracked local sources; 1 no-new-source turn, not saturated.
+Next-difficulty: 4.8 close remaining local audits and topic gaps; require a second no-new-source turn plus M1/M2, sibling completion and integration.
