@@ -8,4 +8,6 @@ Next-difficulty: 4.8 continue topic coverage and local evidence audits; do not c
 Pass 38: QAT-onset searches found no new relevant source; timing stays an exact D640 ablation question; no-new-source turn 1 of 2.
 Next-difficulty: 4.8 continue source saturation searches and local evidence checks; QAT onset, sibling completion and integration remain open.
 Pass 39: AF-Muon/FOAM and local optimizer/perf evidence added; retain AdamW until exact D640 A/B; active GPU2 A/B remains lead-owned.
+Pass 40: Added recurrence-budget evidence; reconciled matched-token D512/D640 training loss and separate D512 continuation review; no matched heldout BPB.
 Next-difficulty: 4.8 continue broad topic coverage; no-new-source streak reset; do not duplicate active GPU2 work.
+Next-difficulty: 4.8 continue coverage; no-new-source streak 0; sibling Done sections, M1 review/M2 and local probes remain.
