@@ -84,6 +84,8 @@ Owner rule: **one coherent model first** — no side-by-side control arms until 
    - *Risk*: Read-only eval cost only; no training change.
    - *Cheapest check*: On a fixed heldout batch, compare BF16 forward, fake-QAT forward, and exact N64 packed inference (paired CE/NLL + route agreement), and compare reused-KV vs full-KV decode loss.
 
+3a. **Train at seq_len 512 before post-training (`b-913l.9.3`)** — `CHECKPOINT_EVALS.md` (7a4b1b18, step 9540): CE is flat to about position 320 and then rises to 5.0 and 5.9 nats at positions 384-511 (+1.16 for 256-511 vs 0-255). Post-training answers run up to 384 tokens plus the prompt, so the 256-token context does not cover them. Lead default: switch to `seq_len=512`, `batch_size=16` (same 131k tok/step) from the cooldown start, a short-then-long length schedule, with no change to the live stable phase. Re-measure the per-position curve on the newest checkpoint first.
+
 ### Side-by-side tests (`[SIDE-BY-SIDE: wait until D640 is coherent]`)
 
 4. **MoE router sharing: shared `per_layer` vs per-loop router copies `[SIDE-BY-SIDE]`** — `moe:S050–S057, S078–S080, S106, S144–S146`
