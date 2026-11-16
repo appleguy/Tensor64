@@ -72,11 +72,23 @@ def test_engram_window_fraction_and_measured_collisions():
     assert first["engram_v2_touched_frac_cum_o2"] == first["engram_v2_touched_frac_o2"]
     assert 0.0 <= first["engram_v2_collision_single_head_o2"] <= 1.0
     assert 0.0 <= first["engram_v2_collision_all_heads_o2"] <= 1.0
-    # the identical batch is a same-key repeat: no new rows and no collisions
+    # the identical batch is a same-key repeat: no new rows. Collisions are measured against each row's
+    # last-written fingerprint, so a repeat can only flag lookups whose row is shared by two distinct
+    # n-grams inside this batch (a real collision the first window missed while rows were still empty).
     eng(x, ids)
     second = eng.read_device_stats()
     assert second["engram_v2_touched_frac_o2"] == 0.0
-    assert second["engram_v2_collision_single_head_o2"] == 0.0
+    idx, fp = engram_v2_indices(ids, eng.orders, eng.heads, eng.rows, eng.sentinel, None, eng.seed, with_fp=True)
+    shared = total = 0
+    for r, f in zip(idx[0], fp[0]):
+        keys = {}
+        for row, fpv in zip(r.flatten().tolist(), f.flatten().tolist()):
+            keys.setdefault(row, set()).add(fpv)
+        shared += sum(1 for row in r.flatten().tolist() if len(keys[row]) > 1)
+        total += r.numel()
+    assert second["engram_v2_collision_single_head_o2"] <= shared / total + 1e-9
+    if shared == 0:
+        assert second["engram_v2_collision_single_head_o2"] == 0.0
     assert second["engram_v2_touched_frac_cum_o2"] >= first["engram_v2_touched_frac_cum_o2"]
     # a different batch touches rows again; all-head collisions cannot exceed single-head collisions
     eng(x, torch.randint(0, 64, (2, 8)))
