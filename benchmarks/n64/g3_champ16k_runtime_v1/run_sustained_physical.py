@@ -145,15 +145,17 @@ def main():
     expected = [line.split() for line in a.expected.read_text().splitlines() if line.strip()]
     if len(expected)!=128 or any(len(x)!=9 or int(x[0])!=i for i,x in enumerate(expected)):
         raise ValueError('expected CPU replay must have 128 indexed records')
-    out.mkdir(parents=True, exist_ok=False)
-    (out/'inputs.json').write_text(json.dumps({'rom_sha256':sha(rom),'elf_sha256':sha(elf),
-        'verify_rom_sha256':sha(a.verify_rom),'bank_sha256':expected_sha, 'bank_bytes':bank_size, 'verify_timeout':a.verify_timeout,'expected_sha256':sha(a.expected),
-        'extents':extents,'model_sha256':sha(build/'oracle/weights_full.bin'), 'synthetic':synthetic},indent=2)+'\n')
     if a.dry_run:
+        if out.exists():
+            raise ValueError(f'output {out} exists; the real run needs a fresh directory')
         print(json.dumps({'dry_run':True,'build':str(build),'rom_sha256':sha(rom),'rom_bytes':rom.stat().st_size,
                           'verify_rom':str(a.verify_rom.resolve()),'bank_bytes':bank_size,'bank_sha256':expected_sha,
                           'extents':extents,'expected':str(a.expected.resolve()),'output':str(out)},indent=2))
         return 0
+    out.mkdir(parents=True, exist_ok=False)
+    (out/'inputs.json').write_text(json.dumps({'rom_sha256':sha(rom),'elf_sha256':sha(elf),
+        'verify_rom_sha256':sha(a.verify_rom),'bank_sha256':expected_sha, 'bank_bytes':bank_size, 'verify_timeout':a.verify_timeout,'expected_sha256':sha(a.expected),
+        'extents':extents,'model_sha256':sha(build/'oracle/weights_full.bin'), 'synthetic':synthetic},indent=2)+'\n')
     live.guard()
     require_rom_status(a.verify_rom)
     require_rom_status(rom)
