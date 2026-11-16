@@ -1033,6 +1033,9 @@ def main() -> None:
                     help="Opt-in: fast top-1 MoE dispatch/combine and fused SwiGLU (default off)")
     ap.add_argument("--qat-fast", action="store_true",
                     help="Opt-in: Triton/permutation-free 8x64 tile INT4 fake-quantization + per-microbatch loop cache (default off)")
+    ap.add_argument("--qat-fused", action="store_true",
+                    help="Opt-in: single-autograd-node INT4 tile fake-quant (STE identity backward, no permute/saved "
+                         "intermediates); identical math, CPU-verified only (default off)")
     ap.add_argument("--qat-loop-cache", action="store_true",
                     help="Opt-in: reuse quantized weights across recurrent loops within each micro-batch (default off)")
     ap.add_argument("--engram-fast", action="store_true",
@@ -1510,9 +1513,15 @@ def main() -> None:
     if args.adamw_capturable:
         active_opt_flags.append("adamw_capturable")
     opt_ctx: Dict[str, Any] = {}
+    if args.qat_fused and (args.qat_fast or args.qat_bits != 4):
+        raise ValueError("--qat-fused is mutually exclusive with --qat-fast and requires --qat-bits 4")
     if active_opt_flags:
         from experiments.t64_quality import kernel_optimizations as kopt
         opt_ctx = kopt.apply_optimizations(model, cfg, active_opt_flags, device=device, compile_mode=args.compile)
+    if args.qat_fused:
+        from experiments.t64_quality import qat_fused
+        qat_fused.enable(model, args.qat_scale, args.qat_bits)
+        active_opt_flags.append("qat_fused")
     fwd_model = None
     if args.compile == "block":
         model.enable_compile_block()
@@ -1699,7 +1708,7 @@ def main() -> None:
         ("opt_flags", ""), ("defer_telemetry", False), ("moe_telemetry_log_only", False),
         ("s2_no_sync", False), ("sdpa_backend", "auto"),
         ("sdpa_enable_gqa", False), ("fused_ce", "off"), ("moe_fast", "off"),
-        ("qat_fast", False), ("qat_loop_cache", False), ("engram_fast", False),
+        ("qat_fast", False), ("qat_fused", False), ("qat_loop_cache", False), ("engram_fast", False),
         ("engram_sparse_adam", False), ("pack_projections", False), ("adamw_capturable", False),
         ("engram_defer_scatter", False), ("engram_vector_hash", False), ("engram_pack_projections", False), ("pinned_prefetch", False),
     ):
