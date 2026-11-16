@@ -241,8 +241,49 @@ def instrument_group_counter(asm):
     asm = asm.replace(start, start + ' li t0, GV_PARAM\n lw t1, 40(t0)\n sw t1, 44(t0)\n sw zero, 40(t0)\n', 1)
     return asm.replace(group_done, '\n li t0, GV_PARAM\n lw t1, 40(t0)\n addiu t1, t1, 1\n sw t1, 40(t0)\n' + group_done, 1)
 
+def patch_fast_lrintf(source, hashes):
+    kh = source / 'benchmarks/n64/kernels/t64_kernels.h'
+    kh_text = kh.read_text()
+    anchor = '#ifdef __cplusplus\nextern "C" {\n#endif\n'
+    helper = (
+        '\n/* VR4300 COP1 conversion uses the caller\'s FCSR rounding mode, just as\n'
+        ' * lrintf does. Quantization inputs are finite and within signed 32-bit range.\n'
+        ' * The host oracle deliberately stays on libm to detect guest drift in Ares. */\n'
+        'static inline long t64_fast_lrintf(float x) {\n'
+        '#if defined(__mips__)\n'
+        '    int32_t out;\n'
+        '    __asm__ volatile("cvt.w.s %1, %1\\n\\tmfc1 %0, %1"\n'
+        '                     : "=r"(out), "+f"(x));\n'
+        '    return (long)out;\n'
+        '#else\n'
+        '    return lrintf(x);\n'
+        '#endif\n'
+        '}\n'
+    )
+    if kh_text.count(anchor) != 1 or kh_text.count('lrintf(y)') != 1:
+        raise ValueError('fast lrintf header drift')
+    kh_text = kh_text.replace(anchor, anchor + helper, 1).replace('lrintf(y)', 't64_fast_lrintf(y)', 1)
+    kh.write_text(kh_text)
+    hashes['g3_source:fast_lrintf_t64_kernels.h'] = hashlib.sha256(kh_text.encode()).hexdigest()
+
+    for rel, expected in [
+        ('benchmarks/n64/kernels/norm_quant.c', 8),
+        ('benchmarks/n64/kernels/attn_gqa.c', 2),
+        ('benchmarks/n64/kernels/kv_store.c', 2),
+        (f'{upstream.CORE}/e2e_core.c', 2),
+    ]:
+        p = source / rel
+        body = p.read_text()
+        if body.count('lrintf(') != expected:
+            raise ValueError(f'fast lrintf drift in {rel}: {body.count("lrintf(")} != {expected}')
+        body = body.replace('lrintf(', 't64_fast_lrintf(')
+        p.write_text(body)
+        hashes[f'g3_source:fast_lrintf_{p.name}'] = hashlib.sha256(body.encode()).hexdigest()
+
+
 def staged(source, *args, **kwargs):
     hashes = old_stage(source, *args, **kwargs)
+    patch_fast_lrintf(source, hashes)
     if RUNTIME_GUARD:
         # Guard code changes link layout; keep the quantizer off lrintf's
         # direct-mapped I-cache lines (the builder still checks the result).
