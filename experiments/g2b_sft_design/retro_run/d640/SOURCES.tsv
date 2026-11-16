@@ -141,3 +141,8 @@ https://arxiv.org/abs/2609.40316	{{d}}	paper	Recovery copy S145: looped-MoE scal
 https://arxiv.org/abs/2611.15271	{{d}}	paper	Small MoE layout study: 25M–117M models; parallelism changes routes near ties but not quality within seed variation; early layout switches matter more.
 https://arxiv.org/abs/2605.11689	{{d}}	paper	Systematic 2,000-run MoE configuration study up to 6.6B reports expert count/granularity dominate other choices and dropless gain; scale transfer uncertain.
 https://aclanthology.org/2025.babylm-main.3/	{{d}}	paper	BabyLM 17M–202M MoE-MLA-RoPE study uses 64 microexperts top-6 plus two shared; relevant scale but not D640 top-1.
+https://arxiv.org/abs/2505.22323	{{d}}	paper	Auxiliary load balancing can over-regularize specialization in reported post-training tasks; not D640 coefficient evidence.
+https://arxiv.org/abs/2604.09780	{{d}}	paper	Five-model analysis/theory links expert use to hidden-state geometry and suggests load balance can suppress shared directions, especially under less diverse data.
+https://arxiv.org/abs/2501.11873	{{d}}	paper	Large-scale study argues micro-batch LBL can inhibit domain specialization; global-batch LBL improved PPL and specialization up to 42.8B total.
+https://arxiv.org/abs/2408.15664	{{d}}	paper	Loss-Free Balancing dynamically adjusts expert-wise routing biases to avoid aux gradients; tested up to 3B/200B tokens, not D640.
+https://aclanthology.org/2025.emnlp-main.1115.pdf	{{d}}	paper	HMoE finds conventional balancing fails to prevent large-expert preference in heterogeneous models; equal-size D640 not directly comparable.

@@ -1,3 +1,3 @@
-Incomplete: pass 27; 142 source records across 29 search rounds, including duplicate recovery entries; saturation, Web review and integration remain.
-Pass 27: near-size MoE evidence shows routing can vary around router near-ties without quality drift; add score-margin telemetry, but do not change D640 defaults.
+Incomplete: pass 28; 147 source records across 30 search rounds, including duplicates; saturation, Web review and integration remain.
+Pass 28: load-balance scope is a new diagnostic; large-model evidence favors global-batch balance over microbatch pressure but cannot set D640’s coefficient.
 Next-difficulty: 4.5 continue multi-topic saturation searches and required Web/integration milestones.
