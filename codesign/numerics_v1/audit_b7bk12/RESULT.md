@@ -4,6 +4,10 @@ Incomplete: pass 313; per-op silicon parity, complete dynamic mapping, continuou
 
 Evidence snapshot: {{d}}. This synthesis reuses the lane source ledger and pass 235 evidence, with additional primary-source checks summarized in passes 304–313; it does not claim saturation. Earlier URLs, source facts, limitations and query rounds remain in the lane corpus `/Volumes/NVM/Paperclip/workspaces/platform-lead-outside/lanes/r-b-7bk12-numerics/SOURCES.md`. Supplementary evidence notes E1–E86 are available in [ADDITIONAL_SOURCES.md](ADDITIONAL_SOURCES.md). Lane evidence IDs below refer to the lane ledger; paths are under `/Volumes/NVM/AI_Coding_Projects/Tensor64` unless noted.
 
+Research-lane findings from `r-b-7bk12-numerics` (pass 344) are adopted, rejected
+or kept open, with evidence classes separated, in
+[RESEARCH_INTEGRATION.md](RESEARCH_INTEGRATION.md).
+
 ## What the evidence establishes
 
 | Claim | Primary evidence / fact | Implication | Counterevidence / limitation |
