@@ -187,3 +187,9 @@ https://arxiv.org/abs/2605.09165	{{d}}	paper	Reopened looped-MoE scaling study: 
 ssh://wrx80/srv/wNVM/AI_Agent_Runtime/t64-d640-run/progress.jsonl	{{d}}	repo	Read-only step-20500 snapshot: aux 1.0071, balance .9931, z .1401, no sampled drops/overflow, high routing entropy; per-expert histogram absent.
 https://arxiv.org/abs/2604.07030	{{d}}	paper	Primary abstract for controlled small-scale MoE routing/balancing testbed; balancing scope matters to utilization-specialization tradeoff.
 https://arxiv.org/pdf/2604.07030	{{d}}	paper	Full primary PDF saved as sources/S220.pdf and extracted as S220.txt; 98 configurations and global-batch balance-scope findings.
+https://github.com/Helldez/BigMoeOnEdge/blob/main/docs/expert-prediction.md	{{d}}	repo	Device-side route prediction report; previous-token route match 35–43% in two large top-8 models, with thermal-confounded throughput tests.
+https://l-z-chen.github.io/img_pdf/MoE_ICML2026.pdf	{{d}}	paper	φ-balancing paper compares balancing methods and 111M–986M active top-2 models; motivates scope checks, not D640 coefficient transfer.
+https://github.com/pytorch/torchtitan/blob/main/torchtitan/models/common/moe.py	{{d}}	repo	Opened URL returned 404; search snippet unverified and excluded from recommendations.
+https://arxiv.org/abs/2511.10676	{{d}}	paper	Reopened primary abstract on pre-attention expert prediction; no new finding beyond archived source.
+https://huggingface.co/sumitdotml/moe-emergence/blame/4049aa7f1235bb1d2e37d9272cd683bca4234956/README.md	{{d}}	product	Personal GPT-2-small MoE report: no-LB collapse despite z-loss; useful reported counterexample, not peer reviewed.
+https://arxiv.org/abs/2501.11873	{{d}}	paper	Reopened primary abstract/text on microbatch versus global-batch load-balance loss; no new conclusion.

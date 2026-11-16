@@ -319,3 +319,15 @@
 ## Pass 34 update
 - Added S210–S215; source ledger now has 181 records across 36 search rounds (including recovery/duplicate entries).
 - Rank 4 now recommends the exact conversion logit-equality check, retains zero-dropout control and distinguishes later expert expansion from dense-to-MoE upcycling. New dropout evidence is a tradeoff, not a gain. M1 runner/reply, M2, and integration remain pending; no N64 quality or compute-matched D640 result.
+
+## Round 37
+- Five queries revisited load-balance scope, low-scale collapse, and previous-token prediction. Opened the small controlled MoE routing testbed (S220) and two existing primary papers; the new testbed's 50M-active top-4 experiments found balancing scope across 1–64 sequences changed utilization/specialization more than balancing algorithm. Do not transfer its top-k or coefficient; inspect D640 balance-stat scope and expertwise counts.
+
+## Pass 35 update
+- Added live step-20500 telemetry, corrected its source citation to S219 after concurrent source-ID collisions, and recorded balance-scope evidence S220; source ledger had 188 rows across 37 rounds. Zero sampled drops support no increase in CF, but per-expert counts remain missing. M1 ticket df8d70 is queued but unsent; no M1 review, M2, or integration.
+
+## Round 38
+- Five distinct searches covered small top-1 collapse, balance scope, route-ahead prediction and loop routing. Opened a device-side prediction report, φ-balancing paper, small-MoE practitioner report, and primary balancing/prediction papers (S224–S229; one Torchtitan source URL returned 404). No new D640-scale route-quality or per-expert health evidence. Practitioner reports show previous-token route match can be weak, but their large-model top-8 metric is not comparable to D640's adjacent-expert reuse. φ-balancing tests 111M–986M active top-2; it does not support changing D640 α.
+
+## Pass 36 update
+- Source ledger has 194 rows across 38 rounds (including duplicate opens). Recipe now records the low-confidence route-prediction report and top-2 φ-balancing scope limits. Six goal topics remain deep, not saturated; M1 dispatch/reply, M2 and integration remain pending. Saturation streak remains zero because this round produced relevant new evidence.
