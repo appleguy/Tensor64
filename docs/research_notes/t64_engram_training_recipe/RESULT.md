@@ -1,4 +1,4 @@
-Incomplete: pass 31, sparse-row optimizer-state evidence advanced, 3 new sources opened, next audit linked trainer/preregistration and independent low-state alternatives.
+Incomplete: pass 32, preregistered hashed-table freeze/LR evidence advanced, 5 new pages opened, next seek independent internal-memory insertion/gating evidence.
 Next-difficulty: 4.0 — seek direct Engram row-frequency optimizer evidence and complete saturation coverage.
 
 Deliverable: `experiments/g2b_sft_design/retro_run/d640/RECIPE_ENGRAM.md`.
