@@ -156,6 +156,7 @@ def main():
     ap.add_argument('--topk', type=int, default=32); ap.add_argument('--parallel', type=int, default=4)
     ap.add_argument('--think-max', type=int, default=36); ap.add_argument('--answer-max', type=int, default=384)
     ap.add_argument('--temp', type=float, default=0.7); ap.add_argument('--limit', type=int, default=0)
+    ap.add_argument('--answer-mode', choices=('span', 'direct'), default='span')
     ap.add_argument('--extra', nargs='*', default=[])
     a = ap.parse_args()
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
@@ -229,7 +230,10 @@ def main():
         th['text'] = think_text
         base2 = api(key, '/apply-template', {'messages': [{'role': 'user', 'content': r['prompt']}],
                                              'chat_template_kwargs': {'enable_thinking': False}})['prompt']
-        ans, aids, atops = generate(answer_prompt(base2, think_text), a.answer_max + 1)
+        # span: answer conditioned on the kept span (Nemotron often restarts its reasoning after a forced close);
+        # direct: the teacher's own thinking-off answer, the span is still stored for the student's think slot.
+        prompt2 = base2 if a.answer_mode == 'direct' else answer_prompt(base2, think_text)
+        ans, aids, atops = generate(prompt2, a.answer_max + 1)
         eos = eot_id is not None and eot_id in aids
         if eos:
             k = aids.index(eot_id) + 1
@@ -237,6 +241,7 @@ def main():
         na = ' '.join(norm(ans))
         bad = any(b in na for b in bans)
         row = {'id': r['id'], 'prompt': r['prompt'], 'think': th, 'answer': ans, 'ids': aids, 'top': atops,
+               'answer_mode': a.answer_mode,
                'n': len(aids), 'finish': 'eos' if eos else 'limit'}
         with lock:
             if bad:
