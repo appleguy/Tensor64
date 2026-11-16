@@ -15,7 +15,7 @@ Owner rule: **one coherent model first** — no side-by-side control arms until 
 |---|---|---|---|---|
 | Block topology | 5 groups × 2 physical layers × 2 loops (`effective_layers=20`, `d_model=640`, `n_heads=8`, `n_kv_heads=2`, `head_dim=64`) | Keep unchanged | strong | `core:S064, S041, S096` |
 | Residual scaling & norm | Pre-RMSNorm (`eps=1e-6`), unit residual adds, learned per-step embeddings, `loop_inject=false` | Keep unchanged; do not apply Loop-μP `1/N` without a shape-matched probe | moderate | `core:S027, S041, S042, S057, S064, S102` |
-| KV cache sharing | `kv_share_loops=true` (loop-0 KV reused in loop 1) | Keep unchanged; verify train/eval/decode cache-history parity | moderate | `core:S019, S063, S121` |
+| KV cache sharing | `kv_share_loops=true` (loop-0 KV reused in loop 1) | Keep unchanged; verify train/eval/decode cache-history parity; terminal-round KV broadcast literature uses stochastic-depth/fixed-point or post-training adaptation, unlike D640 fixed loops | moderate | `core:S019, S063, S121, S283–S285` |
 | Backprop through loops | Full BPTT across all 20 effective steps | Keep full BPTT (no truncated BPTT) | moderate | `core:S055, S056, S072` |
 
 ### MoE
@@ -180,3 +180,7 @@ This section adds the final overall-recipe pass to the lead's integrated recipe.
 
 ### Pass 53 cache-sharing evidence
 A new CED study reports lossless terminal-round-only KV after stochastic recurrence-depth training reaches a fixed point; this is a different sparse-global encoder/decoder and variable-depth setup, not D640's fixed two-loop homogeneous core. It does not justify changing D640's loop-0 KV reuse. Preserve the parity check across train/eval/decode and compare fixed-heldout BPB before changing cache semantics (`core:S283`).
+
+
+### Pass 54 fixed-point/KV-sharing evidence
+Two additional primary looped-LM studies describe terminal-round KV sharing enabled by stochastic-depth recurrence and, in one case, post-training cache broadcast/adaptation. These concern variable-depth looped models and do not validate D640's fixed two-loop, trained loop-0 KV reuse; maintain the setting, full BPTT, and train/eval/decode parity + heldout BPB checks (`core:S284–S285`).
