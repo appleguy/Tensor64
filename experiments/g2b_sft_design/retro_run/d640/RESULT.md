@@ -1,4 +1,3 @@
-Incomplete: pass 19; 95 sources/19 rounds; top-1 balancing false-minimum and bias-runaway cases added, but saturation, M1/M2 review and integration remain.
-Pass 18: added five opened sources (86 total) on small top-1 upcycling collapse, model settings and capacity/drop practices; round 18 produced relevant evidence, saturation remains unmet.
-Pass 19: added nine opened sources (95 total); balance evidence changed rank-3 diagnostics, and round 19 found relevant candidates, so saturation remains unmet.
+Incomplete: pass 20; 102 sources/22 rounds; large-MoE INT4 QAT practices added, but saturation, M1/M2 review and integration remain.
+Pass 20: added seven opened pages (102 total) and three five-query rounds; MoE-only QAT implementation sharpened the conditional INT4 recommendation, saturation unmet.
 Next-difficulty: 4.0 research still needs multi-topic saturation, local route/loop validation, web-round completion and integration.

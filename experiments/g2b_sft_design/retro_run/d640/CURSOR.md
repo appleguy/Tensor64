@@ -8,7 +8,7 @@
 | Prediction-ahead routing | deep | No opened paper directly validates previous-token execution route; frozen current-vs-previous route probe remains required |
 | Routing across shared loops | deep | Direct near-size 640-wide Looped-MoE study: 144M active/184M stored, top-2/E8, substantial per-pass route divergence; D640 top-1 ablation and N64 cost remain open |
 | Staged training/upcycling | deep | 0.1B/top-1 scaling-law grid and 124M dense-to-top-1 paper; Nexus (470M/2.8B top-2) retains seed FFN as shared expert; Drop-Upcycling benefits only at very long budgets; no D640 freeze/LR/expert-dropout evidence |
-| QAT/int4 and collapse telemetry | deep | Per-expert calibration and high-precision router have primary/implementation support; INT4 QAT evidence at D640 scale and load histogram missing |
+| QAT/int4 and collapse telemetry | deep | SGLang/Slime and verl confirm large-MoE expert-only fake-quant QAT (BF16 masters + STE; INT4 W4A16 group 32) and matched rollout checks; N64 kernel/scale compatibility, D640 quality gap and expertwise live histogram remain unknown |
 
 ## Search rounds
 - Round 1: five distinct queries; opened 5 primary paper records; leads found, unsaturated.
@@ -22,6 +22,11 @@
 - Continue last-three-round saturation criterion only after all topics have first-pass coverage.
 - Round 9: five-query sweep on small MoE, expert dropout, upcycling/freezing, quantization, and router distillation; opened five sources. ACL BabyLM model spans 17M–202M but is top-k and combines MLA/RoPE, so it does not settle top-1. Drop-Upcycling supports partial reinit at hundreds-of-billions-token scale only. Scaling Laws for Upcycling includes 0.1B and top-1, and finds upcycling loss depends jointly on dense and MoE token budgets; no universal freeze/LR rule. DeRS reports freezing the shared FFN hurts in its different code task.
 - Round 10: five-query sweep on capacity/drop, dead experts, INT4, top-1 small models and upcycling; four primary sources opened. Expert Upcycling (2026) shows progressive expert replication with router-bias perturbation and matched top-K at 154M–7B, but not dense-to-MoE D640. Data Scarcity and Model Sparsity reports MoEs from 80M active degrade faster on repeated data and effect follows total parameter count; this is a salient N64/RDRAM trade-off, requiring unique-token/heldout tracking. MoEQuant supports per-expert-balanced PTQ calibration but is 16B and not QAT. Anonymous ICLR submission reports router rank fidelity matters under low-bit PTQ; treat as preliminary, keep router high precision.
+
+
+- Round 20: five distinct queries on MoE INT4 QAT, deployment calibration, and edge fit; opened SGLang/LMSYS engineering report, verl docs, under-review ExpertQuant PTQ PDF, DeepSeek-V4 abstract and Kimi-K2 base report. The first two establish concrete large-MoE QAT/rollout patterns; under-review ExpertQuant is PTQ, and neither base report validates D640 QAT. New relevant evidence means unsaturated.
+- Round 21: five distinct queries on Kimi/Slime QAT implementation and router replay; opened a derivative tutorial, pinned Slime Qwen3-30B routing-replay test and pinned Kimi-K2-Thinking INT4 launch script. Script confirms fake-QAT flag/group 32 in large RL job; code is not small-model validation. Unsaturated.
+- Round 22: five distinct searches across MoEQuant, Slime docs, EAQuant, NVIDIA Model Optimizer, TorchAO RFC and user reports. No newly relevant QAT paper beyond prior indexed sources, but Slime debug docs and a Reddit quantized-MoE failure report are follow-up leads; no saturation claim.
 
 ## Milestones
 - M1: queued as `/Volumes/NVM/AI_Agent_Runtime/web-runs/queue/t64/66-t64-recipe-moe-draft.md`; web-pump process live, send not yet verified
@@ -175,3 +180,12 @@
 - MoEP adds a small-data schedule clue (best at 30M words, later regression) but confounds top-k FFN experts with top-k parallel transformer paths; do not treat its early stopping or entropy term as a direct top-1 recipe. ∞-MoE is a continuous-neuron-mask method; the low-resource collapse study is 30B scale.
 - The Sigma-linked code repo has 15 stars, 6,205 commits, no declared SPDX license, and a 2025 GitHub issue from HF staff noting checkpoint-link discoverability; this is not an independent training-quality user report.
 - Next: continue QAT/int4 training evidence and prior-token route correctness, route/loop independent reports, staged expert LR/freeze/dropout, and broaden registry/awesome/discussion source types. Final saturation rounds, Web M1/M2 and integration remain pending.
+
+
+## Pass 20 update
+- Pass 20 opened seven new pages (S096–S102), with three five-query rounds logged (20–22); pass 20’s new implementation evidence is primarily in QAT/int4, while searches 20–21 were the two query sweeps summarized from the previous work segment and round 22 was searched this turn.
+- SGLang/Slime documents INT4 W4A16 QAT using BF16 master weights, fake quant + STE, group size 32, and insists fake-quant training and real quantized inference match; large Qwen3/Kimi RL runs report near-BF16 training/eval trends, while adding fake quant slows training. Their pinned Kimi script sets the QAT flag and group-size environment variable. This is credible implementation evidence, not a D640 QAT quality estimate.
+- Current verl docs independently describe MoE-only QAT and retain MoE routers in BF16; they recommend measuring actor-rollout log-prob/KL mismatch. It documents significant backend/architecture limitations. SGLang router-replay test shows route consistency is a separate practical concern, not proof that stale previous-token execution is safe.
+- Recipe rank 5 now makes QAT conditional: keep router/shared paths high precision; test only the exact N64 expert quantizer; use matched fake quant and deployment semantics if the quantized path creates a measured heldout gap. Compare BF16, fake-quant, and exact N64 inference on fixed data. No D640 gain is claimed.
+- Kimi K2 base report and DeepSeek-V4 abstract do not substantiate QAT method claims; their scales differ substantially. Existing MoEQuant/EAQuant/TorchAO citations are PTQ or RFC, not direct low-bit QAT evidence.
+- New relevant sources in pass 20 mean topic saturation and the goal stop condition are unmet; all six topics remain deep. Continue with independent small top-1 evidence, on-hardware N64 format proof, live per-expert telemetry, user reports, and the final three saturated search rounds. M1 is still only queued/unverified; M2 and integration are pending.
