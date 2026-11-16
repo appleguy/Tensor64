@@ -355,4 +355,5 @@
 - Reconciled RECIPE_MOE with the lead-integrated RECIPE.md, CHECKPOINT_EVALS.md and SEQ512_SWITCH.md; research closed by lead, no new searches or sources. Recorded six topic verdicts and the local checkpoint caveats in RECIPE_MOE.md.
 - The step-9540 same-token route swap (+0.547±0.009 CE) is not a trained same-token-router comparison; fake-QAT vs float (−0.037±0.002 CE) is not packed N64 INT4 evidence; the step-17172 long-context gap remains +0.641±0.023 CE. Keep MoE baselines pending isolated canaries and follow the seq-512 restart constraints in SEQ512_SWITCH.md.
 - M1 ticket df8d70 remains queued, `sent:false`; the run has no conversation URL. Same-thread final Web round therefore cannot be fired, and no M1 review/M2 is claimed. Do not retry/requeue the pending draft.
+- Integration handoff completed: appended the final section pointer to `t64-train-recipe/INBOX.md` and commented on Beads b-913l.9 (final section commit 970acda6).
 - No new sources/searches, no GPU jobs. Remaining actionable evidence gaps: per-expert/per-loop telemetry, trained route-sharing/prediction comparisons, and exact packed N64 quantized eval.
