@@ -103,3 +103,11 @@ https://arxiv.org/abs/2110.04844	{{d}}	paper	Frequency-aware SGD studies per-tok
 https://aclanthology.org/2022.acl-long.3/	{{d}}	paper	ACL study reports adaptive gradient gating can mitigate rare-token embedding degeneration, a counterweight to assuming rarer Engram rows always need larger steps.
 https://www.usenix.org/system/files/osdi23-lai.pdf	{{d}}	paper	AdaEmbed adaptively prunes recommender embeddings by feature utility; adjacent table-size methodology, not Engram learning-rate evidence.
 https://openreview.net/pdf?id=ibqTBNfJmi	{{d}}	paper	ICLR paper details frequency-aware embedding optimizer theory and recommendation experiments; it does not report Engram or D640 results.
+https://proceedings.neurips.cc/paper_files/paper/2025/hash/8340b085045cf13f1f0b6c2c4cc0a89c-Abstract-Conference.html	{{d}}	paper	NeurIPS FP4 training uses stochastic rounding for backward/update but concerns fully quantized dense LLMs, not D640 fake-QAT Engram.
+https://learningsys.org/nips18/assets/papers/78CameraReadySubmissionlp_training_final_v3.pdf	{{d}}	paper	NIPS 2018 embedding-table stochastic rounding is directly adjacent but tests FP16 recommender tables, not 4-bit hashed LM memory.
+https://github.com/pytorch/ao/blob/main/docs/source/workflows/qat.md	{{d}}	docs	Official torchao docs distinguish fake-quant float master parameters during QAT from packed deployment weights.
+https://huggingface.co/satgeze/DeepSeek-v4.1-Flash-EXL3-2.0bpw-Ablit-EngramQ4-SM120-Dual-RTX-Pro-6000/blob/main/docs/BENCH.md	{{d}}	forum	User benchmark reports about +1.9% wikitext PPL for post-training Engram Q4 vs FP8; not training/QAT or D640.
+https://github.com/PipeNetwork/deepseek-v41-mlx	{{d}}	repo	Apache-2.0, 5-commit low-adoption runtime reports post-training 4-bit Engram adds +7.3% free-running divergence vs native; 6-bit is near native.
+https://github.com/PipeNetwork/deepseek-v41-mlx/issues	{{d}}	forum	Issue tracker has one user report; no independent controlled Engram quantization-quality result.
+https://github.com/PipeNetwork/deepseek-v41-mlx/releases	{{d}}	repo	No published releases listed for the small Engram quantization implementation.
+https://github.com/PipeNetwork/deepseek-v41-mlx/issues/2	{{d}}	forum	User reports a 427 GB model server stalled on a 512 GB Mac; operational memory report, not quantization-quality evidence.
