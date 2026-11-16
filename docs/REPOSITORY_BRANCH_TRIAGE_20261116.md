@@ -30,3 +30,13 @@ Check: `git merge-base --is-ancestor 9e8bb072 main` → exit 0.
 Resolution: drop both — no merge action needed. Each branch was fast-forwarded into main and its ref removed afterwards; their content is reachable from main at `1838e728` and `165448ea` and later commits.
 
 Check: `git merge-base --is-ancestor 1838e728 main && git merge-base --is-ancestor 165448ea main` → exit 0.
+
+## b-c5nb — Tensor64 has 1 branch to merge or drop
+
+| branch | tip | verdict | evidence |
+|---|---|---|---|
+| `lane/t64-teacher19-w6803090-20261113-1427` | `915093c4` | already merged | main reflog: fast-forward merge of this branch 2026-11-13 14:41:40 → `915093c4`; archived at `refs/archive/lanes/t64-teacher19-w6803090/20261113T224140Z`; tip is an ancestor of `main` and `origin/main`; branch ref no longer exists; no unique patch left to merge |
+
+Resolution: drop — no merge action needed. The branch was fast-forwarded into main and its ref removed afterwards; its content is reachable from main at `915093c4` and later commits.
+
+Check: `git merge-base --is-ancestor 915093c4 main` → exit 0.
