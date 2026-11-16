@@ -290,6 +290,13 @@ def scenarios():
     base.append(Scenario('fast_bytes_2of3_cache524288_early', 'Same capacity, cache earliest shared prefix',
                          pi_slope='5/6', traffic_factor='2/3', encoded_ring=True,
                          resident_budget_bytes=524288, resident_policy='early', decode_scratch_bytes=8192))
+    # b-2lec console ABBA (12 sessions): paired Q4 body 524/tile-group; serial RSP decode +51,200 lossless, +40,800 Q3 (non-overlapped)
+    base.append(Scenario('fast_paired_measured524', 'Five-cycle PI plus b-2lec measured paired Q4 body 524', pi_slope='5/6', group_ticks=524))
+    base.append(Scenario('fast_q3_measured_decode', 'Q3 + measured 524 body + measured serial decode +40800/group',
+                         pi_slope='5/6', attention_bits=3, shared_bits=3, expert_bits=3, group_ticks=524, decode_extra_group_ticks=40800))
+    base.append(Scenario('fast_ll_measured_decode', 'Lossless 2/3 ring + measured 524 body + measured serial decode +51200/group',
+                         pi_slope='5/6', traffic_factor='2/3', encoded_ring=True, resident_budget_bytes=524288,
+                         decode_scratch_bytes=8192, group_ticks=524, decode_extra_group_ticks=51200))
     for extra in (32, 64, 128):
         base.append(Scenario(f'fast_q3_paired_decode{extra}', 'Q3 paired-body sensitivity plus explicit extra decode ticks per streamed RSP group',
                              pi_slope='5/6', attention_bits=3, shared_bits=3, expert_bits=3,

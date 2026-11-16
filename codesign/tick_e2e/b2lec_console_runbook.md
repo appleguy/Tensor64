@@ -32,3 +32,16 @@ So 608 is a different body (unpaired, per-matrix-group), not a PI/IRQ artifact; 
 
 ## Remaining gaps (not console-blocking, but limit claims)
 Synthetic activations (not chained layer data); compressed payload DMA/decode not overlapped with GEMV; 20-record shared+one-expert route is a single token's worth, fixed route; IMEM 3808/4072/3984, DMEM 3984 of 4096 fit with the legacy Run overlay (prod ELF 3840/4096 IMEM) but only 24 B IMEM headroom for lossless.
+
+## CONSOLE RESULTS (pass 2; 12 SC64 sessions ABBA 0,1,2,2,1,0 x2, one sc64_session per ROM, logs `/Volumes/NVM/Tensor64-Private/working/b2lec-console/abba/run{0..11}/console_f{fmt}.log`; runner `scripts/run_b2lec_codec_probe_physical.py`, analysis `benchmarks/n64/g3_codec_command_probe/analyze_console.py`)
+- Correctness: all 12 logs `DONE ok=1`; ring output CRC pairs (20 rec x 2 visits) bit-equal to Ares for Q4, lossless, Q3 (Q4==LL, Q3 own oracle). No block discarded.
+- Repeatability: slopes agree within 0.2% across the 4 runs per format.
+- Slopes, ticks per tile-group (32-row stripe = 16 tiles; slope vs groups 1/2/8, 11 for fixture 2), mode 0:
+  | fmt | slope/tile-group | intercept/stripe | note |
+  | Q4 | 524 (fx0/1), 564 (fx2, 11-group matrix) | 7.5-9.8k | body |
+  | LL | 51,205-52,260 | ~0 | +51.2k decode over Q4 |
+  | Q3 | 41,337-41,375 | ~7k | +40.8k decode over Q4 |
+- Scaling with tiles (2/4/8/16) is linear: Q4 ~528/tile-group + ~1.9k fixed; LL/Q3 decode scales per tile-group, i.e. the probe's serial RSP decode is paid every tile-group, NOT once per group and not overlapped.
+- Command/setup = Q4 intercept ~7.5-9.8k ticks per 32-row stripe (queue + DMA setup + Count poll); LL/Q3 intercept is absorbed by decode noise (cannot be separated).
+- Decode: LL +51.2k, Q3 +40.8k ticks per tile-group = ~98x / ~78x the Q4 body. Tick's assumed +64 (LL) / +0..32 (Q3) per group is off by ~800x for THIS decoder (serial, RSP, not overlapped). Decoder as built cannot meet the 2 tok/s plan; needs a ~100x cheaper decode or only the raw-fallback/bit-pack path.
+- 608 vs 435 resolved: same paired body in a production-route ROM measures 524 (Q4 mode 0 and mode 1/PI-active agree within 1%, PI cost ~0 at this scope). 608 = unpaired body; 597 (polled) and 435 (IRQ standalone) are both different from 524 -> 435 is NOT reproduced by the production-route paired Q4 body; use 524 for paired body repricing until the 435 fixture is shown to count a different unit. Applied as `fast_paired_measured524` and `fast_*_measured_decode` scenarios in `analyze_path_2toks.py`; NOT applied as the global default.
