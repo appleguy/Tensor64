@@ -98,7 +98,13 @@ def short_think(ids, tops, decode, close_id, max_tokens=36):
 
 
 def answer_prompt(base, think_text):
-    """The exact assistant prefix the student will render: thinking tokens closed, then the answer."""
+    """The exact assistant prefix the student will render: thinking tokens closed, then the answer.
+
+    Nemotron's `enable_thinking=False` template still renders an empty `<think></think>`; drop that pair before adding
+    the kept span, or the model sees two thinking blocks and continues the first one instead of answering."""
+    empty = f'{THINK_OPEN}{THINK_CLOSE}'
+    if base.endswith(empty):
+        base = base[:-len(empty)]
     return f'{base}{THINK_OPEN}{think_text}{THINK_CLOSE}\n'
 
 
