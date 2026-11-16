@@ -70,3 +70,8 @@ https://github.com/dualverse-ai/lowbit-ngram/blob/main/lowbit_ngram/quantization
 https://arxiv.org/html/2610.21810	{{d}}	paper	Conditional Program achieves post-training two-bit row compression; paper explicitly says trained tables are compressed without retraining and flags coverage limits.
 https://proceedings.mlr.press/v304/zhao26b.html	{{d}}	paper	PMLR study applies stochastic rounding to direct low-precision LLaMA-structured model training, not n-gram tables or STE fake-QAT.
 https://github.com/facebookresearch/FBTT-Embedding	{{d}}	repo	Facebook sparse embedding compression library is archived since 2023; adjacent recommender/NLP tech, not a maintained Engram solution.
+https://rstation.ai/problems/general_pretraining/papers/10/v2	{{d}}	paper	Small-model report finds input hashed tables help across tested scales but fit-dependent table-to-backbone ratio law is not a design law.
+https://arxiv.org/abs/2104.04552	{{d}}	paper	LookupLM is an older joint-trained n-gram table RNN precedent for sparse lookup and long-tail speech; not direct Engram gate/staging evidence.
+https://proceedings.neurips.cc/paper_files/paper/2025/file/2e067924aeeb02ae9919803fd08d8b4b-Paper-Conference.pdf	{{d}}	paper	SCONE separately trains a contextual f-gram model and precomputes offloaded vectors; architecture differs from a frozen-core random hashed table.
+https://github.com/ubermenchh/engram	{{d}}	repo	Small independent Engram reimplementation has nine commits, no stars/forks; possible scratch reproduction lead, not maintained upstream.
+https://github.com/QwenLM/Qwen	{{d}}	repo	Official Qwen repo is substantial and Apache-2.0 but generic repo page does not expose Qwen3.8 PLE trainer details.
