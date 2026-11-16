@@ -15,24 +15,29 @@ The teacher <|im_end|> maps to the student's final EOS. Rows: {id, kd: [[y_index
 usage: build_records.py --teacher items.jsonl --supply chat1m_records.jsonl --tokenizer P16.json --teacher-tokenizer
        nemotron/tokenizer.json --out DIR [--limit N]      writes DIR/records.jsonl, DIR/kd.jsonl.gz, DIR/build.json
 """
-import argparse, gzip, json, re
+import argparse, gzip, json, math, re
 from collections import Counter
 from pathlib import Path
 
-from experiments.g2b_sft_design.templates import load_tokenizer, text_ids, chat
-from experiments.g2b_sft_design.kd_cache_qwen import byte_decoder, student_spans
+from experiments.g2b_sft_design.templates import (ASSISTANT, EOS, THINK_END, THINK_START, chat, load_tokenizer,
+                                                  text_ids)
+from experiments.g2b_sft_design.kd_cache_qwen import byte_decoder
 
 SEQ = 256
 EOT_IDS = {'<|im_end|>', '</s>', '<|endoftext|>'}
+THINK_CLOSE = b'</think>'
+MIN_THINK, MAX_THINK = 5, 40  # student tokens kept either side of THINK_START/THINK_END
 MARK = re.compile(rb'\*\*|__|(?m:^[ \t]*#{1,6}[ \t]+)')
 
 
-def clean_map(raw):
+def clean_map(raw, markdown=True):
     """Strip markdown emphasis/headings and outer whitespace from bytes; returns (clean bytes, m) with m[i] = clean index
-    of raw byte i (or -1 when deleted), m[len(raw)] = len(clean); kept[i] = clean bytes before raw byte i."""
+    of raw byte i (or -1 when deleted), m[len(raw)] = len(clean); kept[i] = clean bytes before raw byte i.
+    markdown=False strips only outer whitespace (thinking spans keep their own punctuation)."""
     keep = bytearray(b'\1' * len(raw))
-    for mt in MARK.finditer(raw):
-        keep[mt.start():mt.end()] = b'\0' * (mt.end() - mt.start())
+    if markdown:
+        for mt in MARK.finditer(raw):
+            keep[mt.start():mt.end()] = b'\0' * (mt.end() - mt.start())
     idx = [i for i in range(len(raw)) if keep[i]]
     while idx and raw[idx[0]] in b' \t\r\n':
         keep[idx.pop(0)] = 0
@@ -64,11 +69,13 @@ def main():
     bdec = byte_decoder()
     tbytes, first = {}, {}
 
-    def tb(tid):  # teacher id -> bytes, 'EOT', or None (other special / unknown)
+    def tb(tid):  # teacher id -> bytes, 'EOT', '</think>' bytes, or None (other special / unknown)
         if tid not in tbytes:
             s = special.get(tid, tvocab.get(tid))
             if s in EOT_IDS:
                 tbytes[tid] = 'EOT'
+            elif s == '</think>':
+                tbytes[tid] = THINK_CLOSE
             elif s is None or tid in special:
                 tbytes[tid] = None
             else:
@@ -92,6 +99,75 @@ def main():
             chat(stok, turns, max_tokens=SEQ); return True
         except ValueError:
             return False
+
+    def tok_bytes(ids):
+        return [stok.decode([t], skip_special_tokens=False).encode('utf8') for t in ids]
+
+    def span_rows(parts, tids, tlps, clean, m, kpre, student, base_y, end_y, think_end_y=None, boundary=False):
+        """Teacher top-k aligned to one supervised student span -> [[y, ids, probs], ...].
+
+        `m`/`kpre` map teacher bytes to the cleaned span; `student` are the student token byte strings and
+        `base_y` is the y index of the first one. A teacher token starting where a student token starts gives that
+        position one target; a teacher token strictly shorter than the student token has no valid target.
+        `boundary` adds the end-of-span position (its top-k predicts EOS from the teacher's EOT row)."""
+        smap, b = {}, 0
+        for k, sb in enumerate(student):
+            smap[b] = (base_y + k, b + len(sb)); b += len(sb)
+        if boundary:
+            smap[b if m[len(parts and b'')] >= 0 else b] = (end_y, b)
+        starts, raw = [], b''
+        for p in parts:
+            starts.append(len(raw)); raw += p
+        starts.append(len(raw))
+        rows = []
+        for j, b0 in enumerate(starts if boundary else starts[:-1]):
+            st['kd_teacher_pos'] += 1
+            if j >= len(tids) or m[b0] < 0:
+                continue
+            hit = smap.get(m[b0]) if b0 < len(raw) else ((end_y, len(student) and b) if boundary and m[b0] == len(clean) else None)
+            if hit is None:
+                continue
+            y, cend = hit
+            if b0 < len(raw) and kpre[starts[j + 1]] < cend:  # teacher token is a strict prefix of the student token:
+                st['kd_short_teacher'] += 1; continue         # its candidates are sub-token pieces, not P16 targets
+            agg, tot, kept = {}, 0.0, 0.0
+            for c, lp in zip(tids[j], tlps[j]):
+                p = math.exp(lp); tot += p
+                cbytes = tb(c)
+                if cbytes == 'EOT':
+                    sid = EOS if y == end_y else None
+                elif cbytes == THINK_CLOSE:
+                    sid = THINK_END if y == think_end_y else None
+                elif isinstance(cbytes, bytes) and not MARK.search(cbytes) and b'*' not in cbytes and b'#' not in cbytes:
+                    sid = p16_first(cbytes)
+                else:
+                    sid = None
+                if sid is not None:
+                    agg[sid] = agg.get(sid, 0.0) + p; kept += p
+            if not agg or kept < a.min_mass * tot:
+                st['kd_low_mass'] += 1; continue
+            top = sorted(agg.items(), key=lambda kv: -kv[1])[:a.keep]
+            rows.append([y, [k for k, _ in top], [round(v, 5) for _, v in top]])
+        return rows
+
+    def close_row(tids, tlps, y):
+        """KD at THINK_END: only when the teacher closed the span naturally (a `</think>` candidate)."""
+        agg, tot, kept = {}, 0.0, 0.0
+        for c, lp in zip(tids, tlps):
+            p = math.exp(lp); tot += p
+            cb = tb(c)
+            if cb == THINK_CLOSE:
+                sid = THINK_END
+            elif isinstance(cb, bytes) and not MARK.search(cb) and b'*' not in cb and b'#' not in cb:
+                sid = p16_first(cb)
+            else:
+                sid = None
+            if sid is not None:
+                agg[sid] = agg.get(sid, 0.0) + p; kept += p
+        if not agg or kept < a.min_mass * tot:
+            st['kd_low_mass'] += 1; return None
+        top = sorted(agg.items(), key=lambda kv: -kv[1])[:a.keep]
+        return [y, [k for k, _ in top], [round(v, 5) for _, v in top]]
 
     st = Counter()
     supply = {}
@@ -122,10 +198,7 @@ def main():
             parts = [tb(t) for t in (ids[:-1] if eos else ids)]
             if any(not isinstance(p, bytes) for p in parts) or b'<think' in b''.join(parts):
                 st['t_drop_special'] += 1; continue
-            starts, raw = [], b''
-            for p in parts:
-                starts.append(len(raw)); raw += p
-            starts.append(len(raw))  # the final <|im_end|> position
+            raw = b''.join(parts)
             clean, m, kpre = clean_map(raw)
             try:
                 text = clean.decode('utf8')
@@ -136,50 +209,67 @@ def main():
                 kd_ok = eos and r['answer'].strip() == text
                 text = r['answer'].strip()
                 st['t_cleaned_kd_text_match'] += kd_ok
-            if not text or '<think' in text:
+            if not text or '<think' in text or '</think>' in text:
                 st['t_drop_empty'] += 1; continue
             st['t_markdown_stripped'] += len(clean) != len(raw.strip())
+            th = r.get('think')
+            think_text, think_ids, think_parts, think_top = None, [], None, None
+            if th:
+                think_top = th.get('top', [[], []])
+                think_parts = [tb(t) for t in th.get('ids', [])]
+                if any(not isinstance(p, bytes) for p in think_parts) or b'<think' in b''.join(think_parts) \
+                        or THINK_CLOSE in b''.join(think_parts):
+                    st['t_drop_think_special'] += 1; continue
+                traw = b''.join(think_parts)
+                tclean, tm, tkpre = clean_map(traw, markdown=False)
+                try:
+                    think_text = tclean.decode('utf8')
+                except UnicodeDecodeError:
+                    st['t_drop_think_empty'] += 1; continue
+                if not think_text:
+                    st['t_drop_think_empty'] += 1; continue
             sup = supply.get(r['id'])
-            turns = [['user', r['prompt']], ['assistant', text]]
+            turns = [['user', r['prompt']], ['assistant', {'think': think_text, 'text': text} if think_text else text]]
             if sup is not None and sup['turns'][-1][0] == 'assistant' and len(sup['turns']) == 2:
                 turns[0] = list(sup['turns'][0])  # identical prompt text as the supply record
-            if not fits(turns):
+            try:
+                all_ids, all_y = chat(stok, turns, max_tokens=SEQ)
+            except ValueError:
                 st['t_drop_window'] += 1; continue
+            a_idx = max(i for i, v in enumerate(all_ids) if v == ASSISTANT)
+            kd = []
+            if think_text:
+                t_end = all_ids.index(THINK_END, a_idx + 2)
+                think_ids = all_ids[a_idx + 2:t_end]
+                if not MIN_THINK <= len(think_ids) <= MAX_THINK:
+                    st['t_drop_think_short' if len(think_ids) < MIN_THINK else 't_drop_think_long'] += 1; continue
+                ans_student = tok_bytes(all_ids[t_end + 1:-1])
+                if kd_ok:
+                    think_end_y = t_end - 1
+                    teacher_think = list(zip(think_top[0], think_top[1]))
+                    kd.extend(span_rows(think_parts, [c for c, _ in teacher_think], [p for _, p in teacher_think],
+                                        tclean, tm, tkpre, tok_bytes(think_ids), a_idx + 1, None, think_end_y))
+                    if th.get('natural') and th.get('close'):
+                        row = close_row(th['close']['ids'], th['close']['top'], think_end_y)
+                        if row:
+                            kd.append(row); st['kd_close_pos'] += 1
+                    kd.extend(span_rows(parts, tid, tlp, clean, m, kpre, ans_student, t_end, len(all_ids) - 2,
+                                        boundary=True))
+                answer_y = t_end
+            else:
+                answer_y = a_idx + 1
+                if kd_ok:
+                    kd.extend(span_rows(parts, tid, tlp, clean, m, kpre, tok_bytes(all_ids[a_idx + 1:-1]),
+                                        answer_y, len(all_ids) - 2, boundary=True))
             prompts.append(r['id'])
             rid = 'nemo:' + r['id']
             rec_out.write(json.dumps({'record_id': rid, 'pair_id': r['id'], 'source_family': 'nemotron_teacher',
                                       'accepted_for_training': True, 'turns': turns}, ensure_ascii=False) + '\n')
             st['t_kept'] += 1
-            (_, sstarts, end_y, _), = [s for s in student_spans(stok, turns) if s[3]]
-            ystart = dict(sstarts); ystart[len(clean)] = end_y
-            bs = [b for b, _ in sstarts] + [len(clean)]
-            send = dict(zip(bs, bs[1:] + [len(clean)]))  # student token byte end
-            kd = []
-            for j, b0 in enumerate(starts if kd_ok else ()):
-                st['kd_teacher_pos'] += 1
-                cb = m[b0] if b0 < len(raw) else m[len(raw)]
-                y = ystart.get(cb) if (b0 == len(raw) or m[b0] >= 0) else None
-                if y is None or j >= len(tid):
-                    continue
-                if b0 < len(raw) and kpre[starts[j + 1]] < send[cb]:  # teacher token is a strict prefix of the student token:
-                    st['kd_short_teacher'] += 1; continue           # its candidates are sub-token pieces, not P16 targets
-                agg, tot, kept = {}, 0.0, 0.0
-                for c, lp in zip(tid[j], tlp[j]):
-                    p = 2.718281828459045 ** lp; tot += p
-                    cbytes = tb(c)
-                    if cbytes == 'EOT':
-                        sid = 1 if y == end_y else None  # templates.EOS
-                    elif isinstance(cbytes, bytes) and not MARK.search(cbytes) and b'*' not in cbytes and b'#' not in cbytes:
-                        sid = p16_first(cbytes)
-                    else:
-                        sid = None
-                    if sid is not None:
-                        agg[sid] = agg.get(sid, 0.0) + p; kept += p
-                if not agg or kept < a.min_mass * tot:
-                    st['kd_low_mass'] += 1; continue
-                top = sorted(agg.items(), key=lambda kv: -kv[1])[:a.keep]
-                kd.append([y, [k for k, _ in top], [round(v, 5) for _, v in top]])
+            st['t_think_kept'] += bool(think_text)
+            kd.sort(key=lambda row: row[0])
             st['kd_pos'] += len(kd)
+            st['kd_think_pos'] += sum(1 for row in kd if think_text and row[0] < answer_y)
             if kd:
                 kd_out.write(json.dumps({'id': rid, 'kd': kd}) + '\n')
     for pid in (prompts if a.limit else supply):
