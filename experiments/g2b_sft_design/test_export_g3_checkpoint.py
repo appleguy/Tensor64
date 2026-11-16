@@ -84,3 +84,48 @@ def test_tiny_checkpoint_geometry_is_not_accepted_as_production(tmp_path):
     with pytest.raises(ValueError, match='FFN widths'):
         ex.export(m, ck, arch, ck, '0'*64, 256, tmp_path/'out')
     assert not (tmp_path/'out').exists()
+
+
+def test_d640_e10_8k_assets_and_group():
+    from types import SimpleNamespace as N
+    from benchmarks.n64.g3_champ16k_runtime_v1.validate_export import sizes
+    from scripts import build_heldout_x5_pingpong_v3 as base
+
+    class P:
+        def __init__(self, t): self.weight = t
+
+    torch.manual_seed(23)
+    cfg = dict(vocab_size=64, d_model=640, n_heads=8, n_kv_heads=2, head_dim=64,
+               max_seq_len=256, n_groups=1, n_physical_layers=2, loops=2,
+               shared_ffn_hidden=576, expert_ffn_hidden=512, num_experts=10, top_k=1,
+               use_moe=True, use_engram=False)
+    m = build_model(cfg)
+    try:
+        b = ex.layer_group(m, 0)
+        layout = moe.validate_group(b, 10, 512)
+        assert len(layout) == 2
+        e = layout[0]['expert_off']
+        code = b[e:e + 512 * 640 // 2]
+        scale_off = e + 512 * 640 // 2
+        scale = b[scale_off:scale_off + (512 // 8) * (640 // 64) * 2]
+        actual = dequantize_matrix(code, scale, (512, 640))
+        original = m.blocks[0].experts.w_gate_up[0, :, :512].t().contiguous()
+        assert torch.equal(actual, fake_quantize_tile_int4(original, scale_mode='q15'))
+    finally:
+        base.set_d_model(512)
+
+    z = torch.zeros
+    model = N(cfg=N(vocab_size=8192, d_model=640, head_rank=128, head_tied_input=False,
+                    max_seq_len=256, rope_base=10000.),
+              embedding=P(z(8192, 640)), head_a=z(640, 128), head_b=z(128, 8192),
+              final_norm=P(torch.ones(640)),
+              engram=N(k_proj=P(z(640, 512)), v_proj=P(z(640, 512)),
+                       h_norm=P(torch.ones(640)), k_norm=P(torch.ones(640))),
+              lookahead=N(default_h=z(640), early_norm=P(torch.ones(640))),
+              routers=[P(z(10, 640)) for _ in range(10)])
+    assets = ex.common_assets(model, 256)
+    expected = sizes(640, 10, 8192)
+    for name in ('g3_rows.bin', 'z3_head.bin', 'engram_kv_fused.bin', 'engram_norms.bin', 'g3_router.bin'):
+        assert len(assets[name]) == expected[name]
+    assert len(assets['x5_resident.bin']) == 68160
+    assert (ex.D640_ARCH_SHA, ex.D640_TOKENIZER_SHA) in ex.ALLOWED_ARCH_TOKENIZER

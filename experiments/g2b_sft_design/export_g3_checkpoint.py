@@ -16,9 +16,18 @@ import torch
 from codesign.tools.sol11_sd_bank import architecture_geometry, build as build_bank
 from experiments.g2b_sft_design import export_checkpoint_intermediate as source
 from experiments.g2b_sft_design.templates import load_tokenizer
+from scripts import build_heldout_x5_pingpong_v3 as base
 from scripts import x5v6_moe as moe
 from scripts.build_g3_champ16k_runtime_v1 import packed_rows
 from scripts.export_cdb3_x5v6_v1 import quantize_matrix, append_aligned
+
+D640_ARCH_SHA = '315ec5b67d99d98d2f25f4c19b49f1ddad15d64aab5cedce488774a0ce3b20bf'
+D640_TOKENIZER_SHA = '27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611'
+ALLOWED_ARCH_TOKENIZER = {
+    (source.ARCH_SHA, source.TOKENIZER),
+    (source.FFNA_SHA, source.TOKENIZER),
+    (D640_ARCH_SHA, D640_TOKENIZER_SHA),
+}
 
 
 def matrix(w):
@@ -66,6 +75,7 @@ def common_assets(model, context):
 
 def layer_group(model, group):
     cfg = model.cfg; width = cfg.expert_ffn_hidden
+    base.set_d_model(cfg.d_model)
     shared_records, banks = [], []
     for local in range(2):
         i = group * 2 + local; blk = model.blocks[i]; buf = bytearray()
@@ -99,6 +109,9 @@ def export(model, checkpoint, architecture, tokenizer, tokenizer_sha, context, o
             (geometry['shared_ffn_hidden'], geometry['expert_ffn_hidden']) or
             (model.cfg.shared_ffn_hidden, model.cfg.expert_ffn_hidden) not in ((704, 640), (448, 384), (576, 512), (576, 384))):
         raise ValueError('unsupported FFN widths')
+    if model.cfg.d_model != geometry['d_model']:
+        raise ValueError('d_model mismatch')
+    base.set_d_model(model.cfg.d_model)
     if [x.shape[0] for x in model.engram.tables] != geometry['rows']:
         raise ValueError('checkpoint Engram prime row geometry mismatch')
     cksha = source.sha(checkpoint); archsha = source.sha(architecture)
@@ -143,8 +156,9 @@ def main():
     p.add_argument('--context', type=int, choices=(128,256), default=256)
     p.add_argument('--tokens', help='JSON array of token IDs for the PyTorch reference trace')
     a = p.parse_args(); arch = Path(a.architecture); tokenizer = Path(a.tokenizer)
-    if source.sha(arch) not in (source.ARCH_SHA, source.FFNA_SHA): raise ValueError('unknown architecture')
-    if a.tokenizer_sha != source.TOKENIZER or source.sha(tokenizer) != source.TOKENIZER: raise ValueError('tokenizer mismatch')
+    arch_sha = source.sha(arch); tok_sha = source.sha(tokenizer)
+    if arch_sha not in (source.ARCH_SHA, source.FFNA_SHA, D640_ARCH_SHA): raise ValueError('unknown architecture')
+    if a.tokenizer_sha != tok_sha or (arch_sha, tok_sha) not in ALLOWED_ARCH_TOKENIZER: raise ValueError('tokenizer mismatch')
     cfg = json.loads(arch.read_text())
     if load_tokenizer(tokenizer).get_vocab_size() != cfg['vocab_size']: raise ValueError('vocabulary mismatch')
     model = source.read_checkpoint(a.checkpoint, a.checkpoint_sha, cfg)
