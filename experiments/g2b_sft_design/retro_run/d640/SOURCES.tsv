@@ -237,3 +237,17 @@ https://github.com/EricQiu6/MoRE/commits/main/	{{d}}	repo	Five-commit repository
 https://raw.githubusercontent.com/EricQiu6/MoRE/main/LICENSE	{{d}}	repo	Official repository license text confirms Apache-2.0. S322.
 https://arxiv.org/pdf/2603.04971	{{d}}	paper	MoUE combines cross-layer universal experts, topology-aware UELB and stateful routing; 0.16B-total/0.1B-active evidence is top-2 and architecture-specific, not a D640 balance prescription. Full PDF/text S323.
 https://arxiv.org/html/2603.04971	{{d}}	paper	MoUE full text details heterogeneous expert exposure, topology-normalized balance and stateful router; its specialized corrections apply only if shared-pool topology is used. S324.
+https://openreview.net/pdf/f9e30f4befe28c3d17ab2a198c88d423e4928494.pdf	{{d}}	paper	Anonymous under-review MoEsturizer upcycles instruction-tuned 135M SmolLM2 with top-2, ~150k SFT examples; relevant post-training evidence but not base pretraining/top-1. S325.
+https://arxiv.org/abs/2604.19835	{{d}}	paper	Expert Upcycling duplicates trained sparse experts with fixed top-K; experiments 154M–7B total, K=2/8, no shared experts; sparse growth only, not D640 dense upcycling. Full PDF/text S326.
+https://pith.science/paper/2609.11917	{{d}}	paper	Secondary paper-reader page previews repeated-data and 200M-active dropout findings; primary evidence is arXiv S328–S329. S327.
+https://arxiv.org/abs/2609.11917	{{d}}	paper	Primary paper finds MoEs from 80M–1B active overfit to repeated data more than dense LMs; dropout/output masking partially mitigate. Full text/PDF S328.
+https://arxiv.org/html/2609.11917	{{d}}	paper	Primary full text: among 80M/200M/1B active MoEs, repetition harms more as total sparse parameters rise; dropout stabilizes routing but reduces specialization. S329.
+https://openreview.net/pdf/dd52b79450b90e19483ff245a69f11e72dfe55c0.pdf	{{d}}	paper	ICLR 2026 primary: expertwise mixed precision uses router-norm change and intra-neuron variance; large-scale PTQ evidence, not D640 QAT.
+https://arxiv.org/abs/2604.06515	{{d}}	paper	ArXiv primary record for ICLR 2026 expertwise mixed precision; opened record duplicates S330 paper evidence.
+https://huggingface.co/facebook/MobileMoE-S-QAT?hardware=rx-6800	{{d}}	product	Meta model card documents post-SFT INT4 group-32 QAT on 272M-active/1.3B-total MoE, retaining FP32 router.
+https://openreview.net/pdf?id=G_D6xThdQe4	{{d}}	paper	MoQE reports expert-only 3-bit PTQ and 2-bit QAT in large MoEs; older, architecture-specific evidence.
+https://arxiv.org/abs/2606.05688	{{d}}	paper	VSRAQ primary abstract identifies quantization-induced route flips and proposes routing-alignment PTQ objectives; motivates D640 route-agreement checks.
+https://arxiv.org/abs/2606.07597	{{d}}	paper	Primary paper: matching repetition rates improves small-to-target data-mixture predictions across 30M–1.17B models; not MoE-specific.
+https://arxiv.org/abs/2608.14071	{{d}}	paper	Primary paper: at fixed tokens/parameter the best domain repeat count shifts by model scale and domain validation loss; not MoE-specific.
+https://arxiv.org/abs/2205.10487	{{d}}	paper	Dense repetition study finds a double-descent loss penalty from particular repeat frequencies; counters monotonic repeat-risk assumptions.
+https://arxiv.org/html/2606.07597	{{d}}	paper	Full primary text reiterates repetition-rate matching as a first-class variable in small-to-target mixture prediction.
