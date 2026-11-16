@@ -54,3 +54,13 @@ Means: fake-QAT costs 0.037 nats vs float on held-out; deployed int4 quality sho
 
 Per 64-position bucket: 3.398, 3.138, 3.103, 3.088, 3.051, 3.403, 5.048, 5.850. Float: 3.151 / 4.294.
 Means: loss is flat to ~position 320 then rises sharply (5.0, 5.9 at 384-511), so 256-trained context does not extrapolate; use seq_len 512 in training or cap context at ~320.
+
+## d (rerun). Length at step 17172 (ckpt_step_17172.pt, 512-token windows, 419 windows)
+| positions | CE (QAT) | CE (float) |
+|---|---|---|
+| 0-255 | 3.102 | 3.064 |
+| 256-511 | 3.743 | 3.636 |
+| late - early | +0.641 (se 0.023) | |
+
+Per 64-position bucket: 3.326, 3.062, 3.026, 2.995, 2.968, 3.232, 4.021, 4.753.
+Step 9540 had late-early +1.156; the gap shrank to +0.641 by step 17172, but positions 384-511 are still 1.0-1.8 nats above the early ones. Seq 512 training is still needed.

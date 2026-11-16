@@ -1,0 +1,30 @@
+# D640 seq_len 512 switch (b-913l.9.3)
+
+## 1. Resume command diff (WRX80)
+Only two flags change; everything else in run_d640.sh stays the same.
+```
+--seq-len 256   ->  --seq-len 512
+--grad-accum 32 ->  --grad-accum 16
+(unchanged: --batch-size 16 --perf-coalesce 2 --lr 0.0004 --lr-schedule wsd --wsd-cooldown-frac 0.15 --steps 50000 --warmup 100 ...)
+```
+Tokens per update stay 16*512*16 = 131,072 (was 16*256*32). Resume from latest.pt (model-only ckpt_step_*.pt cannot restore optimizer/scheduler).
+No trainer code change is needed: model max_seq_len is already 512 (`runtime_max_seq_len = max(512, seq_len)`), the MixtureSampler draws random windows (no positional cursor), and the resume checks cover lr_schedule/wsd_cooldown_frac/arch only, not seq_len/batch/accum.
+
+CPU check (copy of latest.prev.pt, step 17725, 20 steps, same 1024 tok/update both ways):
+- seq 256 x batch 4: mean loss 3.216, tok/s ~420, grad_norm 1.91
+- seq 512 x batch 2: mean loss 3.247, tok/s ~337, grad_norm 2.22, expert_drop_frac 0.013 vs 0.005
+- Resume at 17725 restored optimizer step, lr 4e-4, tokens_seen continuing. No shape errors. Loss is continuous (+0.03, within noise; different sampler draws).
+
+## 2. Step to apply
+WSD, 50000 steps, cooldown frac 0.15: cooldown start = 0.85 * 50000 = 42500 (checked with `lr_at`: lr is 4e-4 at 42500, 3.99952e-4 at 42501, 3.76e-4 at 43000, 4.0e-5 at 49999).
+Stop the run and resume at the first latest.pt at or just after step 42500. Nearest numbered checkpoints are 41976 and 43884 (multiples of 1908) but they are model-only. The schedule is step-based, so a resume a few hundred steps late is harmless.
+
+## 3. Expected tok/s change
+CPU: seq 512 is about 20% slower at equal tokens per update (337 vs 420 tok/s, steps 6-20, noisy, 1 box). Attention cost grows with seq_len and the CPU run is small-batch. Not measurable for the WRX80 GPU from here: expect a smaller penalty, but treat as unknown.
+
+## Risks
+- With perf-coalesce 2 each forward is 32x512 = 16384 tokens (2x before): 2x activation memory, 2x MoE capacity base (ceil(cf*n*topk/E)). Check VRAM headroom first; fallback is `--perf-coalesce 1 --grad-accum 32`.
+- New shapes recompile (recompile limit is 32).
+- Val at --val-seqs 128 and seq 512 is not comparable with earlier val numbers. Expect the first-step loss to rise: positions 256-511 were 3.74 vs 3.10 at step 17172 (section d), so a mean near 3.4 is expected there, not a bug.
+- expert_drop_frac was higher on CPU at seq 512 (0.013); watch it.
+- The live trainer (train_t64cs_d640.py, train_t64cs_d640_perf.py) is uncommitted in WRX80's dirty tree and absent from this repo; this note was checked against copies of it.
