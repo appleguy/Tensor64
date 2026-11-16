@@ -271,3 +271,8 @@ https://arxiv.org/html/2605.27358v1	{{d}}	paper	MobileMoE full report: large on-
 https://aclanthology.org/2025.acl-long.249.pdf	{{d}}	paper	ACL 2025 primary study finds global-batch/gradient-accumulation balance scope improved specialization and quality at large top-4 scales; scope can matter more than method.
 https://arxiv.org/abs/2609.28053	{{d}}	paper	EQB/LEI preprint separates global and local MoE balance objectives; 7.5B experiments, not a D640 prescription.
 https://arxiv.org/abs/2608.11212	{{d}}	paper	Causal quantized-MoE study: router margin can detect route flips but does not predict harmfulness; evaluate paired quality, not agreement alone.
+https://proceedings.iclr.cc/paper_files/paper/2025/hash/250a6c6a7a7216f5dec1364e9a93abf4-Abstract-Conference.html	{{d}}	paper	ICLR 2025 RMoE abstracts shared-GRU recurrent routing state across layers; distinct from tying D640 loop routers.
+https://proceedings.iclr.cc/paper_files/paper/2025/file/250a6c6a7a7216f5dec1364e9a93abf4-Paper-Conference.pdf	{{d}}	paper	Full RMoE paper uses shared GRU state with layer-specific projections/router heads; top-2/E16 results are not a D640 looped top-1 test.
+https://arxiv.org/abs/2605.25966	{{d}}	paper	Sub-100M dense-LM QAT schedule study finds 33% warmdown robust, including INT4 at 50–100M; no direct MoE or D640 evidence.
+https://github.com/qiuzh20/RMoE	{{d}}	repo	Official RMoE implementation: PyTorch/Transformers code, 3 commits, last pushed 2024-08-04, no releases, no detected SPDX license.
+https://github.com/qiuzh20/RMoE/issues	{{d}}	repo	Only open issue requests model checkpoints; no substantive downstream use report, so adoption evidence is weak.
