@@ -357,3 +357,8 @@
 - M1 ticket df8d70 remains queued, `sent:false`; the run has no conversation URL. Same-thread final Web round therefore cannot be fired, and no M1 review/M2 is claimed. Do not retry/requeue the pending draft.
 - Integration handoff completed: appended the final section pointer to `t64-train-recipe/INBOX.md`, commented on Beads b-913l.9, and sent Agent Mail 3909 to t64-train-recipe (final section commit 970acda6).
 - No new sources/searches, no GPU jobs. Remaining actionable evidence gaps: per-expert/per-loop telemetry, trained route-sharing/prediction comparisons, and exact packed N64 quantized eval.
+
+## Final audit (Pass 41)
+- Rechecked the lead-owned Finalize state, source-linked section, integrated recipe, local evals, and current M1 queue artifact. No new searches or sources were authorized or added.
+- RESULT now states source-keyed verdicts for all six recipe topics and distinguishes the checkpoint's same-token route swap and fake-QAT/float comparison from unrun trained-router and packed-INT4 comparisons.
+- Remaining gap: the owner-directed final Extra High same-thread Web round cannot run because M1 df8d70 remains queued/sent:false and has no conversation URL. Do not retry/requeue; integration handoff is already complete.
