@@ -809,6 +809,13 @@ def host_mem_gib() -> Dict[str, float]:
         return {"peak_rss_gib": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (2**30 if sys.platform == "darwin" else 2**20), 2)}
 
 
+def profile_steps(start_step: int, offset: int, count: int) -> range:
+    """Optimizer steps to profile: `offset` steps after this process's first step, so a resume still profiles."""
+    if offset < 0 or count < 1:
+        raise ValueError("torch profile offset must be >= 0 and count >= 1")
+    return range(start_step + offset, start_step + offset + count)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="T64-CS Hybrid extended training study")
     ap.add_argument("--data-dir", type=Path, required=True)
@@ -972,7 +979,9 @@ def main() -> None:
                     help="Opt-in: TorchScript/NNC-fused RMSNorm/RoPE/SwiGLU-gate (comma list of rms,rope,swiglu); default eager")
     ap.add_argument("--torch-profile-dir", type=Path, default=None,
                     help="Opt-in: write a torch.profiler trace + kernel/module summary for a window of optimizer steps")
-    ap.add_argument("--torch-profile-step", type=int, default=20, help="0-based optimizer step to profile (after warmup)")
+    ap.add_argument("--torch-profile-step", type=int, default=20,
+                    help="Profiler offset in optimizer steps from this process's first step, so resumes still profile "
+                         "(default 20, i.e. after warmup)")
     ap.add_argument("--torch-profile-steps", type=int, default=1,
                     help="Number of consecutive optimizer steps in the profiler window (default 1)")
     ap.add_argument("--qat-bits", type=int, default=4, help="Tile fake-quant bit width (4 = existing behavior)")
@@ -2179,6 +2188,7 @@ def main() -> None:
                 previous_handlers[getattr(signal, name)] = signal.signal(getattr(signal, name), lambda *_: stop_signal.append(1))
 
     active_profiler = None
+    profile_window = profile_steps(start_step, args.torch_profile_step, args.torch_profile_steps)
     for step in range(start_step, args.steps):
         step_started = time.perf_counter()
         step_kd_lambda = (kd_lambda_at(step, args.steps, args.kd_lambda, args.kd_lambda_schedule)
@@ -2198,7 +2208,7 @@ def main() -> None:
         for g in opt.param_groups:
             g["lr"] = lr * g["lr_mult"]
 
-        if (args.torch_profile_dir is not None and step == args.torch_profile_step
+        if (args.torch_profile_dir is not None and step == profile_window.start
                 and device.type == "cuda"):
             from experiments.t64_quality.step_profiler import StepProfiler
             active_profiler = StepProfiler(model, opt, args.torch_profile_dir)
@@ -2305,8 +2315,7 @@ def main() -> None:
         if args.finite_guard != "off":
             nf_dev += (~torch.isfinite(gnorm.detach())).long()
         opt.step()
-        if (active_profiler is not None
-                and step + 1 == args.torch_profile_step + args.torch_profile_steps):
+        if active_profiler is not None and step + 1 == profile_window.stop:
             active_profiler.stop(step)
             active_profiler = None
         tokens_seen += tok_per_step
