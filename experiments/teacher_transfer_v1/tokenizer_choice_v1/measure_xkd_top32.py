@@ -137,7 +137,7 @@ def encoded_paths(tok: Tokenizer, token_bytes, teacher_size: int):
         if value is None:
             raw, special = token_bytes(tid)
             if special in EOT:
-                value = (STUDENT_EOS,) if allow_eot else ()
+                value = (STUDENT_EOS,)  # cached independent of allow_eot; gated at return
             elif raw is None or MARK.search(raw) or b"*" in raw or b"#" in raw:
                 value = ()
             else:

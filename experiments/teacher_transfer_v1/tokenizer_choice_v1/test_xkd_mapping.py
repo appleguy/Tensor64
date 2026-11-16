@@ -2,6 +2,7 @@ import math
 import unittest
 
 from xkd_mapping import prefix_marginalize
+import measure_xkd_top32 as m
 
 
 class PrefixMarginalizeTest(unittest.TestCase):
@@ -41,6 +42,19 @@ class PrefixMarginalizeTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "finite and nonnegative"):
             prefix_marginalize(((1,),), (float("nan"),), (1,), 0)
 
+
+
+class EncodedPathsEosCacheTest(unittest.TestCase):
+    def test_eot_result_does_not_depend_on_call_order(self):
+        class Tok:
+            def encode(self, *a, **k):
+                raise AssertionError('EOT must not be encoded')
+        eot = next(iter(m.EOT))
+        for order in ((False, True), (True, False)):
+            path = m.encoded_paths(Tok(), lambda tid: (b'', eot), 4)
+            got = {a: path(1, a) for a in order}
+            self.assertEqual(got[False], ())
+            self.assertEqual(got[True], (m.STUDENT_EOS,))
 
 if __name__ == "__main__":
     unittest.main()
