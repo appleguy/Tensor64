@@ -13,7 +13,7 @@ import sys
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--sqlite", default="/srv/wrx-windows/E/Tensor64/g2b-prod-frozen/p2/general.sqlite")
+    parser.add_argument("--sqlite", default="/srv/wNVM/datasets/tensor64/from-E-20261116/g2b-prod-frozen/p2/general.sqlite")
     parser.add_argument("--total-docs", type=int, default=789952)
     parser.add_argument("--sample-docs", type=int, default=4096)
     parser.add_argument("--seed", type=int, default=1996)
