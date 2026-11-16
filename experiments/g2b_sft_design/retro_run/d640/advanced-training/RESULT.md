@@ -7,3 +7,5 @@ New evidence: continued-pretraining literature motivates only conditional data/L
 No code applied this pass; implementation readiness and ranked selection remain open. Native seat goal CLI reported missing seat key after `goal set`; thread goal remains active. No live run, GPU, or external spend touched.
 
 Next-difficulty: 4.0 — evidence supports contrasting coupled resume decisions with gated post-training, and implementation selection must avoid duplicating existing trainer changes.
+
+Current smoke check: `cd /Volumes/NVM/AI_Agent_Runtime/tmp && PYTHONPATH=/Volumes/NVM/AI_Coding_Projects/Tensor64 /Volumes/NVM/AI_Agent_Runtime/python/default/bin/pytest -q /Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/g2b_sft_design/test_sft_open_execution.py` → 6 passed. Running from the repo root exposed a source-identity relative-path issue (`_classes.py`); running from the designated NVM tmp with PYTHONPATH avoids it. The dedicated 2026-10-27 venv lacks pytest; no package installed.

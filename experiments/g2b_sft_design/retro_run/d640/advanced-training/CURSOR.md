@@ -10,3 +10,7 @@
 - Milestones: M1/M2 not fired; no external queue writes permitted under Tensor64-only write instruction.
 - Native goal: current thread goal is active; `/Volumes/NVM/AI/Ops/bin/goal set --seat t64-recipe-next ...` returned missing `seat.t64-recipe-next` key; retry after CLI/Beads state is corrected.
 - Next: fresh primary-source searches on router regularization/parameter-group LR, D640-relevant posttrain quality evaluation and model-trajectory averaging; check any new coherence-curve rows; implement selected candidate only after confirm no already-landed equivalent.
+
+## Pass 1 verification update
+- Current CPU test `test_sft_open_execution.py`: 6 passed when run from NVM tmp with repo on PYTHONPATH; repo-root invocation failed due imported relative `_classes.py` identity path, and the dedicated t64 CPU venv currently has no pytest. No dependency installed.
+- This verifies execution-record/SFT training behavior, not the D640 teacher-KD end-to-end recipe. Prior `D640_POSTTRAIN.md` records its CPU KD smoke metrics and pinned artifacts; verify those paths and/or rerun only if the smoke fixture is available without private data assumptions.
