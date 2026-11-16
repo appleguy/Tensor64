@@ -1,0 +1,10 @@
+UTC	query	opened URLs	S-ids
+2026-11-16	language model continued pretraining data annealing learning rate cooldown recipe heldout evaluation research	arxiv.org/abs/2407.07263; openreview.net/attachment?id=cA06EOIC3P&name=pdf; arxiv.org/abs/2609.23916; arxiv.org/abs/2403.08763; databricks.com/blog/characterizing-datasets-and-building-better-models-continued-pre-training	S01,S04
+2026-11-16	large language model checkpoint averaging EMA SWA training loss evaluation official paper	openreview.net/pdf?id=I2aJVWHA93; proceedings.mlr.press/v162/wortsman22a; proceedings.mlr.press/v162/wortsman22a/wortsman22a.pdf	S02,S07
+2026-11-16	MoE router z-loss learning rate schedule expert-specific learning rate continued pretraining paper	arxiv.org/abs/2503.05029; papers.perceptron.inc/data_sparsity.pdf; arxiv.org/abs/2402.13089	S03,S08
+2026-11-16	knowledge distillation teacher scored synthetic text language model SFT recipe paper	microsoft.com/en-us/research/publication/a-systematic-study-of-knowledge-distillation-for-natural-language-generation-with-pseudo-target-training; arxiv.org/abs/2607.11020	S05
+2026-11-16	Muennighoff scaling data-constrained language modeling repeated data passes tokens duplicate exposure paper	https://papers.neurips.cc/paper_files/paper/2023/hash/9d89448b63ce1e2e8dc7af72c984c196-Abstract-Conference.html; arxiv.org/abs/2606.24998	S06,S09
+2026-11-16	checkpoint averaging language model final checkpoints soup fixed tokenizer parameter averaging MoE router experts paper	proceedings.mlr.press/v162/wortsman22a	S07
+2026-11-16	ST-MoE router z-loss coefficient 0.001 training stability paper	NONE	NONE
+2026-11-16	low learning rate router experts MoE fine tuning expert-specific learning rate empirical paper language model	arxiv.org/abs/2402.13089	S08
+2026-11-16	D640 training late data annealing quality data curriculum heldout perplexity language model study	science direct 403; no page opened	NONE
