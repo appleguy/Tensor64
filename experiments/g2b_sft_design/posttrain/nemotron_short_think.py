@@ -25,7 +25,7 @@ from urllib.request import Request, urlopen
 
 PORT = 19692
 THINK_OPEN, THINK_CLOSE = '<think>', '</think>'
-EOT_NAMES = ('<|im_end|>', '<|eot_id|>', '</s>', '<|endoftext|>', '<|end_of_text|>')
+EOT_NAMES = ('<|role_end|>', '<|im_end|>', '<|eot_id|>', '</s>', '<|endoftext|>', '<|end_of_text|>')
 MARKUP_TOKEN = re.compile(r'<[^<>]{1,64}>')
 
 
