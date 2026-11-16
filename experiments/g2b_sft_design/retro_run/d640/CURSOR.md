@@ -343,3 +343,9 @@
 
 ## Pass 38 update
 - Added one source row, bringing the ledger to 199 rows across 40 search rounds (duplicates included). The under-review size-neighbor strengthens evidence coverage but not a D640 change; no saturation streak because a relevant manuscript appeared. M1 ticket remains unsent; M2 and integration pending.
+
+## Round 41
+- Five queries swept Switch capacity/code, small top-1 training, upcycling, dropout, INT4/QAT and user evidence. One new paper appeared: 2026 top-1 character-level MoE study (S237–S239), full PDF archived. Its 19M–38M models are well below D640's target range; dense beats MoE, α=.1 harms, and expert dropout gives no gain, but enwik8/text8 results are single-seed and no data/code is posted. This is a weak counterexample, not a D640 recommendation. Other surfaced sources were already in the corpus.
+
+## Pass 39 update
+- Source ledger has 202 rows across 41 search rounds (duplicates included). New low-scale top-1 evidence adds no direct 50M–200M estimate, but is relevant enough to reset saturation. All six topics remain deep/unsaturated; M1 ticket df8d70 still unsent, M2 and integration pending.
