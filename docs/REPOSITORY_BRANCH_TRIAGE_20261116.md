@@ -80,3 +80,13 @@ Check: `git merge-base --is-ancestor fda9eb55 main` → exit 0.
 Resolution: drop — no merge action needed. The branch was fast-forwarded into main and its ref removed afterwards; its content is reachable from main at `74c57fe8` and later commits.
 
 Check: `git merge-base --is-ancestor 74c57fe8 main` → exit 0.
+
+## b-fe4e — Tensor64 has an unmerged branch to merge or drop
+
+| branch | tip | verdict | evidence |
+|---|---|---|---|
+| `lane/nl-rsp-dual-20261111-1607` | `cfdaeaeb` | already merged | main reflog: fast-forward merge of this branch 2026-11-11 16:07:45 → `cebf7fcf`, then again 2026-11-11 16:17:52 → `3eedf448`; tip `cfdaeaeb` (last `wip(nl-rsp-dual)` commit, 2026-11-11 16:17:37) is an ancestor of `main` and of the local-tracking `origin/main`; branch ref no longer exists; no stash or worktree for it; no unique patch left to save |
+
+Resolution: drop — no merge action needed. The branch was fast-forwarded into main and its ref removed afterwards; its content is reachable from main at `cfdaeaeb` and later commits.
+
+Check: `git merge-base --is-ancestor cfdaeaeb main` → exit 0 (also `origin/main`).
