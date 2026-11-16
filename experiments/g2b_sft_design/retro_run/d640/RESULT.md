@@ -1,3 +1,3 @@
-Incomplete: pass 33; 175 source records across 35 search rounds, including duplicates; saturation, Web review and integration remain.
-Pass 33: route concentration is not equivalent to useless experts; add domain/loop entropy, expert contribution, active-loss-path and pre-clip telemetry before changing balance.
-Next-difficulty: 4.5 continue topic searches; no D640 route histogram, controlled alpha test, N64 quantization validation or completed Web/integration milestone yet.
+Incomplete: pass 34; 181 source records across 36 search rounds, including duplicates; saturation, Web review and integration remain.
+Pass 34: 200M-active dropout improves route stability but reduces specialization; a tiny loss-preserving upcycle example wins same-step CE but is ~2.9x slower.
+Next-difficulty: 4.5 continue saturation searches, especially small top-1, loop routing and D640-specific route-ahead quality; then complete Web M1/M2 and integration.

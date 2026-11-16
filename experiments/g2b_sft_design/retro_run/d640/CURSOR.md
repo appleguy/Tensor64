@@ -311,3 +311,11 @@
 ## Pass 33 update
 - Added S192–S197; source ledger now contains 175 records across 35 search rounds, including duplicates/recovery entries.
 - Rank 3 now asks for per-domain route entropy, actual balance-loss-path verification, pre-clip scale and expert contribution diagnostics. Low route count is not equated with dead/useless experts; no live D640 histogram or small controlled result yet. All topics remain open and unsaturated; Web M1/M2 and integration remain pending.
+
+
+## Round 36
+- Ran six distinct searches spanning expert dropout, repeated data, progressive expert expansion, dense-to-MoE scaling, small-SLM upcycling and reproducible implementations; opened six pages/repositories S210–S215 and archived the sources (OpenReview's PDF endpoint returned 403, with reader text summarized and failure saved). At 200M-active, increased expert dropout improves route stability/coactivation but reduces specialization. A new progressive expert-upcycling study expands a trained MoE while holding top-k fixed; ICML scaling laws continue to show dense/upcycle token-budget crossover. A 10.84M top-2 repository reports loss-preserving copied-FFN conversion and a small same-step win over dense continuation, but ~2.9x slower throughput; not compute matched. These add evidence to staged training/dropout without creating a D640 default. Unsaturated.
+
+## Pass 34 update
+- Added S210–S215; source ledger now has 181 records across 36 search rounds (including recovery/duplicate entries).
+- Rank 4 now recommends the exact conversion logit-equality check, retains zero-dropout control and distinguishes later expert expansion from dense-to-MoE upcycling. New dropout evidence is a tradeoff, not a gain. M1 runner/reply, M2, and integration remain pending; no N64 quality or compute-matched D640 result.

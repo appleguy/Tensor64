@@ -174,3 +174,9 @@ https://arxiv.org/abs/2605.06415	{{d}}	paper	Preprint claims an ecology threshol
 https://aclanthology.org/2025.babylm-main.3/	{{d}}	paper	BabyLM 17M–202M composite MLA/RoPE top-6 microexpert architecture with shared experts is adjacent, not D640 top-1 FFN evidence.
 https://huggingface.co/blog/KissTheHabit/the-safety-mechanism-caused-the-divergence	{{d}}	forum	Individual MoE run report attributes divergence to excessive activation clipping; configured aux was not live and post-clip telemetry obscured scale.
 https://arxiv.org/abs/2604.09780	{{d}}	paper	Five-model analysis links expert usage to hidden geometry and warns balancing can suppress shared directions; specialization is not human-domain identity.
+https://pith.science/paper/2609.11917	{{d}}	paper	At 200M-active MoE scale, higher expert dropout increases route stability/coactivation entropy but decreases expert specialization.
+https://arxiv.org/abs/2604.19835	{{d}}	paper	Expert upcycling duplicates selected existing MoE experts and extends routers; experiments range 154M–7B total, with 32% GPU-hour saving reported at 7B–13B.
+https://arxiv.org/abs/2502.03009	{{d}}	paper	ICML upcycling scaling law spans 15M–0.2B dense and top-1/2/4 variants; upcycle vs scratch depends on sunk dense and continuation-token budgets.
+https://openreview.net/pdf/f9e30f4befe28c3d17ab2a198c88d423e4928494.pdf	{{d}}	paper	Under-review submission reports small instruction-tuned SLM upcycling on hundreds of thousands of examples; shell PDF endpoint returned 403.
+https://github.com/tanmays369/dense-to-moe-upcycling	{{d}}	repo	10.84M top-2 byte-LM example preserves conversion output then beats same-step continued dense by 0.008 nats/byte but runs ~2.9x slower per token.
+https://github.com/outlast85/moe-upcycle	{{d}}	repo	Individual toolkit reports teacher-distilled 0.5B top-2 Qwen upcycling on ~30K examples; implementation-scale, not base-pretraining evidence.

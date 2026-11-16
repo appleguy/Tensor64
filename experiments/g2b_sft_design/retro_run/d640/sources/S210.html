@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Scarcity and Model Sparsity: Mixtures-of-Experts Overfit More to Repeated Data · Pith</title>
+<meta name="description" content="Mixture-of-Experts language models overfit repeated training data faster and more severely than dense models, and after repeating the data 32 times the dense model wins.">
+
+<link rel="canonical" href="https://pith.science/paper/2609.11917">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Pith">
+<meta property="og:title" content="Data Scarcity and Model Sparsity: Mixtures-of-Experts Overfit More to Repeated Data · Pith">
+<meta property="og:description" content="Mixture-of-Experts language models overfit repeated training data faster and more severely than dense models, and after repeating the data 32 times the dense model wins.">
+<meta property="og:url" content="https://pith.science/paper/2609.11917">
+<meta property="og:image" content="https://pith.science/og/2609.11917.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Data Scarcity and Model Sparsity: Mixtures-of-Experts Overfit More to Repeated Data · Pith">
+<meta name="twitter:description" content="Mixture-of-Experts language models overfit repeated training data faster and more severely than dense models, and after repeating the data 32 times the dense model wins.">
+<meta name="twitter:image" content="https://pith.science/og/2609.11917.png">
+<link rel="preload" href="/static/fonts/atkinson-plainzero/atkinson-next-plainzero-latin.woff2?v=61efb45ca1" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/stix/stix-two-text-latin.woff2?v=f31f549ec8" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/css/core.css?v=7e44e2a6e8">
+<link rel="stylesheet" href="/static/css/pages/paper.css?v=557a9c5e8e">
+<link rel="icon" type="image/svg+xml" href="/static/icons/pith-icon.svg?v=20260709-logo">
+<link rel="icon" type="image/png" sizes="32x32" href="/static/icons/pith-icon-32.png?v=20260709-logo">
+<link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png?v=20260709-logo">
+<link rel="manifest" href="/static/icons/site.webmanifest?v=20260709-logo">
+<meta name="theme-color" content="#fcfefe">
+<meta property="article:author" content="Atindra Jha, Jure Leskovec, Luke Zettlemoyer, Margaret Li, Percy Liang">
+<meta property="article:published_time" content="2026-09-10 17:57:33+00:00">
+
+
+<meta property="article:modified_time" content="2026-09-11T01:40:28.669334+00:00">
+<meta property="article:section" content="cs.LG">
+<meta name="citation_title" content="Data Scarcity and Model Sparsity: Mixtures-of-Experts Overfit More to Repeated Data">
+<meta name="citation_author" content="Atindra Jha">
+<meta name="citation_author" content="Jure Leskovec">
+<meta name="citation_author" content="Luke Zettlemoyer">
+<meta name="citation_author" content="Margaret Li">
+<meta name="citation_author" content="Percy Liang">
+
+<meta name="citation_arxiv_id" content="2609.11917">
+<meta name="citation_publication_date" content="2026-09-10 17:57:33+00:00">
+<meta name="citation_pdf_url" content="https://arxiv.org/pdf/2609.11917">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "ScholarlyArticle",
+  "headline": "Data Scarcity and Model Sparsity: Mixtures-of-Experts Overfit More to Repeated Data",
+  "name": "Data Scarcity and Model Sparsity: Mixtures-of-Experts Overfit More to Repeated Data",
+  "description": "Mixture-of-Experts language models overfit repeated training data faster and more severely than dense models, and after repeating the data 32 times the dense model wins.",
+  "url": "https://pith.science/paper/2609.11917",
+  "mainEntityOfPage": "https://pith.science/paper/2609.11917",
+  "image": "https://pith.science/og/2609.11917.png",
+  "author": [{"@type":"Person","name":"Atindra Jha"}, {"@type":"Person","name":"Jure Leskovec"}, {"@type":"Person","name":"Luke Zettlemoyer"}, {"@type":"Person","name":"Margaret Li"}, {"@type":"Person","name":"Percy Liang"}],
+  "datePublished": "2026-09-10 17:57:33+00:00",
+  "dateModified": "2026-09-11T01:40:28.669334+00:00",
+  "sameAs": "https://arxiv.org/abs/2609.11917",
+  "isBasedOn": "https://arxiv.org/abs/2609.11917",
+  "keywords": ["mixture-of-experts", "data", "repetition", "overfitting", "sparsity", "language", "models", "data-constrained", "training", "router", "ossification", "expert", "specialization"],
+  "about": [{"@type":"Thing","name":"cs.LG","url":"https://pith.science/c/cs.LG"}, {"@type":"Thing","name":"cs.CL","url":"https://pith.science/c/cs.CL"}],
+  "identifier": [
+    {"@type":"PropertyValue","propertyID":"arXiv","value":"2609.11917","url":"https://arxiv.org/abs/2609.11917"},
+    {"@type":"PropertyValue","propertyID":"pith","value":"pith:ZOSDZJMR","url":"https://pith.science/pith/ZOSDZJMRUNHS525EURGB7JUL4D"}
+  ],
+  "review": [
+    {
+      "@type": "Review",
+      "name": "Pith review",
+      "reviewBody": "Mixture-of-Experts language models overfit repeated training data faster and more severely than dense models, and after repeating the data 32 times the dense model wins.",
+      "itemReviewed": {"@type":"ScholarlyArticle","name":"Data Scarcity and Model Sparsity: Mixtures-of-Experts Overfit More to Repeated Data","url":"https://arxiv.org/abs/2609.11917"},
+      "reviewRating": {"@type":"Rating","ratingValue": 7.00, "bestRating": 10, "worstRating": 0, "name": "novelty"},
+      "author": {"@type":"Organization","name":"Pith","url":"https://pith.science"},
+      "publisher": {"@type":"Organization","name":"Pith","url":"https://pith.science"}
+    }
+  ],
+  "publisher": {"@type":"Organization","name":"Pith","url":"https://pith.science"},
+  "isPartOf": {"@type":"WebSite","name":"Pith","url":"https://pith.science"}
+}
+</script>
+
+
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "ClaimReview",
+  "name": "Pith machine review: Data Scarcity and Model Sparsity: Mixtures-of-Experts Overfit More to Repeated Data",
+  "url": "https://pith.science/paper/2609.11917",
+  "mainEntity": {
+    "@type": "ScholarlyArticle",
+    "name": "Data Scarcity and Model Sparsity: Mixtures-of-Experts Overfit More to Repeated Data",
+    "sameAs": "https://arxiv.org/abs/2609.11917"
+  },
+  "itemReviewed": {
+    "@type": "Claim",
+    "name": "Mixture-of-Experts language models overfit repeated training data faster and more severely than dense models, and after repeating the data 32 times the dense model wins."
+  },
+  "reviewAspect": "Train an 80M-active MoE (64 x 1/4) and its dense counterpart at $R=32$ where the unique tokens are redrawn by random resampling with replacement each epoch instead of fixed prefixes, and compare held-out cross-entropy; if the MoE no longer underperforms the dense model, the reversal is an artifact of the nested-prefix construction. A complementary mechanistic check: at $R=64$, either freeze the router after step 400 or inject noise that keeps it plastic, and see whether overfitting tracks the frozen routing or the expert weights alone.",
+  "reviewRating": {
+    "@type": "Rating",
+    "ratingValue": "0",
+    "bestRating": 1,
+    "worstRating": 0,
+    "alternateName": "ACCEPT"
+  },
+  "author": {"@type":"Organization","name":"Pith","url":"https://pith.science"},
+  "publisher": {"@type":"Organization","name":"Pith","url":"https://pith.science"},
+  "datePublished": "2026-09-11T01:40:28.669334+00:00"
+}
+</script>
+
+
+<link rel="alternate" type="application/json" href="/api/v1/verdicts/2609.11917">
+
+
+
+
+
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@id": "https://pith.science/paper/2609.11917#main-claim", "@type": "Claim", "additionalProperty": [{"@type": "PropertyValue", "name": "probability this sentence is the main claim", "value": 0.59}, {"@type": "PropertyValue", "name": "statement strength", "value": "asserted"}, {"@type": "PropertyValue", "name": "statement strength probability", "value": 0.68}, {"@type": "PropertyValue", "name": "evidential basis", "value": "observation or experiment"}, {"@type": "PropertyValue", "name": "contribution type", "value": "empirical study"}, {"@type": "PropertyValue", "name": "coverage", "value": "abstract"}, {"@type": "PropertyValue", "name": "measured accuracy", "value": "https://pith.science/accuracy"}], "appearance": {"@type": "ScholarlyArticle", "url": "https://pith.science/paper/2609.11917"}, "isBasedOn": {"@type": "Dataset", "encodingFormat": "application/json", "name": "Pith record of 2609.11917", "url": "https://pith.science/api/v1/records/2609.11917"}, "text": "In sum, our work addresses the adverse interactions between sparsity and data repetition: we present evidence for the core mechanisms of overfitting and its potential remediation, and suggest promising avenues for future methods to reduce over-specialization in model parameters by disrupting memorization patterns."}
+</script>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {"@type":"ListItem","position":1,"name":"Pith","item":"https://pith.science/"},
+    {"@type":"ListItem","position":2,"name":"cs.LG","item":"https://pith.science/c/cs.LG"},
+    {"@type":"ListItem","position":3,"name":"Data Scarcity and Model Sparsity: Mixtures-of-Experts Overfit More to Repeated Data","item":"https://pith.science/paper/2609.11917"},
+    {"@type":"ListItem","position":4,"name":"Pith Review","item":"https://pith.science/paper/2609.11917"}
+  ]
+}
+</script>
+</head>
+<body class="page-reading">
+<a class="skip" href="#main">Skip to the page</a>
+<header class="site-head">
+  <div class="wrap site-head__row">
+    <a class="wordmark" href="/">Pith<span class="wordmark__stop">.</span></a>
+    <form class="site-head__search" role="search" action="/search" method="get">
+      <label class="sr-only" for="site-q">Search Pith</label>
+      <input id="site-q" name="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search papers, authors, arXiv numbers">
+    </form>
+    <nav class="site-head__nav" aria-label="Pith">
+      <details class="site-head__fields">
+        <summary class="site-head__link">Fields</summary>
+        <ul>
+          <li><a href="/c/physics">Physics</a></li>
+          <li><a href="/c/math">Mathematics</a></li>
+          <li><a href="/c/cs">Computer Science</a></li>
+          <li><a href="/c/q-bio">Biology</a></li>
+          <li><a href="/c/q-fin">Finance</a></li>
+          <li><a href="/c/stat">Statistics</a></li>
+          <li><a href="/c/eess">Systems</a></li>
+          <li><a href="/c/econ">Economics</a></li>
+        </ul>
+      </details>
+      <a class="site-head__link" href="/authors">For authors</a>
+      <a class="site-head__link" href="/auth/login">Sign in</a>
+    </nav>
+    <nav class="site-head__phone" aria-label="Pith, short">
+      <a class="site-head__link" href="/search">Search</a>
+      <a class="site-head__link" href="#site-menu">Menu</a>
+    </nav>
+  </div>
+</header>
+<main id="main" tabindex="-1" class="layout layout-reading">
+<div class="wrap">
+
+<article class="paper-page wide">
+  <header class="paper-page__head" data-no-withdraw>
+    <p class="paper-page__ident t-small"><a href="/c/cs.LG">Machine Learning</a> · <span class="ident">arXiv:2609.11917</span> v2 · submitted 10 Sep 2026</p>
+    <h1 class="t-title paper-page__title">Data Scarcity and Model Sparsity: Mixtures-of-Experts Overfit More to Repeated Data</h1>
+    
+<p class="paper-page__authors"><a href="/researchers/1be5a3cb-84d4-4ed7-836d-094b9fcba9f8">Atindra Jha</a>, <a href="/researchers/3e4e48db-58d3-41ea-a64d-b78d8efa52bd">Margaret Li</a>, <a href="/researchers/3c76371b-f05b-4637-be82-d656cfcec544">Jure Leskovec</a>, <a href="/researchers/1151f7b5-4762-4a80-b79b-147a68616c43">Percy Liang</a>, <a href="/researchers/383382cc-d254-4d3b-92b6-03e2ff131701">Luke Zettlemoyer</a></p>
+    <p class="paper-page__links t-small"><a href="https://arxiv.org/pdf/2609.11917">PDF</a> · <a href="https://arxiv.org/abs/2609.11917">arXiv</a> · <a href="#record">The abstract, sentence by sentence</a> · <a href="#cite">Cite</a>
+    </p>
+  </header>
+
+
+  
+<article class="plate plate--full" id="review" aria-label="Pith&#39;s review of Data Scarcity and Model Sparsity: Mixtures-of-Experts Overfit More to Repeated Data">
+  <div class="plate__row plate__row--head">
+    <div class="plate__cell plate__paper" data-no-withdraw>
+      <p class="label">The paper says</p>
+      <p class="plate__claim">“As the supply of human-written text is exhausted, it has become standard practice to repeat language model training data.”</p>
+<details class="more">
+  <summary><span class="more__word">more</span><span class="sr-only"> of the abstract</span></summary>
+  <p class="plate__claim">Prior work has studied data repetition for densely activated Transformers, but the effects of data repetition remains largely unexplored for recently dominant sparse architectures such as Mixture-of-Experts (MoE), despite their increased compute efficiency. We vary data repetition rates across single- and multi-domain data mixes, and across MoE settings, including expert count and granularity. We consistently find, for models ranging from 80M to 1B active (8.5B total) parameters, that MoEs degrade more rapidly under data repetition. This effect increases with sparsity, dictated by total rather than active parameters. While 80M dense models can repeat data over 8x with minimal degradation, MoEs instead begin to suffer at 4x, and deteriorate rapidly, ceding their performance benefits in all-unique data settings to underperform dense models after 32x. We experiment with existing regularization methods as a potential remedy. We find that some methods, such as dropout, can mitigate overfitting. In particular, with strong masking-based regularization, MoEs are able to outperform dense models even when data is repeated more than 64 times. However, no method fully matches the performance of all-unique training data. Finally, we analyze internal mechanisms correlated with MoE overfitting in high repetition regimes, and find that MoE routing universally stabilizes early in training, and that expert specialization correlates with overfitting to repeated data. In sum, our work addresses the adverse interactions between sparsity and data repetition: we present evidence for the core mechanisms of overfitting and its potential remediation, and suggest promising avenues for future methods to reduce over-specialization in model parameters by disrupting memorization patterns.</p>
+</details>
+      <p class="plate__from t-line apparatus">from the abstract</p>
+    </div>
+    <div class="plate__cell plate__review">
+      <p class="label">Pith says</p>
+<p class="plate__basis t-line apparatus">Machine review · deepseek-v4-flash · 11 Sep 2026 · of version 1 of the paper; version 2 is newer · what was read was not recorded · not checked by a person</p>
+<p class="plate__fallible t-small">It can be wrong. <a href="/challenges/file/2609.11917">Challenge this review</a> or <a href="#discussion">reply to it</a>.</p>
+<p class="plate__verdict"><b>Holds up.</b> Solid empirical paper: MoEs overfit more under data repetition, with extensive controls. Worth a careful read. <a class="plate__wrong t-small" href="/challenges/file/2609.11917?about=headline" rel="nofollow">This line is wrong</a></p>
+<p class="plate__counts t-line apparatus">2 major objections · 5 minor</p>
+<p class="plate__counts t-line apparatus">How often objections from reviews like this one are right: <a href="/accuracy#by-lane">not yet measured</a></p>
+<p class="plate__fallible t-small"><a href="/authors?paper=2609.11917#your-paper">Are you an author? What you can do.</a></p>
+    </div>
+  </div>
+  <div class="plate__full plate__read">
+    <p class="t-line apparatus" id="review-read-says">Not checked: figures, code, what the references say.</p>
+  </div>
+  <div class="plate__row plate__row--major" id="review-major-1">
+  <div class="plate__cell plate__paper" data-no-withdraw>
+    <p class="label"><span class="sr-only">The paper says, at </span>§3 and Appendix A.5</p>
+    <p class="plate__noquote t-line apparatus">The review did not quote this passage.</p>
+  </div>
+  <div class="plate__cell plate__review">
+    <p class="label"><span class="sr-only">Pith says: </span><svg class="mark__shape mark__shape--stands" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false" fill="currentColor"><rect width="12" height="12"/></svg>Objection 1 of 2 · major</p>
+    <div class="plate__text">
+      <p>The construction of nested token subsets from a single fixed random permutation (taking the first U tokens) is a standard technique but introduces a potential confound: the observed patterns might be specific to the prefix properties of that particular permutation.</p>
+<details class="more">
+  <summary><span class="more__word">more</span><span class="sr-only"> of objection 1</span></summary>
+  <p>The authors should at least discuss the sensitivity of their results to this choice, and ideally provide a control experiment with a different random permutation (or a different sampling scheme, e.g., reservoir sampling) at a moderate repetition rate (e.g., R=8 or R=32) to confirm that the central finding—MoEs overfit more—is robust. Without such a check, the reader cannot rule out the possibility that the prefix of the permutation has some structure (e.g., topic or difficulty ordering) that interacts with MoE routability.</p>
+</details>
+    </div>
+  </div>
+</div>
+  <div class="plate__row plate__row--major" id="review-major-2">
+  <div class="plate__cell plate__paper" data-no-withdraw>
+    <p class="label"><span class="sr-only">The paper says, at </span>§3.1, Figure 1</p>
+    <p class="plate__noquote t-line apparatus">The review did not quote this passage.</p>
+  </div>
+  <div class="plate__cell plate__review">
+    <p class="label"><span class="sr-only">Pith says: </span><svg class="mark__shape mark__shape--stands" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false" fill="currentColor"><rect width="12" height="12"/></svg>Objection 2 of 2 · major</p>
+    <div class="plate__text">
+      <p>The authors claim that &#39;at extremely high repetition rates, validation loss lowers again&#39; (e.g., at R=512 to 1024 for 80M). This non-monotonicity is interesting, but the discussion (Appendix B.2, Figure 11) shows that validation loss rises again at even higher R (~2^15, 2^20).</p>
+<details class="more">
+  <summary><span class="more__word">more</span><span class="sr-only"> of objection 2</span></summary>
+  <p>The paper attributes the initial dip to &#39;double descent&#39; (Muennighoff et al., 2023). However, the confidence in this interpretation is limited because only a single fixed permutation is used; a double-descent pattern can be an artifact of the fixed token ordering leading to a specific training dynamics. The authors should at least acknowledge this limitation more explicitly, or provide evidence (e.g., by comparing to random resampling with replacement) that the dip is a genuine phenomenon rather than a sampling artifact.</p>
+</details>
+    </div>
+  </div>
+</div>
+  <div class="plate__full plate__minor-head">
+    <p class="label">5 minor objections</p>
+  </div>
+  <div class="plate__row plate__row--minor" id="review-minor-1">
+  <div class="plate__cell plate__paper" data-no-withdraw>
+    <p class="t-line apparatus"><span class="sr-only">The paper says, at </span>§3.1, Figure 2 caption</p>
+  </div>
+  <div class="plate__cell plate__review">
+    <p class="t-line apparatus"><span class="sr-only">Pith says: </span>minor objection 1 of 5</p>
+    <div class="plate__text">
+      <p>The caption states &#39;Early in training, train (above) and validation (below) loss fall together&#39;, but the figure panel for validation loss shows that at R=128 etc. the validation loss rises immediately, not falling together. The description should be revised for accuracy.</p>
+    </div>
+  </div>
+</div>
+  <div class="plate__row plate__row--minor" id="review-minor-2">
+  <div class="plate__cell plate__paper" data-no-withdraw>
+    <p class="t-line apparatus"><span class="sr-only">The paper says, at </span>§3.4, Figure 7</p>
+  </div>
+  <div class="plate__cell plate__review">
+    <p class="t-line apparatus"><span class="sr-only">Pith says: </span>minor objection 2 of 5</p>
+    <div class="plate__text">
+      <p>The y-axis label &#39;Common Crawl CE (↓)&#39; appears twice in the figure (left column for both rows). The second row (peS2o) should have y-axis labels for peS2o. The current layout is confusing.</p>
+    </div>
+  </div>
+</div>
+  <details class="plate__rest">
+    <summary><span class="more__word">show 3 more</span></summary>
+    <div class="plate__row plate__row--minor" id="review-minor-3">
+  <div class="plate__cell plate__paper" data-no-withdraw>
+    <p class="t-line apparatus"><span class="sr-only">The paper says, at </span>§4, Figure 8</p>
+  </div>
+  <div class="plate__cell plate__review">
+    <p class="t-line apparatus"><span class="sr-only">Pith says: </span>minor objection 3 of 5</p>
+    <div class="plate__text">
+      <p>The caption says &#39;Dropout (a), FFN Output Masking (b), Expert Dropout (c), and Expert Output Masking (d) each reduces overfitting...&#39;. The word &#39;Masking&#39; is a typo: should be &#39;Masking&#39;.</p>
+    </div>
+  </div>
+</div>
+    <div class="plate__row plate__row--minor" id="review-minor-4">
+  <div class="plate__cell plate__paper" data-no-withdraw>
+    <p class="t-line apparatus"><span class="sr-only">The paper says, at </span>§5.1, Figure 9</p>
+  </div>
+  <div class="plate__cell plate__review">
+    <p class="t-line apparatus"><span class="sr-only">Pith says: </span>minor objection 4 of 5</p>
+    <div class="plate__text">
+      <p>The left panel shows routing stability for MoE (64 x 1/4) as a representative. However, the legend only says &#39;Model type: MoE (64 x 1/4)&#39;. The line colors presumably correspond to repetition rates, but this is not indicated in the legend. Please add a separate legend or specify in the caption.</p>
+    </div>
+  </div>
+</div>
+    <div class="plate__row plate__row--minor" id="review-minor-5">
+  <div class="plate__cell plate__paper" data-no-withdraw>
+    <p class="t-line apparatus"><span class="sr-only">The paper says, at </span>Related Work</p>
+  </div>
+  <div class="plate__cell plate__review">
+    <p class="t-line apparatus"><span class="sr-only">Pith says: </span>minor objection 5 of 5</p>
+    <div class="plate__text">
+      <p>Xue et al. (2023) is cited as &#39;To repeat or not to repeat&#39; but the reference appears as &#39;Xue et al., 2023&#39; in text. Ensure the name is correctly written as &#39;Xue&#39; throughout and the reference list entry matches the published version.</p>
+    </div>
+  </div>
+</div>
+  </details>
+  <div class="plate__full plate__settle" id="falsifier">
+    <p class="label">What would settle it</p>
+    <p class="plate__test">Repeat the core 80M active-parameter experiment (dense, MoE 32x1/4, MoE 64x1/4) across R in {1,4,16,64,256} using 5 independent random permutations of the full dataset, each constructing nested subsets as described in Appendix A.5. If the cross-over point at which dense models outperform MoE shifts by more than one R-step (e.g., from R=32 to R=16 or R=64) across permutations, the data construction is a non-negligible factor; otherwise the finding is robust.</p>
+    <p class="t-line apparatus">from the skeptic&#39;s reading</p>
+  </div>
+  <div class="plate__full plate__passes">
+    <p class="label">How the review went</p>
+    <p class="t-line apparatus">4 readings by deepseek-v4-flash · 11 Sep 2026</p>
+    <ol class="plate__pass-list">
+      <li class="plate__pass">
+        <span class="plate__pass-n t-line" aria-hidden="true">1</span>
+        <span class="plate__pass-name">Reader</span>
+        <span class="plate__pass-said">holds up</span>
+        <span class="plate__pass-meta t-line apparatus">confidence high</span>
+      </li>
+      <li class="plate__pass">
+        <span class="plate__pass-n t-line" aria-hidden="true">2</span>
+        <span class="plate__pass-name">Skeptic</span>
+        <span class="plate__pass-said">agrees</span>
+        <span class="plate__pass-meta t-line apparatus">32 s · 32,389 tokens read, 536 written</span>
+      </li>
+      <li class="plate__pass">
+        <span class="plate__pass-n t-line" aria-hidden="true">3</span>
+        <span class="plate__pass-name">Editor</span>
+        <span class="plate__pass-said">wrote the verdict above</span>
+        <span class="plate__pass-meta t-line apparatus">15 s · 33,078 tokens read, 542 written</span>
+      </li>
+      <li class="plate__pass">
+        <span class="plate__pass-n t-line" aria-hidden="true">4</span>
+        <span class="plate__pass-name">Referee</span>
+        <span class="plate__pass-said">minor revision: 2 major objections, 5 minor</span>
+        <span class="plate__pass-meta t-line apparatus">20 s · 32,084 tokens read, 1,814 written</span>
+      </li>
+    </ol>
+    <p class="t-line apparatus">Not run on this paper: the simulated authors&#39; defence.</p>
+    <p class="t-line apparatus">Pith did not check this review&#39;s objections against the paper.</p>
+  </div>
+</article>
+
+  <nav class="paper-page__actions" aria-label="What you can do" data-no-withdraw>
+    <a class="btn btn--text" href="/challenges/file/2609.11917">Challenge this review</a>
+    <a class="btn btn--text" href="#discussion">Comment</a>
+<a class="btn btn--text" href="/auth/orcid/start?next=/paper/ZOSDZJMR">This is my paper</a>
+  </nav>
+<aside class="paper-page__notice" aria-label="Paper version">
+  <p><b>Version 2 of this paper is newer than version 1, which this review read.</b> The review of version 1 stays in the record.</p>
+  <p class="t-small"><a href="/auth/login?next=/paper/2609.11917">Sign in</a> to request one public review of version 2.</p>
+  <p class="t-small">Need a private report now? <a href="/submit">Submit one.</a></p>
+</aside>
+  <section class="paper-page__section" aria-labelledby="in-full">
+    <h2 id="in-full">The review in full</h2>
+    
+<details class="fold" id="editors-note">
+  <summary>The review in brief, machine-written</summary>
+  <div class="fold__body prose measure">
+    <p>This paper delivers exactly what the title advertises: a systematic grid sweep showing that MoE models degrade faster than dense models when training data is repeated, and that the effect grows with total parameters. The experiments are well-controlled (compute-matched, multiple seeds, consistent patterns across three scales, four data domains, and several MoE configurations). The main result is practically relevant: at 32x repetition, MoEs underperform dense models, reversing the usual sparsity advantage. The regularization section is useful - dropout and output masking help, weight decay and router jitter don&#39;t - and the mechanistic analysis (routing ossification early in training, expert specialization rising with repetition) adds credibility.</p>
+    <p>The weakest point, as the reader flags, is the reliance on a single fixed random permutation for constructing nested token subsets. This means the observed patterns could in principle be specific to that permutation&#39;s prefix. However, the consistency across many model configurations and data domains makes this unlikely to reverse the central finding. The paper is honest about limitations and does not overclaim.</p>
+    <p>Who should read this: practitioners training MoE models in data-constrained regimes, and researchers working on scaling laws for sparse architectures. It won&#39;t surprise anyone who expected MoEs to be more vulnerable to repetition, but it provides concrete evidence and guidance. I would bring it to a reading group session focused on data scaling or MoE design. I would cite it if writing about data repetition effects for sparse models.</p>
+    <p>Recommendation: The paper deserves peer review. It is a solid, reproducible empirical study with clear significance. A reviewer should double-check the single-permutation issue and ask whether the nested construction systematically biases the token distribution at high repetition, but I expect the authors would have a reasoned response. Accept with minor suggestions about discussing permutation sensitivity.</p>
+  </div>
+</details>
+<details class="fold" id="strongest-objection">
+  <summary>The strongest objection</summary>
+  <div class="fold__body prose measure">
+    <p>The paper is a thorough and well-controlled empirical study. The central claim—that MoE models overfit more than dense models under data repetition—is supported by extensive experiments across scales, domains, architectures, and regularization strategies. I find no internally inconsistent argument or unsupported leap that would threaten the main conclusion. The weakest point is the reliance on a single fixed random permutation for constructing nested token subsets (Section 3, Data Repetition; Appendix A.5), which the reader also flags. While this is a standard technique, the lack of multiple data permutations means that the observed patterns could in principle be specific to that permutation&#39;s prefix. However, the consistency across many model configurations and data domains makes this unlikely to reverse the central finding. Thus, no load-bearing concern that would change the verdict.</p>
+    <p>The reader&#39;s weakest_assumption is that the nested token subsets from a fixed random permutation may not generalize. I agree that this is the weakest point, but I assess it as non-load-bearing because the pattern is consistent across many configurations and the paper does not claim it as a limitation that needs further testing. The reader verdict of ACCEPT with HIGH confidence is well-justified. I see no reason to change it.</p>
+  </div>
+</details>
+<details class="fold" id="referees-report">
+  <summary>The referee&#39;s report</summary>
+  <div class="fold__body prose measure">
+    <p>If the result holds, it has immediate practical significance for training large language models under data constraints, where MoE architectures are increasingly popular. The paper provides a well-controlled, compute-matched comparison across scales and domains, and the finding that the advantage of sparsity vanishes under high repetition is both surprising and actionable. The analysis of routing and specialization adds mechanistic insight. The paper also demonstrates that certain regularization methods (dropout, output masking) can partially recover performance, suggesting a path forward. These contributions are substantial and will inform both practitioners and future research on data-efficient MoE training.</p>
+  </div>
+</details>
+<details class="fold" id="pith-reading">
+  <summary>Pith&#39;s reading of the paper (a machine&#39;s summary, not the authors&#39;)</summary>
+  <div class="fold__body prose measure">
+    <p>This paper sets out to establish that Mixture-of-Experts (MoE) language models overfit to repeated training data earlier and more severely than dense transformers with the same number of active parameters. Across compute-matched models from 80M to 1B active parameters, dense models tolerate about eight repetitions with little degradation, while MoEs already deteriorate at four and, by $R=32$, fall behind dense models, reversing the usual efficiency advantage of sparsity. The severity tracks total rather than active parameters, so sparser configurations degrade fastest, and the pattern is similar across web-crawl, code, academic, and encyclopedic data. The proposed mechanism is that MoE routers stabilize early in training, giving each expert a nearly fixed shard of tokens to memorize as repetition grows. Dropout and masking-based regularization mitigate the damage, but nothing fully recovers the performance of all-unique data.</p><p><b>What carries the argument.</b> The load-bearing structure is the pairing of two ratios: sparsity $s$, the ratio of total to active parameters, and repetition rate $R$, the ratio of total to unique tokens. To compare them, the authors fix $T = 20 \cdot N_a$ and build unique-token sets as nested prefixes of one fixed random permutation, so higher $R$ means a smaller, fixed pool of tokens seen more often. The mechanism that carries the explanation is the router: top-1 routing decisions stabilize to about sixty percent agreement by step 400 (ten percent of training) and above ninety-five percent by the end, so each expert updates on an almost stationary shard of tokens throughout most of training, and repetition makes that shard entirely memorized. Expert knockout, zeroing one expert&#39;s output at inference and measuring the cross-entropy increase, is the operational measure of specialization that rises with $R$. Regularizers that drop or mask FFN outputs, including dropout, expert dropout, FFN output masking, and expert output masking, dampen specialization and recover much of the lost performance, whereas methods that change update magnitude or routing noise do not.</p><p id="core-claim"><b>Core claim.</b> On the paper&#39;s own terms, the discovery is that the benefit of MoE sparsity is conditional on the unique-data budget: under a fixed total token budget $T = 20 \cdot N_a$, where $N_a$ is active parameters, raising the repetition rate $R = T/U$ by shrinking the unique token set $U$ hurts MoE validation loss sooner and faster than dense loss. Dense 80M models degrade noticeably only near $R=8$, while 80M MoEs degrade at $R=4$, and by $R=32$ the ordering flips so that dense models win. Holding active parameters fixed, both more total experts and larger experts sharpen the response, and a 200M dense model behaves like an 80M-active MoE of intermediate total parameter count, so total parameters are the driver. The effect is nearly identical across four diverse domains and across filtered-to-unfiltered data mixes, and it persists when the total data budget is quadrupled. Mechanistically, the paper shows that MoE routers ossify within the first ten percent of training, confining each expert to a near-stationary token subset, and that expert specialization, measured as the held-out loss increase when one expert is knocked out at inference, grows with repetition. Dropout, expert dropout, and FFN or expert output masking reduce this overfitting, at sufficient strength keeping MoEs ahead of dense models beyond $R=64$, while weight decay, gradient clipping, and router jitter do nothing measurable.</p><p id="weakest-assumption"><b>The premise it rests on.</b> Every repetition-rate comparison rests on unique-token sets that are nested prefixes of one fixed random permutation of the corpus, so at high repetition the model sees a small, fixed, contiguous slice of data; a differently drawn unique set, such as per-epoch random resampling, could change how quickly MoEs fall behind dense models.</p>
+  </div>
+</details>
+<details class="fold" id="if-right">
+  <summary>If the paper is right (Pith&#39;s inferences, not the authors&#39;)</summary>
+  <div class="fold__body prose measure">
+    <p>Data-constrained scaling laws for sparse models must separate unique from total tokens and active from total parameters; a single token-to-parameter ratio hides the repetition response that flips the MoE advantage.</p>
+    <p>Anyone training MoEs on a limited pool of unique text should expect the sparse advantage to erode between $R=4$ and $R=32$ and may be better served by dense or lower-sparsity models in that regime.</p>
+    <p>Masking-based regularization is the identified practical lever: strong dropout or output masking keeps MoEs competitive beyond $R=64$, although never at the level of all-unique training.</p>
+    <p>Data mix design can substitute for regularization: surrounding a repeated domain with an unrepeated, semantically similar domain dampens the repeated domain&#39;s overfitting.</p>
+    <p>Because routers lock in early, training-time interventions that keep routing flexible into later stages appear as the natural next avenue if the mechanism claim is right.</p>
+    <p>The nested-prefix construction fixes the high-repetition unique set as an early slice of one permutation; my read is that drawing unique sets by random resampling each epoch, or interleaving repeated tokens differently, could move the crossover point, so the $R=32$ reversal should be re-tested under those conditions before being treated as universal.</p>
+    <p>Dropout cuts expert specialization while leaving router ossification almost unchanged, which suggests the causal chain runs through what experts learn rather than through the router; a decisive experiment would freeze the router late in training or force it to re-randomize, and see whether overfitting follows the experts or the routing.</p>
+    <p>Expert knockout and co-activation entropy both rise with repetition, yet the paper ties overfitting to specialization; in my view these two trends could also mean memorization spreads across expert pairs, which would argue for interventions that decorrelate experts rather than only silencing single ones.</p>
+    <p>A quantitative extension, fitting a repetition penalty that scales with total parameters and sparsity into a data-constrained scaling law for MoEs, would turn this qualitative reversal into a prescriptive training formula; the paper&#39;s sweeps are wide enough to support such a fit.</p>
+  </div>
+</details>
+<details class="fold" id="check-this-review" data-no-withdraw>
+  <summary>Check this review</summary>
+  <div class="fold__body prose">
+    <p class="t-line apparatus measure">Pith stored no record of this review&#39;s passes and took no fingerprint of it. Reviews made by code from 13 Nov 2026 on carry both.</p>
+    <div>
+      <p class="label">How often reviews like this one are right</p>
+      <p class="t-line apparatus measure">Reviews like this one: written by deepseek-v4-flash, where what was read was not recorded.</p>
+      <p class="t-line apparatus measure">How often objections from reviews like this one are right: <a href="/accuracy#by-lane">not yet measured</a></p>
+    </div>
+    <p class="t-small measure"><a href="/api/v1/verdicts/2609.11917" type="application/json">Every value above, in the review's public record (JSON)</a></p>
+  </div>
+</details>
+<details class="fold" id="human-review" data-no-withdraw>
+  <summary>Reviews by people</summary>
+  <div class="fold__body prose measure" id="signed-reviews">
+    <p>This review was written by a machine. No person has reviewed this paper on Pith yet. A scientist listed on Pith can review it for a fee, and their review is published here whatever it concludes.</p>
+    <p><a href="/paper/2609.11917/request-review">Request a human review</a></p>
+  </div>
+</details>
+<p class="t-small paper-page__method"><a href="/methodology">How Pith checks papers</a> · <a href="/paper/ZOSDZJMR/integrity">The full audit of this paper</a></p>
+  </section>
+  <section class="paper-page__section" aria-labelledby="the-paper" data-no-withdraw>
+    <h2 id="the-paper">The paper</h2>
+    <details class="fold" id="abstract">
+      <summary>Abstract</summary>
+      <div class="fold__body"><p class="paper measure">As the supply of human-written text is exhausted, it has become standard practice to repeat language model training data. Prior work has studied data repetition for densely activated Transformers, but the effects of data repetition remains largely unexplored for recently dominant sparse architectures such as Mixture-of-Experts (MoE), despite their increased compute efficiency. We vary data repetition rates across single- and multi-domain data mixes, and across MoE settings, including expert count and granularity. We consistently find, for models ranging from 80M to 1B active (8.5B total) parameters, that MoEs degrade more rapidly under data repetition. This effect increases with sparsity, dictated by total rather than active parameters. While 80M dense models can repeat data over 8x with minimal degradation, MoEs instead begin to suffer at 4x, and deteriorate rapidly, ceding their performance benefits in all-unique data settings to underperform dense models after 32x. We experiment with existing regularization methods as a potential remedy. We find that some methods, such as dropout, can mitigate overfitting. In particular, with strong masking-based regularization, MoEs are able to outperform dense models even when data is repeated more than 64 times. However, no method fully matches the performance of all-unique training data. Finally, we analyze internal mechanisms correlated with MoE overfitting in high repetition regimes, and find that MoE routing universally stabilizes early in training, and that expert specialization correlates with overfitting to repeated data. In sum, our work addresses the adverse interactions between sparsity and data repetition: we present evidence for the core mechanisms of overfitting and its potential remediation, and suggest promising avenues for future methods to reduce over-specialization in model parameters by disrupting memorization patterns.</p></div>
+    </details>
+    
+<div class="paper-page__record" id="record" data-no-withdraw>
+  <p class="t-small quiet measure">The paper's own sentences, arranged, kept beside the review and separate from it. Each label is drawn from a closed vocabulary; the number beside it is the probability the classifier gave that label. No sentence in this record was written by a model.</p>
+  <p class="t-line apparatus">abstract compiled · 2026-09-23</p>
+  <p class="t-line apparatus">The authors' main claim, as the classifier picked it out 0.59</p>
+  <p class="paper measure" id="main-claim">“In sum, our work addresses the adverse interactions between sparsity and data repetition: we present evidence for the core mechanisms of overfitting and its potential remediation, and suggest promising avenues for future methods to reduce over-specialization in model parameters by disrupting memorization patterns.”</p>
+  <p class="t-line apparatus measure">How the main claim is stated: asserted 0.68</p>
+  <p class="t-line apparatus measure">What the abstract itself states, as probabilities: claims first 0.15 · states limitation 0.91 · human participants 0.03 · controlled comparison 0.91 · randomized assignment 0.02 · states quantitative result 0.98 · compares with prior results 0.96 · mentions code or data availability 0.02</p>
+  <details class="fold" id="record-abstract">
+    <summary>The abstract, sentence by sentence</summary>
+    <div class="fold__body">
+      <p class="t-small quiet measure">This table labels the abstract only (arXiv listing abstract v1). The number is the probability the classifier gave the label.</p>
+      <div class="table-scroll" role="region" aria-label="The abstract, sentence by sentence" tabindex="0">
+      <table class="paper-page__table">
+        <thead><tr><th scope="col">Sentence</th><th scope="col">Role</th><th scope="col">The authors' own work</th><th scope="col">States the main conclusion</th><th scope="col">Strength</th></tr></thead>
+        <tbody>
+          <tr>
+            <td class="paper">As the supply of human-written text is exhausted, it has become standard practice to repeat language model training data.</td>
+            <td class="t-line">background 1.00</td>
+            <td class="t-line"> 0.05</td>
+            <td class="t-line"> 0.02</td>
+            <td class="t-line">asserted 1.00</td>
+          </tr>
+          <tr>
+            <td class="paper">Prior work has studied data repetition for densely activated Transformers, but the effects of data repetition remains largely unexplored for recently dominant sparse architectures such as Mixture-of-Experts (MoE), despite their increased compute efficiency.</td>
+            <td class="t-line">gap 0.99</td>
+            <td class="t-line"> 0.04</td>
+            <td class="t-line"> 0.03</td>
+            <td class="t-line">asserted 0.94</td>
+          </tr>
+          <tr>
+            <td class="paper">We vary data repetition rates across single- and multi-domain data mixes, and across MoE settings, including expert count and granularity.</td>
+            <td class="t-line">method 0.92</td>
+            <td class="t-line"> 0.95</td>
+            <td class="t-line"> 0.02</td>
+            <td class="t-line">asserted 0.74</td>
+          </tr>
+          <tr>
+            <td class="paper">We consistently find, for models ranging from 80M to 1B active (8.5B total) parameters, that MoEs degrade more rapidly under data repetition.</td>
+            <td class="t-line">result 1.00</td>
+            <td class="t-line"> 0.97</td>
+            <td class="t-line"> 0.68</td>
+            <td class="t-line">asserted 1.00</td>
+          </tr>
+          <tr>
+            <td class="paper">This effect increases with sparsity, dictated by total rather than active parameters.</td>
+            <td class="t-line">result 0.94</td>
+            <td class="t-line"> 0.91</td>
+            <td class="t-line"> 0.22</td>
+            <td class="t-line">asserted 1.00</td>
+          </tr>
+          <tr>
+            <td class="paper">While 80M dense models can repeat data over 8x with minimal degradation, MoEs instead begin to suffer at 4x, and deteriorate rapidly, ceding their performance benefits in all-unique data settings to underperform dense models after 32x.</td>
+            <td class="t-line">result 1.00</td>
+            <td class="t-line"> 0.95</td>
+            <td class="t-line"> 0.40</td>
+            <td class="t-line">asserted 1.00</td>
+          </tr>
+          <tr>
+            <td class="paper">We experiment with existing regularization methods as a potential remedy.</td>
+            <td class="t-line">method 0.74</td>
+            <td class="t-line"> 0.87</td>
+            <td class="t-line"> 0.02</td>
+            <td class="t-line">hedged possibility 0.49</td>
+          </tr>
+          <tr>
+            <td class="paper">We find that some methods, such as dropout, can mitigate overfitting.</td>
+            <td class="t-line">result 1.00</td>
+            <td class="t-line"> 0.96</td>
+            <td class="t-line"> 0.04</td>
+            <td class="t-line">asserted 0.88</td>
+          </tr>
+          <tr>
+            <td class="paper">In particular, with strong masking-based regularization, MoEs are able to outperform dense models even when data is repeated more than 64 times.</td>
+            <td class="t-line">result 1.00</td>
+            <td class="t-line"> 0.96</td>
+            <td class="t-line"> 0.09</td>
+            <td class="t-line">asserted 0.99</td>
+          </tr>
+          <tr>
+            <td class="paper">However, no method fully matches the performance of all-unique training data.</td>
+            <td class="t-line">limitation 0.61</td>
+            <td class="t-line"> 0.91</td>
+            <td class="t-line"> 0.08</td>
+            <td class="t-line">asserted 1.00</td>
+          </tr>
+          <tr>
+            <td class="paper">Finally, we analyze internal mechanisms correlated with MoE overfitting in high repetition regimes, and find that MoE routing universally stabilizes early in training, and that expert specialization correlates with overfitting to repeated data.</td>
+            <td class="t-line">result 0.94</td>
+            <td class="t-line"> 0.97</td>
+            <td class="t-line"> 0.16</td>
+            <td class="t-line">asserted 1.00</td>
+          </tr>
+          <tr>
+            <td class="paper">In sum, our work addresses the adverse interactions between sparsity and data repetition: we present evidence for the core mechanisms of overfitting and its potential remediation, and suggest promising avenues for future methods to reduce over-specialization in model parameters by disrupting memorization patterns.</td>
+            <td class="t-line">contribution 0.82</td>
+            <td class="t-line"> 0.89</td>
+            <td class="t-line"> 0.85</td>
+            <td class="t-line">asserted 0.68</td>
+          </tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="t-line apparatus">What kind of paper the classifier reports this is: empirical study 1.00 · evidence from observation or experiment 0.97</p>
+    </div>
+  </details>
+  <details class="fold" id="record-coverage">
+    <summary>What was examined, and what was not</summary>
+    <div class="fold__body">
+      <p class="t-line apparatus">Sources read</p>
+      <ul class="paper-page__list"><li class="t-small">arXiv listing abstract v1</li></ul>
+      <p class="t-line apparatus">Not examined</p>
+      <ul class="paper-page__list"><li class="t-small">full text</li><li class="t-small">figures and tables</li><li class="t-small">references and citing sentences</li><li class="t-small">relations to other papers</li></ul>
+      <p class="t-line apparatus">Levels run</p>
+      <ul class="paper-page__list"><li class="t-small">P abstract</li></ul>
+      <p class="t-line apparatus">Not run</p>
+      <ul class="paper-page__list"><li class="t-small">S sections</li><li class="t-small">T body sentences</li><li class="t-small">C citations</li><li class="t-small">R cross-paper relations</li></ul>
+      <p class="t-line apparatus">How the labels were made</p>
+      <p class="t-small measure" id="record-build">Compiled by classifier-1.13.0 via TypeSafe API, question bank abstract-p1-20260923, 2026-09-23: 1 request, 9,018 input tokens.</p>
+    </div>
+  </details>
+  <p class="t-small quiet measure">Every quoted sentence on this record is the authors'. Every label is from Pith's closed vocabulary, with the probability shown beside it. <a href="/api/v1/records/2609.11917" type="application/json">This record as JSON</a></p>
+</div>
+    
+<details class="fold" id="figures" data-no-withdraw>
+  <summary>Figures (24)</summary>
+  <div class="fold__body">
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p004_1.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p004_1.png" alt="Figure 1 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 1.</b> Across active parameter scales, data repetition rates over 8× result in increasingly severe overfitting. Sparser models overfit more (§3.1). At 80M, 200M, and 1B active parameters, we fix the total data budget T = 20 · Na, and vary the data repetition rate R via different sized unique token sets. As R increases, models increasingly overfit. Sparsity exacerbates overfitting behavior. Larger and sparser models overfit more at lower R. 0 500 1000 1500 Train Step 0.001 0.01 0.1 1 10 Train CE ( ↓) 64x 128x 256x 512x 1024x Dense (1 x 1) 0 500 1000 1500 Train Step 0.001 0.01 0.1 1 10 64x…</figcaption>
+    </figure>
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p004_2.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p004_2.png" alt="Figure 2 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 2.</b> At higher repetition rates, training loss falls to 0 as models overfit to the repeated data (§3.1). Early in training, train (above) and validation (below) loss fall together, but, at high repetition rate R, train loss falls rapidly to 0, indicating memorization of training data, while validation loss rises. Additional model scales in Appendix</figcaption>
+    </figure>
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p005_3.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p005_3.png" alt="Figure 3 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 3.</b> Across all train domains, sparse MoE models overfit more, ceding their benefit over dense models as repetition rates rise (§3.2). We train dense and MoE models on a single domain. Our experiments span web crawl (DCLM), code (StarCoder), academic (peS2o), and encyclopedic (Wikipedia) text. Trends are near-identical across all data domains: models underperform as repetition rates rise, with MoEs overfitting more rapidly. DCLM-BASELINE with DCLM-POOL. We interpolate between all-unfiltered and all-filtered with 5 settings consisting of the following DCLM (baseline %, pool %): (0%,…</figcaption>
+    </figure>
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p006_4.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p006_4.png" alt="Figure 4 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 4.</b> In MoEs, higher sparsity results in a greater reaction to data repetition (§3.1). We consider two settings: (a) fixed expert granularity, increased sparsity via greater total expert count; (b) fixed total expert count, increased sparsity via larger experts. Overfitting increases with total parameters, corresponding to (a) more total experts and (b) larger experts. Lines across (a) and (b) with the same color have identical total parameter count. 1 2 4 8 16 32 64 Repetition Rate 4 5 6 7 8 Common Crawl CE ( ↓) Model type Dense (1 x 1) MoE (64 x 1/4)</figcaption>
+    </figure>
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p006_5.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p006_5.png" alt="Figure 5 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 5.</b> Data repetition effects are consistent across data-to-parameter ratios (§3.1). We increase total to￾kens per active parameter from 20 to 80, and observe no difference in data repetition overfitting between the two token-to-active-parameter ratios. Mixing repeated StarCoder with all-unique DCLM does not impact repetition effects. In Figure 7a, we find that, regardless of the proportion of T assigned to StarCoder, code validation loss rises according to the same pattern in §3.1-3.2. Web crawl validation loss only rises with the repetition rate of StarCoder if it occupies at least half…</figcaption>
+    </figure>
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p007_6.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p007_6.png" alt="Figure 6 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 6.</b> Repetition effects are consistent across data quality (§3.3). Validation CE Loss for 80M dense and MoE (64 x 1/4) on the DCLM-POOL and -BASELINE interpolation, where % filtered indicates the proportion of the data mix dedicated to the heavily filtered DCLM-BASELINE data. Left: CE against the DCLM-BASELINE %. A higher percentage of filtered data results in better performance. As in §3.1-3.2, MoE performance deteriorates more rapidly than dense at higher R, regardless of data. Right: CE Loss against repetition rate. Trends are largely similar across data quality and model…</figcaption>
+    </figure>
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p008_7.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p008_7.png" alt="Figure 7 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 7.</b> Mixing a repeated data domain with a non-repeated domain may have a regularizing effect (§3.4). We mix peS2o and StarCoder, repeated R ∈ {1, 2, 4, 8, 16, 32} times, into non-repeated DCLM, with various proportions of peS2o/StarCoder. We find that DCLM + StarCoder mixes degrade similarly with repetition, regardless of the Star￾Coder mixing percentage. However, DCLM appears to have a regularizing effect in DCLM + peS2o mixes: as DCLM takes up a larger proportion of the mix, high repetition rates (R = 32) degrade at a slower rate. 5 MECHANISTIC INVESTIGATION OF DATA REPETITION In §3,…</figcaption>
+    </figure>
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p009_8.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p009_8.png" alt="Figure 8 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 8.</b> Dropout (a), FFN Output Masking (b), Expert Dropout (c), and Expert Output Masking (d) each reduces overfitting from data repetition (§4). Of the regularization methods studied in §4, these 4 dramatically decrease the response to data repetition. However, weight decay and gradient norm clipping, as well as MoE router jitter, have minimal effect. See additional figures in Appendix B.5. Higher data repetition exacerbates router ossification. In Figure 9a, router stability rises uniformly across all data repetition rates until step 600, at which point higher repetition models begin to…</figcaption>
+    </figure>
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p010_9.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p010_9.png" alt="Figure 9 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 9.</b> Routing ossifies early in training, exacerbated by repetition (§5.1). We show Top-1 routing stability, defined as the fraction of held-out Common Crawl tokens that keep the same top-1 expert between consecutive check￾points (200 steps apart), averaged over layers. Left: For the 80M MoE (64 x 1/4) models, consecutive checkpoint agreement is near chance (1/64) at the start of training, but over 0.9 for the second half of training. Stability increases with repetition, up to R = 32, where the router appears to destabilize. Right: We show the Top-1 routing stability at the end of…</figcaption>
+    </figure>
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p010_10.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p010_10.png" alt="Figure 10 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 10.</b> Repetition increases expert specialization; dropout reduces this effect (§5.2). We compute the increase in held-out CE when one expert’s output is zeroed at inference time, and show the median over all experts and MoE layers of the final checkpoint. Left (80M active parameters): Expert specialization grows with repetition rate, and is overall higher when there are fewer total experts, but is unaffected by expert granularity (Appendix</figcaption>
+    </figure>
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p018_11.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p018_11.png" alt="Figure 11 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 11.</b> Across active parameter scales, data repetition rates over 8 result in increasingly severe overfitting. Sparser models overfit more (§3.1). At 80M, 200M, and 1B active parameters, we fix the total data budget T = 20 · Na, and vary the data repetition rate R via different sized unique token sets. As R increases, models increasingly overfit, as we observe decreasing train loss and rising validation loss. Sparsity exacerbates overfitting behavior. Larger sparse models overfit more at lower R. We also consider two additional data repetition rates R ≈ 2 15 , 2 20 at 80M active…</figcaption>
+    </figure>
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p020_12.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p020_12.png" alt="Figure 12 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 12.</b> At higher repetition rates, training loss falls to 0, which suggests overfitting to the repeated data (§3.1). We show the training and validation loss curves over the course of training. We consistently observe that higher repetition results in training loss curves that approach 0, mirrored by validation loss curves that rise. At sufficiently high R, we observe the double descent phenomenon Muennighoff et al. (2023), in which validation curves peak then fall. 20</figcaption>
+    </figure>
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p021_13.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p021_13.png" alt="Figure 13 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 13.</b> Routing imbalance training curves do not follow clear patterns at lower repetition, but are outliers at high repetition. We plot the routing imbalance, defined as the ratio between the maximum and median expert load, averaged over tokens in the batch. At small scale, routing imbalance does not appear correlated with load imbalance until R &gt; 128, where curves become outliers. At 1B scale, load imbalance curves become disordered, and appear to partially cycle with data repetition periods. 21</figcaption>
+    </figure>
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p022_14.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p022_14.png" alt="Figure 14 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 14.</b> Routing load balancing loss training curves do not follow clear patterns at small model scale, but may correlate with repetition at larger scale. We report the load balancing loss, as defined in §2. At 80M and 200M, all settings show similar curves. At 1B, high repetition rates appear to affect load balancing loss, with intermediate values of R = 8, 16, 32 resulting in periodicity, and outlier curves at R = 64, 128, 256. It is possible that repetition itself increases load balancing loss, but that the extremely low training loss at high R results in a relatively strong optimization…</figcaption>
+    </figure>
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p023_15.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p023_15.png" alt="Figure 15 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 15.</b> Router z-loss training curves cycle with data repetition. We report the router z-loss (Zoph et al., 2022b). High repetition rates appear to affect z-loss, data-repetition driven cycles at 200M and 1B scale. Higher repetition rates result in higher z-loss with a double peak relatively early in training, resolving to a lower final z-loss. It is possible that high repetition typically results in higher z-loss, but that the extremely low training loss at high R results in a relatively strong optimization signal from auxiliary losses, eventually driving z-loss to fall. 23</figcaption>
+    </figure>
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p025_16.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p025_16.png" alt="Figure 16 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 16.</b> Dropout (a), FFN Output Masking (d), Expert Dropout (e), and Expert Output Masking (f) each reduces overfitting from data repetition (§4). Of the regularization methods studied in §4, these 4 dramatically decrease the response to data repetition. However, weight decay (b) and gradient norm clipping (c), as well as MoE router jitter (f), have minimal effect. 25</figcaption>
+    </figure>
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p028_19.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p028_19.png" alt="Figure 19 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 19.</b> Routing ossifies early in training, exacerbated by repetition (§5.1). We show Top-1 routing stability, which we define as the fraction of held-out Common Crawl tokens that keep the same top-1 expert between consecutive checkpoints (200 steps apart), averaged over layers, for the 80M MoE models. At the beginning of training, consecutive checkpoint agreement is near chance, at roughly 1 n for all MoE (n x g) configurations. However, routing stability rises rapidly for all settings, with fewer than 25% of tokens routed to a different top-1 expert when comparing step 400 to 600. Router…</figcaption>
+    </figure>
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p029_20.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p029_20.png" alt="Figure 20 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 20.</b> Routing stability, expert specialization, and expert-coactivation entropy rise slightly with repetition rate (§5). We show more MoE configurations for (a) end-of-training routing stability, (b) expert knockout effect, and (c) expert co-activation entropy. (a) End-of-training routing stability increases slightly with repetition rate R. Higher expert count naturally results in lower stability, as there are more experts to choose from. Fewer active, but larger experts slightly decreases stability. (b) Expert specialization increases slightly with R. Higher expert count results in…</figcaption>
+    </figure>
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p029_21.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p029_21.png" alt="Figure 21 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 21.</b> Routing stability, expert specialization, and expert-coactivation entropy rise slightly with repetition rate at 200M active parameters (§5). We show 200M MoE (32 x 1/4) and MoE (64 x 1/4) configurations for (a) end-of-training routing stability, (b) expert knockout effect, and (c) expert co-activation entropy. (a) End-of-training routing stability increases slightly with repetition rate R. Higher expert count naturally results in lower stability, as there are more experts to choose from. (b) Expert specialization increases slightly with R. Higher expert count results in lower…</figcaption>
+    </figure>
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p030_22.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p030_22.png" alt="Figure 22 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 22.</b> Dropout increases routing stability and expert-coactivation entropy, but decreases expert specializa￾tion (§5). We show, for various dropout settings on our 200M MoE (64 x 1/4) configurations: (a) end-of-training routing stability, (b) expert knockout effect, and (c) expert co-activation entropy. (a) End-of-training routing stability increases with higher dropout probability, and still rises with repetition rate R. (b) Expert specialization decreases with higher dropout probability, but still increases slightly with R. (c) Co-activation entropy of expert pairs (normalized by…</figcaption>
+    </figure>
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p033_23.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p033_23.png" alt="Figure 23 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 23.</b> Held-out language modeling loss largely follows the same patterns. For 80M, 200M, and 1B active parameter models trained on OLMoE mix, we show held-out language modeling loss on a wide variety of domains. Performance depends on the exact domain, but largely follows the trends shown in</figcaption>
+    </figure>
+    <figure class="paper-page__figure">
+      <a href="/extras-by-id/2609.11917/figures/full_fig_p035_24.png"><img loading="lazy" src="/extras-by-id/2609.11917/figures/fig_p035_24.png" alt="Figure 24 of the paper"></a>
+      <figcaption class="paper measure"><b>Figure 24.</b> Downstream task performance closely follows validation loss. For 80M, 200M, and 1B active parameter models, downstream task loss is subject to random noise, but loosely follows trends of validation loss. 35</figcaption>
+    </figure>
+    <p class="t-small quiet">Showing 22 of the paper's 24 figures. Figures are the authors', reproduced from the paper.</p>
+  </div>
+</details>
+    
+<details class="fold" id="cited-by" data-no-withdraw>
+  <summary>Cited by 2 Pith papers</summary>
+  <div class="fold__body">
+    <p class="t-small quiet measure">Reviewed papers on Pith that cite this one. <a href="/citations/088807cc-fd8a-4800-80f6-bf57fb78e7fc">The full citation record</a></p>
+    <ol class="paper-page__citing">
+      <li>
+        <a class="paper" href="/paper/2611.16956">Lara Mini Base: Language Diversity as a Resource, Not a Trade-off</a>
+        <span class="t-line apparatus">cs.CL · Nov 2026</span>
+      </li>
+      <li>
+        <a class="paper" href="/paper/2610.00394">Forking: Sudden Overfitting Under Replay</a>
+        <span class="t-line apparatus">cs.LG · Sep 2026</span>
+      </li>
+    </ol>
+  </div>
+</details>
+  </section>
+  <div class="prose paper-page__carried">
+    
+
+
+
+    
+
+  </div>
+
+  <section class="paper-page__section" id="discussion" aria-labelledby="discussion-head">
+    <h2 id="discussion-head">Challenges and discussion</h2>
+    <p class="measure quiet">Disagree with the review, or know something it missed? Leave a comment, or <a href="/challenges/file/2609.11917">challenge this review</a> formally: a challenge becomes a permanent entry in this paper's record, and its decision is published here.</p>
+    
+<div class="paper-page__comments" id="comments" data-no-withdraw>
+  <p class="quiet">No comments yet.</p>
+  <p><a href="/auth/login?next=/paper/2609.11917%23comments">Sign in to comment</a></p>
+</div>
+  </section>
+  <section class="section digest-signup" id="digest" aria-labelledby="digest-h">
+  <h2 id="digest-h">Come back by email</h2>
+  <form class="field-row" action="/digest/subscribe" method="post">
+    <input type="hidden" name="field" value="cs">
+    <input type="hidden" name="from" value="/paper/2609.11917">
+    <div class="field">
+  <label class="field__label" for="digest-email">Pith&#39;s weekly digest for computer science, by email every Monday</label>
+  <input class="field__input" id="digest-email" name="email" type="email" value="" placeholder="you@university.edu" autocomplete="email" required>
+</div>
+    <button class="btn" type="submit">Send me the digest</button>
+  </form><p class="field__hint measure">A short list of the week&#39;s newly reviewed papers. Nothing is sent until you confirm from your inbox, and every email has a link that stops it. No account.</p>
+</section>
+
+  <footer class="paper-page__foot" data-no-withdraw>
+    <details class="fold" id="cite">
+      <summary>Cite this paper, or this review</summary>
+      <div class="fold__body">
+        <p class="t-line measure">Atindra Jha, Margaret Li, Jure Leskovec, Percy Liang, Luke Zettlemoyer. &#34;Data Scarcity and Model Sparsity: Mixtures-of-Experts Overfit More to Repeated Data.&#34; arXiv:2609.11917 (2026). https://pith.science/paper/2609.11917</p>
+        <p class="t-line measure">Pith. Machine review of arXiv:2609.11917 (11 Sep 2026). https://pith.science/paper/2609.11917</p>
+        <p class="t-small"><b>Cite this review</b> in BibTeX</p>
+        <pre class="cite-bibtex" id="cite-review">@misc{pith2026260911917,
+  author       = {Pith},
+  title        = {Pith review of: Data Scarcity and Model Sparsity: Mixtures-of-Experts Overfit More to Repeated Data},
+  year         = {2026},
+  howpublished = {\url{https://pith.science/paper/2609.11917}},
+  note         = {Machine review of arXiv:2609.11917}
+}</pre>
+      </div>
+    </details>
+    <p class="t-small">Have a paper of your own? <a href="/submit">The first review is free.</a></p>
+    <p class="paper-page__receipt t-line apparatus">pith:ZOSDZJMR · review 68152972-1bb0-42bc-bf8a-e5c75ee2d29e · deepseek-v4-flash · <a href="#check-this-review">check this review</a> · <a href="/api/v1/verdicts/2609.11917" type="application/json">this review as JSON</a> · <a href="/api/v1/records/2609.11917" type="application/json">the sentence labels as JSON</a> · <a href="/pith/ZOSDZJMRUNHS525EURGB7JUL4D">Pith's permanent record</a> · <a href="/api/v1/bundles/ZOSDZJMRUNHS525EURGB7JUL4D" type="application/json">signed record</a> · <a href="/api/v1/papers/2609.11917" type="application/json">the paper's entry as JSON</a>
+    </p>
+  </footer>
+</article>
+
+</div>
+</main>
+<footer class="site-foot">
+  <div class="wrap">
+    <nav class="site-foot__nav" id="site-menu" aria-label="All of Pith">
+      <div>
+        <h2>Fields</h2>
+        <ul>
+          <li><a href="/c/physics">Physics</a></li>
+          <li><a href="/c/math">Mathematics</a></li>
+          <li><a href="/c/cs">Computer Science</a></li>
+          <li><a href="/c/q-bio">Biology</a></li>
+          <li><a href="/c/q-fin">Finance</a></li>
+          <li><a href="/c/stat">Statistics</a></li>
+          <li><a href="/c/eess">Systems</a></li>
+          <li><a href="/c/econ">Economics</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>For authors</h2>
+        <ul>
+          <li><a href="/submit">Submit a paper</a></li>
+          <li><a href="/authors#reviewed">Pith reviewed my paper</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Pith</h2>
+        <ul>
+          <li><a href="/about">About</a></li>
+          <li><a href="/accuracy">How good are the reviews</a></li>
+          <li><a href="/data">Data</a></li>
+          <li><a href="/digest">Digest</a></li>
+          <li><a href="/press">Press</a></li>
+          <li><a href="/support">Support</a></li>
+          <li><a href="/terms">Terms</a></li>
+          <li><a href="/about/privacy">Privacy</a></li>
+          <li><a href="/more">More</a></li>
+          <li><a href="/auth/login">Sign in</a></li>
+        </ul>
+      </div>
+    </nav><p class="site-foot__legal">Pith reviews are machine-made and fallible: versioned, signed, and appealable. They are not journal acceptance and no substitute for expert scrutiny.</p>
+    <p class="site-foot__legal">A project of <a href="/about/operator">Recognition Physics Research Institute</a>, a Texas not-for-profit.</p>
+  </div>
+</footer><script src="/static/js/count.js?v=dbaed540c6" defer></script>
+
+</body>
+</html>
