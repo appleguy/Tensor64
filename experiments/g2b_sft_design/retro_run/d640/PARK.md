@@ -1,0 +1,2 @@
+Blocker: final same-thread Extra High ChatGPT Web round cannot be launched because M1 ticket df8d70 remains queued (`sent:false`) and has no conversation URL; lane instructions prohibit retrying/requeueing it.
+Resume: when the Web pump sends df8d70 and exposes its conversation URL, run the final round in that thread and integrate its reply; alternatively, tensor64-lead explicitly changes the same-thread requirement or settles the queued ticket.

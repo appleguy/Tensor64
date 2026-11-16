@@ -362,3 +362,6 @@
 - Rechecked the lead-owned Finalize state, source-linked section, integrated recipe, local evals, and current M1 queue artifact. No new searches or sources were authorized or added.
 - RESULT now states source-keyed verdicts for all six recipe topics and distinguishes the checkpoint's same-token route swap and fake-QAT/float comparison from unrun trained-router and packed-INT4 comparisons.
 - Remaining gap: the owner-directed final Extra High same-thread Web round cannot run because M1 df8d70 remains queued/sent:false and has no conversation URL. Do not retry/requeue; integration handoff is already complete.
+
+## Blocker
+- Final Extra High same-thread review cannot run until queued M1 df8d70 is sent and exposes its conversation URL. Resume trigger: pump dispatches it, or tensor64-lead explicitly changes the same-thread requirement/settles the ticket. Do not retry/requeue.
