@@ -1,0 +1,544 @@
+{
+  "build_command": "make -j4 PROBE_BUILD_ID=rsp-opcode-v1",
+  "build_id": "rsp-opcode-v1",
+  "build_log_path": "/Volumes/NVM/AI_Coding_Projects/.lane-worktrees/Tensor64/t64-rsp-opcode-probe/benchmarks/n64/rsp_opcode_probe/build/build.log",
+  "build_log_sha256": "57367fb44a486f55a154f7b8c57c1f71bea2abcefe5caaaac8ce3f99f835d745",
+  "build_utc": "2026-11-16T14:26:02.078664+00:00",
+  "case_list_file_sha256": "3fe757097680b36c368f8a458d4aee67c31fdfa4e7015ce8e74a817a0de2df2f",
+  "case_list_path": "/Volumes/NVM/AI_Coding_Projects/.lane-worktrees/Tensor64/t64-rsp-opcode-probe/benchmarks/n64/rsp_opcode_probe/build/case_list.json",
+  "case_list_sha256": "2e852330a64e3918cf97120a655fd0e114dfd93a7aa1f96a001c7d1574afe8c2",
+  "elf_alloc_sections_in_rom": {
+    ".ctors": {
+      "bytes": 24,
+      "elf_address": 2147972872,
+      "rom_offset": 496136,
+      "sha256": "a4872b8e9b2ab12f379a59046779bce2c845d1de10f46c4a6be2f60a27094b00"
+    },
+    ".data": {
+      "bytes": 2792,
+      "elf_address": 2147972896,
+      "rom_offset": 496160,
+      "sha256": "a23aaec70c9ffd72a9212e47ec7a72e206b02a43768187edbd103b8629f8a0a0"
+    },
+    ".eh_frame": {
+      "bytes": 4,
+      "elf_address": 2147590096,
+      "rom_offset": 4,
+      "sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
+    },
+    ".intvectors": {
+      "bytes": 392,
+      "elf_address": 2147483648,
+      "rom_offset": 7540,
+      "sha256": "8be5cd9fcb90101701adc7363956bdae55d1dfadedd382463a909434ce3f5dc3"
+    },
+    ".rodata": {
+      "bytes": 382744,
+      "elf_address": 2147590104,
+      "rom_offset": 113368,
+      "sha256": "75a2f40c15679943442fc0a09561141dd682ce9f1f2cbce0100d683b87bfd574"
+    },
+    ".sdata": {
+      "bytes": 184,
+      "elf_address": 2147975688,
+      "rom_offset": 498952,
+      "sha256": "b627dfddda7e97776d05924f62d2ca0ce204a98b54bd0ea93f271c1c66ab6781"
+    },
+    ".text": {
+      "bytes": 105424,
+      "elf_address": 2147484672,
+      "rom_offset": 7936,
+      "sha256": "9bc962a6ffb369ff1267ff5b4669c557edc7d72a46ac2419cf76fee87a9a5075"
+    }
+  },
+  "elf_compression": 0,
+  "elf_path": "/Volumes/NVM/AI_Coding_Projects/.lane-worktrees/Tensor64/t64-rsp-opcode-probe/benchmarks/n64/rsp_opcode_probe/build/t64_rsp_opcode_probe.elf",
+  "elf_sha256": "c51297bcc999ac79d4c64bbf36cba19a0bf1c2935e68c506f3da55aeb6692c08",
+  "emulator_execution": false,
+  "evidence_class": "HOST",
+  "interval": "CP0 Count around CPU SP start through HALT observation, includes launch/polling",
+  "label": "UNCLEAN",
+  "libdragon_preview": 0,
+  "physical_execution": false,
+  "rom_bytes": 540672,
+  "rom_path": "/Volumes/NVM/AI_Coding_Projects/.lane-worktrees/Tensor64/t64-rsp-opcode-probe/benchmarks/n64/rsp_opcode_probe/t64_rsp_opcode_probe.z64",
+  "rom_sha256": "05795316b1e02c4fbbba52594a8851f53ad61e87edd0d6f6714e3996a1fed991",
+  "rsp_images": {
+    "p000_case": {
+      "address": 2147607840,
+      "bytes": 4096,
+      "sha256": "0e119f6de8c0babd98428259f5fcdfac6a905454fc0806962da4d817f57a4145"
+    },
+    "p000_null": {
+      "address": 2147611936,
+      "bytes": 4096,
+      "sha256": "eba310bbea93b16ed2c0ac9c4a4d26afd3b8cb1c78d4ac0de1b2c1f1dc7dcd5e"
+    },
+    "p001_case": {
+      "address": 2147616032,
+      "bytes": 4096,
+      "sha256": "3906a20b057d00d4687bad1bf4b3905d8e9f32f12f8ad8fdcf59de4a3a725c3d"
+    },
+    "p001_null": {
+      "address": 2147620128,
+      "bytes": 4096,
+      "sha256": "eba310bbea93b16ed2c0ac9c4a4d26afd3b8cb1c78d4ac0de1b2c1f1dc7dcd5e"
+    },
+    "p002_case": {
+      "address": 2147624224,
+      "bytes": 4096,
+      "sha256": "bfd3075cb6fcf87640003999f6b3565448c52aedee563b368f9c3a6a9ca431ed"
+    },
+    "p002_null": {
+      "address": 2147628320,
+      "bytes": 4096,
+      "sha256": "eba310bbea93b16ed2c0ac9c4a4d26afd3b8cb1c78d4ac0de1b2c1f1dc7dcd5e"
+    },
+    "p003_case": {
+      "address": 2147632416,
+      "bytes": 4096,
+      "sha256": "78aefa968e79dbe2bf4b1f12774f646f516a842175dc16379f6374b69a579582"
+    },
+    "p003_null": {
+      "address": 2147636512,
+      "bytes": 4096,
+      "sha256": "eba310bbea93b16ed2c0ac9c4a4d26afd3b8cb1c78d4ac0de1b2c1f1dc7dcd5e"
+    },
+    "p004_case": {
+      "address": 2147640608,
+      "bytes": 4096,
+      "sha256": "b32fb7e908f81e929a841b98da94bafc197fe0cb8baae5ffc31696ed4a777bc7"
+    },
+    "p004_null": {
+      "address": 2147644704,
+      "bytes": 4096,
+      "sha256": "eba310bbea93b16ed2c0ac9c4a4d26afd3b8cb1c78d4ac0de1b2c1f1dc7dcd5e"
+    },
+    "p005_case": {
+      "address": 2147648800,
+      "bytes": 4096,
+      "sha256": "dbeb57b36ce537207b47e20913e6497bbe426fce7b7a27893342b79383980aab"
+    },
+    "p005_null": {
+      "address": 2147652896,
+      "bytes": 4096,
+      "sha256": "eba310bbea93b16ed2c0ac9c4a4d26afd3b8cb1c78d4ac0de1b2c1f1dc7dcd5e"
+    },
+    "p006_case": {
+      "address": 2147656992,
+      "bytes": 4096,
+      "sha256": "d3f9fa5e6a939b62ba361d3a081dc8fb58ec60c28c33e643f4f4d7e21b22ef2a"
+    },
+    "p006_null": {
+      "address": 2147661088,
+      "bytes": 4096,
+      "sha256": "eba310bbea93b16ed2c0ac9c4a4d26afd3b8cb1c78d4ac0de1b2c1f1dc7dcd5e"
+    },
+    "p007_case": {
+      "address": 2147665184,
+      "bytes": 4096,
+      "sha256": "cbe53e75c6e23605fbaf16f4f61729ec6d3a3a138351ef31eb9ee2f0d7a8f52f"
+    },
+    "p007_null": {
+      "address": 2147669280,
+      "bytes": 4096,
+      "sha256": "ebc989d35eff6ef9e2909adeda78a1d7b6a71e6d78ed113279c1a4e86a63e7d5"
+    },
+    "p008_case": {
+      "address": 2147673376,
+      "bytes": 4096,
+      "sha256": "f22f05ff9cd56ec6ef088187b279549f203b758e849bb82d7847361ff6fc6ce8"
+    },
+    "p008_null": {
+      "address": 2147677472,
+      "bytes": 4096,
+      "sha256": "eba310bbea93b16ed2c0ac9c4a4d26afd3b8cb1c78d4ac0de1b2c1f1dc7dcd5e"
+    },
+    "p009_case": {
+      "address": 2147681568,
+      "bytes": 4096,
+      "sha256": "003625ec2db86245debc91cd7a1d1e6aad7a65e1c7999d9637f3463f8216a628"
+    },
+    "p009_null": {
+      "address": 2147685664,
+      "bytes": 4096,
+      "sha256": "eba310bbea93b16ed2c0ac9c4a4d26afd3b8cb1c78d4ac0de1b2c1f1dc7dcd5e"
+    },
+    "p010_case": {
+      "address": 2147689760,
+      "bytes": 4096,
+      "sha256": "1b7656a9af56b15a1d4823793cce693d231f6f5c0cf6ef658fb1d0b77d0cf56f"
+    },
+    "p010_null": {
+      "address": 2147693856,
+      "bytes": 4096,
+      "sha256": "ebc989d35eff6ef9e2909adeda78a1d7b6a71e6d78ed113279c1a4e86a63e7d5"
+    },
+    "p011_case": {
+      "address": 2147697952,
+      "bytes": 4096,
+      "sha256": "90a6fd6bd467b310d408ad561ecc686a75fed13a5fe8032ef9df048db2986be0"
+    },
+    "p011_null": {
+      "address": 2147702048,
+      "bytes": 4096,
+      "sha256": "eba310bbea93b16ed2c0ac9c4a4d26afd3b8cb1c78d4ac0de1b2c1f1dc7dcd5e"
+    },
+    "p012_case": {
+      "address": 2147706144,
+      "bytes": 4096,
+      "sha256": "7acdc095fc6ff6a4180c017cdbda19fc2fefd49fb1da4d650e020c751b8fb35f"
+    },
+    "p012_null": {
+      "address": 2147710240,
+      "bytes": 4096,
+      "sha256": "eba310bbea93b16ed2c0ac9c4a4d26afd3b8cb1c78d4ac0de1b2c1f1dc7dcd5e"
+    },
+    "p013_case": {
+      "address": 2147714336,
+      "bytes": 4096,
+      "sha256": "db6e9314fffd22b95937372d9a0310dbc1fc58a2b6288912f451fe1f9beaf38d"
+    },
+    "p013_null": {
+      "address": 2147718432,
+      "bytes": 4096,
+      "sha256": "eba310bbea93b16ed2c0ac9c4a4d26afd3b8cb1c78d4ac0de1b2c1f1dc7dcd5e"
+    },
+    "p014_case": {
+      "address": 2147722528,
+      "bytes": 4096,
+      "sha256": "c16c8721cd7433d70b6bd52226f2fbc7c3b6631a0b077e9ac590af40d04ec2d5"
+    },
+    "p014_null": {
+      "address": 2147726624,
+      "bytes": 4096,
+      "sha256": "ebc989d35eff6ef9e2909adeda78a1d7b6a71e6d78ed113279c1a4e86a63e7d5"
+    },
+    "p015_case": {
+      "address": 2147730720,
+      "bytes": 4096,
+      "sha256": "f36faf31a29d4cae9d6900677d7f79e16bb2c33e18cae6a79f0c1f2d2532dc55"
+    },
+    "p015_null": {
+      "address": 2147734816,
+      "bytes": 4096,
+      "sha256": "eba310bbea93b16ed2c0ac9c4a4d26afd3b8cb1c78d4ac0de1b2c1f1dc7dcd5e"
+    },
+    "p016_case": {
+      "address": 2147738912,
+      "bytes": 4096,
+      "sha256": "be4f589066ee29f09e2c7794936c82b1f38b2aa26bb082d9f6e40042ba95c500"
+    },
+    "p016_null": {
+      "address": 2147743008,
+      "bytes": 4096,
+      "sha256": "ebc989d35eff6ef9e2909adeda78a1d7b6a71e6d78ed113279c1a4e86a63e7d5"
+    },
+    "p017_case": {
+      "address": 2147747104,
+      "bytes": 4096,
+      "sha256": "b95671293ef2ab7db47f9f42c1221e70a40b1bd9a638e31a085e6794ecd2d099"
+    },
+    "p017_null": {
+      "address": 2147751200,
+      "bytes": 4096,
+      "sha256": "ebc989d35eff6ef9e2909adeda78a1d7b6a71e6d78ed113279c1a4e86a63e7d5"
+    },
+    "p018_case": {
+      "address": 2147755296,
+      "bytes": 4096,
+      "sha256": "95d7d0e295f39c8813e16376b0711bb1ef801b2b83ef97e3ab2441c4e5d7f476"
+    },
+    "p018_null": {
+      "address": 2147759392,
+      "bytes": 4096,
+      "sha256": "eba310bbea93b16ed2c0ac9c4a4d26afd3b8cb1c78d4ac0de1b2c1f1dc7dcd5e"
+    },
+    "p019_case": {
+      "address": 2147763488,
+      "bytes": 4096,
+      "sha256": "2ad6dd398aa365656fda1f0809f7c3fdc8da2e916c538515267404359f1b0871"
+    },
+    "p019_null": {
+      "address": 2147767584,
+      "bytes": 4096,
+      "sha256": "ebc989d35eff6ef9e2909adeda78a1d7b6a71e6d78ed113279c1a4e86a63e7d5"
+    },
+    "p020_case": {
+      "address": 2147771680,
+      "bytes": 4096,
+      "sha256": "59a33c5d5531099a6901d503cbf3cb7967c975a6ea0da5103b10b79ffd4d58f9"
+    },
+    "p020_null": {
+      "address": 2147775776,
+      "bytes": 4096,
+      "sha256": "ce6c4904b4fab1c3cf64fbc9f4b6925cbb7476029cc5115e63eaf41935beb911"
+    },
+    "p021_case": {
+      "address": 2147779872,
+      "bytes": 4096,
+      "sha256": "7eb8ca3109b72c920cd1684e49e070b0815ccda1c165e57d380edb32944307ef"
+    },
+    "p021_null": {
+      "address": 2147783968,
+      "bytes": 4096,
+      "sha256": "ce6c4904b4fab1c3cf64fbc9f4b6925cbb7476029cc5115e63eaf41935beb911"
+    },
+    "p022_case": {
+      "address": 2147788064,
+      "bytes": 4096,
+      "sha256": "cd56a82a69ab689dafbb8ddf919f901c0a4e83ad092f5e41aefacd87af55d8a9"
+    },
+    "p022_null": {
+      "address": 2147792160,
+      "bytes": 4096,
+      "sha256": "ce6c4904b4fab1c3cf64fbc9f4b6925cbb7476029cc5115e63eaf41935beb911"
+    },
+    "p023_case": {
+      "address": 2147796256,
+      "bytes": 4096,
+      "sha256": "f9daaa62be575565080a1052c5feb89ca1354c2e7614cd982f93d2341a683c7a"
+    },
+    "p023_null": {
+      "address": 2147800352,
+      "bytes": 4096,
+      "sha256": "209e591d7210591a06622dc47596805ef288088f6a39914a2e9175d2fb8a583d"
+    },
+    "p024_case": {
+      "address": 2147804448,
+      "bytes": 4096,
+      "sha256": "65e855234259957684d7bc354f8171735e99dfe637cd34d8e361f789f4a22c0c"
+    },
+    "p024_null": {
+      "address": 2147808544,
+      "bytes": 4096,
+      "sha256": "ac24c2dcc92e0031a62a8e2413914d8f565ffc9f5f23b0092028d87328423971"
+    },
+    "p025_case": {
+      "address": 2147812640,
+      "bytes": 4096,
+      "sha256": "26b9db69c0337b0877cf3a64101c74135b964797c0375ca99ec1038f8a409efe"
+    },
+    "p025_null": {
+      "address": 2147816736,
+      "bytes": 4096,
+      "sha256": "ac24c2dcc92e0031a62a8e2413914d8f565ffc9f5f23b0092028d87328423971"
+    },
+    "p026_case": {
+      "address": 2147820832,
+      "bytes": 4096,
+      "sha256": "6252322f63ae77833998a38b0db3ab79cd684b9967d05ac57c8fb5d4e9658e9a"
+    },
+    "p026_null": {
+      "address": 2147824928,
+      "bytes": 4096,
+      "sha256": "ac24c2dcc92e0031a62a8e2413914d8f565ffc9f5f23b0092028d87328423971"
+    },
+    "p027_case": {
+      "address": 2147829024,
+      "bytes": 4096,
+      "sha256": "35b64c2c467d125c2b5dd46162f0a6c987a2532b78a79fcd92a37dc453469484"
+    },
+    "p027_null": {
+      "address": 2147833120,
+      "bytes": 4096,
+      "sha256": "ac24c2dcc92e0031a62a8e2413914d8f565ffc9f5f23b0092028d87328423971"
+    },
+    "p028_case": {
+      "address": 2147837216,
+      "bytes": 4096,
+      "sha256": "fcca978bcb1fff22f0a788e16dd49b046a7801574e1db64f5208a67603ffe030"
+    },
+    "p028_null": {
+      "address": 2147841312,
+      "bytes": 4096,
+      "sha256": "ac24c2dcc92e0031a62a8e2413914d8f565ffc9f5f23b0092028d87328423971"
+    },
+    "p029_case": {
+      "address": 2147845408,
+      "bytes": 4096,
+      "sha256": "fa6574ec8021e9f2f1216293462173844e7df4e58e1558c21082028e74a03182"
+    },
+    "p029_null": {
+      "address": 2147849504,
+      "bytes": 4096,
+      "sha256": "ac24c2dcc92e0031a62a8e2413914d8f565ffc9f5f23b0092028d87328423971"
+    },
+    "p030_case": {
+      "address": 2147853600,
+      "bytes": 4096,
+      "sha256": "c103521efbcd6a9d4cdec9649e125fb24b3ca7a3c81caad7ac74b01329e9a4c8"
+    },
+    "p030_null": {
+      "address": 2147857696,
+      "bytes": 4096,
+      "sha256": "ac24c2dcc92e0031a62a8e2413914d8f565ffc9f5f23b0092028d87328423971"
+    },
+    "p031_case": {
+      "address": 2147861792,
+      "bytes": 4096,
+      "sha256": "32976ce50ee2bd9937313d0e571e6887e84d2599245f100933fdbeb9adaf320a"
+    },
+    "p031_null": {
+      "address": 2147865888,
+      "bytes": 4096,
+      "sha256": "ac24c2dcc92e0031a62a8e2413914d8f565ffc9f5f23b0092028d87328423971"
+    },
+    "p032_case": {
+      "address": 2147869984,
+      "bytes": 4096,
+      "sha256": "8c56127b7d7fa6bbce90963d9818f292fd625d9243db0791b2cd0c8a4556ff01"
+    },
+    "p032_null": {
+      "address": 2147874080,
+      "bytes": 4096,
+      "sha256": "ac24c2dcc92e0031a62a8e2413914d8f565ffc9f5f23b0092028d87328423971"
+    },
+    "p033_case": {
+      "address": 2147878176,
+      "bytes": 4096,
+      "sha256": "4bab14c6939b10c2a55f4e2ab243107605ef85f878266d337ad72d70e53b250d"
+    },
+    "p033_null": {
+      "address": 2147882272,
+      "bytes": 4096,
+      "sha256": "ac24c2dcc92e0031a62a8e2413914d8f565ffc9f5f23b0092028d87328423971"
+    },
+    "p034_case": {
+      "address": 2147886368,
+      "bytes": 4096,
+      "sha256": "4d04591e1052f15ca7f6429a2f2f1ccb0700cbaef566425016eb674c32306ec0"
+    },
+    "p034_null": {
+      "address": 2147890464,
+      "bytes": 4096,
+      "sha256": "ac24c2dcc92e0031a62a8e2413914d8f565ffc9f5f23b0092028d87328423971"
+    },
+    "p035_case": {
+      "address": 2147894560,
+      "bytes": 4096,
+      "sha256": "7589454d72b063ee05c0e9e16bd416553bb53f293c2952a71b2b9fb61845005a"
+    },
+    "p035_null": {
+      "address": 2147898656,
+      "bytes": 4096,
+      "sha256": "ac24c2dcc92e0031a62a8e2413914d8f565ffc9f5f23b0092028d87328423971"
+    },
+    "p036_case": {
+      "address": 2147902752,
+      "bytes": 4096,
+      "sha256": "571368c069ed3ef6c15028d2d5ab65eddec53b6c19faa8cd1bffdc907c89fe6c"
+    },
+    "p036_null": {
+      "address": 2147906848,
+      "bytes": 4096,
+      "sha256": "ac24c2dcc92e0031a62a8e2413914d8f565ffc9f5f23b0092028d87328423971"
+    },
+    "p037_case": {
+      "address": 2147910944,
+      "bytes": 4096,
+      "sha256": "0370ac28351b06c8792f7798b6ff4fa40521c0c1019a74bb96752e569918f9f9"
+    },
+    "p037_null": {
+      "address": 2147915040,
+      "bytes": 4096,
+      "sha256": "ac24c2dcc92e0031a62a8e2413914d8f565ffc9f5f23b0092028d87328423971"
+    },
+    "p038_case": {
+      "address": 2147919136,
+      "bytes": 4096,
+      "sha256": "d2b8aa3b427ec3d20ef3958cf1421ea2b95d470424afdac252303530e210df96"
+    },
+    "p038_null": {
+      "address": 2147923232,
+      "bytes": 4096,
+      "sha256": "ac24c2dcc92e0031a62a8e2413914d8f565ffc9f5f23b0092028d87328423971"
+    },
+    "p039_case": {
+      "address": 2147927328,
+      "bytes": 4096,
+      "sha256": "3d56d07246ee972d4e1187b37679cd52618437025d114c8b7c9355beb589f059"
+    },
+    "p039_null": {
+      "address": 2147931424,
+      "bytes": 4096,
+      "sha256": "ac24c2dcc92e0031a62a8e2413914d8f565ffc9f5f23b0092028d87328423971"
+    },
+    "p040_case": {
+      "address": 2147935520,
+      "bytes": 4096,
+      "sha256": "f0c41ff5bab962c1b4513ac9388b1eed39a6e991802395b17692f7c59e29e0fa"
+    },
+    "p040_null": {
+      "address": 2147939616,
+      "bytes": 4096,
+      "sha256": "ac24c2dcc92e0031a62a8e2413914d8f565ffc9f5f23b0092028d87328423971"
+    },
+    "p041_case": {
+      "address": 2147943712,
+      "bytes": 4096,
+      "sha256": "c9c94038d6a1c3cbbb169efdb78d4ae929bdc020fc34c6ba9b1c70f8c1c97dd9"
+    },
+    "p041_null": {
+      "address": 2147947808,
+      "bytes": 4096,
+      "sha256": "ac24c2dcc92e0031a62a8e2413914d8f565ffc9f5f23b0092028d87328423971"
+    },
+    "p042_case": {
+      "address": 2147951904,
+      "bytes": 4096,
+      "sha256": "9d38c0e489f70fb39f1e186617425e9e7a164b2c146ee683623bc7ae96cb1ead"
+    },
+    "p042_null": {
+      "address": 2147956000,
+      "bytes": 4096,
+      "sha256": "ac24c2dcc92e0031a62a8e2413914d8f565ffc9f5f23b0092028d87328423971"
+    },
+    "p043_case": {
+      "address": 2147960096,
+      "bytes": 4096,
+      "sha256": "0234292003999acf51bbe16091aa9d5ed61abf02d0a207cb00b0b3041f20d19b"
+    },
+    "p043_null": {
+      "address": 2147964192,
+      "bytes": 4096,
+      "sha256": "ac24c2dcc92e0031a62a8e2413914d8f565ffc9f5f23b0092028d87328423971"
+    }
+  },
+  "schema": "t64_rsp_opcode_build_receipt_v1",
+  "source_commit": "698b497526a5e922fdcaf46331b0171c1989a5be",
+  "source_files_sha256": {
+    "benchmarks/n64/rsp_opcode_probe/.gitignore": "2faddced6234d88278512ec936fbac0de844975d01e4d96b9124f41fd266c2cc",
+    "benchmarks/n64/rsp_opcode_probe/Makefile": "c0b87d657bd8aa90e70b14753d2784c653e9c4aac45fa434368f311711e95be6",
+    "benchmarks/n64/rsp_opcode_probe/README.md": "e6048dd57f790a8377fd1bcda536d9edc8cc4544e6e4abdfc4d86d35d62251e4",
+    "benchmarks/n64/rsp_opcode_probe/gen_cases.py": "858b53ac742a0dcd12d4c6d040c3d54f0346167e4b8e4046ed6a6918100ed278",
+    "benchmarks/n64/rsp_opcode_probe/isa.py": "d2fdffdfad2f33d26a11848432a99b9dd0e6a6293490c45901a040bbfdd75262",
+    "benchmarks/n64/rsp_opcode_probe/main.c": "fbdf3442ebced34759f38623845d76bc5aaa1b11401ad337c6b403c829ee95b8",
+    "benchmarks/n64/rsp_opcode_probe/oracle.py": "f7e8b7e321c43a94cee57b909eb29ae1837b9410a06489dff0540f497eeeab57",
+    "benchmarks/n64/rsp_opcode_probe/recovery.c": "954b32e1783f92580d3fa1472355978f4a697ab4ab6b18feca1d5f97d4f42ca8",
+    "benchmarks/n64/rsp_opcode_probe/run_probe.py": "be46a64b7a63bc6382f085520fc8c4c114873ba0c077c12a5cd8e446bfd3e493",
+    "benchmarks/n64/rsp_opcode_probe/test_build_receipt.py": "8315a976f294a52460b1390d5acbf0347029ec1bf5ae4fded1069b041a905aab",
+    "benchmarks/n64/rsp_opcode_probe/test_oracle.py": "1f6813329fe29e3e45c5372738c37bef6657dbbfb80794a363c5388f3eddb28a",
+    "benchmarks/n64/rsp_opcode_probe/test_verify_capture.py": "556bfdb757172fe8f8d842c10881011f8b65dcc5a2e39434e1d4495009aee16e",
+    "benchmarks/n64/rsp_opcode_probe/verify_capture.py": "d448460b82860683c9664cb846c1ef989939210c86a96bd3ab3db252190ddb5b",
+    "benchmarks/n64/rsp_opcode_probe/write_build_receipt.py": "334bc5671860b649f2b8aa1ba5aaf794f36ddadece307d6db28db1684510c8a5"
+  },
+  "terminal_marker": "T64RSPOP,DONE,status=passed,pairs=308,rows=616,crc32=<8 lower hex>",
+  "toolchain_root": "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain",
+  "toolchain_sha256": {
+    "bin/mips64-elf-as": "fcc1b1d8082957445b000f2e7debd3b08c36e5094e7aa8e727ce6c8f4cab6434",
+    "bin/mips64-elf-gcc": "4e4484a914ef10bd9ef9bddf86537a337495b71df9fee1e65ffca485b115011c",
+    "bin/mips64-elf-ld": "a2362c75e273888509ac625b849065753feee59a38ec1a3c47a618dfa418f69b",
+    "bin/mips64-elf-objcopy": "a45e97266e257401fef199d6715547591d39263e899a6b9e8662b91648a79e01",
+    "bin/n64elfcompress": "6e8363731b4a01e2e68d6dcfd5f7f21eb294427b5d0968ee687acecf945294c1",
+    "bin/n64sym": "24c8b5fdbfe0645a016eab3c4d15beb18f5fd1e45783aa5643618b5efa835c45",
+    "bin/n64tool": "1c8c53f31a38f18a7d41f8762b865965770bd8c23298a2f27d344733fa0c71e0",
+    "include/n64.mk": "7a3aa19e4d2f4aa145b503bf757d59eadb908c6b984c99a4d729f909cf8b7a43",
+    "mips64-elf/include/rsp.h": "47e85ae6dc8d3b3c1f367d2a5045bc6f26b7134f8cc215fed686e71d0d081e5f",
+    "mips64-elf/include/rsp.inc": "486640e47580369f8db4175fa6bcc04baef0ff23387bfa1fb6c2c5dd8c77f5ff",
+    "mips64-elf/lib/libdragon.a": "a196bc9be620b6f15ca3719139908e2f077820e73929a76bf74da93ac4e4cb0b",
+    "mips64-elf/lib/libdragonsys.a": "9188a65a8f4f95f4cc3a4dfa9efde0b7ff9f46847f89c23c5369ed7f7cba1590",
+    "mips64-elf/lib/n64.ld": "b37d78f7b752b681d3c6076fba9b508b6c837adea5c8143ca7860869aaaba0aa"
+  },
+  "toolchain_version": "mips64-elf-gcc (GCC) 16.2.0"
+}
