@@ -1,0 +1,75 @@
+{
+  "evidence": "MEASURED-PHYS, reproduced 2026-10-24 and 2026-11-16",
+  "probes": {
+    "rsp_lane_sum_probe": {
+      "captures": [
+        "run_20261024_2056",
+        "rep_20261116_1",
+        "rep_20261116_2"
+      ],
+      "rom_sha256": "f34d8e71ab5d60229886d760b5c0dbd258bb509a49cab674964766a366bb17c5",
+      "ticks_per_tile": {
+        "baseline": {
+          "max": 650.95482,
+          "mean": 650.94909,
+          "min": 650.94206,
+          "spread_pct": 0.0019602147381558147
+        },
+        "empty": {
+          "max": 43.96536,
+          "mean": 43.95798666666666,
+          "min": 43.94766,
+          "spread_pct": 0.04026572038937292
+        },
+        "merged": {
+          "max": 650.9819,
+          "mean": 650.9575933333333,
+          "min": 650.92513,
+          "spread_pct": 0.008720998200409445
+        },
+        "sig": {
+          "max": 698.98906,
+          "mean": 698.9740866666666,
+          "min": 698.95156,
+          "spread_pct": 0.005365005758490456
+        }
+      }
+    },
+    "rsp_stopwatch_probe": {
+      "captures": [
+        "run_20261024_1901",
+        "rep_20261116_1",
+        "rep_20261116_2"
+      ],
+      "rom_sha256": "030cfcfb690b900835e65b0f7361a6240f57b8391633e12b220163a3f2dd5817",
+      "ticks_per_tile": {
+        "baseline": {
+          "max": 650.98438,
+          "mean": 650.9779533333333,
+          "min": 650.97396,
+          "spread_pct": 0.0016006686473171738
+        },
+        "early": {
+          "max": 650.98906,
+          "mean": 650.95677,
+          "min": 650.93021,
+          "spread_pct": 0.009040538897845202
+        },
+        "empty": {
+          "max": 44.12656,
+          "mean": 44.11666666666667,
+          "min": 44.09844,
+          "spread_pct": 0.06374008311296091
+        },
+        "hoist": {
+          "max": 651.0,
+          "mean": 650.9741333333333,
+          "min": 650.95625,
+          "spread_pct": 0.006720697145986775
+        }
+      }
+    }
+  },
+  "source": "/Volumes/NVM/Tensor64-Private/working",
+  "unit": "CP0 ticks (46.875 MHz) per 2048-MAC RSP GEMV tile, outer setup included; 3 physical captures per probe"
+}
