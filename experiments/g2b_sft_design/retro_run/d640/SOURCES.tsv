@@ -193,3 +193,7 @@ https://github.com/pytorch/torchtitan/blob/main/torchtitan/models/common/moe.py	
 https://arxiv.org/abs/2511.10676	{{d}}	paper	Reopened primary abstract on pre-attention expert prediction; no new finding beyond archived source.
 https://huggingface.co/sumitdotml/moe-emergence/blame/4049aa7f1235bb1d2e37d9272cd683bca4234956/README.md	{{d}}	product	Personal GPT-2-small MoE report: no-LB collapse despite z-loss; useful reported counterexample, not peer reviewed.
 https://arxiv.org/abs/2501.11873	{{d}}	paper	Reopened primary abstract/text on microbatch versus global-batch load-balance loss; no new conclusion.
+https://arxiv.org/abs/2606.04438	{{d}}	paper	LoopMoE tests shared MoE recurrence with token-and-iteration-conditioned normalization and matched-budget 3B/9B results; scale differs from D640.
+https://huggingface.co/papers/2606.04438	{{d}}	product	Secondary paper-card duplicate for LoopMoE; no independent evidence beyond arXiv primary source.
+https://proceedings.mlr.press/v306/zasada26a.html	{{d}}	paper	ICML 2026 SoftMoE learns layerwise active-expert allocation via soft routing; incompatible with D640 hard top-1 execution without redesign.
+https://aclanthology.org/2026.acl-long.2065.pdf	{{d}}	paper	Reopened ACL 2026 GMoE primary paper; exact 204M configuration is CF 1.25 and aux .01, but architecture is path-aware and non-D640.

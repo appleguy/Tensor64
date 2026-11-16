@@ -331,3 +331,9 @@
 
 ## Pass 36 update
 - Source ledger has 194 rows across 38 rounds (including duplicate opens). Recipe now records the low-confidence route-prediction report and top-2 φ-balancing scope limits. Six goal topics remain deep, not saturated; M1 dispatch/reply, M2 and integration remain pending. Saturation streak remains zero because this round produced relevant new evidence.
+
+## Round 39
+- Five searches across 100M top-1 training, previous-token route prediction, looped routers and expert INT4/QAT found LoopMoE (S230), a controlled but much larger 3B/9B looped-vs-vanilla MoE study. It reports that unique active FFN experts grow sublinearly over iterations and tests token-and-iteration-conditioned normalization; this strengthens the case for measuring D640 per-pass route turnover, but not for copying its architecture. SoftMoE (S231) is an adjacent differentiable routing design, not a hard top-1/prefetch fit. GMoE (S232) was reopened; exact 204M configuration remains non-transferable.
+
+## Pass 37 update
+- Added four opened-source records; ledger now has 198 rows across 39 rounds (duplicates included). Per-loop route diversity gains a new controlled 3B/9B comparator, but D640's per-loop router quality and N64/prefetch costs remain unmeasured. New candidate means saturation streak resets to zero; M1, M2 and integration still pending.
