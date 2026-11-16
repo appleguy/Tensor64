@@ -1,3 +1,3 @@
-Incomplete: pass 31; 163 source records across 33 search rounds, including duplicates; saturation, Web review and integration remain.
-Pass 31: new INT4 evidence is mostly PTQ; one large top-4 model documents post-SFT QAT while TorchAO's INT4 wrapper remains planned.
-Next-difficulty: 4.5 continue multi-topic saturation searches; verify exact D640/N64 quantization path, then finish required Web rounds and integration.
+Incomplete: pass 32; 169 source records across 34 search rounds, including duplicates; saturation, Web review and integration remain.
+Pass 32: a preregistered 137M/340M study finds expert-locality training reduces misses but breaches its <=1% PPL gate; small-model MoE quality remains regime-dependent.
+Next-difficulty: 4.5 keep searching all goal topics; close unknowns only after two consecutive turns with no relevant new source, then complete Web M2 and integration.

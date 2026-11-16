@@ -295,3 +295,11 @@
 ## Pass 31 update
 - Added S168–S173; our source ledger now contains 163 records across 33 search rounds (including prior duplicate/recovery entries).
 - Rank 5 now separates deployed large top-4 post-SFT QAT from PTQ routing/calibration research and flags TorchAO INT4 readiness as unverified. No source provides a small top-1 D640 QAT gain or N64 kernel validation. All six goal topics remain deep/unsaturated; M1 dispatch/reply remains unverified; M2 and integration are pending.
+
+
+## Round 34
+- Ran six distinct searches on 100M–200M MoE evidence, trained router locality, top-1 comparisons, BabyLM, code repositories and Chinese-language architecture results; opened six pages S180–S185 and saved full papers/pages. A preregistered 137M/340M study found that locality training reduces misses but fails its <=1% PPL-loss gate at both scales, directly cautions against stale-route optimization. Small-model top-1 comparisons are regime-dependent: an encoder whole-block MoE loses to dense/MoL, whereas a different small-MoE scaling paper claims compute/data-efficiency gains with mixed task scores. BabyLM's nonstandard modular model and an independent 169M top-2 model are useful stop/checkpoint and implementation leads, not D640 controls. Search found new relevant primary evidence, so saturation streak remains zero.
+
+## Pass 32 update
+- Added S180–S185; source ledger now contains 169 records across 34 search rounds (including duplicate/recovery entries). Concurrent side artifacts already occupied source IDs S174/S175; these findings are saved under unique S180–S185 IDs, without modifying the sibling ledger.
+- Rank 2 now cites the small-model preregistered negative result and distinguishes trained route locality from speculative prefetch. Rank 6 now explicitly notes mixed small-MoE quality results and favors paired heldout checks over universal claims. No quantitative conclusion transfers to D640's top-1 recurrent FFN design. M1/M2 and integration remain pending.

@@ -162,3 +162,9 @@ https://github.com/pytorch/ao/issues/4408	{{d}}	forum	TorchAO MoE-QAT RFC descri
 https://arxiv.org/abs/2606.05688	{{d}}	paper	VSRAQ is MoE-specific PTQ; aligns router values and ranking to preserve expert-choice consistency.
 https://arxiv.org/abs/2604.06515	{{d}}	paper	ICLR 2026 mixed-precision MoE PTQ uses router-norm changes to allocate expert precision; uniform 2-bit degrades studied tasks.
 https://github.com/NVIDIA/Model-Optimizer/blob/main/examples/hf_ptq/README.md	{{d}}	docs	NVIDIA expert-parallel PTQ routes calibration examples to expert owners so expert quantizers see routed inputs.
+https://arxiv.org/abs/2608.18261	{{d}}	paper	Preregistered locality auxiliary losses reduced misses but every 137M configuration failed its <=1% perplexity gate; 340M tax grew slightly.
+https://aclanthology.org/2025.emnlp-main.1509.pdf	{{d}}	paper	Whole-block top-1 MoE multilingual encoder underperformed dense and MoL baselines in its reported average scores; not decoder FFN D640.
+https://aclanthology.org/2025.babylm-main.39.pdf	{{d}}	paper	BabyLM modular MoEP and GPT-2 peaked at 30M words, MoEP-SwiGLU at 80M; use heldout checkpointing, not transferred token values.
+https://aclanthology.org/anthology-files/pdf/emnlp/2024.emnlp-main.319.pdf	{{d}}	paper	Small dense/MoE scaling study reports mixed task results at 50M-200M; no universal small-model MoE gain.
+https://github.com/Sayed-Husain/modern-llm-from-scratch	{{d}}	repo	README documents a 169M total/66M active top-2 TinyStories MoE but no controlled dense comparison.
+https://hugging-face.cn/blog/kshitijthakkar/mobile-moe-architecture-search	{{d}}	product	Secondary report describes top-1 speed/quality tradeoff and a 161M-340M sweep; primary experiment artifacts not verified.
