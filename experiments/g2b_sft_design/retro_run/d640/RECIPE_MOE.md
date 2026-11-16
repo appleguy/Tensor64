@@ -67,6 +67,7 @@ See SOURCES.tsv and sources/S*.md. Key source groups: S001–S005 Switch/ST-MoE/
 ## Rejected for this recipe
 
 - Reject claims of a numeric expected D640 quality gain: no cited paper or local measurement isolates the proposed change on this model. Expected effects in the ranked table are hypotheses, not promised improvements.
+- Reject importing SliceMoE into the D640 run: its 90M results route hidden-state slices with top-2 choices, a slice-capacity loss, cross-slice dropout, and fused batched-GEMM kernels, so the gains do not isolate token-level top-1 routing and require a different hardware/software path (`S317`).
 - Reject changing execution routing to same-token IDs based only on the checkpoint swap, or conflating speculative same-token prefetch with executed previous-token routing. Require a separately trained, paired route/CE test first. (`S006–S010, S031–S035, S103–S105, S159–S163, S180`; `CHECKPOINT_EVALS.md` §a)
 - Reject raising balance pressure, lowering capacity, or adopting auxiliary-free bias balancing without expertwise counts, loss-scope validation and heldout quality checks; aggregate aux≈1.01 is not a dead-expert detector. (`S059–S062, S114–S118, S149–S153, S219–S220`)
 - Reject copying larger-model loop-router, upcycling, or INT4-QAT prescriptions as proven D640 settings. Their scales, top-k, training stages, kernels and objectives differ; use only the isolated canaries and exact N64 checks above. (`S050–S057, S096–S100, S109–S112, S144–S146, S296–S297`)

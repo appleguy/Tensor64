@@ -1,0 +1,433 @@
+              SliceMoE: Routing Embedding Slices Instead of Tokens
+               for Fine-Grained and Balanced Transformer Scaling
+
+                                            Harshil Vejendla
+                                   Rutgers University - New Brunswick
+                                    harshil.vejendla@rutgers.edu
+
+
+
+                      Abstract                             (e.g., syntactic cues in some coordinates, semantic
+    Mixture-of-Experts (MoE) layers scale trans-           nuances in others). Exposing this sub-token di-
+    formers by routing tokens to a sparse subset           versity to the routing mechanism can unlock finer-
+    of feed-forward experts. Token-level routing,          grained conditional computation. To this end, we
+    however, assigns an entire semantic spectrum           propose SliceMoE, which partitions each token’s
+    to each expert, creating capacity bottlenecks,         hidden vector into S contiguous slices and dis-
+    load-balancing pathologies, and limited spe-
+                                                           patches each slice separately to a selection of k
+    cialisation. We introduce SliceMoE, an archi-
+    tecture that routes contiguous slices of a to-
+                                                           experts. This approach yields: (i) smoother load
+    ken’s hidden vector. A d-dimensional embed-            distribution, as each token contributes S indepen-
+    ding is partitioned into S slices, and for each        dent routing decisions; (ii) increased parameter
+    slice, a lightweight shared router predicts the        utilisation due to more diverse expert activation
+    top-k experts. Experts operate on their as-            patterns; and (iii) enhanced sub-token specialisa-
+    signed slices independently, and outputs are           tion, which we demonstrate to be interpretable.
+    re-assembled, maintaining per-token FLOP ef-
+                                                              Our contributions are: (1) SliceMoE, a novel
+    ficiency. Because slices from different tokens
+    interleave within an expert, utilisation is nat-       slice-level routing mechanism applicable to various
+    urally smoother. We propose a slice-level ca-          MoE models; (2) an efficient implementation strat-
+    pacity loss, cross-slice dropout, and efficient        egy using fused batched GEMM kernels; (3) exten-
+    fused batched-GEMM kernels. Experiments                sive experiments demonstrating superior perplexity,
+    on WikiText-103 language modelling, WMT                accuracy, and load balance over strong baselines;
+    En–De translation, and three text-classification       and (4) analyses, including ablations on slice gran-
+    datasets show SliceMoE attains up to 1.7×              ularity and interpretability studies, confirming the
+    faster inference than dense baselines, 12–18%
+                                                           benefits of sub-token routing.
+    lower perplexity than parameter-matched token-
+    MoE, and improved expert balance, with inter-
+    pretable expertise over syntactic versus seman-        2    Related Work
+    tic sub-spaces.
+                                                           Token-level MoE has evolved from early Top-k
+1   Introduction
+                                                           routing (Fedus et al., 2021) to adaptive variants that
+Sparse Mixture-of-Experts (MoE) layers attain              merge experts (Muqeeth et al., 2023), tie weights
+state-of-the-art efficiency by activating only a few       (He et al.), or employ sophisticated capacity man-
+expert feed-forward networks (FFNs) per token              agement and load balancing losses (Shen et al.,
+(Fedus et al., 2021). Yet, practical deployments           2022). While some methods, like Switch Trans-
+of token-level MoE face persistent issues: whole-          formers, focus on simplifying routing, others ex-
+token routing often overloads popular experts while        plore more complex, learned routing strategies.
+others remain under-utilised, wasting parameters           Segment-based routing concepts have appeared in
+and causing latency spikes (Shen et al., 2022). Fur-       dynamic adapter systems (Kong et al.). Chowdhury
+thermore, forcing an expert to process an entire           et al. (2020) and Chen et al. (2022) study modu-
+feature vector limits its ability to specialise on nar-    lar selective networks, but none explicitly dispatch
+rower sub-spaces, blunting modularity benefits.            sub-token feature fragments to distinct experts in
+   We hypothesise that different contiguous seg-           the manner of SliceMoE. Our approach is orthog-
+ments (slices) of a token’s embedding vector cap-          onal and complementary to hardware-aware ker-
+ture diverse and partially independent information         nel optimizations like FlexGEMM (Wang), which
+                                                       15971
+     Proceedings of the 2025 Conference on Empirical Methods in Natural Language Processing, pages 15971–15978
+                          November 4-9, 2025 ©2025 Association for Computational Linguistics
+can be used to implement efficient batched oper-         expert e across all B ×S slices in a mini-batch. The
+ations. SliceMoE differs from standard regular-          capacity loss (Lcap ) is then defined as the squared
+ization techniques (Salehin and Kang, 2023) by           coefficient of variation (CV) of these counts:
+operating directly on the routing decisions and data                                                    
+                                                                          std(counts1 , . . . , countsE ) 2
+flow within the MoE layer. Recent works have also         Lcap = α ·                                        (2)
+                                                                        mean(counts1 , . . . , countsE )
+explored more sophisticated routing policies, such
+as introducing randomness to escape local minima         where α is a hyperparameter (typically 0.01-0.2).
+(PR-MoE; Chen et al., 2023) or employing rein-           This penalizes imbalance in slice assignments, pro-
+forcement learning to optimize routing decisions.        ducing smoother gradients and more stable load
+SliceMoE’s contribution is largely orthogonal, fo-       distribution than token-level objectives.
+cusing on changing the fundamental routing unit             This fine-grained approach addresses the global
+from a token to a sub-token slice, a principle that      load balancing problem through statistical multi-
+could potentially be combined with these advanced        plexing: a batch of B tokens with S slices creates
+routing policies.                                        B × S smaller, more independent routing decisions.
+                                                         By the law of large numbers, this naturally diver-
+3   SliceMoE Architecture                                sifies expert assignments across the batch, leading
+Given a token representation h ∈ Rd , SliceMoE           to a smoother load distribution than the B coarse-
+first splits it into S contiguous, non-overlapping       grained decisions in token-level routing.
+slices h(s) ∈ Rd/S for s = 1, . . . , S. Each slice is   3.3    Cross-Slice Dropout
+then processed by a shared routing mechanism.
+                                                         To encourage router diversification and prevent
+3.1 Slice Router and Gating                              over-reliance on specific slice-expert pairings dur-
+                                                         ing training, we apply cross-slice dropout. For each
+The slice router is a lightweight Multi-Layer Per-
+                                                         slice, after computing the top-k routing probabil-
+ceptron (MLP) shared across all S slices of all to-             (s)
+kens. For each individual slice h(s) , the router MLP    ities pej , we randomly set a fraction (e.g., 20%)
+(Linear(d/S → Hr ) → ReLU → Linear(Hr →                  of these k assignment probabilities to zero. The
+E), where Hr = 256 is the hidden router dimen-           remaining non-zero probabilities for that slice are
+sion and E is the total number of experts) computes      then re-normalized to sum to 1 before weighting the
+logits g (s) ∈ RE . These logits are passed through      slice as in Equation (1). This forces the router to ex-
+a softmax function to obtain routing probabilities       plore alternative expert assignments for each slice
+ (s)                                                     while ensuring information flow is maintained.
+pe = softmax(g (s) )e for expert e. For each slice
+s, the top-k experts are selected based on these         3.4    Fused Kernels for Efficiency
+probabilities. The j-th selected expert ej for slice
+                                                         A naive implementation routing individual small
+s processes the weighted slice:
+                                                         slices can be inefficient. To maintain GPU effi-
+                                                                                                 (s)
+                 h̃(s)   (s)   (s)
+                                                   (1)   ciency, all slices h(s) (weighted by pej ) destined
+                   ej = pej · h
+                                                         for a particular expert ej from different tokens in a
+The expert ej itself is a standard FFN (e.g., a two-     batch are dynamically grouped and stacked. This
+                                         (s)
+layer MLP), producing an output ϕej (h̃ej ). The S       forms a new batch of slice inputs specific to expert
+output slices (summed if k > 1 for a given slice,        ej . This allows each layer of the expert FFN to be
+or concatenated if experts output vectors of the         processed using a single batched matrix multiply
+same slice dimension) are then concatenated to           operation (e.g., via ‘torch.bmm‘ or custom kernels
+reconstruct the full token representation h′ ∈ Rd        generated by tools like CUTLASS or Triton based
+for the subsequent transformer layer. The router is      on FlexGEMM principles). This approach amor-
+trained end-to-end along with the experts using the      tizes kernel launch overhead and improves memory
+main task loss and the auxiliary slice-level capacity    access patterns, enabling throughput comparable
+loss.                                                    to dense layers on capable hardware (e.g., A100
+                                                         GPUs).
+3.2 Slice-Level Capacity Loss
+                                                         4     Experimental Setup
+To encourage balanced load across experts at the
+slice level, we introduce a slice-level capacity loss.   Models We primarily use a 16-expert (E=16) con-
+We count the number of slices assigned to each           figuration based on Switch-Transformer (Fedus
+                                                     15972
+     Dataset        Accuracy ↑   ELE ↑    Loss ↓                Slices     AG NEWS             WT-103
+                                                                (S)      Acc. ↑ ELE ↑       PPL ↓ ELE ↑
+     AG NEWS           0.88       0.95     0.35
+     EMOTION           0.48       0.96     1.36                 2        0.861     0.90     26.8      0.91
+     DBPEDIA-14        0.96       0.96     0.26                 4        0.873     0.93     26.0      0.94
+                                                                8        0.880     0.95     25.4      0.97
+Table 1: Validation metrics for 90M SliceMoE (S=8,              16       0.875     0.94     25.7      0.96
+                                                                32       0.864     0.92     26.1      0.93
+k=2, E=16) after three epochs on classification tasks.
+                                                         Table 2: Impact of Slice Count (S) on AG NEWS (Accu-
+et al., 2021) with approximately 90M total param-        racy, ELE) and WikiText-103 (Perplexity, ELE). Model:
+                                                         16 Experts, k = 2. Performance peaks at S=8. Too few
+eters. The MoE layer is replaced with SliceMoE.          slices limit fine-grained routing benefits, while too many
+Unless stated otherwise, we use S = 8 slices and         may increase routing overhead or fragment information
+route each slice to top-k = 2 experts. For compar-       excessively.
+ison, we evaluate against a dense transformer of
+similar parameter count and a standard token-level
+MoE (TokenMoE) baseline.                                 k·S/Etotal ≈ 2·8/16 = 1/8-th of the FFN parame-
+                                                         ters per token compared to traditional MoE or k/E
+Datasets Language modelling (LM) uses                    if token-MoE is compared. More accurately, it
+WikiText-103 (WT-103) (Wang et al.). Machine             matches dense DistilBERT with approximately 6×
+translation (MT) uses WMT-21 English–German              fewer active parameters per token pass compared to
+(Subramanian et al.). Text classification tasks          a dense FFN. Figure 2 plots accuracy against ELE.
+include AG NEWS, DBPEDIA-14, and EMO-                    SliceMoE achieves both high task quality and near-
+TION (from HuggingFace Datasets). A synthetic            optimal load balance (ELE ≈ 0.95 − 0.97), while
+64-dimensional dataset is used for initial toy           TokenMoE often shows a trade-off, struggling to
+experiments (Figure 9).                                  maintain high ELE without sacrificing accuracy. To
+Training For classification, to isolate the perfor-      confirm these benefits generalize beyond a frozen
+mance of the MýoE layer and routing strategy, the        backbone, we ran a preliminary experiment on AG
+DistilBERT encoder weights were frozen after ini-        NEWS with full end-to-end fine-tuning. The trend
+tial pretraining; only the MoE layer and the final       holds: SliceMoE (0.925 accuracy) continues to
+classifier were trained for 3 epochs on 5k examples      outperform both the dense baseline (0.918) and
+per Pytorch dataset. LM models are trained for           TokenMoE (0.912).
+100k updates on four A100 GPUs. We use Adam              Training Dynamics Figures 3 and 4 illustrates
+optimizer (β1 = 0.9, β2 = 0.98), a learning rate         stable training dynamics for SliceMoE. Loss and
+of 2e-4, batch size 32, and label smoothing of 0.1       accuracy curves show smooth convergence. Crit-
+for MT. Key results for accuracy and perplexity are      ically, expert load entropy (ELE) remains high
+averaged over 3 runs with different random seeds.        (≈ 0.95 − 0.97) throughout training, confirming
+Improvements over TokenMoE were generally sta-           the effectiveness of the slice-level capacity loss and
+tistically significant (p < 0.05 via t-tests) for AG     routing diversity. Validation performance closely
+NEWS and WT-103.                                         tracks training, with minimal overfitting except on
+Metrics Task quality is measured by perplexity           the smaller EMOTION dataset.
+(PPL) for LM and accuracy for classification. Ex-        Impact of Slice Count (S) Table 2 shows the
+pert balance is quantified
+                      P by the Entropy of Load           impact of varying the number of slices S on AG
+Estimate (ELE): − e (loade log loade )/ log E,           NEWS accuracy and WT-103 perplexity, along-
+where loade is the fraction of total slices routed       side ELE. Performance generally improves from
+to expert e. ELE=1 indicates perfect balance.            S = 2 to S = 8, after which it slightly degrades
+                                                         for S = 16 and S = 32. This suggests an optimal
+5   Results and Analysis
+                                                         granularity: S = 8 (for d = 768, slice dim = 96)
+Comparison to Baselines Figure 1 reports vali-           appears to strike a balance. Too few slices may
+dation accuracy. SliceMoE (S=8) consistently out-        not provide enough diversity for effective special-
+performs TokenMoE by 2–4 pp on AG NEWS                   ized routing, while too many might lead to overly
+and DBPEDIA-14, and matches or exceeds a                 fragmented information or increased routing com-
+dense DistilBERT baseline while using effectively        plexity not offset by specialization gains, and could
+                                                    15973
+Figure 1: Validation accuracy across models and
+datasets. SliceMoE improves task quality and expert
+utilisation, comparing accuracy for SliceMoE (S=8),     Figure 2: Accuracy versus expert-load entropy (ELE).
+TokenMoE, and Dense models on EMOTION and               SliceMoE shows strong performance on both axes.
+DBPEDIA-14.
+
+
+also make individual slices too small to carry mean-
+ingful distinct signals. ELE also peaks around S=8.
+Across our experiments, we observed a general
+heuristic: the slice dimension (d/S) should be large
+enough to contain a meaningful signal (e.g., >64).      Figure 3: Learning curves for AG NEWS. Accuracy,
+For a new task, we recommend a quick sweep over         loss, and ELE confirm stable optimisation and balanced
+a range of S values (e.g., {4, 8, 16}) to find the      routing for SliceMoE.
+optimal granularity, a computationally inexpensive
+step.
+                                                        Comparison with SOTA MoE Variants To bet-
+Contiguous vs. Shuffled Slices As shown in Fig-         ter situate SliceMoE, we compare it against PR-
+ure 5, routing random permutations of slice indices     MoE (Chen et al., 2023), a strong baseline with
+(shuffled slices) consistently degrades performance     randomized routing, on WikiText-103. As shown
+by 1–3 pp and slightly reduces load balance com-        in Table 3, SliceMoE not only achieves a lower
+pared to using natural contiguous slices. This sup-     perplexity but also demonstrates substantially bet-
+ports our hypothesis that contiguous blocks of the      ter load balancing, highlighting the benefits of its
+embedding vector often capture coherent, locally        fine-grained routing design.
+structured information that benefits specialized pro-
+cessing.                                                          Model             PPL ↓    ELE ↑
+                                                                  TokenMoE           29.1     0.88
+Robustness to Router Noise Figure 6 demon-                        PR-MoE             26.5     0.91
+                                                                  SliceMoE (ours)    25.4     0.97
+strates SliceMoE’s robustness. Adding Gaussian
+noise to the router logits before the softmax acti-     Table 3: Comparison with SOTA MoE variants on
+vation has minimal impact on accuracy until the         WikiText-103. SliceMoE provides superior perplexity
+noise standard deviation (σ) exceeds 0.5, indicating    and load balance.
+resilient routing decisions.
+
+Language Modelling and MT On WikiText-                  Interpretability Principal Component Analysis
+103, SliceMoE (16 Experts, S = 8, k = 2)                probes on slice embeddings sent to different ex-
+achieves a perplexity of 25.4, compared to 29.1 for     perts suggest specialization. To quantify this, we
+TokenMoE and 31.0 for a dense model of similar          compute an Expert Specialization Score (ESS). For
+FFN size, all while matching training FLOPs. In-        each expert on AG NEWS, we identify the top-
+ference for SliceMoE is up to 1.7× faster than the      50 most frequent words from input tokens whose
+dense baseline due to sparsity. On WMT En–De,           slices were predominantly routed to it. We then
+SliceMoE obtains a BLEU score of 29.8, versus           calculate the average cosine similarity between the
+28.2 for TokenMoE and 27.6 for dense, with an           pre-trained embeddings of these words and the cen-
+ELE of 0.97.                                            troid of all slice embeddings processed by that ex-
+                                                   15974
+                                                         Figure 6: Accuracy under Gaussian-perturbed routing
+Figure 4: Learning curves for DBPEDIA-14. Accuracy,
+                                                         logits. Performance is stable until noise standard devia-
+loss, and ELE confirm stable optimisation and balanced
+                                                         tion exceeds 0.5.
+routing for SliceMoE.
+
+                                                         if the model performs poorly on scientific texts,
+                                                         a developer could probe the expert specializing
+                                                         in technology-related concepts to diagnose if it is
+                                                         under-trained, has low activation, or if slices are
+                                                         being systematically misrouted, offering a clear
+                                                         avenue for improvement.
+
+                                                         6   Conclusion
+                                                         SliceMoE introduces a novel fine-grained routing
+                                                         mechanism for MoE models by dispatching con-
+                                                         tiguous sub-token embedding slices. This approach
+                                                         demonstrably improves load balancing, parameter
+                                                         utilisation, and task performance across diverse
+                                                         NLP tasks, while also fostering interpretable ex-
+                                                         pert specialisation. Its efficiency, aided by fused
+                                                         kernels, makes it a promising direction for scal-
+                                                         ing transformers. Future work may explore hier-
+                                                         archical routing combining slice- and token-level
+                                                         decisions, adaptive slice counts, and porting fused
+                                                         kernels to a wider range of emerging accelerators.
+
+                                                         Limitations
+Figure 5: Contiguous slicing outperforms shuffled
+slice partitions across AG NEWS, EMOTION, and            SliceMoE, while promising, has several limitations
+DBPEDIA-14. Solid lines: contiguous; dashed lines:       and areas for future investigation:
+shuffled.
+                                                         Scalability The router MLP’s input dimension is
+                                                         d/S. While lightweight for moderate d and S, the
+pert. SliceMoE experts achieved an average ESS           total routing FLOPs scale with S (number of slices
+of 0.72 (std=0.08), compared to 0.55 (std=0.15)          per token). For extremely large S or a very high
+for TokenMoE experts (where "slices" are whole           number of experts E, routing computation could
+tokens for consistent ESS calculation). This sug-        become a bottleneck relative to expert computation.
+gests more coherent semantic/syntactic groupings         Hierarchical routing or dynamically determined
+within SliceMoE experts. For instance, on AG             slice counts could mitigate this.
+NEWS, one SliceMoE expert frequently processed
+                                                         Hyperparameter Sensitivity The number of
+slices derived from financial contexts (tokens like
+                                                         slices S, top-k expert choices, capacity loss weight
+’quarter’, ’earnings’, ’stock’, ’inc’), while another
+                                                         α, and cross-slice dropout rate are crucial hyperpa-
+specialized in slices from sports-related tokens
+                                                         rameters requiring careful tuning for optimal per-
+(’game’, ’season’, ’player’, ’team’). Token-level
+                                                         formance. The ideal S may also depend on the
+MoE showed less distinct separation. More ex-
+                                                         embedding dimension d and the specific task.
+amples are in Appendix C. This functional spe-
+cialization is not merely a curiosity; it provides       Hardware Dependency for Fused Kernels The
+a direct path for model debugging. For instance,         reported efficiency gains rely on fused batched
+                                                    15975
+GEMM kernels, which are most effective on mod-             W. Fedus, B. Zoph, and N. Shazeer. 2021. Switch
+ern GPUs like A100s. Performance benefits might              transformers: Scaling to trillion parameter models
+                                                             with simple and efficient sparsity. arXiv preprint
+be less pronounced on older hardware or if less op-
+                                                             arXiv:2101.03961.
+timized kernel implementations are used. Broader
+hardware compatibility and optimized open-source           Ethan He, Abhinav Khattar, Ryan Prenger, Oleksii
+kernels would enhance practical adoption.                    Kuchaiev, Anima Liu, and Boris Ginsburg.
+
+Classification Experimental Setup Our classi-              Rui Kong, Qiyang Li, Xinyu Fang, Haotian Chen, Guo-
+                                                             hao Zhao, Guangtou Zhao, Yuchen Wang, Zhen
+fication experiments utilized a frozen DistilBERT            Cheng, Ming Zhang, Wen Xiao, and Yu Wang.
+encoder to isolate the MoE layer’s impact. While
+this allows for a focused comparison of routing            Mohammed Muqeeth, Haokun Liu, and Colin Raffel.
+                                                            2023. Soft merging of experts with adaptive routing.
+strategies, these results may not directly generalize       arXiv preprint arXiv:2306.03745.
+to scenarios involving full end-to-end fine-tuning
+of the entire model. Exploring SliceMoE in fully           Imrus Salehin and Dae-Ki Kang. 2023. A review on
+trainable large models is an important next step.            dropout regularization approaches for deep neural
+                                                             networks. Electronics, 12(5).
+Comparisons with SOTA MoE Variants While
+                                                           Liang Shen, Zhihua Wu, Weibao Gong, Hongxiang
+SliceMoE demonstrates significant improvements               Hao, Yangfan Bai, Huachao Wu, Xinxuan Wu, Haoyi
+over standard token-level MoE and dense baselines,           Xiong, Dianhai Yu, and Yanjun Ma. 2022. MoESys:
+this work did not include exhaustive comparisons             A distributed and efficient mixture-of-experts train-
+against all recent, highly specialized MoE architec-         ing and inference system for internet services. IEEE
+                                                             Transactions on Services Computing, 17:2626–2639.
+tures (e.g., those with very complex learned routing
+or dynamic expert merging/pruning). Such com-              Sandeep Subramanian, Oleksii Hrinchuk, Virginia
+parisons would provide a more complete picture of            Adams, and Oleksii Kuchaiev. NVIDIA NeMo’s neu-
+                                                             ral machine translation systems at WMT21. In Pro-
+SliceMoE’s relative standing.                                ceedings of the Sixth Conference on Machine Trans-
+Increased Implementation Complexity Slice-                   lation (WMT21).
+level routing and aggregation introduce more rout-         Luyu Wang, Yujia Li, Özlem Aslan, and Oriol Vinyals.
+ing decisions and data manipulation steps com-               WikiGraphs: A wikipedia text–knowledge graph
+pared to token-level routing, potentially increasing         paired dataset. In Proceedings of the 15th Workshop
+                                                             on Graph-Based Methods for Natural Language Pro-
+the initial implementation complexity.                       cessing (TextGraphs-15).
+Interpretability Metrics Our current inter-                Shunhong Wang. FlexGEMM: A flexible micro-kernel
+pretability analysis, while indicative, relies on spe-       generation framework.
+cific metrics like ESS and qualitative examples.
+Developing more comprehensive and standardized             A    Hyper-parameter Details
+quantitative metrics for expert specialization in
+                                                           The following details supplement Section 4:
+MoE models remains an open research area.
+                                                               • Transformer hidden dimension d = 768, FFN
+                                                                 intermediate dimension 4 × d = 3072.
+References
+Zexuan Chen, Zihui Li, Xuan Zhao, A-Long Zhou,                 • SliceMoE Router MLP: Input d/S, hidden
+  Lichao Yu, Wei Zhang, and Ming Zhou. 2023. PR-                 layer Hr = 256 with ReLU, output E (num-
+  MoE: Post-routing mixture of experts. In Proceed-              ber of experts). For S = 8, d/S = 96.
+  ings of the 61st Annual Meeting of the Association for
+  Computational Linguistics (Volume 1: Long Papers).           • Number of Slices S:            Varied in
+Zixiang Chen, Yihe Deng, Yue Wu, Quanquan Gu, and                {2, 4, 8, 16, 32} for ablation (Table 2).
+  Yuan-Fang Li. 2022. Towards understanding the                  S = 8 was generally optimal.
+  mixture-of-experts layer in deep learning. Advances
+  in Neural Information Processing Systems, 35:3136–           • Top-k experts per slice: k = 2 used consis-
+  3149.                                                          tently.
+I. M. Chowdhury, Kai Su, and Qiangfu Zhao. 2020. MS-
+   NET: Modular selective network. International Jour-
+                                                               • Capacity loss weight α: Validated in range
+   nal of Machine Learning and Cybernetics, 12:763–              [0.01, 0.2], set to 0.1 for LM/MT and 0.05 for
+   781.                                                          classification for best stability and ELE.
+                                                      15976
+    • Cross-slice dropout rate: 0.2 (i.e., 20% of se-      across most classes.
+      lected expert assignments per slice dropped).
+      Standard dropout of 0.1 on FFN activations.
+
+B    Additional Ablation Results
+Figure 7 shows the effect of varying the softmax
+temperature in the slice router on AG NEWS val-
+idation accuracy. Performance is relatively stable
+for temperatures between 0.5 and 2.0, with a slight
+peak around 1.0 (default used).
+
+
+
+
+                                                           Figure 8: Confusion matrix for DBPEDIA-14 (Slice-
+                                                           MoE, S=8), showing improved class-wise performance
+                                                           compared to TokenMoE (not shown).
+
+
+                                                              Figure 9 illustrates SliceMoE’s behavior on a
+                                                           synthetic task designed with distinct features in
+                                                           different embedding segments. SliceMoE quickly
+                                                           learns to route corresponding slices to specialized
+                                                           experts, achieving near-perfect load balance.
+
+
+
+Figure 7: Effect of router softmax temperature on AG
+NEWS validation accuracy for SliceMoE (S=8, k=2).
+
+
+Impact of Experts per Slice (k) We ablate the
+number of experts selected per slice (k) on AG
+NEWS, shown in Table 4. Using k = 1 is fastest             Figure 9: SliceMoE on a synthetic toy task: expert
+but results in lower accuracy and balance, as it           load entropy (ELE) rapidly converges to near-optimal
+                                                           balance within five epochs.
+limits the router’s flexibility. Increasing from k = 2
+to k = 3 offers a marginal accuracy improvement
+at a significant latency cost. This confirms that k =
+                                                           Further Interpretability Examples (AG NEWS,
+2 provides a robust trade-off between performance
+                                                           S=8):
+and efficiency for our setup.
+                                                              • Expert 3 (Financial/Business): High ac-
+     k   Accuracy ↑   ELE ↑    Latency (ms/batch) ↓
+                                                                tivation for slices from tokens/phrases like
+     1     0.874       0.91            15.2
+     2     0.880       0.95            18.5
+                                                                "Inc.", "Corp.", "stocks fell", "quarterly re-
+     3     0.881       0.94            24.1                     sults", "market share". Input slice embeddings
+                                                                show tighter clustering around business con-
+Table 4: Ablation on the number of experts per slice (k)        cepts.
+for SliceMoE (S=8) on AG NEWS. k = 2 offers the
+best balance.                                                 • Expert 7 (Technology/Science): High acti-
+                                                                vation for slices from "software", "version",
+C    Additional Figures and Interpretability                    "internet", "researchers", "nasa".
+     Examples
+                                                              • Expert 12 (World Affairs/Politics): High
+Figure 8 shows the confusion matrix for SliceMoE                activation for slices from "government", "elec-
+on DBPEDIA-14, indicating strong performance                    tion", "minister", "United Nations", "conflict".
+                                                      15977
+These qualitative observations, alongside the ESS
+metric, reinforce the finding that SliceMoE experts
+develop more granular specializations.
+Generalizability of Slicing Assumption (WMT
+En-De): To test if our slicing assumption holds
+on other tasks, we performed a preliminary analysis
+on WMT En-De translation. We found evidence of
+specialization here as well. One expert consistently
+received slices from early-to-mid vector indices
+(e.g., dimensions 128-256), which we found corre-
+lated with source-side verb tense information. An-
+other expert showed high activation for slices from
+later indices (e.g., dimensions 512-640), which cor-
+related with noun phrases and gender agreement
+cues. This suggests the principle of local, coher-
+ent information within embedding vectors is not
+task-specific.
+
+
+
+
+                                                  15978
+
