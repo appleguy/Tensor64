@@ -34,9 +34,12 @@ class StepProfiler:
             self._wrap(m.engram, "MOD/engram")
         self._wrap(m.final_norm, "MOD/final_norm")
         for i, b in enumerate(m.blocks):
+            self._wrap(b, f"MOD/block{i}")
             self._wrap(b.attn_norm, "MOD/attn_norm")
             self._wrap(b.shared_ffn, "MOD/ffn")
             self._wrap(b.ffn_norm, "MOD/ffn_norm")
+            if getattr(b, "experts", None) is not None:
+                self._wrap(b.experts, "MOD/experts")
         from experiments.t64_quality import t64cs_hybrid as H
         self._H, self._attn0, self._step0 = H, H.attention, self.opt.step
 
