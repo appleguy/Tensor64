@@ -15,7 +15,7 @@ The teacher <|im_end|> maps to the student's final EOS. Rows: {id, kd: [[y_index
 usage: build_records.py --teacher items.jsonl --tokenizer STUDENT.json --teacher-tokenizer nemotron/tokenizer.json
        --out DIR [--supply chat1m_records.jsonl] [--seq-len N] [--keep K]  writes records.jsonl, kd.jsonl.gz, build.json
 """
-import argparse, gzip, hashlib, json, math, re
+import os, argparse, gzip, hashlib, json, math, re
 from collections import Counter
 from pathlib import Path
 
@@ -24,6 +24,7 @@ from experiments.g2b_sft_design.templates import (ASSISTANT, EOS, THINK_END, THI
 from experiments.g2b_sft_design.kd_cache_qwen import byte_decoder
 
 SEQ = 256
+DIAG = []
 EOT_IDS = {'<|im_end|>', '</s>', '<|endoftext|>'}
 THINK_CLOSE = b'</think>'
 MIN_THINK, MAX_THINK = 5, 40  # student tokens kept either side of THINK_START/THINK_END
@@ -110,7 +111,7 @@ def main():
         return [stok.decode([t], skip_special_tokens=False).encode('utf8') for t in ids]
 
     def span_rows(parts, tids, tlps, clean, m, kpre, student, base_y, end_y, think_end_y=None, boundary=False,
-                  markup=True):
+                  markup=True, span='answer'):
         """Teacher top-k aligned to one supervised student span -> [[y, ids, probs], ...].
 
         `m`/`kpre` map teacher bytes to the cleaned span; `student` are the student token byte strings and
@@ -127,20 +128,26 @@ def main():
         starts.append(len(raw))
         rows = []
         for j, b0 in enumerate(starts if boundary else starts[:-1]):
-            st['kd_teacher_pos'] += 1
-            if j >= len(tids) or m[b0] < 0:
-                continue
+            st['kd_teacher_pos'] += 1; st[f'tp_{span}'] += 1
+            if j >= len(tids):
+                st[f'un_{span}_no_top'] += 1; continue
+            if m[b0] < 0:
+                st[f'un_{span}_stripped'] += 1; continue
             if b0 == len(raw) and boundary:  # end-of-span position: the teacher's EOT row
                 if m[b0] != total:
-                    continue
+                    st[f'un_{span}_end_mismatch'] += 1; continue
                 y, cend = end_y, total
             else:
                 hit = smap.get(m[b0])
                 if hit is None:
+                    st[f'un_{span}_mid_student_token'] += 1
+                    if os.environ.get('KD_DIAG') and len(DIAG) < 4000:
+                        sb = next((student[k] for k, (kk, _) in enumerate(sorted(smap.items())) if kk <= m[b0] < smap[kk][1]), b'?')
+                        DIAG.append([span, (tb(tids[j][0]) if tids[j] else None), raw[max(0, b0 - 12):b0 + 12], sb])
                     continue
                 y, cend = hit
             if b0 < len(raw) and kpre[starts[j + 1]] < cend:  # teacher token is a strict prefix of the student token:
-                st['kd_short_teacher'] += 1; continue         # its candidates are sub-token pieces, not student-token targets
+                st['kd_short_teacher'] += 1; st[f'un_{span}_short_teacher'] += 1; continue         # its candidates are sub-token pieces, not student-token targets
             agg, tot, kept = {}, 0.0, 0.0
             for c, lp in zip(tids[j], tlps[j]):
                 p = math.exp(lp); tot += p
@@ -157,7 +164,7 @@ def main():
                 if sid is not None:
                     agg[sid] = agg.get(sid, 0.0) + p; kept += p
             if not agg or kept < a.min_mass * tot:
-                st['kd_low_mass'] += 1; continue
+                st['kd_low_mass'] += 1; st[f'un_{span}_low_mass'] += 1; continue
             top = sorted(agg.items(), key=lambda kv: -kv[1])[:a.keep]
             rows.append([y, [k for k, _ in top], [round(v, 5) for _, v in top]])
         return rows
@@ -265,7 +272,7 @@ def main():
                     teacher_think = list(zip(think_top[0], think_top[1]))
                     kd.extend(span_rows(think_parts, [c for c, _ in teacher_think], [p for _, p in teacher_think],
                                         tclean, tm, tkpre, tok_bytes(think_ids), a_idx + 1, None, think_end_y,
-                                        markup=False))
+                                        markup=False, span='think'))
                     if th.get('natural') and th.get('close'):
                         row = close_row(th['close']['top'][0], th['close']['top'][1], think_end_y, markup=False)
                         if row:
@@ -298,6 +305,8 @@ def main():
         else:
             st['s_drop_window'] += 1
     rec_out.close(); kd_out.close()
+    if DIAG:
+        (a.out / 'diag_mid.json').write_text(json.dumps([[d[0], repr(d[1]), repr(d[2]), repr(d[3])] for d in DIAG]))
     st['kd_aligned_frac'] = round(st['kd_pos'] / max(1, st['kd_teacher_pos']), 4)
     info = {'teacher': str(a.teacher), 'supply': str(a.supply) if a.supply else None, 'limit': a.limit,
             'seq_len': a.seq_len, 'kd_keep': a.keep, 'student_vocab_size': stok.get_vocab_size(),
