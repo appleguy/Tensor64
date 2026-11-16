@@ -1,0 +1,1206 @@
+            Low-Rank Softmax Can Have Unargmaxable Classes in Theory
+                             but Rarely in Practice
+                        Andreas Grivas and Nikolay Bogoychev and Adam Lopez
+                            Institute for Language, Cognition, and Computation
+                                            School of Informatics
+                                           University of Edinburgh
+                          {agrivas, n.bogoych, alopez}@ed.ac.uk
+
+
+                          Abstract
+        Classifiers in natural language processing
+        (NLP) often have a large number of output
+        classes. For example, neural language mod-
+        els (LMs) and machine translation (MT) mod-
+        els both predict tokens from a vocabulary of
+        thousands. The Softmax output layer of these
+        models typically receives as input a dense fea-
+        ture representation, which has much lower di-
+        mensionality than the output. In theory, the              Figure 1: Illustration of an unargmaxable class. Class
+        result is some words may be impossible to be              c4 can never be predicted using argmax for this Softmax
+        predicted via argmax, irrespective of input fea-          classifier with |C| = 4 classes and d = 2 input features.
+        tures, and empirically, there is evidence this            On the left, each feature vector x is colored according
+        happens in small language models (Demeter                 to the class assigned the largest probability; note that
+        et al., 2020). In this paper we ask whether it            while c1 , c2 and c3 surface as regions, c4 does not. On
+        can happen in practical large language models             the right, we show that there is no direction in feature
+        and translation models. To do so, we develop              space for which c4 has the largest probability.
+        algorithms to detect such unargmaxable tokens
+        in public models. We find that 13 out of 150
+        models do indeed have such tokens; however,
+                                                                  classifiers that have more output classes |C| than
+        they are very infrequent and unlikely to impact           features d. For example, MT models often have
+        model quality. We release our algorithms and              subword vocabularies of size |C| ≈ 30000, but
+        code so that others can test their models.1               have d ≈ 1024. The expressivity penalty for such
+                                                                  low-rank classifiers is that some output distribu-
+1       Introduction                                              tions cannot be represented. Demeter et al. (2020)
+                                                                  identified this weakness in Softmax LMs, showing
+Probabilistic multiclass classifiers with a large
+                                                                  that, in theory, some tokens can never be assigned
+number of output classes are commonplace in
+                                                                  the highest probability for any input, and therefore
+NLP (Chen et al., 2016). For example, the vo-
+                                                                  can never be produced as argmax predictions.2 We
+cabulary size of contemporary LMs and MT mod-
+                                                                  call such tokens unargmaxable (see Figure 1).
+els varies from tens to hundreds of thousands (Liu
+                                                                     While Demeter et al. (2020) proposed an algo-
+et al., 2020). Recent advances in modelling such
+                                                                  rithm to detect unargmaxable tokens and provided
+large vocabularies have mostly been made by im-
+                                                                  evidence of their existence in small LMs, their pro-
+proving neural network feature encoders (Devlin
+                                                                  posed algorithm provided no guarantees and they
+et al., 2019; Conneau et al., 2020). But irrespective
+                                                                  were unable to test large LMs. In this paper we
+of a feature encoder’s expressivity (Yun et al., 2020;
+                                                                  ask: Do unargmaxable tokens exist in large mod-
+Raghu et al., 2017), a classifier that linearly maps
+                                                                  els used in practice? To answer this question, we
+lower dimensional features to higher dimensional
+                                                                  develop algorithms to identify such tokens unam-
+outputs has reduced expressivity (Yang et al., 2018),
+                                                                  biguously. We tested 7 LMs and 143 MT models.
+with consequences that are not well understood.
+                                                                  Out of those, only 13 of the MT models exhibit
+   In this work we elaborate on the consequences of
+                                                                  unargmaxable tokens, and even for those cases the
+using argmax prediction with low-rank classifiers,
+                                                                      2
+                                                                        This problem was also studied by Cover (1967) and has
+    1
+        https://github.com/andreasgrv/unargmaxable                an interesting history of independent discovery (Smith, 2014).
+
+                                                             6738
+                     Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics
+                                            Volume 1: Long Papers, pages 6738 - 6758
+                              May 22-27, 2022 c 2022 Association for Computational Linguistics
+tokens are all noisy and infrequent. We conclude
+that although the expressivity constraints of low-
+rank Softmax may have important ramifications,
+most practitioners do not need to worry about to-
+kens that are unargmaxable. We provide new tools
+for them to confirm this on their own models.
+   Our contributions are the following:
+
+    • We explain how unargmaxable tokens can
+                                                                   Figure 2: Illustration of how unargmaxable classes arise.
+      arise as a consequence of a rank constrained                 The vectors on the left are the culprit Softmax weights
+      Softmax layer (Softmax Bottleneck).                          for Figure 1. Each vector is a row of the Softmax
+                                                                   weights W ∈ R4×2 . c4 is interior to the convex hull,
+    • We extend the work of Demeter et al. (2020)
+                                                                   the triangle formed by c1 , c2 and c3 .
+      with verification algorithms that include the
+      Softmax bias term and provide an exact an-
+      swer rather than an approximate one.                         This constraint was shown to hurt LM perplex-
+                                                                   ity (Yang et al., 2018) and non-linear augmenta-
+    • We verify a large number of commonly used
+                                                                   tions have been proposed as improvements (Yang
+      publicly available language and translation
+                                                                   et al., 2018; Kanai et al., 2018; Ganea et al., 2019).
+      models for unargmaxable tokens.
+                                                                   To the contrary, Sainath et al. (2013) used a low-
+    • We release our algorithm so that others can                  rank factorisation of the softmax layer to reduce the
+      inspect their models.1                                       number of parameters in their speech recognition
+                                                                   system by 30-50% with no increase in word-error-
+2    Background                                                    rate, evidencing that the loss in expressivity does
+                                                                   not always impact aggregate metrics.
+2.1 Low-Rank Softmax (Softmax Bottleneck)                             The consequences of the loss in expressivity due
+Neural network layers with higher dimensional                      to the Softmax Bottleneck vary depending on our
+outputs than inputs impose low-rank constraints.3                  perspective. When considering the flexibility of the
+Such constraints commonly exist as bottlenecks                     probability distribution that can be learned, Ganea
+in neural network hidden layers, e.g. autoen-                      et al. (2019, Theorem 2) showed that the minimum
+coders (Hinton and Zemel, 1994) and projection                     cross entropy loss achievable decreases as we in-
+heads in multi-head transformers (Bhojanapalli                     crease the rank of the Softmax layer weights.
+et al., 2020) among others. While bottlenecks make                    In this work we focus on the loss of expressiv-
+a model less expressive by restricting the functions               ity from an argmax perspective. To this end, we
+it can represent, they are desirable both compu-                   discretise the output space of Softmax and quan-
+tationally (Papadimitriou and Jain, 2021), since                   tify the loss in expressivity in terms of unrealisable
+they require less memory and computation than                      class rankings. From this interpretable perspec-
+full-rank layers, and as a form of inductive bias,                 tive we will see that due to the Softmax Bottleneck
+since data is assumed to approximately lie in a low                some rankings are not realisable and unargmaxable
+dimensional manifold (McInnes et al., 2018).                       classes can arise as a consequence.
+   In contrast, herein we focus on the undesirable
+properties of a Softmax output layer with a low-                   2.2   Unargmaxable Classes
+rank parametrisation, also known as a Softmax                      Demeter et al. (2020) showed that a class is
+Bottleneck (Yang et al., 2018). The crucial differ-                unargmaxable if its Softmax weight vector is in-
+ence is that a Softmax Bottleneck is usually not fol-              terior to the convex hull of the remaining class
+lowed by a non-linear transformation, and as such                  weight vectors. They did so by proving that the
+the rank constraint limits expressivity in a very                  interior class probability is bounded above by the
+rigid way by restricting outputs to a subspace.4                   probability of at least one class on the convex hull
+                                                                   (see Figure 2 and Cover, 1967, Figure 1). How-
+    3
+      A layer can also be low rank if weight vectors are           ever, in their analysis they did not address Softmax
+collinear, but we do not consider this case here.
+    4
+      A linear subspace if no bias term is present and an affine   layers that include a bias term. We address this
+subspace otherwise.                                                limitation in Section 3, thus enabling us to search
+                                                               6739
+for unargmaxable classes in any released model.         3.1.1    Softmax
+   To detect whether unargmaxable tokens arise in       A Softmax layer gives us the probability assigned
+LMs without a bias term, the authors introduce          to a target class ct for an input feature vector x ∈
+an approximate algorithm that asserts whether a         Rd as follows:
+weight vector is internal to the convex hull. It is
+                                                                                    ⊤
+approximate since their method had a precision                                  ewct x+bct
+                                                              P (C = ct | x) = P w⊤ x+b                   (1)
+approaching 100% but 68% recall when compared                                              ci
+                                                                                 ie
+                                                                                     ci
+
+to an exact algorithm (Qhull, Barber et al., 1996)
+                                                                             = softmax(Wx + b)ct          (2)
+on the first 10 dimensions of a Softmax LM. In
+Section 3.3 we introduce an exact algorithm to
+                                                        where W ∈ R|C|×d are the class weight vectors
+detect unargmaxable tokens with certainty.
+                                                        stacked row by row, and b ∈ R|C| is the bias term.
+   The authors use their approximate algorithm to
+                                                        The above are used to compute the logits y =
+show that AWD-LSTM LMs (Merity et al., 2018)
+                                                        Wx + b. In what follows, we will refer to the
+“steal” probability from candidate interior words
+                                                        feature activations x in Rd as the input space and
+when contrasted to the probabilities assigned by
+                                                        the logits y in R|C| as the output space of the
+a smoothed n-gram LM. However, they find that
+                                                        Softmax layer.
+as they increase the dimensionality d of the Soft-
+max weights to 200, the effect of stolen probability    3.1.2    Discretising the Output Space into
+begins to dissipate. This raises the question of                 Permutations
+whether stolen probability is of importance for neu-    As we saw in Figure 2, there are certain arrange-
+ral models used in practice which also have larger      ments of Softmax weights for which a target class
+Softmax weight dimensionality.                          ct cannot be surfaced as the argmax. To understand
+   Herein we specifically search for unargmax-          this phenomenon, it will be helpful to discretise
+able tokens in MT and LM models with larger             the outputs to a finer granularity: rankings (Burges
+d ∈ [256, 512, 1024]. We use the term unargmax-         et al., 2005). In order for a classifier to predict a
+able rather than stolen probability to highlight that   class ct using an argmax decision rule, it must rank
+we are focussing on whether unargmaxable tokens         ct above all other classes by assigning it the largest
+exist and not whether the probability distibution       probability. From this perspective, a classifier as-
+learned by low-rank Softmax is less flexible. We        signs each input x a permutation π that ranks the
+extend our analysis to MT models since they have        class indices in increasing order of probability.
+more practical use cases than (generative) LMs: if
+unargmaxable tokens exists in a MT model, then          π : P (cπ1 | x) < P (cπ2 | x) < . . . < P (cπ|C| | x)
+the affected tokens can never be produced when                                                             (3)
+using greedy decoding. In our experiments we find       As an example, if we have 4 classes and obtain
+that while unargmaxable tokens arise in limited                                                      ⊤
+                                                        probabilities P (C | x) = .2 .4 .1 .3 we
+cases, they are not of grave importance.                assign x the permutation π3142 , since P (c3 | x) <
+                                                        P (c1 | x) < P (c4 | x) < P (c2 | x). We can
+3   Detecting Unargmaxable Classes                      readily obtain the coarser argmax decision (c2 ) by
+In order to quantify whether unargmaxable classes       reading off the last index of the permutation.
+arise in released LMs and MT models, we first
+                                                        3.2     How Can Unargmaxable Classes Arise?
+need to introduce tractable algorithms for detecting
+them. In this Section we explain how unargmax-          A class ct is unargmaxable when all permutations
+able classes can arise due to a Softmax Bottleneck.     that rank ct above the rest cannot be realised due
+Then, we introduce a fast approximate algorithm         to rank constraints. We explain how this happens
+and a slow exact algorithm which we combine to          by combining the following two observations.
+detect vocabulary tokens that cannot be predicted.      Observation 1. We can discretise R|C| into re-
+                                                        gions corresponding to permutations by segment-
+3.1 Definitions                                         ing the space with hyperplanes.
+We use boldface for matrices and vectors. All vec-         The hyperplanes that partition the output space
+tors are column vectors. We use wi for the ith row      into regions Rπ corresponding to permutations are
+of W and bi for the ith element of b.                   a well known structure in Combinatorics, the Braid
+                                                    6740
+        Observation (1):                      Observation (2):                       (1) & (2) =⇒ Corollary 1:
+Discretise R|C| into permutations          Observe rank constraints                      Feasible permutations
+             Rπ132    Rπ312                Feasible logits
+                                                                                               Rπ312             Rπ321
+
+
+|C| = 3
+          Rπ123           Rπ321
+                                                                                                                 Rπ231
+              Rπ213   Rπ231                                                              Rπ132
+
+
+                                                                                         Rπ123          Rπ213
+
+
+
+             Rπ1324   Rπ1342                                                                 Rπ3142     Rπ1342
+                                                                                        Rπ3412
+                                                                                                              Rπ1432
+
+
+
+
+|C| = 4
+                                                                                        Rπ3421
+                                                                                                              Rπ1423
+                                                                                        Rπ3241
+                                                                                                              Rπ1243
+
+
+                                                                                        Rπ2341                Rπ2143
+                                                                                               Rπ2431 Rπ2413
+
+
+Figure 3: Illustration of Corollary 1 (3rd column) as a result of Observation 1 (1st column) and Observation 2 (2nd
+column) for softmax(Wx), W ∈ R|C|×d , d = 2. Planes truncated for ease of visualisation. Top row: In the left
+column we see the Braid Arrangement for 3 classes partitioning the output space into 6 regions that correspond to
+permutations: class rankings in increasing order of probability. In the middle column we see that because d = 2 we
+can only map x to the feasible logits, a plane (grey) defined by W. Therefore, in the right column we see that we
+can only represent permutations that correspond to the regions we can intersect with this plane. For |C| = 3 we can
+still represent all 6 rankings of 3 classes since any plane in general position will intersect all 6 regions. Bottom
+row: The Braid Arrangement for 4 classes. Since d < |C| − 1 the plane can only intersect 12 regions so only 12/24
+permutations are feasible. For example, we see that the plane intersects region Rπ1342 but not Rπ1324 and hence
+π1342 is feasible while π1324 is not. In fact, the orientation of the plane is such that none of the 6 Rπ∗∗∗4 regions
+are intersected. Therefore c4 cannot be ranked above c1 , c2 and c3 and is unargmaxable as in Figures 1 and 2.
+
+
+Hyperplane Arrangement (Stanley, 2004).5 The                    column space of W the zero vector 0 is no longer a
+Braid Arrangement for 3 and 4 classes is illustrated            feasible y and instead of a linear subspace we have
+in rows 1 and 2 of Figure 3 respectively.                       an affine subspace. See Figure 7 in the Appendix
+   In order to be able to rank the classes according            for an illustration comparing the two cases.
+to permutation Rπ , our network needs to be able                Corollary 1. A Softmax classifier parametrised
+to map an input x to region Rπ in the output space.             by W and b can rank classes in the order of per-
+However, this is not always possible when we have               mutation π iff the affine subspace spanned by W
+a Softmax Bottleneck as we elaborate below.                     and b intersects region Rπ of the Braid Arrange-
+Observation 2. When we have rank constraints,                   ment.6 When d < |C| − 1 there are regions that
+only a subspace of R|C| is feasible.                            cannot be intersected.7 The feasible permutations
+   Case i) softmax(Wx). By calculating y =                      in our example correspond to the regions formed
+Wx, the class logits y are a linear combination                 on the grey plane illustrated in the rightmost col-
+of d columns of W. Therefore, when d < |C|                      umn of Figure 3. Note that for |C| = 4 only 12 out
+we can only represent a d-dimensional subspace of               of 24 regions can be intersected.
+R|C| at best. This feasible subspace is illustrated as            As we make the Softmax Bottleneck narrower
+a grey plane in the middle column of Figure 3.                  by reducing the dimension d of the Softmax inputs,
+   Case ii) softmax(Wx + b). If we also have a                  more permutations become infeasible (Good and
+bias term b the model can choose how to offset                      6
+                                                                      This insight of slicing the Braid Arrangement was intro-
+the subspace. When the bias term b is not in the                duced in Kamiya et al. (2011).
+                                                                    7
+                                                                      When d = C −1 we can still intersect all regions, because
+  5
+    See Appendix B for more details on hyperplane arrange-      the Braid Arrangement always has rank |C| − 1 (all its normal
+ments and the Braid Arrangement specifically.                   vectors are perpendicular to the all ones vector 1).
+
+                                                             6741
+Tideman, 1977; Kamiya and Takemura, 2005). Im-            programming, albeit we found this algorithm to be
+portantly, if we choose |C| and d and whether to          slow in practice for |C| > 1000.
+use a bias term, changing the values of the Softmax
+                                                          3.3.1 Chebyshev Center Linear Programme
+weights changes the set of feasible permutations but
+not the cardinality of the set (Cover, 1967; Smith,       The Chebyshev center of a polytope (Boyd et al.,
+2014). See Appendix C for more details.                   2004, p. 417) is the center of the largest ball of
+                                                          radius r that can be embedded within the polytope.
+Corollary 2. Class ct is unargmaxable when any            We can find the Chebyshev center x and the radius
+permutation that would rank class ct above all            r with the following linear programme.
+other classes is infeasible.
+                                                             maximise r
+3.2.1 Effect of Softmax Bias Term
+                                                             subject to   wi⊤ x + r∥wi ∥2 ≤ −bi ,   1≤i≤|C|−1
+Without a bias term the regions corresponding to
+permutations are unbounded (see the rightmost col-                        x ≤ 100
+umn of Figure 3). As such, imposing any range                             x ≥ −100
+restrictions on the Softmax layer inputs x does                           r>0                              (6)
+not change the feasible regions as long as the re-
+striction includes the origin. However, when we           Where wi = wci − wct and bi = bci − bct , ∀i :
+introduce a bias term we also get bounded regions         ci ̸= ct . We further constrain x to guarantee the
+(see Figure 7 in the Appendix that contrasts the          regions are bounded, since the Chebyshev center
+two situations). Therefore, in this case the scale of     is not defined otherwise. This constraint also cap-
+the inputs to the Softmax layer also matters. If the      tures the fact that neural network activations are
+inputs do not have a large enough range, there will       not arbitrarily large.
+be regions that exist but cannot be reached by the           If the above linear programme is feasible, we
+feature encoder.                                          know that class ct is argmaxable and we also get
+                                                          a lower bound on the volume of the region for
+3.3 Exact Algorithm                                       which it is solvable by inspecting r. On the other
+Given a softmax layer parametrised by W and b,            hand, if the linear programme is infeasible, ct is
+are there any classes that are unargmaxable? We           unargmaxable.
+first describe a slow, but exact algorithm to answer
+                                                          3.4    Approximate Algorithm
+this question.
+   An exact algorithm will either prove class ct          The exact algorithm was too slow to run for the
+is argmaxable by returning a feasible point x :           whole vocabulary. In order to avoid running the ex-
+argmax (Wx + b) = ct or it will prove ct is               act algorithm for every single vocabulary item, we
+unargmaxable by verifying no such point exists.           developed an incomplete algorithm (Kautz et al.,
+   To check if a region exists that ranks ct above        2009) with a one-sided error, which can quickly
+all others, we need to find an input x ∈ Rd that          rule out most tokens, leaving only a small number
+satisfies the following constraints:                      to be checked by the exact algorithm. It proves that
+                                                          ct is argmaxable by finding an input x for which
+P (ci | x) < P (ct | x),     ∀i : 1 ≤ i ≤ |C|, i ̸= t     ct has the largest activation. Unlike the exact al-
+                                                    (4)   gorithm, if no solution exists it cannot prove that
+Each of the above constraints is equivalent to re-        the token is unargmaxable. Hence, we terminate
+stricting x to a halfspace (see Appendix A). Hence,       our search after a predetermined number of steps.
+if all above inequalities are enforced, x is restricted   We denote any tokens not shown to be argmax-
+to an intersection of halfspaces.                         able by the approximate algorithm as potentially
+                                                          unargmaxable and we run the exact algorithm on
+        (wci − wct )⊤ x + (bci − bct ) < 0                them. An illustration of the way we combine the ex-
+                                                   (5)
+               ∀i :    1 ≤ i ≤ |C|,     i ̸= t            act and approximate algorithms to decide whether
+                                                          class ct is argmaxable can be seen in Figure 4.
+If the intersection of halfspaces is empty, there is
+no x for which class ct can be ranked above all           3.4.1 Braid Reflect
+others - and hence ct is unargmaxable. We can find        The idea behind this approximate algorithm is to
+a point in an intersection of halfspaces via linear       use the Braid Hyperplane Arrangement as a map
+                                                      6742
+                                        Input: W, b, ct       To correct the sign, we construct the normal vector
+                                                              and offset of the Braid hyperplane (Lines 2, 3 in
+                                             Approximate      Figure 5), compute the distance of x from it (Line
+                                              Algorithm       5), and reflect x across it (Line 6).9 We repeat the
+                                not d                         above operation until either ct is the argmax or we
+                                    n
+                                fou                           have used up our budget of N steps.
+             ct = potentially
+              unargmaxable
+                                                              4       Experiments
+                  Exact                           found       In this Section we use the combined algorithm from
+                Algorithm
+                                                              Figure 4 to search models for unargmaxable tokens.
+                                fea
+                    not             sib                          We test 7 LMs and 143 MT models. We find
+                                        le
+                  feasible                                    that unargmaxable tokens only occur in 13 MT
+                                                              models, but these are mostly infrequent and noisy
+            ct = unargmaxable         ct = argmaxable         vocabulary tokens. We therefore do not expect such
+Figure 4: Algorithm to verify whether class ct is argmax-
+                                                              tokens to affect translation quality per se.
+able. We first run the approximate algorithm, which              We also find that nearly all vocabulary tokens
+quickly proves most vocabulary tokens are argmaxable.         of LMs and student MT models can be verified
+If it fails to find a solution in N steps, we rely on the     with less than N = 10 steps of the approximate
+exact algorithm to either find a solution or prove there      algorithm. In contrast, other MT models need thou-
+is no solution, meaning ct is unargmaxable.                   sands of steps and also rely on the exact algorithm.
+                                                              In this sense, models that need fewer steps are eas-
+  Algorithm 1: Braid reflection step                          ier to verify: the search problem for their arrange-
+    Data: Class index ct , x ∈ Rd ,                           ment of Softmax weights is easier.
+           W ∈ R|C|×d , b ∈ R|C|                                 Throughout the following experiments we as-
+  1 ci = argmax(Wx + b)                                       sumed the Softmax inputs were bounded in magni-
+  2 w = (wct − wci )
+                     ⊤                                        tude for all dimensions −100 ≤ xi ≤ 100. As we
+  3 b = bct − bci
+                                                              mentioned in Subsection 3.2.1, if we have a Soft-
+  4 w =
+       ′    w                                                 max bias term, there are bounded regions. If the
+           ∥w∥     2                                          bounded regions are large, even though the outputs
+  5 d = w′ ⊤ x                                                are not theoretically bounded, they are practically
+  6 x = x − 2(d +
+                    b    ′
+                  ∥w∥ )w        2
+                                                              bounded since neural network feature encoders can-
+                                                              not produce arbitrarily large activations and some
+  Figure 5: Move x to region where P (ct ) > P (ci ).         regions may be unreachable10 . For the approxi-
+                                                              mate algorithm, we search for a solution with a
+                                                              patience of N = 2500 steps and resort to the ex-
+to guide us towards a point x for which ct has the            act algorithm if the approximate method fails or
+largest activation. To show that class ct is argmax-          returns a point outside the aforementioned bounds.
+able, it suffices to find an input x for which the            We use Gurobi (Gurobi Optimization, 2021) as the
+largest probability is assigned to ct . Empirically           linear programme solver. We accessed the model
+we found this to be easy for most classes.                    parameters either via NumPy (Harris et al., 2020)
+   We begin by interpreting the actual weight vec-            or PyTorch (Paszke et al., 2019). The experiments
+tor as the candidate input x = wc⊤t . We do so since          took 3 days to run on an AMD 3900X 12-core CPU
+the dot product of two vectors is larger when the             using 10 threads and 64Gb of RAM.
+two vectors point in the same direction.8 While
+the magnitude of the vectors affects the dot prod-            4.1      Language Models (0/7 Unargmaxable)
+uct, we found the above initialisation worked well            We checked 7 widely used LMs for unargmax-
+empirically. When ct is not the argmax for x and              able tokens. While some of these models such as
+ci is instead, Relation 5 for ci and ct will have the             9
+                                                                   When no offset is involved, the reflection operation is the
+wrong sign. The sign of this relation defines which           Householder transformation (Householder, 1958).
+side of the Braid hyperplane for ci and ct we are on.           10
+                                                                   The validity of our assumption is only relevant for models
+                                                              we find to be bounded. We therefore verified that −100 ≤
+      8 ⊤
+      a b = ∥a∥2 ∥b∥2 cos θ is maximised for θ = 0            x ≤ 100 holds for two of them, see Appendix F.
+
+                                                           6743
+BERT (Devlin et al., 2019) are not directly used for                   facilitate this, we inspect translation models for
+generation, a recent trend is to use these large LMs                   which the source and target languages have differ-
+as prompt models (Liu et al., 2021) for few shot                       ent scripts. We explore 32 models with source and
+learning. A prompt model obviates the need for                         target pairs amongst Arabic (ar), Hebrew (he), En-
+a separate classifier by rephrasing a classification                   glish (en), German (de), French(fr), Spanish (es),
+task as slot filling given a task specific template.                   Finnish (fi), Polish (pl), Greek (el), Russian (ru),
+Prompt approaches commonly choose the answer                           Bulgarian (bg), Korean (ko) and Japanese (ja). We
+for the slot by argmaxing the Softmax distribution                     rely on the script to disambiguate between source
+obtained by a LM. Hence we verify that there are                       and target language and discard irrelevant tokens
+no answers that are unargmaxable.                                      from other languages. We also ignore vocabulary
+   BERT, RoBERTa (Liu et al., 2019), XLM-                              tokens containing digits and punctuation.
+RoBERTa (Conneau et al., 2020) and GPT2 (Rad-                             In Figure 6 we can see the number of Byte Pair
+ford et al., 2019) did not exhibit any unargmaxable                    Encoding (BPE; Sennrich et al., 2016) tokens that
+tokens and can be assessed without resorting to                        were unargmaxable for these models, sorted in
+the exact algorithm (see Table 4 in the Appendix).                     decreasing order. As can be seen, all tokens are
+Moreover, the LMs were very easy to verify with                        argmaxable for 19/32 language pairs. For the re-
+the approximate algorithm requiring less than 1.2                      maining 13 languages, while there can be quite
+steps per token on average.                                            a few unargmaxable tokens, most would not be
+                                                                       expected to affect translation quality.
+4.2 Machine Translation (13/143
+    Unargmaxable)                                                         Out of the set of 427 unique unargmaxable
+                                                                       BPE tokens, 307/476 are single character sub-
+ model source      Helsinki     FAIR     Edinburgh    Bergamot
+                                                                       word tokens and only 2 are word stem BPE seg-
+ unargmaxable       13/32        0/4       0/82          0/25          ments: erecti (bg-en) and Предварительны (en-
+ dataset            OPUS       WMT’19    WMT’17       multiple11       ru) which means “preliminary” in Russian. The
+ architecture       Transf      Transf    LSTM          Transf
+ feature dim d       512        1024     500,512     256,512,1024      rest include the <unk> token and noisy subword
+ Softmax bias         ✓           ✗         ✓             ✓            unicode tokens such as ќЌЌќ, ὶῖῖ and ἀὐῇ.
+ tied embeds     enc+dec+out   dec+out   dec+out     enc+dec+out
+                                                                          On closer inspection of the SentencePiece to-
+   Table 1: Results for the MT models we verified.                     keniser we found that both Предварительны
+                                                                       and erecti come up as tokenisation alternatives
+   In the case of MT models, the feature encoder                       that make them rare and irregular. We found
+comprises the whole encoder-decoder network ex-                        that the Предварительны token was rare since
+cluding the last layer of the decoder. We first focus                  it is capitalised and only occurs once, while an-
+on models which we found to have unargmaxable                          other occurrence was caused by a BPE segmen-
+tokens and then briefly describe models that did                       tation corner case due to Unicode token variation
+not. A summary of the results and characteristics                      of Предварительны-e. Other mentions having
+of the models we checked can be seen in Table 1.                       Предварительны as a substring were split differ-
+More detailed results can be found in Tables 5, 6,                     ently. In a similar vein, we found that the erecti
+7 and 8 in the Appendix.                                               token occurred due to BPE corner cases for erecti-0-
+   Helsinki NLP OPUS (13/32 Unargmaxable).                             n, erecti-lis-), erecti-l, erecti-. and erecti-cle many
+The 32 models we use for this subset of experi-                        of which are misspellings or rare word forms from
+ments are MT models released through Hugging                           clinical text. As such, the impact of these tokens
+Face (Wolf et al., 2020). We use models introduced                     being unargmaxable is small since there are alter-
+in Tiedemann and Thottingal (2020). These mod-                         native ones the MT model can prefer over them
+els are trained on subsets of OPUS. All models are                     which could even correct spelling mistakes.
+transformer models trained using Marian (Junczys-                         FAIR WMT’19 (0/4 Unargmaxable). We
+Dowmunt et al., 2018). They include a bias term,                       checked 4 FAIR models (en-ru, ru-en, en-de, de-
+have a tied encoder and decoder and d = 512.                           en) submitted to WMT’19 (Ng et al., 2019). These
+   Unargmaxable tokens, if present, will affect gen-                   transformer models have d = 1024 and do not
+eration in the target language. We therefore restrict                  employ a Softmax bias term.
+our analysis to the target language vocabulary. To
+                                                                          None of the FAIR models were found to have
+  11
+       https://github.com/browsermt/students                           unargmaxable tokens, but for some tokens we had
+                                                                    6744
+                                                         models used in practice. We leave the question of
+                                                         whether unargmaxable tokens also impact beam
+                                                         search for future work.
+                                                           It is challenging to make exact claims about what
+                                                         can cause tokens to be unargmaxable because the
+                                                         models we tested varied in so many ways. However,
+                                                         we outline some general trends below.
+
+Figure 6: 13/32 HelsinkiNLP models have vocabulary       5.1   Infrequent Tokens Are the Victims
+tokens that cannot be predicted using greedy decoding.
+                                                         The most general observation is that the tokens that
+                                                         are more likely to be unargmaxable or are hard
+to rely on the exact algorithm to show this.             to prove to be argmaxable are the infrequent ones.
+    Edinburgh WMT’17 (0/82 Unargmaxable).                This can be seen in Figures 11 and 12 in the Ap-
+These WMT’17 submissions (Sennrich et al., 2017)         pendix, where the x-axis contains the vocabulary
+were ensembles of left-to-right trained models (l2r)     of the models sorted left to right by increasing fre-
+and right-to-left trained models (r2l). These were       quency. Each dot represents the number of steps
+LSTMs trained with Nematus using d = 500 or              needed to check whether a token is argmaxable or
+d = 512 and Softmax weights tied with the decoder        not, and as can be seen the values to the right are
+input embeddings. The models include a bias term.        generally much higher than those to the left.
+    None of the models have unargmaxable tokens.            This result is in line with previous work that high-
+However, we found that models that comprise an           lights the limitations of the Softmax layer when
+ensemble varied a lot in how easy it was to show         modelling rare words for LM (Chen et al., 2016;
+that the vocabulary was argmaxable, despite them         Labeau and Cohen, 2019) and MT (Nguyen and
+differing solely in the random seed used for weight      Chiang, 2018; Raunak et al., 2020) and infrequent
+initialisation. As an example, zh-en.l2r(1) had 8 to-    classes for image classification (Kang et al., 2020).
+kens that needed to be verified with the exact algo-
+rithm, zh-en.l2r(2) had 3 and zh-en.l2r(3) had 366.
+                                                         5.2   Some Models Are Easier to Verify
+This highlights that random initialisation alone is
+enough to lead to very different arrangements of         We found that the LMs and student MT model
+Softmax weights.                                         vocabularies can be shown to be argmaxable with
+    Bergamot (0/25 Unargmaxable). The Berg-              one step of the approximate algorithm on average.
+amot project12 model repository contains both large      On the other hand, for Helsinki NLP and FAIR MT
+transformer-base and transformer-big teacher mod-        models more than 10 steps were needed.
+els, as well as small knowledge distilled (Kim and          To put the above observations into context, we
+Rush, 2016) student models. Student models have          also check the behaviour of our algorithms on ran-
+d = 256 (tiny) or d = 512 (base), while teacher          domly initialised parameters. If we initialise a Soft-
+models have d = 1024. Interestingly, we find that        max layer of |C| = 10000 classes using a uniform
+it is easier to show that student models are argmax-     distribution U (−1, 1) we do not expect unargmax-
+able when compared to teacher models, despite            able tokens to exist after d = 30 (see Figure 10 in
+student models having Softmax weights 1/2 or 1/4         the Appendix). Moreover, any randomly initialised
+the dimensions of the teacher model.                     parameters can be checked using the approximate
+                                                         algorithm with fewer steps as we increase d.
+5        Discussion                                         From this perspective, it is surprising that student
+We conclude from our experiments that it is pos-         models were easier to show to be argmaxable than
+sible to have unargmaxable tokens, but this rarely       the teacher models, despite the Softmax weight
+occurs in practice for tokens that would lead to         dimensionality of the student models being much
+irrecoverable errors in the MT models we checked.        lower (256 for tiny, versus 1024 for teacher). This
+A limitation of our conclusions is that beam search      shows that effective neural MT models do not need
+is usually preferred over greedy decoding for MT         to be hard to check, but nevertheless neural models
+                                                         trained on the original data can sometimes converge
+    12
+         https://browser.mt                              to such an arrangement of weights.
+                                                     6745
+6   Conclusions and Future Work                         extreme case where related outputs are unargmax-
+                                                        able. As researchers, we should be aware of this
+In this work we discretised the outputs of Soft-
+                                                        limitation when choosing how to parametrise our
+max and showed how dimensionality constraints
+                                                        models (Hooker et al., 2019) and actively seek to
+shrink the set of feasible class rankings and can
+                                                        either control such phenomena or verify models
+lead to some classes being impossible to predict
+                                                        are not harmful before moving them from research
+using argmax. In our experiments we demonstrated
+                                                        into production.
+that while MT models can have unargmaxable vo-
+                                                           In addition to the above considerations, linear
+cabulary tokens, this does not occur often in our ex-
+                                                        classification layers are vulnerable to targeted at-
+periments. Moreover, for the models we tested the
+                                                        tacks via data poisoning techniques (Goldblum
+unargmaxable tokens would not create discernible
+                                                        et al., 2020), especially under the scenario where
+differences in translation quality as the tokens are
+                                                        shared models are used as feature extractors (Ji
+noisy and infrequent. We release an algorithm to
+                                                        et al., 2018). A subset of such techniques, known
+detect whether some classes are unargmaxable with
+                                                        as feature collisions (Shafahi et al., 2018; Gold-
+the hope that this will be helpful to the wider com-
+                                                        blum et al., 2020), exploit the arrangement of the
+munity working on a plethora of different models
+                                                        training examples in feature space to force the mis-
+where the observed phenomena may vary.
+                                                        classification of a target example. Attacks such as
+   In future work, we aim to investigate any learn-
+                                                        Convex Polytope (Zhu et al., 2019) and Bullseye
+ability consequences more closely. As we saw,
+                                                        Polytope (Aghakhani et al., 2021), specifically tar-
+when using an approximate search algorithm, it is
+                                                        get the unargmaxability weakness (Cover, 1967;
+much harder to find argmaxable classes in some
+                                                        Demeter et al., 2020) we elaborated on in the pa-
+models than it is in others. Since gradient de-
+                                                        per. While such attacks assume they are able to
+scent algorithms are also iterative search algorithms
+                                                        inject examples into a training set used for fine-
+seeking optimal parameters, we hypothesise that
+                                                        tuning, this is not an unrealistic assumption. This
+it will be challenging to train neural network en-
+                                                        is especially true for recommender systems, where
+coders to map activations to regions of the input
+                                                        adversarial attacks can create fake users such that
+space that a search algorithm cannot find easily.
+                                                        a target item is removed from a target user’s top-k
+Hence, although some tokens may not be provably
+                                                        list (Christakopoulou and Banerjee, 2019).
+unargmaxable because of constraints imposed by
+the Softmax parameters of the last layer, some to-      Acknowledgements
+kens may still be very hard to produce because of
+difficulties encountered by the feature encoder. To     We thank Seraphina Goldfarb-Tarrant, Elizabeth
+this end, a more holistic investigation into the con-   Nielsen and Sabine Weber for help with languages,
+sequences of the loss in expressivity in low-rank       Beatrice Alex, Sameer Bansal, Panagiotis Eu-
+classifiers is warranted.                               stratiadis, Sharon Goldwater, Chantriolnt-Andreas
+                                                        Kapourani, Oli Liu, Yevgen Matusevych, Kate Mc-
+Broader Impact                                          Curdy, Laura Perez-Beltrachini, Jesse Sigal, Mark
+Unargmaxability directly impacts fairness, since        Steedman, Ivan Titov and Sabine Weber for feed-
+certain model outputs, further from being under-        back and support, Antonio Vergari for feedback,
+represented, may not be represented at all. As we       guidance and tirelessly discussing low-rank con-
+discussed, low-rank classifiers have limited expres-    straints and Shay Cohen for insightful suggestions
+sivity compared to full rank classifiers, and thus      and for pointing us to OEIS. We also thank David
+have to explicitly choose which rankings of classes     Demeter for an extensive discussion on Stolen Prob-
+to retain feasible when using argmax prediction.        ability and the anonymous reviewers for helpful
+As such, by choosing to use a low-rank model,           questions and comments.
+we are allowing the data and training procedure to                This work was supported by the Engineer-
+specify which rankings should remain feasible, and                ing and Physical Sciences Research Coun-
+harmful biases in our data can be propagated and        cil [grant number EP/R513209/1] and Research and
+further exacerbated (Hooker, 2021) by our models        Innovation Action Bergamot, which has received
+due to unargmaxability. For example, it could be        funding from the European Union’s Horizon 2020
+the case that underrepresented groups find no rep-      research and innovation programme under grant
+resentation in the outputs of such models, in the       agreement No 825303.
+                                                    6746
+References                                                  Jacob Devlin, Ming-Wei Chang, Kenton Lee, and
+                                                               Kristina Toutanova. 2019. BERT: Pre-training of
+H. Aghakhani, Dongyu Meng, Yu xiang Wang, Christo-             deep bidirectional transformers for language under-
+   pher Kruegel, and Giovanni Vigna. 2021. Bulls-              standing. In Proceedings of the 2019 Conference of
+   eye polytope: A scalable clean-label poisoning at-          the North American Chapter of the Association for
+   tack with improved transferability. 2021 IEEE Euro-        Computational Linguistics: Human Language Tech-
+   pean Symposium on Security and Privacy (EuroS&P),           nologies, Volume 1 (Long and Short Papers), pages
+   pages 159–178.                                             4171–4186, Minneapolis, Minnesota. Association for
+                                                               Computational Linguistics.
+C. Bradford Barber, David P. Dobkin, and Hannu Huh-
+   danpaa. 1996. The quickhull algorithm for convex         Octavian Ganea, Sylvain Gelly, Gary Bécigneul, and
+   hulls. ACM Trans. Math. Softw., 22(4):469–483.             Aliaksei Severyn. 2019. Breaking the softmax
+                                                              bottleneck via learnable monotonic pointwise non-
+Srinadh Bhojanapalli, Chulhee Yun, Ankit Singh Rawat,         linearities. In ICML, pages 2073–2082.
+   Sashank Reddi, and Sanjiv Kumar. 2020. Low-rank
+   bottleneck in multi-head attention models. In Pro-       Micah Goldblum, Dimitris Tsipras, Chulin Xie, Xinyun
+   ceedings of the 37th International Conference on           Chen, Avi Schwarzschild, Dawn Xiaodong Song,
+   Machine Learning, volume 119 of Proceedings of             Aleksander Madry, Bo Li, and Tom Goldstein. 2020.
+   Machine Learning Research, pages 864–873. PMLR.            Dataset security for machine learning: Data poi-
+                                                              soning, backdoor attacks, and defenses. ArXiv,
+Stephen Boyd, Stephen P Boyd, and Lieven Vanden-              abs/2012.10544.
+   berghe. 2004. Convex optimization. Cambridge uni-
+  versity press.                                            I.J Good and T.N Tideman. 1977. Stirling numbers and
+                                                                a geometric ,structure from voting theory. Journal of
+Christopher J. C. Burges, Tal Shaked, Erin Renshaw, Ari        Combinatorial Theory, Series A, 23(1):34–45.
+  Lazier, Matt Deeds, Nicole Hamilton, and Gregory N.
+  Hullender. 2005. Learning to rank using gradient          Gurobi Optimization. 2021. Gurobi Optimizer Refer-
+  descent. In ICML, pages 89–96.                              ence Manual.
+
+Wenlin Chen, David Grangier, and Michael Auli. 2016.        Charles R. Harris, K. Jarrod Millman, Stéfan J. van der
+  Strategies for training large vocabulary neural lan-        Walt, Ralf Gommers, Pauli Virtanen, David Cour-
+  guage models. In Proceedings of the 54th Annual             napeau, Eric Wieser, Julian Taylor, Sebastian Berg,
+ Meeting of the Association for Computational Lin-            Nathaniel J. Smith, Robert Kern, Matti Picus,
+  guistics (Volume 1: Long Papers), pages 1975–1985,          Stephan Hoyer, Marten H. van Kerkwijk, Matthew
+  Berlin, Germany. Association for Computational Lin-         Brett, Allan Haldane, Jaime Fernández del Río, Mark
+  guistics.                                                   Wiebe, Pearu Peterson, Pierre Gérard-Marchant,
+                                                              Kevin Sheppard, Tyler Reddy, Warren Weckesser,
+Konstantina Christakopoulou and Arindam Banerjee.             Hameer Abbasi, Christoph Gohlke, and Travis E.
+  2019. Adversarial attacks on an oblivious recom-            Oliphant. 2020. Array programming with NumPy.
+  mender. In Proceedings of the 13th ACM Confer-              Nature, 585(7825):357–362.
+  ence on Recommender Systems, RecSys ’19, page
+                                                            Geoffrey E Hinton and Richard Zemel. 1994. Autoen-
+  322–330, New York, NY, USA. Association for Com-
+                                                              coders, minimum description length and helmholtz
+  puting Machinery.
+                                                              free energy. In Advances in Neural Information Pro-
+                                                              cessing Systems, volume 6. Morgan-Kaufmann.
+Alexis Conneau, Kartikay Khandelwal, Naman Goyal,
+  Vishrav Chaudhary, Guillaume Wenzek, Francisco            Sara Hooker. 2021. Moving beyond "algorithmic bias
+  Guzmán, Edouard Grave, Myle Ott, Luke Zettle-               is a data problem". Patterns (New York, N.Y.),
+  moyer, and Veselin Stoyanov. 2020. Unsupervised             2(4):100241–100241. 33982031[pmid].
+  cross-lingual representation learning at scale. In Pro-
+  ceedings of the 58th Annual Meeting of the Asso-          Sara Hooker, Aaron Courville, Yann Dauphin, and An-
+  ciation for Computational Linguistics, pages 8440–          drea Frome. 2019. Selective Brain Damage: Measur-
+  8451, Online. Association for Computational Lin-            ing the Disparate Impact of Model Pruning. arXiv
+  guistics.                                                   e-prints.
+Thomas M. Cover. 1967. The number of linearly in-           Alston S Householder. 1958. Unitary triangulariza-
+  ducible orderings of points in d-space. SIAM Journal        tion of a nonsymmetric matrix. Journal of the ACM
+  on Applied Mathematics, 15(2):434–439.                      (JACM), 5(4):339–342.
+
+David Demeter, Gregory Kimmel, and Doug Downey.             Yujie Ji, Xinyang Zhang, Shouling Ji, Xiapu Luo, and
+  2020. Stolen probability: A structural weakness of          Ting Wang. 2018. Model-reuse attacks on deep
+  neural language models. In Proceedings of the 58th          learning systems. In Proceedings of the 2018 ACM
+  Annual Meeting of the Association for Computational         SIGSAC Conference on Computer and Communica-
+  Linguistics, pages 2191–2197, Online. Association           tions Security, CCS ’18, page 349–363, New York,
+  for Computational Linguistics.                              NY, USA. Association for Computing Machinery.
+
+                                                        6747
+Marcin Junczys-Dowmunt, Roman Grundkiewicz,                  Luke Zettlemoyer. 2020. Multilingual denoising pre-
+ Tomasz Dwojak, Hieu Hoang, Kenneth Heafield,                training for neural machine translation. Transac-
+ Tom Neckermann, Frank Seide, Ulrich Germann,                tions of the Association for Computational Linguis-
+ Alham Fikri Aji, Nikolay Bogoychev, André F. T.             tics, 8:726–742.
+ Martins, and Alexandra Birch. 2018. Marian: Fast
+ neural machine translation in C++. In Proceedings of     David J. C. Mackay. 2004. Information theory, infer-
+ ACL 2018, System Demonstrations, pages 116–121,            ence, and learning algorithms. IEEE Transactions on
+ Melbourne, Australia. Association for Computational        Information Theory, 50:2544–2545.
+ Linguistics.
+                                                          Leland McInnes, John Healy, Nathaniel Saul, and Lukas
+Hidehiko Kamiya and Akimichi Takemura. 2005. Char-          Grossberger. 2018. Umap: Uniform manifold ap-
+  acterization of rankings generated by linear discrim-     proximation and projection. The Journal of Open
+  inant analysis. Journal of multivariate analysis,         Source Software, 3(29):861.
+  92(2):343–358.
+                                                          Stephen Merity, Nitish Shirish Keskar, and Richard
+Hidehiko Kamiya, Akimichi Takemura, and Hiroaki              Socher. 2018. Regularizing and optimizing LSTM
+  Terao. 2011. Ranking patterns of unfolding models          language models. In International Conference on
+  of codimension one. Advances in Applied Mathemat-         Learning Representations.
+  ics, 47(2):379–400.
+                                                          Nathan Ng, Kyra Yee, Alexei Baevski, Myle Ott,
+Sekitoshi Kanai, Yasuhiro Fujiwara, Yuki Yamanaka,          Michael Auli, and Sergey Edunov. 2019. Facebook
+  and Shuichi Adachi. 2018. Sigsoftmax: Reanalysis          FAIR’s WMT19 news translation task submission.
+  of the softmax bottleneck. In Advances in Neural          In Proceedings of the Fourth Conference on Machine
+  Information Processing Systems, volume 31. Curran         Translation (Volume 2: Shared Task Papers, Day
+  Associates, Inc.                                          1), pages 314–319, Florence, Italy. Association for
+                                                            Computational Linguistics.
+Bingyi Kang, Saining Xie, Marcus Rohrbach, Zhicheng
+  Yan, Albert Gordo, Jiashi Feng, and Yannis Kalan-       Toan Nguyen and David Chiang. 2018. Improving lex-
+  tidis. 2020. Decoupling representation and classifier     ical choice in neural machine translation. In Pro-
+  for long-tailed recognition. In International Confer-     ceedings of the 2018 Conference of the North Amer-
+  ence on Learning Representations.                         ican Chapter of the Association for Computational
+                                                            Linguistics: Human Language Technologies, Vol-
+Henry A. Kautz, Ashish Sabharwal, and Bart Selman.
+                                                            ume 1 (Long Papers), pages 334–343, New Orleans,
+  2009. Incomplete algorithms. In Handbook of Satis-
+                                                            Louisiana. Association for Computational Linguis-
+  fiability.
+                                                            tics.
+Yoon Kim and Alexander M. Rush. 2016. Sequence-
+  level knowledge distillation. In Proceedings of the     Dimitris Papadimitriou and Swayambhoo Jain. 2021.
+  2016 Conference on Empirical Methods in Natu-             Data-driven low-rank neural network compression.
+  ral Language Processing, pages 1317–1327, Austin,         In 2021 IEEE International Conference on Image
+  Texas. Association for Computational Linguistics.         Processing (ICIP), pages 3547–3551.
+
+Matthieu Labeau and Shay B. Cohen. 2019. Experi-          Adam Paszke, Sam Gross, Francisco Massa, Adam
+ menting with power divergences for language mod-           Lerer, James Bradbury, Gregory Chanan, Trevor
+ eling. In Proceedings of the 2019 Conference on            Killeen, Zeming Lin, Natalia Gimelshein, Luca
+ Empirical Methods in Natural Language Processing           Antiga, Alban Desmaison, Andreas Kopf, Edward
+ and the 9th International Joint Conference on Natu-        Yang, Zachary DeVito, Martin Raison, Alykhan Te-
+ ral Language Processing (EMNLP-IJCNLP), pages              jani, Sasank Chilamkurthy, Benoit Steiner, Lu Fang,
+ 4104–4114, Hong Kong, China. Association for Com-          Junjie Bai, and Soumith Chintala. 2019. Pytorch:
+ putational Linguistics.                                    An imperative style, high-performance deep learning
+                                                            library. In H. Wallach, H. Larochelle, A. Beygelz-
+Pengfei Liu, Weizhe Yuan, Jinlan Fu, Zhengbao Jiang,        imer, F. d'Alché-Buc, E. Fox, and R. Garnett, editors,
+  Hiroaki Hayashi, and Graham Neubig. 2021. Pre-            Advances in Neural Information Processing Systems
+  train, prompt, and predict: A systematic survey of        32, pages 8024–8035. Curran Associates, Inc.
+  prompting methods in natural language processing.
+  ArXiv, abs/2107.13586.                                  Alec Radford, Jeff Wu, Rewon Child, David Luan,
+                                                            Dario Amodei, and Ilya Sutskever. 2019. Language
+Y. Liu, Myle Ott, Naman Goyal, Jingfei Du, Mandar           models are unsupervised multitask learners.
+   Joshi, Danqi Chen, Omer Levy, M. Lewis, Luke
+   Zettlemoyer, and Veselin Stoyanov. 2019. Roberta:      Maithra Raghu, Ben Poole, Jon Kleinberg, Surya Gan-
+   A robustly optimized bert pretraining approach.         guli, and Jascha Sohl-Dickstein. 2017. On the ex-
+   ArXiv, abs/1907.11692.                                  pressive power of deep neural networks. In Pro-
+                                                           ceedings of the 34th International Conference on
+Yinhan Liu, Jiatao Gu, Naman Goyal, Xian Li, Sergey        Machine Learning, volume 70 of Proceedings of Ma-
+  Edunov, Marjan Ghazvininejad, Mike Lewis, and            chine Learning Research, pages 2847–2854. PMLR.
+
+                                                      6748
+Vikas Raunak, Siddharth Dalmia, Vivek Gupta, and                Joe Davison, Sam Shleifer, Patrick von Platen, Clara
+  Florian Metze. 2020. On long-tailed phenomena in              Ma, Yacine Jernite, Julien Plu, Canwen Xu, Teven Le
+  neural machine translation. In Findings of the Associ-        Scao, Sylvain Gugger, Mariama Drame, Quentin
+  ation for Computational Linguistics: EMNLP 2020,              Lhoest, and Alexander M. Rush. 2020. Transform-
+  pages 3088–3095, Online. Association for Computa-             ers: State-of-the-art natural language processing. In
+  tional Linguistics.                                           Proceedings of the 2020 Conference on Empirical
+                                                                Methods in Natural Language Processing: System
+Tara N. Sainath, Brian Kingsbury, Vikas Sindhwani,              Demonstrations, pages 38–45, Online. Association
+  Ebru Arisoy, and Bhuvana Ramabhadran. 2013. Low-              for Computational Linguistics.
+  rank matrix factorization for deep neural network
+  training with high-dimensional output targets. In
+                                                            Zhilin Yang, Zihang Dai, Ruslan Salakhutdinov, and
+  2013 IEEE International Conference on Acoustics,
+                                                              William W. Cohen. 2018. Breaking the softmax bot-
+  Speech and Signal Processing, pages 6655–6659.
+                                                              tleneck: A high-rank RNN language model. In Inter-
+Rico Sennrich, Alexandra Birch, Anna Currey, Ulrich           national Conference on Learning Representations.
+  Germann, Barry Haddow, Kenneth Heafield, Anto-
+  nio Valerio Miceli Barone, and Philip Williams. 2017.     Chulhee Yun, Yin-Wen Chang, Srinadh Bhojanapalli,
+  The University of Edinburgh’s neural MT systems             Ankit Singh Rawat, Sashank Reddi, and Sanjiv Ku-
+  for WMT17. In Proceedings of the Second Confer-             mar. 2020. O(n) connections are expressive enough:
+  ence on Machine Translation, pages 389–399, Copen-          Universal approximability of sparse transformers. In
+  hagen, Denmark. Association for Computational Lin-          Advances in Neural Information Processing Systems,
+  guistics.                                                   volume 33, pages 13783–13794. Curran Associates,
+                                                              Inc.
+Rico Sennrich, Barry Haddow, and Alexandra Birch.
+  2016. Neural machine translation of rare words with
+                                                            Chen Zhu, W. Ronny Huang, Hengduo Li, Gavin Taylor,
+  subword units. In Proceedings of the 54th Annual
+                                                              Christoph Studer, and Tom Goldstein. 2019. Trans-
+  Meeting of the Association for Computational Lin-
+                                                              ferable clean-label poisoning attacks on deep neu-
+  guistics (Volume 1: Long Papers), pages 1715–1725,
+                                                              ral nets. In Proceedings of the 36th International
+  Berlin, Germany. Association for Computational Lin-
+                                                              Conference on Machine Learning, volume 97 of Pro-
+  guistics.
+                                                              ceedings of Machine Learning Research, pages 7614–
+Ali Shafahi, W. Ronny Huang, Mahyar Najibi, Octavian          7623. PMLR.
+  Suciu, Christoph Studer, Tudor Dumitras, and Tom
+  Goldstein. 2018. Poison frogs! targeted clean-label
+  poisoning attacks on neural networks. In Advances in
+  Neural Information Processing Systems, volume 31.         A     Halfspace interpretation
+  Curran Associates, Inc.
+                                                            As promised, here is the derivation showing that if
+Warren D. Smith. 2014. D-dimensional orderings and          P (ci | x) < P (cj | x) then x is constrained to a
+ stirling numbers. [Online; accessed 05-November-           halfspace.
+ 2021].
+                                                               We have:
+Richard P. Stanley. 2004. An introduction to hyper-
+  plane arrangements. In Lecture notes, IAS/Park City                                P (ci | x) < P (cj | x) ⇐⇒
+  Mathematics Institute.
+                                                                        wc⊤i x+bci                     w⊤ x+bcj
+                                                                    e                             e cj
+The Sage Developers. 2021.       SageMath, the                  P        w⊤ x+bci′
+                                                                                          <P            w⊤ x+bci′
+                                                                                                                    ⇐⇒
+  Sage Mathematics Software System (Version 9.5).                       e ci′                          e ci′
+                                                                   i′                             i′
+  https://www.sagemath.org.                                                           ⊤                  w⊤ x+bcj
+                                                                                 ewci x+bci < e cj                  ⇐⇒
+Jörg Tiedemann. 2020. The Tatoeba Translation Chal-                                                                      (7)
+                                                                                                  wc⊤i x+bci
+   lenge – Realistic data sets for low resource and mul-                                      e
+   tilingual MT. In Proceedings of the Fifth Conference                                        w⊤ x+bcj
+                                                                                                               < 1 ⇐⇒
+   on Machine Translation, pages 1174–1182, Online.                                           e cj
+                                                                                          ⊤
+  Association for Computational Linguistics.                              e(wci −wcj ) x+(bci −bcj ) < e0 ⇐⇒
+Jörg Tiedemann and Santhosh Thottingal. 2020. OPUS-              (wci − wcj )⊤ x + (bci − bcj ) < 0
+   MT – building open translation services for the world.
+   In Proceedings of the 22nd Annual Conference of
+   the European Association for Machine Translation,        x is therefore constrained to a halfspace defined by
+   pages 479–480, Lisboa, Portugal. European Associa-       normal vector wci − wcj and offset by bci − bcj .
+   tion for Machine Translation.                            This linear form defined by the normal vector and
+Thomas Wolf, Lysandre Debut, Victor Sanh, Julien
+                                                            offset is the “shadow” in the input dimension of
+  Chaumond, Clement Delangue, Anthony Moi, Pier-            our friend, the Braid Arrangement, as we will make
+  ric Cistac, Tim Rault, Rémi Louf, Morgan Funtowicz,       clear in the next Section (see Derivation 11).
+                                                        6749
+    (a) Input space b = 0    (b) Output space b = 0           (c) Input space b ̸= 0     (d) Output space b ̸= 0
+
+Figure 7: Effect of bias term b on feasible permutations of softmax(Wx + b), W ∈ R|C|×d , d = 2, |C| = 4.
+Having a bias term offsets the grey plane and allows it to not pass through the origin. This increases the number
+of regions by creating bounded regions seen in Subfigures c and d. Each region intersected by the grey 2D plane
+corresponds to a feasible permutation. We therefore obtain 18/24 feasible permutations if we include a bias term,
+compared to 12/24 without one.
+
+
+B     Hyperplane Arrangements                             ence defining the normal vector of a hyperplane
+                                                          Hi,j of the Braid Arrangement.
+Excellent resources to learn more about hyper-
+plane arrangements are Stanley (2004) and Fed-                   Bn = {Hi,j       ∀i, j : 1 ≤ i < j ≤ n},
+erico Ardila’s lectures on polytopes (see Lecture                                                              (8)
+                                                                  Hi,j = {x ∈ Rn : (ei − ej )⊤ x = 0}
+34 onwards). Connections between hyperplane ar-
+rangement theory and Machine Learning can be              The Braid Arrangement for n = 3 and n = 4 can
+found in Mackay (2004, Chapter 40). For those             be seen in Figure 3. It has n2 hyperplanes, one per
+who prefer a more gentle introduction via a hands         pair of dimensions in Rn . Hence there are 3 hyper-
+on approach, Sagemath (The Sage Developers,               planes for |C| = 3 and 6 hyperplanes for |C| = 4.
+2021) contains implementations of many hyper-             As an example, when we have 4 classes the normal
+plane arrangements and functions that we found                                                        ⊤
+                                                          vector for H1,3 is w1,3 = 1 0 −1 0 . As
+useful when learning this material. We give a brief       can be verified by taking the dot product wi,j    ⊤ x,
+introduction to hyperplane arrangements below.            the result is positive if xi > xj and negative if vice
+   A hyperplane in a vector space Rd is an affine         versa. Therefore, each hyperplane bisects space
+subspace of dimension d − 1. The hyperplane H             into two regions one for each possible ranking of
+has one degree of freedom removed by specifying           the pair of coordinates.
+a constraint: a normal vector w ∈ Rd to which it is          To see how the hyperplanes intersect to give us a
+perpendicular. The hyperplane may also be offset          region Rπ , we express a permutation (total order)
+by b in that direction H = {x ∈ Rd : w⊤ x = b}.           over |C| classes, such as that in Relation 3, using a
+   A real hyperplane arrangement A is defined as a        chain of |C| − 1 pairwise inequalities.
+set of n hyperplanes in Rd , A = {H1 , H2 . . . Hn }.
+The set of regions R defined by a hyperplane ar-             P (cπi | x) < P (cπi+1 | x), 1 ≤ i ≤ |C| − 1
+rangement A are the connected components X of                                                             (9)
+Euclidean space Rd left when weSremove the hy-            Each above constraint is equivalent to choosing a
+perplanes A, namely X = Rd − H∈A H. As an                 side of a braid hyperplane. By imposing all con-
+example, Subfigure (a) in Figure 7 has 12 regions         straints, we obtain a region Rπ as the intersection
+while Subfigure (c) has 18 regions.                       of |C| − 1 halfspaces. There is therefore bijec-
+                                                          tion between permutations and regions of the Braid
+B.1    Braid Arrangement                                  Arrangement π ↔ Rπ .
+The Braid Arrangement Bn is a hyperplane arrange-
+ment that partitions space into n! regions corre-         B.2    Restricting the Braid Arrangement to
+sponding to permutations. It can be constructed in               Lower Dimensions
+Rn from the standard basis, the rows of the identity      In the Softmax layer of a neural network we often
+matrix I, ei = rowi (I)⊤ , ei ∈ Rn , by taking all        compute the output space activations y ∈ Rn by
+ n
+  
+ 2 pairs of differences between them, each differ-        applying a final affine layer to the Softmax input
+                                                      6750
+space x ∈ Rd .
+
+    y = Wx + b,       W ∈ Rn×d , b ∈ Rn         (10)
+
+What do the Braid Arrangement hyperplanes look
+like in the input dimension d? Let us start from the
+output space Rn and work backwards towards the
+input space Rd .
+
+yi < yj =⇒ (ei − ej )⊤ y < 0
+               e⊤      ⊤
+                i y − ej y < 0
+               e⊤             ⊤
+                i (Wx + b) − ej (Wx + b) < 0
+               wi⊤ x + bi − wj⊤ x − bj < 0
+               (wi − wj )⊤ x + (bi − bj ) < 0
+                                                (11)
+We therefore see that if d < n we can think of
+how the Braid Arrangement classifies outputs into       Figure 8: Constructing the Braid Arrangement in the
+permutations from two equivalent perspectives:          input space for |C| = 3 classes and d = 2. Top left:
+                                                        The Softmax weights W ∈ R|C|×d for 3 classes, a, b, c.
+    • In the output space Rn not all y are feasible,    Each vector is a row of the weight matrix. Top right:
+      we can only classify an input x as a permu-       We form the normal vectors for the braid hyperplanes by
+      tation π if the affine layer can map x to Rπ .    taking all pairs of differences between the basis vectors.
+                                                        Bottom left: The Braid hyperplanes are perpendicular
+      This can be seen in Subfigures b and d of Fig-
+                                                        to the normal vectors. Each hyperplane bisects space
+      ure 7 where the feasible outputs are a plane      into two regions, one comprises the set of x for which
+      that intersects the Braid Arrangement.            class i has a larger activation that class j and the sec-
+                                                        ond vice versa. Bottom right: The hyperplanes partition
+    • In the input space Rd all x are feasible but we   space into 3! = 6 regions corresponding to permuta-
+      only see the projection of the Braid Arrange-     tions. Each permutation contains the indices that sort
+      ment in this lower dimension. This can be         the activations over classes in increasing order. Soft-
+      seen in Subfigures a and c of Figure 7.           max decision boundaries are unions of two regions, e.g.
+                                                        regions cba and bca for class a.
+  The construction of the Braid Arrangement in
+the input space is illustrated in Figure 8, albeit
+without the bias term.                                  C.1    Softmax with no Bias Term
+                                                        The number of feasible permutations as a function
+C    Number of Regions (Feasible
+                                                        of |C| and d when we have a Softmax with no bias
+     Permutations) of the Restricted Braid
+                                                        term can be seen in Table 2. When d ≥ |C| − 1 all
+     Arrangement                                        permutations corresponding to ways of ranking |C|
+The number of feasible permutations is invariant to     classes are feasible (table cells with d = |C| − 1
+specific choices of W and b (Cover, 1967; Smith,        are highlighted in bold). However, as we make
+2014) and only depends on the dimensionality of         the Softmax Bottleneck narrower, we can represent
+the softmax inputs d, the number of classes |C|         less permutations, as can be seen from the numbers
+and whether we specify a bias term b not in the         reported below the diagonal.
+columnspace of W. Namely, the cardinality of
+                                                        C.2    Softmax with Bias Term
+the set of feasible permutations does not change,
+but the members of the set do - they depend on          The number of feasible permutations as a function
+the specific values in W and b. There exists a          of |C| and d when we have a Softmax with a bias
+recurrence formula to obtain the number of feasible     term is larger as can be seen in Table 3. As we
+permutations for a particular |C| and d (Good and       saw in Figure 7, this is because a bias term can
+Tideman, 1977; Kamiya and Takemura, 2005). See          offset the representible linear subspace to an affine
+our code and the relations in (Smith, 2014) for         subspace which can intersect more regions of the
+more details.                                           Braid Arrangement.
+
+                                                    6751
+                                                         B OTTLENECK DIMENSIONALITY d
+                             1    2     3       4       5       6       7        8            9         10
+                        2    2    2     2       2       2        2        2         2         2         2
+
+
+
+
+  N UMBER CLASSES |C|
+                        3    2    6     6       6       6        6        6         6         6         6
+                        4    2    12    24      24      24       24       24        24        24        24
+                        5    2    20    72      120     120      120      120       120       120       120
+                        6    2    30    172     480     720      720      720       720       720       720
+                        7    2    42    352     1512    3600     5040     5040      5040      5040      5040
+                        8    2    56    646     3976    14184    30240    40320     40320     40320     40320
+                        9    2    72    1094    9144    45992    143712   282240    362880    362880    362880
+                        10   2    90    1742    18990   128288   557640   1575648   2903040   3628800   3628800
+
+Table 2: Number of permutation regions defined by a bottlenecked Softmax layer Sof tmax(Wx) with no bias
+term. When d ≥ |C| − 1 all permutations corresponding to ways of ranking |C| classes are feasible. 12 in italics
+corresponds to the number of regions shown in the left Subfigure of Figure 7. https://oeis.org/A071223.
+
+
+
+
+                                                            B OTTLENECK DIMENSIONALITY d
+                             1     2        3       4       5       6        7        8            9         10
+                        2    2    2         2       2       2        2         2         2         2         2
+
+
+
+
+  N UMBER CLASSES |C|
+                        3    4    6         6       6       6        6         6         6         6         6
+                        4    7    18        24      24      24       24        24        24        24        24
+                        5    11   46        96      120     120      120       120       120       120       120
+                        6    16   101       326     600     720      720       720       720       720       720
+                        7    22   197       932     2556    4320     5040      5040      5040      5040      5040
+                        8    29   351       2311    9080    22212    35280     40320     40320     40320     40320
+                        9    37   583       5119    27568   94852    212976    322560    362880    362880    362880
+                        10   46   916       10366   73639   342964   1066644   2239344   3265920   3628800   3628800
+
+Table 3: Number of permutation regions defined by a bottlenecked Softmax layer Sof tmax(Wx + b). When
+d ≥ |C| − 1 all permutations corresponding to ways of ranking |C| classes are feasible. 18 in italics corresponds to
+the number of regions shown in the right Subfigure of Figure 7.
+
+
+
+
+                                                                       6752
+D     Braid Reflect Approximate Algorithm                       source          model
+                                                                                               # potentially
+                                                                                                               # unargmaxable
+                                                                                              unargmaxable
+
+                                                                            opus-mt-ja-en         109                 2
+  Algorithm 2: Braid reflect                                                opus-mt-ru-en         90                159
+                                                                            opus-mt-bg-en         93                 53
+    Data: Class index ct ,                                                 opus-mt-ja-en(2)       14                 0
+            W ∈ R|C|×d , b ∈ R|C|                                           opus-mt-ar-en         40                184
+    Result: Whether ct is unargmaxable                                      opus-mt-en-el         75                 42
+                                                                            opus-mt-de-el         115                 6
+  1 unargmaxable = true
+                                                                            opus-mt-ar-el         41                 0
+  2 patience = 2500                                                         opus-mt-es-el         67                 32
+  3 x = wc
+            ⊤                                                                opus-mt-fi-el        57                 8
+             t                                                              opus-mt-ar-he          3                 0
+  4 while patience do                                                       opus-mt-de-he          4                 0
+  5     ci = argmax(Wx + b)                                                 opus-mt-es-he          3                 0
+                                                                            opus-mt-fr-he          1                 0
+  6     if ci = ct then
+                                                                            opus-mt-fi-he          7                 0
+  7          unargmaxable = false                              Helsinki     opus-mt-ja-he          0                 0
+  8          break                                              NLP         opus-mt-en-ar         21                 2
+                                                                            opus-mt-el-ar         12                 0
+  9     else                                                                opus-mt-es-ar         17                 1
+ 10          w = (wct − wci )⊤                                               opus-mt-fr-ar        17                 0
+ 11          b = bct − bci                                                  opus-mt-he-ar          7                 0
+                                                                             opus-mt-it-ar         8                 0
+ 12          w′ = ∥w∥w
+                                                                            opus-mt-ja-ar          4                 0
+                        2
+ 13             d = w′ ⊤ x                                                  opus-mt-pl-ar         52                 0
+                                                                            opus-mt-ru-ar          8                 0
+ 14
+                                b
+                x = x − 2(d + ∥w∥ )w′                                       opus-mt-en-ru         98                 34
+                                       2
+                                                                            opus-mt-es-ru         42                 18
+ 15       patience = patience - 1
+                                                                             opus-mt-fi-ru         1                 0
+ 16    end                                                                  opus-mt-fr-ru         34                 43
+ 17 end                                                                     opus-mt-he-ru          5                 0
+                                                                            opus-mt-ja-ru         13                 0
+                                                                            opus-mt-ko-ru          2                 0
+Figure 9: Approximate algorithm to detect whether class
+ct is unargmaxable.                                        Table 5: Unargmaxable token search results for Helsinki
+                                                           NLP OPUS models. potentially unargmaxable is the
+                                                           number of tokens that the approximate algorithm failed
+E     Unargmaxable Token Search Results                    to prove were argmaxable. unargmaxable is the num-
+                                                           ber of unargmaxable tokens according to the exact algo-
+                                                           rithm. For 13/32 models some infrequent tokens were
+                       # potentially                       found to be unargmaxable.
+        model                          # unargmaxable
+                      unargmaxable
+
+  bert-base-cased           0                0                                                    # potentially
+                                                               source           model                             # unargmaxable
+ bert-base-uncased          0                0                                                   unargmaxable
+
+    roberta-base            0                0                           facebook/wmt19-en-ru          5                  0
+   roberta-large            0                0                           facebook/wmt19-ru-en          64                 0
+                                                               FAIR
+ xlm-roberta-base           0                0                           facebook/wmt19-de-en         173                 0
+ xlm-roberta-large          0                0                           facebook/wmt19-en-de         184                 0
+        gpt2                0                0
+                                                           Table 6: Unargmaxable token search results for FAIR
+Table 4: Unargmaxable token search results for LMs.        WMT’19 models. potentially unargmaxable is the
+potentially unargmaxable is the number of tokens that      number of tokens that the approximate algorithm failed
+the approximate algorithm failed to prove were argmax-     to prove were argmaxable. unargmaxable is the num-
+able. argmaxable is the number of unargmaxable to-         ber of unargmaxable tokens according to the exact algo-
+kens according to the exact algorithm. No tokens were      rithm. No tokens were found to be unargmaxable.
+found to be unargmaxable.
+
+
+
+
+                                                        6753
+                                                                                                            # potentially
+                                                                                source        model                         # unargmaxable
+                                                                                                           unargmaxable
+
+                                                                                          en-cs.l2r(1-4)       ≤2                 0
+                                                                                          en-cs.r2l(1-4)       ≤1                 0
+                                                                                          cs-en.l2r(1-4)       ≤2                 0
+                                                                                          cs-en.r2l(1-4)        0                 0
+                                                                                          en-de.l2r(1-4)       ≤1                 0
+                                      # potentially
+                                                                                          en-de.r2l(1-4)       ≤2                 0
+   source           model                             # unargmaxable
+                                     unargmaxable                                         de-en.l2r(1-4)       ≤2                 0
+                                                                                          de-en.r2l(1-4)        0                 0
+            cs-en.student.base             0                0
+                                                                                          en-ru.l2r(1-4)        0                 0
+            es-en.teacher.bigx2(1)         0                0
+            es-en.teacher.bigx2(2)         0                0                             ru-en.l2r(1-4)        0                 0
+            en-es.teacher.bigx2(1)         0                0                             ru-en.r2l(1-4)        0                 0
+            en-es.teacher.bigx2(2)         0                0                             en-tr.l2r(1-4)       ≤5                 0
+            et-en.teacher.bigx2(1)         2                0                             en-tr.r2l(1-4)       ≤4                 0
+            et-en.teacher.bigx2(2)         1                0                             lv-en.l2r(1-4)        0                 0
+            en-et.teacher.bigx2(1)         1                0                 WMT’17      lv-en.r2l(1-4)       ≤1                 0
+            en-et.teacher.bigx2(2)         1                0                 Edinburgh    tr-en.l2r(1)         2                 0
+            nb-en.teacher.base             0                0                              tr-en.l2r(2)         8                 0
+            nn-en.teacher.base             0                0                              tr-en.l2r(3)         6                 0
+            is-en.teacher.base             0                0                              tr-en.l2r(4)         2                 0
+ Bergamot   cs-en.student.base             0                0                              tr-en.r2l(1)         4                 0
+            cs-en.student.tiny11           0                0
+                                                                                           tr-en.r2l(2)         0                 0
+            en-cs.student.base             0                0
+                                                                                           tr-en.r2l(3)         6                 0
+            en-cs.student.tiny11           0                0
+                                                                                           tr-en.r2l(4)         4                 0
+            en-de.student.base             0                0
+            en-de.student.tiny11           0                0                              en-zh.l2r(1)         3                 0
+            es-en.student.tiny11           0                0                              en-zh.l2r(2)         3                 0
+            en-es.student.tiny11           0                0                              en-zh.l2r(3)        14                 0
+            et-en.student.tiny11           0                0                              en-zh.l2r(4)         1                 0
+            en-et.student.tiny11           0                0                              en-zh.r2l(1)         2                 0
+            is-en.student.tiny11           0                0                              en-zh.r2l(2)         0                 0
+            nb-en.student.tiny11           0                0                              en-zh.r2l(3)         7                 0
+            nn-en.student.tiny11           0                0                              en-zh.r2l(4)         7                 0
+                                                                                           zh-en.l2r(1)         8                 0
+Table 7: Unargmaxable token search results for Berg-                                       zh-en.l2r(2)         3                 0
+amot models. potentially unargmaxable is the num-                                          zh-en.l2r(3)        366                0
+                                                                                          zh-en.r2l(1-3)       ≤3                 0
+ber of tokens that the approximate algorithm failed to
+prove were argmaxable. unargmaxable is the number
+                                                                          Table 8: Unargmaxable token search results for Edin-
+of unargmaxable tokens according to the exact algo-
+                                                                          burgh WMT’17 submission (ensemble) models. poten-
+rithm. No tokens were found to be unargmaxable. In-
+                                                                          tially unargmaxable is the number of tokens that the
+terestingly, student models were much easier to prove
+                                                                          approximate algorithm failed to prove were argmaxable.
+argmaxable than teacher models, despite student model
+                                                                          unargmaxable is the number of unargmaxable tokens
+Softmax weights being lower dimensional.
+                                                                          according to the exact algorithm. r2l and l2r refer to
+                                                                          training direction, with l2r denoting training left to right
+                                                                          and r2l right to left. Models submitted were ensem-
+                                                                          bles, hence there are more than one model per language
+                                                                          pair and direction. When all models per language pair
+                                                                          and direction had less than 5 counts, we summarise all
+                                                                          models with a single row, e.g. (1-4).
+
+
+
+
+                                                                       6754
+Figure 10: Illustration of Softmax weight dimensionality affecting the number of unargmaxable tokens when
+weights are randomly initialised for a vocabulary of 10000. The Softmax weights and bias term are initialised using
+a uniform U (−1, 1) distribution. Unargmaxable tokens are unlikely to occur as we increase the dimensionality of
+the weight vectors. This can be seen in the subplots from top-left to bottom-right as we increase the dimensionality.
+Moreover, the braid reflect approximate algorithm fails less and needs less iterations to find an input that proves a
+token is argmaxable. For example, for the bottom right two figures most tokens are shown to be argmaxable with 1
+or 0 iterations.
+
+
+
+
+                                                       6755
+Figure 11: Models from an ensemble can differ a lot in how easy they are to scan for unargmaxable tokens despite
+their difference being solely the random seed used in initialisation. As can be seen, the right-most figure has 366
+vocabulary tokens that are argmaxable but the approximate algorithm fails to find a solution, compared to 8 and 3
+for the other two models.
+
+
+
+
+                                                       6756
+(a) The approximate algorithm needs more iterations to show that the tokens of teacher models are argmaxable despite the
+dimensionality of the Softmax weights being larger than the student models.
+
+
+
+
+                          (b) Student models can easily be shown to have argmaxable tokens.
+
+Figure 12: Number of iterations of the approximate algorithm needed to show that a vocabulary token is argmaxable.
+
+
+
+
+                                                            6757
+F      Activation Range of Softmax Layer
+       Inputs
+Neural network activations are bounded in magni-
+tude in practice, since larger activations can lead to
+larger gradients and instability during training. In
+this work, we made the assumption that the Soft-
+max layer inputs x are bounded within a range for
+all dimensions: −100 ≤ x ≤ 100. Below we pro-
+vide some supporting empirical evidence that this
+assumption is reasonable.
+   We checked this assumption on 2 Helsinki NLP
+OPUS models for en-ru and bg-en, which were
+found to have unargmaxable tokens. We took 10
+million sentence pairs from OPUS as released in
+Tiedemann (2020) for the corresponding language
+pairs and input them to the corresponding mod-
+els, decoding using the gold translations. We then
+recorded the range of the minimum and maximum
+activation for the Softmax layer inputs.
+   Since our assumption is that all 512 dimensions
+are bounded between −100 and 100, we focus on
+the range of the minimum and maximum activation
+for each output token across all dimensions. We
+therefore calculate a 99 percentile for the min and
+max activation per token across all dimensions as
+well as the overall min and max activations overall.
+The results can be seen in Table 9, from which we
+can see that for these two models our assumption
+holds for all activations produces for 10 million
+sentences and the percentiles show that more than
+99% of the extreme values fall within the [−50, 50]
+range.
+
+ model       min range      max range       min     max
+    bg-en   [−37.5, −9.4]   [12.1, 40.3]   −57.47   58.87
+    en-ru   [−41.6, −9.9]   [10.9, 36.4]   −95.4    94.4
+
+Table 9: Range of activations for Softmax inputs as
+calculated on 10 million sentence pairs from OPUS.
+Ranges are 99 percentiles and min and max are the
+largest activation across all dimensions for all sentences.
+
+
+
+
+                                                            6758
+
