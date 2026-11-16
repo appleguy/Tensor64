@@ -179,3 +179,89 @@ def test_memory_sensitivity_charges_whole_pair_in_either_order():
 def test_documented_compare_vcc_vmrg_forwarding_is_not_an_unknown_hazard():
     seq = decode("vlt $v00, $v01, $v02\nvmrg $v03, $v04, $v05")
     assert not hazard_check(seq)["slow_prior"]
+
+
+def test_ares_v2_ctc2_war_and_cfc2_pairing():
+    vmrg_ctc2 = decode("vmrg $v04, $v01, $v02\nctc2 t4, COP2_CTRL_VCC")
+    assert simulate_rsp(vmrg_ctc2, pairing="ares_registers_v1").cycles == 1
+    assert simulate_rsp(vmrg_ctc2, pairing="ares_registers_v2").cycles == 2
+    assert simulate_rsp(vmrg_ctc2, pairing="conservative_v1").cycles == 2
+
+    cfc2_vadd = decode("cfc2 t4, COP2_CTRL_VCO\nvadd $v04, $v01, $v02")
+    assert simulate_rsp(cfc2_vadd, pairing="ares_registers_v1").cycles == 1
+    assert simulate_rsp(cfc2_vadd, pairing="ares_registers_v2").cycles == 1
+    assert simulate_rsp(cfc2_vadd, pairing="conservative_v1").cycles == 2
+
+
+def test_ares_v2_physical_control_moves():
+    import json
+    import statistics as st
+    import sys
+
+    repo = Path(__file__).resolve().parents[2]
+    probe_dir = repo / "benchmarks/n64/rsp_pairing_ident_probe"
+    captures = [
+        Path(f"/Volumes/NVM/Tensor64-Private/working/rsp_pairing_ident_probe/run_20261116_{r}/verify.json")
+        for r in (1, 2)
+    ]
+    if not all(p.exists() for p in captures):
+        pytest.skip("private SC64 physical captures not present")
+
+    sys.path.insert(0, str(probe_dir))
+    from freeze_predictions import timing_trace
+    from gen_cases import build_manifest
+
+    frozen = json.loads((probe_dir / "predictions.frozen.json").read_text())
+    cases_manifest, _, _, traces = build_manifest()
+    case_by_name = {c["name"]: c for c in cases_manifest["cases"]}
+    ctrl_names = [
+        p["name"] for p in frozen["projections"]
+        if p["name"].startswith(("control_ctc2", "control_cfc2", "pair_ctc2", "pair_cfc2"))
+    ]
+    assert len(ctrl_names) == 16
+
+    v2_deltas = {}
+    for p in frozen["projections"]:
+        nm = p["name"]
+        if not nm.startswith(("control_ctc2", "control_cfc2", "pair_ctc2", "pair_cfc2")):
+            v2_deltas[nm] = (
+                p["profiles"]["ares_registers_v1"]["nominal_count_delta"]["numerator"]
+                / p["profiles"]["ares_registers_v1"]["nominal_count_delta"]["denominator"]
+                if "nominal_count_delta" in p["profiles"]["ares_registers_v1"]
+                else None
+            )
+            continue
+        c = case_by_name[nm]
+        for prof in ("conservative_v1", "ares_registers_v1"):
+            for role in ("case", "null"):
+                tr = timing_trace(traces[c["roles"][role]["symbol"]])
+                assert simulate_rsp(tr, pairing=prof).cycles == p["profiles"][prof][role]["cycles"]
+        c_cyc = simulate_rsp(timing_trace(traces[c["roles"]["case"]["symbol"]]), pairing="ares_registers_v2").cycles
+        n_cyc = simulate_rsp(timing_trace(traces[c["roles"]["null"]["symbol"]]), pairing="ares_registers_v2").cycles
+        v2_deltas[nm] = 3 * (c_cyc - n_cyc) / 4
+
+    assert v2_deltas["control_ctc2_1_0"] == 94.5
+    assert v2_deltas["control_ctc2_1_1"] == 94.5
+    assert v2_deltas["control_cfc2_0_0"] == -1.5
+
+    expected_contradictions = {1: 16, 2: 13}
+    for run_id, cap_path in enumerate(captures, start=1):
+        ver = json.loads(cap_path.read_text())
+        for nm in ctrl_names:
+            proj = v2_deltas[nm]
+            tol = max(16.0, 0.1 * abs(proj))
+            case_med = st.median(int(r["ticks"]) for r in ver["raw_rows"] if r["name"] == nm and r["role"] == "case")
+            # Upper null polling mode is 393 ticks (vs 371..372 lower mode, ~22-tick polling quantum).
+            assert abs((case_med - 393.0) - proj) <= tol, (run_id, nm, case_med - 393.0, proj)
+
+        contradicted = 0
+        for p in frozen["projections"]:
+            nm = p["name"]
+            if nm not in ver["paired_count_deltas"] or v2_deltas[nm] is None:
+                continue
+            pd = v2_deltas[nm]
+            res = [d - pd for d in ver["paired_count_deltas"][nm]]
+            same = all(r > 0 for r in res) or all(r < 0 for r in res)
+            if same and abs(st.median(res)) > max(16.0, 0.1 * abs(pd)):
+                contradicted += 1
+        assert contradicted == expected_contradictions[run_id]

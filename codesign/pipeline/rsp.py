@@ -67,12 +67,12 @@ def simulate_rsp(instructions, parameters=RSPParameters(), *, busy_windows=(), p
     model queueing, PI arbitration or DMA data visibility. Bank/alignment knobs
     are OFF at the default; a nonzero setting is a sensitivity experiment.
     """
-    if pairing not in {"conservative_v1", "ares_registers_v1"}:
+    if pairing not in {"conservative_v1", "ares_registers_v1", "ares_registers_v2"}:
         raise ValueError("unknown pairing profile")
     if parameters.dmem_bank_bytes.point < 1:
         raise ValueError("bank sensitivity stride must be positive")
     seq = tuple(instructions)
-    if pairing == "ares_registers_v1" and any(e.instruction.op in {"ltv", "stv"} for e in seq):
+    if pairing in {"ares_registers_v1", "ares_registers_v2"} and any(e.instruction.op in {"ltv", "stv"} for e in seq):
         raise ValueError("transpose register-group masks need a final-opcode decoder")
     windows = tuple(busy_windows)
     for start, end, port in windows:
@@ -125,6 +125,10 @@ def simulate_rsp(instructions, parameters=RSPParameters(), *, busy_windows=(), p
             # Whole vector RAW/WAW/WAR conservatively excludes pair hazards.
             conflicts = op.writes & (nxt.reads | nxt.writes)
             if pairing == "conservative_v1":
+                conflicts |= nxt.writes & op.reads
+            elif pairing == "ares_registers_v2" and nxt.op == "ctc2":
+                # SC64 (run_20261116_{1,2}): vmrg+ctc2 VCC WAR does not pair,
+                # whereas cfc2+vadd VCO WAR still pairs.
                 conflicts |= nxt.writes & op.reads
             conflicts -= {"S:zero"}
             pair = op.unit != nxt.unit and not conflicts

@@ -73,6 +73,17 @@ has not been re-scored as a fresh holdout. It does not port raw VNOP/single-lane
 false-dependency fields, and it refuses transpose opcodes until their register-
 group masks have an exact decoder. Neither profile proves retail silicon rules.
 
+`simulate_rsp(..., pairing="ares_registers_v2")` is an opt-in profile
+calibrated from `[MEASURED-PHYS]` SC64 console captures (`run_20261116_1` and
+`run_20261116_2`, strict `verify_capture.py` PASS, ROM
+`t64_rsp_pairing_ident_probe.z64` sha256
+`ba904c0b29978fa87f0743c4ba38a0f62506b0423e8ada422235e4b386c6ad88`). It matches
+`ares_registers_v1` except `nxt.op == "ctc2"` also checks WAR (`nxt.writes &
+op.reads`), preventing `vmrg`+`ctc2` `VCC` WAR from pairing while keeping
+`cfc2`+`vadd` `VCO` WAR pairing. On the frozen physical screen (152 priced
+cases), `ares_registers_v2` reduces contradictions from 17 to 16 on run 1 and
+from 14 to 13 on run 2.
+
 Residuals: uncalibrated timings and initial state; conservative dependency
 granularity; no numerical oracle; no cache coherence oracle; no functional DMA,
 TLB, exceptions, refresh or VI/AI/DP contention; no whole-token prediction.
