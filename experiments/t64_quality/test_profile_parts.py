@@ -96,6 +96,21 @@ def test_rejects_missing_kernels_and_bad_json():
             raise AssertionError("expected TraceError for bad json")
 
 
+def test_ac2g_async_attribution():
+    events = [
+        _range("MOD/optimizer_step", 10, 50),
+        {"ph": "s", "cat": "ac2g", "id": 7, "ts": 20, "tid": 1},
+        {"ph": "f", "cat": "ac2g", "id": 7, "ts": 5000, "tid": 0},
+        _kernel("adamw_multi_tensor", 5000, 120),
+    ]
+    with tempfile.TemporaryDirectory() as d:
+        s = P.summarize_trace(_write(Path(d), "trace_step1.json", events))
+    by = {r["part"]: r for r in s["parts"]}
+    assert "MOD/optimizer_step" in by, by.keys()
+    assert abs(by["MOD/optimizer_step"]["kernel_ms"] - 0.120) < 1e-9
+    assert abs(s["kernel_classes_ms"]["optimizer_adamw"] - 0.120) < 1e-9
+
+
 def test_cli_writes_json():
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)

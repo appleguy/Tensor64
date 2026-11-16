@@ -53,39 +53,90 @@ def load_events(path: Path) -> List[dict]:
     return [e for e in events if isinstance(e, dict)]
 
 
+def _ac2g_launchers(events: Iterable[dict]) -> Dict[Tuple[object, float], Tuple[object, float]]:
+    """Map GPU kernel (tid, rounded_ts) -> CPU launcher (tid, ts) via ac2g flow events."""
+    starts: Dict[object, Tuple[object, float]] = {}
+    finishes: List[dict] = []
+    for e in events:
+        if e.get("cat") == "ac2g" and "id" in e and "ts" in e:
+            if e.get("ph") == "s":
+                starts[e["id"]] = (e.get("tid"), float(e["ts"]))
+            elif e.get("ph") == "f":
+                finishes.append(e)
+    out: Dict[Tuple[object, float], Tuple[object, float]] = {}
+    for fe in finishes:
+        s = starts.get(fe["id"])
+        if s is not None:
+            out[(fe.get("tid"), round(float(fe["ts"]), 3))] = s
+    return out
+
+
 def _ranges(events: Iterable[dict], prefix: str = MOD_PREFIX) -> List[dict]:
-    """Return complete {name, ts, dur} ranges, pairing B/E stacks per thread."""
+    """Return complete {name, ts, dur, tid} ranges, pairing B/E stacks per thread."""
     out: List[dict] = []
     stacks: Dict[object, List[dict]] = {}
     for e in events:
         ph, name = e.get("ph"), str(e.get("name", ""))
         if ph == "X" and name.startswith(prefix) and "ts" in e:
-            out.append({"name": name, "ts": float(e["ts"]), "dur": float(e.get("dur", 0))})
+            out.append({"name": name, "ts": float(e["ts"]), "dur": float(e.get("dur", 0)), "tid": e.get("tid")})
         elif ph == "B" and name.startswith(prefix):
-            stacks.setdefault(e.get("tid"), []).append({"name": name, "ts": float(e.get("ts", 0.0))})
+            stacks.setdefault(e.get("tid"), []).append({"name": name, "ts": float(e.get("ts", 0.0)), "tid": e.get("tid")})
         elif ph == "E":
             stack = stacks.get(e.get("tid"))
             if stack:
                 top = stack.pop()
-                out.append({"name": top["name"], "ts": top["ts"], "dur": max(0.0, float(e.get("ts", 0.0)) - top["ts"])})
+                out.append({"name": top["name"], "ts": top["ts"], "dur": max(0.0, float(e.get("ts", 0.0)) - top["ts"]), "tid": top["tid"]})
     return out
 
 
 def _kernels(events: Iterable[dict]) -> List[dict]:
-    return [{"name": str(e["name"]), "ts": float(e["ts"]), "dur": float(e.get("dur", 0))}
+    return [{"name": str(e["name"]), "ts": float(e["ts"]), "dur": float(e.get("dur", 0)), "tid": e.get("tid")}
             for e in events
             if e.get("ph") == "X" and e.get("cat") == "kernel" and "ts" in e and e.get("dur")]
 
 
-def attribute(kernels: Sequence[dict], ranges: Sequence[dict]) -> Tuple[Dict[str, List[dict]], List[dict]]:
-    """Innermost enclosing range per kernel; kernels with no enclosure go to outside-modules."""
+def classify_kernel(name: str) -> str:
+    nl = name.lower()
+    if "flash" in nl or "sdpa" in nl or "fmha" in nl:
+        return "attention_flash"
+    if "adam" in nl or "multi_tensor" in nl:
+        return "optimizer_adamw"
+    if "cutlass" in nl or "gemm" in nl or "cublas" in nl or "wmma" in nl or "bmm" in nl:
+        return "gemm_linear_moe"
+    if "triton" in nl:
+        return "triton_fused"
+    if "elementwise" in nl or "unrolled" in nl or "vectorized" in nl:
+        return "elementwise"
+    if "reduce" in nl:
+        return "reduce_norm"
+    if "index" in nl or "gather" in nl or "scatter" in nl or "sort" in nl or "radix" in nl:
+        return "index_moe_engram"
+    return "other"
+
+
+def attribute(
+    kernels: Sequence[dict],
+    ranges: Sequence[dict],
+    launchers: Optional[Dict[Tuple[object, float], Tuple[object, float]]] = None,
+) -> Tuple[Dict[str, List[dict]], List[dict]]:
+    """Innermost enclosing range per kernel (via ac2g CPU launch when present, else ts overlap)."""
     parts: Dict[str, List[dict]] = {}
     outside: List[dict] = []
+    by_tid: Dict[object, List[dict]] = {}
+    for r in ranges:
+        by_tid.setdefault(r.get("tid"), []).append(r)
     for k in kernels:
         best: Optional[dict] = None
-        for r in ranges:
-            if r["ts"] <= k["ts"] < r["ts"] + r["dur"] and (best is None or r["dur"] < best["dur"]):
-                best = r
+        launch = launchers.get((k.get("tid"), round(k["ts"], 3))) if launchers else None
+        if launch is not None:
+            ltid, lts = launch
+            for r in by_tid.get(ltid, ()):
+                if r["ts"] <= lts < r["ts"] + r["dur"] and (best is None or r["dur"] < best["dur"]):
+                    best = r
+        else:
+            for r in ranges:
+                if r["ts"] <= k["ts"] < r["ts"] + r["dur"] and (best is None or r["dur"] < best["dur"]):
+                    best = r
         if best is None:
             outside.append(k)
         else:
@@ -108,8 +159,12 @@ def summarize_trace(path: Path, top: int = 3) -> dict:
     kernels = _kernels(events)
     if not kernels:
         raise TraceError(f"{path}: trace has no kernel events (CUDA capture only)")
-    parts, _ = attribute(kernels, _ranges(events))
+    parts, _ = attribute(kernels, _ranges(events), _ac2g_launchers(events))
     total_us = sum(k["dur"] for k in kernels)
+    kclasses: Dict[str, float] = {}
+    for k in kernels:
+        cls = classify_kernel(k["name"])
+        kclasses[cls] = kclasses.get(cls, 0.0) + k["dur"] / US_PER_MS
     spans = [(float(e["ts"]), float(e["ts"]) + float(e.get("dur", 0))) for e in events if "ts" in e]
     span_us = (max(end for _, end in spans) - min(start for start, _ in spans)) if spans else 0.0
     rows = []
@@ -134,6 +189,7 @@ def summarize_trace(path: Path, top: int = 3) -> dict:
         "trace": str(path), "span_ms": span_us / US_PER_MS,
         "kernel_total_ms": total_us / US_PER_MS,
         "gpu_busy_frac_of_span": (total_us / span_us) if span_us else 0.0,
+        "kernel_classes_ms": dict(sorted(kclasses.items(), key=lambda x: -x[1])),
         "parts": rows,
     }
 
