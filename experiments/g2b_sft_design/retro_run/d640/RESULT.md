@@ -1,4 +1,4 @@
-Incomplete: pass 71, five targeted searches found no new relevant candidate beyond the logged corpus; next cross-check small Top-1 compute-matched models, executed stale-route quality, expert-only QAT, and recurrent route replay.
+Incomplete: finalization recorded, but the research stop condition and required M1 review/M2 Web round remain unmet; no further search was run under the lead's Finalize-only directive.
 
 ## Final verdicts
 
@@ -19,12 +19,20 @@ Incomplete: pass 71, five targeted searches found no new relevant candidate beyo
 
 The recipe is deliberately conservative: no sourced paper or local result isolates a numeric quality gain for a proposed D640 MoE change. Local checkpoint evidence also shows the same-token route swap is not a trained-router experiment, float/fake-QAT is not packed INT4, and the 256-token-trained checkpoint degrades at longer positions; follow the separately recorded seq-512 stage decision (`CHECKPOINT_EVALS.md`; `SEQ512_SWITCH.md`). No GPU jobs were run.
 
-Research remains incomplete: `SOURCES.tsv` contains 312 opened-page/access records and `SEARCHES.tsv` contains 71 rounds. Pass 71 searched five targeted variants but found no unlogged relevant source; pass 70 had added relevant evidence, so this is only one no-new-source turn, not saturation. Pass 70 adds upcycling and quantization-routing evidence (`S394–S398`); passes 67–70 added relevant evidence, while pass 71 found no new source; the two-consecutive-no-new-source saturation criterion is unmet. The repository recipe is delivered, but the active native research goal is not satisfied; the lead GOAL.md finalization note conflicts with that active objective and is not treated as evidence of saturation. M1 review and M2 are not claimed.
+Research remains incomplete: `SOURCES.tsv` contains 312 opened-page/access records and `SEARCHES.tsv` contains 71 logged rounds. Pass 71 added no sources, but Pass 70 did; the two-consecutive-no-new-source rule is not met. Per the latest lead Finalize-only note, no new search was run this pass. The six-topic research stop condition and required M1 review/M2 remain unmet. Pass 70 adds upcycling and quantization-routing evidence (`S394–S398`); passes 67–70 added relevant evidence, while pass 71 found no new source; the two-consecutive-no-new-source saturation criterion is unmet. The repository recipe is delivered and already committed as `970acda6`; this pass records finalization status only. The active native goal still requires saturation and real M1/M2 review, so the lead Finalize-only note is not evidence those conditions occurred. M1 review and M2 are not claimed.
 
 Blocker: Web ticket `df8d70` is still queued and unsent (`sent:false`, position 5); the pump reports 7 unresolved turns over its cap of 2 and says not to retry. There is no conversation URL, so the actual M1 reply cannot be reviewed and the same-thread M2 round cannot be fired.
 
 Resume: inspect the existing ticket only; resume M1 review and same-thread M2 if the pump dispatches it and exposes its conversation URL. Otherwise resume on an explicit lead settlement or a changed pump constraint. Continue local research meanwhile; do not requeue.
 
 Integration: Beads `b-913l.9`; recipe integration commit `970acda6`; prior t64-train-recipe Agent Mail handoff `3909` and INBOX pointer are recorded in the lane cursor. No change contradicts the integrated `RECIPE.md`; the recipe adds qualifications and matched-canary requirements.
+
+
+
+## Pass 72: finalization status
+
+- Re-read the authoritative task/goal/cursor and existing recipe/source artifacts. The latest lead note directs Finalize-only and prohibits new searches; no sources or search rounds were added.
+- Recipe `RECIPE_MOE.md` remains committed (`970acda6`); its six verdicts, ranked checks and rejected ideas are preserved. Integration target `t64-train-recipe` already has the Beads comment, Agent Mail handoff and INBOX pointer recorded above.
+- M1 ticket `df8d70` remains queued/unsent (`sent:false`, position 5); no conversation URL or actual M1 reply is available. M1 review and same-thread M2 are not claimed. The repository RESULT therefore remains Incomplete under the active native goal despite the lead Finalize-only note.
 
 Next-difficulty: 4.0 — remaining research needs a Web-pump dispatch plus cross-topic matched D640 experiments and deployment-path QAT validation.
