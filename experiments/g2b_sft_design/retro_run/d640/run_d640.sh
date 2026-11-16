@@ -3,6 +3,9 @@
 # Install next to run_retro.sh: /srv/wrx-windows/T/Tensor64/b-913l8-retro/run_d640.sh (log run_d640.log). Do not start while run_retro.sh holds GPU2.
 # usage: run_d640.sh [extra trainer args]   Same schedule as run_retro.sh: 16x256x32 = 131,072 tok/update, re-warm 100, WSD 4e-4 hold, last 15% decay,
 #   QAT int4 q15 from step 0, Engram LR x5, compiled + profiled, ckpt every 1908 updates (~250M tokens). STEPS (50000 = 6.55B tokens) overrides.
+# env: TRAINER=<file in experiments/t64_quality> (default train_t64cs_d640.py; train_t64cs_d640_perf.py = 95df5cd0 coalesce, +18% at 270 W)
+# env: DATA=<mix dir> (default $T/mix8k)  MIX=<--mix shares> (default fineweb=0.17,tinystories=0.53,instruct=0.30); swapped
+#      on resume at step 15264 to mix8k-v2 (b-913l.8 data refresh: retro capped at 4 epochs, P2 30%)
 # env: INIT=<ckpt>  warm start via --init-from (default: from scratch, see RESULT.md)   ARCH=<file>  default frozen console-layout arch
 #      REVIEW_EVERY (1000000000; 0 = no reviews)  at each milestone the run pauses at a resumable latest.pt, review_checkpoint.sh (t64-review-pack,
 #      HOST_PROFILE wrx80-d640) branches the cooldown on GPU2, and training resumes as soon as the cooldown final.pt exists (export/score/pack continue on CPU).
@@ -10,7 +13,7 @@ set -euo pipefail
 R=/srv/wrx-windows
 E=$R/E/Tensor64
 T=$R/T/Tensor64/b-913l8-retro
-SAVE=${SAVE:-$E/b-913l8-d640-run}
+SAVE=${SAVE:-/srv/wNVM/AI_Agent_Runtime/t64-d640-run}   # moved off E: 2026-11-15 (E: full)
 CODE=$R/E/z-src/tensor64-g2b-canary
 FROZEN=$E/d640-8k-frozen   # tokenizer.json sha256 27ac228a, architecture.json sha256 315ec5b6 (d640/manifest.json)
 ARCH=${ARCH:-$FROZEN/architecture.json}
@@ -22,11 +25,11 @@ INIT_ARGS=(); [ -z "${INIT:-}" ] || INIT_ARGS=(--init-from "$INIT")
 
 train() {
   cd "$CODE"
-  /home/tech/t64-venv/bin/python experiments/t64_quality/train_t64cs_d640.py \
-    --data-dir $T/mix8k --save-dir "$SAVE" \
+  /home/tech/t64-venv/bin/python experiments/t64_quality/${TRAINER:-train_t64cs_d640.py} \
+    --data-dir ${DATA:-$T/mix8k} --save-dir "$SAVE" \
     --tokenizer $FROZEN/tokenizer.json --arch-file "$ARCH" "${INIT_ARGS[@]}" \
     --seed 1996 --steps ${STEPS:-50000} --batch-size 16 --seq-len 256 --grad-accum 32 \
-    --mix fineweb=0.17,tinystories=0.53,instruct=0.30 --no-persona-eval --device cuda \
+    --mix ${MIX:-fineweb=0.17,tinystories=0.53,instruct=0.30} --no-persona-eval --device cuda \
     --lr 0.0004 --lr-schedule wsd --wsd-cooldown-frac 0.15 --min-lr-frac 0.1 --warmup 100 \
     --weight-decay 0.1 --engram-lr-mult 5.0 --aux-coef 0.01 \
     --qat-start-frac 0 --qat-bits 4 --qat-scale q15 \
