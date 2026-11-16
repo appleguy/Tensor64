@@ -1,4 +1,4 @@
-Incomplete: pass 32, preregistered hashed-table freeze/LR evidence advanced, 5 new pages opened, next seek independent internal-memory insertion/gating evidence.
+Incomplete: pass 33, pretrained-backbone PKM insertion evidence advanced, 3 new sources opened, next seek direct hashed-Engram mid-run/gate warmup and recurrent/MoE interaction results.
 Next-difficulty: 4.0 — seek direct Engram row-frequency optimizer evidence and complete saturation coverage.
 
 Deliverable: `experiments/g2b_sft_design/retro_run/d640/RECIPE_ENGRAM.md`.
