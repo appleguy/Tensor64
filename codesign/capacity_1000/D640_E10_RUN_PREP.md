@@ -28,3 +28,9 @@ Run (run6_out/raw-2): PASS, 128 token IDs + logit CRCs exact; peak stack 17,280 
 RDRAM high-water 7,533,936 B: under strict 7,597,480 by 63,544 B (-499,456 B vs pass 7). heap peak 5,955,864 B (-495,360 B), heap total 6,810,536 B.
 Time: phase start->end 2,819,887,519 ticks (pass 7: 3,418,851,127; same 93.75 MHz assumption: 30.08 s, ~235 ms/generated token vs ~285 baseline, -17.5%). No prefetch-overlap regression measured.
 Tests: test_x5v6_sched and test_ring_regions pass with X5V6_EXPERT_SLOTS=3 (old timing asserts kept) and =2 (split-ring fence asserts).
+
+## Pass 9: E_VOCAB 8192 PASS on console (b-a7fo.3, ROM 699acd5e, v8k/build2/g5l2)
+Rows (8192 x 340 B, 5440 sectors) at LBA 8400000 over SC64 USB after sd_release (sd_rows_card.py usb needs the N64 SD lock released first: upload sd_release ROM, debug until G3_SD_RELEASE, then usb_rows in the same session); readback 0 mismatches, guards 8192/847067/3771392/4610267 identical. Bank unchanged (f8746c4a, same extent).
+Run (v8k/run1_out/raw-1): PASS, 128 token IDs + logit CRCs exact vs v8k/expected-t75.txt. Peak stack 17,232 B (paint hit=1).
+RDRAM high-water 6,939,952 B: under strict 7,597,480 by 657,528 B (16K split ring 7,533,936: -593,984). heap peak 5,427,480; heap total 6,876,136. Head 569,664 B (16K 1,098,048).
+Time: 2,286,647,768 ticks = 24.39 s (93.75 MHz) = ~190.6 ms/generated token vs 16K split ring 2,819,887,519 ticks (pass 8, ~235 ms): -18.9%. No same-session ABBA run.
