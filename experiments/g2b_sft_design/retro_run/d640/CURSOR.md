@@ -490,3 +490,10 @@
 - Official tied-expert code is Apache-2.0 but small/early (15 stars, 3 commits, latest 833fa17a dated 2026-06-16, no releases, zero open issues, and no substantive user report found); this is not convincing evidence of broad adoption.
 - Searches again returned novel relevant sources, so saturation is unmet. M1 remains queued/unsent; no reply review or M2.
 - Next: check LOOM/Tying official code's implementation and latest activity from saved repo evidence, compare if current D640 diagnostics expose loop-route reuse, and search a distinct counterexample to per-loop router benefit.
+
+
+## Finalize-only continuation
+- Followed the lead's latest `GOAL.md` Finalize instruction: no new web searches or sources; reconciled the committed recipe against the saved local checks and existing source archive.
+- The deliverable is already committed in Tensor64 as `970acda6` (`Finalize D640 MoE training recipe`); Beads `b-913l.9`, t64-train-recipe INBOX pointer, and Agent Mail 3909 handoff were previously recorded.
+- M1 ticket `df8d70` remains queued and unsent (`sent:false`, position 5); pump note says not to retry. There is no conversation URL, so no genuine M1 reply review or same-thread M2 can be claimed. See `PARK.md` for the visible blocker and resume trigger.
+- No D640 GPU job was run. No AO workspace file was edited.
