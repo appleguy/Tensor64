@@ -306,3 +306,8 @@ https://aclanthology.org/2026.acl-long.2065.pdf	{{dt}}	paper	Reopened full ACL 2
 https://github.com/GEONWOOHONG/GMoE	{{dt}}	repo	Reopened official code/README exposes training scale and shard budget; this is a reference architecture, not Tensor64 code; repo metadata already logged in S114.
 https://docs.nvidia.com/nemo/rl/nightly/guides/router-replay.html	{{dt}}	docs	Official RL route replay handles inference/train route mismatch; support has model-path and sequence-parallel constraints; not pretraining/recurrent-loop evidence.
 https://openreview.net/pdf?id=dR7C1K71Rs	{{dt}}	paper	Reopened TMLR granular-MoE domain adaptation: MoEs beat dense and granular variants beat Switch in large 400B-token/domain-replay regimes; no small top-1 transfer.
+https://openreview.net/pdf?id=IfdVxuAHLr	{{d}}	paper	BAM upcycling paper uses Top-1 with balance+z losses but studies 590M–2B domain specialists, not D640-scale training.
+https://openreview.net/pdf?id=bPsPPI65hf	{{d}}	paper	Anonymous RouteQuant under-review PTQ paper reports route flips from upstream activation quantization despite FP32 routers; reinforces route/CE validation, not D640 QAT.
+https://openreview.net/pdf/b2d55dfb4e2d8ad2e77320137c6b0fde3c3a4dcf.pdf	{{d}}	paper	Upcycling scaling study spans dense 15M–1B and shows initial loss vs subsequent specialization depends on dense and MoE token budgets.
+https://github.com/tanmays369/dense-to-moe-upcycling	{{d}}	repo	10.84M byte-GPT Top-2 demo preserves output on conversion, but step-matched win is not compute-matched (2.9x slower); useful only as a conversion-check example.
+https://arxiv.org/abs/2604.19835	{{d}}	paper	Progressive sparse-to-sparser expert duplication holds top-K fixed at 154M–7B; not dense upcycling or current D640 change evidence.

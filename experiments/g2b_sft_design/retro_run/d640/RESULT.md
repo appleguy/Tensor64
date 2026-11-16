@@ -1,4 +1,4 @@
-Done: `experiments/g2b_sft_design/retro_run/d640/RECIPE_MOE.md` (recipe and source integration in commit `4f42fb1b`).
+Incomplete: pass 70, small-scale upcycling transition budgets and quantization-induced route-flip evidence advanced (5 opened records); next matched Top-1 controls, executed stale-route quality, expert-only QAT, and recurrent route replay.
 
 ## Final verdicts
 
@@ -19,7 +19,11 @@ Done: `experiments/g2b_sft_design/retro_run/d640/RECIPE_MOE.md` (recipe and sour
 
 The recipe is deliberately conservative: no sourced paper or local result isolates a numeric quality gain for a proposed D640 MoE change. Local checkpoint evidence also shows the same-token route swap is not a trained-router experiment, float/fake-QAT is not packed INT4, and the 256-token-trained checkpoint degrades at longer positions; follow the separately recorded seq-512 stage decision (`CHECKPOINT_EVALS.md`; `SEQ512_SWITCH.md`). No GPU jobs were run.
 
-Research bookkeeping remains distinct from this finalized recipe deliverable: `SOURCES.tsv` contains 307 opened-page/access records and `SEARCHES.tsv` contains 69 rounds. Passes 67–69 continued to add relevant evidence, so the two-consecutive-no-new-source saturation criterion is not met. M1 ticket `df8d70` remains queued/unsent with no conversation URL; no M1 review or M2 completion is claimed. The current lead GOAL.md finalization instruction closes this recipe-deliverable phase, not the unsatisfied research/Web items recorded in the native goal and blocker notes.
+Research remains incomplete: `SOURCES.tsv` contains 312 opened-page/access records and `SEARCHES.tsv` contains 70 rounds. Pass 70 adds upcycling and quantization-routing evidence (`S394–S398`); passes 67–70 all added relevant evidence, so the two-consecutive-no-new-source saturation criterion is unmet. The repository recipe is delivered, but the active native research goal is not satisfied; the lead GOAL.md finalization note conflicts with that active objective and is not treated as evidence of saturation. M1 review and M2 are not claimed.
+
+Blocker: Web ticket `df8d70` is still queued and unsent (`sent:false`, position 5); the pump reports 7 unresolved turns over its cap of 2 and says not to retry. There is no conversation URL, so the actual M1 reply cannot be reviewed and the same-thread M2 round cannot be fired.
+
+Resume: inspect the existing ticket only; resume M1 review and same-thread M2 if the pump dispatches it and exposes its conversation URL. Otherwise resume on an explicit lead settlement or a changed pump constraint. Continue local research meanwhile; do not requeue.
 
 Integration: Beads `b-913l.9`; recipe integration commit `970acda6`; prior t64-train-recipe Agent Mail handoff `3909` and INBOX pointer are recorded in the lane cursor. No change contradicts the integrated `RECIPE.md`; the recipe adds qualifications and matched-canary requirements.
 
