@@ -38,7 +38,7 @@ bool t64_attention_gqa(
         float inv_qs = 1.0f / qs;
         int16_t *qch = qcodes + h * head_dim;
         for (unsigned d = 0; d < head_dim; d++) {
-            long c = lrintf(qh[d] * inv_qs);
+            long c = t64_fast_lrintf(qh[d] * inv_qs);
             if (c > 8191) c = 8191;
             if (c < -8191) c = -8191;
             qch[d] = (int16_t)c;
@@ -106,7 +106,7 @@ bool t64_attention_gqa(
         for (unsigned t = 0; t < max_ctx; t++) {
             long c = 0;
             if (t < n) {
-                c = lrintf(sc[t] * inv_ws);
+                c = t64_fast_lrintf(sc[t] * inv_ws);
                 if (c < 0) c = 0;
                 if (c > 32767) c = 32767;
             }

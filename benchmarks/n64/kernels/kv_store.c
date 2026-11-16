@@ -42,8 +42,8 @@ bool t64_kv_store_ctx(
         unsigned p_minor = pos & 7;
 
         for (unsigned d = 0; d < head_dim; d++) {
-            long k_val = lrintf(kh[d] * inv_ks);
-            long v_val = lrintf(vh[d] * inv_vs);
+            long k_val = t64_fast_lrintf(kh[d] * inv_ks);
+            long v_val = t64_fast_lrintf(vh[d] * inv_vs);
             if (k_val > 127) k_val = 127;
             if (k_val < -127) k_val = -127;
             if (v_val > 127) v_val = 127;

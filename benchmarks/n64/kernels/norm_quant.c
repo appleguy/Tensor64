@@ -93,10 +93,10 @@ bool t64_norm_quant(const float *x, const float *gamma, unsigned d, t64_quant *q
             float y1 = y_out ? y_out[idx + 1] : ((x[idx + 1] * inv) * gamma[idx + 1]);
             float y2 = y_out ? y_out[idx + 2] : ((x[idx + 2] * inv) * gamma[idx + 2]);
             float y3 = y_out ? y_out[idx + 3] : ((x[idx + 3] * inv) * gamma[idx + 3]);
-            long a0 = lrintf(y0 * inv_scale);
-            long a1 = lrintf(y1 * inv_scale);
-            long a2 = lrintf(y2 * inv_scale);
-            long a3 = lrintf(y3 * inv_scale);
+            long a0 = t64_fast_lrintf(y0 * inv_scale);
+            long a1 = t64_fast_lrintf(y1 * inv_scale);
+            long a2 = t64_fast_lrintf(y2 * inv_scale);
+            long a3 = t64_fast_lrintf(y3 * inv_scale);
             if (a0 > 8191) a0 = 8191; else if (a0 < -8191) a0 = -8191;
             if (a1 > 8191) a1 = 8191; else if (a1 < -8191) a1 = -8191;
             if (a2 > 8191) a2 = 8191; else if (a2 < -8191) a2 = -8191;

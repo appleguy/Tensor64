@@ -228,7 +228,7 @@ static bool attention(e_state *s, const e_backend *be, unsigned l) {
             for (unsigned d = 0; d < E_HD; d++) { float v = s->q[h * 64 + d]; if (!isfinite(v)) ok = false; float a = fabsf(v); if (a > mx) mx = a; }
             float qs = mx / 8191.0f; s->qscale[h] = qs;
             for (unsigned d = 0; d < E_HD; d++) {
-                long c = lrintf(s->q[h * 64 + d] / qs);
+                long c = t64_fast_lrintf(s->q[h * 64 + d] / qs);
                 if (c > 8191) c = 8191;
                 if (c < -8191) c = -8191;
                 s->qcodes[h * 64 + d] = (int16_t)c;
@@ -257,7 +257,7 @@ static bool attention(e_state *s, const e_backend *be, unsigned l) {
             s->wscale[h] = ws;
             for (unsigned t = 0; t < E_CTX; t++) {
                 long c = 0;
-                if (t < n) { c = lrintf(sc[t] / ws); if (c < 0) c = 0; if (c > 32767) c = 32767; }
+                if (t < n) { c = t64_fast_lrintf(sc[t] / ws); if (c < 0) c = 0; if (c > 32767) c = 32767; }
                 s->wcodes[h * E_CTX + t] = (int16_t)c;
             }
         }

@@ -735,6 +735,10 @@ static void p5_pi_isr(void) {
     x5t(EV_ISR_EXIT, 0); x5t_in_isr = 0;
 }
 static void chain_poll_guarded(void) {
+    /* A pending transfer cannot finalize while PI is busy. Leave IRQs
+     * enabled for the completion ISR instead of repeatedly masking them.
+     * Recheck under the original lock as soon as PI becomes idle. */
+    if (chain.pending && (PI_REG_STATUS & PI_STATUS_BUSY)) return;
     disable_interrupts();
     w7_chain_poll(&chain, &chain_hw);
     enable_interrupts();
