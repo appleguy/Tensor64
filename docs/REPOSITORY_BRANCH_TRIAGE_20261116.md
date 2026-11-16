@@ -50,3 +50,13 @@ Check: `git merge-base --is-ancestor 915093c4 main` → exit 0.
 Resolution: drop — no merge action needed. The branch was fast-forwarded into main and its ref removed afterwards; its content is reachable from main at `d16e3ded` and later commits.
 
 Check: `git merge-base --is-ancestor d16e3ded main` → exit 0.
+
+## b-sam6 — Tensor64 has 1 branch to merge or drop
+
+| branch | tip | verdict | evidence |
+|---|---|---|---|
+| `lane/t64-teacher19-w6803090-20261113-1345` | `ae60be8d` | already merged | main reflog: fast-forward merge of this branch 2026-11-13 14:03:46 → `ae60be8d`; archived at `refs/archive/lanes/t64-teacher19-w6803090/20261113T220346Z`; tip is an ancestor of `main` and `origin/main`; branch ref no longer exists; no unique patch left to merge |
+
+Resolution: drop — no merge action needed. The branch was fast-forwarded into main and its ref removed afterwards; its content is reachable from main at `ae60be8d` and later commits.
+
+Check: `git merge-base --is-ancestor ae60be8d main` → exit 0.
