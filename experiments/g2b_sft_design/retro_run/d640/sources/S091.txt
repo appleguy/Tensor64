@@ -1,0 +1,9 @@
+URL: https://openreview.net/attachment?id=CscVcW2ptW&name=pdf
+Retrieved: {{dt}}
+Title: ∞-MoE: Generalizing Mixture of Experts to Infinite Experts
+
+Source-fetch note: OpenReview PDF was opened using the web reader; direct shell download returned HTTP 403. Verbatim relevant extracted passages:
+
+“The proposed method generalizes conventional MoE to a continuous expert space. ... We evaluate the effectiveness of ∞-MoE using GPT-2 Small (∼124M parameters) and GPT-2 Medium (∼350M parameters) ... We pre-train our models on ... FineWeb ... extract 10 billion tokens.”
+
+Compared methods: dense FFN, Switch Transformer (Top-1), standard MoE (Top-2, total 4 experts), and ∞-MoE with two samples. For GPT-2 Small, ∞-MoE average score is 0.398 vs Dense 0.385, Switch 0.382, standard MoE 0.388. This method is not a conventional discrete top-1 FFN MoE and does not justify changing D640 routing.

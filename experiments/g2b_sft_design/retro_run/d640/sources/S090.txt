@@ -1,0 +1,475 @@
+         MoEP: Modular Expert Paths for Sample-Efficient
+                     Language Modeling
+                                                    Joonas Tapaninaho
+                University of Oulu, Faculty of Information Technology and Electrical Engineering, CMVS
+                                                      Oulu, Finland
+Abstract                                                                style of modularity, in which independent modules were
+Training language models under tight compute budgets with               pre-trained separately.
+small training datasets remains challenging for dense decoder-
+only Transformers, where every token activates the full stack
+of model parameters. We introduce MoEP (Modular Expert
+Paths), a sparse decoder-only architecture that enables more
+selective token activation, which increases model perfor-
+mance and accelerates learning without increasing the total
+number of parameters. We show that combining model par-
+allelism with Mixture-of-Experts (MoE) style linear projec-
+tions and a lightweight top-𝑘 router outperforms the GPT-2
+baseline and stabilizes evaluation performance more quickly.
+
+1 Introduction
+Despite the strong dominance of dense decoder-only Trans-
+formers, there is noticeable growing interest in exploring
+alternative architectures, which challenge the assumption
+that every token must pass through the same full stack of
+layers or route.
+    Recent and previous work has examined sparse activation
+[9, 13], routing-based decoder-only language modeling [1,
+6, 10, 15], and compositional approaches, where models are
+constructed from modular components [14]. These efforts
+highlight a broader trend to improve efficiency and flexibility
+by enabling tokens to follow different computation paths.
+    Our previous work, PaPaformer [14], introduced method
+of remodeling Transformer layers into smaller parallel sub-
+paths, which can be used as independently trainable modules.
+Despite being effective for modularity, PaPaformer required             Figure 1: MoEP architecture visualization. 𝑁 parallel
+pre-trained paths to outperform the baseline architecture and           layers are stacked before and after the MoE blocks, whose
+did not fully exploit the sparsity opportunities offered by             task is to reduce or increase the hidden dimension to
+parallel paths.                                                         match the layer blocks. In a Parallel layer, the Layer
+    This paper presents MoEP (Modular Expert Paths), which              blocks operate on a smaller hidden dimension compared
+adds model sparsity by unifying two forms of routing within a           to the individual Layer blocks at the beginning and end
+decoder-only language model: (i) Top-k token routing across             of the model.
+parallel Transformer blocks, and (ii) Mixture-of-Experts
+feed-forward layers based on lightweight linear projections               This work present following contributions, which are sum-
+and comparison SwiGLU variant. As a result, each token                  marized below:
+activates only a limited set of parallel blocks and experts in          (1) Proposes MoEP, a modular sparse decoder-only architec-
+forward-pass, creating more diverse computational pathways                  ture that integrates top-𝑘 routing across parallel blocks
+while reducing redundancy. In training a load-balanced aux-                 with MoE style.
+iliary loss was used to encourage stable expert and block
+utilization without collapse.                                           (2) Employs the BabyLM evaluation pipeline on the strict-
+    We train MoEP with the BabyLM strict-small track 1                      small track to compare MoEP against GPT-2 and other
+data and used the official evaluation pipeline. MoEP was                    baseline models under matched conditions.
+able to outperform all BabyLM strict-small baseline models,
+not only GPT-2, which layer structure it follows. In addition,          (3) Analyzes fast-eval learning dynamics, showing it earlier
+MoEP exhibits earlier learning gains in comparison to GPT-2,                stabilization in comparison GPT-2.
+which suggest faster learning capabilities. This was achieved
+                                                                        (4) Introduces a SwiGLU-based MoEP variant, whose learn-
+even though MoEP did not employ the PaPaformer [14]
+                                                                            ing behavior is more similar to GPT-2, but which strug-
+1 https://babylm.github.io                                                  gles to match its performance.
+
+
+                                                                  540
+                                Proceedings of the First BabyLM Workshop, pages 540–547
+                             November 8, 2025 ©2025 Association for Computational Linguistics
+                                                                                                                                 Tapaninaho
+
+
+2 Related Works
+2.1 Sparse and Routing-Based Models
+Mixture-of-Experts (MoE) architectures [9, 13] introduced
+sparse token-wise routing within feed-forward layers, en-
+abling models to increase capacity without a proportional
+increase in computational density. Follow-up works such as
+GLaM [6], DeepSeek-V2 [15], and OLMoE [10] extended
+this idea with improved routing strategies. More recently,
+approaches like MoR [1] explored layer-level routing, where
+different tokens may skip or use fewer layers. These works
+reflect a broader trend toward architectures that diversify
+token computation paths beyond uniform dense stacks.
+   Our work aligns with this trajectory but integrates routing
+both across parallel Transformer blocks and within MoE
+experts.
+
+
+
+
+2.2 Parallel Architectures
+As alternative to dense Transformer architecture design, some
+works have explored parallelization as purpose to increase
+expressiveness or efficiency. PaLM [4] introduced pathway-               Figure 2: Overview of MoEP routing structure. Each
+based scaling, while Branchformer [11] combined MLP and                  token is routed through a sparse subset of experts in
+attention to parallel components. Our prior work, PaPaformer             a Mixture-of-Experts (MoE) block, followed by a top-𝑘
+[14], proposed a alternative approach, combining indepen-                routed selection of Layer Blocks in a Parallel stack. The
+dently trained parallel paths into larger composite models.              routers select 𝑘 components, whose outputs are summed.
+MoEP is build on this line by maintaining parallelism but                This design allows different tokens to follow distinct com-
+coupling it with more MoE style top 𝑘 routing.                           putation paths through both experts and parallel layers.
+
+
+                                                                         3 Methodology
+2.3 Tiny Language Models                                                 3.1 Overview of MoEP architecture
+Evaluating new architectures at small scale has become in-               MoEP and MoEP-SwiGLU (see Figure 1), is a decoder-only
+creasingly important, as recent results show that novel archi-           model that interleaves two standard (dense) Large Layers
+tectural methods can notably improve model performance,                  with a sparse middle stack: Layer Block (full size) → MoE
+while the size of current Large Language Models (LLMs)                   (shrink) → Parallel Layer 𝑁 times with top-𝑘 routing →
+limits the threshold for exploring such innovations. However,            MoE (grow) → Layer Block.
+small datasets such as TinyStories [8] and BabyLM [3]                       The first full size Layer Block operates at a higher hidden
+enable rapid iteration with models under 100M parameters.                dimension 𝑑 L . A shrinking MoE Block uses 𝐸 experts with
+The BabyLM challenge explicitly emphasizes architectural                 top-𝑘 routing, where experts are either simple Linear layer
+innovations under a 100M and 1B-word budget and provides                 or SwiGLU, which map projection in to smaller hidden di-
+a comprehensive evaluation-pipeline2 .                                   mension 𝑑 P suited for the routed parallel stack (see Figure 2).
+   MoEP is designed within this paradigm: small enough for               Parallel Layer uses top-𝑘 routing among 𝑃 Layer Blocks,
+fast training, yet still large enough to be reasonably evaluated         which uses hidden dimension 𝑑 P . After 𝑁 Parallel Layers,
+on benchmark suites such as BLiMP [19] and SuperGLUE                     a growing MoE Block projection maps back from 𝑑 P to 𝑑 L
+[18].                                                                    before the second Large Layer.
+
+                                                                         3.2     Parallel Layers (Block Routing at
+                                                                                 Smaller Dimension)
+2.4 Decoder-Only Baselines
+                                                                         Each Parallel Layer contains 𝑃 Transformer blocks {𝐵 1, 𝐵 2,
+Dense decoder-only Transformers have long been the stan-                 . . . , 𝐵𝐾 }, which are architecturally equivalent to the full size
+dard for autoregressive modeling, exemplified by GPT-2                   Layer Block, but operates at the reduced dimension 𝑑 P (same
+[12], GPT-3 [2], LLaMA-2 [17], and LLaMA-3 [7], as well                  sublayer structure, distinct parameters) and Router, which
+as Google’s Gemini models [16]. These baseline models pro-               is simple Linear Layer size 𝑑 P x 𝑃. In token-level, Router
+vide strong performance, but process every token through the             applies top-𝑘 selection among 𝑃 Layer Block and routed
+same layers and routes. MoEP is directly compared against                inputs are summed together. This routing method allows
+GPT-2 under matched data, optimization settings, and train-
+ing conditions to isolate the effect of modular sparse routing.          2 https://github.com/babylm/evaluation-pipeline-2025/
+
+
+
+
+                                                                   541
+MoEP
+
+
+different tokens traverse with different subsets of blocks                 full pre-tokenized dataset using an epoch-based shared seed,
+within each Parallel Layer.                                                ensuring that all models were trained on the same examples.
+   Stacking 𝑁 Parallel Layers yields a deep routed path in                    Each model was trained for 10 epochs, with training in
+compact dimensions.                                                        each epoch stopped after the model had seen approximately
+                                                                           10M words.
+3.3 MoE Projections (Shrink and Grow)                                         Checkpoints were saved every 1M words up to 9M words,
+The two MoE Block projections implement the dimensional-                   and subsequently every 10M words up to 100M words. After
+ity transitions:                                                           training, we ran fast evaluation on all checkpoints, and the
+                                                                           final model weights were taken from the checkpoint with the
+            shrink: 𝑑 L → 𝑑 P,          grow: 𝑑 P → 𝑑 L .
+                                                                           best evaluation performance. These weights were then used
+   Each MoE Block consists of 𝐸 experts and a token-level                  for full evaluation. MoEP and GPT-2 achieved their best
+top-𝑘 routing over experts. In the base MoEP model, experts                accuracy at 30M words, while MoEP-SwiGLU reached its
+are simple linear projections and in MoEP-SwiGLU, experts                  peak after 80M words.
+use SwiGLU-based feed-forward projections.                                    A model hyperparameters (hidden dimension, number
+                                                                           of layers, parameter counts) were selected to match with
+3.4 Routing Objective and Training Loss                                    BabyLM baseline models and these are listed in Appendix A
+To avoid expert and block collapse, in training phase we used              and Appendix B.
+a standard load-balancing regularizer.
+   Let 𝑝𝑖 denote the average routing probability assigned to               Evaluation Protocol
+block or expert 𝑖 over a batch. The balancing term is                      Evaluation followed the official BabyLM pipeline [3]. Zero-
+                               ∑︁
+                  Lbalance = −    𝑝𝑖 log 𝑝𝑖 ,                              shot evaluation included BLiMP, EWOK, WUG, and other
+                                    𝑖                                      tasks, with the full list available in the evaluation pipeline
+computed separately for block routing and expert routing.                  documentation4 . For tasks involving finetuning (e.g., MNLI,
+The total objective is                                                     QQP, RTE), the BabyLM evaluation pipeline supplied both
+                                                     expert
+                                                                           training data and default finetuning parameters, which we
+        L = LCE + 𝜆 block Lbalance
+                           block
+                                   + 𝜆 expert Lbalance,                    adopted directly.
+   where LCE is the next-token cross-entropy loss and 𝜆
+learning weight.                                                           Environment
+                                                                           All experiments were conducted with single NVIDIA A100
+4 Training and Experimental Setup                                          GPU in CSC’s Puhti supercomputing environment [5]. Train-
+Training Data                                                              ing a single model for 10 epochs required approximately 1–2
+                                                                           hours, a duration that could be further reduced with code
+For training, we used only the BabyLM [3] strict-small
+                                                                           optimizations. All code is implemented using PyTorch and
+dataset, without any additional text preprocessing. The cor-
+                                                                           Hugging Face libraries and released for reproducibility 5
+pus contains a little over 10 million words, drawn from cu-
+                                                                           and model is directly downloadable in Hugging Face 6 .
+rated English sources including CHILDES, BNC Spoken,
+Gutenberg, OpenSubtitles, Simple Wikipedia, and Switch-
+board. No external data were added, in order to ensure direct
+                                                                           5 Results
+comparability with the baseline submissions in the track.                  5.1 Evaluation Scores
+                                                                           As table 1 shows, MoEP achieved the highest performance
+Tokenization                                                               across all models, including the official BabyLM baselines
+All models were trained with the same GPT-2 style byte-pair                under the strict-small track, when the AoA task score was
+encoding (BPE) tokenizer. We use a fixed vocabulary of 16K                 included in the Macro Average. Even when excluding AoA
+tokens, trained on the BabyLM strict-small corpus. This size               from the macro average, MoEP still outperformed the our
+balances compactness with adequate coverage of rare sub-                   and the official BabyLM GPT-2 baseline, which we consider
+words. The tokenizer follows a similar pattern-recognition                 our primary comparison point due to the similarity (MoEP-
+strategy as babylm-baseline-10m-gpt2 3 , avoiding the need                 SwiGLU) or full correspondence (MoEP) in layer architec-
+for training data preprocessing and ensuring maximal simi-                 ture. MoEP also obtained the best score in five individual
+larity with the BabyLM baseline models.                                    tasks, the highest count among all models evaluated.
+                                                                              Among our models, the GPT-2 variant slightly outper-
+Training Procedure                                                         formed the BabyLM GPT-2 baseline in macro average with-
+MoEP, MoEP-SwiGLU, and GPT-2 baseline model were                           out AoA, reaching performance comparable to MoEP. How-
+trained from scratch under identical training settings and                 ever, subsequent analysis revealed a key distinction - MoEP
+with causal language modeling objective. We used AdamW                     extracted useful patterns earlier during training. This indi-
+with cosine learning rate decay for stable model training                  cates that modular sparse routing can provide better sample
+with standard dropout and weight decay regularization. Ini-                efficiency, even if final scores converge to similar levels.
+tially, we pre-tokenized the training data with a stride of 128.
+                                                                           4 https://github.com/babylm/evaluation-pipeline-2025/
+During training, examples were randomly sampled from the
+                                                                           5 https://github.com/Jtapsa/BabyLM-2025
+3 https://huggingface.co/BabyLM-community/babylm-baseline-10m-gpt2         6 https://huggingface.co/Jtapsa/moep
+
+
+
+
+                                                                     542
+                                                                                                                                       Tapaninaho
+
+
+  Model                               Zero-shot Tasks                                              Finetuned Tasks                         Macro
+                   BLiMP   EWOK    Entity   WUG     Comps   Reading    AoA      BoolQ    MNLI    MRPC    MultiRC     QQP   RTE     WSC      Avg
+                                                                Our Models
+                                                                                                                                           48.10
+  GPT-2            59.70   57.85   13.15    36.00   51.20    6.40       –        67.50   49.10   69.60    66.70    71.55   62.60   63.45
+                                                                                                                                             –
+                                                                                                                                           49.00
+  MoEP 7           59.15   50.20   35.65    33.00   50.70    6.70      53.70     66.20   48.10   70.10    64.50    70.75   62.60   67.30
+                                                                                                                                           44.50
+    MoEP 8                                                                                                                                 47.70
+                   60.35   49.50   17.10    36.50   51.35    6.60       –        66.30   48.30   70.60    67.25    69.40 54.70     61.55
+  (SwiGLU)                                                                                                                                   –
+                                                               HF Baselines
+                                                                                                                                           46.60
+  GTP-2 9          61.75   49.90   13.90    30.55   51.70    6.50      11.7      52.10   33.10   67.60    57.50    63.60 56.10     61.50
+                                                                                                                                           37.40
+  GPT-BERT 10                                                                                                                              54.10
+                   67.45   49.50   34.60    36.05   52.80    6.70      -3.90     68.10   46.90   74.50    68.30    76.70   56.10   65.40
+   (causal)                                                                                                                                41.20
+    GPT-BERT 11                                                                                                                            53.65
+                   62.35    49.5   31.10    32.70   52.90    6.50       3.8      67.60   51.80   78.90    67.40    77.40   57.60   61.50
+  (focus-causal)                                                                                                                           40.00
+   GPT-BERT 12                                                                                                                             52.40
+                   65.60   50.20   25.40    48.50   25.00    6.40      14.50     66.70   53.30   77.50    67.00    76.60   55.40   63.50
+  (mixed-causal)                                                                                                                           39.20
+Table 1: Evaluation scores on BabyLM tasks for our models (top) and Hugging Face baseline models (bottom). Two
+macro averages are reported: the first excludes the AoA result obtained from the Hugging Face leaderboard, while the
+second represents the overall text-average. In table, BLiMP refers to the average over BLiMP and BLiMP-supplement,
+WUG corresponds to the average of Wug Adjacency and Wug Past Tense, and Readings is the average of Eye Tracking
+and Self-Paced Reading tasks.
+
+
+
+
+Figure 3: Smoothed deviation from task mean accuracy for MoEP. The dashed origin line represents the average result,
+while smoothed deviation shows the task accuracy at specific checkpoint relative to the mean.
+
+
+    By contrast, MoEP-SwiGLU did not reach the same level                     WUG corresponds to the average of Wug Adjacency and
+of performance. This suggests that lightweight linear experts                 Wug Past Tense, and Readings is the average of Eye Track-
+are more effective at the small scale, whereas SwiGLU based                   ing and Self-Paced Reading tasks.
+feed-forward experts require longer training to stabilize and
+still achieve lower overall scores compared to the other mod-
+els.
+    Note that our GPT-2 and MoEP-SwiGLU results do                            MoEP
+not include AoA scores, which are provided in the official                    Figure 3 presents results for the MoEP model. Compared
+BabyLM leaderboard.                                                           to GPT-2 (see Figure 4), MoEP exhibits more comprehen-
+                                                                              sive early learning, reaching peak performance at the 30M
+                                                                              checkpoint, where nearly all task scores are at or above their
+5.2 Analysis of Training Development                                          task-specific means. After 90M words, deviations regress to-
+To better understand how each model architecture learns over                  ward zero, with Entity Tracking in particular stabilizing well
+training, we analyze their fast-evaluation scores across check-               below the mean. This indicates that MoEP quickly learns
+points. In the following training dynamics analysis, BLiMP                    to achieve near-optimal evaluation performance but later be-
+refers to the average over BLiMP and BLiMP-supplement,                        gins to overfit, leading to diminished generalization. The
+
+
+                                                                      543
+MoEP
+
+
+
+
+Figure 4: Smoothed deviation from task mean accuracy for GPT-2. Where The dashed origin line represents the average
+result, while smoothed deviation shows the task accuracy at specific checkpoint relative to the mean.
+
+
+
+
+Figure 5: Smoothed deviation from task mean accuracy for MoEP-SwiGLU. The dashed origin line represents the
+average result, while smoothed deviation shows the task accuracy at specific checkpoint relative to the mean.
+
+
+pattern highlights that modular routing accelerates initial pat-         other models. As with MoEP and GPT-2, Entity Tracking
+tern discovery but may not sustain improvements throughout               shows strong instability, where early gains at the first check-
+training.                                                                points collapse sharply afterward. These results suggest that
+                                                                         SwiGLU-based experts can improve performance on certain
+GPT-2                                                                    tasks, while other evaluations stabilize without the declines
+Figure 4 shows the GPT-2 baseline smoothed task-mean fast-               observed elsewhere.
+evaluation results. Unlike MoEP, once GPT-2 reaches its
+best performance at the 30M checkpoint, it does not stabilize            Comparative Trends
+as quickly but continues to improve on certain tasks. On the             MoEP learns rapidly during its early checkpoints, showing
+other hand, after the 70M checkpoint, WUG begins to de-                  early specialization particularly on Entity Tracking and
+cline and shows no clear signs of stabilization. This reflects a         WUG. After the peak at the 30M checkpoint, however, sub-
+key tradeoff of dense architectures: the model reaches its best          sequent checkpoints achieve notably lower evaluation scores.
+scores on different evaluation tasks at different checkpoints               MoEP-SwiGLU achieves the strongest late-phase gains
+rather than converging to a consistent stable state.                     on WUG, but this comes at the cost of weaker performance
+                                                                         on Entity Tracking and BLiMP.
+MoEP-SwiGLU                                                                 GPT-2 shows steadier learning and after reaching its peak
+Unlike MoEP, MoEP-SwiGLU (see Figure 5) shows a                          performance it experiences fewer dramatic changes in later
+development more similar to GPT-2. The model exhibits                    checkpoints compared to the MoEP variants.
+strong late-phase improvements on WUG and BLiMP, with                       In conclusion, these metrics illustrate that sparse modular
+performance rising steadily after 60M words, while other                 routing can accelerate early learning but also introduces insta-
+tasks begin to stabilize. MoEP-SwiGLU reaches its best                   bility. The choice of expert type (linear vs. SwiGLU) further
+performance at the 80M checkpoint, much later than the                   shifts the balance between stability and specialization.
+
+
+                                                                   544
+                                                                                                                                      Tapaninaho
+
+
+6 Discussion                                                            feed-forward Mixture-of-Experts projections, allowing the
+                                                                        model to flexibly adjust dimensionality across layers.
+Limitations
+                                                                           Within the BabyLM strict-small track, MoEP outper-
+Despite promising results, MoEP and MoEP-SwiGLU were                    formed all official BabyLM baseline models, not only GPT-2
+trained only on a small dataset. It therefore remains un-               (the architecture on which it is based), even though GPT-2
+clear whether scaling up the model size and training data               itself was the weakest among the BabyLM baselines.
+would preserve their relative performance compared to GPT-                 Our analysis demonstrates a tradeoff in which sparse mod-
+2. Within BabyLM, where the training corpus and patterns                ular routing accelerates early learning but also introduces
+to be learned are relatively simple, smaller-dimensional par-           higher training variance, with performance often peaking
+allel blocks can capture these patterns as effectively as dense         early and then declining. The MoEP-SwiGLU variant fur-
+GPT-2 layers. With more complex data, however, parallel                 ther showed that expert design directly influences both learn-
+layers may no longer operate effectively at reduced dimen-              ing speed and stability. This may be due to the increased
+sionality, forcing an increase in total parameters that could           parameter size, which is an effect of the MoEP-SwiGLU
+exceed those required by a dense GPT-2 to learn the same                expert design, although the task based learning behavior is
+patterns.                                                               neither similar nor stable compared to MoEP.
+   This work also did not include a detailed analysis of expert            These findings suggest that layer-level sparse, routing-
+and block routing. Routing dynamics may have influenced                 based architectures provide a viable path toward sample-
+the fast-evaluation results, in way that faster learning ob-            efficient language modeling, even under small-scale budgets.
+served at early checkpoints could be a consequence of more              Future work will focus on improving learning stability, op-
+flexible routing, while the current load-balancing regularizer          timizing sparse computation, and extending modular expert
+may have forced overly uniform usage, negatively impacting              routing to larger-scale settings.
+final evaluation scores. Finally, due to the small model and
+dataset scale, the present study focused on evaluation bench-
+marks only and did not investigate generation capabilities.
+                                                                        Acknowledgments
+Such analysis might reveal additional differences between               This work was made possible through computation environ-
+sparse MoEP and dense GPT-2 architectures.                              ments provided by the University of Oulu ICT services. I
+                                                                        would like to thank Prof. Mourad Oussalah and MSc. Moinul
+                                                                        Islam for their valuable feedback and helpful suggestions,
+Architectural Takeaways
+                                                                        which contributed to the development of this research.
+The experiments suggest three main lessons:
+• Sparse block and expert routing accelerates early learn-              References
+  ing, but overall evaluation scores decline afterwards and              [1] Sangmin Bae, Yujin Kim, Reza Bayat, Sungnyun Kim, Jiyoun Ha,
+  do not fully recover. This drop is driven by permanent                     Tal Schuster, Adam Fisch, Hrayr Harutyunyan, Ziwei Ji, Aaron
+                                                                             Courville, and Se-Young Yun. 2025. Mixture-of-Recursions: Learn-
+  degradation on certain tasks, which lowers the aggregate                   ing Dynamic Recursive Depths for Adaptive Token-Level Computation.
+  performance.                                                               arXiv:2507.10524 [cs.CL] https://arxiv.org/abs/2507.10524
+                                                                         [2] Tom B Brown, Benjamin Mann, Nick Ryder, Melanie Subbiah, Jared
+• SwiGLU experts increase task specialization and yield                      Kaplan, Prafulla Dhariwal, Arvind Neelakantan, Pranav Shyam, Girish
+  late-phase gains, but also amplify volatility and fail to                  Sastry, Amanda Askell, et al. 2020. Language models are few-shot
+  achieve overall results comparable to linear experts.                      learners. Advances in Neural Information Processing Systems 33 (2020),
+                                                                             1877–1901.
+• Parallel models can match or even outperform dense archi-              [3] Lucas Charpentier, Leshem Choshen, Ryan Cotterell, Mustafa Omer
+  tectures in the BabyLM strict-small setting. This shows                    Gul, Michael Hu, Jaap Jumelet, Tal Linzen, Jing Liu, Aaron Mueller,
+  that lower-dimensional sparse paths are sufficient to cap-                 Candace Ross, Raj Sanjay Shah, Alex Warstadt, Ethan Wilcox, and
+                                                                             Adina Williams. 2025. BabyLM Turns 3: Call for papers for the 2025
+  ture relatively simple language patterns.                                  BabyLM workshop. arXiv:2502.10645 [cs.CL] https://arxiv.org/abs/
+                                                                             2502.10645
+                                                                         [4] Aakanksha Chowdhery, Sharan Narang, Jacob Devlin, and et
+Future Work                                                                  al. 2022.      PaLM: Scaling Language Modeling with Pathways.
+                                                                             arXiv:2204.02311 [cs.CL] https://arxiv.org/abs/2204.02311
+Future extensions of MoEP could explore:                                 [5] CSC – IT Center for Science. [n. d.]. Puhti Supercomputer. https:
+                                                                             //docs.csc.fi/computing/systems-puhti/. Accessed: 2025-05-06.
+• Scaling the number of parallel blocks and MoE experts                  [6] Nan Du, Le Hou, Aitor Zhang, Anton Bakhtin, Nathan Scales, Zhifeng
+  beyond the current four to further increase model sparsity.                Dai, Xin Li, Shixiang Xie, William Fedus, Mostafa Dehghani, and et
+• Testing alternative expert architectures in the MoE projec-                al. 2022. GLaM: Efficient Scaling of Language Models with Mixture-
+                                                                             of-Experts. In International Conference on Learning Representations
+  tions.                                                                     (ICLR). https://openreview.net/forum?id=k7K6kB9td9
+• Exploring different load-balancing regularization strate-              [7] Abhimanyu Dubey and et al. 2024. The Llama 3 Herd of Models. arXiv
+  gies and analyzing their effects on learning dynamics and                  preprint arXiv:2407.21783 (2024).
+                                                                         [8] Ronen Eldan and Yuanzhi Li. 2023. TinyStories: How Small
+  evaluation performance.                                                    Can Language Models Be and Still Speak Coherent English?
+• Extending evaluation to larger and more complex training                   arXiv:2305.07759 [cs.CL] https://arxiv.org/abs/2305.07759
+                                                                         [9] William Fedus, Barret Zoph, and Noam Shazeer. 2021. Switch Trans-
+  datasets to test whether MoEP retains its ability for fast                 formers: Scaling to Trillion Parameter Models with Simple and Effi-
+  learning and stable evaluation performance.                                cient Sparsity. In Advances in Neural Information Processing Systems
+                                                                             (NeurIPS), Vol. 34. 8473–8483. https://proceedings.neurips.cc/paper/
+                                                                             2021/hash/2c5dc10619a37b0c79ef595e0bda0592-Abstract.html
+7 Conclusion                                                            [10] Niklas Muennighoff, Luca Soldaini, Dirk Groeneveld, Kyle Lo, Jacob
+                                                                             Morrison, Sewon Min, Weijia Shi, Pete Walsh, Oyvind Tafjord, Nathan
+We presented MoEP, a sparse decoder-only architecture that                   Lambert, Yuling Gu, Shane Arora, Akshita Bhagia, Dustin Schwenk,
+combines top-𝑘 routing across parallel blocks with linear and                David Wadden, Alexander Wettig, Binyuan Hui, Tim Dettmers, Douwe
+
+
+
+
+                                                                  545
+MoEP
+
+
+     Kiela, Ali Farhadi, Noah A. Smith, Pang Wei Koh, Amanpreet Singh,
+     and Hannaneh Hajishirzi. 2025. OLMoE: Open Mixture-of-Experts
+     Language Models. arXiv:2409.02060 [cs.CL] https://arxiv.org/abs/
+     2409.02060
+[11] Yifan Peng, Siddharth Dalmia, Ian Lane, and Shinji Watanabe. 2022.
+     Branchformer: Parallel MLP-Attention Architectures to Capture Lo-
+     cal and Global Context for Speech Recognition and Understanding.
+     arXiv:2207.02971 [cs.CL] https://arxiv.org/abs/2207.02971
+[12] Alec Radford, Jeffrey Wu, Rewon Child, David Luan, Dario Amodei,
+     and Ilya Sutskever. 2019. Language Models are Unsupervised Multitask
+     Learners. OpenAI Blog (2019).
+[13] Noam Shazeer, Azalia Mirhoseini, Andrew Maziarz, Krzysztof Davis,
+     Quoc Le, Geoffrey Hinton, and Jeff Dean. 2017. Outrageously large
+     neural networks: The sparsely-gated mixture-of-experts layer. In In-
+     ternational Conference on Learning Representations (ICLR). https:
+     //openreview.net/forum?id=B1ckMDqlg
+[14] Joonas Tapaninaho and Mourad Oussala. 2025. PaPaformer: Language
+     Model from Pre-trained Parallel Paths. arXiv:2508.00544 [cs.CL]
+     https://arxiv.org/abs/2508.00544
+[15] DeepSeek Team. 2024. DeepSeek V2: Scaling Vision-Language Models
+     with Mixture of Experts. arXiv:2401.00733 [cs.CL]
+[16] Gemini Team and et al. 2023. Gemini: A Family of Highly Capable
+     Multimodal Models. Google DeepMind Technical Report (2023).
+[17] Hugo Touvron, Louis Martin, Kevin Stone, Peter Albert, Amjad Alma-
+     hairi, Yasmine Babaei, Nikolay Bashlykov, Sharan Batra, Akshat Bhar-
+     gava, Shruti Bhosale, et al. 2023. LLaMA 2: Open foundation and
+     fine-tuned chat models. arXiv preprint arXiv:2307.09288 (2023).
+[18] Alex Wang, Yada Pruksachatkun, Nikita Nangia, Amanpreet Singh,
+     Julian Michael, Felix Hill, Omer Levy, and Samuel R Bowman. 2019.
+     SuperGLUE: A Stickier Benchmark for General-Purpose Language
+     Understanding Systems. In Advances in Neural Information Processing
+     Systems, Vol. 32.
+[19] Alex Warstadt, Yining Cao, Jun Ho, Ellie Pavlick, and Samuel R Bow-
+     man. 2020. BLiMP: The Benchmark of Linguistic Minimal Pairs for
+     English. Transactions of the Association for Computational Linguistics
+     8 (2020), 377–392.
+
+
+
+
+                                                                              546
+                                                                                                                    Tapaninaho
+
+
+A Model Hyperparametrs                                           B    Training Setup
+Comparison of architectural hyperparameters across model         Detailed training configurations for all models.
+variants.
+                                                                         Hyperparameter                  Value
+ Hyperparameter     GPT-2      MoEP       MoEP SwiGLU
+                                                                         Optimizer                       AdamW
+ Vocabulary size     ∼ 16K     ∼ 16K          ∼ 16K
+                                                                         Learning rate                   3 × 10 −4
+ 𝑑 model              384     384 / 192     384 / 192                    Batch size                      16
+ Layers                12      2 / 10         2 / 10                     Training epochs                 10
+                                                                         Gradient accumulation steps     1
+ Parallel blocks       -         4              4                        Weight decay                    0.1
+ Heads                 6        6/3            6/3                       Adam betas                      (0.9, 0.95)
+                                                                         Adam epsilon                    1 × 10 −8
+ Head dimension        64        64             64
+                                                                         Scheduler type                  Cosine
+ FF multiplier         4         4              4                        Warmup steps                    800
+ FF type             MLP        MLP          SwiGLU                      Random seed                     42
+
+ MoE FF type           -       Liner         SwiGLU               Table 3: Training setup and optimization parameters.
+ N experts             -         4              4
+ Top k                 -         2              2
+ Normalization        LN        LN             LN
+ Attention           MHA       MHA            MHA
+ Train seq len        512       512            512
+  Total Parameter
+                     28M        28M            38M
+     (millions)
+
+Table 2: Architectural hyperparameters of GPT-2, MoEP,
+and MoEP-SwiGLU.
+
+
+
+
+                                                           547
+

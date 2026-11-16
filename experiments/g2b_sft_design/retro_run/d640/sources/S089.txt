@@ -1,0 +1,1365 @@
+                                                              Mixture of Experts for Low-Resource LLMs
+                                                    Ori Bar Joseph∗             Smadar Arvatz∗            Noam Kayzer            Dan Revital
+                                                                                       Sarel Weinberger†
+
+                                                                                            May 1, 2026
+
+
+
+
+arXiv:2605.17598v1 [cs.CL] 17 May 2026
+                                                                                              Abstract
+                                                       Mixture-of-Experts (MoE) architectures have emerged as a dominant paradigm for scal-
+                                                   ing large language models (LLMs), yet expert routing behavior across languages, particularly
+                                                   underrepresented ones, remains poorly understood. We present a systematic analysis of ex-
+                                                   pert routing dynamics in two architecturally distinct MoE models: a pure Transformer-based
+                                                   model (Qwen3-30B-A3B) and a hybrid Mamba-Transformer model (Nemotron-3-Nano-30B-
+                                                   A3B), using Hebrew as a morphologically rich, low-resource language. Our analysis reveals
+                                                   several key findings. First, pre-trained base models exhibit a pronounced deep-layer routing
+                                                   collapse for Hebrew, where usage entropy drops sharply in the final layers and tokens are
+                                                   increasingly concentrated among a narrow subset of experts, a pattern largely absent for
+                                                   English. Second, fine-tuning on data that better represents the target language substan-
+                                                   tially mitigates this imbalance: expert utilization entropy increases, the deep-layer collapse
+                                                   is reduced, and expert selection shifts from language-specific routing toward shared bilingual
+                                                   experts driven by functional specialization rather than language identity. To evaluate the
+                                                   generality of these findings across architectures and languages, we extend the analysis to
+                                                   Japanese using a fixed-architecture comparison. Deep-layer routing collapse is observed in
+                                                   Japanese with a profile quantitatively consistent with Hebrew, providing evidence that this
+                                                   pattern may generalize across typologically unrelated low-resource languages. Furthermore,
+                                                   within this controlled Japanese comparison, continual pre-training (CPT) on balanced data
+                                                   substantially corrects the collapse and promotes bilingual expert sharing, while supervised
+                                                   fine-tuning (SFT) alone leaves the deepest-layer imbalance largely unremediated. These
+                                                   routing improvements are associated with consistent downstream benchmark gains across
+                                                   both languages. These findings identify internal routing imbalance as a measurable and
+                                                   potentially correctable diagnostic marker for low-representation language performance in
+                                                   MoE systems, and suggest that routing entropy and expert specialization patterns offer a
+                                                   principled lens for understanding multilingual capacity allocation.
+
+
+                                         1        Introduction
+                                         Mixture-of-Experts (MoE) architectures have become a central paradigm for scaling large lan-
+                                         guage models, enabling substantial increases in model capacity with only minor losses in compu-
+                                         tational efficiency (Shazeer et al., 2017; Fedus et al., 2022). By routing each input token through
+                                         a sparse subset of specialized feed-forward networks, MoE models increase total capacity while
+                                         keeping per-token active computation relatively low, though often at the cost of greater memory
+                                         footprint and serving complexity. This property has driven their adoption in several state-of-
+                                         the-art systems, including Switch Transformers (Fedus et al., 2022), GShard (Lepikhin et al.,
+                                         2021), GLaM (Du et al., 2022), Mixtral (Jiang et al., 2024), and DeepSeek-V2 (DeepSeek-AI,
+                                         2024). The behavior of MoE routing mechanisms has primarily been studied through training
+                                         stability and load balancing. Early work showed that without explicit regularization, routing
+                                             ∗
+                                                 These authors contributed equally to this work.
+                                             †
+                                                 Corresponding author
+
+
+                                                                                                   1
+can collapse into degenerate states in which a small subset of experts receives most tokens while
+others remain underutilized (Shazeer et al., 2017). Subsequent work on scaling MoE models fur-
+ther identified training instability as a central challenge and proposed architectural solutions to
+address it (Fedus et al., 2022). A number of solutions were proposed for this problem including
+the use of load-balancing losses in training and noisy top-k gating, as well as expert-choice rout-
+ing, where experts select tokens instead of the reverse which leads to improved balance (Zhou
+et al., 2022). Uneven expert utilization is not merely an efficiency concern but can also impact
+model quality (Zhou et al., 2022).
+    For large-scale multilingual MoE systems, prior work such as GShard (Lepikhin et al., 2021)
+demonstrates that routing behavior varies across inputs in a multilingual translation setting,
+though expert behavior has not been systematically characterized along linguistic dimensions.
+Studies in vision MoE models demonstrate that routing entropy provides a useful signal for char-
+acterizing expert utilization and specialization patterns (Riquelme et al., 2021). More generally,
+token distribution across experts has been shown to be a critical factor for training stability and
+effective capacity utilization (Fedus et al., 2022; Zoph et al., 2022).
+    However, a key question remains underexplored: how do MoE routing systems behave for
+low-resource languages that receive substantially less pre-training exposure than dominant lan-
+guages such as English? This is an important question for many lower-representation languages,
+as models for such languages are trained on highly imbalanced multilingual data distributions
+that strongly favor high-resource languages such as English (Joshi et al., 2020). While multilin-
+gual pre-training enables cross-lingual transfer (Conneau et al., 2020; Xue et al., 2021), it remains
+unclear whether MoE routing mechanisms allocate computational capacity equitably across lan-
+guages or whether pre-training imbalances induce systematic routing biases. Early evidence
+from GShard suggests that experts can exhibit emergent specialization patterns, though these
+have not been explicitly characterized along linguistic dimensions (Lepikhin et al., 2021). Multi-
+task learning studies show that the balance between expert specialization and sharing affects
+performance on low-resource tasks (Ma et al., 2018), a pattern we observe in the multilingual
+routing context. However, a direct, fine-grained analysis of per-language routing dynamics in
+modern large-scale MoE models is still missing.
+    Recent work has started to characterize these cross-lingual routing dynamics (Bandarkar
+et al., 2026), showing that routing decisions have greater variance between languages in the first
+and final layers but exhibit more similarity in the middle layers. Critically, this similarity is
+less pronounced for lower-representation languages, which show more distinct routing patterns
+across all layers, including the middle ones. Our analysis corroborates this and further demon-
+strates that fine-tuning for the low-resource language significantly closes this gap, especially
+in the model’s deep layers. To assess whether this collapse is specific to Hebrew or reflects a
+broader consequence of pre-training underrepresentation, we extend our analysis to Japanese, a
+typologically unrelated language differing from Hebrew in script, morphology, syntactic struc-
+ture, and writing direction, using a controlled fixed-architecture comparison across three training
+variants. The similar collapse signatures observed across both languages provide cross-linguistic
+evidence that deep-layer routing imbalance may be a recurring property of MoE systems trained
+on imbalanced multilingual corpora, rather than an artifact of any particular language’s struc-
+ture. We find that these routing changes are associated with improved downstream benchmark
+performance: CPT-induced routing reorganization aligns with more consistent NLP gains, while
+SFT, which corrects deep-layer collapse less completely than CPT in the comparisons studied,
+produces uneven results reflecting a redistribution rather than a broadening of model compe-
+tencies.
+    In this work, we address this gap by focusing on Hebrew, a morphologically rich, low-resource
+language that is substantially underrepresented in typical pre-training corpora. We analyze two
+models of comparable scale but fundamentally different architectures: Qwen3-30B-A3B (Al-
+ibaba Cloud, 2025), a pure Transformer-based MoE, and Nemotron-3-Nano-30B-A3B (NVIDIA,
+
+
+                                                 2
+2025), a hybrid Mamba-Transformer MoE. This comparison allows us to examine whether rout-
+ing imbalance appears across distinct architectural families, while treating architecture-level
+conclusions as suggestive due to confounds in pre-training data, routing design, and expert con-
+figuration. To study routing behavior, we introduce a set of complementary metrics: usage
+entropy, the Gini coefficient, the Language Specificity Index (LSI), layer-wise cosine similar-
+ity,selection entropy, Top-K expert overlap and rank correlation (Spearman and Kendall’s τ )
+(See Supplementary Materials), each capturing a distinct dimension of expert utilization and
+cross-lingual routing behavior. Our analysis yields four main findings. First, both pre-trained
+models exhibit a pronounced deep-layer routing collapse for Hebrew: in the final layers, He-
+brew tokens are routed to a narrow subset of experts, while English tokens are distributed more
+evenly. Second, continual pre-training (CPT) on a balanced Hebrew–English corpus substan-
+tially mitigates this imbalance, increasing entropy, reducing Gini, and shifting routing toward
+more language-agnostic behavior. Third, CPT leads to important differences between the two
+architectures: for the hybrid Mamba-Transformer model it largely eliminates deep-layer collapse
+while the pure Transformer model retains small residual imbalance. Fourth, we find that CPT
+is more consistently associated with remediation of deep-layer routing collapse than SFT in the
+comparisons studied. This suggests that the broader data exposure in CPT may facilitate a more
+substantial reconfiguration of the model’s expert utilization than alignment-based tuning alone.
+These disparities in routing behavior and downstream performance provide critical insights for
+researchers and engineers seeking to optimize Large Language Models (LLMs) for low-resource
+languages.
+
+
+2     Methods
+2.1     Models
+We selected two large language models based on the Mixture of Experts (MoE) architecture
+(Shazeer et al., 2017; Fedus et al., 2022), both sharing a comparable total parameter count
+(~30B) but with significantly fewer active parameters per forward pass (~3B). The low active
+parameter count also makes fine-tuning feasible under standard GPU constraints. The two
+models differ fundamentally in their architectural design, allowing us to investigate how routing
+imbalance appears across distinct MoE model families while keeping architecture-level causal
+claims appropriately cautious.
+
+2.1.1    Qwen3-30B-A3B-Base
+Qwen3-30B-A3B-Base(Alibaba Cloud, 2025) is a pretrained causal language model. The model
+comprises 30.5 billion total parameters, of which only 3.3 billion are activated per token during
+inference. Its MoE architecture consists of 48 layers, each containing 128 routed experts with
+a top-8 routing strategy (i.e., 8 experts are activated per token). The attention mechanism
+employs Grouped Query Attention (GQA) (Ainslie et al., 2023) with 32 query heads and 4 key-
+value heads, and the maximum context length is 32,768 tokens. Notably, Qwen3 was pre-trained
+on approximately 36 trillion tokens spanning 119 languages (including Hebrew). The pre-training
+corpus comprises a diverse mix of high-quality data, including code, STEM, reasoning, books,
+multilingual, and synthetic data (Alibaba Cloud, 2025).
+
+2.1.2    NVIDIA Nemotron-3-Nano-30B-A3B-Base-BF16
+NVIDIA Nemotron-3-Nano-30B-A3B-Base-BF16 (NVIDIA, 2025) is a hybrid architecture that
+combines Mamba-2 state space layers with Transformer-based MoE and attention layers (Dao
+and Gu, 2024). The model contains 31.6 billion total parameters, with 3.5 billion active pa-
+rameters per token. The architecture is composed of 52 layers in total: 23 Mamba-2 layers, 23
+
+
+                                               3
+MoE layers, and 6 attention layers employing Grouped Query Attention (GQA) (Ainslie et al.,
+2023). Each MoE layer contains 128 routed experts plus 1 shared expert (which is activated
+for all tokens). The shared expert is activated for every token regardless of routing decisions,
+effectively providing a residual computation path common to all inputs. In total, 6 experts are
+activated per token in each MoE layer. Mamba-2 is a structured state space model designed for
+efficient long-sequence processing; the hybrid architecture pairs it with attention layers to retain
+precise contextual modeling. The model was pre-trained on approximately 25 trillion tokens.
+Notably, while the pre-training corpus included 15 primary non-English languages sourced from
+Common Crawl, Hebrew was included only as one of four additional languages with data drawn
+exclusively from Wikipedia and FineWeb-2 (Penedo et al., 2025), suggesting substantially lower
+Hebrew representation.
+
+2.1.3    Model Comparison
+Table 1 summarizes the key architectural differences between the two models.
+
+         Table 1: Architectural comparison of the two MoE models used in this study.
+
+ Property                     Qwen3-30B-A3B                Nemotron-3-Nano-30B-A3B
+ Total Parameters                     30.5B                            31.6B
+ Active Parameters                     3.3B                             3.5B
+ Number of Layers                       48           52 (23 Mamba-2 + 23 MoE + 6 Attention)
+ Number of Experts                     128                        128 + 1 shared
+ Active Experts per Token                8                  6 (top 5 routed + 1 shared)
+ Architecture                  Transformer MoE           Mamba2-Transformer Hybrid MoE
+ Pre-training Tokens                  ~36T                              25T
+ Pre-training Languages        119 (incl. Hebrew)                20 (incl. Hebrew)
+
+    The selection of these two models allows for a comparative analysis across two architec-
+turally distinct model families: both models share similar scale in terms of total and active
+parameters, though they differ in their computational paradigm. Qwen3-30B-A3B-Base is a
+pure Transformer-based MoE (Shazeer et al., 2017; Fedus et al., 2022) whereas Nemotron-3-
+Nano-30B-A3B-Base-BF16 (NVIDIA, 2025) is a hybrid Mamba-Transformer MoE (Dao and
+Gu, 2024). This contrast enables us to examine whether the underlying architecture may in-
+fluence the effectiveness of fine-tuning for a morphologically rich, low-resource language such as
+Hebrew (Tsarfaty et al., 2020). Because the models also differ in pre-training corpus, routing
+configuration, number of MoE layers, active experts per token, and the presence of a shared
+expert, we treat architecture-level interpretations as hypotheses rather than causal conclusions.
+
+2.2     Training Data
+The training corpus was constructed with a deliberate language ratio of approximately 60%
+Hebrew and 40% English. This composition was designed to expose the models to a substantial
+volume of Hebrew data, which is significantly underrepresented in the pre-training corpora of
+most large language models (Lauscher et al., 2020; Tsarfaty et al., 2020). At the same time, this
+ratio was chosen to preserve the models’ English capabilities and mitigate catastrophic forgetting
+of knowledge acquired during pre-training (Kirkpatrick et al., 2017; Gururangan et al., 2020).
+The inclusion of English data serves as an anchor to maintain cross-lingual transfer capabilities
+(Conneau and Lample, 2019) and prevents degradation of general-purpose performance.
+
+
+
+
+                                                 4
+2.3   Training Strategies
+The CPT variants of both models were trained using a shared two-stage pipeline: the base
+model first underwent continual pre-training (CPT) (Gururangan et al., 2020) on the Hebrew-
+enriched corpus with a global batch size of 2048 for short-context training, followed by a global
+batch size of 256 for long-context training (sequence length 65K tokens). In addition, a second
+Nemotron variant (instruct64) was trained using supervised fine-tuning (SFT) directly on the
+Hebrew-enriched corpus, providing a complementary perspective on the relative contribution of
+each training stage to routing reorganization and downstream performance.
+
+2.4   Expert Load Balancing
+A critical hyperparameter in the training of Mixture-of-Experts (MoE) models is the auxiliary
+load balancing loss coefficient (α), which governs the distribution of computational load across
+experts. Setting α too high risks overriding the task-specific loss signal and causing catastrophic
+forgetting of knowledge acquired during pre-training. Conversely, setting α too low may lead
+to expert collapse, a degenerate state where a small subset of experts bears the majority of the
+computational load while the remaining experts are underutilized (Shazeer et al., 2017; Fedus
+et al., 2022). To select an appropriate value for α, we compared three candidate settings: α = 0,
+the commonly used default of α = 0.02, and a reduced value of α = 0.002.
+
+α = 0: Disabling the load-balancing signal led to substantially weaker routing adaptation in our
+     ablation. Without routing pressure, expert assignments remained closer to the pre-trained
+     configuration, reducing the model’s ability to adapt effectively to the Hebrew-enriched
+     corpus.
+
+α = 0.02: This setting produced a pronounced loss spike early in training followed by a slow and
+     unstable recovery, as documented in the training curves provided in the Supplementary
+     Materials.
+
+α = 0.002: This value yielded a smooth, monotonically decreasing loss that converged to a
+     lower final value, demonstrating more stable and effective optimization (see Supplementary
+     Materials for full training plots and details).
+
+    Based on this three-way ablation, we selected α = 0.002 for all experiments. This choice
+allows the routing mechanism to adapt to the new training distribution while remaining small
+enough to avoid destabilizing the task-specific loss signal. This balance is particularly vital for
+low-resource language fine-tuning, where the model must acquire new linguistic patterns with-
+out erasing broad multilingual and general-purpose capabilities established during pre-training
+(Kirkpatrick et al., 2017; Gururangan et al., 2020).
+
+2.5   Evaluation
+Evaluation was conducted on a sample of 1300 examples drawn from the ted_he_en_chunks
+dataset, which contains parallel Hebrew–English sentence pairs extracted from TED talk tran-
+scriptions (Cettolo et al., 2012), and the FLORES-200 benchmark (NLLB Team et al., 2022), a
+high-quality evaluation dataset designed for multilingual machine translation. This benchmark
+was selected for several reasons: (1) TED talks cover a broad range of topics, providing thematic
+diversity; (2) the parallel nature of the data enables direct assessment of cross-lingual transfer;
+and (3) the text represents natural, fluent discourse rather than synthetic or template-generated
+content, offering a realistic testbed for evaluating Hebrew language generation and comprehen-
+sion capabilities. We also conducted evaluation for Japanese using parallel English–Japanese
+sentence pairs from the TED dataset (same as Hebrew). This approach ensures that the assess-
+ment of cross-lingual transfer and expert specialization is consistent across both Hebrew and
+
+                                                5
+Japanese. The same filtering protocol was applied to exclude special tokens and focus solely on
+content tokens. Because TED talks represent a single discourse domain, we treat these routing
+measurements as a controlled diagnostic setting rather than a comprehensive estimate of routing
+behavior across all domains.
+
+2.6     Expert Routing Analysis
+2.6.1    Analysis Protocol
+To investigate how MoE models allocate computation across experts when processing Hebrew
+versus English, we conducted a systematic analysis of expert routing patterns at every MoE
+layer. Hebrew and English texts were processed as separate forward passes through the model;
+each text chunk from the ted_he_en_chunks and the FLORES-200 benchmark (NLLB Team
+et al., 2022) datasets were fed independently, ensuring that the routing decisions for each lan-
+guage were uncontaminated by the presence of the other language in the input context. Router
+logits were captured at each MoE layer using PyTorch forward hooks registered on the gate
+(router) modules. For each layer, the hook intercepts the hidden states entering the gate and
+computes the raw router logits via a linear projection (i.e., z = hWgT , where h is the hidden state
+and Wg is the gate weight matrix). These logits are then converted to probability distributions
+via softmax normalization. From the resulting probability vectors, we derive both (1) the dis-
+crete top-K expert assignments and (2) the continuous routing probability scores for all experts.
+To ensure that the analysis reflects genuine linguistic processing rather than artifacts of input
+formatting, special tokens (padding tokens, beginning/end-of-sequence markers, chat template
+tokens) were excluded using a content mask. Only content tokens contributed to the compu-
+tation of all reported metrics. For each model variant, the analysis was performed over 1300
+parallel Hebrew–English text chunks (approximately 250-350 words per chunk per language),
+yielding approximately 100,000-160,000 content tokens per language. Since routing decisions
+are made independently at each MoE layer for each token, this produces several million routing
+observations per language, providing sufficient statistical power for robust characterization of
+expert utilization patterns.
+    All metrics were computed per MoE layer. For models containing non-MoE layers (e.g., the
+Mamba-2 and GQA attention layers in Nemotron), the routing analysis is restricted to the 23
+MoE layers. Two types of aggregated outputs were retained for downstream analysis: (1) the
+mean softmax routing probability per expert per layer per language, and (2) the mean binary
+activation rate per expert per layer per language (i.e., the fraction of tokens for which each
+expert was among the top-K selected).
+
+Controls and Robustness Checks. To distinguish language-driven routing effects from sam-
+pling noise and tokenization artifacts, we include several robustness checks. First, we verify that
+reported entropy, Gini, and cosine-similarity differences between languages exceed one standard
+deviation across text chunks in the deep layers where collapse is most pronounced, ensuring
+that observed gaps reflect stable signal rather than sampling noise. Second, we compare He-
+brew–English and Japanese–English gaps against same-language split controls, in which each
+language is randomly divided into two subsets and analyzed as if they were distinct languages.
+Third, we report tokenization statistics across languages, including tokens per character and
+tokens per whitespace-delimited segment, to assess whether segmentation differences contribute
+to routing imbalance. Finally, we evaluate the sensitivity of LSI-based expert categorization to
+multiple thresholds rather than relying solely on the ±0.1 cutoff.
+
+
+
+
+                                                 6
+2.6.2   Expert Load Distribution Metrics
+Usage Entropy. Usage entropy quantifies how uniformly the computational load is distributed
+across all experts within a given layer after the routing decisions have been made (Shannon,
+1948). For a layer with N experts, let pi denote the fraction of tokens routed to expert i. The
+usage entropy is defined as:
+                                                N
+                                                X
+                                    Husage = −     pi log2 pi                                (1)
+                                                 i=1
+where
+                                                ci
+                                          pi = PN
+                                                    j=1 cj
+and ci is the number of tokens assigned to expert i. The maximum entropy
+                                         Hmax = log2 N
+is achieved when all experts receive an equal share of the tokens (pi = N1 for all i). Values close
+to Hmax indicate a well-balanced load distribution, while low values indicate that a small subset
+of experts dominates.
+
+Gini Coefficient. The Gini coefficient, borrowed from economics where it measures income
+inequality (Gini, 1912), is used here to quantify the inequality of workload distribution among
+experts. For a layer with N experts whose token counts are sorted in ascending order as c1 ≤
+c2 ≤ . . . ≤ cN , the Gini coefficient is computed as:
+                                            PN
+                                                (2i − N − 1) · ci
+                                      G = i=1 PN                                             (2)
+                                                 N i=1 ci
+A Gini coefficient of 0 indicates perfect equality (all experts receive the same number of tokens),
+while a value approaching 1 indicates maximal inequality (a single expert processes all tokens).
+This metric complements usage entropy by providing an intuitive measure of load imbalance
+that is particularly sensitive to skewed distributions.
+
+2.6.3   Language Specialization Metrics
+Language Specificity Index (LSI). To quantify the degree to which individual experts
+specialize in a particular language, we introduce a novel metric, the Language Specificity Index
+(LSI). For each expert i, let ahei denote its mean activation score (router probability) when
+processing Hebrew tokens, and aen  i its mean activation score when processing English tokens.
+The LSI is defined as:
+                                                ahe
+                                                 i − ai
+                                                       en
+                                         LSIi = he                                           (3)
+                                                ai + aen
+                                                       i
+The LSI ranges from −1 to +1, where:
+   • LSIi > 0.1: expert i is classified as a Hebrew-specialized expert
+   • LSIi < −0.1: expert i is classified as an English-specialized expert
+   • |LSIi | ≤ 0.1: expert i is classified as a shared (language-agnostic) expert
+The threshold of ±0.1 was chosen to allow a neutral zone that accounts for minor stochastic
+variation in routing. To ensure that conclusions are not an artifact of this threshold, we perform
+a sensitivity analysis over alternative thresholds (±0.05, ±0.10, ±0.15, and ±0.20) and report
+whether the shared-versus-language-specific expert trends remain stable. By computing the LSI
+for all experts within each layer, we obtain a complete picture of the language-specific allocation
+of model capacity.
+
+                                                7
+2.6.4    Cross-Lingual Similarity Metrics
+Layer-wise Cosine Similarity. To measure how similarly each layer processes Hebrew and
+English, we compute the cosine similarity between the language-specific expert utilization vec-
+tors. For a given layer, let uhe ∈ RN be the vector of expert usage counts (or mean routing
+probabilities) for Hebrew tokens, and uen ∈ RN the corresponding vector for English tokens.
+The cosine similarity is:
+                                                uhe · uen
+                                  cos_sim =                                                 (4)
+                                             ∥uhe ∥ × ∥uen ∥
+Values close to 1.0 indicate that the layer processes both languages using similar expert utiliza-
+tion patterns (language-agnostic layers), while values close to 0 indicate divergent processing
+(language-specific layers).
+Note: All metrics are computed per MoE layer and reported both as layer-wise profiles and as
+summary statistics aggregated across layers. For models with non-MoE layers (e.g., the Mamba-2
+and attention layers in Nemotron), the routing analysis is restricted to the MoE layers only.
+
+
+3     Results
+3.1     Expert Usage Entropy
+Figure 1 presents the usage entropy across all MoE layers for each model variant, comparing
+Hebrew (red) and English (blue) token routing. The theoretical maximum entropy for 128
+experts is Hmax = log2 128 = 7.0 bits, indicated by the dashed grey line. We organize our
+analysis along three axes: (1) architectural differences between the two base models, (2) the
+effect of fine-tuning within each architecture, and (3) a comparison of training strategies for the
+Nemotron model.
+
+3.1.1    Architectural Comparison: Base Models
+A comparison of the two original (pre-trained) base models: Qwen3-30B-A3B-Base and Nemotron-
+3-Nano-30B-A3B-Base reveals a striking difference in the stability of expert utilization across
+layers.
+    In the Qwen base model (Figure 1a), both languages exhibit relatively stable usage entropy
+throughout most of the 48 MoE layers, fluctuating in the range of approximately 5.0–5.5 bits.
+This represents roughly 71–79% of the theoretical maximum of 7.0 bits, indicating that even
+in well-balanced layers a meaningful subset of experts receives negligible token load. English
+consistently maintains higher entropy than Hebrew across the majority of layers, indicating a
+more uniform distribution of tokens across experts.
+    In contrast, the Nemotron base model (Figure 1c) displays considerably greater variabil-
+ity across its 23 MoE layers, with overall entropy values that are notably higher than those
+observed in the Qwen base model, suggesting a more uniform token distribution across experts.
+The model displays heightened routing volatility, with layer-to-layer fluctuations that are sub-
+stantially larger than those observed in the Qwen model. One possible explanation is that this
+instability reflects two complementary factors inherent to the Nemotron architecture. First, the
+Nemotron model is a hybrid architecture in which MoE layers are interleaved with Mamba-2
+state space layers (Dao and Gu, 2024) and standard attention layers; since only the MoE layers
+participate in expert routing, the non-MoE layers that intervene between consecutive MoE layers
+may introduce discontinuities in the evolution of hidden state representations, leading to more
+erratic routing behavior. Second, the Mamba-2 layers, which process information through a
+structured state space mechanism rather than attention, may alter the distributional properties
+of the hidden states in ways that perturb the downstream router’s ability to distribute tokens
+uniformly.
+
+
+                                                8
+3.1.2   Deep-Layer Entropy Collapse in Base Models
+A particularly notable finding, consistently observed across both base models, is a sharp decline
+in usage entropy in the deepest layers of the network. In the Qwen base model, this manifests
+as a pronounced drop in Hebrew entropy in the final layers, where the entropy gap widens
+dramatically with Hebrew entropy falling consistently well below that of English (Figure 1a,
+panel b). The Nemotron base model exhibits an analogous pattern: Hebrew entropy collapses
+in the terminal MoE layers, with the gap bar chart (Figure 1c, panel b) showing that the largest
+discrepancies between English and Hebrew are concentrated in the deepest layers, where English
+entropy substantially exceeds Hebrew entropy.
+    This deep-layer entropy collapse for Hebrew is highly characteristic of the behavior observed
+when MoE models encounter low-resource languages (Bandarkar et al., 2026) . In the deepest
+layers, where the network performs the most abstract and language-specific computations (Ten-
+ney et al., 2019), a disproportionate fraction of Hebrew tokens are funneled through a narrow
+subset of experts. This concentration reflects the limited diversity of Hebrew representations ac-
+quired during pre-training: having seen far fewer Hebrew tokens than English tokens (Lauscher
+et al., 2020), the model has developed specialized routing pathways for Hebrew that rely on a
+restricted expert pool rather than distributing the computational load broadly. The result is a
+form of partial expert collapse (Fedus et al., 2022) that is language-specific and depth-dependent:
+a degradation pattern consistent with the hypothesis that low representation during pre-training
+contributes to depth-dependent routing imbalance in MoE architectures.
+
+3.1.3   Effect of CPT: Qwen
+A comparison between the original Qwen base model (Figure 1a) and the CPT Qwen model
+(Figure 1b) reveals a substantial improvement in Hebrew expert utilization following CPT on
+the Hebrew-enriched corpus.
+    In the CPT model, the Hebrew entropy curve (red) rises markedly across nearly all layers,
+and in fact surpasses the English entropy curve (blue) throughout much of the network. The
+entropy gap chart (Figure 1b, panel b) confirms this reversal: the difference (English - Hebrew)
+is negative across the vast majority of layers, indicating that Hebrew tokens now achieve a more
+uniform distribution across experts than English tokens. This is a noteworthy inversion of the
+base model pattern, where English tokens had consistently higher routing entropy than Hebrew.
+    This improvement is consistent with the diversification of Hebrew routing pathways: after
+CPT, the router distributes Hebrew tokens across a broader set of experts rather than concen-
+trating them in a narrow subset. This suggests that the model may have developed richer and
+more varied Hebrew representations that activate a wider expert repertoire.
+    However, the CPT does not entirely resolve the deep-layer entropy collapse observed in
+the base model. While the magnitude of the collapse is reduced, the final layers still exhibit
+a noticeable drop in Hebrew entropy relative to the preceding layers (Figure 1b, panel b).
+This persistent vulnerability in the deepest layers suggests that the most abstract, language-
+specific computations remain partially constrained by the routing patterns established during
+pre-training: a residual effect that CPT on the pure Transformer (Qwen3) architecture alone may
+be insufficient to fully overcome, though as Section 3.1.4 demonstrates, the hybrid Nemotron
+model does not share this limitation.
+
+3.1.4   Effect of CPT: Nemotron
+We compare two Nemotron variants: a CPT-trained model (base256; Figure 1d) and a direct
+SFT model (instruct64; Figure 1e). Both improve Hebrew expert utilization relative to the
+Nemotron base model (Figure 1c), although CPT produces the larger absolute entropy increase.
+    Under both training configurations, Hebrew entropy (red) is elevated across all MoE layers
+relative to the base model, and consistently exceeds English entropy (blue) throughout the
+
+                                                9
+network. The entropy gap charts (Figures 1d and 1e, panel b) confirm that the difference
+(English - Hebrew) is negative across nearly all layers in both variants, indicating that fine-
+tuning successfully rebalances the expert load distribution in favor of Hebrew regardless of the
+specific training strategy employed.
+    Critically, and in contrast to the CPT Qwen model, both Nemotron training strategies
+successfully mitigate the severe deep-layer entropy collapse observed in the base model. Rather
+than the sharp degradation seen in the final layers of the Nemotron base and the Qwen post CPT,
+both the base256 and instruct64 variants maintain relatively stable Hebrew entropy through the
+deepest layers, with the entropy curves exhibiting a recovery or plateau rather than a collapse.
+This suggests that the Nemotron training setup and architecture may be more amenable to
+correcting deep-layer imbalance, although this comparison remains confounded by differences in
+routing design, shared-expert structure, and pre-training data.
+    The primary distinction between the two Nemotron training strategies lies in the magni-
+tude of entropy improvement. The base256 model, which underwent CPT (Gururangan et al.,
+2020), achieves consistently higher absolute entropy values across all layers compared to the in-
+struct64 model. This elevated baseline suggests that CPT facilitates a broader and more uniform
+utilization of the expert pool. We posit that the continual pre-training stage allows the model
+to develop richer internal representations of Hebrew in an unsupervised manner prior to in-
+struction alignment, ultimately resulting in more diverse routing patterns. While the instruct64
+model (the SFT-only Nemotron variant, introduced in Section 2.3) achieves qualitatively similar
+relative improvements, effectively correcting deep-layer collapse, it operates at a lower entropy
+baseline and does not match the broader expert utilization achieved by CPT.
+
+3.1.5   Summary
+Across all model variants, three principal findings emerge from the usage entropy analysis.
+First, the two architectures differ fundamentally in their baseline routing stability: the pure
+Transformer-based Qwen model exhibits smooth, gradual entropy profiles, while the hybrid
+Mamba-Transformer Nemotron model displays greater layer-to-layer variability, likely a conse-
+quence of interleaving MoE layers with non-MoE computational blocks. Second, both base mod-
+els exhibit a characteristic deep-layer entropy collapse for Hebrew, reflecting the limited diversity
+of Hebrew representations acquired during pre-training. Third, fine-tuning on a Hebrew-enriched
+corpus consistently elevates Hebrew usage entropy and reverses the language gap in favor of
+Hebrew across both architectures, but the tested model families differ in their response to fine-
+tuning in the deepest layers: the Nemotron model (under both training strategies) successfully
+corrects the deep-layer collapse, while the Qwen model retains a residual entropy degradation
+in its final layers.
+
+
+
+
+                                                 10
+                (a) Qwen3 base                                    (b) Qwen3 CPT
+
+
+
+
+              (c) Nemotron base                                (d) Nemotron base256
+
+
+
+
+                                     (e) Nemotron instruct64
+
+Figure 1: Usage entropy across MoE layers for all model variants. Each panel displays (a) the
+layer-wise usage entropy for Hebrew (red) and English (blue) with shaded ±1 standard deviation
+bands, and (b) the per-layer entropy gap (English − Hebrew), where negative values indicate
+higher Hebrew entropy. The dashed grey line at 7.0 bits marks the theoretical maximum for 128
+experts. Fine-tuning on Hebrew-enriched data consistently improves Hebrew usage entropy, but
+the magnitude and depth-profile of improvement depend on both the architecture and training
+strategy.
+
+
+3.2   Gini Coefficient and Active Expert Count
+The Gini coefficient (Gini, 1912) provides a complementary perspective to usage entropy by quan-
+tifying the inequality of workload distribution among experts. While entropy is most sensitive
+to the effective number of utilized experts (particularly penalizing distributions with near-zero
+usage experts), the Gini coefficient directly measures pairwise inequality between experts and is
+thus more sensitive to the relative gaps in workload across the full distribution. The two metrics
+are generally inversely related, but they can diverge when, for example, a few experts are heav-
+ily overloaded while the remaining experts share the residual load relatively evenly (producing
+moderate entropy but a high Gini coefficient).
+    Base models. In both the Qwen and Nemotron base models, Hebrew and English exhibit
+broadly similar Gini profiles across most layers, with a notable divergence in the deepest layers
+where the Hebrew Gini coefficient rises sharply, mirroring the entropy collapse documented in
+Section 3.1. The Nemotron base model operates at lower overall Gini values than the Qwen base,
+indicating a more uniform workload distribution across experts. However, the Nemotron active
+expert counts (panel c) display substantially greater layer-to-layer variability, consistent with
+the noisy entropy profiles observed earlier and attributable to the same architectural factors,
+namely, the interleaving of MoE layers with Mamba-2 (Dao and Gu, 2024) and attention layers
+in the hybrid design. Despite this variability, the Nemotron base model tends to maintain a
+higher number of active experts across most layers than the Qwen base, suggesting that its
+routing mechanism engages a broader pool of experts even if the distribution among them is
+
+
+                                               11
+uneven.
+     Effect of fine-tuning. Fine-tuning on the Hebrew-enriched corpus reduces the Gini coef-
+ficient for Hebrew across both architectures, confirming that the improved entropy documented
+earlier corresponds to a genuinely more equitable distribution of tokens across experts, not
+merely a redistribution among already-active experts. In the CPT Qwen model, the Hebrew
+Gini decreases and the number of active experts increases relative to the base model, indicating
+that fine-tuning recruits previously underutilized experts into the Hebrew routing pathways.
+The same pattern is observed in both Nemotron fine-tuned variants: Hebrew Gini values decline
+and active expert counts rise. As with the entropy analysis, both Nemotron training strategies
+(base256 and instruct64) successfully prevent the sharp Gini increase in the deepest layers that
+characterizes the base model, whereas the CPT Qwen retains a residual deep-layer Gini elevation
+for Hebrew.
+
+
+
+
+                                         (a) Qwen3 base
+
+
+
+
+                                        (b) Qwen3 CPT
+
+
+
+
+              (c) Nemotron base                                (d) Nemotron base256
+
+
+
+
+                                     (e) Nemotron instruct64
+
+Figure 2: Gini coefficient and active expert count across MoE layers for all model variants. Each
+panel displays (a) the layer-wise Gini coefficient for Hebrew (red) and English (blue), (b) the
+per-layer Gini gap (English − Hebrew), and (c) the number of active experts per layer. Panels
+correspond to: (a) Qwen3 base; (b) Qwen3 CPT; (c) Nemotron base; (d) Nemotron base256;
+(e) Nemotron instruct64.
+
+
+
+
+                                               12
+3.3     Language Specialization of Experts
+To examine whether individual experts develop language-specific roles, we computed the Lan-
+guage Specificity Index (LSI) for each expert, averaged across all MoE layers. The LSI measures,
+for each expert, the relative difference between its mean routing weight when processing Hebrew
+tokens versus English tokens: values above +0.1 indicate Hebrew-specialized experts, values be-
+low −0.1 indicate English-specialized experts, and values within the ±0.1 neutral zone indicate
+shared (language-agnostic) experts. Figure 3 presents the per-expert LSI profiles (panel a), the
+distribution of LSI values across all experts (panel b), and the resulting categorization.
+
+3.3.1    Base Models
+The two base models reveal markedly different degrees of language specialization prior to any
+fine-tuning.
+    The Nemotron base model (Figure 3b) exhibits moderate language-specific routing: out
+of 128 experts, 18 are classified as Hebrew-specific (14.1%), 16 as English-specific (12.5%), and
+94 as shared (73.4%). The language-specific experts are roughly balanced between the two
+languages, and the majority of experts fall within the neutral zone. The LSI distribution (panel
+b) is centered near zero with moderate tails, and the per-expert profile (panel a) shows a mix of
+clearly language-specific bars (red and blue) alongside a large population of grey shared experts.
+    The Qwen base model (Figure 3a) exhibits a substantially higher degree of language
+specialization. Of the 128 experts, 28 are classified as Hebrew-specific (21.9%), 44 as English-
+specific (34.4%), and only 56 as shared (43.8%). The proportion of shared experts is dramatically
+lower than in the Nemotron base model (43.8% vs. 73.4%), indicating that the Qwen architecture
+develops stronger language-specific routing at baseline. The LSI distribution is broader, with a
+larger number of experts exhibiting high absolute LSI values, and the per-expert profile (panel
+a) shows more pronounced and more numerous red and blue bars extending well beyond the
+±0.1 thresholds. More than half of all experts (56.2%) display measurable language preference,
+compared to only approximately one quarter in the Nemotron model. The distribution is also
+notably asymmetric, with a larger number of English-specific experts (44) than Hebrew-specific
+experts (28), suggesting that the expert pool is likely disproportionately tuned toward English
+processing.
+
+3.3.2    Effect of Fine-Tuning
+Fine-tuning on the Hebrew-enriched corpus produces a substantial shift toward language-agnostic
+routing in both architectures.
+    In the CPT Qwen model (Figure 3b), the number of language-specific experts decreases
+relative to the base model: 22 experts are classified as Hebrew-specific (17.2%), 19 as English-
+specific (14.8%), and 87 as shared (68.0%). The LSI distribution (panel b) narrows compared
+to the base model, with more experts concentrated within or near the ±0.1 neutral zone. While
+a minority of experts retain language-specific routing, the overall trend is a clear shift toward
+shared utilization.
+    The Nemotron model exhibits an even more pronounced version of this effect under both
+training strategies. In the Nemotron instruct64 model (Figure 3e), language specialization
+is further reduced: only 2 experts are classified as Hebrew-specific (1.6%), 3 as English-specific
+(2.3%), and 123 as shared (96.1%). The LSI distribution narrows substantially, with nearly all
+experts falling within the neutral zone.
+    The most extreme case is the Nemotron base256 model (Figure 3d), in which the train-
+ing pipeline has driven expert specialization to near-complete language agnosticism: 0 experts
+are classified as Hebrew-specific, only 1 as English-specific (0.8%), and 127 as shared (99.2%).
+The LSI values are tightly clustered near zero, forming a narrow unimodal distribution. With
+
+
+                                               13
+only a single expert classified as language-specific out of 128, this model suggests that CPT
+(Gururangan et al., 2020) can substantially reorganize the routing structure of an MoE model,
+virtually eliminating language-specific pathways.
+
+3.3.3    Summary
+Across all model variants, a consistent pattern emerges: fine-tuning on balanced bilingual data
+reduces language-specific expert specialization and shifts the routing structure toward shared,
+language-agnostic experts. This effect is present in both architectures but is most pronounced in
+the Nemotron model, particularly under the base256 training pipeline, where language-specific
+experts are nearly entirely eliminated. These findings suggest that after sufficient exposure
+to balanced bilingual data, experts may develop specializations along dimensions other than
+language identity, such as syntactic structures, semantic domains, or discourse functions, that
+generalize across languages, rather than maintaining dedicated language-specific processing path-
+ways.
+
+
+
+
+                (a) Qwen3 base                                    (b) Qwen3 CPT
+
+
+
+
+              (c) Nemotron base                                (d) Nemotron base256
+
+
+
+
+                                     (e) Nemotron instruct64
+
+Figure 3: Expert language specialization analysis for all model variants. Each panel displays
+(left) the per-expert Language Specificity Index (LSI), averaged across all MoE layers, with
+Hebrew-specific experts shown in red and English-specific experts in blue; (center) the histogram
+of LSI values across all 128 experts, with dashed lines indicating the ±0.1 classification thresh-
+olds; and (right) the resulting categorization of experts into Hebrew-specific, English-specific,
+and shared categories. Panels correspond to: (a) Qwen3 base; (b) Qwen3 CPT; (c) Nemotron
+base; (d) Nemotron base256; (e) Nemotron instruct64.
+
+
+3.4     Cross-Lingual Activation Similarity
+Figure 4 presents the layer-wise cosine similarity between the Hebrew and English expert utiliza-
+tion vectors, that is, how similarly each layer distributes tokens across experts when processing
+the two languages, where values close to 1.0 indicate near-identical routing patterns and values
+close to 0 indicate fully divergent expert utilization.
+    Across all model variants, the lowest cross-lingual similarity is consistently found in the
+deepest layers, confirming that the final layers of the network are where the greatest language-
+
+                                               14
+                (a) Qwen3 base                                     (b) Qwen3 CPT
+
+
+
+
+              (c) Nemotron base                                 (d) Nemotron base256
+
+
+
+
+                                     (e) Nemotron instruct64
+
+Figure 4: Cross-lingual activation similarity per layer for all model variants. Each panel displays
+the per-layer cosine similarity between Hebrew and English expert activation vectors, with bars
+color-coded from green (high similarity) to red (low similarity). The red dashed line indicates
+the mean cosine similarity across all layers. Annotations highlight the most similar and least
+similar layers. Panels correspond to: (a) Qwen3 base; (b) Qwen3 CPT; (c) Nemotron base;
+(d) Nemotron base256; (e) Nemotron instruct64.
+
+
+specific divergence in expert routing occurs. This is consistent with the entropy and Gini analyses
+reported above, and aligns with the general understanding that deeper layers perform more
+language-specific computations closer to the output (Bandarkar et al., 2026).
+    The two Qwen models (base and CPT) additionally exhibit reduced similarity in the earliest
+layers, producing a characteristic U-shaped profile in which the middle layers show the highest
+cross-lingual similarity while both the input-proximal and output-proximal layers diverge. This
+pattern is consistent with the view that boundary layers play a dual role: early layers must
+handle language-specific surface features (script, tokenization patterns, morphological cues),
+while deep layers handle language-specific abstract representations closer to the output (Tenney
+et al., 2019; Belinkov et al., 2017).
+    The Qwen base model shows lower overall similarity (mean = 0.724) compared to the
+Nemotron base model (mean = 0.818), consistent with the stronger language specialization
+documented in Section 3.3. Fine-tuning raises the mean similarity across all models, with the
+most pronounced improvement in the Nemotron variants, the base256 model increases from
+0.818 to 0.957 and the instruct64 to 0.926, indicating that bilingual fine-tuning drives the two
+languages toward more convergent routing patterns.
+
+
+
+
+                                                15
+3.5     Cross-Linguistic Generalization: Japanese
+To assess whether deep-layer routing collapse is specific to Hebrew or reflects a more general
+property of MoE systems processing pre-training underrepresented languages, we extended the
+routing analysis to Japanese. Japanese is typologically distant from Hebrew in every major
+dimension: it is agglutinative and head-final, written in three interlaced scripts (hiragana,
+katakana, and kanji), and lacks whitespace delimiters between words. Yet despite these typo-
+logical distances, Japanese shares with Hebrew a similar degree of underrepresentation relative
+to dominant pre-training languages such as English and Chinese in large-scale pre-training cor-
+pora. Three model variants sharing the identical Qwen3-30B-A3B base (Alibaba Cloud, 2025)
+architecture were analyzed: the original pre-trained base model; Qwen3-Swallow-30B-A3B-CPT
+(Fujii et al., 2024), which underwent CPT on a large Japanese corpus, and Shisa-Qwen3-30B
+(Lin and Shisa.AI Team, 2026), which was fine-tuned directly from the base checkpoint using
+SFT without any intermediate CPT stage. Because all three models share the same architec-
+ture, differences in routing behavior are less confounded by structural variance, though they
+may still reflect disparities in data composition, optimization recipes, and checkpoint histories.
+To preserve thematic consistency across evaluations, all Japanese routing measurements were
+conducted on content translated into Japanese from the exact same ted_he_en_chunks and
+FLORES-200 benchmark (NLLB Team et al., 2022) configurations used throughout this work.
+
+3.5.1    Deep-Layer Routing Collapse in the Base Model
+The Qwen3-30B-A3B-Base model (Alibaba Cloud, 2025) exhibits a routing collapse for Japanese
+that is qualitatively similar to the Hebrew collapse documented in Section 3.1.2. Entropy remains
+broadly stable through the middle layers then drops sharply in the final layers, closely mirroring
+the Hebrew base model profile (Figure 5a). The Gini coefficient rises monotonically across
+layers and spikes sharply in the deep layers, again matching the Hebrew pattern (Figure 5c).
+The expert specialization structure further parallels the Hebrew case: of the 128 experts, 25 are
+Japanese-specific (19.5%), 36 are English-specific (28.1%), and 67 are shared (52.3%) (Figure 5e,
+panel C), a distribution nearly identical to the Hebrew base model (21.9% Hebrew-specific, 34.4%
+English-specific, 43.8% shared, panel A). The similar collapse signatures across two typologically
+unrelated languages are consistent with pre-training underrepresentation as a contributing factor
+rather than any language-specific property.
+
+3.5.2    Effect of Training Strategy
+CPT (Qwen3-Swallow-30B-A3B-CPT). The CPT pipeline substantially corrects deep-
+layer collapse across both metrics. Entropy in the Swallow model remains stable through the
+deep layers rather than collapsing (Figure 5a), and the Gini spike is substantially attenuated
+relative to the base model (Figure 5c). Expert specialization shifts toward language agnosticism:
+23 experts are Japanese-specific (18.0%), 20 are English-specific (15.6%), and 85 are shared
+(66.4%) (Figure 5e, panel D), a pattern qualitatively consistent with the Hebrew CPT result of
+68.0% shared experts (panel B), though we note this comparison spans different languages and
+training corpora and should be interpreted with caution.
+
+SFT-only (Shisa-Qwen3-30B). The SFT-only model improves modestly over the base in
+the middle layers but converges almost completely with the base model in the deep layers, with
+both reaching the same terminal entropy and Gini values (Figure 5b, d). This indicates that,
+in this comparison, SFT without prior CPT provides limited remediation of deep-layer routing
+structure.
+
+
+
+
+                                               16
+(a) Entropy: Base vs. CPT (Swallow)                (b) Entropy: Base vs. SFT (Shisa)
+
+
+
+
+ (c) Gini: Base vs. CPT (Swallow)                    (d) Gini: Base vs. SFT (Shisa)
+
+
+
+
+               (e) Expert specialization: Hebrew and Japanese compared
+
+
+
+
+                                         17
+Figure 5: Japanese routing analysis across three model variants sharing the identical Qwen3-
+30B-A3B base architecture. Panels (a) and (b) show layer-wise routing entropy with shaded ±1
+standard deviation bands. Panels (c) and (d) show the corresponding Gini coefficient profiles.
+Panel (e) shows expert specialization counts for Hebrew and Japanese under base and CPT
+conditions: panels A and C show the base model distributions for Hebrew and Japanese respec-
+tively; panels B and D show the corresponding CPT distributions. CPT substantially corrects
+deep-layer collapse across all metrics while SFT shows limited remediation in the deepest layers.
+
+
+
+3.5.3    Summary
+Deep-layer routing collapse is observed in Japanese with a similar characteristic profile. En-
+tropy, Gini, and expert-specialization profiles mirror the Hebrew pattern, supporting the view
+that this bottleneck may generalize across typologically unrelated pre-training underrepresented
+languages and is not an artifact of any specific linguistic structure. CPT reliably corrects this
+collapse across all metrics, while SFT alone does not improve expert distribution to the same
+extent as models that underwent CPT. These results extend the main findings of this work
+beyond the Hebrew–English setting and support the interpretation that routing imbalance is a
+systematic consequence of pre-training data representation levels (Lauscher et al., 2020) rather
+than language-intrinsic properties.
+
+3.6     Routing Dynamics and Downstream Performance
+3.6.1    Hebrew
+To assess whether the routing improvements documented in Sections 3.1–3.5 are associated with
+measurable gains in downstream task performance, we evaluate base and CPT models on the
+Hebrew LLM Leaderboard (Shmidman et al., 2024) using the leaderboard’s few-shot evaluation
+protocol, as these models are not designed to follow chat-style prompts directly. Table 2 reports
+results for the base and CPT models across six tasks: SNLI, QA (TLNLS), Sentiment, Winograd,
+Translation (BLEU), and Israeli Trivia. Table 3 reports results for the instruct-tuned variants
+on a complementary Hebrew benchmark set (Weinberger et al., 2026), evaluated in a zero-
+shot setting, as SFT models are designed to follow prompts directly without requiring few-shot
+demonstrations.
+    For the CPT models, routing improvement and performance gains align closely. Nemotron
+base256, which largely eliminates deep-layer routing collapse (Section 3.1.4), achieves the strongest
+overall gains, with a Hebrew average rising from 65.61 to 68.0 (+2.39 points). The improve-
+ment is especially pronounced on Israeli Trivia (58.14 → 72.1) — a task that plausibly reflects
+Hebrew-specific cultural and world knowledge — consistent with the routing analysis showing
+that CPT drives expert utilization toward broader, more language-agnostic patterns. The Qwen
+CPT model shows a correspondingly modest improvement (61.85 → 62.80); in our view, while
+the model initially improves routing efficiency, these gains are partly limited by residual routing
+collapse in the deepest layers (Section 3.1.3).
+    For the SFT variants, the results exhibit a nuanced performance profile across different
+task categories. Compared to the original Nemotron-3-Nano-30B (instruct) checkpoint, the
+instruct64 model demonstrates clear improvements on reasoning-intensive tasks, with GSM8K
+(Cobbe et al., 2021; OpenAI, 2024) Hebrew rising from 60.0 to 72.0 and the Psychometric
+Entrance Test (Psi) increasing from 42.0 to 53.1. MMLU (Hendrycks et al., 2020) (HE) also
+shows a modest gain from 60.0 to 62.0. However, this specialization corresponds with selective
+trade-offs on individual knowledge-based benchmarks: Hellaswag (Zellers et al., 2019) (HE)
+drops sharply from 70.0 to 52.0, and ARC (Clark et al., 2018) (HE) declines slightly from 90.0
+to 89.0. While the overall Hebrew average still improves modestly (64.4 → 65.6), the within-task
+
+
+                                                18
+volatility — large gains on reasoning paired with large drops on commonsense — reflects a model
+that significantly improves on certain tasks while losing capabilities it previously possessed. This
+pattern is consistent with the routing analysis, which shows that SFT alone improves expert
+distribution less substantially than SFT applied after CPT (Section 3.1.4). Taken together,
+these results indicate that CPT-induced routing reorganization produces more consistent and
+comprehensive downstream gains than SFT alone, particularly for tasks requiring rich linguistic
+and cultural knowledge of the target language. This pattern broadly aligns with the routing
+analysis reported in Sections 3.1–3.3: models exhibiting higher post-training usage entropy,
+lower Gini coefficients, and a greater proportion of shared (language-agnostic) experts tend to
+achieve stronger Hebrew benchmark performance, while models retaining deep-layer routing
+collapse and language-specific expert pathways show more limited or uneven gains (Tables 2
+and 3).
+
+Table 2: Hebrew benchmark results for base and CPT models. Higher is better for all metrics.
+Avg = macro-average across the six tasks.
+
+Model                              Training    SNLI    QA (TLNLS)       Sentiment   Winograd   Translation   Israeli Trivia     Avg
+Qwen3-30B-A3B                      Base        69.56       55.53          68.75       61.00      55.42           60.97         61.85
+Qwen3-30B-A3B (CPT)                CPT         62.68       61.02          71.25       60.50      62.70           58.07         62.70
+Nemotron-3-Nano-30B                Base        88.81       71.09          68.40       74.10      33.10           58.14         65.61
+Nemotron-3-Nano-30B (base256)      CPT         91.20       73.20          63.50       74.10      33.60           72.10         68.00
+
+
+
+
+Table 3: Hebrew benchmark results for SFT models. Psi† = Psychometric Entrance Test (He-
+brew sections only). Higher is better for all metrics. Avg = macro-average across the five Hebrew
+tasks.
+
+Model                              Training         MMLU (HE)      ARC (HE)   Hellaswag (He)   GSM8K (He)    Psi† (He)   Avg (He)
+Nemotron-3-Nano-30B (instruct)     SFT (original)      60.00         90.00          70.00         60.00        42.00          64.40
+Nemotron-3-Nano-30B (instruct64)   SFT                 62.00         89.00          52.00         72.00        53.10          65.60
+
+
+
+
+3.6.2     Japanese
+To assess whether the routing improvements documented in Section 3.5 are associated with
+measurable downstream gains, we evaluate all three model variants on a suite of Japanese NLP
+benchmarks covering commonsense reasoning, natural language inference, machine translation,
+and reading comprehension. Table 4 reports results for the two base-regime models — the
+original Qwen3-30B-A3B-Base and Qwen3-Swallow-30B-A3B-CPT (Fujii et al., 2024) — across
+seven tasks. Table 5 then extends the comparison to the SFT variants, namely the original
+Qwen3-30B-A3B-Instruct checkpoint and Shisa-Qwen3-30B, which was fine-tuned directly from
+the base via SFT without any intermediate CPT stage (Lin and Shisa.AI Team, 2026).
+
+CPT corrects routing collapse and improves downstream performance (Table 4).
+Hellaswag, WMT, and JamC-QA were evaluated using the Swallow LLM Leaderboard frame-
+work (Swallow LLM Project, 2025), while remaining tasks used the EleutherAI LM Evalua-
+tion Harness (Gao et al., 2023). Swallow CPT outperforms the Qwen3 base on five of seven
+benchmarks, with the largest absolute gains on JamC-QA (+6.3), en→ja translation (WMT20;
+Barrault et al. 2020, +6.3), Sentiment (Tyqiangz, 2023) (+3.0), and JCommonsenseQA (Kuri-
+hara et al., 2022) (+3.0). These gains are consistent with the routing analysis in Section 3.5:
+CPT substantially corrects deep-layer routing collapse (Figures 5a and 5c), broadening expert
+   1
+     The Psychometric Entrance Test (Psi), produced by the National Institute for Testing and Evaluation
+(NITE), is used for higher-education admissions in Israel and evaluates verbal reasoning, quantitative reasoning,
+and English proficiency. Only the localized Hebrew sections were used here.
+
+
+                                                                   19
+utilization and driving the model toward more language-agnostic routing patterns. The two
+tasks on which the Qwen3 base retains a modest advantage, HellaSwag (Zellers et al., 2019)
+(−4.0) and Winograd (Kurihara et al., 2022) (−3.3), involve decontextualized commonsense
+prompts that may favour the broader English-dominated pre-training distribution rather than
+Japanese-specific linguistic knowledge.
+    Critically, this CPT-driven performance profile mirrors the Hebrew CPT result in Table 2:
+both show the strongest gains on knowledge-intensive and cross-lingual tasks, consistent with
+a genuine broadening of the model’s linguistic capacity, a consequence of routing reorganisa-
+tion rather than a narrow, task-specific adaptation. Just as Israeli Trivia showed the largest
+Hebrew CPT gain, reflecting culturally grounded knowledge acquisition that was systematically
+underrepresented in the base model’s pre-training corpus, JamC-QA and translation show the
+largest Japanese gains, consistent with the same mechanism of routing reorganisation unlocking
+language-specific world knowledge that CPT makes newly accessible to the model’s expert pool.
+
+Table 4: Japanese benchmark results for Base and CPT models. Higher is better for all metrics.
+Avg represents the macro-average across all listed tasks.
+Model                   Training    Winograd   Sentiment (MLSA)   JCommonsenseQA    en-ja WMT20†   ja-en WMT†    JamC-QA†    HellaSwag†    Avg
+Qwen3-30B-A3B           Base           79.1          75.0              92.0             17.7          21.5         45.5         88.0       59.83
+Qwen3-Swallow-30B-A3B   CPT            75.8          78.0              95.0             24.0          22.2         51.8         84.0       61.54
+
+
+
+
+SFT without prior CPT redistributes rather than broadens competencies (Table 5).
+Table 5 reports results for the two SFT variants. Shisa yields clear gains on knowledge-
+intensive and commonsense benchmarks, with ARC (JA) improving by +8.52 points, JCom-
+monsenseQA (Kurihara et al., 2022) by +0.8 points, and Japanese History (Niwa et al., 2023)
+by +1.8 points. However, mathematical reasoning degrades sharply, with GSM8K (JA) (Cobbe
+et al., 2021) falling 9.3 points relative to the Qwen3-Instruct baseline. The overall average
+remains nearly unchanged (75.93 → 76.38), masking a pronounced within-task redistribution:
+commonsense and factual recall improve while multi-step reasoning erodes. This pattern is pre-
+cisely the diagnostic signature observed in the Hebrew instruct result in Table 3, where SFT
+without prior CPT left deep-layer routing collapse unremediated and the model redistributed
+competencies rather than broadening them. As in the Hebrew case, the Shisa entropy and Gini
+profiles converge to the base model in the final layers (Figures 5b and 5d), strengthening the case
+that the performance redistribution is a direct consequence of unremediated deep-layer routing
+collapse rather than a training artifact specific to either language.
+
+Table 5: Japanese benchmark results for SFT model variants. Higher is better for all metrics.
+Avg = macro-average across the four tasks. GSM8K (Cobbe et al., 2021); ARC (Clark et al.,
+2018); JCommonsenseQA (Kurihara et al., 2022). All benchmarks evaluated by the authors.
+
+Model                              Training         GSM8K (JA)      ARC (JA)       Japanese History (JA)        JCommonsenseQA            Avg
+Qwen3-30B-A3B (instruct)           SFT (original)       86.8          62.00                 62.2                      92.7                75.93
+Shisa-Qwen3-30B                    SFT                  77.5          70.52                64.00                      93.5                76.38
+
+
+
+
+Correspondence to the Hebrew leaderboard. Taken together, Tables 4 and 5 replicate,
+in Japanese, the two-tier pattern first documented for Hebrew in Tables 2 and 3. In both lan-
+guages, CPT produces the most consistent and broadest performance gains, particularly on tasks
+requiring rich linguistic and cross-lingual knowledge, whereas SFT alone yields a highly uneven
+profile characterized by large swings in opposite directions: GSM8K (Cobbe et al., 2021) rises
+from 60.0 to 72.0 in Hebrew while HellaSwag (Zellers et al., 2019) drops from 70.0 to 52.0, and
+GSM8K (Cobbe et al., 2021) falls 9.3 points in Japanese, reflecting a redistribution of compe-
+tencies rather than clear evidence of a broadening of linguistic capacity. This correspondence is
+
+
+                                                                      20
+consistent with the routing dynamics reported in Section 3.5: just as Hebrew CPT substantially
+raised usage entropy, reduced Gini inequality, and increased the share of language-agnostic ex-
+perts (Section 3.3), Japanese CPT (Swallow) achieves the same structural correction and the
+same downstream pattern. Conversely, just as Hebrew SFT (instruct64) produced a less sub-
+stantial improvement in expert distribution balance compared to the Nemotron base256 CPT,
+Shisa’s routing profiles similarly show more limited gains (compared to Swallow), and its bench-
+mark profile reflects a redistribution rather than a broadening of competencies. The parallel
+across two typologically unrelated languages — differing in script, morphology, and syntactic
+structure — supports the interpretation that the performance consequences of routing imbalance
+may represent a recurring pattern of under-resourced pre-training in MoE systems, and not an
+artifact of any particular language’s linguistic properties.
+
+
+4     Discussion and Conclusion
+4.1    Summary of Findings
+While concurrent work has begun to characterize cross-lingual routing dynamics in MoE models
+(Bandarkar et al., 2026), this work presents, to our knowledge, the first systematic comparison
+of the routing advantages conferred by CPT versus SFT for underrepresented languages, and the
+downstream performance consequences of each. By analyzing two architecturally distinct MoE
+models — a pure Transformer (Qwen3-30B-A3B) and a hybrid Mamba-Transformer (Nemotron-
+3-Nano-30B-A3B) — using a suite of complementary routing metrics, we have identified several
+consistent phenomena that illuminate how MoE architectures internally allocate computational
+capacity across languages.
+    Our central observation is a clear correspondence between improved downstream task perfor-
+mance and improved routing dynamics: models that achieved significant gains on Hebrew and
+Japanese benchmarks after training consistently exhibited higher usage entropy, more uniform
+expert distribution, and a shift from language-specific experts toward shared bilingual routing.
+This link between benchmark improvement and internal routing reorganization suggests that
+routing metrics offer a principled diagnostic lens for multilingual capacity in MoE systems.
+    Five key findings support and extend this observation:
+
+    1. Deep-layer routing collapse in underrepresented languages. In both pre-trained
+       base models, the final layers exhibit a sharp narrowing of expert utilization for Hebrew
+       tokens, while English maintains broad, uniform routing. This collapse manifests consis-
+       tently across all metrics as reduced usage entropy, elevated Gini coefficients, and decreased
+       cosine similarity, providing evidence that it is a robust pattern across the routing metrics
+       analyzed rather than an artifact of any single metric (Fedus et al., 2022; Zoph et al., 2022).
+       Fine-tuning on data with greater Hebrew representation substantially mitigates this col-
+       lapse across all model variants, with the Nemotron model family showing more complete
+       correction than Qwen in the experiments reported here.
+    2. Architectural differences in routing patterns. The two base models exhibit distinct
+       routing behaviors. The hybrid Nemotron model shows greater layer-to-layer variability,
+       likely attributable to the interleaving of MoE layers with Mamba-2 and attention layers but
+       maintains higher overall entropy values. The pure Transformer Qwen model produces more
+       stable routing across layers but with lower entropy and a higher proportion of language-
+       specific experts (Fedus et al., 2022; Lepikhin et al., 2021).
+    3. Cross-linguistic generalization of routing collapse. Both Hebrew and Japanese, two
+       typologically unrelated languages, differing in script, morphology, syntactic structure, and
+       writing direction exhibit similar deep-layer collapse signatures in their respective base mod-
+       els. Training on data that better represents these languages produces similar improvements
+
+                                                 21
+      in both cases: increased entropy, reduced Gini inequality, and a shift toward bilingual ex-
+      pert sharing. Furthermore, CPT appears substantially more effective at correcting routing
+      imbalance than SFT alone.
+
+  4. Hybrid architectures may offer greater routing correctability. The Nemotron
+     model demonstrates both larger benchmark improvements and more thorough routing cor-
+     rection after fine-tuning in the experiments reported here: experts become nearly entirely
+     bilingual, and distribution increases substantially across all layers. This more complete
+     reorganization, potentially facilitated by the complementary representational capacity of
+     the Mamba-2 state space layers (Dao and Gu, 2024; Gu and Dao, 2023), suggests that hy-
+     brid architectures may be more amenable to adapting MoE routing for underrepresented
+     languages than pure Transformer designs. However, this conclusion remains suggestive be-
+     cause the models differ in pre-training data, routing configuration, shared-expert design,
+     and number of MoE layers.
+
+4.2   Interpretation: Why Do Deep Layers Collapse?
+The consistent localization of routing collapse in the deepest layers, across both architectures
+and all metrics, invites a mechanistic interpretation. In autoregressive language models, the final
+layers are responsible for the most abstract, language-specific computations, transforming shared
+semantic representations into language-specific lexical predictions (Tenney et al., 2019; Conneau
+et al., 2020). These layers must map from a shared semantic latent space to a language-specific
+distribution over the output vocabulary.
+    For a high-resource language like English, which dominates the pre-training corpus, the
+model has had ample opportunity to develop diverse routing pathways through these final layers,
+distributing the computational load across many experts. For Hebrew, which constitutes a small
+fraction of the pre-training data, the model has encountered far fewer diverse contexts requiring
+Hebrew-specific output computation (Lauscher et al., 2020). As a result, the router learns to
+funnel Hebrew tokens through a narrow, repeatedly activated subset of experts in the deep layers.
+This is a form of routing path dependence in which limited pre-training exposure constrains the
+diversity of learned routing solutions (Fedus et al., 2022; Lepikhin et al., 2021).
+    This interpretation is further supported by the behavior of middle layers, which perform more
+language-agnostic semantic processing and exhibit the highest cross-lingual similarity across all
+models (as shown in Supplementary Notes, measured by cosine similarity, Top-K overlap, and
+rank correlation ) (Conneau et al., 2020). The middle layers appear to operate as a shared
+computational substrate for both languages, while the boundary layers (early and deep) handle
+language-specific processing: early layers process surface-level features (script, tokenization,
+morphological cues), and deep layers generate language-specific output representations (Tenney
+et al., 2019). The replication of this pattern in Japanese, a language typologically unrelated to
+Hebrew, is consistent with this interpretation, suggesting that the collapse mechanism is driven
+by token frequency statistics in pre-training rather than by any language-intrinsic property.
+
+4.3   Implications for Low-Resource Language Adaptation
+Our analysis suggests four strategic priorities for pre-training underrepresented language adap-
+tation of MoE architectures:
+
+Routing metrics as diagnostics. The suite of metrics introduced in this work: usage en-
+tropy, Gini coefficient, LSI, cosine similarity, selection entropy, Top-K overlap, and rank corre-
+lation (See Supplementary Notes), provides an interpretable and computationally inexpensive
+diagnostic toolkit for assessing multilingual capacity allocation in MoE models (Fedus et al.,
+
+
+
+                                                22
+2022). Rather than relying solely on downstream task performance (which conflates many fac-
+tors), practitioners can use routing analysis to identify specific layers and experts where a target
+language is underserved, enabling more precise corrective action.
+
+Balanced bilingual fine-tuning is effective. Our results demonstrate that fine-tuning on
+a corpus with a deliberate 60% Hebrew / 40% English language ratio substantially corrects
+routing imbalance, even with a relatively modest token budget compared to the pre-training.
+This suggests that routing reorganization is a relatively plastic process that does not require
+retraining from scratch, making it accessible even under constrained computational budgets
+(Gururangan et al., 2020).
+
+Architecture may matter for correctability. For practitioners, the present results sug-
+gest while not proving that hybrid Mamba-Transformer MoE designs may provide a more for-
+giving substrate for underrepresented-language adaptation. The superior correctability of the
+hybrid Mamba-Transformer architecture suggests that state-space components may offer a more
+plastic substrate for reorganizing routing patterns during adaptation, potentially through the
+complementary representational capacity of state space layers providing additional degrees of
+freedom during fine-tuning (Dao and Gu, 2024; Gu and Dao, 2023). This advantage holds con-
+sistently across both training strategies tested on Hebrew, where Nemotron largely eliminates
+deep-layer collapse while CPT Qwen3 retains residual imbalance, and is broadly supported by
+the Japanese results on Qwen3. Consistently with this, Nemotron base256 achieves stronger
+downstream benchmark gains on Hebrew than the CPT Qwen3 model, suggesting that more
+complete routing reorganization is associated with broader linguistic competence.
+
+CPT appears more reliable than SFT for routing correction. Both CPT and direct
+SFT partially correct routing imbalance, but CPT produces a substantially more thorough re-
+organization. For Nemotron, CPT (base256) largely eliminates deep-layer collapse and drives
+expert utilization toward near-complete language agnosticism. SFT (instruct64) produces mean-
+ingful but less complete routing corrections, with correspondingly uneven benchmark gains. For
+Qwen3, CPT raises routing entropy and reduces Gini inequality across most layers, though a
+residual deep-layer imbalance persists, possibly reflecting lower routing plasticity in the pure
+Transformer setting studied here. SFT alone failed to remediate Qwen’s deepest layers. How-
+ever, in Nemotron, it did resolve the collapse, though CPT still proved much more effective. For
+practitioners developing LLMs for underrepresented languages, the additional computational in-
+vestment in continual pre-training may be justified, though SFT remains a viable option under
+tighter computational constraints (Gururangan et al., 2020).
+
+4.4   Limitations
+Despite these insights, several limitations remain. While our analysis spans two typologically dis-
+tant languages (Hebrew and Japanese), the routing collapse phenomenon and the CPT-versus-
+SFT comparison are established on different model families: the Hebrew analysis spans two
+architectures with partially confounded training strategies, and the controlled CPT-versus-SFT
+comparison is restricted to a single architecture (Qwen3-30B-A3B) and a single non-English
+language. Robustness to other languages, architectures, and resource levels remains to be estab-
+lished. Second, we analyze only two model families, both at the ∼30B parameter scale with ∼3B
+active parameters; routing dynamics may differ at other scales or with different expert counts
+and top-K configurations. Third, our evaluation dataset (TED talk transcriptions) represents a
+specific domain of natural discourse, and routing behavior may vary across other domains (e.g.,
+technical, literary, or conversational text). Future work could explore data-driven approaches
+to threshold selection or continuous measures of specialization. Fourth, tokenization differences
+
+
+                                                23
+across Hebrew, Japanese, and English may affect token-level routing statistics; future work
+should explicitly control for segmentation effects. Fifth, all routing measurements are based on
+TED-style discourse, and broader domain coverage is needed before claiming domain-general
+behavior.
+
+4.5   Concluding Remarks
+This study demonstrates that internal routing dynamics in MoE language models encode mea-
+surable and interpretable multilingual biases that mirror the data imbalances of pre-training
+(Bender et al., 2021; Conneau et al., 2020). The deep-layer routing collapse we identify for
+Hebrew, a morphologically rich low-resource language, represents a previously undocumented
+bottleneck that constrains the model’s capacity to process underrepresented languages. Criti-
+cally, this bottleneck is not immutable. Balanced bilingual fine-tuning substantially reorganizes
+routing patterns, broadening expert utilization and driving the system toward language-agnostic
+computation (Fedus et al., 2022; Gururangan et al., 2020). These routing improvements are
+associated with downstream performance improvements, with CPT-trained models achieving
+consistent Hebrew and Japanese benchmark gains that SFT-only models fail to match. The
+degree of correction depends on both the architectural substrate and the training strategy, with
+the hybrid Mamba-Transformer model appearing more amenable in our experiments, subject to
+the architectural and pre-training confounds discussed above.
+    More broadly, our results establish expert routing analysis as a principled and practical
+lens for understanding multilingual capacity allocation in MoE systems. By moving beyond
+aggregate performance metrics to examine the internal computational pathways through which
+different languages are processed, we gain a richer understanding of how these models succeed
+and fail in serving the world’s linguistic diversity. The replication of the collapse signature
+in Japanese, a language typologically unrelated to Hebrew in script, morphology, and syntax,
+provides initial cross-linguistic evidence that this bottleneck is not specific to any single language
+family but rather a recurring consequence consistent with pre-training data imbalance. As
+MoE architectures continue to grow in scale and deployment, ensuring equitable routing across
+languages will be essential for building truly multilingual AI systems.
+
+
+References
+Joshua Ainslie, James Lee-Thorp, Michiel de Jong, Yury Zemlyanskiy, Federico Lebrón, and
+  Sumit Sanghai. GQA: Training generalized multi-query transformer models from multi-head
+  checkpoints. In Proceedings of the 2023 Conference on Empirical Methods in Natural Language
+  Processing (EMNLP), 2023.
+
+Alibaba Cloud. Qwen3-30B-A3B-Base: A mixture-of-experts language model.                    https://
+  huggingface.co/Qwen/Qwen3-30B-A3B-Base, 2025.
+
+Lucas Bandarkar et al. Cross-lingual routing dynamics in multilingual mixture-of-experts mod-
+  els. arXiv preprint, 2026.
+
+Loïc Barrault et al. Findings of the 2020 conference on machine translation (WMT20). In
+  Proceedings of the Fifth Conference on Machine Translation (WMT), pages 1–55, 2020.
+
+Yonatan Belinkov, Nadir Durrani, Fahim Dalvi, Hassan Sajjad, and James Glass. Evaluating
+  multilingual word representations. In Proceedings of the 15th Conference of the European
+  Chapter of the Association for Computational Linguistics (EACL), pages 495–504, Valencia,
+  Spain, 2017. Association for Computational Linguistics.
+
+
+
+
+                                                 24
+Emily M Bender, Timnit Gebru, Angelina McMillan-Major, and Shmargaret Shmitchell. On the
+ dangers of stochastic parrots: Can language models be too big? In Proceedings of the 2021
+ ACM Conference on Fairness, Accountability, and Transparency (FAccT), 2021.
+
+Mauro Cettolo, Christian Girardi, and Marcello Federico. WIT3 : Web inventory of transcribed
+ and translated talks. In Proceedings of the 16th Conference of the European Association for
+ Machine Translation (EAMT), 2012.
+
+Peter Clark, Isaac Cowhey, Oren Etzioni, Tushar Khot, Ashish Sabharwal, Carissa Schoenick,
+  and Oyvind Tafjord. Think you have solved question answering? Try ARC, the AI2 reasoning
+  challenge. In arXiv preprint arXiv:1803.05457, 2018.
+
+Karl Cobbe, Vineet Kosaraju, Mohammad Bavarian, Mark Chen, Heewoo Jun, Lukasz Kaiser,
+ Matthias Plappert, Jerry Tworek, Jacob Hilton, Reiichiro Nakano, Christopher Hesse,
+ and John Schulman. Training verifiers to solve math word problems. arXiv preprint
+ arXiv:2110.14168, 2021. URL https://arxiv.org/abs/2110.14168.
+
+Alexis Conneau and Guillaume Lample. Cross-lingual language model pretraining. Advances in
+  Neural Information Processing Systems (NeurIPS), 2019.
+
+Alexis Conneau, Kartikay Khandelwal, Naman Goyal, Vishrav Chaudhary, Guillaume Wenzek,
+  Francisco Guzmán, Edouard Grave, Myle Ott, Luke Zettlemoyer, and Veselin Stoyanov. Un-
+  supervised cross-lingual representation learning at scale. In Proceedings of the 58th Annual
+  Meeting of the Association for Computational Linguistics (ACL), 2020.
+
+Tri Dao and Albert Gu. Transformers are SSMs: Generalized models and efficient algorithms
+  through structured state space duality. In International Conference on Machine Learning
+  (ICML), 2024.
+
+DeepSeek-AI. DeepSeek-V2: A strong, economical, and efficient mixture-of-experts language
+  model. arXiv preprint arXiv:2405.04434, 2024.
+
+Nan Du, Yanping Huang, Andrew M Dai, Simon Tong, Dmitry Lepikhin, Yuanzhong Xu, Maxim
+  Krikun, Yanqi Zhou, Adams Wei Yu, Orhan Firat, et al. GLaM: Efficient scaling of language
+  models with mixture-of-experts. In International Conference on Machine Learning (ICML),
+  2022.
+
+William Fedus, Barret Zoph, and Noam Shazeer. Switch transformers: Scaling to trillion pa-
+ rameter models with simple and efficient sparsity. Journal of Machine Learning Research, 23
+ (120):1–39, 2022.
+
+Kazuki Fujii, Taishi Nakamura, Mengsay Loem, Hiroki Iida, Masanari Ohi, Kakeru Hattori,
+ Hirai Shota, Sakae Mizuki, Rio Yokota, and Naoaki Okazaki. Continual pre-training for cross-
+ lingual LLM adaptation: Enhancing japanese language capabilities. In First Conference on
+ Language Modeling, 2024.
+
+Leo Gao, Jonathan Tow, Baber Abbasi, Stella Biderman, Sid Black, Anthony DiPofi, Charles
+  Foster, Laurence Golding, Jeffrey Hoppe, Kyle McDonell, Niklas Muennighoff, Shubhanshu
+  Nair, Roman Ong, William Phu, Jason Phang, Laria Reynolds, Hailey Schoelkopf, Aviya
+  Skowron, Lintang Sutawika, Eric Tang, Anish Thite, Ben Wang, Kevin Wang, and Andy Zou.
+  A framework for few-shot language model evaluation. https://github.com/EleutherAI/
+  lm-evaluation-harness, 2023.
+
+Corrado Gini. Variabilità e mutabilità. Reprinted in Memorie di Metodologica Statistica (Ed.
+  Pizetti E, Salvemini, T). Rome: Libreria Eredi Virgilio Veschi, 1912.
+
+
+                                             25
+Albert Gu and Tri Dao. Mamba: Linear-time sequence modeling with selective state spaces.
+  arXiv preprint arXiv:2312.00752, 2023.
+
+Suchin Gururangan, Ana Marasović, Swabha Swayamdipta, Kyle Lo, Iz Beltagy, Doug Downey,
+  and Noah A Smith. Don’t stop pretraining: Adapt language models to domains and tasks.
+  In Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics
+  (ACL), 2020.
+
+Dan Hendrycks, Collin Burns, Steven Basart, Andy Zou, Mantas Mazeika, Dawn Song, and
+ Jacob Steinhardt. Measuring massive multitask language understanding. arXiv preprint
+ arXiv:2009.03300, 2020.
+
+Albert Q Jiang, Alexandre Sablayrolles, Antoine Roux, Arthur Mensch, Blanche Savary, Chris
+  Bamford, Devendra Singh Chaplot, et al. Mixtral of experts. arXiv preprint arXiv:2401.04088,
+  2024.
+
+Pratik Joshi, Sebastin Santy, Amar Budhiraja, Kalika Bali, and Monojit Choudhury. The state
+  and fate of linguistic diversity and inclusion in the NLP world. In Proceedings of the 58th
+  Annual Meeting of the Association for Computational Linguistics (ACL), 2020.
+
+James Kirkpatrick, Razvan Pascanu, Neil Rabinowitz, Joel Veness, Guillaume Desjardins, An-
+  drei A Rusu, Kieran Milan, John Quan, Tiago Ramalho, Agnieszka Grabska-Barwinska, et al.
+  Overcoming catastrophic forgetting in neural networks. Proceedings of the National Academy
+  of Sciences (PNAS), 114(13):3521–3526, 2017.
+
+Kentaro Kurihara, Daisuke Kawahara, and Tomohide Shibata. JGLUE: Japanese general lan-
+  guage understanding evaluation. In Proceedings of the Thirteenth Language Resources and
+  Evaluation Conference (LREC), pages 2957–2966, 2022.
+
+Anne Lauscher, Vinit Ravishankar, Ivan Vulić, and Goran Glavaš. From zero to hero: On the
+ limitations of zero-shot cross-lingual transfer with multilingual transformers. In Proceedings of
+ the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP), 2020.
+
+Dmitry Lepikhin, HyoukJoong Lee, Yuanzhong Xu, Dehao Chen, Orhan Firat, Yanping Huang,
+ Maxim Krikun, Noam Shazeer, and Zhifeng Chen. GShard: Scaling giant models with condi-
+ tional computation and automatic sharding. In International Conference on Learning Repre-
+ sentations (ICLR), 2021.
+
+Leonard Lin and Shisa.AI Team. Shisa-Qwen3-30B-A3B: Bilingual Japanese-English moe check-
+  point (v2.1-dpo). https://huggingface.co/shisa-ai/073-qwen3-30b-a3b-v2new-sft.
+  8xMI300X.dsz3, 2026. Checkpoint 079, optimized with DeepSpeed ZeRO-3 on 8x AMD In-
+  stinct MI300X. Accessed: 2026-05-11.
+
+Jiaqi Ma, Zhe Zhao, Xinyang Yi, Jilin Chen, Lichan Hong, and Ed H Chi. Modeling task
+  relationships in multi-task learning with multi-gate mixture-of-experts. In Proceedings of the
+  24th ACM SIGKDD International Conference on Knowledge Discovery & Data Mining, 2018.
+
+Takahiro Niwa et al. JMMLU: A Japanese massive multitask language understanding bench-
+  mark. https://huggingface.co/datasets/nlp-waseda/JMMLU, 2023. Accessed: 2026-05-11.
+
+NLLB Team, Marta R. Costa-jussà, James Cross, Onur Çelebi, Maha Elbayad, Kenneth Heafield,
+ Kevin He, Soodabeh Kaushik, Kaushik Christian, Mikayla King, et al. No language left behind:
+ Scaling human-centered machine translation. arXiv preprint arXiv:2207.04672, 2022.
+
+NVIDIA. Nemotron-3-Nano-30B-Base technical report. Technical report, NVIDIA Corporation,
+ 2025. URL https://huggingface.co/nvidia.
+
+                                               26
+OpenAI. GPT-4o System Card. https://openai.com/index/gpt-4o-system-card/, August
+ 2024. Accessed: 2026-05-11.
+Guilherme Penedo et al. FineWeb-2: A multilingual web-scale pretraining dataset. arXiv
+ preprint, 2025.
+Carlos Riquelme, Joan Puigcerver, Basil Mustafa, Maxim Neumann, Rodolphe Jenatton, André
+  Susano Pinto, Daniel Keysers, and Neil Houlsby. Scaling vision with sparse mixture of experts.
+  In Advances in Neural Information Processing Systems (NeurIPS), 2021.
+Claude E Shannon. A mathematical theory of communication. The Bell System Technical
+  Journal, 27(3):379–423, 1948.
+Noam Shazeer, Azalia Mirhoseini, Krzysztof Maziarz, Andy Davis, Quoc Le, Geoffrey Hinton,
+  and Jeff Dean. Outrageously large neural networks: The sparsely-gated mixture-of-experts
+  layer. In International Conference on Learning Representations (ICLR), 2017.
+Shaltiel Shmidman, Avi Shmidman, Amir David Nissan Cohen, and Moshe Koppel. Adapting
+  LLMs to Hebrew: Unveiling DictaLM 2.0 with enhanced vocabulary and instruction capabil-
+  ities. arXiv preprint arXiv:2407.07080, 2024.
+Swallow LLM Project. Swallow LLM leaderboard v2. https://swallow-llm.github.io/
+  leaderboard/index-post.en.html, 2025. Accessed: 2026-05-11.
+Ian Tenney, Dipanjan Das, and Ellie Pavlick. BERT rediscovers the classical NLP pipeline.
+  In Proceedings of the 57th Annual Meeting of the Association for Computational Linguistics
+  (ACL), 2019.
+Reut Tsarfaty, Dan Bareket, Stav Klein, and Amit Seker. From SPMRL to NMRL: What did
+  we learn (and unlearn) in a decade of parsing morphologically-rich languages (MRLs)? Pro-
+  ceedings of the 58th Annual Meeting of the Association for Computational Linguistics (ACL),
+  2020.
+Tyqiangz. Multilingual sentiments dataset. https://huggingface.co/datasets/tyqiangz/
+  multilingual-sentiments, 2023. Hugging Face Datasets.
+Sarel Weinberger, Noam Kayzer, Dan Revital, Ori Bar Joseph, Smadar Arvatz, Or Levi, Tal
+  Geva, Shaltiel Shmidman, Amir DN Cohen, Noam Ordan, Omer Baruch, Kate Zinkovskaia,
+  and Zevi Apini. Hebatron: A hebrew-specialized open-weight mixture-of-experts language
+  model. Technical report, PwC Next, 2026. arXiv:2605.11255.
+Linting Xue, Noah Constant, Adam Roberts, Mihir Kale, Rami Al-Rfou, Aditya Siddhant,
+  Aditya Barua, and Colin Raffel. mT5: A massively multilingual pre-trained text-to-text
+  transformer. In Proceedings of the 2021 Conference of the North American Chapter of the
+  Association for Computational Linguistics (NAACL), 2021.
+Rowan Zellers, Ari Holtzman, Yonatan Bisk, Ali Farhadi, and Yejin Choi. HellaSwag: Can
+  a machine really finish your sentence? In Proceedings of the 57th Annual Meeting of the
+  Association for Computational Linguistics (ACL), pages 4791–4800, 2019.
+Yanqi Zhou, Tao Lei, Hanxiao Liu, Nan Du, Yanping Huang, Vincent Zhao, Andrew Dai,
+  Zhifeng Chen, Quoc Le, and James Laudon. Mixture-of-experts with expert choice routing.
+  In Advances in Neural Information Processing Systems (NeurIPS), 2022.
+Barret Zoph, Irwan Bello, Sameer Kumar, Nan Du, Yanping Huang, Jeff Dean, Noam Shazeer,
+  and William Fedus. ST-MoE: Designing stable and transferable sparse expert models. arXiv
+  preprint arXiv:2202.08906, 2022.
+
+                                              27
+
