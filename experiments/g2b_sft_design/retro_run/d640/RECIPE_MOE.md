@@ -1,10 +1,10 @@
-# D640 MoE training recipe (working synthesis)
+# D640 MoE training recipe
 
-**Status: provisional; research is incomplete.** This is not an instruction to alter the live run. Read-only WRX80 telemetry and published results are not controlled D640 ablations. No paper directly measures the quality cost of executing the previous token's route for the current token.
+**Final synthesis.** Do not alter the live run from literature alone. Read-only WRX80 telemetry and published results are not controlled D640 ablations. No available result measures the quality cost of a separately trained same-token router against D640's previous-token router.
 
 D640 has two shared physical layers repeated through five groups, d_model 640, vocab 8192, 10 routed FFNs (hidden 512) plus shared FFN (576), top-1, capacity factor 2, route_mode per_layer. It selects the route from prev_token_early, detached, three-pass router input, raw top-1 gate on, straight-through off. Verify the exact active run config before changing anything (architecture.json).
 
-## Ranked recommendations (provisional)
+## Ranked recommendations
 
 | Rank | Recommendation | Expected gain / risk | Cheapest discriminating check | Evidence |
 |---|---|---|---|---|
@@ -32,13 +32,22 @@ D640 has two shared physical layers repeated through five groups, d_model 640, v
 - The same checkpoint's fake-QAT CE was 0.037±0.002 nats above float. This measures a quantized-training-path penalty, not the benefit against deployed packed N64 INT4; retain QAT only against the matched packed inference/export path. (`CHECKPOINT_EVALS.md`, §c.)
 - No GPU jobs were run in this research lane.
 
-## Open validation
+## Final verdicts after comparison with the integrated recipe and local checkpoint checks
 
-1. Obtain per-expert counts for the exact live run, or preserve the telemetry gap explicitly.
-2. Route/router-sharing canaries belong to the training owner through the recipe integrator.
-3. Finish topic searches, ChatGPT Web M1/M2 and integration. The M1 draft is not complete until sent/reply artifacts are authoritative.
-4. Finalize ranked settings only after two consecutive turns of searching add no relevant source.
+1. **Small top-1 MoE (adopt cautiously):** retain the current 10-expert top-1 plus shared-FFN shape as the baseline, not as evidence that MoE universally beats dense. The 124M top-1 result is the closest size-matched positive comparator; tiny character-level MoE counterexamples and mixed small-model studies argue against extrapolating a generic gain (`S001–S005, S181–S185, S237–S239`). No numeric D640 gain is supportable.
+2. **Balancing/capacity (adopt current settings; needs telemetry):** retain `aux_coef=0.01`, balance + `0.1*z`, and capacity factor 2.0. Live aggregate aux near 1.01 and sampled zero drops do not prove expertwise health; do not raise the coefficient or lower capacity without per-expert counts, verified loss scope, drops, and paired heldout quality (`S001–S005, S059–S062, S219–S220`).
+3. **Previous-token execution/prefetch (keep deployed path; needs a trained comparison):** do not interpret the +0.547±0.009 nats from swapping in same-token routes as evidence against a trained same-token router—the router was trained on previous-token state. Keep current execution unchanged and compare exact route IDs, outputs and heldout loss in a separately trained/matched canary; keep speculative prefetch distinct from executed routing (`S006–S010, S031–S035, S159–S163, S180; CHECKPOINT_EVALS.md §a`).
+4. **Loop sharing (keep baseline; defer change):** retain `route_mode=per_layer` for now. Measure per-pass route turnover and per-expert/per-loop health; only then compare shared and loop-specific router copies in token/FLOP-matched canaries. Looped-MoE evidence motivates the experiment but does not establish the winner for this top-1 recurrent model (`S050–S057, S078–S080, S106, S144–S146, S230`).
+5. **Staging/dropout (reject as default):** train shared FFN and experts jointly and trainably; do not freeze experts, set per-expert LR, or enable expert dropout by default. Dense-to-MoE conversion is only a post-coherence canary with exact logit-equality and matched-token/compute checks (`S011–S015, S043, S074–S076, S109–S112, S210–S215, S237–S239`).
+6. **QAT/INT4 (conditional; needs deployment-path validation):** keep the established fake-QAT path only if it matches the N64 packed expert format and improves the actual deployed path. The measured −0.037±0.002 CE of float versus fake-QAT is not a packed-INT4 comparison and cannot establish an INT4 gain; verify export, per-expert quantization error, route agreement, and paired heldout loss before changing policy (`S020, S044–S046, S096–S100, S168–S173; CHECKPOINT_EVALS.md §c`).
+
+### Local-check reconciliation
+
+- `CHECKPOINT_EVALS.md` confirms shared-KV decode parity with teacher-forced evaluation to about 1e-5 max logit error; the worse full-per-loop-KV result is not a fair untrained alternative because the checkpoint was trained with sharing. This supports keeping the shared-KV baseline, not adding a MoE change.
+- The same-token route swap's +0.547 nats and fake-QAT-vs-float's 0.037 nats are checkpoint diagnostics, not trained-router and packed-INT4 ablations. They narrow interpretation of the integrated recipe; they do not contradict its proposal to run matched canaries.
+- At step 17172, positions 256–511 remain +0.641±0.023 CE above positions 0–255, with a sharp rise after position 320. Follow the lead's seq-512 restart decision using `--perf-coalesce 1 --grad-accum 32` under the current VRAM constraint (`CHECKPOINT_EVALS.md §d; SEQ512_SWITCH.md`). This is a stage-plan dependency, not evidence to change MoE settings.
+- A currently queued M1 draft ticket (`df8d70`) is still `sent:false`; there is no M1 conversation URL for the requested same-thread final Web round. Do not claim M1 review or M2 completion. The local result and source archive remain the basis of these verdicts; the queued draft must not be retried or duplicated.
 
 A 124M GPT-2-small study is the closest direct small top-1 training evidence reviewed: layerwise token top-1 beat the dense active-parameter-matched baseline; frozen routing nearly matched learned routing, but its limited seeds, no capacity limit and non-looped architecture constrain transfer. A 145M MiniMind2-MoE project and a reported 150–200M top-2 Tiny-MoE are useful implementation-scale neighbors, not controlled evidence for D640; a 129M-active/186M-total ∞-MoE uses continuous masks and should not be treated as a top-1 result. New SGLang/Slime and verl primary implementation sources now establish that MoE-only fake-quant QAT is technically practiced at large-model RL scale: BF16 master weights, fake quant + STE, INT4 W4A16 group-32, with the exact rollout format matched. Verl documents a router/high-precision exclusion and actor-vs-rollout log-prob checks. Transfer to D640 still depends on the N64 kernel and the actual training stage; QAT is conditional on a measured deployment gap, not a default quality improvement. These leads do not establish a numeric D640 quality gain.
 
-See SOURCES.tsv and sources/S*.md. Key source groups: S001–S005 Switch/ST-MoE/OLMoE/DeepSeekMoE; S031–S035 route prediction; S043 upcycling; S044–S046/S049/S052 quantization; S048 repeated-data risk; S050–S057 looped routing and expert tying; S059–S062 load-balance dynamics and expert-use/evaluation cautions; S096–S100 large-MoE QAT implementation and route-replay evidence; S103–S107 same-token prefetch, stale-route and cross-depth sharing evidence.
+See SOURCES.tsv and sources/S*.md. Key source groups: S001–S005 Switch/ST-MoE/OLMoE/DeepSeekMoE; S031–S035 route prediction; S043 upcycling; S044–S046/S049/S052 quantization; S048 repeated-data risk; S050–S057 looped routing and expert tying; S059–S062 balance dynamics; S096–S100 large-MoE QAT and route-replay evidence; S103–S107 same-token prefetch and cross-depth sharing; S219–S220 live telemetry and balance scope; S230 loop routing; S237–S239 low-scale counterexample.
