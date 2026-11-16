@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How ENGRAFT works: n-gram table, overlay, descent</title>
+<meta name="description" content="How ENGRAFT writes facts into the PLE / Engram n-gram table of Qwen3.8-Flash-Next: the 16 rows read at each position, the overlay, and the usage-corpus descent.">
+<link rel="canonical" href="https://engraft-engram.dev/method/">
+
+<meta name="author" content="fulvian">
+<meta name="theme-color" content="#fbfbf9">
+<meta name="color-scheme" content="light">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ENGRAFT">
+<meta property="og:title" content="How ENGRAFT works: n-gram table, overlay, descent">
+<meta property="og:description" content="How ENGRAFT writes facts into the PLE / Engram n-gram table of Qwen3.8-Flash-Next: the 16 rows read at each position, the overlay, and the usage-corpus descent.">
+<meta property="og:url" content="https://engraft-engram.dev/method/">
+<meta property="og:image" content="https://engraft-engram.dev/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A wall of small drawers, sixteen of them lit in pastel green and yellow: the rows one position reads.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="How ENGRAFT works: n-gram table, overlay, descent">
+<meta name="twitter:description" content="How ENGRAFT writes facts into the PLE / Engram n-gram table of Qwen3.8-Flash-Next: the 16 rows read at each position, the overlay, and the usage-corpus descent.">
+<meta name="twitter:image" content="https://engraft-engram.dev/img/og.png">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/markdown" href="/method.md" title="This page as Markdown">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<link rel="preload" href="/fonts/geist-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/geist-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "TechArticle",
+   "@id": "https://engraft-engram.dev/method/",
+   "url": "https://engraft-engram.dev/method/",
+   "name": "How ENGRAFT works: n-gram table, overlay, descent",
+   "description": "How ENGRAFT writes facts into the PLE / Engram n-gram table of Qwen3.8-Flash-Next: the 16 rows read at each position, the overlay, and the usage-corpus descent.",
+   "isPartOf": {
+    "@id": "https://engraft-engram.dev/#site"
+   },
+   "inLanguage": "en",
+   "datePublished": "2026-09-26",
+   "dateModified": "2026-09-26",
+   "author": {
+    "@type": "Person",
+    "name": "fulvian",
+    "url": "https://github.com/fulvian",
+    "sameAs": [
+     "https://github.com/fulvian"
+    ]
+   },
+   "headline": "How ENGRAFT works: n-gram table, overlay, descent",
+   "about": [
+    "n-gram lookup table",
+    "Engram",
+    "knowledge editing",
+    "Qwen3.8-Flash-Next",
+    "llama.cpp"
+   ]
+  }
+ ]
+}
+</script>
+
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-head">
+<div class="wrap">
+<a class="mark" href="/" aria-label="ENGRAFT home"><svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#17201c"/><rect x="5.5" y="5.5" width="5" height="5" rx="1.4" fill="rgba(255,255,255,0.16)"/><rect x="11.5" y="5.5" width="5" height="5" rx="1.4" fill="rgba(255,255,255,0.16)"/><rect x="17.5" y="5.5" width="5" height="5" rx="1.4" fill="#b9e2c9"/><rect x="5.5" y="11.5" width="5" height="5" rx="1.4" fill="rgba(255,255,255,0.16)"/><rect x="11.5" y="11.5" width="5" height="5" rx="1.4" fill="#f3d98c"/><rect x="17.5" y="11.5" width="5" height="5" rx="1.4" fill="rgba(255,255,255,0.16)"/><rect x="5.5" y="17.5" width="5" height="5" rx="1.4" fill="#f2b3a6"/><rect x="11.5" y="17.5" width="5" height="5" rx="1.4" fill="rgba(255,255,255,0.16)"/><rect x="17.5" y="17.5" width="5" height="5" rx="1.4" fill="rgba(255,255,255,0.16)"/></svg><span>ENGRAFT</span></a>
+<nav class="nav" aria-label="Main"><a href="/method/" aria-current="page">Method</a><a href="/results/">Results</a><a href="/simulator/">Simulator</a><a href="/open-problems/">Open problems</a><a href="/log/">Log</a><a href="/faq/">FAQ</a><a href="/paper/">Paper</a><a href="/about/">About</a><a class="ext" href="https://github.com/fulvian/engraft-ngram">GitHub</a></nav>
+</div>
+</header>
+<div class="stage"><div class="wrap"><span class="stage-tag">Early-stage research</span><span>ENGRAFT is an experimental technique, a few weeks old. What you read here are first measurements on one model, not a product.</span></div></div>
+<main id="main">
+<div class="wrap">
+<header class="page-head">
+<p class="eyebrow">Method</p>
+<h1>How ENGRAFT writes a fact into the table</h1>
+<p class="lede">Qwen3.8-Flash-Next reads 16 rows of a 320-million-row lookup table at every position. ENGRAFT finds new values for a small set of those rows by gradient descent, so that the model answers with the new fact, and ships them as an overlay the engine substitutes at read time.</p>
+</header>
+
+<div class="stack">
+
+<section aria-labelledby="h-table">
+<div class="prose">
+<h2 id="h-table">The table</h2>
+<p>Some recent language models carry a large n-gram lookup table next to the transformer. DeepSeek calls the design <em>Engram</em>. Qwen3.8-Flash-Next (125B parameters, 6B active) has one, which llama.cpp calls the PLE table. Its rows are addressed by exact token n-grams and read before almost all of the model's computation.</p>
+</div>
+<figure class="panel mt">
+<svg class="illo mech-anim" viewBox="0 0 1080 330" role="img" aria-labelledby="mech-t mech-d"><title id="mech-t">How one position reads the table</title><desc id="mech-d">The last two and three tokens are hashed by 16 heads into 16 rows of a 320-million-row table; the rows are added to the model at block 1. An overlay rewrites some of those rows.</desc><defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9aa39e"/></marker></defs><g class="m-title m-t1"><circle cx="41" cy="44" r="11" fill="#e4f3ea"/><text x="41" y="48.5" text-anchor="middle" font-size="12" fill="#2d6a4d">1</text><text class="t-h" x="62" y="49" font-size="16">The last two and three tokens</text></g><g class="m-title m-t2"><circle cx="401" cy="44" r="11" fill="#e4f3ea"/><text x="401" y="48.5" text-anchor="middle" font-size="12" fill="#2d6a4d">2</text><text class="t-h" x="422" y="49" font-size="16">16 rows of 320 million</text></g><g class="m-title m-t3"><circle cx="841" cy="44" r="11" fill="#e4f3ea"/><text x="841" y="48.5" text-anchor="middle" font-size="12" fill="#2d6a4d">3</text><text class="t-h" x="862" y="49" font-size="16">Added early in the model</text></g><rect x="30" y="150" width="104" height="36" rx="8" fill="#ffffff" stroke="#d6dad4"/><text class="t-ink" x="82.0" y="173" text-anchor="middle" font-size="15">Douglas</text><rect x="142" y="150" width="80" height="36" rx="8" fill="#ffffff" stroke="#d6dad4"/><text class="t-ink" x="182.0" y="173" text-anchor="middle" font-size="15">Quail</text><rect x="230" y="150" width="52" height="36" rx="8" fill="#ffffff" stroke="#d6dad4"/><text class="t-ink" x="256.0" y="173" text-anchor="middle" font-size="15">’s</text><g class="m-bi"><path d="M142 140 V132 H282 V140" fill="none" stroke="#2d6a4d" stroke-width="2" stroke-linecap="round"/><rect x="150" y="100" width="124" height="22" rx="11" fill="#e4f3ea"/><text x="212" y="115" text-anchor="middle" font-size="12" fill="#2d6a4d">bigram · 8 rows</text></g><g class="m-tri"><path d="M30 196 V204 H282 V196" fill="none" stroke="#86650f" stroke-width="2" stroke-linecap="round"/><rect x="96" y="214" width="124" height="22" rx="11" fill="#fcf3d6"/><text x="158" y="229" text-anchor="middle" font-size="12" fill="#86650f">trigram · 8 rows</text></g><text x="30" y="290" font-size="12" fill="#7b8580">one position of</text><text x="30" y="307" font-size="12" fill="#7b8580">“Douglas Quail’s profession is”</text><path class="m-flow m-a1" d="M300 168 H364" stroke="#9aa39e" stroke-width="2" marker-end="url(#ah)"/><text x="332" y="158" text-anchor="middle" font-size="11" fill="#7b8580">hash</text><rect x="392" y="82" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="418" y="82" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="444" y="82" width="20" height="20" rx="5" fill="#f4f5f2"/><rect class="m-lit" style="--c:#b9e2c9;--i:0" x="470" y="82" width="20" height="20" rx="5" fill="#b9e2c9"/><rect x="496" y="82" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="522" y="82" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="548" y="82" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="574" y="82" width="20" height="20" rx="5" fill="#f4f5f2"/><rect class="m-lit" style="--c:#f3d98c;--i:1" x="600" y="82" width="20" height="20" rx="5" fill="#f3d98c"/><rect x="626" y="82" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="652" y="82" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="678" y="82" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="704" y="82" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="730" y="82" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="392" y="108" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="418" y="108" width="20" height="20" rx="5" fill="#f4f5f2"/><rect class="m-lit" style="--c:#f3d98c;--i:3" x="444" y="108" width="20" height="20" rx="5" fill="#f3d98c"/><rect x="470" y="108" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="496" y="108" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="522" y="108" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="548" y="108" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="574" y="108" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="600" y="108" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="626" y="108" width="20" height="20" rx="5" fill="#f4f5f2"/><rect class="m-lit" style="--c:#b9e2c9;--i:2" x="652" y="108" width="20" height="20" rx="5" fill="#b9e2c9"/><rect x="678" y="108" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="704" y="108" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="730" y="108" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="392" y="134" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="418" y="134" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="444" y="134" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="470" y="134" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="496" y="134" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="522" y="134" width="20" height="20" rx="5" fill="#f4f5f2"/><rect class="m-lit" style="--c:#b9e2c9;--i:4" x="548" y="134" width="20" height="20" rx="5" fill="#b9e2c9"/><rect class="m-ring" x="549.5" y="135.5" width="17" height="17" rx="4" fill="none" stroke="#f2b3a6" stroke-width="3"/><rect x="574" y="134" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="600" y="134" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="626" y="134" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="652" y="134" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="678" y="134" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="704" y="134" width="20" height="20" rx="5" fill="#f4f5f2"/><rect class="m-lit" style="--c:#f3d98c;--i:5" x="730" y="134" width="20" height="20" rx="5" fill="#f3d98c"/><rect x="392" y="160" width="20" height="20" rx="5" fill="#f4f5f2"/><rect class="m-lit" style="--c:#b9e2c9;--i:6" x="418" y="160" width="20" height="20" rx="5" fill="#b9e2c9"/><rect x="444" y="160" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="470" y="160" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="496" y="160" width="20" height="20" rx="5" fill="#f4f5f2"/><rect class="m-lit" style="--c:#f3d98c;--i:7" x="522" y="160" width="20" height="20" rx="5" fill="#f3d98c"/><rect class="m-ring" x="523.5" y="161.5" width="17" height="17" rx="4" fill="none" stroke="#f2b3a6" stroke-width="3"/><rect x="548" y="160" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="574" y="160" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="600" y="160" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="626" y="160" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="652" y="160" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="678" y="160" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="704" y="160" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="730" y="160" width="20" height="20" rx="5" fill="#f4f5f2"/><rect class="m-lit" style="--c:#f3d98c;--i:9" x="392" y="186" width="20" height="20" rx="5" fill="#f3d98c"/><rect x="418" y="186" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="444" y="186" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="470" y="186" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="496" y="186" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="522" y="186" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="548" y="186" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="574" y="186" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="600" y="186" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="626" y="186" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="652" y="186" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="678" y="186" width="20" height="20" rx="5" fill="#f4f5f2"/><rect class="m-lit" style="--c:#b9e2c9;--i:8" x="704" y="186" width="20" height="20" rx="5" fill="#b9e2c9"/><rect x="730" y="186" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="392" y="212" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="418" y="212" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="444" y="212" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="470" y="212" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="496" y="212" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="522" y="212" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="548" y="212" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="574" y="212" width="20" height="20" rx="5" fill="#f4f5f2"/><rect class="m-lit" style="--c:#b9e2c9;--i:10" x="600" y="212" width="20" height="20" rx="5" fill="#b9e2c9"/><rect x="626" y="212" width="20" height="20" rx="5" fill="#f4f5f2"/><rect class="m-lit" style="--c:#f3d98c;--i:11" x="652" y="212" width="20" height="20" rx="5" fill="#f3d98c"/><rect x="678" y="212" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="704" y="212" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="730" y="212" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="392" y="238" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="418" y="238" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="444" y="238" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="470" y="238" width="20" height="20" rx="5" fill="#f4f5f2"/><rect class="m-lit" style="--c:#b9e2c9;--i:12" x="496" y="238" width="20" height="20" rx="5" fill="#b9e2c9"/><rect x="522" y="238" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="548" y="238" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="574" y="238" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="600" y="238" width="20" height="20" rx="5" fill="#f4f5f2"/><rect class="m-lit" style="--c:#f3d98c;--i:13" x="626" y="238" width="20" height="20" rx="5" fill="#f3d98c"/><rect class="m-ring" x="627.5" y="239.5" width="17" height="17" rx="4" fill="none" stroke="#f2b3a6" stroke-width="3"/><rect x="652" y="238" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="678" y="238" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="704" y="238" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="730" y="238" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="392" y="264" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="418" y="264" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="444" y="264" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="470" y="264" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="496" y="264" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="522" y="264" width="20" height="20" rx="5" fill="#f4f5f2"/><rect class="m-lit" style="--c:#f3d98c;--i:15" x="548" y="264" width="20" height="20" rx="5" fill="#f3d98c"/><rect x="574" y="264" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="600" y="264" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="626" y="264" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="652" y="264" width="20" height="20" rx="5" fill="#f4f5f2"/><rect class="m-lit" style="--c:#b9e2c9;--i:14" x="678" y="264" width="20" height="20" rx="5" fill="#b9e2c9"/><rect x="704" y="264" width="20" height="20" rx="5" fill="#f4f5f2"/><rect x="730" y="264" width="20" height="20" rx="5" fill="#f4f5f2"/><text x="392" y="308" font-size="12" fill="#7b8580">a 14 × 8 slice · red rings: rows an overlay rewrites</text><path class="m-flow m-a2" d="M762 165 H818" stroke="#9aa39e" stroke-width="2" marker-end="url(#ah)"/><text x="790" y="155" text-anchor="middle" font-size="11" fill="#7b8580">add</text><g class="m-top"><rect x="840" y="84" width="180" height="30" rx="8" fill="#ffffff" stroke="#d6dad4"/><text class="t-ink" x="930" y="104" text-anchor="middle" font-size="13">block 47</text></g><text x="930" y="134" text-anchor="middle" font-size="16" fill="#7b8580">⋮</text><rect class="m-b1" x="840" y="150" width="180" height="30" rx="8" fill="#e4f3ea" stroke="#b9e2c9"/><text x="930" y="170" text-anchor="middle" font-size="13" fill="#2d6a4d">block 1  + 16 rows</text><rect x="840" y="190" width="180" height="30" rx="8" fill="#ffffff" stroke="#d6dad4"/><text class="t-ink" x="930" y="210" text-anchor="middle" font-size="13">block 0</text><rect x="840" y="230" width="180" height="30" rx="8" fill="#f4f5f2" stroke="#f4f5f2"/><text x="930" y="250" text-anchor="middle" font-size="13" fill="#7b8580">token embedding</text><path class="m-flow m-a3" d="M1040 256 V96" stroke="#9aa39e" stroke-width="2" marker-end="url(#ah)"/><text x="840" y="290" font-size="12" fill="#7b8580">the rest of the model reads</text><text x="840" y="307" font-size="12" fill="#7b8580">what the rows added</text></svg>
+</figure>
+<div class="steps mt">
+<div class="step"><span class="num">1</span><h3>Window</h3><div class="tokens"><span>Douglas</span><span class="w">Quail</span><span class="w">’s</span></div><p>At each position the current token and its predecessors form a bigram and a trigram.</p></div>
+<div class="step"><span class="num">2</span><h3>Hash</h3><p>Each window is mixed with the model's own multipliers. Eight heads take the bigram hash, eight the trigram hash, each modulo its own share of the table.</p></div>
+<div class="step"><span class="num">3</span><h3>Read</h3><p>The 16 rows, 160 numbers each, stored in 4-bit blocks, are added to the model's hidden state at an early block.</p></div>
+<div class="step"><span class="num">4</span><h3>Overlay</h3><p>An overlay lists row indices and float32 values. The engine fork substitutes them at read time. The model file is never touched.</p></div>
+</div>
+<div class="prose mt">
+<p>There is no free space to write into. A sample of about 3.3 million rows found none that was empty, so every edit overwrites something. The table carries real signal: zeroing all of it raises the loss on Italian text from 0.50 to 1.25 nats per token and changes the most likely token at 27% of positions. The addressing is documented bit for bit in <a href="https://github.com/fulvian/engraft-ngram/blob/b51ead5da6e25a132cdc0f74e3d01243e1562e14/docs/mechanism.md">docs/mechanism.md</a>.</p>
+</div>
+</section>
+
+<section aria-labelledby="h-descent">
+<div class="prose">
+<h2 id="h-descent">The descent, step by step</h2>
+<p>The model, the rest of the table and every weight are frozen. The only variables are table rows.</p>
+</div>
+<div class="open mt" role="list">
+<div class="step" role="listitem"><span class="num">1</span><h3>Usage corpus</h3><p>Short sentences that use each fact in several forms: statement, question, cloze, paraphrase, chat turn. Three splits: training sentences for the descent, held-out sentences for the stopping rule, and test sentences frozen before the first descent and never used for any decision (3,209, 793 and 841 on Quail).</p></div>
+<div class="step" role="listitem"><span class="num">2</span><h3>Rows</h3><p>A subset of the rows the training sentences read, chosen within a row budget: 14,032 rows for the Quail corpus, out of 198,628 that its sentences touch.</p></div>
+<div class="step" role="listitem"><span class="num">3</span><h3>Capture</h3><p>One pass of the base model over the corpus records its targets and its expert routing.</p></div>
+<div class="step" role="listitem"><span class="num">4</span><h3>Descend</h3><p>A differentiable replica of the whole model runs the sentences in batches of 2,048 tokens. The loss rewards the answers and keeps every other position close to the base model.</p></div>
+<div class="step" role="listitem"><span class="num">5</span><h3>Stop</h3><p>When the success rate on the held-out sentences (not the test sentences) stops improving, not when the training loss flattens: the loss bottoms out long before the held-out rate does.</p></div>
+<div class="step" role="listitem"><span class="num">6</span><h3>Measure</h3><p>The overlay goes into the real engine with greedy decoding and is scored once on the test sentences; collateral damage is measured as KL to the base model on neutral text.</p></div>
+</div>
+</section>
+
+<section aria-labelledby="h-routing">
+<div class="prose">
+<h2 id="h-routing">Why routing decides everything</h2>
+<p>Qwen3.8-Flash-Next is a mixture-of-experts model: every block sends each token to a few experts, a discrete choice. The first gradient probes through the engine were noise. Holding the routing fixed during the probe made them agree.</p>
+</div>
+<div class="mirror mt">
+<div><p class="eq">−0.2</p><p>Agreement between +ε and −ε gradient probes, routing free.</p></div>
+<div><p class="eq">−0.999</p><p>The same probes with the routing held fixed.</p></div>
+<div><p class="eq">96<span>/</span>97</p><p>Regressions that coincided with a routing change, in one analysis.</p></div>
+<div><p class="eq">0.625<span>→</span>0.823</p><p>Exact answers when the routing is released during the descent; the other seed went from 0.668 to 0.838.</p></div>
+</div>
+<div class="prose mt">
+<p>The descent therefore pins the routing to the base model's choices while the rows make their large moves, then releases it, so that the rest of the descent trains the computation the engine will actually run.</p>
+</div>
+</section>
+
+<section aria-labelledby="h-mass">
+<div class="prose">
+<h2 id="h-mass">When facts compete</h2>
+<p>Facts about the same subject share rows by content: the subject's own n-grams are read by every sentence about it. When a fact failed, the overlay usually answered with a sibling fact of the same subject, and the fact with more training text won most of these contests.</p>
+</div>
+<figure class="chart mt">
+<div class="chart-head"><h3>37 failures that answered with another written fact, before weighting by mass</h3></div>
+<div class="waffle" role="img" aria-label="the fact with more training text won 27; other cases 10"><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="cap"></i><i class="base"></i><i class="base"></i><i class="base"></i><i class="base"></i><i class="base"></i><i class="base"></i><i class="base"></i><i class="base"></i><i class="base"></i><i class="base"></i></div><ul class="key"><li><i class="cap"></i>the fact with more training text won · 27</li><li><i class="base"></i>other cases · 10</li></ul>
+<p class="small muted">Hash collisions were measured and refuted as a cause. Weighting each fact by its training mass helped: on one seed the per-fact success rate rose by +0.033 (95% interval +0.007 to +0.060); on the other the gain was about a third as large, with an interval that includes zero.</p>
+</figure>
+</section>
+
+<section aria-labelledby="h-cost">
+<div class="prose">
+<h2 id="h-cost">What it produces</h2>
+<p>Writing the facts is a gradient descent of hours on a single workstation, not an instant update. What comes out is one small file.</p>
+</div>
+<div class="mirror two mt">
+<div><p class="eq">14,032</p><p>Table rows rewritten for the 100 Quail facts, out of 320 million.</p></div>
+<div><p class="eq">~90 KB</p><p>Overlay per fact: 9,036,620 bytes for 100 facts.</p></div>
+</div>
+</section>
+
+<section class="pair" aria-label="What is in the public release">
+<div>
+<p class="eyebrow">In the public release</p>
+<ul class="ticks">
+<li>The method, and the descent and capture code</li>
+<li>The measurement code: replica evaluation, damage, engine check, composition probes</li>
+<li>The engine fork that applies overlays</li>
+<li>The compiled Quail corpus, its row set and the overlays</li>
+<li>The configuration of the measured run, and every result file behind the numbers</li>
+</ul>
+</div>
+<div>
+<p class="eyebrow">Not in it</p>
+<ul class="ticks no">
+<li>Our optimized execution path. The public code runs the same descent.</li>
+<li>The tooling that turns documents into a usage corpus. Its outputs, the corpus, the row set and the overlays, are published as data.</li>
+</ul>
+</div>
+</section>
+
+<section class="prose" aria-labelledby="h-before">
+<h2 id="h-before">What came before</h2>
+<p>The first form of ENGRAFT, the <em>surgical graft</em>, wrote eight trigram rows of one trigger per fact. Seven of eight neutral facts took, but facts did not survive rephrasing, and hours per eight facts does not reach a corpus. It was replaced on 8 September 2026. The <a href="/log/">log</a> records every decision and the measurement behind it.</p>
+</section>
+
+</div>
+
+</div>
+</main>
+<footer class="site-foot">
+<div class="wrap">
+<div class="brand">
+<a class="mark" href="/" aria-label="ENGRAFT home"><svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#17201c"/><rect x="5.5" y="5.5" width="5" height="5" rx="1.4" fill="rgba(255,255,255,0.16)"/><rect x="11.5" y="5.5" width="5" height="5" rx="1.4" fill="rgba(255,255,255,0.16)"/><rect x="17.5" y="5.5" width="5" height="5" rx="1.4" fill="#b9e2c9"/><rect x="5.5" y="11.5" width="5" height="5" rx="1.4" fill="rgba(255,255,255,0.16)"/><rect x="11.5" y="11.5" width="5" height="5" rx="1.4" fill="#f3d98c"/><rect x="17.5" y="11.5" width="5" height="5" rx="1.4" fill="rgba(255,255,255,0.16)"/><rect x="5.5" y="17.5" width="5" height="5" rx="1.4" fill="#f2b3a6"/><rect x="11.5" y="17.5" width="5" height="5" rx="1.4" fill="rgba(255,255,255,0.16)"/><rect x="17.5" y="17.5" width="5" height="5" rx="1.4" fill="rgba(255,255,255,0.16)"/></svg><span>ENGRAFT</span></a>
+<p>Facts written into a language model's n-gram table, by gradient descent on table rows only.
+An open research project by <a href="https://github.com/fulvian">fulvian</a>.</p>
+<p class="stamp">engraft-engram.dev is new and still growing. Updated <time datetime="2026-09-26">2026-09-26</time>.</p>
+</div>
+<div>
+<h2>Research</h2>
+<ul><li><a href="/method/">Method</a></li><li><a href="/results/">Results</a></li><li><a href="/simulator/">Simulator</a></li><li><a href="/open-problems/">Open problems</a></li><li><a href="/log/">Log</a></li><li><a href="/faq/">FAQ</a></li><li><a href="/paper/">Paper</a></li><li><a href="/about/">About</a></li></ul>
+</div>
+<div>
+<h2>Source</h2>
+<ul>
+<li><a href="https://github.com/fulvian/engraft-ngram">Code and data (engraft-ngram)</a></li>
+<li><a href="https://github.com/fulvian/llama.cpp/tree/fork-ple">Engine fork (llama.cpp, fork-ple)</a></li>
+<li><a href="/paper/engraft.pdf">Technical report (PDF)</a></li>
+<li><a href="https://github.com/fulvian/engraft-ngram/blob/b51ead5da6e25a132cdc0f74e3d01243e1562e14/CITATION.cff">Citation</a></li>
+<li><a href="/llms.txt">llms.txt</a></li>
+</ul>
+</div>
+</div>
+</footer>
+</body>
+</html>
