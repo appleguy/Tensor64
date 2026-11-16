@@ -181,3 +181,10 @@ https://arxiv.org/abs/2401.12819	{{d}}	paper	Dynamic tying/untying by a learned 
 https://arxiv.org/abs/2203.06211	{{d}}	paper	Staged dense Transformer growth operators preserve optimizer/scheduler state, loss and training dynamics; component insertion or tied MoE/QAT staging is untested.
 https://arxiv.org/abs/2604.14442	{{d}}	paper	A 1.2B five-run comparison studies hierarchical vs flat shared-weight recurrence; architecture evidence, not a D640 training-setting prescription.
 https://github.com/allenai/staged-training	{{d}}	repo	Official Apache-2.0 code demonstrates full-state width/depth growth and resume, not MoE/Engram component staging.
+https://arxiv.org/html/2610.01395	{{d}}	paper	AF-Muon tests tied-token tables at 124M–1B and shared/MoE variants; meaningful for tied-embedding geometry but D640 has untied low-rank head, so not direct prescription.
+https://arxiv.org/html/2611.16905	{{d}}	paper	FOAM reports 124M–760M dense GPT pretraining parity with Muon/SOAP at Muon-like wall time; D640 recurrent/QAT/MoE mismatch and unavailable code block adoption.
+https://github.com/naver-ai/foam	{{d}}	repo	Official FOAM repo states code under internal review and forthcoming; zero visible stars/forks and no release/issues disclosed, so currently not runnable/adoptable.
+local:docs/research_notes/2026-10-20_optimizer_pilot_gpu_a_receipt_v1.md	{{d}}	docs	WRX80 RTX4090 short pilot selects NorMuon multiplier2 over AdamW on fixed NLL but ~4.4% slower; host and non-D640 evidence only.
+local:docs/research_notes/2026-10-20_optimizer_pilot_gpu_b_receipt_v1.md	{{d}}	docs	Two-seed 381-step NorMuon-vs-AdamW host pilot favored NorMuon NLL; throughput parity mixed and not exact D640 quality evidence.
+local:docs/research_notes/2026-10-20_optimizer_pilot_cpu_receipt_v1.md	{{d}}	docs	CPU implementation validates PyTorch Muon hybrid grouping/state/QAT and exact AdamW compatibility; no D640 quality claim.
+local:/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-train-perf-20261115/RESULT_T1.md	{{d}}	docs	CPU coalescing parity passed; checkpoint-fenced GPU A/B pending and lead-owned, so no throughput improvement adopted.
