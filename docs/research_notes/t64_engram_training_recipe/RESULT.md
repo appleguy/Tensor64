@@ -1,7 +1,5 @@
-Incomplete: pass 44 verified Low-Bit N-Gram training code and a clipping alternative; saturation, final search/Web rounds, and integration remain incomplete.
-
-Deliverable: `experiments/g2b_sft_design/retro_run/d640/RECIPE_ENGRAM.md`; passes 42–44 committed in `5ad87109`, `73c4200d`, `b79e173b`.
-Source corpus: 163 external pages plus one local implementation note. Pass 44 code (S154-S161) confirms jointly stepped table/backbone optimizers and separate norm-1 clipping; D640 currently clips all parameters globally, so per-group clipping remains a conditional paired probe only.
-Provisional baseline: step-0 joint training; zero-output V path; AdamW table LR×5/WD0; no gate warmup, freeze, alternation or row-frequency boost; existing 4-bit fake-QAT and one post-first-physical-block injection. Keep Sinkhorn as a matched state-saving probe; measure actual row deltas, gates and held-out BPB.
-Remaining: stability streak 0; continue searches, final three 5+ query rounds and M1/M2 Web rounds; read-only WRX80 config check and integration remain. No GPU work; AO limits writes to Tensor64, so no external Paperclip RESULT/INBOX writes. `git diff --check` passed; latest research commit `b79e173b`.
-Read first: `RECIPE_ENGRAM.md`, `CURSOR.md`, `sources/S159.md`, `sources/S163.md`, `sources/S22.md`; next: seek direct D640-like row-optimizer/QAT evidence and complete rounds/integration (difficulty 4.0: cross-topic research and handoff).
+Incomplete: topic saturation, required M1/M2 Web rounds, read-only resolved-config audit, and integration remain pending.
+Pass 45: added Lngram post-hoc frozen-backbone evidence (S164-S166); source ledger has 166 external opened pages/URLs; saturation streak remains 0.
+Deliverable: `experiments/g2b_sft_design/retro_run/d640/RECIPE_ENGRAM.md`. Provisional default remains step-0 joint Engram training with zero-output path, AdamW table LR×5/WD0, existing 4-bit fake-QAT, and one post-first-physical-block injection. New frozen-base Lngram evidence supports only a separate, optional domain-adaptation control because its latent keys and objective differ.
+Remaining: two consecutive source-stable turns per goal plus final three 5+ query rounds; M1/M2 rounds; read-only D640 resolved config verification; integration with t64-train-recipe (Beads b-913l.9). No GPU work. AO repo-only write boundary noted; external Paperclip RESULT/INBOX were not written.
+Read first: `RECIPE_ENGRAM.md`, `CURSOR.md`, `sources/S164.md`, `sources/S165.md`, `sources/S166.md`.

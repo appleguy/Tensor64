@@ -162,3 +162,6 @@ https://raw.githubusercontent.com/dualverse-ai/lowbit-ngram/main/lowbit_ngram/mo
 https://raw.githubusercontent.com/dualverse-ai/lowbit-ngram/main/lowbit_ngram/cli.py	{{d}}	repo	CLI makes 16-bit training default and exposes low-bit train/finetune/evaluate modes explicitly.
 https://arxiv.org/abs/2104.04552	{{d}}	paper	LookupLM primary abstract reports hashed n-gram table scaling in RNN LMs and long-tail ASR gains.
 https://arxiv.org/html/2104.04552	{{d}}	paper	LookupLM full text says n-gram table and all parameters train from scratch; tests injection at layer 0 versus every layer in an RNN.
+https://arxiv.org/abs/2605.24869	{{d}}	paper	Lngram primary abstract: a different latent-symbol n-gram memory, trained jointly or inserted post hoc; reports frozen-base memory-only adaptation.
+https://arxiv.org/html/2605.24869	{{d}}	paper	Primary full text: Qwen3-1.7B domain adaptation trains new Lngram alone with base frozen, then a separate arm unfreezes the model after an Lngram-only first epoch; unlike token-hash Engram.
+https://github.com/zyaaa-ux/Lngram	{{d}}	repo	Author repository README recommends single-table Lngram with approximate-gradient backprop for reproduction; multi-table/exact gradients are harder/slower; repo links paper and MIT license.
