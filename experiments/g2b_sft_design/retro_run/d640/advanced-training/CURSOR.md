@@ -14,3 +14,8 @@
 ## Pass 1 verification update
 - Current CPU test `test_sft_open_execution.py`: 6 passed when run from NVM tmp with repo on PYTHONPATH; repo-root invocation failed due imported relative `_classes.py` identity path, and the dedicated t64 CPU venv currently has no pytest. No dependency installed.
 - This verifies execution-record/SFT training behavior, not the D640 teacher-KD end-to-end recipe. Prior `D640_POSTTRAIN.md` records its CPU KD smoke metrics and pinned artifacts; verify those paths and/or rerun only if the smoke fixture is available without private data assumptions.
+
+## Provisional ranking added
+- Top readiness is the existing seq-512-at-cooldown resume capability, directly supported by D640 position-wise heldout CE and prior CPU continuation smoke. Current memory note favors `--perf-coalesce 1 --grad-accum 32`; repo script does not expose the patched coalesce flag, so it is explicitly conditional on live trainer confirmation. No live process changed.
+- Existing D640 teacher-KD SFT is ranked as post-coherence readiness, not an immediate alternative.
+- Full exact launch command/live patch acceptance and conclusion-changing source saturation remain open.
