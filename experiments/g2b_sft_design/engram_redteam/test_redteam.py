@@ -18,7 +18,7 @@ class RedteamTests(unittest.TestCase):
         docs = [np.asarray([9, 14, 9, 4, 9, 2, 1, 22], dtype=np.uint32)]
         packed, positions = pack_documents(docs)
         expected = engram_v2_indices(
-            torch.tensor(docs[0][None, :], dtype=torch.long),
+            torch.tensor(docs[0][None, :].astype(np.int64), dtype=torch.long),
             (2, 3), 4, (17, 19), sentinel=512,
             left_ctx=torch.full((1, 2), 3, dtype=torch.long), seed=123,
         )
