@@ -1,0 +1,127 @@
+url	accessed (UTC date)	kind	one-line takeaway
+https://arxiv.org/abs/1807.03819	{{d}}	paper	Universal Transformer is a recurrent self-attentive architecture; direct KV-share/MoE/QAT transfer unproven.
+https://arxiv.org/abs/2203.03466	{{d}}	paper	muP enables widthwise hyperparameter transfer when the model is correctly parameterized; recurrent-depth transfer remains separate.
+https://arxiv.org/abs/2203.00555	{{d}}	paper	DeepNorm stabilizes extremely deep unshared transformers with residual scaling and derived initialization; do not transplant blindly to repeated shared blocks.
+https://arxiv.org/abs/2505.02222	{{d}}	paper	Muon reports batch-size/data-efficiency gains up to 4B but is indirect for single-GPU D640.
+https://arxiv.org/abs/2610.21555	{{d}}	paper	Matched small-LM evidence finds Muon lower equal-data loss but AdamW better equal-time language loss under reference kernels.
+https://arxiv.org/abs/2407.17465	{{d}}	paper	u-muP combines muP with unit scaling for stable scale and low-precision; empirical transfer is widthwise.
+https://arxiv.org/abs/2407.13623	{{d}}	paper	Vocabulary size affects scaling and tokenized-text complexity; larger vocabularies help some larger-model settings, not a direct 8K/640 comparison.
+https://arxiv.org/abs/2605.21486	{{d}}	paper	Recent transfer study identifies embedding learning rate as a potential stability bottleneck; inspect full paper before recipe use.
+https://arxiv.org/abs/2404.06395	{{d}}	paper	MiniCPM introduces WSD for continuous training/data-model scaling, but 1.2B/2.4B results do not directly prescribe D640 cooldown.
+https://arxiv.org/abs/2305.17888	{{d}}	paper	LLM-QAT uses synthetic-output distillation to recover low-bit post-training quality, not evidence for QAT from pretraining step zero.
+https://arxiv.org/abs/2306.00978	{{d}}	paper	AWQ is activation-aware weight-only PTQ without backpropagation; relevant as counterpoint, not QAT recipe evidence.
+https://openreview.net/pdf/f99dd690308d80a71b40ee38b40d7498d1bb862b.pdf	{{d}}	paper	u-muP paper details unit scaling and widthwise learning-rate transfer; not validation of D640 recurrent-loop scale.
+https://arxiv.org/abs/2610.40325	{{d}}	paper	Dense-looped LM scaling study finds moderate looping helps, gains saturate/reverse, loop-specific low-rank adapters help more at higher loops, and shared KV trades memory for quality.
+https://arxiv.org/abs/2610.24135	{{d}}	paper	Mechanistic depth-task study reports tied loop models can build iterative computation absent intermediate supervision; LR changes affect untied baseline, task-specific transfer caution.
+https://arxiv.org/abs/2609.39892	{{d}}	paper	Graph-walk experiments show hidden state can steer shared loop transitions; intermediate supervision changes which operations can be selected.
+https://arxiv.org/abs/2606.24998	{{d}}	paper	Controlled 344M study finds intermediate exact-document repetition can waste substantial compute; directly motivates auditing repeat structure, not a 4-epoch numeric claim.
+https://arxiv.org/abs/2205.10487	{{d}}	paper	Repeated-data experiments find double descent and severe harms at specific repeat fractions/frequencies; trainset-specific risk only.
+https://arxiv.org/abs/2410.21676	{{d}}	paper	85M-1.2B LM experiments find critical batch depends strongly on data amount and weakly on model size at fixed data; supports a matched batch probe.
+https://arxiv.org/abs/2410.05192	{{d}}	paper	WSD stable and rapid-decay phases play distinct roles; supports checkpoint branching but not D640's exact 15% cooldown.
+https://arxiv.org/abs/2312.10523	{{d}}	paper	PALOMA recommends fixed vocab or BPB for comparisons, fixed training order, and variance-aware eval subsampling.
+https://arxiv.org/abs/2606.18524	{{d}}	paper	Looped residual analysis argues shared residual updates need 1/N scaling and LR depends on unique depth; check D640 implementation before transfer.
+https://arxiv.org/abs/2410.07524	{{d}}	paper	Billion-scale dense-to-MoE upcycling supports warm-started expert expansion over dense continuation, but not D640's recurrent scale.
+https://arxiv.org/abs/2502.19261	{{d}}	paper	Drop-Upcycling reports partial FFN reinitialization can aid specialization vs naive copied experts; top-2 billion-scale evidence only.
+https://pytorch.org/blog/quantization-aware-training/	{{d}}	docs	PyTorch LLM QAT experiments are finetuning-stage and leave timing as a hyperparameter; report QAT quality recovery and overhead.
+https://pytorch.org/blog/paretoq-scaling-laws-in-extremely-low-bit-llm-quantization/	{{d}}	docs	ParetoQ reports FP pretraining plus about 10% QAT budget beats all-QAT-from-scratch in its low-bit study; extrapolate cautiously.
+https://arxiv.org/abs/2406.06385	{{d}}	paper	LR-QAT uses grid-aware low-rank auxiliaries as memory-efficient extended pretraining for pretrained LLMs, not a from-scratch D640 test.
+https://arxiv.org/abs/2509.24406	{{d}}	paper	Muon optimization study for language models with latent attention and MoE; use as optimizer evidence only after checking its exact scale and comparison conditions.
+https://arxiv.org/abs/2506.15025	{{d}}	paper	Embedding LR depends on vocabulary size/frequency; tested sqrt(width) scaling improves 1B training, but not a direct 640/8K result.
+https://proceedings.neurips.cc/paper_files/paper/2025/file/2e067924aeeb02ae9919803fd08d8b4b-Paper-Conference.pdf	{{d}}	paper	Embedding-layer scaling study shows vocabulary-size and token-frequency effects; supports independent embedding LR/head probes rather than direct transfer.
+https://openreview.net/pdf?id=HNZfblGcKG	{{d}}	paper	Controlled mid-training shows target-data scheduling interacts with LR schedule; sequence of targeted data and cooldown should be jointly probed.
+https://arxiv.org/abs/2308.12284	{{d}}	paper	At 6.7B, intelligent replay beats random repetition and one-pass baseline; 4x exposure alone is not inherently bad or good.
+https://openreview.net/references/pdf?id=2H4gX65yI	{{d}}	paper	V-MoE upcycling copies dense MLP weights into experts; randomly initialized experts recover slower in its large vision models.
+https://aclanthology.org/2024.findings-emnlp.614.pdf	{{d}}	paper	New tokenizer rows can be warm-started by freezing backbone and training embeddings/unembedding on 10M tokens, a vocabulary-expansion setup rather than D640 native pretraining.
+https://github.com/deepseek-ai/Engram	{{d}}	repo	Official Engram repo describes complementary sparse-memory/MoE scaling at 27B; no small-model staging recipe is disclosed in README.
+https://www.cis.upenn.edu/~ccb/publications/deduplicating-training-data-makes-lms-better.pdf	{{d}}	paper	Deduplication reduces memorization and train-test overlap and can reduce steps to equal or better accuracy; audit exact/near duplicates before replay recommendations.
+https://arxiv.org/abs/2610.00673	{{d}}	paper	Direct 1.4B looped-LM study supports pre-norm, per-loop gradient measurement, fixed recurrent depth and two-stage quality mid-training; settings remain much larger than D640.
+https://arxiv.org/abs/2610.31943	{{d}}	paper	19M–76M recurrent synthetic-task study finds normalization can harm depth extrapolation when trained/inference topology differs; do not change loop-boundary topology without matched tests.
+https://arxiv.org/pdf/2005.14165	{{d}}	paper	GPT-3 reports AdamW-like Adam betas .9/.95, clip1, WD.1, warmup, batch ramp and without-replacement sampling; older much larger-scale precedent only.
+https://arxiv.org/abs/2611.03633	{{d}}	paper	OLMo-60M controlled study shows Muon has lower pretraining loss but AdamW can produce better post-training robustness at larger token budgets; outcome depends on objective.
+https://arxiv.org/abs/2502.16982	{{d}}	paper	Moonlight scaling experiments report Muon compute efficiency at large MoE scale but depend on weight decay and per-parameter update scaling.
+https://arxiv.org/abs/2402.17764	{{d}}	paper	BitNet b1.58 is a distinct ternary-from-scratch architecture, not evidence for inserting fake-quant INT4 from step zero into D640.
+https://arxiv.org/pdf/2402.00838	{{d}}	paper	OLMo-7B release supports AdamW, beta .9/.95, clip 1 and a 10x LR endpoint; larger-scale recipe not a D640 LR transfer.
+https://arxiv.org/pdf/2403.09611	{{d}}	paper	MM1 uses a 9M–1.2B LR sweep and scaling fit, illustrating small-scale LR tuning before extrapolation; multimodal objective limits direct transfer.
+https://arxiv.org/abs/2508.15390	{{d}}	paper	Controlled 24K–196K vocab scaling shows frequency skew and segmentation affect loss; cannot directly infer 8K performance, favor fixed-vocab BPB comparison.
+https://arxiv.org/abs/2608.11361	{{d}}	paper	1.3B–2.3B experiments find vocabulary quality/system optimum varies with serving batch; 8K D640 question needs same-model BPB/fit check.
+https://arxiv.org/abs/2310.08754	{{d}}	paper	24-model 2.6B tokenizer study finds tokenizer choice affects downstream quality/cost and fertility alone is not reliable; scale too large for direct transfer.
+https://arxiv.org/abs/2605.01188	{{d}}	paper	988 BLT models from 50M–7B find compute-optimal scaling relates to bytes, not token counts; report BPB and data bytes alongside token budget.
+https://arxiv.org/abs/2602.22592	{{d}}	paper	pQuant studies QAT-from-scratch at 1–1.58-bit and 300M–2.6B, with a two-phase LR/WD schedule; indirect for D640 INT4.
+https://arxiv.org/abs/2604.07888	{{d}}	paper	ArXiv page advertises progressive low-bit QAT but its opened body is a LaTeX placeholder, so claims are unverified and excluded from recommendations.
+https://arxiv.org/abs/2601.14888	{{d}}	paper	Reasoning QAT on pretrained models favors PTQ initialization and aligned calibration/training domains; not scratch pretraining evidence.
+https://pytorch.org/blog/quantization-aware-training/	{{d}}	docs	Official PyTorch example demonstrates INT4-weight fake-QAT fine-tuning and convert flow, but not from-scratch timing.
+https://arxiv.org/abs/2609.34218	{{d}}	paper	Loop Dropout finds late-loop bias in shared LoRA updates, but applies to post-training adapters rather than base pretraining.
+https://arxiv.org/abs/2606.18524	{{d}}	paper	Loop-μP derives residual 1/N scaling for shared recurrences and LR transfer independent of N in tested language models; directly relevant but architecture mapping needed.
+https://arxiv.org/abs/2604.21106	{{d}}	paper	Iso-depth pretraining estimates recurrence value φ=0.46; truncating BPTT reduces φ to 0.38 while hyperconnections raise it to 0.65.
+https://arxiv.org/abs/2610.38422	{{d}}	paper	Matched-token and matched-time looped-LM study finds backward-window advantage changes with budget; compare windows at target wall time.
+https://arxiv.org/html/2604.21106	{{d}}	paper	Full paper gives controlled iso-depth protocol and recurrence-equivalence result; repeated loop compute does not equal unique layers at fixed compute.
+https://arxiv.org/html/2610.38422	{{d}}	paper	Full paper details matched-time/token backward-window comparisons; the best window changes with budget and should be selected on target compute.
+https://arxiv.org/html/2609.34218	{{d}}	paper	Full paper shows late-loop bias in shared LoRA and tests stochastic loop application with rescaling; fine-tuning-only relevance.
+file:///srv/wrx-windows/E/z-src/tensor64-g2b-canary/experiments/t64_quality/train_t64cs_d640.py	{{d}}	repo	Read-only WRX80 snapshot shows exact D640 loop implementation: 5 groups × 2 physical layers × 2 loops; unit residual additions, learned per-step embeddings, shared loop KV, per-layer routers; current files are dirty/untracked.
+https://arxiv.org/abs/2609.36636	{{d}}	paper	Controlled looped-LM study finds recurrence/conditioning effects depend on allocation and task; timestep conditioning is not universal.
+https://arxiv.org/html/2609.36636	{{d}}	paper	Full text reports conditioning gains vary by recurrent stack allocation; test only with topology-matched metrics.
+https://arxiv.org/abs/2610.02383	{{d}}	paper	Shared-memory looped transformers at 150M–1B report better validation PPL and 76–79% less context memory than same-size TF baselines.
+https://arxiv.org/html/2610.02383	{{d}}	paper	Full text reports shared memory stabilizes deeper recurrence where non-shared baseline collapses; design includes local windows unlike D640.
+https://arxiv.org/abs/2609.01343	{{d}}	paper	SMELT compute-matches looped MoE FLOPs, non-embedding parameters and KV cache; reports fitted 6.8–18% training-FLOP savings.
+https://arxiv.org/html/2609.01343	{{d}}	paper	Full text measures cross-visit expert and attention overlap; loop benefits need not imply maximal route divergence.
+https://arxiv.org/abs/2609.40316	{{d}}	paper	Joint loop/MoE scaling law uses bounded sparsity-conditional recurrence mapping to predict heldout loss.
+https://arxiv.org/html/2609.40316	{{d}}	paper	Full text develops expert-path diversity metric and a bounded recurrence mapping; motivates route-diversity telemetry, not direct D640 transfer.
+https://arxiv.org/abs/2605.09165	{{d}}	paper	IsoFLOP study reports Looped-MoE scales better than dense looped baseline, attributing gain to routing divergence.
+https://arxiv.org/html/2605.09165	{{d}}	paper	Full text analyzes expert-route divergence across loop visits; supports measuring D640 loop-specific route overlap.
+https://arxiv.org/abs/2610.01153	{{d}}	paper	LOOM identifies hidden-state drift and expert-selection collapse in deeper recurrent MoE; architecture-specific recipe.
+https://arxiv.org/html/2610.01153	{{d}}	paper	Full text combines residual stabilization, loop-specific routers and segmented BPTT; transfer requires budget-matched probe.
+https://proceedings.mlr.press/v306/liu26cz.html	{{d}}	paper	Controlled ICML 2026 midtraining study finds domain mixture, entry timing and target fraction jointly affect adaptation and forgetting.
+https://arxiv.org/abs/2610.29348	{{d}}	paper	LR and data schedules interact; preferred midtraining mix differs under constant LR versus decay.
+https://arxiv.org/html/2610.29348v2	{{d}}	paper	Full text finds delayed decay after target-data entry beats tested baselines across dense and MoE scans; durations are configuration-dependent.
+https://proceedings.neurips.cc/paper_files/paper/2025/hash/b5f78a17a94da3e34c935515d1b6adae-Abstract-Conference.html	{{d}}	paper	Power Lines derives data-horizon-dependent AdamW weight-decay and batch-size scaling laws.
+https://proceedings.neurips.cc/paper_files/paper/2025/file/b5f78a17a94da3e34c935515d1b6adae-Paper-Conference.pdf	{{d}}	paper	Full paper fits batch and AdamW-timescale power laws; D640 should use them only to design local matched sweeps.
+https://arxiv.org/abs/2509.02046	{{d}}	paper	Optimizer benchmark across 0.1B–1.2B finds optimizer-specific tuning and end-of-budget evaluation necessary; speedups shrink with scale.
+https://arxiv.org/html/2509.02046v3	{{d}}	paper	Full text details optimizer ranking sensitivity to HP tuning, token budget and LR decay; use equal-time full-run comparisons.
+https://arxiv.org/abs/2505.01618	{{d}}	paper	CompleteP reports depth-wise LR/init transfer in dense unique-layer Transformers, but not tied recurrence/MoE.
+https://arxiv.org/html/2505.01618v4	{{d}}	paper	Full text details depth-residual scaling and per-tensor optimizer changes; it requires topology-matched validation for D640.
+https://arxiv.org/abs/2603.10145	{{d}}	paper	LM-head optimization study reports strong rank-constrained gradient suppression; D640 low-rank head needs direct diagnostics.
+https://arxiv.org/html/2603.10145v2	{{d}}	paper	Full text separates expressivity from gradient bottlenecks and cautions alternate output mappings may not solve the latter.
+https://proceedings.neurips.cc/paper_files/paper/2025/hash/c911506647555da03db9c5277cd2221d-Abstract-Conference.html	{{d}}	paper	Controlled vocabulary study attributes large-vocabulary CE gains mainly to frequent-word effects and finds rare-tail tradeoffs.
+https://proceedings.neurips.cc/paper_files/paper/2025/file/c911506647555da03db9c5277cd2221d-Paper-Conference.pdf	{{d}}	paper	Full text includes size-matched 24K/49K and tied-embedding checks; no direct evidence for D640’s 8K tokenizer.
+https://github.com/microsoft/mup	{{d}}	repo	Official µP repo is MIT-licensed but archived read-only since 2026-09-21; mature reference, not an active D640 solution.
+https://training-api.cerebras.ai/en/latest/wsc/Model-zoo/tutorials/mup/mup_docs.html	{{d}}	docs	Official Cerebras guide tunes proxy LR/init/embedding multiplier and transfers by width; recurrence/depth compatibility is not covered.
+https://arxiv.org/abs/2505.01618	{{d}}	paper	CompleteP reports depth-wise LR/init transfer in dense unique-layer Transformers, but not tied recurrence/MoE.
+https://arxiv.org/html/2505.01618v4	{{d}}	paper	Full text details depth-residual scaling and per-tensor optimizer changes; it requires topology-matched validation for D640.
+https://arxiv.org/abs/2603.10145	{{d}}	paper	LM-head optimization study reports strong rank-constrained gradient suppression; D640 low-rank head needs direct diagnostics.
+https://arxiv.org/html/2603.10145v2	{{d}}	paper	Full text separates expressivity from gradient bottlenecks and cautions alternate output mappings may not solve the latter.
+https://proceedings.neurips.cc/paper_files/paper/2025/hash/c911506647555da03db9c5277cd2221d-Abstract-Conference.html	{{d}}	paper	Controlled vocabulary study attributes large-vocabulary CE gains mainly to frequent-word effects and finds rare-tail tradeoffs.
+https://proceedings.neurips.cc/paper_files/paper/2025/file/c911506647555da03db9c5277cd2221d-Paper-Conference.pdf	{{d}}	paper	Full text includes size-matched 24K/49K and tied-embedding checks; no direct evidence for D640’s 8K tokenizer.
+https://github.com/microsoft/mup	{{d}}	repo	Official µP repo is MIT-licensed but archived read-only since 2026-09-21; mature reference, not an active D640 solution.
+https://training-api.cerebras.ai/en/latest/wsc/Model-zoo/tutorials/mup/mup_docs.html	{{d}}	docs	Official Cerebras guide tunes proxy LR/init/embedding multiplier and transfers by width; recurrence/depth compatibility is not covered.
+https://github.com/EleutherAI/nanoGPT-mup	{{d}}	repo	MIT nanoGPT fork contains a CompleteP branch, but is not the D640 recurrent/MoE/QAT trainer.
+https://arxiv.org/abs/2608.16671	{{d}}	paper	Causal intervention finds backward-gradient truncation harms BPE-8192 LMs but does not establish the natural head projection is harmful.
+https://kybern.dev/research/lm-head-bottleneck/	{{d}}	product	Independent ~58.9M report says lower-rank heads hurt and 8K/16K vocabularies match 32K in BPB; reported, not independently verified.
+https://arxiv.org/html/2608.16671	{{d}}	paper	Full text distinguishes gradient geometry from causal harm and warns projection diagnostics alone did not predict progress.
+https://github.com/quesswho/looped-transformer/blob/master/README.md	{{d}}	repo	~50M BabyLM looped stack trained for 10 epochs reports val-BPB gain 1.322→1.315 over dense-depth-8 baseline in two seeds; different recipe, proxy evidence only.
+https://github.com/wdlctc/full-looped-transformer-code	{{d}}	repo	Full prediction-feedback loop repository records one-run results and explicit LR/config; loop control improves val loss but adds vocabulary-feedback compute and is not D640-equivalent.
+https://github.com/epfml/looped-moe	{{d}}	repo	Open MoE expert-tying code keeps routers/attention/norms layer-specific and uses tied-LR divisor sqrt(group); not direct full-block recurrence/QAT evidence.
+https://arxiv.org/abs/2505.14302	{{d}}	paper	268-experiment W4A4 scaling study says token horizon and quantization granularity affect error; FC2 activation outliers are a key limit, not D640 mixed fake-QAT timing evidence.
+https://aclanthology.org/2024.emnlp-main.890.pdf	{{d}}	paper	LLaMA-MoE converts dense FFNs into experts, then continues pretraining gates and model with studied data sampling; scale is 7B and conversion is not D640 architecture evidence.
+https://arxiv.org/html/2610.00673	{{d}}	paper	Full LoopLM paper reports simple pretraining→quality-midtraining recipe and controlled dense comparisons; warmup prevents early exit-gate collapse in its distinct gated architecture.
+https://arxiv.org/abs/2607.10681	{{d}}	paper	CPU-scale pre-LayerNorm recurrence analysis frames normalization as implicit gain control and recommends watching stability margin/activation norms; larger-scale validation remains open.
+https://arxiv.org/abs/2605.18797	{{d}}	paper	Fully Looped Transformer identifies early gradient oscillation and residual explosion in high-loop models; its topology-specific injection changes are not direct D640 transfer.
+https://arxiv.org/abs/2609.04577	{{d}}	paper	51M–253M overtraining sweep finds optimizer rankings, preferred LR schedule, weight decay, and optimizer memory depend on training horizon; Muon/SOAP gains persist with per-horizon tuning.
+https://arxiv.org/abs/2608.11859	{{d}}	paper	Small-scale scaling-methodology paper finds small models are hyperparameter-sensitive and rigorous tuning is essential; quantitative extrapolation still faces statistical limits.
+https://arxiv.org/abs/2607.14427	{{d}}	paper	135M recurrent LM study measures per-token convergence via successive-output KL/state change; supports loop-indexed output-delta telemetry but is single-scale/seed and randomized-depth.
+https://arxiv.org/abs/2603.26663	{{d}}	paper	Mechanistic study finds tied embedding gradients are dominated early by output updates, biasing shared embeddings toward unembedding; does not directly test D640's rank-128 untied head.
+https://ada.liacs.leidenuniv.nl/papers/ParEtAl25.pdf	{{d}}	paper	Small-scale study trains 17M/58M/91M models on TinyStories with 8K and BabyLM with 16K tokenizers; supports contextual 8K plausibility but not a controlled vocabulary optimum.
+https://aclanthology.org/2024.naacl-long.179/	{{d}}	paper	NAACL study of 28 scratch 1.5B models finds heterogeneous books+web help broadly; quality filtering can improve benchmark scores but also raise toxic generations.
+https://aclanthology.org/2024.naacl-long.179.pdf	{{d}}	paper	Full text details domain ablations and quality/toxicity tradeoffs; broad diverse sources are recommended rather than narrow target-only corpora.
+https://arxiv.org/html/2507.07101	{{d}}	paper	30M/124M batch-size experiments say small batches can be robust and favor token-half-life adjustment of beta2; this does not imply D640's 131k-token batch should shrink.
+https://arxiv.org/abs/2412.01505	{{d}}	paper	125M–2.6B study varies global batch and LR, but its minimum batches 0.5M tokens and scale differ substantially from D640's 131k-token batch.
+https://arxiv.org/abs/2610.04002	{{d}}	paper	At 1.7B scale fixed minimal input codes support useful capability but underperform a matched learned-input control on several tasks; one run/interface limits certainty.
+https://arxiv.org/html/2610.04002	{{d}}	paper	Full text specifies a 1.7B-class single-run intervention retaining untied output weights and reports lower benchmark scores for fixed inputs; no systems-efficiency claim.
+https://papers.neurips.cc/paper_files/paper/2024/file/cf5a019ae9c11b4be88213ce3f85d85c-Paper-Conference.pdf	{{d}}	paper	Vocabulary-optimum depends jointly on compute, non-vocabulary model size, and training data; evidence spans 33M–3B and does not establish 8K as optimal for D640.
+https://www.cerebras.ai/blog/the-practitioners-guide-to-the-maximal-update-parameterization	{{d}}	docs	µP guide motivates widthwise proxy transfer and careful per-operation activation/gradient/update scaling, not direct transfer to D640 recurrence or its existing parameterization.
+https://arxiv.org/html/2610.33360	{{d}}	paper	A 47M weight-tied recurrent model at width 512 shows a shared-cache continuation penalty after mismatched parallel training; late donor-consistency tuning reduces it, but architecture and training/inference cache path differ from D640.
+https://arxiv.org/html/2605.25966	{{d}}	paper	A 1,345-cell sub-100M study finds linear 33% warmdown best for from-init FP16/INT8/INT6 and INT4 at 50M+, while INT4 below 50M has no stable schedule winner; tied U-Net/Muon/weight-only setup limits D640 transfer.
+https://pytorch.org/blog/quantization-aware-training-in-torchao-ii/	{{d}}	docs	Official TorchAO guide describes fake-quant QAT and conversion, stresses matching simulated quantization to target PTQ numerics; its API is not evidence for D640 export compatibility.
+https://huggingface.co/shivnathtathe/T4NT-0.5B	{{d}}	product	Model card reports scratch 535M INT4 QAT with FP master weights, STE, and tanh clipping, but 15M WikiText tokens and self-reported results are far from D640's data/architecture.
+https://arxiv.org/abs/2608.30320	{{d}}	paper	Qwen3.8 report finds one n-gram layer sufficient in its tested model and warns loss gains can outpace downstream gains; scale and recurrent topology differ from D640.
+https://arxiv.org/abs/2601.16531	{{d}}	paper	Author-reported medium GPT-2 study finds gate preference can remain hot-biased after cold-path loss improves; diagnostic motivation, not evidence that warmup fixes it.
+https://arxiv.org/abs/2605.20948	{{d}}	paper	Author-reported Memory Grafting freezes offline source-model hidden-state tables while training recipient projections/gates and a hash Engram fallback; distinct from random-row pretraining.
