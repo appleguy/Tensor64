@@ -1,4 +1,4 @@
-Incomplete: pass 34, stochastic-rounding and sparse-row optimizer evidence advanced; new sources clarify algorithm boundaries, next seek direct hashed-Engram QAT and insertion/gate warmup evidence.
+Incomplete: pass 35, targeted published-code and insertion/gate-warmup searches found no new relevant source; next investigate Engram code/release history and adjacent conditional-memory training evidence.
 Next-difficulty: 4.0 — seek direct Engram row-frequency optimizer evidence and complete saturation coverage.
 
 Deliverable: `experiments/g2b_sft_design/retro_run/d640/RECIPE_ENGRAM.md`.
