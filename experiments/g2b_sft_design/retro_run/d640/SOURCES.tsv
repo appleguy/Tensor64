@@ -146,3 +146,8 @@ https://arxiv.org/abs/2604.09780	{{d}}	paper	Five-model analysis/theory links ex
 https://arxiv.org/abs/2501.11873	{{d}}	paper	Large-scale study argues micro-batch LBL can inhibit domain specialization; global-batch LBL improved PPL and specialization up to 42.8B total.
 https://arxiv.org/abs/2408.15664	{{d}}	paper	Loss-Free Balancing dynamically adjusts expert-wise routing biases to avoid aux gradients; tested up to 3B/200B tokens, not D640.
 https://aclanthology.org/2025.emnlp-main.1115.pdf	{{d}}	paper	HMoE finds conventional balancing fails to prevent large-expert preference in heterogeneous models; equal-size D640 not directly comparable.
+https://github.com/Kai26-Han/miniLLM	{{d}}	repo	Repository documents a 4-expert top-1 199.8M-total/65.3M-active 8K-vocab model; no controlled quality verdict.
+https://github.com/Konohamaru04/Tiny-LLM	{{d}}	repo	Implementation README offers top-2/4 capacity-free MoE, shared expert and route telemetry; not top-1 D640 evidence.
+https://github.com/huggingface/transformers/issues/45120	{{d}}	forum	Closed issue reports double-softmax on router values can flatten balance gradients; local Tensor64 path computes softmax once.
+https://www.reddit.com/r/LocalLLM/comments/1uu7e1j/i_trained_a_200m_mixtureofexperts_language_model/	{{d}}	forum	User reports a 200M-total/90M-active MLA MoE trained on 8B tokens; learning project with limited generation, not controlled or top-1 evidence.
+https://huggingface-moe-blogpost.hf.space/	{{d}}	docs	Hugging Face MoE handbook emphasizes balance scope and per-expert counts; large top-8/multi-GPU author experiments are diagnostic leads.
