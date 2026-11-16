@@ -237,3 +237,4 @@ https://arxiv.org/abs/2512.22382	{{d}}	paper	ICLR 2026 Complete(d)P extends tran
 https://machinelearning.apple.com/research/completed-hyperparameter	{{d}}	docs	Official Apple publication summary corroborates Complete(d)P scope and small-proxy-to-large-budget transfer claims (S277).
 https://proceedings.iclr.cc/paper_files/paper/2026/hash/4b0c1645f3d6a1730931e65ecbf91ac3-Abstract-Conference.html	{{d}}	docs	Official ICLR proceedings record opened for Complete(d)P paper; primary technical findings archived in S276 (S278).
 https://openreview.net/pdf?id=elB9k4nTL1	{{d}}	docs	OpenReview PDF endpoint returned bot-check HTML, not the paper; preserved as failed retrieval, technical claims use S276 and S277.
+https://arxiv.org/abs/2610.05591	{{d}}	paper	Preprint models repeat value/cost by extra epochs over unique tokens/parameter; sequence/concentration and model scale change repeat tolerance, so profile actual D640 exposure rather than use a fixed epoch cap (S279).

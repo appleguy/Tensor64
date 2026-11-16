@@ -1,4 +1,4 @@
-Done: experiments/g2b_sft_design/retro_run/d640/RECIPE.md (final research synthesis committed)
+Incomplete: the active goal still requires two consecutive search turns with no new relevant sources; Pass 50 found S279.
 Pass 43: two consecutive no-new-source search turns now hold, but this alone does not satisfy broad topic coverage or final research gates.
 Local data evidence: builder exposes optional DROP_TSV and removed-document counters; live directory lacks its receipt/drop list and retained unique-byte/duplicate profile; no large bins scanned.
 Recommendation: retain current mix/exposure pending provenance plus offline document/byte audit and fixed-heldout BPB/domain evaluation.
@@ -15,3 +15,4 @@ Keep the coherent D640 topology/settings; switch to seq512 with VRAM-safe tokens
 Ranked probes: fixed-heldout telemetry/parity; mapped LR-init-WD transfer only in exact-shape proxy; 15% vs 33% WSD and data-exposure audit.
 Reject direct μP multipliers, untrained same-token route replacement, and full-KV swap; evidence and local checks are in RECIPE.md.
 Integration: tensor64-lead, Beads b-913l.9; sibling recipe sections were present and retained.
+Pass 50: repeated-token scaling S279 refines data-exposure audit; retain mix pending unique-token and repeat-distribution profile. No-new-source streak resets to 0.
