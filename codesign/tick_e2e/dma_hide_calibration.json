@@ -1,0 +1,78 @@
+{
+  "derived_ticks": {
+    "activation_only": 95.73849999999993,
+    "dma_issue_path": 33.306524999999965,
+    "output_dma_per_8_tiles": 52.35952499999996,
+    "output_dma_per_tile": 80.01945,
+    "production_arm": 87.93999999999994,
+    "transfer_exposure_1kib": 11.996350000000007
+  },
+  "domain": "RSP tile loop, per-tile CP0 ticks (46.875 MHz) by DMA arm; 4 physical captures, same ROM",
+  "provenance": {
+    "captures": [
+      "run_20261024_192136",
+      "run_20261024_192215",
+      "rep_20261116_1",
+      "rep_20261116_2"
+    ],
+    "evidence": "MEASURED-PHYS, reproduced across 2026-10-24 and 2026-11-16",
+    "source": "/Volumes/NVM/Tensor64-Private/working/rsp_dma_hide_probe"
+  },
+  "rom_sha256": "c842454fb36819531dcb865bb924608f27ba6dd4f9161b83d787b59492cf9779",
+  "ticks_per_tile": {
+    "all": {
+      "max": 773.4516,
+      "mean": 773.0031,
+      "min": 772.5781,
+      "spread_pct": 0.11300084048822513
+    },
+    "nodma": {
+      "max": 650.3109,
+      "mean": 650.3024,
+      "min": 650.2888,
+      "spread_pct": 0.0033984189509233573
+    },
+    "pf": {
+      "max": 695.7448,
+      "mean": 695.605275,
+      "min": 695.4685,
+      "spread_pct": 0.03972080286482958
+    },
+    "pf8": {
+      "max": 683.7255,
+      "mean": 683.608925,
+      "min": 683.487,
+      "spread_pct": 0.03488836837524387
+    },
+    "pfact": {
+      "max": 747.1108,
+      "mean": 746.0409,
+      "min": 744.9674,
+      "spread_pct": 0.2873032832382303
+    },
+    "pfhide": {
+      "max": 730.2633,
+      "mean": 730.238925,
+      "min": 730.2104,
+      "spread_pct": 0.007244204354062431
+    },
+    "pfout": {
+      "max": 730.3697,
+      "mean": 730.32185,
+      "min": 730.2413,
+      "spread_pct": 0.01758128967385302
+    },
+    "pfout8": {
+      "max": 702.7062,
+      "mean": 702.661925,
+      "min": 702.6299,
+      "spread_pct": 0.010858707051751314
+    },
+    "prod": {
+      "max": 738.9091,
+      "mean": 738.2424,
+      "min": 737.6125,
+      "spread_pct": 0.17563336920231246
+    }
+  }
+}
