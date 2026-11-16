@@ -1,4 +1,4 @@
-Incomplete: pass 51, small-MoE and staged-upcycling evidence advanced (three primary sources, including a 53.9M positive-but-confounded MoE result); next: continue topic-specific saturation rounds and resolve M1/M2 Web review.
+Incomplete: pass 52, small-model routing granularity advanced (SliceMoE counterexample); next: resolve Web milestone blocker and final integration review.
 
 Committed research and recipe updates in `6b5f7c09` (`Advance D640 MoE recipe research`). PR2 trains a short-horizon router-evolution predictor for off-policy RL rollout/training mismatch, then replays predicted routes; this is not evidence for D640's previous-token execution routing or same-token early-layer prediction (`sources/S312.md`). Reopened route-history and counterfactual-routing papers confirm earlier conclusions (`S066`, `S313`).
 
@@ -12,3 +12,9 @@ Pass 51 is committed in `558f6c86` (`Add small-scale MoE upcycling evidence`). T
 The source ledger now has 231 records and 51 five-query rounds. New relevant evidence appeared in small-model MoE and staged upcycling, so the required consecutive no-new-source saturation rounds are not met. M1 df8d70 remains queued and unsent; it must not be requeued. No M1 reply was reviewed and M2 was not fired. Integration handoff stays recorded as `b-913l.9` / t64-train-recipe INBOX / Agent Mail 3909.
 
 Next-difficulty: 4.0 — remaining work requires resolving a Web-pump dependency and research saturation across ambiguous, cross-topic training evidence; D640-specific route, telemetry and packed-QAT ablations remain unmeasured.
+
+Pass 52 is committed in `5b33312d` (`Record slice-routed MoE counterexample`). SliceMoE reports encouraging 90M results but changes routing granularity to top-2 hidden-state slices and depends on slice-specific capacity loss, cross-slice dropout and fused kernels (`S317`); it is therefore recorded as a rejected transfer, not a D640 top-1 gain. The ledger has 232 source-page records and 52 five-query rounds. Relevant evidence was added, so saturation is not established.
+
+M1 df8d70 remains queued and unsent (`sent:false`, position 5), with no conversation URL. Do not retry/requeue. No M1 reply has been reviewed and M2 has not fired. Resume when the Web pump dispatches and exposes the thread URL, or on explicit lead settlement/change of milestone. Integration handoff remains `b-913l.9` / t64-train-recipe INBOX / Agent Mail 3909. No AO workspace writes or D640 GPU jobs.
+
+Next-difficulty: 4.0 — remaining work requires resolving the Web-pump dependency and final source/saturation review; the D640-specific causal training ablations remain unmeasured.
