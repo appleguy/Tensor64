@@ -11,3 +11,6 @@ Pass 39: AF-Muon/FOAM and local optimizer/perf evidence added; retain AdamW unti
 Pass 40: Added recurrence-budget evidence; reconciled matched-token D512/D640 training loss and separate D512 continuation review; no matched heldout BPB.
 Next-difficulty: 4.8 continue broad topic coverage; no-new-source streak reset; do not duplicate active GPU2 work.
 Next-difficulty: 4.8 continue coverage; no-new-source streak 0; sibling Done sections, M1 review/M2 and local probes remain.
+
+Pass 41: Added MoE repetition/mix-allocation evidence and audited phased live exposure; 5 records added, exact retro slot projects to 3.98 passes by plan.
+Next-difficulty: 4.8 preserve phase-adjusted mix pending repeat/quality audit; sibling Done sections, trainer parity, M1/M2, saturation and integration remain.
