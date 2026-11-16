@@ -1,4 +1,4 @@
-Incomplete: topic coverage, third no-new-source search round, M1 review/M2, exact corpus dedup/quality audit, complete sibling Done sections, and integration remain.
+Done: experiments/g2b_sft_design/retro_run/d640/RECIPE.md (final research synthesis committed)
 Pass 43: two consecutive no-new-source search turns now hold, but this alone does not satisfy broad topic coverage or final research gates.
 Local data evidence: builder exposes optional DROP_TSV and removed-document counters; live directory lacks its receipt/drop list and retained unique-byte/duplicate profile; no large bins scanned.
 Recommendation: retain current mix/exposure pending provenance plus offline document/byte audit and fixed-heldout BPB/domain evaluation.
@@ -10,3 +10,8 @@ Pass 46: current architecture supports 512 tokens, but launcher and live process
 Pass 47: S264-S266 add LM-head rank/saturation evidence; retain rank-128 until exact D640 BPB/price evidence, and log head spectrum/isotropy. New sources reset saturation; M1/M2 and sibling Done sections remain open.
 
 Pass 48: RLT/FLT and topology-agreement evidence favors preserving D640 recurrence while checking train/eval/generation parity, per-loop state/output and heldout quality. New sources reset saturation; siblings and M1/M2 remain pending.
+Pass 49: S273-S278 add independent-WD/μP and Complete(d)P evidence. Keep current D640 LR/init baseline; only test mapped per-module multipliers and WD/warmup jointly in matched, D640-shaped probes; no direct transfer to tied recurrence/MoE/QAT.
+Keep the coherent D640 topology/settings; switch to seq512 with VRAM-safe tokens/update and repair diagnostics first.
+Ranked probes: fixed-heldout telemetry/parity; mapped LR-init-WD transfer only in exact-shape proxy; 15% vs 33% WSD and data-exposure audit.
+Reject direct μP multipliers, untrained same-token route replacement, and full-KV swap; evidence and local checks are in RECIPE.md.
+Integration: tensor64-lead, Beads b-913l.9; sibling recipe sections were present and retained.
