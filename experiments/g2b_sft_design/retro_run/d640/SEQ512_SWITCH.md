@@ -30,3 +30,6 @@ CPU: seq 512 is about 20% slower at equal tokens per update (337 vs 420 tok/s, s
 - The live trainer (train_t64cs_d640.py, train_t64cs_d640_perf.py) is uncommitted in WRX80's dirty tree and absent from this repo; this note was checked against copies of it.
 
 Checked against commit ee4ca555: resumed latest.prev.pt (step 17725) with the committed train_t64cs_d640.py on this repo t64cs_hybrid.py, batch 2, seq 512, 12 steps: no errors, lr 4e-4, mean loss 3.153, ~500 tok/s.
+
+## Lead decision 2026-11-16 (VRAM)
+GPU2 read-only check 10:41Z: 22,903 of 24,576 MiB used at 100% utilization, so about 1.7 GiB free (allocator cache included). Doubling tokens per forward is not safe. Primary: `--seq-len 512 --perf-coalesce 1 --grad-accum 32` (16 x 512 = 8,192 tokens per forward, same as now; 131,072 per update). The coalesce-2 variant is only an option if a later read shows several GiB free.
