@@ -21,3 +21,4 @@ Pass 52: official proceedings record duplicated S146; no new relevant conclusion
 Pass 53: S283 adds adjacent CED/terminal-KV evidence; no direct D640 change, retain cache-path parity probe. Source streak reset to 0.
 Pass 54: S284-S285 add adjacent fixed-point/terminal-KV evidence; maintain fixed-loop D640 settings and cache parity gate; source streak reset to 0.
 Pass 55: S286-S287 add adjacent curriculum/low-data recurrence findings; S288 is a duplicate CBS record. Consider fixed-sample ordering only after data and stability audit. Source streak remains 0.
+M1 draft queued as t64/67-t64-train-recipe-draft.md; Beads b-913l.9 commented and M1 summary sent to tensor64-lead; awaiting authoritative Web review before M2.
