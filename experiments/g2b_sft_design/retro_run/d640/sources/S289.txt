@@ -1,0 +1,2133 @@
+                                                  Softmax Routing Dynamics in Mixture-of-Experts Models:
+                                                                  Collapse and Recovery
+                                                                        Shengze Xu1        Maolin Deng1         Tieyong Zeng2,3∗
+                                                                             1
+                                                                        The Chinese University of Hong Kong
+                                                  2
+                                                      Beijing Normal-Hong Kong Baptist University 3 Guangzhou Nanfang College
+
+
+
+
+arXiv:2610.39442v1 [cs.LG] 29 Oct 2026
+                                                                                                Abstract
+                                                          Softmax routing in mixture-of-experts models can concentrate probability on a subset of
+                                                      experts, suppressing access to the others. We study how this concentration forms, why it
+                                                      persists, and how suppressed probabilities recover. For fixed experts, a stationary-loss barrier
+                                                      identifies the face supporting the optimal routed output. In a common-target square-loss
+                                                      model with freely trainable expert outputs, slow adaptation tracks fixed-expert dynamics
+                                                      on finite horizons, while every fixed positive adaptation rate yields an interior routing limit.
+                                                      An exact normal-velocity decomposition separates complementary-expert covariance from
+                                                      relative gradient advantage. Under positive two-sided power bounds along recovery paths,
+                                                      uniform over initial masses, the resulting coefficient’s order of vanishing gives logarithmic
+                                                      or power-law recovery times. Integrations of constructed fields reproduce these orders. An
+                                                      exact discrete log-odds identity relates neural updates to threshold crossing. In paired
+                                                      Transformer-MoE training, removing a class-conditional router-gradient contrast delays
+                                                      confirmed recovery and reduces accumulated log-odds on fixed tokens, both with and without
+                                                      capacity constraints.
+
+                                         Keywords: mixture of experts, softmax routing, routing collapse, gradient flow, routing recovery
+
+
+                                         1        Introduction
+                                         Sparse mixture-of-experts (MoE) models increase capacity by activating only a subset of expert
+                                         subnetworks for each input, enabling conditional computation at large scale [12, 13, 23, 36]. A
+                                         learned router assigns probabilities to experts, while top-k selection and capacity constraints
+                                         determine the executed assignments. During training, self-reinforcing routing preferences can
+                                         concentrate assignments on a few experts, a form of routing collapse [9, 36].
+                                             We study routing concentration: small pre-dispatch probability mass outside a proper coor-
+                                         dinate face. Asymptotic concentration means that this mass tends to zero. Severe concentration
+                                         suppresses access to some experts for a given input and constitutes the probability-space aspect
+                                         of routing collapse. Finite logits keep probabilities positive, so finite-time collapse appears as
+                                         near-boundary concentration. We call the return of a suppressed probability to a prescribed
+                                         positive threshold recovery.
+                                             Load-balancing losses encourage balanced aggregate expert use [13, 36, 47]. Yet individual
+                                         inputs can concentrate on different experts while maintaining balanced aggregate loads. Routing
+                                         probabilities also evolve jointly with expert parameters and input representations. Persistent
+                                         concentration and subsequent reactivation observed during MoE training [35] therefore raise
+                                         three questions: which simplex face is selected as routing concentrates? Why can concentration
+                                         persist when experts are trainable? What determines the time required for a suppressed expert
+                                         to recover?
+                                             ∗
+                                                 Corresponding author: tieyongzeng@bnbu.edu.cn
+
+
+                                                                                                     1
+    Near a simplex boundary, a small probability can respond slowly even to a favorable gradient
+signal. Continuous-time gradient flow on softmax logits makes this effect explicit. For a routing
+vector p, let J(p) = diag(p) − pp⊤ be the softmax Jacobian and g the probability gradient of the
+half-loss. Euclidean logit-gradient flow and its probability-space form are
+
+                                  q̇ = −J(p)g,       ṗ = −J(p)2 g.
+
+At pj = 0, the jth row of J(p) vanishes. Under bounded gradient signals, normal probability
+motion therefore vanishes as pj ↓ 0; we call this boundary degeneracy. It is a property of the
+vector field, whereas concentration describes the routing state. The direction and order of
+normal motion depend on the complementary routing state and gradient field. Related Jacobian
+structures appear in value–softmax dynamics [37]; here we characterize how this geometry
+governs routing concentration, persistence, and recovery.
+
+Main results For fixed experts, the optimal routed output is the target’s projection onto the
+expert convex hull. Below the smallest suboptimal stationary loss, every limit point represents
+this projection and is supported on experts in the minimal hull face containing it. Geometric
+separation gives bounds on outside-face mass and neighborhood entry times (Section 3).
+    Expert adaptation introduces a second time scale. As the expert-update rate tends to
+zero, the joint flow approaches the fixed-expert trajectory on each fixed finite horizon. For
+every fixed positive rate in the common-target square-loss model with freely trainable outputs,
+however, residual decay makes the logits converge to finite limits and routing to an interior point.
+Thus concentration can persist over finite horizons even though the long-time limit is interior
+(Section 4).
+    Our main recovery result separates complementary-expert covariance from relative gradient
+advantage in an exact normal-velocity decomposition (Section 5). For a suppressed probability
+x = pj , it gives ẋ = x(1 − x)2 Γj . The order of vanishing of Γj governs the recovery time Tθ (ε)
+from initial mass ε to a fixed threshold θ. For fixed α ⩾ 0, positive two-sided comparisons along
+the entire recovery path, with constants independent of ε, yield
+                                                 (
+                             α                     log(1/ε), α = 0,
+                      Γj ≍ x      =⇒ Tθ (ε) ≍                            ε ↓ 0.
+                                                   ε−α ,      α > 0,
+
+For two experts under the same advantage signal bounded above and away from zero, squared-
+Jacobian, single-Jacobian, and Euclidean projected flows yield inverse-probability, logarithmic,
+and bounded recovery times, respectively.
+   For input-conditioned routers, an affine separation criterion describes initial routing differ-
+ences, and an exact discrete log-odds identity relates threshold crossing to individual neural up-
+dates (Section 6). Paired Transformer-MoE interventions show that removing a class-conditional
+router-gradient contrast delays confirmed recovery and reduces accumulated log-odds on fixed
+tokens, both with and without capacity constraints (Section 7).
+   Code is available at https://github.com/shengze-xu/softmax-routing-dynamics.
+
+1.1    Related work
+Routing, allocation, and statistical recovery Learned gating originated in adaptive and
+hierarchical mixtures [19, 20]. Modern methods study expert assignment, balanced utilization,
+expert choice, and differentiable dispatch [17, 24, 31, 40, 45]. Expert-wise biases control
+aggregate loads [38], and assignment dynamics admit primal–dual formulations [16]. Load
+balance, input specialization, and token-level route quality are distinct allocation properties
+[15, 39, 43]; assignments can become established early in pre-training [42]. Statistical analyses
+address identifiability and estimation [2, 6, 28, 29] or recovery of latent clusters and tasks
+
+
+                                                 2
+[8, 11, 21, 25]. Stochastic-optimization analyses quantify how routing sparsity affects overall
+convergence [46]. We study the time a suppressed routing probability takes to regain a prescribed
+threshold during optimization.
+
+Concentration observables and softmax dynamics Representation clustering around
+expert centroids [10], concentration of expert-selection paths across layers [14], and the effective
+rank of routing-similarity graphs across reasoning rollouts [7] describe observables distinct from
+our outside-face mass for an individual probability vector. Optimization geometry determines
+how gradients move that vector: replicator dynamics and entropic mirror descent induce a single
+softmax Jacobian in probability space [5, 18, 34], whereas Euclidean logit-gradient flow induces
+its square. Tabular softmax policy-optimization rates depend on initialization and bounds on
+optimal-action probabilities [26]. Face selection also relates to active-set identification [41]. Our
+stationary-loss barrier combines convex projection and loss dissipation to identify the hull face
+supporting the limiting output; exposing directions then control outside-face mass.
+
+Trainable value–softmax dynamics Varre, Rofin, and Flammarion [37] study joint value–
+softmax flow. Their square-loss analysis gives exponential residual decay and finite cumulative
+polarization; the latter is derived under a zero-initialized value matrix. We use the same
+dissipation mechanism to establish convergence of logits and expert outputs for arbitrary finite
+initialization and every positive expert-update rate, with explicit tail and probability-floor
+bounds (Theorem 4.2). Combining this result with the slow-expert approximation separates
+finite-horizon concentration from the interior long-time limit. Recovery is then governed by the
+normal coefficient in Section 5.
+
+Router–expert coupling Joint training couples routing preferences to expert adaptation.
+Kiselev [22] derives symmetry-breaking bifurcations in a two-expert reinforcement-and-decay
+model. Ahrac, Hochwald, and Geva [1] analyze shared token directions in router and expert
+gradients and the effects of load balancing on their alignment. We study how a class-conditional
+target–comparator gradient contrast affects subsequent recovery. Matched neural branches
+estimate the response to removing this contrast, and the discrete log-odds identity relates the
+observed routing changes to individual threshold crossing.
+
+
+2     Problem setup and preliminaries
+2.1    Softmax routing as gradient flow
+For n experts, let p ∈ ∆n−1 denote the routing vector, where ∆n−1 = {p ∈ Rn+ : 1⊤ p = 1} and
+1 is the all-ones vector; R+ = [0, ∞) and ⊤ denotes transpose. The relative interior int(∆n−1 )
+consists of vectors with every coordinate positive.
+    To quantify concentration near a coordinate
+                                         P          face, fix an expert index set S ⊆ {1, . . . , n} and
+define its outside-face mass by DS (p) := i /∈S pi . Small DS (p) measures finite-time concentration
+near the coordinate face supported on S; DS (p(t)) → 0 means asymptotic concentration on that
+face.
+    Stack the expert outputs Ei ∈ Rd as the rows of E ∈ Rn×d . For a common target y ∈ Rd ,
+the routed output is E ⊤ p and the corresponding square loss is
+
+                                       L(p, E) = ∥E ⊤ p − y∥2 .
+
+The gradient flows below optimize the half-loss H(p, E) := L(p, E)/2; we retain L for loss levels
+and dissipation statements. Write R := E ⊤ p − y.
+   We write ∥ · ∥ or ∥ · ∥2 for the Euclidean vector norm, ∥ · ∥1 for the sum of absolute coordinates,
+and ∥ · ∥op and ∥ · ∥F for the operator and Frobenius matrix norms. An unsubscripted matrix
+
+                                                   3
+norm is the operator norm; ⟨·, ·⟩ is the Euclidean inner product. We use O(·) for upper bounds
+up to a constant and Θ(·) or ≍ for two-sided bounds by positive constants; the relevant limit
+and fixed parameters accompany each result.
+   For logits q ∈ Rn , the softmax map is pi = eqi / nk=1 eqk . Its Jacobian is
+                                                     P
+
+                                      J(p) = diag(p) − pp⊤ .
+
+Here diag(p) has diagonal entries p1 , . . . , pn . Write ej for the jth coordinate vector. All
+logarithms are natural. The half-loss gradients are
+
+          g(p, E, y) := ∇p H = ER,        s(p, E, y) := ∇q H = J(p)g,       ∇Ei H = pi R.
+
+   Euclidean gradient flow in logit space gives q̇ = −s. Transporting the logit velocity through
+the softmax map gives ṗ = J(p)q̇, and hence the fixed-expert routing dynamics
+
+                          ṗ = −M (p)E(E ⊤ p − y),       M (p) := J(p)2 .                      (2.1)
+
+One Jacobian factor differentiates the loss with respect to logits; the other transports logit
+velocity to probability space.
+    With expert-to-router learning-rate ratio η ⩾ 0, training the experts on the same half-loss
+gives the coupled dynamics
+                           (
+                             ṗ = −M (p)E(E ⊤ p − y),
+                                                                                          (2.2)
+                             Ėi = −ηpi (E ⊤ p − y),   i = 1, . . . , n.
+
+Each Ei is a freely trainable output vector, and η scales its update relative to the router.
+Optimizing the full loss instead of the half-loss rescales time by a factor of two.
+   The softmax log-ratio identity is
+                                      d      pi
+                                         log    = −(si − sj )
+                                      dt     pj
+
+for every pair of positive routing coordinates. It relates routing-coordinate evolution to relative
+logit motion.
+
+2.2   Loss dissipation and equilibria on simplex faces
+The simplex structure is preserved by the routing dynamics. Indeed, J(p)1 = 0, and any zero
+coordinate annihilates the corresponding row and column of J(p). Therefore, the simplex and
+each of its faces are invariant under the fixed-expert flow. Moreover, for fixed E,
+                           d
+                              L(p(t), E) = −2∥J(p)E(E ⊤ p − y)∥2 ⩽ 0.                          (2.3)
+                           dt
+    The static minimizers represent the projection of y onto C(E) := conv{E1 , . . . , En } [32].
+Boundary equilibria can instead represent suboptimal restricted-hull projections.
+    A point with support S = supp(p) := {i : pi > 0} is stationary exactly when gi = Ei⊤ (E ⊤ p−y)
+is constant over i ∈ S. This is the first-order stationarity condition for the convex loss restricted
+to the corresponding simplex face. Hence every interior stationary point solves the full projection
+problem, whereas a boundary stationary point may violate the inactive-coordinate Karush–Kuhn–
+Tucker (KKT) inequalities. The next section uses stationary loss levels to identify the selected
+face.
+
+
+
+
+                                                 4
+3     Face selection with fixed experts
+For fixed experts, convex projection identifies the optimal routed output. We use the gap
+between stationary loss levels to determine the hull face supporting every limiting representation.
+The geometric bounds below then quantify concentration near that face.
+   For a nonempty closed convex set C, write ProjC y for Euclidean projection. For a point p
+and a set C in the same space, write dist(p, C) := inf v∈C ∥p − v∥.
+
+3.1   Stationary-loss barrier and face selection
+For every nonempty support set S ⊆ {1, . . . , n}, define the convex hull of the expert outputs
+indexed by S, its projection of the target, and its corresponding loss level by
+
+                CS := conv{Ei : i ∈ S},         zS := ProjCS y,       ℓS := ∥zS − y∥2 .
+
+    The closed simplex face indexed by S is ∆S := {p ∈ ∆n−1 : pi = 0 for i ∈  / S}, with relative
+interior ∆◦S := {p ∈ ∆n−1 : supp(p) = S}. Define the finite set of stationary supports by
+
+                Sstat := {S ⊆ {1, . . . , n} : S ̸= ∅,   zS = E ⊤ p for some p ∈ ∆◦S }.
+
+Theorem 3.1 (Face selection below the stationary-loss barrier). Let E ∈ Rn×d , n ⩾ 2, y ∈ Rd ,
+and z ∗ := ProjC(E) y. Let G∗ be the smallest face of C(E) containing z ∗ . Define its expert index
+set F ∗ and the set P ∗ of routing vectors representing z ∗ by
+
+                     F ∗ := {i : Ei ∈ G∗ },       P ∗ := {p ∈ ∆n−1 : E ⊤ p = z ∗ },
+
+and let p(t) solve (2.1) from an interior initial point. Define the suboptimal stationary supports
+and their lowest loss by
+
+                    Scomp := {S ∈ Sstat : zS ̸= z ∗ },        ℓcomp :=       min ℓS ,
+                                                                         S∈Scomp
+
+with the convention ℓcomp = +∞ when Scomp = ∅. Assume that the trajectory enters the strict
+sublevel below this level: for some finite tent ⩾ 0,
+
+                                        L(p(tent ), E) < ℓcomp .                              (3.1)
+
+Then, as t → ∞,
+                               dist p(t), P ∗ → 0,        E ⊤ p(t) → z ∗ .
+                                             
+
+These conclusions include G∗ = C(E). If G∗ is proper, then the mass outside its expert index set
+satisfies
+                                       DF ∗ (p(t)) → 0.
+For the full face, DF ∗ ≡ 0. If P ∗ = {p∗ }, then p(t) → p∗ .
+
+   Routing approaches the coordinate face ∆F ∗ , but the representation set P ∗ may contain
+multiple vectors. Selection therefore need not give positive limiting mass to every expert in F ∗ .
+
+Proof of Theorem 3.1. Set c = L(p(tent ), E) < ℓcomp . The closed simplex sublevel set Kc = {p ∈
+∆n−1 : L(p, E) ⩽ c} is compact and positively invariant. By (2.3), zero dissipation is equivalent
+to J(p)E(E ⊤ p − y) = 0, which also makes the vector field vanish. LaSalle’s principle [18, 34]
+therefore implies that the ω-limit set is contained in the set of equilibria.
+     For an equilibrium with support S, the active components gi , i ∈ S, are identical. The
+convexity of the square loss restricted to the face ∆S then identifies the corresponding output as
+zS . Hence S ∈ Sstat , and membership in Kc excludes every stationary output satisfying zS ̸= z ∗ .
+Consequently, every limit point belongs to P ∗ . Compactness then yields convergence in distance
+
+                                                    5
+to P ∗ and convergence of the routed output to z ∗ , including the case where the projection lies
+in the relative interior of the full convex hull.
+    When G∗ is proper, the face property implies that every convex representation of z ∗ assigns
+zero weight to experts outside F ∗ . Continuity of the trajectory therefore gives DF ∗ (p(t)) →
+0. If the representation set is a singleton, the distance convergence reduces to pointwise
+convergence.
+
+3.2    Quantitative bounds on face concentration
+Corollary 3.2 (A neighborhood below the stationary-loss barrier). Retain the notation of
+Theorem 3.1 and suppose Scomp ̸= ∅. Set
+
+              r∗ := ∥z ∗ − y∥,       ∆face := ℓcomp − r∗2 > 0,       d∗ (p) := dist(p, P ∗ ).
+
+Every p ∈ ∆n−1 satisfying                           p
+                                   ∥E∥op d∗ (p) <    r∗2 + ∆face − r∗
+lies below the lowest suboptimal stationary loss. Thus every interior initialization in this
+neighborhood satisfies (3.1) with tent = 0.
+
+Proof. Let p∗ attain d∗ (p) and define u = ∥E ⊤ (p − p∗ )∥ ⩽ ∥E∥op d∗ (p). The triangle inequality
+gives
+                                    L(p, E) − r∗2 ⩽ 2r∗ u + u2 ,
+which proves the claim.
+
+Corollary 3.3 (Loss excess controls mass outside the optimal face). Retain the notation of
+Theorem 3.1 and assume G∗ is proper. Choose an exposing vector v ∈ Rd and level b ∈ R for the
+polytope face G∗ , oriented so that
+
+                           v⊤z = b     (z ∈ G∗ ),       v ⊤ Ei > b      / F ∗ ),
+                                                                     (i ∈
+
+and set κF := mini /∈F ∗ (v ⊤ Ei − b) > 0. Then every p ∈ ∆n−1 satisfies
+
+                                  ∥v∥ ⊤             ∥v∥ p
+                     DF ∗ (p) ⩽      ∥E p − z ∗ ∥ ⩽      L(p, E) − ∥z ∗ − y∥2 .
+                                  κF                κF
+
+The factor ∥v∥/κF measures face separation in the chosen direction and is invariant under
+positive rescaling of (v, b).
+
+Proof. For z = E ⊤ p, exposedness gives
+
+                              κF DF ∗ (p) ⩽ v ⊤ (z − z ∗ ) ⩽ ∥v∥∥z − z ∗ ∥.
+
+The projection inequality ⟨y − z ∗ , z − z ∗ ⟩ ⩽ 0 yields
+
+                                  L(p, E) − ∥z ∗ − y∥2 ⩾ ∥z − z ∗ ∥2 ,
+
+which proves the claim.
+
+   The bound in Theorem 3.3 uses loss excess and an exposing direction to control outside-face
+mass. The neighborhood in Theorem 3.2 is determined by the stationary-loss gap.
+
+Proposition 3.4 (Finite-time entry into an optimal-face neighborhood). Retain the notation of
+Theorems 3.1 and 3.2, assume G∗ is proper, and choose r∗2 < c < ℓcomp and δ > 0. Define
+
+                          Kc,δ := {p ∈ ∆n−1 : L(p, E) ⩽ c, DF ∗ (p) ⩾ δ},
+
+                                                    6
+and
+                                    µ(c, δ) := min ∥J(p)E(E ⊤ p − y)∥2 ,
+                                              p∈Kc,δ
+
+whenever Kc,δ ̸= ∅. Then µ(c, δ) > 0. If a fixed-expert trajectory satisfies L(p(t0 ), E) ⩽ c at a
+time t0 ⩾ 0 and DF ∗ (p(t0 )) ⩾ δ, its first entry time τδ := inf{t ⩾ t0 : DF ∗ (p(t)) < δ} obeys
+
+                                                    L(p(t0 ), E) − r∗2
+                                        τδ − t0 ⩽                      .                        (3.2)
+                                                        2µ(c, δ)
+
+Proof. Compactness gives the minimum. If the minimum were zero, there would exist a stationary
+point below ℓcomp with DF ∗ ⩾ δ. Such a point would necessarily represent the optimal output
+z ∗ , contradicting the fact that every representation of z ∗ has zero mass outside F ∗ . Hence
+                          d
+µ(c, δ) > 0. Integrating dt L(p(t), E) ⩽ −2µ(c, δ) until the first hitting time gives (3.2).
+
+   A lower bound on µ(c, δ) makes the entry-time estimate explicit. Appendices A.1–A.2 and
+B.1 give geometric bounds and initialization results.
+
+
+4      Expert adaptation: transient concentration and interior con-
+       vergence
+Slow expert adaptation preserves fixed-expert trajectories on finite horizons. For every fixed
+positive rate, however, the common-target joint square-loss flow has an interior long-time limit.
+
+4.1     Finite-horizon approximation by fixed-expert dynamics
+Let p0 (t) denote the fixed-expert solution of (2.1) with expert matrix E 0 , and let (pη (t), Eη (t))
+denote the joint-flow solution of (2.2) from the same router state and Eη (0) = E 0 .
+
+Theorem 4.1 (Finite-horizon slow-expert approximation). Fix T < ∞, finite E 0 , and an
+interior initial router state. There exist ηT > 0 and CT < ∞, depending on the initial state,
+target, and T , such that for every 0 ⩽ η ⩽ ηT ,
+
+                          sup ∥pη (t) − p0 (t)∥ + ∥Eη (t) − E 0 ∥F ⩽ CT η.
+                                                                  
+                                                                                        (4.1)
+                          0⩽t⩽T
+
+Proof. Write Rη = Eη⊤ pη − y and R0 = E 0⊤ p0 (0) − y. Differentiating the joint loss gives
+
+                            L̇ = −2∥J(pη )Eη Rη ∥2 − 2η∥pη ∥2 ∥Rη ∥2 ⩽ 0.
+
+Consequently, ∥Ėη ∥F ⩽ η∥R0 ∥, so supt⩽T ∥Eη (t) − E 0 ∥F ⩽ ηT ∥R0 ∥. For 0 ⩽ η ⩽ 1, these matri-
+ces remain in a common bounded ball. The polynomial router field f (p, E) = −J(p)2 E(E ⊤ p − y)
+has finite Lipschitz constants LT , KT there, uniformly for p in the simplex. These bounds also
+prevent finite-time escape. With d(t) = ∥pη (t) − p0 (t)∥, the integral equations give
+                               Z t
+                                     LT d(s) + KT ηs∥R0 ∥ ds ⩽ 12 KT η∥R0 ∥t2 eLT t ,
+                                                         
+                      d(t) ⩽
+                                0
+
+where the final inequality is Gronwall’s estimate. Combining the bounds proves (4.1).
+
+      Appendix A.3 gives explicit constants for this finite-horizon bound.
+
+
+
+
+                                                       7
+4.2   Interior convergence of the joint square-loss flow
+The square-loss dissipation mechanism in value–softmax flow [37] gives exponential residual
+decay. We use this decay to bound expert motion and total logit motion, obtaining convergence
+and explicit positive routing bounds for arbitrary finite initialization.
+
+Theorem 4.2 (Interior convergence of the joint square-loss flow). Let (q(t), E(t)) be the maximal
+solution of the joint gradient flow whose probability-space form is (2.2), with η > 0, finite q(0),
+and finite E(0). Set p(t) = Softmax(q(t)) and R(t) = E(t)⊤ p(t) − y, and define
+
+                                                                                         nB0 ρ0
+                  ρ0 := ∥R(0)∥,       B0 := ∥E(0)∥op + nρ0 ,                   C0 :=            .
+                                                                                           η
+Then the solution exists for all t ⩾ 0 and
+                                                         Z ∞
+                         2            2 −2ηt/n                                      nρ0 −ηt/n
+                  ∥R(t)∥ ⩽ ∥R(0)∥ e              ,                   ∥R(τ )∥ dτ ⩽      e      .     (4.2)
+                                                         t                           η
+
+Moreover, q(t) → q∞ ∈ Rn and E(t) → E∞ , and hence
+
+                   ∥E(t) − E∞ ∥F ⩽ nρ0 e−ηt/n ,              ∥q(t) − q∞ ∥ ⩽ C0 e−ηt/n .             (4.3)
+
+For every expert i and every t ⩾ 0,
+
+                                                    pi (0)
+                               pi (t) ⩾             2C
+                                                                    > 0.                            (4.4)
+                                          pi (0) + e 0 (1 − pi (0))
+
+In particular,
+
+                  p(t) → p∞ = Softmax(q∞ ) ∈ int(∆n−1 ),                      E(t)⊤ p(t) → y.
+
+Thus, for every finite initialization and n ⩾ 2, the reduced joint square-loss flow converges to a
+strictly interior routing vector.
+
+Proof. For the scalar energy H(t) := ∥R(t)∥2 /2, we have
+                                                                              2η
+                             Ḣ = −∥J(p)ER∥2 − η∥p∥2 ∥R∥2 ⩽ −                    H,
+                                                                              n
+where we used ∥p∥2 ⩾ 1/n on the simplex. Therefore, the residual decays exponentially on every
+interval of existence. Since Ė = −ηpR⊤ and ∥p∥ ⩽ 1,
+                                                         Z t
+                          ∥E(t)∥op ⩽ ∥E(0)∥op + η                    ∥R(τ )∥ dτ ⩽ B0 .
+                                                             0
+
+The uniform bound on E(t), together with ∥J(p)∥op ⩽ 1, bounds the logit velocity q̇ = −J(p)ER,
+ruling out finite-time escape and proving global existence. Integrating the residual estimate
+yields (4.2) and
+                  Z ∞                              Z ∞
+                                           −ηt/n
+                      ∥Ė(τ )∥F dτ ⩽ nρ0 e       ,     ∥q̇(τ )∥ dτ ⩽ C0 e−ηt/n ,
+                   t                                             t
+
+which proves the convergence of E(t), q(t), and (4.3). The bound ∥q(t) − q(0)∥ ⩽ C0 , inserted
+into the softmax ratios, gives (4.4). The remaining conclusions follow from R(t) → 0.
+
+   Appendix A.4 extends the argument to residual losses with matching Polyak–Lojasiewicz
+lower and gradient upper bounds.
+
+
+                                                     8
+4.3   Transient face concentration under slow expert adaptation
+Corollary 4.3 (Transient face concentration with an interior limit). Let E 0 , y, and the common
+interior initial router state satisfy the hypotheses of Theorem 3.1, with proper selected index set
+F ∗ . Use DF ∗ from that theorem and let pη denote the joint flow from E 0 . For every δ ∈ (0, 1),
+there exist Tδ < ∞ and ηδ > 0 such that, for every η ∈ [0, ηδ ],
+
+                                           DF ∗ (pη (Tδ )) < δ.                                  (4.5)
+
+For every fixed η > 0, there exists pη,∞ ∈ int(∆n−1 ) such that pη (t) → pη,∞ and
+                                                    X
+                                lim DF ∗ (pη (t)) =   (pη,∞ )i > 0.                              (4.6)
+                                    t→∞
+                                                            ∈F ∗
+                                                           i/
+
+Thus arbitrarily slow expert learning preserves the finite-time approach to the selected simplex
+face, whereas every fixed positive expert-update rate produces a strictly interior long-time limit
+in this model.
+
+Proof. Choose Tδ such that the fixed-expert solution satisfies DF ∗ (p0 (Tδ )) < δ/2. The finite-
+horizon estimate (4.1) and the continuity bound |DF ∗ (p) − DF ∗ (p̃)| ⩽ ∥p − p̃∥1 imply (4.5) for
+sufficiently small η. For fixed η > 0, Theorem 4.2 gives convergence to an interior limiting
+routing vector. Since F ∗ is a proper subset, the complementary routing mass remains strictly
+positive, yielding (4.6).
+
+   The interior mass floor need not be uniform as η ↓ 0. Recovery to a prescribed threshold
+requires sufficient normal motion, which we study next.
+
+
+5     Recovery-time scaling near simplex boundaries
+Near a simplex face, complementary-expert covariance and relative gradient advantage determine
+the normal velocity. We separate these contributions and relate the resulting recovery coefficient
+to the time needed to reach a threshold.
+
+5.1   Normal-velocity decomposition
+Proposition 5.1 (Exact normal-velocity decomposition). Let p(t) ∈ int(∆n−1 ) solve ṗ =
+−J(p)2 g(t), with n ⩾ 2, where g(t) ∈ Rn is locally integrable along the trajectory. Fix an expert
+j, write x = pj , and let w = (wk )k̸=j be the conditional probability vector on the face pj = 0, with
+                              pk                    X
+                     wk :=       ,        ḡ−j :=          wk gk ,   ∆j := ḡ−j − gj .
+                             1−x
+                                                    k̸=j
+
+A positive ∆j favors the suppressed coordinate relative to the conditional mean gradient of its
+complementary experts. Define
+                          X
+                   Λj :=     wk2 (gk − ḡ−j ),  Γj := Λj + x(1 + ∥w∥22 )∆j ,
+                             k̸=j
+
+where Λj = Covk∼w (wk , gk ) is the weighted covariance for an index k sampled according to wk ,
+and Γj is the effective recovery coefficient. Positive covariance contributes to recovery even when
+∆j = 0. The following identities hold almost everywhere:
+
+                             ẋ = x(1 − x)2 Λj + x(1 + ∥w∥22 )∆j = x(1 − x)2 Γj ,
+                                                                 
+
+                  d        x                                                                   (5.1)
+                     log        = (1 − x)Γj .
+                  dt     1−x
+
+                                                      9
+Proof. Let s = J(p)g. Differentiating the singleton log-odds and substituting the conditional
+probabilities gives
+                              P
+                 d       x       k̸=j pk sk
+                                            − sj = (1 − x) Λj + x(1 + ∥w∥22 )∆j .
+                                                                              
+                    log     =
+                 dt     1−x      1−x
+Multiplication by x(1 − x) proves the normal-velocity identity.
+
+    The covariance term is positive when larger complementary weights wk tend to accompany
+larger probability-gradient values gk . It can therefore increase pj even when the mean relative
+advantage ∆j is zero. When the two terms oppose each other, their sum Γj determines whether
+pj increases.
+
+5.2   Boundary degeneracy and recovery-time scaling
+The factor x in (5.1) expresses softmax boundary degeneracy. The normal velocity is Θ(x1+α )
+when Γj ≍ xα , including linear motion when Γj ≍ 1. The recovery-time bounds below compare
+the coefficient with powers of x throughout the path to the threshold.
+Theorem 5.2 (Recovery time from the order of normal degeneracy). Retain the notation and
+hypotheses of Theorem 5.1, with x(0) = ε and 0 < ε < θ < 1. Define Tθ := inf{t ⩾ 0 : x(t) = θ},
+with inf ∅ = ∞. Assume the solution exists and remains in the simplex interior on [0, Tθ ), with
+global existence when Tθ = ∞. For α ⩾ 0, put
+                                              Z b
+                                                      du
+                               H1+α (a, b) :=     1+α
+                                                               .
+                                               a u    (1 − u)2
+If there are constants 0 < c ⩽ c′ with
+
+                           cx(t)α ⩽ Γj (t) ⩽ c′ x(t)α ,     0 ⩽ t < Tθ ,
+
+then Tθ < ∞ and
+                              H1+α (ε, θ)         H1+α (ε, θ)
+                                    ′
+                                           ⩽ Tθ ⩽             .                          (5.2)
+                                   c                   c
+For a family indexed by ε, with fixed n, θ, α and constants c, c′ independent of ε, this gives
+Tθ = Θ(log(1/ε)) when α = 0 and Tθ = Θ(ε−α ) when α > 0.
+Proof. Substituting the exponent bounds into (5.1) gives
+
+                              cx1+α (1 − x)2 ⩽ ẋ ⩽ c′ x1+α (1 − x)2 ,
+
+and separation of variables yields (5.2). For α > 0, the uniform bounds 1 ⩽ (1 − u)−2 ⩽ (1 − θ)−2
+on [ε, θ] yield
+                              ε−α − θ−α                   ε−α − θ−α
+                                          ⩽ H1+α (ε, θ) ⩽            .
+                                   α                       α(1 − θ)2
+This proves the polynomial order for every fixed α > 0. For α = 0, H1 (ε, θ) = log(1/ε) + Oθ (1),
+where the subscript allows dependence on the fixed threshold.
+
+   A coefficient bounded away from zero gives logarithmic recovery; linear vanishing gives
+inverse-probability recovery. The decomposition reduces the recovery-time question to the
+evolution of complementary-expert covariance and relative gradient advantage along the path.
+The next corollary gives sufficient structural conditions for these two regimes.
+Corollary 5.3 (Logarithmic and inverse-probability recovery criteria). Retain the trajectory and
+recovery-time hypotheses of Theorem 5.2, with fixed n, θ. Write H1 and H2 for the corresponding
+integrals at α = 0 and α = 1. All bounds below hold until Tθ , uniformly over the small-mass
+family.
+
+                                                10
+  1. If 0 < λ− ⩽ Λj ⩽ λ+ , |∆j | ⩽ D, and 2θD < λ− , then
+                          H1 (ε, θ)         H1 (ε, θ)
+                                    ⩽ Tθ ⩽            ,         Tθ = Θ(log(1/ε)).
+                         λ+ + 2θD          λ− − 2θD
+
+  2. If |Λj | ⩽ Cx, 0 < ∆− ⩽ ∆j ⩽ ∆+ , and c− := (1 + 1/(n − 1))∆− − C > 0, then
+                            H2 (ε, θ)        H2 (ε, θ)
+                                      ⩽ Tθ ⩽           ,            Tθ = Θ(ε−1 ).
+                            C + 2∆+            c−
+
+In particular, positive bounds Γ ⩽ Γj ⩽ Γ give
+                                    H1 (ε, θ)        H1 (ε, θ)
+                                              ⩽ Tθ ⩽           .
+                                       Γ                Γ
+When Λj = 0 and 0 < ∆ ⩽ ∆j ⩽ ∆, the second case specializes to
+                               H2 (ε, θ)             H2 (ε, θ)
+                                         ⩽ Tθ ⩽                  .
+                                 2∆             (1 + 1/(n − 1))∆
+                1
+Proof. Since n−1   ⩽ ∥w∥22 ⩽ 1, the first case bounds Γj between λ− − 2θD and λ+ + 2θD.
+The second case bounds Γj between c− x and (C + 2∆+ )x. Applying the recovery estimate
+ẋ = x(1 − x)2 Γj and integrating gives the claims.
+
+5.3   Optimization geometry and recovery scaling
+For two experts, Λj = 0. An advantage bounded above and away from zero yields inverse-
+probability recovery under squared-Jacobian flow. Comparing three flows under the same
+advantage signal isolates the effect of optimization geometry.
+Corollary 5.4 (Two-expert recovery times). For two experts, write p(t) for the scalar probability
+of the expert favored after the target changes, and let 0 < p(0) = ε < θ < 1. Write gfav and gother
+for the corresponding components of g, and put ∆g = gother − gfav . In the following three flows,
+J is evaluated at (p, 1 − p), and I is the 2 × 2 identity matrix:
+                                
+                                    2       2                       2
+                                2p (1 − p) ∆g(t), M (p) = J(p) ,
+                                
+                           ṗ = p(1 − p)∆g(t),         M (p) = J(p),
+                                
+                                                       M (p) = I − 12 11⊤ ,
+                                1
+                                  2 ∆g(t),
+
+and, for 0 < a, b < 1, define
+                        Z b
+                               du                          b(1 − a)
+           I2 (a, b) :=      2        2
+                                        , I1 (a, b) := log          , I0 (a, b) := 2(b − a),
+                         a 2u (1 − u)                      (1 − b)a
+               Rt
+with A(t) = 0 ∆g(τ ) dτ and r = 2, 1, 0 in the three cases, respectively. Until first boundary
+contact, the corresponding flow satisfies
+
+                                        Ir (ε, p(t)) = A(t).
+
+Hence, on any horizon T preceding boundary contact, recovery by T is equivalent to
+
+                                       sup A(t) ⩾ Ir (ε, θ).
+                                       t⩽T
+
+Let Tθ denote the first hitting time. If, for 0 ⩽ t < Tθ , 0 < γ ⩽ ∆g ⩽ γ, then
+
+                                     Ir (ε, θ)        Ir (ε, θ)
+                                               ⩽ Tθ ⩽           .
+                                         γ                γ
+
+                                                 11
+For fixed θ,
+                               
+                   1          1                               1
+       I2 (ε, θ) =    + O log     ,         I1 (ε, θ) = log     + Oθ (1),      I0 (ε, θ) = 2θ + O(ε).
+                   2ε         ε                               ε
+
+Thus advantages bounded above and away from zero, uniformly over the initial-mass family, give
+Θ(ε−1 ), Θ(log(1/ε)), and Θ(1) recovery times, respectively.
+                            d
+Proof. The chain rule gives dt Ir (ε, p(t)) = ∆g(t). Integration, monotonicity, and the endpoint
+expansions give the claims.
+
+
+6     Input-conditioned routing and discrete recovery
+For a neural router, each input’s probabilities depend on shared parameters and changing
+representations. We characterize initial separation under an affine router, then derive an exact
+log-odds criterion for discrete updates.
+
+6.1    First-order separation under a shared affine router
+Proposition 6.1 (First-order      separation of affine routing distributions). Let K groups have
+weights πk > 0 with k πk = 1, targets yk ∈ Rd , and fixed feature vectors hk ∈ Rdh , indexed by
+                       P
+k = 1, . . . , K. Consider shared parameters W ∈ Rn×dh and b ∈ Rn in the affine router
+
+                            q (k) = W hk + b,           p(k) = Softmax(q (k) ),
+
+trained by gradient flow on
+                                                    K
+                                                1X
+                                Φ(W, b, E) :=      πk ∥E ⊤ p(k) − yk ∥2 .
+                                                2
+                                                    k=1
+
+The experts may be fixed or may follow their joint gradient flow with expert-rate multiplier
+ηE ⩾ 0, with ηE = 0 corresponding to fixed experts. Suppose that at a state (W0 , b0 , E0 ) all
+routing distributions coincide at p0 . Define
+                                  K
+                                  X
+                          A0 :=         πa M (p0 )E0 (E0⊤ p0 − ya )h⊤
+                                                                    a ∈R
+                                                                        n×dh
+                                                                             .
+                                  a=1
+
+Then, for every pair of groups k, ℓ,
+
+                                  ṗ(k) (0) − ṗ(ℓ) (0) = −A0 (hk − hℓ ).                               (6.1)
+
+Consequently, if
+                                  χfeat := max ∥A0 (hk − hℓ )∥ > 0,
+                                              k,ℓ
+
+at least two group routing distributions differ for all sufficiently small positive times, with
+
+                         max ∥p(k) (t) − p(ℓ) (t)∥ = χfeat t + o(t)         (t ↓ 0).
+                          k,ℓ
+
+Here o(t) denotes a remainder whose ratio to t tends to zero. If all features coincide, or all feature
+contrasts lie in the nullspace ker(A0 ), first-order separation is impossible. With equal weights and
+one-hot features, the criterion reduces, up to a common time factor, to the independent-group
+case.
+
+
+
+                                                     12
+Proof. Let Ra = E0⊤ p0 − ya . At the shared point,
+                                             K
+                                             X
+                             ṗ   (k)
+                                        =−         πa M (p0 )E0 Ra (1 + h⊤
+                                                                         a hk ).
+                                             a=1
+
+Subtracting the expressions for k and ℓ yields (6.1) and its first-order expansion. The instanta-
+neous router velocity depends on the current expert outputs, while expert velocities influence
+subsequent evolution.
+
+    The action of A0 on a feature contrast determines initial routing separation; shared-bias
+updates cancel from this contrast. Appendix C.1 gives the shared-bias identity and tests the
+affine separation criterion.
+
+6.2   Log-odds criterion for discrete recovery
+Accumulated relative-logit motion characterizes threshold recovery in both continuous and
+discrete time. For neural routers, the identity applies separately to each input.
+    For ṗ = −J(p)2 g, set s = J(p)g. Integrating the normal log-odds velocity gives
+                                                Z T                  P
+                   pj (T )           pj (0)                            k̸=j pk sk
+             log             = log            +     aj (t) dt, aj :=              − sj .
+                 1 − pj (T )       1 − pj (0)    0                     1 − pj
+
+Thus a coordinate starting at ε reaches θ precisely when the accumulated log-odds change reaches
+Bθ,ε := log θ(1−ε)
+            (1−θ)ε . The discrete-time counterpart holds for arbitrary optimizer increments.
+
+Proposition 6.2 (Exact discrete-time log-odds identity). For integer update indices m ⩾ 0, let
+q m ∈ Rn , pm = Softmax(q m ), and um = q m+1 − q m , with arbitrary logit increments. For a fixed
+coordinate j, set
+                                                                          
+                              pm
+                                                                         m
+                                                              X
+                    wkm :=     k
+                                     (k ̸= j),    cm
+                                                   j := log
+                                                                  wkm euk  .
+                           1 − pmj                                                 k̸=j
+
+With logit(u) := log(u/(1 − u)) for u ∈ (0, 1), every integer update horizon N ⩾ 1 satisfies
+                                                                   N
+                                                                   X −1
+                             logit(pN            0
+                                    j ) = logit(pj ) +                    (um    m
+                                                                            j − cj ).          (6.2)
+                                                                   m=0
+
+Consequently, if p0j = ε and 0 < ε < θ < 1, recovery by step N occurs if and only if
+
+                                                   m−1
+                                                   X
+                                         max              (uℓj − cℓj ) ⩾ Bθ,ε .                (6.3)
+                                        1⩽m⩽N
+                                                   ℓ=0
+
+Proof. Since logit(pm      m                        qkm and
+                                        P
+                    j ) = qj − log        k̸=j e
+                                                   X        m+1           X        m
+                                    cm
+                                     j = log              eqk     − log          eqk ,
+                                                   k̸=j                   k̸=j
+
+one update contributes um    m
+                        j − cj . Summation and monotonicity give (6.2)–(6.3).
+
+   Each increment um        m
+                     j − cj measures target-logit motion relative to all complementary logits;
+the maximum cumulative sum accounts for sign-changing updates. For the continuous flow,
+the corresponding rate is aj = (1 − pj )Γj . This relates accumulated log-odds to the recovery
+coefficient in Theorem 5.2.
+
+                                                            13
+6.3    Affine updates and mean routing probability
+For an affine neural router evaluated on an input x, let hm (x) ∈ Rdh be its feature vector,
+W m ∈ Rn×dh its weight matrix, and bm ∈ Rn its bias, so that q m (x) = W m hm (x) + bm . The
+exact logit increment can be decomposed into parameter updates and representation changes:
+
+           um (x) = (W m+1 − W m )hm (x) + (bm+1 − bm ) + W m+1 (hm+1 (x) − hm (x)) .
+                    |              {z                } |            {z            }
+                            router-parameter contribution         representation contribution
+
+
+Here qjm (x) is a raw softmax logit, whereas logit(pm          m                   qkm (x) is the scalar
+                                                                           P
+                                                     j (x)) = qj (x) − log  k̸=j e
+one-versus-rest
+           PN −1log-odds.     For a fixed collection X of active evaluation-token inputs, define
+AN
+ j (x) :=     m=0 j(um (x) − cm (x)). The mean routing probability is then exactly
+                              j
+
+                           1 X                                                  1
+                  p̄N          σ logit(p0j (x)) + AN
+                                                        
+                    j =                            j (x) ,         σ(z) :=           .
+                          |X |                                               1 + e−z
+                             x∈X
+
+The mean routing probability follows by accumulating each input’s log-odds increments, con-
+verting to probabilities, and averaging. For any comparator c ̸= j, the pairwise quantity qj − qc
+compares the target with one competing expert, whereas cm  j aggregates the motion of all com-
+plementary logits in the exact recovery identity. Section 7 uses these quantities to relate a
+router-gradient intervention to input-wise log-odds and the mean routing probability.
+
+
+7     Experiments
+Reduced-flow integrations compare the derived time scales with numerical hitting times. Paired
+Transformer-MoE interventions then test whether removing a class-conditional router-gradient
+contrast changes recovery under matched training. We measure both confirmed recovery of the
+overall mean probability and accumulated log-odds on fixed tokens.
+
+7.1    Experimental setup
+Reduced-flow experiments compare trajectories with theoretical bounds and independent quadra-
+ture calculations, using step refinement to assess numerical accuracy. Neural comparisons use
+matched initial parameters, optimizer states, and minibatch orders; random seeds are treated
+as independent units for statistical inference. Layer–initial-mass combinations and repeated
+evaluations remain grouped within each seed. Appendices B–E provide numerical refinement,
+training and inference procedures, and additional input-conditioning experiments.
+
+7.2    Face selection and expert adaptation
+We enumerate stationary supports in four fixed-expert geometries and compare their loss barriers
+with the trajectories in Table 1. The representative interior trajectories enter the strict sublevel
+and approach the predicted face. A cube trajectory initialized at a suboptimal boundary
+equilibrium remains stationary, illustrating why face invariance alone does not determine
+selection.
+    Figure 1 illustrates the two adaptation time scales. The finite-horizon routing error scales
+approximately linearly with η, while positive-rate trajectories retain positive outside-face mass.
+This agrees with the approximation and interior-convergence results of Theorems 4.1 and 4.2.
+Appendices B.1–B.2 and B.4 give the configurations, initialization sweep, and numerical refine-
+ment.
+
+
+
+
+                                                     14
+Table 1: Fixed-expert face selection. Barrier gap is ℓcomp − r∗2 ; entry time is the first sample with
+L < ℓcomp . Outside-face mass DF ∗ (p) and projection error ∥E ⊤ p − z ∗ ∥ are measured at T = 2000. A
+dash denotes no entry for the boundary control.
+                                                                                                              Outside mass                       Projection error
+          Geometry                                                    Barrier gap       Entry time              (×10−3 )                            (×10−3 )
+          Triangle                                                            0.1225                 5.38                            1.62                     1.64
+          Pentagon edge                                                       0.3360                18.88                            1.08                     1.22
+          Redundant hexagon face                                              0.0400                91.78                            1.53                     1.59
+          Cube bottom facet                                                   0.4880                26.60                            2.51                     2.51
+          Cube boundary control                                               0.4880                   —                              320                      482
+
+  (a) Face selection                                                        (b) Transient concentration                                   (c) O(η) tracking
+
+                p3 = 1                                                                                                                             Observed
+                                                                                                                                   10−1
+                                                                                                                                                   O(η)
+
+
+
+
+                                        outside-face mass DF * (p)
+                                                                     10−1
+                                                                                                      δ = 0.05
+
+
+
+
+                                                                                                                 sup‖pη − p0‖
+                                                                                                                            t≤40
+ p1 = 1                        p2 = 1                                10−2
+          selected face ΔF *
+                                                                                 Fixed experts
+              Initial state                                                      η = . 01
+              Sublevel entry                                                     η = . 04                                          10−2
+                                                                                 η = . 16                                                                 Fitted slope 1.03
+
+                                                                                 101          102       103                               10−2                     10−1
+                                                                                            time                                                 expert-update rate η
+
+Figure 1: Face selection and expert-adaptation time scales. (a) Triangle trajectories approach ∆F ∗ ;
+circles mark initial states and diamonds mark entry below the stationary-loss barrier. (b) Outside-face
+mass under fixed and adapting experts; shading marks DF ∗ < 0.05. (c) Finite-horizon routing error
+follows the O(η) prediction of Theorem 4.1.
+
+7.3       Recovery-time scaling
+We test the covariance and advantage mechanisms in Theorem 5.3, then vary the vanishing order
+of Γj to examine Theorem 5.2.
+    Numerical hitting times in Figure 2(a,b) agree with the theoretical integrals to relative
+error below 4 × 10−7 . The two fields realize logarithmic and inverse-probability recovery under
+the same squared-Jacobian geometry, showing how covariance and advantage produce different
+orders of normal motion.
+    Prescribing Γj = xα extends the comparison to a range of vanishing orders. The fitted
+exponents in panel (c) agree with the imposed orders; at α = 0, we fit recovery time against
+log(1/ε). These constructions test the recovery-time classification across coefficient orders within
+squared-Jacobian flow. Appendices B.3–B.4 give the fields, their regularity, fitting windows, and
+numerical accuracy checks.
+
+7.4       Router-gradient interventions
+We test whether removing a class-conditional router-gradient contrast delays recovery in paired
+Transformer-MoE training.
+
+Matched training and intervention We use a six-layer Transformer-MoE with eight experts
+per layer and top-2 routing, trained on AG News text [44] with an autoregressive next-token
+objective and class-balanced sampling. AdamW is used without auxiliary load balancing or
+router noise. Appendix C.2 gives the model configuration.
+
+
+                                                                                            15
+                           (a) Logarithmic recovery                                    (b) Inverse-mass recovery                             (c) Exponent correspondence
+
+                                 n=4                                                                                                             predicted β = α
+                                                                                                                                       2.0
+                    2250         n=8                                                                                                             n=4
+                                                                                                                                                 n=8
+                    2000                                                                                       ̂
+
+
+
+
+                                                                                                                   fitted exponent β
+ recovery time Tθ                                          recovery time Tθ
+                                                                                                                                       1.5
+                    1750
+                                                                                   3
+                                                                              10
+                    1500
+                                                                                                                                       1.0
+                    1250
+
+                    1000
+                                                                                                                                       0.5
+                     750                                                                                                                               α = 0: logarithmic fit
+                                           Tθ ≍ log(1/ε)                                Tθ ≍ ε −1                                                                 slope 1.00
+                     500                                                                                                               0.0
+                           3.5   4.0       4.5    5.0                                                10−3                                 0.0    0.5     1.0       1.5    2.0
+                                       log(1/ε)                                               initial mass ε                                     prescribed order α
+
+Figure 2: Recovery-time scaling in constructed fields. (a) Fixed positive covariance and zero mean
+advantage give logarithmic recovery. (b) Zero covariance and uniform complementary weights give
+inverse-probability recovery under a fixed positive advantage. Lines show theoretical hitting times and
+symbols show numerical events for n = 4, 8, with θ = 0.05; the curves in (a) coincide. (c) Fitted exponents
+agree with prescribed orders in Γj = xα ; α = 0 uses a separate logarithmic fit.
+
+    In each middle layer, the target expert j has the smallest mean pre-dispatch probability
+among experts with mean at least 0.05; the comparator c has the largest remaining mean.
+We select the input class on which the target’s mean probability is largest. After controlled
+suppression, a scalar router-bias shift calibrates its overall mean to ε ∈ {0.005, 0.01, 0.02, 0.04}
+(Appendix D.2). Selection, calibration, and recovery measurement share a fixed 512-sequence
+validation sample; optimizer updates use training data.
+    Write Gsel
+            i for the selected-class gradient contribution for router-parameter row i, including
+its bias. Both branches start from the same calibrated parameters and optimizer state and use
+identical minibatches. We compare unmodified training (control) with a branch that orthogonally
+projects the class-conditional row gradients onto the subspace Gsel       sel
+                                                                   j = Gc :
+
+                                                                 sel  sel 1    sel  sel
+                                                   Gsel  sel 1
+                                                    j , Gc ← 2 (Gj + Gc ), 2 (Gj + Gc ).
+
+Projection precedes global norm clipping and AdamW. The paired response therefore includes
+subsequent optimizer and representation dynamics.
+
+Confirmed recovery and inference Each branch runs for τ = 1,024 steps, with evaluation
+every 64 steps. Confirmed recovery occurs at the second of two consecutive evaluations with
+overall mean target probability at least 0.05. We average confirmation times truncated at τ
+over the 16 layer–initial-mass combinations within each seed. Averaging over seeds gives the
+restricted mean time to confirmed recovery (RMST) [33]; ∆µτ denotes its projection-minus-
+control difference. We chose RMST as a post hoc summary of the recovery trajectories. Inference
+uses 16 paired seeds without token dropping and eight with capacity factor 1.25; 95% confidence
+intervals (CIs) use percentile-bootstrap resamples of paired seeds with their complete collections
+of layer–initial-mass combinations.
+    Projection delays confirmed recovery under both dispatch policies. The restricted mean
+increases by 44.25 steps without dropping (95% CI [31.25, 57.50]) and 59.00 steps with capacity
+constraints ([39.50, 81.00]); both paired-seed intervals lie above zero (Table 2).
+    By the observation horizon, projection reduces the confirmed fraction by 8.59 percentage
+points under both dispatch policies (Figure 3). Post hoc analyses at three alternative probability
+thresholds preserve the direction, with all pointwise 95% paired-seed intervals above zero.
+Descriptive RMST contrasts are also positive at each of the four initial probabilities in both
+dispatch settings.
+
+                                                                                                    16
+Table 2: Effect of router-gradient projection on restricted mean time to confirmed recovery through
+1,024 steps. Confirmation requires mean target probability ⩾ 0.05 at two consecutive 64-step evaluations.
+Differences are projection minus control, with 95% paired-seed bootstrap CIs. The no-drop and capacity
+settings use 16 and eight paired seeds; sign-test p-values are exact and two-sided, excluding ties.
+                                                                                                RMST difference                                                       Sign-test
+                                                         Dispatch            Control Projection (95% CI)                                                                  p
+                                                         No drop              796.25        840.50 +44.25 [31.25, 57.50] 9.77 × 10−4
+                                                         Capacity 1.25        810.50        869.50 +59.00 [39.50, 81.00] 7.81 × 10−3
+
+                                               (a) No-drop dispatch                                                                               (b) Capacity-constrained dispatch
+                                         1.0                                                                                                1.0
+
+
+
+
+   Fraction without confirmed recovery                                                                Fraction without confirmed recovery
+                                         0.8                                                                                                0.8
+
+
+                                         0.6                                                                                                0.6
+
+
+                                         0.4                                                                                                0.4
+
+
+                                         0.2                                                                                                0.2
+                                                       Control                                                                                         Control
+                                                       Gradient projection                                                                             Gradient projection
+                                         0.0                                                                                                0.0
+                                               0            256        512        768         1024                                                0       256          512        768     1024
+                                                        Optimizer steps after release                                                                   Optimizer steps after release
+                                               (c) Paired recovery delay
+
+
+
+
+  No drop
+
+
+
+
+ Capacity
+
+
+
+
+                                                        0               20             40             60                                                80             100          120
+                                                                             Gradient projection minus control RMST (steps)
+
+Figure 3: Router-gradient projection delays confirmed recovery. (a), (b) Fractions without confirmed
+recovery under no-drop and capacity-constrained dispatch (factor 1.25), using 16 and eight paired seeds,
+respectively. Curves weight seeds and their layer–initial-mass combinations equally; their areas through
+1,024 steps define RMST. (c) Circles show paired-seed RMST differences (projection minus control);
+diamonds and bars give means and 95% paired-seed bootstrap CIs.
+
+Fixed-token log-odds We measure accumulated log-odds on fixed, initially subthreshold
+tokens from the selected class, using eight paired seeds per dispatch setting. The no-drop
+trajectories are a subset of the RMST sample; capacity token measurements use separate
+executions with the same seed values as the RMST analysis. Initial states and token identities
+match between branches. Define
+                                                   AN              N               0
+                                                    j (x) = logit(pj (x)) − logit(pj (x)),                                                  B(x) = logit(0.05) − logit(p0j (x)).
+
+A token meets its threshold exactly when AN j (x) ⩾ B(x). We pool retained tokens across layers
+within each initial mass, then weight masses and seeds equally; inference resamples whole paired
+seeds. These token-level measurements use the selected class at a single evaluation; confirmed
+recovery uses the overall sample at two consecutive evaluations.
+    Projection reduces both accumulated log-odds and the fraction of tokens meeting the
+threshold at step 1,024 (Table 3). Together with the RMST contrasts, these measurements link
+
+                                                                                                 17
+Table 3: Log-odds response of initially subthreshold tokens at step 1,024. Differences are projection
+minus control, with 95% paired-seed bootstrap CIs from eight seeds per setting. Threshold attainment is
+evaluated for each token before averaging; pp denotes percentage points.
+                           Cumulative log-odds                    Difference in fraction
+Dispatch                   difference (95% CI)                    meeting threshold (pp; 95% CI)
+No drop                    −0.194 [−0.252, −0.133]                −1.06 [−1.64, −0.54]
+Capacity 1.25              −0.228 [−0.304, −0.140]                −2.28 [−3.71, −0.82]
+
+a specified gradient intervention to slower overall recovery and smaller token-level log-odds gains.
+The discrete identity in Theorem 6.2 expresses those gains in the coordinates that determine
+individual threshold crossing.
+    Appendices D.2 and E.1–E.4 give the intervention procedure, recovery summaries, and
+fixed-token trajectories.
+
+
+8    Discussion and conclusions
+The normal-velocity decomposition isolates two effects: covariance among complementary experts
+and the suppressed route’s relative gradient advantage. Their combined coefficient distinguishes
+recovery regimes within the same squared-Jacobian geometry. Positive two-sided power bounds
+along recovery paths, uniform over initial masses, give logarithmic or power-law recovery times;
+constructed fields reproduce these orders.
+    Face selection and expert adaptation determine the setting in which recovery takes place. A
+stationary-loss barrier identifies the supporting face for fixed experts. In the common-target
+square-loss model with freely trainable outputs, slow adaptation approximates fixed-expert
+trajectories on finite horizons, while every fixed positive rate gives an interior limit. Explicit
+tails and probability floors quantify the interior convergence for each fixed rate.
+    In paired Transformer-MoE training, removing a class-conditional router-gradient contrast
+delays confirmed recovery and reduces accumulated log-odds on fixed tokens under both dispatch
+policies. These intervention effects connect a change in training gradients to the motion needed
+for recovery. The discrete log-odds identity relates the token-level response to threshold crossing
+under the actual optimizer updates.
+    Estimating recovery coefficients in naturally evolving systems and testing their predictions
+on new trajectories would extend the continuous analysis. Independent evaluation inputs and
+norm-matched gradient controls would further assess how the neural response transfers across
+inputs and depends on the chosen gradient direction.
+
+
+References
+ [1] S. Ahrac, N. Hochwald, and M. Geva. Routers learn the geometry of their experts: Geometric
+     coupling in sparse mixture-of-experts. arXiv preprint arXiv:2605.12476, 2026.
+
+ [2] E. S. Allman, C. Matias, and J. A. Rhodes. Identifiability of parameters in latent structure
+     models with many observed variables. 2009.
+
+ [3] E. Alpaydin and C. Kaynak. Optical recognition of handwritten digits. UCI Machine
+     Learning Repository, 1998. URL https://uci.edu.
+
+ [4] D. Anguita, A. Ghio, L. Oneto, X. Parra, J. L. Reyes-Ortiz, et al. A public domain dataset
+     for human activity recognition using smartphones. In Esann, volume 3, pages 3–4, 2013.
+
+ [5] A. Beck and M. Teboulle. Mirror descent and nonlinear projected subgradient methods for
+     convex optimization. Operations Research Letters, 31(3):167–175, 2003.
+
+
+                                                  18
+ [6] J. Chen. Optimal rate of convergence for finite mixture models. The Annals of Statistics,
+     pages 221–233, 1995.
+ [7] K. Chen, S. Zhao, Y. Cao, and Y.-G. Jiang. From concentration to differentiation and back:
+     Routing effective rank in moe reasoning cohorts. arXiv preprint arXiv:2609.06403, 2026.
+ [8] Z. Chen, Y. Deng, Y. Wu, Q. Gu, and Y. Li. Towards understanding the mixture-of-experts
+     layer in deep learning. Advances in neural information processing systems, 35:23049–23062,
+     2022.
+ [9] A. Cheng, S. Duan, S. Li, C. Yin, M. Cheng, S. Nazarian, P. Thompson, and P. Bogdan.
+     Emoe: Eigenbasis-guided routing for mixture-of-experts. In ICASSP 2026-2026 IEEE
+     International Conference on Acoustics, Speech and Signal Processing (ICASSP), pages
+     1081–1085. IEEE, 2026.
+[10] Z. Chi, L. Dong, S. Huang, D. Dai, S. Ma, B. Patra, S. Singhal, P. Bajaj, X. Song, X.-L.
+     Mao, et al. On the representation collapse of sparse mixture of experts. Advances in Neural
+     Information Processing Systems, 35:34600–34613, 2022.
+[11] N. Dikkala, N. Ghosh, R. Meka, R. Panigrahy, N. Vyas, and X. Wang. On the benefits of
+     learning to route in mixture-of-experts models. In Proceedings of the 2023 Conference on
+     Empirical Methods in Natural Language Processing, pages 9376–9396, 2023.
+[12] N. Du, Y. Huang, A. M. Dai, S. Tong, D. Lepikhin, Y. Xu, M. Krikun, Y. Zhou, A. W.
+     Yu, O. Firat, et al. Glam: Efficient scaling of language models with mixture-of-experts. In
+     International conference on machine learning, pages 5547–5569. PMLR, 2022.
+[13] W. Fedus, B. Zoph, and N. Shazeer. Switch transformers: Scaling to trillion parameter
+     models with simple and efficient sparsity. Journal of Machine Learning Research, 23(120):
+     1–39, 2022.
+[14] Z. Gu, T. Likhomanenko, V. Thilak, J. Ramapuram, and N. Jaitly. Path-constrained
+     mixture-of-experts. arXiv preprint arXiv:2603.18297, 2026.
+[15] H. Guo, H. Lu, G. Nan, B. Chu, J. Zhuang, Y. Yang, W. Che, X. Cao, S. Leng, Q. Cui,
+     et al. Advancing expert specialization for better moe. Advances in Neural Information
+     Processing Systems, 38:48767–48809, 2026.
+[16] X. Han and Y. Zhong. A theoretical framework for auxiliary-loss-free load balancing of
+     sparse mixture-of-experts in large-scale ai models. arXiv preprint arXiv:2512.03915, 2025.
+[17] H. Hazimeh, Z. Zhao, A. Chowdhery, M. Sathiamoorthy, Y. Chen, R. Mazumder, L. Hong,
+     and E. Chi. Dselect-k: Differentiable selection in the mixture of experts with applications to
+     multi-task learning. Advances in Neural Information Processing Systems, 34:29335–29347,
+     2021.
+[18] J. Hofbauer, K. Sigmund, et al. Evolutionary games and population dynamics, volume 1.
+     Cambridge university press Cambridge, 1998.
+[19] R. A. Jacobs, M. I. Jordan, S. J. Nowlan, and G. E. Hinton. Adaptive mixtures of local
+     experts. Neural computation, 3(1):79–87, 1991.
+[20] M. I. Jordan and R. A. Jacobs. Hierarchical mixtures of experts and the em algorithm.
+     Neural computation, 6(2):181–214, 1994.
+[21] R. Kawata, K. Matsutani, Y. Kinoshita, N. Nishikawa, and T. Suzuki. Mixture of experts
+     provably detect and learn the latent cluster structure in gradient-based learning. arXiv
+     preprint arXiv:2506.01656, 2025.
+
+                                                19
+[22] O. Kiselev. A minimal bifurcation model of load imbalance in a softmax mixture-of-experts
+     router. arXiv preprint arXiv:2605.29121, 2026.
+
+[23] D. Lepikhin, H. Lee, Y. Xu, D. Chen, O. Firat, Y. Huang, M. Krikun, N. Shazeer, and
+     Z. Chen. Gshard: Scaling giant models with conditional computation and automatic
+     sharding. arXiv preprint arXiv:2006.16668, 2020.
+
+[24] M. Lewis, S. Bhosale, T. Dettmers, N. Goyal, and L. Zettlemoyer. Base layers: Simplifying
+     training of large, sparse models. In International Conference on Machine Learning, pages
+     6265–6274. PMLR, 2021.
+
+[25] F. Liao and A. Kyrillidis. Guided by the experts: Provable feature learning dynamic of
+     soft-routed mixture-of-experts. arXiv preprint arXiv:2510.07205, 2025.
+
+[26] J. Mei, C. Xiao, C. Szepesvari, and D. Schuurmans. On the global convergence rates of
+     softmax policy gradient methods. In International conference on machine learning, pages
+     6820–6829. PMLR, 2020.
+
+[27] S. Merity, C. Xiong, J. Bradbury, and R. Socher. Pointer sentinel mixture models. arXiv
+     preprint arXiv:1609.07843, 2016.
+
+[28] H. Nguyen, P. Akbarian, and N. Ho. Is temperature sample efficient for softmax gaussian
+     mixture of experts? arXiv preprint arXiv:2401.13875, 2024.
+
+[29] H. Nguyen, N. Ho, and A. Rinaldo. On least square estimation in softmax gating mixture
+     of experts. arXiv preprint arXiv:2402.02952, 2024.
+
+[30] B. T. Polyak. Gradient methods for solving equations and inequalities. USSR Computational
+     Mathematics and Mathematical Physics, 4(6):17–32, 1964.
+
+[31] J. Puigcerver, C. Riquelme Ruiz, B. Mustafa, and N. Houlsby. From sparse to soft mixtures
+     of experts. In International Conference on Learning Representations, volume 2024, pages
+     28435–28445, 2024.
+
+[32] R. T. Rockafellar. Convex analysis, volume 28. Princeton university press, 1997.
+
+[33] P. Royston and M. K. Parmar. Restricted mean survival time: an alternative to the hazard
+     ratio for the design and analysis of randomized trials with a time-to-event outcome. BMC
+     medical research methodology, 13(1):152, 2013.
+
+[34] W. H. Sandholm. Population games and evolutionary dynamics, volume 25. MIT press
+     Cambridge, 2010.
+
+[35] H. Sha. Sparse mixture-of-experts routing in visual diffusion transformers: Diagnosis,
+     boundary calibration and evolutionary roadmap from routing collapse to selective deadlock.
+     arXiv preprint arXiv:2605.19378, 2026.
+
+[36] N. Shazeer, A. Mirhoseini, K. Maziarz, A. Davis, Q. Le, G. Hinton, and J. Dean. Outra-
+     geously large neural networks: The sparsely-gated mixture-of-experts layer. arXiv preprint
+     arXiv:1701.06538, 2017.
+
+[37] A. Varre, M. Rofin, and N. Flammarion. Gradient flow polarizes softmax outputs towards
+     low-entropy solutions. arXiv preprint arXiv:2603.06248, 2026.
+
+[38] L. Wang, H. Gao, C. Zhao, X. Sun, and D. Dai. Auxiliary-loss-free load balancing strategy
+     for mixture-of-experts. arXiv preprint arXiv:2408.15664, 2024.
+
+
+
+                                              20
+[39] X. Wang, S. Hayou, and E. Nalisnick. The myth of expert specialization in moes: Why
+     routing reflects geometry, not necessarily domain expertise. arXiv preprint arXiv:2604.09780,
+     2026.
+
+[40] Z. Wang, J. Zhu, and J. Chen. Remoe: Fully differentiable mixture-of-experts with relu
+     routing. In International Conference on Learning Representations, volume 2025, pages
+     59486–59507, 2025.
+
+[41] S. J. Wright. Identifiable surfaces in constrained optimization. SIAM Journal on Control
+     and Optimization, 31(4):1063–1079, 1993.
+
+[42] F. Xue, Z. Zheng, Y. Fu, J. Ni, Z. Zheng, W. Zhou, and Y. You. Openmoe: An early effort
+     on open mixture-of-experts language models. arXiv preprint arXiv:2402.01739, 2024.
+
+[43] Y. Yoon, S. Wang, W. Chen, and J. Ok. When are experts misrouted? counterfactual
+     routing analysis in mixture-of-experts language models. arXiv preprint arXiv:2605.07260,
+     2026.
+
+[44] X. Zhang, J. Zhao, and Y. LeCun. Character-level convolutional networks for text classifi-
+     cation. Advances in neural information processing systems, 28, 2015.
+
+[45] Y. Zhou, T. Lei, H. Liu, N. Du, Y. Huang, V. Zhao, A. M. Dai, Q. V. Le, J. Laudon, et al.
+     Mixture-of-experts with expert choice routing. Advances in Neural Information Processing
+     Systems, 35:7103–7114, 2022.
+
+[46] W. Zhu, L. Shi, K. Wei, Z. Wang, Y. Zhou, and H. Zhang. Rethinking convergence in moe
+     training: The role of routing sparsity. In Forty-third International Conference on Machine
+     Learning.
+
+[47] B. Zoph, I. Bello, S. Kumar, N. Du, Y. Huang, J. Dean, N. Shazeer, and W. Fedus. St-moe:
+     Designing stable and transferable sparse expert models. arXiv preprint arXiv:2202.08906,
+     2022.
+
+
+
+
+                                               21
+Appendices
+Contents These appendices contain auxiliary theory, additional numerical results, and details
+of the input-conditioned routing and recovery experiments.
+
+  Appendix       Contents                                                                    Page
+  A              Further theoretical results                                                    22
+  B              Additional numerical results                                                   26
+  C              Input-conditioned routing                                                      30
+  D              Recovery interventions                                                         33
+  E              Recovery analysis                                                              34
+
+
+A     Further theoretical results
+We use the notation and norm conventions of the main text. Here p ∈ ∆n−1 is the routing vector
+for n experts, E ∈ Rn×d has expert outputs as rows, y ∈ Rd is the target, q ∈ Rn is the logit
+vector, and η is the expert-to-router learning-rate ratio. In particular,
+
+             L(p, E) = ∥E ⊤ p − y∥2 ,        J(p) = diag(p) − pp⊤ ,     M (p) = J(p)2 .
+
+As in the main text, these flows optimize the half-loss H := L/2. The fixed-expert router flow
+and joint expert equation are
+
+                                        ṗ = −M (p)E(E ⊤ p − y),                                (A.1)
+                                       Ėi = −ηpi (E ⊤ p − y).
+
+We write g = E(E ⊤ p − y) and s = J(p)g for the probability and logit gradients of H.
+
+A.1    Convergence to an edge in the three-expert model
+Consider the three-expert triangle
+
+       E1 = (0, 0),     E2 = (1, 0),        E3 = (0, 1),     y = (x, −h),   0 < x < 1, h > 0.
+
+Theorem A.1 (Convergence to an edge with three experts). Let p(t) solve (A.1) from the
+simplex interior. Define                             
+                                   1+x+h 1−x−h
+                         p23 := 0,          ,
+                                      2          2
+when x + h < 1, and omit this point otherwise. Let ei denote the ith simplex vertex. If
+L(v, E) > L(p(0), E) for every v ∈ {e1 , e2 , e3 } ∪ ({p23 } if x + h < 1), then
+
+                                          p(t) → (1 − x, x, 0).
+
+In particular, p3 (t) → 0; hence for every δ > 0, p3 (t) < δ for all sufficiently large t.
+
+Proof. Here E ⊤ p = (p2 , p3 ) and g = (0, p2 − x, p3 + h). An interior stationary point would
+require all three components of g to agree, while p3 + h > 0. Every vertex is stationary. In
+the relative interior of edge {2, 3}, the condition g2 = g3 gives p23 , which exists there exactly
+when x + h < 1. On edge {1, 3}, equality g1 = g3 would require p3 = −h, so its relative interior
+contains no stationary point. On edge {1, 2}, equality g1 = g2 gives (1 − x, x, 0). Loss dissipation
+and LaSalle’s invariance principle place the ω-limit set in this stationary set, and the strict loss
+inequalities select (1 − x, x, 0) as its sole member.
+
+
+
+                                                   22
+A.2     Separation of stationary outputs
+For fixed E, y, let z ∗ = Projconv{Ei } y and r∗ = ∥z ∗ − y∥. Let ℓcomp be the lowest suboptimal
+stationary loss defined in the main text.
+
+Proposition A.2 (Separation of stationary outputs). Define
+
+                         Zstat := {E ⊤ p : p ∈ ∆n−1 , J(p)E(E ⊤ p − y) = 0}.
+
+This set is finite. If it contains an output different from z ∗ , set
+
+                                     σ∗ :=        min           ∥z − z ∗ ∥.
+                                             z∈Zstat , z̸=z ∗
+
+Then
+                                        r∗2 < r∗2 + σ∗2 ⩽ ℓcomp .
+Thus loss below r∗2 + σ∗2 satisfies the barrier condition in the main face-selection theorem.
+Computing σ∗ requires solving a global polynomial problem.
+
+Proof. On each stationary support, E ⊤ p is the unique projection of y onto the convex hull of
+the expert outputs in that support, so only finitely many stationary outputs occur. For any
+suboptimal one, the projection inequality at z ∗ gives
+
+                                  ∥z − y∥2 − r∗2 ⩾ ∥z − z ∗ ∥2 ⩾ σ∗2 .
+
+Minimizing over suboptimal stationary outputs proves the result.
+
+Computing the geometric bounds Support enumeration considers up to 2n − 1 nonempty
+restricted hulls to identify the stationary outputs and their loss barrier. The hitting-time
+constant µ(c, δ) in Theorem 3.4 is a global minimum of the squared logit-gradient norm over the
+compact loss sublevel with outside-face mass at least δ. Once an exposing direction is available,
+Theorem 3.3 instead converts a measured loss excess directly into an outside-face mass bound.
+Section B.1 evaluates stationary-loss separation across fixed-expert geometries and initializations.
+
+A.3     Explicit finite-horizon stability constants
+Lemma A.3 (Uniform bounds for slow expert motion). Let T > 0 be a fixed horizon and E 0
+the common initial expert matrix for the fixed and joint flows, with common routing state p(0).
+Set ρ = ∥E 0⊤ p(0) − y∥ and Y = ∥y∥. For the joint square-loss flow with 0 ⩽ η ⩽ 1, set
+
+                K = ∥E 0 ∥F + T ρ,       L = 6K(K + Y ) + K 2 ,               KE = 2K + Y.
+
+The fixed-expert solution p0 and the joint solution satisfy, for 0 ⩽ t ⩽ T ,
+
+                     ∥Eη (t) − E 0 ∥F ⩽ ηρt,        ∥pη (t) − p0 (t)∥ ⩽ ηKE ρ ΨL (t),
+
+where                                  (
+                                        (eLt − 1 − Lt)/L2 ,              L > 0,
+                               ΨL (t) = 2
+                                        t /2,                            L = 0.
+In particular, CT = ρT + KE ρΨL (T ) is an admissible constant in the main text’s finite-horizon
+bound. Its dependence on T is explicit through ΨL (T ) and the expert-norm bound K.
+
+
+
+
+                                                     23
+Proof. For the residual Rη (t) = Eη (t)⊤ pη (t) − y, joint loss dissipation implies ∥Rη (t)∥ ⩽ ρ. Since
+∥pη ∥ ⩽ 1, integrating ∥Ėη ∥F = η∥pη ∥∥Rη ∥ gives the first bound and ∥Eη ∥F ⩽ K. For simplex
+points, ∥J(p)∥ ⩽ 1 and ∥J(p) − J(e     p)∥ ⩽ 3∥p − pe∥, hence ∥J(p)2 − J(e     p)2 ∥ ⩽ 6∥p − pe∥. For
+                 2     ⊤
+f (p, E) = −J(p) E(E p − y), these inequalities give
+                         ∥f (p, E) − f (e  e ⩽ L∥p − pe∥ + KE ∥E − E∥
+                                        p, E)∥                             e F
+when both expert norms are at most K. Here the two terms in L bound the changes in J(p)2
+and in the residual, respectively; KE bounds the two occurrences of E. Bounded expert and
+logit velocities give continuation on [0, T ]. With d(t) = ∥pη (t) − p0 (t)∥, the probability error
+obeys                        Z t                             Z t
+                                                                  eL(t−s) s ds.
+                                                
+                      d(t) ⩽     Ld(s) + ηKE ρs ds ⩽ ηKE ρ
+                               0                                      0
+Evaluating the integral gives ΨL (t), including its continuous extension at L = 0.
+
+A.4    Interior convergence for PL residual losses
+The interior-convergence argument extends to residual losses with lower and upper gradient
+bounds. The lower bound is the Polyak–Lojasiewicz (PL) inequality [30] for a nonnegative loss
+with minimum value zero.
+Theorem A.4 (Interior convergence for a PL residual-loss class). Let φ : Rd → [0, ∞) have
+locally Lipschitz gradient and suppose that, for µ, L > 0,
+                            2µφ(r) ⩽ ∥∇φ(r)∥2 ⩽ 2Lφ(r),               r ∈ Rd .
+For R = E ⊤ p − y, consider
+                q̇ = −J(p)E∇φ(R),               Ė = −ηp∇φ(R)⊤ ,          p = Softmax(q),
+with η > 0 and finite q(0), E(0). Taking φ(r) = ∥r∥2 /2 recovers the main half-loss flow, with
+µ = L = 1. Define
+                                   √
+                                  n 2LΦ0
+         Φ0 := φ(R(0)), G0 :=             , Bφ := ∥E(0)∥op + ηG0 , Cφ := Bφ G0 .
+                                    ηµ
+Then the solution is global,
+                                    φ(R(t)) ⩽ Φ0 e−2ηµt/n ,
+and E(t) → E∞ , q(t) → q∞ , with
+                  ∥E(t) − E∞ ∥F ⩽ ηG0 e−ηµt/n ,             ∥q(t) − q∞ ∥ ⩽ Cφ e−ηµt/n .
+Moreover,
+                                                        pi (0)
+                                   pi (t) ⩾             2C
+                                                                        >0
+                                              pi (0) + e φ (1 − pi (0))
+for every expert and every time, so the router converges to an interior point.
+Proof. Writing D = ∇φ(R), gradient-flow dissipation and ∥p∥2 ⩾ 1/n give
+                    d                                         2ηµ
+                       φ(R) = −∥J(p)ED∥2 − η∥p∥2 ∥D∥2 ⩽ −         φ(R).
+                    dt                                         n
+The gradient upper bound therefore yields
+                               Z ∞
+                                    ∥D(τ )∥ dτ ⩽ G0 e−ηµt/n .
+                                        t
+Integrating the expert and logit equations gives the stated tails and precludes finite-time
+divergence of the logits. Finally ∥q(t) − q(0)∥ ⩽ Cφ ; bounding every logit difference by 2Cφ gives
+the lower bound on the probabilities and interior limit.
+   For φ(r) = ∥r∥2 /2, these constants reduce to G0 = n∥R(0)∥/η, Bφ = ∥E(0)∥op + n∥R(0)∥,
+and Cφ = nBφ ∥R(0)∥/η, as in the main square-loss theorem.
+
+                                                      24
+A.5     A log-ratio criterion for interior convergence
+Proposition A.5 (Interior convergence from accumulated logit-gradient differences). Let
+(p(t), E(t)) be any global solution of ṗ = −J(p)2 E(t)(E(t)⊤ p − y) that remains in int(∆n−1 )
+for every finite time. Define g(t) = E(t)(E(t)⊤ p(t) − y), s(t) = J(p(t))g(t), and Aij (t) :=
+Rt
+  0 (si (τ ) − sj (τ )) dτ . If Aij (t) has a finite limit, then pi (t)/pj (t) converges to a finite positive
+limit. If supt⩾0 |Ain (t)| < ∞ for every i < n, then
+                                                inf min pi (t) > 0.
+                                                t⩾0   i
+                                                    n−1 ). In particular, bounded experts and
+If
+R ∞every A in (t) converges, then p(t) → p∞ ∈ int(∆
+         ⊤
+ 0 ∥E(t) p(t) − y∥ dt < ∞ imply this interior convergence.
+
+Proof. The softmax log-ratio identity gives ppji (t)   pi (0) −Aij (t)
+                                                 (t) = pj (0) e        . Uniformly bounded reference
+differences keep all ratios pi /pn between positive constants, so normalization yields the uniform
+positive lower bound. If they converge, set ri = limt→∞ pi (t)/pn (t) ∈ (0, ∞). Then
+                                            1                                   r
+                           pn (t) →        P          ,        pi (t) →        Pi        .
+                                      1+    i<n ri                        1+    k<n rk
+
+Finally, |si − sj | ⩽ 2∥E∥op ∥E ⊤ p − y∥, so the last hypotheses make every logit-gradient difference
+absolutely integrable.
+
+A.6     Cumulative log-odds thresholds for recovery
+Corollary A.6 (Cumulative log-odds threshold for coupled recovery). For the coupled-flow
+log-odds identity in the main text, write aj (t) = d logit(pj (t))/dt. Fix a recovery threshold
+θ ∈ (0, 1), let pj (0) = ε ∈ (0, θ), and set Tθ = inf{t ⩾ 0 : pj (t) ⩾ θ}. If Tθ < ∞ and pj (t) ∈ (0, 1)
+on [0, Tθ ], then
+                         Z Tθ
+                                                      θ(1 − ε)        1
+                              aj (t) dt = Bθ,ε := log          = log + Oθ (1).
+                           0                          (1 − θ)ε        ε
+If aj (t) ⩽ ā on [0, Tθ ] for some ā > 0, then Tθ ⩾ Bθ,ε /ā. Moreover, for any horizon T ,
+                            Z T
+                                aj (t)+ dt < Bθ,ε ,  aj (t)+ := max{aj (t), 0},
+                           0
+
+implies pj (t) < θ for every t ∈ [0, T ].
+Proof.
+R Tθ     At the first hitting time, continuity and the main text’s exact log-odds identity give
+ 0   aj (t) dt = Bθ,ε . The upper bound on aj yields Bθ,ε ⩽ āTθ . If recovery occurred by time T ,
+                                                               RT
+the same identity at its first hitting time would imply Bθ,ε ⩽ 0 aj (t)+ dt; contraposition proves
+the last claim.
+
+A.7     First-order group separation with independent logits
+Proposition A.7 (First-order separation with independent logits). Let k = 1, . . . , K index
+groups with targets yk ∈ Rd . Give each group its own logits q (k) and routing probabilities
+p(k) = Softmax(q (k) ), and fix the experts. Under the half-loss gradient flow for each group,
+ṗ(k) = −M (p(k) )E(E ⊤ p(k) − yk ). At a shared point p(1) = · · · = p(K) = p0 , define χ(p0 , E) :=
+maxk,ℓ ∥M (p0 )E(yk − yℓ )∥. The routing velocities differ across groups exactly when χ(p0 , E) > 0,
+in which case
+                             max ∥p(k) (t) − p(ℓ) (t)∥ = χ(p0 , E)t + o(t).
+                                k,ℓ
+If the groupwise routing distributions converge and their limiting outputs have different minimal
+hull faces, those distributions are distinct. Objective weights rescale time, while the groupwise
+vector fields determine persistent between-group routing variation.
+
+                                                          25
+Proof. At a shared point, ṗ(k) (0) − ṗ(ℓ) (0) = M (p0 )E(yk − yℓ ), which proves the separation
+criterion and first-order expansion. Outputs with different minimal hull faces are distinct, so
+they cannot be represented by the same routing distribution. Multiplying a group objective by
+a positive weight wk rescales time and leaves its phase portrait unchanged.
+
+
+B     Additional numerical results
+These studies compare selection, adaptation, and recovery with their continuous predictions.
+Solver refinement and independent quadrature assess numerical accuracy.
+
+B.1    Face selection
+Table 1 reports the representative fixed-expert trajectories. The initialization sweep below
+examines sublevel entry and face selection across the triangle simplex.
+    For a projection in the relative interior of the full hull, take E1 = (0, 0), E2 = (1, 0),
+E3 = (0, 1), and y = (0.30, 0.25). The unique minimizing route is p∗ = (0.45, 0.30, 0.25).
+Initialization at (0.55, 0.24, 0.21) has loss 0.0052, below the lowest suboptimal stationary loss
+0.0625. DOP853 integrations to t = 2000, with relative tolerances 10−10 and 10−12 , give terminal
+probability errors at most 2.55×10−12 . This illustrates the full-hull case of the main face-selection
+theorem.
+
+Geometric configurations The four configurations use the following expert orderings, targets,
+and initial probabilities:
+
+  1. Triangle: expert rows (0, 0), (1, 0), (0, 1), y = (0.35, −0.20), and p(0) = (1/3, 1/3, 1/3).
+
+  2. Pentagon: expert rows (−1, 0), (1, 0), (1.3, 1), (0, 1.5), (−1.2, 1), y = (0.25, −0.50), and
+     p(0) = (0.04, 0.05, 0.25, 0.38, 0.28).
+
+  3. Redundant hexagon face: expert rows (−1, 0), (0, 0), (1, 0), (1.2, 0.9), (0, 1.5), (−1.2, 0.9),
+     y = (0.20, −0.40), and p(0) = (0.03, 0.03, 0.04, 0.24, 0.38, 0.28).
+
+  4. Cube: the first four rows are (−1, −1, 0), (1, −1, 0), (1, 1, 0), (−1, 1, 0); the next four have
+     the same first two coordinates and third coordinate one. Here y = (0, 0, −0.40) and
+     p(0) = (0.025, 0.025, 0.025, 0.025, 0.20, 0.22, 0.25, 0.23). The boundary control has support
+     {1, 2, 7} and weights (0.50, 0.18, 0.32) on those experts.
+
+For each of four fixed-expert geometries, we enumerate the 2n − 1 nonempty supports, identify
+the stationary supports, and compute ℓcomp from their restricted-hull projections. The classical
+fourth-order Runge–Kutta method (RK4) with time step ∆t = 0.02 runs to t = 2000, including
+a control initialized at a suboptimal stationary point. Table 1 gives entry times and terminal
+errors.
+    We draw 600 triangle initializations from a Dirichlet distribution with concentration parameter
+0.7 in each coordinate. Under step halving, all face-selection classifications agree: 130 start
+below the loss barrier, 448 enter later and select the face, and 22 have not selected the face by
+T = 2000. Of the last group, seven have entered the sublevel set and 15 have not. The maximum
+terminal routing discrepancy is below 10−11 .
+
+B.2    Expert-adaptation time scales
+Joint-flow simulations compare residual decay and interior stabilization with the fixed-horizon
+approximation by fixed-expert routing.
+
+
+
+                                                 26
+                                                                        p3 = 1
+
+
+
+
+                                             p1 = 1                                                                          p2 = 1
+                                                                 selected face ΔF *
+                                                                 Initially certified (130)
+                                                                 Later entry, selected (448)
+                                                                 Not selected by T (22)
+
+
+Figure B.1: Face selection across triangle initializations. Colors distinguish initial loss below the
+stationary-loss barrier, later sublevel entry with face selection, and trajectories that have not selected the
+face by T = 2000.
+
+                            (a) Residual decay                                                                  (b) Interior routing
+
+                                                       ‖R(t)‖2                                            0.6
+                    10−1                               theoretical envelope
+
+
+
+
+                                                                              routing probability pi(t)
+                                                                                                          0.5
+                    10−3
+
+
+
+
+ squared residual
+                                                                                                          0.4
+                    10−5
+
+                                                                                                          0.3
+                    10−7
+
+                                                                                                          0.2
+                    10−9
+
+                    10−11                                                                                 0.1
+
+
+                             0    10    20       30    40        50     60                                       0     10    20        30    40   50   60
+                                                time                                                                                  time
+
+Figure B.2: Residual decay and interior routing under joint training. (a) Squared residual norm and its
+exponential envelope. (b) Expert routing probabilities along the same trajectory.
+
+Joint training and PL residual losses The joint square-loss study uses three configurations
+(n, d, η): (3, 2, 0.1), (5, 4, 0.5), and (8, 6, 1). Each configuration uses five Gaussian initializations
+and three RK4 step sizes over 0 ⩽ t ⩽ 60. All trajectories satisfy the residual and probability
+                                                                                  −5
+bounds. The largest coarse-to-fine terminal routing error is below
+                                                        1    2
+                                                                     P 3 × 10 .
+    The nonquadratic experiment uses φ(r) = 2 ∥r∥ + 0.35 k (1 − cos rk ). This loss is 0.65-
+strongly convex and 1.35-smooth, so the PL bounds hold with (µ, L) = (0.65, 1.35). Using the
+same configurations and integration scheme as above, all finest-step trajectories satisfy the loss
+and probability bounds; the coarse-to-fine terminal routing error is again below 3 × 10−5 .
+    The time-scale comparison in Figure 1(b,c) uses the triangle configuration above, RK4 step
+0.02, and η ∈ {0.01, 0.02, 0.04, 0.08, 0.16}. The maximum routing error on [0, 40] has fitted
+log–log slope 1.03, consistent with the fixed-horizon approximation.
+
+
+
+
+                                                                          27
+B.3    Recovery-time scaling
+We vary the effective recovery coefficient within squared-Jacobian flow. Comparing numerical
+threshold events with the resulting hitting-time integrals tests the conditional recovery-time
+classification.
+    Two constructed vector fields realize the structural recovery regimes. For the field with
+nonzero covariance Λj , let w denote the conditional weights on the face pj = 0, with all sums
+below over k ̸= j, and set
+                                              !2
+                        X           X                                            wk − ∥w∥22
+              ν(w) :=       wk3 −       wk2        ,    gj = 0,      gk = 10−3              .
+                                                                                   ν(w)
+                        k           k
+
+On the domain ν(w) > 0, this gives ∆j = 0 and Λj = 10−3 identically. Here ν(w) is the
+variance of wk under k ∼ w; the vector field can become singular as this variance van-
+ishes. The initial conditional weights are proportional to the entries of (18 , 28 , . . . , (n −
+1)8 ); ε ∈ {0.005, 0.0075, 0.01, 0.02, 0.03}, θ = 0.05, and classical RK4 uses ∆t = 0.25. For
+the zero-covariance field, the complementary weights are uniform, gj = −1, gk = 0 for
+k ̸= j, so Λj = 0, ∆j = 1, and the complementary weights remain uniform. Here ε ∈
+{0.00025, 0.0005, 0.001, 0.002, 0.004} and ∆t = 0.1, with the same threshold. The predicted
+hitting times are H1 (ε, θ)/10−3 and H2 (ε, θ)/(1 + 1/(n − 1)), respectively.
+     All 20 trajectories recover, with maximum relative hitting-time error below 4 × 10−7 . The
+covariance-driven times fit log(1/ε), while the zero-covariance log–log slope is −1.02.
+
+Constructed fields with different orders of vanishing A field with a prescribed recovery
+coefficient illustrates the theorem for α ∈ {0, 0.25, 0.5, 0.75, 1}. Let x = pj , initialize the n − 1
+complementary weights uniformly, and write κn = 1 + 1/(n − 1). Choose
+
+                                         xα−1
+                                gj = −        ,         gk = 0    (k ̸= j).
+                                          κn
+
+The complementary weights remain uniform, so Λj = 0, ∆j = xα−1 /κn , and Γj = xα exactly.
+Thus the predicted time is H1+α (ε, θ). The field is smooth on every recovery interval 0 < ε ⩽
+x ⩽ θ < 1 and satisfies the coefficient comparison there with constants equal to one. For α < 1,
+gj diverges as x ↓ 0. The preceding field with nonuniform complementary weights realizes
+logarithmic recovery through a fixed positive covariance.
+    For positive α ⩽ 1, we fit the negative slope of log Tθ against log ε on [10−12 , 10−6 ] and
+[10 , 10−9 ]. Narrowing the window gives fitted exponents 0.251, 0.500, 0.750, and 1.000 for the
+   −12
+
+four positive orders, with agreement across expert counts. At α = 0, fitting Tθ against log(1/ε)
+gives slope 1.00. Figure B.3 shows the fitting-window effect.
+    For α > 1, the same construction has bounded probability gradients, with gj → 0 as x ↓ 0.
+We test α = 1.5, 2 at n = 4, 8 over initial masses from 10−9 to 10−5 , using the transformed-time
+scheme below. The fitted exponents agree with the imposed orders to within 10−5 , and the
+maximum relative quadrature error is below 2 × 10−12 .
+
+Optimization geometry and changing advantages The two-expert comparison evaluates
+the separated-variable formulas in the two-expert recovery corollary for ε ∈ [10−4 , 10−1 ] and
+θ = 0.25. The J 2 slope is −0.996. For ε = 10−4 , let TJ 2 and Tproj denote the corresponding
+hitting times; then εTJ 2 = 0.5006 and Tproj = 0.4998.
+    Starting from ε = 0.08 with threshold θ = 0.30, classical RK4 with ∆t = 0.002 directly
+integrates the J 2 , J, and Euclidean projected probability ODEs under an oscillation with positive
+drift, a zero-mean oscillation, and a subthreshold oscillation. The instantaneous advantage
+changes sign over each observation horizon. Recovery occurs in four of the nine combinations. All
+
+                                                       28
+                                                                                                       Fitting window
+                           0.004
+                                                                                                          [10−12, 10−6]
+                                                                                                          [10−12, 10−9]
+
+
+
+
+ fitted exponent minus α
+                           0.003
+
+
+
+                           0.002
+
+
+
+                           0.001
+
+
+
+                           0.000
+                                     0.3    0.4       0.5                0.6        0.7          0.8     0.9       1.0
+                                                        imposed exponent α
+
+Figure B.3: Fitting-window effects on recovery exponents. Fitted exponent errors decrease as the upper
+end of the initial-mass window approaches zero. Results use n = 4; n = 8 agrees at plotting precision.
+
+nine outcomes agree with whether the accumulated advantage supt A(t) reaches the flow-specific
+threshold over the observation horizon. The numerical error in Ir (ε, p(t)) = A(t) stays below
+10−13 . For the positive-drift advantage, the sign changes before recovery under all three flows.
+
+B.4                         Numerical accuracy and refinement
+Normal-velocity identity Direct evaluation of −J(p)2 g checks the normal-velocity identity
+at 256 random simplex states per expert count, with n = 4, 8, Dirichlet-distributed probabilities
+and Gaussian gradients. The identity holds to floating-point precision.
+
+Quadrature and event-time agreement The integration uses n = 4, 8 and θ = 0.05, with
+initial masses ε ∈ {10−12 , 10−11 , . . . , 10−3 }. We evolve all logits using transformed time s, where
+ds = xα dt. We also rescale physical time as τ = εα t, giving
+                                                dq   ej − p               dτ    ε α
+                                                   =        ,                =        .
+                                                ds     κn                 ds     x
+
+The explicit eighth-order Runge–Kutta method DOP853 uses relative tolerance 10−11 , absolute
+tolerance 10−13 , and maximum steps 0.5 and 0.25 in s. Event detection at pj = θ is compared
+with independent quadrature of
+
+                                                                                  e−αz
+                                                             Z log(θ/ε)
+                                            α
+                                           ε H1+α (ε, θ) =                                 dz.
+                                                                0              (1 − εez )2
+
+Across 200 trajectories, both quadrature differences and changes under step halving remain
+below 10−12 in relative terms.
+
+
+
+
+                                                                    29
+                        (a) Recovery threshold                                                      (b) PL envelope
+
+                    0                                                                        100                                  ϕ(R(t))
+                                                                                                                                  PL envelope
+                                                                                            10−2
+                   −1
+                                                                                            10−4
+                   −2
+
+
+
+ A(t) − Ir(ε, θ)                                                            residual loss
+                                                                                            10−6
+                   −3                                                                       10−8
+
+                   −4                                                                       10−10
+
+                                                                                            10−12
+                   −5
+                                                      J(p)2                                 10−14
+                                                      J(p)
+                   −6
+                                                      Euclidean projected                   10−16
+
+                         0          5            10            15                                    0           20          40             60
+                                          time                                                                        time
+
+Figure B.4: Recovery with changing advantages and nonquadratic joint training. (a) Accumulated
+sign-changing advantage relative to the flow-specific recovery threshold; zero marks threshold attainment.
+(b) Nonquadratic PL loss and its exponential envelope.
+
+C                   Input-conditioned routing
+For K groups and n experts, let P ∈ RK×n have routing distribution Pk,: in row k. Define the
+mean between-group ℓ1 deviation and the number of distinct row-wise maximizers by
+                                                      K                                                   K
+                                             1 X                                                     1 X
+                                    S(P ) :=     ∥Pk,: − P̄ ∥1 ,                               P̄ :=     Pk,: ,
+                                             K                                                       K
+                                                k=1                                               k=1
+                                         ∗                                                       ∗
+                                        ik := min arg max Pk,i ,                     D(P ) := |{ik : 1 ⩽ k ⩽ K}| .
+                                                       i
+
+Here P̄ is the mean routing distribution, i∗k selects the smallest expert index in a tie, and set bars
+denote cardinality. Thus S(P ) = 0 exactly when all groups have the same routing distribution;
+D(P ) counts their distinct dominant experts. These statistics distinguish input-dependent
+allocation from aggregate load.
+
+C.1                     Affine routing and shared-bias invariance
+Theorem 6.1 identifies when feature–residual coupling separates initially equal routing distri-
+butions. We test this criterion and show that shared bias shifts preserve cross-group log-odds
+contrasts.
+Remark C.1 (A shared bias preserves cross-group log-odds contrasts). For any groups k, ℓ
+and experts i, j, a common expert-bias vector v ∈ Rn , applied as qe(k) = q (k) + v with pe(k) =
+        q (k) ), leaves
+Softmax(e
+                                (k)        (ℓ)        (k)        (ℓ)
+                              pe         pei        p          p
+                           log i(k) − log (ℓ)  = log i(k) − log i(ℓ)
+                              pej        pej        pj         pj
+unchanged: both within-group log ratios acquire the same vi − vj . Such a bias can change
+aggregate load and top-k assignments without changing this cross-group contrast. Individual
+probabilities, log-odds thresholds, and subsequent dynamics depend on the shifted probabilities.
+
+Initial routing separation The affine-router calculation compares predicted and observed
+initial separation rates in 64 random feature–residual configurations and 16 nullspace controls.
+The median relative prediction error is 2 × 10−5 ; every control has zero separation to numerical
+precision (Figure C.1).
+
+                                                                            30
+                                                        Feature-driven separation
+
+
+
+
+            observed early between-group slope
+                                                              Observed slope
+                                                  100
+                                                              identity
+
+
+
+
+                                                 10−1
+
+
+                                                                           Nullspace controls: zero slope
+
+                                                                 10−1                              100
+                                                                        predicted χfeat
+Figure C.1: Initial routing separation under a shared affine router. Observed slopes agree with χfeat in
+random feature–residual configurations; nullspace controls have zero first-order separation.
+
+C.2    Models and training
+The synthetic routing and synthetic mini-batch multilayer perceptron (MLP) studies use Adam;
+the Digits and UCI HAR MLPs and all Transformers use AdamW. The larger Transformer-MoE
+has six layers, width 384, six attention heads, and eight two-layer GELU experts of hidden width
+768 per layer, with top-2 routing and approximately 50–55 million parameters. Training updates
+the full model in bfloat16 precision. The four-domain and independent AG News comparisons
+use approximately 6.4 × 107 and 5.9 × 106 target tokens per condition, respectively.
+    The smaller studies use six experts: a one-block Transformer on AG News and MLPs on
+Digits and UCI HAR. Complete architectures, training settings, and random seeds are provided
+in the accompanying code.
+
+C.3    Routing structure across datasets
+The synthetic studies compare shared-global and input-conditioned routers, including balancing,
+entropy, and capacity variants. In the three shared-global variants, the group routing distributions
+coincide, giving S(P ) = 0 and D(P ) = 1. Input conditioning produces distinct allocations across
+groups (Table C.1).
+    The synthetic mini-batch MLP comparison gives paired deviation increases of 1.037 (95% CI
+[0.959, 1.109]) for softmax and 1.150 ([1.052, 1.246]) for top-2 routing, positive in all ten pairs.
+    The external-data studies use a stratified AG News subset [44], a stratified Digits split with
+1,347 training and 450 test samples [3], and the official subject-disjoint UCI HAR split with
+7,352 training and 2,947 test windows [4]. HAR features are standardized using training-set
+statistics. Routing deviation was the prespecified outcome. Paired inference uses seeds as the
+independent units. The deviation increases are positive in all ten AG News and Digits pairs and
+all twelve HAR pairs.
+
+
+
+
+                                                                          31
+Table C.1: Routing structure across synthetic and external datasets. Values are means ± standard
+deviations over ten paired seeds, except twelve for UCI HAR. Single values denote invariant statistics. The
+synthetic shared-global row summarizes the identical routing-structure statistics of softmax, load-balanced,
+and top-2 variants.
+                                                                       Mean ℓ1 Dominant
+             Router                                                    deviation experts
+             Synthetic data
+             Shared global                                                     0             1
+             Input-conditioned, softmax                            1.012 ± 0.120     3.1 ± 0.5
+             Input-conditioned, entropy                            0.305 ± 0.047     3.2 ± 0.4
+             Input-conditioned, capacity                           1.072 ± 0.084             4
+             AG News
+             Global top-2                                                      0             1
+             Conditioned top-2                                     0.266 ± 0.058     2.8 ± 0.9
+             Conditioned, load balancing                           0.241 ± 0.060     3.7 ± 0.5
+             Digits
+             Global top-2                                                      0             1
+             Conditioned top-2                                     0.804 ± 0.114     4.2 ± 0.7
+             UCI HAR
+             Global top-2                                                      0             1
+             Conditioned top-2                                     1.150 ± 0.067     4.3 ± 0.5
+
+Table C.2: Mean between-group ℓ1 deviation differences across settings (input-conditioned minus shared
+global), averaged over evaluated middle layers. Intervals are paired-seed bootstrap 95% CIs. Each
+study uses eight seeds except the four-domain capacity comparison, whose four-seed mean is reported
+descriptively. Capacity factor is 1.25.
+          Study                                                  Mean difference         95% CI
+          Four-domain small model                                           0.444   [0.404,0.478]
+          Four-domain large model                                           0.236   [0.217,0.255]
+          Four-domain large, capacity                                       0.174              —
+          AG News, no drop                                                  0.102   [0.081,0.128]
+          AG News, capacity                                                 0.102   [0.087,0.117]
+
+C.4     Model scale and capacity constraints
+Each study uses matched initialization and data order; estimates are reported separately across
+datasets and model scales.
+
+Datasets and train–test splits The four-domain corpus contains ArXiv abstracts, Project
+Gutenberg books, U.S. Government Publishing Office text, and WikiText-103 [27]. Whole
+documents are assigned to disjoint train, validation, and shift splits; GPT-2 tokenized fragments
+have lengths 256 or 512. Domain labels support balanced sampling and held-out routing
+summaries.
+
+Routing differences across scales The conditioned-minus-shared routing contrast remains
+positive in the small and large four-domain models, with and without capacity constraints, and
+in the independent AG News implementation (Table C.2). All evaluated middle layers have
+positive mean contrasts, and all seed-level contrasts are positive.
+
+
+
+
+                                                    32
+                     Matched initialization, optimizer state, and minibatch sequence
+
+                    Router gradient                   Optimizer update           Measured response
+
+
+                                                                                  Logit increments
+ Control          Unmodified gradient                 Clipping + AdamW                    ↓
+                                                                                 Cumulative log-odds
+
+
+
+
+                                                                                  Logit increments
+ Gradient        Remove selected-class                                                    ↓
+                                                      Clipping + AdamW
+ projection   target-comparator difference
+                                                                                 Cumulative log-odds
+
+
+
+
+Figure D.1: Paired training with and without class-conditional gradient projection. Branches share the
+calibrated state and minibatches; projection acts before clipping and AdamW.
+
+D     Recovery interventions
+We compare clamp removal with continued suppression, then estimate the effect of removing
+a class-conditional router-gradient contrast. Paired branches share their calibrated state and
+training sequence, so their recovery-time difference measures the response to this gradient
+intervention.
+
+D.1    Release from routing suppression
+Auxiliary AG News experiments compare clamp removal with continued suppression from the
+same checkpoint, optimizer state, and minibatch sequence. Each dispatch setting uses eight
+paired seeds, four middle layers, and 1,024 post-release steps. Recovery is confirmed by two
+consecutive 64-step evaluations with mean target probability at least 0.05. Clamp removal yields
+confirmation in 24 of 32 no-drop and 29 of 32 capacity-constrained seed–layer combinations,
+compared with none under continued suppression.
+
+D.2    Class-conditional router-gradient intervention
+The intervention uses 16 paired seeds without drops and eight at capacity factor 1.25, evaluating
+the four middle layers. It uses the six-layer model in Section C.2, with noise-free affine logits and
+renormalized top-2 dispatch. Training minimizes masked autoregressive cross-entropy without
+auxiliary balancing on 119,800 AG News sequences. AdamW uses batch size four, learning rate
+2 × 10−4 , weight decay 0.01, and gradient-norm clipping at one. Targets, comparators, and
+selected classes follow the main text’s rules after 29,950 training steps; a 1,024-step suppression
+interval then produces the common state for calibration.
+
+Initial-probability calibration The clamp is removed for calibration. For each middle
+layer in network order, let pj,a be the target probability at active token a in the fixed 512-
+sequence validation sample, containing Ntok active (nonpadding) tokens. The desired mean is
+ε ∈ {0.005, 0.01, 0.02, 0.04}. We shift only that layer’s target-router bias by d, solving
+                                             N
+                                         1 X tok
+                                                      ed pj,a
+                                                                    = ε.
+                                        Ntok     1 − pj,a + ed pj,a
+                                             a=1
+
+Bisection calibrates the layers in network order, remeasuring probabilities after each upstream
+bias shift. The final absolute mean-probability error is at most 0.001 in every middle layer.
+Calibration changes only target-router biases. All branches receive the same calibrated parameters
+
+                                                      33
+and suppression-stage optimizer state. Selection, calibration, and recovery measurement use
+the same validation sample; subsequent updates use training data with matched class-balanced
+minibatches.
+
+Gradient intervention Projection replaces the selected-class target and comparator gradient
+rows by their average, leaving other rows and other classes’ gradient contributions unchanged.
+It acts before global clipping and AdamW, so the measured response includes ensuing optimizer
+and representation dynamics. Capacity-constrained dispatch drops about 35% of assignments
+across the control and projection branches.
+    Section E.1 defines confirmed recovery and the statistical analysis.
+
+
+E     Recovery analysis
+Confirmed recovery uses the overall mean routing probability. The token-level analysis follows
+fixed inputs from the selected class.
+
+E.1    Restricted mean time to confirmed recovery
+We index seeds by s, the four middle layers by ℓ ∈ {1, 2, 3, 4}, and the initial probabilities
+(0.005, 0.01, 0.02, 0.04) by m ∈ {1, 2, 3, 4}, in that order. For condition b ∈ {ctrl, proj} (control or
+                                           b
+gradient projection), let the indicator Is,ℓ,m,k  ∈ {0, 1} equal one when the mean target probability
+is at least 0.05 at step 64k. The confirmation time is
+                             conf,b                   b            b
+                            Ts,ℓ,m  = 64 inf{k ⩾ 2 : Is,ℓ,m,k−1 = Is,ℓ,m,k = 1},
+
+with inf ∅ = ∞. We observe k = 1, . . . , 16, with right-censoring at τ = 1,024 when confirmation
+is pending. Define
+                    1 X      conf,b
+           Ysb =        min{Ts,ℓ,m  , τ },       µbτ = Es [Ysb ],   ∆µτ = Es [Ysproj − Ysctrl ].
+                   16
+                      ℓ,m
+
+The expectation is over seeds, with equal weight on the 16 fixed layer–initial-mass
+                                                                         Rτ             combina-
+                                                                                   conf,b
+tions. Equivalently, µbτ averages their seed-marginal survival integrals 0 Prs (Ts,ℓ,m    > t) dt.
+Complete follow-up to τ makes the empirical integral the mean of truncated confirmation times.
+Confirmation exactly at τ contributes τ to this mean and counts as an observed event.
+    Confidence intervals use 100,000 percentile-bootstrap resamples of paired seeds, retaining
+all 16 layer–initial-mass combinations within each seed. Exact two-sided sign tests exclude ties.
+No-drop and capacity estimates use 16 and eight paired seeds, respectively.
+
+E.2    Sensitivity to the probability threshold
+We apply the same confirmation rule to the saved trajectories at θ ∈ {0.04, 0.05, 0.06, 0.08}. The
+additional thresholds are a post hoc sensitivity analysis with pointwise paired-seed bootstrap
+intervals. At θ = 0.04, the largest initial mass equals the threshold, so confirmation measures
+sustained attainment after release.
+    All contrasts and pointwise intervals remain above zero (Table E.1). At higher thresholds,
+fewer trajectories confirm recovery and both restricted means approach the observation horizon,
+reducing the contrast within this window.
+
+E.3    Recovery across initial probabilities
+Table E.2 reports RMST at each initial probability using the main analysis definition. All eight
+mean contrasts favor earlier recovery under unmodified training.
+
+                                                     34
+Table E.1: Confirmed-recovery sensitivity to the probability threshold. RMST differences are projection
+minus control in optimizer steps, with pointwise 95% paired-seed bootstrap CIs. Percentages give
+confirmation by step 1,024. The no-drop and capacity settings use 16 and eight seeds, with equal weight
+on seeds and layer–initial-mass combinations within seeds.
+                                                                                      RMST difference              Control      Projection
+                                                           Dispatch          θ          (95% CI)                recovery (%)   recovery (%)
+                                                           No drop           0.04   56.50 [46.00, 67.25]               71.48            59.38
+                                                                             0.05   44.25 [31.25, 57.50]               44.53            35.94
+                                                                             0.06   25.00 [15.25, 37.50]               22.27            18.36
+                                                                             0.08    10.50 [4.50, 17.50]                6.64             5.08
+                                                           Capacity 1.25     0.04   75.50 [55.50, 96.50]               65.63            53.13
+                                                                             0.05   59.00 [39.50, 81.00]               40.63            32.03
+                                                                             0.06    30.50 [9.50, 52.00]               23.44            17.97
+                                                                             0.08    15.50 [4.00, 29.00]               10.16             6.25
+
+                                                                                     Control          Gradient projection
+
+                                                   (a) No-drop dispatch                                     (b) Capacity-constrained dispatch
+
+
+
+
+ Mean accumulated log-odds Am
+                                             1.2                                                      1.2
+
+                                             1.0                                                      1.0
+
+                                             0.8                                                      0.8
+
+                                             0.6                                                      0.6
+
+                                             0.4                                                      0.4
+
+                                             0.2                                                      0.2
+
+                                             0.0                                                      0.0
+                                                   (c) Individual threshold membership                      (d) Individual threshold membership
+
+
+
+
+         Initially subthreshold tokens (%)
+                                             12                                                        12
+
+                                             10                                                        10
+
+                                              8                                                         8
+
+                                              6                                                         6
+
+                                              4                                                         4
+
+                                              2                                                         2
+
+                                              0                                                         0
+                                                   0        256        512          768        1024         0         256        512         768     1024
+                                                           Optimizer steps after release                             Optimizer steps after release
+
+Figure E.1: Accumulated log-odds and fractions of tokens meeting the threshold. (a), (b) Mean
+accumulated log-odds Am . (c), (d) Fractions satisfying Am (x) ⩾ B(x) at each evaluation, computed
+before averaging. Each setting uses eight paired seeds, with equal mass and seed weights; capacity factor
+is 1.25.
+
+E.4                                                Token-level log-odds trajectories
+The trajectories complement Table 3 and use eight paired seeds per dispatch setting. The
+no-drop measurements use a subset of the RMST sample; capacity measurements use separate
+runs with the same seed values. We follow the first 128 active selected-class validation tokens in
+each middle layer, with fixed identities across times and branches. For a token x at evaluation
+index m, define
+
+                                                       Am (x) = logit(pm               0
+                                                                       j (x)) − logit(pj (x)),              B(x) = logit(0.05) − logit(p0j (x)).
+
+
+
+                                                                                                 35
+Table E.2: Confirmed recovery by initial probability ε. Descriptive RMST differences are projection
+minus control through 1,024 steps at threshold 0.05, averaging four layers within each seed and then
+seeds equally. Percentages give confirmation by step 1,024. No-drop and capacity settings use 16 and
+eight seeds, respectively; capacity factor is 1.25.
+                                    RMST difference       Control      Projection
+                 ε       Dispatch      (steps)         recovery (%)   recovery (%)
+                 0.005   No drop                +14            10.9            6.3
+                         Capacity               +22            12.5            3.1
+                 0.010   No drop                +33            23.4           17.2
+                         Capacity               +48            21.9           12.5
+                 0.020   No drop                +62            57.8           39.1
+                         Capacity               +94            46.9           37.5
+                 0.040   No drop                +68            85.9           81.3
+                         Capacity               +72            81.3           75.0
+
+By the discrete log-odds identity, Am (x) = r<m (urj (x) − crj (x)), and pm
+                                               P
+                                                                             j (x) ⩾ 0.05 exactly
+when Am (x) ⩾ B(x). Here m indexes 64-step evaluations; um       j  and cm are the corresponding
+                                                                         j
+logit and complementary log-sum-exp increments.
+    We retain tokens with p0j (x) < 0.05, determined before either branch evolves. Within each
+seed and initial mass, we pool retained tokens across layers, then weight masses and seeds equally.
+Figure E.1 shows mean accumulated changes and the fraction of tokens meeting the threshold.
+    The projection branch has smaller accumulated log-odds gains and a lower fraction of tokens
+meeting the threshold. These token-level responses accompany the confirmed-recovery delay in
+the main analysis, connecting the gradient intervention to both recovery measures.
+
+
+
+
+                                                36
+

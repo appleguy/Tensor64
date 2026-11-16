@@ -201,3 +201,9 @@ https://openreview.net/pdf/22f51173db7b50b7b3f2ec168aa1ee028975aeaa.pdf	{{d}}	pa
 https://hopeembark.org/index.php/IJGMAI/article/view/81	{{d}}	paper	Publisher record for tiny 19M–38M top-1 character MoE study; low-confidence negative generalization evidence, not D640 scale.
 https://hopeembark.org/index.php/IJGMAI/article/download/81/46/850	{{d}}	paper	Full 10-page PDF archived as sources/S238.pdf; dense beats tiny MoE, α=.1 hurts, expert dropout gives no gain, but most results are single-seed.
 https://www.researchgate.net/publication/405324833_An_Empirical_Investigation_into_the_Limitations_of_Sparse_Mixture_of_Experts_for_Small_Scale_Character_Level_Modeling	{{d}}	paper	Full-text mirror confirms methods/seed limits; duplicate, canonical PDF archived separately.
+https://arxiv.org/abs/2610.39442	{{d}}	paper	Softmax-boundary recovery can be slow per input despite balanced aggregate load; Transformer test is top-2 AG News, not D640.
+https://github.com/shengze-xu/softmax-routing-dynamics	{{d}}	repo	Author-linked research code for collapse/recovery dynamics; four commits, no visible release or user report.
+https://github.com/shengze-xu/softmax-routing-dynamics/blob/main/README.md	{{d}}	docs	README describes Python 3.11 reproductions, not a D640 recipe.
+https://github.com/shengze-xu/softmax-routing-dynamics/blob/main/LICENSE	{{d}}	repo	Research code is MIT licensed.
+https://github.com/shengze-xu/softmax-routing-dynamics/activity	{{d}}	repo	Activity page did not expose a usable latest commit in the reader; maintenance recency remains uncertain.
+https://proceedings.mlr.press/v306/do26a.html	{{d}}	paper	ICML 2026 SSMoE replaces the router with SVD-derived training-free routing; useful collapse alternative but incompatible/unvalidated for D640.

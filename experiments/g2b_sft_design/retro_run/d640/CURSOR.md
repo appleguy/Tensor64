@@ -365,3 +365,13 @@
 
 ## Blocker
 - Final Extra High same-thread review cannot run until queued M1 df8d70 is sent and exposes its conversation URL. Resume trigger: pump dispatches it, or tensor64-lead explicitly changes the same-thread requirement/settles the ticket. Do not retry/requeue.
+
+
+## Round 42 / Pass 42
+- Ran five distinct searches across small top-1 MoE, load balance, collapse, and telemetry. New primary source S289 analyzes softmax collapse/recovery: input-specific probability concentration can coexist with balanced aggregate load, and recovery near the softmax boundary depends on gradients and can be slow. Its paired six-layer top-2 AG News intervention is not a D640 prescription. Repository/docs/license/activity were checked (S290–S293); this is research code without evidence of production adoption.
+- The result sharpens telemetry only: stratify route entropy/probabilities by input domain and loop; do not infer dead experts or alter alpha from an aggregate scalar. Other surfaced sources already existed in the corpus.
+
+## Round 43 / Pass 43
+- Five distinct searches swept small top-1 training, collapse, looped routing, and route-ahead quality. Reopened the MoE Routing Testbed primary paper (existing S220) and Looped-MoE primary paper (existing S057); both reinforce checking balance scope and loop-indexed route diversity, but do not change the D640 recipe. No newly discovered source changed a recommendation in this round; this is one no-new-source pass, not saturation.
+- Source ledger has 209 rows (duplicates included), with rounds 42–43 logged. Round 42 added relevant sources; Round 43 added no new conclusion-changing source. Saturation streak is one pass, below the two-consecutive-pass rule. M1 df8d70 remains queued/sent:false; no retry, conversation URL, M1 review, or M2 claim. Integration handoff remains complete (Beads b-913l.9, INBOX, Agent Mail 3909). No GPU jobs.
+- Next: continue five-query rounds around direct 50M–200M top-1 language-model training and route-prediction execution quality; recheck M1 settlement only, without requeue.
