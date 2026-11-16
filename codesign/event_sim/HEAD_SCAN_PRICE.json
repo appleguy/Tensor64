@@ -17,7 +17,10 @@
    "stream_pi_ms_obs": 27.472145764382972,
    "streamed_ms_obs": 40.92331243104964,
    "stream_pi_ms_q1": 45.161025641025645,
-   "streamed_ms_q1": 58.61219230769231
+   "streamed_ms_q1": 58.61219230769231,
+   "measured_delta_ms_scaled": 25.885000000000005,
+   "hidden_ms_vs_obs": 1.5871457643829672,
+   "hidden_frac_vs_obs": 0.057772908530525725
   },
   {
    "V": 8192,
@@ -31,7 +34,10 @@
    "stream_pi_ms_obs": 27.472145764382972,
    "streamed_ms_obs": 41.02939576438297,
    "stream_pi_ms_q1": 45.161025641025645,
-   "streamed_ms_q1": 58.71827564102564
+   "streamed_ms_q1": 58.71827564102564,
+   "measured_delta_ms_scaled": 25.885000000000005,
+   "hidden_ms_vs_obs": 1.5871457643829672,
+   "hidden_frac_vs_obs": 0.057772908530525725
   },
   {
    "V": 12288,
@@ -45,7 +51,10 @@
    "stream_pi_ms_obs": 41.20821864657446,
    "streamed_ms_obs": 60.806951979907794,
    "stream_pi_ms_q1": 67.74153846153847,
-   "streamed_ms_q1": 87.3402717948718
+   "streamed_ms_q1": 87.3402717948718,
+   "measured_delta_ms_scaled": 38.82750000000001,
+   "hidden_ms_vs_obs": 2.3807186465744508,
+   "hidden_frac_vs_obs": 0.057772908530525725
   },
   {
    "V": 12288,
@@ -59,7 +68,10 @@
    "stream_pi_ms_obs": 41.20821864657446,
    "streamed_ms_obs": 60.913035313241124,
    "stream_pi_ms_q1": 67.74153846153847,
-   "streamed_ms_q1": 87.44635512820514
+   "streamed_ms_q1": 87.44635512820514,
+   "measured_delta_ms_scaled": 38.82750000000001,
+   "hidden_ms_vs_obs": 2.3807186465744508,
+   "hidden_frac_vs_obs": 0.057772908530525725
   },
   {
    "V": 16384,
@@ -73,7 +85,10 @@
    "stream_pi_ms_obs": 54.944291528765945,
    "streamed_ms_obs": 80.88199152876595,
    "stream_pi_ms_q1": 90.32205128205129,
-   "streamed_ms_q1": 116.2597512820513
+   "streamed_ms_q1": 116.2597512820513,
+   "measured_delta_ms_scaled": 51.77000000000001,
+   "hidden_ms_vs_obs": 3.1742915287659343,
+   "hidden_frac_vs_obs": 0.057772908530525725
   },
   {
    "V": 16384,
@@ -87,7 +102,10 @@
    "stream_pi_ms_obs": 54.944291528765945,
    "streamed_ms_obs": 80.98807486209927,
    "stream_pi_ms_q1": 90.32205128205129,
-   "streamed_ms_q1": 116.36583461538461
+   "streamed_ms_q1": 116.36583461538461,
+   "measured_delta_ms_scaled": 51.77000000000001,
+   "hidden_ms_vs_obs": 3.1742915287659343,
+   "hidden_frac_vs_obs": 0.057772908530525725
   }
  ]
 }

@@ -22,6 +22,10 @@ OBS_PI_BUSY_MS = 715.698
 OBS_PI_RATE = OBS_PI_BYTES_PER_TOKEN / (OBS_PI_BUSY_MS / 1e3)
 Q1_PI_RATE = 11_700_000
 RANK = 128
+# b-7bk.8.17 console ABBA (HEAD_B_PI_PROBE.md): D640 E10, V=16384 head B (1,056,768 B) streamed over PI, 2-slot prefetch (DMA of record c+1
+# issued before the RSP scan of record c), 128/128 exact: 286.75 vs 234.98 ms/token. The first comparison (+51.8 ms vs 27.5..45.2) set a
+# V=16384 measurement against the V=8192 (528,384 B) price rows; at equal V the delta is below the obs-rate price. Scaled by head B bytes.
+MEASURED_V, MEASURED_DELTA_MS = 16384, 286.75 - 234.98
 
 
 def int4_bytes(rows, cols):
@@ -41,6 +45,10 @@ def head_price(V, D):
         pi = b_bytes / rate * 1e3
         out[f'stream_pi_ms_{name}'] = pi
         out[f'streamed_ms_{name}'] = rsp + cpu + pi
+    m = MEASURED_DELTA_MS * b_bytes / int4_bytes(MEASURED_V, RANK)
+    out['measured_delta_ms_scaled'] = m
+    out['hidden_ms_vs_obs'] = out['stream_pi_ms_obs'] - m
+    out['hidden_frac_vs_obs'] = out['hidden_ms_vs_obs'] / out['stream_pi_ms_obs']
     return out
 
 
