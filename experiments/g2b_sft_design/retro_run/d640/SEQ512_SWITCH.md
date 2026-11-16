@@ -28,3 +28,5 @@ CPU: seq 512 is about 20% slower at equal tokens per update (337 vs 420 tok/s, s
 - Val at --val-seqs 128 and seq 512 is not comparable with earlier val numbers. Expect the first-step loss to rise: positions 256-511 were 3.74 vs 3.10 at step 17172 (section d), so a mean near 3.4 is expected there, not a bug.
 - expert_drop_frac was higher on CPU at seq 512 (0.013); watch it.
 - The live trainer (train_t64cs_d640.py, train_t64cs_d640_perf.py) is uncommitted in WRX80's dirty tree and absent from this repo; this note was checked against copies of it.
+
+Checked against commit ee4ca555: resumed latest.prev.pt (step 17725) with the committed train_t64cs_d640.py on this repo t64cs_hybrid.py, batch 2, seq 512, 12 steps: no errors, lr 4e-4, mean loss 3.153, ~500 tok/s.
