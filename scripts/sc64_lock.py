@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import _thread
 import subprocess
 import sys
 import threading
@@ -418,7 +419,16 @@ def _blocking_reservation(wait_timeout: float) -> dict | None:
 SUPERVISOR_BIN = os.environ.get("T64_SUPERVISOR_BIN", "/Users/tech/.local/bin/supervisor")
 LEASE_RESOURCE = "mac/sc64/console"
 LEASE_TTL = "30m"
-LEASE_RENEW_S = 600.0
+LEASE_RENEW_S = 60.0  # also how soon a preempted/cancelled holder notices (then its session is interrupted)
+_LEASE_LOST = ("not active", "not found", "token mismatch")
+
+
+class SC64LeaseLost(KeyboardInterrupt):
+    """The fleet lease was cancelled or preempted mid-session; the session must stop (finally blocks run)."""
+
+
+def _lease_lost_handler(signum, frame):
+    raise SC64LeaseLost("SC64 fleet lease cancelled or preempted")
 
 
 class _LeaseHeld(Exception):
@@ -451,7 +461,7 @@ def _lease_acquire(action: str) -> dict | None:
         return None
     try:
         d = json.loads(r.stdout)
-        return {"id": str(d["id"]), "token": str(d["token"])}
+        return {"id": str(d["id"]), "token": str(d["token"]), "state": str(d.get("state", "active"))}
     except (ValueError, KeyError, TypeError):
         print(f"[sc64_lock] lease acquire: unparsable output {r.stdout[:120]!r}", file=sys.stderr, flush=True)
         return None
@@ -463,13 +473,44 @@ def _lease_start_renewer(lease: dict) -> threading.Event:
     def _run() -> None:
         while not stop.wait(LEASE_RENEW_S):
             try:
-                subprocess.run([SUPERVISOR_BIN, "lease", "renew", lease["id"], lease["token"]],
-                               capture_output=True, timeout=15)
+                r = subprocess.run([SUPERVISOR_BIN, "lease", "renew", lease["id"], lease["token"]],
+                                   capture_output=True, text=True, timeout=15)
             except (OSError, subprocess.SubprocessError):
-                pass
+                continue
+            if r.returncode != 0 and any(k in (r.stderr or "") for k in _LEASE_LOST):
+                # cancelled or preempted by a higher-priority acquirer: stop the session so its finally releases the flock
+                print(f"[sc64_lock] fleet lease {lease['id']} lost ({r.stderr.strip()[:160]}); interrupting session",
+                      file=sys.stderr, flush=True)
+                if lease.get("sig"):
+                    os.kill(os.getpid(), signal.SIGUSR1)  # wakes a blocked main thread; handler raises SC64LeaseLost
+                else:
+                    _thread.interrupt_main()
+                return
 
     threading.Thread(target=_run, daemon=True).start()
     return stop
+
+
+def _lease_await(lease: dict, timeout: float) -> None:
+    """Block until a grace-preempt (pending) lease is handed over; raises SC64LockError otherwise."""
+    if lease.get("state") != "pending":
+        return
+    r = subprocess.run([SUPERVISOR_BIN, "lease", "wait", "-timeout", f"{max(timeout, 1.0):.0f}s", lease["id"]],
+                       capture_output=True, text=True, timeout=max(timeout, 1.0) + 30)
+    if r.returncode != 0:
+        _lease_withdraw(lease)
+        raise SC64LockError(f"SC64 fleet lease {lease['id']} not handed over: {r.stderr.strip()[:200]}")
+    lease["state"] = "active"
+
+
+def _lease_withdraw(lease: dict | None) -> None:
+    if not lease:
+        return
+    try:
+        subprocess.run([SUPERVISOR_BIN, "lease", "cancel", lease["id"], _lease_seat(), "sc64_lock: acquirer gave up"],
+                       capture_output=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 
 def _lease_release(lease: dict | None, stop: threading.Event | None) -> None:
@@ -491,6 +532,7 @@ def acquire_sc64_lock(action: str, wait_timeout: float = 0.0) -> TextIO:
     start = time.monotonic()
     last_report = 0.0
     report_interval = 5.0
+    early = None  # priority acquirer: lease taken (maybe pending grace preempt) while the flock is still held
 
     while True:
         reserved = _blocking_reservation(wait_timeout)
@@ -510,6 +552,15 @@ def acquire_sc64_lock(action: str, wait_timeout: float = 0.0) -> TextIO:
             continue
         try:
             fcntl.flock(fp.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if early:
+                try:
+                    _lease_await(early, wait_timeout - (time.monotonic() - start))
+                except SC64LockError:
+                    fcntl.flock(fp.fileno(), fcntl.LOCK_UN)
+                    fp.close()
+                    raise
+                lease = early
+                break
             try:
                 lease = _lease_acquire(action)
             except _LeaseHeld as held:
@@ -534,6 +585,14 @@ def acquire_sc64_lock(action: str, wait_timeout: float = 0.0) -> TextIO:
             owner_pid = owner.get("pid")
             owner_action = owner.get("action", "unknown")
 
+            # Priority acquirer: preempt the holder through the fleet lease (it is mailed, and its
+            # renewer interrupts its session after the grace), then keep waiting for the flock.
+            if early is None and wait_timeout > 0.0 and os.environ.get("T64_LEASE_PRIORITY"):
+                try:
+                    early = _lease_acquire(action) or False
+                except _LeaseHeld:
+                    early = False
+
             # If no wait requested, fail immediately
             if wait_timeout <= 0.0:
                 fp.close()
@@ -543,6 +602,7 @@ def acquire_sc64_lock(action: str, wait_timeout: float = 0.0) -> TextIO:
             elapsed = time.monotonic() - start
             if elapsed >= wait_timeout:
                 fp.close()
+                _lease_withdraw(early or None)
                 msg = f"Timed out after {wait_timeout:.1f}s waiting for SC64 lock"
                 if owner:
                     msg += f" (held by PID {owner_pid}: {owner_action})"
@@ -570,6 +630,10 @@ def acquire_sc64_lock(action: str, wait_timeout: float = 0.0) -> TextIO:
     }))
     fp.flush()
     fp._lease = lease
+    fp._lease_prev_sig = None
+    if lease and threading.current_thread() is threading.main_thread():
+        fp._lease_prev_sig = signal.signal(signal.SIGUSR1, _lease_lost_handler)
+        lease["sig"] = True
     fp._lease_stop = _lease_start_renewer(lease) if lease else None
     return fp
 
@@ -577,6 +641,12 @@ def acquire_sc64_lock(action: str, wait_timeout: float = 0.0) -> TextIO:
 def release_sc64_lock(fp: TextIO) -> None:
     """Release the shared lock without unlinking its inode/path."""
     _lease_release(getattr(fp, "_lease", None), getattr(fp, "_lease_stop", None))
+    prev = getattr(fp, "_lease_prev_sig", None)
+    if prev is not None:
+        try:
+            signal.signal(signal.SIGUSR1, prev)
+        except ValueError:  # released off the main thread
+            pass
     try:
         fp.seek(0)
         fp.truncate()
