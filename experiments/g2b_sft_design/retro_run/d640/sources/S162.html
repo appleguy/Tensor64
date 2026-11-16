@@ -1,0 +1,2389 @@
+
+
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Mixture of Experts &#8212; Transformer Engine 2.22.0.dev0</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../../_static/styles/theme.css?digest=a95f357e85573c9b56d5" rel="stylesheet" />
+<link href="../../_static/styles/pydata-sphinx-theme.css?digest=a95f357e85573c9b56d5" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="../../_static/styles/nvidia-sphinx-theme.css?v=933278ad" />
+    <link rel="stylesheet" type="text/css" href="../../_static/graphviz.css?v=4ae1632d" />
+    <link rel="stylesheet" type="text/css" href="../../_static/tabs.css?v=a5c4661c" />
+    <link rel="stylesheet" type="text/css" href="../../_static/css/output-style.css?v=156222f0" />
+    <link rel="stylesheet" type="text/css" href="../../_static/css/diagram-colors.css?v=2833656f" />
+    <link rel="stylesheet" type="text/css" href="../../_static/css/sphinx_tabs.css?v=8fe25d82" />
+    <link rel="stylesheet" type="text/css" href="../../_static/css/svg-responsive.css?v=70673349" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../../_static/scripts/fontawesome.js?digest=a95f357e85573c9b56d5"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=a95f357e85573c9b56d5" />
+<link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=a95f357e85573c9b56d5" />
+
+
+
+    <script src="../../_static/documentation_options.js?v=91d9acd5"></script>
+    <script src="../../_static/doctools.js?v=9bcbadda"></script>
+    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script src="../../_static/tabs.js?v=3030b3cb"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'features/mixture_of_experts/mixture_of_experts';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.19.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'versions1.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'latest';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            false;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+
+    <link rel="icon" href="../../_static/favicon.png"/>
+
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="Other optimizations" href="../other_optimizations/index.html" />
+    <link rel="prev" title="GEMM Speedups Across Precisions" href="../low_precision_training/speedups.html" />
+
+
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="2.22.0.dev0-4f5c08e" />
+  
+    
+    <script src="../../_static/searchtools.js"></script>
+    <script src="../../_static/language_data.js"></script>
+    <script src="../../searchindex.js"></script>
+  
+
+
+  </head>
+
+  <body data-default-mode="">
+
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../../_static/nvidia-logo-horiz-rgb-blk-for-screen.svg" class="logo__image only-light" alt="Transformer Engine 2.22.0.dev0 - Home"/>
+    <img src="../../_static/nvidia-logo-horiz-rgb-wht-for-screen.svg" class="logo__image only-dark pst-js-only" alt="Transformer Engine 2.22.0.dev0 - Home"/>
+  
+  
+    <p class="title logo__title">Transformer Engine 2.22.0.dev0</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+
+
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>Light</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/NVIDIA/TransformerEngine/" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../../_static/nvidia-logo-horiz-rgb-blk-for-screen.svg" class="logo__image only-light" alt="Transformer Engine 2.22.0.dev0 - Home"/>
+    <img src="../../_static/nvidia-logo-horiz-rgb-wht-for-screen.svg" class="logo__image only-dark pst-js-only" alt="Transformer Engine 2.22.0.dev0 - Home"/>
+  
+  
+    <p class="title logo__title">Transformer Engine 2.22.0.dev0</p>
+  
+</a>
+
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+
+
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>Light</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/NVIDIA/TransformerEngine/" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item">
+
+
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Table of Contents">
+  <p class="bd-links__title" role="heading" aria-level="1">Table of Contents</p>
+  <div class="bd-toc-item navbar-nav"><ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../../index.html">Home</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../getting_started/index.html">Getting Started</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../support_matrix.html">Datatype and hardware support matrix</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../faq.html">Frequently Asked Questions (FAQ)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../release_notes.html">Transformer Engine vX.YZ Release Notes</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Project</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../../project_updates.html">Project updates</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../ecosystem.html">Ecosystem and historical integrations</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../resources.html">Resources</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Python API documentation</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../../api/common.html">Common API</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../api/framework.html">Framework-specific API</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../api/pytorch.html">PyTorch</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/jax.html">Jax</a></li>
+</ul>
+</details></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Features</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1 has-children"><a class="reference internal" href="../low_precision_training/index.html">Low precision training</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../low_precision_training/introduction/introduction.html">Introduction</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../low_precision_training/performance_considerations/performance_considerations.html">Performance Considerations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../low_precision_training/fp8_current_scaling/fp8_current_scaling.html">FP8 Current Scaling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../low_precision_training/fp8_delayed_scaling/fp8_delayed_scaling.html">FP8 Delayed Scaling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../low_precision_training/fp8_blockwise_scaling/fp8_blockwise_scaling.html">FP8 Blockwise Scaling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../low_precision_training/mxfp8/mxfp8.html">MXFP8</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../low_precision_training/nvfp4/nvfp4.html">NVFP4</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../low_precision_training/fine_grained_quantization/fine_grained_quantization.html">Fine-grained quantization recipes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../low_precision_training/speedups.html">GEMM Speedups Across Precisions</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 current active"><a class="current reference internal" href="#">Mixture of Experts</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../other_optimizations/index.html">Other optimizations</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../other_optimizations/cpu_offloading/cpu_offloading.html">CPU Offloading</a></li>
+</ul>
+</details></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Examples and Tutorials</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../../examples/fp8_primer.html">Using FP8 and FP4 with Transformer Engine</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../examples/advanced_optimizations.html">Performance Optimizations</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../examples/te_llama/tutorial_accelerate_hf_llama_with_te.html">Accelerating Hugging Face Llama 2 and 3 Fine-Tuning with Transformer Engine</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../examples/te_gemma/tutorial_generation_gemma_with_te.html">Accelerating Hugging Face Gemma Inference with Transformer Engine</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../examples/te_mixtral/tutorial_accelerate_hf_mixtral_with_te.html">Accelerating Hugging Face Mixtral MoE Fine-Tuning with Transformer Engine</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../examples/onnx/onnx_export.html">Export to ONNX and inference using TensorRT</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../examples/te_jax_integration.html">JAX: Integrating TransformerEngine into an existing framework</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../examples/jax/dense.html">JAX: Dense GEMMs with TransformerEngine</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../examples/jax/collective_gemm.html">JAX: Collective GEMMs with TransformerEngine</a></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../../examples/jax/attention.html">JAX: Attention with TransformerEngine</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../examples/jax/attention_single_gpu.html">JAX: Single-GPU Attention with TransformerEngine</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../examples/jax/attention_context_parallel.html">JAX: Context-Parallel Attention with TransformerEngine</a></li>
+</ul>
+</details></li>
+<li class="toctree-l2"><a class="reference internal" href="../../examples/jax/expert_parallelism.html">JAX: Expert Parallelism with TransformerEngine</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1"><a class="reference internal" href="../../examples/op_fuser/op_fuser.html">Operation fuser API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../examples/gemm_profiling/gemm_profiling.html">GEMM Profiling Tutorial</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Advanced</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../api/c/index.html">C/C++ API</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../api/c/transformer_engine.html">transformer_engine.h</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/c/activation.html">activation.h</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/c/cast_transpose_noop.html">cast_transpose_noop.h</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/c/cast.html">cast.h</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/c/cudnn.html">cudnn.h</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/c/fused_attn.html">fused_attn.h</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/c/fused_rope.html">fused_rope.h</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/c/gemm.html">gemm.h</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/c/multi_tensor.html">multi_tensor.h</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/c/normalization.html">normalization.h</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/c/padding.html">padding.h</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/c/permutation.html">permutation.h</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/c/recipe.html">recipe.h</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/c/softmax.html">softmax.h</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/c/swizzle.html">swizzle.h</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/c/transpose.html">transpose.h</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../debug.html">Precision debug tools</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../debug/1_getting_started.html">Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../debug/2_config_file_structure.html">Config File Structure</a></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../../debug/api.html">API</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../debug/3_api_debug_setup.html">Setup</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../debug/3_api_features.html">Debug features</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../debug/3_api_te_calls.html">Calls to Nvidia-DL-Framework-Inspect</a></li>
+</ul>
+</details></li>
+<li class="toctree-l2"><a class="reference internal" href="../../debug/4_distributed.html">Distributed training</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../debug/5_custom_feature_tutorial.html">Adding custom feature to precision debug tools</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1"><a class="reference internal" href="../../envvars.html">Environment Variables</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../examples/attention/attention.html">Attention Is All You Need!</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../examples/attention/cp_ag_thd_dpa_jax_deep_dive.html">Deep Dive into CP + THD + AG + Striped&gt;1 + SWA support for Transformer Engine JAX</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+  </div>
+
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-home"></i>
+      </a>
+    </li>
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Mixture of Experts</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="mixture-of-experts">
+<span id="moe-overview"></span><h1>Mixture of Experts<a class="headerlink" href="#mixture-of-experts" title="Link to this heading">#</a></h1>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>MoE feature availability depends on the GPU, framework, Transformer Engine
+and dependency versions, and precision recipe. Not every operation or
+optimization works in every configuration. This guide explains the building
+blocks; consult the <a class="reference internal" href="../../api/pytorch.html"><span class="doc">PyTorch API reference</span></a> and
+<a class="reference internal" href="../../api/jax.html"><span class="doc">JAX API reference</span></a> for compatibility and input requirements.</p>
+<p>The integrated JAX MoE layer currently requires multiple GPUs (at least
+two). A single-GPU JAX MoE example is not available through the public API.</p>
+</div>
+<section id="introduction">
+<h2>Introduction<a class="headerlink" href="#introduction" title="Link to this heading">#</a></h2>
+<p>A Mixture of Experts (MoE) layer replaces a dense feed-forward network with a set
+of expert networks and a router that sends each token to one or more experts.
+A token passes through the layer in the following stages:</p>
+<ol class="arabic simple">
+<li><p>The <strong>router</strong> scores the experts for each token and selects the top-k of
+them.</p></li>
+<li><p><strong>Token dispatch</strong> gathers the tokens into expert-contiguous order.</p></li>
+<li><p>The <strong>grouped MLP</strong> (the experts) runs a single batched computation over all
+expert blocks.</p></li>
+<li><p><strong>Token combine</strong> scatters the expert outputs back into the original token
+order, merging the contributions when a token was sent to more than one
+expert.</p></li>
+</ol>
+<p>With expert parallelism the experts are sharded across ranks, and an
+<strong>all-to-all dispatch</strong> and <strong>all-to-all combine</strong> take the place of token
+dispatch and token combine: the dispatch takes the router output directly and
+delivers each rank’s tokens already grouped by local expert, and the combine
+returns the outputs to the source rank in the original token order.</p>
+<svg class="moe-layer-ep-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" width="100%" style="max-width: 900px;">
+  <defs>
+    <style>
+      .label { font: 15px sans-serif; fill: #333; text-anchor: middle; }
+      .small-label { font: 13px sans-serif; fill: #555; text-anchor: middle; }
+      .stage { fill: #f3e5f5; stroke: #7b1fa2; stroke-width: 2.5; }
+      .box-blue { fill: #e3f2fd; stroke: #1976d2; stroke-width: 2.5; }
+      .moe-layer-ep-diagram .arrow { stroke: #424242; stroke-width: 2; fill: none; marker-end: url(#moe-layer-ep-diagram-arrowhead); }
+    </style>
+    <marker id="moe-layer-ep-diagram-arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#424242"/>
+    </marker>
+  </defs>
+
+  <!-- Row 1: single device -->
+  <text x="450" y="30" class="label" style="font-weight: 600;">single device</text>
+  <rect x="60"  y="45" width="150" height="60" class="stage" rx="6"/>
+  <text x="135" y="80" class="label">Router</text>
+  <path d="M 210 75 L 270 75" class="arrow"/>
+  <rect x="270" y="45" width="150" height="60" class="stage" rx="6"/>
+  <text x="345" y="80" class="label">Token dispatch</text>
+  <path d="M 420 75 L 480 75" class="arrow"/>
+  <rect x="480" y="45" width="150" height="60" class="stage" rx="6"/>
+  <text x="555" y="80" class="label">Grouped MLP</text>
+  <path d="M 630 75 L 690 75" class="arrow"/>
+  <rect x="690" y="45" width="150" height="60" class="stage" rx="6"/>
+  <text x="765" y="80" class="label">Token combine</text>
+
+  <!-- Row 2: expert parallelism -->
+  <text x="450" y="170" class="label" style="font-weight: 600;">expert parallelism (experts sharded across ranks)</text>
+  <rect x="60"  y="185" width="150" height="60" class="stage" rx="6"/>
+  <text x="135" y="220" class="label">Router</text>
+  <path d="M 210 215 L 270 215" class="arrow"/>
+  <rect x="270" y="185" width="150" height="60" class="box-blue" rx="6"/>
+  <text x="345" y="211" class="label">All-to-all dispatch</text>
+  <text x="345" y="230" class="small-label">grouped by local expert</text>
+  <path d="M 420 215 L 480 215" class="arrow"/>
+  <rect x="480" y="185" width="150" height="60" class="stage" rx="6"/>
+  <text x="555" y="211" class="label">Grouped MLP</text>
+  <text x="555" y="230" class="small-label">local experts</text>
+  <path d="M 630 215 L 690 215" class="arrow"/>
+  <rect x="690" y="185" width="150" height="60" class="box-blue" rx="6"/>
+  <text x="765" y="211" class="label">All-to-all combine</text>
+  <text x="765" y="230" class="small-label">back in token order</text>
+</svg>
+<p><em>Figure 1. The stages of an MoE layer on a single device and with expert
+parallelism.</em></p>
+<p>Transformer Engine provides a building block for each stage. They are exposed as
+standalone functions, so they can be assembled into a complete MoE layer or
+dropped into an existing implementation one piece at a time:</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="#moe-router"><span class="std std-ref">Router</span></a>: fused score function and top-k selection, and a
+fused <a class="reference internal" href="#moe-load-balancing"><span class="std std-ref">load-balancing loss</span></a>.</p></li>
+<li><p><a class="reference internal" href="#moe-token-permutation"><span class="std std-ref">Token permutation</span></a>: token dispatch and combine
+kernels that move tokens between their original order and the
+expert-contiguous layout.</p></li>
+<li><p><a class="reference internal" href="#moe-grouped-gemm"><span class="std std-ref">Grouped GEMM</span></a>: the expert linear layers as one call
+over expert-contiguous blocks; the <a class="reference internal" href="#moe-grouped-mlp"><span class="std std-ref">grouped MLP</span></a> fuses
+activation and supported quantization steps into the expert GEMMs.</p></li>
+<li><p><a class="reference internal" href="#moe-expert-parallelism"><span class="std std-ref">Expert parallelism</span></a>: all-to-all dispatch and
+combine for experts sharded across devices.</p></li>
+</ul>
+<p>The <a class="reference internal" href="#moe-putting-it-together"><span class="std std-ref">single-device example</span></a> wires the blocks
+into a complete MoE layer; <a class="reference internal" href="#moe-expert-parallelism"><span class="std std-ref">Expert parallelism</span></a>
+covers the sharded case.</p>
+</section>
+<section id="router">
+<span id="moe-router"></span><h2>Router<a class="headerlink" href="#router" title="Link to this heading">#</a></h2>
+<p>The router decides which experts each token is sent to. It applies a score
+function to the gating logits, selects the top-k experts per token, and produces
+the two tensors that drive the rest of the layer:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">routing_map</span></code> - by default, a <code class="docutils literal notranslate"><span class="pre">[num_tokens,</span> <span class="pre">num_experts]</span></code> mask marking
+the selected experts. Token dispatch uses it to lay the tokens out by expert.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">probs</span></code> - the routing weight of each selected expert. Token combine uses
+these as merging weights when a token was routed to more than one expert.</p></li>
+</ul>
+<p>In PyTorch, passing a preallocated <code class="docutils literal notranslate"><span class="pre">topk_indices</span></code> buffer of shape
+<code class="docutils literal notranslate"><span class="pre">[num_tokens,</span> <span class="pre">topk]</span></code> to <code class="docutils literal notranslate"><span class="pre">fused_topk_with_score_function</span></code> selects a compact
+list of expert indices instead. The buffer must be a contiguous CUDA tensor on
+the same device as <code class="docutils literal notranslate"><span class="pre">logits</span></code>, with dtype <code class="docutils literal notranslate"><span class="pre">torch.int16</span></code>, <code class="docutils literal notranslate"><span class="pre">torch.int32</span></code> or
+<code class="docutils literal notranslate"><span class="pre">torch.int64</span></code>. For example:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">topk_indices</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span>
+    <span class="p">(</span><span class="n">num_tokens</span><span class="p">,</span> <span class="n">topk</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">int32</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">logits</span><span class="o">.</span><span class="n">device</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>Pass this buffer as <code class="docutils literal notranslate"><span class="pre">topk_indices=topk_indices</span></code> and leave
+<code class="docutils literal notranslate"><span class="pre">routing_map_format</span></code> at its default value. The function fills the buffer and
+returns it as its second output without materializing the routing mask. The
+<code class="docutils literal notranslate"><span class="pre">probs</span></code> output still has shape <code class="docutils literal notranslate"><span class="pre">[num_tokens,</span> <span class="pre">num_experts]</span></code>. The JAX router
+does not currently expose this index-output option. Both frontends also support
+a bit-packed mask through <code class="docutils literal notranslate"><span class="pre">routing_map_format=&quot;bitmap_u8&quot;</span></code>. The examples and
+figure below use the default mask format.</p>
+<p><code class="docutils literal notranslate"><span class="pre">fused_topk_with_score_function</span></code> runs the score function and the top-k
+selection in a single differentiable kernel. All internal math runs in FP32,
+regardless of the logits dtype.</p>
+<svg class="moe-router-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 350" width="100%" style="max-width: 720px;">
+  <defs>
+    <style>
+      .section-title { font: bold 17px sans-serif; fill: #333; text-anchor: middle; }
+      .grid-title { font: bold 14px sans-serif; fill: #333; text-anchor: middle; }
+      .label { font: 14px sans-serif; fill: #333; text-anchor: middle; }
+      .small-label { font: 13px sans-serif; fill: #555; text-anchor: middle; }
+      .tiny-label { font: 12px sans-serif; fill: #555; text-anchor: middle; }
+      .row-label { font: 12px sans-serif; fill: #555; text-anchor: end; }
+      .cell { fill: #fafafa; stroke: #9e9e9e; stroke-width: 1.2; }
+      .sel { fill: #e8f5e9; stroke: #388e3c; stroke-width: 1.8; }
+      .unsel { fill: #ffffff; stroke: #cfcfcf; stroke-width: 1; }
+      .stage { fill: #f3e5f5; stroke: #7b1fa2; stroke-width: 2.5; }
+      .moe-router-diagram .arrow { stroke: #424242; stroke-width: 2; fill: none; marker-end: url(#moe-router-diagram-arrowhead); }
+    </style>
+    <marker id="moe-router-diagram-arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#424242"/>
+    </marker>
+  </defs>
+
+  <text x="360" y="28" class="section-title">Router: scoring and top-k selection</text>
+
+  <!-- logits grid (4 experts x 3 tokens); selected = the top-2 per row -->
+  <text x="131" y="73" class="grid-title">logits</text>
+  <text x="74"  y="88" class="tiny-label">e0</text>
+  <text x="112" y="88" class="tiny-label">e1</text>
+  <text x="150" y="88" class="tiny-label">e2</text>
+  <text x="188" y="88" class="tiny-label">e3</text>
+
+  <text x="48" y="116" class="row-label">t0</text>
+  <rect x="55"  y="95" width="38" height="34" class="cell"/><text x="74"  y="116" class="small-label">1.2</text>
+  <rect x="93"  y="95" width="38" height="34" class="sel"/> <text x="112" y="116" class="small-label">3.1</text>
+  <rect x="131" y="95" width="38" height="34" class="cell"/><text x="150" y="116" class="small-label">0.4</text>
+  <rect x="169" y="95" width="38" height="34" class="sel"/> <text x="188" y="116" class="small-label">2.7</text>
+
+  <text x="48" y="150" class="row-label">t1</text>
+  <rect x="55"  y="129" width="38" height="34" class="sel"/> <text x="74"  y="150" class="small-label">2.9</text>
+  <rect x="93"  y="129" width="38" height="34" class="cell"/><text x="112" y="150" class="small-label">0.8</text>
+  <rect x="131" y="129" width="38" height="34" class="sel"/> <text x="150" y="150" class="small-label">2.2</text>
+  <rect x="169" y="129" width="38" height="34" class="cell"/><text x="188" y="150" class="small-label">1.0</text>
+
+  <text x="48" y="184" class="row-label">t2</text>
+  <rect x="55"  y="163" width="38" height="34" class="cell"/><text x="74"  y="184" class="small-label">0.5</text>
+  <rect x="93"  y="163" width="38" height="34" class="cell"/><text x="112" y="184" class="small-label">1.1</text>
+  <rect x="131" y="163" width="38" height="34" class="sel"/> <text x="150" y="184" class="small-label">3.3</text>
+  <rect x="169" y="163" width="38" height="34" class="sel"/> <text x="188" y="184" class="small-label">2.5</text>
+
+  <!-- arrow into the router op -->
+  <path d="M 210 146 L 298 146" class="arrow"/>
+
+  <!-- router op box -->
+  <rect x="300" y="118" width="150" height="56" class="stage"/>
+  <text x="375" y="141" class="label">score function</text>
+  <text x="375" y="158" class="label">+ top-k</text>
+
+  <!-- split arrows to the two outputs -->
+  <path d="M 450 138 C 505 138, 505 122, 553 122" class="arrow"/>
+  <path d="M 450 156 C 505 156, 505 262, 553 262" class="arrow"/>
+
+  <!-- routing_map grid (top right) -->
+  <text x="628" y="60" class="grid-title">routing_map</text>
+  <text x="577" y="76" class="tiny-label">e0</text>
+  <text x="611" y="76" class="tiny-label">e1</text>
+  <text x="645" y="76" class="tiny-label">e2</text>
+  <text x="679" y="76" class="tiny-label">e3</text>
+
+  <rect x="560" y="82"  width="34" height="28" class="unsel"/><text x="577" y="101" class="small-label">0</text>
+  <rect x="594" y="82"  width="34" height="28" class="sel"/>  <text x="611" y="101" class="small-label">1</text>
+  <rect x="628" y="82"  width="34" height="28" class="unsel"/><text x="645" y="101" class="small-label">0</text>
+  <rect x="662" y="82"  width="34" height="28" class="sel"/>  <text x="679" y="101" class="small-label">1</text>
+
+  <rect x="560" y="110" width="34" height="28" class="sel"/>  <text x="577" y="129" class="small-label">1</text>
+  <rect x="594" y="110" width="34" height="28" class="unsel"/><text x="611" y="129" class="small-label">0</text>
+  <rect x="628" y="110" width="34" height="28" class="sel"/>  <text x="645" y="129" class="small-label">1</text>
+  <rect x="662" y="110" width="34" height="28" class="unsel"/><text x="679" y="129" class="small-label">0</text>
+
+  <rect x="560" y="138" width="34" height="28" class="unsel"/><text x="577" y="157" class="small-label">0</text>
+  <rect x="594" y="138" width="34" height="28" class="unsel"/><text x="611" y="157" class="small-label">0</text>
+  <rect x="628" y="138" width="34" height="28" class="sel"/>  <text x="645" y="157" class="small-label">1</text>
+  <rect x="662" y="138" width="34" height="28" class="sel"/>  <text x="679" y="157" class="small-label">1</text>
+
+  <!-- probs grid (bottom right) -->
+  <text x="628" y="200" class="grid-title">probs</text>
+  <text x="577" y="216" class="tiny-label">e0</text>
+  <text x="611" y="216" class="tiny-label">e1</text>
+  <text x="645" y="216" class="tiny-label">e2</text>
+  <text x="679" y="216" class="tiny-label">e3</text>
+
+  <rect x="560" y="222" width="34" height="28" class="unsel"/><text x="577" y="241" class="tiny-label">0</text>
+  <rect x="594" y="222" width="34" height="28" class="sel"/>  <text x="611" y="241" class="tiny-label">.6</text>
+  <rect x="628" y="222" width="34" height="28" class="unsel"/><text x="645" y="241" class="tiny-label">0</text>
+  <rect x="662" y="222" width="34" height="28" class="sel"/>  <text x="679" y="241" class="tiny-label">.4</text>
+
+  <rect x="560" y="250" width="34" height="28" class="sel"/>  <text x="577" y="269" class="tiny-label">.7</text>
+  <rect x="594" y="250" width="34" height="28" class="unsel"/><text x="611" y="269" class="tiny-label">0</text>
+  <rect x="628" y="250" width="34" height="28" class="sel"/>  <text x="645" y="269" class="tiny-label">.3</text>
+  <rect x="662" y="250" width="34" height="28" class="unsel"/><text x="679" y="269" class="tiny-label">0</text>
+
+  <rect x="560" y="278" width="34" height="28" class="unsel"/><text x="577" y="297" class="tiny-label">0</text>
+  <rect x="594" y="278" width="34" height="28" class="unsel"/><text x="611" y="297" class="tiny-label">0</text>
+  <rect x="628" y="278" width="34" height="28" class="sel"/>  <text x="645" y="297" class="tiny-label">.6</text>
+  <rect x="662" y="278" width="34" height="28" class="sel"/>  <text x="679" y="297" class="tiny-label">.4</text>
+</svg>
+<p><em>Figure 2. The router scores the experts for each token and keeps the top-k.
+The selected entries populate</em> <code class="docutils literal notranslate"><span class="pre">routing_map</span></code> <em>(a 0/1 mask) and</em> <code class="docutils literal notranslate"><span class="pre">probs</span></code> <em>(the
+routing weights); all other entries are zero.</em></p>
+<p>Options:</p>
+<ul class="simple">
+<li><p><strong>Score function:</strong> softmax, sigmoid or sqrtsoftplus. With softmax, <code class="docutils literal notranslate"><span class="pre">use_pre_softmax</span></code>
+selects whether the softmax is applied before or after the top-k.</p></li>
+<li><p><strong>Grouped routing:</strong> the experts are split into <code class="docutils literal notranslate"><span class="pre">num_groups</span></code> equal groups.
+Each group is scored by the sum of its best expert scores, the top
+<code class="docutils literal notranslate"><span class="pre">group_topk</span></code> groups are kept, and the top-k experts are chosen only from
+those groups.</p></li>
+<li><p><strong>Expert bias:</strong> <code class="docutils literal notranslate"><span class="pre">expert_bias</span></code> is added to the scores before the top-k
+selection (see <a class="reference internal" href="#moe-load-balancing"><span class="std std-ref">Load balancing</span></a>).</p></li>
+<li><p><strong>Scaling:</strong> <code class="docutils literal notranslate"><span class="pre">scaling_factor</span></code> rescales the returned probabilities.</p></li>
+</ul>
+<div class="sphinx-tabs docutils container">
+<div aria-label="Tabbed content" class="closeable" role="tablist"><button aria-controls="panel-0-0-0" aria-selected="true" class="sphinx-tabs-tab" id="tab-0-0-0" name="0-0" role="tab" tabindex="0">PyTorch</button><button aria-controls="panel-0-0-1" aria-selected="false" class="sphinx-tabs-tab" id="tab-0-0-1" name="0-1" role="tab" tabindex="-1">JAX</button></div><div aria-labelledby="tab-0-0-0" class="sphinx-tabs-panel" id="panel-0-0-0" name="0-0" role="tabpanel" tabindex="0"><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">transformer_engine.pytorch.router</span><span class="w"> </span><span class="kn">import</span> <span class="n">fused_topk_with_score_function</span>
+
+<span class="c1"># logits: [num_tokens, num_experts], produced by the gating (router) projection.</span>
+<span class="c1">#</span>
+<span class="c1"># Select the top-k experts for each token and return their routing weights. The</span>
+<span class="c1"># score function and the top-k selection run in a single fused kernel (all math</span>
+<span class="c1"># is done in fp32 internally for numerical stability).</span>
+<span class="n">score_function</span> <span class="o">=</span> <span class="s2">&quot;softmax&quot;</span>  <span class="c1"># &quot;softmax&quot;, &quot;sigmoid&quot; or &quot;sqrtsoftplus&quot;</span>
+<span class="n">probs</span><span class="p">,</span> <span class="n">routing_map</span> <span class="o">=</span> <span class="n">fused_topk_with_score_function</span><span class="p">(</span>
+    <span class="n">logits</span><span class="p">,</span>
+    <span class="n">topk</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">use_pre_softmax</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>  <span class="c1"># softmax after top-k; True selects softmax-then-top-k</span>
+    <span class="n">num_groups</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>  <span class="c1"># set with group_topk to enable grouped (device-limited) routing</span>
+    <span class="n">group_topk</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">scaling_factor</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>  <span class="c1"># optional scalar multiplied into the returned probs</span>
+    <span class="n">score_function</span><span class="o">=</span><span class="n">score_function</span><span class="p">,</span>
+    <span class="n">expert_bias</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>  <span class="c1"># [num_experts] selection bias for sigmoid or sqrtsoftplus</span>
+<span class="p">)</span>
+
+<span class="c1"># probs:       [num_tokens, num_experts], non-zero only at the selected experts.</span>
+<span class="c1">#              Pass directly to moe_unpermute as merging_probs.</span>
+<span class="c1"># routing_map: [num_tokens, num_experts] bool mask, True at the selected experts.</span>
+<span class="c1">#              Cast to int32 and pass to moe_permute.</span>
+</pre></div>
+</div>
+</div><div aria-labelledby="tab-0-0-1" class="sphinx-tabs-panel" hidden="true" id="panel-0-0-1" name="0-1" role="tabpanel" tabindex="0"><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">transformer_engine.jax.router</span><span class="w"> </span><span class="kn">import</span> <span class="n">fused_topk_with_score_function</span>
+
+<span class="c1"># logits: [num_tokens, num_experts], produced by the gating (router) projection.</span>
+<span class="c1">#</span>
+<span class="c1"># Select the top-k experts for each token. The score function and the top-k</span>
+<span class="c1"># selection run in a single fused kernel. Most arguments have defaults, so a</span>
+<span class="c1"># basic call only needs the logits, topk and score_function.</span>
+<span class="n">score_function</span> <span class="o">=</span> <span class="s2">&quot;softmax&quot;</span>  <span class="c1"># &quot;softmax&quot;, &quot;sigmoid&quot; or &quot;sqrtsoftplus&quot;</span>
+<span class="n">probs</span><span class="p">,</span> <span class="n">routing_map</span> <span class="o">=</span> <span class="n">fused_topk_with_score_function</span><span class="p">(</span>
+    <span class="n">logits</span><span class="p">,</span>
+    <span class="n">topk</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">score_function</span><span class="o">=</span><span class="n">score_function</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># probs:       [num_tokens, num_experts], non-zero only at the selected experts.</span>
+<span class="c1"># routing_map: [num_tokens, num_experts] bool mask of the selected experts.</span>
+</pre></div>
+</div>
+</div></div>
+<section id="load-balancing">
+<span id="moe-load-balancing"></span><h3>Load balancing<a class="headerlink" href="#load-balancing" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">fused_moe_aux_loss</span></code> computes the auxiliary load-balancing loss that penalizes
+uneven token counts across experts. It takes the per-expert token counts and the
+<em>dense</em> routing scores (one value per expert, not only the selected top-k), so
+the loss has a gradient with respect to every expert’s logit. The dense scores
+are returned by the router functions shown below; add the scaled loss to the
+training loss.</p>
+<p>Count tokens from the original router’s <code class="docutils literal notranslate"><span class="pre">routing_map</span></code>. The auxiliary-score
+helpers ignore expert bias and grouped routing, so their returned maps can
+select different experts. Use the same score function for routing and the
+auxiliary scores.</p>
+<p><code class="docutils literal notranslate"><span class="pre">expert_bias</span></code> balances the load without an extra loss term:</p>
+<ul class="simple">
+<li><p>with sigmoid or sqrtsoftplus it is added to the scores only for the top-k
+selection, so it changes which experts are picked but not the returned
+routing weights;</p></li>
+<li><p>update it between steps: lower it for overloaded experts, raise it for
+under-used ones.</p></li>
+</ul>
+<div class="sphinx-tabs docutils container">
+<div aria-label="Tabbed content" class="closeable" role="tablist"><button aria-controls="panel-1-1-0" aria-selected="true" class="sphinx-tabs-tab" id="tab-1-1-0" name="1-0" role="tab" tabindex="0">PyTorch</button><button aria-controls="panel-1-1-1" aria-selected="false" class="sphinx-tabs-tab" id="tab-1-1-1" name="1-1" role="tab" tabindex="-1">JAX</button></div><div aria-labelledby="tab-1-1-0" class="sphinx-tabs-panel" id="panel-1-1-0" name="1-0" role="tabpanel" tabindex="0"><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">transformer_engine.pytorch.router</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">fused_compute_score_for_moe_aux_loss</span><span class="p">,</span>
+    <span class="n">fused_moe_aux_loss</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># Use dense scores, but keep the actual router&#39;s map for counts: this helper</span>
+<span class="c1"># does not apply expert bias or grouped routing.</span>
+<span class="n">_</span><span class="p">,</span> <span class="n">scores</span> <span class="o">=</span> <span class="n">fused_compute_score_for_moe_aux_loss</span><span class="p">(</span>
+    <span class="n">logits</span><span class="p">,</span>
+    <span class="n">topk</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">score_function</span><span class="o">=</span><span class="n">score_function</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">tokens_per_expert</span> <span class="o">=</span> <span class="n">routing_map</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>  <span class="c1"># [num_experts]</span>
+
+<span class="n">aux_loss</span> <span class="o">=</span> <span class="n">fused_moe_aux_loss</span><span class="p">(</span>
+    <span class="n">scores</span><span class="p">,</span>
+    <span class="n">tokens_per_expert</span><span class="p">,</span>
+    <span class="n">total_num_tokens</span><span class="o">=</span><span class="n">logits</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+    <span class="n">num_experts</span><span class="o">=</span><span class="n">logits</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
+    <span class="n">topk</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">coeff</span><span class="o">=</span><span class="mf">1e-2</span><span class="p">,</span>  <span class="c1"># loss weight; add aux_loss to the training loss</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+</div><div aria-labelledby="tab-1-1-1" class="sphinx-tabs-panel" hidden="true" id="panel-1-1-1" name="1-1" role="tabpanel" tabindex="0"><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">transformer_engine.jax.router</span><span class="w"> </span><span class="kn">import</span> <span class="n">fused_moe_aux_loss</span>
+
+<span class="c1"># Use dense scores, but keep the actual router&#39;s map for counts: auxiliary mode</span>
+<span class="c1"># ignores expert bias, grouping and scaling.</span>
+<span class="n">scores</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">fused_topk_with_score_function</span><span class="p">(</span>
+    <span class="n">logits</span><span class="p">,</span>
+    <span class="n">topk</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">score_function</span><span class="o">=</span><span class="n">score_function</span><span class="p">,</span>
+    <span class="n">compute_aux_scores</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">tokens_per_expert</span> <span class="o">=</span> <span class="n">routing_map</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>  <span class="c1"># [num_experts]</span>
+
+<span class="n">aux_loss</span> <span class="o">=</span> <span class="n">fused_moe_aux_loss</span><span class="p">(</span>
+    <span class="n">scores</span><span class="p">,</span>
+    <span class="n">tokens_per_expert</span><span class="p">,</span>
+    <span class="n">topk</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">coeff</span><span class="o">=</span><span class="mf">1e-2</span><span class="p">,</span>  <span class="c1"># loss weight; add aux_loss to the training loss</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+</div></div>
+</section>
+</section>
+<section id="token-permutation">
+<span id="moe-token-permutation"></span><h2>Token permutation<a class="headerlink" href="#token-permutation" title="Link to this heading">#</a></h2>
+<p>Token dispatch moves the tokens into the expert-contiguous layout expected by
+the grouped GEMM, and token combine moves the expert outputs back.</p>
+<ul class="simple">
+<li><p>The PyTorch kernels shown below are differentiable.</p></li>
+<li><p>The PyTorch snippets below use the mask-map routing variant. Other variants
+(for example index-map routing) follow the same pattern, see the
+<a class="reference internal" href="../../api/pytorch.html"><span class="doc">PyTorch API reference</span></a>.</p></li>
+</ul>
+<section id="token-dispatch">
+<h3>Token dispatch<a class="headerlink" href="#token-dispatch" title="Link to this heading">#</a></h3>
+<p>Token dispatch takes the token tensor and a routing map describing each
+token’s destination experts, and returns a permuted token buffer in which all
+rows assigned to the same expert are stored contiguously. This is the layout the
+grouped GEMM consumes, together with the per-expert token counts.</p>
+<svg class="moe-permute-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 380" width="100%" style="max-width: 920px;">
+  <defs>
+    <style>
+      .section-title { font: bold 17px sans-serif; fill: #333; text-anchor: middle; }
+      .label { font: 14px sans-serif; fill: #333; text-anchor: middle; }
+      .small-label { font: 13px sans-serif; fill: #555; text-anchor: middle; }
+      .tiny-label { font: 12px sans-serif; fill: #555; text-anchor: middle; }
+      .brace-label { font: 15px sans-serif; fill: #333; }
+      .expert-e0 { fill: #e3f2fd; stroke: #1976d2; stroke-width: 1.5; }
+      .expert-e1 { fill: #e8f5e9; stroke: #388e3c; stroke-width: 1.5; }
+      .expert-e2 { fill: #fff3e0; stroke: #f57c00; stroke-width: 1.5; }
+      .grouped { fill: #f3e5f5; stroke: #7b1fa2; stroke-width: 2.5; }
+      .moe-permute-diagram .arrow { stroke: #424242; stroke-width: 2; fill: none; marker-end: url(#moe-permute-diagram-arrowhead); }
+      .brace { stroke: #666; stroke-width: 1.4; fill: none; }
+      .param { fill: #fafafa; stroke: #9e9e9e; stroke-width: 1.4; }
+    </style>
+    <marker id="moe-permute-diagram-arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#424242"/>
+    </marker>
+  </defs>
+
+  <text x="460" y="30" class="section-title">Token Dispatch</text>
+
+  <!-- Input tokens (mixed expert order) -->
+  <g transform="translate(180, 70)">
+    <text x="42" y="-10" class="tiny-label">tokens</text>
+    <rect x="0" y="0" width="85" height="38" class="expert-e1"/>
+    <text x="42" y="23" class="label">t0</text>
+    <rect x="0" y="38" width="85" height="38" class="expert-e2"/>
+    <text x="42" y="61" class="label">t1</text>
+    <rect x="0" y="76" width="85" height="38" class="expert-e0"/>
+    <text x="42" y="99" class="label">t2</text>
+    <rect x="0" y="114" width="85" height="38" class="expert-e0"/>
+    <text x="42" y="137" class="label">t3</text>
+    <rect x="0" y="152" width="85" height="38" class="expert-e1"/>
+    <text x="42" y="175" class="label">t4</text>
+    <rect x="0" y="190" width="85" height="38" class="expert-e2"/>
+    <text x="42" y="213" class="label">t5</text>
+  </g>
+
+  <!-- Arrow: tokens -> token dispatch -->
+  <path d="M 265 184 L 370 184" class="arrow"/>
+
+  <!-- Token dispatch box -->
+  <rect x="370" y="70" width="190" height="228" class="grouped"/>
+  <text x="465" y="178" class="label">Token Dispatch</text>
+  <text x="465" y="200" class="small-label">group tokens by</text>
+  <text x="465" y="216" class="small-label">destination expert</text>
+
+  <!-- Arrow: token dispatch -> permuted tokens -->
+  <path d="M 560 184 L 645 184" class="arrow"/>
+
+  <!-- routing_map parameter input -->
+  <rect x="416" y="320" width="98" height="26" class="param"/>
+  <text x="465" y="337" class="label">routing_map</text>
+  <path d="M 465 320 L 465 298" class="arrow"/>
+
+  <!-- row_id_map output -->
+  <rect x="616" y="320" width="98" height="26" class="param"/>
+  <text x="665" y="337" class="label">row_id_map</text>
+  <path d="M 560 268 L 616 320" class="arrow"/>
+
+  <!-- Permuted tokens (expert-contiguous) with expert braces on the right -->
+  <g transform="translate(645, 70)">
+    <text x="42" y="-10" class="tiny-label">permuted tokens</text>
+    <rect x="0" y="0" width="85" height="38" class="expert-e0"/>
+    <text x="42" y="23" class="label">t2</text>
+    <rect x="0" y="38" width="85" height="38" class="expert-e0"/>
+    <text x="42" y="61" class="label">t3</text>
+    <rect x="0" y="76" width="85" height="38" class="expert-e1"/>
+    <text x="42" y="99" class="label">t0</text>
+    <rect x="0" y="114" width="85" height="38" class="expert-e1"/>
+    <text x="42" y="137" class="label">t4</text>
+    <rect x="0" y="152" width="85" height="38" class="expert-e2"/>
+    <text x="42" y="175" class="label">t1</text>
+    <rect x="0" y="190" width="85" height="38" class="expert-e2"/>
+    <text x="42" y="213" class="label">t5</text>
+
+    <path class="brace" d="M 87 0 Q 91 0 91 5 L 91 33 Q 91 38 95 38 Q 91 38 91 43 L 91 71 Q 91 76 87 76"/>
+    <text x="100" y="42" class="brace-label" style="text-anchor: start;">expert 0</text>
+    <path class="brace" d="M 87 76 Q 91 76 91 81 L 91 109 Q 91 114 95 114 Q 91 114 91 119 L 91 147 Q 91 152 87 152"/>
+    <text x="100" y="118" class="brace-label" style="text-anchor: start;">expert 1</text>
+    <path class="brace" d="M 87 152 Q 91 152 91 157 L 91 185 Q 91 190 95 190 Q 91 190 91 195 L 91 223 Q 91 228 87 228"/>
+    <text x="100" y="194" class="brace-label" style="text-anchor: start;">expert 2</text>
+  </g>
+</svg>
+<p><em>Figure 3. Token dispatch consumes the input token tensor together with the
+routing map and produces an expert-contiguous token tensor; rows assigned to the
+same expert are stored back-to-back.</em></p>
+<p>A typical call looks like:</p>
+<div class="sphinx-tabs docutils container">
+<div aria-label="Tabbed content" class="closeable" role="tablist"><button aria-controls="panel-2-2-0" aria-selected="true" class="sphinx-tabs-tab" id="tab-2-2-0" name="2-0" role="tab" tabindex="0">PyTorch</button><button aria-controls="panel-2-2-1" aria-selected="false" class="sphinx-tabs-tab" id="tab-2-2-1" name="2-1" role="tab" tabindex="-1">JAX</button></div><div aria-labelledby="tab-2-2-0" class="sphinx-tabs-panel" id="panel-2-2-0" name="2-0" role="tabpanel" tabindex="0"><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformer_engine.pytorch</span><span class="w"> </span><span class="kn">import</span> <span class="n">moe_permute</span>
+
+<span class="c1"># tokens:      [num_tokens, hidden_size]</span>
+<span class="c1"># routing_map: [num_tokens, num_experts] mask, 1 if token routed to expert</span>
+<span class="c1">#</span>
+<span class="c1"># num_out_tokens is the number of rows in the permuted buffer. Reading it from</span>
+<span class="c1"># the routing map (``int(routing_map.sum())``) triggers a device-to-host sync;</span>
+<span class="c1"># when the value is known statically (e.g. ``num_tokens * top_k`` for dropless</span>
+<span class="c1"># routing), prefer passing that constant directly.</span>
+<span class="n">permuted</span><span class="p">,</span> <span class="n">row_id_map</span> <span class="o">=</span> <span class="n">moe_permute</span><span class="p">(</span>
+    <span class="n">tokens</span><span class="p">,</span>
+    <span class="n">routing_map</span><span class="p">,</span>
+    <span class="n">num_out_tokens</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">routing_map</span><span class="o">.</span><span class="n">sum</span><span class="p">()),</span>
+<span class="p">)</span>
+
+<span class="c1"># permuted:    [num_out_tokens, hidden_size], expert-contiguous</span>
+<span class="c1"># row_id_map:  opaque tensor used by ``moe_unpermute`` to reverse the</span>
+<span class="c1">#              permutation after the experts have run.</span>
+</pre></div>
+</div>
+</div><div aria-labelledby="tab-2-2-1" class="sphinx-tabs-panel" hidden="true" id="panel-2-2-1" name="2-1" role="tabpanel" tabindex="0"><p>Standalone token permutation is currently unavailable through the public
+Transformer Engine JAX API.</p>
+</div></div>
+<p>The PyTorch call returns the permuted token buffer of shape
+<code class="docutils literal notranslate"><span class="pre">[num_out_tokens,</span> <span class="pre">hidden_size]</span></code> together with a <code class="docutils literal notranslate"><span class="pre">row_id_map</span></code> that token
+combine uses to restore the original token order after the experts have run.</p>
+</section>
+<section id="token-combine">
+<h3>Token combine<a class="headerlink" href="#token-combine" title="Link to this heading">#</a></h3>
+<p>Token combine is the inverse operation: it takes the expert-contiguous output
+of the grouped GEMM and the <code class="docutils literal notranslate"><span class="pre">row_id_map</span></code> returned by token dispatch, and
+returns a tensor of shape <code class="docutils literal notranslate"><span class="pre">[num_tokens,</span> <span class="pre">hidden_size]</span></code> with the rows written
+back into the original token order.</p>
+<p>Pass the routing weights as <code class="docutils literal notranslate"><span class="pre">merging_probs</span></code>; the kernel then computes the
+weighted sum of the per-expert contributions in the same fused pass. Without
+them the contributions are summed unweighted. They may be omitted for top-1
+only when the router guarantees that every selected weight is one, for example
+post-top-k softmax with <code class="docutils literal notranslate"><span class="pre">scaling_factor=1</span></code>. Pre-softmax, sigmoid,
+sqrtsoftplus, or an additional scaling factor can produce non-unit top-1
+weights that must still be applied.</p>
+<svg class="moe-unpermute-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 380" width="100%" style="max-width: 920px;">
+  <defs>
+    <style>
+      .section-title { font: bold 17px sans-serif; fill: #333; text-anchor: middle; }
+      .label { font: 14px sans-serif; fill: #333; text-anchor: middle; }
+      .small-label { font: 13px sans-serif; fill: #555; text-anchor: middle; }
+      .tiny-label { font: 12px sans-serif; fill: #555; text-anchor: middle; }
+      .brace-label { font: 15px sans-serif; fill: #333; }
+      .expert-e0 { fill: #e3f2fd; stroke: #1976d2; stroke-width: 1.5; }
+      .expert-e1 { fill: #e8f5e9; stroke: #388e3c; stroke-width: 1.5; }
+      .expert-e2 { fill: #fff3e0; stroke: #f57c00; stroke-width: 1.5; }
+      .grouped { fill: #f3e5f5; stroke: #7b1fa2; stroke-width: 2.5; }
+      .moe-unpermute-diagram .arrow { stroke: #424242; stroke-width: 2; fill: none; marker-end: url(#moe-unpermute-diagram-arrowhead); }
+      .brace { stroke: #666; stroke-width: 1.4; fill: none; }
+      .param { fill: #fafafa; stroke: #9e9e9e; stroke-width: 1.4; }
+    </style>
+    <marker id="moe-unpermute-diagram-arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#424242"/>
+    </marker>
+  </defs>
+
+  <text x="460" y="30" class="section-title">Token Combine</text>
+
+  <!-- Expert outputs (expert-contiguous) with expert braces on the LEFT -->
+  <g transform="translate(180, 70)">
+    <text x="42" y="-10" class="tiny-label">expert outputs</text>
+    <rect x="0" y="0" width="85" height="38" class="expert-e0"/>
+    <text x="42" y="23" class="label">y2</text>
+    <rect x="0" y="38" width="85" height="38" class="expert-e0"/>
+    <text x="42" y="61" class="label">y3</text>
+    <rect x="0" y="76" width="85" height="38" class="expert-e1"/>
+    <text x="42" y="99" class="label">y0</text>
+    <rect x="0" y="114" width="85" height="38" class="expert-e1"/>
+    <text x="42" y="137" class="label">y4</text>
+    <rect x="0" y="152" width="85" height="38" class="expert-e2"/>
+    <text x="42" y="175" class="label">y1</text>
+    <rect x="0" y="190" width="85" height="38" class="expert-e2"/>
+    <text x="42" y="213" class="label">y5</text>
+
+    <path class="brace" d="M -2 0 Q -6 0 -6 5 L -6 33 Q -6 38 -10 38 Q -6 38 -6 43 L -6 71 Q -6 76 -2 76"/>
+    <text x="-13" y="42" class="brace-label" text-anchor="end">expert 0</text>
+    <path class="brace" d="M -2 76 Q -6 76 -6 81 L -6 109 Q -6 114 -10 114 Q -6 114 -6 119 L -6 147 Q -6 152 -2 152"/>
+    <text x="-13" y="118" class="brace-label" text-anchor="end">expert 1</text>
+    <path class="brace" d="M -2 152 Q -6 152 -6 157 L -6 185 Q -6 190 -10 190 Q -6 190 -6 195 L -6 223 Q -6 228 -2 228"/>
+    <text x="-13" y="194" class="brace-label" text-anchor="end">expert 2</text>
+  </g>
+
+  <!-- Arrow: expert outputs -> token combine -->
+  <path d="M 265 184 L 370 184" class="arrow"/>
+
+  <!-- Token combine box -->
+  <rect x="370" y="70" width="190" height="228" class="grouped"/>
+  <text x="465" y="178" class="label">Token Combine</text>
+  <text x="465" y="200" class="small-label">restore original</text>
+  <text x="465" y="216" class="small-label">token order</text>
+
+  <!-- Arrow: token combine -> outputs -->
+  <path d="M 560 184 L 645 184" class="arrow"/>
+
+  <!-- row_id_map parameter input -->
+  <rect x="416" y="320" width="98" height="26" class="param"/>
+  <text x="465" y="337" class="label">row_id_map</text>
+  <path d="M 465 320 L 465 298" class="arrow"/>
+
+  <!-- Output tokens in original token order -->
+  <g transform="translate(645, 70)">
+    <text x="42" y="-10" class="tiny-label">tokens (original order)</text>
+    <rect x="0" y="0" width="85" height="38" class="expert-e1"/>
+    <text x="42" y="23" class="label">y0</text>
+    <rect x="0" y="38" width="85" height="38" class="expert-e2"/>
+    <text x="42" y="61" class="label">y1</text>
+    <rect x="0" y="76" width="85" height="38" class="expert-e0"/>
+    <text x="42" y="99" class="label">y2</text>
+    <rect x="0" y="114" width="85" height="38" class="expert-e0"/>
+    <text x="42" y="137" class="label">y3</text>
+    <rect x="0" y="152" width="85" height="38" class="expert-e1"/>
+    <text x="42" y="175" class="label">y4</text>
+    <rect x="0" y="190" width="85" height="38" class="expert-e2"/>
+    <text x="42" y="213" class="label">y5</text>
+  </g>
+</svg>
+<p><em>Figure 4. Token combine reads the expert-contiguous output tensor and the</em>
+<code class="docutils literal notranslate"><span class="pre">row_id_map</span></code><em>, and writes each row back to its original token slot. With</em>
+<code class="docutils literal notranslate"><span class="pre">merging_probs</span></code><em>, contributions from multiple experts to the same token are
+combined in the same fused kernel.</em></p>
+<p>A typical call looks like:</p>
+<div class="sphinx-tabs docutils container">
+<div aria-label="Tabbed content" class="closeable" role="tablist"><button aria-controls="panel-3-3-0" aria-selected="true" class="sphinx-tabs-tab" id="tab-3-3-0" name="3-0" role="tab" tabindex="0">PyTorch</button><button aria-controls="panel-3-3-1" aria-selected="false" class="sphinx-tabs-tab" id="tab-3-3-1" name="3-1" role="tab" tabindex="-1">JAX</button></div><div aria-labelledby="tab-3-3-0" class="sphinx-tabs-panel" id="panel-3-3-0" name="3-0" role="tabpanel" tabindex="0"><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">transformer_engine.pytorch</span><span class="w"> </span><span class="kn">import</span> <span class="n">moe_unpermute</span>
+
+<span class="c1"># expert_out:    [num_out_tokens, hidden_size], expert-contiguous,</span>
+<span class="c1">#                produced by an unweighted GroupedLinear or expert MLP.</span>
+<span class="c1"># row_id_map:    returned by moe_permute.</span>
+<span class="c1"># merging_probs: [num_tokens, num_experts]; routing probabilities used to</span>
+<span class="c1">#                weight the per-expert contributions to each token. They may</span>
+<span class="c1">#                be omitted when every selected routing weight is one or the</span>
+<span class="c1">#                expert outputs are already weighted, as in the scaled grouped MLP.</span>
+<span class="c1"># restore_shape: the original [num_tokens, hidden_size]. Required when the</span>
+<span class="c1">#                permuted buffer has more rows than the input (top-k routing);</span>
+<span class="c1">#                for top-1 it can be omitted and is inferred from expert_out.</span>
+<span class="n">tokens_out</span> <span class="o">=</span> <span class="n">moe_unpermute</span><span class="p">(</span>
+    <span class="n">expert_out</span><span class="p">,</span>
+    <span class="n">row_id_map</span><span class="p">,</span>
+    <span class="n">merging_probs</span><span class="o">=</span><span class="n">merging_probs</span><span class="p">,</span>
+    <span class="n">restore_shape</span><span class="o">=</span><span class="p">(</span><span class="n">num_tokens</span><span class="p">,</span> <span class="n">hidden_size</span><span class="p">),</span>
+<span class="p">)</span>
+
+<span class="c1"># tokens_out: [num_tokens, hidden_size], in the original token order</span>
+</pre></div>
+</div>
+</div><div aria-labelledby="tab-3-3-1" class="sphinx-tabs-panel" hidden="true" id="panel-3-3-1" name="3-1" role="tabpanel" tabindex="0"><p>Standalone token unpermutation is currently unavailable through the public
+Transformer Engine JAX API.</p>
+</div></div>
+</section>
+<section id="token-probabilities">
+<h3>Token probabilities<a class="headerlink" href="#token-probabilities" title="Link to this heading">#</a></h3>
+<p>The routing weights must be applied exactly once:</p>
+<ul class="simple">
+<li><p><strong>In token combine.</strong> Pass the original routing weights as <code class="docutils literal notranslate"><span class="pre">merging_probs</span></code>,
+as in the examples above.</p></li>
+<li><p><strong>Before token combine.</strong> Pass the weights to token dispatch as <code class="docutils literal notranslate"><span class="pre">probs</span></code> to
+receive them in expert-contiguous order, multiply the completed expert
+outputs by the permuted weights, and call token combine without
+<code class="docutils literal notranslate"><span class="pre">merging_probs</span></code>. An implementation may instead fold the weights into a
+mathematically equivalent point, such as immediately before the expert’s
+final bias-free linear layer.</p></li>
+</ul>
+<p>Token dispatch only permutes <code class="docutils literal notranslate"><span class="pre">probs</span></code>; it does not apply them. In particular,
+scaling the input to a nonlinear expert is not equivalent to weighting that
+expert’s output.</p>
+</section>
+<section id="padding-and-alignment">
+<h3>Padding and alignment<a class="headerlink" href="#padding-and-alignment" title="Link to this heading">#</a></h3>
+<p>Grouped GEMM backends require or prefer each expert’s token block to start at
+an aligned offset (for example, a multiple of 128 rows). Token dispatch can pad
+each block up to a multiple of <code class="docutils literal notranslate"><span class="pre">align_size</span></code> in the same kernel.</p>
+<svg class="moe-padding-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 330" width="100%" style="max-width: 720px;">
+  <defs>
+    <style>
+      .section-title { font: bold 17px sans-serif; fill: #333; text-anchor: middle; }
+      .grid-title { font: bold 14px sans-serif; fill: #333; text-anchor: middle; }
+      .small-label { font: 13px sans-serif; fill: #555; text-anchor: middle; }
+      .tiny-label { font: 12px sans-serif; fill: #777; text-anchor: middle; }
+      .row-label-l { font: 13px sans-serif; fill: #333; text-anchor: end; }
+      .row-label-r { font: 13px sans-serif; fill: #333; text-anchor: start; }
+      .mono { font: 12px monospace; fill: #333; text-anchor: middle; }
+      .expert-e0 { fill: #e3f2fd; stroke: #1976d2; stroke-width: 1.5; }
+      .expert-e1 { fill: #e8f5e9; stroke: #388e3c; stroke-width: 1.5; }
+      .expert-e2 { fill: #fff3e0; stroke: #f57c00; stroke-width: 1.5; }
+      .pad { fill: #f5f5f5; stroke: #bdbdbd; stroke-width: 1.4; stroke-dasharray: 4 3; }
+      .moe-padding-diagram .arrow { stroke: #424242; stroke-width: 2; fill: none; marker-end: url(#moe-padding-diagram-arrowhead); }
+    </style>
+    <marker id="moe-padding-diagram-arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#424242"/>
+    </marker>
+  </defs>
+
+  <text x="360" y="28" class="section-title">Fused padding to expert-aligned blocks</text>
+
+  <!-- Left: ragged permuted blocks -->
+  <text x="186" y="68" class="grid-title">permuted</text>
+  <text x="132" y="113" class="row-label-l">expert 0</text>
+  <rect x="140" y="80"  width="92" height="26" class="expert-e0"/>
+  <rect x="140" y="106" width="92" height="26" class="expert-e0"/>
+  <rect x="140" y="132" width="92" height="26" class="expert-e0"/>
+  <text x="132" y="175" class="row-label-l">expert 1</text>
+  <rect x="140" y="158" width="92" height="26" class="expert-e1"/>
+  <text x="132" y="214" class="row-label-l">expert 2</text>
+  <rect x="140" y="184" width="92" height="26" class="expert-e2"/>
+  <rect x="140" y="210" width="92" height="26" class="expert-e2"/>
+  <text x="186" y="256" class="mono">tokens_per_expert = [3, 1, 2]</text>
+
+  <!-- Arrow -->
+  <path d="M 240 162 L 462 162" class="arrow"/>
+  <text x="351" y="142" class="tiny-label">token dispatch</text>
+  <text x="351" y="156" class="tiny-label">align_size = 2</text>
+
+  <!-- Right: padded blocks -->
+  <text x="516" y="52" class="grid-title">padded</text>
+  <text x="570" y="113" class="row-label-r">expert 0</text>
+  <rect x="470" y="64"  width="92" height="26" class="expert-e0"/>
+  <rect x="470" y="90"  width="92" height="26" class="expert-e0"/>
+  <rect x="470" y="116" width="92" height="26" class="expert-e0"/>
+  <rect x="470" y="142" width="92" height="26" class="pad"/><text x="516" y="159" class="tiny-label">pad</text>
+  <text x="570" y="197" class="row-label-r">expert 1</text>
+  <rect x="470" y="168" width="92" height="26" class="expert-e1"/>
+  <rect x="470" y="194" width="92" height="26" class="pad"/><text x="516" y="211" class="tiny-label">pad</text>
+  <text x="570" y="249" class="row-label-r">expert 2</text>
+  <rect x="470" y="220" width="92" height="26" class="expert-e2"/>
+  <rect x="470" y="246" width="92" height="26" class="expert-e2"/>
+  <text x="516" y="292" class="mono">padded = [4, 2, 2]</text>
+</svg>
+<p><em>Figure 5. Each expert’s block is rounded up to a multiple of</em> <code class="docutils literal notranslate"><span class="pre">align_size</span></code><em>.
+The per-expert padding offsets are returned so that token combine can drop the
+padding again.</em></p>
+<p>The padded dispatch returns the padded token buffer, the aligned per-expert
+token counts to pass to the grouped GEMM, and the per-expert <code class="docutils literal notranslate"><span class="pre">pad_offsets</span></code>
+that token combine needs to remove the padding.</p>
+<div class="sphinx-tabs docutils container">
+<div aria-label="Tabbed content" class="closeable" role="tablist"><button aria-controls="panel-4-4-0" aria-selected="true" class="sphinx-tabs-tab" id="tab-4-4-0" name="4-0" role="tab" tabindex="0">PyTorch</button><button aria-controls="panel-4-4-1" aria-selected="false" class="sphinx-tabs-tab" id="tab-4-4-1" name="4-1" role="tab" tabindex="-1">JAX</button></div><div aria-labelledby="tab-4-4-0" class="sphinx-tabs-panel" id="panel-4-4-0" name="4-0" role="tabpanel" tabindex="0"><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">transformer_engine.pytorch</span><span class="w"> </span><span class="kn">import</span> <span class="n">moe_permute_and_pad_with_probs</span><span class="p">,</span> <span class="n">moe_unpermute</span>
+
+<span class="c1"># tokens:      [num_tokens, hidden_size]</span>
+<span class="c1"># probs:       [num_tokens, num_experts] routing probabilities</span>
+<span class="c1"># routing_map: [num_tokens, num_experts] int32 mask</span>
+<span class="c1">#</span>
+<span class="c1"># Pad each expert&#39;s token block up to a multiple of align_size (here 256) so the</span>
+<span class="c1"># grouped GEMM sees aligned blocks. Permutation and padding happen in one kernel.</span>
+<span class="n">tokens_per_expert</span> <span class="o">=</span> <span class="n">routing_map</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>  <span class="c1"># [num_experts]</span>
+<span class="n">padded</span><span class="p">,</span> <span class="n">permuted_probs</span><span class="p">,</span> <span class="n">row_id_map</span><span class="p">,</span> <span class="n">pad_offsets</span><span class="p">,</span> <span class="n">padded_tokens_per_expert</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">moe_permute_and_pad_with_probs</span><span class="p">(</span>
+        <span class="n">tokens</span><span class="p">,</span>
+        <span class="n">probs</span><span class="p">,</span>
+        <span class="n">routing_map</span><span class="p">,</span>
+        <span class="n">tokens_per_expert</span><span class="p">,</span>
+        <span class="n">align_size</span><span class="o">=</span><span class="mi">256</span><span class="p">,</span>
+    <span class="p">)</span>
+<span class="p">)</span>
+
+<span class="c1"># padded:                   [sum(padded_tokens_per_expert), hidden_size]</span>
+<span class="c1"># pad_offsets:              per-expert cumulative padding (None if already aligned)</span>
+<span class="c1"># padded_tokens_per_expert: aligned per-expert counts -&gt; m_splits for GroupedLinear</span>
+
+<span class="c1"># ... run an unweighted expert block on `padded`, producing expert_out ...</span>
+
+<span class="c1"># Apply weights once. Skip this multiplication for the scaled grouped MLP,</span>
+<span class="c1"># which already weights its outputs through ScaledSwiGLU and scale_bias=True.</span>
+<span class="n">expert_out</span> <span class="o">=</span> <span class="n">expert_out</span> <span class="o">*</span> <span class="n">permuted_probs</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span>
+
+<span class="c1"># Combine already weighted outputs without merging_probs. Pass pad_offsets to</span>
+<span class="c1"># remove padding and restore_shape for the original [num_tokens, hidden_size].</span>
+<span class="n">output</span> <span class="o">=</span> <span class="n">moe_unpermute</span><span class="p">(</span>
+    <span class="n">expert_out</span><span class="p">,</span>
+    <span class="n">row_id_map</span><span class="p">,</span>
+    <span class="n">restore_shape</span><span class="o">=</span><span class="n">tokens</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span>
+    <span class="n">pad_offsets</span><span class="o">=</span><span class="n">pad_offsets</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+</div><div aria-labelledby="tab-4-4-1" class="sphinx-tabs-panel" hidden="true" id="panel-4-4-1" name="4-1" role="tabpanel" tabindex="0"><p>Standalone token permutation with padding is currently unavailable through
+the public Transformer Engine JAX API.</p>
+</div></div>
+</section>
+<section id="reordering-expert-chunks">
+<h3>Reordering expert chunks<a class="headerlink" href="#reordering-expert-chunks" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">sort_chunks_by_index</span></code> reorders whole blocks of rows:</p>
+<ul class="simple">
+<li><p>the input <code class="docutils literal notranslate"><span class="pre">[num_tokens,</span> <span class="pre">hidden_size]</span></code> is split along the first dimension
+into chunks of the given <code class="docutils literal notranslate"><span class="pre">split_sizes</span></code>;</p></li>
+<li><p>the chunks are concatenated again in the order given by <code class="docutils literal notranslate"><span class="pre">sorted_indices</span></code>:
+output chunk <code class="docutils literal notranslate"><span class="pre">i</span></code> is input chunk <code class="docutils literal notranslate"><span class="pre">sorted_indices[i]</span></code>, rows inside a chunk
+keep their order;</p></li>
+<li><p>the operation is differentiable, and a <code class="docutils literal notranslate"><span class="pre">_with_probs</span></code> variant moves a
+per-row probability tensor along with the rows.</p></li>
+</ul>
+<p>The typical use is expert parallelism over a generic all-to-all, where the
+received buffer is ordered by source rank and then by expert, while the grouped
+GEMM needs all rows of one expert together. With two source ranks and two local
+experts:</p>
+<ul class="simple">
+<li><p>received chunks: <code class="docutils literal notranslate"><span class="pre">(rank</span> <span class="pre">0,</span> <span class="pre">E4)</span></code>, <code class="docutils literal notranslate"><span class="pre">(rank</span> <span class="pre">0,</span> <span class="pre">E5)</span></code>, <code class="docutils literal notranslate"><span class="pre">(rank</span> <span class="pre">1,</span> <span class="pre">E4)</span></code>,
+<code class="docutils literal notranslate"><span class="pre">(rank</span> <span class="pre">1,</span> <span class="pre">E5)</span></code>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">sorted_indices</span> <span class="pre">=</span> <span class="pre">[0,</span> <span class="pre">2,</span> <span class="pre">1,</span> <span class="pre">3]</span></code> regroups them into <code class="docutils literal notranslate"><span class="pre">E4,</span> <span class="pre">E4,</span> <span class="pre">E5,</span> <span class="pre">E5</span></code> for
+the grouped GEMM;</p></li>
+<li><p>after the experts have run, the inverse permutation restores the rank-major
+order for the combine all-to-all.</p></li>
+</ul>
+</section>
+</section>
+<section id="grouped-gemm">
+<span id="moe-grouped-gemm"></span><h2>Grouped GEMM<a class="headerlink" href="#grouped-gemm" title="Link to this heading">#</a></h2>
+<p>The grouped GEMM applies the per-expert linear layers in one call, replacing a
+loop of one <code class="docutils literal notranslate"><span class="pre">Linear</span></code> call per expert and producing the same outputs.</p>
+<p>Let <code class="docutils literal notranslate"><span class="pre">G</span></code> be the number of experts. For expert <code class="docutils literal notranslate"><span class="pre">i</span></code>, <code class="docutils literal notranslate"><span class="pre">X_i</span></code> is the routed
+token block, <code class="docutils literal notranslate"><span class="pre">W_i</span></code> is the expert weight, and <code class="docutils literal notranslate"><span class="pre">b_i</span></code> is the optional bias:</p>
+<div class="math notranslate nohighlight">
+\[Y_i = X_i W_i^T + b_i,\quad i = 0, \ldots, G - 1\]</div>
+<p>The full layer output is the concatenation of all expert outputs:</p>
+<div class="math notranslate nohighlight">
+\[Y = \mathrm{concat}(Y_0, Y_1, \ldots, Y_{G-1})\]</div>
+<p>The number of token rows belonging to each expert is passed as a per-expert
+token-count argument.</p>
+<svg class="grouped-linear-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="-80 0 1000 860" width="100%" style="max-width: 920px;">
+  <defs>
+    <style>
+      .title { font: bold 18px sans-serif; fill: #1a1a1a; text-anchor: middle; }
+      .section-title { font: bold 17px sans-serif; fill: #333; text-anchor: middle; }
+      .label { font: 14px sans-serif; fill: #333; text-anchor: middle; }
+      .small-label { font: 13px sans-serif; fill: #555; text-anchor: middle; }
+      .tiny-label { font: 12px sans-serif; fill: #555; text-anchor: middle; }
+      .brace-label { font: 15px sans-serif; fill: #333; text-anchor: end; }
+      .expert-e0 { fill: #e3f2fd; stroke: #1976d2; stroke-width: 1.5; }
+      .expert-e1 { fill: #e8f5e9; stroke: #388e3c; stroke-width: 1.5; }
+      .expert-e2 { fill: #fff3e0; stroke: #f57c00; stroke-width: 1.5; }
+      .linear { fill: #f8f9fa; stroke: #757575; stroke-width: 1.6; }
+      .grouped { fill: #f3e5f5; stroke: #7b1fa2; stroke-width: 2.5; }
+      .grouped-linear-diagram .arrow { stroke: #424242; stroke-width: 2; fill: none; marker-end: url(#grouped-linear-diagram-arrowhead); }
+      .grouped-linear-diagram .soft-arrow { stroke: #777; stroke-width: 1.6; fill: none; marker-end: url(#grouped-linear-diagram-small-arrow); }
+      .brace { stroke: #666; stroke-width: 1.4; fill: none; }
+      .param { fill: #fafafa; stroke: #9e9e9e; stroke-width: 1.4; }
+    </style>
+    <marker id="grouped-linear-diagram-arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#424242"/>
+    </marker>
+    <marker id="grouped-linear-diagram-small-arrow" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto">
+      <polygon points="0 0, 7 2.5, 0 5" fill="#777"/>
+    </marker>
+  </defs>
+
+  <!-- Top: separate Linear calls -->
+  <g transform="translate(240, 35)">
+    <text x="220" y="0" class="section-title">Loop over experts</text>
+
+    <g transform="translate(0, 58)">
+      <rect x="0" y="24" width="105" height="36" class="expert-e0"/>
+      <text x="52" y="46" class="label">X0</text>
+      <rect x="174" y="-28" width="60" height="28" class="expert-e0"/>
+      <text x="204" y="-10" class="tiny-label">W0</text>
+      <rect x="234" y="-28" width="20" height="28" class="expert-e0"/>
+      <text x="244" y="-10" class="tiny-label">b0</text>
+      <path d="M 105 42 L 154 42" class="soft-arrow"/>
+      <path d="M 214 0 L 214 14" class="soft-arrow"/>
+      <rect x="154" y="14" width="120" height="56" class="linear"/>
+      <text x="214" y="46" class="label">Expert 0 (Linear)</text>
+      <path d="M 274 42 L 330 42" class="soft-arrow"/>
+      <rect x="335" y="24" width="105" height="36" class="expert-e0"/>
+      <text x="387" y="46" class="label">Y0</text>
+    </g>
+
+    <g transform="translate(0, 176)">
+      <rect x="0" y="0" width="105" height="84" class="expert-e1"/>
+      <text x="52" y="46" class="label">X1</text>
+      <rect x="174" y="-28" width="60" height="28" class="expert-e1"/>
+      <text x="204" y="-10" class="tiny-label">W1</text>
+      <rect x="234" y="-28" width="20" height="28" class="expert-e1"/>
+      <text x="244" y="-10" class="tiny-label">b1</text>
+      <path d="M 105 42 L 154 42" class="soft-arrow"/>
+      <path d="M 214 0 L 214 14" class="soft-arrow"/>
+      <rect x="154" y="14" width="120" height="56" class="linear"/>
+      <text x="214" y="46" class="label">Expert 1 (Linear)</text>
+      <path d="M 274 42 L 330 42" class="soft-arrow"/>
+      <rect x="335" y="0" width="105" height="84" class="expert-e1"/>
+      <text x="387" y="46" class="label">Y1</text>
+    </g>
+
+    <g transform="translate(0, 308)">
+      <rect x="0" y="15" width="105" height="54" class="expert-e2"/>
+      <text x="52" y="46" class="label">X2</text>
+      <rect x="174" y="-28" width="60" height="28" class="expert-e2"/>
+      <text x="204" y="-10" class="tiny-label">W2</text>
+      <rect x="234" y="-28" width="20" height="28" class="expert-e2"/>
+      <text x="244" y="-10" class="tiny-label">b2</text>
+      <path d="M 105 42 L 154 42" class="soft-arrow"/>
+      <path d="M 214 0 L 214 14" class="soft-arrow"/>
+      <rect x="154" y="14" width="120" height="56" class="linear"/>
+      <text x="214" y="46" class="label">Expert 2 (Linear)</text>
+      <path d="M 274 42 L 330 42" class="soft-arrow"/>
+      <rect x="335" y="15" width="105" height="54" class="expert-e2"/>
+      <text x="387" y="46" class="label">Y2</text>
+    </g>
+
+  </g>
+
+  <!-- Bottom: GroupedLinear -->
+  <g transform="translate(128, 445)">
+    <text x="332" y="0" class="section-title">Grouped GEMM</text>
+
+    <!-- Stack of weights and biases ABOVE the GroupedLinear box -->
+    <g transform="translate(275, 30)">
+      <rect x="0" y="0" width="85" height="42" class="expert-e0"/>
+      <text x="42" y="26" class="label">W0</text>
+      <rect x="85" y="0" width="30" height="42" class="expert-e0"/>
+      <text x="100" y="26" class="label">b0</text>
+      <rect x="0" y="42" width="85" height="42" class="expert-e1"/>
+      <text x="42" y="68" class="label">W1</text>
+      <rect x="85" y="42" width="30" height="42" class="expert-e1"/>
+      <text x="100" y="68" class="label">b1</text>
+      <rect x="0" y="84" width="85" height="42" class="expert-e2"/>
+      <text x="42" y="110" class="label">W2</text>
+      <rect x="85" y="84" width="30" height="42" class="expert-e2"/>
+      <text x="100" y="110" class="label">b2</text>
+    </g>
+
+    <!-- Arrow W -> GroupedLinear (vertical) -->
+    <path d="M 332 156 L 332 178" class="arrow"/>
+
+    <!-- X tokens (left) with m_splits braces -->
+    <g transform="translate(0, 178)">
+      <rect x="0" y="0" width="125" height="36" class="expert-e0"/>
+      <rect x="0" y="36" width="125" height="84" class="expert-e1"/>
+      <rect x="0" y="120" width="125" height="54" class="expert-e2"/>
+      <text x="62" y="22" class="label">X0</text>
+      <text x="62" y="82" class="label">X1</text>
+      <text x="62" y="151" class="label">X2</text>
+
+      <path class="brace" d="M -2 0 Q -6 0 -6 4 L -6 14 Q -6 18 -10 18 Q -6 18 -6 22 L -6 32 Q -6 36 -2 36"/>
+      <text x="-14" y="23" class="brace-label" style="text-anchor: end;">tokens for expert 0</text>
+      <path class="brace" d="M -2 36 Q -6 36 -6 41 L -6 74 Q -6 78 -10 78 Q -6 78 -6 82 L -6 115 Q -6 120 -2 120"/>
+      <text x="-14" y="83" class="brace-label" style="text-anchor: end;">tokens for expert 1</text>
+      <path class="brace" d="M -2 120 Q -6 120 -6 125 L -6 143 Q -6 147 -10 147 Q -6 147 -6 151 L -6 169 Q -6 174 -2 174"/>
+      <text x="-14" y="152" class="brace-label" style="text-anchor: end;">tokens for expert 2</text>
+    </g>
+
+    <!-- Arrow X -> GroupedLinear (horizontal) -->
+    <path d="M 125 265 L 245 265" class="arrow"/>
+
+    <!-- GroupedLinear box -->
+    <rect x="245" y="178" width="175" height="174" class="grouped"/>
+    <text x="332" y="252" class="label">Grouped GEMM</text>
+    <text x="332" y="272" class="small-label">multiple experts</text>
+
+    <!-- per-expert token counts parameter input -->
+    <rect x="262" y="380" width="140" height="26" class="param"/>
+    <text x="332" y="397" class="label">tokens per expert</text>
+    <path d="M 332 380 L 332 352" class="arrow"/>
+
+    <!-- Arrow GroupedLinear -> Y (horizontal) -->
+    <path d="M 420 265 L 540 265" class="arrow"/>
+
+    <!-- Y outputs (right) -->
+    <g transform="translate(540, 178)">
+      <rect x="0" y="0" width="125" height="36" class="expert-e0"/>
+      <rect x="0" y="36" width="125" height="84" class="expert-e1"/>
+      <rect x="0" y="120" width="125" height="54" class="expert-e2"/>
+      <text x="62" y="22" class="label">Y0</text>
+      <text x="62" y="82" class="label">Y1</text>
+      <text x="62" y="151" class="label">Y2</text>
+    </g>
+  </g>
+</svg>
+<p><em>Figure 6. Both paths produce the same outputs from the same inputs. The
+baseline launches one</em> <code class="docutils literal notranslate"><span class="pre">Linear</span></code> <em>per expert; the grouped GEMM replaces the
+loop with one call.</em></p>
+<p>Grouped GEMMs can use <a class="reference internal" href="../low_precision_training/index.html"><span class="doc">low-precision training recipes</span></a>: the inputs are quantized per expert
+and the expert GEMMs run in the recipe’s precision.</p>
+<p>The computation can be implemented in two ways:</p>
+<ul class="simple">
+<li><p><strong>Per-expert GEMMs.</strong> The input is split by expert and each expert’s matrix
+multiplication is launched separately.</p></li>
+<li><p><strong>Single grouped GEMM.</strong> The experts run in one grouped operation. Keeping
+token counts on the device avoids a host synchronization and helps with
+CUDA graph capture.</p></li>
+</ul>
+<p>The snippets assume the tokens have already been permuted into
+expert-contiguous order.</p>
+<div class="sphinx-tabs docutils container">
+<div aria-label="Tabbed content" class="closeable" role="tablist"><button aria-controls="panel-5-5-0" aria-selected="true" class="sphinx-tabs-tab" id="tab-5-5-0" name="5-0" role="tab" tabindex="0">PyTorch</button><button aria-controls="panel-5-5-1" aria-selected="false" class="sphinx-tabs-tab" id="tab-5-5-1" name="5-1" role="tab" tabindex="-1">JAX</button></div><div aria-labelledby="tab-5-5-0" class="sphinx-tabs-panel" id="panel-5-5-0" name="5-0" role="tabpanel" tabindex="0"><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">transformer_engine.pytorch</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">te</span>
+
+<span class="c1"># x:             [sum(m_splits), hidden_size], expert-contiguous tokens</span>
+<span class="c1"># m_splits:      list[int] of length num_experts; m_splits[i] is the number</span>
+<span class="c1">#                of routed tokens for expert i</span>
+<span class="c1"># torch_experts: list[torch.nn.Linear] of length num_experts, one per expert</span>
+<span class="c1">#                (used only by the baseline loop below)</span>
+<span class="n">x_by_expert</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">m_splits</span><span class="p">,</span> <span class="n">dim</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+
+<span class="c1"># Baseline: one Linear call per expert.</span>
+<span class="n">loop_out</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">cat</span><span class="p">(</span>
+    <span class="p">[</span><span class="n">expert</span><span class="p">(</span><span class="n">x_i</span><span class="p">)</span> <span class="k">for</span> <span class="n">expert</span><span class="p">,</span> <span class="n">x_i</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">torch_experts</span><span class="p">,</span> <span class="n">x_by_expert</span><span class="p">)],</span>
+    <span class="n">dim</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># Transformer Engine: one grouped linear call.</span>
+<span class="n">grouped_linear</span> <span class="o">=</span> <span class="n">te</span><span class="o">.</span><span class="n">GroupedLinear</span><span class="p">(</span>
+    <span class="n">num_experts</span><span class="p">,</span>
+    <span class="n">hidden_size</span><span class="p">,</span>
+    <span class="n">ffn_hidden_size</span><span class="p">,</span>
+    <span class="n">bias</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">params_dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">,</span>
+<span class="p">)</span><span class="o">.</span><span class="n">cuda</span><span class="p">()</span>
+<span class="n">grouped_out</span> <span class="o">=</span> <span class="n">grouped_linear</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">m_splits</span><span class="p">)</span>
+
+<span class="c1"># Keep token counts on the device with use_grouped_tensor=True.</span>
+<span class="n">grouped_linear</span> <span class="o">=</span> <span class="n">te</span><span class="o">.</span><span class="n">GroupedLinear</span><span class="p">(</span>
+    <span class="n">num_experts</span><span class="p">,</span>
+    <span class="n">hidden_size</span><span class="p">,</span>
+    <span class="n">ffn_hidden_size</span><span class="p">,</span>
+    <span class="n">bias</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">params_dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">,</span>
+    <span class="n">use_grouped_tensor</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span><span class="o">.</span><span class="n">cuda</span><span class="p">()</span>
+<span class="n">m_splits_dev</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">m_splits</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="s2">&quot;cuda&quot;</span><span class="p">)</span>
+<span class="n">grouped_out</span> <span class="o">=</span> <span class="n">grouped_linear</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">m_splits_dev</span><span class="p">)</span>
+</pre></div>
+</div>
+</div><div aria-labelledby="tab-5-5-1" class="sphinx-tabs-panel" hidden="true" id="panel-5-5-1" name="5-1" role="tabpanel" tabindex="0"><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">jax.numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jnp</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformer_engine.jax</span><span class="w"> </span><span class="kn">import</span> <span class="n">dense</span> <span class="k">as</span> <span class="n">te_dense</span>
+
+<span class="c1"># x:           [sum(group_sizes), hidden_size], expert-contiguous tokens</span>
+<span class="c1"># kernel:      [num_experts, hidden_size, ffn_hidden_size], stacked per-expert weights</span>
+<span class="c1"># bias:        [num_experts, ffn_hidden_size], stacked per-expert biases</span>
+<span class="c1"># group_sizes: [num_experts] int32 array; group_sizes[i] is the number of routed</span>
+<span class="c1">#              tokens for expert i</span>
+<span class="n">group_sizes</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">group_sizes</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
+<span class="n">split_indices</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">group_sizes</span><span class="p">)[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+<span class="n">x_by_expert</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">split_indices</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+
+<span class="c1"># Baseline: one matmul per expert.</span>
+<span class="n">loop_out</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
+    <span class="p">[</span><span class="n">x_i</span> <span class="o">@</span> <span class="n">kernel_i</span> <span class="o">+</span> <span class="n">bias_i</span> <span class="k">for</span> <span class="n">x_i</span><span class="p">,</span> <span class="n">kernel_i</span><span class="p">,</span> <span class="n">bias_i</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">x_by_expert</span><span class="p">,</span> <span class="n">kernel</span><span class="p">,</span> <span class="n">bias</span><span class="p">)],</span>
+    <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># Transformer Engine: one grouped dense call. group_sizes is a device array.</span>
+<span class="n">grouped_out</span> <span class="o">=</span> <span class="n">te_dense</span><span class="o">.</span><span class="n">grouped_dense</span><span class="p">(</span>
+    <span class="n">x</span><span class="p">,</span>
+    <span class="n">kernel</span><span class="p">,</span>
+    <span class="n">group_sizes</span><span class="o">=</span><span class="n">group_sizes</span><span class="p">,</span>
+    <span class="n">bias</span><span class="o">=</span><span class="n">bias</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>With MXFP8, pad each expert’s token block to a multiple of 128 rows and
+pass the padded counts in <code class="docutils literal notranslate"><span class="pre">group_sizes</span></code>. Aligning only the total token
+buffer is insufficient. The high-level JAX <code class="docutils literal notranslate"><span class="pre">moe</span></code> API handles this
+per-expert padding during dispatch.</p>
+</div></div>
+</section>
+<section id="grouped-mlp">
+<span id="moe-grouped-mlp"></span><h2>Grouped MLP<a class="headerlink" href="#grouped-mlp" title="Link to this heading">#</a></h2>
+<p>An expert MLP is two grouped GEMMs with an activation between them. Transformer
+Engine can fuse the activation and quantization into the expert GEMMs. In the
+fused path illustrated below, FC1 includes the activation and FC2 runs as a
+separate grouped GEMM, reading the intermediate tensor from device memory.</p>
+<svg class="moe-grouped-mlp-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 270" width="100%" style="max-width: 820px;">
+  <defs>
+    <style>
+      .label { font: 15px sans-serif; fill: #333; text-anchor: middle; }
+      .small-label { font: 13px sans-serif; fill: #555; text-anchor: middle; }
+      .moe-op { fill: #e3f2fd; stroke: #1976d2; stroke-width: 1.8; }
+      .act { fill: #e8f5e9; stroke: #388e3c; stroke-width: 1.8; }
+      .fused-mlp { fill: #f3e5f5; stroke: #7b1fa2; stroke-width: 2.5; }
+      .moe-grouped-mlp-diagram .arrow { stroke: #424242; stroke-width: 2; fill: none; marker-end: url(#moe-grouped-mlp-diagram-ah); }
+      .moe-grouped-mlp-diagram .farrow { stroke: #7b1fa2; stroke-width: 2.2; fill: none; marker-end: url(#moe-grouped-mlp-diagram-ahp); }
+    </style>
+    <marker id="moe-grouped-mlp-diagram-ah" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#424242"/></marker>
+    <marker id="moe-grouped-mlp-diagram-ahp" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0, 9 3.5, 0 7" fill="#7b1fa2"/></marker>
+  </defs>
+
+  <rect x="110" y="30" width="160" height="54" class="moe-op" rx="6"/>
+  <text x="190" y="62" class="label">FC1 grouped GEMM</text>
+  <path d="M 270 57 L 330 57" class="arrow"/>
+
+  <rect x="330" y="30" width="160" height="54" class="act" rx="6"/>
+  <text x="410" y="62" class="label">activation</text>
+  <path d="M 490 57 L 550 57" class="arrow"/>
+
+  <rect x="550" y="30" width="160" height="54" class="moe-op" rx="6"/>
+  <text x="630" y="62" class="label">FC2 grouped GEMM</text>
+
+  <path d="M 410 90 L 410 140" class="farrow"/>
+  <text x="424" y="120" class="small-label" style="text-anchor:start;">operation fuser</text>
+
+  <rect x="90" y="146" width="640" height="104" class="fused-mlp" rx="6"/>
+  <text x="410" y="168" class="label">fused grouped-MLP operation</text>
+  <rect x="110" y="182" width="240" height="50" class="moe-op" rx="6"/>
+  <text x="230" y="203" class="label">FC1 grouped GEMM</text>
+  <text x="230" y="221" class="small-label">+ activation</text>
+  <path d="M 350 207 L 510 207" class="arrow"/>
+  <text x="430" y="198" class="small-label">intermediate</text>
+  <text x="430" y="226" class="small-label">device memory</text>
+  <rect x="510" y="182" width="200" height="50" class="moe-op" rx="6"/>
+  <text x="610" y="212" class="label">FC2 grouped GEMM</text>
+</svg>
+<p><em>Figure 7. The operation fuser replaces the two grouped GEMMs and the activation
+between them with one grouped-MLP operation that launches separate FC1 and FC2
+kernels.</em></p>
+<p>The fusion is applied by the <a class="reference internal" href="../../examples/op_fuser/op_fuser.html"><span class="doc">operation fuser</span></a>:
+a grouped linear, a scaled GLU (or SReLU) activation and another grouped linear
+in sequence are replaced with one fused grouped-MLP operation.
+Fusion requires compatible layer dimensions, activation layout, and precision
+recipe.</p>
+<p>Fusion eligibility may change between releases; this guide summarizes the
+requirements, while the implementation contains the current checks. For example,
+see the <a class="reference external" href="https://github.com/NVIDIA/TransformerEngine/blob/5e52befd5262c06289106338c308079d6adb391f/transformer_engine/pytorch/ops/fused/grouped_mlp.py#L789-L868">fusion eligibility checks in Transformer Engine v2.19</a>.</p>
+<p>For GLU fusion, use <code class="docutils literal notranslate"><span class="pre">glu_interleave_size=32</span></code>: FC1 must produce alternating
+blocks of 32 gate features and 32 value features. When loading a checkpoint
+whose FC1 outputs store all gate features before all value features, convert
+each expert’s FC1 weight and bias with <code class="docutils literal notranslate"><span class="pre">te.interleave_glu_tensor(tensor,</span> <span class="pre">32)</span></code>.
+<code class="docutils literal notranslate"><span class="pre">ScaledClampedQGeGLU</span></code> uses the same layout. For <code class="docutils literal notranslate"><span class="pre">ScaledSReLU</span></code>, FC1 instead
+produces <code class="docutils literal notranslate"><span class="pre">ffn_hidden_size</span></code> features, without the GLU’s doubled width.</p>
+<p><code class="docutils literal notranslate"><span class="pre">ScaledSwiGLU</span></code> multiplies the activation output by the routing weights before
+FC2. To weight the entire expert output, FC2 must also scale its bias:</p>
+<div class="math notranslate nohighlight">
+\[p\,(h W_2 + b_2) = (p\,h) W_2 + p\,b_2,\]</div>
+<p>where <span class="math notranslate nohighlight">\(h\)</span> is the activation output and <span class="math notranslate nohighlight">\(p\)</span> is the routing weight.
+Set <code class="docutils literal notranslate"><span class="pre">scale_bias=True</span></code> on FC2 and pass the same routing weights to both the
+activation and FC2. With <code class="docutils literal notranslate"><span class="pre">bias=False</span></code> on FC2, bias scaling is unnecessary.</p>
+<p>For grouped MLP fusion, set <code class="docutils literal notranslate"><span class="pre">split_alignment=256</span></code> on both <code class="docutils literal notranslate"><span class="pre">GroupedLinear</span></code>
+operations. Pad each expert’s input token block to a multiple of 256 and pass
+the corresponding padded counts as <code class="docutils literal notranslate"><span class="pre">m_splits</span></code> to both operations. For example,
+<code class="docutils literal notranslate"><span class="pre">moe_permute_and_pad_with_probs</span></code> with <code class="docutils literal notranslate"><span class="pre">align_size=256</span></code> produces the padded
+input and counts; setting <code class="docutils literal notranslate"><span class="pre">split_alignment</span></code> alone does not pad them.</p>
+<div class="sphinx-tabs docutils container">
+<div aria-label="Tabbed content" class="closeable" role="tablist"><button aria-controls="panel-6-6-0" aria-selected="true" class="sphinx-tabs-tab" id="tab-6-6-0" name="6-0" role="tab" tabindex="0">PyTorch</button></div><div aria-labelledby="tab-6-6-0" class="sphinx-tabs-panel" id="panel-6-6-0" name="6-0" role="tabpanel" tabindex="0"><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">transformer_engine.pytorch</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">te</span>
+
+<span class="c1"># FC1 produces gate and value features interleaved in blocks of 32.</span>
+<span class="n">expert_mlp</span> <span class="o">=</span> <span class="n">te</span><span class="o">.</span><span class="n">ops</span><span class="o">.</span><span class="n">Sequential</span><span class="p">(</span>
+    <span class="n">te</span><span class="o">.</span><span class="n">ops</span><span class="o">.</span><span class="n">GroupedLinear</span><span class="p">(</span><span class="n">num_experts</span><span class="p">,</span> <span class="n">hidden_size</span><span class="p">,</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">ffn_hidden_size</span><span class="p">,</span> <span class="n">split_alignment</span><span class="o">=</span><span class="mi">256</span><span class="p">),</span>
+    <span class="n">te</span><span class="o">.</span><span class="n">ops</span><span class="o">.</span><span class="n">ScaledSwiGLU</span><span class="p">(</span><span class="n">glu_interleave_size</span><span class="o">=</span><span class="mi">32</span><span class="p">),</span>
+    <span class="n">te</span><span class="o">.</span><span class="n">ops</span><span class="o">.</span><span class="n">GroupedLinear</span><span class="p">(</span>
+        <span class="n">num_experts</span><span class="p">,</span> <span class="n">ffn_hidden_size</span><span class="p">,</span> <span class="n">hidden_size</span><span class="p">,</span> <span class="n">scale_bias</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">split_alignment</span><span class="o">=</span><span class="mi">256</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+
+<span class="c1"># Inputs from padded dispatch with align_size=256.</span>
+<span class="n">expert_out</span> <span class="o">=</span> <span class="n">expert_mlp</span><span class="p">(</span>
+    <span class="n">padded</span><span class="p">,</span>
+    <span class="n">padded_tokens_per_expert</span><span class="p">,</span>
+    <span class="n">permuted_probs</span><span class="p">,</span>
+    <span class="n">padded_tokens_per_expert</span><span class="p">,</span>
+    <span class="n">permuted_probs</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+</div></div>
+<p>The arguments after <code class="docutils literal notranslate"><span class="pre">padded</span></code> are consumed in operation order: FC1 takes the
+padded per-expert token counts, the activation takes the routing weights, and
+FC2 takes the counts and the same weights for its bias. <code class="docutils literal notranslate"><span class="pre">expert_out</span></code> is already
+weighted; the subsequent combine must not apply the routing weights again.</p>
+</section>
+<section id="example-moe-layer-on-a-single-device">
+<span id="moe-putting-it-together"></span><h2>Example: MoE layer on a single device<a class="headerlink" href="#example-moe-layer-on-a-single-device" title="Link to this heading">#</a></h2>
+<p>The runnable PyTorch example below wires the blocks together for top-k routing
+on a single supported NVIDIA GPU: route, dispatch, run the experts, combine.
+To keep the example short, each expert is represented by one grouped linear
+layer; a full expert MLP uses the same routing around two grouped linear layers
+and an activation.</p>
+<div class="sphinx-tabs docutils container">
+<div aria-label="Tabbed content" class="closeable" role="tablist"><button aria-controls="panel-7-7-0" aria-selected="true" class="sphinx-tabs-tab" id="tab-7-7-0" name="7-0" role="tab" tabindex="0">PyTorch</button><button aria-controls="panel-7-7-1" aria-selected="false" class="sphinx-tabs-tab" id="tab-7-7-1" name="7-1" role="tab" tabindex="-1">JAX</button></div><div aria-labelledby="tab-7-7-0" class="sphinx-tabs-panel" id="panel-7-7-0" name="7-0" role="tabpanel" tabindex="0"><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">transformer_engine.pytorch</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">te</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformer_engine.pytorch.router</span><span class="w"> </span><span class="kn">import</span> <span class="n">fused_topk_with_score_function</span>
+
+<span class="n">num_tokens</span><span class="p">,</span> <span class="n">hidden_size</span><span class="p">,</span> <span class="n">num_experts</span><span class="p">,</span> <span class="n">top_k</span> <span class="o">=</span> <span class="mi">16</span><span class="p">,</span> <span class="mi">64</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">2</span>
+<span class="n">hidden_states</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span>
+    <span class="n">num_tokens</span><span class="p">,</span>
+    <span class="n">hidden_size</span><span class="p">,</span>
+    <span class="n">device</span><span class="o">=</span><span class="s2">&quot;cuda&quot;</span><span class="p">,</span>
+    <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">,</span>
+    <span class="n">requires_grad</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">gate</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span>
+    <span class="n">hidden_size</span><span class="p">,</span>
+    <span class="n">num_experts</span><span class="p">,</span>
+    <span class="n">bias</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+    <span class="n">device</span><span class="o">=</span><span class="s2">&quot;cuda&quot;</span><span class="p">,</span>
+    <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">experts</span> <span class="o">=</span> <span class="n">te</span><span class="o">.</span><span class="n">GroupedLinear</span><span class="p">(</span>
+    <span class="n">num_experts</span><span class="p">,</span>
+    <span class="n">hidden_size</span><span class="p">,</span>
+    <span class="n">hidden_size</span><span class="p">,</span>
+    <span class="n">bias</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+    <span class="n">params_dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">,</span>
+    <span class="n">device</span><span class="o">=</span><span class="s2">&quot;cuda&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># 1. Router: score the experts and pick the top-k for each token.</span>
+<span class="n">logits</span> <span class="o">=</span> <span class="n">gate</span><span class="p">(</span><span class="n">hidden_states</span><span class="p">)</span>
+<span class="n">probs</span><span class="p">,</span> <span class="n">routing_map</span> <span class="o">=</span> <span class="n">fused_topk_with_score_function</span><span class="p">(</span>
+    <span class="n">logits</span><span class="p">,</span>
+    <span class="n">topk</span><span class="o">=</span><span class="n">top_k</span><span class="p">,</span>
+    <span class="n">use_pre_softmax</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+    <span class="n">num_groups</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">group_topk</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">scaling_factor</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">score_function</span><span class="o">=</span><span class="s2">&quot;softmax&quot;</span><span class="p">,</span>
+    <span class="n">expert_bias</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># 2. Dispatch: gather tokens into expert-contiguous order.</span>
+<span class="n">routing_map</span> <span class="o">=</span> <span class="n">routing_map</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
+<span class="n">permuted</span><span class="p">,</span> <span class="n">row_id_map</span> <span class="o">=</span> <span class="n">te</span><span class="o">.</span><span class="n">moe_permute</span><span class="p">(</span>
+    <span class="n">hidden_states</span><span class="p">,</span>
+    <span class="n">routing_map</span><span class="p">,</span>
+    <span class="n">num_out_tokens</span><span class="o">=</span><span class="n">num_tokens</span> <span class="o">*</span> <span class="n">top_k</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># 3. Experts: one grouped call over all expert token blocks.</span>
+<span class="n">m_splits</span> <span class="o">=</span> <span class="n">routing_map</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>  <span class="c1"># tokens routed to each expert</span>
+<span class="n">expert_out</span> <span class="o">=</span> <span class="n">experts</span><span class="p">(</span><span class="n">permuted</span><span class="p">,</span> <span class="n">m_splits</span><span class="p">)</span>
+
+<span class="c1"># 4. Combine: scatter the outputs back and merge the top-k contributions.</span>
+<span class="n">output</span> <span class="o">=</span> <span class="n">te</span><span class="o">.</span><span class="n">moe_unpermute</span><span class="p">(</span>
+    <span class="n">expert_out</span><span class="p">,</span>
+    <span class="n">row_id_map</span><span class="p">,</span>
+    <span class="n">merging_probs</span><span class="o">=</span><span class="n">probs</span><span class="p">,</span>
+    <span class="n">restore_shape</span><span class="o">=</span><span class="p">(</span><span class="n">num_tokens</span><span class="p">,</span> <span class="n">hidden_size</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="n">output</span><span class="o">.</span><span class="n">square</span><span class="p">()</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span>
+</pre></div>
+</div>
+</div><div aria-labelledby="tab-7-7-1" class="sphinx-tabs-panel" hidden="true" id="panel-7-7-1" name="7-1" role="tabpanel" tabindex="0"><p>The integrated JAX MoE layer currently requires at least two GPUs.
+Standalone token permutation and unpermutation are not exposed through
+the public JAX API, so a single-GPU example is currently unavailable. See
+<a class="reference internal" href="#moe-expert-parallelism"><span class="std std-ref">Expert parallelism</span></a>.</p>
+</div></div>
+<p>The example uses dropless routing (<code class="docutils literal notranslate"><span class="pre">num_out_tokens</span> <span class="pre">=</span> <span class="pre">num_tokens</span> <span class="pre">*</span> <span class="pre">top_k</span></code>), so
+the dispatch buffer is sized statically rather than from a device-to-host sync.
+Every stage is differentiable, so the assembled layer trains end to end.</p>
+</section>
+<section id="expert-parallelism">
+<span id="moe-expert-parallelism"></span><h2>Expert parallelism<a class="headerlink" href="#expert-parallelism" title="Link to this heading">#</a></h2>
+<p>With expert parallelism (EP) the experts are sharded across ranks: every rank
+keeps its own shard of the tokens and holds only a slice of the experts.</p>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 215" width="100%" style="max-width: 900px;">
+  <defs>
+    <style>
+      .label { font: 15px sans-serif; fill: #333; text-anchor: middle; }
+      .small-label { font: 13px sans-serif; fill: #555; text-anchor: middle; }
+      .tiny-label { font: 12px sans-serif; fill: #555; text-anchor: middle; }
+      .rank-label { font: bold 14px sans-serif; fill: #444; text-anchor: start; }
+      .expert-e0 { fill: #e3f2fd; stroke: #1976d2; stroke-width: 1.4; }
+      .expert-e1 { fill: #e8f5e9; stroke: #388e3c; stroke-width: 1.4; }
+      .expert-e2 { fill: #fff3e0; stroke: #f57c00; stroke-width: 1.4; }
+      .expert-e3 { fill: #fce4ec; stroke: #c2185b; stroke-width: 1.4; }
+      .panel { fill: #f5f5f5; stroke: #9e9e9e; stroke-width: 1.2; stroke-dasharray: 5 4; }
+    </style>
+  </defs>
+  <rect x="60" y="30" width="380" height="175" rx="6" class="panel"/>
+  <text x="72" y="52" class="rank-label">Rank 0</text>
+  <text x="155" y="78" class="small-label">tokens</text>
+  <rect x="80" y="88" width="150" height="26" class="expert-e0"/>
+  <text x="155" y="105" class="tiny-label">t0 → E0</text>
+  <rect x="80" y="122" width="150" height="26" class="expert-e2"/>
+  <text x="155" y="139" class="tiny-label">t1 → E2</text>
+  <rect x="80" y="156" width="150" height="26" class="expert-e0"/>
+  <text x="155" y="173" class="tiny-label">t2 → E0</text>
+  <text x="340" y="78" class="small-label">local experts</text>
+  <rect x="260" y="88" width="75" height="100" class="expert-e0"/>
+  <text x="297" y="143" class="label">E0</text>
+  <rect x="345" y="88" width="75" height="100" class="expert-e1"/>
+  <text x="382" y="143" class="label">E1</text>
+  <rect x="460" y="30" width="380" height="175" rx="6" class="panel"/>
+  <text x="472" y="52" class="rank-label">Rank 1</text>
+  <text x="555" y="78" class="small-label">tokens</text>
+  <rect x="480" y="88" width="150" height="26" class="expert-e1"/>
+  <text x="555" y="105" class="tiny-label">t3 → E1</text>
+  <rect x="480" y="122" width="150" height="26" class="expert-e3"/>
+  <text x="555" y="139" class="tiny-label">t4 → E3</text>
+  <rect x="480" y="156" width="150" height="26" class="expert-e2"/>
+  <text x="555" y="173" class="tiny-label">t5 → E2</text>
+  <text x="740" y="78" class="small-label">local experts</text>
+  <rect x="660" y="88" width="75" height="100" class="expert-e2"/>
+  <text x="697" y="143" class="label">E2</text>
+  <rect x="745" y="88" width="75" height="100" class="expert-e3"/>
+  <text x="782" y="143" class="label">E3</text>
+</svg>
+<p><em>Figure 8. Expert placement: each rank holds its token shard and a subset of the
+experts. Tokens t1, t3 and t5 are routed to experts on the other rank.</em></p>
+<p>A token routed to an expert on another rank has to travel there and back. Two
+all-to-all collectives wrap the local expert computation:</p>
+<ul class="simple">
+<li><p><strong>Dispatch</strong> sends each token to the rank that owns its expert. It takes the
+router output (expert indices and weights) directly and delivers a receive
+buffer grouped by local expert.</p></li>
+<li><p>The local grouped GEMM runs on the receive buffer.</p></li>
+<li><p><strong>Combine</strong> returns the results to the source rank and writes them back in the
+original token order.</p></li>
+</ul>
+<p>No separate token dispatch or token combine is needed. Shared experts, which
+every token passes through, are not part of the dispatch: they run as a regular
+dense MLP on the local tokens on every rank.</p>
+<svg class="moe-expert-parallel-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 340" width="100%" style="max-width: 900px;">
+  <defs>
+    <style>
+      .section-title { font: bold 17px sans-serif; fill: #333; text-anchor: middle; }
+      .label { font: 14px sans-serif; fill: #333; text-anchor: middle; }
+      .small-label { font: 13px sans-serif; fill: #555; text-anchor: middle; }
+      .tiny-label { font: 12px sans-serif; fill: #555; text-anchor: middle; }
+      .rank-label { font: bold 13px sans-serif; fill: #444; text-anchor: start; }
+      .expert-e0 { fill: #e3f2fd; stroke: #1976d2; stroke-width: 1.4; }
+      .expert-e1 { fill: #e8f5e9; stroke: #388e3c; stroke-width: 1.4; }
+      .expert-e2 { fill: #fff3e0; stroke: #f57c00; stroke-width: 1.4; }
+      .expert-e3 { fill: #fce4ec; stroke: #c2185b; stroke-width: 1.4; }
+      .stage { fill: #f3e5f5; stroke: #7b1fa2; stroke-width: 2.2; }
+      .box { fill: #ffffff; stroke: #bdbdbd; stroke-width: 1.3; }
+      .panel { fill: #f5f5f5; stroke: #9e9e9e; stroke-width: 1.2; stroke-dasharray: 5 4; }
+      .moe-expert-parallel-diagram .arrow { stroke: #424242; stroke-width: 1.6; fill: none; marker-end: url(#moe-expert-parallel-diagram-ah); }
+    </style>
+    <marker id="moe-expert-parallel-diagram-ah" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#424242"/></marker>
+  </defs>
+
+  <text x="450" y="24" class="section-title">Expert parallelism: experts E0, E1 on rank 0 and E2, E3 on rank 1</text>
+
+  <text x="105" y="56" class="small-label">tokens</text>
+  <text x="240" y="56" class="small-label">dispatch all-to-all</text>
+  <text x="385" y="56" class="small-label">receive buffer</text>
+  <text x="525" y="56" class="small-label">local experts</text>
+  <text x="670" y="56" class="small-label">combine all-to-all</text>
+  <text x="805" y="56" class="small-label">output</text>
+
+  <rect x="50" y="70" width="810" height="120" rx="4" class="panel"/>
+  <text x="58" y="84" class="rank-label">Rank 0</text>
+  <rect x="50" y="200" width="810" height="120" rx="4" class="panel"/>
+  <text x="58" y="214" class="rank-label">Rank 1</text>
+
+  <!-- tokens, colored by the expert they are routed to -->
+  <rect x="60" y="92" width="90" height="26" class="expert-e0"/><text x="105" y="109" class="tiny-label">t0 → E0</text>
+  <rect x="60" y="124" width="90" height="26" class="expert-e2"/><text x="105" y="141" class="tiny-label">t1 → E2</text>
+  <rect x="60" y="156" width="90" height="26" class="expert-e0"/><text x="105" y="173" class="tiny-label">t2 → E0</text>
+  <rect x="60" y="222" width="90" height="26" class="expert-e1"/><text x="105" y="239" class="tiny-label">t3 → E1</text>
+  <rect x="60" y="254" width="90" height="26" class="expert-e3"/><text x="105" y="271" class="tiny-label">t4 → E3</text>
+  <rect x="60" y="286" width="90" height="26" class="expert-e2"/><text x="105" y="303" class="tiny-label">t5 → E2</text>
+  <!-- dispatch: each token goes to the slot of its expert on the owning rank -->
+  <path d="M 150 105 L 330 105" class="arrow"/>
+  <path d="M 150 137 L 330 235" class="arrow"/>
+  <path d="M 150 169 L 330 137" class="arrow"/>
+  <path d="M 150 235 L 330 169" class="arrow"/>
+  <path d="M 150 267 L 330 299" class="arrow"/>
+  <path d="M 150 299 L 330 267" class="arrow"/>
+  <!-- receive buffers: expert-contiguous -->
+  <rect x="330" y="92" width="110" height="26" class="expert-e0"/><text x="385" y="109" class="tiny-label">E0: t0</text>
+  <rect x="330" y="124" width="110" height="26" class="expert-e0"/><text x="385" y="141" class="tiny-label">E0: t2</text>
+  <rect x="330" y="156" width="110" height="26" class="expert-e1"/><text x="385" y="173" class="tiny-label">E1: t3</text>
+  <rect x="330" y="222" width="110" height="26" class="expert-e2"/><text x="385" y="239" class="tiny-label">E2: t1</text>
+  <rect x="330" y="254" width="110" height="26" class="expert-e2"/><text x="385" y="271" class="tiny-label">E2: t5</text>
+  <rect x="330" y="286" width="110" height="26" class="expert-e3"/><text x="385" y="303" class="tiny-label">E3: t4</text>
+  <path d="M 440 137 L 470 137" class="arrow"/>
+  <path d="M 440 267 L 470 267" class="arrow"/>
+  <rect x="470" y="92"  width="110" height="90" class="stage"/>
+  <text x="525" y="132" class="label">Grouped MLP</text><text x="525" y="149" class="small-label">E0, E1</text>
+  <rect x="470" y="222" width="110" height="90" class="stage"/>
+  <text x="525" y="262" class="label">Grouped MLP</text><text x="525" y="279" class="small-label">E2, E3</text>
+  <!-- combine: each slot result returns to its source token position -->
+  <path d="M 580 105 L 760 105" class="arrow"/>
+  <path d="M 580 137 L 760 169" class="arrow"/>
+  <path d="M 580 169 L 760 235" class="arrow"/>
+  <path d="M 580 235 L 760 137" class="arrow"/>
+  <path d="M 580 267 L 760 299" class="arrow"/>
+  <path d="M 580 299 L 760 267" class="arrow"/>
+  <!-- outputs in original token order -->
+  <rect x="760" y="92" width="90" height="26" class="box"/><text x="805" y="109" class="tiny-label">y0</text>
+  <rect x="760" y="124" width="90" height="26" class="box"/><text x="805" y="141" class="tiny-label">y1</text>
+  <rect x="760" y="156" width="90" height="26" class="box"/><text x="805" y="173" class="tiny-label">y2</text>
+  <rect x="760" y="222" width="90" height="26" class="box"/><text x="805" y="239" class="tiny-label">y3</text>
+  <rect x="760" y="254" width="90" height="26" class="box"/><text x="805" y="271" class="tiny-label">y4</text>
+  <rect x="760" y="286" width="90" height="26" class="box"/><text x="805" y="303" class="tiny-label">y5</text>
+</svg>
+<p><em>Figure 9. Dispatch routes each token to the rank owning its expert, the local
+experts run on the receive buffer, and combine returns the outputs to the source
+rank.</em></p>
+<p>Transformer Engine provides dispatch and combine as ready, differentiable
+operations built on the NCCL EP library (<code class="docutils literal notranslate"><span class="pre">libnccl_ep</span></code>, loaded at runtime), so
+an MoE layer with expert parallelism is just router, dispatch, local experts and
+combine.</p>
+<p><strong>Communication and permutation in one step</strong></p>
+<p>Over a generic all-to-all the tokens have to be permuted twice: sorted by
+destination rank before the collective and regrouped by expert after it. The
+NCCL EP kernels fold both permutations into the transfer:</p>
+<ul class="simple">
+<li><p>dispatch computes the destination slot of every token from the top-k indices
+and writes it there directly, so no permutation kernel runs before or after
+the communication;</p></li>
+<li><p>combine does the inverse in one pass: it returns each expert output to its
+source rank and sums it into the original token position.</p></li>
+</ul>
+<svg class="moe-ep-one-step-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 260" width="100%" style="max-width: 900px;">
+  <defs>
+    <style>
+      .label { font: 15px sans-serif; fill: #333; text-anchor: middle; }
+      .small-label { font: 13px sans-serif; fill: #555; text-anchor: middle; }
+      .stage { fill: #f3e5f5; stroke: #7b1fa2; stroke-width: 2.5; }
+      .box-blue { fill: #e3f2fd; stroke: #1976d2; stroke-width: 2.5; }
+      .computation { fill: #f5f5f5; stroke: #9e9e9e; stroke-width: 2; }
+      .moe-ep-one-step-diagram .arrow { stroke: #424242; stroke-width: 2; fill: none; marker-end: url(#moe-ep-one-step-diagram-arrowhead); }
+    </style>
+    <marker id="moe-ep-one-step-diagram-arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#424242"/>
+    </marker>
+  </defs>
+
+  <text x="450" y="28" class="small-label">generic all-to-all</text>
+  <rect x="30" y="42" width="120" height="56" class="stage" rx="6"/>
+  <text x="90" y="75" class="label">tokens</text>
+  <path d="M 150 70 L 190 70" class="arrow"/>
+  <rect x="190" y="42" width="150" height="56" class="computation" rx="6"/>
+  <text x="265" y="66" class="label">permute</text>
+  <text x="265" y="86" class="small-label">sort by rank</text>
+  <path d="M 340 70 L 380 70" class="arrow"/>
+  <rect x="380" y="42" width="140" height="56" class="box-blue" rx="6"/>
+  <text x="450" y="75" class="label">all-to-all</text>
+  <path d="M 520 70 L 560 70" class="arrow"/>
+  <rect x="560" y="42" width="150" height="56" class="computation" rx="6"/>
+  <text x="635" y="66" class="label">permute</text>
+  <text x="635" y="86" class="small-label">group by expert</text>
+  <path d="M 710 70 L 750 70" class="arrow"/>
+  <rect x="750" y="42" width="120" height="56" class="stage" rx="6"/>
+  <text x="810" y="75" class="label">experts</text>
+
+  <text x="450" y="168" class="small-label">NCCL EP dispatch</text>
+  <rect x="30" y="182" width="120" height="56" class="stage" rx="6"/>
+  <text x="90" y="215" class="label">tokens</text>
+  <path d="M 150 210 L 380 210" class="arrow"/>
+  <rect x="380" y="182" width="140" height="56" class="box-blue" rx="6"/>
+  <text x="450" y="206" class="label">dispatch</text>
+  <text x="450" y="226" class="small-label">token → expert slot</text>
+  <path d="M 520 210 L 750 210" class="arrow"/>
+  <rect x="750" y="182" width="120" height="56" class="stage" rx="6"/>
+  <text x="810" y="215" class="label">experts</text>
+</svg>
+<p><em>Figure 10. Dispatch over a generic all-to-all needs a permutation on each side;
+the NCCL EP dispatch writes every token straight into its expert slot.</em></p>
+<p><strong>Receive buffer</strong></p>
+<p>The number of tokens a rank receives depends on the routing. Local expert
+blocks are packed consecutively, with
+each block optionally padded to the configured alignment. Their offsets are
+the cumulative per-expert counts; any remaining capacity forms an unused tail.</p>
+<ul class="simple">
+<li><p><strong>Fixed capacity</strong>, <code class="docutils literal notranslate"><span class="pre">recv_capacity_per_rank</span></code> (an integer): the total buffer
+size is fixed, while the expert block sizes and offsets depend on the routing.</p>
+<ul>
+<li><p>Sizing needs no host synchronization, allowing CUDA graph capture when
+the expert operations also support it. The low-level zero-copy EP path
+additionally requires persistent caller-owned receive and gradient buffers.</p></li>
+<li><p>Without per-expert padding, <code class="docutils literal notranslate"><span class="pre">ep_size</span> <span class="pre">*</span> <span class="pre">max_tokens_per_rank</span> <span class="pre">*</span> <span class="pre">top_k</span></code> is a
+dropless upper bound. With alignment enabled, capacity must also include
+padding for every local expert. For example, counts of 129 and 127 need
+384 rows at alignment 128, even though only 256 tokens arrive. JAX provides
+<code class="docutils literal notranslate"><span class="pre">get_moe_recv_capacity_per_rank</span></code> to compute an aligned bound.</p></li>
+<li><p>With balanced routing, a rank receives about
+<code class="docutils literal notranslate"><span class="pre">max_tokens_per_rank</span> <span class="pre">*</span> <span class="pre">top_k</span></code> assignments. A smaller capacity based on
+this estimate saves memory but can overflow; include alignment padding
+when sizing it.</p></li>
+<li><p>On overflow the dispatch fails with a device-side error. With
+<code class="docutils literal notranslate"><span class="pre">drop_on_overflow=True</span></code> it instead drops the tokens that do not fit; they
+are not sent, so their experts contribute nothing to the output, like
+token dropping in capacity-limited MoE.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">total_recv_tokens</span></code> reports the required receive rows before dropping,
+including alignment padding; compare it with capacity after the step to
+detect an overflow.</p></li>
+</ul>
+</li>
+<li><p><strong>Eager (PyTorch)</strong>, no capacity given: the buffer is sized from the actual
+receive count each step.</p>
+<ul>
+<li><p>This costs a host synchronization per step and is not CUDA-graph
+capturable; <code class="docutils literal notranslate"><span class="pre">drop_on_overflow</span></code> does not apply.</p></li>
+</ul>
+</li>
+</ul>
+<p>JAX requires a static receive capacity. In the high-level <code class="docutils literal notranslate"><span class="pre">moe</span></code> API,
+<code class="docutils literal notranslate"><span class="pre">recv_capacity_per_rank=None</span></code> selects an aligned dropless worst-case bound;
+it does not size the buffer from each step’s actual receive count. Pass the
+same static capacity to <code class="docutils literal notranslate"><span class="pre">ep_bootstrap</span></code>.</p>
+<p><strong>Framework APIs</strong></p>
+<div class="sphinx-tabs docutils container">
+<div aria-label="Tabbed content" class="closeable" role="tablist"><button aria-controls="panel-8-8-0" aria-selected="true" class="sphinx-tabs-tab" id="tab-8-8-0" name="8-0" role="tab" tabindex="0">PyTorch</button><button aria-controls="panel-8-8-1" aria-selected="false" class="sphinx-tabs-tab" id="tab-8-8-1" name="8-1" role="tab" tabindex="-1">JAX</button></div><div aria-labelledby="tab-8-8-0" class="sphinx-tabs-panel" id="panel-8-8-0" name="8-0" role="tabpanel" tabindex="0"><p><code class="docutils literal notranslate"><span class="pre">te.ops.MoeDispatch</span></code> and <code class="docutils literal notranslate"><span class="pre">te.ops.MoeCombine</span></code> compose with the local
+expert MLP in one <code class="docutils literal notranslate"><span class="pre">te.ops.Sequential</span></code>. The sequence runs dispatch,
+grouped linear, scaled activation, grouped linear, and combine, with
+autograd through both the tokens and routing weights.</p>
+<p>Initialize NCCL EP once per process with <code class="docutils literal notranslate"><span class="pre">ep_bootstrap(ep_group,</span> <span class="pre">...)</span></code>.
+Both operations take the same immutable <code class="docutils literal notranslate"><span class="pre">EpConfig</span></code> and <code class="docutils literal notranslate"><span class="pre">EpBuffer</span></code>.
+Their settings must match the bootstrap configuration, including the
+process group, token limit, receive capacity, and overflow policy.
+<code class="docutils literal notranslate"><span class="pre">EpBuffer</span></code> stores the routing handle and per-expert counts until backward
+completes; use a separate buffer for each concurrently in-flight layer
+call, including overlapping pipeline microbatches.</p>
+<p>Dispatch produces two extra tensors: the per-expert row counts (including
+alignment padding) and the received routing weights. Named channels pass
+the counts to both grouped linear operations and the weights to the
+activation. Bind these channels before constructing or calling the
+sequence. <code class="docutils literal notranslate"><span class="pre">output_to_caller=False</span></code> keeps the metadata internal, so the
+sequence returns only the combined output.</p>
+<p>This assembly example assumes an initialized NCCL process group, the
+current CUDA device set for each rank, and router outputs for the local
+BF16 tokens. <code class="docutils literal notranslate"><span class="pre">num_experts</span></code> must be divisible by the EP group size, and
+<code class="docutils literal notranslate"><span class="pre">max_tokens_per_rank</span></code> must bound each rank’s input token count. The
+expert MLP uses BF16 without bias or per-expert padding.</p>
+<p>The example uses eager sizing (<code class="docutils literal notranslate"><span class="pre">recv_capacity_per_rank=None</span></code>) so the
+receive buffer matches the actual per-expert counts. This synchronizes
+with the host each step and prevents CUDA graph capture.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch.distributed</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dist</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">transformer_engine.pytorch</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">te</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformer_engine.pytorch.ep</span><span class="w"> </span><span class="kn">import</span> <span class="n">EpBuffer</span><span class="p">,</span> <span class="n">EpConfig</span><span class="p">,</span> <span class="n">ep_bootstrap</span>
+
+<span class="c1"># ep_group:  process group the experts are sharded over</span>
+<span class="c1"># tokens:    [num_tokens, hidden_size] bf16 tokens local to this rank</span>
+<span class="c1"># topk_idx:  [num_tokens, top_k] global expert index per selected expert</span>
+<span class="c1"># topk_w:    [num_tokens, top_k] fp32 routing weights from the router</span>
+<span class="n">ep_size</span> <span class="o">=</span> <span class="n">dist</span><span class="o">.</span><span class="n">get_world_size</span><span class="p">(</span><span class="n">ep_group</span><span class="p">)</span>
+<span class="n">num_local_experts</span> <span class="o">=</span> <span class="n">num_experts</span> <span class="o">//</span> <span class="n">ep_size</span>
+<span class="n">config</span> <span class="o">=</span> <span class="n">EpConfig</span><span class="p">(</span>
+    <span class="n">top_k</span><span class="o">=</span><span class="n">top_k</span><span class="p">,</span>
+    <span class="n">hidden_dim</span><span class="o">=</span><span class="n">hidden_size</span><span class="p">,</span>
+    <span class="n">num_local_experts</span><span class="o">=</span><span class="n">num_local_experts</span><span class="p">,</span>
+    <span class="n">max_tokens_per_rank</span><span class="o">=</span><span class="n">max_tokens_per_rank</span><span class="p">,</span>
+    <span class="n">recv_capacity_per_rank</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">ep_group</span><span class="o">=</span><span class="n">ep_group</span><span class="p">,</span>
+    <span class="n">alignment</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># Once per process: sets up NCCL EP on ep_group&#39;s communicator.</span>
+<span class="n">ep_bootstrap</span><span class="p">(</span>
+    <span class="n">ep_group</span><span class="p">,</span>
+    <span class="n">num_experts</span><span class="o">=</span><span class="n">num_experts</span><span class="p">,</span>
+    <span class="n">max_tokens_per_rank</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">max_tokens_per_rank</span><span class="p">,</span>
+    <span class="n">hidden_dim</span><span class="o">=</span><span class="n">hidden_size</span><span class="p">,</span>
+    <span class="n">num_topk</span><span class="o">=</span><span class="n">top_k</span><span class="p">,</span>
+    <span class="n">recv_capacity_per_rank</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">recv_capacity_per_rank</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="c1"># One buffer per in-flight layer call (e.g. per pipeline microbatch).</span>
+<span class="n">buffer</span> <span class="o">=</span> <span class="n">EpBuffer</span><span class="p">(</span>
+    <span class="n">top_k</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">top_k</span><span class="p">,</span>
+    <span class="n">max_tokens_per_rank</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">max_tokens_per_rank</span><span class="p">,</span>
+    <span class="n">recv_capacity_per_rank</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">recv_capacity_per_rank</span><span class="p">,</span>
+    <span class="n">hidden_dim</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">hidden_dim</span><span class="p">,</span>
+    <span class="n">num_local_experts</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">num_local_experts</span><span class="p">,</span>
+    <span class="n">alignment</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">alignment</span><span class="p">,</span>
+    <span class="n">device</span><span class="o">=</span><span class="n">tokens</span><span class="o">.</span><span class="n">device</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">dispatch</span> <span class="o">=</span> <span class="n">te</span><span class="o">.</span><span class="n">ops</span><span class="o">.</span><span class="n">MoeDispatch</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="n">buffer</span><span class="p">)</span>
+<span class="n">fc1</span> <span class="o">=</span> <span class="n">te</span><span class="o">.</span><span class="n">ops</span><span class="o">.</span><span class="n">GroupedLinear</span><span class="p">(</span>
+    <span class="n">num_local_experts</span><span class="p">,</span>
+    <span class="n">hidden_size</span><span class="p">,</span>
+    <span class="mi">2</span> <span class="o">*</span> <span class="n">ffn_hidden_size</span><span class="p">,</span>
+    <span class="n">bias</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+    <span class="n">device</span><span class="o">=</span><span class="n">tokens</span><span class="o">.</span><span class="n">device</span><span class="p">,</span>
+    <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">activation</span> <span class="o">=</span> <span class="n">te</span><span class="o">.</span><span class="n">ops</span><span class="o">.</span><span class="n">ScaledSwiGLU</span><span class="p">()</span>
+<span class="n">fc2</span> <span class="o">=</span> <span class="n">te</span><span class="o">.</span><span class="n">ops</span><span class="o">.</span><span class="n">GroupedLinear</span><span class="p">(</span>
+    <span class="n">num_local_experts</span><span class="p">,</span>
+    <span class="n">ffn_hidden_size</span><span class="p">,</span>
+    <span class="n">hidden_size</span><span class="p">,</span>
+    <span class="n">bias</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+    <span class="n">device</span><span class="o">=</span><span class="n">tokens</span><span class="o">.</span><span class="n">device</span><span class="p">,</span>
+    <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">combine</span> <span class="o">=</span> <span class="n">te</span><span class="o">.</span><span class="n">ops</span><span class="o">.</span><span class="n">MoeCombine</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="n">buffer</span><span class="p">)</span>
+
+<span class="c1"># Bind dispatch metadata before constructing or calling the sequence.</span>
+<span class="n">dispatch</span><span class="o">.</span><span class="n">set_extra_output_channel</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;tokens_per_expert&quot;</span><span class="p">,</span> <span class="n">output_to_caller</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">dispatch</span><span class="o">.</span><span class="n">set_extra_output_channel</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="s2">&quot;routing_weights&quot;</span><span class="p">,</span> <span class="n">output_to_caller</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">fc1</span><span class="o">.</span><span class="n">set_extra_input_channel</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;tokens_per_expert&quot;</span><span class="p">)</span>
+<span class="n">activation</span><span class="o">.</span><span class="n">set_extra_input_channel</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;routing_weights&quot;</span><span class="p">)</span>
+<span class="n">fc2</span><span class="o">.</span><span class="n">set_extra_input_channel</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;tokens_per_expert&quot;</span><span class="p">)</span>
+<span class="n">moe</span> <span class="o">=</span> <span class="n">te</span><span class="o">.</span><span class="n">ops</span><span class="o">.</span><span class="n">Sequential</span><span class="p">(</span><span class="n">dispatch</span><span class="p">,</span> <span class="n">fc1</span><span class="p">,</span> <span class="n">activation</span><span class="p">,</span> <span class="n">fc2</span><span class="p">,</span> <span class="n">combine</span><span class="p">)</span>
+
+<span class="c1"># Dispatch takes indices and weights; combine takes the same indices.</span>
+<span class="n">output</span> <span class="o">=</span> <span class="n">moe</span><span class="p">(</span><span class="n">tokens</span><span class="p">,</span> <span class="n">topk_idx</span><span class="p">,</span> <span class="n">topk_w</span><span class="p">,</span> <span class="n">topk_idx</span><span class="p">)</span>  <span class="c1"># [num_tokens, hidden_size]</span>
+</pre></div>
+</div>
+<p>The public extra arguments follow operation order: dispatch consumes
+<code class="docutils literal notranslate"><span class="pre">topk_idx</span></code> and <code class="docutils literal notranslate"><span class="pre">topk_w</span></code>, and combine consumes <code class="docutils literal notranslate"><span class="pre">topk_idx</span></code> again. The
+grouped linear and activation inputs come from the internal channels.
+NCCL EP uses the shared buffer’s routing state for combine, but the
+operation still requires the routing-index argument.</p>
+<p><code class="docutils literal notranslate"><span class="pre">ScaledSwiGLU</span></code> applies the routing weights before the bias-free FC2, so
+combine only sums the already weighted expert outputs. For an FC2 with
+bias, set <code class="docutils literal notranslate"><span class="pre">scale_bias=True</span></code> and bind its second extra input to the same
+<code class="docutils literal notranslate"><span class="pre">routing_weights</span></code> channel, as described in <a class="reference internal" href="#moe-grouped-mlp"><span class="std std-ref">Grouped MLP</span></a>.</p>
+<p>PyTorch dispatch can quantize tokens before sending them, reducing
+communication volume; expert GEMMs can consume the quantized groups.
+Communication precision is configured separately from the expert GEMMs:
+set <code class="docutils literal notranslate"><span class="pre">dispatch_fwd_quant_recipe</span></code> and <code class="docutils literal notranslate"><span class="pre">combine_bwd_quant_recipe</span></code> in both
+<code class="docutils literal notranslate"><span class="pre">EpConfig</span></code> and <code class="docutils literal notranslate"><span class="pre">EpBuffer</span></code> for the corresponding communication paths.
+Use <code class="docutils literal notranslate"><span class="pre">te.autocast</span></code> to select the expert-compute recipe, and choose an
+alignment and receive capacity compatible with both the communication and
+expert kernels. See the configurations in
+<a class="reference external" href="https://github.com/NVIDIA/TransformerEngine/blob/main/tests/pytorch/distributed/run_ep.py">tests/pytorch/distributed/run_ep.py</a>.</p>
+<p>The lower-level <code class="docutils literal notranslate"><span class="pre">ep_dispatch</span></code> and <code class="docutils literal notranslate"><span class="pre">ep_combine</span></code> functions remain
+available for custom expert code or explicit receive-buffer management.
+<code class="docutils literal notranslate"><span class="pre">ep_dispatch</span></code> returns <code class="docutils literal notranslate"><span class="pre">(recv_tokens,</span> <span class="pre">recv_topk_weights,</span>
+<span class="pre">tokens_per_expert)</span></code>; unlike the operation’s extra outputs, the weights
+precede the counts. Weight the expert outputs before <code class="docutils literal notranslate"><span class="pre">ep_combine</span></code>, which
+returns the summed results in the original token order. When operating on
+a full fixed-capacity buffer, clear unused tail rows and weights before
+multiplying so uninitialized values cannot introduce NaNs. NCCL EP zeroes
+alignment padding, and combine ignores slots without a routed token.</p>
+</div><div aria-labelledby="tab-8-8-1" class="sphinx-tabs-panel" hidden="true" id="panel-8-8-1" name="8-1" role="tabpanel" tabindex="0"><p>The integrated JAX MoE layer currently supports multi-GPU execution only
+and requires at least two GPUs.</p>
+<p>JAX EP sends BF16 tokens. Low-precision expert computation quantizes the
+received tokens after dispatch; it does not change communication precision.</p>
+<p>JAX offers two levels of API, both experimental:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">transformer_engine.jax.moe.moe</span></code> runs the whole MoE block (router,
+dispatch, expert MLPs, combine) as a single differentiable call. It is
+executed inside a <code class="docutils literal notranslate"><span class="pre">Mesh</span></code>; <code class="docutils literal notranslate"><span class="pre">MeshResource.ep_resource</span></code> names the mesh
+axis the experts are sharded over and dispatch and combine become all-to-all
+collectives over that axis. It also returns the load-balancing loss when
+<code class="docutils literal notranslate"><span class="pre">aux_loss_coeff</span></code> is non-zero. Before the first call, initialize EP
+eagerly with <code class="docutils literal notranslate"><span class="pre">ep_bootstrap</span></code> and record the same configuration with
+<code class="docutils literal notranslate"><span class="pre">record_ep_bootstrap_signature_for_moe</span></code>. The snippet below shows the
+required TE EP bootstrap sequence.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">transformer_engine.jax.ep</span></code> exposes the primitives separately. Unlike
+the PyTorch <code class="docutils literal notranslate"><span class="pre">EpBuffer</span></code>, the routing state is not kept in an object:
+dispatch returns it as arrays and the caller passes them on to combine.</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">ep_bootstrap(world_size,</span> <span class="pre">rank,</span> <span class="pre">num_experts,</span> <span class="pre">max_tokens_per_rank,</span>
+<span class="pre">recv_capacity_per_rank,</span> <span class="pre">hidden_dim,</span> <span class="pre">...)</span></code> initializes the EP group
+once per process. It runs inside the active <code class="docutils literal notranslate"><span class="pre">Mesh</span></code> and reads the EP
+axis (and the data-parallel axes) from <code class="docutils literal notranslate"><span class="pre">MeshResource</span></code>. Multiple local
+devices per process require TE’s support for borrowing the XLA NCCL
+communicator; the example below uses one process per device.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">EpLayerConfig(top_k,</span> <span class="pre">...)</span></code> is a small per-layer configuration that
+every per-step call takes as its first argument.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ep_dispatch(cfg,</span> <span class="pre">topk_idx,</span> <span class="pre">tokens,</span> <span class="pre">topk_weights,</span>
+<span class="pre">recv_capacity_per_rank)</span></code> scatters the tokens to the expert ranks and
+returns <code class="docutils literal notranslate"><span class="pre">(recv_tokens,</span> <span class="pre">recv_topk_weights,</span> <span class="pre">handle_mem,</span> <span class="pre">token_counts,</span>
+<span class="pre">total_recv_tokens)</span></code>: the receive buffer grouped by local expert, the
+weights of the received tokens, the routing handle and per-expert
+token counts needed by combine, and the pre-drop receive total that can
+be used to detect overflow.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ep_combine(cfg,</span> <span class="pre">handle_mem,</span> <span class="pre">token_counts,</span> <span class="pre">expert_out,</span>
+<span class="pre">num_local_tokens)</span></code> sums the expert outputs back on the source ranks in
+the original token order. It is unweighted: multiply <code class="docutils literal notranslate"><span class="pre">expert_out</span></code> by
+<code class="docutils literal notranslate"><span class="pre">recv_topk_weights</span></code> before calling it. NCCL EP zeroes alignment
+padding; combine ignores slots without a routed token.
+<code class="docutils literal notranslate"><span class="pre">num_local_tokens</span></code> must be static because it fixes the output shape.</p></li>
+</ul>
+</li>
+</ul>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformer_engine.jax.ep</span><span class="w"> </span><span class="kn">import</span> <span class="n">ep_bootstrap</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformer_engine.jax.moe</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">get_moe_recv_capacity_per_rank</span><span class="p">,</span>
+    <span class="n">moe</span><span class="p">,</span>
+    <span class="n">record_ep_bootstrap_signature_for_moe</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformer_engine.jax.sharding</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeshResource</span><span class="p">,</span> <span class="n">global_shard_guard</span>
+
+<span class="n">num_experts</span> <span class="o">=</span> <span class="mi">8</span>
+<span class="n">top_k</span> <span class="o">=</span> <span class="mi">2</span>
+<span class="n">ep_axis</span> <span class="o">=</span> <span class="s2">&quot;ep&quot;</span>
+<span class="n">ep_size</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="n">ep_axis</span><span class="p">]</span>
+<span class="n">max_tokens_per_rank</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">//</span> <span class="n">jax</span><span class="o">.</span><span class="n">process_count</span><span class="p">()</span>
+<span class="n">recv_capacity_per_rank</span> <span class="o">=</span> <span class="n">get_moe_recv_capacity_per_rank</span><span class="p">(</span>
+    <span class="n">num_experts</span><span class="o">=</span><span class="n">num_experts</span><span class="p">,</span>
+    <span class="n">num_experts_per_tok</span><span class="o">=</span><span class="n">top_k</span><span class="p">,</span>
+    <span class="n">max_tokens_per_rank</span><span class="o">=</span><span class="n">max_tokens_per_rank</span><span class="p">,</span>
+    <span class="n">ep_size</span><span class="o">=</span><span class="n">ep_size</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># Initialize EP eagerly once per process. The mesh has one device per process.</span>
+<span class="n">mesh_resource</span> <span class="o">=</span> <span class="n">MeshResource</span><span class="p">(</span><span class="n">ep_resource</span><span class="o">=</span><span class="n">ep_axis</span><span class="p">)</span>
+<span class="k">with</span> <span class="n">mesh</span><span class="p">,</span> <span class="n">global_shard_guard</span><span class="p">(</span><span class="n">mesh_resource</span><span class="p">):</span>
+    <span class="n">ep_bootstrap</span><span class="p">(</span>
+        <span class="n">world_size</span><span class="o">=</span><span class="n">jax</span><span class="o">.</span><span class="n">process_count</span><span class="p">(),</span>
+        <span class="n">rank</span><span class="o">=</span><span class="n">jax</span><span class="o">.</span><span class="n">process_index</span><span class="p">(),</span>
+        <span class="n">num_experts</span><span class="o">=</span><span class="n">num_experts</span><span class="p">,</span>
+        <span class="n">max_tokens_per_rank</span><span class="o">=</span><span class="n">max_tokens_per_rank</span><span class="p">,</span>
+        <span class="n">recv_capacity_per_rank</span><span class="o">=</span><span class="n">recv_capacity_per_rank</span><span class="p">,</span>
+        <span class="n">hidden_dim</span><span class="o">=</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span>
+        <span class="n">max_token_dtype</span><span class="o">=</span><span class="n">x</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span>
+    <span class="p">)</span>
+<span class="n">record_ep_bootstrap_signature_for_moe</span><span class="p">(</span>
+    <span class="n">num_experts</span><span class="o">=</span><span class="n">num_experts</span><span class="p">,</span>
+    <span class="n">max_tokens_per_rank</span><span class="o">=</span><span class="n">max_tokens_per_rank</span><span class="p">,</span>
+    <span class="n">recv_capacity_per_rank</span><span class="o">=</span><span class="n">recv_capacity_per_rank</span><span class="p">,</span>
+    <span class="n">hidden_dim</span><span class="o">=</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span>
+    <span class="n">ep_size</span><span class="o">=</span><span class="n">ep_size</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># mesh:        jax.sharding.Mesh with an &quot;ep&quot; axis and one device per process</span>
+<span class="c1"># x:           [batch, seq, 256], BF16 and sharded over the mesh</span>
+<span class="c1"># gate_kernel: [256, num_experts]        router projection</span>
+<span class="c1"># wi:          [num_experts, 256, 1024]   gated FC1, ffn = 512</span>
+<span class="c1"># wo:          [num_experts, 512, 256]    FC2</span>
+<span class="k">with</span> <span class="n">mesh</span><span class="p">,</span> <span class="n">global_shard_guard</span><span class="p">(</span><span class="n">mesh_resource</span><span class="p">):</span>
+    <span class="n">output</span><span class="p">,</span> <span class="n">aux_loss</span><span class="p">,</span> <span class="n">total_recv_tokens</span> <span class="o">=</span> <span class="n">moe</span><span class="p">(</span>
+        <span class="n">x</span><span class="p">,</span>
+        <span class="n">gate_kernel</span><span class="p">,</span>
+        <span class="n">wi</span><span class="p">,</span>
+        <span class="n">wo</span><span class="p">,</span>
+        <span class="n">num_experts</span><span class="o">=</span><span class="n">num_experts</span><span class="p">,</span>
+        <span class="n">num_experts_per_tok</span><span class="o">=</span><span class="n">top_k</span><span class="p">,</span>
+        <span class="n">activation_type</span><span class="o">=</span><span class="s2">&quot;silu&quot;</span><span class="p">,</span>
+        <span class="n">score_function</span><span class="o">=</span><span class="s2">&quot;softmax&quot;</span><span class="p">,</span>
+        <span class="n">aux_loss_coeff</span><span class="o">=</span><span class="mf">1e-2</span><span class="p">,</span>  <span class="c1"># load-balancing loss; 0 disables it</span>
+        <span class="n">mesh_resource</span><span class="o">=</span><span class="n">mesh_resource</span><span class="p">,</span>
+        <span class="n">dtype</span><span class="o">=</span><span class="n">x</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span>
+        <span class="n">recv_capacity_per_rank</span><span class="o">=</span><span class="n">recv_capacity_per_rank</span><span class="p">,</span>
+    <span class="p">)</span>
+<span class="c1"># output:   [batch, seq, hidden_size]</span>
+<span class="c1"># aux_loss: scalar load-balancing loss (None when aux_loss_coeff == 0)</span>
+<span class="c1"># total_recv_tokens: receive count before any capacity-based token dropping</span>
+</pre></div>
+</div>
+</div></div>
+<p>Complete runnable examples:
+<a class="reference external" href="https://github.com/NVIDIA/TransformerEngine/tree/main/examples/pytorch/ep">examples/pytorch/ep</a>
+and <a class="reference external" href="https://github.com/NVIDIA/TransformerEngine/tree/main/examples/jax/ep">examples/jax/ep</a>.</p>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="../low_precision_training/speedups.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">GEMM Speedups Across Precisions</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="../other_optimizations/index.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Other optimizations</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+
+
+              
+                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#introduction">Introduction</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#router">Router</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#load-balancing">Load balancing</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#token-permutation">Token permutation</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#token-dispatch">Token dispatch</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#token-combine">Token combine</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#token-probabilities">Token probabilities</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#padding-and-alignment">Padding and alignment</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#reordering-expert-chunks">Reordering expert chunks</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#grouped-gemm">Grouped GEMM</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#grouped-mlp">Grouped MLP</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#example-moe-layer-on-a-single-device">Example: MoE layer on a single device</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#expert-parallelism">Expert parallelism</a></li>
+</ul>
+  </nav></div>
+
+</div></div>
+              
+            
+
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../../_static/scripts/bootstrap.js?digest=a95f357e85573c9b56d5"></script>
+<script defer src="../../_static/scripts/pydata-sphinx-theme.js?digest=a95f357e85573c9b56d5"></script>
+
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+<a class="footer-brand logo" href="https://www.nvidia.com">
+  <img src="../../_static/nvidia-logo-horiz-rgb-1c-blk-for-screen.svg" class="logo__image only-light" alt="NVIDIA"/>
+  <img src="../../_static/nvidia-logo-horiz-rgb-1c-wht-for-screen.svg" class="logo__image only-dark" alt="NVIDIA"/>
+</a></div>
+      
+        <div class="footer-item">
+
+<div class="footer-links">
+  
+  
+  <a class="external" href="https://www.nvidia.com/en-us/about-nvidia/privacy-policy/">Privacy Policy</a>
+   | 
+  
+  
+  
+  <a class="external" href="https://www.nvidia.com/en-us/about-nvidia/privacy-center/">Your Privacy Choices</a>
+   | 
+  
+  
+  
+  <a class="external" href="https://www.nvidia.com/en-us/about-nvidia/terms-of-service/">Terms of Service</a>
+   | 
+  
+  
+  
+  <a class="external" href="https://www.nvidia.com/en-us/about-nvidia/accessibility/">Accessibility</a>
+   | 
+  
+  
+  
+  <a class="external" href="https://www.nvidia.com/en-us/about-nvidia/company-policies/">Corporate Policies</a>
+   | 
+  
+  
+  
+  <a class="external" href="https://www.nvidia.com/en-us/product-security/">Product Security</a>
+   | 
+  
+  
+  
+  <a class="external" href="https://www.nvidia.com/en-us/contact/">Contact</a>
+  
+  
+  
+</div>
+</div>
+      
+        <div class="footer-item">
+
+
+
+
+  <p class="copyright">
+    
+      Copyright © 2022-2026, NVIDIA CORPORATION &amp; AFFILIATES. All rights reserved..
+      <br/>
+    
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+  </body>
+</html>

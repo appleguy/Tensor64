@@ -1,0 +1,4031 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta http-equiv="Content-Language" Content="zh-CN">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <title>面向混合专家模型的流行专家预取策略</title>
+    <meta name="robots" content="noarchive" />
+    <meta property="og:title" content="面向混合专家模型的流行专家预取策略" />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="https://cjournal.hep.com.cn/1000-1220/CN/10.20009/j.cnki.21-1106/TP.2024-0240" />
+    <meta property="og:site_name" content="HEP Journals" />
+    <meta property="og:description" content="在混合专家模型训练中，引入专家并行可以有效减轻单节点的内存压力并提高模型性能.然而，专家并行训练存在因令牌(Token)频繁跨节点传输及节点间负载不均衡而导致的高通信开销问题.针对此问题，本文提出了一种基于流行度的预取专家策略(Prefetch Expert, PE).该策略根据专家的流行度智能预测并提前拉取当前训练所需的专家，以提高训练效率.此外，针对预取不成功的情况，PE策略引入了一种异步拉取机制，允许专家计算的同时进行其他专家的拉取操作，实现专家间通信与计算的重叠，有效降低由网络争用引起的通信延迟.在CIFAR-100、WikiText-103和SQUAD数据集上的大规模实验表明，较对比方案，采用PE策略能够使主流深度学习模型的收敛时间至少减少30%." />
+    <meta name="citation_doi" content="10.20009/j.cnki.21-1106/TP.2024-0240" />
+    <meta name="dc.identifier" content="10.20009/j.cnki.21-1106/TP.2024-0240" />
+    <meta name="citation_journal_title" content="小型微型计算机系统" />
+    <meta name="citation_title" content="面向混合专家模型的流行专家预取策略" />
+    <meta name="citation_abstract" content="在混合专家模型训练中，引入专家并行可以有效减轻单节点的内存压力并提高模型性能.然而，专家并行训练存在因令牌(Token)频繁跨节点传输及节点间负载不均衡而导致的高通信开销问题.针对此问题，本文提出了一种基于流行度的预取专家策略(Prefetch Expert, PE).该策略根据专家的流行度智能预测并提前拉取当前训练所需的专家，以提高训练效率.此外，针对预取不成功的情况，PE策略引入了一种异步拉取机制，允许专家计算的同时进行其他专家的拉取操作，实现专家间通信与计算的重叠，有效降低由网络争用引起的通信延迟.在CIFAR-100、WikiText-103和SQUAD数据集上的大规模实验表明，较对比方案，采用PE策略能够使主流深度学习模型的收敛时间至少减少30%." />
+    <meta name="citation_keywords" content="专家并行" />
+    <meta name="citation_keywords" content="通信开销" />
+    <meta name="citation_keywords" content="专家流行度" />
+    <meta name="citation_keywords" content="专家预取" />
+    <meta name="citation_keywords" content="深度学习" />
+    <meta name="citation_volume" content="46" />
+    <meta name="citation_issue" content="07" />
+    <meta name="citation_publication_date" content="2025/07/01" />
+    <meta name="citation_online_date" content="2025/07/01" />
+    <meta name="citation_issn" content="1000-1220" />
+    <meta name="citation_language" content="zh" />
+                <meta name="citation_author" content="叶进" />
+                <meta name="citation_author" content="李温良" />
+                <meta name="citation_author" content="余天添" />
+                <meta name="citation_author" content="彭涯军" />
+
+
+
+    <meta name="citation_abstract_html_url" content="https://cjournal.hep.com.cn/1000-1220/CN/10.20009/j.cnki.21-1106/TP.2024-0240" />
+    <link rel="canonical" href="https://cjournal.hep.com.cn/1000-1220/CN/10.20009/j.cnki.21-1106/TP.2024-0240" />
+    <meta name="citation_date" content="2025/07/01" />
+    <meta name="citation_pdf_url" content="https://cjournal.hep.com.cn/1000-1220/CN/PDF/10.20009/j.cnki.21-1106/TP.2024-0240" />
+    <meta name="citation_firstpage" content="1760" />
+    <meta name="Description" content="在混合专家模型训练中，引入专家并行可以有效减轻单节点的内存压力并提高模型性能.然而，专家并行训练存在因令牌(Token)频繁跨节点传输及节点间负载不均衡而导致的高通信开销问题.针对此问题，本文提出了一种基于流行度的预取专家策略(Prefetch Expert, PE).该策略根据专家的流行度智能预测并提前拉取当前训练所需的专家，以提高训练效率.此外，针对预取不成功的情况，PE策略引入了一种异步拉取机制，允许专家计算的同时进行其他专家的拉取操作，实现专家间通信与计算的重叠，有效降低由网络争用引起的通信延迟.在CIFAR-100、WikiText-103和SQUAD数据集上的大规模实验表明，较对比方案，采用PE策略能够使主流深度学习模型的收敛时间至少减少30%." />
+    <meta name="article_references" content="叶进, 李温良, 余天添, 彭涯军. 面向混合专家模型的流行专家预取策略. 小型微型计算机系统, 2025, 46(07): 1760-1766. https://doi.org/10.20009/j.cnki.21-1106/TP.2024-0240" />
+    <meta name="twitter:title" content="面向混合专家模型的流行专家预取策略" />
+    <meta name="twitter:description" content="在混合专家模型训练中，引入专家并行可以有效减轻单节点的内存压力并提高模型性能.然而，专家并行训练存在因令牌(Token)频繁跨节点传输及节点间负载不均衡而导致的高通信开销问题.针对此问题，本文提出了一种基于流行度的预取专家策略(Prefetch Expert, PE).该策略根据专家的流行度智能预测并提前拉取当前训练所需的专家，以提高训练效率.此外，针对预取不成功的情况，PE策略引入了一种异步拉取机制，允许专家计算的同时进行其他专家的拉取操作，实现专家间通信与计算的重叠，有效降低由网络争用引起的通信延迟.在CIFAR-100、WikiText-103和SQUAD数据集上的大规模实验表明，较对比方案，采用PE策略能够使主流深度学习模型的收敛时间至少减少30%." />
+    <meta name="format-detection" content="telephone=no">
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "ScholarlyArticle",
+        "headline": "面向混合专家模型的流行专家预取策略",
+        "author": [
+            {
+              "@type": "Person",
+              "name": "叶进"
+            },
+            {
+              "@type": "Person",
+              "name": "李温良"
+            },
+            {
+              "@type": "Person",
+              "name": "余天添"
+            },
+            {
+              "@type": "Person",
+              "name": "彭涯军"
+            }
+        ],
+        "datePublished": "2025-07-01",
+        "doi": "10.20009/j.cnki.21-1106/TP.2024-0240",
+        "url": "https://cjournal.hep.com.cn/1000-1220/CN/10.20009/j.cnki.21-1106/TP.2024-0240",
+        "abstract": "在混合专家模型训练中，引入专家并行可以有效减轻单节点的内存压力并提高模型性能.然而，专家并行训练存在因令牌(Token)频繁跨节点传输及节点间负载不均衡而导致的高通信开销问题.针对此问题，本文提出了一种基于流行度的预取专家策略(Prefetch Expert, PE).该策略根据专家的流行度智能预测并提前拉取当前训练所需的专家，以提高训练效率.此外，针对预取不成功的情况，PE策略引入了一种异步拉取机制，允许专家计算的同时进行其他专家的拉取操作，实现专家间通信与计算的重叠，有效降低由网络争用引起的通信延迟.在CIFAR-100、WikiText-103和SQUAD数据集上的大规模实验表明，较对比方案，采用PE策略能够使主流深度学习模型的收敛时间至少减少30%.",
+        "isPartOf": {
+            "@type": "Periodical",
+            "name": "小型微型计算机系统",
+            "issn": "1000-1220",
+            "volume": "46",
+            "issue": "07"
+        },
+        "pagination": "1760-1766",
+        "encoding": [
+            {
+                "@type": "MediaObject",
+                "contentUrl": "https://cjournal.hep.com.cn/1000-1220/CN/PDF/10.20009/j.cnki.21-1106/TP.2024-0240",
+                "encodingFormat": "application/pdf"
+            }
+        ]
+    }
+    </script>
+    <!--<link rel="stylesheet" type="text/css" href="https://cjournal.hep.com.cn/hep_journal_fop_en/bootstrap-3.3.5-dist/css/bootstrap.min.css"/>
+    <link rel="stylesheet" type="text/css" href="https://cjournal.hep.com.cn/hep_journal_fop_en/css/index.css"/>
+    <link href="https://cjournal.hep.com.cn/hep_journal_huiju_cn/css/css.css" rel="stylesheet">
+    <link rel="stylesheet" type="text/css" href="https://cjournal.hep.com.cn/hep_journal_fop_en/css/fontAwesome5Pro.css" />
+    <link rel="stylesheet" type="text/css" href="https://cjournal.hep.com.cn/hep_journal_fop_en/fontawesome-free-6.7.2-web/css/all.min.css"/>
+    <script src="https://journal.hep.com.cn/static/hep/common/js/jquery-3.6.0.min.js"></script>
+    <script src="https://journal.hep.com.cn/static/hep/common/js/jquery-migrate-3.3.2.min.js"></script>
+    <script type="text/javascript" src="https://cjournal.hep.com.cn/hep_journal_fop_en/js/jquery.webui-popover.js"></script>
+    <script type="text/javascript" src="https://cjournal.hep.com.cn/hep_journal_fop_en/js/showArticle_cn.js"></script> -->
+    
+    
+<link rel="stylesheet" href="https://jf1.hep.com.cn/static/hep_journal_huiju_cn/bootstrap/css/bootstrap.min.1.0.0.css"/>
+<script src="https://jf1.hep.com.cn/static/hep_journal_huiju_cn/js/jquery-3.6.0.min.1.0.0.js"></script>
+<script src="https://jf1.hep.com.cn/static/hep_journal_huiju_cn/js/jquery-migrate-3.3.2.min.1.0.0.js"></script>
+<link rel="stylesheet" href="https://jf1.hep.com.cn/static/hep_journal_huiju_cn/css/index.1.0.0.css"/>
+<link rel="stylesheet" href="https://jf1.hep.com.cn/static/hep_journal_huiju_cn/css/css.1.0.0.css"/>
+<link rel="stylesheet" href="https://jf1.hep.com.cn/static/hep_journal_huiju_cn/css/fontAwesome5Pro.1.0.0.css"/>
+<link rel="stylesheet" href="https://jf1.hep.com.cn/static/hep_journal_huiju_cn/css/all.min.1.0.0.css"/>
+<script src="https://jf1.hep.com.cn/static/hep_journal_huiju_cn/js/jquery.webui-popover.1.0.0.js"></script>
+<script src="https://jf1.hep.com.cn/static/hep_journal_huiju_cn/js/showArticle_cn.1.0.0.js"></script>
+
+    
+    <script src="https://unpkg.com/imagesloaded@5/imagesloaded.pkgd.min.js"></script>
+
+    
+    <script type="text/javascript" src="https://cdn.mathjax.org/mathjax/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    <style>
+        .main_top_cm img {
+             width: auto; 
+        }
+    </style>
+</head>
+
+<body id="gallery">
+    
+<div class="main_top_cm">
+    <!--头部-->
+<div class="ding">
+    <div class="ding2"><a href="https://cjournal.hep.com.cn/" target="_blank">中国高校科技期刊集群服务平台</a></div>
+</div>
+<!--头部start-->
+<!-- 静态资源加载路径，如js，css图片等 -->
+<!-- 后端图片服务器地址，加参数fileId即可以访问图片，用于cms管理的图片显示 -->
+<div class="header"  style="background:url('https://cjournal.hep.com.cn/1000-1220/CN/file/pic?fileId=VinLN8ze8adT3VFTv/aIhw==')">
+    <div class="container">
+        <div class="row">
+            <div class="col-lg-7 col-md-7 col-sm-7 banner"><img src="https://cjournal.hep.com.cn/1000-1220/CN/file/pic?fileId=KQM0Bd4a+bgVpNEB/teixw==" class="img-responsive"></div>
+            <div class="col-lg-5 col-md-5 col-sm-5">
+                <div class="article-search">
+                
+                 <form action="#" class="ul-search-form"  onsubmit = "searchBlur(); return false;">
+
+                <div class="input-group">
+                    <input name="keyword" id="searchInput" type="text" class="form-control" placeholder="请输入检索词">
+                    <span class="input-group-btn">
+                   <button class="btn btn-default" type="button" onClick="searchBlur()" ><i class="glyphicon glyphicon-search"></i></button>
+                </span>
+                </div>
+             </form>
+
+            <div class="adv-search hidden-sm hidden-xs">
+                <a href="https://cjournal.hep.com.cn/1000-1220/CN/advsearch">Adv search</a>
+            </div>
+            
+            
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="daohang">
+	
+		<div class="navbar site-nav">
+			<div class="navbar-header">
+				<button class="navbar-toggle collapsed" type="button" data-toggle="collapse" data-target=".navbar-collapse">
+					<span class="sr-only">Toggle navigation</span>
+					<span class="icon-bar"></span>
+					<span class="icon-bar"></span>
+					<span class="icon-bar"></span>
+				</button>
+				<a class="navbar-brand visible-xs" href=""></a>
+			</div>
+			<div class="navbar-collapse collapse" role="navigation">
+				<ul class="nav navbar-nav">
+
+                     <!-- 系统发布后这里改成isShow的判断 -->
+                    <li><a href="https://cjournal.hep.com.cn/1000-1220/CN/home">首页</a></li>
+                     <!-- 系统发布后这里改成isShow的判断 -->
+                    <li><a href="https://cjournal.hep.com.cn/1000-1220/CN/qkjs">期刊介绍</a></li>
+                    <li role="presentation" class="dropdown">
+					<a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false">在线期刊 <b class="caret"></b></a>
+                        <ul class="dropdown-menu">
+                    <li><a href="https://cjournal.hep.com.cn/1000-1220/CN/just_accepted">最新录用</a></li>
+                    <li><a href="https://cjournal.hep.com.cn/1000-1220/CN/current">当期目录</a></li>
+                    <li><a href="https://cjournal.hep.com.cn/1000-1220/CN/archive_by_years">过刊浏览</a></li>
+                    <li><a href="https://cjournal.hep.com.cn/1000-1220/CN/topaccess">阅读排行</a></li>
+                    <li><a href="https://cjournal.hep.com.cn/1000-1220/CN/top_download">下载排行</a></li>
+                    <li><a href="https://cjournal.hep.com.cn/1000-1220/CN/topcited">引用排行</a></li>
+                    <li><a href="https://cjournal.hep.com.cn/1000-1220/CN/emailAlert">E-mail Alert</a></li>
+                        </ul>
+                    </li>
+                     <!-- 系统发布后这里改成isShow的判断 -->
+                    <li><a href="https://cjournal.hep.com.cn/1000-1220/CN/lxwm">联系我们</a></li>
+                                                                                                    
+				</ul>
+			</div>
+		</div>
+		
+</div>
+
+
+<script type="text/javascript">
+    $(document).ready(function() {
+        $("ul.nav li").hover(function(){
+                $(this).addClass("on");
+
+            },
+            function(){
+                $(this).removeClass("on");
+
+            })
+    });
+
+    $(document).ready(function() {
+        $("ul.nav li").hover(function(){
+                $(this).parent("ul").siblings("h3").addClass("choice");
+
+            },
+            function(){
+                $(this).parent("ul").siblings("h3").removeClass("choice");
+            })
+    });
+
+    $(document).ready(function() {
+        if ($("ul.nav li").find("ul") .html()!="") {
+            $("ul.nav li").parent("ul").siblings("h3").append("<span class='sub'></span>");
+        }
+    });
+    
+    function searchChange(id, val) {
+        console.log(id + " " + val); // 使用 console.log 替代 alert，便于调试
+        if (!val.trim()) return; // 空值不处理
+    }
+      
+    
+    function searchBlur() {
+        // 获取输入框的值
+        const val = document.getElementById('searchInput').value;
+        const keyStr = 'mixWords';
+
+        if (!val.trim()){
+             alert("请输入检索词");
+             return; // 空值不跳转
+        }
+        // 跳转到搜索结果页，并通过 URL 参数传值
+        window.location.href = 'https://cjournal.hep.com.cn/1000-1220/CN/searchresult?q=s&'+keyStr+'=' + encodeURIComponent(val);
+      }
+      
+    
+</script>
+<!--头部 end-->
+</div>
+
+    <!-- remarkable.js -->
+<script src="https://cjournal.hep.com.cn/1000-1220/CN/file/static?fileId=J7hE5e7L2Nxt0x5+hAGTFA=="></script>
+<!-- Markmap -->
+<script src="https://cdn.jsdelivr.net/npm/markmap-autoloader@0.17.0"></script>
+
+ <!--<script type="text/javascript" src="https://cjournal.hep.com.cn/hep_journal_fop_en/js/jquery.nicescroll.js"></script> 
+     <script src="https://journal.hep.com.cn/static/hep/common/js/bootstrap-3.4.1.min.js"></script>
+     <link href="https://journal.hep.com.cn/hep_journal_fase_en/js/colorbox/colorbox.css" rel="stylesheet">
+	<script src="https://journal.hep.com.cn/hep_journal_fase_en/js/colorbox/jquery.colorbox.js"></script> -->
+
+<script src="https://jf1.hep.com.cn/static/hep_journal_huiju_cn/article_detail/jquery.nicescroll.1.0.0.js"></script>
+<link rel="stylesheet" href="https://jf1.hep.com.cn/static/hep_journal_huiju_cn/article_detail/colorbox.1.0.0.css"/>
+<script src="https://jf1.hep.com.cn/static/hep_journal_huiju_cn/js/bootstrap-3.4.1.min.1.0.0.js"></script>
+<script src="https://jf1.hep.com.cn/static/hep_journal_huiju_cn/article_detail/jquery.colorbox.1.0.0.js"></script>
+<script src="https://jf1.hep.com.cn/static/hep_journal_huiju_cn/js/showArticle_cn.1.0.0.js"></script>
+
+
+
+<style>
+    .mag_rich_body_p{
+        font-size: 14px;
+        color: #333;
+        line-height: 25px;
+        text-align: justify;
+        margin-top: 10px;
+    }
+    .zhaiyaojs{
+        font-size: 14px;
+        color: #333;
+        line-height: 25px;
+        text-align: justify;
+        margin-top: 10px;
+    }
+    .btewm{
+        position: relative;
+    }
+    .weixin_ewm{
+        top: 30px;
+        left: -70px;
+        z-index: 11;
+    }
+    .weixin_ewm canvas{
+        width:100%;
+    }
+    .mag-xml-disp-formula{
+        display:block !important;
+    }
+   .mag-xml-disp-formula{
+    	text-align:center;
+    	width: 100%;	
+    	overflow-x: auto;
+    	flex-direction: unset;
+    	overflow-y: hidden;
+    }
+    .mag-xml-disp-formula label{
+    	float:right;
+    	font-weight:400;
+    }
+    .glyphicon{
+        font-family: 'Glyphicons Halflings' !important;
+    }
+    .new_full_rich_table_shuoming{
+        padding-bottom:10px;
+    }
+    .main_content_center_right_duoweidu_div{
+        width: 33%;
+        height: 100%;
+        float: left;
+        text-align: center;
+    }
+    .logo img{
+        width:auto;
+    }
+    .zhaiyaojs p{
+        font-size: 14px;
+        color: #333;
+        line-height: 25px;
+        text-align: justify;
+        margin-top: 10px;
+    }
+    .mag_main_table{
+        width: 100%;
+        height: auto;
+        border: 1px solid #dddfe1;
+        padding: 15px 10px;
+        margin-bottom: 18px;
+        padding-bottom: 0px;
+    }
+    .biaocoin_shuoming{
+        margin-bottom: 10px;
+        overflow:hidden;
+        text-align: center;
+    }
+    .mag-xml-disp-formula{
+    	text-align:center;
+    	width: 100%;	
+    	overflow-x: auto;
+    	overflow-y: hidden;
+    }
+    .mag-xml-disp-formula label{
+    	float:right;
+    	font-weight:400;
+    }
+    .biaocoin_table{
+        min-height: .01%;
+        overflow-x: auto;
+    }
+    .biaocoin_table table{margin:auto; min-width: 100%;margin-bottom: 15px;}
+    .biaocoin_table table th{text-align: center;}
+    .main_content_center_left{
+        width:69%;
+    }
+    .main_content_center_right {
+        width: 27%;
+        height: auto;
+        float: left;
+        margin-left: 4%;
+    }
+    .main_content_center_left_yinyong{
+        border:none;
+        padding:0;
+    }
+    .zhong img{
+        width:100%;
+    }
+    .nav_i {
+        color: #8e9fa7;
+        font-size: 12px;
+        float: right;
+        margin-top: 8px;
+        margin-right: 10px;
+        cursor: pointer;
+    }
+    .mag_zw_img{
+        width: 100%;
+        height: auto;
+        border: 1px solid #dddfe1;
+        margin-bottom: 18px;
+        padding: 15px 10px;
+        padding-bottom: 0px;
+    }
+    *{
+        font-family: Calibri, airal;
+    }
+    .main_content_top_btn_ul li{
+        padding: 0;
+    }
+    .main_content{
+        max-width:1400px;
+    }
+    .mag-xml-inline-formula g{
+        fill: #333;
+    }
+    @media (max-width: 1200px) {
+        .main_content{
+            width:85%;
+        }
+        .main_content_center_left{
+            width:65%;
+        }
+        .main_content_center_right{
+            width:31%;
+        }
+    }
+    .mag-xml-alternatives, .mag-xml-alternatives-item {
+        display:inline;
+    }
+</style>
+<script type="text/x-mathjax-config">
+        MathJax.Hub.Config({
+            jax: ["input/TeX", "output/HTML-CSS"],
+            tex2jax: {
+                inlineMath: [['$','$'], ['\\(','\\)']],
+                displayMath: [ ['$$','$$'], ["\\[","\\]"] ],
+                processEscapes: true
+            },
+            skipStartupTypeset: true // 禁用自动初始渲染
+        });
+    </script>
+<div class="yicangdsjk">
+    <div class="yicangdsjk_div">
+        <div class="yicangdsjk_div_left">
+            <p class="yicangdsjk_div_left_title">
+                面向混合专家模型的流行专家预取策略
+            </p>
+            <p class="yicangdsjk_div_left_authe">
+                    叶进, 李温良, 余天添, 彭涯军
+                
+                
+            </p>
+            <p class="yicangdsjk_div_left_authe">
+                <a href="https://cjournal.hep.com.cn/1000-1220/CN" class="main_content_top_div_a">小型微型计算机系统</a>
+                <span class="main_content_top_div_span">››</span>
+                <a href="" class="main_content_top_div_a">
+                    2025,
+                    Vol. 46
+                </a>
+
+                <span class="main_content_top_div_span">››</span>
+                <a href="" class="main_content_top_div_a">Issue (07)</a>
+                <span class="main_content_top_div_span">
+                        : 1760
+                        -1766.
+                </span>
+            </p>
+        </div>
+        
+        <div class="yicangdsjk_div_right">
+            <i class="glyphicon glyphicon-remove yicangdsjk_div_right_i" onclick="closedk()"></i>
+        </div>
+    </div>
+
+</div>
+
+
+
+
+<div class="qipao" style="width: 717.188px; left: 382.5px; display: none;">
+    <img src="https://cjournal.hep.com.cn/hep_journal_fop_en/img/1.png" class="jiantou" alt="">
+    <div class="qipao-content">
+
+    </div>
+</div>
+<div class="main_content">
+    <div class="main_content_top">
+        <div class="main_content_top_div">
+            <a href="https://cjournal.hep.com.cn/1000-1220/CN" class="main_content_top_div_a">小型微型计算机系统</a>
+            <span class="main_content_top_div_span">››</span>
+            <a href="https://cjournal.hep.com.cn/1000-1220/CN/2025/46/07" class="main_content_top_div_a">
+                2025,
+                Vol. 46
+            </a>
+            <span class="main_content_top_div_span">››</span>
+            <a href="https://cjournal.hep.com.cn/1000-1220/CN/2025/46/07" class="main_content_top_div_a">Issue (07)</a>
+            <span class="main_content_top_div_span">
+                    : 1760
+                    -1766.
+                </span>
+            <span class="main_content_top_div_span">DOI:</span>
+            <a href="https://cjournal.hep.com.cn/1000-1220/CN/10.20009/j.cnki.21-1106/TP.2024-0240" class="main_content_top_div_a">10.20009/j.cnki.21-1106/TP.2024-0240</a>
+        </div>
+        
+        <div class="main_content_top_btn">
+                        <span class="main_content_top_btn_anniu">
+                            
+                        </span>
+        </div>
+
+        <p class="main_content_top_title">
+            面向混合专家模型的流行专家预取策略
+            <span id="subTitle_cn" style="font-size: 18px;"></span>
+        </p>
+        <div class="main_content_top_btn">
+            <ul class="main_content_top_btn_ul">
+                    叶进, 李温良, 余天添, 彭涯军
+                
+            </ul>
+        </div>
+        <div class="Author_contribution">
+            <b>作者信息</b>
+            <span class="Author_contribution_i" onclick="slide_up(this)">+</span>
+        </div>
+        <div class="Author_contribution_content" style="display: none;">
+
+                    广西大学计算机与电子信息学院<br/>
+                
+
+            <!-- 
+            <p> </p>
+            -->
+            
+            <div id="correspAuthorsNoteTextCn">
+            </div>
+            
+            <table class="Author_contribution_content_tab">
+            </table>
+            
+            <div id="fnListContent"></div>
+            
+            <p>
+            </p>
+            <div class="Put_it_away" onclick="Author_details_put_away(this)">
+                收起
+            </div>
+        </div>
+        <p class="main_content_top_title">
+            
+            <span id="subTitle_en" style="font-size: 18px;"></span>
+        </p>
+        <div class="main_content_top_btn">
+            <ul class="main_content_top_btn_ul">
+                
+                
+                
+                
+                  
+                
+            </ul>
+        </div>
+        <div class="Author_contribution">
+            <b>Author information</b>
+            <span class="Author_contribution_i" onclick="slide_up(this)">+</span>
+        </div>
+        <div class="Author_contribution_content" style="display: none;">
+
+
+
+            <p> </p>
+            <table class="Author_contribution_content_tab">
+            </table>
+            <p>
+
+            </p>
+            <div class="Put_it_away" onclick="Author_details_put_away(this)">
+                Show less
+            </div>
+        </div>
+        <div class="Author_contribution">
+            <b>文章历史</b>
+            <span class="Author_contribution_i" onclick="slide_up(this)">+</span>
+        </div>
+        <div class="Author_contribution_content" style="display: none;padding: 0px;background: none;">
+            <table class="new_full_Article_history" style="width: 60%;">
+                <thead>
+                <tr>
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                </tr>
+                <tr>
+                        <th>Issue Date</th>
+                    <th colspan="2">&nbsp;</th>
+                </tr>
+                <tr>
+                        <td class="riqizhuahuan">2025-12-22</td>
+                    <td colspan="2">&nbsp;</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="main_content_center">
+        <div class="main_content_center_left">
+
+            <div class="main_content_center_left_one_title yijibiaotidkk">
+                <h3 class="cas_nav_daohang"><b>摘要</b></h3>
+                <i class="glyphicon glyphicon-minus main_content_center_left_one_title_i" onclick="zhaiyaozhan(this)"></i>
+            </div>
+            <div class="zhaiyaojs">
+                在混合专家模型训练中，引入专家并行可以有效减轻单节点的内存压力并提高模型性能.然而，专家并行训练存在因令牌(Token)频繁跨节点传输及节点间负载不均衡而导致的高通信开销问题.针对此问题，本文提出了一种基于流行度的预取专家策略(Prefetch Expert, PE).该策略根据专家的流行度智能预测并提前拉取当前训练所需的专家，以提高训练效率.此外，针对预取不成功的情况，PE策略引入了一种异步拉取机制，允许专家计算的同时进行其他专家的拉取操作，实现专家间通信与计算的重叠，有效降低由网络争用引起的通信延迟.在CIFAR-100、WikiText-103和SQUAD数据集上的大规模实验表明，较对比方案，采用PE策略能够使主流深度学习模型的收敛时间至少减少30%.
+            </div>
+            <!-- 摘要图 -->
+
+                <div class="main_content_center_left_one_title yijibiaotidkk" style="border-bottom:none; padding-bottom:0px;margin-top:15px;">
+                    <h3 class="cas_nav_daohang"><b>关键词</b></h3>
+                </div>
+                <div class="main_content_center_left_zhengwen" style="margin-top:5px;margin-bottom:15px;">
+                            
+                            <a href="javascript:;" class="keywords_index_cn">专家并行</a>
+                             <span class="main_content_center_left_zhengwen_pie">/</span> 
+                            <a href="javascript:;" class="keywords_index_cn">通信开销</a>
+                             <span class="main_content_center_left_zhengwen_pie">/</span> 
+                            <a href="javascript:;" class="keywords_index_cn">专家流行度</a>
+                             <span class="main_content_center_left_zhengwen_pie">/</span> 
+                            <a href="javascript:;" class="keywords_index_cn">专家预取</a>
+                             <span class="main_content_center_left_zhengwen_pie">/</span> 
+                            <a href="javascript:;" class="keywords_index_cn">深度学习</a>
+                </div>
+                <div class="main_content_center_left_one_title yijibiaotidkk" style="border-bottom:none; padding-bottom:0px;margin-top:15px;">
+                    <h3 class="cas_nav_daohang"><b>Key words</b></h3>
+                </div>
+                <div class="main_content_center_left_zhengwen" style="margin-top:5px;margin-bottom:15px;">
+                </div>
+
+            <script>
+               
+            
+            </script>
+
+
+
+
+
+
+
+            <div class="main_content_center_left_one_title yijibiaotidkk">
+                <h3 class="cas_nav_daohang" id="3"><b>引用本文</b></h3>
+                <div class="daochu_div" style="top: 1453.5px; left: 1053.12px; display: none;">
+                    <p>
+                        <a href="javascript:;" onclick="downloadCitationFile1('BibTeX')">BibTeX</a>
+                    </p>
+                    <p>
+                        <a href="javascript:;" onclick="downloadCitationFile1('EndNote')">EndNote</a>
+                    </p>
+                    <p>
+                        <a href="javascript:;" onclick="downloadCitationFile1('RefWorks')">RefWorks</a>
+                    </p>
+                    <p>
+                        <a href="javascript:;" onclick="downloadCitationFile1('TxT')">TxT</a>
+                    </p>
+                </div>
+                <div class="main_content_center_left_one_title_div" onclick="daochu_div(this,event)">
+                    <span class="main_content_center_left_one_title_div_two">引用格式 ▾</span>
+                </div>
+            </div>
+            <div class="main_content_center_left_yinyong">
+                <div class="main_content_center_left_yinyong_bao" >
+                    <div class="main_content_center_left_yinyong_div">
+                        <div><span class='authortest' style='display:none;'></span>
+                
+                                叶进, 李温良, 余天添, 彭涯军.
+                            
+                            面向混合专家模型的流行专家预取策略[J].
+                            <i>小型微型计算机系统</i>, 2025, 46(07): 1760-1766 DOI:10.20009/j.cnki.21-1106/TP.2024-0240
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+
+            <div class="main_content_center_left_caozuo">
+                <button class="main_content_center_left_caozuo_btn" style="margin-right: 25%;" onclick="shangyipian()">
+                <!-- 发布后换ajax接口
+                    getIssuePreArticle(articleId=articleDetail.id,issueId=articleDetail.issueId)
+                        -->
+                    <a id="pre_article_a" href="">
+                        <i class="glyphicon glyphicon-menu-left"></i>
+                        上一篇
+                    </a>
+                </button>
+                <button class="main_content_center_left_caozuo_btn" onclick="xiayipian()">
+                    <!-- 发布后换ajax接口
+                    getIssueNextArticle(articleId=articleDetail.id,issueId=articleDetail.issueId)
+                        -->
+                    <a id="next_article_a" href="">
+
+                        下一篇
+                        <i class="glyphicon glyphicon-menu-right"></i>
+                    </a>
+                </button>
+            </div>
+            <div class="main_content_center_left_zhengwen_bao">
+                <div class="main_content_center_left_zhengwen_bao_zw">
+                    <div id="xiangqingyezhengwen">
+                    </div>
+                </div>
+                <div class="main_content_center_left_zhengwen_bao_denglu">
+                    <p class="main_content_center_left_zhengwen_bao_denglu_p">登录浏览全文</p>
+                    <div class="main_content_center_left_zhengwen_bao_denglu_denglukuang">
+                        <div class="main_content_center_left_zhengwen_bao_denglu_denglukuang_del">
+                            <i class="glyphicon glyphicon-user denglukuang_user"></i>
+                            <input type="text" class="denglukuang_user_input" placeholder="用户名">
+                        </div>
+                        <div class="main_content_center_left_zhengwen_bao_denglu_denglukuang_del" style="margin-top: 15px;">
+                            <i class="glyphicon glyphicon-lock denglukuang_user"></i>
+                            <input type="password" class="denglukuang_user_input" placeholder="密码">
+                        </div>
+                        <div class="yanzhengmajdhjdhj">
+                            <div class="main_content_center_left_zhengwen_bao_denglu_denglukuang_del" style="width: 65%;float: left;">
+                                <i class="glyphicon glyphicon-lock denglukuang_user"></i>
+                                <input type="password" class="denglukuang_user_input" style="width: 60%;" placeholder="验证码">
+                            </div>
+                            <div class="shuziskdhj">
+                                4963
+                            </div>
+                        </div>
+                        <input type="button" name="" id="" value="登录" class="deglubuig" />
+                        <p class="euiweikjkj">
+                            <a href="javascript:;" class="djhdhfjejgh">注册一个新账户	</a>
+                            <a href="javascript:;">忘记密码</a>
+                        </p>
+                    </div>
+                </div>
+                
+                <!-- 为爬虫准备的全文文本内容，当js不执行的时候就显示出来，当js执行的时候（在加载全文的js里将该div中的内容清除掉） -->
+
+
+
+                
+                
+                    <div class="main_content_center_left_one_title zhengwem_title ckankaowenfdifn" style="border-bottom: 1px solid #ccc;" >
+                        <h3 class="cas_nav_daohang"><b>参考文献</b></h3>
+                            <div class="References_div">
+                                <a href="javascript:;" class="References_div_a" onclick="referenceOrderByType(1)">原文顺序</a>
+                                <span class="References_div_span">|</span>
+                                <a href="javascript:;" class="References_div_a" onclick="referenceOrderByType(2)">出版日期</a>
+                                <span class="References_div_span">|</span>
+                                <a href="javascript:;" class="References_div_a" onclick="referenceOrderByType(3)">本文引用</a>
+                            </div>
+                    </div>
+
+
+                    <div class="main_content_center_left_one_cankaowenxian" id="cankaowenxianshdj">
+                    </div>
+                    
+                       <div class="main_content_center_left_one_cankaowenxian">
+                            <table class="main_content_center_left_one_cankaowenxian_tab"> 
+                                <tbody>
+                                    <tr style="border-bottom:1px dashed #d9d9d9;">
+                                        <td class="main_content_center_left_one_cankaowenxian_tab_td" valign="top" width="7%"></td><td width="93%">
+                                            <p class="new_full_rich_cankaowenxian_title"></p>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                       </div>
+
+
+                <div id="ackListdiv">
+
+                </div>
+                
+                <div id="fnListdiv">
+                </div>
+
+                
+                <!-- 中英文fund都要显示 -->
+
+                <div class="main_content_center_left_one_title zhengwem_title yijibiaotidkk">
+                    <h3 class="cas_nav_daohang"><b>基金资助</b></h3>
+                </div>
+                <p class="main_content_center_left_zhengwen_bao_zhengwen nozuish">
+                        <p>
+                            国家自然科学区域联合基金项目(U22A2021)资助
+                        </p>
+                </p>
+                
+            </div>
+        </div>
+        
+        <!-- AI Summary 弹窗 开始 -->
+        <div style="width:27%;float: left;margin-left: 3%;margin-top: 10px;">
+            <div id="showArticle_quickread"
+                style="display:none;padding: 10px;margin-bottom: 15px;position: relative;z-index: 9;background: rgb(255, 255, 255);box-shadow: 1px 1px 8px #ccc;">
+                <img src="https://cjournal.hep.com.cn/1000-1220/CN/file/static?fileId=twO2/6uF/pYYxB12b/7JrQ=="
+                    style="width:30px;height:30px;">
+                <strong>AI Summary </strong>
+                <span style="float:right;padding-right:15px;">
+                    <sup style="margin-right:5px;">
+                        <span id="showArticle_quickread_cn" style="cursor: pointer;font-size:12px;display:none;"
+                            class="circle-border">中</span>
+                        <span id="showArticle_quickread_en" style="cursor: pointer;font-size:12px;display:none;"
+                            class="circle-border">Eng</span>
+                    </sup>
+                    <span style="font-size:25px;cursor: pointer;" onclick="closeQuickread();">×</span>
+                </span>
+                <div style="color:#cccccc;margin:10px;">
+                    说明：请注意，以下内容是人工智能生成的。本网站不对与使用此内容相关的任何后果承担责任。
+                </div>
+                <div id="showArticle_quickread_content_cn" style="margin:10px;"></div>
+            </div>
+        </div>
+        <!-- AI Summary 弹窗 结束 -->
+
+        <div class="main_content_center_right">
+        
+            <!-- AI Summary & AI Mindmap 开始 -->
+            <div style="text-align: center;overflow:hidden;">
+                <a id="AiSummaryBt" style="" href="javascript:void(0);" class="button-AI b-1 h-135">
+                    <svg class="icon"
+                        style="vertical-align: middle; overflow: hidden;margin-top: -3px;" viewBox="0 0 1059 1024"
+                        version="1.1" xmlns="http://www.w3.org/2000/svg" fill="#fff" width="30px" height="30px">
+                        <path
+                            d="M153.888993 231.917215l-24.082784 104.760113-44.793979-8.91063 29.140169-124.989652L535.360301 0l419.522107 202.777046L1059.642521 657.941675 770.649106 1023.759172H301.275635L11.318909 655.05174l17.82126-72.248353 44.553152 11.318908-11.078081 52.741299 264.91063 330.174976h423.857009l263.224835-332.342427-93.200376-412.778928-385.324553-185.196613z m337.158984 147.145814v111.503293h-111.74412v-111.503293z m-22.156161 22.39699h-67.190969v66.950141h66.950141z m267.318908 157.260583v111.503293h-111.503292V558.720602z m-22.156161 22.39699h-66.950142v66.950141h66.950142z m-111.984949 21.19285v178.453434h-178.212606v-178.453434z m-22.156162 156.056444v-133.900282h-133.659454v133.900282zM847.714017 289.956726v223.006585h-223.006585v-223.006585z m-22.156162 22.156162h-178.453434v178.453434h178.453434z m-423.857008 222.524929v111.503293h-111.503293V534.637817z m-22.39699 89.106303v-65.023518H313.076199v66.950141zM313.076199 401.460019v66.950141h-67.672624v-66.950141z m-22.156161 44.553151v-22.156162h-22.39699v22.156162z m-157.019756-66.950141v44.793979H89.347131v-44.793979z m-89.106303 66.950141v44.553152H0v-44.553152z m111.503293 22.39699v44.553151H111.503293v-44.553151z m111.503292 22.156162v68.15428H200.850423v-68.15428z m-22.396989 22.396989h-22.156162v21.674506h22.156162z">
+                        </path>
+                    </svg> AI Summary
+                </a>
+                <a id="AiMindMapBt" style="" href="javascript:void(0);" class="button-AI b-2 h-135" onclick="openAiModal(); showOutline();">
+                    <svg class="icon"
+                        style="vertical-align: middle; overflow: hidden;margin-top: -3px;" viewBox="0 0 1024 1024"
+                        version="1.1" xmlns="http://www.w3.org/2000/svg" fill="#fff" width="30px" height="30px">
+                        <path
+                            d="M669.866667 729.6c-8.533333 0-14.933333 2.133333-21.333334 6.4L616.533333 704v-72.533333l85.333334-42.666667v-145.066667l-85.333334-42.666666v-74.666667l29.866667-29.866667c6.4 4.266667 12.8 6.4 21.333333 6.4 23.466667 0 42.666667-19.2 42.666667-42.666666s-19.2-42.666667-42.666667-42.666667-42.666667 19.2-42.666666 42.666667c0 8.533333 2.133333 14.933333 6.4 21.333333l-36.266667 36.266667v100.266666l85.333333 42.666667v117.333333l-85.333333 42.666667v98.133333l38.4 38.4c-4.266667 6.4-6.4 12.8-6.4 21.333334 0 23.466667 19.2 42.666667 42.666667 42.666666s42.666667-19.2 42.666666-42.666666c0-27.733333-19.2-49.066667-42.666666-49.066667zM667.733333 234.666667c12.8 0 21.333333 8.533333 21.333334 21.333333s-8.533333 21.333333-21.333334 21.333333-21.333333-8.533333-21.333333-21.333333 10.666667-21.333333 21.333333-21.333333z m2.133334 558.933333c-12.8 0-21.333333-8.533333-21.333334-21.333333s8.533333-21.333333 21.333334-21.333334 21.333333 8.533333 21.333333 21.333334-8.533333 21.333333-21.333333 21.333333z m-298.666667-57.6c-6.4-4.266667-12.8-6.4-21.333333-6.4-23.466667 0-42.666667 19.2-42.666667 42.666667s19.2 42.666667 42.666667 42.666666 42.666667-19.2 42.666666-42.666666c0-8.533333-2.133333-14.933333-6.4-21.333334l38.4-38.4v-98.133333l-85.333333-42.666667v-117.333333l85.333333-42.666667v-100.266666l-36.266666-36.266667c4.266667-6.4 6.4-14.933333 6.4-21.333333 0-23.466667-19.2-42.666667-42.666667-42.666667s-42.666667 19.2-42.666667 42.666667 19.2 42.666667 42.666667 42.666666c8.533333 0 14.933333-2.133333 21.333333-6.4l29.866667 29.866667v74.666667l-85.333333 42.666666v145.066667l85.333333 42.666667v72.533333l-32 38.4z m-21.333333 57.6c-12.8 0-21.333333-8.533333-21.333334-21.333333s8.533333-21.333333 21.333334-21.333334 21.333333 8.533333 21.333333 21.333334-8.533333 21.333333-21.333333 21.333333z m2.133333-516.266667c-12.8 0-21.333333-8.533333-21.333333-21.333333s8.533333-21.333333 21.333333-21.333333 21.333333 8.533333 21.333333 21.333333-10.666667 21.333333-21.333333 21.333333z m573.866667 55.466667l-113.066667-64c-6.4-4.266667-12.8-12.8-14.933333-19.2L768 160c-4.266667-17.066667-21.333333-34.133333-38.4-40.533333l-194.133333-70.4c-8.533333-6.4-17.066667-6.4-25.6-6.4-6.4 0-17.066667 0-27.733334 4.266666l-194.133333 70.4c-17.066667 6.4-34.133333 23.466667-40.533333 40.533334l-29.866667 87.466666c-2.133333 6.4-10.666667 14.933333-14.933333 19.2l-113.066667 64C76.8 343.466667 64 364.8 64 384v236.8c0 19.2 10.666667 40.533333 25.6 51.2l115.2 81.066667c6.4 4.266667 14.933333 14.933333 17.066667 21.333333l29.866666 87.466667c6.4 17.066667 23.466667 34.133333 40.533334 40.533333l194.133333 70.4c8.533333 8.533333 17.066667 8.533333 25.6 8.533333 6.4 0 17.066667 0 27.733333-4.266666l194.133334-70.4c17.066667-6.4 34.133333-23.466667 40.533333-40.533334l29.866667-87.466666c2.133333-6.4 10.666667-17.066667 17.066666-21.333334l115.2-81.066666c12.8-14.933333 23.466667-36.266667 23.466667-55.466667V384c-4.266667-19.2-17.066667-40.533333-34.133333-51.2zM488.533333 936.533333l-185.6-68.266666c-4.266667-2.133333-12.8-8.533333-12.8-14.933334l-29.866666-87.466666c-4.266667-14.933333-19.2-34.133333-32-42.666667l-115.2-81.066667c-2.133333-8.533333-6.4-17.066667-6.4-21.333333V512h66.133333c4.266667 19.2 21.333333 32 40.533333 32 23.466667 0 42.666667-19.2 42.666667-42.666667s-19.2-42.666667-42.666667-42.666666c-19.2 0-36.266667 12.8-40.533333 32H106.666667v-106.666667c0-4.266667 4.266667-10.666667 8.533333-12.8l113.066667-64c14.933333-8.533333 29.866667-25.6 34.133333-42.666667l29.866667-87.466666c0-6.4 6.4-14.933333 10.666666-17.066667l185.6-68.266667v844.8zM192 501.333333c0-12.8 8.533333-21.333333 21.333333-21.333333s21.333333 8.533333 21.333334 21.333333-8.533333 21.333333-21.333334 21.333334c-12.8 2.133333-21.333333-6.4-21.333333-21.333334z m721.066667-10.666666h-66.133334c-4.266667-19.2-21.333333-32-40.533333-32-23.466667 0-42.666667 19.2-42.666667 42.666666s19.2 42.666667 42.666667 42.666667c19.2 0 36.266667-12.8 40.533333-32h66.133334v108.8c0 4.266667-4.266667 12.8-8.533334 17.066667L789.333333 721.066667c-12.8 8.533333-27.733333 27.733333-32 42.666666l-29.866666 87.466667c-2.133333 4.266667-8.533333 12.8-12.8 14.933333l-185.6 68.266667V89.6l185.6 68.266667c4.266667 2.133333 12.8 8.533333 12.8 14.933333l29.866666 87.466667c6.4 17.066667 19.2 34.133333 34.133334 42.666666l113.066666 64c4.266667 2.133333 8.533333 8.533333 8.533334 12.8V490.666667z m-85.333334 10.666666c0 12.8-8.533333 21.333333-21.333333 21.333334s-21.333333-8.533333-21.333333-21.333334 8.533333-21.333333 21.333333-21.333333 21.333333 8.533333 21.333333 21.333333z">
+                        </path>
+                    </svg> AI Mindmap</a>
+            </div>
+            <!-- AI Summary & AI Mindmap 结束 -->
+            
+            <div class="main_content_center_share">
+                <a href="http://www.facebook.com/sharer.php?u=https://cjournal.hep.com.cn/1000-1220/CN/10.20009/j.cnki.21-1106/TP.2024-0240"
+                   title="Share on Facebook" target="_blank"><img src="https://cjournal.hep.com.cn/hep_journal_fop_en/img/facebook.png"
+                                                                  style="margin-left:3px;height: 27px;border-radius: 50%;"></a>
+                <a href="http://twitter.com/share?url=https://cjournal.hep.com.cn/1000-1220/CN/10.20009/j.cnki.21-1106/TP.2024-0240"
+                   title="Share on Twitter" target="_blank"><img src="https://cjournal.hep.com.cn/hep_journal_fop_en/img/twitter.png"
+                                                                 style="margin-left:3px;height: 27px;border-radius: 50%;"></a>
+                <a href='http://service.weibo.com/share/share.php?url=https://cjournal.hep.com.cn/1000-1220/CN/10.20009/j.cnki.21-1106/TP.2024-0240&amp;title=面向混合专家模型的流行专家预取策略'
+                title="Share on Weibo" target="_blank"><img src="https://cjournal.hep.com.cn/hep_journal_fop_en/img/weibo.png"
+                                                            style="margin-left:3px;height: 27px;border-radius: 50%;"></a>
+                <span class="btewm" data-toggle="modal"  data-target="#article-wx" style="cursor:pointer;" title="Share on WeChat"> 
+                      <img src="https://journal.hep.com.cn/hep_journal_fop_en/img/weixin.png" style="margin-left:3px;height: 27px;border-radius: 50%;"/>
+                </span>
+                
+
+                <!-- Share on Mendeley-->
+                <a href="https://www.mendeley.com/import/?doi=10.20009/j.cnki.21-1106/TP.2024-0240"
+                   title="Share on Mendeley" target="_blank" rel="noopener">
+                    <img src="https://cjournal.hep.com.cn/hep_journal_fop_en/img/icon-mendeley.svg" style="margin-left:3px;height: 27px;border-radius: 50%;">
+                </a>
+            </div>
+            
+            <!--动态生成二维码
+                    <script type="text/javascript" src="https://journal.hep.com.cn/hep_journal_fop_en/js/jquery.qrcode.min.js"></script>-->
+                    
+<script src="https://jf1.hep.com.cn/static/hep_journal_fop_en/js/jquery.qrcode.min.1.0.0.js"></script>
+                    
+            <!--动态生成二维码end-->
+            <!-- 弹出二维码 -->
+            <div class="modal fade" id="article-wx" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true" style="display: none;">
+                <div class="modal-dialog" style="width:234px;margin-top: 150px;">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <button type="button" class="close" data-dismiss="modal" aria-hidden="true">
+                                ×
+                            </button>
+                            <div class="modal-title" id="myModalLabel">
+                                Share on WeChat
+                            </div>
+                        </div>
+                        <div class="modal-body text-justify">
+                            <div id="article-ewm"></div>
+                            <script>
+                                jQuery(function(){
+                                    jQuery('#article-ewm').qrcode({ width: 200, height: 200, text: window.location.href });
+                                })
+                            </script>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="main_content_center_right_duoweidu" style="height: auto; padding: 10px 15px; cursor: auto;display: none;" id="zhuantidiv">
+                <p>
+                    <b>专题</b>
+                </p>
+                <p id="zhuantidiv_p">
+                </p>
+            </div>
+
+
+            <div class="main_content_center_right_duoweidu">
+                <div class="main_content_center_right_duoweidu_div">
+                    <p class="main_content_center_right_duoweidu_div_shu" style="height: 26px;">
+                        476
+                    </p>
+                    <p class="main_content_center_right_duoweidu_div_shu_shuo">访问</p>
+                </div>
+                <div class="main_content_center_right_duoweidu_div">
+                    <p class="main_content_center_right_duoweidu_div_shu" style="height: 26px;" id="citation_count">0</p>
+                    <p class="main_content_center_right_duoweidu_div_shu_shuo">被引</p>
+                </div>
+                <!--
+                <div class="main_content_center_right_duoweidu_div" id="altmetric-div" style="display:none;">
+                    <p class="main_content_center_right_duoweidu_div_shu" id="altmetric-shu" style="height: 26px;"></p>
+                    <p class="main_content_center_right_duoweidu_div_shu_shuo">Altmetric</p>
+                </div>
+                -->
+                <div class="main_content_center_right_duoweidu_div">
+                    <p class="main_content_center_right_duoweidu_div_shu">
+                        <a target="__blank" href="https://cjournal.hep.com.cn/1000-1220/CN/10.20009/j.cnki.21-1106/TP.2024-0240">
+                            <img src="https://cjournal.hep.com.cn/hep_journal_fop_en/img/juxing.png">
+                        </a>
+                    </p>
+                    <a href="javascript:void(0);"
+                       onclick="saveParamsAndJump('https://cjournal.hep.com.cn/1000-1220/CN', '1045748351789510663', '1209869159019319353', '1209879241291911399')">
+                        <p class="main_content_center_right_duoweidu_div_shu_shuo">详细</p>
+                    </a>
+                </div>
+            </div>
+            <div class="huoquoffset"></div>
+            <div class="main_content_center_right_div_tab" id="huoqudndkk">
+                <div class="main_content_center_right_div_tab_top">
+                    <div class="main_content_center_right_div_tab_top_div" style="background: #fff;border-top: 2px solid #0d6797;color: #0d6797;"  onclick="zuihoutab(this,'#autoMenu')">
+                        导航
+                    </div>
+                    <div class="main_content_center_right_div_tab_top_div" onclick="zuihoutab(this,'#ckwxcankaowenxian')">
+                        相关文章
+                    </div>
+                </div>
+                <div class="main_content_center_right_div_tab_con"   id="autoMenu">
+
+                </div>
+                <div class="main_content_center_right_div_tab_con" id="ckwxcankaowenxian">
+                    <div id="trendmd-suggestions">
+
+                    </div>
+                    <table class="main_content_center_left_one_cankaowenxian_tab">
+                        <tbody id="ckwxcankaowenxian_td"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- AI Summary和AI Mindmap css 和js开始 -->
+<style>
+    /* 禁止页面其他区域交互 */
+    body.ai-modal-open {
+        pointer-events: none;
+        overflow: hidden;
+    }
+
+    /* 模态框区域允许交互 */
+    .ai-modal-overlay, .ai-modal-overlay * {
+        pointer-events: auto;
+    }
+
+    /* 遮罩层样式 */
+    .ai-modal-overlay {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 1000;
+        justify-content: center;
+        align-items: flex-start; /* 顶部对齐 */
+    }
+
+    /* 模态框样式 */
+    .ai-modal {
+        background: white;
+        border-radius: 8px;
+        width: 85%;
+        max-width: 1200px;
+        height: 90%; /* 固定高度 */
+        overflow-y: hidden;
+        padding: 20px;
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        position: relative;
+        margin-top: 20px; /* 顶部间距 */
+        transition: opacity 0.3s ease;
+        opacity: 0;
+        box-sizing: border-box; /* 确保padding不影响高度 */
+    }
+    .ai-modal-body {
+        height: 100%;
+    }
+
+    /* 模态框打开时的样式 */
+    .ai-modal-overlay.show {
+        display: flex !important;
+    }
+
+    .ai-modal-overlay.show .ai-modal {
+        opacity: 1;
+    }
+
+    /* 关闭按钮样式 */
+    .ai-modal-close {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        background: none;
+        border: none;
+        font-size: 20px;
+        cursor: pointer;
+        color: #333;
+    }
+
+    /* Markmap容器样式 */
+    #markmap {
+        width: 100%;
+        height: 100%; /* 占满模态框高度 */
+    }
+
+    #markmap svg {
+        width: 100%;
+        height: 100%; /* SVG高度自适应 */
+    }
+    .markmap {
+        height: 100%;
+    }
+
+    .ai-modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid #dee2e6;
+        padding-bottom: 10px;
+        margin-bottom: 10px;
+    }
+
+    .ai-modal-title {
+        font-size: 18px;
+        margin: 0;
+    }
+    #AiMindMapBt {
+        display: none;
+        color: #fff !important;
+    }
+    #AiSummaryBt {
+        display: inline-block;
+        color: #fff !important;
+    }
+    .circle-border {
+        background-color: #CCCCCC;
+        border: 2px solid #fff;
+        border-radius: 50%;
+        padding: 3px 8px;
+    }
+
+</style>
+
+<!-- AI Mindmap 弹窗开始 -->
+<div class="ai-modal-overlay" id="modalOverlay">
+    <div class="ai-modal">
+        <div class="ai-modal-header">
+            <h4 class="ai-modal-title" id="mindmapModalLabel">AI思维导图</h4>
+            <button class="ai-modal-close" onclick="closeAiModal()">×</button>
+        </div>
+      
+        <div class="ai-modal-body" id="mindmapModalBody">
+            <div id="markmap"></div>
+        </div>
+    </div>
+</div>
+<!-- AI Mindmap 弹窗结束 -->
+
+<script>
+
+    const mockData = {
+        "code": 200,
+        "summaryEn": `\\#\\#\\# Summary and Abstract\n\n**Research Background**\nThe inheritance of Chinese ethnic music culture in universities is a current hotspot in aesthetic education. This study focuses on exploring the significance, necessity, and practical modes and pathways of inheriting Chinese ethnic music culture in the aesthetic education of medical universities, aiming to enhance students' ethnic consciousness, self-confidence, and sense of identity, while also promoting their comprehensive development.\n\n**Research Methods**\nThe research employs a combination of theoretical analysis and practical exploration. Through literature review, case studies, and empirical research, the study investigates the current status and challenges of Chinese ethnic music culture inheritance in medical universities and proposes a "4+3+5" inheritance mode and pathway.\n\n**Experimental Design**\nThe "4+3+5" mode is based on "four combinations" (knowledge teaching and practical experience, intra-school and extra-school cooperation, cultural inheritance and innovation projects, aesthetic education and ideological education), supported by "three measures" (strengthening curriculum construction, optimizing resource integration, and ensuring conditions), and implemented through "five paths" (aesthetic education teaching, campus cultural activities, inter-school and international exchanges, social practice services, and college student innovation and entrepreneurship).\n\n**Results and Analysis**\nThe implementation of the "4+3+5" mode in Sichuan University has achieved significant results. It has effectively promoted the inheritance and innovation of Chinese ethnic music culture among medical students, enhanced their aesthetic abilities and cultural qualities, and cultivated their teamwork and innovative spirits. The study also finds that music has a positive auxiliary effect on medical treatment, which can help improve patients' physical and mental health.\n\n**Overall Conclusion**\nThe inheritance of Chinese ethnic music culture in the aesthetic education of medical universities is of great significance. The "4+3+5" mode proposed in this study provides an effective pathway for the inheritance and innovation of Chinese ethnic music culture in medical universities, which helps to enhance students' comprehensive qualities and promote their all-round development.\n\n**Paper Review**\nThis paper systematically explores the inheritance mode and pathway of Chinese ethnic music culture in the aesthetic education of medical universities, with clear research ideas and practical research methods. The proposed "4+3+5" mode is innovative and operable, providing valuable references for the inheritance and innovation of Chinese ethnic music culture in universities.\n\n**Ten Questions and Answers**\n\n1. **Q: What is the main research content of this paper?**  \n   A: This paper mainly studies the inheritance mode and pathway of Chinese ethnic music culture in the aesthetic education of medical universities, aiming to explore effective ways to promote the inheritance and development of Chinese ethnic music culture among medical students.\n\n2. **Q: Why is it necessary to inherit Chinese ethnic music culture in medical universities?**  \n   A: Inheriting Chinese ethnic music culture in medical universities can enhance students' ethnic consciousness, self-confidence, and sense of identity, promote their comprehensive development, and also help them better serve the national medical cause by utilizing the auxiliary medical effects of music.\n\n3. **Q: What is the "4+3+5" mode proposed in this paper?**  \n   A: The "4+3+5" mode refers to an inheritance mode and pathway based on "four combinations," supported by "three measures," and implemented through "five paths." It aims to comprehensively promote the inheritance and innovation of Chinese ethnic music culture in medical universities.\n\n4. **Q: How does the "4+3+5" mode promote the inheritance of Chinese ethnic music culture?**  \n   A: By integrating knowledge teaching with practical experience, intra-school and extra-school cooperation, cultural inheritance with innovation projects, and aesthetic education with ideological education, the "4+3+5" mode creates a dynamic and cooperative educational environment that effectively promotes the inheritance and innovation of Chinese ethnic music culture.\n\n5. **Q: What are the "three measures" in the "4+3+5" mode?**  \n   A: The "three measures" refer to strengthening curriculum construction and aesthetic activity innovation, optimizing the integration of aesthetic education and ethnic music cultural resources, and ensuring conditions for aesthetic education and cultural inheritance work, such as strengthening teacher training, improving facilities, and enhancing campus cultural environment.\n\n6. **Q: How does the "five paths" approach implement the inheritance of Chinese ethnic music culture?**  \n   A: The "five paths" include aesthetic education teaching, campus cultural activities, inter-school and international exchanges, social practice services, and college student innovation and entrepreneurship. These paths provide diverse platforms and opportunities for students to learn, experience, and innovate Chinese ethnic music culture.\n\n7. **Q: What are the benefits of implementing the "4+3+5" mode in medical universities?**  \n   A: Implementing the "4+3+5" mode can enhance students' aesthetic abilities and cultural qualities, cultivate their teamwork and innovative spirits, and promote their comprehensive development. It also helps to improve the quality of medical services by utilizing the auxiliary medical effects of music.\n\n8. **Q: How does this paper contribute to the field of aesthetic education in medical universities?**  \n   A: This paper provides a comprehensive and innovative framework for the inheritance and innovation of Chinese ethnic music culture in medical universities, enriching the theoretical and practical research in the field of aesthetic education and offering valuable references for other universities.\n\n9. **Q: What are the limitations of this study?**  \n   A: This study mainly focuses on the inheritance mode and pathway of Chinese ethnic music culture in medical universities, with limited exploration of other aspects such as the specific effects of music therapy in medical practice. Future research can further explore these aspects.\n\n10. **Q: How can the "4+3+5" mode be promoted and applied in other universities?**  \n    A: The "4+3+5" mode can be promoted and applied in other universities by sharing successful cases, conducting academic exchanges, and providing training and guidance. Universities can also combine their own characteristics and resources to adapt and innovate the mode to better serve their educational goals.\n\n**Key Points Extraction**\n- The inheritance of Chinese ethnic music culture in medical universities is necessary and significant.\n- The "4+3+5" mode provides an effective pathway for the inheritance and innovation of Chinese ethnic music culture.\n- The implementation of the "4+3+5" mode can enhance students' comprehensive qualities and promote their all-round development.\n- The auxiliary medical effects of music should be further explored and applied in medical practice.\n- Universities should strengthen cooperation and exchanges to promote the inheritance and innovation of Chinese ethnic music culture.`,
+        "summaryCn": '\\# 总结摘要\n\n\\#\\# 研究背景\n\n中国民族音乐文化作为中华优秀传统文化的重要组成部分，其传承与发展在当今社会具有重要意义。特别是在医科大学美育教育中，传承中国民族音乐文化不仅能够增强大学生的民族意识、民族自信和民族认同感，还能发挥民族音乐的医疗辅助效力，提高大学生的综合素质，促进全面发展。因此，本研究旨在探索中国民族音乐文化在医科大学美育教育中的传承模式与路径。\n\n\\#\\# 研究方法\n\n本研究采用文献综述、实证研究、案例分析等方法，结合四川大学美育教育的实践经验，对中国民族音乐文化的传承模式与路径进行深入探讨。\n\n\\#\\# 实验设计\n\n研究通过构建“4+3+5”传承模式与路径，即以“四个结合”为基础、“三项措施”为保障、“五条路径”为抓手，来实施中国民族音乐文化传承教育。具体实验设计包括加强第一课堂与第二课堂的融合、建立校地合作平台、依托大学生创新创业项目等。\n\n\\#\\# 结果与分析\n\n研究结果显示，“4+3+5”传承模式与路径在医科大学美育教育中取得了显著成效。通过知识讲授与实践体验相结合、校内与校外结合、文化传承与“双创”项目结合、审美教育与思政教育结合，有效提升了学生对中国民族音乐文化的认知度和兴趣。同时，加强课程建设与美育活动创新、优化整合美育教育与民族音乐文化资源、加大美育教育与民族文化传承工作的条件保障等措施，为传承活动提供了有力支持。五条路径的实施更是将中国民族音乐文化传承贯穿于课堂教学、课外活动、文化氛围、网络空间等多个维度，实现了全方位、多层次的传承。\n\n\\#\\# 总体结论\n\n中国民族音乐文化在医科大学美育教育中的传承模式和路径探索具有可行性和有效性。通过“4+3+5”传承模式与路径的实施，不仅能够提升学生的综合素质和审美能力，还能促进中国民族音乐文化的传承与发展。未来，应进一步锐意创新，解决美育教育与学生专业成长和个性化需求相结合等问题，实现美育教育与医学专业教育的优化组合。\n\n\\#\\# 论文点评\n\n该论文选题新颖，具有重要的理论和实践意义。研究方法科学合理，实验设计严谨可行。结果分析深入透彻，总体结论具有说服力。论文结构清晰，逻辑严密，语言流畅。然而，论文在探讨具体传承措施和路径时，可进一步细化操作细节和案例分析，以增强研究的实用性和可操作性。\n\n\\#\\# 论文十问\n\n问题1. **中国民族音乐文化在医科大学美育教育中的传承有何重要意义？**\n答案：传承中国民族音乐文化能够增强医学生的民族意识、民族自信和民族认同感，提升综合素质，同时发挥民族音乐的医疗辅助效力，促进医患沟通理解和情感交流。\n\n问题2. **“4+3+5”传承模式与路径具体包括哪些内容？**\n答案：“4+3+5”传承模式与路径包括“四个结合”（知识讲授与实践体验、校内与校外、文化传承与“双创”项目、审美教育与思政教育）、“三项措施”（加强课程建设与美育活动创新、优化整合资源、加大条件保障）和“五条路径”（美育教育教学、校园文化活动、校际国际交流、社会实践服务、大学生创新创业）。\n\n问题3. **如何加强第一课堂与第二课堂的融合？**\n答案：通过理论教学指导学生参与中国民族音乐文化的传承、保护与创新创作活动，在实践活动中融入理论知识，实现第一课堂与第二课堂的有机融合。\n\n问题4. **校地合作平台在传承中扮演什么角色？**\n答案：校地合作平台为学生开辟社会实践学习通道和演出通道，引导学生个体、学校群体、社会整体的相互联动，积极整合吸引各种社会资源和教育资源。\n\n问题5. **如何依托大学生创新创业项目促进民族音乐治疗科研创新？**\n答案：以大学生创新创业项目为依托，加强中国民族音乐治疗科研创新，促进科研成果转化，培养学生创新创造能力。\n\n问题6. **美育课程建设在传承中起到什么作用？**\n答案：美育课程建设是传承的基础，通过开设中华文化美育必修课程、美育类模块课程等，落实美育课程开设刚性要求，提升学生审美素养。\n\n问题7. **如何优化整合美育教育和文化传承资源？**\n答案：加强与民族大学、民族艺术团、民族博物馆等的工作联系与沟通，邀请高水平老师参加学生艺术团建设和指导，办好各类音乐活动。\n\n问题8. **社会实践服务在传承中有哪些具体形式？**\n答案：社会实践服务包括“大川文艺轻骑兵”服务进社区、中小学、医院、农村等活动，实现人才培养与服务地方的双向联动。\n\n问题9. **如何鼓励大学生创新创业团队参与传承研究工作？**\n答案：鼓励学生组建科研兴趣小组和团队，参与地方非物质文化遗产的传承研究工作，参加各类创新创业比赛和社会实践。\n\n问题10. **论文对未来传承模式与路径的探索有何建议？**\n答案：论文建议未来应锐意创新，解决美育教育与学生专业成长和个性化需求相结合等问题，实现美育教育与医学专业教育的优化组合。\n\n\\#\\# 要点提炼\n\n- **研究背景**：强调中国民族音乐文化在医科大学美育教育中的重要性。\n- **研究方法**：采用文献综述、实证研究、案例分析等方法。\n- **实验设计**：构建“4+3+5”传承模式与路径。\n- **结果与分析**：传承模式与路径取得显著成效，提升学生认知度和兴趣。\n- **总体结论**：传承模式和路径具有可行性和有效性，需进一步创新优化。\n- **论文点评**：选题新颖，方法科学，结论有说服力，但可进一步细化操作细节。\n- **论文十问**：涵盖传承意义、模式内容、具体措施、资源整合、科研创新等方面。\n- **要点提炼**：总结研究背景、方法、实验设计、结果、结论及未来建议。',
+        "mindMapEn": `\\# Inheritance mode and pathway of Chinese ethnic music culture in aesthetic education of medical universities\n\n\\#\\# Abstract\n- **[Keywords]**\n  - Chinese ethnic music culture; heritage; medical university; aesthetic education; inheritance mode; pathway\n\n\\#\\# Introduction\n- **[Significance and Necessity]**\n  - Enhancing ethnic consciousness, self-confidence, and sense of identity\n  - Medical auxiliary effects of folk music\n  - Preserving and disseminating ethnic music and culture\n  - Improving comprehensive quality and promoting all-round development\n\n\\#\\# Section 1: Significance & Necessity of Inheriting Chinese Ethnic Music in Medical Universities\n\n\\#\\#\\# 1.1 Promoting Chinese Aesthetic Education Spirit\n- **[Enhancing Cultural Awareness and Innovation]**\n  - Ministry of Education's emphasis on cultural inheritance\n- **[Implementing Aesthetic Education]**\n  - Infusing aesthetics into all aspects of education\n\n\\#\\#\\# 1.2 Medical Auxiliary Efficacy of Ethnic Music\n- **[Research on Music Therapy]**\n  - Regulation of respiration, heart rate, blood flow\n- **[Traditional and Modern Practices]**\n  - "Five Tones Therapy" in ancient China\n  - Modern applications in clinical settings\n\n\\#\\#\\# 1.3 Synergistic Development of Aesthetic Education and Ethnic Music Inheritance\n- **[Educational Function of Music]**\n  - Inspiring learning enthusiasm and creative spirit\n- **[Protecting and Inheriting Ethnic Music]**\n  - Preservation in museums and educational institutions\n\n\\#\\# Section 2: Inheritance Mode and Pathway of Chinese Ethnic Music Culture\n\n\\#\\#\\# 2.1 Four Combinations in Inheritance Education\n- **[Knowledge Teaching and Practical Experience]**\n  - Integration of first and second classrooms\n- **[Intra- and Extra-Campus Collaboration]**\n  - Establishing cooperation platforms\n- **[Cultural Inheritance and Innovation Projects]**\n  - Integrating innovation into ethnic music therapy\n- **[Aesthetic and Ideological Education]**\n  - Combining aesthetics with moral education\n\n\\#\\#\\# 2.2 Three Measures for Inheritance Education\n- **[Reforming Aesthetic Education]**\n  - Focusing on aesthetics, humanity, and innovation\n- **[Curriculum and Activity Innovation]**\n  - Enhancing curriculum construction and artistic practices\n- **[Resource Optimization and Conditional Support]**\n  - Strengthening faculty, facilities, and cultural environment\n\n\\#\\#\\# 2.3 Five Paths in the Inheritance Process\n- **[Aesthetic Education Teaching]**\n  - Incorporating ethnic music into curriculum and lectures\n- **[Campus Cultural Activities]**\n  - Organizing performances and workshops\n- **[Inter-School and International Exchanges]**\n  - Promoting cultural exchange through concerts and salons\n- **[Social Practice Services]**\n  - Volunteering and community engagement\n- **[Student Innovation and Entrepreneurship]**\n  - Encouraging research and entrepreneurship in ethnic music\n\n\\#\\# Conclusion\n- **[Continuous Innovation and Development]**\n  - Addressing challenges and integrating aesthetic education with medical education\n- **[Importance of Ethnic Music in Medical Education]**\n  - Highlighting the role of ethnic music in cultivating medical students' comprehensive qualities\n\n\\#\\# References\n- **[Citations]**\n  - List of references from official documents, research papers, and books`,
+        "mindMapCn": '\\# 中国民族音乐文化在医科大学美育教育中的传承模式与路径研究\n\n\\#\\# 摘要\n- **[研究背景]**：中国民族音乐文化的高校传承是美育教育的热点。\n- **[研究目的]**：在医科大学美育教育中传承中国民族音乐文化，提升大学生民族意识、民族自信等，并发挥民族音乐的医疗辅助效力。\n- **[研究成果]**：提出“4+3+5”传承模式与路径。\n\n\\#\\# 关键词\n- 中国民族音乐\n- 文化遗产\n- 医科大学\n- 美育教育\n- 传承模式\n- 路径\n\n\\#\\# 1. 在医科大学美育教育中开展中国民族音乐文化传承的意义与必要性\n\\#\\#\\# 1.1 弘扬中华美育精神\n- **[教育部重视]**：增强文化主体意识和文化创新意识。\n- **[美育浸润行动]**：弘扬中华美育精神，坚定文化自信。\n\n\\#\\#\\# 1.2 发挥民族音乐的医疗辅助效力\n- **[音乐治疗]**：特殊音乐刺激对调节人的生理、心理有辅助作用。\n- **[民族音乐治疗]**：我国提出“五音疗疾”，现代民族音乐治疗发展迅速。\n\n\\#\\#\\# 1.3 推进美育教育与中国民族音乐文化传承协同发展\n- **[育人功能]**：音乐教育激励学习热情和进取精神。\n- **[传承保护]**：高校教育作为动态保护、传承途径，具有优势。\n\n\\#\\# 2. 中国民族音乐文化的传承模式与路径\n\\#\\#\\# 2.1 传承教育中的“四个结合”\n- **[知识讲授与实践体验结合]**：第一课堂与第二课堂融合。\n- **[校内与校外结合]**：建立校地合作平台，开辟社会实践通道。\n- **[文化传承与“双创”项目结合]**：依托创新创业项目，促进科研成果转化。\n- **[审美教育与思政教育结合]**：协同并进，激发学生文化自信。\n\n\\#\\#\\# 2.2 传承教育中的“三项措施”\n- **[加强课程建设与美育活动创新]**：优化整合课堂教学、艺术实践、校园文化活动。\n- **[优化整合美育教育与民族音乐文化资源]**：加强与民族大学等沟通，邀请高水平老师指导。\n- **[加大美育教育与民族文化传承工作的条件保障]**：加强师资队伍建设、场地建设、校园文化环境建设。\n\n\\#\\#\\# 2.3 传承过程中的“五条路径”\n- **[美育教育教学]**：将中国民族音乐教育素材融入教学，激发学习兴趣。\n- **[校园文化活动]**：开展高雅艺术进校园，举办各类民族特色活动。\n- **[校际国际交流]**：与国内外大学建立交流关系，举办国际交流音乐会。\n- **[社会实践服务]**：推进“大川文艺轻骑兵”服务，普及疾病与健康基础知识。\n- **[大学生创新创业]**：参与地方非物质文化遗产传承研究，注入音乐元素到医学研究中。\n\n\\#\\# 结论\n- **[持续发展]**：需锐意创新，解决美育教育与学生专业成长需求结合等问题。\n- **[优化组合]**：找到适合医科学生专业特点的艺术种类和学习方法，实现美育教育与医学专业教育的优化组合。\n\n\\#\\# 参考文献\n- **[参考文献列表]**：列出论文引用的所有文献。'
+    };
+
+    let obj = {};
+    let defaultLang = '';
+    let currentLang = 'CN';
+    // 获取模态框和遮罩层元素
+    const modalOverlay = document.getElementById('modalOverlay');
+
+    // 打开模态框
+    function openAiModal() {
+        modalOverlay.classList.add('show');
+        document.body.classList.add('ai-modal-open'); // 禁用页面其他区域交互
+        document.body.style.overflow = 'hidden';
+    }
+
+    // 关闭模态框
+    function closeAiModal() {
+        modalOverlay.classList.remove('show');
+        document.body.classList.remove('ai-modal-open');
+        document.body.style.overflow = '';
+    }
+
+    // 点击遮罩层关闭
+    modalOverlay.addEventListener('click', (e) => {
+        if (e.target === modalOverlay) {
+            closeAiModal();
+        }
+    });
+
+    // 按下ESC键关闭
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modalOverlay.classList.contains('show')) {
+            closeAiModal();
+        }
+    });
+    
+    function updateMindMapButtonVisibility() {
+        console.log('updateMindMapButtonVisibility');
+        if (!obj.mindMapCn && !obj.mindMapEn) {
+            $("#AiMindMapBt").css("display", "none");
+        } else {
+            $("#AiMindMapBt").css("display", "inline-block");
+        }
+    }
+    
+    function updateSummaryButtonVisibility() {
+        console.log('updateSummaryButtonVisibility');
+        if (!obj.summaryCn && !obj.summaryEn) {
+            $("#AiSummaryBt").css("display", "none");
+        } else {
+            $("#AiSummaryBt").css("display", "inline-block");
+        }
+    }
+
+    let state = {
+        obj: {},
+        defaultLang: 'EN',
+        currentLang: 'EN',
+        buffers: { CN: '', EN: '' },
+        cnEventSource: null,
+        enEventSource: null,
+        config: { articleId: '', journalId: '', domain: '' }
+    };
+    
+    function showOutline(type) {
+        const lang = type || defaultLang;
+        let cleanUrl = window.location.href.split('?')[0];
+        let domain = cleanUrl.split('/')[2]+'/'+cleanUrl.split('/')[3];
+        let checktype = domain.replaceAll("https://", "").replace(/\//g, "_");
+        
+        fetch(`https://ai.magtechjournal.com/api/health/checkByType/${checktype}`);
+        if (lang == 'EN') {
+            let changeCn = '';
+            if (obj.mindMapCn) {
+                changeCn = '<div style="text-align:right"><span class="circle-border" style="cursor: pointer;" onclick="showOutline(\'CN\')">中</span></div>';
+            }
+            const title = '<img src="https://cjournal.hep.com.cn/1000-1220/CN/file/static?fileId=3Yay9it6JiDq/eTmSTQCBQ==" style="width:30px;height:30px;"/> AI Mindmap<div style="margin-left:30px;color:#ccc;font-size:14px;">Kind reminder: The following content is automatically generated by AI and is for reference only. The website does not bear any commercial or legal responsibility for any consequences arising from the use of this content.</div>';
+            const content = changeCn + "<div class=\"markmap\"><script type=\"text/template\">" + obj.mindMapEn + "</" + "script" + "></div>";
+            $("#mindmapModalLabel").html(title);
+            $("#markmap").html(content);
+            renderMarkmap();
+        } else {
+            let changeEng = '';
+            if (obj.mindMapEn) {
+                changeEng = '<div style="text-align:right"><span class="circle-border" style="cursor: pointer;" onclick="showOutline(\'EN\')">Eng</span></div>';
+            }
+            const title = '<img src="https://cjournal.hep.com.cn/1000-1220/CN/file/static?fileId=3Yay9it6JiDq/eTmSTQCBQ==" style="width:30px;height:30px;"/> AI Mindmap<div style="margin-left:30px;color:#ccc;font-size:14px;">Kind reminder: The following content is automatically generated by AI and is for reference only. The website does not bear any commercial or legal responsibility for any consequences arising from the use of this content.</div>';
+            const content = changeEng + "<div class=\"markmap\"><script type=\"text/template\">" + obj.mindMapCn + "</" + "script" + "></div>";
+            $("#mindmapModalLabel").html(title);
+            $("#markmap").html(content);
+            renderMarkmap();
+        }
+    }
+
+    function renderMarkmap() {
+        if (markmap.autoLoader.renderAll == undefined) {
+            setTimeout(function () {
+                renderMarkmap();
+            }, 100);
+        } else {
+            setTimeout(function () {
+                markmap.autoLoader.renderAll();
+            }, 200);
+        }
+    }
+
+    function removeRootNodeAndPromote(markdown) {
+        const lines = markdown.split('\n');
+        let output = [];
+        let inRootNode = true;
+
+        for (let line of lines) {
+            if (inRootNode && line.startsWith('# ') && !line.startsWith('##')) {
+                inRootNode = false;
+                continue;
+            }
+            if (line.trim() && !inRootNode) {
+                if (line.startsWith('##')) {
+                    const match = line.match(/^(#+)/);
+                    if (match) {
+                        const hashes = match[1];
+                        if (hashes.length > 1) {
+                            line = '#' + line.substring(hashes.length);
+                        }
+                    }
+                }
+                output.push(line);
+            }
+        }
+        return output.join('\n');
+    }
+    
+    let mindMapUrl = 'https://cjournal.hep.com.cn/1000-1220/CN/api/article-ai/generate-mindmap?language=EN&articleId=1209879241291911399&journalId=1209869159019319353';
+
+    // 异步获取 obj 数据
+    function fetchMindmapData() {
+    
+        if (checkHepJournalPage()) {
+            let cleanUrl = window.location.href.split('?')[0];
+            let paperUrl = cleanUrl;
+            // 满足条件时，打印完整的 URL
+            console.log("匹配成功，当前 URL:", window.location.href);
+            mindMapUrl = `https://ai.magtechjournal.com/api/hep/generate-mindmap?articleId=`+paperUrl;
+            console.log('尝试连接SSE:', mindMapUrl);
+
+            return $.ajax({
+                url: mindMapUrl, // 请替换为实际接口地址
+                method: 'GET',
+                dataType: 'json',
+                success: function (data) {
+                    console.log('success', data);
+                    if (data.code === 0 && data.data) {
+                        obj = data.data;
+                        // 处理 mindMapCn 和 mindMapEn，删除根节点并提升层级
+                        if (obj.mindMapCn) {
+                            obj.mindMapCn = removeRootNodeAndPromote(obj.mindMapCn);
+                        }
+                        if (obj.mindMapEn) {
+                            obj.mindMapEn = removeRootNodeAndPromote(obj.mindMapEn);
+                        }
+                        console.log('接口数据获取成功:', obj);
+                    } else {
+                        console.error('接口返回错误:', data);
+                    }
+                    updateMindMapButtonVisibility();
+                    updateSummaryButtonVisibility();
+                },
+                error: function (xhr, status, error) {
+                    console.error('接口请求失败:', status, error);
+                    $("#markmap").html('<p style="color:red;">无法加载数据，请稍后重试。</p>');
+                }
+            });
+        }
+    
+        return $.ajax({
+            url: mindMapUrl, // 请替换为实际接口地址
+            method: 'GET',
+            dataType: 'json',
+            success: function (data) {
+                console.log('success', data);
+                if (data.code === 200 && data.data) {
+                    obj = data.data;
+                    // 处理 mindMapCn 和 mindMapEn，删除根节点并提升层级
+                    if (obj.mindMapCn) {
+                        obj.mindMapCn = removeRootNodeAndPromote(obj.mindMapCn);
+                    }
+                    if (obj.mindMapEn) {
+                        obj.mindMapEn = removeRootNodeAndPromote(obj.mindMapEn);
+                    }
+                    console.log('接口数据获取成功:', obj);
+                } else {
+                    console.error('接口返回错误:', data);
+                }
+                updateMindMapButtonVisibility();
+                updateSummaryButtonVisibility();
+            },
+            error: function (xhr, status, error) {
+                console.error('接口请求失败:', status, error);
+                $("#markmap").html('<p style="color:red;">无法加载数据，请稍后重试。</p>');
+            }
+        });
+    }
+    
+    // ======== AI summary define
+    
+    // 跟踪请求状态，防止重复请求
+    const requestStatus = {
+        CN: false, // 中文请求是否正在进行
+        EN: false  // 英文请求是否正在进行
+    };
+    
+    // 存储中英文 buffer
+    const buffers = {
+        CN: '',
+        EN: ''
+    };
+    
+    function cleanText(text) {
+        const cleanResult = extractSseResults(text);
+        return cleanResult;
+    }
+    
+    // 渲染 Markdown 内容
+    function renderContent(lang, text) {
+    
+        const md = new remarkable.Remarkable({
+            html: true,
+            breaks: false, // 禁用单换行转<br>，保持Markdown段落
+            typographer: true
+        });
+    
+        try {
+            const cleanedText = cleanText(text);
+            const content = cleanedText ? md.render(cleanedText) : '<p>Loading ... </p>';
+            $("#showArticle_quickread_content_cn").html(content);
+        } catch (e) {
+            const cleaned = cleanText(text);
+            $("#showArticle_quickread_content_cn").html(
+                `<p>Loading ... </p>`
+            );
+        }
+    }
+    
+    // 显示摘要对话框
+    function showQuickread(lang) {
+        console.log('showQuickread 调用，语言:', lang, '当前数据:', obj);
+        $("#showArticle_quickread").show();
+        $(".main_content_center_right").hide();
+        if (lang === 'EN') {
+            if (checkHepJournalPage()) {
+                renderHepContent(lang, buffers['EN']);
+            }else{
+                renderContent(lang, buffers['EN']);
+            }
+            $("#showArticle_quickread_en").hide();
+            $("#showArticle_quickread_cn").show();
+        } else {
+            // 检查 typeValue 是否存在且等于 'hep'
+            if (checkHepJournalPage()) {
+                renderHepContent(lang, buffers['CN']);
+            }else{
+                renderContent(lang, buffers['CN']);
+            }
+            $("#showArticle_quickread_cn").hide();
+            $("#showArticle_quickread_en").show();
+        }
+        currentLang = lang;
+    }
+    
+    
+    // 渲染 Markdown 内容
+    function renderHepContent(lang, text) {
+
+        const md = new remarkable.Remarkable({
+            html: true,
+            breaks: false, // 禁用单换行转<br>，保持Markdown段落
+            typographer: true
+        });
+
+        try {
+            const cleanedText = extractHepSseResults(text);
+            const content = cleanedText ? md.render(cleanedText) : '<p>Loading ... </p>';
+            $("#showArticle_quickread_content_cn").html(content);
+        } catch (e) {
+            const cleaned = extractHepSseResults(text);
+            $("#showArticle_quickread_content_cn").html(
+                `<p>Loading ... </p>`
+            );
+        }
+    }
+    
+    // 关闭摘要对话框
+    function closeQuickread() {
+        $("#showArticle_quickread").hide();
+        $(".main_content_center_right").show();
+    }
+    
+    function extractSseResults(sseData) {
+    // 确保 sseData 是字符串并按行分割
+        const lines = typeof sseData === 'string' ? sseData.split('kkk') : [];
+        // 提取 result 并拼接
+        const resultList = [];
+        for (const line of lines) {
+            // 过滤空行（空字符串或仅包含空白字符的行）
+            if (!line.trim()) {
+                continue;
+            }
+            if (line.startsWith('{"errCode":0')) {
+            
+                try {
+                    // 解析 JSON
+                    const data = JSON.parse(line);
+                    // 提取 raw.result，处理 raw 可能为 null 或 undefined 的情况
+                    if (data.raw && data.raw.result) {
+                        resultList.push(data.raw.result);
+                    }
+                } catch (e) {
+                    console.error(`JSON 解析错误: ${e.message}`);
+                }
+            }
+        }
+        // 拼接 result 并返回
+        return resultList.join('');
+    }
+    
+    function extractHepSseResults(sseData) {
+        // 确保 sseData 是字符串并按行分割
+        const lines = typeof sseData === 'string' ? sseData.split('kkk') : [];
+        // 提取 result 并拼接
+        const resultList = [];
+        for (const line of lines) {
+            // 过滤空行（空字符串或仅包含空白字符的行）
+            if (!line.trim()) {
+                continue;
+            }
+            //{"chunk_id":6,"content":"---\n","status":"processing"}
+            if (line.startsWith('{"chunk_id') || line.startsWith('{"chunkId') ) {
+
+                try {
+                    // 解析 JSON
+                    const data = JSON.parse(line);
+                    // 提取 raw.result，处理 raw 可能为 null 或 undefined 的情况
+                    if (data.content) {
+                        if(data.content.startsWith("```markdown")){
+                            continue;
+                        }
+                        resultList.push(data.content);
+                    }
+                } catch (e) {
+                    console.error(`JSON 解析错误: ${e.message}`);
+                }
+            }
+        }
+        // 拼接 result 并返回
+        return resultList.join('');
+    }
+        
+    let currentEventSource = null; // 跟踪当前EventSource实例    
+    let cnEventSource = null;
+    let enEventSource = null;
+    // 使用 SSE 获取数据
+    function fetchSummaryData(language = 'CN') {
+        // 关闭现有EventSource连接
+        if (currentEventSource) {
+            console.log("======= fetch ",language);
+            console.log('关闭现有SSE连接');
+            currentEventSource.close();
+            currentEventSource = null;
+        }
+        
+        
+        if (checkHepJournalPage()) {
+            let cleanUrl = window.location.href.split('?')[0];
+            let paperUrl = cleanUrl;
+            // 用于拼接 SSE 数据
+            if(language === 'EN'){
+                // 满足条件时，打印完整的 URL
+                console.log("============333 type == hep 匹配成功，当前 URL:", window.location.href);
+                const summaryUrl = 'https://ai.magtechjournal.com/api/hep/generate-summary-sse?articleId='+paperUrl+'&language=EN';
+                console.log('尝试连接SSE:', summaryUrl);
+                enEventSource = new EventSource(summaryUrl, { withCredentials: true });
+                let buffer = '';
+                enEventSource.onmessage = function(event) {
+                    if (event.data && event.data !== 'Summary generation finished.') {
+                        console.log(event.data);
+                        //{"chunk_id":5,"content":"Extensive experiments \n","status":"processing"}
+                        // 仅当数据不以换行符结尾且非空时添加\n
+                        buffer += event.data +'kkk';
+
+                        buffers['EN'] = buffer;
+                        // console.log('E,'+currentLang);
+                        if(currentLang === 'EN') {
+                            // 实时渲染以提供反馈
+                            renderHepContent(currentLang, buffer);
+                        }
+
+                    }
+                    if(event.data.includes('Summary generation finished')){
+                        console.log('+++'+event.data);
+                        buffers['EN'] = buffer;
+                        if(currentLang === 'EN') {
+                            renderHepContent(currentLang, buffer);
+                        }
+                        enEventSource.close();
+                        enEventSource = null;
+                        console.log("enEventSource complete complete complete");
+                    }
+                };
+                enEventSource.onerror = function(err) {
+                    console.log(err);
+                    console.log("enEventSource error complete");
+                    enEventSource.close();
+                };
+            } else {
+                // 满足条件时，打印完整的 URL
+                console.log("============333 type == hep 匹配成功，当前 URL:", window.location.href);
+                const summaryUrl = 'https://ai.magtechjournal.com/api/hep/generate-summary-sse?articleId='+paperUrl+'&language=CN';
+                console.log('尝试连接SSE:', summaryUrl);
+                cnEventSource = new EventSource(summaryUrl, { withCredentials: true });
+                let buffer = '';
+                cnEventSource.onmessage = function(event) {
+                    if (event.data && event.data !== 'Summary generation finished.') {
+                        console.log(event.data);
+                        //{"chunk_id":5,"content":"Extensive experiments \n","status":"processing"}
+                        // 仅当数据不以换行符结尾且非空时添加\n
+                        buffer += event.data +'kkk';
+
+                        buffers['CN'] = buffer;
+                        // console.log('E,'+currentLang);
+                        if(currentLang === 'CN') {
+                            // 实时渲染以提供反馈
+                            renderHepContent(currentLang, buffer);
+                        }
+
+                    }
+                    if(event.data.includes('Summary generation finished')){
+                        console.log('+++'+event.data);
+                        buffers['CN'] = buffer;
+                        if(currentLang === 'CN') {
+                            renderHepContent(currentLang, buffer);
+                        }
+                        cnEventSource.close();
+                        cnEventSource = null;
+                        console.log("cnEventSource complete complete complete");
+                    }
+                };
+                cnEventSource.onerror = function(err) {
+                    console.log(err);
+                    console.log("cnEventSource error complete");
+                    cnEventSource.close();
+                };
+            }
+
+        }else{
+        
+            const summaryUrl = `https://cjournal.hep.com.cn/1000-1220/CN/api/article-ai/generate-summary-sse2?language=${language}&articleId=1209879241291911399&journalId=1209869159019319353`;
+            console.log('尝试连接SSE:', summaryUrl);
+            $("#showArticle_quickread_content_cn").html(
+                '<p><span class="loading-spinner"></span> Loading summary...</p>'
+            );
+        
+             // 用于拼接 SSE 数据
+            if(language === 'CN'){
+                let buffer = '';
+                cnEventSource = new EventSource(summaryUrl, { withCredentials: true });
+                cnEventSource.onmessage = function(event) {
+                    if (event.data && event.data !== '[DONE]') {
+                        // 仅当数据不以换行符结尾且非空时添加\n
+                        buffer += event.data +'kkk';
+                        buffers['CN'] = buffer;
+                        // console.log('C,'+currentLang);
+                        // 实时渲染以提供反馈
+                        if(currentLang === 'CN') {
+                            renderContent(currentLang, buffer);
+                        }
+                    }
+                    
+                    if(event.data.includes('执行完成')){
+                        buffers['CN'] = buffer;
+                        if(currentLang === 'CN') {
+                            renderContent(currentLang, buffer);
+                        }
+                        cnEventSource.close();
+                        cnEventSource = null;
+                    }
+                };
+                
+                cnEventSource.onerror = function(err) {
+                    cnEventSource.close();
+                    setTimeout(() => fetchSummaryData('CN'), 1000);
+                };
+            }else{
+                let buffer = '';
+                enEventSource = new EventSource(summaryUrl, { withCredentials: true });
+                enEventSource.onmessage = function(event) {
+                    if (event.data && event.data !== '[DONE]') {
+                        // 仅当数据不以换行符结尾且非空时添加\n
+                        buffer += event.data +'kkk';
+                        
+                        buffers['EN'] = buffer;
+                        // console.log('E,'+currentLang);
+                        if(currentLang === 'EN') {
+                            // 实时渲染以提供反馈
+                            renderContent(currentLang, buffer);
+                        }
+                        
+                    }
+                    if(event.data.includes('执行完成')){
+                        buffers['EN'] = buffer;
+                        if(currentLang === 'EN') {
+                            renderContent(currentLang, buffer);
+                        }
+                        enEventSource.close();
+                        enEventSource = null;
+                    }
+                };
+                
+                enEventSource.onerror = function(err) {
+                    enEventSource.close();
+                    setTimeout(() => fetchSummaryData('EN'), 1000);
+                };
+            }
+        }
+        
+    }
+    
+    function checkHepJournalPage() {
+        const { search, href } = window.location;
+        const typeValue = new URLSearchParams(search).get('type');
+
+        return true;
+      
+    }
+
+    $(document).ready(function () {
+        console.log('DOM 已加载，初始化事件监听');
+        defaultLang = window.location.href.includes('/EN/') ? 'EN' : 'CN';
+        // 初始化时获取数据
+        fetchMindmapData();
+
+        $("#AiSummaryBt").off('click').click(function() {
+            obj.summaryCn = ''; // 重置中文数据
+            obj.summaryEn = ''; // 重置英文数据
+            currentLang = defaultLang; // 默认显示中文
+            showQuickread(defaultLang);
+            fetchSummaryData(defaultLang);
+        });
+    
+        $("#showArticle_quickread_cn").click(function() {
+            showQuickread('CN');
+            currentLang='CN';
+            if (buffers['CN'].length < 300) {
+                 // 关闭现有EventSource连接
+                if (cnEventSource) {
+                    console.log('关闭现有SSE连接');
+                    cnEventSource.close();
+                    cnEventSource = null;
+                }
+                $("#showArticle_quickread_content_cn").html(
+                    `<p>Loading ... </p>`
+                );
+               setTimeout(() => fetchSummaryData('CN'), 2000);
+
+            }
+        });
+    
+        $("#showArticle_quickread_en").click(function() {
+            showQuickread('EN');
+            if (buffers['EN'].length < 300) {
+                // 关闭现有EventSource连接
+                if (enEventSource) {
+                    console.log('关闭现有SSE连接');
+                    enEventSource.close();
+                    enEventSource = null;
+                }
+                $("#showArticle_quickread_content_cn").html(
+                    `<p>Loading ... </p>`
+                );
+                setTimeout(() => fetchSummaryData('EN'), 2000);
+
+            } 
+        });
+    });
+</script>
+<!-- AI Summary和AI Mindmap css 和js结束 -->
+
+<div class="new_full_rich_motaikuang" onclick="guanbiann();"></div>
+<div class="new_full_rich_model">
+    <i class="glyphicon glyphicon-remove-circle full_guanbi" onclick="guanbiann();"></i>
+    <p class="cas_biaotitupiana">
+        <span class="yige"></span>/<span class="zongdea"></span>
+    </p>
+    <div class="cas_imgaesa">
+        <table class="cas_haoshi">
+            <tbody>
+            <tr>
+                <td onclick="shang();" class="zuo" width="5%">
+                    〈
+                </td>
+                <td class="zhong">
+                    <img src="" class="tp">
+                </td>
+                <td onclick="xia();" class="you" width="5%">
+                    〉
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="neirong">
+        <p class="cas_model_shuoming"></p>
+        <p class="cas_model_shuoming"></p>
+    </div>
+</div>
+<div class="newefunrich_right">
+    <div class="newefunrich_right_right_top" title="Top" onclick="fanhuidingbu();" onmouseover="shu_fanhuidinfgbu(this)" onmouseout="u_shu_fanhuidinfgbu(this);" style="font-size: 14px; line-height: 40px;"><i class="glyphicon glyphicon-arrow-up"></i></div>
+    <div class="newefunrich_right_right_top" title="Full size" onclick="zhedieyouce();" onmouseover="shu_zedieyouce(this)" onmouseout="u_shu_zedieyouce(this);" style="font-size: 14px; line-height: 40px;"><i class="glyphicon glyphicon-transfer"></i></div>
+</div>
+
+
+<!-- 表格数据 -->
+<div id="articleTextTableList" style="display: none">
+    
+</div>
+
+<!-- fig列表 -->
+<div id="articleTextFigList" style="display: none">
+
+
+</div>
+<script>
+    //渲染文章表格内容
+    function renderArticleTable() {
+        var articleTableList = document.getElementById("articleTextTableList");
+        var articleTableDivList = null;
+        if(articleTableList) {
+            articleTableDivList = articleTableList.querySelectorAll("div");
+        }
+        //console.log(">>>>"+JSON.stringify(articleTableDivList));
+        if(articleTableDivList) {
+            for(tab of articleTableDivList) {
+                //alert(tab.id);
+                var divList = document.getElementsByTagName("div");
+                for(articleDiv of divList) {
+
+                    if(articleDiv.getAttribute("magId") && articleDiv.getAttribute("magId") == tab.id) {
+                        //alert("magIdxxx:"+articleDiv.getAttribute("magId"));
+                        articleDiv.innerHTML = tab.innerHTML;
+                      
+                        
+                    }
+                }
+
+            }
+
+        }
+        articleTableList.innerHTML = '';
+    }
+
+    //渲染文章fig内容
+    function renderArticleFig() {
+        var articleFigList = document.getElementById("articleTextFigList");
+        var articleFigDivList = null;
+        if(articleFigList) {
+            articleFigDivList = articleFigList.querySelectorAll("div");
+        }
+
+        if(articleFigDivList) {
+            for(tab of articleFigDivList) {
+                //alert(tab.id);
+                var divList = document.getElementsByTagName("div");
+                for(articleDiv of divList) {
+                    if(articleDiv.getAttribute("magId") && articleDiv.getAttribute("magId") == tab.id) {
+                        //alert("magIdxxx:"+articleDiv.getAttribute("magId"));
+                        articleDiv.innerHTML = tab.innerHTML;
+                        //alert(tab.innerHTML);
+                    }
+                }
+            }
+
+        }
+        articleFigList.innerHTML = '';
+    }
+
+
+    $(function(){
+          //js开始执行，将为爬虫准备的div清掉
+        $("#article_text_4_crawl").empty();
+        $("#cankaowenxianshdj").empty();
+        
+        
+        $.ajax({
+            url:'https://cjournal.hep.com.cn/1000-1220/CN/api/site/data/article/collectionListByArticleId?journalId=1209869159019319353&articleId=1209879241291911399',
+            type: 'GET',
+            dataType: 'json',
+            success: function(res) {
+                //zhuantidiv_p
+                $.each(res.listData, function(index, lis) {
+                    $.each(lis.exts, function(index1, sty) {
+                        if(sty.language == 'CN'){
+                            if(sty.collectionTitle != null && sty.collectionTitle != ''){
+                                $('#zhuantidiv').show();
+                                $('#zhuantidiv_p').html('<a href="https://cjournal.hep.com.cn/1000-1220/CN/collections/'+lis.id+'">'+sty.collectionTitle+'</a>');
+                            }
+                        }
+                    });
+                });
+            },
+            error: function(res) {
+                console.log("查询阅读排行err:>>>"+JSON.stringify(res));
+            },
+
+        });
+        var url = 'https://cjournal.hep.com.cn/1000-1220/CN/api/site/data/article/text?articleId=1209879241291911399&language=CN';
+        $.ajax({
+            url: url,
+            type: 'GET',
+            dataType: 'json',
+            success: function(res) {
+                if(res.code==200 && res.data!=null && res.data.text!=null) {
+                    $('#xiangqingyezhengwen').html(res.data.text);
+                    //获取图片
+                    if(res.data.figList!=null && res.data.figList!= ''){
+                        $.each(res.data.figList, function(index, fig) {
+                            var tupian ='';
+                            var tielehtml ='';
+                            var titleContenthtml ='';
+                            var fullsize='';
+                            var htmlzong ='';
+                            var entitle=''
+                            if(fig.figFile != null && fig.figFile != ''){
+                                tupian = '<div class="main_content_center_left_zhengwen_bao_fig_img_bap"><img src="https://cjournal.hep.com.cn/1000-1220/CN/file/pic?fileId='+fig.figFile+'" data-original="https://cjournal.hep.com.cn/1000-1220/CN/file/pic?fileId='+fig.figFile+'" class="main_content_center_left_zhengwen_bao_fig_img" alt="" onclick="showimg(this)"></div>';
+                                fullsize = '<a href="https://cjournal.hep.com.cn/1000-1220/CN/file/pic?fileId='+fig.figFile+'" target="_blank">Full size  </a>';
+                            }
+                            if(fig.figExtMap.zh.title != null && fig.figExtMap.zh.title != ''){
+                                tielehtml = '<b>'+fig.figExtMap.zh.title+'</b>';
+                            }
+                            if(fig.figExtMap.en.title != null && fig.figExtMap.en.title != ''){
+                                entitle = '<div class="new_full_rich_table_title_cn" style="color:#666;"><b>'+fig.figExtMap.en.title+'</b></div>';
+                            }
+                            if(fig.figExtMap.zh.titleContent != null && fig.figExtMap.zh.titleContent != ''){
+                                titleContenthtml='<p class="main_content_center_left_zhengwen_bao_fig_shuoming">'+fig.figExtMap.zh.titleContent+'</p>';
+                            }
+                            var caozuo = '<p class="new_full_rich_table_shuoming_caozuo">'+fullsize+'</p>';
+                            htmlzong= '<div class="mag_fig_div main_content_center_left_zhengwen_bao_fig" id="'+fig.magId+'">'+tupian+'<div class="main_content_center_left_zhengwen_bao_fig_shuoming"><h5 class="cas_nav_daohang" style="width: 100%;text-align: center;font-size: 14px;float: none;">'+tielehtml+'</h5>'+entitle+titleContenthtml+'</div>'+caozuo+'</div>';
+                            $('#articleTextFigList').append(htmlzong);
+
+                        });
+                    }
+                    //获取表格
+                    if(res.data.tabList!=null && res.data.tabList!= ''){
+                        $.each(res.data.tabList, function(index, tab) {
+                            var biaogetitle ='';
+                            var tabsm='';
+                            var tabhtml='';
+                            var tablezong='';
+                            var entitle = '';
+                            if(tab.tableExtMap.zh.title != null){
+                                biaogetitle='<h6 class="mag_nav_daohang cas_nav_daohang" style="font-size: 14px;width:100%;"><strong>'+tab.tableExtMap.zh.title+'</strong></h6>';
+                            }
+                            if(tab.tableExtMap.en.title != null){
+                                entitle='<div class="new_full_rich_table_title_cn" style="text-align:center;"><b>'+tab.tableExtMap.en.title+'</b></div>';
+
+                            }
+                            if(tab.footFnList != null){
+                                $.each(tab.footFnList, function(index2, foot) {
+                                    tabsm='<div class="mag_table_wrap_foot_div new_full_rich_table_shuoming"><span class="biaocoin_shuoming_span">'+foot+'</span></div>';
+                                });
+                            }
+                            if(tab.table != null){
+                                tabhtml = '<div class="biaocoin_table">'+tab.table+'</div>';
+                            }
+                            tablezong = '<div id="'+tab.magId+'" class="mag_table_wrap new_full_rich_table" style="align: center;"><div class="biaocoin"><div class="biaocoin_shuoming nav_title" leave="2">'+biaogetitle+'</div>'+entitle+tabhtml+'</div>'+tabsm+'</div>';
+                            $('#articleTextTableList').append(tablezong);
+                        });
+                    }
+                    //获取参考文献
+                    if(res.data.refList!=null && res.data.refList!= ''){
+                        $.each(res.data.refList, function(index, refs) {
+                            var suoyin = index+1;
+                            var cankaowenxianhtml='';
+                            var refhtml='';
+                            $.each(refs.citationList, function(index1, ref) {
+                                var biaoti ='';
+                                var CrossrefADS='';
+                                var Pubmed = '';
+                                var arXiv1 = '';
+                                if(ref.content != '' && ref.content != null){
+                                    biaoti = '<p class="new_full_rich_cankaowenxian_title">'+ref.content+'</p>';
+                                }
+                                if(ref.doi != null && ref.doi != ''){
+                                    CrossrefADS = '<span class="new_full_rich_cankaowenxian_zuozhe new_full_rich_cankaowenxian_lianjie" style="margin-right:10px;"><a target="__blank" href="https://doi.org/'+ref.doi+'">Crossref</a></span><span class="new_full_rich_cankaowenxian_zuozhe new_full_rich_cankaowenxian_lianjie" style="margin-right:10px;"><a target="__blank" href="https://ui.adsabs.harvard.edu/abs/'+ref.doi+'">ADS</a></span><span class="new_full_rich_cankaowenxian_zuozhe new_full_rich_cankaowenxian_lianjie" style="margin-right:10px;"><a target="__blank" href="https://scholar.google.com/scholar?q='+ref.doi+'">Google scholar</a></span>';
+                                }
+                                if(ref.pmid != null){
+                                    Pubmed='<span class="new_full_rich_cankaowenxian_zuozhe new_full_rich_cankaowenxian_lianjie" style="margin-right:10px;"><a target="__blank" href="https://www.ncbi.nlm.nih.gov/pubmed/'+ref.pmid+'">Pubmed</a></span>'
+                                }
+                                if(ref.arXiv != null){
+                                    arXiv1= '<a target="__blank" href="https://arxiv.org/abs/'+ref.arXiv+'">arXiv</a>';
+                                }
+                                
+                                if(index1==0) {
+                                    refhtml = biaoti+'<p class="new_full_rich_cankaowenxian_lianjie">'+CrossrefADS+Pubmed+arXiv1+'</p>';
+                                
+                                }else {
+                                    refhtml +='<p class="new_full_rich_cankaowenxian_title">'+ref.content+'</p>';
+                                }
+                                
+                                
+                                
+                            });
+                            cankaowenxianhtml='<table class="main_content_center_left_one_cankaowenxian_tab" id="mag_rich_ref_'+refs.id+'" order-1-num="'+index+'" order-2-num="'+refs.year+'" order-3-num="'+refs.citedCount+'"> <tbody><tr style="border-bottom:1px dashed #d9d9d9;"><td class="main_content_center_left_one_cankaowenxian_tab_td" valign="top" width="7%">['+suoyin+']</td><td width="93%">'+refhtml+'</td></tr></tbody>';
+                            $('#cankaowenxianshdj').append(cankaowenxianhtml);
+                        });
+                    }else{
+                            $('.ckankaowenfdifn').remove()
+                    }
+                    if(res.data.ackList != '' && res.data.ackList != null){
+                        $.each(res.data.ackList, function(index, akc) {
+                            if(akc.ackExtMap.zh != null && akc.ackExtMap.zh != ''){
+                                var html = '<div class="main_content_center_left_one_title zhengwem_title yijibiaotidkk"><h3 class="cas_nav_daohang"><b>'+akc.ackExtMap.zh.title+'</b></h3></div><p class="main_content_center_left_zhengwen_bao_zhengwen nozuish">'+akc.content+'</p>';
+                                $('#ackListdiv').append(html)
+                            }
+                            
+                        });
+                    }
+                    renderArticleFig()
+                    renderArticleTable()
+                    
+                    /** 全文中类似这样的src替换掉 **/
+                    //<img src="{{jo4FileInfo.file::+CmHHN9W16Xsfgrk4x8Okg==}}" class="mag_rich_graphic mag_rich_inline_graphic"/>
+                    $('img').filter('.mag_rich_graphic').each(function(index) {
+                        var src = $(this).attr('src');
+                        src = src.replace("{{","");
+                        src = src.replace("}}","");
+                        src = src.replace("jo4FileInfo.file::","");
+                        $(this).attr('src','https://cjournal.hep.com.cn/1000-1220/CN/file/pic?fileId='+src);
+                
+                    });
+                    
+                    window.setTimeout(function(){
+
+                        var menu = $('#autoMenu').data('autoMenu');
+                        if (menu) {
+                            // 重新生成HTML
+                            $('#autoMenu').html(menu.createHtml());
+                            // 重新设置活动项和绑定事件
+                            menu.setActive();
+                            menu.bindEvent();
+                            mag_mathJax()
+                        } else {
+                            // 如果插件未初始化，则初始化
+                            $('#autoMenu').autoMenu();
+                            mag_mathJax()
+                        }
+                    },2000);
+                    
+                    
+                }else{
+                        $('.ckankaowenfdifn').remove()
+                }
+
+            },
+            error: function(res) {
+                console.log("查询阅读排行err:>>>"+JSON.stringify(res));
+            },
+
+        });
+        
+             var keywordsStr = "";
+        
+        
+        $.ajax({
+            url: 'https://cjournal.hep.com.cn/1000-1220/CN/api/site/data/article/recommendv2?journalId=1209869159019319353&articleId=1209879241291911399&keywordsStr='+keywordsStr,
+            type:'GET',
+            dataType:'json',
+            success: function(res) {
+                if(res.code!=200 || res.listData==null || res.listData.length<=0) {
+                    return;
+                }
+                
+                var index=0;
+                for(var article of res.listData) {
+                    if(article.id=='1209879241291911399') {
+                        continue;
+                    }
+                    renderRecommendArticle(article,index);
+                    index++;
+                }
+                
+            }
+            
+            
+        });
+        
+        
+        
+        /**
+        $.ajax({
+            url: 'https://cjournal.hep.com.cn/1000-1220/CN/api/site/data/article/recommend?journalId=1209869159019319353&articleId=1209879241291911399',
+            type: 'GET',
+            dataType: 'json',
+            success: function(res) {
+                $.each(res.data, function(index, atc) {
+                    var authorhtml='';
+                    var titlehtml = '';
+                    var kanming = '';
+                    var issnht  ='';
+                    var doihtml='';
+                    if(atc.authors != null && atc.authors != ''){
+                        $.each(atc.authors, function(index1, author) {
+                            var isLast = $(this).is(':last');
+                            if(author.ext.CN.stringName != null && author.ext.CN.stringName != ''){
+                                if(isLast){
+                                    authorhtml = authorhtml+author.ext.CN.stringName;
+                                }else{
+                                    authorhtml = authorhtml+author.ext.CN.stringName+', ';
+                                }
+                            }
+                        });
+                    }
+                    if(atc.ext.CN.title != null && atc.ext.CN.title != ''){
+                        titlehtml='<p class="new_full_rich_cankaowenxian_title"><a href="https://cjournal.hep.com.cn/1000-1220/CN/'+atc.doi+'" target="_blank">'+atc.ext.CN.title+'</a></p>';
+                    }
+                    if(atc.ext.CN.journalTitle != null && atc.ext.CN.journalTitle != ''){
+                        kanming = '<i>'+atc.ext.CN.journalTitle+'</i>. ';
+                    }
+                    if(atc.issue != null && atc.issue != ''){
+                        var yrar = '';
+                        var volume = '';
+                        var issue = '';
+                        var pageStart = '';
+                        var pageEnd = '';
+                        if(atc.issue.year!=null && atc.issue.year!=''){
+                            yrar = atc.issue.year +', ';
+                        }
+                        if(atc.issue.volume!=null && atc.issue.volume!=''){
+                            volume = 'Vol.'+atc.issue.volume;
+                        }
+                        if(atc.issue.issue!=null && atc.issue.issue!=''){
+                            issue = '('+atc.issue.issue+'): ';
+                        }
+                        if(atc.issue.pageStart!=null && atc.issue.pageStart!=''){
+                            pageStart =atc.issue.pageStart;
+                        }
+                        if(atc.issue.pageEnd!=null && atc.issue.pageEnd!=''){
+                            pageEnd ='-'+atc.issue.pageEnd;
+                        }
+                        issnht = '<p class="new_full_rich_cankaowenxian_nianjuanqi">'+kanming+yrar+volume+issue+pageStart+pageEnd+'</p>';
+                    }
+                    if(atc.doi != null && atc.doi != ''){
+                        doihtml = '<p class="new_full_rich_cankaowenxian_lianjie"><a href="https://doi.org/10.1007/'+atc.doi+'">https://doi.org/'+atc.doi+'</a></p>';
+                    }
+                    var shu = index+1;
+                    var zong = '<tr><td class="main_content_center_left_one_cankaowenxian_tab_td" valign="top" style="width:28px">['+shu+']</td><td>'+authorhtml+titlehtml+issnht+doihtml+'</td></tr>';
+                    $('#ckwxcankaowenxian_td').append(zong);
+                });
+            },
+            error: function(res) {
+                console.log("查询阅读排行err:>>>"+JSON.stringify(res));
+            },
+
+        });
+        **/
+    })
+    $('#gallery').imagesLoaded(function() {
+        $('#autoMenu').autoMenu();
+    });
+
+
+
+
+
+ //渲染recommend文章
+    function renderRecommendArticle(article,index) {
+        $.ajax({
+            url:'https://cjournal.hep.com.cn/1000-1220/CN/api/site/data/article/articleInfo?language=CN,EN&articleId='+article.id+"&journalId="+article.journalId,
+            type:'GET',
+            dataType:'json',
+            success:function(res) {
+                if(res.code!=200 || res.data==null) {
+                    return;
+                }
+                    var atc = res.data;
+                    var authorhtml='';
+                    var titlehtml = '';
+                    var kanming = '';
+                    var issnht  ='';
+                    var doihtml='';
+                    if(atc.authors != null && atc.authors != ''){
+                        $.each(res.data.authors, function(index1, author) {
+                            if(author.ext==null || author.ext['CN'] == null) {
+                                return;
+                            }
+                            var isLast = $(this).is(':last');
+                            if(author.ext.EN.stringName != null && author.ext.CN.stringName != ''){
+                                if(isLast){
+                                    authorhtml = authorhtml+author.ext.CN.stringName;
+                                }else{
+                                    authorhtml = authorhtml+author.ext.CN.stringName+', ';
+                                }
+                            }
+                        });
+                    }
+                    if(atc.ext!=null && atc.ext['CN']!=null && atc.ext.CN.title != null && atc.ext.CN.title != ''){
+                        titlehtml='<p class="new_full_rich_cankaowenxian_title"><a href="'+atc.detailUrlCn+'" target="_blank">'+atc.ext.CN.title+'</a></p>';
+                    }else if(atc.ext!=null && atc.ext['EN']!=null && atc.ext.EN.title != null && atc.ext.EN.title != '') {
+                        titlehtml='<p class="new_full_rich_cankaowenxian_title"><a href="'+atc.detailUrlEn+'" target="_blank">'+atc.ext.EN.title+'</a></p>';
+                    }
+                    if(atc.ext.EN.journalTitle != null && atc.ext.EN.journalTitle != ''){
+                        kanming = '<i>'+atc.ext.EN.journalTitle+'</i>. ';
+                    }
+                    if(atc.issue != null && atc.issue != ''){
+                        var yrar = '';
+                        var volume = '';
+                        var issue = '';
+                        var pageStart = '';
+                        var pageEnd = '';
+                        if(atc.issue.year!=null && atc.issue.year!=''){
+                            yrar = atc.issue.year +', ';
+                        }
+                        if(atc.issue.volume!=null && atc.issue.volume!=''){
+                            volume = 'Vol.'+atc.issue.volume;
+                        }
+                        if(atc.issue.issue!=null && atc.issue.issue!=''){
+                            issue = '('+atc.issue.issue+'): ';
+                        }
+                        if(atc.issue.pageStart!=null && atc.issue.pageStart!=''){
+                            pageStart =atc.issue.pageStart;
+                        }
+                        if(atc.issue.pageEnd!=null && atc.issue.pageEnd!=''){
+                            pageEnd ='-'+atc.issue.pageEnd;
+                        }
+                        issnht = '<p class="new_full_rich_cankaowenxian_nianjuanqi">'+kanming+yrar+volume+issue+pageStart+pageEnd+'</p>';
+                    }
+                    if(atc.doi != null && atc.doi != ''){
+                        doihtml = '<p class="new_full_rich_cankaowenxian_lianjie"><a href="https://doi.org/10.1007/'+atc.doi+'">https://doi.org/'+atc.doi+'</a></p>';
+                    }
+                    var shu = index+1;
+                    var zong = '<tr orderNum="'+shu+'"><td class="main_content_center_left_one_cankaowenxian_tab_td" valign="top" style="width:28px">['+shu+']</td><td>'+authorhtml+titlehtml+issnht+doihtml+'</td></tr>';
+                    $('#ckwxcankaowenxian_td').append(zong);
+                    //排序   
+                      // 1. 获取目标容器下的所有tr元素（转为数组方便排序）
+                      const $container = $('#ckwxcankaowenxian_td');
+                      const $trList = $container.find('tr');
+                    
+                      // 2. 对tr数组按orderNum属性升序排序
+                      const sortedTr = $trList.sort(function(a, b) {
+                        // 提取orderNum属性值，并转为数字（避免字符串排序问题，如"10"<"2"）
+                        const orderA = Number($(a).attr('orderNum')) || 0; // 无属性时默认0
+                        const orderB = Number($(b).attr('orderNum')) || 0;
+                        // 升序：a-b；降序：b-a
+                        return orderA - orderB;
+                      });
+                    
+                      // 3. 清空原容器，重新插入排序后的tr（保持DOM结构干净）
+                      $container.empty().append(sortedTr);
+                    
+            }
+            
+        });
+        
+        
+    }
+
+
+    //渲染数学公式
+    function mag_mathJax(){
+       MathJax.Hub.Queue(["Typeset", MathJax.Hub]);
+        
+        // 监听动态内容变化
+        const observer = new MutationObserver(function(mutations) {
+            MathJax.Hub.Queue(["Typeset", MathJax.Hub]);
+        });
+        
+        observer.observe(document.body, {
+            childList: true,
+            subtree: true
+        });
+
+    }
+
+    //渲染参考文献可视化分析
+    function richRefCharts_year(){
+        var catationListDom = document.getElementsByName("refCitationList");
+        if(!catationListDom){
+            return;
+        }
+        var xData = new Array();
+        var yData = new Array();
+        var typeData = new Array();
+        var sourceData = new Array();
+        var otherSourceCount = 0;
+        var authorData = new Array();
+        for(var i=0;i<catationListDom.length;i++) {
+            var year = catationListDom[i].getAttribute("year");
+            if(year != null) {
+                year = year.trim();
+                if(year == "") {
+                    // break;
+                }
+            }else {
+                break;
+            }
+            if(xData.length == 0) {
+                xData[0] = year;
+                yData[1] = 1;
+            }else {
+                var isnew = true;
+                for(var j=0;j<xData.length;j++) {
+                    if(xData[j] == year) {
+                        yData[j] = yData[j]+1;
+                        isnew = false;
+                        break;
+                    }
+                }
+                if(isnew) {
+                    xData[xData.length] = year;
+                    yData[yData.length] = 1;
+                }
+            }
+        }
+        var yearCountMap = new Map();
+        for(var i=0;i<xData;i++) {
+            yearCountMap.set(xData[i], yData[i]);
+        }
+        xData.sort((a,b)=>a-b);
+        for(var i=0;i<xData;i++) {
+            yData[i]=yearCountMap.get(xData[i]);
+        }
+
+        var dom = document.getElementById("mag_rich_ref_charts_nian_count");
+        var myChart = echarts.init(dom);
+        var app = {};
+        var option;
+        option = {
+            tooltip: {
+                trigger: 'axis',
+                axisPointer: {
+                    type: 'shadow'
+                }
+            },
+            xAxis: {
+                data: xData
+            },
+            yAxis: {
+                type: 'value'
+            },
+            series: [{
+                //name: '文献',
+                type: 'bar',
+                stack: 'browse',
+                color: '#f07d2d',
+                label:{
+                    show:true,
+                    position:'top',
+                    color:'#000'
+                },
+                barWidth: '60%',
+                data: yData
+            }]
+        };
+        if (option && typeof option === 'object') {
+            myChart.setOption(option);
+        }
+    }
+
+    function richRefCharts_type() {
+        var catationListDom = document.getElementsByName("refCitationList");
+        if(!catationListDom){
+            return;
+        }
+        var typeData = new Array();
+        var typeDataMap = new Map();
+        //typeData[0] = {name:'book 10%',value:10};
+        //typeData[1] = {name:'report 90%',value:90};
+        var typeDataTotal = 0;
+        for(var i=0;i<catationListDom.length;i++) {
+            typeDataTotal++;
+            var pType = catationListDom[i].getAttribute("publicationType");
+            if(typeDataMap.get(pType) != null) {
+                typeDataMap.set(pType,typeDataMap.get(pType)+1);
+            }else {
+                typeDataMap.set(pType, 1);
+            }
+        }
+        var idx = 0;
+        for (const [key, value] of typeDataMap) {
+            var par = value/typeDataTotal;
+            par = par.toFixed(2);
+            typeData[idx] = {name: key+" "+par+"%", value: value};
+            idx++;
+        }
+
+        var dom = document.getElementById("mag_rich_ref_charts_publication_type");
+        var myChart = echarts.init(dom);
+        var app = {};
+        var option;
+        option = {
+            tooltip: {
+                trigger: 'item'
+            },
+            series: [
+                {
+                    type: 'pie',
+                    radius: '70%',
+                    data: typeData,
+                    emphasis: {
+                        itemStyle: {
+                            shadowBlur: 10,
+                            shadowOffsetX: 0,
+                            shadowColor: 'rgba(0, 0, 0, 0.5)'
+                        }
+                    }
+                }
+            ]
+        };
+
+        if (option && typeof option === 'object') {
+            myChart.setOption(option);
+        }
+    }
+
+    //补引期刊分布
+    function richRefCharts_source() {
+        var dom = document.getElementById("mag_rich_ref_charts_source");
+        var catationListDom = document.getElementsByName("refCitationList");
+        if(!catationListDom){
+            return;
+        }
+        var sourceDataMap = new Map();
+        for(var i=0;i<catationListDom.length;i++) {
+            var source = catationListDom[i].getAttribute("sourceList")
+            if(!source || source == "" || source.length == 0) {
+                continue;
+            }
+            var sourceList = source.split(",");
+            for(var sName of sourceList) {
+                if(sourceDataMap.get(sName)) {
+                    sourceDataMap.set(sName, sourceDataMap.get(sName)+1);
+                }else {
+                    sourceDataMap.set(sName, 1);
+                }
+            }
+        }
+
+        var data = [
+            //    {name: '清华大学', value: 100},
+            //  {name: '浙江大学', value: 150},
+            //{name: '上海交通大学', value: 90},
+            // 更多数据...
+        ];
+
+        for(const [key,value] of sourceDataMap) {
+            data.push({name: key, value: value});
+        }
+
+        //alert(JSON.stringify(data));
+        $("#mag_rich_ref_charts_source").height(data.length*25+50);
+        var myChart = echarts.init(dom);
+        var app = {};
+        var option;
+
+
+
+        var option = {
+            xAxis: {
+                type: 'value', // 让 x 轴显示数值
+                axisLabel: {
+                    rotate: 45 // 可选，调整标签的旋转角度以便更好的显示
+                }
+            },
+            yAxis: {
+                type: 'category', // 让 y 轴显示类别
+                data: data.map(item => item.name) // 从数据中提取类别名称作为 y 轴的数据
+            },
+            series: [{
+                type: 'bar', // 使用柱状图类型
+                data: data.map(item => item.value), // 从数据中提取数值作为柱状图的数据
+                label: { // 可选，显示数值标签
+                    show: true,
+                    position: 'right' // 在柱状图的右侧显示数值标签
+                }
+            }],
+            grid: {
+                left: '30%',
+                right: '17%',
+                top: '8%',
+                bottom: '15%'
+                // containLabel: true
+            },
+
+        };
+
+        if (option && typeof option === 'object') {
+            myChart.setOption(option);
+        }
+    }
+
+
+    function richRefCharts_author() {
+        var authorData = [];//[{name:'zhangsan', count:21},{name:'李四', count:98}];
+        var dom = document.getElementById("mag_rich_ref_charts_author");
+        var catationListDom = document.getElementsByName("refCitationList");
+        if(!catationListDom){
+            return;
+        }
+        var authorMap = new Map();
+        for(var i=0;i<catationListDom.length;i++) {
+            var personList = catationListDom[i].getAttribute("personList");
+            if(!personList|| personList == "" || personList.trim() == "") {
+                continue;
+            }
+            var personListArr = personList.split(",");
+            if(!personListArr || personListArr.length == 0) {
+                continue;
+            }
+            for(var person of personListArr) {
+                if(authorMap.get(person)) {
+                    authorMap.set(person, authorMap.get(person)+1);
+                }else {
+                    authorMap.set(person, 1);
+                }
+            }
+        }
+        for(const [key,value] of authorMap) {
+            authorData.push({name: key, count:value});
+        }
+
+
+        var nodes = new Array();
+        if(authorData && authorData.length>0){
+            authorData.sort(function(a,b){
+                return b.count-a.count;
+            });
+            for(var authorDataIndex=0;authorDataIndex<authorData.length;authorDataIndex++){
+                if(authorDataIndex<50){
+                    var colorList = [
+                        '#ff7f50', '#87cefa', '#da70d6', '#32cd32', '#6495ed',
+                        '#ff69b4', '#ba55d3', '#cd5c5c', '#ffa500', '#40e0d0',
+                        '#1e90ff', '#ff6347', '#7b68ee', '#d0648a', '#ffd700',
+                        '#6b8e23', '#4ea397', '#3cb371', '#b8860b', '#7bd9a5'
+                    ];
+                    var color = colorList[authorDataIndex%colorList.length];
+                    nodes[authorDataIndex] = {
+                        id:'node'+authorDataIndex,
+                        name:authorData[authorDataIndex].name,
+                        value:authorData[authorDataIndex].count,
+                        symbolSize:function(){
+                            var size = 20+authorData[authorDataIndex].count*10;
+                            if(size>50){
+                                return 50;
+                            }else{
+                                return size;
+                            }
+                        }(),
+                        draggable:true,
+                        itemStyle:{
+                            normal:{
+                                //shadowBlur:10,
+                                shadowColor:color,
+                                color:color
+                            }
+                        }
+                    };
+                }
+            }
+
+            if(nodes.length>0){
+                nodes.sort(function(a,b){
+                    return a.value-b.value;
+                });
+            }
+
+            var dom = document.getElementById("mag_rich_ref_charts_author");
+            var myChart = echarts.init(dom, null, {
+                renderer: 'canvas',
+                useDirtyRect: false
+            });
+            var app = {};
+            var option;
+            option = {
+                backgroundColor: '#fff',
+                tooltip: {},
+                animationDurationUpdate: function(idx) {
+                    // 越往后的数据延迟越大
+                    return idx * 100;
+                },
+                animationEasingUpdate: 'bounceIn',
+                color: ['#fff', '#fff', '#fff'],
+                series:{
+                    type: 'graph',
+                    layout: 'force',
+                    force: {
+                        repulsion: 30,
+                        edgeLength: 3
+                    },
+                    gravity: 1.1,
+                    scaling: 1.1,
+                    roam: true,
+                    label: {
+                        normal: {
+                            show: true
+                        }
+                    },
+                    data:nodes
+                }
+            }
+
+            if (option && typeof option === 'object') {
+                myChart.setOption(option);
+            }
+        }
+    }
+
+    function generateWeixinUrl() {
+
+    }
+    function generateXueshuRul() {
+        const elements = document.getElementsByClassName('ckwx_right');
+        if(!elements || elements.length<=0) {
+            return;
+        }
+        for(ele of elements) {
+            //判断是否是右侧的弹出框参文献，有百度学术和google学术的跳转按钮
+            var childrenDiv = ele.querySelectorAll("div");
+            if(!childrenDiv) {
+                continue;
+            }
+            var baiduA = null;
+            var googleA = null;
+            var articleTitle = null;
+            for(ch of childrenDiv) {
+                var chChList = ch.querySelectorAll("div");
+                if(chChList) {
+                    for(titleDiv of chChList) {
+                        if(titleDiv.classList.contains("ckwx_right_div_article_title")) {
+                            //console.log("文章标题>>>"+titleDiv.innerHTML);
+                            articleTitle = titleDiv.innerHTML;
+                            if(!articleTitle) {
+                                articleTitle=" ";
+                            }
+                            break;
+                        }
+                    }
+                }
+                var aList = ch.querySelectorAll("a");
+                if(!aList) {
+                    continue;
+                }
+                for(a of aList) {
+                    if((a.innerHTML+"").includes("百度学术")) {
+                        // console.log(">>>"+a.innerHTML);
+                        baiduA = a;
+                    }
+                    if((a.innerHTML+"").includes("谷歌学术")) {
+                        // console.log(">>>"+a.innerHTML);
+                        googleA = a;
+                    }
+                }
+            }
+            if(articleTitle) {
+                articleTitle = articleTitle.trim();
+            }
+            if(!articleTitle) {
+                articleTitle=" ";
+            }
+            if(baiduA && articleTitle) {
+                var url = 'https://xueshu.baidu.com/s?wd=';
+                var articleTitleEncode = encodeURIComponent(articleTitle);
+                baiduA.href=url+articleTitleEncode;
+            }
+            if(googleA && articleTitle) {
+                var url = 'https://scholar.google.com/scholar?lookup=0&q=';
+                //把articleTitle中的空格变成+号
+                var articleTitleEncode = encodeURIComponent(articleTitle.replace(/\s/g, '+'));
+                googleA.href=url+articleTitleEncode;
+                //console.log("替换空格为+号>>>"+(articleTitle.replace(' ', '+'))+"<<<<<<<")
+            }
+        }
+
+    }
+
+    $(document).ready(function() {
+        mag_mathJax();
+        renderArticleTable();
+        //生成百度学术和谷歌学术url
+        generateXueshuRul();
+        //生成微信二维码图片
+        generateWeixinUrl();
+        //richRefCharts_year();
+        //richRefCharts_type();
+        //richRefCharts_source();
+        //richRefCharts_author();
+    });
+
+
+    
+
+
+    //公式序号 居右
+    jQuery(".mag-xml-disp-formula").each(function() {
+        var _this = jQuery(this);
+        var _label= _this.children("label");
+        if(typeof(_label.html())!="undefined"){
+            _this.children("label").remove();
+            _this.wrap("<div style='overflow:hidden;text-align: center;align-items:center;display:-webkit-flex;'><div style='float:left;text-align:center;width:90%;'></div></div>");
+            _this.parent().parent().append("<span style='width:10%;text-align:right;'>"+_label.html()+"</span>");
+        }
+    });
+
+    $('body').click(function(){
+        $('.daochu_div').hide();
+        $('.qipao').hide();
+    })
+    $('.qipao').click(function(event){
+        event.stopPropagation();
+    })
+
+    /*参考文献显示隐藏*/
+    $('.biaotijiantoush1').click(function(event){
+        if($(this).attr('class')=='glyphicon glyphicon-triangle-top biaotijiantoush biaotijiantoush1'){
+            $(this).parents('.mag_main_zhengwen_left_div_ckwx_table_benwenyiny').next('.mag_main_zhengwen_left_div_ckwx_table_ckwx_xiangqing').stop().slideUp();
+            $(this).attr('class','glyphicon glyphicon-triangle-bottom biaotijiantoush biaotijiantoush1');
+        }else if($(this).attr('class')=='glyphicon glyphicon-triangle-bottom biaotijiantoush biaotijiantoush1'){
+            $(this).parents('.mag_main_zhengwen_left_div_ckwx_table_benwenyiny').next('.mag_main_zhengwen_left_div_ckwx_table_ckwx_xiangqing').stop().slideDown();
+            $(this).attr('class','glyphicon glyphicon-triangle-top biaotijiantoush biaotijiantoush1');
+        }
+        event.stopPropagation();
+    });
+
+
+    function piaofuFn(a,fnId){
+        var content='<div>'+$("#mag-rich-fn-"+fnId).html()+'</div>';
+        piaofu(a,content);
+    }
+
+    function piaofuCnctst(a,cnctst_id){
+        if($("#mag_rich_cnctst_info_"+cnctst_id) && $("#mag_rich_cnctst_info_"+cnctst_id).length && $("#mag_rich_cnctst_info_"+cnctst_id).length>0){
+            var content='<div>'+$("#mag_rich_cnctst_info_"+cnctst_id).html()+'</div>';
+            piaofu(a,content);
+        }else{
+            var div=document.createElement("div");
+            div.style.display='none';
+            div.id="mag_rich_cnctst_info_"+cnctst_id;
+            document.body.appendChild(div);
+
+            mag_ajax_update({
+                selector:"#mag_rich_cnctst_info_"+cnctst_id,
+                url:mag_currentQikanUrl() + "/CN/lexeme/showCnctstOnRich.do",
+                data:{cnctst_id:cnctst_id,articleId:$("#articleId").val(),Count:5},
+                success:function(){
+                    var content='<div>'+$("#mag_rich_cnctst_info_"+cnctst_id).html()+'</div>';
+                    piaofu(a,content);
+                }
+            });
+        }
+    }
+    // 埋点管理器 - 防止重复调用
+    const TrackingManager = {
+        // 记录已发送的埋点事件
+        sentEvents: new Set(),
+        // 记录埋点调用次数
+        callCount: 0,
+
+        // 生成事件唯一标识
+        generateEventKey(eventType, params) {
+            const paramStr = Object.entries(params)
+                .filter(([key]) => key !== 'timestamp') // 排除时间戳，避免每次都不同
+                .sort(([a], [b]) => a.localeCompare(b))
+                .map(([key, value]) => `${key}=${value}`)
+                .join('|');
+
+            return `${eventType}|${paramStr}`;
+        },
+
+        // 发送埋点并检查重复
+        async sendEvent(eventType, params) {
+            this.callCount++;
+            console.log(`埋点调用 #${this.callCount}: ${eventType}`, params);
+
+            const eventKey = this.generateEventKey(eventType, params);
+
+            // 检查是否已发送过相同事件
+            if (this.sentEvents.has(eventKey)) {
+                console.warn(`重复埋点事件被拦截: ${eventType}`, params);
+                return false;
+            }
+
+            // 记录已发送事件
+            this.sentEvents.add(eventKey);
+
+            try {
+                // 实际发送埋点
+                return await this._sendTrackingRequest(eventType, params);
+            } catch (error) {
+                // 发生错误时移除记录，允许重试
+                this.sentEvents.delete(eventKey);
+                throw error;
+            }
+        },
+
+        // 实际发送埋点请求
+        _sendTrackingRequest(eventType, params) {
+            // 构建基础埋点数据
+            const baseParams = {
+                tenantId: "1045748351789510663",
+                journalId: "1209869159019319353",
+                articleId: "1209879241291911399",
+                eventType: eventType,
+                timestamp: new Date().toISOString(),
+                userId: this._getUserId() || "unknown",
+            };
+
+            // 合并自定义参数
+            const finalParams = { ...baseParams, ...params };
+
+            // 将参数对象转换为URL查询字符串
+            const queryString = Object.entries(finalParams)
+                .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+                .join('&');
+
+            // 完整的埋点URL
+            const trackUrl = `https://cjournal.hep.com.cn/1000-1220/CN/statistics/point/articleDetailPoint?${queryString}`;
+
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => {
+                    console.log(`埋点发送成功: ${eventType}`, trackUrl);
+                    resolve(true);
+                };
+                img.onerror = () => {
+                    console.warn(`埋点发送失败: ${eventType}`, trackUrl);
+                    reject(new Error('埋点请求失败'));
+                };
+                img.src = trackUrl;
+            });
+        },
+
+        // 获取用户ID
+        _getUserId() {
+            return localStorage.getItem('userId') || sessionStorage.getItem('userId');
+        }
+    };
+
+    // 统一的埋点函数
+    async function trackEvent(eventType, customParams = {}) {
+        return TrackingManager.sendEvent(eventType, customParams);
+    }
+
+    // 页面加载完成后自动发送埋点事件
+    document.addEventListener('DOMContentLoaded', async () => {
+        // 检查是否已经初始化过
+        if (window.__trackingInitialized) {
+            console.warn('埋点初始化已执行过，跳过重复执行');
+            return;
+        }
+
+        window.__trackingInitialized = true;
+
+        try {
+            // 发送pageview事件
+            await trackEvent('pageview', {
+                pageTitle: document.title,
+                screenWidth: window.innerWidth,
+                screenHeight: window.innerHeight,
+                userAgent: navigator.userAgent,
+                referrer: document.referrer,
+            });
+
+            // 记录页面加载时间
+            const pageLoadTime = performance.timing.loadEventEnd - performance.timing.navigationStart;
+            await trackEvent('page_load_time', {
+                loadTime: pageLoadTime,
+            });
+
+            // 示例：3秒后发送time_spent事件
+            const startTime = Date.now();
+            setTimeout(async () => {
+                const elapsedTime = Date.now() - startTime;
+                await trackEvent('time_spent', {
+                    milliseconds: elapsedTime,
+                });
+            }, 3000);
+        } catch (error) {
+            console.error('埋点发送过程中出错:', error);
+        }
+    });
+
+    $("#mag_rich_ref_charts").hide();
+
+
+    $(function(){
+        //$('#autoMenu').autoMenu();
+    })
+    $("#autoMenu").niceScroll({
+        cursorcolor: "#ccc", //滚动条的颜色
+        cursoropacitymax: 0, //滚动条的透明度，从0-1
+        touchbehavior: false, //使光标拖动滚动像在台式电脑触摸设备 true滚动条拖动不可用
+        cursorwidth: "6px", //滚动条的宽度  单位默认px
+        cursorborder: "0", // 游标边框css定义
+        cursorborderradius: "3px", //滚动条两头的圆角
+        autohidemode: true, //是否隐藏滚动条  true的时候默认不显示滚动条，当鼠标经过的时候显示滚动条
+        zindex: "auto", //给滚动条设置z-index值
+        railvalign:'defaul',
+        railpadding: {
+            top: 0,
+            right: -6,
+            left: 0,
+            bottom: 0
+        }, //滚动条的位置
+    });
+    $("#ckwxcankaowenxian").niceScroll({
+        cursorcolor: "#ccc", //滚动条的颜色
+        cursoropacitymax: 0, //滚动条的透明度，从0-1
+        touchbehavior: false, //使光标拖动滚动像在台式电脑触摸设备 true滚动条拖动不可用
+        cursorwidth: "6px", //滚动条的宽度  单位默认px
+        cursorborder: "0", // 游标边框css定义
+        cursorborderradius: "3px", //滚动条两头的圆角
+        autohidemode: true, //是否隐藏滚动条  true的时候默认不显示滚动条，当鼠标经过的时候显示滚动条
+        zindex: "auto", //给滚动条设置z-index值
+        railvalign:'defaul',
+        railpadding: {
+            top: 0,
+            right: -6,
+            left: 0,
+            bottom: 0
+        }, //滚动条的位置
+    });
+</script>
+
+<script>
+    let score;
+    let tempData2;
+    let targetUrl = '';
+
+    document.addEventListener('DOMContentLoaded', function() {
+        return ;
+        score = null;
+
+        fetch(`https://cjournal.hep.com.cn/1000-1220/CN/api/journal/article/getAltmetricToken?articleId=1209879241291911399`)
+            .then(response => {
+                if (!response.ok) throw new Error('第一个接口调用失败');
+                return response.json();
+            })
+            .then(data1 => {
+                data1.articleId = String(data1.articleId);
+                console.log('第一个接口返回:', data1);
+                if (data1.status !== 200 || !data1.token) throw new Error('第一个接口token无效');
+
+                return fetch(`https://cjournal.hep.com.cn/1000-1220/CN/api/journal/article/getAltmetricInfo?articleId=1209879241291911399&token=${data1.token}`);
+            })
+            .then(response => {
+                if (!response.ok) throw new Error('第二个接口调用失败');
+                return response.json();
+            })
+            .then(data2 => {
+                console.log('第二个接口返回:', data2);
+
+                if (!data2 || typeof data2 !== 'object') {
+                    throw new Error('第二个接口返回格式不正确');
+                }
+
+                // 逻辑分支1：没有request对象时，直接查score（不走后续接口）
+                if (!data2.request || typeof data2.request !== 'object') {
+                    console.log('无request对象，直接查询score');
+                    // 这里假设score从data2中获取，实际根据接口返回调整
+                    score = data2.score !== undefined ? data2.score : null;
+                    displayScore(score);
+                    return null; // 返回null终止后续链式调用
+                }
+
+                // 逻辑分支2：有request对象时，检查current_art
+                console.log('存在request对象，检查current_art状态');
+                const currentArt = data2.request.current_art;
+
+                // 2.1 current_art为false时，直接查score（不走后续接口）
+                if (currentArt === false) {
+                    console.log('current_art为false，直接查询score');
+                    score = data2.score !== undefined ? data2.score : null;
+                    displayScore(score);
+                    return null; // 返回null终止后续链式调用
+                }
+
+                // 2.2 current_art为true时，走原逻辑（调用第三方和第三个接口）
+                if (currentArt === true) {
+                    console.log('current_art为true，执行原逻辑');
+                    if (!data2.request.token) {
+                        throw new Error('第二个接口request中缺少token');
+                    }
+                    if (!data2.request.doi) {
+                        throw new Error('第二个接口request中缺少doi');
+                    }
+
+                    tempData2 = data2;
+                    const doi = data2.request.doi;
+                    const encodedDoi = encodeURIComponent(doi);
+                    const url = `https://api.altmetric.com/v1/doi/${encodedDoi}`;
+
+                    return fetch(url, { method: 'GET', mode: 'cors' })
+                        .then(altmetricResponse => {
+                            console.log(`第三方接口返回状态: ${altmetricResponse.status}`);
+                            return altmetricResponse.json().catch(() => {
+                                return { status: altmetricResponse.status, error: '非JSON响应' };
+                            });
+                        });
+                }
+
+                // 2.3 current_art未定义时，默认直接查score
+                console.log('current_art未定义，默认查询score');
+                score = data2.score !== undefined ? data2.score : null;
+                displayScore(score);
+                return null;
+            })
+            .then(altmetricData => {
+                // 如果前面返回null，直接终止
+                if (altmetricData === null) {
+                    console.log('流程已终止，不执行后续接口调用');
+                    return;
+                }
+
+                // 后续逻辑：处理第三方接口返回并调用第三个接口
+                console.log('第三方接口返回:', altmetricData);
+                score = altmetricData.score !== undefined ? altmetricData.score : null;
+                displayScore(score);
+
+                const formData = new FormData();
+                formData.append('articleId', tempData2?.request?.id || '');
+                formData.append('token', tempData2?.request?.token || '');
+                formData.append('altmetricInfo', JSON.stringify(altmetricData));
+
+                return fetch(`https://cjournal.hep.com.cn/1000-1220/CN/api/journal/article/submitArticlePlumxInfo`, {
+                    method: 'POST',
+                    body: formData
+                })
+                    .then(response => {
+                        console.log(`第三个接口返回状态: ${response.status}`);
+                        return response.json().catch(() => ({ status: response.status, error: '非JSON响应' }));
+                    });
+            })
+            .then(data3 => {
+                if (data3) {
+                    console.log('第三个接口返回:', data3);
+                }
+                if (targetUrl && typeof targetUrl === 'string' && targetUrl.trim() !== '') {
+                    window.open(targetUrl, '_blank');
+                }
+            })
+            .catch(error => {
+                console.error('接口调用出错:', error);
+                displayScore(null);
+                if (targetUrl && typeof targetUrl === 'string' && targetUrl.trim() !== '') {
+                    window.open(targetUrl, '_blank');
+                }
+            });
+    });
+
+    function displayScore(scoreValue) {
+        if(scoreValue && scoreValue>0){
+            if(scoreValue - parseInt(scoreValue) > 0){
+                $("#altmetric-shu").html(parseInt(scoreValue)+1);
+            }else{
+                $("#altmetric-shu").html(parseInt(scoreValue));
+            }
+            $("#altmetric-div").show();
+        }
+
+
+    }
+
+
+
+    (function ($) {
+        var Menu = (function () {
+            /**
+             * @constructor
+             */
+            var Plugin = function(element, options) {
+                this.$element = $(element);
+                this.settings = $.extend({}, $.fn.autoMenu.defaults, typeof options === 'object' && options)
+                this.init();
+            }
+            /**
+             */
+            Plugin.prototype = {
+                init: function () {
+                    var opts = this.settings;
+                    this.$element.html(this.createHtml());
+                    this.setActive();
+                    this.bindEvent();
+                },
+                createHtml: function(){
+                    var that = this;
+                    var opts = that.settings;
+                    var width = typeof opts.width === 'number' && opts.width;
+                    var height = typeof opts.height === 'number' && opts.height;
+                    var padding = typeof opts.padding === 'number' && opts.padding;
+                    that.$element.width('100%');
+                    var html = '<ul class="cas_nav_ul">';
+                    var num = 0;
+                    var shu="";
+                    $('.cas_nav_daohang').each(function(){
+                        var _this = $(this);
+                        if(_this.get(0).tagName == opts.levelOne.toUpperCase()){
+                            _this.attr('id',num);
+                            shu= num
+                            var nodetext = that.handleTxt(_this.html());
+                            html += '<li class="yiji dianjinav_'+shu+'" name="'+ num +'" title="'+ nodetext +'"><a href="#'+ num +'" onclick="li_click(this)">'+ nodetext +'</a></li>';
+                            num++;
+                        }else if(_this.get(0).tagName == opts.levelTwo.toUpperCase()){
+                            _this.attr('id',num);
+                            var nodetext = that.handleTxt(_this.html());
+                            html += '<li class="sub dianjinav_'+shu+'" name="'+ num +'" title="'+ nodetext +'"><a href="#'+ num +'" onclick="li_click(this)">'+ nodetext +'</a></li>';
+                            num++;
+                        }else if(_this.get(0).tagName == opts.levelThree.toUpperCase()){
+                            _this.parents('.mag_rich_body_p').attr('id',num);
+                            var nodetext = that.handleTxt(_this.html());
+                            html += '<li class="sub_sanji dianjinav_'+shu+'" name="'+ num +'" title="'+ nodetext +'"><img src="https://cjournal.hep.com.cn/hep_journal_fop_en/img/img_nav.png" class="cas_nav_img_icon" alt="" /><a href="#'+ num +'" onclick="li_click(this)">'+ nodetext +'</a></li>';
+                            num++;
+                        }else if(_this.get(0).tagName == opts.levelFour.toUpperCase()){
+                            _this.attr('id',num);
+                            var nodetext = that.handleTxt(_this.html());
+                            html += '<li class="sub_sanji dianjinav_'+shu+'" name="'+ num +'" title="'+ nodetext +'"><img src="https://cjournal.hep.com.cn/hep_journal_fop_en/img/table_nav.png" class="cas_nav_img_icon" alt="" /><a href="#'+ num +'" onclick="li_click(this)">'+ nodetext +'</a></li>';
+                            num++;
+                        }else if(_this.get(0).tagName == opts.levelFive.toUpperCase()){
+                            _this.parent('.main_content_center_left_div_img_shuoming').siblings('.cas_zw_img_img').attr('id',num);
+                            var nodetext = that.handleTxt(_this.html());
+                            html += '<li class="sub_sanji dianjinav_'+shu+'" name="'+ num +'" title="'+ nodetext +'"><img src="https://cjournal.hep.com.cn/hep_journal_fop_en/img/video.png" style="width:18px;height:12px;" class="cas_nav_img_icon" alt="" /><a href="#'+ num +'" onclick="li_click(this)">'+ nodetext +'</a></li>';
+                            num++;
+                        }
+                    })
+                    html += '</ul>';
+                    return html;
+                },
+                handleTxt: function(txt){
+                    //姝ｅ垯琛ㄨ揪寮忓幓闄TML鐨勬爣绛�
+                    return txt.replace(/<\/?[^>]+>/g,"").trim();
+                },
+                setActive: function(){
+                    var $el = this.$element,
+                        opts = this.settings,
+                        items = opts.levelOne + ',' + opts.levelTwo +',' + opts.levelThree+',' + opts.levelFour+',' + opts.levelFive,
+                        $items = $(items),
+                        offTop = opts.offTop,
+                        headLen = $('.cas_nav_daohang').length,
+                        allEle = $('.cas_nav_daohang'),
+                        top = $(document).scrollTop()+$('.yicangdsjk').height(),
+                        currentId;
+                    for (var i=headLen-1; i>=0; i--) {
+                        if ($(window).scrollTop() >= allEle.eq(i).offset().top-$('.yicangdsjk').height() + allEle.eq(i).height()-allEle.eq(i).height()-150) {
+                            var index = i;
+                            $('#autoMenu ul li').eq(index).addClass('active').siblings('li').removeClass('active').siblings('.erji_div').children('li').removeClass('active');
+                            return false;
+                        } else {
+                            $('#autoMenu ul li').eq(0).addClass('active').siblings('li').removeClass('active').siblings('.erji_div').children('li').removeClass('active');
+                        }
+                    }
+                    $items.each(function(){
+                        var m = $(this),
+                            itemTop = m.offset().top;
+                        if(top > itemTop-offTop){
+                            currentId = m.attr('id');
+                        }else{
+                            return false;
+                        }
+                    })
+                    var currentLink = $el.find('.active');
+                },
+                bindEvent: function(){
+                    var _this = this;
+                    $(window).scroll(function(){
+                        _this.setActive();
+                        var nav = $("#autoMenu");
+                        var articleNav = nav.find('.active');
+                        if (articleNav && articleNav.length > 0) {
+                            var navItemtop = articleNav.position().top+89;
+                            var navItemtop1 = articleNav.position().top;
+                            var navItemHeight = articleNav.height();
+                            var navItemBottom = navItemtop + navItemHeight  + 20;
+                            console.log(navItemtop);
+                            var scrollNav = $('#autoMenu');
+                            var navScrollPos = scrollNav.scrollTop();
+                            if (navItemBottom >= $(window).height()) {
+                                scrollNav.scrollTop(navScrollPos + navItemHeight);
+                            }
+                            else if (navItemtop1 < 20) {
+                                scrollNav.scrollTop(navScrollPos - navItemHeight);
+                            }
+                        }
+                    });
+                    _this.$element.on('click','.btn-box',function(){
+                        if($(this).find('span').hasClass('icon-minus-sign')){
+                            $(this).find('span').removeClass('icon-minus-sign').addClass('icon-plus-sign');
+                            _this.$element.find('ul').fadeOut();
+                        }else{
+                            $(this).find('span').removeClass('icon-plus-sign').addClass('icon-minus-sign');
+                            _this.$element.find('ul').fadeIn();
+                        }
+
+                    })
+                }
+
+            };
+            return Plugin;
+        })();
+
+
+        /**
+         * 杩欓噷鏄皢Plugin瀵硅薄 杞负jq鎻掍欢鐨勫舰寮忚繘琛岃皟鐢�
+         * 瀹氫箟涓€涓彃浠� plugin
+         */
+        $.fn.autoMenu = function (options) {
+            return this.each(function () {
+                var $el = $(this),
+                    menu = $el.data('autoMenu'),
+                    option = $.extend({}, $.fn.autoMenu.defaults, typeof options === 'object' && options);
+                if (!menu) {
+                    //灏嗗疄渚嬪寲鍚庣殑鎻掍欢缂撳瓨鍦╠om缁撴瀯閲岋紙鍐呭瓨閲岋級
+                    $el.data('autoMenu',new Menu(this, option));
+                }
+
+                /**
+                 * 濡傛灉鎻掍欢鐨勫弬鏁版槸涓€涓瓧绗︿覆锛屽垯 璋冪敤 鎻掍欢鐨� 瀛楃涓叉柟娉曘€�
+                 * 濡� $('#id').plugin('doSomething') 鍒欏疄闄呰皟鐢ㄧ殑鏄� $('#id).plugin.doSomething();
+                 */
+                if ($.type(options) === 'string') menu[option]();
+            });
+        };
+
+        /**
+         * 鎻掍欢鐨勯粯璁ゅ€�
+         */
+        $.fn.autoMenu.defaults = {
+            levelOne : 'h3', //涓€绾ф爣棰�
+            levelTwo : 'h4',  //浜岀骇鏍囬锛堟殏涓嶆敮鎸佹洿澶氱骇锛�
+            levelThree : 'h5',  //浜岀骇鏍囬锛堟殏涓嶆敮鎸佹洿澶氱骇锛�
+            levelFour : 'h6',  //浜岀骇鏍囬锛堟殏涓嶆敮鎸佹洿澶氱骇锛�
+            levelFive : 'h7',  //浜岀骇鏍囬锛堟殏涓嶆敮鎸佹洿澶氱骇锛�
+            padding: 20, //鍐呴儴闂磋窛
+            offTop : 100, //婊氬姩鍒囨崲瀵艰埅鏃剁椤堕儴鐨勮窛绂�
+
+        };
+
+        /**
+         * 浼橀泤澶勶細 閫氳繃data-xxx 鐨勬柟寮� 瀹炰緥鍖栨彃浠躲€�
+         * 杩欐牱鐨勮瘽 鍦ㄩ〉闈笂灏变笉闇€瑕佹樉绀鸿皟鐢ㄤ簡銆�
+         * 鍙互鏌ョ湅bootstrap 閲岄潰鐨凧S鎻掍欢鍐欐硶
+         */
+
+    })(jQuery);
+
+
+
+
+    $(function(){
+        var wid = $('.main_content_center_left').width();
+        $('.main_content_center_left_yinyong_bao').width(wid*$('.main_content_center_left_yinyong_div').length);
+        for(var t =0;t<$('.main_content_center_left_yinyong_div').length;t++){
+            $('.main_content_center_left_yinyong_div').eq(t).width(wid);
+        }
+        var wid = $('.main_content_center_left').width();
+        var bodywidth= $('body').width();
+        var yemianwidth= $('.main_content').width();
+        $('.qipao').width(wid-40);
+        var zhongs = (bodywidth-yemianwidth)/2+15;
+        $('.qipao').css({'left':zhongs+5});
+
+    })
+    function li_click(a){
+        var index = $('.cas_nav_ul li a').index($(a));
+
+        var top_height= $('.yicangdsjk').height();
+        var ddIndex = $(a).stop().attr('href').lastIndexOf('#');
+        var ddId = $(a).stop().attr('href').substring(ddIndex+1);
+        console.log(ddId)
+        var windowTop = $('#' + ddId + '').offset().top-50-top_height;
+        $('body,html').animate({scrollTop: windowTop}, 'fast');
+    }
+    var gao = "";
+    var win_height="";
+    var diheight="";
+    var heigthzhengwen= "";
+    var document_height="";
+    window.onload=function(){
+        heigthzhengwen=$('.main_content_center').find('.main_content_center_left').height();
+        gao = $('.huoquoffset').offset().top;
+        document_height = $('body').height();
+        diheight= $('.main_content_bottom').offset().top;
+        var win_height = $(window).height();
+        var pisus =$('.yicangdsjk').css('position');
+        var t = document.documentElement.scrollTop || document.body.scrollTop-$('.yicangdsjk').height();
+        if(pisus=="fixed" && t>$('.yicangdsjk').height()){
+            $('#huoqudndkk').height(win_height-$('.yicangdsjk').height()-30);
+        }else{
+            $('#huoqudndkk').height(win_height-30);
+        }
+
+        var width= $('.main_content_center_right').width();
+        $('#autoMenu').height($('#huoqudndkk').height()-30);
+        $('#ckwxcankaowenxian').height($('#huoqudndkk').height()-30);
+        var wid = $('.main_content_center_left').width();
+        var bodywidth= $('body').width();
+        var yemianwidth= $('.main_content').width();
+        $('.qipao').width(wid-30);
+        var zhongs = (bodywidth-yemianwidth)/2+15;
+        $('.qipao').css({'left':zhongs});
+        for(var a = 0;a<$('.main_content_center_left_zhengwen_bao_fig_img').length;a++){
+            var widt= $('.main_content_center_left_zhengwen_bao_fig_img').eq(a).width();
+            var fwit = $('.main_content_center_left').width();
+            if(widt>fwit){
+                if(600>fwit){
+                    $('.main_content_center_left_zhengwen_bao_fig_img').eq(a).css('width','100%');
+                }else{
+                    $('.main_content_center_left_zhengwen_bao_fig_img').eq(a).css('width','600px');
+                }
+            }else if(widt<fwit){
+                if(600>widt){
+                    $('.main_content_center_left_zhengwen_bao_fig_img').eq(a).css('width',widt+'px');
+                }else{
+                    $('.main_content_center_left_zhengwen_bao_fig_img').eq(a).css('width','600px');
+                }
+            }
+        }
+        for(var i =0;i<$('.yiji').length;i++){
+            if($('.yiji').eq(i).next('li').hasClass("sub") || $('.yiji').eq(i).next('li').hasClass("sub_sanji")){
+                $('.yiji').eq(i).append('<i class="glyphicon glyphicon-triangle-bottom nav_i" onclick="click_nav_daidn(this);"></i>');
+            }
+        }
+    }
+    var zhid =1;
+    function closedk(a) {
+        var height = $('.yicangdsjk').height();
+        var height1 = $('#huoqudndkk').height();
+        $('.yicangdsjk').fadeOut();
+        $('#huoqudndkk').css('top','0');
+        $('#huoqudndkk').height(height1+height);
+        zhid =0;
+    }
+    function click_nav_daidn(a){
+        var name_num=$(a).parent('li').attr("name");
+        var cla= ".dianjinav_"+name_num;
+        if($(a).attr("class")=="glyphicon glyphicon-triangle-bottom nav_i"){
+            for(var i =0;i<$(cla).length;i++){
+                $(a).parent('li').siblings(cla).slideUp();
+            }
+            $(a).attr('class','glyphicon glyphicon-triangle-top nav_i');
+        }else if($(a).attr("class")=="glyphicon glyphicon-triangle-top nav_i"){
+            for(var i =0;i<$(cla).length;i++){
+                $(a).parent('li').siblings(cla).slideDown();
+            }
+            $(a).attr('class','glyphicon glyphicon-triangle-bottom nav_i');
+        }
+    }
+    function resetLayout() {
+        var bdidhjfwidth =  document.body.clientWidth;
+        var width1=$('.main_content_center_right').width();
+        var now_doc_height = $('body').height();
+        var t = document.documentElement.scrollTop || document.body.scrollTop;
+        if( bdidhjfwidth > 1050){
+            if(t>$('.huoquoffset').offset().top){
+                if(zhid==1){
+                    $('.yicangdsjk').slideDown();
+                }
+                $('#huoqudndkk').addClass('fixed');
+                $('#huoqudndkk').css('width',width1);
+            }else{
+                $('#huoqudndkk').removeClass('fixed');
+                $('.yicangdsjk').slideUp();
+            }
+        }else{
+            if($('.shoujihadhjsdj') && $('.shoujihadhjsdj').length && $('.shoujihadhjsdj').length>0){
+                var odhdjf = $('.shoujihadhjsdj').offset().top;
+                if(t>=odhdjf){
+                    $('.yicangdsjk').slideDown();
+                }else{
+                    $('.yicangdsjk').slideUp();
+                }
+            }
+        }
+
+    }
+    $(window).scroll(function () {
+        var heigthzhengwen_jian= $('.main_content_center').find('.main_content_center_left').height();
+        resetLayout();
+        $('#autoMenu').autoMenu();
+        var heigh=$('.main_content_top').offset().top;
+        var t = document.documentElement.scrollTop || document.body.scrollTop;
+        var top_height= $('.yicangdsjk').height();
+        var shishidibu= $('.main_content_bottom').offset().top;
+        var c ="";
+        $('#autoMenu').height($('#huoqudndkk').height()-40);
+        $('#ckwxcankaowenxian').height($('#huoqudndkk').height()-40);
+        var nav_off_top = $('.huoquoffset').offset().top;
+        if(t>heigh){
+            if(zhid == 1){
+                $('#huoqudndkk').css('top',top_height+20);
+            }
+            var win_height = $(window).height();
+            if(zhid == 1){
+                $('#huoqudndkk').height(win_height-top_height-50);
+            }else{
+                $('#huoqudndkk').height(win_height-top_height-80);
+            }
+            c = $('.main_content_bottom').height();
+        }
+        if(heigthzhengwen==heigthzhengwen_jian){
+            var b = shishidibu-t-$('.yicangdsjk').height()-50;
+            if(t>diheight-$('.main_content_bottom').height()-$('.yicangdsjk').height()*7-30){
+                if(zhid == 1){
+                    $('#huoqudndkk').height(b);
+                }
+                $('#autoMenu').height($('#huoqudndkk').height()-40);
+                $('#ckwxcankaowenxian').height($('#huoqudndkk').height()-40);
+            }
+        }else{
+            var cha =heigthzhengwen-heigthzhengwen_jian;
+            if(zhid == 1){
+                var b = shishidibu-t-$('.yicangdsjk').height()-90;
+            }else{
+                var b = shishidibu-t-$('.yicangdsjk').height();
+            }
+            if(t>diheight-cha-$('.main_content_bottom').height()-$('.yicangdsjk').height()*9-30){
+                $('#huoqudndkk').height(b);
+                $('#autoMenu').height($('#huoqudndkk').height()-40);
+                $('#ckwxcankaowenxian').height($('#huoqudndkk').height()-40);
+            }
+        }
+
+
+    })
+    $(window).resize(function() {
+        resetLayout()
+        var width1=$('.main_content_center_right').width();
+        $('#huoqudndkk').css('width',width1);
+        var wid = $('.main_content_center_left').width();
+        $('.main_content_center_left_yinyong_bao').width(wid*$('.main_content_center_left_yinyong_div').length);
+        for(var t =0;t<$('.main_content_center_left_yinyong_div').length;t++){
+            $('.main_content_center_left_yinyong_div').eq(t).width(wid);
+        }
+        var wid = $('.main_content_center_left').width();
+        var bodywidth= $('body').width();
+        var yemianwidth= $('.main_content').width();
+        $('.qipao').width(wid-40);
+        var zhongs = (bodywidth-yemianwidth)/2+15;
+        $('.qipao').css({'left':zhongs+5});
+    });
+    /* 寮曠敤鏈枃涓嬩竴绡� */
+    var index = 0;
+    function xiayipian(){
+        var a = $('.main_content_center_left_yinyong_div').length;
+        var wid = $('.main_content_center_left').width();
+        var zong = $('.main_content_center_left_yinyong_bao').width();
+        var left = $('.main_content_center_left_yinyong_bao').css('left');
+        var left1 = left.replace(/px/ig, '');
+        var left2 = left1.replace(/-/ig, '');
+        if(index*1+1 != a){
+            $('.main_content_center_left_yinyong_bao').animate({left:"-="+wid});
+            index = index+1;
+        }else{
+           // alert("鏈€鍚庝竴涓�");
+
+        }
+    }
+    /* 寮曠敤鏈枃涓婁竴绡� */
+    function shangyipian(){
+        var wid = $('.main_content_center_left').width();
+        var zong = $('.main_content_center_left_yinyong_bao').width();
+        var left = $('.main_content_center_left_yinyong_bao').css('left');
+        var left1 = left.replace(/px/ig, '');
+        var left2 = left1.replace(/-/ig, '');
+        if(index*1-1 >= 0){
+            $('.main_content_center_left_yinyong_bao').animate({left:"+="+wid});
+            index = index-1;
+        }else{
+           // alert("绗竴涓�")
+        }
+    }
+    /* 涓嬫媺妗嗛€夋嫨瀵艰埅 */
+    function Jump(a){
+        var id = $(a).attr('value');
+        var windowTop = $('#' + id +'').offset().top-10;
+        $('body,html').animate({scrollTop: windowTop}, 'fast');
+    }
+
+    function slide_up(a){
+        if($(a).html()== "+"){
+            $(a).parent('.Author_contribution').next('.Author_contribution_content').stop().slideDown("slow");
+            $(a).html('-')
+        }else if($(a).html()== "-"){
+            $(a).parent('.Author_contribution').next('.Author_contribution_content').stop().slideUp("slow");
+            $(a).html('+')
+        }
+    }
+
+    function Author_details_put_away(a){
+        $(a).parent('.Author_contribution_content').stop().slideUp("slow");
+        $(a).parent('.Author_contribution_content').prev('.Author_contribution').find('i').attr('class','glyphicon glyphicon-menu-down');
+    }
+
+    function zhaiyaozhan(a){
+        if($(a).attr('class') == "glyphicon glyphicon-minus main_content_center_left_one_title_i"){
+            $(a).parent('.main_content_center_left_one_title').next('.zhaiyaojs').stop().slideUp("slow");
+            $(a).attr('class','glyphicon glyphicon-plus main_content_center_left_one_title_i');
+        }else if($(a).attr('class') == "glyphicon glyphicon-plus main_content_center_left_one_title_i"){
+            $(a).parent('.main_content_center_left_one_title').next('.zhaiyaojs').stop().slideDown("slow");
+            $(a).attr('class','glyphicon glyphicon-minus main_content_center_left_one_title_i');
+        }
+    }
+
+    function daochu_div(a,event){
+        var top = $(a).offset().top;
+        var left = $(a).offset().left;
+        $('.daochu_div').css({'top':top+30,'left':left});
+        $('.daochu_div').stop().slideDown("slow");
+        event.stopPropagation();
+    }
+
+    $('body').click(function(){
+        $('.daochu_div').hide();
+        $('.qipao').hide();
+    })
+    $('.qipao').click(function(event){
+        event.stopPropagation();
+    })
+
+
+
+    function guanbiann(){
+        $('.new_full_rich_model').hide();
+        $('.new_full_rich_motaikuang').hide();
+    }
+
+
+    function  dianjitab(a,b){
+        $(a).css({'background':'#dceefb','border-top':'2px solid #2992e2'}).siblings('.main_content_center_right_duoweidu_div').css({'background':'#f0f7fc','border-top':'2px solid #f0f7fc'});
+        $(b).stop().slideDown("slow").siblings('.yuedushu').stop().slideUp("slow");
+    }
+
+    function shouqidk(a){
+        $(a).parent('.yuedushu').stop().slideUp("slow");
+        for(var i = 0 ;i<$('.main_content_center_right_duoweidu_div').length;i++){
+            $('.main_content_center_right_duoweidu_div').eq(i).css({'background':'#f0f7fc','border-top':'2px solid #f0f7fc'});
+        }
+    }
+
+    function zuihoutab (a,b){
+        $(a).css({'background':'#fff','border-top':'2px solid #0d6797','color':'#0d6797'}).siblings('.main_content_center_right_div_tab_top_div').css({'background':'#ebf0f4','border-top':'2px solid #ebf0f4','color':'#333'});
+        $(b).stop().slideDown("slow").siblings('.main_content_center_right_div_tab_con').stop().slideUp("slow");
+    }
+
+    var x11 ="";
+    function mouseMove(ev){
+        Ev= ev || window.event;
+        var mousePos = mouseCoords(ev);
+        x11 = mousePos.x;
+    }
+    function mouseCoords(ev){
+        if(ev.pageX || ev.pageY){
+            return {x:ev.pageX, y:ev.pageY};
+        }
+        return{
+            x:ev.clientX + document.body.scrollLeft - document.body.clientLeft,
+            y:ev.clientY + document.body.scrollTop - document.body.clientTop
+        };
+    }
+    document.onmousemove = mouseMove;
+
+    //鏂规硶2
+    //Firefox鏀寔灞炴€ageX,涓巔ageY灞炴€э紝杩欎袱涓睘鎬у凡缁忔妸椤甸潰婊氬姩璁＄畻鍦ㄥ唴浜�,
+    //鍦–hrome鍙互閫氳繃document.body.scrollLeft锛宒ocument.body.scrollTop璁＄畻鍑洪〉闈㈡粴鍔ㄤ綅绉伙紝
+    //鑰屽湪IE涓嬪彲浠ラ€氳繃document.documentElement.scrollLeft 锛宒ocument.documentElement.scrollTop
+    function getMousePos(event) {
+        var e = event || window.event;
+        var scrollX = document.documentElement.scrollLeft || document.body.scrollLeft;
+        var scrollY = document.documentElement.scrollTop || document.body.scrollTop;
+        var x = e.pageX || e.clientX + scrollX;
+        var y = e.pageY || e.clientY + scrollY;
+        //alert('x: ' + x + '\ny: ' + y);
+        return { 'x': x, 'y': y};
+    }
+
+
+    function showimg(thiss){
+        $('.new_full_rich_motaikuang').show();
+        $('.new_full_rich_model').show();
+        $('.zuo').show();
+        $('.you').show();
+        $('.cas_motaikuang').show();
+        $('.cas_model').show();
+        var mTop = $(thiss).offset().top;
+        $('.new_full_rich_model').css("top",mTop+100);
+        var scr=$(thiss).attr('src');
+        $('.tp').attr('src',scr);
+        var nr=$(thiss).parent('.main_content_center_left_zhengwen_bao_fig_img_bap').next('.main_content_center_left_zhengwen_bao_fig_shuoming').html();
+        $('.neirong').html(nr);
+        var arr=[];
+        for(var i=0;i<$('.main_content_center_left_zhengwen_bao_fig_img_bap').length;i++){
+            var img_src=$('.main_content_center_left_zhengwen_bao_fig_img_bap').eq(i).children('img').attr('src');
+            var zong=$('.main_content_center_left_zhengwen_bao_fig_img_bap').eq(i).next('.main_content_center_left_zhengwen_bao_fig_shuoming').html();
+            var puse = {};
+            puse.shuzi=i+1;
+            puse.src=img_src;
+            puse.zongde=zong;
+            arr[i]=puse;
+        }
+        var a = arr.length;
+        $('.zongdea').html(a);
+        for(var y=0;y<arr.length;y++){
+            if(arr[y].src==scr){
+                $('.yige').html(arr[y].shuzi);
+            }
+        }
+    }
+    function shang(){
+        var arr=[];
+        for(var i=0;i<$('.main_content_center_left_zhengwen_bao_fig_img_bap').length;i++){
+            var img_src=$('.main_content_center_left_zhengwen_bao_fig_img_bap').eq(i).children('img').attr('src');
+            var zong=$('.main_content_center_left_zhengwen_bao_fig_img_bap').eq(i).next('.main_content_center_left_zhengwen_bao_fig_shuoming').html();
+            var puse = {};
+            puse.shuzi=i+1;
+            puse.src=img_src;
+            puse.zongde=zong;
+            arr[i]=puse;
+        }
+        var tptp=$('.tp').attr('src');
+        for(var y=0;y<arr.length;y++){
+            if(arr[y].src==tptp){
+                if(arr[y].src==arr[0].src){
+                   // alert("No figure ahead!");
+                    return false;
+                }else{
+                    var fzsrc=arr[y-1].src;
+                    var fzshuzi=arr[y-1].shuzi;
+                    var fzcontent=arr[y-1].zongde;
+                    $('.tp').attr('src',fzsrc);
+                    $('.yige').html(fzshuzi);
+                    $('.neirong').html(fzcontent);
+                }
+            }
+        }
+
+    }
+
+    function xia(){
+        var arr=[];
+        for(var i=0;i<$('.main_content_center_left_zhengwen_bao_fig_img_bap').length;i++){
+            var img_src=$('.main_content_center_left_zhengwen_bao_fig_img_bap').eq(i).children('img').attr('src');
+            var zong=$('.main_content_center_left_zhengwen_bao_fig_img_bap').eq(i).next('.main_content_center_left_zhengwen_bao_fig_shuoming').html();
+            var puse = {};
+            puse.shuzi=i+1;
+            puse.src=img_src;
+            puse.zongde=zong;
+            arr[i]=puse;
+        }
+        var tptp=$('.tp').attr('src');
+        for(var y=0;y<arr.length;y++){
+            if(arr[y].src==tptp){
+                if(arr[y].src==arr[arr.length-1].src){
+                    //alert("No figure after!");
+                    return false;
+                }else{
+                    var fzsrc=arr[y+1].src;
+                    var fzshuzi=arr[y+1].shuzi;
+                    var fzcontent=arr[y+1].zongde;
+                    $('.tp').attr('src',fzsrc);
+                    $('.yige').html(fzshuzi);
+                    $('.neirong').html(fzcontent);
+                }
+            }
+        }
+
+    }
+    function fanhuidingbu(){
+        $('body,html').animate({scrollTop: 0}, 'fast');
+    }
+    function shu_fanhuidinfgbu(a){
+        $(a).html("Top");
+        $(a).css({'font-size':'13px','line-height':'18px'})
+    }
+    function zhedieyouce(){
+        if(zd_html=="Full size"){
+            width111 = $('.main_content_center_right').width();
+            $('.main_content_center_right').hide();
+            $('.main_content_center_left').width('100%');
+            zd_html="Section";
+        }else if(zd_html=="Section"){
+            $('#huoqudndkk').width(width111);
+            $('.main_content_center_right').show();
+            $('.main_content_center_left').width('60%');
+            zd_html="Full size";
+        }
+
+    }
+
+    var zd_html="Full size";
+
+    function shu_fanhuidinfgbu(a){
+        $(a).html("Top");
+        $(a).css({'font-size':'13px','line-height':'18px'})
+    }
+
+    function u_shu_fanhuidinfgbu(a){
+        $(a).html('<i class="glyphicon glyphicon-arrow-up"></i>');
+        $(a).css({'font-size':'14px','line-height':'40px'})
+    }
+    function shu_zedieyouce(a){
+        $(a).html(zd_html);
+        zd_html=$(a).html();
+        $(a).css({'font-size':'13px','line-height':'18px'})
+    }
+    function u_shu_zedieyouce(a){
+        $(a).css({'font-size':'14px','line-height':'40px'})
+        $(a).html('<i class="glyphicon glyphicon-transfer"></i>');
+    }
+    // 首先定义日期转换函数
+    function convertChineseToEnglishDate(chineseDate) {
+        // 提取年、月、日 - 支持多种中文日期格式
+        const matches = chineseDate.match(/(\d{4})[年\-\\/](\d{1,2})[月\-\\/](\d{1,2})[日]?/);
+        if (!matches || matches.length < 4) {
+            console.warn('无效的日期格式:', chineseDate);
+            return chineseDate; // 返回原内容如果格式不匹配
+        }
+
+        const year = matches[1];
+        const month = parseInt(matches[2]);
+        const day = parseInt(matches[3]);
+
+        const monthNames = [
+            'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+            'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'
+        ];
+
+        return `${day} ${monthNames[month - 1]} ${year}`;
+    }
+
+    // 使用jQuery循环处理所有riqizhuahuan类元素
+    $(document).ready(function() {
+        $('.riqizhuahuan').each(function() {
+            // 获取当前元素的HTML内容
+            const chineseDate = $(this).html().trim();
+
+            // 调用转换函数
+            const englishDate = convertChineseToEnglishDate(chineseDate);
+
+            // 将转换后的日期设置回元素
+            $(this).html(englishDate);
+
+            // 如果需要，可以添加一个类表示已转换
+            $(this).addClass('converted-to-english');
+        });
+    });
+
+    function referenceOrderByType(type){
+        if(type==1){//原文顺序
+            var divTestJQ = $(".main_content_center_left_one_cankaowenxian"); //取得容器对象
+            var divJQ = $(".main_content_center_left_one_cankaowenxian_tab", divTestJQ); //取容器需要重排的对象
+            var EntityList = []; //定义一个数组用于存放要排序的对象
+            divJQ.each(function () {
+                var thisJQ = $(this);
+                EntityList.push({ Name: parseInt(thisJQ.attr("order-1-num"), 10), JQ: thisJQ }); //把要排序的对象和排序的值一起放到一个新的对象里，并存入到数组
+            });
+            EntityList.sort(function (a, b) { //利用数组的排序方法重新排序对象
+                //return b.Name - a.Name; //从大到小
+                return a.Name - b.Name; //从小到大
+            });
+            for (var i = 0; i < EntityList.length; i++) {
+                EntityList[i].JQ.appendTo(divTestJQ); //把排序完的对象重新插入到容器对象
+            };
+        }else if(type==2){//文献年度倒序
+            var divTestJQ = $(".main_content_center_left_one_cankaowenxian"); //取得容器对象
+            var divJQ = $(".main_content_center_left_one_cankaowenxian_tab", divTestJQ); //取容器需要重排的对象
+            var EntityList = []; //定义一个数组用于存放要排序的对象
+            divJQ.each(function () {
+                var thisJQ = $(this);
+                EntityList.push({ Name: parseInt(thisJQ.attr("order-2-num"), 10), JQ: thisJQ }); //把要排序的对象和排序的值一起放到一个新的对象里，并存入到数组
+            });
+            EntityList.sort(function (a, b) { //利用数组的排序方法重新排序对象
+                return b.Name - a.Name; //从大到小
+                //return a.Name - b.Name; //从小到大
+            });
+            for (var i = 0; i < EntityList.length; i++) {
+                EntityList[i].JQ.appendTo(divTestJQ); //把排序完的对象重新插入  到容器对象
+            };
+        }else if(type==3){//文献被引倒序
+            var divTestJQ = $(".main_content_center_left_one_cankaowenxian"); //取得容器对象
+            var divJQ = $(".main_content_center_left_one_cankaowenxian_tab", divTestJQ); //取容器需要重排的对象
+            var EntityList = []; //定义一个数组用于存放要排序的对象
+            divJQ.each(function () {
+                var thisJQ = $(this);
+                EntityList.push({ Name: parseInt(thisJQ.attr("order-3-num"), 10), JQ: thisJQ }); //把要排序的对象和排序的值一起放到一个新的对象里，并存入到数组
+            });
+            EntityList.sort(function (a, b) { //利用数组的排序方法重新排序对象
+                return b.Name - a.Name; //从大到小
+                //return a.Name - b.Name; //从小到大
+            });
+            for (var i = 0; i < EntityList.length; i++) {
+                EntityList[i].JQ.appendTo(divTestJQ); //把排序完的对象重新插入到容器对象
+            };
+        }
+    }
+
+    function downloadCitationFile1(type){
+        downloadCitationFile(type);
+    }
+
+    function downloadCitationFile(type) {
+        var tenantId = '1045748351789510663';
+        var journalId = '1209869159019319353';
+        var language = 'CN';
+        var doi = '10.20009/j.cnki.21-1106/TP.2024-0240';
+        var url = "https://cjournal.hep.com.cn/1000-1220/CN/article/citation/download?tenantId="+tenantId+"&journalId="+journalId+"&language="+language+"&doi="+doi+"&citationType="+type;
+        console.log("下载引用管理文件url："+url);
+        // 创建一个临时的a标签
+        var element = document.createElement('a');
+        element.setAttribute('href', url);
+        element.setAttribute('target', "__blank");
+
+        // 隐藏a标签
+        element.style.display = 'none';
+        document.body.appendChild(element);
+
+        // 模拟点击事件来下载文件
+        element.click();
+
+        // 下载后移除a标签
+        document.body.removeChild(element);
+
+
+    }
+
+    function saveParamsAndJump (domain,tenantId,journalId,articleId) {
+        // 改用 sessionStorage（刷新页面不丢失，关闭标签页后失效）
+        sessionStorage.setItem('articleId', articleId || '');
+        // 跳转页面
+        window.location.href = domain + '/metrics/' + tenantId+"/"+journalId+"/"+articleId;
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        // 初始渲染
+        MathJax.Hub.Queue(["Typeset", MathJax.Hub]);
+        
+        // 监听动态内容变化
+        const observer = new MutationObserver(function(mutations) {
+            MathJax.Hub.Queue(["Typeset", MathJax.Hub]);
+        });
+        
+        observer.observe(document.body, {
+            childList: true,
+            subtree: true
+        });
+    });
+
+
+
+  $(function(){
+        getPreviewArticle();
+        getNextArticle();
+        if($("#trendmd-journal-id") && $("#trendmd-journal-id").length && $("#trendmd-journal-id").length>0){
+			window.setTimeout(function(){
+				var script = document.createElement("script");
+				script.type = "text/javascript";
+				script.src = "https://js.trendmd.com/trendmd.min.js";
+				script.setAttribute("defer","");
+				script.setAttribute("data-trendmdconfig",'{"journal_id":"'+$("#trendmd-journal-id").val()+'", "element":"#trendmd-suggestions"}');
+				document.getElementsByTagName("head")[0].appendChild(script);
+			},1000);
+		}
+        
+    })
+
+    function getPreviewArticle() {
+        var url = "https://cjournal.hep.com.cn/1000-1220/CN/api/site/data/article/preArticle?articleId=1209879241291911399&issueId=1209879166276784986";
+        $.ajax({
+            url: url,
+            type: 'GET',
+            dataType:'json',
+            success: function(res) {
+                if(res.code==200 && res.data!=null) {
+                    $("#pre_article_a").attr("href", 'https://cjournal.hep.com.cn/1000-1220/CN/'+res.data.id);
+                }
+            },
+            error: function(res) {}
+            
+            
+        });
+        
+        
+    }
+    
+    function getNextArticle() {
+        var url = "https://cjournal.hep.com.cn/1000-1220/CN/api/site/data/article/nextArticle?articleId=1209879241291911399&issueId=1209879166276784986";
+        $.ajax({
+            url: url,
+            type: 'GET',
+            dataType:'json',
+            success: function(res) {
+                if(res.code==200 && res.data!=null) {
+                    $("#next_article_a").attr("href", 'https://cjournal.hep.com.cn/1000-1220/CN/'+res.data.id);
+                }
+            },
+            error: function(res) {}
+            
+            
+        });
+        
+    }
+    
+    
+    
+    $(function() {
+        getCitationDetailByWos();
+    })
+   function getCitationDetailByWos() {
+        var url = "https://cjournal.hep.com.cn/1000-1220/CN/api/site/data/article/articleCitedList?pageSize=1&source=WOS&journalId=1209869159019319353&articleId=1209879241291911399";
+        $.ajax({
+            url: url,
+            type: 'GET',
+            dataType:'json',
+            success: function(res) {
+                 
+                if(res.code==200 &&res.listData!=null) {
+                    for(var citation of res.listData) {
+                        $("#citation_count").text(citation.citedCount);
+                        break;
+                    }
+                    
+                }else {
+                    getCitationDetailByCrossRef();   
+                    
+                }
+            },
+            error: function(res) {}
+            
+            
+        });
+        
+    }
+
+
+ function getCitationDetailByCrossRef() {
+        var url = "https://cjournal.hep.com.cn/1000-1220/CN/api/site/data/article/articleCitedList?pageSize=1&source=Crossref&journalId=1209869159019319353&articleId=1209879241291911399";
+        $.ajax({
+            url: url,
+            type: 'GET',
+            dataType:'json',
+            success: function(res) {
+                if(res.code==200 && res.listData!=null) {
+                    for(var catation of res.listData) {
+                        $("#citation_count").text(catation.citedCount);
+                        break;
+                    }   
+                }
+            },
+            error: function(res) {}
+            
+            
+        });
+        
+    }
+   
+   
+   
+    $(function() {
+        processJson();
+    })
+    
+    //数据库字段不全的情况下，查询json报文取字段
+    function processJson() {
+        var url = "https://cjournal.hep.com.cn/1000-1220/CN/api/site/data/article/json?articleId=1209879241291911399&language=CN";
+        $.ajax({
+            url: url,
+            type: 'GET',
+            dataType: 'json',
+            success: function(res) {
+                if(res.code!=null && res.data!=null && res.data.article!=null) {
+                       var article = res.data.article;
+                       //处理通信作者显示不全问题
+                       if(article.articleExtMap!=null) {
+                            for(var ext of article.articleExtMap) {
+                                if(ext.lang=='en') {
+                                    var extInfo = ext.ext;
+                                    if(extInfo!=null) {
+                                        var authorNotes = extInfo.authorNotes;
+                                        var noteText = "";
+                                        if(authorNotes!=null && authorNotes!='' && authorNotes.length>0) {
+                                            for(var note of authorNotes) {
+                                                if(noteText!="") {
+                                                    noteText = noteText+"<br/>";
+                                                }
+                                                noteText+=note;
+                                            }
+                                           // $("#correspAuthorsNoteText").html(noteText);
+                                        }
+                                        
+                                        let subTitleEn = extInfo.subTitle ? `<br/>—${extInfo.subTitle}` : '';
+                                        if(subTitleEn){
+                                            $("#subTitle_en").html(subTitleEn);
+                                        }
+                                    }
+                                    
+                                }
+                                
+                                if(ext.lang=="zh"){
+                                    if(ext.ext){
+                                        let subTitleCn = ext.ext.subTitle ? `<br/>——${ext.ext.subTitle}` : '';
+                                        if(subTitleCn){
+                                            $("#subTitle_cn").html(subTitleCn);
+                                        }
+                                    }
+                                }
+                                
+                            }
+                           
+                       }//if 
+                       
+                        // 遍历backFnGroupList下的fnList
+                        if(article.backFnGroupList != null) {
+                            article.backFnGroupList.forEach(backFn => {
+                              backFn.fnList.forEach(item => {
+                                const pListHtml = item.pList?.join('') || '';
+                                
+                                let titleHtml = '';
+                                var labelText = item.label;
+                                if(!labelText && item.fnType=='conflict') {
+                                    labelText = '利益冲突声明';
+                                }
+                                if(labelText) {
+                                    titleHtml = `
+                                        <div class="main_content_center_left_one_title zhengwem_title yijibiaotidkk">
+                                            <h3 class="cas_nav_daohang"><b>${labelText}</b></h3>
+                                        </div>
+                                    `;
+                                }
+                                let fnHtml = `
+                                    ${titleHtml}
+                                    <p class="main_content_center_left_zhengwen_bao_zhengwen nozuish">${pListHtml}</p>`;
+                                $('#fnListdiv').append(fnHtml);
+                              });
+                            });
+                            
+                            /** fnListdiv中类似这样的src替换掉 **/
+                            $('#fnListdiv').find('.mag_rich_graphic').each(function(index) {
+                                var src = $(this).attr('src');
+                                src = src.replace("{{","");
+                                src = src.replace("}}","");
+                                src = src.replace("jo4FileInfo.file::","");
+                                $(this).attr('src','https://cjournal.hep.com.cn/1000-1220/CN/file/pic?fileId='+src);
+                        
+                            });
+                        }
+                        
+                        if(article.fnList!=null) {
+                            article.fnList.forEach(item => {
+                                const fn = item.id === 'fn-1' ? item.content : '';
+                                if(fn) {
+                                    const fnListHtml = `<p>${fn}</p>`;
+                                    $('#fnListContent').append(fnListHtml);
+                                }
+                            });
+                        }
+                }
+            },
+            error: function(res) {}
+        });
+    }
+     
+
+    function doDownloadPdf() {
+        console.log("下载pdf文件");
+        var pdfFileId = "";
+        if(pdfFileId==null || pdfFileId=='') {
+            return;
+        }
+        var articleTitle = "面向混合专家模型的流行专家预取策略";
+        var url = "https://cjournal.hep.com.cn/1000-1220/CN/file/fetch?fileId="+pdfFileId+"&fileName="+articleTitle+".pdf";
+        //下载pdf文件
+        var domain = "https://cjournal.hep.com.cn/1000-1220/CN";
+        var url = `${domain}/file/fetch?fileId=${pdfFileId}&fileName=${encodeURIComponent(articleTitle)}.pdf`;
+        // 4. 安全下载（创建a标签模拟点击，不跳转页面）
+        try {
+            const link = document.createElement('a');
+            link.href = url;
+            // 指定下载文件名
+            link.download = `${articleTitle}.pdf`;
+            // 新窗口打开（兼容部分浏览器限制）
+            link.target = '_blank';
+            // 防止页面跳转
+           
+           // link.rel = 'noopener noreferrer';
+            
+            // 模拟点击触发下载
+            document.body.appendChild(link);
+            link.click();
+            // 下载后移除元素
+            document.body.removeChild(link);
+            
+            console.log("PDF下载请求已发送：", url);
+        } catch (error) {
+            console.error("PDF下载失败：", error);
+            alert("PDF下载失败，请稍后重试");
+        }
+        
+    }
+    
+</script>
+
+
+<script src="https://static.contrimetric.com/widget_online/1935235321614594280/1666/contrimetric_widget.min.js" defer></script>
+
+<div class="main_content_bottom">
+    <!--底部-->
+<div class="footer">
+    <div class="banquan">
+        Copyright © Higher Education Press. <br class="visible-xs">Powered by Beijing Magtech Co. Ltd<br/>
+        <a href="https://beian.miit.gov.cn" target="_blank" style="color:#fff;">京ICP备12020869号-1</a>　<a href="https://beian.miit.gov.cn" target="_blank" style="color:#fff;">京ICP备150856号</a>　<br class="visible-xs"><img src="https://journal.hep.com.cn/hep_frontier_en/images/icp.png"> 京公网安备11010202008535号<br/>
+        网络出版服务许可证网出证(京)字第127号<br>
+        Service: 010-58582445 (Technology); <br class="visible-xs">010-58556485 (Subscription)　<br class="visible-xs">E-mail: subscribe@hep.com.cn<br/>
+    </div>
+</div>
+<!--底部end-->
+<!--返回顶部-->
+<div class="top_web" id="backtop" style="display:block;">
+    <span class="glyphicon glyphicon-menu-up" aria-hidden="true" ></span>
+</div>
+
+<!-- 百度统计 -->
+<script>
+var _hmt = _hmt || [];
+(function() {
+  var hm = document.createElement("script");
+  hm.src = "https://hm.baidu.com/hm.js?522e001b36be5f6f593c592bf02ce2ca";
+  var s = document.getElementsByTagName("script")[0]; 
+  s.parentNode.insertBefore(hm, s);
+})();
+</script>
+
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-40JBR51S7J"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-40JBR51S7J');
+</script>
+</div>
+
+</body>
+
+
+</html>
