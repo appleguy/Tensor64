@@ -85,3 +85,11 @@ https://github.com/meta-pytorch/torchrec/blob/main/torchrec/modules/fused_embedd
 https://meta-pytorch.org/torchrec/modules-api-reference.html	{{d}}	docs	TorchRec documents embedding collection and quantized table APIs for recommendation workloads; no D640 Engram schedule evidence.
 https://pypi.org/project/torchrec/0.8.0/	{{d}}	product	BSD-3 TorchRec 0.8.0 release page is old and lists newer versions; verify current runtime compatibility before considering adoption.
 https://github.com/pytorch/FBGEMM/blob/main/fbgemm_gpu/fbgemm_gpu/split_table_batched_embeddings_ops_training.py	{{d}}	repo	FBGEMM specialized table backend documents sparse gradients, rowwise optimizers and stochastic rounding for non-FP32 weights, adjacent but not evidence for D640 QAT.
+https://aclanthology.org/2025.naacl-findings.429.pdf	{{d}}	paper	Adjacent embedding-initialization study found early freezing did not rescue mismatched teacher-derived embeddings; not an Engram table study.
+https://guoshaoyang-pku.github.io/blogs/ngram-gap-mechanism-guide/experiment-registry.html	{{d}}	product	Experiment registry documents the low-confidence nanoGPT table-LR/freeze study setup and gap metric, not D640 held-out BPB.
+https://arxiv.org/abs/2610.31125	{{d}}	paper	Delta N-gram freezes a compatible pretrained native table/core and offline-trains a writer for continual patch memory; distinct from random-table Engram pretraining.
+https://github.com/af-74413592/delta-ngram	{{d}}	repo	Author-associated Delta N-gram research implementation, 66 commits and small audience; no root license or releases shown.
+https://github.com/af-74413592/delta-ngram/blob/master/README.md	{{d}}	docs	README documents offline writer training against a frozen pretrained N-gram model and CPU smoke path; not D640 recipe.
+https://github.com/af-74413592/delta-ngram/blob/master/pyproject.toml	{{d}}	repo	Package metadata names delta-ngram 0.1.0 and Python >=3.11; no repository license surfaced.
+https://github.com/af-74413592/delta-ngram/issues	{{d}}	forum	Issue tracker contains a user implementation report and maintainer fidelity discussion, opened as issue #1.
+https://github.com/af-74413592/delta-ngram/issues/1	{{d}}	forum	Independent AtomicNG user and Delta N-gram author discuss a D1 count bug and fix, a specific reproducibility warning not a D640 endorsement.
