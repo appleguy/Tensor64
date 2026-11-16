@@ -227,3 +227,6 @@ https://arxiv.org/html/2503.15450	{{d}}	paper	SkyLadder compares context sizes a
 https://arxiv.org/abs/2404.07647	{{dt}}	paper	Pythia 14M–410M head spectrum and rank-constrained probes link anisotropy with saturation; use as diagnostics, not direct D640 scaling.
 https://aclanthology.org/2022.acl-long.465.pdf	{{dt}}	paper	Low-rank classifiers can have unargmaxable classes, but observed cases across 150 models are rare; validate D640 empirically.
 https://arxiv.org/abs/1711.03953	{{dt}}	paper	Mixture of Softmaxes improves classic RNN LM perplexity by increasing output-distribution rank; architecture-specific precedent only.
+https://arxiv.org/abs/2611.16265	{{dt}}	paper	278M 3x8 looped LM uses remaining-time feedback interpolation; PPL and norm stability improve versus direct feedback, but architecture/horizon differs from D640.
+https://arxiv.org/abs/2605.18797	{{dt}}	paper	Fully Looped Transformer reports gradient oscillation/residual explosion at high loop counts and topology-specific stabilization, not directly transferable to D640.
+https://arxiv.org/abs/2610.31943	{{dt}}	paper	19M synthetic multi-seed study finds loop normalization is not sufficient; topology/readout agreement predicts usable depth and norms alone can misdiagnose failure.

@@ -8,3 +8,5 @@ Pass 45: new batch-scaling evidence ties optimal/critical batch mainly to data h
 Pass 46: current architecture supports 512 tokens, but launcher and live process train seq256 at 131K tokens/update; 125M fixed-compute evidence says optimal length is task-dependent. Preserve 256 baseline; compare 256/512 only with matched tokens and task-specific eval.
 
 Pass 47: S264-S266 add LM-head rank/saturation evidence; retain rank-128 until exact D640 BPB/price evidence, and log head spectrum/isotropy. New sources reset saturation; M1/M2 and sibling Done sections remain open.
+
+Pass 48: RLT/FLT and topology-agreement evidence favors preserving D640 recurrence while checking train/eval/generation parity, per-loop state/output and heldout quality. New sources reset saturation; siblings and M1/M2 remain pending.
