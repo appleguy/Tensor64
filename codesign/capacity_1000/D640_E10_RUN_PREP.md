@@ -34,3 +34,9 @@ Rows (8192 x 340 B, 5440 sectors) at LBA 8400000 over SC64 USB after sd_release 
 Run (v8k/run1_out/raw-1): PASS, 128 token IDs + logit CRCs exact vs v8k/expected-t75.txt. Peak stack 17,232 B (paint hit=1).
 RDRAM high-water 6,939,952 B: under strict 7,597,480 by 657,528 B (16K split ring 7,533,936: -593,984). heap peak 5,427,480; heap total 6,876,136. Head 569,664 B (16K 1,098,048).
 Time: 2,286,647,768 ticks = 24.39 s (93.75 MHz) = ~190.6 ms/generated token vs 16K split ring 2,819,887,519 ticks (pass 8, ~235 ms): -18.9%. No same-session ABBA run.
+
+## b-ecz.4: REAL-weights D640 8K ROM on console PASS (t64-hw-sonnet, 2026-11-16)
+Weights: ckpt_step_17172 (EngramV2, 805.3M table params), 8K tokenizer 27ac228a; export commit 13c34a11 (export_g3_checkpoint.py D640/8K); bank sol11_bank.bin sha 9fd20bfd6c25b72a52808468dc448946ffd05ac2726c4afc0a5ed847b35c8bdf written in place at card extent [[3771392,838876]] (card MATCH after USB write), rows at LBA 8400000. ROM build_card/g5l2 sha 14e12b4a (extent differs from the exporter's [[8192,..]], which overlaps live exFAT data). Files: Tensor64-Private/working/b-ecz4 (run1_out/raw-1, RUN.md).
+Run: PASS, 128 physical autoregressive token IDs and logit CRCs exact vs host C sampler (expected-t75.txt sha 9b68cddd; torch also agrees 128/128). Bank extent + SHA reverified on console.
+Peak stack 17,232 B (paint hit=1). RDRAM high-water 6,939,952 B (657,528 B under strict 7,597,480); heap peak 5,427,480; heap total 6,876,136.
+Time: phase start->end 2,638,846,460 ticks = 28.15 s (same 93.75 MHz assumption as pass 9) = ~219.9 ms/generated token, +15.4% vs synthetic bank pass 9 (190.6). PI wait ~45% of the run; real data/bank is slower than synthetic; attribution toward 750 is b-ecz.3. Single run, no ABBA. Note result.json reports ticks_per_second 46,875,000 (would double all ms figures); unit not reconciled yet.

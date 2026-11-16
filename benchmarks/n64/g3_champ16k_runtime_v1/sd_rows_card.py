@@ -189,12 +189,53 @@ def usb_rows(rows_path, sd, write, bank_bytes=BANK_BYTES, extra_guards=()):
     return 0
 
 
+def usb_bank(bank_path, lba, sd, write):
+    """Write the bank file in place over a known extent (the disposable exFAT bank file), read it back, compare sha."""
+    n = os.path.getsize(bank_path) // SECT
+    assert os.path.getsize(bank_path) % SECT == 0 and os.path.getsize(bank_path) == BANK_BYTES
+    cap = sd.capacity_sectors()
+    print(f'bank extent LBA {lba}..{lba + n - 1} ({n} sectors), card capacity {cap}')
+    if lba + n > cap:
+        sys.exit('bank extent beyond card capacity')
+    want = hashlib.sha256(open(bank_path, 'rb').read()).hexdigest()
+    chunk = 1024
+    import time
+    t0 = time.monotonic()
+
+    def rd(l, k):
+        for att in range(4):
+            try:
+                return sd.read(l, k)
+            except (TimeoutError, RuntimeError) as e:
+                print(f'read lba={l} retry {att + 1}: {e!r}', file=sys.stderr)
+                sd.l.resync()
+        return sd.read(l, k)
+    if write:
+        with open(bank_path, 'rb') as f:
+            for i in range(0, n, chunk):
+                k = min(chunk, n - i)
+                cur = rd(lba + i, k)
+                data = f.read(k * SECT)
+                if (i // chunk) % 40 == 0:
+                    print(f'  bank write {i}/{n} sectors {time.monotonic() - t0:.0f}s', flush=True)
+                if cur != data:
+                    sd.write(lba + i, data)
+    h = hashlib.sha256()
+    for i in range(0, n, chunk):
+        h.update(rd(lba + i, min(chunk, n - i)))
+        if (i // chunk) % 100 == 0:
+            print(f'  bank verify {i}/{n} sectors {time.monotonic() - t0:.0f}s', flush=True)
+    print(f'bank readback sha256 {h.hexdigest()[:16]} want {want[:16]}', 'MATCH' if h.hexdigest() == want else 'MISMATCH')
+    return 0 if h.hexdigest() == want else 1
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('mode', choices=['image', 'device', 'verify', 'usb', 'usb-image'])
+    ap.add_argument('mode', choices=['image', 'device', 'verify', 'usb', 'usb-image', 'usb-bank'])
     ap.add_argument('rows')
     ap.add_argument('target', nargs='?')
     ap.add_argument('--bank')
+    ap.add_argument('--bank-lba', type=int, help='usb-bank: first LBA of the in-place bank extent')
     ap.add_argument('--rows-lba', type=int, help='rows extent LBA (G3_SD_ROWS_LBA build constant; default 1048576)')
     ap.add_argument('--guard-lba', type=int, action='append', default=[], help='usb: extra sector(s) hashed before/after (bank first/last)')
     ap.add_argument('--dry-run', action='store_true', help='usb: read target + guard sectors only')
@@ -208,7 +249,7 @@ def main():
         rc = usb_rows(a.rows, sd, True, bank_bytes=16 * SECT)
         print('write log:', min(l for l, n in sd.log), max(l + n for l, n in sd.log) - 1)
         return rc or (1 if verify(a.rows, a.target) else 0)
-    if a.mode == 'usb':
+    if a.mode in ('usb', 'usb-bank'):
         if not (a.dry_run or a.yes):
             sys.exit('usb mode writes sectors; use --dry-run or --yes')
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'scripts'))
@@ -225,6 +266,8 @@ def main():
             with live.RawSC64Serial(sess.port.removeprefix('serial://'), 5.0) as link:
                 sd = SC64SD(link)
                 try:
+                    if a.mode == 'usb-bank':
+                        return usb_bank(a.bank, a.bank_lba, sd, not a.dry_run)
                     return usb_rows(a.rows, sd, not a.dry_run, extra_guards=a.guard_lba)
                 finally:
                     sd.close()
