@@ -1,0 +1,741 @@
+
+<!DOCTYPE html>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="generator" content="Docutils 0.17.1: http://docutils.sourceforge.net/" />
+
+    <title>Train an LLM using Maximal Update Parameterization &#8212; Cerebras Developer Documentation</title>
+    
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../../../../_static/styles/theme.css?digest=1999514e3f237ded88cf" rel="stylesheet">
+<link href="../../../../_static/styles/pydata-sphinx-theme.css?digest=1999514e3f237ded88cf" rel="stylesheet">
+
+    
+  <link rel="stylesheet"
+    href="../../../../_static/vendor/fontawesome/5.13.0/css/all.min.css">
+  <link rel="preload" as="font" type="font/woff2" crossorigin
+    href="../../../../_static/vendor/fontawesome/5.13.0/webfonts/fa-solid-900.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin
+    href="../../../../_static/vendor/fontawesome/5.13.0/webfonts/fa-brands-400.woff2">
+
+    <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css" />
+    <link rel="stylesheet" type="text/css" href="../../../../_static/copybutton.css" />
+    <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css" />
+    <link rel="stylesheet" type="text/css" href="../../../../_static/tabs.css" />
+    <link rel="stylesheet" type="text/css" href="../../../../_static/custom.css" />
+    
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../../../../_static/scripts/pydata-sphinx-theme.js?digest=1999514e3f237ded88cf">
+
+    <script data-url_root="../../../../" id="documentation_options" src="../../../../_static/documentation_options.js"></script>
+    <script src="../../../../_static/jquery.js"></script>
+    <script src="../../../../_static/underscore.js"></script>
+    <script src="../../../../_static/doctools.js"></script>
+    <script src="../../../../_static/clipboard.min.js"></script>
+    <script src="../../../../_static/copybutton.js"></script>
+    <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script src="../../../../_static/feedback.js"></script>
+    <link rel="shortcut icon" href="../../../../_static/cs-favicon.png"/>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="docsearch:language" content="en">
+    
+
+    <!-- Google Analytics -->
+    
+  <script async type="text/javascript" src="/_/static/javascript/readthedocs-addons.js"></script><meta name="readthedocs-project-slug" content="cerebras-systems-cerebras-systems-developer-documentation" /><meta name="readthedocs-version-slug" content="latest" /><meta name="readthedocs-resolver-filename" content="/wsc/Model-zoo/tutorials/mup/mup_docs.html" /><meta name="readthedocs-http-status" content="200" /></head>
+  <body data-spy="scroll" data-target="#bd-toc-nav" data-offset="60">
+    
+    <div class="container-fluid" id="banner"></div>
+
+    
+    <nav class="navbar navbar-light navbar-expand-lg bg-light fixed-top bd-navbar" id="navbar-main"><div class="container-xl">
+
+  <div id="navbar-start">
+    
+    
+
+<a class="navbar-brand" href="../../../../index.html">
+  <img src="../../../../_static/CER_logo.svg" class="logo" alt="logo">
+</a>
+
+
+    
+  </div>
+
+  <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbar-collapsible" aria-controls="navbar-collapsible" aria-expanded="false" aria-label="Toggle navigation">
+    <span class="navbar-toggler-icon"></span>
+  </button>
+
+  
+  <div id="navbar-collapsible" class=" collapse navbar-collapse">
+    <div id="navbar-center" class="mr-auto">
+      
+      <div class="navbar-center-item">
+        <ul id="navbar-main-elements" class="navbar-nav">
+    <li class="toctree-l1 nav-item">
+ <a class="reference internal nav-link" href="../../../port/define-model/modules.html">
+  Model Zoo API
+ </a>
+</li>
+
+<li class="toctree-l1 nav-item">
+ <a class="reference internal nav-link" href="../../../api/cerebras_pytorch/index.html">
+  Cerebras PyTorch API
+ </a>
+</li>
+
+    
+</ul>
+      </div>
+      
+    </div>
+
+    <div id="navbar-end">
+      
+      <div class="navbar-end-item">
+        <ul id="navbar-icon-links" class="navbar-nav" aria-label="Icon Links">
+      </ul>
+      </div>
+      
+    </div>
+  </div>
+</div>
+    </nav>
+    
+
+    <div class="container-xl">
+      <div class="row">
+          
+            
+            <!-- Only show if we have sidebars configured, else just a small margin  -->
+            <div class="col-12 col-md-3 bd-sidebar">
+              <div class="sidebar-start-items"><form class="bd-search d-flex align-items-center" action="../../../../search.html" method="get">
+  <i class="icon fas fa-search"></i>
+  <input type="search" class="form-control" name="q" id="search-input" placeholder="Search the docs ..." aria-label="Search the docs ..." autocomplete="off" >
+</form><nav class="bd-links" id="bd-docs-nav" aria-label="Main navigation">
+  <div class="bd-toc-item active">
+    <ul class="current nav bd-sidenav">
+ <li class="toctree-l1">
+  <a class="reference internal" href="../llm.html">
+   Training and fine-tuning a Large Language Model (LLM)
+  </a>
+ </li>
+ <li class="toctree-l1">
+  <a class="reference internal" href="../position-interpolation.html">
+   Extend context length using Position Interpolation
+  </a>
+ </li>
+ <li class="toctree-l1">
+  <a class="reference internal" href="../train_with_long_sequences.html">
+   Train an LLM with a large or small context window
+  </a>
+ </li>
+ <li class="toctree-l1">
+  <a class="reference internal" href="../train_with_instruction_tuning.html">
+   Instruction fine-tuning for LLMs
+  </a>
+ </li>
+ <li class="toctree-l1">
+  <a class="reference internal" href="../sparsity.html">
+   Train a model with weight sparsity
+  </a>
+ </li>
+ <li class="toctree-l1">
+  <a class="reference internal" href="../microbatching.html">
+   Optimize Performance with Automatic Microbatching
+  </a>
+ </li>
+ <li class="toctree-l1 current active has-children">
+  <a class="current reference internal" href="#">
+   Train an LLM using Maximal Update Parameterization
+  </a>
+  <input checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" type="checkbox"/>
+  <label for="toctree-checkbox-1">
+   <i class="fas fa-chevron-down">
+   </i>
+  </label>
+  <ul>
+   <li class="toctree-l2">
+    <a class="reference internal" href="gpt_mup.html">
+     Configure μP for GPT-Style Models
+    </a>
+   </li>
+   <li class="toctree-l2">
+    <a class="reference internal" href="bert_mup.html">
+     Configure μP for BERT Pretrain (Beta)
+    </a>
+   </li>
+   <li class="toctree-l2">
+    <a class="reference internal" href="t5_mup.html">
+     Configure μP for T5 (Beta)
+    </a>
+   </li>
+  </ul>
+ </li>
+ <li class="toctree-l1">
+  <a class="reference internal" href="mup_docs_legacy.html">
+   Train an LLM using Maximal Update Parameterization with Legacy Params
+  </a>
+ </li>
+ <li class="toctree-l1">
+  <a class="reference internal" href="../dynamic-loss-scaling.html">
+   Dynamic loss scaling
+  </a>
+ </li>
+ <li class="toctree-l1">
+  <a class="reference internal" href="../num-tokens-loss-scaling.html">
+   Training with number of tokens loss scaling
+  </a>
+ </li>
+</ul>
+
+  </div>
+</nav>
+              </div>
+              <div class="sidebar-end-items">
+              </div>
+            </div>
+            
+          
+
+          
+          <div class="d-none d-xl-block col-xl-2 bd-toc">
+            
+              
+              <div class="toc-item">
+                
+<div class="tocsection onthispage mt-5 pt-1 pb-3">
+    <i class="fas fa-list"></i> On this page
+</div>
+
+<nav id="bd-toc-nav">
+    <ul class="visible nav section-nav flex-column">
+ <li class="toc-h2 nav-item toc-entry">
+  <a class="reference internal nav-link" href="#background">
+   Background
+  </a>
+  <ul class="visible nav section-nav flex-column">
+   <li class="toc-h3 nav-item toc-entry">
+    <a class="reference internal nav-link" href="#transferring-hyperparameters">
+     Transferring hyperparameters
+    </a>
+   </li>
+  </ul>
+ </li>
+ <li class="toc-h2 nav-item toc-entry">
+  <a class="reference internal nav-link" href="#configuring-p-params-for-your-model">
+   Configuring μP Params For Your Model
+  </a>
+  <ul class="visible nav section-nav flex-column">
+   <li class="toc-h3 nav-item toc-entry">
+    <a class="reference internal nav-link" href="#base-dimensions">
+     Base dimensions
+    </a>
+   </li>
+   <li class="toc-h3 nav-item toc-entry">
+    <a class="reference internal nav-link" href="#initialization-values">
+     Initialization Values
+    </a>
+   </li>
+   <li class="toc-h3 nav-item toc-entry">
+    <a class="reference internal nav-link" href="#hyperparameters">
+     Hyperparameters
+    </a>
+   </li>
+   <li class="toc-h3 nav-item toc-entry">
+    <a class="reference internal nav-link" href="#lr-adjustment-groups">
+     LR Adjustment Groups
+    </a>
+   </li>
+   <li class="toc-h3 nav-item toc-entry">
+    <a class="reference internal nav-link" href="#final-config">
+     Final Config
+    </a>
+   </li>
+  </ul>
+ </li>
+ <li class="toc-h2 nav-item toc-entry">
+  <a class="reference internal nav-link" href="#p-compatible-models">
+   μP-Compatible Models
+  </a>
+ </li>
+ <li class="toc-h2 nav-item toc-entry">
+  <a class="reference internal nav-link" href="#implementation-notes">
+   Implementation notes
+  </a>
+ </li>
+ <li class="toc-h2 nav-item toc-entry">
+  <a class="reference internal nav-link" href="#best-practices">
+   Best Practices
+  </a>
+ </li>
+ <li class="toc-h2 nav-item toc-entry">
+  <a class="reference internal nav-link" href="#related-research">
+   Related research
+  </a>
+ </li>
+</ul>
+
+</nav>
+              </div>
+              
+              <div class="toc-item">
+                
+              </div>
+              
+            
+          </div>
+          
+
+          
+          
+            
+          
+          <main class="col-12 col-md-9 col-xl-7 py-md-5 pl-md-5 pr-md-4 bd-content" role="main">
+              
+              <div>
+                
+  <section id="train-an-llm-using-maximal-update-parameterization">
+<span id="wsc-modelzoo-tutorials-mup-mup-docs"></span><h1>Train an LLM using Maximal Update Parameterization<a class="headerlink" href="#train-an-llm-using-maximal-update-parameterization" title="Permalink to this headline">#</a></h1>
+<p>In this guide, you will learn how to configure an LLM in
+<a class="reference external" href="https://arxiv.org/abs/2203.03466">μP (Maximal Update Parametrization)</a> and perform
+<a class="reference external" href="https://openreview.net/pdf?id=Bx6qKuBM2AD">μTransfer</a> in order to transfer optimized
+hyperparameters from a scaled-down version of the LLM (a “proxy model”) to the target
+model, thereby reducing the time and cost of hyperparameter sweeps.</p>
+<p>If you are already familiar with the μP and μTransfer techniques, feel free to skip ahead
+to <a class="reference internal" href="#configuring-mup-params"><span class="std std-ref">Configuring μP Params For Your Model</span></a>.</p>
+<section id="background">
+<h2>Background<a class="headerlink" href="#background" title="Permalink to this headline">#</a></h2>
+<p>Transformer models are commonly trained using Standard Parametrization (SP) where model
+weights are initialized from normal distributions with constant standard deviation or
+standard deviation based on the shape of each layer. However, as models scale to many
+parameters, the parametrization does not account for potential inter-layer interactions,
+resulting in unstable training. This instability can cause costly restarts. Furthermore,
+hyperparameters do not transfer well as models scale in size.</p>
+<p>μP addresses these challenges by enabling:</p>
+<ul class="simple">
+<li><p>Stable training dynamics at a large scale by controlling the initialization, activations
+magnitude, and layer-wise adaptive learning rates independent of model width</p></li>
+<li><p>Zero-shot hyperparameter transfer from a smaller model to larger model. Essentially,
+μP facilitates width invariance to the model’s hyperparameters.</p></li>
+</ul>
+<p>For example, the <a class="reference external" href="https://arxiv.org/pdf/2304.03208.pdf">Cerebras-GPT</a> family of
+models was trained using both SP and μP parametrizations. For SP configuration,
+the hyperparameters were chosen from the best results found in the literature. For
+μP configurations, μTransfer enabled scaling hyperparameters from a 40M parameter
+model to models up to 2.7B parameters, resulting in a lower loss. These results highlight
+how μP can improve large model scaling, improving accuracy, and hyperparameter
+predictability at scale.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Appendix G in <a class="reference external" href="https://arxiv.org/pdf/2304.03208.pdf">Cerebras-GPT paper</a> contains the
+learnings from the Cerebras team while using μP, including
+implementation differences with versus SP, μP hyperparameter
+search details, and advice for practitioners regarding the critical batch size.</p>
+<p>In particular, we suggest looking at <strong>Table 14: Cheat Sheet: All implementation details
+required to compare SP and μP</strong>, to identify differences between μP and SP parametrizations.</p>
+</div>
+<section id="transferring-hyperparameters">
+<h3>Transferring hyperparameters<a class="headerlink" href="#transferring-hyperparameters" title="Permalink to this headline">#</a></h3>
+<p><a class="reference external" href="https://openreview.net/pdf?id=Bx6qKuBM2AD">μTransfer</a> is a hyperparameter transfer
+paradigm that makes zero-shot transfer of near-optimal hyperparameters possible from a
+small version of the model to a large model via μP. The “small model” is called the
+<em>proxy-model</em> for which the hyperparameters are tuned, and the “large model” is referred
+to as the <em>target-model</em>.</p>
+<p>The μTransfer procedure can be broken down as follows:</p>
+<ol class="arabic">
+<li><p>Tune nearly optimal hyperparameters of the “proxy-model”. In particular,
+the optimal learning rate, the initialization standard deviation, and the embedding multiplier
+will be relevant to derive scaling formulas for the “target-model”.</p>
+<p>As an example, the <a class="reference external" href="https://arxiv.org/pdf/2304.03208.pdf">Cerebras-GPT</a> family used a 200 sample random
+hyperparameter search on a 40M parameter proxy model trained on 600M tokens with a batch
+size of 131k tokens. You can find results and details on the optimal hyperparameters in
+<a class="reference external" href="https://arxiv.org/pdf/2304.03208.pdf">Appendix G of the paper</a>.</p>
+</li>
+<li><p>Scale up the hyperparameters based on the size of the <em>target-model</em>.
+As of release 2.3, much of this scaling is now automated by default when μP params are
+specified in the config.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Old configs are still expected to work in the same manner as they did before, see
+<a class="reference external" href="mup_docs_legacy.html">the legacy μP guide</a> for more information.</p>
+</div>
+<p>Scaling the hyperparameter values from proxy to target model is defined by a series of
+equations depending on the <em>layer width multiplier</em> <span class="math notranslate nohighlight">\(m_{width}=d_{target}/d_{proxy}\)</span>
+where <span class="math notranslate nohighlight">\(d\)</span> stands for the width of each layer.</p>
+<p>For example, let’s use the 40M parameter Cerebras-GPT model as a proxy model and 2.7B parameter
+Cerebras-GPT model as the target model. The 40M model has a hidden size of 256, and the 2.7B model has a hidden size of
+2560. Thus <span class="math notranslate nohighlight">\(d_{proxy}=256\)</span>, <span class="math notranslate nohighlight">\(d_{target} = 2560\)</span>, and <span class="math notranslate nohighlight">\(m_{width}=d_{target}/d_{proxy} = 10\)</span>.
+These equations are found in Table 14 Appendix G of <a class="reference external" href="https://arxiv.org/pdf/2304.03208.pdf">Cerebras-GPT paper</a>.</p>
+</li>
+</ol>
+<p>In a transformer model, it is helpful to identify which hyperparameters can be μTransferred:</p>
+<table class="table" id="id5">
+<caption><span class="caption-text">Transferability of hyperparameters in μP</span><a class="headerlink" href="#id5" title="Permalink to this table">#</a></caption>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>μTransferred Across (They define the training scale)</p></th>
+<th class="head"><p>μTransferable</p></th>
+<th class="head"><p>Not μTransferable (They depend on model and data size)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Width, Depth, Batch Size, Training Time, Sequence Length</p></td>
+<td><p>Optimization Params, Per-Layer Initialization Variance, Parameter Multipliers</p></td>
+<td><p>Regularization Params</p></td>
+</tr>
+</tbody>
+</table>
+<ul class="simple">
+<li><p>Optimization params: learning rate (LR), momentum, Adam beta, LR schedule, etc.</p></li>
+<li><p>Regularization params: Dropout, weight decay, etc.</p></li>
+<li><p>Parameter multipliers describe multiplicative constants that apply to weights/biases (embeddings scale, output logits alpha, etc.)</p></li>
+</ul>
+</section>
+</section>
+<section id="configuring-p-params-for-your-model">
+<span id="configuring-mup-params"></span><h2>Configuring μP Params For Your Model<a class="headerlink" href="#configuring-p-params-for-your-model" title="Permalink to this headline">#</a></h2>
+<p>In this example, you will perform μTransfer on a GPT-3 2.7B model using a 40M proxy model.</p>
+<p>You can enable and configure μP through the model and optimizer params. These parameters
+differ slightly depending on the backbone of the model for which you want to implement muP,
+but the overall structure stays the same.</p>
+<p>The corresponding config for the 2.7B model is:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">trainer</span><span class="p">:</span><span class="w"></span>
+<span class="w">  </span><span class="nt">init</span><span class="p">:</span><span class="w"></span>
+<span class="w">    </span><span class="l l-Scalar l-Scalar-Plain">...</span><span class="w"></span>
+<span class="w">    </span><span class="l l-Scalar l-Scalar-Plain">model</span><span class="p p-Indicator">:</span><span class="w"></span>
+<span class="w">      </span><span class="l l-Scalar l-Scalar-Plain">...</span><span class="w"></span>
+<span class="w">      </span><span class="l l-Scalar l-Scalar-Plain">hidden_size</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2560</span><span class="w"></span>
+<span class="w">      </span><span class="nt">filter_size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10240</span><span class="w"></span>
+<span class="w">      </span><span class="nt">num_hidden_layers</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">32</span><span class="w"></span>
+<span class="w">      </span><span class="nt">embedding_initializer</span><span class="p">:</span><span class="w"></span>
+<span class="w">        </span><span class="nt">a</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">-0.04</span><span class="w"></span>
+<span class="w">        </span><span class="nt">b</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.04</span><span class="w"></span>
+<span class="w">        </span><span class="nt">mean</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0</span><span class="w"></span>
+<span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">truncated_normal</span><span class="w"></span>
+<span class="w">        </span><span class="nt">std</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.02</span><span class="w"></span>
+<span class="w">      </span><span class="nt">initializer</span><span class="p">:</span><span class="w"></span>
+<span class="w">        </span><span class="nt">a</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">-0.04</span><span class="w"></span>
+<span class="w">        </span><span class="nt">b</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.04</span><span class="w"></span>
+<span class="w">        </span><span class="nt">mean</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0</span><span class="w"></span>
+<span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">truncated_normal</span><span class="w"></span>
+<span class="w">        </span><span class="nt">std</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.02</span><span class="w"></span>
+<span class="w">      </span><span class="nt">output_layer_initializer</span><span class="p">:</span><span class="w"></span>
+<span class="w">        </span><span class="nt">a</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">-0.04</span><span class="w"></span>
+<span class="w">        </span><span class="nt">b</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.04</span><span class="w"></span>
+<span class="w">        </span><span class="nt">mean</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0</span><span class="w"></span>
+<span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">truncated_normal</span><span class="w"></span>
+<span class="w">        </span><span class="nt">std</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.02</span><span class="w"></span>
+<span class="w">      </span><span class="nt">attention_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">scaled_dot_product</span><span class="w"></span>
+<span class="w">      </span><span class="l l-Scalar l-Scalar-Plain">...</span><span class="w"></span>
+<span class="w">    </span><span class="nt">optimizer</span><span class="p">:</span><span class="w"></span>
+<span class="w">      </span><span class="nt">AdamW</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">...</span><span class="w"></span>
+<span class="w">    </span><span class="nt">precision</span><span class="p">:</span><span class="w"></span>
+<span class="w">      </span><span class="l l-Scalar l-Scalar-Plain">...</span><span class="w"></span>
+<span class="w">    </span><span class="nt">schedulers</span><span class="p">:</span><span class="w"></span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">...</span><span class="w"></span>
+<span class="w">    </span><span class="nt">callbacks</span><span class="p">:</span><span class="w"></span>
+<span class="w">      </span><span class="l l-Scalar l-Scalar-Plain">...</span><span class="w"></span>
+<span class="w">  </span><span class="nt">fit</span><span class="p">:</span><span class="w"></span>
+<span class="w">    </span><span class="l l-Scalar l-Scalar-Plain">...</span><span class="w"></span>
+</pre></div>
+</div>
+<section id="base-dimensions">
+<h3>Base dimensions<a class="headerlink" href="#base-dimensions" title="Permalink to this headline">#</a></h3>
+<p>For each model, there is a set of base dimensions that are specifiable. They indicate width
+dimensions of the proxy model from which you are trying to perform hyperparameter transfer and
+are the bare minimum params required to enable μP scaling.</p>
+<p>In the case of GPT-3, the supported base dimensions are:</p>
+<ul class="simple">
+<li><dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">mup_base_hidden_size</span></code> (Required to enable μP):</dt><dd><p>The hidden size of the proxy model.</p>
+</dd>
+</dl>
+</li>
+<li><dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">mup_base_filter_size</span></code> (Required to enable μP):</dt><dd><p>The filter size of the proxy model.</p>
+</dd>
+</dl>
+</li>
+</ul>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Upon specifying base dimensions, the corresponding <strong>learning rates, initialization values,
+and layer activations will be automatically scaled</strong> according to the width ratio of
+the dimensions provided for the proxy model and the target model.</p>
+</div>
+<p>In the case where GPT-3 40M as the proxy model and 2.7B is the target model, you would set
+<code class="docutils literal notranslate"><span class="pre">mup_base_hidden_size</span> <span class="pre">=</span> <span class="pre">256</span></code> and <code class="docutils literal notranslate"><span class="pre">mup_base_filter_size</span> <span class="pre">=</span> <span class="pre">1024</span></code> in the config of the target
+model since they correspond to the <code class="docutils literal notranslate"><span class="pre">hidden_size</span></code> and <code class="docutils literal notranslate"><span class="pre">filter_size</span></code> of the
+<a class="reference external" href="https://github.com/Cerebras/modelzoo/tree/main/src/cerebras/modelzoo/models/nlp/gpt3/configs/muP/params_gpt3_40M.yaml">40M model config</a>.</p>
+</section>
+<section id="initialization-values">
+<h3>Initialization Values<a class="headerlink" href="#initialization-values" title="Permalink to this headline">#</a></h3>
+<p>μP requires the addition of initialization scaling for certain layers. As of release 2.3,
+we now handle this scaling automatically based on the specified base dimensions. We use the
+width ratio of the dimensions and base dimensions to scale the standard deviation of the
+corresponding layers’ initializers. In addition to this, we also scale the initializers of
+the encoder/decoder output projection layers by <code class="docutils literal notranslate"><span class="pre">2</span> <span class="pre">*</span> <span class="pre">num_(encoder/decoder)_blocks</span></code> to aid
+with transferring across depth.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>For models in which custom initializers can be specified, μP scaling is
+only compatible with Normal and Truncated Normal distributions.</p>
+</div>
+</section>
+<section id="hyperparameters">
+<h3>Hyperparameters<a class="headerlink" href="#hyperparameters" title="Permalink to this headline">#</a></h3>
+<p>While specifying the required base dimensions is the bare minimum requirement to enable
+μP scaling on the model, it is necessary to additionally specify some μP specific hyperparameters
+to obtain better performance and stability in the model. These parameters modify the way
+we scale the embeddings, output logits, and the attention module projections in the transformer
+to stabilize gradient flow during training.</p>
+<p>For GPT-3, the following μP hyperparameters are supported:</p>
+<ul class="simple">
+<li><dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">embeddings_scale</span></code>:</dt><dd><p>Scales the embedding hidden states (i.e. the tensor after embeddings &amp; embedding layer norm are applied).
+Recommended to tune for stabilizing gradient flow during μP training.</p>
+</dd>
+</dl>
+</li>
+<li><dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">output_logits_alpha</span></code>:</dt><dd><p>Constant applied to the output logits scalar in μP training. The output logits are scaled by
+<code class="docutils literal notranslate"><span class="pre">output_logits_alpha</span> <span class="pre">*</span> <span class="pre">mup_base_hidden_size/hidden_size</span></code>. Recommended to tune for stabilizing
+output logits in μP training.</p>
+</dd>
+</dl>
+</li>
+<li><dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">scale_qk_dot_by_d</span></code>:</dt><dd><p>Scales attention QK dot product by d instead of sqrt(d). Must be enabled for muP training.</p>
+</dd>
+</dl>
+</li>
+<li><dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">attention_logits_alpha</span></code>:</dt><dd><p>Scales the attention QK dot product by the specified value. Recommended to tune for stabilizing
+attention logits in muP training.</p>
+</dd>
+</dl>
+</li>
+<li><dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">scale_output_logits_by_d</span></code>:</dt><dd><p>Scales the output logits in μP by <code class="docutils literal notranslate"><span class="pre">mup_base_hidden_size/hidden_size</span></code> if True and
+<code class="docutils literal notranslate"><span class="pre">sqrt(mup_base_hidden_size/hidden_size)</span></code> if False. It is traditionally set to <code class="docutils literal notranslate"><span class="pre">True</span></code> in
+the μP implementation of this model.</p>
+</dd>
+</dl>
+</li>
+</ul>
+</section>
+<section id="lr-adjustment-groups">
+<h3>LR Adjustment Groups<a class="headerlink" href="#lr-adjustment-groups" title="Permalink to this headline">#</a></h3>
+<p>μP requires the addition of layer-wise scaling of learning rates to certain layers. As of
+release 2.3, we now handle this scaling automatically based on the specified base dimensions.
+The base dimensions are used to calculate the necessary scales on preset LR adjustment groups
+that apply the scale to layers that correspond to the group.</p>
+<p>Following the GPT-3 example, the supported LR adjustment groups are:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">embedding</span></code>:
+Targets the embedding weights.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">decoder_attention</span></code>:
+Targets the dense layers in the decoder (Q, K, V, Output projections)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">decoder_input_ffn</span></code>:
+Targets the first of the two FFN blocks in the decoder.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">decoder_output_ffn</span></code>:
+Targets the final FFN block in the decoder.</p></li>
+</ul>
+<p>You also have the option to override these scales in the YAML by specifying the
+group in the optimizer params. For example, in order to apply some custom
+scaling to the embedding weights, you will specify the params as such:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">optimizer</span><span class="p">:</span><span class="w"></span>
+<span class="w">  </span><span class="l l-Scalar l-Scalar-Plain">...</span><span class="w"></span>
+<span class="w">  </span><span class="l l-Scalar l-Scalar-Plain">adjust_learning_rate</span><span class="p p-Indicator">:</span><span class="w"></span>
+<span class="w">    </span><span class="nt">embedding</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;scale-value&gt;</span><span class="w"></span>
+</pre></div>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>For those who are writing their own model or modifying those in Modelzoo, you can easily
+add new groups or modify existing groups by modifying the <code class="code docutils literal notranslate"><span class="pre">create_default_lr_adjustment_groups</span></code>
+function in the <code class="code docutils literal notranslate"><span class="pre">model.py</span></code> of a given model.</p>
+</div>
+</section>
+<section id="final-config">
+<h3>Final Config<a class="headerlink" href="#final-config" title="Permalink to this headline">#</a></h3>
+<p>Putting it all together, the appended params for a GPT-3 2.7B model with a 40M proxy model and
+custom embedding weights LR scaling would look like this:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">model</span><span class="p">:</span><span class="w"></span>
+<span class="w">  </span><span class="l l-Scalar l-Scalar-Plain">...</span><span class="w"></span>
+<span class="w">  </span><span class="l l-Scalar l-Scalar-Plain">mup_base_hidden_size</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">256</span><span class="w"></span>
+<span class="w">  </span><span class="nt">mup_base_filter_size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1024</span><span class="w"></span>
+<span class="w">  </span><span class="nt">scale_qk_dot_by_d</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">True</span><span class="w"></span>
+<span class="w">  </span><span class="nt">scale_output_logits_by_d</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">True</span><span class="w"></span>
+<span class="w">  </span><span class="nt">embeddings_scale</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;custom-value&gt;</span><span class="w"></span>
+<span class="w">  </span><span class="nt">output_logits_alpha</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;custom-value&gt;</span><span class="w"></span>
+<span class="w">  </span><span class="nt">attention_logits_alpha</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;custom-value&gt;</span><span class="w"></span>
+<span class="w">  </span><span class="l l-Scalar l-Scalar-Plain">...</span><span class="w"></span>
+
+<span class="nt">optimizer</span><span class="p">:</span><span class="w"></span>
+<span class="w">  </span><span class="l l-Scalar l-Scalar-Plain">...</span><span class="w"></span>
+<span class="w">  </span><span class="l l-Scalar l-Scalar-Plain">adjust_learning_rate</span><span class="p p-Indicator">:</span><span class="w"></span>
+<span class="w">    </span><span class="nt">embedding</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;custom-value&gt;</span><span class="w"></span>
+</pre></div>
+</div>
+<p>Where <code class="docutils literal notranslate"><span class="pre">&lt;custom-value&gt;</span></code> is a placeholder for a hyperparameter value you can determine via sweeping or
+some other means and is different for each parameter.</p>
+<p>Appending those params to the final config:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">trainer</span><span class="p">:</span><span class="w"></span>
+<span class="w">  </span><span class="nt">init</span><span class="p">:</span><span class="w"></span>
+<span class="w">    </span><span class="l l-Scalar l-Scalar-Plain">...</span><span class="w"></span>
+<span class="w">    </span><span class="l l-Scalar l-Scalar-Plain">model</span><span class="p p-Indicator">:</span><span class="w"></span>
+<span class="w">      </span><span class="l l-Scalar l-Scalar-Plain">...</span><span class="w"></span>
+<span class="w">      </span><span class="l l-Scalar l-Scalar-Plain">hidden_size</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2560</span><span class="w"></span>
+<span class="w">      </span><span class="nt">filter_size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10240</span><span class="w"></span>
+<span class="w">      </span><span class="nt">num_hidden_layers</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">32</span><span class="w"></span>
+<span class="w">      </span><span class="nt">embedding_initializer</span><span class="p">:</span><span class="w"></span>
+<span class="w">        </span><span class="nt">a</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">-0.04</span><span class="w"></span>
+<span class="w">        </span><span class="nt">b</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.04</span><span class="w"></span>
+<span class="w">        </span><span class="nt">mean</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0</span><span class="w"></span>
+<span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">truncated_normal</span><span class="w"></span>
+<span class="w">        </span><span class="nt">std</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.02</span><span class="w"></span>
+<span class="w">      </span><span class="nt">initializer</span><span class="p">:</span><span class="w"></span>
+<span class="w">        </span><span class="nt">a</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">-0.04</span><span class="w"></span>
+<span class="w">        </span><span class="nt">b</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.04</span><span class="w"></span>
+<span class="w">        </span><span class="nt">mean</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0</span><span class="w"></span>
+<span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">truncated_normal</span><span class="w"></span>
+<span class="w">        </span><span class="nt">std</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.02</span><span class="w"></span>
+<span class="w">      </span><span class="nt">output_layer_initializer</span><span class="p">:</span><span class="w"></span>
+<span class="w">        </span><span class="nt">a</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">-0.04</span><span class="w"></span>
+<span class="w">        </span><span class="nt">b</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.04</span><span class="w"></span>
+<span class="w">        </span><span class="nt">mean</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0</span><span class="w"></span>
+<span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">truncated_normal</span><span class="w"></span>
+<span class="w">        </span><span class="nt">std</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.02</span><span class="w"></span>
+<span class="w">      </span><span class="nt">attention_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">scaled_dot_product</span><span class="w"></span>
+
+<span class="w">      </span><span class="c1"># Maximal Update Parametrization (muP) Settings</span><span class="w"></span>
+<span class="w">      </span><span class="nt">mup_base_hidden_size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">256</span><span class="w"></span>
+<span class="w">      </span><span class="nt">mup_base_filter_size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1024</span><span class="w"></span>
+<span class="w">      </span><span class="nt">scale_qk_dot_by_d</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">True</span><span class="w"></span>
+<span class="w">      </span><span class="nt">scale_output_logits_by_d</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">True</span><span class="w"></span>
+<span class="w">      </span><span class="nt">embeddings_scale</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;custom-value&gt;</span><span class="w"></span>
+<span class="w">      </span><span class="nt">output_logits_alpha</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;custom-value&gt;</span><span class="w"></span>
+<span class="w">      </span><span class="nt">attention_logits_alpha</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;custom-value&gt;</span><span class="w"></span>
+<span class="w">      </span><span class="l l-Scalar l-Scalar-Plain">...</span><span class="w"></span>
+<span class="w">    </span><span class="nt">optimizer</span><span class="p">:</span><span class="w"></span>
+<span class="w">      </span><span class="nt">adjust_learning_rate</span><span class="p">:</span><span class="w"></span>
+<span class="w">        </span><span class="nt">embedding</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;custom-value&gt;</span><span class="w"></span>
+<span class="w">      </span><span class="nt">AdamW</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">...</span><span class="w"></span>
+<span class="w">    </span><span class="nt">precision</span><span class="p">:</span><span class="w"></span>
+<span class="w">      </span><span class="l l-Scalar l-Scalar-Plain">...</span><span class="w"></span>
+<span class="w">    </span><span class="nt">schedulers</span><span class="p">:</span><span class="w"></span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">...</span><span class="w"></span>
+<span class="w">    </span><span class="nt">callbacks</span><span class="p">:</span><span class="w"></span>
+<span class="w">      </span><span class="l l-Scalar l-Scalar-Plain">...</span><span class="w"></span>
+<span class="w">  </span><span class="nt">fit</span><span class="p">:</span><span class="w"></span>
+<span class="w">    </span><span class="l l-Scalar l-Scalar-Plain">...</span><span class="w"></span>
+</pre></div>
+</div>
+</section>
+</section>
+<section id="p-compatible-models">
+<h2>μP-Compatible Models<a class="headerlink" href="#p-compatible-models" title="Permalink to this headline">#</a></h2>
+<p>GPT-2, GPT-3, Bloom, Llama, Falcon, Starcoder, and MPT with decoder-only architecture and
+autoregressive language modeling objective are supported by μP. As of 2.3,
+we are also providing beta support for GPTJ, T5, and BERT Pretrain models. μP works with different
+types of position embeddings such as <code class="docutils literal notranslate"><span class="pre">ALiBi</span></code>, <code class="docutils literal notranslate"><span class="pre">RoPE</span></code>, <code class="docutils literal notranslate"><span class="pre">Relative</span></code> and <code class="docutils literal notranslate"><span class="pre">Fixed</span></code> position embeddings, with
+efficient attention architectures like Multi-Query Attention, and activation functions such
+as <code class="docutils literal notranslate"><span class="pre">SwiGLU</span></code>.</p>
+<p>Please refer to the following guides for a detailed breakdown of model-specific μP params:</p>
+<div class="toctree-wrapper compound">
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="gpt_mup.html">Configure μP for GPT-Style Models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bert_mup.html">Configure μP for BERT Pretrain (Beta)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="t5_mup.html">Configure μP for T5 (Beta)</a></li>
+</ul>
+</div>
+</section>
+<section id="implementation-notes">
+<h2>Implementation notes<a class="headerlink" href="#implementation-notes" title="Permalink to this headline">#</a></h2>
+<p>GPT and BERT type models are implemented based off Table 8 of the
+<a class="reference external" href="https://arxiv.org/pdf/2203.03466">Tensor Programs V: Tuning Large Neural Networks via Zero-Shot Hyperparameter Transfer paper</a>,
+while T5’s implementation is based off Table 9 in order to circumvent some conflicts with its
+pre-existent initialization scheme.</p>
+</section>
+<section id="best-practices">
+<h2>Best Practices<a class="headerlink" href="#best-practices" title="Permalink to this headline">#</a></h2>
+<p>When picking the best configuration of the μP hyperparameters from your hyperparameter sweep,
+it is recommended to pick top-10 configurations from the <code class="docutils literal notranslate"><span class="pre">40M</span></code> base model with the best validation
+loss. Let’s say the goal is to transfer the hyperparameters to 13B model scale, it is advised to
+first transfer the hyperparameters to an intermediate sized model size such as <code class="docutils literal notranslate"><span class="pre">256M</span></code> or <code class="docutils literal notranslate"><span class="pre">590M</span></code>.</p>
+<p>At the <code class="docutils literal notranslate"><span class="pre">256M</span></code> or <code class="docutils literal notranslate"><span class="pre">590M</span></code> scale, run training with the <code class="docutils literal notranslate"><span class="pre">top-10</span></code> configs for <code class="docutils literal notranslate"><span class="pre">20</span></code> tokens per parameter and
+evaluate the model using a validation set. To pick the best configuration from validation loss
+metric, it is recommended to not just look at the lowest loss value but also the training dynamics.</p>
+<p>In our experience, for some configurations you may see very low loss values but few instabilities
+in the training dynamics (which manifest as loss spikes or exploding gradient norm). In that scenario
+it is best to pick a configuration with second or third best validation loss which exhibit stable
+training dynamics.</p>
+<p>Consult the base μP configuration for the GPT-3 model, available at
+<a class="reference external" href="https://github.com/Cerebras/modelzoo/tree/main/src/cerebras/modelzoo/models/nlp/gpt3/configs/muP/params_gpt3_40M.yaml">40M config</a>. This configuration
+was employed internally for our hyperparameter optimization processes. Subsequently, we applied
+μTransfer techniques to upscale to the <a class="reference external" href="https://github.com/Cerebras/modelzoo/tree/main/src/cerebras/modelzoo/models/nlp/gpt3/configs/muP/params_gpt3_256M.yaml">256M model</a>.
+For different model architectures like Llama and Falcon, it’s necessary to develop a new 40M
+configuration that aligns with their specific structural requirements.</p>
+<p>If there is a significant change in the model architecture such as changing position embeddings
+from <code class="docutils literal notranslate"><span class="pre">Relative</span></code> to <code class="docutils literal notranslate"><span class="pre">RoPE</span></code> or <code class="docutils literal notranslate"><span class="pre">ALiBi</span></code>, changing activation function from <code class="docutils literal notranslate"><span class="pre">GeLU</span></code> to <code class="docutils literal notranslate"><span class="pre">SwiGLU</span></code>, it is
+advised to redo the hyperparameter sweep at 40M scale to pick the best configs. In such cases, using
+the optimal set of hyperparameters from <a class="reference external" href="https://arxiv.org/pdf/2304.03208.pdf">Cerebras-GPT paper</a>
+is not recommended.</p>
+</section>
+<section id="related-research">
+<h2>Related research<a class="headerlink" href="#related-research" title="Permalink to this headline">#</a></h2>
+<ol class="arabic simple">
+<li><p>Radford, A. et al. (2019). <a class="reference external" href="https://d4mucfpksywv.cloudfront.net/better-language-models/language-models.pdf">Language Models are Unsupervised Multitask Learners</a>.</p></li>
+<li><p>Brown, T.B. et al. (2020). <a class="reference external" href="https://arxiv.org/abs/2005.14165">Language Models are Few-Shot Learners</a>.</p></li>
+<li><p>Yang, G. et al. (2022). <a class="reference external" href="https://arxiv.org/abs/2203.03466">Tensor Programs V: Tuning Large Neural Networks via Zero-Shot Hyperparameter Transfer</a>.</p></li>
+<li><p>Dey, N. et al. (2023). <a class="reference external" href="https://arxiv.org/abs/2304.03208">Cerebras-GPT: Open Compute-Optimal Language Models Trained on the Cerebras Wafer-Scale Cluster</a>.</p></li>
+</ol>
+</section>
+</section>
+
+
+              </div>
+              
+              
+              <!-- Previous / next buttons -->
+<div class='prev-next-area'>
+</div>
+              
+          </main>
+          
+
+      </div>
+    </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script src="../../../../_static/scripts/pydata-sphinx-theme.js?digest=1999514e3f237ded88cf"></script>
+<footer class="footer mt-5 mt-md-0">
+  <div class="container">
+    
+    <div class="footer-item">
+      <p class="copyright">
+    &copy; Copyright 2024, Cerebras Systems.<br>
+</p>
+    </div>
+    
+    <div class="footer-item">
+      <p class="sphinx-version">
+Created using <a href="http://sphinx-doc.org/">Sphinx</a> 4.4.0.<br>
+</p>
+    </div>
+    
+  </div>
+</footer>
+  </body>
+</html>

@@ -4,3 +4,4 @@ Local data evidence: builder exposes optional DROP_TSV and removed-document coun
 Recommendation: retain current mix/exposure pending provenance plus offline document/byte audit and fixed-heldout BPB/domain evaluation.
 Next: continue uncovered topics and final search rounds; sibling results, Web rounds and integration remain open.
 Pass 44: new close-batch optimizer benchmark + official delayed-QAT guidance; source streak reset. Keep AdamW/step-zero QAT baselines; compare AdEMAMix/D-Muon and 50%-horizon QAT only in exact-shape probes.
+Pass 45: new batch-scaling evidence ties optimal/critical batch mainly to data horizon, not parameter count; small-batch beta2 should preserve token half-life, but tiny batches may reduce MFU. Keep 131K baseline; only test throughput-saturating adjacent batches with fixed-token comparisons.
