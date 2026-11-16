@@ -1,4 +1,4 @@
-Incomplete: two consecutive source-stable passes, three final search rounds, M1/M2 Web rounds, and integration remain (pass 30).
+Incomplete: pass 31, sparse-row optimizer-state evidence advanced, 3 new sources opened, next audit linked trainer/preregistration and independent low-state alternatives.
 Next-difficulty: 4.0 — seek direct Engram row-frequency optimizer evidence and complete saturation coverage.
 
 Deliverable: `experiments/g2b_sft_design/retro_run/d640/RECIPE_ENGRAM.md`.
