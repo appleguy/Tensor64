@@ -122,8 +122,8 @@ def shared_c_qat(model, *, g3_attention=False, g3_ops=False, g3_head=False, g3_e
     if g3_engram_epilogue:
         from experiments.t64_quality.runtime_qat import runtime_engram_epilogue_reference
         engrams = [m for m in modules if isinstance(m, EngramV2)]
-        if not g3_ops or not engrams or any(m.h_norm.eps != 1e-6 or m.k_norm.eps != 1e-6 or m.h_norm.weight.numel() != 512 for m in engrams):
-            raise ValueError('G3 engram epilogue requires g3_ops and 512-wide eps=1e-6 engram')
+        if not g3_ops or not engrams or any(m.h_norm.eps != 1e-6 or m.k_norm.eps != 1e-6 or m.h_norm.weight.numel() != m.k_norm.weight.numel() or m.h_norm.weight.numel() == 0 for m in engrams):
+            raise ValueError('G3 engram epilogue requires g3_ops and matching eps=1e-6 engram')
         if any(getattr(m, '_shared_c_engram_epilogue', None) is not None for m in engrams):
             raise ValueError('engram epilogue already installed')
         targets += [(m, '_shared_c_engram_epilogue', runtime_engram_epilogue_reference) for m in engrams]

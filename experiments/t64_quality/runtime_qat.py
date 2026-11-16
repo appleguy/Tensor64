@@ -3,6 +3,8 @@
 Not yet connected to the trainer: Q6 tile GEMVs and the attention path must
 also be matched before enabling a runtime-matching training mode.
 """
+import math
+
 import torch
 
 
@@ -202,19 +204,21 @@ def runtime_swiglu_block_reference(ffn, x: torch.Tensor):
 
 def runtime_engram_epilogue_reference(x, k, v, h_weight, k_weight):
     """G3 engram norm/serial-dot/sigmoid epilogue with a smooth STE."""
-    if x.dtype != torch.float32 or k.shape != x.shape or v.shape != x.shape or x.shape[-1] != 512:
-        raise ValueError('G3 engram epilogue requires float32 vectors of width 512')
+    d = x.shape[-1]
+    if x.dtype != torch.float32 or k.shape != x.shape or v.shape != x.shape or d == 0:
+        raise ValueError('G3 engram epilogue requires nonempty float32 vectors of matching shape')
     if k.dtype != torch.float32 or v.dtype != torch.float32:
         raise ValueError('G3 engram epilogue requires float32 vectors')
     hx = runtime_rmsnorm_reference(x, h_weight)
     kn = runtime_rmsnorm_reference(k, k_weight)
+    scale = math.sqrt(d)
     with torch.no_grad():
         dot = torch.zeros_like(x[..., :1])
-        for i in range(512):
+        for i in range(d):
             dot = dot + hx[..., i:i+1] * kn[..., i:i+1]
-        gate = 1.0 / (1.0 + runtime_exp_reference(-(dot / 22.627416997969522)))
+        gate = 1.0 / (1.0 + runtime_exp_reference(-(dot / scale)))
         actual = x + gate * v
-    smooth_gate = torch.sigmoid((hx * kn).sum(dim=-1, keepdim=True) / 22.627416997969522)
+    smooth_gate = torch.sigmoid((hx * kn).sum(dim=-1, keepdim=True) / scale)
     smooth = x + smooth_gate * v
     return actual + (smooth - smooth.detach()), gate + (smooth_gate - smooth_gate.detach())
 
