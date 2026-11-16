@@ -1,3 +1,5 @@
-Incomplete: pass 34; 181 source records across 36 search rounds, including duplicates; saturation, Web review and integration remain.
-Pass 34: 200M-active dropout improves route stability but reduces specialization; a tiny loss-preserving upcycle example wins same-step CE but is ~2.9x slower.
-Next-difficulty: 4.5 continue saturation searches, especially small top-1, loop routing and D640-specific route-ahead quality; then complete Web M1/M2 and integration.
+Incomplete: saturation, M1 reply/review, M2, and integration b-913l.9 remain pending; M1 pump ticket df8d70 is queued (sent:false).
+Pass 35: added live step-20500 telemetry and controlled small-MoE balance-scope evidence; 188 source records and 37 search rounds (duplicates included).
+Commit: f48227bc; `git diff --check -- experiments/g2b_sft_design/retro_run/d640/RECIPE_MOE.md experiments/g2b_sft_design/retro_run/d640/SOURCES.tsv experiments/g2b_sft_design/retro_run/d640/SEARCHES.tsv` passed; no GPU/training jobs.
+Evidence: keep aux coefficient .01 and capacity factor 2 pending per-expert counts/quality; balance scope can matter more than method, so verify batch scope before tuning.
+Next-difficulty: 4.5 — continue saturation search, obtain authoritative M1 response, then complete M2 and integration.
