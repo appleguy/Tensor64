@@ -1,13 +1,11 @@
-Incomplete: pass 64, upcycling LR/initialization and aux-loss evidence advanced; six-topic saturation and genuine M1/M2 review remain unmet.
+Incomplete: pass 65, loop-routing and staging evidence advanced, four sources opened, next expert-only INT4 QAT / route-ahead execution
 
-Pass 64 adds two new sources (S368–S369). An 8×0.1B upcycling study found the tested MoE LR beat constant terminal-dense and dense-training LR choices, and preliminary expert-weight perturbations did not help. Its coarse aux sweep favored ~1e-3, but scale, top-k and loss normalization preclude applying that value to D640. Official Megatron-Core docs provide a copy-FFN upcycling implementation pattern, not Tensor64/N64 evidence.
+Pass-65 research and recipe/source updates are committed in Tensor64 as `d0e5b4bf` (with this RESULT recorded in a follow-up commit). The recipe is a sourced research synthesis, but the lane stopping rule is not met. All six GOAL topics remain open/deep; new relevant sources appeared this pass, so there is no two-consecutive-pass saturation interval. There are 287 source/page records in SOURCES.tsv across 66 logged search rounds.
 
-The ledger contains 283 source-page records across 65 logged search rounds; repeat openings are cross-referenced. Relevant evidence continues to emerge, so the two-consecutive-no-new-source stopping rule is unmet. All six topics remain deep/open, including actual D640 route-ahead quality cost and exact-format expert QAT.
+This pass added a controlled 3B/9B LoopMoE result, but gains combine loop computation with token+iteration AdaLN and active attention/FFN capacity correction; iteration-only AdaLN loses against loop base, while full conditioning adds about 9 ms/token at reported scale. No conclusion isolates per-loop router copies at D640. Staging research adds Expert Upcycling (larger mostly top-2/8) where copy initialization was not improved materially by perturbation heuristics; this cautions against untested noise, not a D640 setting. A frozen-model route-history study finds earlier routes predict current router logits, but does not validate executed route substitution. Recovered MoPEQ is PTQ/VLM only; exact expert-only language-MoE INT4 QAT remains a gap. Read `RECIPE_MOE.md`, then S370–S373 and local CHECKPOINT_EVALS/route implementation notes.
 
-Blocker: M1 ticket `df8d70` remains queued (`sent:false`, position 5) without a conversation URL. No reply review or M2 final round is claimed; do not retry.
+Blocker: M1 Web ticket `df8d70` is still queued and unsent (`position: 5`, no conversation URL; send state says do not retry); therefore its actual reply cannot be reviewed and same-thread M2 cannot yet be queued. The Web pump process is alive but no dispatch transition occurred. No M1 review or M2 is claimed.
 
-Resume: when the existing pump dispatches `df8d70` and exposes its conversation URL, review the actual M1 response/gaps and run the required final same-thread round. Continue independent source research meanwhile. `PARK.md` retains this blocker and trigger.
+Resume: inspect the existing `df8d70` send state on the next pass; when it is actually dispatched and exposes a conversation URL, read and integrate its reply/gaps, then run the required final same-thread round. Alternatively resume on explicit lead settlement or a milestone change. Continue local six-topic research while queued.
 
-The recipe and integration handoff remain committed (`970acda6`, Beads `b-913l.9`, t64-train-recipe INBOX, Agent Mail 3909); this pass updates evidence and ledger. No D640 GPU job or AO workspace write occurred.
-
-Next-difficulty: 4.0 — unsaturated cross-topic synthesis with unresolved D640 route, QAT and Web-review evidence.
+Integration handoff already exists: Beads `b-913l.9`, commit `970acda6`, integrator INBOX and Agent Mail message 3909; this pass only refines the research section and source archive.
