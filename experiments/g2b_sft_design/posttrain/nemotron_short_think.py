@@ -25,7 +25,8 @@ from urllib.request import Request, urlopen
 
 PORT = 19692
 THINK_OPEN, THINK_CLOSE = '<think>', '</think>'
-EOT_NAMES = ('<|im_end|>', '</s>', '<|endoftext|>')
+EOT_NAMES = ('<|im_end|>', '<|eot_id|>', '</s>', '<|endoftext|>', '<|end_of_text|>')
+MARKUP_TOKEN = re.compile(r'<[^<>]{1,64}>')
 
 
 def norm(s):
@@ -47,26 +48,40 @@ def tokens_fit(pieces, cut):
 
 
 def close_think(pieces, max_tokens=36, min_sentence=12, min_comma=15):
-    """Truncate a capped, unclosed span back to a complete sentence/clause boundary.
+    """Truncate a capped, unclosed span back to the LAST complete sentence/clause boundary.
 
-    Last `.`/`;` boundary at >= 12 tokens, else last newline at >= 12, else a comma at >= 15; otherwise None.
-    Returns {"text", "tokens"} or None (drop the item: never keep a mid-word fragment).
+    The plan's first tier is `.`/`;`/newline at >= 12 tokens (the latest of the three wins); a comma at >= 15 is used
+    only when no first-tier boundary qualifies, else the item is dropped. Returns {"text", "tokens"} or None (never
+    keep a mid-word fragment).
     """
     pieces = pieces[:max_tokens]
     text = ''.join(pieces)
-    best = None
-    for pattern, floor in ((r'[.;](?=\s)', min_sentence), (r'\n', min_sentence), (r',(?=\s)', min_comma)):
+    for pattern, floor in ((r'[.;](?=\s)|\n', min_sentence), (r',(?=\s)', min_comma)):
+        best = None
         for m in re.finditer(pattern, text):
-            cut = m.start() if pattern == r'\n' else m.end()
+            cut = m.start() if m.group() == '\n' else m.end()
             n = tokens_fit(pieces, cut)
-            if n >= floor:
+            if n >= floor and (best is None or n > best):  # latest boundary in the tier, not the first one found
                 best = n
-        if best is not None:
+        if best:
+            kept = ''.join(pieces[:best]).strip()
+            return {'text': kept, 'tokens': best} if kept else None
+    return None
+
+
+def strip_opener(ids, tops, decode):
+    """Drop leading template/markup tokens (a generated `<think>` opener) so a thinking span starts at text bytes.
+
+    Phase 1 can emit the template's own thinking opener as the first completion token; kept as-is it either decodes
+    into the span text or hits build_records' special-token filter and drops the whole item.
+    """
+    k = 0
+    while k < len(ids):
+        piece = decode(ids[k]).strip()
+        if piece and not MARKUP_TOKEN.fullmatch(piece):
             break
-    if not best:
-        return None
-    kept = ''.join(pieces[:best]).strip()
-    return {'text': kept, 'tokens': best} if kept else None
+        k += 1
+    return ids[k:], (tops[0][k:], tops[1][k:])
 
 
 def short_think(ids, tops, decode, close_id, max_tokens=36):
@@ -197,6 +212,7 @@ def main():
         base = api(key, '/apply-template', {'messages': [{'role': 'user', 'content': r['prompt']}],
                                             'chat_template_kwargs': {'enable_thinking': True}})['prompt']
         _, ids, tops = generate(base, a.think_max + 1)
+        ids, tops = strip_opener(ids, tops, lambda i: ttok.decode([i], skip_special_tokens=False))
         th = short_think(ids, tops, lambda i: ttok.decode([i], skip_special_tokens=False), close_id, a.think_max)
         if th is None or not th['ids']:
             with lock:

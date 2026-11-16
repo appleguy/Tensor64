@@ -15,16 +15,19 @@ from pathlib import Path
 from experiments.g2b_sft_design.templates import (ASSISTANT, EOS, IGNORE, THINK_END, THINK_START, chat, load_tokenizer,
                                                   text_ids)
 from experiments.g2b_tokenizer.train import byte_alphabet
-from experiments.g2b_sft_design.posttrain.nemotron_short_think import answer_prompt, close_think, short_think
+from experiments.g2b_sft_design.posttrain.nemotron_short_think import (answer_prompt, close_think, load_ids,
+                                                                       short_think, strip_opener)
 
 TOKENIZER = Path("/Volumes/NVM/Tensor64-Private/working/d640-8k-frozen/tokenizer.json")
 SHA = "27ac228a"  # plan-pinned d640-8k-frozen prefix (full sha checked by size/ABI below)
 BUILD = Path(__file__).resolve().parent / "posttrain" / "build_records.py"
 
 
-def fake_teacher_tokenizer(vocab):
-    """One token per byte plus <|im_end|> as id 256."""
-    return {"model": {"vocab": vocab}, "added_tokens": [{"id": 256, "content": "<|im_end|>", "special": True}]}
+def fake_teacher_tokenizer(vocab, extra=()):
+    """One token per byte plus <|im_end|> as id 256, and `extra` (id, content, special) added tokens."""
+    return {"model": {"vocab": vocab},
+            "added_tokens": [{"id": 256, "content": "<|im_end|>", "special": True}]
+                            + [{"id": i, "content": c, "special": s} for i, c, s in extra]}
 
 
 def teacher_rows(vocab, alphabet, text, eot=None):
@@ -103,9 +106,10 @@ class BuildRecordsThinkingTest(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def build(self, items):
+    def build(self, items, extra=()):
         self.dir.joinpath("items.jsonl").write_text("".join(json.dumps(r) + "\n" for r in items))
         self.dir.joinpath("supply.jsonl").write_text("")
+        self.dir.joinpath("teacher.json").write_text(json.dumps(fake_teacher_tokenizer(self.vocab, extra)))
         out = self.dir / "out"
         argv = sys.argv
         sys.argv = ["build_records.py", "--teacher", str(self.dir / "items.jsonl"), "--supply", str(self.dir / "supply.jsonl"),
@@ -120,13 +124,14 @@ class BuildRecordsThinkingTest(unittest.TestCase):
         kd = [json.loads(l) for l in gzip.open(kd_path, "rt").read().splitlines() if l.strip()] if kd_path.exists() else []
         return records, info, kd
 
-    def item(self, ident, think, answer):
+    def item(self, ident, think, answer, close=None):
         rows = []
         th = teacher_rows(self.vocab, self.alphabet, think) if think else None
         an, top = teacher_rows(self.vocab, self.alphabet, answer, eot=256)
         r = {"id": ident, "prompt": "hi", "answer": answer, "ids": an, "top": top, "finish": "eos"}
         if th:
-            r["think"] = {"ids": th[0], "top": th[1], "natural": True, "close": {"top": [[256], [-0.01]]}}
+            r["think"] = {"ids": th[0], "top": th[1], "natural": True,
+                          "close": close or {"top": [[256], [-0.01]]}}
         rows.append(r)
         return r
 
@@ -164,6 +169,35 @@ class BuildRecordsThinkingTest(unittest.TestCase):
         self.assertEqual(info["t_drop_think_short"], 1)
         self.assertEqual(info["t_drop_think_long"], 1)
 
+    def test_natural_close_maps_added_close_token_to_think_end(self):
+        # Nemotron carries </think> as a non-special added token: it must still become THINK_END, not "</think>" text.
+        extra = ((257, "</think>", False),)
+        records, _, kd = self.build([self.item("p5", "A short thought here about it.", "Answer is two.",
+                                               close={"top": [[257], [-0.01]]})], extra=extra)
+        self.assertEqual(len(records), 1)
+        ids, _ = chat(self.tok, [(r, t) for r, t in records[0]["turns"]])
+        a = ids.index(ASSISTANT)
+        t_end = ids.index(THINK_END, a + 2)
+        rows = {row[0]: row[1] for row in kd[0]["kd"]}
+        self.assertIn(t_end - 1, rows, "THINK_END needs soft KD from the natural close")
+        self.assertIn(THINK_END, rows[t_end - 1])
+        self.assertNotIn(text_ids(self.tok, "</think>")[0], rows[t_end - 1])
+
+    def test_thinking_span_keeps_markup_candidates(self):
+        # A thinking span keeps its own punctuation, so a `*` candidate is a real target (the answer strips markdown).
+        records, _, kd = self.build([self.item("p6", "Score *5* of ten here.", "Answer is two.")])
+        self.assertEqual(len(records), 1)
+        ids, _ = chat(self.tok, [(r, t) for r, t in records[0]["turns"]])
+        a = ids.index(ASSISTANT)
+        t_end = ids.index(THINK_END, a + 2)
+        stars = [k for k, t in enumerate(ids[a + 2:t_end]) if self.tok.decode([t]) == "*"]
+        if not stars:
+            self.skipTest("student tokenizer has no single '*' token")
+        rows = {row[0]: row[1] for row in kd[0]["kd"]}
+        y = a + 1 + stars[0]
+        self.assertIn(y, rows, "markup inside a thinking span must not drop the aligned KD row")
+        self.assertIn(ids[a + 2 + stars[0]], rows[y])
+
 
 class ShortThinkDriverTest(unittest.TestCase):
     def test_natural_close_kept_and_close_row_recorded(self):
@@ -198,6 +232,25 @@ class ShortThinkDriverTest(unittest.TestCase):
 
     def test_answer_prefix_closes_span(self):
         self.assertEqual(answer_prompt('P', 'think'), 'P<think>think</think>\n')
+
+    def test_close_think_takes_latest_first_tier_boundary(self):
+        # '.'/';'/newline are one tier: the newline at token 20 wins over the earlier period at token 12.
+        pieces = ['a. '] * 13 + ['b'] * 7 + ['\n'] + ['c']
+        self.assertEqual(close_think(pieces, 36)['tokens'], 20)
+
+    def test_strip_opener_drops_a_generated_think_opener(self):
+        tops = ([[12], [7], [8]], [[-0.1], [-0.2], [-0.3]])
+        ids, (tids, tlps) = strip_opener([12, 7, 8], tops, lambda i: {12: '<think>', 7: 'a', 8: 'b'}[i])
+        self.assertEqual((ids, tids, tlps), ([7, 8], [[7], [8]], [[-0.2], [-0.3]]))
+
+    def test_load_ids_reads_non_special_close_and_eot(self):
+        tj = {"model": {"vocab": {}}, "added_tokens": [
+            {"id": 11, "content": "<|im_end|>", "special": True},
+            {"id": 13, "content": "</think>", "special": False}]}
+        with tempfile.TemporaryDirectory(dir="/Volumes/NVM/AI_Agent_Runtime/tmp") as d:
+            p = Path(d) / "tokenizer.json"
+            p.write_text(json.dumps(tj))
+            self.assertEqual(load_ids(p), (11, 13))  # phase 2 can stop on the EOT and phase 1 on the close
 
 
 if __name__ == "__main__":

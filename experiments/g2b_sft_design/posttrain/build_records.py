@@ -145,7 +145,8 @@ def main():
                     sid = EOS if y == end_y else None
                 elif cbytes == THINK_CLOSE:
                     sid = THINK_END if y == think_end_y else None
-                elif isinstance(cbytes, bytes) and not MARK.search(cbytes) and b'*' not in cbytes and b'#' not in cbytes:
+                elif isinstance(cbytes, bytes) and (not markup or not (
+                        MARK.search(cbytes) or b'*' in cbytes or b'#' in cbytes)):
                     sid = p16_first(cbytes)
                 else:
                     sid = None
@@ -157,7 +158,7 @@ def main():
             rows.append([y, [k for k, _ in top], [round(v, 5) for _, v in top]])
         return rows
 
-    def close_row(tids, tlps, y):
+    def close_row(tids, tlps, y, markup=False):
         """KD at THINK_END: only when the teacher closed the span naturally (a `</think>` candidate)."""
         agg, tot, kept = {}, 0.0, 0.0
         for c, lp in zip(tids, tlps):
@@ -165,7 +166,8 @@ def main():
             cb = tb(c)
             if cb == THINK_CLOSE:
                 sid = THINK_END
-            elif isinstance(cb, bytes) and not MARK.search(cb) and b'*' not in cb and b'#' not in cb:
+            elif isinstance(cb, bytes) and (not markup or not (
+                    MARK.search(cb) or b'*' in cb or b'#' in cb)):
                 sid = p16_first(cb)
             else:
                 sid = None
@@ -255,9 +257,10 @@ def main():
                     think_end_y = t_end - 1
                     teacher_think = list(zip(think_top[0], think_top[1]))
                     kd.extend(span_rows(think_parts, [c for c, _ in teacher_think], [p for _, p in teacher_think],
-                                        tclean, tm, tkpre, tok_bytes(think_ids), a_idx + 1, None, think_end_y))
+                                        tclean, tm, tkpre, tok_bytes(think_ids), a_idx + 1, None, think_end_y,
+                                        markup=False))
                     if th.get('natural') and th.get('close'):
-                        row = close_row(th['close']['top'][0], th['close']['top'][1], think_end_y)
+                        row = close_row(th['close']['top'][0], th['close']['top'][1], think_end_y, markup=False)
                         if row:
                             kd.append(row); st['kd_close_pos'] += 1
                     kd.extend(span_rows(parts, tid, tlp, clean, m, kpre, ans_student, t_end, len(all_ids) - 2,
