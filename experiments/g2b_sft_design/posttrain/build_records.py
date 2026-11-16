@@ -65,7 +65,9 @@ def main():
     stok = load_tokenizer(a.tokenizer)
     tj = json.loads(a.teacher_tokenizer.read_text())
     tvocab = {i: s for s, i in tj['model']['vocab'].items()}
-    special = {t['id']: t['content'] for t in tj['added_tokens'] if t.get('special', True)}
+    # every added token, not only `special`: Nemotron carries </think> as a non-special added token, and dropping it
+    # would silently lose the natural-close THINK_END target (the span would end on CE-only text ids instead)
+    special = {t['id']: t['content'] for t in tj['added_tokens']}
     bdec = byte_decoder()
     tbytes, first = {}, {}
 
@@ -76,8 +78,8 @@ def main():
                 tbytes[tid] = 'EOT'
             elif s == '</think>':
                 tbytes[tid] = THINK_CLOSE
-            elif s is None or tid in special:
-                tbytes[tid] = None
+            elif s is None or (s.startswith('<') and s.endswith('>')):
+                tbytes[tid] = None  # control tokens and the <think> opener: never ordinary span text
             else:
                 try:
                     tbytes[tid] = bytes(bdec[c] for c in s)
@@ -103,13 +105,15 @@ def main():
     def tok_bytes(ids):
         return [stok.decode([t], skip_special_tokens=False).encode('utf8') for t in ids]
 
-    def span_rows(parts, tids, tlps, clean, m, kpre, student, base_y, end_y, think_end_y=None, boundary=False):
+    def span_rows(parts, tids, tlps, clean, m, kpre, student, base_y, end_y, think_end_y=None, boundary=False,
+                  markup=True):
         """Teacher top-k aligned to one supervised student span -> [[y, ids, probs], ...].
 
         `m`/`kpre` map teacher bytes to the cleaned span; `student` are the student token byte strings and
         `base_y` is the y index of the first one. A teacher token starting where a student token starts gives that
         position one target; a teacher token strictly shorter than the student token has no valid target.
-        `boundary` adds the end-of-span position (its top-k predicts EOS from the teacher's EOT row)."""
+        `boundary` adds the end-of-span position (its top-k predicts EOS from the teacher's EOT row).
+        `markup=False` for thinking spans, whose text keeps its own markdown (so `*`/`#` candidates are real targets)."""
         smap, total = {}, 0
         for k, sb in enumerate(student):
             smap[total] = (base_y + k, total + len(sb)); total += len(sb)
