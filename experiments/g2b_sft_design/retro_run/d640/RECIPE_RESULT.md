@@ -1,4 +1,4 @@
-Incomplete: the active goal still requires two consecutive search turns with no new relevant sources; Pass 50 found S279.
+Incomplete: two consecutive search turns with no new relevant source are still required; Pass 51 found S280–S281.
 Pass 43: two consecutive no-new-source search turns now hold, but this alone does not satisfy broad topic coverage or final research gates.
 Local data evidence: builder exposes optional DROP_TSV and removed-document counters; live directory lacks its receipt/drop list and retained unique-byte/duplicate profile; no large bins scanned.
 Recommendation: retain current mix/exposure pending provenance plus offline document/byte audit and fixed-heldout BPB/domain evaluation.
@@ -16,3 +16,4 @@ Ranked probes: fixed-heldout telemetry/parity; mapped LR-init-WD transfer only i
 Reject direct μP multipliers, untrained same-token route replacement, and full-KV swap; evidence and local checks are in RECIPE.md.
 Integration: tensor64-lead, Beads b-913l.9; sibling recipe sections were present and retained.
 Pass 50: repeated-token scaling S279 refines data-exposure audit; retain mix pending unique-token and repeat-distribution profile. No-new-source streak resets to 0.
+Pass 51: looped variable-depth and single-pass fallback studies are adjacent but do not transfer to D640 fixed two-loop scratch training.
