@@ -3,3 +3,4 @@ Pass 43: two consecutive no-new-source search turns now hold, but this alone doe
 Local data evidence: builder exposes optional DROP_TSV and removed-document counters; live directory lacks its receipt/drop list and retained unique-byte/duplicate profile; no large bins scanned.
 Recommendation: retain current mix/exposure pending provenance plus offline document/byte audit and fixed-heldout BPB/domain evaluation.
 Next: continue uncovered topics and final search rounds; sibling results, Web rounds and integration remain open.
+Pass 44: new close-batch optimizer benchmark + official delayed-QAT guidance; source streak reset. Keep AdamW/step-zero QAT baselines; compare AdEMAMix/D-Muon and 50%-horizon QAT only in exact-shape probes.
