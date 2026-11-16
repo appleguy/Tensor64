@@ -138,3 +138,6 @@ https://arxiv.org/abs/2609.39892	{{d}}	paper	Recovery copy S142: graph-walk loop
 https://www.preprints.org/manuscript/202610.1404	{{d}}	paper	Recovery copy S143: unreviewed looped-LM survey distinguishes parameter- and compute-matched comparisons; secondary taxonomy only.
 https://arxiv.org/abs/2609.01343	{{d}}	paper	Recovery copy S144: SMELT matches FLOPs, total non-embedding parameters and KV; middle-half twice; top-8, not D640 top-1.
 https://arxiv.org/abs/2609.40316	{{d}}	paper	Recovery copy S145: looped-MoE scaling law jointly models recurrence and sparsity; larger top-k evidence does not establish D640 routing.
+https://arxiv.org/abs/2611.15271	{{d}}	paper	Small MoE layout study: 25M–117M models; parallelism changes routes near ties but not quality within seed variation; early layout switches matter more.
+https://arxiv.org/abs/2605.11689	{{d}}	paper	Systematic 2,000-run MoE configuration study up to 6.6B reports expert count/granularity dominate other choices and dropless gain; scale transfer uncertain.
+https://aclanthology.org/2025.babylm-main.3/	{{d}}	paper	BabyLM 17M–202M MoE-MLA-RoPE study uses 64 microexperts top-6 plus two shared; relevant scale but not D640 top-1.
