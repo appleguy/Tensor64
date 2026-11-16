@@ -25,7 +25,7 @@ from experiments.g2b_sft_design.kd_cache_qwen import byte_decoder
 
 SEQ = 256
 DIAG = []
-EOT_IDS = {'<|im_end|>', '</s>', '<|endoftext|>'}
+EOT_IDS = {'<|im_end|>', '</s>', '<|endoftext|>', '<|role_end|>'}  # last: Ling-3.0 end-of-turn
 THINK_CLOSE = b'</think>'
 MIN_THINK, MAX_THINK = 5, 40  # student tokens kept either side of THINK_START/THINK_END
 MARK = re.compile(rb'\*\*|__|(?m:^[ \t]*#{1,6}[ \t]+)')
