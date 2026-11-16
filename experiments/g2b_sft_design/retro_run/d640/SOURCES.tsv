@@ -207,3 +207,5 @@ https://github.com/shengze-xu/softmax-routing-dynamics/blob/main/README.md	{{d}}
 https://github.com/shengze-xu/softmax-routing-dynamics/blob/main/LICENSE	{{d}}	repo	Research code is MIT licensed.
 https://github.com/shengze-xu/softmax-routing-dynamics/activity	{{d}}	repo	Activity page did not expose a usable latest commit in the reader; maintenance recency remains uncertain.
 https://proceedings.mlr.press/v306/do26a.html	{{d}}	paper	ICML 2026 SSMoE replaces the router with SVD-derived training-free routing; useful collapse alternative but incompatible/unvalidated for D640.
+https://github.com/pytorch/ao/issues/4408	{{d}}	forum	Open TorchAO RFC documents parameter-wrapper MoE fake-QAT; Int4 remains planned and maintainers deferred implementation pending an end-to-end training-framework design.
+https://huggingface.co/docs/transformers/en/experts_interface	{{d}}	docs	Official docs distinguish memory/throughput tradeoffs of grouped_mm vs batched_mm; DeepGEMM FP4 paths are CUDA/Hopper/Blackwell-specific, not N64 evidence.
