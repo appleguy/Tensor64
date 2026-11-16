@@ -260,3 +260,11 @@ https://github.com/epfml/looped-moe	{{d}}	repo	Official tied-expert implementati
 https://github.com/epfml/looped-moe/issues	{{d}}	repo	Official issue tracker shows zero open issues; no real user report found, so candidate adoption evidence is weak.
 https://raw.githubusercontent.com/epfml/looped-moe/main/LICENSE	{{d}}	repo	Official raw repository license text confirms Apache-2.0.
 https://github.com/epfml/looped-moe/releases	{{d}}	repo	Official releases page has no releases; repo shows only three commits.
+https://arxiv.org/abs/2604.07030	{{d}}	paper	MoE Routing Testbed abstract: balancing scope, rather than only method choice, is reported as key to utilization-specialization trade-offs; under review.
+https://arxiv.org/pdf/2604.07030	{{d}}	paper	Full testbed paper: 50M-active/270M-total single-layer top-4 study varies balance over 1–64 sequences; broader scope improves utilization-specialization trade-offs; limited topology transfer.
+https://arxiv.org/abs/2604.06515	{{d}}	paper	ICLR 2026 expertwise mixed-precision PTQ abstract: router-norm change and max intra-neuron variance allocate precision on Switch/Mixtral.
+https://arxiv.org/html/2604.06515	{{d}}	paper	Full ICLR 2026 paper: expert-specific PTQ ranking uses router-vector norm change and high neuron variance; it is not QAT.
+https://proceedings.mlr.press/v267/chen25aa.html	{{d}}	paper	ICML 2025 MoEQuant proceedings page confirms expert-balanced calibration and affinity-guided PTQ, with evidence at 16B scale.
+https://huggingface.co/facebook/MobileMoE-L-QAT/blob/main/README.md	{{d}}	docs	Official MobileMoE-L QAT card documents top-4 group-32 INT4, FP32 router, staged QAT and a non-commercial research license; much larger than D640.
+https://arxiv.org/abs/2605.27358	{{d}}	paper	MobileMoE primary report abstract: on-device MoE scaling and PT→MT→SFT→QAT pipeline across 0.3B–0.9B active models.
+https://arxiv.org/html/2605.27358v1	{{d}}	paper	MobileMoE full report: large on-device top-4 INT4 QAT models; confirms feasibility context but not D640/N64 transfer.
