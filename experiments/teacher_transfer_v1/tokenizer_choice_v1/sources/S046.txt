@@ -1,0 +1,912 @@
+                  Entropy-aware Span-Constrained Optimal Transport for
+                      Robust Cross-Tokenizer Knowledge Distillation
+
+
+      Zhi-Ping Liu * 1 2 Simiao Li * 3 Wei Li † 3 Hanting Chen 3 Jie Hu 3 Hua-Lei Yin ‡ 2 1 Xinghao Chen ‡ 3
+
+
+                         Abstract                                                                                                Vocabulary Overlap (%)
+      Existing Cross-Tokenizer Knowledge Distillation                                     Mistral-7B          TinyLlama-1.1B                                   75.6%
+      (CTKD) methods can fail to outperform sim-
+      ple supervised fine-tuning when vocabulary over-                            Qwen2.5-7B                  TinyLlama-1.1B                                 69.9%
+      lap is low due to severe alignment noise. We
+      identify this phenomenon as the “Low-Overlap                                                    Phi3-3.8B     OPT-1.3B                 35.5%
+      negative transfer regime”. To overcome this,
+                                                                                                 Llama3-8B        Gemma2-2B              25.7%
+      we propose Entropy-aware Span-Constrained
+      Optimal Transport (E-SCOT), a robust frame-                                                 Phi3-3.8B       Qwen2-0.5B     15.2%
+      work that treats distillation as a sparse trans-
+      port problem built upon a vocabulary-agnostic                                                 0       20      40      60      80
+                                                                            Figure 1. Vocabulary Overlap Statistics. Vocabulary overlap
+      ground metric. Unlike prior OT approaches that
+                                                                            ratios between teacher and student models from diverse model
+      incur quadratic costs via dense sequence-level                        families.
+      optimization, E-SCOT employs span-anchored
+                                                                                                                                                     ULD      DSKD
+      lexical alignment to construct a deterministic,                                            60                                                  MinED
+
+
+
+
+                                                                     Model Performance sft (%)
+      locality-preserving support set in linear time with                                        40
+      respect to sequence length. Furthermore, we in-
+      troduce Rényi-entropy adaptive reweighting to                                             20
+      dynamically concentrate the distillation budget                                             0
+      on informative positions exhibiting significant
+      uncertainty-profile gaps. Extensive experiments                                            20
+      demonstrate that E-SCOT achieves state-of-the-                                             40
+      art performance across diverse model families,
+                                                                                                 60
+      effectively eliminating negative transfer even in
+      challenging low-overlap scenarios.                                                         80       15%            26%      35%            70%         76%
+                                                                                                                  Overlap Ratio (Tokenizer Vocabulary)
+                                                                            Figure 2. The Low-Overlap negative transfer regime. Per-
+1. Introduction                                                             formance comparison of representative CTKD methods (MinED,
+                                                                            DSKD, ULD) relative to SFT across varying vocabulary overlap
+Large Language Models (LLMs) have demonstrated remark-                      ratios. ∆SFT < 0 indicates negative transfer, where the distillation
+able capabilities across a wide range of natural language                   method underperforms the SFT baseline.
+processing tasks. However, the immense computational cost
+and memory footprint of these models hinder their deploy-
+                                                                            ment in resource-constrained environments. Knowledge
+  *
+    Equal contribution † Project leader. ‡ Corresponding au-                Distillation (KD) (Hinton et al., 2015) has emerged as a
+thor. 1 National Laboratory of Solid State Microstructures and              standard paradigm to address this by transferring knowl-
+School of Physics, Nanjing University, Nanjing, China 2 School
+of Physics and Key Laboratory of Quantum State Construction                 edge from a large teacher model to a smaller student model.
+and Manipulation (Ministry of Education), Renmin University of              While standard KD is effective when both models share
+China, Beijing, China 3 Huawei Foundation Model Dept.. Corre-               the same tokenizer, practical scenarios increasingly demand
+spondence to: Hua-Lei Yin <hlyin@ruc.edu.cn>, Xinghao Chen                  Cross-Tokenizer Knowledge Distillation (CTKD) (Wan
+<xinghao.chen@huawei.com>.                                                  et al., 2024; Zhang et al., 2024b; Boizard et al., 2025; Chen
+Proceedings of the 43 rd International Conference on Machine                et al., 2025), where the teacher and student utilize disparate
+Learning, Seoul, South Korea. PMLR 306, 2026. Copyright 2026                vocabularies (e.g., distilling a Deepseek (Liu et al., 2024)
+by the author(s).                                                           teacher into a Qwen (Yang et al., 2024) student).
+
+                                                                 1
+           Entropy-aware Span-Constrained Optimal Transport for Robust Cross-Tokenizer Knowledge Distillation
+
+The core challenge in CTKD lies in the mismatch between               sues in cross-tokenizer distillation, we propose Entropy-
+token spaces induced by different teacher and student to-             aware Span-Constrained Optimal Transport (E-SCOT).
+kenizers. Standard KD relies on Kullback-Leibler (KL)                 E-SCOT adopts an OT-inspired formulation for cross-
+Divergence (Gu et al., 2024; Ko et al., 2024; Wu et al.,              tokenizer distillation, aggregating pairwise teacher–student
+2025) to minimize the discrepancy between teacher and stu-            token-position discrepancies over a sparse, locality-
+dent logit distributions. To apply this in cross-tokenizer set-       preserving matching structure. Rather than solving a dense
+tings, two fundamental alignment problems must be solved:             sequence-level OT optimization during training (Cui et al.,
+(1) Sequence Alignment, ensuring the teacher provides su-             2025), E-SCOT uses the shared raw text as a reference to
+pervision at the correct temporal step, and (2) Vocabulary            construct an efficient sequence alignment, and then performs
+Alignment, mapping the teacher’s probability distribution to          distillation only on the resulting sparse interactions.
+the student’s vocabulary space.
+                                                                      Concretely, E-SCOT consists of three components. (i)
+Existing approaches have attempted to bridge these gaps.              Vocabulary-Agnostic Ground Metric. To resolve vocabu-
+Methods like MinED (Wan et al., 2024) and DSKD (Zhang                 lary mismatch, we adopt the shape-based Wasserstein dis-
+et al., 2024b) retain the use of divergence-based objectives          tance from ULD (Boizard et al., 2025), which compares
+by bridging the vocabulary gap through explicit token map-            the sorted confidence profiles of distributions. This allows
+ping or hidden-state projection. However, these vocabulary            us to quantify token-level discrepancies robustly without
+alignment mechanisms inevitably introduce noise alongside             requiring shared indices or learnable projections. (ii) Span-
+valid supervised signals. We can expect that the severity of          anchored lexical alignment. Instead of solving expensive
+such alignment errors increases with the increasing degree            dense transport problems, we construct a sparse support
+of vocabulary mismatch between the teacher and the stu-               set via character-span overlaps and apply a uniform local
+dent. This is particularly detrimental given that divergence-         matching prior. This enforces strict linguistic locality and
+based objectives are notoriously sensitive to noise in dis-           reduces the alignment complexity to linear time of token
+tribution (Li et al., 2025), often leading to the suboptimal          sequence length, effectively avoiding the quadratic over-
+transfer (or even negative transfer) when alignment errors            head of iterative sequence-level OT solvers. (iii) Rényi-
+accumulate. We quantify the vocabulary mismatch with                  Entropy adaptive reweighting. Finally, we introduce
+an intuitive metric: the vocabulary overlap ratio between             a Rényi-entropy (Rényi, 1961) based token reweighting
+teacher and student models. Vocabulary overlap statistics             scheme to construct the cost matrix and allocate more distil-
+are shown in Figure 1. As illustrated in Figure 2, we ob-             lation budget to informative positions where the teacher and
+serve a distinct performance degradation in existing CTKD             student exhibit larger uncertainty-profile gaps.
+methods as the vocabulary overlap ratio decreases. As the
+                                                                      Our contributions are summarized as follows:
+vocabulary overlap decreases, the distillation noise substan-
+tially undermines the effectiveness of knowledge transfer,
+leading to a Low-Overlap negative transfer regime where                  • We identify the “Low-Overlap negative transfer regime”
+the student underperforms a simple Supervised Fine-Tuning                  in CTKD, showing that vocabulary mismatch can lead
+(SFT) baseline (i.e., ∆SFT < 0).                                           to negative transfer where students underperform SFT
+Alternatively, methods like ULD (Boizard et al., 2025) at-                 baselines.
+tempt to bypass explicit vocabulary alignment by leveraging
+OT theory. While promising, ULD simplifies the OT prob-                  • We propose E-SCOT, an OT-inspired cross-tokenizer
+lem to a strictly token-level calculation, ignoring the struc-             distillation framework that builds on a ULD-based
+tural dependencies inherent in language sequences. This                    vocabulary-agnostic ground metric and introduces two
+token-level treatment limits its performance. Although Mul-                key mechanisms: span-anchored sparse support for
+tiLevelOT (Cui et al., 2025) extends ULD by jointly opti-                  locality-preserving alignment and Rényi-entropy adap-
+mizing token-level cost matrices and employing Sinkhorn                    tive reweighting for uncertainty-aware supervision al-
+approximations for sequence-level cost matrices, this global               location.
+approach incurs substantial computational overhead and
+lacks the explicit locality and monotonicity essential for ef-
+ficient alignment. Moreover, these methods typically apply               • Extensive experiments across multiple model families
+uniform supervision intensity across the sequence, neglect-                and vocabulary overlap ratios demonstrate that our
+ing that the learning difficulty varies significantly across               method achieves state-of-the-art performance. Cru-
+tokens, especially when valid signals are diluted by tok-                  cially, it exhibits superior robustness, consistently out-
+enizer mismatches.                                                         performing SFT in the evaluated low-overlap scenarios
+                                                                           where competing methods fail.
+To address misalignment and adaptive signal-allocation is-
+
+
+                                                                  2
+               Entropy-aware Span-Constrained Optimal Transport for Robust Cross-Tokenizer Knowledge Distillation
+
+
+
+                                                                                                       ③1D Wasserstein-1 distance dij
+             Input text:
+         deadline is tomorrow
+                                                                                                             <p1>
+
+                                                                                                          Hα(Pt(j=1))    δ11      <p1>
+                                    <p1>      <p2> <p3> <p4>      <p5>               Pt(j)
+                  Teacher                                                                                                      Hα(Ps(i=1))
+                                   dead line is             tom orrow              Teacher                   <p2>
+                Tokenization                                                      distribution                           δ12
+                                                                                                          Hα(Pt(j=2))
+                                           <p1>      <p2>      <p3>                                          <p3>                 <p2>
+                                     deadline         is    tomorrow                                                     δ23
+                  Student                                                                                 Hα(Pt(j=3))          Hα(Ps(i=2))
+                Tokenization               ①Span-Anchored                                                    <p4>
+                                           Lexical Alignment
+                                                                                     Ps(i)(j)             Hα(Pt(j=4))    δ34      <p3>
+                                                                                      Ps
+                                                                                   Student
+                                                                                  distribution               <p5>              Hα(Ps(i=3))
+
+                                      ②Sparse Matching                                                    Hα(Pt(j=5))    δ35
+
+
+                                                  Matrix Γsc                                                  ④Normalized R'enyi
+               dot multiple                                                                                         Discrepancy wi
+               lexical alignment
+         δij   entropy-profile
+               discrepancy
+                                                                      ⑥E-SCOT loss LE-SCOT               ⑤R'enyi-Entropy Adaptive
+                                                                                                                Cost Matrix Cij
+
+
+Figure 3. Overview of the E-SCOT framework. Given the same raw input text, we first establish a sparse coupling via Span-Anchored
+Lexical Alignment to resolve tokenizer mismatch. Subsequently, we compute a Rényi-Entropy Adaptive Cost Matrix to dynamically
+prioritize informative token pairs based on uncertainty divergence. This design effectively incorporates token-level and sequence-level
+information, ensuring robust knowledge transfer even under low vocabulary overlap.
+
+
+2. Related Work                                                                 introduces a dual-space framework that projects the stu-
+                                                                                dent’s hidden states into the teacher’s space (and vice-versa)
+Knowledge distillation for LLM. Knowledge Distilla-                             to compute divergence losses. MinED (Wan et al., 2024)
+tion (KD) (Hinton et al., 2015) approaches are categorized                      uses dynamic time warping with an edit-distance-based cost
+into black-box and white-box paradigms. Black-box meth-                         to establish one-to-one token sequence alignment, and on
+ods (Kim & Rush, 2016; Wang et al., 2023) utilize teacher-                      the vocabulary level it augments exact-match mappings by
+generated text for supervised fine-tuning but ignore fine-                      searching for the most similar tokens according to edit dis-
+grained uncertainty. White-box methods, conversely, lever-                      tance to extend coverage. CDM (Chen et al., 2025) further
+age internal probability distributions to enhance generation                    advances the explicit-alignment paradigm by combining
+quality. To mitigate the mode-averaging inherent in stan-                       entropy-weighted dynamic time warping for sequence align-
+dard forward KL, MiniLLM (Gu et al., 2024) minimizes                            ment with contextual dynamic Top-K vocabulary mapping.
+reverse KL divergence, while GKD (Agarwal et al., 2024)                         These explicit alignment strategies can inject noise, particu-
+addresses train-inference distribution shifts via on-policy                     larly when the vocabulary overlap is low. This noise often
+distillation. Furthermore, DistiLLM (Ko et al., 2024) intro-                    outweighs the distillation benefits, causing the student to
+duces adaptive objectives to improve gradient estimation                        underperform the SFT baseline.
+and optimization efficiency. Despite these advancements,
+these methods fundamentally assume identical tokenizers                         Optimal Transport-based CTKD. Optimal Transport (OT)
+between teacher and student, a restrictive constraint given                     offers a robust mathematical framework (Peyré & Cu-
+the diversity of modern open-source LLMs.                                       turi, 2019) for comparing distributions without requiring
+                                                                                point-to-point correspondence. Based on the OT theory,
+Cross-tokenizer KD for LLM. Distilling knowledge across                         ULD (Boizard et al., 2025) proposes a Universal Logit Dis-
+models with disparate vocabularies presents a significant                       tillation loss, enabling distillation across arbitrary tokenizers
+challenge due to the lack of direct logit correspondence.                       without learnable projections. However, ULD reduces the
+Early attempts relied on heuristic vocabulary mappings                          OT problem to token-level alignment, without explicitly
+or embedding alignment, which often result in semantic                          exploiting the local span-overlap structure induced by differ-
+degradation. Recent state-of-the-art methods aim to estab-                      ent tokenizations of the same raw text. This overlooks the
+lish probabilistic mappings. DSKD (Zhang et al., 2024b)                         sequential dependencies and structural context crucial for
+
+                                                                            3
+           Entropy-aware Span-Constrained Optimal Transport for Robust Cross-Tokenizer Knowledge Distillation
+
+language modeling. MultiLevelOT (Cui et al., 2025) extends             each next-token distribution as a confidence profile defined
+ULD by jointly applying optimal transport at both token                by its probability values.
+and sequence levels, employing multiple cost formulations
+                                                                       Concretely, ULD measures the discrepancy between a stu-
+(e.g., absolute and logarithmic difference costs) and approx-
+                                                                       dent distribution and a teacher distribution by matching
+imating sequence-level Wasserstein distances via Sinkhorn
+                                                                       their ranked probabilities. This is equivalent to the 1D
+iterations. While this strategy enhances robustness in certain
+                                                                       Wasserstein-1 distance on the sorted probability values and
+settings, it retains a global, dense transport plan that lacks
+                                                                       admits a closed-form expression (Boizard et al., 2025):
+explicit structural constraints aligned with linguistic locality
+and monotonicity, requires careful tuning of multiple cost                                      (i)   (j)
+                                                                                  dij := W1 (pS , pT )
+types and truncation thresholds, and still incurs substantial
+                                                                                        1        (i)          (j)
+computation due to iterative Sinkhorn optimization.                                   =    sort(pS )↑ − sort(pT )↑ 1 ,              (3)
+                                                                                         ℓ
+3. Methods                                                             where ℓ = max(|VS |, |VT |) and the shorter vector is zero-
+                                                                       padded to match the length ℓ. This metric effectively aligns
+To overcome the computational bottlenecks and structural               the ”sharpness” and ”shape” of the predictive distributions
+looseness of global dense transport plans, we propose E-               without requiring a shared vocabulary. While the original
+SCOT as an alternative solution. As illustrated in Figure 3,           ULD formulation applies this metric strictly time-step-wise
+our framework operates through three cohesive components:              (only computing dii ), we employ it here as a general pair-
+(i) we adopt a vocabulary-agnostic ground metric to com-               wise transport cost.
+pare distribution shapes without shared tokens; (ii) we estab-
+lish a span-anchored alignment via character overlaps to               3.3. Span-Anchored Lexical Alignment
+construct a sparse transport plan, avoiding expensive dense
+optimization; and (iii) we introduce a Reńyi-entropy adap-            Since the teacher and student models process the same raw
+tive reweighting to dynamically allocate distillation budgets          text, the character indices provide a natural, shared coor-
+to informative positions based on uncertainty discrepancy.             dinate system for alignment. This construction assumes
+                                                                       that both tokenizers expose reliable character-level offset
+3.1. Optimal Transport Setup                                           mappings with respect to the same underlying raw string.
+                                                                       Instead of solving a computationally expensive, dense trans-
+Let x denote the same raw text. The teacher fT and stu-                port problem to discover relationships, we leverage this
+dent fS tokenize x into token sequences with vocabularies              structural prior to explicitly define which teacher tokens
+VT and VS (|VT | ̸= |VS |). At teacher position j and stu-             should supervise each student token.
+dent position i, we compute temperature-scaled next-token
+distributions:                                                         Construction of Support Set. We define a sparse support
+  (j)          (j)
+ pT = softmax(zT /τ ),
+                                 (i)          (i)
+                                pS = softmax(zS /τ ).       (1)        set K of valid teacher–student token pairs using character-
+                                                                       span overlap on the shared raw text. Pairs outside K are
+                                                                       masked out, so a student token only receives supervision
+Let I and J be the supervised (non-padding) position sets              from teacher tokens covering the same text region.
+for the student and teacher. We aggregate per-pair discrep-
+                  (i)       (j)
+ancies between pS and pT using a nonnegative matching                  Formally, let Span(si ) = [stSi , edSi ) and Span(tj ) =
+              |I|×|J |                            |I|×|J |             [stTj , edTj ) denote the character intervals of the i-th student
+matrix Γ ∈ R+          and a cost matrix C ∈ R+            :
+                                                                       and j-th teacher tokens. We include a pair (i, j) in K when
+                                XX                                     two spans overlap:
+             Ltr = ⟨Γ, C⟩ =             Γij Cij .            (2)
+                                i∈I j∈J
+                                                                                K = {(i, j) | Span(si ) ∩ Span(tj ) ̸= ∅}.          (4)
+Classical OT would solve for an optimal Γ under marginal
+constraints. Here we do not optimize an outer transport plan;          For each student token i, we define its teacher neighborhood
+instead, we construct a sparse Γ from a structural alignment           N (i) = {j | (i, j) ∈ K}. Crucially, since token spans are
+prior and evaluate (2) under this fixed matching.                      naturally sorted, we identify these overlaps via a linear two-
+                                                                       pointer sweep (Algorithm 1) rather than a quadratic search.
+                                                                       This reduces the support-set construction complexity to
+3.2. Vocabulary-Agnostic Ground Metric
+                                                                       O(|I| + |J |), making the alignment process highly efficient.
+To address vocabulary mismatch (|VS | ̸= |VT |), we adopt
+the ULD ground metric (Boizard et al., 2025). The core                 Example. To demonstrate how a support set is constructed
+insight is to compare distribution shapes rather than token            in our algorithm, we give an illustrative example. Con-
+identities: instead of aligning vocabulary indices, we treat           sider the raw text segment "unbelievable" (length
+
+                                                                   4
+           Entropy-aware Span-Constrained Optimal Transport for Robust Cross-Tokenizer Knowledge Distillation
+
+12). Suppose the teacher tokenizer splits it into three subto-                    (a)
+kens ["un", "bel", "ievable"], while the student                                         0.8                                            Student
+splits it into two ["un", "believable"]. Based on                                                                                       Teacher
+                                                                                         0.6
+
+                                                                         Density p(x)
+character offsets:
+                                                                                         0.4
+   • Student token s1 ("un", range [0, 2)) aligns perfectly
+     with teacher token t1 .                                                             0.2
+
+   • Student token s2 ("believable", range [2, 12))                                      0.0
+                                                                                               8     6        4      2        0         2          4
+     physically overlaps with both teacher tokens t2                                                          Token space x
+     ("bel") and t3 ("ievable").                                                  (b)
+                                                                                         1.2
+Our method constructs the support set K                   =                              1.1
+
+
+
+                                                                         Rényi Entropy
+{(1, 1), (2, 2), (2, 3)}. Crucially, this allows s2 to ag-
+                                                                                         1.0
+gregate supervision signals from multiple teacher tokens (t2                                                                       Student H
+and t3 ) while maintaining strict local semantic consistency.                            0.9                                       Teacher H
+
+Algorithm 1 Span-Anchored Lexical Alignment                                              0.8
+                                   S     |I|                                             0.7
+ 1: Input: Student spans {[stS
+                             i , edi )}i=1 , Teacher spans
+                  |J |                                                                         0.5                 1.0                       2.0
+    {[stTj , edTj )}j=1                                                                                       Rényi Order
+ 2: Output: Teacher neighborhoods {N (i)} for each stu-
+                                                                     Figure 4. A toy experiment: Reńyi Entropy Captures Struc-
+    dent token i                                                     tural Discrepancy. (a) A unimodal Student and an asymmetric
+ 3: Initialize pointer j ← 1                                         bimodal Teacher Gaussian distribution are constructed to share the
+ 4: for each student token i = 1 to |I| do                           exact same Shannon entropy (H1 ). (b) While standard entropy
+ 5:    N (i) ← ∅                                                     metrics fail to distinguish them (intersection at α = 1), the Rényi
+                                                                     spectrum exposes a large gap at α ̸= 1, suggesting that α = 2 and
+ 6:    // Advance teacher pointer to the first potential over-
+                                                                     α = 0.5 provide extra signals to align the geometric ”shape” of
+       lap                                                           two distributions.
+ 7:    while j ≤ |J | and edTj ≤ stSi do
+ 8:       j ←j+1
+ 9:    end while                                                     3.4. Rényi-Entropy Adaptive Cost Matrix
+10:    // Collect all overlapping teacher tokens                     Even within N (i), teacher and student may exhibit dif-
+11:    k←j                                                           ferent uncertainty (confidence) profiles. We quantify this
+12:    while k ≤ |J | and stTk < edSi do                             uncertainty-profile gap and treat it as an informativeness
+13:       N (i) ← N (i) ∪ {k}                                        (hard-position) score: larger gaps indicate positions where
+14:       k ←k+1                                                     the student deviates more from the teacher’s confidence
+15:    end while                                                     geometry, and empirically benefit more from distillation.
+16: end for                                                          Accordingly, we upweight such positions.
+17: return {N (i)}i∈I
+
+                                                                     Normalized Rényi discrepancy. To ensure comparability
+Defining the Matching Matrix Γ. Once the support set                 across disparate vocabulary sizes (|VS | ̸= |VT |), we employ
+K is established, we must assign transport weights. Rather           the normalized Rényi entropy, which decouples the uncer-
+than learning these weights (which is unstable and costly),          tainty measure from the dimension of the token space. For
+we adopt a uniform prior: we assume that a student token i           a probability distribution p over a vocabulary V and order
+should receive equal supervision from all teacher tokens in          α ∈ {0.5, 1, 2}, we define:
+its neighborhood N (i). We construct the sparse matching
+                                                                                                                             |V |
+matrix ΓSC as:                                                                                              1       1       X       
+                                                                                          Ĥα (p) =              ·      log       pα
+                                                                                                                                   k ,                 (6)
+           (                                                                                             log |V | 1 − α
+     SC      1/|N (i)|, if j ∈ N (i) (valid overlap),                                                                             k=1
+    Γij =                                               (5)
+             0,          otherwise.
+                                                                     where the scaling factor log1|V | maps the entropy to the unit
+This formulation effectively averages the teacher’s signals          interval [0, 1]. The case α = 1 corresponds to the normal-
+within the aligned span, providing a robust span-level super-        ized Shannon entropy (limit as α → 1). Consequently, for a
+vision target for the student.                                       matched pair (i, j) ∈ K, the scale-invariant entropy-profile
+
+                                                                 5
+            Entropy-aware Span-Constrained Optimal Transport for Robust Cross-Tokenizer Knowledge Distillation
+
+discrepancy is computed as:                                               4. Experiments
+        X         (i)                 (j)         1     X                 4.1. Experiment Setup
+δij =       Ĥα (pS ) − Ĥα (pT ) , qi =                  δij .
+                                                |N (i)|
+        α                                             j∈N (i)             Datasets and Metrics. Following the widely-adopted
+                                                         (7)              setup (Gu et al., 2024; Ko et al., 2024), we use the Dolly-
+In language modeling, Shannon entropy can serve as a stan-                15k dataset (Ouyang et al., 2022) for training. We split
+dard proxy for quantifying predictive uncertainty and esti-               the dataset into 14K training samples, 500 validation sam-
+mating learning-difficulty of a token (Lin et al., 2024; Su               ples, and 500 test samples. We evaluate on five instruction-
+et al., 2025; Wang et al., 2026). Normalized Rényi entropy               following benchmarks: Dolly, Self-Instruct (Wang et al.,
+can capture more overall uncertainty information of a dis-                2023), Vicuna-Evaluation (Chiang et al., 2023), Super-
+tribution over token Shannon entropy, as shown in a toy                   Natural Instructions (S-NI) (Wang et al., 2022), and Unnatu-
+example in Figure 4.                                                      ral Instructions (UnNI) (Honovich et al., 2023). We use the
+We compute a normalized token weight over matched posi-                   Rouge-L (Lin, 2004) metric to evaluate the model-generated
+tions:                                                                    results and report the average scores of 5 generations for
+                                                                          each prompt with different random seeds (10, 20, 30, 40, 50)
+                         |M| · qi                                         for all test datasets. For the additional evaluation beyond the
+        wi = λ + (1 − λ) P        ,             ∀i ∈ M,         (8)
+                          k∈M qk                                          Dolly-15K setup, we train on a randomly sampled 20K sub-
+                                                                          set of UltraChat-200K (Ding et al., 2023) and report results
+where |M| denotes the total number of matched student to-                 on four standard capability benchmarks: PiQA (Bisk et al.,
+kens and ensures that the adaptive component is normalized                2020), ARC-C (Clark et al., 2018), MMLU (Hendrycks
+to have a unit mean. λ ∈ [0, 1] is a smoothing hyperparame-               et al., 2021), and AGI-CN (Zhong et al., 2024).
+ter. This parameter acts as an interpolation coefficient that
+modulates the intensity of the adaptivity: λ = 1 recovers                 Main Teacher–Student Model Pairs. To validate the gen-
+standard uniform weighting, while λ → 0 yields fully adap-                eralizability of our framework across varying degrees of vo-
+tive weighting based on the entropy gap. We set wi = 1 for                cabulary mismatch, we use a wide range of modern LLMs
+i∈/ M. We stop gradients through wi , using it purely as a                as teacher–student pairs: Phi-3-mini-3.8B (Abdin et al.,
+loss reweighting coefficient. Intuitively, wi allocates more              2024) → Qwen2-0.5B (Yang et al., 2024), Phi-3-mini-3.8B
+distillation budget to tokens with larger uncertainty-profile             → OPT-1.3B (Zhang et al., 2022), Llama-3-8B (Grattafiori
+gaps. We obtain the Rényi-Entropy Adaptive Cost Matrix                   et al., 2024) → Gemma-2-2B (Team et al., 2024), and
+by Cij = wi dij . Thus, the E-SCOT distillation loss is:                  Mistral-7B (Jiang et al., 2023) → TinyLlama-1.1B (Zhang
+                                                                          et al., 2024a). To demonstrate the performance degradation
+                       X
+          LE-SCOT =         ΓSC
+                             ij Cij                       (9)             of existing CTKD methods compared with SFT, we also use
+                        (i,j)∈K                                           Mistral-7B to distill Qwen2-0.5B, use Qwen2.5-7B to distill
+                                                                        TinyLlama. The detailed vocabulary overlap ratios of the
+                        X            1     X                              main model pairs are shown in Figure 1.
+                  =           wi            dij  .        (10)
+                                   |N (i)|                                Baselines. In our experiments, the primary baseline is
+                        i∈M                 j∈N (i)
+                                                                          SFT applied to the student model. We benchmark E-
+3.5. Overall Training Loss                                                SCOT against several advanced cross-tokenizer knowledge
+                                                                          distillation methods: ULD (Boizard et al., 2025), Multi-
+We apply E-SCOT as the distillation objective during SFT                  LevelOT (Cui et al., 2025), DSKD (Zhang et al., 2024b),
+stage. In this stage, given an input sequence, the student                and MinED (Wan et al., 2024). We also compare with the
+model is trained with the standard language modeling cross-               black-box KD method SeqKD (Kim & Rush, 2016).
+entropy loss on the supervised token-positions set I
+                       X                                                  Training Configurations. To balance computational effi-
+             LCE = −        log pS (yi | x, y<i ) ,   (11)                ciency with model capacity, we adopt distinct optimiza-
+                           i∈I                                            tion strategies based on model scale. We employ Full
+                                                                          Fine-Tuning (FFT) for both teacher and student models
+where yi is the ground-truth next token at position i, and                in smaller pairs (e.g., Phi-3 → Qwen2-0.5B/OPT-1.3B).
+pS (· | x, y<i ) is the student next-token distribution.                  For larger pairs (e.g., Llama-3 → Gemma-2-2B, Mis-
+We combine the supervised loss with our distillation loss                 tral/Qwen2.5 → TinyLlama), we utilize LoRA for both
+LE-SCOT :                                                                 models. Notably, for the Mistral-7B → Qwen2-0.5B pair,
+            L = (1 − ρ) LCE + ρ LE-SCOT ,            (12)                 we adopt a hybrid setup where the teacher is fine-tuned via
+                                                                          LoRA while the student undergoes FFT. For a fair compar-
+where knowledge distillation rate ρ ∈ [0, 1] controls the                 ison in the Dolly-15K experiments, we first fine-tune the
+strength of distillation.
+
+                                                                      6
+           Entropy-aware Span-Constrained Optimal Transport for Robust Cross-Tokenizer Knowledge Distillation
+
+Table 1. Main results of comparing Ours and the baseline models. ”Avg.” means the average score of the instruction-following tasks. The
+bold text denotes the best performance in comparable cross-tokenizer distillation settings.
+
+   Methods                   Dolly             Self-Inst         Vicuna Eval              S-NI               UnNI            Avg.
+
+                                               Phi-3-mini-3.8B → Qwen2-0.5B
+   Teacher SFT          30.89±0.43          25.65±1.29       23.94±0.19    40.98±0.20                    40.28±0.19          32.35
+   SFT                  25.66±0.11          17.13±0.50       18.50±0.29    31.95±0.15                    33.53±0.09          25.35
+   SeqKD                25.43±0.27          18.04±0.21       18.52±0.54    32.43±0.27                    34.15±0.13          25.71
+   ULD                  25.69±0.27          18.53±0.78       18.81±0.35    32.78±0.19                    32.61±0.10          25.68
+   MultiLevelOT         24.62±0.28          17.03±0.63       18.18±0.33    30.80±0.40                    32.15±0.08          24.56
+   DSKD                 26.02±0.28          16.24±0.25       17.40±0.49    29.99±0.14                    31.63±0.19          24.26
+   MinED                25.06±0.60          16.88±0.35       16.81±0.33    31.56±0.20                    31.39±0.18          24.34
+   Ours                 26.46±0.24          19.41±0.37       19.41±0.67    34.44±0.35                    34.83±0.22          26.91
+                                                Llama-3-8B → Gemma-2-2B
+   Teacher SFT          31.25±0.39          22.74±0.89       19.79±0.43    33.67±0.34                    39.10±0.07          29.31
+   SFT                  25.46±0.57          18.65±0.33       17.81±0.24    33.28±0.16                    30.86±0.23          25.21
+   SeqKD                26.70±0.23          20.16±0.98       18.50±0.52    32.31±0.12                    31.71±0.12          25.87
+   ULD                  28.34±0.58          20.84±0.98       19.24±0.20    34.97±0.15                    33.05±0.15          27.29
+   MultiLevelOT         25.60±0.46          19.22±0.96       18.73±0.30    32.67±0.43                    31.48±0.12          25.58
+   DSKD                 24.00±0.71          17.33±0.92       16.86±0.34    26.79±0.25                    28.17±0.12          22.63
+   MinED                27.57±0.42          21.58±0.97       19.35±0.60    34.51±0.30                    33.34±0.10          27.27
+   Ours                 28.76±0.52          22.02±0.43       19.18±0.28    37.03±0.34                    35.36±0.16          28.47
+                                                Phi-3-mini-3.8B → OPT-1.3B
+   Teacher SFT          30.89±0.43          25.65±1.29       23.94±0.19    40.98±0.20                    40.28±0.19          32.35
+   SFT                  24.75±0.32          14.33±0.77       16.32±0.56    26.46±0.42                    28.31±0.16          22.03
+   SeqKD                24.81±0.30          13.13±0.42       15.67±0.56    25.18±0.66                    28.44±0.08          21.45
+   ULD                  26.13±0.41          14.05±0.92       16.84±0.46    27.70±0.28                    29.79±0.12          22.90
+   MultiLevelOT         24.62±0.32          13.46±0.60       16.42±0.29    25.27±0.45                    27.35±0.11          21.42
+   DSKD                 26.97±0.38          14.78±0.52       18.12±0.15    27.18±0.20                    29.64±0.14          23.34
+   MinED                26.43±0.28          14.71±0.90       18.13±0.23    28.27±0.33                    30.60±0.20          23.63
+   Ours                 27.15±0.37          14.77±0.63       17.19±0.30    28.68±0.32                    30.96±0.19          23.75
+                                                Mistral-7B → TinyLlama-1.1B
+   Teacher SFT          31.15±0.24          25.10±0.26       20.89±0.37    38.22±0.18                    38.74±0.14          30.82
+   SFT                  23.12±0.35          16.62±0.49       16.61±0.30    27.80±0.43                    27.48±0.06          22.33
+   SeqKD                24.52±0.33          16.63±0.63       16.66±0.33    27.84±0.53                    28.03±0.15          22.74
+   ULD                  25.37±0.39          17.26±0.34       17.70±0.18    32.65±0.18                    30.78±0.07          24.75
+   MultiLevelOT         24.39±0.56          17.77±0.89       17.01±0.13    28.61±0.24                    28.05±0.15          23.17
+   DSKD                 25.90±0.54          18.68±0.96       17.71±0.55    32.30±0.26                    31.88±0.12          25.29
+   MinED                25.74±0.68          18.42±0.43       17.81±0.62    31.51±0.23                    30.21±0.08          24.74
+   Ours                 26.76±0.30          18.74±0.27       17.54±0.48    32.28±0.29                    32.16±0.25          25.50
+
+
+teacher on the task data and then freeze it to supervise the          implement all baselines using the official open-source code1
+student in all distillation runs, while keeping the student-          and evaluate all methods under the same implementation
+side configuration identical between the SFT and CTKD                 and computational settings.
+runs. Detailed hyperparameters for the main Dolly-15K
+configurations are provided in Appendix A.                            4.2. Main Results
+In particular, we set the distillation temperature τ to 2.0           Low-Overlap negative transfer regime. We demonstrate
+and KD rate ρ to 0.5 for all CTKD methods and set λ to                that existing CTKD methods do not always outperform
+0.25 for our method. For the Dolly-15K experiments, all               even the SFT baseline in particular when the vocabulary
+methods are trained for 10 epochs, and the checkpoint with            overlap ratio is low. To make results comparable across
+the highest Rouge-L score on the Dolly validation set is              different model families, we quantify the improvement of
+selected for evaluation. To ensure a fair comparison, we re-
+                                                                         1
+                                                                             https://github.com/songmzhang/DSKD
+
+
+                                                                  7
+           Entropy-aware Span-Constrained Optimal Transport for Robust Cross-Tokenizer Knowledge Distillation
+
+each distillation method over the student SFT baseline using          Table 2. Evaluation beyond Dolly-15K. Results on Phi-4-14B →
+                                                                      Qwen3-4B trained with a 20K subset of UltraChat-200K. Bold in-
+the normalized distillation gain:                                     dicates the best result among student-side methods. Bold indicates
+                                     S                                the best result among fine-tuned or distilled student methods.
+                            RCTKD − Rsft
+                   ∆sft =          S
+                                           ,              (13)
+                             RT − Rsft                                 Method       PiQA      ARC-C        MMLU      AGI-CN        Avg.
+                                                                       Teacher     0.8128     0.5606       0.7691       0.5750    0.6794
+where RCTKD denotes the performance of this distillation               Base        0.7514     0.5410       0.6832       0.5482    0.6310
+            S
+method, Rsft   denotes the performance of the SFT of stu-              SFT         0.7617     0.5546       0.6763       0.6067    0.6498
+dent model, and RT denotes the performance of the teacher              DSKD        0.7622     0.5427       0.6736       0.5935    0.6430
+model. All R scores are average Rouge-L scores over the                E-SCOT      0.7769     0.5606       0.6800       0.6227    0.6601
+five instruction-following tasks. A positive ∆sft indicates
+that the CTKD method outperforms the SFT baseline, while
+a negative value indicates negative transfer. In this con-            tive transfer can still occur beyond the original Dolly-15K
+text (∆sft < 0), cross-vocabulary distillation yields negative        setting. These results provide additional evidence that the
+gains while incurring higher computational overhead. As               advantage of E-SCOT is not limited to the original Dolly-
+shown in Figure 2, MinED and DSKD exhibit negative trans-             15K training and Rouge-L evaluation setup.
+fer when the vocabulary overlap between the teacher and
+                                                                      Table 3. Ablation Study. We report the average performance
+student models is low. While ULD remains relatively robust            across 5 downstream tasks. Align.: Alignment Support; Idx-to-
+in such settings, it generally lags behind alignment-based            Idx: Index-to-Index; Span-Anch.: Span-Anchored.
+methods in scenarios with higher overlap.
+                                                                                                                           Avg. Perf.
+Comparison with baselines. As shown in Table 1, our
+proposed method consistently outperforms baselines across              Method Variant             Align.     Reweight. Score      ∆
+all four diverse teacher–student pairs, achieving the highest          ULD (baseline)           Idx-to-Idx    Uniform 25.68       –
+average scores in every setting. Specifically, our method              E-SCOT (Ours)           Span-Anch.      Rényi     26.91 +1.23
+achieves a 4.67% improvement for Qwen2-0.5B and a
+                                                                       Impact of Alignment
+4.32% improvement for Gemma-2-2B in average scores                      w/o Span Constraint Idx-to-Idx         Rényi     26.51 +0.97
+compared to the best-performing baseline. Crucially, our                w/ Max-Overlap      Span (Max)         Rényi     26.88 +1.20
+approach demonstrates superior robustness compared to                  Impact of Reweighting
+prior cross-tokenizer distillation methods: (1) It consistently         w/o Adaptivity (λ=1) Span-Anch. Uniform 26.00 +0.32
+exceeds OT-based baselines (ULD and MultiLevelOT), con-                 w/ Shannon (α=1)     Span-Anch. Shannon 26.18 +0.50
+firming that our span-constrained matching effectively cap-
+tures local structural dependencies that token-level OT               4.3. Ablation Study
+misses; (2) It outperforms explicit alignment methods
+                                                                      We conduct experimental analyses to verify the effectiveness
+(DSKD and MinED), avoiding the performance degradation
+                                                                      of each component of our method through Phi3-mini-3.8B
+often caused by heuristic misalignment errors in low-overlap
+                                                                      distilling Qwen2-0.5B in instruction-following datasets.
+regimes. Furthermore, our method requires neither auxiliary
+storage for vocabulary mapping nor additional trainable pa-           We adopt ULD as the baseline, which employs the same
+rameters. On the Mistral → TinyLlama pair, which exhibits             vocabulary-agnostic Wasserstein metric but relies on a rigid
+the highest vocabulary overlap, our method maintains stable           index-to-index alignment with uniform weighting. As
+improvements, while complex baselines like MultiLevelOT               shown in Table 3, both span-anchored lexical alignment
+struggle to surpass the simpler ULD.                                  (Span-Anchored) and Rényi-entropy adaptive reweight-
+                                                                      ing consistently improve upon ULD, and the gain from
+Evaluation beyond Dolly-15K. To further examine                       Rényi-entropy adaptive reweighting is more pronounced.
+whether the advantage of E-SCOT extends beyond the origi-             Combining all components achieves the best overall perfor-
+nal Dolly-15K setup, we conduct an additional experiment              mance across evaluation sets, suggesting that span-based
+on a larger and more recent teacher–student pair, Phi-4-14B           locality and Rényi-entropy adaptive reweighting are comple-
+→ Qwen3-4B. Specifically, we train on a randomly sampled              mentary. We further compare normalized Shannon entropy
+20K subset of UltraChat-200K with a maximum sequence                  with normalized Rényi entropy for constructing the adap-
+length of 1024 for 3 epochs; the tokenizer overlap ratio              tive cost matrix. The Rényi-based variant achieves better
+for this pair is 64.22%. We evaluate the resulting models             performance, suggesting that multi-order entropies capture
+on four capability benchmarks, including PiQA, ARC-C,                 distributional shape differences beyond Ĥ1 . Finally, re-
+MMLU, and AGI-CN. As shown in Table 2, E-SCOT out-                    placing the uniform Span-Anchored aggregation with the
+performs both SFT and DSKD in average score. Notably,                 max-overlap variant (Span (Max)) yields comparable gains,
+DSKD remains below SFT on average, indicating that nega-              suggesting that the main benefit comes from enforcing span-
+
+                                                                  8
+                          Entropy-aware Span-Constrained Optimal Transport for Robust Cross-Tokenizer Knowledge Distillation
+
+based locality rather than from the specific aggregation rule                   Impact Statement
+within each local neighborhood.
+                                                                                This paper presents work whose goal is to advance efficient
+Impact of parameter λ. We conduct a sensitivity analysis                        and robust knowledge distillation for large language mod-
+to investigate the impact of the hyperparameter λ in Rényi-                    els with heterogeneous tokenizers. By improving cross-
+entropy adaptive cost matrix, as shown in Figure 5. The red                     tokenizer distillation, E-SCOT may facilitate capability
+curve depicts the macro-average score aggregated across all                     transfer across different model families and reduce the cost
+five benchmarks (Dolly, S-NI, Vicuna-Eval, Self-Inst, and                       of adapting smaller student models, especially when teacher
+UnNI). We observe that the optimal overall performance is                       and student tokenizers differ substantially. This may make
+achieved at λ = 0.25, achieving a balance between stability                     capable language technologies more accessible in resource-
+(λ → 1) and informativeness (λ → 0).                                            constrained deployment settings. As with other distillation
+Additional experimental results, including efficiency analy-                    methods, the resulting student models may inherit undesir-
+sis, LLM-as-judge evaluation, same-vocabulary KD experi-                        able behaviors from the teacher model or training data, and
+ments, and high-overlap λ sensitivity studies, are provided                     should therefore be evaluated carefully before deployment.
+in Appendix B.
+                                                                                References
+                   1.0                                                          Abdin, M., Aneja, J., Awadalla, H., Awadallah, A., Awan,
+                                                                                 A. A., Bach, N., Bahree, A., Bakhtiari, A., Bao, J., Behl,
+
+
+
+
+Normalized Score
+                   0.8                                                            H., Benhaim, A., Bilenko, M., Bjorck, J., Bubeck, S., Cai,
+                   0.6                                                            M., Cai, Q., Chaudhary, V., Chen, D., Chen, D., Chen, W.,
+                                                                                  Chen, Y.-C., Chen, Y.-L., Cheng, H., Chopra, P., Dai, X.,
+                   0.4                                                            Dixon, M., Eldan, R., Fragoso, V., Gao, J., Gao, M., Gao,
+                                                                                  M., Garg, A., Giorno, A. D., Goswami, A., Gunasekar, S.,
+                   0.2                                                            Haider, E., Hao, J., Hewett, R. J., Hu, W., Huynh, J., Iter,
+                   0.0                                                            D., Jacobs, S. A., Javaheripi, M., Jin, X., Karampatziakis,
+                         0.00      0.25       0.50      0.75         1.00         N., Kauffmann, P., Khademi, M., Kim, D., Kim, Y. J.,
+                                                                                  Kurilenko, L., Lee, J. R., Lee, Y. T., Li, Y., Li, Y., Liang,
+                                      Hyperparameter                              C., Liden, L., Lin, X., Lin, Z., Liu, C., Liu, L., Liu, M.,
+                                Dolly        S-NI      Vicuna Eval                Liu, W., Liu, X., Luo, C., Madan, P., Mahmoudzadeh,
+                                Self-Inst    UnNI      Avg.
+                                                                                 A., Majercak, D., Mazzola, M., Mendes, C. C. T., Mitra,
+Figure 5. Impact of varying λ on normalized Rouge-L scores:                      A., Modi, H., Nguyen, A., Norick, B., Patra, B., Perez-
+results for five datasets and the dataset-level average.                          Becker, D., Portet, T., Pryzant, R., Qin, H., Radmilac, M.,
+                                                                                  Ren, L., de Rosa, G., Rosset, C., Roy, S., Ruwase, O.,
+                                                                                  Saarikivi, O., Saied, A., Salim, A., Santacroce, M., Shah,
+5. Conclusion                                                                     S., Shang, N., Sharma, H., Shen, Y., Shukla, S., Song, X.,
+                                                                                 Tanaka, M., Tupini, A., Vaddamanu, P., Wang, C., Wang,
+In this work, we identify the Low-Overlap negative trans-                         G., Wang, L., Wang, S., Wang, X., Wang, Y., Ward, R.,
+fer regime in cross-tokenizer distillation, revealing that ex-                   Wen, W., Witte, P., Wu, H., Wu, X., Wyatt, M., Xiao,
+plicit alignment strategies often fail to outperform standard                     B., Xu, C., Xu, J., Xu, W., Xue, J., Yadav, S., Yang, F.,
+SFT. To address this, we propose E-SCOT, a robust frame-                         Yang, J., Yang, Y., Yang, Z., Yu, D., Yuan, L., Zhang, C.,
+work that replaces expensive dense transport with a deter-                        Zhang, C., Zhang, J., Zhang, L. L., Zhang, Y., Zhang, Y.,
+ministic span-anchored lexical alignment and dynamically                          Zhang, Y., and Zhou, X. Phi-3 technical report: A highly
+concentrates the distillation budget via Rényi-entropy adap-                     capable language model locally on your phone, 2024.
+tive reweighting. By enforcing local semantic consistency                         URL https://arxiv.org/abs/2404.14219.
+and prioritizing positions with significant uncertainty-profile
+gaps, E-SCOT effectively mitigates tokenizer-induced mis-                       Agarwal, R., Vieillard, N., Zhou, Y., Stanczyk, P.,
+alignment. Extensive experiments demonstrate that E-SCOT                          Ramos Garea, S., Geist, M., and Bachem, O. On-
+establishes a new state-of-the-art, consistently outperform-                      policy distillation of language models: Learning from
+ing SFT in the evaluated low-overlap scenarios. Crucially,                        self-generated mistakes. In International Conference
+our approach achieves this with linear-time span-support                          on Learning Representations, volume 2024, pp. 21246–
+construction and without requiring auxiliary parameters or                        21263, 2024.
+additional storage overhead, suggesting a promising direc-
+tion for efficient knowledge transfer in an increasingly het-                   Bisk, Y., Zellers, R., Le Bras, R., Gao, J., and Choi, Y.
+erogeneous LLM landscape.                                                         PIQA: Reasoning about physical commonsense in natural
+
+                                                                            9
+          Entropy-aware Span-Constrained Optimal Transport for Robust Cross-Tokenizer Knowledge Distillation
+
+  language. In Proceedings of the AAAI Conference on                  Hendrycks, D., Burns, C., Basart, S., Zou, A., Mazeika, M.,
+  Artificial Intelligence, volume 34, pp. 7432–7439, 2020.              Song, D., and Steinhardt, J. Measuring massive multitask
+  doi: 10.1609/aaai.v34i05.6239.                                        language understanding. In International Conference on
+                                                                        Learning Representations, 2021.
+Boizard, N., El Haddad, K., Hudelot, C., and Colombo,
+  P. Towards cross-tokenizer distillation: The univer-                Hinton, G., Vinyals, O., and Dean, J.     Distilling
+  sal logit distillation loss for LLMs. Transactions on                 the knowledge in a neural network. arXiv preprint
+  Machine Learning Research, 2025. URL https://                         arXiv:1503.02531, 2015.
+  openreview.net/forum?id=bwRxXiGO9A.
+                                                                      Honovich, O., Scialom, T., Levy, O., and Schick, T. Unnatu-
+Chen, Y., Liu, Y., Meng, F., Chen, Y., Xu, J., and Zhou, J.
+                                                                        ral instructions: Tuning language models with (almost) no
+  Enhancing cross-tokenizer knowledge distillation with
+                                                                        human labor. In Proceedings of the 61st Annual Meeting
+  contextual dynamical mapping. In Che, W., Nabende,
+                                                                        of the Association for Computational Linguistics (Volume
+  J., Shutova, E., and Pilehvar, M. T. (eds.), Findings
+                                                                       1: Long Papers), pp. 14409–14428, 2023.
+  of the Association for Computational Linguistics: ACL
+  2025, pp. 8005–8018, Vienna, Austria, July 2025. As-                Jiang, A. Q., Sablayrolles, A., Mensch, A., Bamford, C.,
+  sociation for Computational Linguistics. ISBN 979-                     Chaplot, D. S., de las Casas, D., Bressand, F., Lengyel,
+  8-89176-256-5. doi: 10.18653/v1/2025.findings-acl.                     G., Lample, G., Saulnier, L., Lavaud, L. R., Lachaux, M.-
+  419. URL https://aclanthology.org/2025.                                A., Stock, P., Scao, T. L., Lavril, T., Wang, T., Lacroix,
+  findings-acl.419/.                                                     T., and Sayed, W. E. Mistral 7b, 2023. URL https:
+Chiang, W.-L., Li, Z., Lin, Z., Sheng, Y., Wu, Z.,                       //arxiv.org/abs/2310.06825.
+  Zhang, H., Zheng, L., Zhuang, S., Zhuang, Y.,
+  Gonzalez, J. E., Stoica, I., and Xing, E. P. Vi-                    Kim, Y. and Rush, A. M. Sequence-level knowledge distilla-
+  cuna: An open-source chatbot impressing GPT-4 with                    tion. In Proceedings of the 2016 conference on empirical
+  90ChatGPT quality. https://lmsys.org/blog/                            methods in natural language processing, pp. 1317–1327,
+  2023-03-30-vicuna/, March 2023. Accessed:                             2016.
+  2023-04-14.
+                                                                      Ko, J., Kim, S., Chen, T., and Yun, S.-Y. DistiLLM: To-
+Clark, P., Cowhey, I., Etzioni, O., Khot, T., Sabharwal, A.,            wards streamlined distillation for large language mod-
+  Schoenick, C., and Tafjord, O. Think you have solved                  els. In Salakhutdinov, R., Kolter, Z., Heller, K., Weller,
+  question answering? try ARC, the AI2 reasoning chal-                  A., Oliver, N., Scarlett, J., and Berkenkamp, F. (eds.),
+  lenge. arXiv preprint arXiv:1803.05457, 2018.                         Proceedings of the 41st International Conference on Ma-
+                                                                        chine Learning, volume 235 of Proceedings of Machine
+Cui, X., Zhu, M., Qin, Y., Xie, L., Zhou, W., and Li,                   Learning Research, pp. 24872–24895. PMLR, 21–27 Jul
+  H. Multi-level optimal transport for universal cross-                 2024. URL https://proceedings.mlr.press/
+  tokenizer knowledge distillation on language models. In               v235/ko24c.html.
+  Proceedings of the AAAI Conference on Artificial In-
+  telligence, volume 39, pp. 23724–23732, 2025. doi:                  Li, M., Zhou, F., and Song, X. BiLD: Bi-directional log-
+ 10.1609/aaai.v39i22.34543.                                             its difference loss for large language model distillation.
+Ding, N., Chen, Y., Xu, B., Qin, Y., Hu, S., Liu, Z., Sun, M.,          In Proceedings of the 31st International Conference on
+  and Zhou, B. Enhancing chat language models by scaling                Computational Linguistics, pp. 1168–1182, 2025.
+  high-quality instructional conversations. In Proceedings
+                                                                      Lin, C.-Y. ROUGE: A package for automatic evalua-
+  of the 2023 Conference on Empirical Methods in Nat-
+                                                                        tion of summaries. In Text Summarization Branches
+  ural Language Processing, pp. 3029–3051, Singapore,
+                                                                        Out, pp. 74–81, Barcelona, Spain, July 2004. Asso-
+  2023. Association for Computational Linguistics. doi:
+                                                                        ciation for Computational Linguistics. URL https:
+  10.18653/v1/2023.emnlp-main.183.
+                                                                        //aclanthology.org/W04-1013/.
+Grattafiori, A., Dubey, A., Jauhri, A., Pandey, A., Kadian,
+  A., Al-Dahle, A., Letman, A., Mathur, A., Schelten, A.,             Lin, Z., Gou, Z., Gong, Y., Liu, X., Shen, Y., Xu, R., Lin, C.,
+  Vaughan, A., et al. The llama 3 herd of models. arXiv                 Yang, Y., Jiao, J., Duan, N., et al. Not all tokens are what
+  preprint arXiv:2407.21783, 2024.                                      you need for pretraining. Advances in Neural Information
+                                                                        Processing Systems, 37:29029–29063, 2024.
+Gu, Y., Dong, L., Wei, F., and Huang, M. Minillm: Knowl-
+  edge distillation of large language models. In Interna-             Liu, A., Feng, B., Xue, B., Wang, B., Wu, B., Lu, C., Zhao,
+  tional Conference on Learning Representations, volume                 C., Deng, C., Zhang, C., Ruan, C., et al. Deepseek-v3
+  2024, pp. 32694–32717, 2024.                                          technical report. arXiv preprint arXiv:2412.19437, 2024.
+
+                                                                 10
+          Entropy-aware Span-Constrained Optimal Transport for Robust Cross-Tokenizer Knowledge Distillation
+
+Ouyang, L., Wu, J., Jiang, X., Almeida, D., Wainwright, C.,           Wang, Y., Kordi, Y., Mishra, S., Liu, A., Smith, N. A.,
+  Mishkin, P., Zhang, C., Agarwal, S., Slama, K., Ray, A.,             Khashabi, D., and Hajishirzi, H. Self-instruct: Aligning
+  et al. Training language models to follow instructions               language models with self-generated instructions. In
+  with human feedback. Advances in neural information                  Proceedings of the 61st annual meeting of the association
+  processing systems, 35:27730–27744, 2022.                            for computational linguistics (volume 1: long papers), pp.
+                                                                       13484–13508, 2023.
+Peyré, G. and Cuturi, M. Computational optimal transport:
+  With applications to data science. Foundations and Trends           Wu, T., Tao, C., Wang, J., Yang, R., Zhao, Z., and Wong,
+  in Machine Learning, 11(5–6):355–607, 2019. doi: 10.                 N. Rethinking kullback-leibler divergence in knowledge
+  1561/2200000073.                                                     distillation for large language models. In Proceedings
+                                                                       of the 31st International Conference on Computational
+Rényi, A. On measures of entropy and information. In Pro-             Linguistics, pp. 5737–5755, 2025.
+   ceedings of the fourth Berkeley symposium on mathemati-
+                                                                      Yang, A., Yang, B., Hui, B., Zheng, B., Yu, B., Zhou, C.,
+   cal statistics and probability, volume 1: contributions to
+                                                                        Li, C., Li, C., Liu, D., Huang, F., Dong, G., Wei, H.,
+   the theory of statistics, volume 4, pp. 547–562. University
+                                                                        Lin, H., Tang, J., Wang, J., Yang, J., Tu, J., Zhang, J.,
+   of California Press, 1961.
+                                                                        Ma, J., Yang, J., Xu, J., Zhou, J., Bai, J., He, J., Lin,
+Su, C.-P., Tseng, C.-H., Pu, B., Zhao, L., Yang, J., Chen,              J., Dang, K., Lu, K., Chen, K., Yang, K., Li, M., Xue,
+  Z., and Lee, S.-J. EA-KD: Entropy-based adaptive                      M., Ni, N., Zhang, P., Wang, P., Peng, R., Men, R., Gao,
+  knowledge distillation. In Proceedings of the IEEE/CVF                R., Lin, R., Wang, S., Bai, S., Tan, S., Zhu, T., Li, T.,
+  International Conference on Computer Vision, pp. 731–                 Liu, T., Ge, W., Deng, X., Zhou, X., Ren, X., Zhang,
+  740, 2025. URL https://openaccess.thecvf.                             X., Wei, X., Ren, X., Liu, X., Fan, Y., Yao, Y., Zhang,
+  com/content/ICCV2025/html/Su_EA-KD_                                   Y., Wan, Y., Chu, Y., Liu, Y., Cui, Z., Zhang, Z., Guo,
+  Entropy-based_Adaptive_Knowledge_                                     Z., and Fan, Z. Qwen2 technical report, 2024. URL
+  Distillation_ICCV_2025_paper.html.                                    https://arxiv.org/abs/2407.10671.
+
+                                                                      Zhang, P., Zeng, G., Wang, T., and Lu, W. Tinyllama:
+Team, G., Riviere, M., Pathak, S., Sessa, P. G., Hardin,                An open-source small language model, 2024a. URL
+  C., Bhupatiraju, S., Hussenot, L., Mesnard, T., Shahri-               https://arxiv.org/abs/2401.02385.
+  ari, B., Ramé, A., et al. Gemma 2: Improving open
+  language models at a practical size. arXiv preprint                 Zhang, S., Roller, S., Goyal, N., Artetxe, M., Chen, M.,
+  arXiv:2408.00118, 2024.                                               Chen, S., Dewan, C., Diab, M., Li, X., Lin, X. V.,
+                                                                        et al. Opt: Open pre-trained transformer language models.
+Wan, F., Huang, X., Cai, D., Quan, X., Bi, W., and Shi, S.              arXiv preprint arXiv:2205.01068, 2022.
+ Knowledge fusion of large language models. In Interna-
+ tional Conference on Learning Representations, 2024.                 Zhang, S., Zhang, X., Sun, Z., Chen, Y., and Xu, J. Dual-
+                                                                        space knowledge distillation for large language models.
+Wang, S., Yu, L., Gao, C., Zheng, C., Liu, S., Lu, R., Dang,            In Proceedings of the 2024 Conference on Empirical
+ K., Chen, X.-H., Yang, J., Zhang, Z., et al. Beyond the                Methods in Natural Language Processing, pp. 18164–
+ 80/20 rule: High-entropy minority tokens drive effec-                  18181, 2024b. doi: 10.18653/v1/2024.emnlp-main.1010.
+ tive reinforcement learning for llm reasoning. Advances
+                                                                      Zhong, W., Cui, R., Guo, Y., Liang, Y., Lu, S., Wang, Y.,
+ in Neural Information Processing Systems, 38:115452–
+                                                                        Saied, A., Chen, W., and Duan, N. AGIEval: A human-
+ 115486, 2026.
+                                                                        centric benchmark for evaluating foundation models. In
+Wang, Y., Mishra, S., Alipoormolabashi, P., Kordi, Y.,                  Findings of the Association for Computational Linguis-
+ Mirzaei, A., Naik, A., Ashok, A., Dhanasekaran, A. S.,                 tics: NAACL 2024, pp. 2299–2314, Mexico City, Mexico,
+ Arunkumar, A., Stap, D., et al. Super-NaturalInstructions:             2024. Association for Computational Linguistics. doi:
+ Generalization via declarative instructions on 1600+                   10.18653/v1/2024.findings-naacl.149.
+ NLP tasks.      In Goldberg, Y., Kozareva, Z., and
+ Zhang, Y. (eds.), Proceedings of the 2022 Confer-
+ ence on Empirical Methods in Natural Language Pro-
+ cessing, pp. 5085–5109, Abu Dhabi, United Arab
+ Emirates, December 2022. Association for Computa-
+ tional Linguistics. doi: 10.18653/v1/2022.emnlp-main.
+ 340. URL https://aclanthology.org/2022.
+ emnlp-main.340/.
+
+                                                                 11
+           Entropy-aware Span-Constrained Optimal Transport for Robust Cross-Tokenizer Knowledge Distillation
+
+A. Experimental Details.
+A.1. Training Configurations
+We detail the hyperparameters in Table 4. The Teacher columns refer to the configuration used to fine-tune the teacher
+models (which are subsequently frozen). Crucially, to ensure a fair comparison, the Student configurations (including
+learning rate, batch size, and LoRA rank) are kept consistent across both the SFT baselines and other distillation experiments.
+
+Table 4. Detailed Training Hyperparameters. Smaller model pairs use Full Fine-Tuning, while larger pairs use LoRA. Note that the
+student hyperparameters apply to both the SFT baseline training and the distillation process.
+
+                                                            Full Fine-Tuning                                       LoRA Fine-Tuning
+     Hyperparameters         Teacher                                   Student                     Teacher                     Student
+                            (SFT Only)                              (SFT & Distill)               (SFT Only)                (SFT & Distill)
+     Model Pairs (T → S)    Phi-3-mini-3.8B → Qwen2-0.5B / OPT-1.3B                               Llama-3-8B / Mistral-7B → Gemma-2-2B / TinyLlama
+     Optimization
+       Global Batch Size        32                                        32                         32                           32
+       Learning Rate           2e-5                                      2e-5                       1e-3                         1e-3
+       LR Scheduler           Cosine                                    Cosine                     Cosine                       Cosine
+       Max Seq. Length         512                                       512                        512                          512
+       Epochs                   10                                        10                         10                           10
+     LoRA Config
+       LoRA Rank (r)              –                                       –                          256                         256
+       LoRA Alpha (α)             –                                       –                           8                           8
+       LoRA Dropout               –                                       –                          0.1                         0.1
+
+
+
+A.2. Hyperparameter Selection.
+A critical hyperparameter in our E-SCOT framework is the smoothing coefficient λ ∈ [0, 1] (Eq. 8), which controls the
+intensity of the entropy-adaptive reweighting.
+
+   • λ → 1: The cost matrix reverts to a standard uniform weighting.
+
+   • λ → 0: The cost becomes fully sensitive to the Rényi entropy discrepancy.
+
+We conduct a sensitivity analysis on the Dolly validation set to determine the optimal λ. As illustrated in Figure 6, the
+student performance (Rouge-L) initially improves as adaptivity increases, peaking at λ = 0.25, before degrading when the
+reweighting becomes too aggressive (λ < 0.1). Consequently, we fix λ = 0.25 for all main experiments.
+
+
+                                                                                                        Validation RougeL
+                                                     29.4                                               Baseline (ULD)
+                                                     29.3
+
+
+
+                                 Validation RougeL
+                                                     29.2
+                                                     29.1
+                                                     29.0
+                                                     28.9
+                                                     28.8
+                                                     28.7
+                                                             0.00         0.25             0.50        0.75          1.00
+                                                                                 Interpolation
+Figure 6. Impact of the smoothing parameter λ on student performance. We report the Rouge-L score on the Dolly validation set.
+The curve demonstrates that a moderate degree of adaptivity (λ = 0.25) yields the best trade-off between stability and informativeness,
+outperforming both the fully uniform baseline (λ = 1.0) and the highly aggressive adaptive setting (λ → 0).
+
+
+                                                                                      12
+          Entropy-aware Span-Constrained Optimal Transport for Robust Cross-Tokenizer Knowledge Distillation
+
+B. Additional Experiments
+B.1. Training Efficiency
+To clarify the practical cost of E-SCOT, we compare peak allocated GPU memory, wall-clock step time, and training
+throughput under the same Llama-3-8B → Gemma-2-2B setting. As shown in Table 5, E-SCOT is more expensive than
+plain SFT, as expected for white-box CTKD, but remains comparable to existing CTKD baselines. In particular, E-SCOT
+uses less peak memory than ULD and MultiLevelOT, and achieves comparable throughput to other CTKD methods.
+
+Table 5. Training efficiency comparison. Peak memory, step time, and throughput are measured under the same Llama-3-8B →
+Gemma-2-2B setting. Step time is measured as the maximum wall-clock time across ranks.
+
+                           Method          Peak Mem. (GB)      Step Time (s)         Throughput (tok/s)
+                           SFT                   11.39                0.94                2570.99
+                           DSKD                  42.01                1.35                1784.03
+                           MultiLevelOT          55.21                2.12                1156.08
+                           ULD                   42.99                2.57                1079.15
+                           E-SCOT                41.57                2.31                1041.82
+                           MinED                 39.08                2.64                 903.64
+
+
+
+B.2. LLM-as-Judge Evaluation
+Since Rouge-L primarily measures surface-form overlap, we further conduct an LLM-as-Judge evaluation on Vicuna-Eval
+for the Phi-3-mini-3.8B → Qwen2-0.5B setting. We use Qwen2.5-Plus as the judge model and compare E-SCOT against
+SFT and representative CTKD baselines. As shown in Table 6, E-SCOT obtains higher win rates than all compared methods,
+providing additional evidence that its advantage is not limited to Rouge-L evaluation.
+
+Table 6. LLM-as-Judge evaluation on Vicuna-Eval for Phi-3-mini-3.8B → Qwen2-0.5B. Win rate is computed by counting each tie as
+half a win.
+
+                                       Comparison            Win Rate         Win/Tie/Loss
+                                       E-SCOT vs. SFT         64.38%            49 / 5 / 26
+                                       E-SCOT vs. MinED       66.25%           48 / 10 / 22
+                                       E-SCOT vs. ULD         58.13%           41 / 11 / 28
+                                       E-SCOT vs. DSKD        69.38%            51 / 9 / 20
+
+
+
+B.3. Same-vocabulary KD with Rényi Reweighting
+To examine whether Rényi-entropy adaptive reweighting can also be beneficial beyond CTKD, we additionally test it in a
+same-vocabulary KD setting, Llama2-7B → TinyLlama-1.1B. As shown in Table 7, adding Rényi reweighting improves
+over the skewed reverse KL baseline on all three benchmarks. This suggests that Rényi reweighting can serve as a useful
+token-level weighting strategy, while E-SCOT further combines it with span-local support for cross-tokenizer supervision.
+
+               Table 7. Same-vocabulary KD with Rényi reweighting. Results on Llama2-7B → TinyLlama-1.1B.
+
+                                     Method                 SuperNI          UnNI     Vicuna
+                                     Skewed Reverse KL        31.19          30.43     17.01
+                                     + Rényi Reweighting     32.15          31.65     17.06
+
+
+
+B.4. Additional Sensitivity to λ
+We further evaluate the sensitivity of λ on the high-overlap Mistral-7B → TinyLlama setting, whose vocabulary overlap
+ratio is 75.6%. As shown in Table 8, smaller values of λ generally perform better than larger values, while the best value can
+vary across evaluation sets. This suggests that overlap-aware tuning of λ may be a useful future direction, although the
+default λ = 0.25 already performs robustly across the main experiments.
+
+                                                             13
+          Entropy-aware Span-Constrained Optimal Transport for Robust Cross-Tokenizer Knowledge Distillation
+
+                    Table 8. Additional sensitivity to λ on the high-overlap Mistral-7B → TinyLlama setting.
+
+                                           λ       Vicuna-Eval         SuperNI   UnNI
+                                           0.1         17.72            31.93    32.39
+                                           0.25        17.54            32.28    32.16
+                                           0.5         16.97            30.76    30.87
+                                           0.75        17.07            29.64    30.43
+
+
+B.5. Details of the Toy Experiment: Rényi Entropy Captures Structural Discrepancy
+We construct a pair of distributions with identical Shannon entropy but different structural properties to illustrate that the
+(normalized) Rényi entropy spectrum captures information beyond token entropy.
+
+Token space. All distributions are defined on a shared one-dimensional token space x ∈ [−8, 4], discretized uniformly. A
+constant shift SHIFT = −2.0 is applied to both distributions, which does not affect entropy comparisons.
+
+Teacher distribution.     The teacher is defined as an asymmetric bimodal Gaussian mixture:
+
+                        pT (x) = w N (x; −s + SHIFT, σT ) + (1 − w) N (x; +s + SHIFT, σT ),
+
+with parameters
+                                            σT = 0.35,         s = 2.0,    w = 0.25.
+This results in a sharp, asymmetric bimodal distribution.
+
+Student distribution.     The student is restricted to a unimodal Gaussian family:
+
+                                               pS (x; σ) = N (x; 0 + SHIFT, σ),
+
+where σ is the only free parameter.
+
+Entropy matching.       We choose σ by minimizing the squared difference in Shannon entropy:
+                                                                                     2
+                                        σ ⋆ = arg      min        H1 (pS ) − H1 (pT ) .
+                                                    σ∈[0.5,6.0]
+
+
+This ensures H1 (pS ) ≈ H1 (pT ) by construction.
+
+Rényi entropy evaluation.     We then compute Rényi entropies at orders
+
+                                                     α ∈ {0.5, 1.0, 2.0}.
+
+Although the two distributions have matched H1 , they exhibit clearly different H0.5 and H2 values due to their distinct
+structural shapes (unimodal vs. asymmetric bimodal), as shown in Figure 4.
+
+
+
+
+                                                                  14
+

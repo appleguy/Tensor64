@@ -1,0 +1,1376 @@
+
+
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Cross-Tokenizer (X-Token) Off-Policy Distillation &#8212; NeMo-RL</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=cb8930eaaf36d9849b67" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=cb8930eaaf36d9849b67" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/nvidia-sphinx-theme.css?v=933278ad" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=95c83b7e" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=cb8930eaaf36d9849b67"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=cb8930eaaf36d9849b67" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=cb8930eaaf36d9849b67" />
+
+
+
+    <script src="../_static/documentation_options.js?v=028fc1c9"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=f281be69"></script>
+    <script src="../_static/design-tabs.js?v=f930bc37"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'guides/xtoken-off-policy-distillation';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.21.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = '../versions1.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'nightly';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            false;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+
+    <link rel="icon" href="../_static/favicon.png"/>
+
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Weight Refit: Choosing a Transport" href="refit.html" />
+    <link rel="prev" title="YaRN Long-Context Training" href="yarn-long-context.html" />
+
+
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+
+
+    <script src="https://assets.adobedtm.com/5d4962a43b79/c1061d2c5e7b/launch-191c2462b890.min.js" ></script>
+    
+
+
+  </head>
+
+  <body data-default-mode="">
+
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../_static/nvidia-logo-horiz-rgb-blk-for-screen.svg" class="logo__image only-light" alt="NeMo-RL - Home"/>
+    <img src="../_static/nvidia-logo-horiz-rgb-wht-for-screen.svg" class="logo__image only-dark pst-js-only" alt="NeMo-RL - Home"/>
+  
+  
+    <p class="title logo__title">NeMo-RL</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+
+
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>Light</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/NVIDIA-NeMo/RL" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../_static/nvidia-logo-horiz-rgb-blk-for-screen.svg" class="logo__image only-light" alt="NeMo-RL - Home"/>
+    <img src="../_static/nvidia-logo-horiz-rgb-wht-for-screen.svg" class="logo__image only-dark pst-js-only" alt="NeMo-RL - Home"/>
+  
+  
+    <p class="title logo__title">NeMo-RL</p>
+  
+</a>
+
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+
+
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>Light</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/NVIDIA-NeMo/RL" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item">
+
+
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Table of Contents">
+  <p class="bd-links__title" role="heading" aria-level="1">Table of Contents</p>
+  <div class="bd-toc-item navbar-nav"><p aria-level="2" class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../about/overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../about/performance-summary.html">Performance</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../about/model-support.html">Model Support</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../about/features.html">Features and Roadmap</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../about/backends.html">Training and Generation Backends</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../about/quick-start.html">Quick Start</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../about/installation.html">Installation and Prerequisites</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../about/algorithms/index.html">Algorithms</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../about/algorithms/grpo.html">GRPO</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../about/algorithms/dapo.html">DAPO</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../about/algorithms/cispo.html">CISPO</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../about/algorithms/ppo.html">PPO</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../about/algorithms/on-policy-distillation.html">On-policy Distillation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../about/algorithms/mopd.html">Multi-Teacher On-Policy Distillation (MOPD)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../about/algorithms/sft.html">Supervised Fine-Tuning (SFT)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../about/algorithms/dpo.html">DPO</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../about/algorithms/rm.html">RM</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1"><a class="reference internal" href="../about/evaluation.html">Evaluation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../about/clusters.html">Set Up Clusters</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../about/tips-and-tricks.html">Tips and Tricks</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Environment Start</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../local-workstation.html">Run on Your Local Workstation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../cluster.html">Set Up Clusters</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">E2E Examples</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="sft-openmathinstruct2.html">SFT on OpenMathInstruct-2</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../adding-new-models.html">Add New Models</a></li>
+
+<li class="toctree-l1"><a class="reference internal" href="sft.html">Supervised Fine-Tuning in NeMo RL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="dpo.html">Direct Preference Optimization in NeMo RL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="nemotron-omni-mpo.html">Nemotron Omni MPO</a></li>
+<li class="toctree-l1"><a class="reference internal" href="dapo.html">An in-depth Walkthrough of DAPO in NeMo RL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="lora.html">LoRA (Low-Rank Adaptation)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cispo.html">An in-depth Walkthrough of CISPO in NeMo RL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="prorlv2.html">An In-Depth Walkthrough of ProRLv2 in NeMo RL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="swe-rl-qwen3.html">Two-Stage SWE RL for Qwen3-30B-A3B-Thinking</a></li>
+<li class="toctree-l1"><a class="reference internal" href="grpo.html">An In-depth Walkthrough of GRPO in NeMo RL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="score-centering.html">Score Centering</a></li>
+<li class="toctree-l1"><a class="reference internal" href="length-penalty.html">Length Penalties for GRPO (NeMo-Gym)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ppo.html">An In-Depth Walkthrough of PPO in NeMo RL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="grpo-deepscaler.html">GRPO on DeepScaler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="grpo-sliding-puzzle.html">Solve a Sliding Puzzle Using GRPO</a></li>
+<li class="toctree-l1"><a class="reference internal" href="grpo-audio.html">Audio Post-training with NeMo RL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="grpo-audio-visual.html">Audio-Visual GRPO with Qwen2.5-Omni-7B</a></li>
+<li class="toctree-l1"><a class="reference internal" href="rm.html">Reward Model Training in NeMo RL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="environments.html">Environments for GRPO Training</a></li>
+<li class="toctree-l1"><a class="reference internal" href="deepseek.html">DeepSeek-V3</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Model Guides</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2 has-children"><a class="reference internal" href="models/deepseek/index.html">DeepSeek</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="models/deepseek/deepseek-v4-flash.html">DeepSeek V4 Flash</a></li>
+</ul>
+</details></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="models/glm/index.html">GLM</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="models/glm/glm5.html">GLM-5.1 and GLM-5.2</a></li>
+</ul>
+</details></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="models/gemma/index.html">Gemma</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="models/gemma/gemma4.html">Gemma 4</a></li>
+</ul>
+</details></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="models/minimax/index.html">MiniMax</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="models/minimax/minimax-m3.html">MiniMax-M3</a></li>
+</ul>
+</details></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="models/nemotron/index.html">Nemotron</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="models/nemotron/nemotron-3-nano.html">Nemotron 3 Nano</a></li>
+<li class="toctree-l3"><a class="reference internal" href="models/nemotron/nemotron-3-nano-omni.html">Nemotron 3 Nano Omni</a></li>
+<li class="toctree-l3"><a class="reference internal" href="models/nemotron/nemotron-3.5-lightning.html">Nemotron 3.5 Lightning</a></li>
+<li class="toctree-l3"><a class="reference internal" href="models/nemotron/nemotron-3.5-super-vl.html">Nemotron 3.5 Super VL</a></li>
+<li class="toctree-l3"><a class="reference internal" href="models/nemotron/nemotron-3-super.html">Nemotron 3 Super</a></li>
+<li class="toctree-l3"><a class="reference internal" href="models/nemotron/nemotron-3-super-omni-mopd.html">Nemotron 3 Super Omni Image MOPD</a></li>
+<li class="toctree-l3"><a class="reference internal" href="models/nemotron/nemotron-3-ultra.html">Nemotron 3 Ultra</a></li>
+</ul>
+</details></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="models/qwen/index.html">Qwen</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="models/qwen/qwen3-5.html">Qwen3.5</a></li>
+<li class="toctree-l3"><a class="reference internal" href="models/qwen/qwen3-8.html">Qwen3.8</a></li>
+</ul>
+</details></li>
+</ul>
+</details></li>
+<li class="toctree-l1"><a class="reference internal" href="../model-quirks.html">Model Quirks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="async-grpo.html">Train with Async GRPO</a></li>
+<li class="toctree-l1"><a class="reference internal" href="single-controller.html">Train with Single-Controller (Async GRPO and PPO)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="context-compaction.html">Context compaction with framework-owned training rows</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quantization-aware-rl.html">Quantization-Aware RL (QARL)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="eagle3-speculative-decoding.html">Train with Eagle3 Speculative Decoding</a></li>
+<li class="toctree-l1"><a class="reference internal" href="automodel-speculative-decoding.html">Speculative Decoding Draft Co-Training on Automodel Backend</a></li>
+<li class="toctree-l1"><a class="reference internal" href="yarn-long-context.html">YaRN Long-Context Training</a></li>
+<li class="toctree-l1 current active"><a class="current reference internal" href="#">Cross-Tokenizer (X-Token) Off-Policy Distillation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="refit.html">Weight Refit: Choosing a Transport</a></li>
+<li class="toctree-l1"><a class="reference internal" href="checkpoint-engine-refit.html">Checkpoint-Engine Refit</a></li>
+<li class="toctree-l1"><a class="reference internal" href="persistent-jit-caches.html">Persistent JIT Compile Caches</a></li>
+<li class="toctree-l1"><a class="reference internal" href="dynamo-generation.html">Dynamo serving for vLLM generation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="router-replay.html">Router Replay</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sampler-replay.html">Sampler Replay</a></li>
+<li class="toctree-l1"><a class="reference internal" href="muon-optimizer.html">Muon Optimizer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="automodel-tp-accuracy.html">Automodel Tensor Parallel Accuracy Issue</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ft-launcher-guide.html">Fault Tolerance Launcher Guide</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Containers</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../docker.html">Build Docker Images</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Development</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../ci-cd.html">CI/CD</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../testing.html">Test NeMo RL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../documentation.html">Documentation Development</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../debugging.html">Debug NeMo RL Applications</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../nsys-profiling.html">Profile GPU with Nsys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../fp8.html">FP8 Quantization in NeMo RL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="use-custom-vllm.html">Experiment with Custom vLLM</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Observability</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1 has-children"><a class="reference internal" href="../observability/index.html">Observability</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../observability/configuration.html">Configuration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../observability/span-groups.html">Span Groups</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../observability/metrics.html">Metrics</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../observability/vllm-tracing.html">vLLM Tracing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../observability/observability-stack.html">Exporting to an OTLP backend</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../observability/extending.html">Extending Instrumentation</a></li>
+</ul>
+</details></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Design Docs</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/design-and-philosophy.html">Design and Philosophy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/padding.html">Padding in NeMo RL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/logger.html">Logger</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/uv.html">uv in NeMo RL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/dependency-management.html">Dependency Management</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/chat-datasets.html">Data Format</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/generation.html">Generation Interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/ppo-colocated-streaming.html">Colocated PPO streaming</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/pd-disaggregation-rollout.html">NemoRL&lt;&gt;TRTLLM Disaggregation Rollout (Experimental)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/dynamo-integration.html">Dynamo integration design</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/sparse-delta-refit.html">Remote Sparse-Delta vLLM Refit</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/checkpoint-engines.html">Checkpoint Engine Design</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/checkpointing.html">Exporting Checkpoints to Hugging Face Format</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/loss-functions.html">Loss functions in NeMo RL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/automodel-parallel-plan.html">Automodel Parallel Plan</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/training-backends.html">Training Backends</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/sequence-packing-and-dynamic-batching.html">Sequence Packing and Dynamic Batching</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/env-vars.html">Environment Variable Precedence in NeMo RL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/nemo-gym-integration.html">NeMo Gym Integration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/modelopt-real-quant-architecture.html">ModelOpt Real-Quant Refit Architecture</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/te-nvfp4-per-token-rollout.html">End-to-End W4A4 NVFP4 with Per-Token vLLM Rollout</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/nccl-reshard-refit.html">NCCL Reshard Refit (Experimental)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/nixl-data-plane.html">NIXL Data Plane (<code class="docutils literal notranslate"><span class="pre">data_plane.backend:</span> <span class="pre">nixl</span></code>)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/dspark-auxiliary-heads.html">DSpark Auxiliary Heads</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/media-token-validity-mask.html">Training on text that contains <code class="docutils literal notranslate"><span class="pre">&lt;image&gt;</span></code></a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/automodel-context-parallel.html">Automodel v0.6.0 and Context-Parallel Integration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/token-capture-ledger.html">Token Capture Lineage Ledger</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/dflash-draft-body.html">DFlash Draft Body</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/dspark-objectives.html">DSpark Objectives</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../design-docs/single-controller-rollout-checkpointing.html">Rollout Checkpointing in the Single Controller</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1 has-children"><a class="reference internal" href="../apidocs/index.html">API Reference</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl</span></code></a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3 has-children"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data_plane.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data_plane</span></code></a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data_plane.nixl.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data_plane.nixl</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data_plane.adapters.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data_plane.adapters</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data_plane.preshard.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data_plane.preshard</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data_plane.driver_mixin.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data_plane.driver_mixin</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data_plane.grouping.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data_plane.grouping</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data_plane.tq_token_sink.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data_plane.tq_token_sink</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data_plane.nixl_storage_unit.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data_plane.nixl_storage_unit</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data_plane.observability.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data_plane.observability</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data_plane.column_io.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data_plane.column_io</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data_plane.mooncake_storage_unit.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data_plane.mooncake_storage_unit</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data_plane.schema.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data_plane.schema</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data_plane.interfaces.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data_plane.interfaces</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data_plane.worker_mixin.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data_plane.worker_mixin</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data_plane.codec.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data_plane.codec</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data_plane.async_utils.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data_plane.async_utils</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data_plane.factory.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data_plane.factory</span></code></a></li>
+</ul>
+</details></li>
+<li class="toctree-l3 has-children"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data</span></code></a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data.energon.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data.energon</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data.datasets.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data.datasets</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data.packing.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data.packing</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data.cross_tokenizer.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data.cross_tokenizer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data.processors.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data.processors</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data.collate_fn.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data.collate_fn</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data.chat_utils.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data.chat_utils</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data.megatron_sft_packed.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data.megatron_sft_packed</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data.chat_templates.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data.chat_templates</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data.dataloader.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data.dataloader</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data.utils.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data.utils</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data.interfaces.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data.interfaces</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data.deepseek_v4_tokenizer.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data.deepseek_v4_tokenizer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data.multimodal_utils.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data.multimodal_utils</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data.captured_media.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data.captured_media</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data.llm_message_utils.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data.llm_message_utils</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.data.deepseek_v4_encoding.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.data.deepseek_v4_encoding</span></code></a></li>
+</ul>
+</details></li>
+<li class="toctree-l3 has-children"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.evals.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.evals</span></code></a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.evals.eval.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.evals.eval</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.evals.answer_parsing.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.evals.answer_parsing</span></code></a></li>
+</ul>
+</details></li>
+<li class="toctree-l3 has-children"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.environments.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.environments</span></code></a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.environments.checkpointing.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.environments.checkpointing</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.environments.dapo_math_verifier.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.environments.dapo_math_verifier</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.environments.gym_checkpoint_coordinator.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.environments.gym_checkpoint_coordinator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.environments.nemo_gym_multimodal.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.environments.nemo_gym_multimodal</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.environments.call_selection.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.environments.call_selection</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.environments.vlm_environment.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.environments.vlm_environment</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.environments.reward_model_environment.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.environments.reward_model_environment</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.environments.nemo_gym_task.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.environments.nemo_gym_task</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.environments.code_environment.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.environments.code_environment</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.environments.utils.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.environments.utils</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.environments.nemo_gym_shards.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.environments.nemo_gym_shards</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.environments.nemo_gym_request.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.environments.nemo_gym_request</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.environments.interfaces.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.environments.interfaces</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.environments.rewards.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.environments.rewards</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.environments.nemo_gym.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.environments.nemo_gym</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.environments.gym_checkpoint_adapter.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.environments.gym_checkpoint_adapter</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.environments.code_jaccard_environment.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.environments.code_jaccard_environment</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.environments.nemotron_utils.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.environments.nemotron_utils</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.environments.math_environment.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.environments.math_environment</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.environments.metrics.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.environments.metrics</span></code></a></li>
+</ul>
+</details></li>
+<li class="toctree-l3 has-children"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.weight_sync.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.weight_sync</span></code></a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.weight_sync.megatron_weight_synchronizer.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.weight_sync.megatron_weight_synchronizer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.weight_sync.interfaces.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.weight_sync.interfaces</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.weight_sync.membership.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.weight_sync.membership</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.weight_sync.ipc_weight_synchronizer.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.weight_sync.ipc_weight_synchronizer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.weight_sync.checkpoint_engine_config.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.weight_sync.checkpoint_engine_config</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.weight_sync.nccl_reshard_utils.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.weight_sync.nccl_reshard_utils</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.weight_sync.xferdtensor.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.weight_sync.xferdtensor</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.weight_sync.factory.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.weight_sync.factory</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.weight_sync.collective_weight_synchronizer.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.weight_sync.collective_weight_synchronizer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.weight_sync.checkpoint_engine_weight_synchronizer.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.weight_sync.checkpoint_engine_weight_synchronizer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.weight_sync.vllm_remote_sparse_weight_synchronizer.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.weight_sync.vllm_remote_sparse_weight_synchronizer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.weight_sync.xferdtensor_python.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.weight_sync.xferdtensor_python</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.weight_sync.nccl_reshard_weight_synchronizer.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.weight_sync.nccl_reshard_weight_synchronizer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.weight_sync.sglang_weight_synchronizer.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.weight_sync.sglang_weight_synchronizer</span></code></a></li>
+</ul>
+</details></li>
+<li class="toctree-l3 has-children"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.modelopt.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.modelopt</span></code></a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.modelopt.models.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.modelopt.models</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.modelopt.utils.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.modelopt.utils</span></code></a></li>
+</ul>
+</details></li>
+<li class="toctree-l3 has-children"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.models.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.models</span></code></a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.models.huggingface.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.models.huggingface</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.models.automodel.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.models.automodel</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.models.value.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.models.value</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.models.policy.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.models.policy</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.models.megatron.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.models.megatron</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.models.generation.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.models.generation</span></code></a></li>
+</ul>
+</details></li>
+<li class="toctree-l3 has-children"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.distributed.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.distributed</span></code></a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.distributed.numa_utils.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.distributed.numa_utils</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.distributed.ray_actor_environment_registry.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.distributed.ray_actor_environment_registry</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.distributed.named_sharding.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.distributed.named_sharding</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.distributed.worker_groups.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.distributed.worker_groups</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.distributed.stateless_process_group.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.distributed.stateless_process_group</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.distributed.model_utils.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.distributed.model_utils</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.distributed.collectives.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.distributed.collectives</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.distributed.held_port.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.distributed.held_port</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.distributed.worker_group_utils.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.distributed.worker_group_utils</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.distributed.refit_watchdog.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.distributed.refit_watchdog</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.distributed.virtual_cluster.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.distributed.virtual_cluster</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.distributed.actor_environments.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.distributed.actor_environments</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.distributed.batched_data_dict.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.distributed.batched_data_dict</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.distributed.ray_worker_setup.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.distributed.ray_worker_setup</span></code></a></li>
+</ul>
+</details></li>
+<li class="toctree-l3 has-children"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.telemetry.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.telemetry</span></code></a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.telemetry.vocabulary.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.telemetry.vocabulary</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.telemetry.host_memory.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.telemetry.host_memory</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.telemetry.instrumentation.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.telemetry.instrumentation</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.telemetry.config.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.telemetry.config</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.telemetry.setup.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.telemetry.setup</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.telemetry.metrics.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.telemetry.metrics</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.telemetry.span_groups.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.telemetry.span_groups</span></code></a></li>
+</ul>
+</details></li>
+<li class="toctree-l3 has-children"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils</span></code></a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.checkpoint_engines.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.checkpoint_engines</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.outdated_config_checks.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.outdated_config_checks</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.json_utils.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.json_utils</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.compile_cache.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.compile_cache</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.nsys.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.nsys</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.r3_trace.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.r3_trace</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.rpc_guard.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.rpc_guard</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.routed_experts_codec.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.routed_experts_codec</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.path_utils.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.path_utils</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.venvs.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.venvs</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.weight_transfer_http.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.weight_transfer_http</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.flops_formulas.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.flops_formulas</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.timer.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.timer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.tensor_ops.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.tensor_ops</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.checkpoint_storage.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.checkpoint_storage</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.multimodal_payload_metrics.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.multimodal_payload_metrics</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.memory_tracker.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.memory_tracker</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.flops_tracker.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.flops_tracker</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.prefetch_venvs.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.prefetch_venvs</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.logger.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.logger</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.fastokens.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.fastokens</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.weight_transfer_stream.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.weight_transfer_stream</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.config.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.config</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.grad_norm.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.grad_norm</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.weight_transfer_zmq.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.weight_transfer_zmq</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.packed_tensor.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.packed_tensor</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.weight_transfer_sparse_codec.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.weight_transfer_sparse_codec</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.checkpoint.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.checkpoint</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.cuda_ipc.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.cuda_ipc</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.sequence_lengths.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.sequence_lengths</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.length_penalty.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.length_penalty</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.utils.nvml.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.utils.nvml</span></code></a></li>
+</ul>
+</details></li>
+<li class="toctree-l3 has-children"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms</span></code></a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.single_controller_utils.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.single_controller_utils</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.x_token.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.x_token</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.loss.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.loss</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.rollout_checkpointing.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.rollout_checkpointing</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.async_utils.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.async_utils</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.distillation.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.distillation</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.utils.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.utils</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.advantage_actor.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.advantage_actor</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.sft.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.sft</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.grpo_sync.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.grpo_sync</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.rm.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.rm</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.opd.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.opd</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.grpo.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.grpo</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.sft_v2.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.sft_v2</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.advantage_estimator.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.advantage_estimator</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.metric_utils.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.metric_utils</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.dpo.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.dpo</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.logits_sampling_utils.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.logits_sampling_utils</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.ppo.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.ppo</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.reward_functions.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.reward_functions</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.xtoken_off_policy_distillation.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.xtoken_off_policy_distillation</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.mpo.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.mpo</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.algorithms.single_controller.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.algorithms.single_controller</span></code></a></li>
+</ul>
+</details></li>
+<li class="toctree-l3 has-children"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.experience.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.experience</span></code></a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.experience.failures.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.experience.failures</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.experience.rollout_manager.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.experience.rollout_manager</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.experience.dynamic_sampling.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.experience.dynamic_sampling</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.experience.rollouts.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.experience.rollouts</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.experience.payload.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.experience.payload</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.experience.interfaces.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.experience.interfaces</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.experience.rollout_reassembler.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.experience.rollout_reassembler</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.experience.rollout_reassembler_actor.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.experience.rollout_reassembler_actor</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.experience.metric_utils.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.experience.metric_utils</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.experience.reward_penalties.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.experience.reward_penalties</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.experience.route_assembly.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.experience.route_assembly</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.experience.rollout_recovery.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.experience.rollout_recovery</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.experience.route_plan.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.experience.route_plan</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.experience.sync_rollout_actor.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.experience.sync_rollout_actor</span></code></a></li>
+</ul>
+</details></li>
+<li class="toctree-l3"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.package_info.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.package_info</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../apidocs/nemo_rl/nemo_rl.transformers_compat.html"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nemo_rl.transformers_compat</span></code></a></li>
+</ul>
+</details></li>
+</ul>
+</details></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+  </div>
+
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-home"></i>
+      </a>
+    </li>
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Cross-Tokenizer (X-Token) Off-Policy Distillation</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section class="tex2jax_ignore mathjax_ignore" id="cross-tokenizer-x-token-off-policy-distillation">
+<h1>Cross-Tokenizer (X-Token) Off-Policy Distillation<a class="headerlink" href="#cross-tokenizer-x-token-off-policy-distillation" title="Link to this heading">#</a></h1>
+<p>NeMo RL supports off-policy distillation between a student and a teacher that <strong>do not share a tokenizer</strong> — for example, distilling a Qwen3-4B teacher into a Llama-3.2-1B student. Cross-tokenizer (“x-token”) distillation handles the vocabulary mismatch by routing student logits through a precomputed <strong>projection matrix</strong> that maps each student token to the teacher tokens it most plausibly corresponds to, projecting the student into the teacher’s vocab space so the two distributions can be compared.</p>
+<p>Tokenizer vocabularies overlap only partially, which is what makes the projection necessary. The table below reports the pairwise overlap (intersection divided by the smaller vocabulary, on canonical token forms) across several model tokenizers; the off-diagonal entries sit well below <code class="docutils literal notranslate"><span class="pre">1.0</span></code> — that shared-vocabulary gap is exactly what the projection matrix bridges.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Model</p></th>
+<th class="head text-right"><p>Mistral-NeMo-Minitron-8B</p></th>
+<th class="head text-right"><p>Qwen3-8B-Base</p></th>
+<th class="head text-right"><p>Llama-3.2-1B</p></th>
+<th class="head text-right"><p>gemma-3-4b-it</p></th>
+<th class="head text-right"><p>OLMo2-8B-SuperBPE-t160k</p></th>
+<th class="head text-right"><p>gpt-oss-20b</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Mistral-NeMo-Minitron-8B</p></td>
+<td class="text-right"><p>1.0000</p></td>
+<td class="text-right"><p>0.5119</p></td>
+<td class="text-right"><p>0.5525</p></td>
+<td class="text-right"><p>0.7430</p></td>
+<td class="text-right"><p>0.4215</p></td>
+<td class="text-right"><p>0.7591</p></td>
+</tr>
+<tr class="row-odd"><td><p>Qwen3-8B-Base</p></td>
+<td class="text-right"><p>0.5119</p></td>
+<td class="text-right"><p>1.0000</p></td>
+<td class="text-right"><p>0.8481</p></td>
+<td class="text-right"><p>0.6320</p></td>
+<td class="text-right"><p>0.4103</p></td>
+<td class="text-right"><p>0.6462</p></td>
+</tr>
+<tr class="row-even"><td><p>Llama-3.2-1B</p></td>
+<td class="text-right"><p>0.5525</p></td>
+<td class="text-right"><p>0.8481</p></td>
+<td class="text-right"><p>1.0000</p></td>
+<td class="text-right"><p>0.6739</p></td>
+<td class="text-right"><p>0.4980</p></td>
+<td class="text-right"><p>0.7977</p></td>
+</tr>
+<tr class="row-odd"><td><p>gemma-3-4b-it</p></td>
+<td class="text-right"><p>0.7430</p></td>
+<td class="text-right"><p>0.6320</p></td>
+<td class="text-right"><p>0.6739</p></td>
+<td class="text-right"><p>1.0000</p></td>
+<td class="text-right"><p>0.4918</p></td>
+<td class="text-right"><p>0.6545</p></td>
+</tr>
+<tr class="row-even"><td><p>OLMo2-8B-SuperBPE-t160k</p></td>
+<td class="text-right"><p>0.4215</p></td>
+<td class="text-right"><p>0.4103</p></td>
+<td class="text-right"><p>0.4980</p></td>
+<td class="text-right"><p>0.4918</p></td>
+<td class="text-right"><p>1.0000</p></td>
+<td class="text-right"><p>0.3657</p></td>
+</tr>
+<tr class="row-odd"><td><p>gpt-oss-20b</p></td>
+<td class="text-right"><p>0.7591</p></td>
+<td class="text-right"><p>0.6462</p></td>
+<td class="text-right"><p>0.7977</p></td>
+<td class="text-right"><p>0.6545</p></td>
+<td class="text-right"><p>0.3657</p></td>
+<td class="text-right"><p>1.0000</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>This guide explains how to:</p>
+<ol class="arabic simple">
+<li><p>Create the projection matrix from a (student, teacher) tokenizer pair.</p></li>
+<li><p>Launch a distillation with the projection matrix.</p></li>
+</ol>
+<section id="how-it-works">
+<h2>How it works<a class="headerlink" href="#how-it-works" title="Link to this heading">#</a></h2>
+<p>A full run has two phases. The three prep steps are <em>offline data prep</em> — small CLI tools you run once per (student, teacher) pair — and the result is a single <code class="docutils literal notranslate"><span class="pre">.pt</span></code> file. The final step is the actual distillation training loop.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>                        ┌──────────────────────────────────────────────┐
+                        │  Offline projection-matrix preparation       │
+                        │                                              │
+                        │  ┌────────────────────────────────────┐      │
+  (student, teacher)    │  │ 1. minimal_projection_via_         │      │
+  tokenizers       ────▶│  │    multitoken.py                   │      │
+                        │  │    — multi-token mappings          │      │
+                        │  └─────────────────┬──────────────────┘      │
+                        │                    │                         │
+                        │  ┌─────────────────▼──────────────────┐      │
+                        │  │ 2. reapply_exact_map.py            │      │
+                        │  │    — pin exact 1-to-1 matches      │      │
+                        │  └─────────────────┬──────────────────┘      │
+                        │                    │                         │
+                        │  ┌─────────────────▼──────────────────┐      │
+                        │  │ 3. sort_and_cut_projection_matrix  │      │
+                        │  │    .py — trim to runtime top_k     │      │
+                        │  └─────────────────┬──────────────────┘      │
+                        └────────────────────│─────────────────────────┘
+                                             │
+                                             ▼  projection_matrix.pt
+                        ┌────────────────────────────────────────────────────┐
+                        │  4. examples/                                      │
+                        │     run_xtoken_off_policy_distillation.py          │
+                        │     — align student &amp; teacher tokens, then         │
+                        │       teacher forward + student forward,           │
+                        │       then x-token KD loss                         │
+                        └────────────────────────────────────────────────────┘
+</pre></div>
+</div>
+<p>The projection matrix is a sparse <code class="docutils literal notranslate"><span class="pre">[V_student,</span> <span class="pre">top_k]</span></code> tensor that the training-time loss multiplies against the student logits to project them into the teacher’s vocab space.</p>
+<img src="../assets/projection_matrix_colour_matching.png" alt="Projection-matrix weights mapping student tokens (rows) to teacher tokens (columns)" width="600">
+<p>Each row of the matrix holds the weights <code class="docutils literal notranslate"><span class="pre">W_{s,t}</span></code> that distribute a student token <code class="docutils literal notranslate"><span class="pre">s</span> <span class="pre">∈</span> <span class="pre">V_S</span></code> over the teacher tokens <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">∈</span> <span class="pre">V_T</span></code> it corresponds to. Tokens shared by both vocabularies map 1-to-1 (e.g., <code class="docutils literal notranslate"><span class="pre">_the</span></code>, <code class="docutils literal notranslate"><span class="pre">_cat</span></code>, <code class="docutils literal notranslate"><span class="pre">_run</span></code>), while a student token that the teacher splits into pieces spreads its weight across those pieces (e.g., <code class="docutils literal notranslate"><span class="pre">201</span></code> → <code class="docutils literal notranslate"><span class="pre">2</span></code>, <code class="docutils literal notranslate"><span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">1</span></code>). Rows are trimmed to the runtime <code class="docutils literal notranslate"><span class="pre">top_k</span></code> in Step 3, so low-weight tail entries are dropped (hatched cell).</p>
+</section>
+<section id="quickstart-single-command">
+<h2>Quickstart — single command<a class="headerlink" href="#quickstart-single-command" title="Link to this heading">#</a></h2>
+<p>For the typical case, <code class="docutils literal notranslate"><span class="pre">tools/x_token/build_projection_matrix.sh</span></code> chains the prep steps with auto-derived intermediate paths:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>./tools/x_token/build_projection_matrix.sh<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--student-model<span class="w"> </span>meta-llama/Llama-3.2-1B<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--teacher-model<span class="w"> </span>Qwen/Qwen3-4B<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--runtime-top-k<span class="w"> </span><span class="m">4</span>
+</pre></div>
+</div>
+<p>The wrapper writes the final matrix to <code class="docutils literal notranslate"><span class="pre">cross_tokenizer_data/projection_matrix_&lt;student&gt;_&lt;teacher&gt;_top&lt;N&gt;.pt</span></code> (override with <code class="docutils literal notranslate"><span class="pre">--final-output</span></code>). Further tweaks to step 1 defaults can be configured using <code class="docutils literal notranslate"><span class="pre">--no-{scale-trick,reverse-pass,special-token-mapping}</span></code>. Run <code class="docutils literal notranslate"><span class="pre">./tools/x_token/build_projection_matrix.sh</span> <span class="pre">--help</span></code> for the full list of options.</p>
+<p>The per-step recipes below are for advanced customization (non-default weight thresholds, hand-picked intermediate filenames, etc.).</p>
+</section>
+<section id="backend-and-scope">
+<h2>Backend and scope<a class="headerlink" href="#backend-and-scope" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Automodel only.</strong> Set <code class="docutils literal notranslate"><span class="pre">policy.automodel_cfg.enabled=true</span></code>. The Megatron policy worker is not wired for cross-tokenizer distillation.</p></li>
+<li><p><strong>Teacher logits travel via CUDA IPC</strong>, so student and teacher policies must be colocated on the same node. No remote-Ray transport for x-token logits.</p></li>
+<li><p><strong>One colocated GPU pool, serial execution.</strong> All teachers and the student share a single <code class="docutils literal notranslate"><span class="pre">RayVirtualCluster</span></code> (<code class="docutils literal notranslate"><span class="pre">max_colocated_worker_groups</span> <span class="pre">=</span> <span class="pre">len(teachers)</span> <span class="pre">+</span> <span class="pre">1</span></code>). There is no separate generation worker (off-policy distillation trains on a fixed dataset) and no colocation toggle. Each step time-slices the shared GPUs: one teacher at a time is onloaded, runs its forward pass, ships its logits to the student over CUDA IPC, then offloads; the student trains last, reading and releasing each teacher’s IPC buffer. GPU memory therefore holds exactly one teacher’s params <em>or</em> the student’s at any instant, plus the teachers’ resident IPC logit buffers.</p></li>
+</ul>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>   RayVirtualCluster — one GPU pool, shared by every worker group
+   max_colocated_worker_groups = len(teachers) + 1   (no separate
+   generation worker; no colocation toggle)
+   Shared GPUs = cluster.gpus_per_node × cluster.num_nodes
+
+   Worker groups, all colocated on the SAME GPUs:
+     teacher_0, teacher_1, …, teacher_{N-1}, student
+
+   Per training step — serial time-slice on those GPUs:
+     teacher_0      : onload → forward → ship logits (CUDA IPC) → offload
+     teacher_1      : onload → forward → ship logits (CUDA IPC) → offload
+       ⋮
+     teacher_{N-1}  : onload → forward → ship logits (CUDA IPC) → offload
+     student        : train → read each teacher's IPC buffer → release
+
+   At any instant: exactly ONE teacher's params OR the student's resident,
+   plus the teachers' IPC logit buffers (node-local).
+</pre></div>
+</div>
+<p>Future work will ease these requirements — we are actively working on improving cross-tokenizer distillation support.</p>
+</section>
+<section id="step-1-build-multi-token-mappings">
+<h2>Step 1 — Build multi-token mappings<a class="headerlink" href="#step-1-build-multi-token-mappings" title="Link to this heading">#</a></h2>
+<p>Many student tokens (e.g., <code class="docutils literal notranslate"><span class="pre">&quot;12&quot;</span></code>) tokenize into multiple teacher tokens (e.g., <code class="docutils literal notranslate"><span class="pre">&quot;1&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;2&quot;</span></code>). <code class="docutils literal notranslate"><span class="pre">minimal_projection_via_multitoken.py</span></code> walks the student vocab, re-tokenizes each token with the teacher tokenizer, and adds weighted entries to the projection. With <code class="docutils literal notranslate"><span class="pre">--enable-reverse-pass</span></code> it also does the symmetric teacher → student walk.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>tools.x_token.minimal_projection_via_multitoken<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--student-model<span class="w"> </span><span class="s2">"meta-llama/Llama-3.2-1B"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--teacher-model<span class="w"> </span><span class="s2">"Qwen/Qwen3-4B"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--top-k<span class="w"> </span><span class="m">32</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--enable-scale-trick<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--enable-reverse-pass<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--enable-special-token-mapping
+</pre></div>
+</div>
+<p>Output: <code class="docutils literal notranslate"><span class="pre">cross_tokenizer_data/projection_map_Llama-3.2_to_Qwen3_multitoken_top_32_double_special.pt</span></code>.</p>
+<p>Pass <code class="docutils literal notranslate"><span class="pre">--num-examples</span> <span class="pre">50</span></code> to print a sample of student→teacher mappings after the matrix is built — useful for spot-checking that special tokens, numerals, and punctuation map to sensible teacher tokens.</p>
+</section>
+<section id="step-2-reapply-exact-token-map">
+<h2>Step 2 — Reapply exact-token map<a class="headerlink" href="#step-2-reapply-exact-token-map" title="Link to this heading">#</a></h2>
+<p>Tokenizers built with a similar algorithm (for example, BPE) typically share a sizable set of identical tokens — common punctuation, single ASCII characters, and frequent subwords. <code class="docutils literal notranslate"><span class="pre">reapply_exact_map.py</span></code> pins those overlapping tokens to 1-to-1 mappings with weight 1.0, overwriting whatever Step 1 produced for them.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>tools.x_token.reapply_exact_map<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--student-model<span class="w"> </span><span class="s2">"meta-llama/Llama-3.2-1B"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--teacher-model<span class="w"> </span><span class="s2">"Qwen/Qwen3-4B"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--initial-projection-path<span class="w"> </span>cross_tokenizer_data/projection_map_Llama-3.2_to_Qwen3_multitoken_top_32_double_special.pt
+</pre></div>
+</div>
+<p>Output is written next to the input as <code class="docutils literal notranslate"><span class="pre">&lt;basename&gt;_exact_map_remapped.pt</span></code>.</p>
+</section>
+<section id="step-3-sort-and-trim-to-runtime-top-k">
+<h2>Step 3 — Sort and trim to runtime <code class="docutils literal notranslate"><span class="pre">top_k</span></code><a class="headerlink" href="#step-3-sort-and-trim-to-runtime-top-k" title="Link to this heading">#</a></h2>
+<p>We observe the projection map is very sparse — each student token maps to at most 4–5 teacher tokens. This step sorts each row by weight, trims to the chosen runtime <code class="docutils literal notranslate"><span class="pre">top_k</span></code>, and stores the result as a sparse <code class="docutils literal notranslate"><span class="pre">[V_student,</span> <span class="pre">top_k]</span></code> representation (per-row indices plus weights). That sparse format avoids materializing a computationally expensive dense projection matrix of size <code class="docutils literal notranslate"><span class="pre">[student_vocab,</span> <span class="pre">teacher_vocab]</span></code> during distillation.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>tools.x_token.sort_and_cut_projection_matrix<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--initial-projection-path<span class="w"> </span>cross_tokenizer_data/projection_map_Llama-3.2_to_Qwen3_multitoken_top_32_double_special_exact_map_remapped.pt<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--top_k<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--output_path<span class="w"> </span>cross_tokenizer_data/projection_matrix_llama_qwen_top4.pt
+</pre></div>
+</div>
+</section>
+<section id="step-4-launch-x-token-distillation">
+<h2>Step 4 — Launch x-token distillation<a class="headerlink" href="#step-4-launch-x-token-distillation" title="Link to this heading">#</a></h2>
+<p>The training entrypoint is <code class="docutils literal notranslate"><span class="pre">examples/run_xtoken_off_policy_distillation.py</span></code> with the exemplar config at <code class="docutils literal notranslate"><span class="pre">examples/configs/xtoken_off_policy_distillation.yaml</span></code>. The exemplar defaults to Llama-3.2-1B (student) ← Qwen3-4B (teacher) and the P-KL loss mode. For data it points <code class="docutils literal notranslate"><span class="pre">data.train.data_files</span></code> at the ungated, CC-BY-4.0 NVIDIA <strong>Nemotron-Pretraining-Specialized-v1.1</strong> corpus (<code class="docutils literal notranslate"><span class="pre">Nemotron-Pretraining-Formal-Logic</span></code> subset) by dataset id + <code class="docutils literal notranslate"><span class="pre">data.train.subset</span></code>, so the recipe runs out of the box with no auth or extra setup (and from the HF cache under <code class="docutils literal notranslate"><span class="pre">HF_HUB_OFFLINE=1</span></code>). The <code class="docutils literal notranslate"><span class="pre">projection_matrix_path</span></code> below points at the <code class="docutils literal notranslate"><span class="pre">cross_tokenizer_data/</span></code> directory that Steps 1–3 create, so run those first (or the <code class="docutils literal notranslate"><span class="pre">build_projection_matrix.sh</span></code> wrapper). Override paths via Hydra CLI:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>examples/run_xtoken_off_policy_distillation.py<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--config<span class="w"> </span>examples/configs/xtoken_off_policy_distillation.yaml<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>teachers.0.aligner.projection_matrix_path<span class="o">=</span>cross_tokenizer_data/projection_matrix_llama_qwen_top4.pt<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>cluster.gpus_per_node<span class="o">=</span><span class="m">8</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>cluster.num_nodes<span class="o">=</span><span class="m">1</span>
+</pre></div>
+</div>
+<p>The exemplar config keeps each teacher’s <code class="docutils literal notranslate"><span class="pre">aligner.projection_matrix_path</span></code> as <code class="docutils literal notranslate"><span class="pre">null</span></code>, so the projection matrix must always be supplied at the CLI (per teacher, e.g. <code class="docutils literal notranslate"><span class="pre">teachers.0.aligner.projection_matrix_path=...</span></code>) — this keeps the config reusable across (student, teacher) pairs. <code class="docutils literal notranslate"><span class="pre">data.train.data_files</span></code> and <code class="docutils literal notranslate"><span class="pre">data.train.subset</span></code> already point at the default NVIDIA corpus described above; override them only to train on your own <code class="docutils literal notranslate"><span class="pre">.arrow</span></code>/<code class="docutils literal notranslate"><span class="pre">.parquet</span></code>/<code class="docutils literal notranslate"><span class="pre">.json</span></code>/<code class="docutils literal notranslate"><span class="pre">.txt</span></code> corpus. Set both, since a file path requires <code class="docutils literal notranslate"><span class="pre">subset</span></code> to be null: <code class="docutils literal notranslate"><span class="pre">data.train.data_files=/path/glob/*.arrow</span> <span class="pre">data.train.subset=null</span></code>.</p>
+<section id="text-and-chat-batches">
+<h3>Text and chat batches<a class="headerlink" href="#text-and-chat-batches" title="Link to this heading">#</a></h3>
+<p>Both exemplar configs declare a typed top-level <code class="docutils literal notranslate"><span class="pre">collator</span></code> block:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">collator</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">text</span>
+<span class="w">  </span><span class="nt">include_thinking_in_loss</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+<span class="w">  </span><span class="nt">native_thinking_alignment</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+<span class="w">  </span><span class="nt">kd_alignment_regions</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">null</span>
+<span class="w">  </span><span class="nt">num_packed_rows</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+</pre></div>
+</div>
+<p>For conversation data, set <code class="docutils literal notranslate"><span class="pre">collator.mode=chat</span></code> and use <code class="docutils literal notranslate"><span class="pre">chat_kd_processor</span></code> with raw <code class="docutils literal notranslate"><span class="pre">messages</span></code> or <code class="docutils literal notranslate"><span class="pre">conversation</span></code> data. Each model applies its own chat template to the full conversation, but training supervises <strong>only the final assistant turn</strong>. Earlier messages remain context and do not contribute training targets.
+Every chat row must end with an assistant message. CE, same-tokenizer KD, and teacher scoring include the final assistant content and its retained end-of-turn token; earlier turns, role headers, and padding are excluded. Cross-tokenizer KD aligns the final assistant content and uses a separate EOT pair when both tokenizations retain the terminator. This applies to both ordinary and native chat alignment; raw-text training is unchanged.</p>
+<p>Each chat row can supply <code class="docutils literal notranslate"><span class="pre">message_loss_mask</span></code>, a list containing one binary integer per message. Only assistant turns may have a value of <code class="docutils literal notranslate"><span class="pre">1</span></code>, and the final assistant message must be selected (<code class="docutils literal notranslate"><span class="pre">1</span></code>). Earlier mask entries never enable training on history: earlier messages are context only, even when their mask entry is <code class="docutils literal notranslate"><span class="pre">1</span></code>. Omitting the mask selects the final assistant turn for training.
+The OpenAI adapter prepends a zero when it inserts a system message.</p>
+<p>The configuration class supplies defaults. Packing multiple examples per row remains unsupported; keep <code class="docutils literal notranslate"><span class="pre">num_packed_rows=1</span></code>. Text tokenization uses <code class="docutils literal notranslate"><span class="pre">add_special_tokens=False</span></code>. Chat rows exceeding either the student’s or any teacher’s context limit are rejected instead of independently truncating their conversations.</p>
+</section>
+<section id="native-reasoning-and-tool-conversations">
+<h3>Native reasoning and tool conversations<a class="headerlink" href="#native-reasoning-and-tool-conversations" title="Link to this heading">#</a></h3>
+<p>Native alignment supports the Nano/Qwen ChatML layouts with explicit reasoning, answer, tool-call, and end-of-turn regions. Literal ChatML turn delimiters inside source content or schemas are rejected as ambiguous; embedded tool/think markup inside tool arguments is supported. Other layouts fail with an error; the Llama text exemplars are not native-chat recipes. Enable it explicitly:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">collator</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">chat</span>
+<span class="w">  </span><span class="nt">include_thinking_in_loss</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">  </span><span class="nt">native_thinking_alignment</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">  </span><span class="nt">kd_alignment_regions</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">reasoning</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">close</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">answer</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">eot</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">num_packed_rows</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+</pre></div>
+</div>
+<p>Each row can supply <code class="docutils literal notranslate"><span class="pre">tools</span></code>. Set <code class="docutils literal notranslate"><span class="pre">use_preserving_dataset:</span> <span class="pre">true</span></code> for JSONL tool data to retain heterogeneous argument objects without Arrow adding null fields.</p>
+<p>The final assistant turn supervises reasoning text (when <code class="docutils literal notranslate"><span class="pre">include_thinking_in_loss</span></code> is true), the closing <code class="docutils literal notranslate"><span class="pre">&lt;/think&gt;</span></code>, answers, tool payloads, and EOT. Opening thinking scaffolds, formatting-only tokens, schemas, user/system/tool-result text, earlier turns, and padding are excluded. <code class="docutils literal notranslate"><span class="pre">kd_alignment_regions</span></code> further restricts cross-tokenizer KD without changing CE or same-tokenizer KD masks. Prose and each tool call align separately; permitted Boolean/null spelling differences retain CE but omit the unequal piece from exact-text KD. Missing or transformed required content fails explicitly.
+An empty or whitespace-only final assistant turn is rejected; tool-only final turns are supported. Supervising a separate <code class="docutils literal notranslate"><span class="pre">reasoning_content</span></code> field requires native alignment. Ordinary chat supports reasoning embedded in <code class="docutils literal notranslate"><span class="pre">content</span></code> only when the chat template renders that content verbatim. For Qwen-style templates that extract inline <code class="docutils literal notranslate"><span class="pre">&lt;think&gt;...&lt;/think&gt;</span></code> into a separate reasoning block, including the stock Qwen3 template and <code class="docutils literal notranslate"><span class="pre">qwen3_history.jinja</span></code>, set <code class="docutils literal notranslate"><span class="pre">collator.native_thinking_alignment=true</span></code>. Ordinary chat rejects requests to supervise a separate reasoning field without native alignment.</p>
+<p>Qwen3-4B’s stock template drops historical reasoning when a later user turn follows it. To retain that reasoning as context, apply the maintained override to <strong>each Qwen tokenizer</strong> used by the collator (both <code class="docutils literal notranslate"><span class="pre">policy.tokenizer</span></code> and the appropriate <code class="docutils literal notranslate"><span class="pre">teachers[i].tokenizer</span></code>):</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">tokenizer</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Qwen/Qwen3-4B</span>
+<span class="w">  </span><span class="nt">tokenizer_kwargs</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">revision</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1cfa9a7208912126459214e8b04321603b3df60c</span>
+<span class="w">  </span><span class="nt">chat_template</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">examples/chat_templates/qwen3_history.jinja</span>
+<span class="w">  </span><span class="nt">chat_template_kwargs</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">enable_thinking</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">    </span><span class="nt">preserve_thinking</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">    </span><span class="nt">truncate_history_thinking</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</pre></div>
+</div>
+<p>The template accepts explicit <code class="docutils literal notranslate"><span class="pre">reasoning_content</span></code> and leading inline <code class="docutils literal notranslate"><span class="pre">&lt;think&gt;...&lt;/think&gt;</span></code> content. An explicit <code class="docutils literal notranslate"><span class="pre">truncate_history_thinking</span></code> wins: <code class="docutils literal notranslate"><span class="pre">false</span></code> retains history and <code class="docutils literal notranslate"><span class="pre">true</span></code> uses stock history truncation. When absent, <code class="docutils literal notranslate"><span class="pre">preserve_thinking=true</span></code> enables retention; otherwise stock behavior applies.
+<code class="docutils literal notranslate"><span class="pre">enable_thinking</span></code> preserves Qwen3’s generation-prompt behavior, including its empty thinking block when false; it does not delete supplied reasoning. Training renders with <code class="docutils literal notranslate"><span class="pre">add_generation_prompt=False</span></code>. Native training requires the final turn’s supervised reasoning to be retained and rejects a template that silently drops it. Historical reasoning follows the template’s context-retention policy and does not contribute loss.</p>
+<p>The override adds explicit history-retention controls to the pinned Qwen3-4B template while preserving its tool serialization and generation behavior. The shared offset matcher compares literal decoded strings; whitespace differences are unequal. Native Unicode repair is separate and requires both NFC-normalized decodings to equal the original source region. Ordinary chat uses one canonical nonempty content key on both sides for the final assistant turn.
+Content tokens that also absorb surrounding whitespace retain CE supervision; their full decoded strings still determine exact-match correctness.</p>
+<p>The <a class="reference external" href="https://github.com/NVIDIA-NeMo/RL/blob/99ae93a03a63bd37aab44d802a61a8f58cd833ed/tests/functional/xtoken_off_policy_distillation.sh"><span class="xref download myst"><code class="docutils literal notranslate"><span class="pre">xtoken_off_policy_distillation.sh</span></code></span></a> functional test covers raw text. The standalone <a class="reference external" href="https://github.com/NVIDIA-NeMo/RL/blob/99ae93a03a63bd37aab44d802a61a8f58cd833ed/tests/functional/xtoken_native_chat.sh"><span class="xref download myst"><code class="docutils literal notranslate"><span class="pre">xtoken_native_chat.sh</span></code></span></a> functional test covers native chat and is registered separately in the fast and full CI suites. Its <a class="reference external" href="https://github.com/NVIDIA-NeMo/RL/blob/99ae93a03a63bd37aab44d802a61a8f58cd833ed/examples/configs/xtoken_native_chat.yaml"><span class="xref download myst"><code class="docutils literal notranslate"><span class="pre">chat</span> <span class="pre">configuration</span></code></span></a> uses a SmolLM2-135M-Instruct student and Qwen3-1.7B teacher with distinct tokenizer vocabularies and token boundaries. Both use the history-preserving ChatML override so the test retains reasoning, tool calls, and end-of-turn supervision. The script reads the checked-in multi-turn arithmetic <a class="reference external" href="https://github.com/NVIDIA-NeMo/RL/blob/99ae93a03a63bd37aab44d802a61a8f58cd833ed/tests/functional/test_data/xtoken_native_chat.jsonl"><span class="xref download myst"><code class="docutils literal notranslate"><span class="pre">JSONL</span> <span class="pre">fixture</span></code></span></a>, builds its projection matrix, and checks that three training steps produce finite losses. It owns its experiment directory and logs, so it can run independently:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>bash<span class="w"> </span>tests/functional/xtoken_native_chat.sh
+</pre></div>
+</div>
+<p>The chat scenario is functional coverage, not a nightly convergence benchmark.
+DP alignment, native student-only SFT, sequence packing, and backend/loss changes are outside this port.</p>
+</section>
+<section id="loss-mode-knobs">
+<h3>Loss-mode knobs<a class="headerlink" href="#loss-mode-knobs" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">loss_fn</span></code> has two flags that pick between three behaviors:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">gold_loss</span></code></p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">xtoken_loss</span></code></p></th>
+<th class="head"><p>Behavior</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
+<td><p>(inert)</p></td>
+<td><p><strong>P-KL</strong> — full-vocab teacher logits; the loss derives a microbatch-global top-k inside, projects the student into teacher vocab via the projection matrix, and chunk-averages KL on the top-k subset. CE term is added.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">true</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
+<td><p><strong>Gold loss</strong> — split the vocab into an <em>exact-token-mapped</em> common set (KL) and an <em>uncommon</em> tail (sorted L1).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">true</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code></p></td>
+<td><p><strong>H-KL (gold + xtoken)</strong> — same as gold, but relax the exact-map threshold to <code class="docutils literal notranslate"><span class="pre">&gt;=</span> <span class="pre">0.6</span></code> and allow multi-token projections to count as exact maps via a collision-replacement rule.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Other relevant fields:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">loss_fn.temperature</span></code> — softmax temperature applied symmetrically to student and teacher logits before KL.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">loss_fn.vocab_topk</span></code> — microbatch-global top-k size for the P-KL path and for same-tokenizer teachers, whatever <code class="docutils literal notranslate"><span class="pre">gold_loss</span></code> is (the all-same-tokenizer <code class="docutils literal notranslate"><span class="pre">averaged_logits</span></code> path uses the full vocab).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">loss_fn.uncommon_topk</span></code> — cap on the L1 uncommon-tail sort in the gold path (defaults to 8192).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">loss_fn.reverse_kl</span></code> — compute <code class="docutils literal notranslate"><span class="pre">KL(student</span> <span class="pre">||</span> <span class="pre">teacher)</span></code> instead of <code class="docutils literal notranslate"><span class="pre">KL(teacher</span> <span class="pre">||</span> <span class="pre">student)</span></code>.</p></li>
+</ul>
+</section>
+</section>
+<section id="results-100-step-multi-teacher-run">
+<h2>Results — 100-step multi-teacher run<a class="headerlink" href="#results-100-step-multi-teacher-run" title="Link to this heading">#</a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>examples/run_xtoken_off_policy_distillation.py<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--config<span class="w"> </span>examples/configs/xtoken_multiteacher_off_policy_distillation.yaml<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>teachers.0.aligner.projection_matrix_path<span class="o">=</span>cross_tokenizer_data/projection_matrix_llama_phi-mini_top4.pt<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>cluster.gpus_per_node<span class="o">=</span><span class="m">8</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>cluster.num_nodes<span class="o">=</span><span class="m">1</span>
+</pre></div>
+</div>
+<p>This run distills a <code class="docutils literal notranslate"><span class="pre">meta-llama/Llama-3.2-1B</span></code> student from two teachers at once: <code class="docutils literal notranslate"><span class="pre">microsoft/Phi-4-mini-instruct</span></code> (a cross-tokenizer teacher, projected through its projection matrix) and <code class="docutils literal notranslate"><span class="pre">meta-llama/Llama-3.2-3B</span></code> (which shares the student’s tokenizer, so it contributes a direct top-K KL (<code class="docutils literal notranslate"><span class="pre">loss_fn.vocab_topk</span></code>) with no projection). The per-teacher objectives are summed (<code class="docutils literal notranslate"><span class="pre">loss_fn.kd_loss_mode=sum</span></code>).
+Config: global batch 96, micro-batch 1, sequence length 2048, 100 steps, 2 nodes (8 GPUs each), on the default Nemotron-Pretraining-Specialized-v1.1 / Formal-Logic corpus. The distillation objective converges and the student tracks both teachers more closely over training:</p>
+<img src="../assets/xtoken_mt_curves.png" alt="train/loss, train/kl_loss, train/ce_loss, and train/accuracy over 100 multi-teacher distillation steps" width="900">
+<ul class="simple">
+<li><p><strong>Loss</strong> falls from ≈1.51 to ≈0.70.</p></li>
+<li><p><strong>KL loss</strong> (summed over both teachers) falls from ≈4.89 to ≈1.97. Almost all of it comes from the cross-tokenizer Phi-4-mini teacher (≈4.75 → ≈1.76); the same-tokenizer Llama-3.2-3B teacher’s direct KL is already small and stays there (≈0.14 → ≈0.21).</p></li>
+<li><p><strong>CE loss</strong> falls from ≈0.75 to ≈0.35.</p></li>
+<li><p><strong>Top-1 accuracy</strong> rises from ≈0.82 to ≈0.91.</p></li>
+</ul>
+<section id="downstream-evaluation">
+<h3>Downstream evaluation<a class="headerlink" href="#downstream-evaluation" title="Link to this heading">#</a></h3>
+<p>Benchmark scores of the distilled student against the undistilled <code class="docutils literal notranslate"><span class="pre">meta-llama/Llama-3.2-1B</span></code> base model:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Task</p></th>
+<th class="head"><p>Base Llama-3.2-1B</p></th>
+<th class="head"><p>Distilled</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>MMLU</p></td>
+<td><p>32.05</p></td>
+<td><p>40.24</p></td>
+</tr>
+<tr class="row-odd"><td><p>GSM8K</p></td>
+<td><p>5.69</p></td>
+<td><p>5.76</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="throughput-and-memory">
+<h3>Throughput and memory<a class="headerlink" href="#throughput-and-memory" title="Link to this heading">#</a></h3>
+<p>Measured on the same run (per training step, micro-batch 1, sequence length 2048, with the two teachers forwarded serially):</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Metric</p></th>
+<th class="head"><p>Value</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Mean step time</p></td>
+<td><p>6.65 s (min 6.22 s)</p></td>
+</tr>
+<tr class="row-odd"><td><p>Teacher forward (both teachers)</p></td>
+<td><p>4.94 s mean — the dominant per-step cost</p></td>
+</tr>
+<tr class="row-even"><td><p>Training throughput</p></td>
+<td><p>≈29.5k valid tokens/s (196,512 tokens/step ÷ mean step time)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Each teacher’s full-vocab logits stay on-node: the producer publishes a rank-level <code class="docutils literal notranslate"><span class="pre">[B_r,</span> <span class="pre">T_t,</span> <span class="pre">V_t]</span></code> bf16 tray and hands the student a CUDA IPC handle to it, so teacher logits never cross the network even with two teachers in play.</p>
+</section>
+</section>
+<section id="where-files-live">
+<h2>Where files live<a class="headerlink" href="#where-files-live" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Stage</p></th>
+<th class="head"><p>Tool</p></th>
+<th class="head"><p>Default output</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Build multi-token</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">tools/x_token/minimal_projection_via_multitoken.py</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;output_dir&gt;/projection_map_&lt;student&gt;_to_&lt;teacher&gt;_multitoken_top_&lt;N&gt;_double[_special].pt</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Reapply exact map</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">tools/x_token/reapply_exact_map.py</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;input&gt;_exact_map_remapped.pt</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Sort and trim</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">tools/x_token/sort_and_cut_projection_matrix.py</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;input_dir&gt;/&lt;basename&gt;_top_&lt;N&gt;_sorted[_preservelast].pt</span></code> (or <code class="docutils literal notranslate"><span class="pre">--output_path</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p>Train</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">examples/run_xtoken_off_policy_distillation.py</span></code></p></td>
+<td><p>per the run’s <code class="docutils literal notranslate"><span class="pre">logger.log_dir</span></code> and <code class="docutils literal notranslate"><span class="pre">checkpointing.checkpoint_dir</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="related">
+<h2>Related<a class="headerlink" href="#related" title="Link to this heading">#</a></h2>
+<p>Listed in the order they run during a training step:</p>
+<ul class="simple">
+<li><p>Config exemplar: <a class="reference external" href="https://github.com/NVIDIA-NeMo/RL/blob/99ae93a03a63bd37aab44d802a61a8f58cd833ed/examples/configs/xtoken_off_policy_distillation.yaml"><span class="xref download myst"><code class="docutils literal notranslate"><span class="pre">examples/configs/xtoken_off_policy_distillation.yaml</span></code></span></a></p></li>
+<li><p>Trainer module: <code class="docutils literal notranslate"><span class="pre">nemo_rl/algorithms/xtoken_off_policy_distillation.py</span></code></p></li>
+<li><p>KD data processor: <code class="docutils literal notranslate"><span class="pre">nemo_rl/data/processors.py::kd_data_processor</span></code></p></li>
+<li><p>Cross-tokenizer collator: <code class="docutils literal notranslate"><span class="pre">nemo_rl/data/cross_tokenizer/cross_tokenizer_collate.py::CrossTokenizerCollator</span></code></p></li>
+<li><p>Token alignment: <code class="docutils literal notranslate"><span class="pre">nemo_rl/algorithms/x_token/token_aligner.py::TokenAligner</span></code></p></li>
+<li><p>Loss implementation: <code class="docutils literal notranslate"><span class="pre">nemo_rl/algorithms/loss/loss_functions.py::CrossTokenizerDistillationLossFn</span></code></p></li>
+</ul>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="yarn-long-context.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">YaRN Long-Context Training</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="refit.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Weight Refit: Choosing a Transport</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+
+
+              
+                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-it-works">How it works</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#quickstart-single-command">Quickstart — single command</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#backend-and-scope">Backend and scope</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#step-1-build-multi-token-mappings">Step 1 — Build multi-token mappings</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#step-2-reapply-exact-token-map">Step 2 — Reapply exact-token map</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#step-3-sort-and-trim-to-runtime-top-k">Step 3 — Sort and trim to runtime <code class="docutils literal notranslate"><span class="pre">top_k</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#step-4-launch-x-token-distillation">Step 4 — Launch x-token distillation</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#text-and-chat-batches">Text and chat batches</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#native-reasoning-and-tool-conversations">Native reasoning and tool conversations</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#loss-mode-knobs">Loss-mode knobs</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#results-100-step-multi-teacher-run">Results — 100-step multi-teacher run</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#downstream-evaluation">Downstream evaluation</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#throughput-and-memory">Throughput and memory</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#where-files-live">Where files live</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#related">Related</a></li>
+</ul>
+  </nav></div>
+
+</div></div>
+              
+            
+
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=cb8930eaaf36d9849b67"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=cb8930eaaf36d9849b67"></script>
+
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+<a class="footer-brand logo" href="https://www.nvidia.com">
+  <img src="../_static/nvidia-logo-horiz-rgb-1c-blk-for-screen.svg" class="logo__image only-light" alt="NVIDIA"/>
+  <img src="../_static/nvidia-logo-horiz-rgb-1c-wht-for-screen.svg" class="logo__image only-dark" alt="NVIDIA"/>
+</a></div>
+      
+        <div class="footer-item">
+
+<div class="footer-links">
+  
+  
+  <a class="external" href="https://www.nvidia.com/en-us/about-nvidia/privacy-policy/">Privacy Policy</a>
+   | 
+  
+  
+  
+  <a class="external" href="https://www.nvidia.com/en-us/about-nvidia/privacy-center/">Your Privacy Choices</a>
+   | 
+  
+  
+  
+  <a class="external" href="https://www.nvidia.com/en-us/about-nvidia/terms-of-service/">Terms of Service</a>
+   | 
+  
+  
+  
+  <a class="external" href="https://www.nvidia.com/en-us/about-nvidia/accessibility/">Accessibility</a>
+   | 
+  
+  
+  
+  <a class="external" href="https://www.nvidia.com/en-us/about-nvidia/company-policies/">Corporate Policies</a>
+   | 
+  
+  
+  
+  <a class="external" href="https://www.nvidia.com/en-us/product-security/">Product Security</a>
+   | 
+  
+  
+  
+  <a class="external" href="https://www.nvidia.com/en-us/contact/">Contact</a>
+  
+  
+  
+</div>
+</div>
+      
+        <div class="footer-item">
+
+
+
+
+  <p class="copyright">
+    
+      Copyright © 2026, NVIDIA Corporation.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+<div class="extra_footer">
+  
+  
+    <script type="text/javascript">if (typeof _satellite !== "undefined") {_satellite.pageBottom();}</script>
+    
+  
+</div></div>
+      
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+  </body>
+</html>
