@@ -1,0 +1,1018 @@
+    Nexus: Adaptive Upcycling to Efficiently Pretrain Mixture of Experts
+
+Nikolas Gritsch1,2       Qizhen Zhang3† Acyr Locatelli2 Sara Hooker1 Ahmet Üstün1
+                         Cohere Labs 2 Cohere 3 University of Oxford
+                           1
+
+                    {nikolasgritsch,acyr,sarahooker,ahmet}@cohere.com
+                                 qizhen.zhang@eng.ox.ac.uk
+
+
+
+                      Abstract                              and specialization of compute (Zadouri et al., 2024;
+                                                            Shazeer et al., 2018; Riquelme et al., 2021; Du
+    Frontier language models are increasingly
+    based on the Mixture of Experts (MoE) ar-               et al., 2022; Fedus et al., 2022) have gained re-
+    chitecture, boosting the efficiency of training         newed focus. While all these properties are desir-
+    and inference by sparsely activating parameters.        able, a formidable challenge is designing architec-
+    Nevertheless, training from scratch on trillions        tures that can fulfill all of these requirements.
+    of tokens remains so expensive that many users             Many recent frontier LLMs have chosen Mixture
+    can only finetune these models. In this work,           of Experts (MoE) over a dense architecture as one
+    we combine parameter reuse of dense models
+                                                            way of doing more with less, by only activating a
+    for the MoE layers (“upcycling”) with a novel,
+    adaptive Nexus router that can integrate new
+                                                            specific subset of total parameters for the predic-
+    experts into an existing trained model without          tion of each token. However, while this sparse acti-
+    hurting the performance on previous domains.            vation greatly improves efficiency, experts do not
+    Our router leverages the knowledge of each              appear to exhibit dedicated expertise or meaningful
+    expert’s training data distribution via domain          specialization (Jiang et al., 2024; Zoph et al., 2022;
+    embeddings to initialize the router, improving          Zadouri et al., 2023). Furthermore, MoEs tend to
+    specialization and allowing it to adapt faster          suffer from severe training instabilities (Zoph et al.,
+    to new domains than a standard MoE router.
+                                                            2022).
+    Nexus overturns the strict sequential separa-
+    tion between training and finetuning in clas-              Recent work has attempted to address both the
+    sical approaches, allowing more powerful im-            training instabilities and the lack of specializa-
+    provements to existing models at a later stage          tion. These techniques often train completely sep-
+    through long token-horizon trainings on new             arate experts and “upcycle” (combine) them into
+    pretraining data. Our experiments show that             a single unified MoE model after dense training
+    Nexus achieves a relative gain of up to 2.1%            (Sukhbaatar et al., 2024). This further improves
+    over the baseline for initial upcycling, and an
+                                                            the efficiency during training - cross-device com-
+    18.8% relative gain for extending the MoE to
+    a new domain with a new expert by using lim-
+                                                            munication in large models can take up 20-40%
+    ited finetuning data. This flexibility of Nexus         of overall step time (Wang et al., 2022), and train-
+    can power an open-source ecosystem where                ing multiple smaller models makes computations
+    every user continuously assembles their own             more local, requiring less communication (Li et al.,
+    MoE-mix from a multitude of dense models.               2022; Gururangan et al., 2023). The other major
+                                                            advantage of these approaches is the increase in
+1   Introduction
+                                                            specialization with separate experts that are trained
+In an era of bigger and bigger models (Canziani             on specific domains, making them clearly respon-
+et al., 2016; Strubell et al., 2019; Rae et al., 2021;      sible for their human-interpretable subset of the
+Raffel et al., 2020; Bommasani et al., 2022; Hooker,        data.
+2024), there are several key objectives driving state-         However, adaptively integrating new experts into
+of-art progress. Doing more with less by improving          upcycled MoE models is far less studied. For most
+efficiency (Treviso et al., 2023) remains paramount,        practitioners, given the scale of modern LLMs
+but in addition to efficiency, the deployment of            (Brown et al., 2020; Touvron et al., 2023; Kaplan
+these models in the wild means that the ability to          et al., 2020; Anil et al., 2023) training MoEs repeat-
+adapt to new data (Pozzobon et al., 2023a; Gururan-         edly is an infeasible computational cost. Further-
+gan et al., 2020a; Jang et al., 2022; Jin et al., 2022),    more, most model development fails to take into
+                                                       24364
+              Findings of the Association for Computational Linguistics: EMNLP 2025, pages 24364–24381
+                          November 4-9, 2025 ©2025 Association for Computational Linguistics
+                                                  Seed LLM
+                                Training
+                                  data
+                    inherent                           initialize                                                        FFN output
+                    domains
+
+
+                               Domain 1            Expert 1         1. Collect FFN layers   Nexus
+                                                                    into MoE layer
+                                                                    2. Merge non-FFN                            routed experts
+                               Domain 2            Expert 2
+    A) Initial training                                             weights
+                                ...                ...
+                                                                                            FFN
+                                                                                            Seed
+                                                                                                      FFN 1    FFN 2   ... FFN N      FF N+1
+
+
+                               Domain N            Expert N
+
+
+                                                                                                      Expert
+                                                                                                                            Top-K
+                                                                                                      emb.
+                                                                                                                           routing
+    B) Add new data            New domain         Expert N+1
+
+
+
+
+                                                                                               Learned                   FFN input activations
+                                      Embedding
+                                        model                                                 projection
+                                                                         Domain
+                                                                       embeddings
+
+
+
+
+Figure 1: Depiction of Nexus for a single Transformer block. A) In the initial training phase, each expert is trained separately.
+Its training data is embedded by an embedding model and stored. The experts are combined by initializing each block’s MoE
+layer with the expert FFNs, and finetuning the model on a mix of all domains. During a forward pass, the seed model FFN is
+used as shared expert and always activated. For the other experts, we perform top-1 routing based on the similarity of the input
+data with the transformed expert embeddings, which is equivalent to viewing the learned projection as a hypernetwork whose
+output is the router weight matrix. B) Later, we can add a new expert by appending its training data embedding to the existing
+domain embeddings. The router function is independent of the number of experts, and therefore adapts fast to the new one.
+
+
+account distribution drift in use cases, with limited                               training cost of MoEs by facilitating easy
+flexibility and applicability across different tasks                                adaptation to unseen data distributions. In
+and domains (Pozzobon et al., 2023b; Gururangan                                     Nexus, the traditional linear router from
+et al., 2020b). However, human language is shaped                                   vanilla MoE models is replaced with routing
+by a cumulative culture, constantly building upon                                   based on the similarity of layer inputs to an
+itself and evolving over time (Silvey, 2016). Also,                                 expert embedding vector, derived from the av-
+specialized use cases such as multilingual, code                                    erage embedding of the corresponding expert
+and math often require tailored additional training.                                dataset.
+   In this work, we attempt to reconcile all three
+                                                                               2. Our method outperforms the existing ap-
+desirable properties: efficiency, specialization, and
+                                                                                  proach for upcycling specialized models into
+adaptability. We ask “how can we adaptively com-
+                                                                                  MoE, leading to 2.1% and 1.6% relative in-
+bine separately trained specialized experts?” To
+                                                                                  crease over the upcycled MoE (linear router)
+address this, we introduce Nexus, a novel MoE
+                                                                                  in 470M and 2.8B scales respectively. This
+architecture that parameterizes the router based
+                                                                                  enables performance increase in general tasks
+on domain-specific data by learning to project the
+                                                                                  with 5.8% and 7.4% relative gains over the
+embedding of each data domain to an expert em-
+                                                                                  dense seed model at 470M and 2.8B respec-
+bedding. This learnable projection for the router
+                                                                                  tively.
+allows for the easy extension of the MoE model
+with new experts that are trained independently                                3. Our method enables efficient adaptation to
+on new datasets of interest. This also avoids the                                 new domains by extending upcycled MoE
+difficulties of MoE training, as our learned router                               with the new experts trained on unseen
+scales with the number of experts without needing                                 datasets. In this setting, Nexus outperforms
+to be trained from scratch, which enables adding                                  the baseline MoE (linear router) when fine-
+or removing experts as desired.                                                   tuning on the limited amount of data, leading
+   In summary, our contributions are as follows:                                  18.8% relative gain on the new domain with
+                                                                                  1B finetuning tokens upon MoE extension.
+  1. We present Nexus, a novel MoE framework
+     designed to enhance sparse upcycling of spe-                              4. Finally, we show that our method is robust
+     cialized dense experts, while reducing the                                   across different load balancing and data mix-
+                                                                    24365
+     tures, and consistently outperforms the MoE           using an auxiliary load balancing loss to improve
+     with a linear router for specialized upcycling,       training stability (Fedus et al., 2022; Jiang et al.,
+     confirming the benefits of the adaptive routing       2024). In Nexus, we propose a novel MoE router
+     based on domain projections used in Nexus.            where per MoE block we learn a projection layer
+                                                           from given pre-computed domain embeddings to
+2   Background                                             expert embeddings. We parametrize this projec-
+Sparse Mixture of Experts architectures (Shazeer           tion layer Pr as a two-layer MLP with a SwiGLU
+et al., 2017; Fedus et al., 2022) replace the feed-        activation function (Shazeer, 2020):
+forward network (FFN) with an MoE layer in the                          ei = Pr (di )         (Expert Embeddings)
+Transformer block (Vaswani et al., 2017). An MoE
+                                                                           = W2 · SwiGLU(W1 · di )
+layer consists of a router network R and a set of
+n experts, E1 , ..., En , where each expert Ei corre-         where di ∈ Rm , and ei ∈ Rh are the domain
+sponds to an independent dense feed-forward net-           and expert embeddings for the ith domain respec-
+work. The router network R is commonly parame-             tively, and m and h are the domain embedding
+terized by trainable weights Wr ∈ Rh×n where h             and the model dimensions. W1 ∈ R2h×d , W2 ∈
+is the model hidden dimension, and followed by a           Rl×l are linear layers, and SwiGLU is defined as
+softmax function which takes an intermediate token         R2n → Rn . Given the expert embeddings ei and
+representation x as input and combines the output          layer inputs x ∈ Rs×h , we then compute routing
+of each expert based on the gating scores s1 , ..., sn .   probabilities si as:
+Sparse MoEs only use the top-k experts Ek based
+on experts gating scores si .
+                                                                       si = softmax(x · ei )       (Routing Scores)
+       si = R(x) = softmax(WrT x)             (Router)        Unlike the standard router, Nexus’s router in-
+      sk = TopK(si )                 (Top-K Routing)       cludes a stronger inductive bias through pre-
+            k
+            X                                              computed domain embeddings* that enables expert
+       y=          sk · Ek (x)                  (MoE)      embedding to specialize. Thus, x · ei gives a high
+             i=1                                           value for input tokens that are closer to the domain
+                                                           of the corresponding expert. Notably, this router is
+   Sparse Upcycling (Komatsuzaki et al., 2023) ini-
+                                                           particularly suited for the sparse upcycling setting
+tializes an MoE model from a dense Transformer
+                                                           where the dense experts are separately trained on
+model by copying FFN layers as MoE experts,
+                                                           different domains.
+and the router layer is trained from scratch. BTX
+                                                              Upcycling dense experts as an MoE. After
+(Sukhbaatar et al., 2024) generalize this approach
+                                                           training dense expert models, we merge the individ-
+to initialize each MoE expert from the FFN layer
+                                                           ual experts into a unified MoE by appending their
+of a different dense model, and all other parameters
+                                                           FFNs along a new dimension to create an MoE
+are averaged over the dense models.
+                                                           layer per Transformer block. Unlike Sukhbaatar
+   In Nexus, we leverage upcycling specialized ex-
+                                                           et al. (2024), instead of using the original FFN of
+pert models similar to BTX, however, it diverges in
+                                                           the seed model as one of the routed experts in an
+terms of MoE training, in particular with its novel
+                                                           MoE layer, we use it as the “shared expert” FFNs
+MoE router, which enables to efficiently extend the
+                                                           (Rajbhandari et al., 2022; Dai et al., 2024) to bet-
+MoE in multiple rounds after the sparse upcycling.
+                                                           ter preserve the previous capabilities in the MoE
+We describe our method in the next section.
+                                                           model. For all non-FFN parameters including the
+3   Adaptive Router for Upcycling                          attention weights, we merge expert parameters us-
+    Specialized Experts as MoE                             ing simple weight averaging:
+
+The core component of an MoE model is the router,           FFNmoe = FFNs + [FFNe1 , FFNe2 , ..., FFNen ]
+                                                                               Pn
+as it determines which experts to activate for any                                    ϕi
+                                                                       ϕmoe = i=1
+given input. In vanilla MoEs, the router is a learned                             n
+linear layer that takes the token intermediate repre-           *We used Cohere Embed v3 (Cohere, 2023) as an exter-
+
+sentations as input and computes the expert proba-         nal embedding model to compute domain embeddings based
+                                                           on individual data sources. However, similar to Gururangan
+bilities. However, this router does not necessarily        et al. (2023), pre-training data can also be clustered and the
+learn specialization as MoEs are commonly trained          centroids can be used for domain embeddings.
+
+                                                      24366
+   Efficient adaptation to new domains. An im-                     2. MoE training. After the training of dense
+portant advantage of our method is that when a                  expert models, we extract their FFNs and collect
+new data domain is present after MoE training, we               them into an MoE layer per Transformer block.
+use the learned projection Pr to compute expert                 For the shared expert in our MoE layer, we use the
+embedding of the new domain as enew = Pr (dnew )                original FFN layer of the seed model to better pre-
+(Figure 1B). This enables to enhance the trained                serve the previous capabilities in the MoE model.
+MoE model with additional dense experts, which                  For all non-FFN parameters including the attention
+are trained in the same way as the initial experts.             weights, we merge expert parameters using sim-
+The FFN parameters of the new expert are simply                 ple weight averaging, following Sukhbaatar et al.
+appended to the array of existing experts.                      (2024). After the MoE model is created, we contin-
+   To adequately preserve the non-FFN parameters                ually train it for an additional 25B and 40B tokens
+of existing experts, we perform a weighted average              respectively for the 470M and 2.8B experiments,
+ϕf = (1 − λ) · ϕmoe + λ · ϕnew where ϕf , ϕe , and              on a mix of all domain and original pre-training
+ϕmoe are parameters of the final MoE, dense expert,             datasets, using the same training hyperparameters
+and initial MoE model and λ = 1/(n + 1). This                   as in the single expert training. Finally, we train
+enables efficiently adapting Nexus to new domain                the MoE models using an additional 1B tokens
+by extending it with the new dense expert trained               by upweighting the original pre-training dataset
+independently. After extending the MoE with a                   as it includes high-quality data sources such as
+new expert, we perform a lightweight finetuning                 instruction-style datasets using a cosine learning
+with a limited number of tokens.                                rate decay to 3e-5 (Parmar et al., 2024).
+                                                                   3. Extending the MoE model with new ex-
+4    Experiments                                                perts. After adding a new expert as defined in
+                                                                Section 3, we finetune the extended MoE model for
+4.1 Experimental setting                                        up to 1 billion tokens using a uniformly sampled
+Our experimental setup includes 3 phases. Fig-                  data mix consisting of 50% the previous domains
+ure 1 shows the architecture of Nexus and the our               and pre-training data and 50% the new domain. For
+experimental setting:                                           the new expert (C ODE ), we train a dense model
+   1. Training specialized expert LMs. For train-               using code documents from StarCoder (Li et al.,
+ing the dense specialized experts, we use the sub-              2023) with the same settings as for the training of
+datasets from the SlimPajama dataset (Soboleva                  the initial experts. As the 470M scale MoE did not
+et al., 2023), a 627B token English-language cor-               have sufficient instruction following capabilities
+pus assembled from web data of various sources.                 to attempt the code benchmarks, we only tested
+We initialize four dense experts from the weights               extending the MoEs with a new expert on the 2.8B
+of the seed model and train them on the A R X IV,               scale.
+B OOKS, C4, G IT H UB, S TACK E XCHANGE, and
+W IKIPEDIA domains.† As the seed model, we use                  4.2   Baselines
+470M and 2.8B parameters decoder-only autore-                   We compare our experiments against three base-
+gressive Transformer models (Radford et al., 2019),             lines:
+each of them trained with a standard language mod-                 Dense Merging where all separately pre-trained
+eling objective for 750B tokens. We train dense                 experts and the seed model merged into a dense
+experts for 20 and 40 billion tokens for 470M and               Transformer via equal weight averaging similar
+2.8B seed models respectively. We use parallel                  to BTM (Li et al., 2022). This allows us to ask
+attention layers, (Anil et al., 2023; Wang, 2021),              What are the benefits of routing MoE over simple
+SwiGLU activation (Shazeer, 2020), no biases, and               averaging?
+a byte-pair-encoding (BPE) tokenizer with a vocab-                 MoE (Linear Router) which is an MoE with a
+ulary size of 256,000. During training, we use a                standard linear router that is upcycled from dense
+linear warmup (10% of total steps) to a maximum                 experts, to evaluate Nexus’s novel router for up-
+learning rate of 1e-3 and a cosine decay schedule               cycling. Here, we ask how does our specialized
+to 3e-4.                                                        routing compare to conventional learned linear
+    †
+                                                                routing? For a fair comparison, we also train this
+      We exclude the Github and StackExchange datasets from
+SlimPajama in order to ablate adding a new expert model using   MoE model on the same datasets and for the same
+the C ODE domain                                                number of tokens as our method, and use the same
+                                                           24367
+Figure 2: Downstream performance at different             Figure 3: Extending upcycled MoE models with the
+scales. Nexus consistently outperforms upcycled base-     Code experts. After initial upcycling, we extended
+lines on both the 470M and 2.8B parameters scale, show-   MoEs (both Nexus and MoE with linear router) using
+ing the robustness of our method. We report the average   an independently trained dense Code expert and fine-
+performance on Knowledge, Science, Reasoning and          tuned the resulting models small number of tokens
+MMLU.                                                     (200M, 500M, and 1B finetuning tokens) as described
+                                                          in § 3. Nexus consistently outperforms the baseline in
+                                                          Code performance after extension without losing overall
+architectural modifications such as shared experts.       performance in the knowledge, science, reasoning, and
+   Continued pretraining of the seed model for            MMLU categories reported in section 5.1.
+the same number of tokens as Nexus sees across
+all stages (140B for the 470M seed model, 200B
+                                                          1.6% relative increase (50.6 vs. 49.8). Nexus out-
+for the 2.8B seed model).
+                                                          performs the best baseline in 3 out of 4 task cate-
+4.3 Evaluation                                            gories and achieves the highest increase in knowl-
+                                                          edge tasks with 22.5% and 5.6% relative to the
+For the downstream evaluation, we measure the
+                                                          seed model and the MoE (linear router) respec-
+performance of each model on 15 tasks from five
+                                                          tively. These tasks include knowledge retrieval
+evaluation categories that reflect different down-
+                                                          from Wikipedia in which one of our specialized
+stream capabilities (knowledge, science, reasoning,
+                                                          experts is trained for.
+general language understanding, code). Appendix
+                                                             470M parameter seed model. Table 4 (see
+D describes the different tasks in detail.
+                                                          Appendix E for more details) repeats the experi-
+5   Results and Discussion                                ment with a 470M parameter seed model. Both
+                                                          Nexus and the upcycled MoE (linear router) con-
+5.1 Main Results for Upcycled Models                      sist of 1 shared and 6 routed experts, corresponding
+We first compare Nexus to the upcycled baselines          to a total number of 1.3B parameters where 605M
+MoE with linear router and dense merging. Here,           parameters are activated per input for top-2 routing.
+we ask “How does our MoE upcycling recipe with               The results show the same positive trend in
+adaptive routing compare against baseline upcy-           favour of Nexus, demonstrating the robustness of
+cling approaches?”                                        our approach across model scales.
+   2.8B parameter seed model.             Table 1
+compares Nexus with the two main baselines,               5.2   Extending the Upcycled MoE model with
+MoE (linear router) and dense merging, where a                  a New Expert
+2.8B seed model is used to train dense experts.           To support fully modular and efficient training of
+Both Nexus and MoE (linear router) use 1 shared           MoEs, besides upcycling the existing expert mod-
+expert and 4 routed experts in these experiments,         els, it is crucial for an adaptive method to have
+corresponding to 4.3B active parameters per in-           the ability to continuously extend the upcycled
+put (top-2) out of 9.1B total parameters. The             MoE with new experts trained using previously
+dense merging baseline is created by averaging the        unseen data domains. To evaluate this, we train a
+weights of all dense experts and the seed model,          dense C ODE expert and extend the upcycled MoEs
+and therefore has the same number of parameters           (both Nexus and MoE (linear router)) as described
+as the seed model.                                        in Section 3. We perform a small-scale finetuning
+   Nexus is a clear improvement over the baselines,       of up to 1B tokens after extending the models. Fig-
+showing a 7.4% relative gain over the seed model          ure 3 shows both the general performance and the
+and outperforming the MoE (linear router) with a          target code performance at 200M, 500M, and 1B
+                                                     24368
+                                          Know.    Science    Reason.     MMLU           Code             Avg.
+                                                                                   (excl. in upcyc.)   (w/o Code)
+  S EED M ODEL (2.8B)                      27.1      62.0          63.8    35.4          8.4              47.1
+  S EED M ODEL (2.8B) + 200B TOKENS        28.8      66.4          62.7    41.4           -               49.8
+  Upcycled Models
+  D ENSE M ERGING                          17.6      60.3          59.2    36.0          3.4              43.3
+  M O E (L INEAR ROUTER )                  31.5      66.5          62.9    38.6          2.6              49.8
+  N EXUS                                   33.2      67.3          62.6    39.4          2.7              50.6
+
+Table 1: Downstream task results for Nexus with a 2.8B parameter seed model. Our approach outperforms the baselines
+in 3 out of 4 evaluation categories. Dense merging corresponds a dense model with 2.8B parameters, while both
+Nexus and MoE˙(linear router) have 4.3B active and 9.1B total parameters. Note that the trained models show
+severe forgetting on code benchmarks, as we exclude CODE data on purpose during the upcycling phase to simulate
+extending models with a new dataset in Section 5.2.
+
+
+                                                             kens on top of the seed model), although the dense
+                                                             code expert still performs higher than both upcy-
+                                                             cled MoEs with a score of 14.3, its performance
+                                                             on general tasks is far inferior (42.1). Our method
+                                                             also achieves up to 18.8% relative gains over the
+                                                             MoE (linear router). These results show that with
+                                                             a fraction of the original upcycling budget (1B vs
+                                                             40B tokens for initial upcycling, and 1B vs 8B to-
+                                                             kens for code expert training), Nexus can acquire a
+Figure 4: Average routing probabilities for each ex-         new capability.
+pert per domain in Nexus. We compute the average
+                                                                Performance on general tasks. As a proxy
+routing probabilities across Transformer blocks for 512
+samples per domain (from the 2.8B experiment). The
+                                                             for the knowledge for previously learned domains,
+x-axis denotes the samples’ domain and the colored           Figure 3 (left) shows the average performance of
+bars show the routing probabilities for the correspond-      Nexus and MoE (linear router) in general tasks.
+ing expert. We show the domains that are used to train       Although there is a slight drop on the general tasks
+specialized experts. See Figure 9 for a comparison to        for Nexus compared to initial upcycling (a relative
+the linear routing baseline.                                 decrease of 1.9%), the competitive performance is
+                                                             maintained across different numbers of finetuning
+                                                             tokens. We relate this to the composition of the
+finetuning tokens. Here, we ask “Can we continu-             finetuning mix where we use a high percentage of
+ously upcycle dense models into an MoE without               the code data (50% of the code and 50% of the
+requiring large-scale MoE training each time?”               previous domains).
+   Performance on the new domain.               As
+shown in Figure 3 (right), Nexus outperforms the             5.3     Expert Specialization
+MoE (linear router) for 200M, 500M and 1B fine-              To measure the specialization in our MoE, we take
+tuning tokens with 18.4%, 6.2% and 18.8% rela-               a closer look at how the MoE experts are activated
+tive gains respectively. Unlike MoE (linear router),         for samples of separate domains. We compute aver-
+where the router weights are reset after extending           age routing frequencies across all Transformer lay-
+the MoE layers, Nexus uses the information that is           ers in Figure 4, where the labels on the x-axis rep-
+available about the new domain by mapping the do-            resent which domain the tokens are coming from,
+main embedding to a new expert embedding for the             and the colored bars show the routing frequencies
+router, and therefore finetunes the router weights           for each of the experts trained on one of the do-
+without a restart.                                           mains. Since we select only one routed expert per
+   Comparison with the dense models. Nexus                   token in each MoE layer, and expert FFN layers are
+reaches the code performance of the seed model               inherited from dense experts, average routing fre-
+while retaining superior performance on general              quencies present a good proxy for specialization of
+tasks. In comparison to the seed model and the               each of the experts. Here, we ask “can Nexus retain
+dense code expert (trained for 8B code-only to-              a high degree of specialization after upcycling?”
+                                                      24369
+                                                         Figure 6: Comparison between Nexus and the base-
+                                                         line in different load balancing and data sampling
+Figure 5: Average routing probabilities per expert for   setups: We compare Nexus and MoE (linear router) by
+the new domain. Left: N EXUS, right: M O E ( LINEAR      lowering the load balancing loss factor and uniformly
+ROUTER ). We show the routing probabilities for code     sampling the data domain during training in isolation.
+tokens after extending the MoE with the code expert      We report the average performance on Knowledge, Sci-
+(1B finetuning).                                         ence, Reasoning, and MMLU.
+
+   Routing for the upcycled experts. As shown
+in Figure 4, we find that the expert trained on the      weights for each data domains during training. We
+corresponding domain always receives the highest         ablate the robustness of Nexus in these settings.
+share of the tokens from that domain, confirming            Lowering the load balancing loss factor. In
+that Nexus retains the specialization from the spe-      Figure 6 (baseline vs low load-bal.), we com-
+cialized dense models. Concretely, this specializa-      pare two Nexus models with the corresponding
+tion is higher for ArXiv, Books, and Wikipedia           MoE (linear router) baselines where we use load
+with 63.0%, 64.7%, and 69.8% respectively. In-           balancing loss factor of 0.05 and 0.0005 for each
+terestingly, tokens from C4 are routed only 40.9%        set of experiments. We find that using a signifi-
+of the time to the C4 expert and distributed to the      cantly lower factor for the load balancing loss hurts
+other experts approximately 20% for each one. We         MoE (linear router) performance by approximately
+relate this to the broad coverage of the C4 dataset,     2% relative drop while Nexus shows a robust per-
+which potentially includes samples closer to other       formance across both load balancing factors. We
+domains and also a large percentage of the C4 used       hypothesize that because the expert embeddings in
+in the MoE training phase (proportional to its size      our router are always based on the domain repre-
+in the SlimPjama dataset). Especially the latter fac-    sentations, we achieve a more stable distribution of
+tor pushes tokens from C4 to be distributed to the       tokens even if the load balancing loss is weighted
+other experts due to the load balancing factor.          extremely low.
+   Specialized routing for the new expert. Next,            Changing the training data composition. Next,
+we measure expert specialization for the newly           we compare our default of sampling specialized do-
+added expert on the new code domain. Figure 5            main data proportional to the size of the domain
+shows the average routing probability per expert for     (total amount of tokens in SlimPajama), with a uni-
+sampled code tokens. We compute routing proba-           form sampling over all domains. Figure 6 (baseline
+bilities on the Nexus model with the code expert         vs equal data) shows the downstream performances
+after 1B finetuning tokens (See Section 5.2 for de-      for both Nexus and MoE (linear router). Although
+tails). Here, we see clearly that code tokens are        sampling uniform sampling domains’ data does not
+routed to the code expert 69.1% of the time on           significantly impact the downstream performance
+average. This shows that Nexus not only retains          for both models, we find that it helps Nexus to im-
+the specialization for the initial upcycling but also    prove specialization for all the domains in terms of
+exhibits a high degree of specialization for a newly     expert routing probabilities (Figure 10, Appendix
+added expert for its own domain.                         J). In particular, compared to the size proportional
+                                                         sampling, tokens from the C4 domain are routed
+5.4 Ablations                                            more accurately (27.6% vs 71.1%) when data is
+Mixture-of-expert models are known to be sensi-          equally sampled.
+tive to the choice of load balancing loss factor (Fe-       Domain embeddings before and after projec-
+dus et al., 2022; Zoph et al., 2022) and sampling        tion. In Figure 8, we compare the domain em-
+                                                    24370
+beddings before and after mapping, and find that          parameter updates when finetuning, offering effi-
+the router’s learned projection preserves the main        ciency advantages. However, unlike our approach,
+relationships between domains (see Appendix H).           it does not leverage existing specialized dense mod-
+                                                          els and lacks a notion of specialized experts, which
+6   Related Work                                          are central to our method. Similar to our work,
+                                                          Muqeeth et al. (2024) and Ostapenko et al. (2024)
+Routing Variants of MoEs. The most common                 study combining separately trained experts into a
+MoE architecture (Shazeer et al., 2017; Lepikhin          unified model. However, they focus on parameter-
+et al., 2020; Fedus et al., 2022) employs a linear        efficient adapters such as LoRA (Hu et al., 2021)
+router with a top-k routing scheme, where k typi-         and supervised finetuning. In this work, we fo-
+cally equals 1 or 2. In this standard routing schema,     cus on efficiently pre-training fully-fledged MoE
+only the k experts with the highest router gate val-      models via upcycling.
+ues are activated. There is substantial research             Adaptive MoEs and Ensemble Models. Mod-
+proposing alternatives to top-k expert assignments        uleFormer (Shen et al., 2023) also aims to produce
+(Hazimeh et al., 2021; Lewis et al., 2021; Roller         adaptable MoEs. The authors achieve adaptability
+et al., 2021; Zhou et al., 2022; Zuo et al., 2022).       by freezing existing MoE parameters while only
+DeepSeek-MoE (Dai et al., 2024) introduces a rout-        training newly added modules with optimization
+ing variant where a number of experts are “shared”        constraints to the router. Unlike our work, Mod-
+and always assigned to all tokens. Our work also          uleFormer does not leverage existing expert dense
+adopts this approach for our general base expert.         seed models for efficiency gains, nor does it have
+However, these efforts primarily focus on improv-         a notion of specialization which is central to our
+ing the general performance and/or training stabil-       work. Similar to our work, DEMix (Gururangan
+ity of MoEs. In contrast, our work puts emphasis          et al., 2021) independently trains different FFN ex-
+adaptability and extensibility.                           perts on specialized data domains, with each expert
+    Efficient MoE Training by Re-Using Exist-             functioning as a domain-specific module. Modules
+ing Dense Models. Training MoEs from scratch              can be added on-the-fly for adaptability. Followup
+is computationally expensive (Gale et al., 2023;          works BTM and C-BTM (Li et al., 2022; Gururan-
+Fedus et al., 2022) and often challenging due to          gan et al., 2023) extend DEMix to create adaptive
+training instabilities (Zoph et al., 2022). Alterna-      ensemble models. However, all three works use
+tively, recent works have explored re-using existing      a router requiring a forward pass for every expert
+dense models to initialize MoEs. Sparse Upcycling         at inference instead of sparsely activating them,
+(Komatsuzaki et al., 2023) re-uses a single dense         which significantly increases inference costs, espe-
+model to initialize the MoE by replicating the FFN        cially with a large number of experts. Unlike these
+weights in an MoE layer. The router is initialized        approaches, our router cost is approximately the
+randomly, and all other parameters are copied di-         same as standard top-k routing during both training
+rectly from the dense model. BTX (Sukhbaatar              and inference, offering a more scalable solution for
+et al., 2024) extends this approach by upcycling not      adaptability.
+from a single dense model, but from multiple spe-
+cialized dense expert models. Furthermore, BAM            7   Conclusion
+(Zhang et al., 2024) expands BTX to upcycle not
+only FFN experts but also attention experts. Our          We propose Nexus, a new LLM framework that
+work also leverages this approach by reusing spe-         enables efficient upcycling of specialized dense ex-
+cialized dense experts for an MoE, while extending        perts into a sparsely activated MoE model. We
+it further to facilitate on-the-fly adaptations for new   show that individual experts in our method retain
+experts specialized in unseen data domains.               their specialization after upcycling, and that our
+    Efficient MoE Architectures. Zadouri et al.           router based on expert embeddings outperforms
+(2024) proposes replacing traditional MoE’s               previous approaches for combining the dense ex-
+computation-heavy feed-forward network (FFN)              perts. Furthermore, the model can be extended
+experts with more efficient experts comprised of          efficiently with new dense experts after the initial
+smaller vectors and adapters, which are activated         training phase, saving much compute compared
+in parallel to a single dense FFN. This lightweight       to re-training the upcycled model or training from
+architecture necessitates only a limited number of        scratch.
+                                                     24371
+Limitations                                                 Alfredo Canziani, Adam Paszke, and Eugenio Culur-
+                                                              ciello. 2016. An Analysis of Deep Neural Network
+The MoE architecture is often employed for larger             Models for Practical Applications. arXiv e-prints,
+models in the multi-billion parameter range, where            page arXiv:1605.07678.
+efficiency is paramount. However, to facilitate a           Mark Chen, Jerry Tworek, Heewoo Jun, Qiming Yuan,
+broader set of experiments, we limit our setup to us-        Henrique Ponde de Oliveira Pinto, Jared Kaplan,
+ing 2.8B parameter seed models for the main results          Harri Edwards, Yuri Burda, Nicholas Joseph, Greg
+and 470M parameter seed models for ablations.                Brockman, Alex Ray, Raul Puri, Gretchen Krueger,
+                                                             Michael Petrov, Heidy Khlaaf, Girish Sastry, Pamela
+Furthermore, our dense experts are based on exist-           Mishkin, Brooke Chan, Scott Gray, and 39 others.
+ing data sources in the SlimPajama dataset which is          2021. Evaluating large language models trained on
+pre-defined and mostly contains English-language             code. Preprint, arXiv:2107.03374.
+data. Future work could extend our method by
+discovering specialized data domains through un-            Eunsol Choi, He He, Mohit Iyyer, Mark Yatskar, Wen-
+                                                              tau Yih, Yejin Choi, Percy Liang, and Luke Zettle-
+supervised clustering similar to Gururangan et al.            moyer. 2018. Quac: Question answering in context.
+(2023), or use different languages as separate do-            arXiv preprint arXiv:1808.07036.
+mains.
+                                                            Peter Clark, Isaac Cowhey, Oren Etzioni, Tushar Khot,
+                                                              Ashish Sabharwal, Carissa Schoenick, and Oyvind
+                                                              Tafjord. 2018. Think you have solved question an-
+References                                                    swering? try arc, the ai2 reasoning challenge. arXiv
+                                                              preprint arXiv:1803.05457.
+Rohan Anil, Andrew M. Dai, Orhan Firat, Melvin John-
+  son, Dmitry Lepikhin, Alexandre Passos, Siamak
+                                                            Cohere. 2023. Introducing cohere embed v3.
+  Shakeri, Emanuel Taropa, Paige Bailey, Zhifeng
+  Chen, Eric Chu, Jonathan H. Clark, Laurent El
+                                                            Damai Dai, Chengqi Deng, Chenggang Zhao, R. X.
+  Shafey, Yanping Huang, Kathy Meier-Hellstern, Gau-
+                                                              Xu, Huazuo Gao, Deli Chen, Jiashi Li, Wangding
+  rav Mishra, Erica Moreira, Mark Omernick, Kevin
+                                                              Zeng, Xingkai Yu, Y. Wu, Zhenda Xie, Y. K. Li,
+  Robinson, and 109 others. 2023. Palm 2 technical
+                                                              Panpan Huang, Fuli Luo, Chong Ruan, Zhifang Sui,
+  report. Preprint, arXiv:2305.10403.
+                                                              and Wenfeng Liang. 2024. Deepseekmoe: Towards
+                                                              ultimate expert specialization in mixture-of-experts
+Jacob Austin, Augustus Odena, Maxwell Nye, Maarten            language models. Preprint, arXiv:2401.06066.
+   Bosma, Henryk Michalewski, David Dohan, Ellen
+   Jiang, Carrie Cai, Michael Terry, Quoc Le, and           Nan Du, Yanping Huang, Andrew M. Dai, Simon Tong,
+   Charles Sutton. 2021. Program synthesis with large         Dmitry Lepikhin, Yuanzhong Xu, Maxim Krikun,
+   language models. Preprint, arXiv:2108.07732.               Yanqi Zhou, Adams Wei Yu, Orhan Firat, Barret
+                                                              Zoph, Liam Fedus, Maarten Bosma, Zongwei Zhou,
+Yonatan Bisk, Rowan Zellers, Jianfeng Gao, Yejin Choi,        Tao Wang, Yu Emma Wang, Kellie Webster, Marie
+  and 1 others. 2020. Piqa: Reasoning about physical          Pellat, Kevin Robinson, and 8 others. 2022. Glam:
+  commonsense in natural language. In Proceedings             Efficient scaling of language models with mixture-of-
+  of the AAAI conference on artificial intelligence, vol-     experts. Preprint, arXiv:2112.06905.
+  ume 34, pages 7432–7439.
+                                                            William Fedus, Barret Zoph, and Noam Shazeer. 2022.
+Rishi Bommasani, Drew A. Hudson, Ehsan Adeli, Russ            Switch transformers: Scaling to trillion parameter
+  Altman, Simran Arora, Sydney von Arx, Michael S.            models with simple and efficient sparsity. Preprint,
+  Bernstein, Jeannette Bohg, Antoine Bosselut, Emma           arXiv:2101.03961.
+  Brunskill, Erik Brynjolfsson, Shyamal Buch, Dallas
+  Card, Rodrigo Castellon, Niladri Chatterji, Annie         Trevor Gale, Deepak Narayanan, Cliff Young, and Matei
+  Chen, Kathleen Creel, Jared Quincy Davis, Dora              Zaharia. 2023. Megablocks: Efficient sparse training
+  Demszky, and 95 others. 2022. On the opportu-               with mixture-of-experts. Proceedings of Machine
+  nities and risks of foundation models. Preprint,            Learning and Systems, 5:288–304.
+  arXiv:2108.07258.
+                                                            Suchin Gururangan, Mike Lewis, Ari Holtzman, Noah A
+Tom B. Brown, Benjamin Mann, Nick Ryder, Melanie              Smith, and Luke Zettlemoyer. 2021. Demix layers:
+  Subbiah, Jared Kaplan, Prafulla Dhariwal, Arvind            Disentangling domains for modular language model-
+  Neelakantan, Pranav Shyam, Girish Sastry, Amanda            ing. arXiv preprint arXiv:2108.05036.
+  Askell, Sandhini Agarwal, Ariel Herbert-Voss,
+  Gretchen Krueger, Tom Henighan, Rewon Child,              Suchin Gururangan, Margaret Li, Mike Lewis, Wei-
+  Aditya Ramesh, Daniel M. Ziegler, Jeffrey Wu,               jia Shi, Tim Althoff, Noah A. Smith, and Luke
+  Clemens Winter, and 12 others. 2020.        Lan-            Zettlemoyer. 2023. Scaling expert language mod-
+  guage models are few-shot learners. Preprint,               els with unsupervised domain discovery. Preprint,
+  arXiv:2005.14165.                                           arXiv:2303.14177.
+                                                       24372
+Suchin Gururangan, Ana Marasović, Swabha                Jared Kaplan, Sam McCandlish, Tom Henighan, Tom B.
+  Swayamdipta, Kyle Lo, Iz Beltagy, Doug Downey,            Brown, Benjamin Chess, Rewon Child, Scott Gray,
+  and Noah A. Smith. 2020a. Don’t stop pretraining:         Alec Radford, Jeffrey Wu, and Dario Amodei. 2020.
+  Adapt language models to domains and tasks. In            Scaling laws for neural language models. Preprint,
+  Proceedings of the 58th Annual Meeting of the             arXiv:2001.08361.
+  Association for Computational Linguistics, pages
+  8342–8360, Online. Association for Computational       Aran Komatsuzaki, Joan Puigcerver, James Lee-Thorp,
+  Linguistics.                                             Carlos Riquelme Ruiz, Basil Mustafa, Joshua Ainslie,
+                                                           Yi Tay, Mostafa Dehghani, and Neil Houlsby. 2023.
+Suchin Gururangan, Ana Marasović, Swabha                  Sparse upcycling: Training mixture-of-experts from
+  Swayamdipta, Kyle Lo, Iz Beltagy, Doug Downey,           dense checkpoints. Preprint, arXiv:2212.05055.
+  and Noah A Smith. 2020b. Don’t stop pretraining:
+  Adapt language models to domains and tasks. arXiv
+  preprint arXiv:2004.10964.                             Tom Kwiatkowski, Jennimaria Palomaki, Olivia Red-
+                                                           field, Michael Collins, Ankur Parikh, Chris Alberti,
+David Ha, Andrew Dai, and Quoc V Le. 2016. Hyper-          Danielle Epstein, Illia Polosukhin, Matthew Kelcey,
+  networks. arXiv preprint arXiv:1609.09106.               Jacob Devlin, Kenton Lee, Kristina N. Toutanova,
+                                                           Llion Jones, Ming-Wei Chang, Andrew Dai, Jakob
+Hussein Hazimeh, Zhe Zhao, Aakanksha Chowdh-               Uszkoreit, Quoc Le, and Slav Petrov. 2019. Natu-
+  ery, Maheswaran Sathiamoorthy, Yihua Chen, Rahul         ral questions: a benchmark for question answering
+  Mazumder, Lichan Hong, and Ed H. Chi. 2021.              research. Transactions of the Association of Compu-
+  Dselect-k: Differentiable selection in the mixture       tational Linguistics.
+  of experts with applications to multi-task learning.
+  Preprint, arXiv:2106.03760.                            Dmitry Lepikhin, HyoukJoong Lee, Yuanzhong Xu,
+Dan Hendrycks, Collin Burns, Steven Basart, Andy Zou,     Dehao Chen, Orhan Firat, Yanping Huang, Maxim
+  Mantas Mazeika, Dawn Song, and Jacob Steinhardt.        Krikun, Noam Shazeer, and Zhifeng Chen. 2020.
+  2021. Measuring massive multitask language under-       Gshard: Scaling giant models with conditional
+  standing. Preprint, arXiv:2009.03300.                   computation and automatic sharding. Preprint,
+                                                          arXiv:2006.16668.
+Sara Hooker. 2024. On the limitations of compute
+  thresholds as a governance strategy. Preprint,         Mike Lewis, Shruti Bhosale, Tim Dettmers, Naman
+  arXiv:2407.05694.                                        Goyal, and Luke Zettlemoyer. 2021. Base layers:
+                                                           Simplifying training of large, sparse models. In
+Edward J. Hu, Yelong Shen, Phillip Wallis, Zeyuan          Proceedings of the 38th International Conference
+  Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang, and          on Machine Learning, volume 139 of Proceedings
+  Weizhu Chen. 2021. Lora: Low-rank adaptation of          of Machine Learning Research, pages 6265–6274.
+  large language models. Preprint, arXiv:2106.09685.       PMLR.
+Joel Jang, Seonghyeon Ye, Sohee Yang, Joongbo Shin,
+  Janghoon Han, Gyeonghun Kim, Stanley Jungkyu           Margaret Li, Suchin Gururangan, Tim Dettmers, Mike
+  Choi, and Minjoon Seo. 2022. Towards continual          Lewis, Tim Althoff, Noah A. Smith, and Luke Zettle-
+  knowledge learning of language models. Preprint,        moyer. 2022. Branch-train-merge: Embarrassingly
+  arXiv:2110.03215.                                       parallel training of expert language models. Preprint,
+                                                          arXiv:2208.03306.
+Albert Q. Jiang, Alexandre Sablayrolles, Antoine
+  Roux, Arthur Mensch, Blanche Savary, Chris             Raymond Li, Loubna Ben Allal, Yangtian Zi, Niklas
+  Bamford, Devendra Singh Chaplot, Diego de las            Muennighoff, Denis Kocetkov, Chenghao Mou, Marc
+  Casas, Emma Bou Hanna, Florian Bressand, Gi-             Marone, Christopher Akiki, Jia Li, Jenny Chim,
+  anna Lengyel, Guillaume Bour, Guillaume Lam-             Qian Liu, Evgenii Zheltonozhskii, Terry Yue Zhuo,
+  ple, Lélio Renard Lavaud, Lucile Saulnier, Marie-        Thomas Wang, Olivier Dehaene, Mishig Davaadorj,
+  Anne Lachaux, Pierre Stock, Sandeep Subramanian,         Joel Lamy-Poirier, João Monteiro, Oleh Shliazhko,
+  Sophia Yang, and 7 others. 2024. Mixtral of experts.     and 48 others. 2023. Starcoder: may the source be
+  Preprint, arXiv:2401.04088.                              with you! Preprint, arXiv:2305.06161.
+Xisen Jin, Bill Yuchen Lin, Mohammad Rostami, and
+  Xiang Ren. 2022. Learn continually, generalize         Rabeeh Karimi Mahabadi, Sebastian Ruder, Mostafa
+  rapidly: Lifelong knowledge accumulation for few-        Dehghani, and James Henderson. 2021. Parameter-
+  shot learning. Preprint, arXiv:2104.08808.               efficient multi-task fine-tuning for transformers via
+                                                           shared hypernetworks. Preprint, arXiv:2106.04489.
+Mandar Joshi, Eunsol Choi, Daniel Weld, and Luke
+ Zettlemoyer. 2017. TriviaQA: A large scale distantly    Alexandre Matton, Tom Sherborne, Dennis Aumiller,
+ supervised challenge dataset for reading comprehen-       Elena Tommasone, Milad Alizadeh, Jingyi He,
+ sion. In Proceedings of the 55th Annual Meeting of        Raymond Ma, Maxime Voisin, Ellen Gilsenan-
+ the Association for Computational Linguistics (Vol-       McMahon, and Matthias Gallé. 2024. On leakage of
+ ume 1: Long Papers), pages 1601–1611, Vancouver,          code generation evaluation datasets. arXiv preprint
+ Canada. Association for Computational Linguistics.        arXiv:2407.07565.
+                                                    24373
+Todor Mihaylov, Peter Clark, Tushar Khot, and Ashish           Conference on Machine Learning, volume 162 of
+  Sabharwal. 2018. Can a suit of armor conduct elec-           Proceedings of Machine Learning Research, pages
+  tricity? a new dataset for open book question an-            18332–18346. PMLR.
+  swering. In Proceedings of the 2018 Conference on
+  Empirical Methods in Natural Language Processing,         Pranav Rajpurkar, Jian Zhang, Konstantin Lopyrev, and
+  pages 2381–2391, Brussels, Belgium. Association             Percy Liang. 2016. SQuAD: 100,000+ questions for
+  for Computational Linguistics.                              machine comprehension of text. In Proceedings of
+                                                              the 2016 Conference on Empirical Methods in Natu-
+Mohammed Muqeeth, Haokun Liu, Yufan Liu, and                  ral Language Processing, pages 2383–2392, Austin,
+ Colin Raffel. 2024. Learning to route among spe-             Texas. Association for Computational Linguistics.
+ cialized experts for zero-shot generalization. arXiv
+ preprint arXiv:2402.05859.                                 Carlos Riquelme, Joan Puigcerver, Basil Mustafa,
+                                                              Maxim Neumann, Rodolphe Jenatton, André Su-
+Oleksiy Ostapenko, Zhan Su, Edoardo Maria Ponti, Lau-         sano Pinto, Daniel Keysers, and Neil Houlsby. 2021.
+  rent Charlin, Nicolas Le Roux, Matheus Pereira, Lu-         Scaling vision with sparse mixture of experts. Ad-
+  cas Caccia, and Alessandro Sordoni. 2024. Towards           vances in Neural Information Processing Systems,
+  modular llms by building and reusing a library of           34:8583–8595.
+  loras. arXiv preprint arXiv:2405.11157.
+                                                            Stephen Roller, Sainbayar Sukhbaatar, Arthur Szlam,
+Jupinder Parmar, Shrimai Prabhumoye, Joseph Jennings,          and Jason Weston. 2021. Hash layers for large sparse
+  Mostofa Patwary, Sandeep Subramanian, Dan Su,                models. Preprint, arXiv:2106.04426.
+  Chen Zhu, Deepak Narayanan, Aastha Jhunjhunwala,
+  Ayush Dattagupta, Vibhu Jawa, Jiwei Liu, Ameya            Keisuke Sakaguchi, Ronan Le Bras, Chandra Bhagavat-
+  Mahabaleshwarkar, Osvald Nitski, Annika Brundyn,            ula, and Yejin Choi. 2019. Winogrande: An adver-
+  James Maki, Miguel Martinez, Jiaxuan You, John Ka-          sarial winograd schema challenge at scale. Preprint,
+  malu, and 8 others. 2024. Nemotron-4 15b technical          arXiv:1907.10641.
+  report. Preprint, arXiv:2402.16819.
+                                                            Maarten Sap, Hannah Rashkin, Derek Chen, Ronan
+Luiza Pozzobon, Beyza Ermis, Patrick Lewis, and Sara
+                                                             LeBras, and Yejin Choi. 2019. Socialiqa: Common-
+  Hooker. 2023a. Goodtriever: Adaptive toxicity mit-
+                                                             sense reasoning about social interactions. Preprint,
+  igation with retrieval-augmented models. Preprint,
+                                                             arXiv:1904.09728.
+  arXiv:2310.07589.
+Luiza Pozzobon, Beyza Ermis, Patrick Lewis, and Sara        Noam Shazeer. 2020. Glu variants improve transformer.
+  Hooker. 2023b. Goodtriever: Adaptive toxicity mit-          Preprint, arXiv:2002.05202.
+  igation with retrieval-augmented models. In Find-
+                                                            Noam Shazeer, Youlong Cheng, Niki Parmar, Dustin
+  ings of the Association for Computational Linguis-
+                                                              Tran, Ashish Vaswani, Penporn Koanantakool, Peter
+  tics: EMNLP 2023, pages 5108–5125, Singapore.
+                                                              Hawkins, HyoukJoong Lee, Mingsheng Hong, Cliff
+  Association for Computational Linguistics.
+                                                              Young, Ryan Sepassi, and Blake Hechtman. 2018.
+Alec Radford, Jeff Wu, Rewon Child, David Luan,               Mesh-tensorflow: Deep learning for supercomputers.
+  Dario Amodei, and Ilya Sutskever. 2019. Language            Preprint, arXiv:1811.02084.
+  models are unsupervised multitask learners.
+                                                            Noam Shazeer, Azalia Mirhoseini, Krzysztof Maziarz,
+Jack W. Rae, Sebastian Borgeaud, Trevor Cai, Katie            Andy Davis, Quoc Le, Geoffrey Hinton, and
+   Millican, Jordan Hoffmann, Francis Song, John              Jeff Dean. 2017. Outrageously large neural net-
+  Aslanides, Sarah Henderson, Roman Ring, Susan-              works: The sparsely-gated mixture-of-experts layer.
+   nah Young, Eliza Rutherford, Tom Hennigan, Ja-             Preprint, arXiv:1701.06538.
+   cob Menick, Albin Cassirer, Richard Powell, George
+  van den Driessche, Lisa Anne Hendricks, Maribeth          Yikang Shen, Zheyu Zhang, Tianyou Cao, Shawn Tan,
+   Rauh, Po-Sen Huang, and 61 others. 2021. Scaling           Zhenfang Chen, and Chuang Gan. 2023. Module-
+   Language Models: Methods, Analysis & Insights              former: Modularity emerges from mixture-of-experts.
+   from Training Gopher.                                      arXiv e-prints, pages arXiv–2306.
+
+Colin Raffel, Noam Shazeer, Adam Roberts, Katherine         Catriona Silvey. 2016. Speaking our minds: Why hu-
+  Lee, Sharan Narang, Michael Matena, Yanqi Zhou,             man communication is different, and how language
+  Wei Li, and Peter J. Liu. 2020. Exploring the limits        evolved to make it special, by thom scott-phillips.
+  of transfer learning with a unified text-to-text trans-
+  former. Preprint, arXiv:1910.10683.                       Daria Soboleva, Faisal Al-Khateeb, Robert Myers, Ja-
+                                                              cob R Steeves, Joel Hestness, and Nolan Dey. 2023.
+Samyam Rajbhandari, Conglong Li, Zhewei Yao, Min-             SlimPajama: A 627B token cleaned and deduplicated
+  jia Zhang, Reza Yazdani Aminabadi, Ammar Ah-                version of RedPajama.
+  mad Awan, Jeff Rasley, and Yuxiong He. 2022.
+  DeepSpeed-MoE: Advancing mixture-of-experts in-           Emma Strubell, Ananya Ganesh, and Andrew McCal-
+  ference and training to power next-generation AI            lum. 2019. Energy and policy considerations for
+  scale. In Proceedings of the 39th International             deep learning in nlp. Preprint, arXiv:1906.02243.
+                                                       24374
+Sainbayar Sukhbaatar, Olga Golovneva, Vasu Sharma,        Johannes Welbl, Nelson F Liu, and Matt Gardner. 2017.
+  Hu Xu, Xi Victoria Lin, Baptiste Rozière, Jacob           Crowdsourcing multiple choice science questions.
+  Kahn, Daniel Li, Wen-tau Yih, Jason Weston, and           arXiv preprint arXiv:1707.06209.
+  1 others. 2024. Branch-train-mix: Mixing expert
+  llms into a mixture-of-experts llm. arXiv preprint      Ted Zadouri, Ahmet Üstün, Arash Ahmadian, Beyza Er-
+  arXiv:2403.07816.                                         mis, Acyr Locatelli, and Sara Hooker. 2024. Pushing
+                                                            mixture of experts to the limit: Extremely parameter
+Alon Talmor, Jonathan Herzig, Nicholas Lourie, and          efficient moe for instruction tuning. In The Twelfth
+  Jonathan Berant. 2019. CommonsenseQA: A ques-             International Conference on Learning Representa-
+  tion answering challenge targeting commonsense            tions.
+  knowledge. In Proceedings of the 2019 Conference
+  of the North American Chapter of the Association for    Ted Zadouri, Ahmet Üstün, Arash Ahmadian, Beyza Er-
+  Computational Linguistics: Human Language Tech-           miş, Acyr Locatelli, and Sara Hooker. 2023. Pushing
+  nologies, Volume 1 (Long and Short Papers), pages         mixture of experts to the limit: Extremely param-
+  4149–4158, Minneapolis, Minnesota. Association for        eter efficient moe for instruction tuning. Preprint,
+  Computational Linguistics.                                arXiv:2309.05444.
+Hugo Touvron, Thibaut Lavril, Gautier Izacard, Xavier     Rowan Zellers, Ari Holtzman, Yonatan Bisk, Ali
+  Martinet, Marie-Anne Lachaux, Timothée Lacroix,           Farhadi, and Yejin Choi. 2019. Hellaswag: Can
+  Baptiste Rozière, Naman Goyal, Eric Hambro, Faisal        a machine really finish your sentence? Preprint,
+  Azhar, Aurelien Rodriguez, Armand Joulin, Edouard         arXiv:1905.07830.
+  Grave, and Guillaume Lample. 2023. Llama: Open
+  and efficient foundation language models. Preprint,     Qizhen Zhang, Nikolas Gritsch, Dwaraknath Gnanesh-
+  arXiv:2302.13971.                                         war, Simon Guo, David Cairuz, Bharat Venkitesh,
+                                                            Jakob Foerster, Phil Blunsom, Sebastian Ruder, Ah-
+Marcos Treviso, Ji-Ung Lee, Tianchu Ji, Betty van Aken,     met Ustun, and Acyr Locatelli. 2024. Bam! just like
+ Qingqing Cao, Manuel R. Ciosici, Michael Hassid,           that: Simple and efficient parameter upcycling for
+ Kenneth Heafield, Sara Hooker, Colin Raffel, Pe-           mixture of experts. Preprint, arXiv:2408.08274.
+ dro H. Martins, André F. T. Martins, Jessica Zosa
+ Forde, Peter Milder, Edwin Simpson, Noam Slonim,         Yanqi Zhou, Tao Lei, Hanxiao Liu, Nan Du, Yan-
+ Jesse Dodge, Emma Strubell, Niranjan Balasubra-            ping Huang, Vincent Zhao, Andrew Dai, Zhifeng
+ manian, and 3 others. 2023. Efficient Methods for          Chen, Quoc Le, and James Laudon. 2022. Mixture-
+ Natural Language Processing: A Survey. Transac-            of-experts with expert choice routing. Preprint,
+ tions of the Association for Computational Linguis-        arXiv:2202.09368.
+ tics, 11:826–860.
+                                                          Barret Zoph, Irwan Bello, Sameer Kumar, Nan Du,
+Ahmet Üstün, Arianna Bisazza, Gosse Bouma, Gertjan          Yanping Huang, Jeff Dean, Noam Shazeer, and
+  van Noord, and Sebastian Ruder. 2022. Hyper-X:            William Fedus. 2022. St-moe: Designing stable
+  A unified hypernetwork for multi-task multilingual        and transferable sparse expert models. Preprint,
+  transfer. In Proceedings of the 2022 Conference on        arXiv:2202.08906.
+  Empirical Methods in Natural Language Processing,
+  pages 7934–7949, Abu Dhabi, United Arab Emirates.       Simiao Zuo, Xiaodong Liu, Jian Jiao, Young Jin Kim,
+  Association for Computational Linguistics.                Hany Hassan, Ruofei Zhang, Tuo Zhao, and Jianfeng
+                                                            Gao. 2022. Taming sparsely activated transformer
+Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob            with stochastic experts. Preprint, arXiv:2110.04260.
+  Uszkoreit, Llion Jones, Aidan N. Gomez, Lukasz
+  Kaiser, and Illia Polosukhin. 2017. Attention is all
+  you need. Preprint, arXiv:1706.03762.
+Ben Wang. 2021. Mesh-Transformer-JAX: Model-
+  Parallel Implementation of Transformer Lan-
+  guage Model with JAX. https://github.com/
+  kingoflolz/mesh-transformer-jax.
+Shibo Wang, Jinliang Wei, Amit Sabne, Andy Davis,
+  Berkin Ilbeyi, Blake Hechtman, Dehao Chen,
+  Karthik Srinivasa Murthy, Marcello Maggioni, Qiao
+  Zhang, Sameer Kumar, Tongfei Guo, Yuanzhong Xu,
+  and Zongwei Zhou. 2022. Overlap communication
+  with dependent computation via decomposition in
+  large deep learning models. In Proceedings of the
+  28th ACM International Conference on Architectural
+  Support for Programming Languages and Operat-
+  ing Systems, Volume 1, ASPLOS 2023, page 93–106,
+  New York, NY, USA. Association for Computing
+  Machinery.
+                                                     24375
+Appendix A       Nexus routing algorithm                overhead of 1̃% additional trainable parameters
+                                                        during training.
+Figure 7 outlines the code for the Nexus router,
+which consists of (1) a 2-layer MLP network             Appendix D        Evaluation details
+(domain_to_expert_ffn) to project domain em-
+beddings to expert embeddings, (2) shared and           For the downstream evaluation, we measure the
+routed expert FFNs, and (3) sparse Top-k gating.        performance of each model on 15 mostly English-
+Note that the expert embeddings are independent         language tasks‡ from five evaluation categories that
+of the input and could be precomputed once and          reflect different capabilities based on the tasks and
+stored as long as the weights of the model do not       the datasets used in the benchmarks:
+change. This means that the routing layer during           • Knowledge: To measure question-answering
+inference closely resembles a vanilla MoE router,             capabilities based on world knowledge and
+with the difference being that the router matrix in          web documents such as Wikipedia, we report
+Nexus is not learnt during training but computed              the performance on OpenBookQA (Mihaylov
+using the domain embeddings as an informative                 et al., 2018), Natural Questions (Kwiatkowski
+prior.                                                        et al., 2019), TriviaQA (Joshi et al., 2017),
+                                                              QUAC (Choi et al., 2018) (all 0-shot) and
+Appendix B Connection to                                      SQuAD (4-shot) (Rajpurkar et al., 2016).
+           hypernetworks                                   • Science: For measuring knowledge in science-
+Our router parametrization is closely related to hy-         oriented academic benchmarks, we use ARC-
+pernetworks (Ha et al., 2016) as the projection layer        Easy, ARC-Challenge (Clark et al., 2018),
+Pr (see Section 3) generates parameters for the              SciQ (Welbl et al., 2017) (all 0-shot).
+router during runtime for a given input. We use            • Reasoning: For reasoning abilities, we
+domain embeddings as the input to the projection             use CommonSenseQA (Talmor et al., 2019),
+layer, enabling efficient adaptation and also a bet-         SIQA (Sap et al., 2019), PIQA (Bisk et al.,
+ter cross-domain transfer based on the similarity            2020), WinoGrande (Sakaguchi et al., 2019),
+between domain embeddings as shown in previous               and HellaSwag (Zellers et al., 2019) (all 0-
+work (Mahabadi et al., 2021; Üstün et al., 2022).            shot).
+
+Appendix C       Comparison of existing                    • General Language Understanding: We use
+                 approaches with Nexus                       MMLU (5-shot) (Hendrycks et al., 2021) to
+                                                             test general language understanding.
+Table 2 compares Nexus with previous approaches
+in the field of efficient MoE training. Unlike the         • Code: For code generation, we evaluate mod-
+vanilla MoE architecture (Shazeer et al., 2017; Fe-          els on MBPP (Austin et al., 2021), LBPP (Mat-
+dus et al., 2022), the Branch-Train-Merge (BTM;              ton et al., 2024), and HumanEval-Pack (Chen
+Li et al., 2022) and the Branch-Train-Mix (BTX;              et al., 2021) which includes Cpp, Javascript,
+Sukhbaatar et al., 2024) approaches train experts            Java, Go, Python, and Rust (all 0-shot).
+separately in different domains, reducing training
+cost and improving specialization. However, they        Appendix E Results for the 470M
+either merge the experts during inference (BTM)                    parameter model
+or learn an MoE router layer from scratch, where        Table 4 shows the downstream task results for
+prior domain information is not used (BTX). Our         Nexus with a 470M parameter seed model. Our ap-
+approach trains the MoE router based on domain          proach outperforms the baselines in all downstream
+information, maintaining the specialization and en-     benchmarks. Dense merging corresponds a dense
+abling efficient extension of the MoE with a new        model with 470M parameters created by averaging
+expert after training.                                  the weights of all dense experts, while both Nexus
+   Furthermore, Table 3 shows parameter counts          and MoE (linear router) consist of 1 shared and 6
+during training and inference of Nexus vs. the          routed experts, corresponding to a total number
+baselines. From this, we can infer that Nexus has            ‡
+                                                               We did not include ARC-Challenge and Natural Ques-
+the same memory and compute complexity as a             tions in 470M experiments as some model variants were un-
+vanilla MoE model during inference, and a slight        able to achieve non-random performance.
+
+                                                   24376
+      1 def router ( self , inputs , domain_embeddings ):
+      2     # domain_to_expert_ffn learns projection domain to expert embeddings
+      3     # domain_embeddings : [ e_dim x n_experts ]
+      4     # expert_embeddings : [ h_dim x n_experts ]
+      5     expert_embeddings = self . domain_to_expert_ffn ( self . domain_embeddings )
+      6
+      7       # router probs : [ batch , seq , n_experts ]
+      8       router_probs = nn . softmax ( inputs @ expert_embeddings )
+      9
+     10       # Top -1 gate for routed experts
+     11       index , gate = nn . topk (1 , router_probs )
+     12
+     13       # routed_experts_ffns : An MoE layer with FFN experts
+     14       # routed_expert_out : [ batch , seq , h_dim ]
+     15       # shared_expert_out : [ batch , seq , h_dim ]
+     16       routed_expert_out = self . routed_expert_ffns [ index ]( input )
+     17       shared_expert_out = self . shared_expert_ffn ( input )
+     18
+     19        return shared_expert_out + gate * routed_expert_out
+
+Figure 7: Router layer in Nexus: PyTorch-like pseudo-code illustrating the routing mechanism, situated before the
+expertized MLP layer in each transformer block.
+
+
+
+
+                                                                        MOE      BTM        BTX         N EXUS
+                                                                      (Vanilla) (Merge) (Linear router) (Ours)
+          Dense experts are trained independently (upcycling)           ✗         ✔            ✔            ✔
+          Experts are specialized in different domains                  ✗         ✔            ✔            ✔
+          Experts are chosen by a learned router per input token        ✔         ✗            ✔            ✔
+          Router is adaptive via learned projection for new domains     ✗         ✗            ✗            ✔
+
+Table 2: A comparison of existing approaches with Nexus: We choose the vanilla MoE architecture (Shazeer et al., 2017;
+Fedus et al., 2022), Branch-Train-Merge (BTM; Li et al., 2022), and Branch-Train-Mix (BTX; Sukhbaatar et al., 2024) for
+comparison. Nexus combines the advantages of the existing MoE extensions while also allowing easy adaptation to new domains.
+
+
+
+
+                                             Total Parameters     Active Parameters     Active Parameters
+                                                                      (Training)           (Inference)
+               470M Models
+               S EED M ODEL (470M)                 467,682,304           467,682,304            467,682,304
+               M O E (L INEAR ROUTING )          1,298,252,800           606,110,720            606,110,720
+               N EXUS                            1,312,834,560           620,692,480            606,110,720
+
+               2.8B Models
+               S EED M ODEL                      2,752,565,760          2,752,565,760          2,752,565,760
+               M O E (L INEAR ROUTING )          9,044,226,560          4,325,429,760          4,325,429,760
+               N EXUS                            9,129,218,560          4,410,421,760          4,325,429,760
+
+Table 3: Total and active parameter counts. Comparison of the seed model, linear MoE, and Nexus architectures for
+both 470M and 2.8B parameter models. During inference, the router weights of Nexus can be precomputed once
+by the learned MLP hypernetworks, making it exactly equal to the vanilla MoE in terms of memory and compute
+complexity. During training, we also observe exactly the same step time for the vanilla MoE and Nexus, as the
+overhead of the additional MLP is negligible. In the 470M category, the MoE/Nexus models use 6 routed and 1
+shared expert. In the 2.8B category, the MoE/Nexus models use 4 routed and 1 shared expert. In both categories, the
+models activate the shared expert and the top-1 of the routed experts during inference.
+
+
+
+                                                           24377
+of 1.3B parameters where 605M parameters are            Appendix H       Comparison of domain
+activated per input for top-2 routing.                                   embeddings and expert
+   Compared to the seed model, Nexus performs                            embeddings
+better in all evaluation categories with a 5.8%         Nexus maps the domain embeddings which are
+relative gain on average (38.5 vs 36.4). Com-           computed from each domain’s training dataset to
+pared to upcycled models, Nexus outperforms             expert embeddings which represent experts. In
+MoE (linear router) in 3 out of 4 categories with       Figure 8, we visualize cosine similarities between
+3.2% relative gain (38.5 vs 37.3) on average, and       domains and the projected expert embeddings from
+beats dense merging by 8.5% overall relative in-        the last Transformer block, in our main upcycling
+crease (38.5 vs 35.5). Notably, while both upcycled     experiments at the 470M scale. The figure shows
+MoEs outperform the seed model, dense merging           that the main relationships in the similarity matrix
+underperforms on average, showing the benefits of       are preserved after the mapping. For instance, rela-
+MoE upcycling over merging.                             tively high cosine similarity between Books & C4,
+   Similar to the 2.8B experiments, both Nexus and      and StackExchange & GitHub exist both between
+MoE (linear router) outperform the dense merging        their domain embeddings and the projected expert
+baseline. We relate this to potential cross-task in-    embeddings. Interestingly, we also find that the
+terference between diverse specialized experts (in-     learned projection pushes expert embeddings fur-
+cluding the seed model as an additional expert),        ther away from each other, potentially due to our
+leading to poor performance by applying a simple        choice of only activating a single expert per token
+weight averaging.                                       besides the shared expert.
+
+                                                        Appendix I      Routing Probabilities for the
+                                                                        linear MoE model
+Appendix F Results for individual experts
+                                                        To investigate how specialized individual experts
+                                                        are in the Nexus approach vs. the vanilla MoE
+To further contextualize the performance of the         baseline, we also compute the routing distributions
+Nexus models, we report the performance of each         for the MoE (Linear Router) baseline with 2.8B pa-
+individual expert in Table 5. The experts initial-      rameters. Figure 9 shows the router distribution of
+ized from the 470M seed model are trained for 20B       this model with 4 experts. Figure 5 (right side)
+tokens on their domains, while the experts initial-     shows the router distribution for code data after
+ized from the 2.8B seed model are trained for 40B       adding the new code expert to the baseline. Al-
+tokens.                                                 though the specialization of the linear MoE model
+                                                        (Figure 9) matches that of Nexus for pretraining
+                                                        (Figure 4), it adapts much worse to the new ex-
+Appendix G       Results for continual                  pert, as fewer tokens from the code domain actually
+                 training of the seed model             get routed to the code expert (Figure 5) than with
+                                                        Nexus (Figure 5).
+
+To compare Nexus to another dense baseline, for         Appendix J       Routing Probabilities for
+Table 6 we continually train the 470M and 2.8B                           Upcycling Ablations
+seed models in a data matched setting. This means       Figure 10 shows the expert routing probabilities
+the 470M model has seen a total of 750B pretrain-       for Nexus for all three settings described in Section
+ing tokens (general pretraining data mix), 120B to-     5.4.
+kens from SlimPajama domains (the shuffled train-
+ing tokens of all 6 experts), and 25B tokens from
+SlimPajama to match the Nexus finetuning phase.
+The 2.8B model has seen a total of 750B pretraining
+tokens, 160B tokens from SlimPajama (the shuffled
+training tokens of all 4 experts), and 40B additional
+tokens from SlimPajama to match the Nexus fine-
+tuning phase.
+                                                   24378
+Figure 8: Domain and the projected expert embeddings for Nexus: We visualize cosine similarities between
+domains and the projected expert embeddings from the last Transformer block. The similarities are obtained from
+the 470M experiments. Our projected router maintains the relative similarity between the original domains (e.g.
+Books & C4, Github & StackExchange) after the router’s projection.
+
+
+
+
+Figure 9: Average routing probabilities for each expert per domain in the MoE (Linear router) baseline: We
+compute the average routing probabilities across Transformer blocks for 512 samples per domain (from the 2.8B
+experiment). The x-axis denotes the samples’ domain and the colored bars show the routing probabilities for the
+corresponding expert. We show the domains that are used to train specialized experts.
+
+
+
+
+                                                    24379
+                                                        Know.         Science        Reason.        MMLU           Avg.
+              S EED M ODEL (470M)                           14.0           51.4           50.5           29.8          36.4
+              S EED M ODEL (470M) + 145B TOKENS             19.9           53.8           50.8           29.6          38.5
+
+              Upcycled Models
+              D ENSE M ERGING                               10.9           52.0           50.3           27.8          35.5
+              M O E (L INEAR ROUTER )                       13.4           55.0           51.3           29.6          37.3
+              N EXUS                                        16.7           55.0           52.3           29.8          38.5
+
+Table 4: Downstream task results for Nexus with a 470M parameter seed model. Dense merging merges all separately
+pretrained experts, while both Nexus and MoE (linear router) upcycle them and are evaluated with top-2 routing.
+
+
+
+
+                                             Know.      Science        Reason.         MMLU          Avg.
+                        470M Experts
+                        A R X IV               9.5          47.8            44.3           31.2      33.2
+                        B OOKS                 9.0          51.8            51.4           32.0      36.1
+                        C4                     3.9          52.6            51.5           27.6      33.9
+                        G ITHUB               11.3          44.8            45.2           30.2      32.9
+                        S TACK E XCHANGE       9.9          45.4            44.9           29.2      32.4
+                        W IKIPEDIA            15.3          46.4            44.1           25.4      32.8
+                        2.8B Experts
+                        A R X IV              13.4          57.3            51.3           36.2      39.5
+                        B OOKS                19.4          62.5            60.0           39.6      45.4
+                        C4                    11.0          64.5            61.9           37.8      43.8
+                        W IKIPEDIA            22.6          60.3            55.3           37.2      43.9
+                        C ODE                 13.4          59.9            52.4           37.8      40.9
+                        Upcycled Models
+                        N EXUS (470M)         16.7          55.0            52.3           29.8      38.5
+                        N EXUS (2.8B)         33.2          67.3            62.6           39.4      50.6
+
+Table 5: Downstream task performance of individual experts. We report the separate performance of all experts
+used during the upcycling and extension stages. Note that the Nexus models beat every individual expert used for
+their upcycling, with one exception.
+
+
+
+
+                                                     Know.         Science        Reason.        MMLU           Avg.
+                  470M Models
+                  S EED M ODEL                       14.0           51.4           50.5           29.8          36.4
+                  S EED M ODEL + 145B TOKENS         19.9           53.8           50.8           29.6          38.5
+                  N EXUS                             16.7           55.0           52.3           29.8          38.5
+
+                  2.8B Models
+                  S EED M ODEL                       27.1           62.0           63.8           35.4          47.1
+                  S EED M ODEL + 200B TOKENS         28.8           66.4           62.7           41.4          49.8
+                  N EXUS                             33.2           67.3           62.6           39.4          50.6
+
+Table 6: Downstream task results for data-matched continued pretraining of the 470M and 2.8B seed models. Both seed
+models are data matched to the Nexus/Linear MoE variants, including all expert training and finetuning. For the
+2.8B parameter models, we also train for 1B tokens on instruction-style datasets from the original pretraining data
+before measuring the performance on downstream tasks (see Section 4.2). Note that the seed model training takes a
+lot more wallclock-time compared to our method, as the Nexus experts can all be trained in parallel, which is not
+possible with a single model.
+
+
+
+                                                       24380
+Figure 10: Average routing probabilities for each expert per domain in different upcycling setting: We show
+expert routing probabilities for Nexus for all three settings described in Section 5.4.
+
+
+
+
+                                                  24381
+

@@ -1,0 +1,1777 @@
+        EAC-MoE: Expert-Selection Aware Compressor for Mixture-of-Experts
+                            Large Language Models
+                Yuanteng Chen1,2 * , Yuantian Shao3,1 * , Peisong Wang1,2,4† , Jian Cheng1,2,4,5
+                          C DL, Institute of Automation, Chinese Academy of Sciences
+                        1 2
+                 2
+                   School of Artificial Intelligence, University of Chinese Academy of Sciences
+                                 3
+                                   Nanjing University of Science and Technology
+                                                 4
+                                                   AIRIA 5 Maicro.ai
+                       chenyuanteng2024@ia.ac.cn, yuantianshao@njust.edu.cn,
+                                    {peisong.wang,jcheng}@nlpr.ia.ac.cn
+
+                              Abstract
+            Mixture-of-Experts (MoE) has demonstrated
+            promising potential in scaling LLMs. However,                          4.92x                            1.68x
+            it is hindered by two critical challenges: (1)
+            substantial GPU memory consumption to load
+            all experts; (2) low activated parameters cannot           Reduce
+            be equivalently translated into inference accel-        Memory Usage
+                                                                                                                   Inference
+            eration effects. In this work, we propose EAC-                                                          Speedup
+                                                                       3 X
+            MoE, an Expert-Selection Aware Compressor                               E1     E2   ...   E7     E8
+            for MoE-LLMs, which deeply aligns with the                 A100
+                                                                        40G                                   Selected less
+            characteristics of MoE from the perspectives of                                                    frequently.
+            quantization and pruning, and introduces two
+                                                                       "There""are""two""critical""challenges"...
+            modules to address these two challenges re-
+            spectively: (1) The expert selection bias caused
+            by low-bit quantization is a major factor con-         Figure 1: Comprehensive performance of EAC-MoE in
+            tributing to the performance degradation in            reducing memory usage, maintaining model accuracy,
+            MoE-LLMs. Based on this, we propose Quan-              and improving inference speed for Mixtral-8x7B. The
+            tization with Expert-Selection Calibration             average accuracy is measured across zero-shot tasks.
+            (QESC), which mitigates the expert selection
+            bias by calibrating the routers within the MoE;        or exceeding the performance of dense LLMs with
+            (2) There are always certain experts that are          several times more activated parameters.
+            not crucial for the corresponding tasks, yet              Although MoE reduces the number of activated
+            causing inference latency. Therefore, we pro-          parameters through an expert selection mechanism,
+            pose Pruning based on Expert-Selection Fre-            it does not decrease the total number of model pa-
+            quency (PESF), which significantly improves            rameters. During inference, all expert weights must
+            inference speed by pruning less frequently used
+                                                                   be stored in GPU memory, resulting in substantial
+            experts for current task. Extensive experiments
+            demonstrate that our approach significantly re-        memory pressure. As shown in Figure 1 top, while
+            duces memory usage and improves inference              Mixtral-8x7B (Jiang et al., 2024) has a similar acti-
+            speed with minimal performance degradation.            vated parameter count to LLaMA2-13B (Touvron
+                                                                   et al., 2023), its total parameter count is about four
+    1       Introduction
+                                                                   times larger, occupying 94GB of GPU memory.
+    Large Language Models (LLMs) have demon-                          On the other hand, the reduction in activated pa-
+    strated remarkable capabilities in various natural             rameters does not directly result in an equivalent
+    language processing tasks. (Zhou et al., 2024). A              speedup during inference. Although only a sub-
+    recent significant breakthrough in this field is the in-       set of experts is selected for each token, in typical
+    troduction of the Mixture-of-Experts (MoE) archi-              long-sequence or batch inference scenarios, differ-
+    tectures (Shazeer et al., 2017; Anonymous, 2024).              ent tokens choose different experts. As illustrated
+    By utilizing a sparse architecture that activates a            in Figure 1 bottom, MoE still requires comput-
+    subset of experts via a dynamic routing mechanism              ing the output of each expert (E1-E8) separately
+    tailored to each input, MoE enables efficient com-             and performing a weighted summation to obtain
+    putation and scalable network capacity, matching               the final result, experts like E8 are selected less
+        *    Equal contribution.                                   frequently but still cause non-negligible latency.
+        †
+             Corresponding author.                                    These challenges hinder the practical deploy-
+                                                               12942
+Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 12942–12963
+                             July 27 - August 1, 2025 ©2025 Association for Computational Linguistics
+ment of MoE models in resource-constrained, low-        1% under simultaneous quantization and pruning,
+latency applications. For dense LLMs, quantiza-         making it practical for real-world applications.
+tion and pruning are commonly employed to ad-
+dress these issues. However, directly applying com-     2     Related Work
+monly used quantization methods (such as RTN            Quantization for LLMs and MoE-LLMs. Post-
+and GPTQ (Frantar et al., 2022)) and pruning meth-      Training Quantization (PTQ) is an efficient tech-
+ods designed for dense LLMs to MoE models, with-        nique that reduces computational and storage re-
+out considering the characteristics of MoE models,      quirements by converting pre-trained models from
+results in significant performance degradation or       high-precision to lower-precision formats without
+brings negligible inference speedup. In this work,      requiring extensive retraining. Methods like GPTQ
+we design a method that combines quantization           (Frantar et al., 2022) and BiLLM (Huang et al.,
+and sparse inference, leveraging the expert selec-      2024b) focus on addressing weight-only quantiza-
+tion characteristics of MoE models.                     tion, while approaches such as SmoothQuant (Xiao
+   In MoE models, the experts are trained to spe-       et al., 2023a) and OmniQuant (Shao et al., 2023)
+cialize for different types of tasks, and the router    aim to tackle the challenges of both weight and
+can select the most suitable experts for each to-       activation quantization. In this work, we focus
+ken, which is the key for its success (Jordan and       primarily on weight-only quantization because the
+Jacobs, 1994). However, low-bit quantization of         MoE deployment challenges stem mainly from the
+MoE model can bias expert selection probability         memory pressure caused by weight parameters. For
+and cause the router to choose the wrong experts,       MoE-LLMs, previous studies have largely focused
+which we refer to as the expert-shift problem. To       on mixed-precision quantization strategies based
+address this issue in MoE quantization, we pro-         on expert selection frequency (Li et al., 2024a;
+pose Quantizaion with Expert-Selection Calibra-         Huang et al., 2024a). Although these methods
+tion (QESC): a layer-by-layer router calibration        have shown certain effectiveness, they may face
+method to mitigate the bias caused by quantization,     challenges in generalization and risk overfitting.
+thereby reducing the shift in expert selection. This    Pruning of LLMs and MoE-LLMs. Post-training
+approach effectively preserves the performance of       pruning is another key technique to compress
+the quantized model.                                    LLMs by reducing model size by selectively re-
+   In contrast, the focus of dynamic pruning lies       moving less important parameters while preserving
+in skipping experts that are relatively unimportant     performance (Han et al., 2016; Zhu and Gupta,
+for the current input during inference. Specifically,   2018; Ashkboos et al., 2024a). For MoE-LLMs,
+certain experts are less frequently selected during     prior efforts have focused mainly on two directions:
+inference and have minimal impact on overall per-       pruning experts with lower selection frequency be-
+formance. Notably, these relatively unimportant         fore inference (Lu et al., 2024; Kim et al., 2021),
+experts vary across different types of tasks. Based     and pruning less significant weights for each token
+on this observation, we propose Pruning based on        among the selected experts (Lu et al., 2024; Huang
+Expert-Selection Frequency (PESF): a dynamic ex-        et al., 2024a). However, while these approaches
+pert pruning method that prunes less frequently         have made notable progress, there remain opportu-
+selected experts during inference, significantly im-    nities for further improvement. The first direction,
+proving the inference speed of MoE models with          for example, can lead to performance degradation
+minimal performance loss.                               in certain types of tasks. The second direction, on
+   Combining QESC and PESF, we propose EAC-             the other hand, achieves a relatively low pruning
+MoE, exploring the compression of MoE models            rate, resulting in limited inference speedup.
+from both aspects of pre-inference and during-
+inference. Experiments on four MoE models               3     Preliminaries and Motivation
+demonstrate that our method significantly reduces
+memory usage and improves inference speed.              3.1    LLM Quantizaiton
+When compressing Mixtral-8x7B, as shown in Fig-         In this work, quantization techniques are em-
+ure 1 top, we reduce the memory requirements by         ployed to compress the weights. Specifically,
+4.92×, enabling deployment on a RTX 3090 GPU.           floating-point weights distributed in [Wmin , Wmax ]
+Meanwhile, our method achieve 1.68× inference           are mapped to the integer range [0, 1, · · · , 2B − 1],
+speedups with an average accuracy loss of less than     where B represents the target bit-width. The quan-
+                                                   12943
+                                                                                              Dataset Index Mapping
+                                                                                                  Math                   Code
+                                                                                              1    gsm8k_cot        12    humaneval
+                                                                                              2      mathqa         13          mbpp
+                                                                                              3     minerva_math    14          apps
+                                                                                              4    hendrycks        15      conala
+
+                                                                                              QA / CR                French
+                                                                                              5      boolq          16    lambada_fr
+                                                                                              6    openbookqa       17     xnli_fr
+                                                                                              7     arc_challenge   18      paws_fr
+                                                                                              8    social_iqa       19      arc_fr
+                                                                                              9    hellaswag
+                                                                                              10         piqa
+                                                                                              11     winogrande
+
+
+
+
+Figure 2: The figure illustrates the pairwise cosine similarity of expert selection frequencies for Phi3.5-moe (left)
+and Deepseek-moe-16b-base (right) across 19 datasets, which are categorized into four groups distinguished by
+different colors. Points with cosine similarity greater than 0.8 are highlighted to emphasize high similarity regions.
+
+tization reconstruction problem for the weights              inference, MoE models exhibit significant differ-
+W ∈ Rnin ×nout can be formulated as:                         ences in the selection frequency of different experts
+                                                             (Li et al., 2024a). Consequently, expert selection
+            arg min ∥W X − Wq X∥22 ,                 (1)
+                 Wq                                          frequency has been widely adopted as a metric to
+where Wq denotes the quantized weight, and X is              evaluate the importance of different experts within
+the input to the layer derived from a small subset of        an MoE layer. However, prior works have over-
+calibration data. GPTQ (Frantar et al., 2022) is cur-        looked an important pattern: MoE models often
+rently a mainstream weight quantization method,              demonstrate entirely different expert preferences
+which can efficiently reduce group-wise quantiza-            across different types of tasks.
+tion error by employing Hessian-based estimation                To investigate this pattern, we examine
+(H = 2XX ⊤ ) and error compensation techniques.              three common categories of NLP tasks: Math,
+It is utilized in subsequent sections of this paper.         Code-Generation, and Question-Answering or
+                                                             Commonsense-Reasoning (QA/CR). Additionally,
+3.2 Mixture-of-Experts                                       we analyze tasks in specific languages (French in
+Decoder-only MoE models (Gale et al., 2023) are              our case) as a separate category. For each dataset,
+based on a transformer architecture (Vaswani et al.,         we record the expert selection frequency during
+2017), but the FeedForward Network (FFN) sub-                inference. Furthermore, we calculate the similar-
+layers of traditional dense models are replaced with         ity of expert selection frequencies between every
+MoE layers, each containing N experts. For each              pair of datasets to better understand the diversity in
+input token x, the router computes routing logits            expert preferences across tasks. For a certain MoE
+r = {r0 , · · · , rN −1 } and expert selection scores        layer m in a MoE model, the normalized expert
+s = Softmax(r). The top-K experts are selected               selection frequency for dataset d is defined as:
+based on s, and their outputs Eej (x) are combined                                    C(m, d)
+as a weighted sum, with normalized weights:                             P (m, d) = PN −1                                               (3)
+                                                                                    i=0 C(m, d, i)
+                K−1
+                X        se j                               where C(m, d) = [C(m, d, 0), · · · , C(m, d, N −
+           z=          PK−1           · Eej (x).     (2)
+                                sei                         1)], with C(m, d, i) representing the count of the
+                 j=0     i=0
+                                                            i-th expert in layer m is selected for all input to-
+Here, Eej (x) represents the output of the j-th se-         kens in the dataset d. Then the normalized expert
+lected expert for the input token x. Based on               selection frequencies P (m, d) of all MoE layers
+this structure and mechanism, models such as                are flattened into a single vector P (d). Based on
+Mixtral-8x7B (Jiang et al., 2024), GPT-4 (OpenAI            this, the similarity of expert preferences between
+et al., 2024) and DeepSeek-V3 (DeepSeek-AI et al.,          two datasets di and dj is computed as:
+2024) have achieved superior generative abilities.
+                                                                                          P (di ) · P (dj )
+                                                                       Sim(di , dj ) =                                                 (4)
+3.3 Expert-Selection (ES) Analysis                                                       ∥P (di )∥∥P (dj )∥
+Previous quantization studies for MoE-LLMs have              As shown in Figure 2, we calculate the expert pref-
+primarily focused on the observation that, during            erence similarities of Phi3.5-moe (Abdin et al.,
+                                                       12944
+2024) and DeepSeek-16b-moe-base models across            Table 1: The impact of weight quantization itself and its
+19 different datasets. The results indicate that both    induced expert-shift on perplexity (PPL↓) for Mixtral-
+                                                         8x7B and Deepseek-moe-16b-base models.
+models reach similar conclusions: expert selec-
+tion frequencies within datasets of the same task           Model                Quantized             Expert-Shift      PPL
+category exhibit high similarity, whereas expert se-
+                                                                                        ✘                      ✘         3.84
+lection frequencies across datasets of different task                                   ✘                      ✔         4.17
+                                                            Mixtral-8x7B
+categories show relatively low similarity.                                              ✔                      ✘         4.21
+   This observation suggests that MoE models rely                                       ✔                      ✔         4.65
+primarily on different experts to handle different                                      ✘                      ✘         6.51
+                                                            Deepseek-moe                ✘                      ✔         6.76
+types of tasks and the importance of the same ex-             -16b-base                 ✔                      ✘         6.81
+pert may vary drastically across different tasks, pro-                                  ✔                      ✔         7.17
+viding us with the following two insights:
+    1. For static quantization, we should focus on
+       the expert selection process itself—ensuring         Multi-Head                                                   outputs
+                                                                            Router
+       that the model can still select the experts im-
+                                                          Self-Attention
+                                                                                                      Expert
+
+       portant for each task, as we cannot perma-        Step1:            Step2:
+                                                         Quantize MHSA     Calibrate
+       nently determine the importance of any expert                                        Step3:Quantize Experts
+                                                           Q-Multi-Head    Calibrated
+                                                                                                                         outputs
+       before inference using a calibration set.          Self-Attention     Router
+                                                                                                 Q-Experts
+
+
+
+    2. For dynamic pruning, we should dynamically                                       expert1
+       evaluate the importance of experts based on
+                                                                                            expert2
+       the type of the current task and prune experts           router                                                output
+                                                                                            expert3
+       that are not important for the current task.
+                                                                                            expert4
+
+4     Quantization with ES Calibration                      calibrate                       expert5
+
+                                                                                            expert6
+The core idea of our method is to mitigate the per-             router
+                                                                                            expert7
+                                                                                                                      output
+
+formance degradation of quantized MoE models                                                expert8
+by addressing expert-shift, a critical issue where
+quantization errors in the multi-head self-attention
+                                                         Figure 3: Framework of our proposed Quantization with
+(MHSA) and MoE blocks distort expert selection           Experts-Selection Calibration.
+probabilities, causing routers to deviate from origi-
+nal expert assignment patterns.
+                                                         model. Conversely, preserving the expert selection
+4.1 Importance of ES Calibration                         of the original model significantly improves the
+We first verify the importance of calibrating expert     performance of quantized models, highlighting the
+selection by observing performance degradation           importance of calibrating expert selection.
+caused by expert-shift and performance improve-
+ment achieved by preserving the expert selection.        4.2     Layer-by-layer Calibration Framework
+We separately record the expert selection and its
+corresponding scores (s) for all inputs on the Wiki-     Then we focus on how to mitigate expert-shift prob-
+Text2 (Merity et al., 2016) validation set for both      lem. At a hight level, our method performs quanti-
+full-precision model and the 3-bit quantized model.      zation and calibration layer-by-layer. Concretely,
+Then, we enforce the quantized model to use the          as illustrated in Figure 3, using the WikiText2
+expert selection scores of the original precision        calibration dataset, we sequentially quantize the
+model for each input (quantized but without expert-      MHSA components, calibrate the routers of the
+shift) and, conversely, enforce the original preci-      MoE layers, and quantize all experts layer by layer.
+sion model to use the expert selection scores of the     This process allows the router in each layer to
+quantized model (not quantized but with expert-          be calibrated in a way that mitigates the expert-
+shift). Finally, we calculate the perplexity (PPL) of    shift caused by the quantization of the adjacent
+the inputs under these four conditions respectively.     layer’s MHSA and MoE layer, thereby preventing
+   As shown in Table 1, expert-shift causes sig-         the cumulative accumulation of expert selection
+nificant performance degradation for the original        shift across layers.
+                                                    12945
+                         Cumulative Proportion of Shifted Experts and Shift Loss across Top-K
+                 100               95.94%                                                                           5     Pruning based on ES Frequency
+                 80                                                                                                 QESC focuses on ensuring the quantized model
+                                                                                                                    can still correctly select the experts important for
+
+Percentage (%)
+                 60
+                                                                                                                    the current task. A natural consideration is that
+                 40
+                                   29.25%                                                                           there are also experts that are not important for
+                 20                                                                                                 the current task. In this section, we introduce a
+                  0
+                                                                                               Shifted Experts
+                                                                                               Shift Loss
+                                                                                                                    dynamic expert pruning method during inference,
+                       6 8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40 42 44 46 48 50 52 54 56 58 60 62 64
+                                                               Top-k
+                                                                                                                    which significantly improves inference speed while
+                                                                                                                    maintaining almost the same level of accuracy.
+  Figure 4: Cumulative proportion of shifted experts in                                                                Prior work (Lu et al., 2024) has already noted the
+  the top-K experts of the probability distribution (blue;                                                          sparsity in expert selection for MoE models, where
+  i.e., number of shifted experts in top-K / total number of
+                                                                                                                    certain experts are selected with high frequency
+  shifted experts), and cumulative proportion of the shift
+  loss of the top-K experts in the probability distribution
+                                                                                                                    for a specific task, while others are rarely selected
+  relative to the total loss of all experts (orange)                                                                (shown in Appendix A.11). Meanwhile, as con-
+                                                                                                                    cluded in Section 3.3, it is crucial to dynamically
+                                                                                                                    evaluate the importance of each expert during in-
+  4.3 TopK-MSE Loss                                                                                                 ference for different tasks. Therefore, unlike prior
+                                                                                                                    work that performs static expert pruning based on
+ To calibrate the router, a natural idea is to align the                                                            selection frequency before inference, our approach
+ router’s outputs before and after input quantization,                                                              dynamically identifies experts that are less impor-
+ such as by using the mean squared error (MSE)                                                                      tant for the current task during the inference pro-
+ loss for optimization. However, this method is not                                                                 cess. This allows us to achieve significant inference
+ effective for MoE models with a large number of                                                                    speedup with minimal performance degradation.
+ experts, such as Deepseek-moe-16b-base—which
+ selects 6 experts out of 64 (Dai et al., 2024). Com-                                                                            Router     Selection Count
+ paring expert selection before and after 2-bit quan-                                                                                               56   expert1
+ tization, as shown in Figure 4, we observe that                                                                          "Is"                      37   expert2
+ among the experts selected in full precision but not                                                                    "lord"                     82   expert3
+ selected after quantization (shifted experts), 95.9%                                                                     "of"            Prunned   63   expert4
+ still rank within the top 16 in the probability dis-                                                                    "the"                      11   expert5
+                                                                                                                                                                   output
+
+
+ tribution. However, the loss corresponding to the                                                                       "rings"                    74   expert6
+
+ top 16 experts accounts for only 29.25% of the                                                                           ...                       98   expert7
+
+ total MSE loss. This indicates that if we directly                                                                                                 71   expert8
+
+ apply MSE loss to all experts, the loss will be dom-
+ inated by the majority of experts with very small                                                                  Figure 5: Framework of our proposed Pruning based on
+ selection probabilities, which are not selected in                                                                 Experts-Selection Frequency.
+ full precision, thereby introducing noise into the
+ optimization process.                                                                                                 In our method, the dynamic pruning criterion
+    Based on this insight, we adopt the TopK-MSE                                                                    is set as follows: assume each layer of the MoE
+ loss, which computes the MSE loss over only the                                                                    model has N experts, each token selects K experts,
+ top-K classes with the highest probabilities, allow-                                                               and the input sequence length is l. The dynamic
+ ing the optimization process to focus on aligning                                                                  pruning threshold is defined as α (0 < α ≤ 1). If
+ the experts that are more likely to be selected. The                                                               the number of times an expert is selected, denoted
+ TopK-MSE loss is calculated as follows:                                                                            as c, satisfies the condition:
+                                                                                                                                                  
+                                                                                                                                            l×K
+                                                                                                                                      c<             ×α            (6)
+                           1             X                                                                                                    N
+                  L=                                      ((W x)i − (W x̂)i )2 , (5)
+                           K                                                                                        then the expert is pruned. In other words, if an
+                                 i∈top-K(W x)
+                                                                                                                    expert is selected less frequently than the average
+                                                                                                                    selected count multiplied by the threshold α (like
+  W represent the weight matrix of router and x̂ de-                                                                expert5 in Figure 5), it is pruned and excluded
+  notes the input obtained from the quantized model.                                                                from the computation for this sequence.
+                                                                                                                 12946
+Table 2: Comparison of the average perplexity (PPL) scores on WikiText2 validation set and the average accuracy
+on 8 zero-shot tasks across four different MoE models. We reproduce results of BSP and PMQ on four models using
+the official codebases provided in their repositories (the reproduction details are provided in Appendix A.6) and
+evaluated all the results under the same settings. Full results are in the Appendix A.7.
+
+                                    Mixtral-8x7B       Phi3.5-moe     Deepseek-moe-16b-base   Qwen1.5-MoE-A2.7B
+     Bits           Method
+                                  PPL ↓ 0-shot8 ↑   PPL ↓ 0-shot8 ↑   PPL ↓     0-shot8 ↑     PPL ↓   0-shot8 ↑
+    16.00          Baseline        3.84     72.64    3.99     69.62    6.51       61.38        7.22     64.72
+                    GPTQ           5.51     62.56    5.32     64.45    8.27       54.88        9.92     57.76
+     2.06           PMQ            5.41     63.25    5.88     61.35    8.42       54.79        9.89     57.79
+                    QESC           5.09     66.31    5.22     65.03    7.99       57.05        8.30     59.52
+                    GPTQ           4.74     68.65    4.74     65.81    7.36       56.83        8.41     57.91
+                     BSP           4.98     65.44    4.72     66.15    7.32       58.24        8.11     60.40
+     2.54
+                    PMQ            4.78      67.5    4.73     66.03    7.17        58          8.09     60.47
+                    QESC           4.54     69.61    4.66     66.53    7.08       58.33        7.74     61.47
+                    GPTQ           4.16     68.92    4.28     68.12    6.82       59.33        7.69     62.21
+     3.03            BSP           4.25     67.22    4.61     67.67    7.05       59.39        7.86     60.88
+                    QESC           4.14     72.21    4.24     68.49    6.71       61.22        7.50     62.89
+
+
+6   Experiment
+In this section, we first evaluate the experimental
+performance of our proposed methods QESC and                                                  Reduction
+
+PESF, respectively. Then we combine quantization
+and pruning (QESC+PESF) to assess their perfor-
+mance in maintaining model accuracy, memory
+usage reduction, and actual inference speedup.
+
+6.1 Setup                                                 Figure 6: The reduction of expert-shift before and after
+Models and Dataset. We validate our method                calibration measured by expert-selection change rate
+                                                          across layers in Deepseek-moe-16b-base under 2.06-bit
+on four MoE models: Mixtral-8x7B, Phi3.5-
+                                                          quantization. Change Rate 1-3 respectively represent
+moe, Deepseek-moe-16b-base and Qwen1.5-MoE-               three metrics: all expert selections changed, at least one
+A2.7B (Yang et al., 2024). We report perplexity           selection changed and half or more selections changed.
+(PPL) on the WikiText2 testset and accuracies of
+eight zero-shot tasks tested by EleutherAI LM Har-
+                                                          6.2   Experiment on Quantization
+ness (Gao et al., 2024), including Winogrande (ai2,
+2019), PIQA (Bisk et al., 2020), ARC-Easy, ARC-           Reduction in Expert-Shift. First, we intuitively
+Challenge (Clark et al., 2018), BoolQ (Clark et al.,      validate the effectiveness of our calibration method
+2019), MathQA (Amini et al., 2019), HellaSwag             by measuring the expert selection change rate be-
+(Zellers et al., 2019), MMLU (Hendrycks et al.,           fore and after calibration on WikiText2 validation
+2021b). Additionally, we present the results of our       set. We calculate the expert selection change rates
+method on the challenging tasks GSM8K (Cobbe              of the quantized model with or without router cal-
+et al., 2021) and HumanEval (Chen et al., 2021).          ibration relative to the full-precision model on
+Implementation Details. We follow the settings            Deepseek-moe-16b-base, and show the relative re-
+of prior work (Li et al., 2024a; Huang et al., 2024a),    duction in Figure 6. The results demonstrate that
+keeping the MHSA components at 4-bit precision,           our calibration method significantly reduces the ex-
+while quantizing all experts to 2-bit or 3-bit pre-       pert selection change rate in quantized MoE models
+cision, and maintaining the router at its original        across three metrics.
+precision. Overall, we evaluate our method under          Overall Performance. We further validate the
+three average bit-width settings: 2.06-bit, 2.54-bit,     overall performance of our method. We compare
+and 3.03-bit (detailed bit-width setting is discussed     our quantization method with three other methods:
+in Appendix A.5). The quantization employs                GPTQ, PMQ (Li et al., 2024a), and BSP (Li et al.,
+group-wise (group size 128) asymmetric quanti-            2024a). GPTQ serves as the baseline for uniform
+zation and follows the GPTQ procedure. We use             bit-width quantization, while PMQ (1.57–2.54 bit)
+128 sequences of length 2048 from the WikiText2           and BSP (2.54–3.03 bit) are current SOTA methods
+training set as the calibration set for QESC.             for mixed-precision quantization of MoE models.
+                                                     12947
+ Table 3: Comparison of the average accuracy on 8 zero-shot tasks and speedup of inference across four different
+ MoE models. The speedup is calculated based on the total inference time of the model with dynamic pruning
+ compared to the original model across 8 tasks. We reproduce results of EES and ODP (details are provided in
+ Appendix A.8) and evaluate all the results under the same settings. Full results can be found in Appendix A.9.
+
+                                                  Mixtral-8x7B                   Phi3.5-moe              Deepseek-moe-16b-base   Qwen1.5-MoE-A2.7B
+                     Method
+                                              0-shot ↑ Speedup ↑             0-shot ↑ Speedup ↑          0-shot ↑  Speedup ↑     0-shot ↑ Speedup ↑
+                  Baseline                     72.64       1.00               69.62      1.00             61.38       1.00        64.72     1.00
+                    EES                        71.40       1.06               67.96      1.05             61.15       1.08        64.42     1.06
+                    ODP                        71.98       1.05               68.92      1.04             61.19       1.08        64.48     1.06
+                PESF (α = 0.3)                 72.19       1.08               69.27      1.12             61.28       1.11        64.64     1.14
+                PESF (α = 0.7)                 58.22       1.13               67.95      1.30             60.41       1.45        63.87     1.47
+
+ It is worth noting that QESC is inherently orthog-                                               rate, and relative inference latency. As shown in
+ onal to other weight quantization approaches for                                                 Figure 7, we conduct experiments on Deepseek-
+ LLMs that focus on minimizing quantization error.                                                16b-moe-base, adjusting the pruning threshold (α)
+    As shown in Table 2, when only GPTQ is used                                                   from 0 to 0.9 with an interval of 0.1. For each
+ to reduce quantization loss, significant performance                                             threshold, we calculate the average accuracy on
+ degradation is still observed. Both BSP and PMQ,                                                 8 zero-shot tasks, the average expert pruning rate
+ as mixed-precision quantization methods, demon-                                                  across all layers, and the percentage of relative in-
+ strate performance improvements over GPTQ at                                                     ference latency compared to the original model.
+ certain quantization bit-widths for some models.                                                 The results show that pruning thresholds of 0.3 and
+ However, in nearly half of the settings, their results                                           0.7 represent two sweet spots. The former achieves
+ are inferior to those of GPTQ, indicating a certain                                              approximately 10% speed improvement with al-
+ degree of lack of generalization. In contrast, the                                               most no loss to the model (average loss within
+ proposed QESC method significantly outperforms                                                   0.5%), while the latter is more aggressive, achiev-
+ GPTQ, BSP, and PMQ across all results. For in-                                                   ing over 1.3× average inference speedup while still
+ stance, at 2.54-bit, QESC limits the performance                                                 keeping the average loss within around 1.5%.
+ loss to around 3% for all four models. Notably, at
+                                                                                                  Overall Performance. We compare our method
+ 3.03-bit, QESC reduces the loss to within 0.5% for
+                                                                                                  with the classical MoE expert pruning method,
+ Mixtral-8x7B and Deepseek-moe-16b-base, mak-
+                                                                                                  known as Efficient Experts Skipping (EES) (Lu
+ ing it suitable for practical application scenarios.
+                                                                                                  et al., 2024), and a recently proposed MoE prun-
+ Challenging Tasks. Apart from PPL and common-
+                                                                                                  ing method, ODP (Huang et al., 2024a). EES per-
+ sense tasks, we also evaluate our QESC method
+                                                                                                  forms pruning from the perspective of individual
+ on the challenging tasks GSM8K and HumanEval,
+                                                                                                  tokens, skipping the selected experts with negligi-
+ with the results provided in Appendix A.2.
+                                                                                                  ble scores for each input token, while ODP incor-
+                          Pruning Performance of Deepseek-16b-moe-base                            porates a key token protection mechanism on top
+              100                                                  Average Accuracy (%)
+                                       90.00%
+                                                                   Expert Prune Ratio (%)         of this. However, both methods can only reduce
+                                                                   Relative Latency (%)
+               80                                                                                 the input size for a subset of experts, resulting in
+                                                                  69.00%                          limited inference speedup. In contrast, our PESF
+
+Metrics (%)
+               60
+                                       -0.13%                     -1.66%                          method performs pruning from the perspective of
+               40                                                 37.79%
+                                                                                                  experts, directly skipping experts that are selected
+               20                                                                                 less frequently for the current sequence. As shown
+                                       11.00%
+                                                                                                  in Table 3, under the more conservative setting
+                0
+                    0.0    0.1   0.2    0.3     0.4   0.5   0.6    0.7     0.8   0.9        1.0   (α = 0.3), our method significantly outperforms
+                                              Pruning Threshold
+                                                                                                  EES and ODP on all four models in both average
+ Figure 7: The variations in the model’s average accuracy,                                        accuracy and relative speedup. Moreover, com-
+ expert pruning rate, and inference acceleration effect                                           pared to EES and ODP, our pruning method demon-
+ with respect to changes in the pruning threshold α.                                              strates greater flexibility. Notably, when we adopt
+                                                                                                  a more aggressive setting with (α = 0.7), except
+  6.3 Experiment on Pruning                                                                       for Mixtral-8x7B (discussed in Appendix A.12),
+  Pruning Threshold Analysis. To determine a rel-                                                 our method achieves an inference speedup of 1.30x
+  atively appropriate pruning threshold, we aim to                                                or greater on the other three models, while still
+  trade off among model accuracy, expert pruning                                                  maintaining model accuracy comparable to ODP.
+                                                                                              12948
+Table 4: The overall performance of our compression                  Table 5: Comprehensive comparison of average accu-
+method which combines QESC (3.03 bit) and PESF                       racy on 8 zero-shot tasks and inference speedup of four
+(α = 0.3). ”Params” denotes the parameter size, includ-              models under quantization and pruning.
+ing quantizer parameters for the compressed model.
+                                                                                                           Mixtral-8x7B
+                                                                           Bits         Method
+    Models         Method    Params(GB)   0-shot8 ↑   Speedup ↑                                    PPL ↓   0-shot8 ↑ Speedup ↑
+                  Baseline      93.41       72.64       1.00              16.00      Baseline       3.84     72.64      1.00
+  Mixtral-8x7B     QESC         18.98       72.21       1.54                         MC-MoE         5.51     62.56      1.80
+                                                                           2.06
+                 QESC+PESF      18.98       71.68       1.68                      EAC-MoE (ours)    5.14     65.90      1.82
+                  Baseline      83.75       69.62       1.00                         MC-MoE         4.74     68.65      1.71
+  Phi3.5-moe       QESC         17.08       68.49       1.55               2.56
+                                                                                  EAC-MoE (ours)    4.58     68.60      1.74
+                 QESC+PESF      17.08       68.31       1.75
+                  Baseline      32.75       61.38       1.00
+ Deepseek-moe
+                   QESC          7.19       61.22       1.39
+                                                                     strategy in PESF (α = 0.3). As shown in Ta-
+   -16b-base
+                 QESC+PESF       7.19       61.09       1.55         ble 5, our method outperforms MC-MOE in terms
+                  Baseline      28.63       64.72       1.00
+ Qwen1.5-MoE
+                   QESC          6.69       62.89       1.36
+                                                                     of PPL, average accuracy on zero-shot tasks, and
+   -A2.7B
+                 QESC+PESF       6.69       62.73       1.58         actual inference speedup under both quantization
+                                                                     settings.
+6.4 Experiment on Quantization + Pruning
+                                                                     More Results of EAC-MoE. Additionally, we
+Finally, we apply our QESC and PESF methods                          perform more detailed experiments by combining
+together to comprehensively compress MoE-LLMs.                       other quantization bit-widths and more aggressive
+To achieve a reasonable trade-off between reducing                   pruning strategies across all four models. Detailed
+memory usage, inference speed, and maintaining                       results can be found in Appendix A.10.
+model performance, we apply a relatively mild dy-
+namic pruning strategy (α = 0.3) on top of 3.03-                     6.5      Ablation Study of Loss Type
+bit static quantization. We report the memory us-                    We compare the average accuracy on 0-shot tasks
+age, average accuracy on zero-shot tasks, and infer-                 after calibration using TopK-MSE and MSE loss
+ence speedup measured by the context latency for                     on three MoE models with a larger number of ex-
+a batch of 4 sentences of length 512 in Table 4.                     perts (the search for the optimal k-values in shown
+Maintain Accuracy. With the aid of effective ex-                     in Appendix A.4). As shown in Table 6, the cali-
+pert selection calibration, our method limits the                    brated models optimized with TopK-MSE demon-
+average accuracy loss across four models to within                   strate significantly better performance, proving the
+1.25%, effectively maintaining the accuracy of the                   effectiveness of our optimization method.
+compressed MoE models.
+Memory Saving and Inference Efficiency. By                           Table 6: The impact of different loss types on the av-
+                                                                     erage accuracy of the calibrated model on 0-shot tasks
+leveraging the BitBLAS tool (Wang et al., 2024)
+                                                                     (under 2.06-bit quantization).
+to store quantized weights and efficiently han-
+dle mixed-precision BLAS operations on GPUs,                                 Models         Loss Type      PPL ↓   0-shot8 ↑
+we limit the memory usage of Mixtral-8x7B and                                                  MSE          5.33     64.52
+                                                                           Phi3.5-moe
+Phi3.5-moe to within 19GB, and that of Deepseek-                                            TopK-MSE        5.22     65.03
+moe-16b-base and Qwen1.5-MoE-A2.7B to within                              Deepseek-moe         MSE          8.16     55.91
+7.2GB. This optimization enables deployment on                              -16b-base       TopK-MSE        7.99     57.05
+a single RTX 3090 GPU while achieving an aver-                            Qwen1.5-MoE          MSE          9.02     58.44
+                                                                             -A2.7B         TopK-MSE        8.30     59.52
+age speedup of 1.49× under 3.03-bit quantization.
+Furthermore, by integrating efficient dynamic ex-
+                                                                     7      Conclusion
+pert pruning, we attain an average actual inference
+speedup of 1.64× across all four models.                             In this work, we aim to address the challenges faced
+Comparion with MC-MoE. To the best of our                            by MoE-LLMs and the limitations of existing com-
+knowledge, MC-MoE (Huang et al., 2024a) is cur-                      pression methods. Focusing on expert selection,
+rently the only method that leverages both static                    a key characteristic of MoE-LLMs, we propose
+quantization and dynamic pruning for MoE-LLMs,                       a compression method specifically designed for
+providing specific implementations for 2.06-bit and                  MoE-LLMs that combines static quantization and
+2.56-bit quantization and pruning on Mixtral-8x7B.                   dynamic pruning to enhance their deployment effi-
+Therefore, we compare our method with MC-MoE                         ciency. Our methods significantly reduce memory
+at the corresponding quantization bit-widths on the                  usage and improve inference speed while maintain-
+same model and adopt a more conservative pruning                     ing high model performance.
+                                                                  12949
+8   Expert Pruning for MoE-LLMs                          aim to explore an MoE model pruning method that
+                                                         considers both inference phases, enabling inference
+Recently we have observed that expert pruning for
+                                                         acceleration benefits for the whole inference phase.
+MoE-LLMs has emerged as a prominent area of
+                                                         (2) We validated the effectiveness of our method
+research. Based on this, we aim to offer a relatively
+                                                         on two MoE models with approximately 50B pa-
+comprehensive overview of related studies for the
+                                                         rameters and two MoE models with approximately
+reference of other researchers.
+                                                         15B parameters. However, due to limited com-
+   First, we narrow the scope to post-training ex-
+                                                         putational resources, we have not yet tested our
+pert pruning, which can generally be divided into
+                                                         method on larger-scale MoE models. For example,
+two main categories: static expert pruning and dy-
+                                                         a recent significant breakthrough in the MoE field
+namic expert pruning. Below, we present the latest
+                                                         is the open release of DeepSeek-V3 (DeepSeek-
+advancements under each category:
+                                                         AI et al., 2024), which have a total of 671B pa-
+(1) static expert pruning: To the best of our knowl-     rameters and 37B active parameters. Deepseek-
+edge, (Lu et al., 2024) was the first to propose using   V3 demonstrates comprehensive performance that
+a calibration set to determine the usage frequency       even match or surpass some leading closed-source
+of each expert in MoE and to evaluate expert im-         models(OpenAI et al., 2024). However, its enor-
+portance based on their usage frequency. Experts         mous parameter count poses significant challenges
+with lower usage frequency are pruned prior to in-       for practical deployment. In the future, we will
+ference. Building on this, (Xie et al., 2024) applied    continue to explore quantization and pruning tech-
+knowledge distillation after pre-inference expert        niques for larger-scale MoE models, aiming to con-
+pruning to restore the performance of the pruned         tribute to the advancement of MoE.
+MoE model. Similar to (Lu et al., 2024) but not          (3) The quantization method we propose, QESC,
+identical, (Muzio et al., 2024) leveraged the cumu-      is theoretically orthogonal to other existing ap-
+lative scores from the router’s softmax output to        proaches that primarily focus on reducing quan-
+assess expert importance for pre-inference pruning.      tization error itself, such as (Frantar et al., 2022;
+Meanwhile, (Liu et al., 2024) introduced an expert       Wang et al., 2018; Ashkboos et al., 2024b; Wang
+merging approach, where less frequently used ex-         et al., 2020; Shao et al., 2023). However, in our ex-
+perts are merged with others to maintain the overall     periments, apart from GPTQ, we have not yet eval-
+performance of the pruned MoE.                           uated the performance of our QESC method when
+(2) dynamic expert pruning: Research on post-            combined with these techniques. In future work,
+training dynamic expert pruning is relatively lim-       we hope to further investigate the overall effective-
+ited. (Lu et al., 2024) also proposed a dynamic          ness of integrating our quantization method with
+pruning method based on the weight differences           these established approaches. Additionally, similar
+between experts selected for each token. Specifi-        to (Huang et al., 2024c; Xiao et al., 2023b), we
+cally, when the weight of the top-1 selected expert      also aspire to validate our method across a broader
+exceeds that of the top-2 expert by a certain thresh-    range of benchmarks.
+old, only the top-1 expert is used. (Huang et al.,
+2024a) further introduced a critical token protec-
+                                                         Ethics Statement
+tion mechanism in dynamic pruning.
+                                                         In this work, we analyze the expert selection
+Limitations
+                                                         preferences of Mixture-of-Experts (MoE) mod-
+Our method can significantly reduce memory con-          els not only across three common types of NLP
+sumption and improve inference speed while main-         tasks—QA/CR, Math, and Code—but also includ-
+taining the performance of MoE models. However,          ing datasets in specific languages, with French be-
+there are still certain limitations to our approach:     ing the selected language for the latter category.
+(1) The proposed dynamic pruning method (PESF)              We explicitly emphasize that the use of French
+calculates expert selection frequencies based on the     in this study does not imply any bias, preference,
+current input sequence and determines the experts        or discriminatory intent towards or against any spe-
+to prune accordingly. This method is only applica-       cific language, culture, or group of people. The
+ble during the prefill stage of model inference but      selection is made solely to illustrate that MoE mod-
+is not suitable for the generate stage, where only       els exhibit different expert selection preferences
+a single token is input at a time. In the future, we     across datasets in different languages.
+                                                    12950
+Acknowledgments                                              Yonatan Bisk, Rowan Zellers, Ronan Le Bras, Jianfeng
+                                                               Gao, and Yejin Choi. 2020. Piqa: Reasoning about
+This work was supported in part by the National                physical commonsense in natural language. In Thirty-
+Key RD Program of China (No.2022ZD0160304),                    Fourth AAAI Conference on Artificial Intelligence.
+the Strategic Priority Research Program of Chinese           Mark Chen, Jerry Tworek, Heewoo Jun, Qiming
+Academy of Sciences(No.XDA0480200), the Bei-                  Yuan, Henrique Ponde de Oliveira Pinto, Jared Ka-
+jing Municipal Science and Technology Project                 plan, Harri Edwards, Yuri Burda, Nicholas Joseph,
+(No.Z231100010323002), and the Beijing Natural                and et al. Greg Brockman. 2021. Evaluating
+                                                              large language models trained on code. Preprint,
+Science Foundation (No.L244046).                              arXiv:2107.03374.
+                                                             Christopher Clark, Kenton Lee, Ming-Wei Chang,
+References                                                     Tom Kwiatkowski, Michael Collins, and Kristina
+                                                               Toutanova. 2019. Boolq: Exploring the surprising
+2019. Winogrande: An adversarial winograd schema               difficulty of natural yes/no questions. In NAACL.
+  challenge at scale.
+                                                             Peter Clark, Isaac Cowhey, Oren Etzioni, Tushar Khot,
+Marah Abdin, Jyoti Aneja, Hany Awadalla, Ahmed                 Ashish Sabharwal, Carissa Schoenick, and Oyvind
+ Awadallah, Ammar Ahmad Awan, Nguyen Bach,                     Tafjord. 2018. Think you have solved question
+ Amit Bahree, Arash Bakhtiari, Jianmin Bao, Harkirat           answering? try arc, the ai2 reasoning challenge.
+ Behl, et al. 2024. Phi-3 technical report: A highly ca-       arXiv:1803.05457v1.
+ pable language model locally on your phone. arXiv
+ preprint arXiv:2404.14219.                                  Karl Cobbe, Vineet Kosaraju, Mohammad Bavarian,
+                                                               Mark Chen, Heewoo Jun, Lukasz Kaiser, Matthias
+Aida Amini, Saadia Gabriel, Shanchuan Lin, Rik                 Plappert, Jerry Tworek, Jacob Hilton, Reiichiro
+  Koncel-Kedziorski, Yejin Choi, and Hannaneh Ha-              Nakano, Christopher Hesse, and John Schulman.
+  jishirzi. 2019. MathQA: Towards interpretable math           2021. Training verifiers to solve math word prob-
+  word problem solving with operation-based for-               lems. arXiv preprint arXiv:2110.14168.
+  malisms. In Proceedings of the 2019 Conference
+  of the North American Chapter of the Association for       Alexis Conneau, Ruty Rinott, Guillaume Lample, Ad-
+  Computational Linguistics: Human Language Tech-              ina Williams, Samuel R. Bowman, Holger Schwenk,
+  nologies, Volume 1 (Long and Short Papers), pages            and Veselin Stoyanov. 2018. Xnli: Evaluating cross-
+  2357–2367, Minneapolis, Minnesota. Association for           lingual sentence representations. In Proceedings of
+  Computational Linguistics.                                   the 2018 Conference on Empirical Methods in Natu-
+                                                               ral Language Processing. Association for Computa-
+Anonymous. 2024. OLMoe: Open mixture-of-experts                tional Linguistics.
+  language models. In Submitted to The Thirteenth In-
+                                                             Damai Dai, Chengqi Deng, Chenggang Zhao, RX Xu,
+  ternational Conference on Learning Representations.
+                                                               Huazuo Gao, Deli Chen, Jiashi Li, Wangding
+  Under review.
+                                                               Zeng, Xingkai Yu, Y Wu, et al. 2024. Deepseek-
+Saleh Ashkboos, Maximilian L. Croci, Marcelo Gennari           moe: Towards ultimate expert specialization in
+  do Nascimento, Torsten Hoefler, and James Hensman.           mixture-of-experts language models. arXiv preprint
+  2024a. SliceGPT: Compress large language models              arXiv:2401.06066.
+  by deleting rows and columns. In The Twelfth Inter-        DeepSeek-AI, Aixin Liu, Bei Feng, Bing Xue, Bingx-
+  national Conference on Learning Representations.             uan Wang, Bochao Wu, Chengda Lu, Chenggang
+                                                               Zhao, Chengqi Deng, Chenyu Zhang, and et al.
+Saleh Ashkboos, Amirkeivan Mohtashami, Maximil-
+                                                               Chong Ruan. 2024. Deepseek-v3 technical report.
+  ian L Croci, Bo Li, Pashmina Cameron, Martin Jaggi,
+                                                               Preprint, arXiv:2412.19437.
+  Dan Alistarh, Torsten Hoefler, and James Hensman.
+  2024b. Quarot: Outlier-free 4-bit inference in rotated     Elias Frantar, Saleh Ashkboos, Torsten Hoefler, and
+  llms. arXiv preprint arXiv:2404.00456.                        Dan Alistarh. 2022. GPTQ: Accurate post-training
+                                                                compression for generative pretrained transformers.
+Jacob Austin, Augustus Odena, Maxwell Nye, Maarten              arXiv preprint arXiv:2210.17323.
+   Bosma, Henryk Michalewski, David Dohan, Ellen
+   Jiang, Carrie Cai, Michael Terry, Quoc Le, et al. 2021.   Trevor Gale, Deepak Narayanan, Cliff Young, and Matei
+   Program synthesis with large language models. arXiv         Zaharia. 2023. Megablocks: Efficient sparse training
+   preprint arXiv:2108.07732.                                  with mixture-of-experts. In Proceedings of Machine
+                                                               Learning and Systems, volume 5, pages 288–304.
+Loubna Ben Allal, Niklas Muennighoff, Lo-                      Curan.
+  gesh Kumar Umapathi, Ben Lipkin, and
+  Leandro von Werra. 2022.      A framework                  Leo Gao, Jonathan Tow, Baber Abbasi, Stella Biderman,
+  for the evaluation of code generation mod-                   Sid Black, Anthony DiPofi, Charles Foster, Laurence
+  els.   https://github.com/bigcode-project/                   Golding, Jeffrey Hsu, Alain Le Noac’h, Haonan Li,
+  bigcode-evaluation-harness.                                  Kyle McDonell, Niklas Muennighoff, Chris Ociepa,
+                                                        12951
+  Jason Phang, Laria Reynolds, Hailey Schoelkopf,         Aitor Lewkowycz, Anders Andreassen, David Dohan,
+  Aviya Skowron, Lintang Sutawika, Eric Tang, An-           Ethan Dyer, Henryk Michalewski, Vinay Ramasesh,
+  ish Thite, Ben Wang, Kevin Wang, and Andy Zou.            Ambrose Slone, Cem Anil, Imanol Schlag, Theo
+  2024. A framework for few-shot language model             Gutman-Solo, Yuhuai Wu, Behnam Neyshabur, Guy
+  evaluation.                                               Gur-Ari, and Vedant Misra. 2022. Solving quantita-
+                                                            tive reasoning problems with language models. In
+Song Han, Huizi Mao, and William J Dally. 2016. Deep        Advances in Neural Information Processing Systems,
+  compression: Compressing deep neural networks             volume 35, pages 3843–3857. Curran Associates,
+  with pruning, trained quantization and huffman cod-       Inc.
+  ing. ICLR.
+                                                          Pingzhi Li, Xiaolong Jin, Yu Cheng, and Tianlong Chen.
+Dan Hendrycks, Steven Basart, Saurav Kadavath, Man-          2024a. Examining post-training quantization for
+  tas Mazeika, Akul Arora, Ethan Guo, Collin Burns,          mixture-of-experts: A benchmark. arXiv preprint
+  Samir Puranik, Horace He, Dawn Song, and Jacob             arXiv:2406.08155.
+  Steinhardt. 2021a. Measuring coding challenge com-
+  petence with apps. NeurIPS.                             Shiyao Li, Xuefei Ning, Luning Wang, Tengxuan
+                                                            Liu, Xiangsheng Shi, Shengen Yan, Guohao Dai,
+Dan Hendrycks, Collin Burns, Steven Basart, Andrew          Huazhong Yang, and Yu Wang. 2024b. Evaluat-
+  Critch, Jerry Li, Dawn Song, and Jacob Steinhardt.        ing quantized large language models. Preprint,
+  2021b. Aligning ai with shared human values. Pro-         arXiv:2402.18158.
+  ceedings of the International Conference on Learning
+  Representations (ICLR).                                 Enshu Liu, Junyi Zhu, Zinan Lin, Xuefei Ning,
+                                                            Matthew B. Blaschko, Shengen Yan, Guohao Dai,
+Dan Hendrycks, Collin Burns, Saurav Kadavath, Akul          Huazhong Yang, and Yu Wang. 2024. Efficient ex-
+  Arora, Steven Basart, Eric Tang, Dawn Song, and           pert pruning for sparse mixture-of-experts language
+  Jacob Steinhardt. 2021c. Measuring mathematical           models: Enhancing performance and reducing infer-
+  problem solving with the math dataset. NeurIPS.           ence costs. Preprint, arXiv:2407.00945.
+
+Wei Huang, Yue Liao, Jianhui Liu, Ruifei He, Haoru        Xudong Lu, Qi Liu, Yuhui Xu, Aojun Zhou, Siyuan
+ Tan, Shiming Zhang, Hongsheng Li, Si Liu, and Xi-          Huang, Bo Zhang, Junchi Yan, and Hongsheng Li.
+ aojuan Qi. 2024a. Mc-moe: Mixture compressor for           2024. Not all experts are equal: Efficient expert
+ mixture-of-experts llms gains more. arXiv preprint         pruning and skipping for mixture-of-experts large
+ arXiv:2410.06270.                                          language models. In Proceedings of the 62nd Annual
+                                                            Meeting of the Association for Computational Lin-
+Wei Huang, Yangdong Liu, Haotong Qin, Ying Li,              guistics (Volume 1: Long Papers), pages 6159–6172,
+ Shiming Zhang, Xianglong Liu, Michele Magno, and           Bangkok, Thailand. Association for Computational
+ Xiaojuan Qi. 2024b. BiLLM: Pushing the limit of            Linguistics.
+ post-training quantization for LLMs. In Proceed-         Stephen Merity, Caiming Xiong, James Bradbury, and
+ ings of the 41st International Conference on Machine        Richard Socher. 2016. Pointer sentinel mixture mod-
+ Learning, volume 235 of Proceedings of Machine              els. arXiv preprint arXiv:1609.07843.
+ Learning Research, pages 20023–20042. PMLR.
+                                                          Alexandre Muzio, Alex Sun, and Churan He.
+Wei Huang, Xingyu Zheng, Xudong Ma, Haotong Qin,            2024. Seer-moe: Sparse expert efficiency through
+  Chengtao Lv, Hong Chen, Jie Luo, Xiaojuan Qi, Xi-         regularization for mixture-of-experts.     CoRR,
+  anglong Liu, and Michele Magno. 2024c. An empiri-         abs/2404.05089.
+  cal study of llama3 quantization: From llms to mllms.
+ Visual Intelligence, 2(1):36.                            OpenAI, Josh Achiam, Steven Adler, Sandhini Agarwal,
+                                                            Lama Ahmad, Ilge Akkaya, Florencia Leoni Aleman,
+Albert Q Jiang, Alexandre Sablayrolles, Antoine             Diogo Almeida, Janko Altenschmidt, Sam Altman,
+  Roux, Arthur Mensch, Blanche Savary, Chris Bam-           and et al. Shyamal Anadkat. 2024. Gpt-4 technical
+  ford, Devendra Singh Chaplot, Diego de las Casas,         report. Preprint, arXiv:2303.08774.
+  Emma Bou Hanna, Florian Bressand, et al. 2024.
+  Mixtral of experts. arXiv preprint arXiv:2401.04088.    Denis Paperno, Germán Kruszewski, Angeliki Lazari-
+                                                            dou, Ngoc Quan Pham, Raffaella Bernardi, Sandro
+Michael I. Jordan and Robert A. Jacobs. 1994. Hier-         Pezzelle, Marco Baroni, Gemma Boleda, and Raquel
+  archical mixtures of experts and the em algorithm.        Fernandez. 2016. The LAMBADA dataset: Word
+  Neural Computation, 6(2):181–214.                         prediction requiring a broad discourse context. In
+                                                            Proceedings of the 54th Annual Meeting of the As-
+Young Jin Kim, Ammar Ahmad Awan, Alexandre                  sociation for Computational Linguistics (Volume 1:
+  Muzio, Andres Felipe Cruz Salinas, Liyang Lu,             Long Papers), pages 1525–1534, Berlin, Germany.
+  Amr Hendy, Samyam Rajbhandari, Yuxiong He, and            Association for Computational Linguistics.
+  Hany Hassan Awadalla. 2021. Scalable and effi-
+  cient moe training for multitask multilingual models.   Colin Raffel, Noam Shazeer, Adam Roberts, Katherine
+  arXiv preprint arXiv:2109.10465.                          Lee, Sharan Narang, Michael Matena, Yanqi Zhou,
+                                                     12952
+  Wei Li, and Peter J Liu. 2020. Exploring the lim-          SmoothQuant: Accurate and efficient post-training
+  its of transfer learning with a unified text-to-text       quantization for large language models. In Proceed-
+  transformer. Journal of machine learning research,         ings of the 40th International Conference on Machine
+  21(140):1–67.                                              Learning, volume 202 of Proceedings of Machine
+                                                             Learning Research, pages 38087–38099. PMLR.
+Maarten Sap, Hannah Rashkin, Derek Chen, Ronan
+ Le Bras, and Yejin Choi. 2019. Social IQa: Com-          Yisong Xiao, Aishan Liu, Tianyuan Zhang, Haotong
+ monsense reasoning about social interactions. In           Qin, Jinyang Guo, and Xianglong Liu. 2023b. Ro-
+ Proceedings of the 2019 Conference on Empirical            bustmq: benchmarking robustness of quantized mod-
+ Methods in Natural Language Processing and the             els. Visual Intelligence, 1(1):30.
+ 9th International Joint Conference on Natural Lan-
+ guage Processing (EMNLP-IJCNLP), pages 4463–             Yanyue Xie, Zhi Zhang, Ding Zhou, Cong Xie, Ziang
+ 4473, Hong Kong, China. Association for Computa-           Song, Xin Liu, Yanzhi Wang, Xue Lin, and An Xu.
+ tional Linguistics.                                        2024. Moe-pruner: Pruning mixture-of-experts
+                                                            large language model using the hints from its router.
+Wenqi Shao, Mengzhao Chen, Zhaoyang Zhang, Peng             Preprint, arXiv:2410.12013.
+ Xu, Lirui Zhao, Zhiqian Li, Kaipeng Zhang, Peng
+ Gao, Yu Qiao, and Ping Luo. 2023. Omniquant:             An Yang, Baosong Yang, Binyuan Hui, Bo Zheng,
+ Omnidirectionally calibrated quantization for large        Bowen Yu, Chang Zhou, Chengpeng Li, Chengyuan
+ language models. arXiv preprint arXiv:2308.13137.          Li, Dayiheng Liu, Fei Huang, et al. 2024. Qwen2
+                                                            technical report. arXiv preprint arXiv:2407.10671.
+Noam Shazeer, Azalia Mirhoseini, Krzysztof Maziarz,
+  Andy Davis, Quoc Le, Geoffrey Hinton, and Jeff          Pengcheng Yin, Bowen Deng, Edgar Chen, Bogdan
+  Dean. 2017. Outrageously large neural networks:           Vasilescu, and Graham Neubig. 2018. Learning to
+  The sparsely-gated mixture-of-experts layer. arXiv        mine aligned code and natural language pairs from
+  preprint arXiv:1701.06538.                                stack overflow. In 2018 IEEE/ACM 15th interna-
+                                                            tional conference on mining software repositories
+Hugo Touvron, Louis Martin, Kevin Stone, Peter Al-          (MSR), pages 476–486. IEEE.
+  bert, Amjad Almahairi, Yasmine Babaei, Nikolay
+  Bashlykov, Soumya Batra, Prajjwal Bhargava, Shruti      Rowan Zellers, Ari Holtzman, Yonatan Bisk, Ali
+  Bhosale, et al. 2023. Llama 2: Open founda-               Farhadi, and Yejin Choi. 2019. Hellaswag: Can a
+  tion and fine-tuned chat models. arXiv preprint           machine really finish your sentence? In Proceedings
+  arXiv:2307.09288.                                         of the 57th Annual Meeting of the Association for
+                                                            Computational Linguistics.
+Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob
+  Uszkoreit, Llion Jones, Aidan N. Gomez, Łukasz          Yuan Zhang, Jason Baldridge, and Luheng He. 2019.
+  Kaiser, and Illia Polosukhin. 2017. Attention is all      PAWS: Paraphrase Adversaries from Word Scram-
+  you need. In Proceedings of the 31st International        bling. In Proc. of NAACL.
+  Conference on Neural Information Processing Sys-
+  tems, NIPS’17, page 6000–6010, Red Hook, NY,            Aojun Zhou, Ke Wang, Zimu Lu, Weikang Shi, Sichun
+  USA. Curran Associates Inc.                               Luo, Zipeng Qin, Shaoqing Lu, Anya Jia, Linqi Song,
+                                                            Mingjie Zhan, and Hongsheng Li. 2024. Solving
+Lei Wang, Lingxiao Ma, Shijie Cao, Quanlu Zhang, Ji-        challenging math word problems using gpt-4 code in-
+  long Xue, Yining Shi, Ningxin Zheng, Ziming Miao,         terpreter with code-based self-verification. In ICLR.
+  Fan Yang, Ting Cao, Yuqing Yang, and Mao Yang.
+  2024. Ladder: Enabling efficient low-precision deep     Michael H. Zhu and Suyog Gupta. 2018. To prune, or
+  learning computing through hardware-aware tensor          not to prune: Exploring the efficacy of pruning for
+  transformation. In 18th USENIX Symposium on Op-           model compression.
+  erating Systems Design and Implementation (OSDI
+  24), pages 307–323, Santa Clara, CA. USENIX As-
+  sociation.
+Peisong Wang, Qiang Chen, Xiangyu He, and Jian
+  Cheng. 2020. Towards accurate post-training net-
+  work quantization via bit-split and stitching. In In-
+  ternational Conference on Machine Learning, pages
+  9847–9856. PMLR.
+Peisong Wang, Qinghao Hu, Yifan Zhang, Chunjie
+  Zhang, Yang Liu, and Jian Cheng. 2018. Two-step
+  quantization for low-bit neural networks. In Proceed-
+  ings of the IEEE Conference on computer vision and
+  pattern recognition, pages 4376–4384.
+Guangxuan Xiao, Ji Lin, Mickael Seznec, Hao
+  Wu, Julien Demouth, and Song Han. 2023a.
+                                                     12953
+A     Appendix                                                     Table 8: Comparison of the performance on challenging
+                                                                   tasks GSM8K and HumanEval on Mixtral-8x7B. In the
+A.1 Time Consumption Analysis                                      HumanEval evaluation, the hyperparameters are set as
+                                                                   follows: temperature = 0.2, and nsamples = 10.
+QESC. The quantization process of QESC primar-
+ily consists of two parts: GPTQ and the calibrating                     Models      Method        GSM8K    HumanEval (pass@10)
+router, and can be executed on a single A100 40G                        16.00    Full Precision    58.30         59.15
+                                                                                     GPTQ          33.97         21.13
+GPU. We record the time spent on the GPTQ pro-                           2.06        PMQ           20.17         11.91
+cess and the calibration of routers separately, and                                 QESC           37.15         26.83
+                                                                                     GPTQ          38.97         27.24
+calculate their respective proportions of the total                                   BSP          40.00         31.62
+                                                                         2.54
+time. As shown in Table 7, GPTQ accounts for the                                     PMQ           36.94         29.77
+vast majority of the total quantization time, while                                 QESC           43.14         33.54
+                                                                                     GPTQ          52.29         40.83
+the calibration of routers takes an average of only                      3.03         BSP          53.72         42.07
+1.94% of the overall process. This demonstrates                                     QESC           55.34         46.34
+
+that our method introduces only a minimal addi-
+                                                                   3% under 3.03-bit quantization, highlighting the
+tional time overhead to the quantization process,
+                                                                   effectiveness of our expert-selection calibration
+making it well-suited for practical applications.
+                                                                   method.
+PESF. Our PESF method introduces only a single-
+step online computation, as shown in Equation (6),
+                                                                   A.3     Overfitting Analysis of Mixed-Precision
+resulting in virtually no additional delay.
+                                                                           Quantization Methods for MoE Models
+Table 7: Time consumption analysis for GPTQ and                    In Section 3.3, we observe that the importance of
+router calibration in our QESC method.
+                                                                   the same expert may vary drastically across differ-
+     Models        Step of QESC       Time(h)   Proportion(%)      ent tasks. Based on this insight, we deduce that
+  Mixtral-8x7B
+                       GPTQ             1.30        98.48          using any calibration set to determine the impor-
+                 Calibrating Router     0.02         1.52
+                                                                   tance of an expert before inference may be biased
+                       GPTQ             1.39        97.89
+    Phi3.5-moe                                                     and lack generalization. Here, we further substan-
+                 Calibrating Router     0.03         2.11
+ Deepseek-moe          GPTQ             1.75        97.22          tiate this point through comparative experiments.
+   -16b-base     Calibrating Router     0.05         2.78
+ Qwen1.5-MoE           GPTQ             1.48        98.67
+                                                                   Specifically, we first utilize QA/CR datasets, Math
+    -A2.7B       Calibrating Router     0.02         1.33          datasets, Code datasets, datasets in French version,
+                                                                   and the C4 dataset (Raffel et al., 2020) as cali-
+A.2 Performance on Challenging Tasks                               bration sets, obtaining five distinct expert selec-
+In addition to validating the performance of                       tion frequencies from these calibration sets. Sub-
+our QESC method in maintaining model perfor-                       sequently, we automatically allocate the quanti-
+mance through Perplexity (PPL) and accuracies                      zation bit-width for each expert based on the ex-
+on common-sense intelligence tasks, we further                     pert selection frequencies, following the algorithm
+evaluate our approach on more challenging mathe-                   mentioned in the state-of-the-art mixed-precision
+matical task GSM8K (Cobbe et al., 2021) and code                   quantization method for MoE, PMQ (Huang et al.,
+generation task HumanEval (Chen et al., 2021).                     2024a) (details is shown in Appendix A.6). We
+We compare our method with three other meth-                       then quantize the model to an average bit-width
+ods—GPTQ, BSP, and PMQ. These two evalua-                          of 2.06 bits using the five quantization bit-width
+tions are conducted within the Bigcode-Evaluation-                 settings derived (the calibration set used in the pa-
+Harness (Ben Allal et al., 2022) testing framework.                per is the C4 dataset). Finally, we evaluate the
+   As shown in Table 8, under three different av-                  performance of these five quantized models on
+erage quantization bit widths, our QESC method                     four datasets: Hellswag (QA/CR), MathQA (Math),
+significantly outperforms the other three meth-                    Lambada_fr (French), and Conala (Code), each rep-
+ods in preserving the performance of the post-                     resenting a different task category. Additionally,
+quantization model on two challenging tasks. No-                   we compare the performance of our QESC method
+tably, despite prior studies (Li et al., 2024b) in-                at the same average quantization bit-width.
+dicating that post-quantization models are often                      As shown in Table 9, the mixed-precision quan-
+highly sensitive to complex mathematical and cod-                  tization method based on expert usage frequency
+ing tasks, we manage to limit the performance                      exhibits significant overfitting on both models. As
+degradation of Mixtral-8x7B on GSM8K to within                     highlighted by the red-marked values in the table,
+                                                                12954
+Table 9: A comparison of the performance of quantized Mixtral-8x7B and Deepseek-moe-16b-base, based on
+the mixed-precision quantization method PMQ, using five different calibration sets under an average quantization
+bit-width of 2.06 bits, across four types of task datasets.
+
+                                                               Hellaswag    MathQA     Lambada_fr     Conala
+     Models         Bits    Method      Calibration Dataset
+                                                               (QA/CR)      (Math)      (French)      (Code)
+                   16.00    Baseline           None              84.03       41.64       65.96         73.86
+                                              QA/CR              75.49       31.06       49.17          7.25
+                                               Math              69.25       32.26       47.06          7.64
+                             Mixed-
+  Mixtral-8x7B      2.06                      French             65.55       24.39       51.87         3.80
+                            Precision
+                                               Code              67.67       31.66       44.50         37.42
+                                                C4               74.95       31.79       49.12         16.22
+                   2.06      QESC              None              77.27       36.08       60.37         66.68
+                   16.00    Baseline           None              77.43       31.66       58.08         58.76
+                                              QA/CR              72.09       24.25       45.76          7.57
+                                               Math              62.15       30.52       41.74          8.69
+  Deepseek-moe               Mixed-
+                    2.06                      French             65.49       23.15       48.86         1.80
+    -16b-base               Precision
+                                               Code              54.87       29.61       35.88         26.34
+                                                C4               68.70       26.26       42.13         16.22
+                    2.06     QESC              None              68.85       28.91       52.38         42.36
+
+
+using a specific task dataset as the calibration set      we set the k-values to 4, 6, 8, 10, 12, and 16 (equiv-
+results in a post-quantization model that achieves        alent to MSE loss). For Deepseek-moe-16b-base
+relatively optimal performance on that specific task      (selecting 6 experts out of 64) and Qwen1.5-moe-
+but shows severe performance degradation on other         A2.7B (selecting 4 experts out of 64), the k-values
+tasks. This overfitting phenomenon is most pro-           are set to 8, 12, 16, 20, 24, 32, 48, and 64 (equiva-
+nounced in Code-related tasks. When calibration is        lent to MSE loss). For each k-value, we quantize
+performed using datasets from other task types, the       the MoE models to the three average bit widths
+quantized models experience a drastic performance         while keeping other configurations constant and
+collapse on Code tasks. Only the models calibrated        compare their performance on the MMLU dataset
+with Code-specific task datasets manage to achieve        (Hendrycks et al., 2021b), which serves as a com-
+relatively good results on the Conala dataset.            prehensive benchmark to effectively evaluate the
+   When the C4 dataset is used as the calibra-            models’ capabilities across diverse tasks.
+tion set, due to its inherently balanced nature, the
+quantized models achieve relatively average perfor-           As shown in Figure 8, when the k-value is too
+mance across all four task types. However, even           small and approaches the number of experts se-
+in this case, there is still severe performance degra-    lected per token in the model, significant perfor-
+dation on Code-related tasks. In contrast, our pro-       mance degradation occurs. Referring to Figure 4,
+posed QESC method focuses on the calibration              this may be attributed to a certain degree of over-
+of expert-selection. It significantly outperforms         fitting. For Phi3.5-moe, the optimization results
+mixed-precision method across all four datasets,          with k-values of 8–10 under all three average quan-
+demonstrating superior generalization capabilities.       tization bit widths are noticeably better than those
+                                                          with a k-value of 16. For Deepseek-moe-16b-base
+                                                          and Qwen1.5-moe-A2.7B, the optimal results are
+A.4 Search of Optimal Value of K in
+                                                          observed at k-values of 16–24 under 2.06-bit and
+    TopK-MSE Loss
+                                                          2.56-bit quantization. This aligns with our obser-
+In this subsection, we explore the optimal k-             vations in Figure 4, where our optimization ef-
+value settings for TopK-MSE in three MoE mod-             fectively covers over 95% of the incorrectly unse-
+els with relatively larger numbers of total ex-           lected experts while avoiding the noise introduced
+perts: Phi3.5-moe, Deepseek-moe-16b-base, and             by experts with low selection probabilities. Under
+Qwen1.5-moe-A2.7B, under three average quan-              the 3.03-bit quantization, however, the optimiza-
+tization bit widths—2.06 bits, 2.56 bits, and 3.03        tion results show minimal variation with changes
+bits. For Phi3.5-moe (selecting 2 experts out of 16),     in k-value, as the higher quantization bit width in-
+                                                    12955
+                                                                                                                             Accuracy of Model on MMLU After Calibration with Different Top-K                          Accuracy of Model on MMLU After Calibration with Different Top-K
+                             Accuracy of Model on MMLU After Calibration with Different Top-K                           38                                                                                        59
+
+                                                                                                                        36                                                                                        58
+               74
+                                                                                                                                                                                                                  57
+
+
+                                                                                                         Accuracy (%)                                                                              Accuracy (%)
+                                                                                                                        34                                                            2.06bit                                                                                   2.06bit
+
+Accuracy (%)
+               72                                                                                                                                                                     2.56bit                                                                                   2.56bit
+                                                                                                                                                                                                                  56
+                                                                                                                                                                                      3.03bit                                                                                   3.03bit
+                                                                                                                        32
+               70                                                                                                                                                                                                 55
+                                                                                                                        30                                                                                        54
+               68                                                                          2.06bit
+                                                                                           2.56bit
+                                                                                           3.03bit                      28                                                                                        53
+                        4            6           8         10          12                       16                               8   12 16 20 24         32                  48          64                                8   12 16 20 24       32               48               64
+                                                          Top-K                                                                                               Top-K                                                                                   Top-K
+
+                                           (a) Phi3.5-moe                                                                            (b) Deepseek-moe-16b-base                                                                 (c) Qwen1.5-MoE-A2.7B
+
+  Figure 8: The accuracy of Phi3.5-moe (left), Deepseek-moe-16b-base (middle), and Qwen1.5-MoE-A2.7B (right) on
+  the MMLU dataset varies under different TopK-MSE optimization under 2.06bit, 2.56bit and 3.03bit quantization.
+
+                                     Effect of MHSA Bit Width on Experts-Selection Change Rates                                                                                                 Effect of MHSA Bit Width on Perplexity
+                                                                                                                                         Change Rate1                  5.4                                                                                                      PPL
+                      0.25                                                                                                               Change Rate2
+                                                                                                                                                                       5.2
+
+                      0.20                                                                                                                                             5.0
+
+
+
+
+Average Change Rate
+                                                                                                                                                                       4.8
+                      0.15
+                                                                                                                                                                 PPL   4.6
+
+                      0.10                                                                                                                                             4.4
+                                                                                                                                                                       4.2
+                      0.05
+                                                                                                                                                                       4.0
+                      0.00                                                                                                                                             3.8
+                                 2                   3            4                5                 6                               7            8                               2        3                           4              5               6            7             8
+                                                                      MHSA Bit Width (bits)                                                                                                                                MHSA Bit Width (bits)
+
+
+
+  Figure 9: The changes in Experts-Selection rates and WikiText2 perplexity (PPL) with varying MHSA quantization
+  bit-widths on Mixtral-8x7B. "Change Rate 1" corresponds to cases where both selected experts are changed, while
+  "Change Rate 2" corresponds to cases where one or more expert selections are altered.
+
+
+  herently results in a lower rate of expert selection                                                                                                            A.5             Quantization Bit-Width Settings
+  changes.
+    Based on the above observations, as shown in                                                                                                                  In MoE-LLMs, the vast majority of non-embedding
+ Table 10, we set the k-values to 8, 20, and 20 for                                                                                                               parameters come from the experts within the MoE
+ expert selection calibration for the three models,                                                                                                               layers, while the router in the MoE layer and
+ respectively. All quantization-related experimental                                                                                                              MHSA account for only about 3% of the total pa-
+ results in this work are based on this configuration.                                                                                                            rameters. For the four MoE models used in the ex-
+                                                                                                                                                                  periments of this paper—Mixtral-8x7B, Deepseek-
+                                                                                                                                                                  moe-16b-base, Phi3.5-moe, and Qwen1.5-MoE-
+ Table 10: K Values for expert-selection in MoE models
+ using TopK-MSE calibration                                                                                                                                       A2.7B—we first conduct a detailed analysis of
+                                                                                                                                                                  the parameter proportions in each component, as
+           Model                                                  Total Experts                  Experts per Token                                  K             shown in Table 11. Considering that the router
+           Phi3.5-moe                                                       16                                               2                      8             accounts for less than 0.03% of the total parame-
+           Deepseek-moe-16b-base                                            64                                               6                     20
+           Qwen1.5-MoE-A2.7B                                                64                                               4                     20
+                                                                                                                                                                  ters, yet plays a crucial role in expert selection, this
+                                                                                                                                                                  work retains the router at its original precision.
+                                                                                                                                                                     Unlike the experts in the MoE layer, the MHSA
+                                                                                                                                                                  component affects all tokens in the input sequence.
+ Table 11: Proportion of non-embedding parameters in                                                                                                              Previous studies (Li et al., 2024a) have compared
+ MoE models                                                                                                                                                       the impact of increasing the quantization bit-width
+                                                                                                                                                                  of MHSA and the MoE layer on overall model
+           Model                                                  MHSA (%)                 Experts (%)                               Router (%)
+                                                                                                                                                                  performance, concluding that MHSA is more bit-
+           Mixtral-8x7B                                               2.894%                    97.104%                                    0.002%
+           Phi3.5-moe                                                 3.226%                    96.774%                                    0.005%
+                                                                                                                                                                  efficient. In this work, we investigate the effect
+           Deepseek-moe-16b-base                                      2.852%                    97.122%                                    0.022%                 of MHSA quantization bit-width on overall model
+           Qwen1.5-MoE-A2.7B                                          2.945%                    97.039%                                    0.022%
+                                                                                                                                                                  performance from the perspective of expert selec-
+                                                                                                                                                        12956
+tion change rate. Using Mixtral-8x7B, we conduct           bit-width also exhibits minor differences. However,
+the following experiments: keeping the rest of the         as these differences are negligible, for simplicity,
+model at its original precision, the MHSA compo-           we represent the average quantization bit-widths of
+nent is quantized to bit-widths ranging from 2-bit         the four models in this paper as 2.06-bit, 2.54-bit,
+to 8-bit. We then calculate the average expert selec-      and 3.03-bit for the three respective settings.
+tion change rate relative to the original model and
+the perplexity (PPL) of the quantized model on the         A.6   Reproduction Details of Quantization
+WikiText2 (Merity et al., 2016).                           BSP (Li et al., 2024a) and PMQ (Huang et al.,
+   As shown in Figure 9, within the 2-4 bit range,         2024a) are two methods built upon GPTQ that fo-
+both the expert selection change rate and PPL are          cus on mixed-precision quantization. BSP reports
+highly sensitive to the quantization bit-width. As         its results on Mixtral-8x7B and Deepseek-moe-16b-
+the bit-width increases, the expert selection change       base in its paper, while PMQ only reports results
+rate and PPL decrease significantly. This demon-           on Mixtral-8x7B. To ensure a fair comparison, we
+strates that maintaining MHSA at a relatively high         refer to both the papers and official repositories of
+quantization bit-width is indeed important for en-         these methods, and apply their respective quanti-
+suring the quantized model can still select the cor-       zation bit-width allocation strategies to the models
+rect experts and maintain overall model perfor-            used in this study. We then perform GPTQ quanti-
+mance. Considering that in the 4-8 bit range, both         zation and evaluate the final results using the same
+metrics change more gradually with increasing bit-         framework as this paper.
+width, and from a hardware perspective, current               Specifically, for BSP, we first use the same cali-
+systems are unable to achieve efficient acceleration       bration datasets mentioned in its paper (WikiText2
+for bit-widths like 5-bit or 6-bit, we choose to set       dataset) to obtain the expert usage frequencies for
+the MHSA quantization bit-width to 4-bit. This             Phi3.5-moe and Qwen1.5-MoE-A2.7B. In Phi3.5-
+choice strikes a balance between maintaining the           moe, each MoE layer selects 2 experts out of 16.
+performance of the quantized model and minimiz-            Following BSP’s settings for Mixtral-8x7B, at the
+ing overall memory usage.                                  3.03-bit bit-width configuration, we allocate 4-bit
+   By comprehensively analyzing the above dis-             to the top-8 most frequently used experts and 2-bit
+cussion, we quantize the MHSA section to 4-bit,            to the remaining 8 experts. At the 2.54-bit con-
+retaine the router at its original precision, and quan-    figuration, we allocate 3-bit to the top-8 experts
+tize the experts to 2-bit, 2.5-bit, and 3-bit. Under       and 2-bit to the remaining 8 experts. For Qwen1.5-
+the 2.5-bit setting, we align with previous research       MoE-A2.7B, each MoE layer selects 4 experts out
+(Li et al., 2024a), which finds that the earlier layers    of 60, with an additional 4 shared experts. Follow-
+in MoE benefit from higher quantization bit-widths.        ing BSP’s settings for Deepseek-moe-16b-base, all
+Therefore, we simply quantize the experts in the           shared experts are allocated 8-bit. At the 3.03-bit
+first half of the layers to 3-bit and those in the sec-    configuration, we allocate 4-bit to the top-20 most
+ond half to 2-bit. Based on this configuration, we         frequently used experts and 2-bit to the remaining
+calculate the average bit-width of the experts for         40 experts. At the 2.54-bit configuration, we al-
+the four models under the 2-bit, 2.5-bit, and 3-bit        locate 4-bit to the top-6 experts and 2-bit to the
+conditions, as shown in Table 12. Since the pa-            remaining 54 experts.
+rameter proportions of different components vary              For PMQ, we also use the same calibration
+slightly across the four models, the final average         datasets mentioned in its paper (C4 dataset (Raffel
+                                                           et al., 2020)) to obtain expert usage frequencies
+                                                           for all four models. For Mixtral-8x7B and Phi3.5-
+Table 12: The average quantization bit-width of the four   moe, we directly apply the Integer Programming
+models when the experts’ quantization bit-width is set
+                                                           (IP) optimization algorithm used in PMQ’s paper to
+to 2-bit, 2.5-bit, and 3-bit.
+                                                           derive the corresponding mixed-precision bit-width
+                                                           configurations. For Deepseek-moe-16b-base and
+ Model                        2-bit   2.5-bit   3-bit
+                                                           Qwen1.5-MoE-A2.7B, as PMQ’s paper did not dis-
+ Mixtral-8x7B                 2.058    2.544    3.029      cuss MoE models with shared experts, we use the
+ Phi3.5-moe                   2.065    2.549    3.033      same IP optimization algorithm to determine the
+ Deepseek-moe-16b-base        2.060    2.546    3.031
+                                                           mixed-precision bit-width configurations for non-
+ Qwen1.5-MoE-A2.7B            2.062    2.547    3.032
+                                                           shared experts under the average bit-width settings
+                                                        12957
+Table 13: Comprehensive comparison of average accuracy of Mixtral-8x7B on 8 zero-shot tasks under quantization.
+
+      Bits         Method        PIQA    ARC-E    ARC-C    BOOLQ      HS      WG     MATHQA    MMLU       Avg
+     16.00      Full Precision   83.57    83.67     59.3    85.35    84.03   76.24    41.64    67.29     72.64
+                    GPTQ         76.16    75.47    47.91    77.40    71.57   71.98    31.84    48.14     62.56
+     2.06           PMQ          79.16    73.06    48.38    80.58    74.95   71.27    31.79    46.80     63.25
+                 EAC-MoE         79.16   76.30     51.02    76.79    77.27   74.82    36.08    59.01     66.31
+                    GPTQ         80.56    79.04    56.06    85.84    78.20   73.01    37.62    58.89     68.65
+                     BSP         80.96    77.86    53.24    72.53    77.95   73.56    35.34    52.04     65.44
+     2.54
+                    PMQ          80.52   77.10     51.28    82.54    79.03   73.95    39.18    56.37     67.50
+                 EAC-MoE         81.45    80.77    55.03    84.85    79.44   75.3     37.86    61.37     69.51
+                    GPTQ         80.63    79.21    55.55    84.59    79.63   74.43    37.49    59.82     68.92
+     3.03            BSP         81.56    79.71    54.59    75.75    80.06   74.74    36.68    54.69     67.22
+                 EAC-MoE         82.97    83.25    58.87    85.47    82.77   76.40    41.81    66.10     72.21
+
+Table 14: Comprehensive comparison of average accuracy of Phi3.5-moe on 8 zero-shot tasks under quantization.
+
+      Bits         Method        PIQA    ARC-E    ARC-C    BOOLQ      HS      WG     MATHQA     MMLU      Avg
+     16.00      Full Precision   77.69   65.70     53.58    88.35    79.87   76.80    38.32     76.62    69.62
+                    GPTQ         75.57    57.87    48.46    86.88    73.01   71.72    32.80     69.29    64.45
+     2.06           PMQ          75.68    50.59    41.55    86.18    78.45   73.86    22.31     62.14    61.35
+                 EAC-MoE         76.17    59.47    49.06    86.80    73.34   71.35    34.64     69.43    65.03
+                    GPTQ         77.37    61.49    48.98    86.67    75.32   72.61    32.86     71.19    65.81
+                     BSP         76.99    61.41    50.71    87.22    76.09   73.51    32.23     71.05    66.15
+     2.54
+                    PMQ          77.04    57.32    48.21    87.68    77.42   74.27    33.67     72.66    66.03
+                 EAC-MoE         77.09    61.78    51.19    86.57    75.56   73.32    35.08     71.67    66.53
+                    GPTQ         78.10    63.17    51.96    87.70    78.81   74.59    35.64     75.01    68.12
+     3.03            BSP         77.20    64.60    51.71    87.49    78.73   76.01    33.23     72.40    67.67
+                 EAC-MoE         78.24    62.21    52.56    87.83    78.59   76.16    36.85     75.49    68.49
+
+
+of 2.06-bit and 2.54-bit. For shared experts, we           the least-contributing expert’s weight to the most-
+allocate 2-bit at the 2.06-bit configuration and 3-bit     contributing expert’s weight for a given token is
+at the 2.54-bit configuration to ensure fairness in        less than this threshold, the weight of the least-
+comparative experiments with PMQ.                          contributing expert is set to zero.
+                                                              For ODP, we follow the same procedure as EES
+A.7 Completed Results of Quantization                      to determine the pruning threshold. On top of this,
+In Tables 13 to 16, we present the full results of         we incorporate the Significance-Aware Token Pro-
+Table 2, including detailed accuracies on eight zero-      tection mechanism mentioned in the paper. This
+shot tasks, and compare our approach with GPTQ             mechanism dynamically identifies critical tokens
+(Frantar et al., 2022), BSP (Li et al., 2024a) and         and prevents the pruning of the least-contributing
+PMQ (Huang et al., 2024a).                                 experts for these critical tokens, even if they meet
+                                                           the original pruning condition.
+A.8 Reproduction Details of Pruning
+                                                           A.9    Completed Results of Pruning
+EES (Lu et al., 2024) and ODP (Huang et al.,
+2024a) are two popular dynamic pruning meth-               In Table 17, we present the full results of Table 3.
+ods for MoE models, both focusing on ignoring              We compare our approach with several other meth-
+the least-contributing experts for each input token.       ods, including EES (Lu et al., 2024) and ODP
+ODP extends EES by incorporating a significance-           (Huang et al., 2024a).
+aware token protection mechanism.
+   For EES, we use the same calibration dataset as         A.10     Completed Results of QESC+PESF
+in its paper to compute the ratio between the weight       In this subsection, leveraging the three quantization
+of the least-contributing expert and the weight of         bit-width settings from QESC and the two pruning
+the most-contributing expert for each token. The           threshold strategies from PESF, we provide a de-
+median of all these ratios is selected as the prun-        tailed evaluation of different combinations on four
+ing threshold. During inference, if the ratio of           models. The results include the average zero-shot
+                                                     12958
+Table 15: Comprehensive comparison of average accuracy of Deepseek-moe-16b-base on 8 zero-shot tasks under
+quantization.
+
+     Bits          Method        PIQA     ARC-E     ARC-C     BOOLQ       HS      WG      MATHQA       MMLU      Avg
+    16.00       Full Precision   80.52     73.19     47.53     72.57     77.43   69.93     31.66       38.18    61.38
+                    GPTQ         76.77     65.78     40.02     67.34     69.41   65.43     27.50       26.76    54.88
+     2.06           PMQ          77.64     64.73     39.85     67.75      68.7   66.22     26.26       27.16    54.79
+                 EAC-MoE         77.48     70.24     42.66     70.20     68.85   67.01     28.91       31.04    57.05
+                    GPTQ         78.29     68.48     41.72     69.88     70.97   67.48     28.17       29.65    56.83
+                     BSP         78.89     70.24     42.32     74.34     72.96   68.59     27.87       30.68    58.24
+     2.54
+                    PMQ          78.78    69.70      41.89     74.29     71.27   67.96     29.25       32.89    58.00
+                 EAC-MoE         78.51     69.11     42.32     74.59     73.97   69.14     28.98       33.02    58.71
+                    GPTQ         78.89     72.22     44.37     72.42     75.15   67.01     29.88       34.72    59.33
+     3.03            BSP         79.68     72.39     44.37     73.98     74.61   68.90     28.14       33.10    59.40
+                 EAC-MoE         80.03     73.15     45.90     75.29     75.68   70.48     31.42       37.83    61.22
+
+Table 16: Comprehensive comparison of average accuracy of Qwen1.5-MoE-A2.7B on 8 zero-shot tasks under
+quantization.
+
+     Bits          Method        PIQA     ARC-E     ARC-C     BOOLQ       HS      WG      MATHQA       MMLU      Avg
+    16.00       Full Precision   80.79     69.44     44.37     79.57     77.17   69.77     35.57       61.08    64.72
+                    GPTQ         75.79     65.53     40.02     72.14     67.06   64.48     30.02       47.07    57.76
+     2.06           PMQ          76.14     65.69     40.11     69.88     68.71   64.52     29.01       48.23    57.79
+                 EAC-MoE         78.40     65.28     40.78     70.37     71.50   65.98     29.28       54.56    59.52
+                    GPTQ         77.48     63.17     39.16     68.69     70.42   64.17     29.28       50.88    57.91
+                     BSP         79.54     65.03     39.59     68.99     73.77   68.51     31.89       55.91    60.40
+     2.54
+                    PMQ          78.16     65.75     41.21     71.34     72.34   68.01     31.66       55.31    60.47
+                 EAC-MoE         78.73    66.50      43.17     73.09     73.53   68.19     32.43       56.12    61.47
+                    GPTQ         79.27     66.16     41.55     77.89     75.49    67.8     31.66       57.87    62.21
+     3.03            BSP         79.68     65.11     42.32     70.73     75.36   66.38     30.79       56.65    60.88
+                 EAC-MoE         80.47    67.30      41.89     77.99     75.79   69.22     31.46       58.97    62.89
+
+ Table 17: Comprehensive comparison of average accuracy of four models on 8 Zero-Shot tasks under pruning.
+
+        Model               Method        PIQA     ARC-E    ARC-C    BOOLQ     HS      WG     MATHQA    MMLU     Avg
+                             bf16         83.57     83.67    59.30    85.35   84.03   76.24    41.64    67.29   72.64
+                             EES          82.70     81.40    58.45    87.74   83.00   75.24    41.14    64.50   71.40
+     Mixtral-8x7B            ODP          82.87     83.21    59.01    84.98   83.69   75.97    40.93    65.17   71.98
+                         PESF (α = 0.3)   83.19     83.29    59.90    85.08   83.40   76.40    40.90    65.36   72.19
+                         PESF (α = 0.7)   68.23     65.15    45.99    78.10   69.39   64.80    29.25    44.86   58.22
+                             bf16         77.69    65.70     53.58    88.35   79.87   76.80    38.32    76.62   69.62
+                             EES          76.50     63.85    51.37    86.94   78.60   75.14    36.25    75.02   67.96
+      Phi3.5-moe             ODP          77.23     64.94    53.55    88.10   79.21   74.93    38.27    75.11   68.92
+                         PESF (α = 0.3)   77.04     65.53    54.01    88.20   79.82   75.30    37.99    76.30   69.27
+                         PESF (α = 0.7)   75.52     64.94    51.54    86.91   79.51   73.16    37.76    74.24   67.95
+                             bf16         80.52     73.19    47.53    72.57   77.43   69.93    31.66    38.18   61.38
+                             EES          79.98     72.85    48.21    72.51   77.33   70.11    29.88    38.33   61.15
+ Deepseek-moe-16b-base       ODP          80.01     72.94    47.41    73.39   77.25   70.14    30.23    38.14   61.19
+                         PESF (α = 0.3)   80.52     73.02    46.93    72.72   77.13   70.32    31.52    38.07   61.28
+                         PESF (α = 0.7)   78.45     73.15    45.90    75.29   75.68   68.51    31.49    34.83   60.41
+                             bf16         80.79     69.44    44.37    79.57   77.17   69.77    35.57    61.08   64.72
+                             EES          80.52     69.11    44.01    79.45   76.87   69.32    35.11    60.97   64.42
+  Qwen1.5-MoE-A2.7B          ODP          80.61     69.24    44.12    79.51   77.01   69.32    35.05    60.95   64.48
+                         PESF (α = 0.3)   80.74     69.28    44.28    79.36   77.24   69.77    35.68    60.80   64.64
+                         PESF (α = 0.7)   80.25     69.11    43.94    77.06   76.44   70.09    35.38    58.72   63.87
+
+
+
+accuracy and inference speedup ratio, along with              and two pruning thresholds, as shown in Table 18.
+specific accuracy on each dataset.                            Furthermore, as shown in Tables 19 to 22, we
+Detailed results. Here, we provide detailed results           report the specific results for various configurations
+of our method under three quantization bit-widths             of the four models on each dataset. "EAC-MoE"
+
+                                                        12959
+Table 18: Comparison of the average accuracy on 8 zero-shot tasks and speedup of inference across four MoE
+models under quantization (QESC) and pruning (PESF). "EAC-MoE" represents the use of conservative PESF
+pruning strategy (α = 0.3) based on QESC, "EAC-MoE∗ " represents the use of PESF (α = 0.7) based on QESC.
+
+                                     Mixtral-8x7B           Phi3.5-moe       Deepseek-moe-16b-base   Qwen1.5-MoE-A2.7B
+     Bits          Method
+                                 0-shot8 ↑ Speedup ↑   0-shot8 ↑ Speedup ↑   0-shot8 ↑  Speedup ↑    0-shot8 ↑ Speedup ↑
+    16.00         Baseline         72.64       1.00      69.62      1.00       61.38      1.00         64.72     1.00
+                 EAC-MoE           65.90       1.82      65.26      1.84       56.75      1.59         61.18     1.64
+     2.06
+                 EAC-MoE∗          49.09       1.93      62.16      2.03       54.81      2.01         60.02     2.08
+                 EAC-MoE           68.60       1.74      65.98      1.80       58.17      1.56         61.41     1.60
+     2.54
+                 EAC-MoE∗          53.01       1.81      63.80      2.02       56.83      1.98         60.57     2.03
+                 EAC-MoE           71.68       1.68      68.31      1.75       61.09      1.55         62.73     1.58
+     3.03
+                 EAC-MoE∗          57.55       1.76      66.66      1.98       58.82      1.96         61.77     2.01
+
+
+Table 19: Detailed results of average accuracy of Mixtral-8x7B on 8 Zero-Shot tasks under quantization and pruning.
+
+      Bits      Method           PIQA    ARC-E     ARC-C     BOOLQ        HS      WG      MATHQA       MMLU        Avg
+     16.00      Full Precision   83.57    83.67      59.3     85.35      84.03   76.24     41.64       67.29      72.64
+                EAC-MoE          79.76    77.78     50.85     77.28      75.80   73.24     35.88       56.60      65.90
+     2.06
+                EAC-MoE∗         61.04    54.42     38.23     69.54      48.15   61.09     24.69       35.58      49.09
+                EAC-MoE          81.28    80.13     54.44     83.85      78.66   74.27     37.39       58.78      68.60
+     2.54
+                EAC-MoE∗         65.29    58.63     39.25     75.05      58.27   61.56     27.10       38.92      53.01
+                EAC-MoE          83.03    82.91     58.28     85.35      82.17   76.87     41.47       63.35      71.68
+     3.03
+                EAC-MoE∗         69.98    64.01     42.04     81.92      67.24   63.22     29.98       42.01      57.55
+
+Table 20: Detailed results of average accuracy of Phi3.5-moe on 8 Zero-Shot tasks under quantization and pruning.
+
+      Bits      Method           PIQA    ARC-E     ARC-C     BOOLQ        HS      WG      MATHQA       MMLU        Avg
+     16.00      Full Precision   77.69    65.70     53.58     88.35      79.87   76.80     38.32       76.62      69.62
+                EAC-MoE          74.16    61.28     48.55     86.64      75.41   73.56     33.10       69.35      65.26
+     2.06
+                EAC-MoE∗         72.80    59.01     49.40     83.27      72.74   69.30     32.09       58.68      62.16
+                EAC-MoE          75.73    60.61     48.72     86.64      76.84   72.69     35.44       71.18      65.98
+     2.54
+                EAC-MoE∗         73.01    58.59     48.38     84.37      74.10   68.67     34.44       68.82      63.80
+                EAC-MoE          76.93    62.38     52.39     88.13      78.38   76.01     36.65       75.57      68.31
+     3.03
+                EAC-MoE∗         74.65    61.28     50.68     86.24      77.77   72.77     36.75       73.17      66.66
+
+
+represents the use of conservative PESF pruning              types ((QA/CR), Math, Code, Specific Language).
+strategy (α = 0.3) based on QESC, while "EAC-                For each row, the left and right plots respectively
+MoE∗ " represents the use of a more aggressive               show the expert selection frequencies of Phi3.5-
+PESF pruning strategy (α = 0.7) based on QESC.               moe on two different datasets of the same task type.
+                                                             From this, a clear pattern can be observed, indi-
+A.11 Task-Preference and Sparsity in                         cating that the MoE model exhibits remarkably
+     Experts-Selection                                       similar expert selection preferences across datasets
+                                                             within the same task category. For example, in the
+In Section 3.3, we calculate the expert selection            first row, as illustrated in the left and right subfig-
+frequency and pairwise cosine similarity of MoE              ures, certain experts such as Expert13 in Layer2,
+models across different datasets for four types of           Expert9 in Layer8, and Expert12 in Layer11 are
+reasoning tasks, providing a macroscopic view of             frequently selected for the openbookqa and arc-
+the task preferences in expert selection. In this            challenge datasets, with average selection frequen-
+section, we delve deeper into the microscopic de-            cies exceeding 30% (note that each layer has 16
+tails, specifically discussing the expert selection          experts, and a completely balanced selection would
+preferences of the Phi3.5-moe and Deepseek-moe-              result in a frequency of 6.25% per expert). Con-
+16b-base models across 8 datasets spanning 4 task            versely, some experts, such as Expert1 in Layer5,
+types. This analysis also aligns with previous work          Expert7 in Layer14, and Expert8 in Layer27, are
+(Li et al., 2024a), further demonstrating their spar-        rarely selected, with frequencies below 1%.
+sity. As shown in Figure 10, the four rows, from
+top to bottom, correspond to four different task                Similarly, in the second row, for the Math
+                                                        12960
+Table 21: Detailed results of average accuracy of Deepseek-moe-16b-base on 8 Zero-Shot tasks under quantization
+and pruning.
+
+      Bits      Method           PIQA    ARC-E    ARC-C    BOOLQ      HS      WG     MATHQA    MMLU      Avg
+     16.00      Full Precision   80.52    73.19    47.53    72.57    77.43   69.93    31.66    38.18    61.37
+                EAC-MoE          77.04    69.11    41.30    72.55    69.85   67.48    28.61    28.07    56.75
+     2.06
+                EAC-MoE∗         75.19    67.93    39.93    70.45    66.55   63.85    27.77    26.81    54.81
+                EAC-MoE          78.29    69.15    42.32    74.50    66.55   63.85    27.77    26.81    54.81
+     2.54
+                EAC-MoE∗         76.17    71.74    41.13    71.74    68.31   66.85    28.11    30.57    56.83
+                EAC-MoE          79.54    73.15    46.16    75.02    75.55   70.24    31.59    37.45    61.09
+     3.03
+                EAC-MoE∗         77.20    71.55    45.05    72.51    72.86   66.46    31.56    33.33    58.82
+
+Table 22: Detailed results of average accuracy of Qwen1.5-MoE-A2.7B on 8 Zero-Shot tasks under quantization
+and pruning.
+
+      Bits      Method           PIQA    ARC-E    ARC-C    BOOLQ      HS      WG     MATHQA    MMLU      Avg
+     16.00      Full Precision   80.79    69.44    44.37    79.57    77.17   69.77    35.57    61.08    64.72
+                EAC-MoE          79.16    65.07    42.83    75.01    72.44   68.19    32.63    54.12    61.18
+     2.06
+                EAC-MoE∗         77.91    64.52    42.15    74.86    70.94   67.09    32.26    50.46    60.02
+                EAC-MoE          78.78    66.75    43.17    72.57    73.53   68.19    32.29    56.01    61.41
+     2.54
+                EAC-MoE∗         77.53    65.24    40.44    74.89    72.49   68.27    32.16    53.52    60.57
+                EAC-MoE          80.41    66.92    42.15    76.88    75.81   69.22    31.72    58.72    62.73
+     3.03
+                EAC-MoE∗         79.16    66.71    41.30    75.35    74.97   68.75    31.99    55.96    61.77
+
+
+task across two datasets, experts such as Expert7          exhibits notable performance degradation. This
+in Layer5, Expert9 in Layer8, and Expert11 in              section delves into this phenomenon and analyzes
+Layer15 are selected with an average frequency             its underlying causes.
+exceeding 40%, while others, such as Expert0 in               Similar to Figure 12, we plot the changes in
+Layer0 and Expert8 in Layer2, are seldom chosen.           Mixtral-8x7B’s average accuracy, expert pruning
+These results provide detailed evidence that Phi3.5-       rate, and inference speedup as the pruning thresh-
+moe demonstrates a high degree of similarity in            old varied. As shown in the figure, unlike Phi3.5-
+expert selection frequencies within task categories        moe and Deepseek-moe-16b-base, where a signifi-
+while also exhibiting significant sparsity. From           cant drop in accuracy only occurs when the pruning
+another perspective, Phi3.5-moe demonstrates en-           threshold exceeded 0.7 and the expert pruning rate
+tirely distinct expert selection preferences across        approached 40%, Mixtral-8x7B begins to show a
+different reasoning tasks. For instance, Expert13 in       noticeable decline in accuracy once the pruning
+Layer2 is frequently selected for (QA/CR) tasks but        threshold surpassed 0.3.
+is neither prominent nor frequently chosen in the             We further analyze the expert selection fre-
+other three tasks. Similarly, Expert7 in Layer14 is        quency of Mixtral-8x7B across two different
+heavily utilized in Code tasks but is rarely selected      datasets. As illustrated in Figure 13, compared to
+in the other three task categories.                        Phi3.5-moe and Deepseek-moe-16b-base, Mixtral-
+   A similar pattern is observed in Deepseek-moe-          8x7B exhibits weaker sparsity in expert selection.
+16b-base, which has 64 experts per layer, as shown         Apart from a few experts, such as Expert6 in
+in Figure 11. While displaying clear intra-category        Layer3 (top) and Expert2 in Layer25 (bottom),
+similarities and inter-category differences in expert      whose average selection frequencies exceed the
+selection, the larger number of experts results in an      mean (0.125), the selection frequencies of the
+even greater degree of sparsity in expert selection        remaining experts are relatively balanced. This
+for Deepseek-moe-16b-base.                                 phenomenon has also been noted in (Jiang et al.,
+                                                           2024; Li et al., 2024a). Consequently, Mixtral-
+A.12 Pruning on Mixtral-8x7B                               8x7B is more sensitive to dynamic expert prun-
+In Section 6.3, when employing a more aggres-              ing compared to the other three models, mak-
+sive pruning strategy, unlike the other three models       ing it less suitable for the aggressive pruning set-
+which maintain relatively stable average accuracy          tings (α = 0.7) proposed in our PESF method.
+under significant inference speedup, Mixtral-8x7B          Nevertheless, our approach achieved commend-
+                                                     12961
+                 Experts-Selection Frequencies for openbookqa (QA / CR)                                       Experts-Selection Frequencies for arc_challenge (QA / CR)
+         0                                                                                           0
+         1                                                                                           1                                                                    0.30
+         2                                                                   0.30                    2
+         3                                                                                           3
+         4                                                                                           4
+         5                                                                                           5
+         6                                                                                           6                                                                    0.25
+         7                                                                   0.25                    7
+         8                                                                                           8
+         9                                                                                           9
+        10                                                                                          10
+        11                                                                                          11                                                                    0.20
+        12                                                                   0.20                   12
+
+
+                                                                                Frequency                                                                                    Frequency
+        13                                                                                          13
+        14                                                                                          14
+Layer                                                                                       Layer
+        15                                                                                          15
+        16                                                                                          16                                                                    0.15
+        17
+        18
+                                                                             0.15                   17
+                                                                                                    18
+        19                                                                                          19
+        20                                                                                          20
+        21                                                                   0.10                   21                                                                    0.10
+        22                                                                                          22
+        23                                                                                          23
+        24                                                                                          24
+        25                                                                                          25
+        26                                                                   0.05                   26                                                                    0.05
+        27                                                                                          27
+        28                                                                                          28
+        29                                                                                          29
+        30                                                                                          30
+        31                                                                   0.00                   31
+             0    1     2   3   4   5   6   7   8    9   10 11 12 13 14 15                                0     1    2   3   4   5   6   7   8    9   10 11 12 13 14 15
+                                            Expert                                                                                       Expert
+                      Experts-Selection Frequencies for mathqa (Math)                                         Experts-Selection Frequencies for minerva_math (Math)
+         0                                                                                           0
+         1                                                                                           1
+         2                                                                                           2
+         3                                                                                           3
+         4                                                                   0.4                     4                                                                    0.4
+         5                                                                                           5
+         6                                                                                           6
+         7                                                                                           7
+         8                                                                                           8
+         9                                                                                           9
+        10                                                                                          10
+        11                                                                   0.3                    11                                                                    0.3
+        12                                                                                          12
+
+
+                                                                              Frequency                                                                                    Frequency
+        13                                                                                          13
+        14                                                                                          14
+Layer                                                                                       Layer
+        15                                                                                          15
+        16                                                                                          16
+        17                                                                                          17
+        18
+        19                                                                   0.2                    18
+                                                                                                    19                                                                    0.2
+        20                                                                                          20
+        21                                                                                          21
+        22                                                                                          22
+        23                                                                                          23
+        24                                                                   0.1                    24                                                                    0.1
+        25                                                                                          25
+        26                                                                                          26
+        27                                                                                          27
+        28                                                                                          28
+        29                                                                                          29
+        30                                                                                          30
+        31                                                                                          31
+             0    1     2   3   4   5   6   7   8    9   10 11 12 13 14 15                                0     1    2   3   4   5   6   7   8    9   10 11 12 13 14 15
+                                            Expert                                                                                       Expert
+                  Experts-Selection Frequencies for humaneval (Code)                                                Experts-Selection Frequencies for mbpp (Code)
+         0                                                                                           0
+         1                                                                                           1
+         2                                                                                           2
+         3                                                                                           3
+         4
+         5                                                                   0.4                     4
+                                                                                                     5                                                                    0.4
+         6                                                                                           6
+         7                                                                                           7
+         8                                                                                           8
+         9                                                                                           9
+        10                                                                                          10                                                                    0.3
+        11                                                                   0.3                    11
+        12                                                                                          12
+
+
+                                                                              Frequency                                                                                    Frequency
+        13                                                                                          13
+        14                                                                                          14
+Layer                                                                                       Layer
+        15                                                                                          15
+        16                                                                                          16
+        17                                                                                          17                                                                    0.2
+        18
+        19                                                                   0.2                    18
+                                                                                                    19
+        20                                                                                          20
+        21                                                                                          21
+        22                                                                                          22
+        23                                                                                          23
+        24                                                                   0.1                    24                                                                    0.1
+        25                                                                                          25
+        26                                                                                          26
+        27                                                                                          27
+        28                                                                                          28
+        29                                                                                          29
+        30                                                                                          30
+        31                                                                                          31
+             0    1     2   3   4   5   6   7   8    9   10 11 12 13 14 15                                0     1    2   3   4   5   6   7   8    9   10 11 12 13 14 15
+                                            Expert                                                                                       Expert
+             Experts-Selection Frequencies for xnli_fr (Specific Language)                               Experts-Selection Frequencies for paws_fr (Specific Language)
+         0                                                                                           0
+         1
+         2
+                                                                                                     1
+                                                                                                     2                                                                    0.40
+         3                                                                                           3
+         4
+         5                                                                   0.4                     4
+                                                                                                     5                                                                    0.35
+         6                                                                                           6
+         7                                                                                           7
+         8                                                                                           8                                                                    0.30
+         9                                                                                           9
+        10                                                                   0.3                    10
+        11                                                                                          11
+        12                                                                                          12
+
+
+                                                                              Frequency                                                                                      Frequency
+        13                                                                                          13                                                                    0.25
+        14                                                                                          14
+Layer                                                                                       Layer
+        15                                                                                          15
+        16                                                                                          16                                                                    0.20
+        17                                                                   0.2                    17
+        18                                                                                          18
+        19                                                                                          19
+        20
+        21
+                                                                                                    20
+                                                                                                    21                                                                    0.15
+        22                                                                                          22
+        23                                                                                          23
+        24
+        25                                                                   0.1                    24
+                                                                                                    25
+                                                                                                                                                                          0.10
+        26                                                                                          26
+        27                                                                                          27                                                                    0.05
+        28                                                                                          28
+        29                                                                                          29
+        30                                                                                          30
+        31                                                                   0.0                    31
+             0    1     2   3   4   5   6   7   8    9   10 11 12 13 14 15                                0     1    2   3   4   5   6   7   8    9   10 11 12 13 14 15
+                                            Expert                                                                                       Expert
+
+                 Figure 10: The frequency of expert selection across 8 datasets spanning 4 task types for Phi3.5-moe.
+
+
+able inference speedup and accuracy retention on                                               et al., 2019), Minerva_Math (Lewkowycz et al.,
+Mixtral-8x7B under conservative pruning settings                                               2022) and Hendrycks_Math (Hendrycks et al.,
+(α = 0.3) . In the future, we aim to explore meth-                                             2021c) are in Math task; Winogrande (ai2, 2019),
+ods to achieve higher pruning rates and speedup                                                PIQA (Bisk et al., 2020), ARC-Challenge (Clark
+while maintaining accuracy on Mixtral-8x7B.                                                    et al., 2018), BoolQ (Clark et al., 2019), MathQA
+                                                                                               (Amini et al., 2019), HellaSwag (Zellers et al.,
+A.13 Datasets used in Expert-Selection                                                         2019), and Social_iqa (Sap et al., 2019) are in
+     Analysis                                                                                  QA/CR task; Humaneval (Chen et al., 2021), Mbpp
+                                                                                               (Austin et al., 2021), Apps (Hendrycks et al.,
+In Section 3.3, we record Expert-Selection fre-                                                2021a) and Conala (Yin et al., 2018) are in code
+quency on 15 datasets of three common cate-                                                    task; Lambada_fr (Paperno et al., 2016), Xnli_fr
+gories of NLP tasks——Math, Code-Generation,                                                    (Conneau et al., 2018), Paws_fr (Zhang et al., 2019)
+Question-Answering or Commonsense-Reasoning                                                    and Arc_fr (Clark et al., 2018) are datasets in
+(QA/CR) and 4 datasets in French language.                                                     French language.
+GSM8K (Cobbe et al., 2021), MathQA (Amini
+                                                                                   12962
+                      Experts-Selection Frequencies for openbookqa (QA / CR)                                                            Experts-Selection Frequencies for arc_challenge (QA / CR)
+           0                                                                                                                      0
+           1                                                                                                                      1
+           2                                                                                             0.14                     2                                                                                                 0.10
+           3                                                                                                                      3
+           4                                                                                                                      4
+           5                                                                                             0.12                     5
+           6                                                                                                                      6
+           7                                                                                                                      7                                                                                                 0.08
+           8                                                                                                                      8
+           9                                                                                             0.10                     9
+          10                                                                                                                     10
+
+
+                                                                                                           Frequency                                                                                                                  Frequency
+          11                                                                                                                     11
+          12                                                                                                                     12                                                                                                 0.06
+Layer                                                                                                                    Layer
+          13                                                                                             0.08                    13
+          14                                                                                                                     14
+          15                                                                                                                     15
+          16
+          17
+                                                                                                         0.06                    16
+                                                                                                                                 17                                                                                                 0.04
+          18                                                                                                                     18
+          19                                                                                             0.04                    19
+          20                                                                                                                     20
+          21                                                                                                                     21
+          22                                                                                                                     22                                                                                                 0.02
+          23
+          24
+                                                                                                         0.02                    23
+                                                                                                                                 24
+          25                                                                                                                     25
+          26                                                                                                                     26
+                0 2 4 6 8 101214161820222426283032343638404244464850525456586062                                                      0 2 4 6 8 101214161820222426283032343638404244464850525456586062
+                                                     Expert                                                                                                                    Expert
+                            Experts-Selection Frequencies for mathqa (Math)                                                              Experts-Selection Frequencies for minerva_math (Math)
+           0                                                                                                                      0                                                                                                 0.200
+           1                                                                                             0.16                     1
+           2                                                                                                                      2
+           3                                                                                                                      3                                                                                                 0.175
+           4                                                                                             0.14                     4
+           5                                                                                                                      5
+           6                                                                                                                      6
+           7                                                                                                                      7                                                                                                 0.150
+           8                                                                                             0.12                     8
+           9                                                                                                                      9
+          10                                                                                                                     10                                                                                                 0.125
+
+                                                                                                           Frequency                                                                                                                    Frequency
+          11                                                                                             0.10                    11
+          12                                                                                                                     12
+Layer     13
+          14                                                                                             0.08            Layer   13
+                                                                                                                                 14                                                                                                 0.100
+          15                                                                                                                     15
+          16                                                                                                                     16                                                                                                 0.075
+          17                                                                                             0.06                    17
+          18                                                                                                                     18
+          19                                                                                                                     19
+          20                                                                                             0.04                    20                                                                                                 0.050
+          21                                                                                                                     21
+          22                                                                                                                     22
+          23                                                                                             0.02                    23                                                                                                 0.025
+          24                                                                                                                     24
+          25                                                                                                                     25
+          26                                                                                                                     26
+                0 2 4 6 8 101214161820222426283032343638404244464850525456586062                                                      0 2 4 6 8 101214161820222426283032343638404244464850525456586062
+                                                     Expert                                                                                                                    Expert
+                        Experts-Selection Frequencies for humaneval (Code)                                                                            Experts-Selection Frequencies for mbpp (Code)                                 0.09
+           0                                                                                                                      0
+           1                                                                                             0.08                     1
+           2                                                                                                                      2                                                                                                 0.08
+           3                                                                                                                      3
+           4                                                                                             0.07                     4
+           5                                                                                                                      5
+           6                                                                                                                      6                                                                                                 0.07
+           7                                                                                                                      7
+           8                                                                                             0.06                     8
+           9                                                                                                                      9                                                                                                 0.06
+          10                                                                                                                     10
+
+
+                                                                                                           Frequency                                                                                                                  Frequency
+          11                                                                                             0.05                    11
+          12                                                                                                                     12                                                                                                 0.05
+Layer     13
+          14                                                                                             0.04            Layer   13
+                                                                                                                                 14
+          15                                                                                                                     15                                                                                                 0.04
+          16                                                                                                                     16
+          17                                                                                             0.03                    17
+          18
+          19
+                                                                                                                                 18
+                                                                                                                                 19
+                                                                                                                                                                                                                                    0.03
+          20                                                                                                                     20
+          21                                                                                             0.02                    21                                                                                                 0.02
+          22                                                                                                                     22
+          23                                                                                                                     23
+          24                                                                                             0.01                    24                                                                                                 0.01
+          25                                                                                                                     25
+          26                                                                                                                     26
+                0 2 4 6 8 101214161820222426283032343638404244464850525456586062                                                      0 2 4 6 8 101214161820222426283032343638404244464850525456586062
+                                                     Expert                                                                                                                    Expert
+                    Experts-Selection Frequencies for xnli_fr (Specific Language)                                                     Experts-Selection Frequencies for paws_fr (Specific Language)                                 0.200
+           0                                                                                                                      0
+           1                                                                                                                      1
+           2                                                                                             0.200                    2
+           3                                                                                                                      3                                                                                                 0.175
+           4                                                                                                                      4
+           5
+           6
+                                                                                                         0.175                    5
+                                                                                                                                  6
+           7                                                                                                                      7                                                                                                 0.150
+           8                                                                                             0.150                    8
+           9                                                                                                                      9
+          10                                                                                                                     10                                                                                                 0.125
+
+                                                                                                             Frequency                                                                                                                  Frequency
+          11                                                                                             0.125                   11
+          12                                                                                                                     12
+Layer     13
+          14                                                                                             0.100           Layer   13
+                                                                                                                                 14                                                                                                 0.100
+          15                                                                                                                     15
+          16                                                                                                                     16                                                                                                 0.075
+          17                                                                                             0.075                   17
+          18                                                                                                                     18
+          19                                                                                                                     19
+          20                                                                                             0.050                   20                                                                                                 0.050
+          21                                                                                                                     21
+          22                                                                                                                     22
+          23                                                                                             0.025                   23                                                                                                 0.025
+          24                                                                                                                     24
+          25                                                                                                                     25
+          26                                                                                                                     26
+                0 2 4 6 8 101214161820222426283032343638404244464850525456586062                                                      0 2 4 6 8 101214161820222426283032343638404244464850525456586062
+                                                     Expert                                                                                                                    Expert
+
+    Figure 11: The frequency of expert selection across 8 datasets spanning 4 task types for Deepseek-moe-16b-base
+                                                                                                                                                         Experts-Selection Frequencies for openbookqa (QA / CR)       0.35
+                                                                                                                                                  0
+                                                                                                                                                  1
+                                     Prunning Performance of Mixtral-8x7B                                                                         2
+                                                                                                                                                  3
+                                                                                                                                                  4
+                                                                                                                                                  5
+                                                                                                                                                  6
+                                                                                                                                                                                                                      0.30
+              100                                                                                                                                 7
+                                                                                                                                                  8
+                                                                                                                                                  9                                                                   0.25
+                                                                                                                                                 10
+                                                                                                                                                 11
+                                                                                                                                                 12
+
+                                                                                                                                                                                                                        Frequency
+                                                                                                                                                 13                                                                   0.20
+                                                                                                                                                 14
+                                                                                                                                         Layer
+                                                                                                                                                 15
+               80                                     -1.7%
+                                                                                                                                                 16
+                                                                                                                                                 17
+                                                                                                                                                 18                                                                   0.15
+                                                              -4.1%                                                                              19
+                                                                                                                                                 20
+                                                                      -8.4%                                                                      21
+                                                                                                                                                 22
+                                                                              -12.4%                                                             23                                                                   0.10
+
+
+
+Metrics (%)
+                                                                                                                                                 24
+               60           Average Accuracy (%)                                       -20.8%
+                                                                                                                                                 25
+                                                                                                                                                 26
+                                                                                                                                                 27
+                                                                                                -25.5%                                           28                                                                   0.05
+                            Expert Prune Ratio (%)                                                                                               29
+                                                                                                                                                 30
+                                                                                                                                                 31
+               40           Relative Latency (%)                                                                                                        0        1       2       3            4   5     6        7
+                                                                                                                                                                                     Expert
+                                                                                                                                                            Experts-Selection Frequencies for humaneval (Code)
+                                                                                                                                                  0
+                                                                                                                                                  1                                                                  0.225
+               20                                                                                                                                 2
+                                                                                                                                                  3
+                                                                                                                                                  4
+                                                                                                                                                  5
+                                                                                                                                                  6
+                                                                                                                                                  7
+                                                                                                                                                                                                                     0.200
+                                                                                                                                                  8
+                                                                                                                                                  9
+                                                                                                                                                 10                                                                  0.175
+                0                                                                                                                                11
+                                                                                                                                                 12
+
+                                                                                                                                                                                                                        Frequency
+                                                                                                                                                 13
+                                                                                                                                                 14                                                                  0.150
+                      0.0      0.1    0.2    0.3      0.4     0.5     0.6     0.7      0.8      0.9       1.0                            Layer
+                                                                                                                                                 15
+                                                                                                                                                 16
+                                                   Pruning Threshold                                                                             17
+                                                                                                                                                 18
+                                                                                                                                                 19
+                                                                                                                                                 20
+                                                                                                                                                                                                                     0.125
+                                                                                                                                                 21
+                                                                                                                                                 22
+                                                                                                                                                 23
+                                                                                                                                                 24                                                                  0.100
+                                                                                                                                                 25
+                                                                                                                                                 26
+  Figure 12: The variations in the model’s average ac-                                                                                           27
+                                                                                                                                                 28
+                                                                                                                                                 29
+                                                                                                                                                 30
+                                                                                                                                                                                                                     0.075
+                                                                                                                                                 31                                                                  0.050
+  curacy, expert pruning rate, and inference acceleration                                                                                               0        1      2       3
+                                                                                                                                                                                     Expert
+                                                                                                                                                                                              4   5    6         7
+
+  effect with respect to changes in the pruning threshold
+  for Mixtral-8x7B.                                                                                                         Figure 13: The frequency of expert selection on open-
+                                                                                                                            bookqa and humaneval for Mixtral-8x7B.
+
+                                                                                                                12963
+

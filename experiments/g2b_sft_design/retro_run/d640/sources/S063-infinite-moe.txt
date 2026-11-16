@@ -1,0 +1,486 @@
+          ∞-MoE: Generalizing Mixture of Experts to Infinite Experts
+
+                              Shota Takashiro, Takeshi Kojima,
+                    Shohei Taniguchi, Yusuke Iwasawa, Yutaka Matsuo
+           The University of Tokyo, Hongo 7-3-1, Bunkyo-ku, Tokyo, 113-8656 Japan
+                         {takashiro, taniguchi, t.kojima, iwasawa, matsuo}@weblab.t.u-tokyo.ac.jp
+
+
+
+
+                       Abstract                                of specialized experts , MoE-based architectures
+                                                               can efficiently store large amounts of knowledge
+    The Mixture of Experts (MoE) selects a                     sparsely (Dai et al., 2024; Jiang et al., 2024). Re-
+    few feed-forward networks (FFNs) per token,
+    achieving an effective trade-off between com-
+                                                               cent large-scale models such as DeepSeek (Dai
+    putational cost and performance. In conven-                et al., 2024), Mistral (Jiang et al., 2024), and
+    tional MoE, each expert is treated as entirely             Phi (Abdin et al., 2024) have successfully adopted
+    independent, and experts are combined in a dis-            MoE designs, demonstrating that sparse routing
+    crete space. As a result, when the number of ex-           can significantly improve performance without in-
+    perts increases, it becomes difficult to train each        curring prohibitive computational expense.
+    expert effectively. To stabilize training while               A notable trend in recent MoE research is to ag-
+    increasing the number of experts, we propose
+                                                               gressively increase the number of experts for finer-
+    ∞-MoE that selects a portion of the parameters
+    of large FFNs based on continuous values sam-              grained specialization. Empirical evidence shows
+    pled for each token. By considering experts                that larger expert pools improve overall capacity
+    in a continuous space, this approach allows                and often yield higher accuracy with similar or re-
+    for an infinite number of experts while main-              duced compute costs (Fedus et al., 2022; Lepikhin
+    taining computational efficiency. Experiments              et al., 2020). For instance, PEER (He, 2024) can
+    show that a GPT-2 Small-based ∞-MoE model,                 handle millions of experts, and recent theoretical
+    with 129M active and 186M total parameters,                work (Clark et al., 2022) confirms that MoE perfor-
+    achieves comparable performance to a dense
+    GPT-2 Medium with 350M parameters. Adjust-
+                                                               mance scales predictably with the expert count.
+    ing the number of sampled experts at inference                Following this trend, a natural question arises:
+    time allows for a flexible trade-off between ac-           can we achieve even better performance by fur-
+    curacy and speed, with an improvement of up                ther increasing the number of experts to infin-
+    to 2.5% in accuracy over conventional MoE.                 ity? In principle, having more experts should allow
+                                                               for even more specialized representations, poten-
+                                                               tially boosting generalization across diverse tasks.
+1   Introduction
+                                                                  We introduce ∞-MoE, which moves from a dis-
+Large language models (LLMs) have recently                     crete set of experts to a continuous domain, allow-
+achieved remarkable performance across a broad                 ing theoretically unbounded expert capacity. In this
+range of natural-language processing (NLP) tasks,              framework, each input samples from a continuum
+such as machine translation, question answering,               of experts, taking the concept of “increasing ex-
+and code generation (Chen et al., 2021; Liu et al.,            perts” to the extreme. Despite the potential for an
+2021). These advances are primarily driven by                  infinite number of experts, our proposed ∞-MoE
+scaling up model parameters, training data, and                remains computationally tractable because of its
+compute resources (Kaplan et al., 2020). However,              sparse activation of only a small number of sampled
+simply increasing model size leads to substantial              experts at any given time. This design preserves the
+computational and memory overheads, motivating                 efficiency of sparse routing while offering signifi-
+research into more efficient strategies for scaling.           cantly enhanced model capacity. Through experi-
+   Mixture of Experts (MoE) (Shazeer et al., 2017)             ments on GPT-2 Small and Medium (Radford et al.,
+stands out for its ability to expand parameter count           2019), we observed that the GPT-2 Small-based ∞-
+while maintaining relatively low per-token com-                MoE variant (129 million active parameters, 186
+pute costs. By routing each input to a subset                  million total) achieves performance comparable to
+                                                           448
+       Proceedings of the 19th Conference of the European Chapter of the Association for Computational Linguistics
+                                         Volume 2: Short Papers, pages 448–456
+                           March 24-29, 2026 ©2026 Association for Computational Linguistics
+Figure 1: Overview of the proposed Infinite Mixture of Experts (∞-MoE). The router outputs a continuous
+distribution over the expert space, and each sample selects a unique expert.
+
+
+that of a dense GPT-2 Medium model with 350             3     Proposed Method
+million parameters. Furthermore, increasing the
+                                                        This section presents our ∞-MoE framework. We
+number of samples during inference yields addi-
+                                                        first introduce a generalized MoE formulation for
+tional accuracy gains, and reducing it still main-
+                                                        the standard case, then detail the ∞-MoE model,
+tains a 2.5% accuracy improvement over standard
+                                                        which extends MoE to a continuous expert space.
+MoE, enabling flexible tradeoffs between speed
+and accuracy.                                           3.1    Mixture of Experts
+                                                        Let Z = {1, 2, . . . , n} be a discrete index set of
+2   Related Work                                        n experts. Let x ∈ Rdin denote the input. Each
+                                                        expert is a function:
+MoE was first proposed to split a problem space
+into multiple specialized expert networks (Jacobs                   f (x, i) : Rdin × Z → Rdout ,
+et al., 1991), and has lately gained popularity for     where i ∈ Z indexes the expert. A router produces
+LLMs. A central advantage in LLMs is that rout-         a probability distribution p(i|x) over experts.
+ing each token to just a few experts can greatly           The MoE output is the expected expert output:
+expand parameter capacity without a matching in-
+                                                                             n
+                                                                             X
+crease in compute (Shazeer et al., 2017; Lepikhin
+                                                                      y =          p(i | x) f (x, i)         (1)
+et al., 2020; Fedus et al., 2022). For instance,                             i=1
+GShard (Lepikhin et al., 2020) and Switch Trans-
+former (Fedus et al., 2022) employ sparse expert        Connection to Standard MoE. Standard MoE
+activation to train models with hundreds of billions    can be seen as a special case where the general
+of parameters, though they typically rely on a small    expert function f (x, i) simply selects the i-th ex-
+expert pool (16 to a few hundred) that restricts spe-   pert from a set of n pre-defined expert functions,
+cialization.                                            {e1 (x), . . . , en (x)}; that is, f (x, i) = ei (x). The
+                                                        router typically uses a softmax function to compute
+   Recent work addresses this issue by substantially
+                                                        the probability of selecting expert i:
+raising the expert count. PEER (He, 2024) scales
+up to a million experts, demonstrating richer spe-               p(i|x) = softmax(T opK(g(x)))i              (2)
+cialization by novel routing mechanisms. Theo-
+retically, increasing experts improves performance      where g(x) ∈ Rn is a vector of scores produced by
+without linearly increasing compute (Clark et al.,      the router network. With a top-k operation select-
+2022; Ludziejewski et al., 2024), but router over-      ing a subset K of experts, the final output is
+                                                                           X
+head can grow large or over-compressed experts                        y=      p(i|x) ei (x).           (3)
+may degrade accuracy (Ludziejewski et al., 2024).                            i∈K
+                                                    449
+Table 1: Zero-shot performance on various benchmarks (BoolQ (Clark et al., 2019), HellaSwag (Zellers et al., 2019),
+WinoGrande (Sakaguchi et al., 2021), ARC-e/c (Boratko et al., 2018), OpenBookQA (Banerjee et al., 2019), and
+RACE-high (Lai et al., 2017)). “Active/Total Param” indicates the approximate number of parameters used during
+forward vs. total parameters.
+
+ Model                Active/Total Param   BoolQ(↑)   HellaSwag(↑)     WinoGrande(↑)    ARC-e(↑)   ARC-c(↑)   OBQA(↑)   RACE-high(↑)   Avg(↑)
+                                                                 GPT-2 Small
+ Dense                   124M/124M           60.1         29.2                 50.8       43.1       19.4       15.2        51.3        38.5
+ Switch Transformer      124M/181M           60.1         29.2                 51.2       43.1       18.0       14.4        51.3        38.2
+ MoE                     124M/181M           60.5         29.5                 51.5       44.6       18.5       15.8        51.3        38.8
+ ∞-MoE                   129M/186M           59.6         29.8                 54.2       46.0       18.9       17.6        52.3        39.8
+                                                            GPT-2 Medium
+ Dense                   350M/350M           60.7         31.4                 48.8       47.1       20.1       17.6        53.1        39.8
+ Switch Transformer      350M/556M           58.4         31.5                 50.0       48.0       20.0       16.2        55.2        39.9
+ MoE                     350M/556M           59.3         32.7                 50.7       48.3       20.6       17.8        52.7        40.3
+ ∞-MoE                   362M/568M           56.6         33.7                 51.6       49.7       21.5       18.8        57.0        41.3
+
+
+
+
+This result clearly demonstrates that the standard                              only the largest N % of nodes and sets the rest to 0:
+MoE is a special case of this discrete formulation.                                            (
+                                                                                                 m̂i if m̂i is top N % values,
+3.2      ∞-MoE: Infinite Experts                                                 mask(z)i =                                       (6)
+                                                                                                 0    otherwise.
+∞-MoE extends the discrete MoE to a continuous,
+potentially uncountably infinite, expert space Z ⊆                             Because the retained entries preserve their original
+Rdz . The router defines a probability density p(z|x)                          values, the resulting mask is partially “soft” for the
+over Z. The model output is                                                    selected positions, while all other positions become
+                 Z                                                             strictly zero. Given this mask, the expert output
+                                                                               f (x, z) is computed as
+            y=       p(z | x) f (x, z) dz         (4)
+                         Z                                                                                                 
+                                                                                   f (x, z) = W2 Act(W1 x) ⊙ mask(z) , (7)
+We approximate this integral by Monte Carlo sam-
+pling: We sample z ∼ p(z|x) and use f (x, z) as                                where Act(·) is a nonlinear activation, ⊙
+an estimator of y.                                                             is element-wise multiplication, and W1 ∈
+Router Design.            We use a Gaussian density for                        Rdff ×din , W2 ∈ Rdout ×dff are learnable weight ma-
+the router:                                                                    trices. Through this mechanism, each sampled z
+                                                                               effectively activates a distinct subset of the FFN’s
+             p(z | x) = N (z | µ(x), Σ(x)),                         (5)        neurons, mirroring the sparsity in conventional
+                                                                               MoE models but generalized to infinite experts.
+where a small neural network predicts µ(x) and
+Σ(x) (i.e., all off-diagonal entries are zero) from                             4     Experiments
+x. During training, we sample z (k) ∼ p(z | x) K                               We evaluated the effectiveness of ∞-MoE using
+times (k = 1, . . . , K), allowing the router to learn                         GPT-2 Small (∼124 million parameters) and GPT-
+to allocate probability mass to appropriate regions                            2 Medium (∼350 million parameters) on a broad
+of Z.                                                                          range of natural-language understanding tasks.
+Expert Design. We treat z as a continuous expert                                4.1    Setup
+index sampled from the router. Intuitively, each dis-
+                                                                               Data. We pre-trained our models on a large-scale
+tinct value of z corresponds to a different expert in
+                                                                               web corpus called FineWeb (Penedo et al., 2024),
+an infinite expert space. Our feed-forward network
+                                                                               from which we extracted 10 billion tokens. For fine-
+(FFN) is then modulated by a mask that “turns off”
+                                                                               tuning or direct evaluation, we used the zero-shot
+certain neurons in the intermediate layer, allowing
+                                                                               setting on standard NLP benchmarks.
+the model to dynamically select which subset of
+parameters is active.                                                           Compared Methods. We compared four
+   Formally, let Wz ∈ Rdff ×dz . Given z sampled                                architectures:
+from Equation 5, we apply a top-N % operator on                                 r Dense (FFN): A standard transformer with a
+intermediate neurons m̂i = Wz z, which keeps                                    single FFN layer shared by all inputs.
+                                                                          450
+Figure 2: Comparison of MoE and ∞-MoE models on several tasks while varying the number of experts K ∈
+{1, 2, 3, 4, 8}. For GPT-2 Small, K = 2 yields 124 million active parameters.∞-MoE consistently achieves strong
+accuracy across a wide range of K, even with fewer experts.
+
+
+r Switch Transformer (Top-1): Routes each token          By contrast, ∞-MoE scales more smoothly with
+to exactly one expert.                                   K, yielding robust gains and maintaining strong
+r MoE (Top-2): A classic sparse MoE setting that         performance even at lower K (achieving a 2.5%
+activates the top-2 experts for each token. In this      improvement over standard MoE). Moreover, treat-
+configuration, the total number of experts is fixed      ing experts as a continuous space enables flexible
+at 4.                                                    inference, allowing users to adjust K according to
+r ∞-MoE: Our proposed method with an infinite            hardware constraints or latency requirements.
+expert space. During both training and testing, two         These results demonstrate that ∞-MoE com-
+samples are drawn (i.e., K = 2); with one sample,        bines the expressiveness of an unbounded expert
+only 25% of the overall expert space is active.          ensemble with the efficiency of sparse MoE, mak-
+                                                         ing it well suited to a variety of runtime conditions.
+4.2 Main Results                                         5.2   Scaling with Dataset Size
+Table 1 presents the zero-shot performance of each       To evaluate the effectiveness of our proposed ∞-
+model on GPT-2 Small and GPT-2 Medium. Across            MoE method under increasing dataset sizes, we
+all tasks, ∞-MoE consistently outperformed the           conducted experiments using a GPT-2 Small ar-
+Dense baseline, Switch Transformer, and stan-            chitecture as the base model. We measured the
+dard MoE. Notably, for GPT-2 Small, ∞-MoE                accuracy on the HellaSwag dataset, progressively
+achieved the highest average score of 39.8 versus        increasing the training data size in increments of 10
+38.5 (Dense), 38.2 (Switch), and 38.8 (MoE). We          billion tokens up to 100 billion. The results were
+observed similar improvements with the GPT-2             plotted as shown in Figure 3.
+Medium variant, where ∞-MoE again attained the
+best average accuracy (41.3).                            5.3   Dimension of Continuous Index z
+5   Ablations                                            We varied the dimensionality of the continuous
+                                                         expert index z and report the perplexity in Table 2.
+5.1 Scaling with sampling (K)                            Increasing the dimension improved performance
+Figure 2 compares ∞-MoE with standard MoE                up to dz = 128, but larger dimensions provided no
+across multiple tasks by varying K. In the conven-       further gain. This result suggests that a moderate
+tional setup, increasing K can improve accuracy          index dimension is sufficient to represent diverse
+but may also introduce instability at high values.       experts.
+                                                      451
+Figure 3: Accuracy on HellaSwag as a function of train-
+ing data size (in billions of tokens). ∞-MoE is com-
+pared against a MoE baseline (GPT-2 Small backbone).          Figure 4: FFN forward latency vs. active rate. The
+                                                              custom kernel achieved 1.25-fold speedup.
+
+Table 2: Ablation on the dimension of the continuous
+index z. Lower is better.                                     5.5    Latency Profiling: Custom Kernel
+                                                              We measured end-to-end FFN forward latency (ms)
+                      dz       PPL                            while varying the active rate (percentage of FFN
+                      32       3.244                          hidden units kept by the mask). All runs used the
+                      64       3.220                          same batch size and sequence length on a single
+                      128      3.213                          GPU after warmup. We compared a PyTorch ref-
+                      256      3.219                          erence (Ours) with a fused CUDA implementation
+                                                              that applied the mask and reduction in one pass
+                                                              (Ours w/ custom kernel). Results (Fig. 4) show
+5.4 Routing Stability                                         consistently lower latency for the custom kernel
+We measured routing stability using the normalized            and approximately 1.25-fold speedup; latency re-
+routing entropy. For each mini-batch, we sampled              mained nearly flat across active rates for the custom
+ (k)
+zt ∼ p(z | xt ) (k = 1, . . . , K) and obtained the           kernel.
+                          (k)
+active neuron set S(zt ) ⊆ {1, . . . , dff } from the         6     Conclusion
+top-N % mask. We defined the empirical selection
+distribution over FFN neurons as                              We present ∞-MoE, which extends MoE from a
+         P                                                    finite set of experts to a continuous (effectively in-
+                            (k)
+           t,k 1[j ∈ S(zt )]                                  finite) expert space. It activates only a few sampled
+  qj =      P                    (j = 1, . . . , dff ),
+                   |S(z
+                        (k)
+                            )|                                experts per token, preserving MoE-like efficiency
+               t,k      t
+                                                      (8)     while improving accuracy. On GPT-2 Small and
+and computed                                                  Medium, ∞-MoE outperformed Switch and stan-
+                                                              dard MoE, and tuning the number of samples K at
+                      Pdff
+                  −                                           inference provides a clear speed–accuracy tradeoff.
+        e               j=1 qj log qj
+        H(q) =                          ∈ [0, 1].    (9)
+                           log dff                            Limitations
+Higher eH(q) indicates more uniform utilization.              Although ∞-MoE offers a promising framework
+                       e
+As shown in Table 3, H(q)   quickly stabilized at a           for extending MoE models to an infinite expert
+high value during training.                                   space, several open challenges remain:
+
+                                    e
+Table 3: Normalized routing entropy H(q) during train-            1. Scaling Beyond GPT-2 Medium.
+ing.                                                                 Although our experiments focused on GPT-2
+                                                                     Small and Medium, the behavior of ∞-MoE
+                                     e                               when scaling to larger models (e.g., GPT-3
+               Training Step         H(q)
+                                                                     and beyond) is not yet fully understood. In
+                      5k             0.966                           particular, it is unclear how performance and
+                      10k            0.902                           efficiency will change when:
+                      15k            0.893
+                                                                       • Increasing the total number of parame-
+                      20k            0.893
+                                                                         ters while keeping the active (per-token)
+                                                            452
+        parameter count fixed.                             a result, naive implementations often rely on
+      • Scaling both active and total parameters           extra indexing and accumulation steps, which
+        in tandem.                                         makes kernel fusion and vectorized execution
+                                                           harder and reduces practical hardware utiliza-
+   These scenarios raise questions about poten-            tion.
+   tial bottlenecks and tradeoffs in both training
+   and inference at extreme scales.                        In our experiments, we prioritized throughput
+                                                           over strictly minimizing FLOPs, and imple-
+2. Router Distributions.                                   mented the FFN computation using masked
+   Our current implementation employs a uni-               dense matrix multiplications that include the
+   modal Gaussian router for simplicity. How-              masking operation in the matmul pipeline.
+   ever, richer distributions, such as mixtures of         This design allows using fixed-shape GEMMs
+   Gaussians or nonparametric density estima-              with shared weights across samples, enabling
+   tors, could offer more expressive expert allo-          highly optimized kernels (e.g., Tensor Core)
+   cations, especially in high-dimensional expert          and improving wall-clock efficiency, at the
+   spaces. Although this approach may improve              cost of performing additional arithmetic com-
+   coverage of diverse input patterns, designing           pared to ideal sparse execution. Closing the
+   efficient sampling and sparse-inference mech-           remaining gap between theoretical compute
+   anisms becomes more complex, and variance               savings and practical speed likely requires fur-
+   reduction in training remains an open chal-             ther system-level optimizations, as well as bet-
+   lenge.                                                  ter compiler/runtime or hardware support for
+                                                           dynamic sparsity.
+3. Applicability to Other Domains.
+   Although our study highlights ∞-MoE’s util-
+   ity in language modeling, it remains unclear
+   how readily this framework generalizes to
+                                                      References
+   other domains such as vision (e.g., ViT) or        Marah Abdin, Jyoti Aneja, Hany Awadalla, Ahmed
+   multimodal vision-language models (VLMs).           Awadallah, Ammar Ahmad Awan, Nguyen Bach,
+                                                       Amit Bahree, Arash Bakhtiari, Jianmin Bao, Harkirat
+   Practical concerns include adapting continu-        Behl, Alon Benhaim, Misha Bilenko, Johan Bjorck,
+   ous expert indices to handle different input        Sébastien Bubeck, Martin Cai, Qin Cai, Vishrav
+   modalities, ensuring sparse and efficient rout-     Chaudhary, Dong Chen, Dongdong Chen, Weizhu
+   ing for high-resolution data, and maintaining       Chen, Yen-Chun Chen, Yi-Ling Chen, Hao Cheng,
+                                                       Parul Chopra, Xiyang Dai, Matthew Dixon, Ro-
+   competitive accuracy in tasks beyond NLP.           nen Eldan, Victor Fragoso, Jianfeng Gao, Mei Gao,
+                                                       Min Gao, Amit Garg, Allie Del Giorno, Abhishek
+4. Training FLOPs and scalability. From a              Goswami, Suriya Gunasekar, Emman Haider, Jun-
+   compute perspective, ∞-MoE preserves the            heng Hao, Russell J. Hewett, Wenxiang Hu, Jamie
+   MoE property that per-token FFN FLOPs               Huynh, Dan Iter, Sam Ade Jacobs, Mojan Javaheripi,
+   scale with the activated fraction of parameters.    Xin Jin, Nikos Karampatziakis, Piero Kauffmann,
+                                                       Mahoud Khademi, Dongwoo Kim, Young Jin Kim,
+   Theoretically, with K samples and an FFN            Lev Kurilenko, James R. Lee, Yin Tat Lee, Yuanzhi
+   active ratio r (top-N % masking), the domi-         Li, Yunsheng Li, Chen Liang, Lars Liden, Xihui
+   nant FFN compute is approximately O(K · r)          Lin, Zeqi Lin, Ce Liu, Liyuan Liu, Mengchen Liu,
+   of a dense FFN, and the routing overhead is         Weishung Liu, Xiaodong Liu, Chong Luo, Piyush
+                                                       Madan, Ali Mahmoudzadeh, David Majercak, Matt
+   small. However, lower FLOPs do not always           Mazzola, Caio César Teodoro Mendes, Arindam Mi-
+   translate to faster training in practice. Even      tra, Hardik Modi, Anh Nguyen, Brandon Norick,
+   with our fused CUDA kernel (Figure 4), end-         Barun Patra, Daniel Perez-Becker, Thomas Portet,
+   to-end throughput can be slower than standard       Reid Pryzant, Heyang Qin, Marko Radmilac, Liliang
+                                                       Ren, Gustavo de Rosa, Corby Rosset, Sambudha Roy,
+   MoE systems because the mask depends on             Olatunji Ruwase, Olli Saarikivi, Amin Saied, Adil
+   the input token. Since the set of active hidden     Salim, Michael Santacroce, Shital Shah, Ning Shang,
+   units changes across tokens and samples, it is      Hiteshi Sharma, Yelong Shen, Swadheen Shukla, Xia
+   difficult to batch computation into fixed-shape     Song, Masahiro Tanaka, Andrea Tupini, Praneetha
+                                                       Vaddamanu, Chunyu Wang, Guanhua Wang, Lijuan
+   GEMMs(general matrix multiplications, i.e.,         Wang, Shuohang Wang, Xin Wang, Yu Wang, Rachel
+   standard GPU matrix-multiply kernels) and           Ward, Wen Wen, Philipp Witte, Haiping Wu, Xiaoxia
+   to reuse a single highly optimized kernel. As       Wu, Michael Wyatt, Bin Xiao, Can Xu, Jiahang Xu,
+                                                   453
+  Weijian Xu, Jilong Xue, Sonali Yadav, Fan Yang,          William Fedus, Barret Zoph, and Noam Shazeer. 2022.
+  Jianwei Yang, Yifan Yang, Ziyi Yang, Donghan Yu,           Switch transformers: Scaling to trillion parameter
+  Lu Yuan, Chenruidong Zhang, Cyril Zhang, Jianwen           models with simple and efficient sparsity. Journal of
+  Zhang, Li Lyna Zhang, Yi Zhang, Yue Zhang, Yunan           Machine Learning Research, 23(120):1–39.
+  Zhang, and Xiren Zhou. 2024. Phi-3 technical report:
+  A highly capable language model locally on your          Xu Owen He. 2024. Mixture of a million experts.
+  phone. Preprint, arXiv:2404.14219.                       Robert Jacobs, Michael Jordan, Steven Nowlan, and
+Pratyay Banerjee, Kuntal Kumar Pal, Arindam Mitra,           Geoffrey Hinton. 1991. Adaptive mixtures of local
+  and Chitta Baral. 2019. Careful selection of knowl-        experts. Neural Computation, 3:79–87.
+  edge to solve open book question answering. In           Albert Q. Jiang, Alexandre Sablayrolles, Antoine
+  Proceedings of the 57th Annual Meeting of the Asso-        Roux, Arthur Mensch, Blanche Savary, Chris
+  ciation for Computational Linguistics, pages 6120–         Bamford, Devendra Singh Chaplot, Diego de las
+  6129, Florence, Italy. Association for Computational       Casas, Emma Bou Hanna, Florian Bressand, Gi-
+  Linguistics.                                               anna Lengyel, Guillaume Bour, Guillaume Lam-
+Michael Boratko, Harshit Padigela, Divyendra Mikki-          ple, Lélio Renard Lavaud, Lucile Saulnier, Marie-
+  lineni, Pritish Yuvraj, Rajarshi Das, Andrew McCal-        Anne Lachaux, Pierre Stock, Sandeep Subramanian,
+  lum, Maria Chang, Achille Fokoue-Nkoutche, Pavan           Sophia Yang, Szymon Antoniak, Teven Le Scao,
+  Kapanipathi, Nicholas Mattei, Ryan Musa, Kartik            Théophile Gervet, Thibaut Lavril, Thomas Wang,
+  Talamadupula, and Michael Witbrock. 2018. A sys-           Timothée Lacroix, and William El Sayed. 2024. Mix-
+  tematic classification of knowledge, reasoning, and        tral of experts. Preprint, arXiv:2401.04088.
+  context within the ARC dataset. In Proceedings of        Jared Kaplan, Sam McCandlish, Tom Henighan, Tom B.
+  the Workshop on Machine Reading for Question An-            Brown, Benjamin Chess, Rewon Child, Scott Gray,
+  swering, pages 60–70, Melbourne, Australia. Associ-         Alec Radford, Jeffrey Wu, and Dario Amodei. 2020.
+  ation for Computational Linguistics.                        Scaling laws for neural language models. CoRR,
+Mark Chen, Jerry Tworek, Heewoo Jun, Qiming                   abs/2001.08361.
+ Yuan, Henrique Ponde de Oliveira Pinto, Jared Ka-         Guokun Lai, Qizhe Xie, Hanxiao Liu, Yiming Yang,
+ plan, Harri Edwards, Yuri Burda, Nicholas Joseph,           and Eduard Hovy. 2017. RACE: Large-scale ReAd-
+ Greg Brockman, et al. 2021. Evaluating large                ing comprehension dataset from examinations. In
+ language models trained on code. arXiv preprint             Proceedings of the 2017 Conference on Empirical
+ arXiv:2107.03374.                                           Methods in Natural Language Processing, pages 785–
+Aidan Clark, Diego De Las Casas, Aurelia Guy, Arthur         794, Copenhagen, Denmark. Association for Compu-
+  Mensch, Michela Paganini, Jordan Hoffmann, Bog-            tational Linguistics.
+  dan Damoc, Blake Hechtman, Trevor Cai, Sebastian         Dmitry Lepikhin, HyoukJoong Lee, Yuanzhong Xu,
+  Borgeaud, George Bm Van Den Driessche, Eliza              Dehao Chen, Orhan Firat, Yanping Huang, Maxim
+  Rutherford, Tom Hennigan, Matthew J Johnson,              Krikun, Noam Shazeer, and Zhifeng Chen. 2020.
+  Albin Cassirer, Chris Jones, Elena Buchatskaya,           Gshard: Scaling giant models with conditional
+  David Budden, Laurent Sifre, Simon Osindero, Oriol        computation and automatic sharding. Preprint,
+  Vinyals, Marc’Aurelio Ranzato, Jack Rae, Erich            arXiv:2006.16668.
+  Elsen, Koray Kavukcuoglu, and Karen Simonyan.
+  2022. Unified scaling laws for routed language mod-      Pengfei Liu, Weizhe Yuan, Jinlan Fu, Zhengbao Jiang,
+  els. In Proceedings of the 39th International Con-         Hiroaki Hayashi, and Graham Neubig. 2021. Pre-
+  ference on Machine Learning, volume 162 of Pro-            train, prompt, and predict: A systematic survey of
+  ceedings of Machine Learning Research, pages 4057–         prompting methods in natural language processing.
+  4086. PMLR.                                                arXiv preprint arXiv:2107.13586.
+Christopher Clark, Kenton Lee, Ming-Wei Chang,             Jan Ludziejewski, Jakub Krajewski, Kamil Adam-
+  Tom Kwiatkowski, Michael Collins, and Kristina             czewski, Maciej Pióro, Michał Krutul, Szymon
+  Toutanova. 2019. BoolQ: Exploring the surprising           Antoniak, Kamil Ciebiera, Krystian Król, Tomasz
+  difficulty of natural yes/no questions. In Proceedings     Odrzygóźdź, Piotr Sankowski, Marek Cygan, and Se-
+  of the 2019 Conference of the North American Chap-         bastian Jaszczur. 2024. Scaling laws for fine-grained
+  ter of the Association for Computational Linguistics:      mixture of experts. In Proceedings of the 41st Inter-
+  Human Language Technologies, Volume 1 (Long and            national Conference on Machine Learning, volume
+  Short Papers), pages 2924–2936, Minneapolis, Min-          235 of Proceedings of Machine Learning Research,
+  nesota. Association for Computational Linguistics.         pages 33270–33288. PMLR.
+Damai Dai, Chengqi Deng, Chenggang Zhao, R. X.             Guilherme Penedo, Hynek Kydlíček, Loubna Ben al-
+  Xu, Huazuo Gao, Deli Chen, Jiashi Li, Wangding             lal, Anton Lozhkov, Margaret Mitchell, Colin Raffel,
+  Zeng, Xingkai Yu, Y. Wu, Zhenda Xie, Y. K. Li,             Leandro Von Werra, and Thomas Wolf. 2024. The
+  Panpan Huang, Fuli Luo, Chong Ruan, Zhifang Sui,           fineweb datasets: Decanting the web for the finest
+  and Wenfeng Liang. 2024. Deepseekmoe: Towards              text data at scale. In The Thirty-eight Conference on
+  ultimate expert specialization in mixture-of-experts       Neural Information Processing Systems Datasets and
+  language models. Preprint, arXiv:2401.06066.               Benchmarks Track.
+                                                         454
+Alec Radford, Jeffrey Wu, Rewon Child, David Luan,       D.2     Comparison with More Experts
+  Dario Amodei, and Ilya Sutskever. 2019. Language
+  models are unsupervised multitask learners. OpenAI.    To test whether increasing the number of discrete
+  Accessed: 2024-11-15.                                  experts is sufficient, we compare ∞-MoE with a
+                                                         16-expert MoE baseline (top-2) trained on 10B to-
+Keisuke Sakaguchi, Ronan Le Bras, Chandra Bhagavat-      kens. We keep the active parameter budget the
+  ula, and Yejin Choi. 2021. Winogrande: an adver-       same by using top-2 activation in both models. As
+  sarial winograd schema challenge at scale. Commun.
+                                                         shown in Table 6, ∞-MoE achieves lower perplex-
+  ACM, 64(9):99–106.
+                                                         ity, suggesting better parameter efficiency than sim-
+Noam Shazeer, Azalia Mirhoseini, Krzysztof Maziarz,      ply adding more discrete experts.
+  Andy Davis, Quoc Le, Geoffrey Hinton, and
+  Jeff Dean. 2017. Outrageously large neural net-        Table 6: Perplexity comparison with a 16-expert MoE
+  works: The sparsely-gated mixture-of-experts layer.    baseline under a matched active-parameter budget (top-
+  Preprint, arXiv:1701.06538.                            2, trained on 10B tokens). Lower is better.
+
+Rowan Zellers, Ari Holtzman, Yonatan Bisk, Ali
+  Farhadi, and Yejin Choi. 2019. HellaSwag: Can a ma-          Model                                PPL
+  chine really finish your sentence? In Proceedings of
+                                                               MoE (Top-2 over 16 experts)          3.294
+  the 57th Annual Meeting of the Association for Com-
+  putational Linguistics, pages 4791–4800, Florence,           Ours (Top-2 over infinite experts)   3.238
+  Italy. Association for Computational Linguistics.
+                                                         E     Use of Large Language Models
+A    Hyperparameter
+                                                         We employed a large language model (ChatGPT;
+Details are provided in Table 4.                         “GPT-5 Thinking”) only for English-language pol-
+                                                         ishing and light copy-editing. The model was not
+B    Total Computation for Experiments                   used to generate ideas and experimental design.
+                                                         All technical content and claims were authored and
+We executed the experiments mainly by running            verified by the human authors. No non-public data,
+the training for each model using eight nodes,           confidential information, or personally identifiable
+each equipped with eight NVIDIA H200 (141GB)             information were provided to the model.
+GPUs.
+
+C    License
+
+C.1 Model
+    • GPT-2 small/medium: Modified MIT License
+
+C.2 Dataset
+    • FineWeb: Open Data Commons Attribution
+      License (ODC-By) v1.0
+
+D    Additional Experimental Results
+
+D.1 Scaling with dataset size
+To complement subsection 5.2, Table 5 reports zero-
+shot accuracy on the full benchmark suite for GPT-
+2 Small-based models trained on 100B tokens. At
+this larger data scale, ∞-MoE achieves a higher
+average score (0.412 vs. 0.407) and improves 5 out
+of 7 tasks. These results indicate that the gains
+from continuous expert indexing persist beyond the
+10B-token setting used in the main experiments.
+                                                     455
+                    Table 4: Model and training hyperparameters used in the experiments.
+
+                    Parameter                         GPT2-small      GPT2-medium
+                    Model Hyperparameters
+                    Block size                             1024             1024
+                    Vocab size                            50257            50257
+                    Layers                                   12               24
+                    Heads                                    12               16
+                    Embedding dim                           768             1024
+                    Hidden dim                             3072             4096
+                    Gate dim(z dim)                        256               256
+                    Training Hyperparameters
+                    Total batch size                               524288
+                    Gradient accumulation steps                        1
+                    Optimizer                                       adamw
+                    Learning rate                                  0.0006
+                    Weight decay                                      0.1
+                    Warmup ratio                                     0.03
+                    Warmup iterations                                700
+                    Data type                                     bfloat16
+                    ZeRO stage                                         1
+
+
+
+
+Table 5: Comparison of MoE and ∞-MoE (Ours) on the full benchmark suite. The models are GPT-2 Small based
+and trained on 100B tokens.
+
+
+ Model            BoolQ     HellaSwag     WinoGrande       ARC-e     ARC-c     OBQA        RACE-h   Avg
+ MoE               0.592       0.334          0.511         0.485     0.198     0.190       0.534   0.407
+ Ours (∞-MoE)      0.605       0.335          0.510         0.490     0.206     0.170       0.567   0.412
+
+
+
+
+                                                    456
+

@@ -1,0 +1,389 @@
+Expert Emergence in a Small Sparse MoE Transformer Trained on Code, Math, and Prose
+(function initializeTheme() {
+		try {
+			const stored =
+				typeof localStorage !== "undefined"
+					? localStorage.getItem("theme")
+					: null;
+			const prefersDark =
+				typeof window !== "undefined" &&
+				window.matchMedia &&
+				window.matchMedia("(prefers-color-scheme: dark)").matches;
+			const theme = stored ?? (prefersDark ? "dark" : "light");
+			document.documentElement.setAttribute("data-theme", theme);
+		} catch (error) {
+			console.error("Theme initialization failed:", error);
+		}
+	})();
+button[data-astro-cid-x3pjskd3]{font:inherit;background:none;border:none;cursor:pointer;padding:0;color:var(--text-color);display:flex;align-items:center;justify-content:center;position:relative;transition:color .2s ease;margin:0;width:2.2em;height:2.2em}button[data-astro-cid-x3pjskd3]:hover{color:var(--accent-purple)}.icon[data-astro-cid-x3pjskd3]{width:1.375em;height:1.375em}.sun-icon[data-astro-cid-x3pjskd3],.moon-icon[data-astro-cid-x3pjskd3]{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}[data-theme=light] .sun-icon[data-astro-cid-x3pjskd3],[data-theme=dark] .moon-icon[data-astro-cid-x3pjskd3]{display:none}
+.view-counter[data-astro-cid-e75zxctz]{display:none;align-items:baseline;gap:.75em;font-size:.9em;color:var(--text-color-muted);font-weight:var(--font-weight-regular)}.view-counter[data-astro-cid-e75zxctz].loaded{display:inline-flex}.view-separator[data-astro-cid-e75zxctz]{user-select:none}.view-count[data-astro-cid-e75zxctz]{display:inline-flex;align-items:baseline}.view-count-number[data-astro-cid-e75zxctz]{font-variant-numeric:tabular-nums}@media(max-width:720px){.view-counter[data-astro-cid-e75zxctz]{font-size:.85em}}@media(max-width:480px){.view-counter[data-astro-cid-e75zxctz]{font-size:.8em}}
+const m=document.querySelectorAll(".theme-toggle");m.forEach(t=>{t.addEventListener("click",()=>{const e=document.documentElement.getAttribute("data-theme")==="dark"?"light":"dark";document.documentElement.setAttribute("data-theme",e),localStorage.setItem("theme",e)})});
+Expert Emergence in a Small Sparse MoE Transformer Trained on Code, Math, and Prose
+sumitdotml
+Independent
+[email protected]
+27 Feb 2026
+Code
+Models
+Training Logs
+Keywords:
+mixture of experts, expert specialization, sparse transformers, routing, load balancing
+TL;DR
+I trained a GPT-2-based MoE model on three domains (code, math, prose) to see whether experts develop routing preferences, and they do! The MoE model beats a dense baseline by 3.6% on aggregate eval loss, with math seeing the largest gain (14%) and prose the only regression (1.6%). Removing the load balancing loss causes full expert collapse within 500 training steps. Top-2 routing provides a negligible 0.14% improvement over top-1, confirming that a single active expert per token captures most of the benefit.
+1. Motivation
+Mixture-of-Experts (MoE) models route each token to a subset of “expert” feed-forward networks instead of passing everything through one shared FFN. Different experts learn different things, and the router learns which expert to call for which input. This goes back to
+(
+Jacobs et al., 1991
+)
+and has been scaled up in modern Transformers by
+(
+Shazeer et al., 2017
+)
+and
+(
+Fedus et al., 2022
+)
+.
+I wanted to see this happen from scratch, at small scale, with interpretable domains. If I train a GPT-2-sized MoE on code, math, and prose, will the experts specialize by domain? Will expert 3 end up handling math while expert 7 handles code? Or will the routing stay diffuse?
+This project is pedagogical, not competitive. The goal is a trained sparse Transformer with visualizations showing routing patterns, entropy curves, and expert affinity heatmaps. Not SOTA perplexity.
+2. Architecture
+Base Model
+I started from GPT-2 small
+(
+Radford et al., 2019
+)
+(124M parameters, 12 Transformer layers). The last 4 layers (8 through 11) have their feed-forward networks replaced with MoE layers, each containing 8 experts with top-1 routing. The earlier layers (0 through 7) stay dense because they handle general linguistic features that don’t need domain-specific routing.
+MoE Layer Design
+Each MoE layer replaces the original
+MLP
+block. I used a learned linear projection from the hidden dimension to the number of experts as the router:
+# router: [batch * seq_len, d_model] -> [batch * seq_len, n_experts]
+router_logits
+=
+self
+.
+router
+(
+hidden_states
+)
+# shape: [B*S, 8]
+router_probs
+=
+F
+.
+softmax
+(
+router_logits
+,
+dim
+=-
+1
+)
+topk_weights
+,
+topk_indices
+=
+torch
+.
+topk
+(
+router_probs
+,
+k
+=
+1
+,
+dim
+=-
+1
+)
+For top-1 routing, each token is dispatched to exactly one expert. The forward pass uses the hard assignment (weight = 1.0), but gradients flow through the soft probability via a straight-through estimator
+(
+Bengio et al., 2013
+)
+. This lets the router learn from the loss signal even though the forward is discrete.
+Expert Initialization
+I initialized each expert as a
+deepcopy
+of the original pretrained MLP, plus a small amount of Gaussian noise (
+std=0.01
+). The model begins training with 8 copies of a working FFN rather than 8 random networks, which avoids the cold-start problem of learning from scratch. The noise breaks symmetry so experts can diverge during training.
+Auxiliary Losses
+Two auxiliary losses prevent degenerate routing:
+Load balancing loss
+(
+Fedus et al., 2022
+)
+: penalizes uneven expert utilization. Defined as
+n_experts * sum(f_i * P_i)
+where
+f_i
+is the fraction of tokens routed to expert
+i
+and
+P_i
+is the mean router probability for expert
+i
+. The minimum value is 1.0 at perfect balance. Coefficient:
+lb_coef = 0.01
+.
+Z-loss
+(
+Zoph et al., 2022
+)
+: stabilizes router logit magnitudes. Defined as
+mean(logsumexp(router_logits)^2)
+. Prevents the router from producing extremely confident (or noisy) predictions. Coefficient:
+z_coef = 0.001
+.
+The total loss is:
+LM_loss + lb_coef * LB_loss + z_coef * Z_loss
+.
+3. Training Setup
+Data
+Three domains, each capped at 10MB of raw text:
+Domain
+Source
+Description
+Code
+CodeParrot-clean
+Diverse Python files
+Math
+MathQA
+(
+Amini et al., 2019
+)
+Problem + rationale pairs
+Prose
+C4
+(
+Raffel et al., 2020
+)
+Filtered web text
+Texts are tokenized with the GPT-2 tokenizer, packed into 512-token blocks with domain labels, and token-balanced so each domain contributes equally to training batches. Without balancing, code produces 1.9x more tokens than prose, enough to bias expert routing toward code patterns.
+After balancing: 4,296 blocks per domain, 12,888 total (~6.6M tokens). At 10,000 steps with an effective batch size of 8, the model sees ~6 epochs of the data.
+Runs
+Run
+Mode
+Steps
+Key Change
+Dense baseline
+Dense GPT-2
+5,000
+No MoE layers
+MoE main
+Top-1, 8 experts
+10,000
+Primary experiment
+No-LB ablation
+Top-1, lb_coef=0
+2,000 (early-stopped at 500)
+Tests necessity of load balancing
+Top-2 directional
+Top-2, 8 experts
+10,000
+Tests whether a second expert helps
+All runs use
+lr=5e-5
+, cosine schedule, 10% warmup,
+batch_size=2
+with
+grad_accum=4
+(effective batch 8). All training ran on a single
+PrimeIntellect
+RTX 4090 24GB instance.
+4. Results
+Dense vs MoE
+Metric
+Dense
+MoE (top-1)
+Delta
+Eval loss
+2.157
+2.080
+-3.6%
+Code loss
+1.554
+1.521
+-2.1%
+Math loss
+2.023
+1.740
+-14.0%
+Prose loss
+3.485
+3.541
++1.6%
+Perplexity
+8.64
+7.91
+-8.4%
+The MoE model wins on aggregate loss by 3.6%. Math sees the largest improvement at 14% because its structured problem-rationale format gives experts something concrete to specialize on. Code improves modestly at 2.1%. Prose is the one domain where MoE loses: the dense model beats it by 1.6%.
+C4 web text is heterogeneous: news, forums, recipes, product descriptions, everything. There’s no single “prose pattern” for an expert to latch onto. Math and code have learnable structural regularities; prose, at this scale, does not.
+Note: These runs are not step-matched (5,000 dense vs 10,000 MoE), but the dense model had plateaued by step ~3,600, so additional steps would not have closed the gap.
+Training Dynamics
+The MoE model crossed the dense baseline at step ~3,600 (36% of training). Both models plateaued around step 7,000-8,000, with the MoE eval loss settling at 2.080 and the dense at 2.157. The learning rate had decayed to near-zero by that point (cosine schedule), and the small dataset was fully memorized.
+Load balance stayed healthy throughout the MoE main run:
+lb_loss
+started at 1.056 during warmup and settled to 1.011 by step 1,000, holding there for the remaining 9,000 steps. Z-loss converged from 4.3 at step 200 down to 0.99 by step 8,000, indicating the router logits stabilized completely.
+5. Expert Specialization
+Domain-Level Routing
+The central question: do the experts develop domain preferences?
+Yes. The heatmaps show clear specialization patterns, especially in layers 8 and 10. In layer 10, expert 6 receives 0.260 of math tokens (vs the 0.125 uniform baseline), while getting only 0.075 of prose tokens. In layer 8, expert 4 gets 0.242 of math tokens but only 0.078 of code. Layer 8 shows some of the sharpest domain contrasts, while layer 11 stays more diffuse.
+The routing is not perfectly disjoint (no expert handles only one domain), but the preferences are unambiguous. This is what you’d expect: the load balancing loss prevents full monopolization, so experts develop preferences rather than exclusive territories.
+Router Entropy
+Router entropy starts near the maximum (
+ln(8) = 2.079
+, representing uniform routing) and decreases over training as the router learns to make sharper decisions, moving from “send tokens everywhere equally” to “send this token to expert 4 specifically.” The decline is steepest in the first 2,000 steps and plateaus by step 5,000, mirroring the eval loss convergence.
+Layers 9 and 10 show the lowest final entropy, meaning the router makes the sharpest per-token decisions in those layers. Layer 8 retains higher entropy: its router distributes probability more evenly across experts for any given token, even though the aggregate domain-level preferences are strong (as the heatmaps show). Per-token confidence and domain-level preference measure different things.
+Token-Level Routing
+Beyond domain-level patterns, I analyzed how the router handles different Python token types within the code domain.
+The router distinguishes between token types within the same domain. In layer 9, expert 0 handles 0.471 of NUMBER tokens and 0.429 of OP tokens, but only 0.125 of KEYWORDs. Expert 2 handles 0.447 of NAME tokens. The experts develop finer-grained preferences for syntactic roles, not just a coarse “this is code” distinction.
+The analysis uses majority-vote mapping from BPE token spans to Python tokenizer categories, running 200 code samples through the final model and accumulating expert assignments per token type.
+6. Ablations
+Without Load Balancing
+The no-LB ablation removes the load balancing loss (
+lb_coef = 0.0
+) while keeping z-loss on (
+z_coef = 0.001
+). Is load balancing necessary, or will the router distribute tokens naturally?
+Expert collapse happened fast. The first warning fired at step 100 (expert 5 in layer 11 handling 62.5% of tokens). By step 500, expert 1 in layer 9 had captured 73.6% of all tokens, triggering automatic early stopping.
+The trajectory shows a classic collapse pattern: one expert begins with a slight advantage, the router reinforces that advantage by sending it more tokens, and the positive feedback loop accelerates until a single expert monopolizes the layer.
+The no-LB model actually had
+lower
+LM loss than the MoE main run at step 400 (2.378 vs 2.493). Collapsing onto fewer experts can temporarily help optimization because the router doesn’t need to learn distributed specialization. But this comes at the cost of dead experts and lost capacity.
+Z-loss alone does not prevent collapse. It stabilizes the
+magnitude
+of router logits but has no mechanism to encourage balanced
+distribution
+. Of the two auxiliary losses, only lb_loss prevents collapse.
+Top-2 vs Top-1
+The top-2 run routes each token to two experts with soft-weighted combination, doubling per-token expert compute. The main hypothesis: maybe two experts would help on prose, where top-1 routing struggles.
+Metric
+Top-1
+Top-2
+Delta
+Eval loss
+2.080
+2.077
+-0.14%
+Code loss
+1.521
+1.518
+-0.19%
+Math loss
+1.740
+1.734
+-0.39%
+Prose loss
+3.541
+3.540
+-0.03%
+lb_loss
+1.012
+1.048
++3.6%
+The improvement is 0.14%, consistent across 50 eval checkpoints but practically negligible. Math sees the largest (still tiny) gain at 0.39%. Prose barely moved at 0.03%.
+This aligns with the Switch Transformer finding
+(
+Fedus et al., 2022
+)
+: top-1 routing captures most of the MoE benefit. The additional expert path adds compute without meaningfully improving expressiveness at this scale.
+7. Limitations
+1.
+GPT-2 small with 8 experts is far from production MoE systems like Mixtral
+(
+Jiang et al., 2024
+)
+or Switch-C. Specialization patterns at this scale may not transfer to models with hundreds of experts.
+2.
+Code, math, and prose are intentionally distinct. A harder test would be closely related domains (e.g., Python vs JavaScript, or algebra vs geometry) where the router needs to make finer distinctions.
+3.
+C4 was the wrong dataset for demonstrating prose specialization. I chose it over WikiText-103 to avoid encyclopedic bias (
+decision 010
+), but C4’s topic distribution (47% general web content, 14.5% commerce, 12% tech, and dozens of smaller categories) is too diffuse for any expert to specialize on. This showed up immediately in training: prose loss barely moved after step 1,000 and the MoE model never caught the dense baseline on this domain. A narrower corpus with structural regularity (literary fiction, scientific abstracts, news articles) would have given the router patterns to exploit, the way MathQA’s problem-rationale format did for math.
+4.
+The dense baseline ran for 5,000 steps; MoE runs went to 10,000. The dense model had plateaued, but a perfectly controlled comparison would use identical step counts.
+5.
+10MB per domain, ~6 epochs of training. Larger datasets might reveal different specialization patterns or extend the region where MoE has an advantage.
+6.
+Production MoE systems use a capacity factor to limit how many tokens each expert handles per batch, preventing overflow. I skipped this since the dataset is small enough that overflow wasn’t a practical issue.
+8. Conclusion
+Expert specialization emerges reliably at small scale when the training data has domain structure. The MoE model’s 14% improvement on math shows that structured, pattern-rich domains benefit most from expert routing. Prose — heterogeneous web text with no dominant structure — doesn’t benefit, and actually regresses slightly.
+The load balancing loss is essential. Without it, expert collapse happens within hundreds of steps, and z-loss alone doesn’t help. Top-1 routing is sufficient: a second expert per token doubles the compute without moving the loss.
+All training artifacts (checkpoints, metrics, W&B logs) and the analysis code are available in the
+project repository
+. Models are on
+HuggingFace
+.
+References
+Jacobs, R. A., Jordan, M. I., Nowlan, S. J., and Hinton, G. E.
+(1991).
+Adaptive mixtures of local experts
+.
+Neural Computation
+, 3(1), 79-87.
+Shazeer, N., Mirhoseini, A., Maziarz, K., Davis, A., Le, Q., Hinton, G., and Dean, J.
+(2017).
+Outrageously large neural networks: The sparsely-gated mixture-of-experts layer
+.
+arXiv preprint arXiv:1701.06538
+Fedus, W., Zoph, B., and Shazeer, N.
+(2022).
+Switch Transformers: Scaling to trillion parameter models with simple and efficient sparsity
+.
+Journal of Machine Learning Research
+, 23(120), 1-39.
+Zoph, B., Bello, I., Kumar, S., Du, N., Huang, Y., Dean, J., Shazeer, N., and Fedus, W.
+(2022).
+ST-MoE: Designing stable and transferable sparse expert models
+.
+arXiv preprint arXiv:2202.08906
+Jiang, A. Q., Sablayrolles, A., Roux, A., Mensch, A., Savary, B., Bamford, C., Chaplot, D. S., de las Casas, D., Hanna, E. B., Bressand, F., Lenber, G., Bour, G., Lample, G., Lavaud, L. R., Saulnier, L., Lachaux, M.-A., Stock, P., Subramanian, S., Yang, S., Antoniak, S., Le Scao, T., Gerber, T., Vayer, T., Roux, T., Lavril, T., and El Sayed, W.
+(2024).
+Mixtral of Experts
+.
+arXiv preprint arXiv:2401.04088
+Radford, A., Wu, J., Child, R., Luan, D., Amodei, D., and Sutskever, I.
+(2019).
+Language models are unsupervised multitask learners
+.
+Bengio, Y., Léonard, N., and Courville, A.
+(2013).
+Estimating or propagating gradients through stochastic neurons for conditional computation
+.
+arXiv preprint arXiv:1308.3432
+Amini, A., Gabriel, S., Lin, P., Koncel-Kedziorski, R., Choi, Y., and Hajishirzi, H.
+(2019).
+MathQA: Towards interpretable math word problem solving with operation-based formalisms
+.
+NAACL
+.
+Raffel, C., Shazeer, N., Roberts, A., Lee, K., Narain, S., Matena, M., Zhou, Y., Li, W., and Liu, P. J.
+(2020).
+Exploring the limits of transfer learning with a unified text-to-text transformer
+.
+Journal of Machine Learning Research
+, 21(140), 1-67.
+Appendix: Design Decisions
+Three design choices shaped this project. Full decision records with alternatives considered are in the
+project repository
+.
+GPT-2 as base model.
+The goal is observing MoE routing behavior, not pushing performance. GPT-2 small is thoroughly documented, has stable HuggingFace integration, and fits within an $80 GPU budget. Its simplicity (no RoPE, no GQA, standard LayerNorm) means any observed effects can be attributed to the MoE routing rather than architectural quirks. More modern alternatives (Pythia-160M, custom Llama-style) were considered but added complexity without clear benefit for a pedagogical study.
+MoE in the last 4 layers.
+Early Transformer layers tend to learn generic features (syntax, common patterns), while later layers learn more semantic, domain-specific features. Replacing all 12 layers with MoE would cost ~3x the compute and make it harder to interpret whether specialization reflects domain structure or just low-level token statistics. Layers 8-11 are where domain-specific routing is most meaningful, and the compute savings left budget for ablations.
+Warm-start via deepcopy.
+Each expert starts as an exact copy of the pretrained MLP, plus tiny Gaussian noise (
+std = param.std() * 1e-3
+) for symmetry breaking. This means the model works identically at step 0 and experts diverge from a known baseline. Random initialization would break pretrained representations and confound “learning to specialize” with “learning to function at all.” The noise scale matters: using
+param.norm()
+instead of
+param.std()
+would corrupt weights because the norm sums over millions of elements.
+Back to Research
+|
+sumit.ml
+const e=document.querySelector(".revision-toggle"),i=document.getElementById("revision-history");e&&i&&e.addEventListener("click",()=>{const t=e.getAttribute("aria-expanded")==="true";e.setAttribute("aria-expanded",(!t).toString()),i.hidden=t});
+const p=()=>{const{hostname:w,port:e}=window.location;if(!w)return!1;const t=w.toLowerCase();return!!(["localhost","127.0.0.1","0.0.0.0","[::1]"].includes(t)||t.endsWith(".local")||t.includes("localhost")||e&&e!=="80"&&e!=="443")};async function v(){document.querySelectorAll(".view-counter").forEach(async e=>{const t=e.getAttribute("data-slug"),l=e.getAttribute("data-worker-url"),g=e.getAttribute("data-read-only")==="true",y=e.getAttribute("data-worker-api-key")||"",i=e.querySelector(".view-count-number");if(!t||!l||!i)return;if(p()){i.textContent="-- reads (dev)",e.classList.add("loaded");return}const r=t,u=`viewed_${r}`,s=`view_display_failed_${r}`,a=localStorage.getItem(u),c=Number(localStorage.getItem(s)),n=Date.now(),o=1440*60*1e3,d=300*1e3,f=!g&&(!a||n-parseInt(a)>o);try{const S=f?"POST":"GET",m=await fetch(`${l}/views/${r}`,{method:S,headers:{"Content-Type":"application/json",...y?{"X-Worker-Api-Key":y}:{}}});if(!m.ok){(!Number.isFinite(c)||n-c>d)&&(console.warn(`View count fetch failed for ${r}: ${m.status}`),localStorage.setItem(s,n.toString()));return}const h=await m.json();if(f&&localStorage.setItem(u,n.toString()),localStorage.removeItem(s),h.views===0){e instanceof HTMLElement&&(e.style.display="none");return}const b=new Intl.NumberFormat("en-US").format(h.views),A=h.views===1?"read":"reads";i.textContent=`${b} ${A}`,e.classList.add("loaded")}catch(S){(!Number.isFinite(c)||n-c>d)&&(console.error("Error tracking views:",S),localStorage.setItem(s,n.toString()))}})}async function k(){document.querySelectorAll(".view-tracker").forEach(async e=>{const t=e.getAttribute("data-slug"),l=e.getAttribute("data-worker-url"),g=e.getAttribute("data-worker-api-key")||"";if(!t||!l||p()||Array.from(document.querySelectorAll(".view-counter")).some(o=>{const d=o.getAttribute("data-slug"),f=o.getAttribute("data-read-only")==="true";return d===t&&!f}))return;const i=`viewed_${t}`,r=`view_failed_${t}`,u=localStorage.getItem(i),s=Number(localStorage.getItem(r)),a=Date.now(),c=1440*60*1e3,n=300*1e3;if(!u||a-parseInt(u)>c)try{const o=await fetch(`${l}/views/${t}`,{method:"POST",headers:{"Content-Type":"application/json",...g?{"X-Worker-Api-Key":g}:{}}});o.ok?(localStorage.setItem(i,a.toString()),localStorage.removeItem(r)):(!Number.isFinite(s)||a-s>n)&&(console.warn(`View tracking failed for ${t}: ${o.status}`),localStorage.setItem(r,a.toString()))}catch(o){console.error("Error tracking view:",o)}})}v();k();document.addEventListener("astro:page-load",v);document.addEventListener("astro:page-load",k);
+(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a5b523e82d9ae418',t:'MTc5NDgxNzg5NQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a5b523e82d9ae418',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();

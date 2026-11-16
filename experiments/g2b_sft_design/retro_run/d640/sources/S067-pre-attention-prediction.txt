@@ -1,0 +1,770 @@
+                                                      P RE -ATTENTION E XPERT P REDICTION AND P REFETCHING FOR
+                                                            M IXTURE - OF -E XPERTS L ARGE L ANGUAGE M ODELS
+
+
+                                                                         Shien Zhu 1 Samuel Bohl 1 Robin Oester 1 Gustavo Alonso 1
+
+
+                                                                                                   A BSTRACT
+                                                 Mixture-of-Experts (MoE) Large Language Models (LLMs) efficiently scale-up the model while keeping relatively
+                                                 low inference cost. As MoE models only activate part of the experts, related work has proposed expert prediction
+
+
+
+
+arXiv:2511.10676v1 [cs.CL] 10 Nov 2025
+                                                 and caching methods to prefetch the experts for faster inference. However, existing approaches utilize the
+                                                 activations from the previous layer for prediction, incurring low accuracy and leave the first layer unoptimized.
+                                                 Applying complex layers or even training standalone networks for better prediction introduces high computation
+                                                 overhead. In this paper, we propose pre-attention expert prediction to achieve accurate and lightweight expert
+                                                 prefetching. The key insight is that some functions in LLMs are ranking-preserving, indicating that matching
+                                                 the ranking of selected experts using simple linear functions is possible. Therefore, we utilize the activations
+                                                 before the attention block in the same layer with 2 linear functions and ranking-aware loss to achieve accurate
+                                                 prediction, which also supports prefetching in the first layer. Our lightweight, pre-attention expert routers achieve
+                                                 93.03% accuracy on DeepSeek V2 Lite, 94.69% on Qwen3-30B, and 97.62% on Phi-mini-MoE, showing about
+                                                 15% improvement on absolute accuracy over the state-of-the-art FATE results.
+
+                                         1       I NTRODUCTION                                               Token (TPOT). PopFetcher (Zhang et al., 2025a) prefetches
+                                                                                                             the experts of the next layer based on their popularity. HOB-
+                                         The Mixture-of-Experts (MoE) architecture is widely                 BIT (Tang et al., 2024) proposes a multi-dimensional cache
+                                         adopted by the latest Large Language Models (LLMs) such             manager and dynamic expert loader to accelerate expert
+                                         as Llama 4 (Meta, 2025), DeepSeek-V3 (DeepSeek-AI et al.,           loading. Pre-Gated MoE (Hwang et al., 2024) modifies
+                                         2025), and QWen-3 (Team, 2025). MoE LLMs can achieve                the gate function to select the experts of the next layer and
+                                         high cognition and generation performance while keeping             applies caching methods for faster inference.
+                                         inference cost relatively low. The key reason is that MoE
+                                         LLMs only activate part of the experts in the Feed-Forward          However, we observe three problems in these prediction sys-
+                                         Networks (FFNs), which avoids the high computation cost             tems. First, it is very hard to achieve high prediction accu-
+                                         of using all experts. For example, DeepSeek-V3 only acti-           racy by predicting from the previous layer. SP-MoE (Chen
+                                         vates 1 shared expert and 8 of 256 routed experts (activates        et al., 2025) prefetches the experts for speculative decod-
+                                         37 out of 671 billion parameters), significantly reducing           ing that drafts multiple tokens per step and achieves more
+                                         runtime memory and computation overhead. As the MoE                 than 70% of prediction accuracy in most layers. DuoServe-
+                                         routers are placed inside the FFNs, the expert selection-           MoE (Zhang et al., 2025b) accelerates the inference by duo
+                                         loading-computation pipeline suffers from the long expert           CUDA streams and a layer-level expert predictor with 54-
+                                         loading time, especially when the MoE models are too large          67% of top-2 accuracy. FATE (Fang et al., 2025) uses the
+                                         to fit in the GPU memory.                                           activations from the previous layer for prediction, and the
+                                                                                                             prediction part contributes 78.8% to accuracy. In addition,
+                                         To solve the expert-loading bottleneck in MoE LLMs, var-            many proposals report only the performance gain, without
+                                         ious prediction and caching methods have been proposed              the prediction accuracy. Second, predicting from the previ-
+                                         to efficiently prefetch and serve the experts. MoE-Infinity         ous layer has a limitation on prefetching for the first layer.
+                                         (Xue et al., 2025) designs a sparsity-aware expert cache to         Although they still predict the experts for the first layer, the
+                                         trace the activated experts to reduce the Time-Per-Output-          actual prediction accuracy for the first and second layers
+                                             1
+                                             Systems Group, D-INFK, ETH Zurich, Switzerland. Cor-            is significantly lower than that of the other layers (Fang
+                                         respondence to: Shien Zhu <shien.zhu@inf.ethz.ch>, Gustavo          et al., 2025). For this reason, AdapMoE (Zhong et al., 2024)
+                                         Alonso <alonso@inf.ethz.ch>.                                        tries to mitigate the prediction accuracy gap of the first few
+                                                                                                             layers by integrating prefetching and cache management
+                                         Under review by a journal.
+                                         Copyright 2025 by the author(s).
+                                                                                                             techniques. Third, increasing the complexity of the predic-
+                                Pre-Attention Expert Prediction and Prefetching For MoE LLMs
+
+
+
+
+Figure 1. Token generation pipeline in typical MoE architectures
+(profiled on DeepSeek-V2-Lite on a Nvidia V100 GPU).
+
+
+
+tor can bring higher prediction accuracy, but also incur high
+computational overhead. The prediction latency has to be as
+short as possible to leave enough time to fetch the experts,
+otherwise the prefetching benefits will diminish.
+In this paper, we propose pre-attention expert prediction
+to achieve accurate and lightweight expert prefetching for
+MoE LLM inference. Our key insight is that the softmax
+and layer normalization functions are ranking-preserving,
+allowing ranking-based expert selection to be approximated
+by simple linear functions, as in the original expert router.
+First, in contrast to related work predicting based on the
+previous layer, we propose to predict experts within the
+same layer before the attention block to achieve a more
+accurate prediction. This also solves the problem of expert        Figure 2. (a) Aggregated expert invocation heatmap and (b) Dis-
+                                                                   tribution of expert activation frequencies on DeepSeek-V2-Lite
+prefetching in the first layer. Second, we design lightweight
+                                                                   across the first 9 layers when generating 300 tokens.
+pre-attention expert routers with 2 linear layers with the
+intermediate size being 2048, which has significantly lower
+computation cost than methods with standalone networks.
+Third, as we infer that matching the ranking of selected           47 billion to DeepSeek-V3’s 671 billion parameters, while
+experts is possible, we propose ranking-aware loss functions       maintaining sparse activation patterns that significantly re-
+to train the expert prediction routers.                            duce computational requirements during inference.
+Our pre-attention expert routers achieve 93.03% accuracy           During inference, each input token is dynamically assigned
+on DeepSeek V2 Lite, 94.69% on Qwen3-30B, and 97.62%               to a subset of experts based on the router’s decisions, typi-
+on Phi-mini-MoE, showing 15% improvement on absolute               cally selecting the top-k experts with highest routing scores.
+accuracy over the results in FATE (Fang et al., 2025).             For instance, Hunyuan-Large activates 52 billion out of 389
+                                                                   billion parameters (Team et al., 2024b). Although this sparse
+2     BACKGROUND AND R ELATED W ORK                                activation pattern enables significant computational savings
+                                                                   compared to dense alternatives such as GPT-3 (Du et al.,
+2.1   MoE Architecture and Inference Challenges                    2021), it introduces substantial challenges for practical de-
+                                                                   ployment in resource-constrained environments. As Figure
+Modern MoE architectures replace traditional FFNs in
+                                                                   1 shows, fetching the experts becomes the bottleneck. The
+Transformers with collections of expert modules managed
+                                                                   issue arises from the unpredictable nature of expert routing
+by learned routing functions (Shazeer et al., 2017; Fedus
+                                                                   decisions. Unlike dense models where all parameters are
+et al., 2022). This paradigm has evolved from foundational
+                                                                   accessed, MoE models dynamically select experts depend-
+models like GShard (Lepikhin et al., 2020) and Switch
+                                                                   ing on the current input. This unpredictability is evident in
+Transformer (Fedus et al., 2022) to recent large-scale imple-
+                                                                   our analysis of DeepSeek-V2-Lite (Figure 2). The expert
+mentations including DeepSeek-V2 (DeepSeek-AI, 2024),
+                                                                   activation patterns across the first 9 layers during 300 tokens
+DeepSeek-V3 (DeepSeek-AI et al., 2024), Qwen3 (Team,
+                                                                   of inference exhibit a high Shannon entropy of 0.976, con-
+2025), Phi-3 (Abdin et al., 2024), Mixtral 8x7B and
+                                                                   firming the near-uniform expert distribution and the inherent
+8x22B (Jiang et al., 2024), DBRX (Team et al., 2024a),
+                                                                   challenge of anticipating which experts will be activated for
+Hunyuan-Large (Team et al., 2024b), and many other mod-
+                                                                   any given token.
+els. These models demonstrate the scalability of MoE archi-
+tectures, with total parameters ranging from Mixtral 8x7B’s        This unpredictability creates I/O bottlenecks when expert
+                               Pre-Attention Expert Prediction and Prefetching For MoE LLMs
+
+must be loaded into GPU memory during inference. Critical
+challenges include: dynamic load imbalance where expert
+utilization becomes severely skewed (Li et al., 2024a; Zadeh
+et al., 2024), communication overhead from inter-GPU all-
+to-all patterns required for distributed expert routing (Li
+et al., 2022; Wang et al., 2024), and memory efficiency bot-
+tlenecks during expert caching and dynamic loading (Xue
+et al., 2024; Li et al., 2024b). In addition, recent MoE ar-
+chitectures have introduced additional complexity through
+shared and fine-grained expert designs (Sun et al., 2024).
+DeepSeekMoE subdivides experts into smaller, specialized
+units while maintaining shared experts that are always acti-
+vated. This design improves expert specialization but further    Figure 3. Example MoE layers with and without expert prediction.
+complicates prediction due to the increased number of rout-
+ing decisions per layer. Similarly, auxiliary-loss-free load
+balancing strategies (Li et al., 2024a) and dynamic expert se-
+lection mechanisms (Zuo et al., 2024) aim to address routing     about 70-90% of prediction accuracy in most layers thanks
+instabilities but create more complex prediction scenarios       to the similarity of draft and target methods and about 44.3%
+for inference optimization systems.                              of hit rate on the drafted tokens. Note that SP-MoE targets
+                                                                 a different workload from this paper.
+2.2     Expert Prefetching Methods
+                                                                 2.2.3    Hybird Caching- and Prediction-Based Methods
+2.2.1    Caching-Based Methods
+                                                                 Combining the caching with prediction may further boost
+Expert caches are specialized data caches combining tradi-
+                                                                 the expert prediction and serving accuracy. FATE (Fang
+tional software cache-related techniques and optimizations
+                                                                 et al., 2025) applies prediction, caching, and mixed-
+for MoE LLM expert serving. MoE-Infinity (Xue et al.,
+                                                                 precision experts in the perfetching system. It achieves
+2025) is a sparsity-aware cache exploiting the skewed reuse
+                                                                 78.8% accuracy by prediction and 97.2% accuracy by load-
+patterns of MoE LLM experts. Their method traces the
+                                                                 ing all experts above a confidence score threshold. Pre-
+sparse set of activated experts to guide expert prediction,
+                                                                 Gated MoE (Hwang et al., 2024) modifies the expert router
+improving inference efficiency on personal machines. HOB-
+                                                                 to select the experts for the next layer instead of the current
+BIT (Tang et al., 2024) is a caching-based method that
+                                                                 layer. They also enhance the inference system with caching
+replaces less critical cache-miss experts with low-precision
+                                                                 to efficiently prefetch experts, reducing GPU memory usage
+ones to reduce the loading latency. They efficiently man-
+                                                                 and hiding expert-loading latency.
+age the expert cache and achieve good speedup in decoding
+inference, but the cache hit rate is only around 55% on
+Mixtral-8x7B and Phi-MoE.                                        3     M OTIVATION
+                                                                 While existing cross-layer prediction approaches have
+2.2.2    Prediction-Based Methods
+                                                                 demonstrated considerable success (Fang et al., 2025; Xue
+Existing works mainly focus on cross-layer expert predic-        et al., 2025), they face inherent architectural complexity and
+tion and prefetching, as illustrated in Fig.3 (b). PopFetcher    cross-layer dependency management challenges. As Fig.3
+(Zhang et al., 2025a) aims to accelerate MoE LLM training        (c) shows, same-layer prediction using pre-attention normal-
+by utilizing the communication bandwidth when computing          ized weights offers a fundamentally different approach that
+the attention blocks to hide the expert loading latency. They    leverages temporal proximity between token representation
+prefetch the experts for the next layer based on the expert      formation and expert selection decisions.
+popularity by a heuristic approach considering the skewed
+and correlated expert selection patterns. DuoServe-MoE           3.1     Hypothesis for Same-Layer Prediction
+(Zhang et al., 2025b) applies two CUDA streams to overlap
+the expert loading and computation in the prefilling stage.      We hypothesize that same-layer expert prediction may be
+Their lightweight layer-level expert predictor achieves 54-      feasible based on two key observations. First, pre-attention
+67% of top-2 accuracy and 90.3-95.5% hit-1 accuracy on           weights contain more recent information than previous layer
+Mixtral-8x7B and Mixtral-8x22B. SP-MoE (Chen et al.,             outputs, capturing token representation at the critical junc-
+2025) optimizes the expert prefetching for speculative de-       ture immediately before expert routing decisions. This tem-
+coding that drafts multiple tokens per step. They achieve        poral proximity suggests potential for more accurate routing
+                                                                 decisions compared to cross-layer extrapolation.
+                               Pre-Attention Expert Prediction and Prefetching For MoE LLMs
+
+Second, expert selection fundamentally requires ranking          Our objective is to learn a mapping f (X; θ) → Ŷ that ac-
+rather than exact continuous value prediction (Shazeer et al.,   curately predicts the expert selection Ŷ = {y1 , y2 , . . . , yk }
+2017; Fedus et al., 2022). As softmax and layer normal-          using only the pre-attention information available within the
+ization are ranking-preserving, recent work suggests that        current layer. As equations (3)-(4) show, s ∈ RE represents
+attention mechanisms may exhibit approximately ranking-          the predicted expert selection scores, and we select the top-k
+preserving properties (Nguyen et al., 2025; Yang et al.,         experts by ranking these scores directly.
+2025a). If this property holds, linear functions with a simple
+non-linear activation function may potentially capture the                                s = f (X; θ)                          (3)
+ranking relationships necessary for expert selection.                                   Ŷ = TopK(s, k)                         (4)
+
+3.2   Benefits of Same-Layer Prediction                          We address three distinct deployment scenarios through dif-
+Same-layer prediction has several practical advantages over      ferent formulations. For standard deployment scenarios, we
+cross-layer approaches. First, it eliminates the bootstrap       predict the precise set of k experts that will be selected. For
+problem for initial MoE layers where no previous gate input      over-provisioning scenarios, we predict a larger set of ex-
+exists, as every layer has its predictor. Second, same-layer     perts (e.g., 10 instead of 6 for DeepSeek V2 Lite) to achieve
+prediction eliminates architectural complexity by removing       higher hit rates at the cost of increased I/O overhead. For
+cross-layer communication overhead. Unlike methods that          I/O bandwidth-constrained edge scenarios where only one
+require coordinating information across transformer layers,      expert can be loaded in parallel with attention computation,
+same-layer approaches operate independently using readily        we evaluate top-1 accuracy, which measures whether the sin-
+available pre-attention weights, eliminating the need for ad-    gle highest-scoring predicted expert is among the k experts
+ditional memory buffers, state management across layers,         that will actually be selected by the routing function.
+or inter-layer communication protocols. Third, same-layer
+prediction offers improved interpretability through direct       4.2   Pre-Attention Prediction Workflow
+relationships between token characteristics and expert selec-    Our approach exploits the natural pipeline timing of trans-
+tion within the same computational context. This enables         former inference to perform expert prediction with minimal
+more straightforward analysis of prediction behavior com-        overhead. During the standard transformer forward pass,
+pared to cross-layer approaches that must account for com-       pre-attention normalization produces weights that capture
+plex inter-layer dependencies. Fourth, pre-attention predic-     the token representation immediately before expert routing.
+tion enables parallel execution with self-attention process-
+ing, which requires 0.74-1.13 milliseconds across different
+hardware configurations. This parallel execution window                 Hardware Configuration             Timing (ms)
+provides sufficient time for both prediction computation and            Pre-Attention Norm
+expert prefetching without introducing additional latency to            Tesla V100-SXM2-32GB             0.1292 ± 0.0120
+the inference pipeline.                                                 NVIDIA A100-PCIE-40GB            0.0771 ± 0.0007
+                                                                        NVIDIA A100 80GB PCIe            0.0750 ± 0.0015
+
+4     P RE -ATTENTION E XPERT P REDICTION                               Self-Attention
+                                                                        Tesla V100-SXM2-32GB             1.1279 ± 0.0388
+4.1   Problem Formulation                                               NVIDIA A100-PCIE-40GB            0.7607 ± 0.0069
+                                                                        NVIDIA A100 80GB PCIe            0.7385 ± 0.0074
+We formulate the general expert prediction problem for                  Post-Attention Norm
+different MoE configurations and deployment scenarios.                  Tesla V100-SXM2-32GB             0.1292 ± 0.0120
+For example, Qwen3-30B selects 8 experts, but Phi-mini                  NVIDIA A100-PCIE-40GB            0.0823 ± 0.0012
+selects 2 experts in one FFN. Thus, we predict the top-k                NVIDIA A100 80GB PCIe            0.0797 ± 0.0040
+expert indices that will be selected by the original routers.           Expert Selection
+                                                                        Tesla V100-SXM2-32GB             0.1432 ± 0.0138
+Let X ∈ Rd denote the pre-attention weights for a given                 NVIDIA A100-PCIE-40GB            0.0972 ± 0.0025
+token at layer l, where d represents the hidden dimension.              NVIDIA A100 80GB PCIe            0.1018 ± 0.0039
+The standard MoE routing mechanism computes expert                      Expert Computation
+selection through equations (1)-(2), where Wg ∈ RE×d                    Tesla V100-SXM2-32GB             10.3075 ± 1.7038
+are the gating parameters for E experts, and TopK(·, k)                 NVIDIA A100-PCIE-40GB             6.1970 ± 1.0668
+selects the indices of the k highest-scoring experts.                   NVIDIA A100 80GB PCIe             6.8111 ± 1.1864
+
+                    g = Softmax(Wg · X)                   (1)    Table 1. Timing comparison of key transformer operations in
+                                                                 DeepSeek-V2-Lite across different GPU configurations. All mea-
+                Ŷtrue = TopK(g, k)                       (2)    surements represent mean ± standard deviation over 50 samples.
+                               Pre-Attention Expert Prediction and Prefetching For MoE LLMs
+
+                                                                    Parameter          DeepSeek-V2-Lite   Qwen3-30B   Phi-mini-MoE
+                                                                    Total Params             16.4B          30.5B         7.6B
+                                                                    Active Params             2.4B           3.3B         2.4B
+                                                                    Layers                     27             48           32
+                                                                    Experts/Layer              64            128           16
+                                                                    Active Experts       6 (+ 2 shared)        8            2
+                                                                    Activation Ratio         9.4%           6.3%         12.5%
+
+
+                                                                        Table 2. Representative MoE models used in evaluation.
+
+
+
+                                                                  for each expert. Architecture 2 uses a streamlined design
+                                                                  that contains two linear layers and a SiLU activation in
+                                                                  between. This configuration can evaluate the impact of dif-
+                                                                  ferent regularization techniques and activation functions on
+                                                                  expert selection accuracy across different MoE models.
+      Figure 4. Expert Selector Architecture Comparison
+                                                                  4.4    Training Dataset and Representative MoE Models
+                                                                  We obtain the training datasets for the predictors from
+We clone these weights to the CPU for parallel prediction
+                                                                  MMLU (Hendrycks et al., 2021) to ensure various real-
+computation while the GPU continues with self-attention.
+                                                                  istic expert usage patterns. We collect 10M training sam-
+The prediction process operates in three stages. First, we        ples comprising pre-attention activations and corresponding
+extract the pre-attention weights X immediately after layer       ground-truth affinity scores and expert selections from three
+normalization and before self-attention computation. Sec-         actual MoE models.
+ond, we feed these weights through our trained prediction
+                                                                  We selected three representative MoE models that span
+model fl (X; θl ) to generate expert probability scores, where
+                                                                  different scales and architectural configurations while fit-
+we maintain a separate predictor for each layer l with layer-
+                                                                  ting within our hardware constraints. DeepSeek V2 Lite
+specific parameters θl . This layer-wise approach allows
+                                                                  (DeepSeek-AI, 2024) enables direct comparison with ex-
+each predictor to specialize in the unique expert selection
+                                                                  isting research including MoE-Infinity (Xue et al., 2025)
+patterns characteristic of its corresponding transformer layer.
+                                                                  and FATE (Fang et al., 2025), Qwen3-30B-A3B (Team,
+Third, we select the top-k experts based on these scores for
+                                                                  2025) tests scalability to larger architectures, and Phi-mini-
+prefetching or caching decisions. The critical advantage
+                                                                  MoE (Abdin et al., 2024) validates effectiveness in resource-
+of this approach is timing. The prediction computation oc-
+                                                                  constrained scenarios. Table 2 summarizes the key architec-
+curs in parallel with self-attention, which typically requires
+                                                                  tural parameters of these models. The varying expert counts
+0.73-1.13 milliseconds across different hardware configu-
+                                                                  (16, 64, 128), activation patterns (2, 6, 8), and model scales
+rations (Table 1). This parallel execution window provides
+                                                                  (7.6B, 16.4B, 30.5B) collectively demonstrate the general-
+sufficient time for both prediction computation (0.075-0.129
+                                                                  izability of our approach across the spectrum of practical
+ms) and an early start for expert prefetching operations with-
+                                                                  MoE deployments. Their activation ratios (6.3-12.5%) pro-
+out introducing additional latency to the inference pipeline.
+                                                                  vide a challenging prediction scenario that forecasts expert
+                                                                  selection from a large candidate pool.
+4.3   Predictor Architectures
+We formulate expert prediction as a multi-label classification    4.5    Loss Function Design
+problem for training purposes, where we create binary labels
+                                                                  The loss function is critical for expert prediction, as the
+indicating whether each expert was among the top-k selected
+                                                                  problem exhibits unique characteristics from standard multi-
+experts in the ground truth. Afterwards, during inference,
+                                                                  label classification tasks. We systematically evaluate multi-
+we select experts by ranking the predicted confidence score
+                                                                  ple loss functions to identify an effective training objective
+of all experts and choosing the top-k highest scoring experts,
+                                                                  for our pre-attention prediction approach. We find that the
+similar to the original MoE gating mechanism.
+                                                                  loss function with multi-label classification principles yields
+We evaluated two different architectures for expert selec-        superior results than regression-based approaches. Rather
+tion, as illustrated in Figure 4. Architecture 1 employs          than regression-based approximating the continuous rout-
+linear layers and additional regularization components: a         ing affinity scores directly, we find that the classification-
+linear layer mapping the input dimension to a hidden dimen-       oriented loss function based on discrete expert selections
+sion (2048), followed by BatchNorm1d, GELU activation,            is more effective, achieving 90.72% vs 86.61% accuracy in
+dropout (p=0.1), and a final linear layer that outputs logits     comparative experiments.
+                                 Pre-Attention Expert Prediction and Prefetching For MoE LLMs
+
+                                                                   Loss Function                Architecture 1      Architecture 2
+                                                                   MSE Regression                    86.61%                86.61%
+                                                                   Weighted BCE                      89.00%                90.19%
+                                                                   Focal Loss                        86.40%                87.64%
+                                                                   Ranking-aware BCE                 89.19%                89.95%
+
+         Figure 5. Sample of sorted true affinity scores.         Table 3. Single-Epoch Loss Function Performance Comparison
+
+
+Therefore, we incorporate several optimizations inspired          capture the discrete nature of expert selection decisions.
+by recent advances in multi-label learning. We use focal          Standard multi-label classification formulates the problem
+and weighted binary cross-entropy loss to address class           as binary expert selection prediction using weighted binary
+imbalance inherent in the multi-label setting, where only         cross-entropy loss that prioritizes top-ranked experts. As
+top-k experts are positive for each sample. In addition, we       equations (6)-(8) show, the loss function depends on two
+incorporate ranking-aware loss components to preserve the         conditions: if expert j is among the top-k selected experts
+relative order of experts.                                        for sample i and if expert j is a top-10 expert in groundtruth
+                                                                  for sample i. ẑij represents the predicted logits and σ(·) is
+4.5.1   Affinity Score Distribution                               the sigmoid function. This weighted formulation achieves
+                                                                  90.19% accuracy with Architecture 2, outperforming the
+We observe an interesting pattern when inspecting the affin-
+                                                                  regression-based approach for expert selection.
+ity scores produced by the MoE gating mechanism. As Fig.
+5 sampled on a DeepSeek-V2-Lite layer shows, the distribu-                                     N E
+                                                                                         1 XX
+tion of expert scores exhibits a distinct three-tier structure:    LWBCE (θ) = −                      wij lij                       (6)
+the top-ranked experts (typically the first few ones) show                              N · E i=1 j=1
+significantly high affinity scores, followed by a middle tier                       (
+                                                                                        log(σ(ẑij ))     if expert j is top-k
+where scores remain relatively flat across a large number of               lij =                                               (7)
+experts, and finally a sharp drop-off for the lowest-ranked                             log(1 − σ(ẑij )) otherwise
+                                                                                    (
+experts. As only a few experts receive high routing confi-                              3.0   if expert j is real top-10
+dence, the expert prediction in the moderate region (experts              wij =                                                     (8)
+                                                                                        0.5   otherwise
+5 and 6 in Fig. 5) is very challenging. Leveraging this ob-
+servation, we design the loss function to reflect the inherent
+ranking structure of expert selection. Rather than treating all   Ranking-aware multi-label classification incorporates
+experts equally, we assign higher importance to top-ranked        the inherent ranking structure of expert selection through
+experts, moderate importance to middle-tier experts, and          weighted and ranking-aware loss components. As equa-
+lower weight to remaining experts.                                tions (9)-(11) show, the LWBCE (θ) part is almost the same
+                                                                  as the previous loss function, except that the weighted bi-
+4.5.2   Loss Function Formulations                                nary cross-entropy component assigns greater importance to
+                                                                  top-ranked experts (wij = 1.5 for experts ranking 11-30).
+We evaluated three primary categories of loss functions
+through systematic single batch experimentation in our train-         Ltotal (θ) = LWBCE (θ) + λLranking (θ)            (9)
+ing dataset of 10M MMLU-derived samples.                                           
+                                                                                   3.0 if expert j is real top-10
+                                                                                   
+Regression-based approaches treat expert prediction as a                    wij = 1.5 if expert j is real top-11 to 30 (10)
+continuous score prediction problem. We implement a Mean                           
+                                                                                   
+                                                                                     0.5 otherwise
+Squared Error (MSE) loss that directly predicts the routing
+                                                                                    N sijX
+                                                                                         >sik
+scores produced by the actual MoE gating mechanism:                                 X
+                                                                   Lranking (θ) =                    ReLU(m − (sraw
+                                                                                                                ij  − sraw
+                                                                                                                       ik ))
+                               N    E                                               i=1 j,k∈top-10
+                           1 XX
+             LMSE (θ) =              (sij − ŝij )2         (5)                                                                 (11)
+                           N i=1 j=1
+                                                                  The pairwise ranking loss Lranking (θ) ensures relative or-
+where sij represents the ground truth routing score for ex-       dering preservation within highly-ranked experts, where
+pert j on sample i, and ŝij denotes the predicted score.         only valid expert pairs (sij > sik ) contribute to the loss.
+While conceptually straightforward, this approach achieves        The margin m is set to [0.1] according to the validation
+only 86.61% top-k accuracy under standardized evaluation          performance. Our formulation combines weighted binary
+conditions, indicating that direct score regression fails to      cross-entropy with pairwise ranking constraints, achieving
+                                 Pre-Attention Expert Prediction and Prefetching For MoE LLMs
+
+
+
+
+        Figure 6. Expert Prediction Accuracy Architecture 1            Figure 7. Expert Prediction Accuracy Architecture 2
+
+
+
+89.19% accuracy with Architecture 1 and representing the         5     E XPERIMENTAL R ESULTS
+best-performing approach for that architecture. Though           5.1   Experimental Setup
+the ranking-aware loss function does not achieve the high-
+est accuracy on single-epoch experiment for architecture         We evaluate our pre-attention expert prediction across three
+2, it shows obvious better accuracy compared with focal          representative MoE models: DeepSeek V2 Lite (DeepSeek-
+loss (Lin et al., 2018) and MSE regression.                      AI, 2024), Qwen3 (Team, 2025), and Phi-mini (Abdin et al.,
+                                                                 2024), spanning different architectural configurations and
+4.5.3    Experimental Loss Function Comparison                   expert selection strategies. Our training regimen employs
+                                                                 10M samples in 30 epochs to achieve high accuracy across
+We evaluate the loss function variants using standardized        these models. We conducted all experiments on a system
+single-epoch training on 10M samples to ensure fair com-         equipped with an NVIDIA TITAN RTX 24GB GPU, 128GB
+parison. Table 3 presents the comparative results across         of system memory, and 8 CPU cores. Training the predictors
+different formulations and architectures. The ranking-aware      for each Transformer layer using GPU is necessary, given
+BCE and weighted BCE formulation achieve the highest             the large sample volume. Nevertheless, GPU is not a strict
+accuracy of 90.19% and 89.19% respectively. The weighted         requirement for inference of the predictors. CPU-only infer-
+component addresses the class imbalance, while the ranking       ence of the predictors is sufficient for deployment scenarios
+component ensures that high-importance expert relation-          where the predictor overhead must be minimized.
+ships are preserved during training.
+                                                                 We evaluate three metrics. First, the exact match accuracy,
+Focal loss (Lin et al., 2018), designed for extreme class        where the prediction must precisely identify the selected
+imbalance, achieves only 86.40% accuracy in our exper-           experts. Exact match accuracy measures the percentage
+iments. This lower performance suggests that the class           of predictions that correctly identify all k selected experts.
+imbalance in expert prediction is better addressed through       Second, the over-provisioning accuracy, where loading ad-
+explicit weighting rather than dynamic loss scaling, likely      ditional experts can achieve higher hit rates at an increased
+due to the structured nature of expert selection patterns.       I/O cost. Third, the top-1 accuracy of the predictor, which
+Based on the loss function analysis presented in Table 3,        evaluates the percentage of cases where the single highest-
+we employ ranking-aware BCE loss for Architecture 1 and          scoring predicted expert is among the k experts that will
+weighted BCE loss for Architecture 2, selecting the best         actually be selected. This is critical for edge deployment sce-
+formulation for each architecture for higher accuracy.           narios where I/O bandwidth constraints limit parallel expert
+                                                                 loading to a single expert during attention computation.
+4.5.4    Hyperparameter Selection
+                                                                 5.2   Prediction Accuracy Results
+We determine near-optimal hyper-parameters for our
+ranking-aware loss through grid search on validation data.       Our experimental results demonstrate substantial improve-
+The ranking loss weight λ = 0.3 in equation (9) provides an      ments over existing approaches across all evaluated mod-
+excellent balance between classification accuracy and rank-      els. As Table 4 shows, we achieve 93.03% exact-match
+ing preservation. Lower values (λ < 0.1) reduce ranking          accuracy on DeepSeek-V2-Lite, representing a 15% im-
+quality while higher values (λ > 0.5) hurt overall classifica-   provement on absolute accuracy over Fate’s (Fang et al.,
+tion performance.                                                2025) 78.79% decoding accuracy. Qwen3-30B achieves ap-
+                                                                 proximately 94.69% exact-match accuracy, while Phi-mini
+The margin parameter m in the ranking loss is set to 0.1
+                                                                 reaches 97.62% accuracy, demonstrating that simpler MoE
+based on the typical separation between expert routing
+                                                                 configurations benefit more from our approach.
+scores in our training data. Larger margins (> 0.2) make
+the ranking constraints too strict, while smaller margins        The superior performance on Phi-mini could highlight
+(< 0.05) provide insufficient ranking signal during training.    an important characteristic of our method: prediction ac-
+                                    Pre-Attention Expert Prediction and Prefetching For MoE LLMs
+
+ Arch     Accuracy       DeepSeek-V2-Lite   Qwen3-30B   Phi-mini-MoE        Hardware            Disk→GPU        Memory→GPU
+          Exact-match        93.03%          94.69%       97.62%            Tesla V100-32GB        48.1 ms           9.5 ms
+ 1        Over-provis.       98.65%          98.81%       99.05%
+          Top-1              98.85%          99.55%       98.95%            A100-40GB              49.8 ms           8.5 ms
+          Exact-match        92.31%          91.82%       96.63%            A100-80GB              33.5 ms           4.0 ms
+ 2        Over-provis.       98.15%          97.21%       98.34%
+          Top-1              98.64%          98.07%       98.02%
+                                                                       Table 5. Expert Loading Performance (6 experts, 99MB total)
+Table 4. Prediction accuracy of the first layer on three models.
+Note that the first layer is the hardest one in related works. Other
+layers have similar or better accuracy than the first layer.
+                                                                       Storage-to-GPU transfers represent the critical bottleneck
+                                                                       in MoE inference. As the profiling results in Table 5 shows,
+curacy might correlate with model complexity. Simpler                  loading 6 experts requires 33.5-49.8ms across the tested
+routing decisions are easier to predict using pre-attention            hardware, with per-expert costs ranging from 5.6-8.3ms.
+weights, while more complex routing patterns in larger mod-            The high latency is due to storage bandwidth limitations and
+els present greater challenges but still achieve substantial           the inherent serialization of disk I/O operations. Pre-cached
+improvements over existing methods.                                    experts in system memory achieve dramatically improved
+                                                                       transfer rates. Loading 6 experts from memory requires 4.0-
+The over-provisioning results reveal the practical trade-offs          9.5ms depending on hardware generation, representing 5-
+available for different deployment scenarios. Loading 10               8.4× speedup over disk access. Per-expert memory transfer
+experts instead of the required 6 for DeepSeek achieves                costs range from 0.7-1.6ms, approaching the theoretical
+98.65% hit rate, representing around 67% additional I/O                limits imposed by PCIe bandwidth and memory hierarchy
+overhead for a 4.5% improvement in hit rate. Similarly,                overhead.
+over-provisioning Qwen3 with 12 experts loaded instead of
+8 achieves 98.81% accuracy, while Phi-mini with 3 experts              Analysis of the inference pipeline reveals the computational
+instead of the required 2 leads to 99.05% accuracy. These              context for expert prediction and the opportunities for par-
+trade-offs prove attractive for cloud deployments where I/O            allel execution. The transformer layer processes tokens
+bandwidth is abundant, but prediction accuracy is critical             through the sequence: pre-attention norm → self-attention
+for performance.                                                       → post-attention norm → expert selection + gating → ex-
+                                                                       pert computation, illustrated by Figure 1. Our prediction
+Top-1 accuracy results demonstrate the effectiveness of our            system utilizes the weights available immediately after pre-
+approach for I/O bandwidth-constrained edge scenarios.                 attention norm (0.075-0.129ms) to predict expert require-
+We achieve 98.85% top-1 accuracy on DeepSeek V2 Lite,                  ments in 0.15ms, then executes this prediction pipeline in
+99.55% on Qwen3-30B, and 98.95% on Phi-mini-MoE.                       parallel with the subsequent self-attention (0.738-1.128ms)
+These results indicate that our prediction method can re-              and post-attention norm (0.080-0.129ms) computations.
+liably identify at least one correct expert for parallel loading
+during attention computation, providing substantial benefits           Parallel execution of expert predictor and attention blocks
+for edge deployments where I/O bandwidth constraints limit             is necessary to leave enough time to prefetch the experts.
+the number of experts that can be loaded simultaneously                Compared with the naive parallel execution in Fig. 8a, we
+with layer execution.                                                  can apply fine-grained expert computation like Fig. 8b
+                                                                       to hide all expert loading latency. This parallel execution
+                                                                       strategy provides 0.818-1.257ms of available time for ex-
+5.3     Expert Loading Performance Analysis
+                                                                       pert prefetching operations before the pipeline reaches the
+To establish the practical requirements for expert prediction          standard expert gating step (0.097-0.143ms). During this
+accuracy, we conducted comprehensive timing benchmarks                 window, correctly predicted experts can be loaded from
+on representative hardware configurations using DeepSeek-              memory (0.7-1.6ms per expert) and made ready for imme-
+V2-Lite. Our experimental setup measured expert loading                diate use. When the pipeline reaches expert selection, our
+latencies across three scenarios: Tesla V100-32GB, A100-               predictions are validated against the standard gating deci-
+40GB, and A100-80GB systems, representing typical de-                  sions. Correctly predicted experts proceed immediately to
+ployment environments for MoE inference. Each expert                   computation, while mispredicted experts trigger emergency
+contains 16.5MB of parameters (5.78M parameters × 2                    loading (5.6-8.3ms per expert) during the expert computa-
+bytes per bfloat16 value), and standard token processing               tion phase (6.197-10.308ms total). The parallel execution
+requires loading 6 experts. We measured both disk-to-GPU               model ensures that prediction accuracy directly impacts
+and memory-to-GPU transfer times using optimized imple-                overall throughput by enabling immediate expert access,
+mentations with pinned memory, contiguous tensor layouts,              depicted in Figure 8b, or not requiring additional latency in
+and non-blocking CUDA streams.                                         the event of a misprediction, as shown in Figure 8c.
+                                  Pre-Attention Expert Prediction and Prefetching For MoE LLMs
+
+                                                                  pre-MLP computation pipeline (pre-attention norm + self-
+                                                                  attention + post-attention norm), ensuring that the predic-
+                                                                  tion computation remains sufficiently fast to enable parallel
+                                                                  fetching of experts while the current layer executes, which
+                                                                  preserves the parallelization benefits of expert prediction.
+
+              (a) A Naive Expert Prefetching Pipeline             6.2   I/O Savings Analysis
+                                                                  The substantial accuracy improvements translate directly
+                                                                  into quantifiable I/O performance benefits. Our improved
+                                                                  prediction accuracy directly reduces the frequency of ex-
+                                                                  pert loading operations during inference. When predictions
+                                                                  are correct (93.03% of tokens), experts are prefetched dur-
+                                                                  ing self-attention computation, achieving zero loading la-
+       (b) Best-Case Scenario with accurate expert prediction     tency when the pipeline reaches expert selection. When
+                                                                  predictions fail (6.97% of tokens), the system loads experts
+                                                                  normally without additional penalty.
+                                                                  The expected expert loading time per token is calculated
+                                                                  as the misprediction rate multiplied by the expert loading
+                                                                  time. Our approach achieves expected loading times of
+                                                                  0.27-0.64 ms/token compared to Fate’s 0.85-2.01 ms/token
+                                                                  across different hardware configurations. On Tesla V100
+      (c) Worse-Case Scenario with incorrect expert prediction    systems, our expected time is (1 − 0.9303) × 9.5 = 0.66
+                                                                  ms/token compared to Fate’s (1 − 0.7879) × 9.5 = 2.01
+       Figure 8. Execution pipelines of a Transformer layer.      ms/token, providing 1.37 ms savings per token.
+                                                                  The frequency-based improvements are substantial: 93.03%
+                                                                  of tokens experience zero expert loading latency compared
+6      P ERFORMANCE A NALYSIS                                     to 78.79% with Fate’s approach, representing 14.24 percent-
+6.1     Accuracy vs. System Complexity                            age points more tokens with immediate expert access. Over
+                                                                  extended inference sessions of 1000 tokens, this translates
+Our same-layer prediction approach achieves substantial           to 569-1352 ms total latency savings across different hard-
+accuracy improvements while reducing system complexity            ware configurations, excluding the reloading time on wrong
+compared to cross-layer methods. The 15-19 percentage             predictions.
+point improvement over Fate (Fang et al., 2025) (93.03%
+vs 78.79% for DeepSeek-V2) demonstrates that leverag-             Overprovisioning strategies further improve performance
+ing same-layer information provides superior prediction           by loading 10 experts instead of the required 6, achieving
+signals compared to cross-layer approaches. Compared              98.65% prediction accuracy. This reduces expected loading
+with DuoServe-MoE (Zhang et al., 2025b) that achieves 54-         time to (1−0.9865)×loading time = 1.35%×loading time,
+67% top-2 accuracy on Mixtral-8x7B and Mixtral-8x22B,             making 98.65% of tokens achieve zero loading latency at
+our method generalizes to three MoE models with a much            the cost of 67% additional I/O overhead during prefetching.
+higher 93-98% (+30%) exact-match accuracy. Compared
+with caching based method HOBBIT (Tang et al., 2024)              6.3   Deployment Strategy Recommendations
+with around 55% hit rate on Mixtral-8x7B and Phi-MoE,
+                                                                  Cloud environment with enough resources should adopt
+we achieve about 40% improvement in absolute accuracy.
+                                                                  overprovisioning strategies that load 10 experts instead of
+The elimination of cross-layer communication overhead             required 6 to achieve 98 + % hit rates. The 67% I/O over-
+represents a significant system simplification. While Fate        head increase might be accommodated by cloud-scale I/O
+requires coordinating information across transformer layers       bandwidth (Bodner et al., 2025) while the < 2% miss rate
+and managing temporal dependencies between layer exe-             minimizes performance-critical cache miss penalties.
+cutions, our approach operates independently within each
+                                                                  Edge devices with I/O bandwidth constraints should uti-
+layer using readily available pre-attention activation tensors.
+                                                                  lize strategies based on their parallel loading capacity. For
+Prediction latency analysis shows minimal overhead with           devices that can load multiple experts in parallel with atten-
+0.15 ms for expert prediction across all model configu-           tion computation, precise prediction with 93.03% accuracy
+rations. This overhead represents less than 10% of the            provides optimal resource utilization. However, for edge
+                               Pre-Attention Expert Prediction and Prefetching For MoE LLMs
+
+scenarios where I/O bandwidth limits parallel loading to a       16+ expert selections might present additional challenges
+single expert during the attention computation window, top-      and optimization opportunities.
+1 prediction becomes critical. Our top-1 prediction achieves
+                                                                 Dynamic over-provisioning strategies that adjust expert load-
+98.6-99.1% hit rates across the different models, ensuring
+                                                                 ing based on prediction confidence scores may further op-
+that loading the highest-confidence predicted expert in par-
+                                                                 timize the trade-off between I/O overhead and hit rates.
+allel with attention processing maximizes the utility of the
+                                                                 Predictions with high confidence scores could operate in
+limited parallel execution window.
+                                                                 exact match mode while less confident predictions could
+                                                                 increase over-provisioning to maintain hit rate targets.
+7     D ISCUSSION
+7.1   Why the Method Works                                       8    C ONCLUSION
+The effectiveness of pre-attention prediction stems from the     In this paper, we target the expert prediction and prefetching
+fundamental information flow within transformer architec-        problem in MoE LLMs, especially the limitation of cross-
+tures (Abnar & Zuidema, 2020). Pre-attention activation          layer prediction on the first few layers. We propose a novel
+tensors represent the token state immediately before expert      same-layer expert prediction using pre-attention activation
+routing decisions, providing the more relevant and tempo-        tensors to solve this problem. Our key observation is that
+rally accurate information for predicting routing outcomes.      pre-attention activation tensors contains more recent infor-
+                                                                 mation than the tensors from the previous layer, and match-
+Unlike cross-layer approaches that attempt to extrapolate
+                                                                 ing the ranking of expert selection scores using simple linear
+routing decisions from previous layer states, our method
+                                                                 functions is possible. Therefore, we propose two lightweight
+leverages the input closer to the original routing function.
+                                                                 expert predictors with ranking-aware loss functions, elimi-
+Using the tensor in the same layer eliminates the uncertainty
+                                                                 nating the architectural complexity and cross-layer commu-
+inherent in temporal prediction across layer boundaries and
+                                                                 nication overhead that limits current approaches.
+provides access to the complete information set used by the
+routing mechanism.                                               Our proposed pre-attention expert prediction achieves
+                                                                 93.03% exact-match accuracy on DeepSeek V2 Lite,
+The superior performance on simpler models like Phi-mini
+                                                                 94.69% on Qwen3, and 97.62% on Phi-mini, showing sub-
+(97.62% accuracy) compared to more complex models
+                                                                 stantial 15 − 19% absolute improvements over existing
+(93.03-94.69% accuracy) might reflect the relationship be-
+                                                                 cross-layer prediction method FATE (Fang et al., 2025)
+tween routing complexity and prediction difficulty. Models
+                                                                 and 30 − 40% improvement compared other prediction and
+with more specialized expert functions and complex rout-
+                                                                 caching methods (Zhang et al., 2025b; Tang et al., 2024).
+ing patterns present greater prediction challenges, but still
+benefit substantially from the pre-attention information.        Future MoE architectures can build upon these findings
+                                                                 to incorporate native expert prefetching capabilities, while
+Analysis of model-specific patterns reveals that pre-attention
+                                                                 system designers can leverage our parallel execution strategy
+activation tensors capture both semantic content and struc-
+                                                                 to optimize inference pipelines across different hardware
+tural patterns that determine expert routing. The activation
+                                                                 configurations. Combining high prediction accuracy and
+tensors encode information about token types, positional pat-
+                                                                 reduced system complexity can create more opportunities
+terns, and contextual relationships that routing functions use
+                                                                 for MoE system design and deployment strategies.
+to make expert selection decisions, consistent with recent
+studies of attention mechanisms in MoE models (Piekos
+et al., 2025; Yang et al., 2025b).                               R EFERENCES
+                                                                 Abdin, M., Aneja, J., Awadalla, H., Awadallah, A., Awan,
+7.2   Future Work                                                 A. A., Bach, N., Bahree, A., Bakhtiari, A., Bao, J., Behl,
+End-to-end system integration building on recent advances          H., Benhaim, A., Bilenko, M., Bjorck, J., Bubeck, S., Cai,
+in MoE system design represents the most immediate oppor-          M., Cai, Q., Chaudhary, V., Chen, D., Chen, D., Chen, W.,
+tunity for extending this work. Combining our prediction           Chen, Y.-C., Chen, Y.-L., Cheng, H., Chopra, P., Dai, X.,
+approach with optimized caching strategies and dynamic             Dixon, M., Eldan, R., Fragoso, V., Gao, J., Gao, M., Gao,
+overprovisioning based on inference patterns could further         M., Garg, A., Giorno, A. D., Goswami, A., Gunasekar, S.,
+improve performance across diverse deployment scenarios.           Haider, E., Hao, J., Hewett, R. J., Hu, W., Huynh, J., Iter,
+                                                                   D., Jacobs, S. A., Javaheripi, M., Jin, X., Karampatziakis,
+Extension to larger MoE models with more experts and more          N., Kauffmann, P., Khademi, M., Kim, D., Kim, Y. J.,
+complex routing patterns would validate the approach’s             Kurilenko, L., Lee, J. R., Lee, Y. T., Li, Y., Li, Y., Liang,
+scalability. While current results demonstrate effectiveness       C., Liden, L., Lin, X., Lin, Z., Liu, C., Liu, L., Liu, M.,
+across models with 2-8 selected experts, larger models with
+                                Pre-Attention Expert Prediction and Prefetching For MoE LLMs
+
+  Liu, W., Liu, X., Luo, C., Madan, P., Mahmoudzadeh,                 Xu, R., Zhang, R., Chen, R., Li, S. S., Lu, S., Zhou, S.,
+  A., Majercak, D., Mazzola, M., Mendes, C. C. T., Mitra,             Chen, S., Wu, S., Ye, S., Ye, S., Ma, S., Wang, S., Zhou,
+  A., Modi, H., Nguyen, A., Norick, B., Patra, B., Perez-             S., Yu, S., Zhou, S., Pan, S., Wang, T., Yun, T., Pei, T.,
+  Becker, D., Portet, T., Pryzant, R., Qin, H., Radmilac, M.,         Sun, T., Xiao, W. L., Zeng, W., Zhao, W., An, W., Liu,
+  Ren, L., de Rosa, G., Rosset, C., Roy, S., Ruwase, O.,              W., Liang, W., Gao, W., Yu, W., Zhang, W., Li, X. Q.,
+  Saarikivi, O., Saied, A., Salim, A., Santacroce, M., Shah,          Jin, X., Wang, X., Bi, X., Liu, X., Wang, X., Shen, X.,
+  S., Shang, N., Sharma, H., Shen, Y., Shukla, S., Song, X.,          Chen, X., Zhang, X., Chen, X., Nie, X., Sun, X., Wang,
+  Tanaka, M., Tupini, A., Vaddamanu, P., Wang, C., Wang,              X., Cheng, X., Liu, X., Xie, X., Liu, X., Yu, X., Song,
+  G., Wang, L., Wang, S., Wang, X., Wang, Y., Ward, R.,               X., Shan, X., Zhou, X., Yang, X., Li, X., Su, X., Lin, X.,
+  Wen, W., Witte, P., Wu, H., Wu, X., Wyatt, M., Xiao,                Li, Y. K., Wang, Y. Q., Wei, Y. X., Zhu, Y. X., Zhang,
+  B., Xu, C., Xu, J., Xu, W., Xue, J., Yadav, S., Yang, F.,           Y., Xu, Y., Xu, Y., Huang, Y., Li, Y., Zhao, Y., Sun, Y.,
+  Yang, J., Yang, Y., Yang, Z., Yu, D., Yuan, L., Zhang, C.,          Li, Y., Wang, Y., Yu, Y., Zheng, Y., Zhang, Y., Shi, Y.,
+  Zhang, C., Zhang, J., Zhang, L. L., Zhang, Y., Zhang, Y.,           Xiong, Y., He, Y., Tang, Y., Piao, Y., Wang, Y., Tan, Y.,
+  Zhang, Y., and Zhou, X. Phi-3 technical report: A highly            Ma, Y., Liu, Y., Guo, Y., Wu, Y., Ou, Y., Zhu, Y., Wang,
+  capable language model locally on your phone, 2024.                 Y., Gong, Y., Zou, Y., He, Y., Zha, Y., Xiong, Y., Ma, Y.,
+  URL https://arxiv.org/abs/2404.14219.                               Yan, Y., Luo, Y., You, Y., Liu, Y., Zhou, Y., Wu, Z. F.,
+                                                                      Ren, Z. Z., Ren, Z., Sha, Z., Fu, Z., Xu, Z., Huang, Z.,
+Abnar, S. and Zuidema, W. Quantifying attention flow in               Zhang, Z., Xie, Z., Zhang, Z., Hao, Z., Gou, Z., Ma, Z.,
+  transformers. In Jurafsky, D., Chai, J., Schluter, N., and          Yan, Z., Shao, Z., Xu, Z., Wu, Z., Zhang, Z., Li, Z., Gu,
+ Tetreault, J. (eds.), Proceedings of the 58th Annual Meet-           Z., Zhu, Z., Liu, Z., Li, Z., Xie, Z., Song, Z., Gao, Z.,
+  ing of the Association for Computational Linguistics, pp.           and Pan, Z. Deepseek-v3 technical report, 2025. URL
+ 4190–4197, Online, July 2020. Association for Compu-                 https://arxiv.org/abs/2412.19437.
+  tational Linguistics. doi: 10.18653/v1/2020.acl-main.
+  385. URL https://aclanthology.org/2020.                           Du, N., Huang, Y., Dai, A. M., Tong, S., Lepikhin, D.,
+  acl-main.385/.                                                     Xu, Y., Krikun, M., Zhou, Y., Yu, A. W., Firat, O., et al.
+                                                                      Glam: Efficient scaling of language models with mixture-
+Bodner, T., Radig, T., Justen, D., Ritter, D., and Rabl, T.           of-experts. arXiv preprint arXiv:2112.06905, 2021.
+  An empirical evaluation of serverless cloud infrastructure
+  for large-scale data processing, 2025. URL https://               Fang, Z., Hong, Z., Huang, Y., Lyu, Y., Chen, W., Yu,
+  arxiv.org/abs/2501.07771.                                           Y., Yu, F., and Zheng, Z. Fate: Fast edge inference
+                                                                      of mixture-of-experts models via cross-layer gate, 2025.
+Chen, L., Wen, Z., Wu, T., Zhang, X., and Wu, C. Sp-                  URL https://arxiv.org/abs/2502.12224.
+  moe: Speculative decoding and prefetching for accel-
+  erating moe-based model inference. arXiv preprint                 Fedus, W., Zoph, B., and Shazeer, N. Switch transformers:
+  arXiv:2510.10302, 2025.                                             Scaling to trillion parameter models with simple and ef-
+                                                                      ficient sparsity. Journal of Machine Learning Research,
+DeepSeek-AI. Deepseek-v2: A strong, economical, and                   23:1–39, 2022.
+  efficient mixture-of-experts language model, 2024.
+                                                                    Hendrycks, D., Burns, C., Basart, S., Zou, A., Mazeika, M.,
+DeepSeek-AI, Guo, X., Bi, X., Chen, D., Dai, D., Deng, C.,            Song, D., and Steinhardt, J. Measuring massive multitask
+  Ding, H., Dong, K., Du, Q., Fan, S., et al. Deepseek-v3             language understanding. Proceedings of the International
+  technical report. arXiv preprint arXiv:2412.19437, 2024.            Conference on Learning Representations (ICLR), 2021.
+
+DeepSeek-AI, Liu, A., Feng, B., Xue, B., Wang, B., Wu, B.,          Hwang, R., Wei, J., Cao, S., Hwang, C., Tang, X., Cao, T.,
+  Lu, C., Zhao, C., Deng, C., Zhang, C., Ruan, C., Dai, D.,          and Yang, M. Pre-gated moe: An algorithm-system co-
+  Guo, D., Yang, D., Chen, D., Ji, D., Li, E., Lin, F., Dai,         design for fast and scalable mixture-of-expert inference.
+  F., Luo, F., Hao, G., Chen, G., Li, G., Zhang, H., Bao,            In 2024 ACM/IEEE 51st Annual International Symposium
+  H., Xu, H., Wang, H., Zhang, H., Ding, H., Xin, H., Gao,           on Computer Architecture (ISCA), pp. 1018–1031. IEEE,
+  H., Li, H., Qu, H., Cai, J. L., Liang, J., Guo, J., Ni, J., Li,    2024.
+  J., Wang, J., Chen, J., Chen, J., Yuan, J., Qiu, J., Li, J.,      Jiang, A. Q., Sablayrolles, A., Roux, A., Mensch, A., Savary,
+  Song, J., Dong, K., Hu, K., Gao, K., Guan, K., Huang,                B., Bamford, C., Chaplot, D. S., Casas, D. d. l., Hanna,
+  K., Yu, K., Wang, L., Zhang, L., Xu, L., Xia, L., Zhao,              E. B., Bressand, F., et al. Mixtral of experts. arXiv
+  L., Wang, L., Zhang, L., Li, M., Wang, M., Zhang, M.,                preprint arXiv:2401.04088, 2024.
+  Zhang, M., Tang, M., Li, M., Tian, N., Huang, P., Wang,
+  P., Zhang, P., Wang, Q., Zhu, Q., Chen, Q., Du, Q., Chen,         Lepikhin, D., Lee, H., Xu, Y., Chen, D., Firat, O., Huang, Y.,
+  R. J., Jin, R. L., Ge, R., Zhang, R., Pan, R., Wang, R.,            Krikun, M., Shazeer, N., and Chen, Z. Gshard: Scaling
+                               Pre-Attention Expert Prediction and Prefetching For MoE LLMs
+
+  giant models with conditional computation and automatic         Team, T. H., Sun, X., Qin, Y., Zhang, D., Xie, T., Zhang,
+  sharding. arXiv preprint arXiv:2006.16668, 2020.                  Y., Xu, W., Zheng, Z., Huang, Y., Guo, Y., et al.
+                                                                    Hunyuan-large: An open-source moe model with 52
+Li, J., Jiang, Y., Zhu, Y., Wang, C., and Xu, H. Accelerating       billion activated parameters by tencent. arXiv preprint
+   distributed moe training and inference with lina. arXiv          arXiv:2411.02265, 2024b.
+   preprint arXiv:2210.17223, 2022.
+                                                                  Wang, Z., Yang, Z., Liu, S., Zhang, Q., Chen, H., Li, T.,
+Li, L., Xiong, J., Chen, Z., Zhang, X., Li, L., Wang, F., Li,      Chen, Y., Wang, P., and Yang, F. Advancing moe effi-
+  X., Zhang, W., and Wang, J. Auxiliary-loss-free load             ciency: A collaboration-constrained routing (c2r) strat-
+  balancing strategy for mixture-of-experts. arXiv preprint        egy for better expert parallelism design. arXiv preprint
+  arXiv:2408.15664, 2024a.                                         arXiv:2504.01337, 2024.
+Li, Z., Xu, Y., Wang, Z., Yang, F., Liu, S., Chen, H., and        Xue, L., Fu, Y., Lu, Z., Mai, L., and Marina, M. Moe-
+  Wang, P. Moetuner: Optimized mixture of expert serving            infinity: Efficient moe inference on personal machines
+  with balanced expert placement and token routing. arXiv          with sparsity-aware expert cache, 2025. URL https:
+  preprint arXiv:2502.06643, 2024b.                                //arxiv.org/abs/2401.14361.
+Lin, T.-Y., Goyal, P., Girshick, R., He, K., and Dollár, P.      Xue, X., Sun, X., Dobre, O. A., and Chen, M. Expert-
+  Focal loss for dense object detection, 2018. URL https:           flow: Optimized expert activation and token allocation
+  //arxiv.org/abs/1708.02002.                                       for efficient mixture-of-experts inference. arXiv preprint
+Meta.  Llama models, 2025.  URL https:                              arXiv:2410.17954, 2024.
+ //github.com/meta-llama/llama-models/                            Yang, Q., Wang, J., Li, X., Wang, Z., Chen, C., Chen, L.,
+ tree/main.                                                         Yu, X., Liu, W., Hao, J., Yuan, M., and Li, B. Atten-
+Nguyen, T., Tran, N. N., Nguyen, K., and Baraniuk, R. G.            tionpredictor: Temporal pattern matters for efficient llm
+  Improving routing in sparse mixture of experts with graph         inference, 2025a. URL https://arxiv.org/abs/
+  of tokens, 2025. URL https://arxiv.org/abs/                       2502.04077.
+  2505.00792.                                                     Yang, Y., Wang, C., and Li, J. Umoe: Unifying attention
+Piekos, P., Csordas, R., and Schmidhuber, J. Mixture                and ffn with shared experts, 2025b. URL https://
+  of sparse attention: Content-based learnable sparse at-           arxiv.org/abs/2505.07260.
+  tention via expert-choice routing, 2025. URL https:
+                                                                  Zadeh, M., Ahmed, R., Shwartz-Ziv, R., Rudolph, A., Sid-
+  //arxiv.org/abs/2505.00315.
+                                                                    diqi, S., and Hooker, S. Latent prototype routing: Achiev-
+Shazeer, N., Mirhoseini, A., Maziarz, K., Davis, A., Le, Q.,        ing near-perfect load balancing in mixture-of-experts.
+  Hinton, G., and Dean, J. Outrageously large neural net-           arXiv preprint arXiv:2506.21328, 2024.
+  works: The sparsely-gated mixture-of-experts layer, 2017.
+                                                                  Zhang, J., Ma, C., Wang, X., Nie, Y., Li, Y., Xu, Y., Liao,
+  URL https://arxiv.org/abs/1701.06538.
+                                                                    X., Li, B., and Jin, H. {PopFetcher}: Towards acceler-
+Sun, D., Bi, X., Chen, D., Chen, G., Dai, D., Deng, C., Ding,       ated {Mixture-of-Experts} training via popularity based
+  H., Dong, K., Du, Q., Fan, S., et al. Deepseekmoe: To-            {Expert-Wise} prefetch. In 2025 USENIX Annual Tech-
+  wards ultimate expert specialization in mixture-of-experts        nical Conference (USENIX ATC 25), pp. 1053–1069,
+  language models. arXiv preprint arXiv:2401.06066,                 2025a.
+  2024.
+                                                                  Zhang, Y., Pinkert, G., Yang, N., Li, Y., and Yuan, D.
+Tang, P., Liu, J., Hou, X., Pu, Y., Wang, J., Heng, P.-A.,          Duoserve-moe: Dual-phase expert prefetch and cache
+  Li, C., and Guo, M. Hobbit: A mixed precision ex-                 scheduling for efficient moe llm inference. arXiv preprint
+  pert offloading system for fast moe inference. CoRR,              arXiv:2509.07379, 2025b.
+  abs/2411.01433, 2024. URL https://doi.org/10.
+                                                                  Zhong, S., Liang, L., Wang, Y., Wang, R., Huang, R., and Li,
+  48550/arXiv.2411.01433.
+                                                                    M. Adapmoe: Adaptive sensitivity-based expert gating
+Team, D. M. R., Portes, J., Chintala, R., Karkhanis, A.,            and management for efficient moe inference. In Proceed-
+  Norris, S. O., Patel, S., Reddy, R., Tahvildari, N., Zha, S.,     ings of the 43rd IEEE/ACM International Conference on
+  Zhou, M., et al. Dbrx: A new state-of-the-art open llm.           Computer-Aided Design, pp. 1–9, 2024.
+  arXiv preprint arXiv:2403.16261, 2024a.
+                                                                  Zuo, Q., Zhao, Z., Xu, Y., Liu, Y., and Zhou, M. Harder
+Team, Q. Qwen3 technical report, 2025. URL https:                   tasks need more experts: Dynamic routing in moe models.
+  //arxiv.org/abs/2505.09388.                                       arXiv preprint arXiv:2403.07652, 2024.
+

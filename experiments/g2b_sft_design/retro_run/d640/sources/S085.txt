@@ -1,0 +1,24 @@
+URL: https://openreview.net/pdf/faa348565ac59d709f4958a18714c66d79318993.pdf
+Retrieved: {{dt}}
+Title: Revisiting SMoE Language Models by Evaluating
+
+Source-fetch note: OpenReview PDF page was opened via the web reader; direct shell curl returned HTTP 403, so the following is the verbatim relevant passage from the opened primary PDF (web-reader lines 1007–1011, 1055–1088). This is an excerpt, not the full paper.
+
+“From Figure 4, we observe that All2All dominates the expert computation in the overall inference time profile with 8 GPUs for a 124M GPT2 model as we increase the number of experts.”
+
+“Train Capacity factor 1.2
+Evaluation Capacity factor 1
+Minimum Expert Capacity 4
+Drop Tokens True
+Load Balancing loss coeff. α 0.01
+Batch size (combined across GPUs) 512
+Learning Rate Scheduler Linear
+Input Sequence Length 1024
+Peak Learning Rate 5e−5
+gradient clip val 1.0
+Warmup steps 1000
+Weight decay 0.1
+Optimizer AdamW
+ϵ, β1, β2 1e-8, 0.9, 0.95”
+
+The paper states randomized initialization and 40B tokens on CC100/mC4 English for its reported pretraining models. Treat its training choices as one large-scale experimental setup, not a D640 prescription.
