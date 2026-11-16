@@ -20,3 +20,4 @@ Pass 51: looped variable-depth and single-pass fallback studies are adjacent but
 Pass 52: official proceedings record duplicated S146; no new relevant conclusion. First no-new-source turn after Pass 51 (streak 1/2); continue one fresh search turn and audit remaining topics.
 Pass 53: S283 adds adjacent CED/terminal-KV evidence; no direct D640 change, retain cache-path parity probe. Source streak reset to 0.
 Pass 54: S284-S285 add adjacent fixed-point/terminal-KV evidence; maintain fixed-loop D640 settings and cache parity gate; source streak reset to 0.
+Pass 55: S286-S287 add adjacent curriculum/low-data recurrence findings; S288 is a duplicate CBS record. Consider fixed-sample ordering only after data and stability audit. Source streak remains 0.
