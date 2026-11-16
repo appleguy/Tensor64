@@ -168,3 +168,9 @@ https://aclanthology.org/2025.babylm-main.39.pdf	{{d}}	paper	BabyLM modular MoEP
 https://aclanthology.org/anthology-files/pdf/emnlp/2024.emnlp-main.319.pdf	{{d}}	paper	Small dense/MoE scaling study reports mixed task results at 50M-200M; no universal small-model MoE gain.
 https://github.com/Sayed-Husain/modern-llm-from-scratch	{{d}}	repo	README documents a 169M total/66M active top-2 TinyStories MoE but no controlled dense comparison.
 https://hugging-face.cn/blog/kshitijthakkar/mobile-moe-architecture-search	{{d}}	product	Secondary report describes top-1 speed/quality tradeoff and a 161M-340M sweep; primary experiment artifacts not verified.
+https://arxiv.org/abs/2605.17598	{{d}}	paper	Low-resource-language prompts in two 30B-class MoEs show deep-layer routing entropy collapse; balanced bilingual continual pretraining partially corrects it.
+https://aclanthology.org/2026.acl-long.2187.pdf	{{d}}	paper	ACL 2026 describes useful dormant experts with low router scores for long-tail prompts; low counts alone do not establish useless experts.
+https://arxiv.org/abs/2605.06415	{{d}}	paper	Preprint claims an ecology threshold for dead experts but is excluded: earlier review found implausibly high WikiText PPL and unavailable linked code.
+https://aclanthology.org/2025.babylm-main.3/	{{d}}	paper	BabyLM 17M–202M composite MLA/RoPE top-6 microexpert architecture with shared experts is adjacent, not D640 top-1 FFN evidence.
+https://huggingface.co/blog/KissTheHabit/the-safety-mechanism-caused-the-divergence	{{d}}	forum	Individual MoE run report attributes divergence to excessive activation clipping; configured aux was not live and post-clip telemetry obscured scale.
+https://arxiv.org/abs/2604.09780	{{d}}	paper	Five-model analysis links expert usage to hidden geometry and warns balancing can suppress shared directions; specialization is not human-domain identity.

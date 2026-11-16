@@ -1,3 +1,3 @@
-Incomplete: pass 32; 169 source records across 34 search rounds, including duplicates; saturation, Web review and integration remain.
-Pass 32: a preregistered 137M/340M study finds expert-locality training reduces misses but breaches its <=1% PPL gate; small-model MoE quality remains regime-dependent.
-Next-difficulty: 4.5 keep searching all goal topics; close unknowns only after two consecutive turns with no relevant new source, then complete Web M2 and integration.
+Incomplete: pass 33; 175 source records across 35 search rounds, including duplicates; saturation, Web review and integration remain.
+Pass 33: route concentration is not equivalent to useless experts; add domain/loop entropy, expert contribution, active-loss-path and pre-clip telemetry before changing balance.
+Next-difficulty: 4.5 continue topic searches; no D640 route histogram, controlled alpha test, N64 quantization validation or completed Web/integration milestone yet.

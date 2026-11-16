@@ -303,3 +303,11 @@
 ## Pass 32 update
 - Added S180–S185; source ledger now contains 169 records across 34 search rounds (including duplicate/recovery entries). Concurrent side artifacts already occupied source IDs S174/S175; these findings are saved under unique S180–S185 IDs, without modifying the sibling ledger.
 - Rank 2 now cites the small-model preregistered negative result and distinguishes trained route locality from speculative prefetch. Rank 6 now explicitly notes mixed small-MoE quality results and favors paired heldout checks over universal claims. No quantitative conclusion transfers to D640's top-1 recurrent FFN design. M1/M2 and integration remain pending.
+
+
+## Round 35
+- Ran seven distinct searches on dead-expert diagnostics, underrepresented-language routing, dormant experts, small-model shared-expert architecture, training failures and balance-loss side effects; opened six pages/papers S192–S197 and saved them. New findings support separating route concentration from expert usefulness: a low-resource 30B MoE study sees deep-layer entropy collapse that partially improves with balanced bilingual CPT, while ACL 2026 describes dormant experts with low router scores but useful counterfactual impact. A 2026 geometry analysis cautions that balance can suppress shared representation directions; an individual training report attributes divergence to activation clipping and an unapplied balance term, but is secondary. The proposed ecology threshold remains excluded for implausible language PPL and missing code. This provides a clearer observability checklist, not a D640 alpha change; new evidence resets saturation streak.
+
+## Pass 33 update
+- Added S192–S197; source ledger now contains 175 records across 35 search rounds, including duplicates/recovery entries.
+- Rank 3 now asks for per-domain route entropy, actual balance-loss-path verification, pre-clip scale and expert contribution diagnostics. Low route count is not equated with dead/useless experts; no live D640 histogram or small controlled result yet. All topics remain open and unsaturated; Web M1/M2 and integration remain pending.
