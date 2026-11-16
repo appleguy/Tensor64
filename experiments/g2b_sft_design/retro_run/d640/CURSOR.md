@@ -287,3 +287,11 @@
 - Added S159–S163; source log now has 157 records across 32 search rounds (duplicates/recovery entries included).
 - Rank 2 now distinguishes previous-token execution, same-token inter-layer route-history prediction, and inference prefetch. Use route-history predictors only for speculative prefetch until exact D640 route agreement, output delta and paired heldout CE are tested. Rank 3 retains the confirmed one-softmax local path and adds the scores-vs-routing-map contract.
 - No candidate establishes D640 quality cost or N64 latency; saturation, M1/M2 and integration remain pending.
+
+
+## Round 33
+- Ran six distinct searches across MoE QAT, INT4 expert quantization, route-consistent quantization, and expert-aware calibration; opened six primary/vendor/model-card pages S168–S173 and saved HTML/README/PDF snapshots. Meta's released MobileMoE-L-QAT card documents group-32 INT4 QAT after SFT on a 5.3B top-4 model while keeping its router FP32. TorchAO's upstream RFC describes STE fake quantization but still lists INT4 wrapper support as planned. MoEQuant, VSRAQ, and router-norm mixed precision are PTQ evidence, not QAT results; NVIDIA's PTQ docs confirm route-conditioned per-expert calibration. These refine a conditional check, not a D640 default.
+
+## Pass 31 update
+- Added S168–S173; our source ledger now contains 163 records across 33 search rounds (including prior duplicate/recovery entries).
+- Rank 5 now separates deployed large top-4 post-SFT QAT from PTQ routing/calibration research and flags TorchAO INT4 readiness as unverified. No source provides a small top-1 D640 QAT gain or N64 kernel validation. All six goal topics remain deep/unsaturated; M1 dispatch/reply remains unverified; M2 and integration are pending.

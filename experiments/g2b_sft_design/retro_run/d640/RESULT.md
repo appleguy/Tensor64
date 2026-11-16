@@ -1,3 +1,3 @@
-Incomplete: pass 30; 157 source records across 32 search rounds, including duplicates; saturation, Web review and integration remain.
-Pass 30: route-history adds same-token prediction beyond the adjacent layer in large MoEs, but does not validate previous-token route execution; preserve exact native routing.
-Next-difficulty: 4.5 continue saturation searches across all topics and required Web/integration milestones.
+Incomplete: pass 31; 163 source records across 33 search rounds, including duplicates; saturation, Web review and integration remain.
+Pass 31: new INT4 evidence is mostly PTQ; one large top-4 model documents post-SFT QAT while TorchAO's INT4 wrapper remains planned.
+Next-difficulty: 4.5 continue multi-topic saturation searches; verify exact D640/N64 quantization path, then finish required Web rounds and integration.

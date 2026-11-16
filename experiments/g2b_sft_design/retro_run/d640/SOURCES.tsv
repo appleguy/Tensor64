@@ -156,3 +156,9 @@ https://cjournal.hep.com.cn/1000-1220/CN/1209879241291911399	{{d}}	paper	Chinese
 https://ijcai.org/proceedings/2026/657	{{d}}	paper	DoMoE inference-offload system finds longer multi-layer-ahead predictions lose accuracy and add misses; adaptive prefetch keeps native routing/fallback.
 https://nvidia.github.io/TransformerEngine/features/mixture_of_experts/mixture_of_experts.html	{{d}}	docs	NVIDIA docs distinguish dense routing scores for auxiliary gradients from actual routing maps/counts and note bias/grouped routing caveats.
 https://huggingface.co/datasets/mistrjirka/Predicting-Experts-for-MOE-Suite	{{d}}	repo	Public prediction dataset argues coverage can matter more than average recall for top-8 prefetch; not a D640 top-1 benchmark.
+https://proceedings.mlr.press/v267/chen25aa.html	{{d}}	paper	ICML 2025 MoEQuant uses expert-balanced calibration sampling and affinity guidance for PTQ; not QAT.
+https://huggingface.co/facebook/MobileMoE-L-QAT	{{d}}	product	Meta model card documents post-SFT INT4 group-32 QAT on a 5.3B top-4 model, with FP32 router; not small top-1 evidence.
+https://github.com/pytorch/ao/issues/4408	{{d}}	forum	TorchAO MoE-QAT RFC describes STE fake-quant paths but labels INT4 wrapper planned; verify actual support before adoption.
+https://arxiv.org/abs/2606.05688	{{d}}	paper	VSRAQ is MoE-specific PTQ; aligns router values and ranking to preserve expert-choice consistency.
+https://arxiv.org/abs/2604.06515	{{d}}	paper	ICLR 2026 mixed-precision MoE PTQ uses router-norm changes to allocate expert precision; uniform 2-bit degrades studied tasks.
+https://github.com/NVIDIA/Model-Optimizer/blob/main/examples/hf_ptq/README.md	{{d}}	docs	NVIDIA expert-parallel PTQ routes calibration examples to expert owners so expert quantizers see routed inputs.
