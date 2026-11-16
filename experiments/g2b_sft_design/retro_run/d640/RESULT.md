@@ -1,3 +1,3 @@
-Incomplete: pass 22; 113 sources/24 rounds; small top-1 and expert-LR evidence added, saturation and Web/integration gates remain.
-Pass 22: opened six sources (113 total) and one seven-query search round; ACL 2026 GMoE adds near-size top-1 evidence, while Skywork challenges default per-expert LR/specialist pretraining.
+Incomplete: pass 23; 118 readable sources/25 rounds plus one broken repo lead; saturation and Web/integration gates remain.
+Pass 23: five new readable sources sharpen capacity/drop and post-mixture-shift balancing; sampled D640 telemetry shows only a brief small drop around the mix transition, but lacks expertwise histograms.
 Next-difficulty: 4.0 research still needs multi-topic saturation, local route/loop validation, web-round completion and integration.

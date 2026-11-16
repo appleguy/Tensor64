@@ -112,3 +112,9 @@ https://aclanthology.org/2025.acl-long.637/	{{d}}	paper	ACL 2025 UpIT expands di
 https://www.reddit.com/r/huggingface/comments/1uu70wq/i_trained_a_200m_mixtureofexperts_language_model/	{{d}}	forum	Practitioner reports an unfinished 200M/90M-active top-2 model trained from scratch on ~8B tokens; not controlled quality evidence.
 https://files.catbox.moe/18ks6m.pdf	{{d}}	paper	Skywork-MoE reports expert-LR scaling differences largely vanish after cooldown and domain-expert initialization gains <0.01 loss after 90B tokens; 1.8B/top-2 setting.
 https://github.com/GEONWOOHONG/GMoE	{{d}}	repo	ACL 2026 GMoE implementation confirms top-1 global routing and α=.01; Apache-2.0, 1 star/0 forks/2 commits at access, so low adoption.
+https://aclanthology.org/2026.findings-emnlp.1786/	{{d}}	paper	EMNLP Findings 2026 DLB adds intra-step bias to counter stale loss-free load corrections; claims shallow-layer balance and PPL gains at large scale.
+https://arxiv.org/abs/2611.09252	{{d}}	paper	PID(I) restores balance after data-mixture shifts better than aux or ALF-LB at comparable PPL, but OLMoE tests are 2.25B+ total and top-2/4/8.
+https://arxiv.org/abs/2605.06415	{{d}}	paper	Unverified preprint claims exploration-ratio threshold for zero dead experts in tiny top-2 models; extreme WikiText PPL and linked-code 404 undermine confidence.
+https://proceedings.mlr.press/v306/nguyen26m.html	{{d}}	paper	ICML 2026 distinguishes desirable token-routing imbalance from device workload imbalance; LLEP is inference/post-training systems work.
+https://d2l.smola.org/chapter_transformers/moe.html?framework=jax	{{d}}	docs	Tiny byte-GPT top-1 experiment: alpha .01, CF=2 avoids most early token dropping; CF=1.25 dropped ~10% shallow-layer tokens and reduced quality lead.
+https://github.com/zqj323/expert-ecology	{{d}}	repo	Paper-linked code/data repository returned 404; empirical claims are not artifact-verified and excluded.
