@@ -8,3 +8,7 @@
 - ares_registers_v1 misses cluster in control-register moves: ctc2_1_0 and ctc2_1_1 are +122/+124 ticks slower than projected (other ctc2/cfc2 cases +22..24), plus MTC2/LQV WAW (+23..28), same-unit VU-VU (+22), acc_chain_g2, flags_carry_g2, vector_raw_g3 (+17..21).
 
 Use: the Tick RSP pairing parameters should follow ares_registers_v1 except add the CTC2/CFC2 control-move costs above; do not adopt conservative_v1. Open: repeat the capture (only one run), then land the corrected control-move costs into Tick with provenance.
+
+## Control-move detail (same single capture; case = 128 units per loop, ticks are case-minus-null Count)
+- ctc2 reg0 variants: measured 99 vs projected 94.5 (fine). ctc2 reg1 variants: measured +121/+123 vs projected -1.5, i.e. ~1 Count tick (about 1.3 RSP clocks) extra per instruction that the pipe model omits; ctc2 reg2 and cfc2 reg0/reg2: +21..22 (about 0.17 tick each); cfc2 reg1 and reg2 variants 1: 0.
+- So the omitted cost is concentrated in CTC2 to control register 1 (the compare flags). Tick change when landing: add ~1.0 Count tick (0.95 to 0.97 per instruction at 128 units) to CTC2 reg1 issue, ~0.17 to the other CTC2/CFC2 cases flagged, after a second physical capture confirms. Not landed yet: the repeat capture failed because the console stopped booting ROMs (see CURSOR/INBOX, needs a power-cycle).
