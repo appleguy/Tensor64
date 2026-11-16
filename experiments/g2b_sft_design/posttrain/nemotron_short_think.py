@@ -122,8 +122,10 @@ def start(a, key):
     cmd = [a.runtime, '--model', str(a.model), '--host', '127.0.0.1', '--port', str(PORT), '--api-key-file', str(kf),
            '--no-webui', '--n-gpu-layers', '99', '--ctx-size', str(ctx), '--parallel', str(a.parallel),
            '--batch-size', '512', '--ubatch-size', '256', '--jinja'] + a.extra
+    # Owner 11-16: teacher servers run at high CPU priority (W680 shares its CPU with other tenants).
+    prio = {'creationflags': subprocess.HIGH_PRIORITY_CLASS} if os.name == 'nt' else {}
     p = subprocess.Popen(cmd, stdout=(a.out / 'server.out').open('ab'), stderr=(a.out / 'server.err').open('ab'),
-                         stdin=subprocess.DEVNULL)
+                         stdin=subprocess.DEVNULL, **prio)
     t0 = time.monotonic()
     while True:
         if p.poll() is not None:
