@@ -64,13 +64,21 @@ def hash_multipliers(order: int, head: int, seed: int = 0) -> Tuple[int, ...]:
 
 
 def engram_v2_indices(input_ids: torch.Tensor, orders: Sequence[int], heads: int, rows: Sequence[int],
-                      sentinel: int, left_ctx: Optional[torch.Tensor] = None, seed: int = 0
-                      ) -> List[List[torch.Tensor]]:
-    """idx[o][k]: (b, s) int64 row ids for order orders[o], head k. Pure function of token ids."""
+                      sentinel: int, left_ctx: Optional[torch.Tensor] = None, seed: int = 0,
+                      with_fp: bool = False):
+    """idx[o][k]: (b, s) int64 row ids for order orders[o], head k. Pure function of token ids.
+
+    with_fp=True additionally returns fp[o][k]: (b, s) int64 15-bit fingerprint of the pre-modulo hash
+    (bits 17..31). Two distinct n-grams that collide on a row almost always differ in fp, so fp separates
+    a repeated key from a real collision. Cost: one extra shift per lookup, no extra hashing."""
     if input_ids.device.type == "mps":
         with torch.no_grad():
             r = engram_v2_indices(input_ids.detach().cpu(), orders, heads, rows, sentinel,
-                                  None if left_ctx is None else left_ctx.detach().cpu(), seed)
+                                  None if left_ctx is None else left_ctx.detach().cpu(), seed, with_fp)
+        if with_fp:
+            idx, fp = r
+            return ([[t.to(input_ids.device) for t in per] for per in idx],
+                    [[t.to(input_ids.device) for t in per] for per in fp])
         return [[t.to(input_ids.device) for t in per] for per in r]
     b, _ = input_ids.shape
     maxn = max(orders)
@@ -83,9 +91,9 @@ def engram_v2_indices(input_ids: torch.Tensor, orders: Sequence[int], heads: int
              left_ctx], dim=1)
     full = torch.cat([left_ctx.to(input_ids.dtype), input_ids], dim=1).long()
     s = input_ids.shape[1]
-    out = []
+    out, out_fp = [], []
     for oi, n in enumerate(orders):
-        per = []
+        per, per_fp = [], []
         for k in range(heads):
             mult = hash_multipliers(n, k, seed)
             h = torch.zeros(b, s, dtype=torch.long, device=input_ids.device)
@@ -96,8 +104,12 @@ def engram_v2_indices(input_ids: torch.Tensor, orders: Sequence[int], heads: int
             h = (h * mult[n]) & _U32
             h = h ^ (h >> 13)
             per.append(h % int(rows[oi]))
+            if with_fp:
+                per_fp.append((h >> 17) & 0x7FFF)
         out.append(per)
-    return out
+        if with_fp:
+            out_fp.append(per_fp)
+    return (out, out_fp) if with_fp else out
 
 
 def fake_quant_rows(w: torch.Tensor, bits: int, *, stored_scale: bool = False) -> torch.Tensor:
@@ -143,6 +155,16 @@ class EngramV2(nn.Module):
         self.scale = 1.0 / math.sqrt(d_model)
         for i, t in enumerate(self.tables):
             self.register_buffer(f"touched{i}", torch.zeros(t.shape[0], dtype=torch.bool))
+            # Telemetry-only state, never part of the checkpoint: per-log-window occupancy delta and a
+            # 15-bit first-owner fingerprint per row (used to tell a repeated key from a real collision).
+            self.register_buffer(f"window_touched{i}", torch.zeros(t.shape[0], dtype=torch.bool), persistent=False)
+            self.register_buffer(f"fp{i}", torch.full((t.shape[0],), -1, dtype=torch.int16), persistent=False)
+        self.register_buffer("_win_lookups", torch.zeros(len(self.tables), dtype=torch.float64), persistent=False)
+        self.register_buffer("_win_collisions", torch.zeros(len(self.tables), dtype=torch.float64), persistent=False)
+        self.register_buffer("_win_positions", torch.zeros(len(self.orders), dtype=torch.float64), persistent=False)
+        self.register_buffer("_win_collisions_all", torch.zeros(len(self.orders), dtype=torch.float64),
+                             persistent=False)
+        self._window_primed = False
         self.stats: Dict[str, float] = {}
         self.device_telemetry = False
         self.register_buffer("_device_stats", torch.zeros(_GATE_BINS + len(self.tables) + 1), persistent=False)
@@ -158,7 +180,13 @@ class EngramV2(nn.Module):
         return sum(t.numel() for t in self.tables)
 
     def forward(self, x, input_ids, left_ctx=None, qat: bool = False):
-        idx = engram_v2_indices(input_ids, self.orders, self.heads, self.rows, self.sentinel, left_ctx, self.seed)
+        stats_fp = bool(self.training and getattr(self, "collect_stats", True))
+        if stats_fp:
+            idx, fp = engram_v2_indices(input_ids, self.orders, self.heads, self.rows, self.sentinel,
+                                        left_ctx, self.seed, with_fp=True)
+        else:
+            idx, fp = engram_v2_indices(input_ids, self.orders, self.heads, self.rows, self.sentinel,
+                                        left_ctx, self.seed), None
         rows = []
         flat = []
         for o in range(len(self.orders)):
@@ -189,6 +217,31 @@ class EngramV2(nn.Module):
             result, gate = epilogue(x, k, v, self.h_norm.weight, self.k_norm.weight)
         if self.training:
             with torch.no_grad():
+                if not self._window_primed:
+                    # A resumed checkpoint already holds the cumulative touched mask; take it as the window
+                    # baseline so the first log window counts only rows first touched by this process.
+                    for i in range(len(self.tables)):
+                        getattr(self, f"window_touched{i}").copy_(getattr(self, f"touched{i}"))
+                    self._window_primed = True
+                if fp is not None:
+                    b, s = input_ids.shape
+                    for oi in range(len(self.orders)):
+                        all_mask = None
+                        for k in range(self.heads):
+                            i = oi * self.heads + k
+                            flat_ix = idx[oi][k].reshape(-1)
+                            f = fp[oi][k].reshape(-1).to(torch.int16)
+                            fp_buf = getattr(self, f"fp{i}")
+                            old = fp_buf[flat_ix]
+                            unseen = old < 0
+                            diff = (~unseen) & (old != f)
+                            self._win_lookups[i] += float(flat_ix.numel())
+                            self._win_collisions[i] += diff.sum()
+                            mask = diff.view(b, s)
+                            all_mask = mask if all_mask is None else (all_mask & mask)
+                            fp_buf.scatter_(0, flat_ix, torch.where(unseen, f, old))
+                        self._win_positions[oi] += b * s
+                        self._win_collisions_all[oi] += all_mask.sum()
                 for i, ix in enumerate(flat):
                     getattr(self, f"touched{i}")[ix.reshape(-1)] = True
         if getattr(self, "collect_stats", True):
@@ -199,40 +252,66 @@ class EngramV2(nn.Module):
     def _telemetry(self, gate: torch.Tensor) -> None:
         g = gate.detach().float().flatten()
         hist = torch.histc(g, bins=_GATE_BINS, min=0.0, max=1.0) / g.numel()
-        per_table = [getattr(self, f"touched{i}").float().mean() for i in range(len(self.tables))]
-        vec_t = torch.cat([hist, torch.stack(per_table), g.mean().view(1)])
         # Keep telemetry on device during forward; materialize only when the
         # trainer asks for a log record outside the compiled step.
-        self._device_stats.copy_(vec_t)
+        self._device_stats[:_GATE_BINS] = hist
+        self._device_stats[-1] = g.mean()
 
     @torch.no_grad()
-    def read_device_stats(self) -> Dict[str, float]:
-        """Materialize deferred telemetry once, after the model forward/log step."""
-        return self._set_stats_from_values(self._device_stats.detach().cpu().tolist())
+    def read_device_stats(self, reset: bool = True) -> Dict[str, float]:
+        """Materialize deferred telemetry once, after the model forward/log step, and reset the window.
 
-    def _set_stats_from_values(self, vec: List[float]) -> Dict[str, float]:
-        hist_v = vec[:_GATE_BINS]
-        occ = vec[_GATE_BINS:_GATE_BINS + len(self.tables)]
-        st = {"engram_v2_gate_mean": vec[-1]}
-        for b, hv in enumerate(hist_v):
+        reset=False is a read-only view used inside the forward (model.last_stats); it leaves the window
+        counters and the per-row window mask untouched so the log read still sees the full window. Only
+        reads that pass reset=True (the log path) consume the window.
+
+        touched_frac / touched_frac_oN are rows FIRST touched in this log window / rows (per order); the
+        cumulative variants are provided separately. collision_single_head_oN is the measured fraction of
+        window lookups whose row was already owned by a different 15-bit key fingerprint; collision_all_heads_oN
+        requires every head of the n-gram to hit a foreign owner at the same position. Same-key repeats hash
+        to the same row and fingerprint, so they count as hits, not collisions. Rows inherited from a
+        checkpoint have no fingerprint yet and adopt the first key seen after resume (no collision counted
+        for that first sighting), so the counters measure collisions observed by this process."""
+        vec = self._device_stats.detach().cpu().tolist()
+        st: Dict[str, float] = {"engram_v2_gate_mean": vec[-1]}
+        for b, hv in enumerate(vec[:_GATE_BINS]):
             st[f"engram_v2_gate_hist{b}"] = hv
-        st["engram_v2_touched_frac"] = sum(o * t.shape[0] for o, t in zip(occ, self.tables)) / sum(
-            t.shape[0] for t in self.tables)
+        total_new = total_rows = total_occ = 0
         for oi, n in enumerate(self.orders):
-            f_all, coll_all = [], 1.0
+            f_win, f_cum, rows_o = [], [], 0
             for k in range(self.heads):
-                f = occ[oi * self.heads + k]
-                f_all.append(f)
-                M = self.rows[oi]
-                nhat = -M * math.log(max(1.0 - f, 1.0 / M))  # linear-counting distinct keys
-                lam = nhat / M
-                coll_all *= 1.0 - math.exp(-lam)  # P(another key shares the slot) per head, independent heads
-            st[f"engram_v2_touched_frac_o{n}"] = sum(f_all) / len(f_all)
-            st[f"engram_v2_collision_single_head_o{n}"] = 1.0 - math.exp(
-                -(-self.rows[oi] * math.log(max(1.0 - f_all[0], 1.0 / self.rows[oi]))) / self.rows[oi])
-            st[f"engram_v2_collision_all_heads_o{n}"] = coll_all
+                i = oi * self.heads + k
+                touched = getattr(self, f"touched{i}")
+                window = getattr(self, f"window_touched{i}")
+                m_rows = int(touched.numel())
+                new = int((touched & ~window).sum())
+                occ = int(touched.sum())
+                if reset:
+                    window.copy_(touched)
+                f_win.append(new / m_rows)
+                f_cum.append(occ / m_rows)
+                rows_o += m_rows
+                total_new += new
+                total_occ += occ
+                total_rows += m_rows
+            st[f"engram_v2_touched_frac_o{n}"] = sum(f_win) / len(f_win)
+            st[f"engram_v2_touched_frac_cum_o{n}"] = sum(f_cum) / len(f_cum)
+            look = self._win_lookups[oi * self.heads:(oi + 1) * self.heads].sum()
+            coll = self._win_collisions[oi * self.heads:(oi + 1) * self.heads].sum()
+            pos = self._win_positions[oi]
+            coll_all = self._win_collisions_all[oi]
+            st[f"engram_v2_collision_single_head_o{n}"] = (coll / look).item() if look > 0 else 0.0
+            st[f"engram_v2_collision_all_heads_o{n}"] = (coll_all / pos).item() if pos > 0 else 0.0
+        st["engram_v2_touched_frac"] = total_new / total_rows if total_rows else 0.0
+        st["engram_v2_touched_frac_cum"] = total_occ / total_rows if total_rows else 0.0
+        if reset:
+            self._win_lookups.zero_()
+            self._win_collisions.zero_()
+            self._win_positions.zero_()
+            self._win_collisions_all.zero_()
         self.stats = st
         return st
+
 
 
 class _RMS(nn.Module):

@@ -51,6 +51,7 @@ class RouteCtx:
         self.prev_h: Optional[torch.Tensor] = None   # (n, d) shifted hidden, prev_token
         self.source: Optional[torch.Tensor] = None   # (n, d) normed first-pass output, early_layer
         self.tele: List[torch.Tensor] = []           # per routed step: idx (n, k)
+        self.tele_passes: List[tuple] = []           # per layer x pass: (label, idx, w)
 
 
 class LookaheadRouting(nn.Module):
@@ -140,6 +141,32 @@ def route_telemetry(idx_steps: Sequence[torch.Tensor], b: int, s: int, num_exper
     for c in cache_slots:
         out["bytes_per_token_cache%d" % c] = miss_bytes[c]
     return out
+
+
+@torch.no_grad()
+def expert_pass_telemetry(passes, num_experts: int, top_k: int):
+    """passes: sequence of (label, idx (n, k), w (n, k)) recorded once per routed layer x pass (loop).
+
+    Returns per pass an integer routed-token count vector per expert, the routed probability-mass share per
+    expert (sum of normalized dispatch weights, sums to 1), and the dead-expert fraction; plus the window
+    dead-expert fraction (experts that received no token in any pass) and total routed lookups. All
+    reduction stays on device: the caller materializes with .tolist() once per log step."""
+    counts, mass, dead, window, lookups = [], [], [], None, 0
+    for label, idx, w in passes:
+        flat = idx.detach().reshape(-1).to(torch.long)
+        c = F.one_hot(flat, num_classes=num_experts).sum(0).to(torch.float32)
+        wsum = w.detach().float().reshape(-1)
+        m = torch.zeros(num_experts, device=flat.device, dtype=torch.float32)
+        m.scatter_add_(0, flat, wsum)
+        m = m / wsum.sum().clamp_min(1e-9)
+        window = c if window is None else window + c
+        counts.append((label, c))
+        mass.append((label, m))
+        dead.append((label, (c == 0).to(torch.float32).mean()))
+        lookups += int(flat.numel())
+    dead_window = (window == 0).to(torch.float32).mean() if window is not None else torch.zeros(())
+    return {"counts_per_pass": counts, "mass_per_pass": mass, "dead_frac_per_pass": dead,
+            "dead_frac_window": dead_window, "lookups": lookups, "passes": len(counts)}
 
 
 def lookahead_footprint(cfg, expert_bytes: int, reuse_rate: float = 0.0) -> Dict[str, float]:

@@ -2536,7 +2536,8 @@ def _main(kv_context_stack: contextlib.ExitStack) -> None:
                 **({"loss_scope": "rank0_local_microbatch"} if is_distributed else {}),
                 "gpu_peak_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2) if device.type == "cuda" else None,
                 "host_mem": host_mem_gib(),
-                **{k: round(v, 4) for k, v in model.stats_for_log().items()},
+                **{k: (round(v, 4) if isinstance(v, (int, float)) else v)
+                   for k, v in model.stats_for_log().items()},
             }
         if rec is not None and args.e3v2_spec is not None:
             rec["e3v2"] = sampler.stats.copy()

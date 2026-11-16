@@ -440,6 +440,7 @@ class T64CSHybrid(nn.Module):
         mla.validate_cfg(cfg)
         self.lookahead = mla.LookaheadRouting(cfg) if cfg.moe_route_source != "current" else None
         self.moe_telemetry: Dict[str, object] = {}
+        self.moe_pass_telemetry: Dict[str, object] = {}
         self.expert_cos_every = 10   # stats_for_log calls between expert-cosine reads (0 = off); only used with moe_telemetry
         self._stats_calls = 0
         self.engram = HashedEngram(cfg) if cfg.use_engram else None
@@ -727,9 +728,10 @@ class T64CSHybrid(nn.Module):
                             if stats_enabled:
                                 prev_idx[layer] = idx
                     if (cfg.use_moe and cfg.moe_telemetry and rctx is not None
-                            and (cfg.route_mode == "per_step" or r == 0)
                             and (not (self.moe_telemetry_log_only or self.s2_no_sync) or self.collect_stats)):
-                        rctx.tele.append(idx.detach())
+                        rctx.tele_passes.append((f"g{g}_l{layer}_p{r}", idx.detach(), w.detach()))
+                        if cfg.route_mode == "per_step" or r == 0:
+                            rctx.tele.append(idx.detach())
                     if cfg.use_moe:
                         routed, dropped = blk.experts(h.reshape(n, -1), idx, w, capacity, qat=qat, collect_stats=stats_enabled, **extra)
                         ffn = ffn + routed.view(b, s, -1)
@@ -804,6 +806,10 @@ class T64CSHybrid(nn.Module):
                 })
         if gate_mean is not None and self.collect_stats:
             if not getattr(self.engram, "device_telemetry", False):
+                # Read-only exposure of the deferred window counters; the log read (read_device_stats())
+                # resets them afterwards. Only reached on the last micro-batch of a log step.
+                if hasattr(self.engram, "read_device_stats"):
+                    self.last_stats.update(self.engram.read_device_stats(reset=False))
                 self.last_stats["engram_gate_mean"] = gate_mean.detach()
         if (cfg.use_moe and cfg.moe_telemetry and rctx is not None
                 and (not (self.moe_telemetry_log_only or self.s2_no_sync) or self.collect_stats)):
@@ -815,12 +821,14 @@ class T64CSHybrid(nn.Module):
         tel = mla.route_telemetry(rctx.tele, b, s, cfg.num_experts, cfg.top_k, cfg.capacity_factor,
                                   _int4_bytes(3 * cfg.d_model * cfg.expert_ffn_hidden))
         self.moe_telemetry = tel
+        self.moe_pass_telemetry = mla.expert_pass_telemetry(rctx.tele_passes, cfg.num_experts, cfg.top_k)
         self.last_stats.update({
             "moe_entropy_mean": tel["entropy_mean"], "moe_entropy_min": tel["entropy_min"],
             "moe_overflow_mean": tel["overflow_mean"], "moe_consec_reuse": tel["consecutive_reuse_mean"],
             "moe_bytes_tok_cache0": tel["bytes_per_token_cache0"],
             "moe_bytes_tok_cache1": tel["bytes_per_token_cache1"],
             "moe_bytes_tok_cache2": tel["bytes_per_token_cache2"],
+            "moe_expert_pass_count": float(self.moe_pass_telemetry["passes"]),
         })
 
     @torch.no_grad()
@@ -845,9 +853,17 @@ class T64CSHybrid(nn.Module):
                 and self._stats_calls % self.expert_cos_every == 0
                 and (not (self.moe_telemetry_log_only or self.s2_no_sync) or self.collect_stats)):
             stats["moe_expert_cos_mean"] = self.expert_cosine_mean()
+        if self.moe_pass_telemetry:
+            pt = self.moe_pass_telemetry
+            stats["moe_expert_counts"] = {lab: [int(x) for x in c.tolist()] for lab, c in pt["counts_per_pass"]}
+            stats["moe_expert_mass"] = {lab: [round(float(x), 6) for x in m.tolist()]
+                                        for lab, m in pt["mass_per_pass"]}
+            stats["moe_dead_expert_frac"] = {lab: round(float(d), 6) for lab, d in pt["dead_frac_per_pass"]}
+            stats["moe_dead_expert_frac_window"] = float(pt["dead_frac_window"])
         self._stats_calls += 1
         if self.engram is not None and hasattr(self.engram, "read_device_stats"):
-            stats.update(self.engram.read_device_stats())
+            engram_stats = self.engram.read_device_stats()
+            stats.update(engram_stats)
             if "engram_v2_gate_mean" in stats:
                 stats["engram_gate_mean"] = stats["engram_v2_gate_mean"]
         return stats
