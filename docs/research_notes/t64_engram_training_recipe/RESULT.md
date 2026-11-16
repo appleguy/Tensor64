@@ -1,5 +1,5 @@
-Incomplete: final saturation searches, M1/M2 Web rounds, and integration remain outstanding.
-Pass 49: read-only WRX80 state confirms EngramV2 active at step 0 despite legacy `use_engram=false`; at step 21,900 gate mean was 0.7085 with eight bins. Cumulative row-touch=1.0 means saturated lifetime lookups; derived collision estimate is no longer informative, not a broken counter (S182).
-Updated evidence: reopened hashed-OE v4 shows freeze-at-100/300 retained .31-.61 gain, but optimizer state was never freed; latest Low-Bit N-Gram reports 4/5/4-bit DeepSeek and 4/3-bit Qwen post-training table compression with <1.2% PPL change and largely retained task performance, not D640 STE-QAT.
-Recommendations: continue step-0 joint Engram; retain table LR×5/WD0 and configured 4-bit QAT pending paired D640 tests; no early freeze/pre-fill or gate warmup without evidence; keep one post-block injection; log windowed lookups, actual gradient/delta rows and full DEV BPB/domain metrics.
-Commit: `d5a62cd5` (recipe/live-state/source updates); `git diff --check` and four-column ledger audits passed. AO permits repo-only writes; external lane RESULT/Web queue/inbox/Beads/mail untouched. No GPU job.
+Incomplete: final saturation rounds, M1/M2 Web milestones, and integration remain outstanding.
+Pass 50 corrected the low-bit compression comparison: uniform 4-bit DeepSeek is +1.26% WikiText-2 PPL; selected mixed precision is <1.2% across three datasets, with small downstream deltas (S2/S22).
+Keep step-0 joint Engram, current 4-bit QAT, table LR×5/WD0 and one post-block injection; test against matched 16-bit/full-off baselines. No separate prefill, freeze, gate warmup, or stochastic rounding without evidence.
+Committed content: `49045e8c`; checks: `git diff --check`, four-column SOURCES.tsv and SEARCHES.tsv audits passed. Pass 49 live-state/source work: `d5a62cd5`.
+AO scope: repo-only; external lane RESULT, Web queue, Beads, Agent Mail, and t64-train-recipe inbox untouched. No GPU job.
