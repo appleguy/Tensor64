@@ -13,6 +13,7 @@
 #      instruction data, half run mix) into review-<tokens>-anneal (pack: review-<tokens>[/d640]/anneal/).
 #      NO_POSTTRAIN=1 skips it;  HOST_PROFILE wrx80|m5max (D512/16K) or wrx80-d640|m5max-d640 (D640/8K); default from hostname.
 #      The profile sets TOK/ARCH and their pins TOK_SHA/ARCH_SHA, TRAINER, MIX, code trees and POD_INPUTS.
+#      REVIEW_CPU_LOCK  per-host lock serializing the CPU score+answers stage (default ~/.cache/t64-review-cpu.lock; none = off)
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 CKPT=$1 LABEL=$2
@@ -95,6 +96,13 @@ if [ ! -f "$EXP/manifest.json" ]; then
 fi
 
 HALF=$(( THREADS / 2 ))
+# One checkpoint's CPU score+answers stage at a time per host (b-mttxj; M5 thermal target). The lock is held on fd 9 until
+# both stages exit; the child processes inherit it, so a killed parent cannot let a second pack overlap its orphans.
+CPU_LOCK=${REVIEW_CPU_LOCK:-$HOME/.cache/t64-review-cpu.lock}
+if [ "$CPU_LOCK" != none ]; then
+  mkdir -p "$(dirname "$CPU_LOCK")"; exec 9<>"$CPU_LOCK"
+  log "waiting for CPU stage lock $CPU_LOCK"; lockf -k /dev/fd/9; log "CPU stage lock held"
+fi
 if ! grep -q '"train"' "$D/score/summary.json" 2>/dev/null; then
   log "score (cg_run_b.sh: panel391 + fixed95; heldout200 is their subset)"
   PY=$PY CODE_SFT=$CODE_SFT SQ=$SQ TOK=$TOK THREADS=$HALF bash "$HERE/cg_run_b.sh" "$D/score" "$MODEL" "$EXP" "$D/sets/panel391_ids.jsonl" "$D/sets/fixed95.jsonl" > "$D/score.log" 2>&1 &
@@ -106,6 +114,7 @@ if [ ! -f "$D/answers/answers.jsonl" ]; then
       --out "$D/answers" --threads $HALF ) > "$D/answers.log" 2>&1 &
 fi
 wait
+[ "$CPU_LOCK" = none ] || exec 9>&-
 grep -q '"train"' "$D/score/summary.json" && [ -f "$D/answers/answers.jsonl" ] || { log "FAIL score/answers (see score.log, answers.log)"; exit 1; }
 
 "$PY" "$HERE/review_pack.py" pack --label "$LABEL" --ckpt-sha "$SHA" --score "$D/score" --answers "$D/answers" \
