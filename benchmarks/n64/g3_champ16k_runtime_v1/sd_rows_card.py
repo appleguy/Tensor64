@@ -198,6 +198,7 @@ def main():
     ap.add_argument('--rows-lba', type=int, help='rows extent LBA (G3_SD_ROWS_LBA build constant; default 1048576)')
     ap.add_argument('--guard-lba', type=int, action='append', default=[], help='usb: extra sector(s) hashed before/after (bank first/last)')
     ap.add_argument('--dry-run', action='store_true', help='usb: read target + guard sectors only')
+    ap.add_argument('--park', help='usb: SD-idle ROM to upload+boot first (releases the N64-side SD lock)')
     ap.add_argument('--yes', action='store_true', help='required for device mode: overwrites sectors on the device')
     a = ap.parse_args()
     global ROWS_LBA
@@ -214,6 +215,13 @@ def main():
         import sc64_live as live
         from sc64_lock import sc64_session
         with sc64_session('sd-rows-usb', wait_timeout=3600.0, hold_timeout=3000.0) as sess:
+            if a.park:
+                import time
+                cp = live.deployer_cmd(sess.port, ['upload', '--reboot', '--save-type', 'none', '--no-shadow', a.park], timeout=180)
+                print(cp.stdout, cp.stderr, file=sys.stderr)
+                if cp.returncode:
+                    sys.exit(f'park ROM upload failed rc={cp.returncode}')
+                time.sleep(3.0)
             with live.RawSC64Serial(sess.port.removeprefix('serial://'), 5.0) as link:
                 sd = SC64SD(link)
                 try:
