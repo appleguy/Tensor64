@@ -150,9 +150,13 @@ class BuildRecordsThinkingTest(unittest.TestCase):
         rows = {row[0] for row in kd[0]["kd"]}
         self.assertTrue(rows, "aligned thinking positions expected")
         self.assertNotIn(a, rows)  # THINK_START never takes soft KD
-        self.assertLess(max(rows), t_end - 1)  # KD stays inside the thinking span here
+        think_rows = {r for r in rows if r < t_end - 1}
+        answer_rows = rows - think_rows
+        self.assertTrue(think_rows, "aligned thinking positions expected")
+        self.assertTrue(all(r >= t_end for r in answer_rows))  # no KD on the THINK_END transition
+        self.assertIn(len(ids) - 1, answer_rows)  # final answer position predicts EOS from the teacher's EOT
         self.assertGreater(info["t_think_kept"], 0)
-        self.assertEqual(info["kd_think_pos"], len(rows))
+        self.assertEqual(info["kd_think_pos"], len(think_rows))
 
     def test_records_without_thinking_build_unchanged(self):
         records, info, _ = self.build([self.item("p2", None, "Answer is two.")])
