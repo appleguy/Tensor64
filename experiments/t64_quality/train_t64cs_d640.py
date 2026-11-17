@@ -179,11 +179,19 @@ def _timed_inductor_backend(graph_module, example_inputs, **compiler_kwargs):
     """Measure lazy Inductor backend compilation without changing the graph."""
     global _COMPILE_BACKEND_SECONDS
     started = time.perf_counter()
-    # torch.compile forwards mode/options to custom backends; use the registered
-    # Inductor adapter so those settings (notably reduce-overhead cudagraphs)
-    # are translated to compile_fx options instead of rejected as unexpected.
-    from torch._dynamo.backends.registry import lookup_backend
-    compiled = lookup_backend("inductor")(graph_module, example_inputs, **compiler_kwargs)
+    # torch.compile forwards mode/options to custom backends. Reuse its
+    # Inductor adapter so options (notably reduce-overhead cudagraphs) become
+    # compile_fx config patches instead of unsupported compiler kwargs.
+    if compiler_kwargs:
+        mode = compiler_kwargs.pop("mode", None)
+        options = compiler_kwargs.pop("options", None)
+        dynamic = compiler_kwargs.pop("dynamic", None)
+        if compiler_kwargs:
+            raise TypeError(f"unsupported Inductor compiler kwargs: {sorted(compiler_kwargs)}")
+        backend = torch._TorchCompileInductorWrapper(mode, options, dynamic)
+        compiled = backend(graph_module, example_inputs)
+    else:
+        compiled = torch._inductor.compile(graph_module, example_inputs)
     _COMPILE_BACKEND_SECONDS += time.perf_counter() - started
     return compiled
 

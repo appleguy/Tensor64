@@ -9,6 +9,11 @@ if exist "%R%\STOP" (
   echo [safety] D640 perf suite stopped; refusing to start another trainer
   exit /b 97
 )
+powershell.exe -NoProfile -Command "$v=(Get-Counter '\GPU Adapter Memory(luid_0x00000000_0x0001219b_phys_0)\Shared Usage').CounterSamples[0].CookedValue; if ($v -gt 268435456) { exit 98 }"
+if errorlevel 1 (
+  echo [safety] W680 3090 shared usage is above the idle headroom gate
+  exit /b 98
+)
 set NAME=%T64_RUN_NAME%
 if not defined NAME set NAME=baseline
 set BATCH=%T64_BATCH_SIZE%
