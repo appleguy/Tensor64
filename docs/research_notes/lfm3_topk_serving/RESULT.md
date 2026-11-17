@@ -1,4 +1,9 @@
-Incomplete: pass 35, D/RESULT delivery resumed, 0 new sources; M2 final Web round and final integration remain pending
+Incomplete: pass 36, W680 RTX3090 top-32 scorer report added (S210); M2 final Web round and final integration remain pending
+
+## Current performance evidence (updated pass 36)
+- The integration target's lead reports a W680 RTX3090 llama.cpp LFM3-1.7B Q5_K_M top-32 scoring run at **6,896 tokens/s**, or **40.3 hours per 1B tokens** (Beads `t-train.25`, comment `a2e96046`); its lane-landing record `b59a0018` says the benchmark covered 2,000 D640-mix docs (both saved in S210). This is direct scoring throughput, unlike earlier vanilla-prefill figures. Raw run JSON, prompt/token count, command, repeats and exact runtime flags are not attached; treat this as a measured report, not independently reproducible benchmark evidence.
+- **RTX 3070 and RTX 4090:** no same-workload top-K score measurement; expected rates remain unknown. Do not extrapolate the RTX3090 score result or use generation estimates as substitutes.
+- Current best implementation is no longer speculative: the committed Windows-compatible llama.cpp C API scorer uses `llama_decode` with per-input-row logits flags, groups independent docs by sequence ID, and performs GPU torch logsumexp/top-k over each requested row. The 3090 report provides strong practical validation for this path; confirm full invocation and parity before production.
 
 ## Pass 24: hardware-ceiling cross-check (same throughput topic)
 - Opened and saved NVIDIA primary RTX 3070/3090/4090 specification whitepapers as S184-S185; dense FP16 Tensor/FP32-accumulate peaks are 40.6/71/165.2 TFLOPS and bandwidth 448/936/1008 GB/s. Sparsity-doubled figures excluded.
@@ -187,6 +192,13 @@ Next-difficulty: 4.0 — run M2 in the M1 thread and complete integration; no ad
 - Resume: after explicit authorization, submit the M2 Extra High follow-up in the same M1 thread via FIFO, review the actual reply, then perform final integration and update the required handoff state. Goal remains active.
 
 Next-difficulty: 4.0 — perform the M2 Web follow-up and integration after authorization; no new discovery needed.
+
+## Pass 36: integration-target scorer measurement found
+- Read the live `t-train.25` Beads comments and inspected the merged scorer implementation. The lead reports W680/RTX3090 llama.cpp LFM3-1.7B Q5_K_M top-32 at 6,896 tok/s (40.3 h/1B tokens; comment `a2e96046`); lane-landing record `b59a0018` says 2,000 D640-mix docs. Saved both records in S210. This changes the earlier “no top-K score rate” conclusion for RTX3090. Raw output/repetitions/command settings are missing, so this is a reported measurement rather than independently reproducible.
+- Current scorer implementation requests each input row's logits in `llama_decode`, groups independent documents by sequence ID, and computes logsumexp/top-K in torch; relevant current code is `experiments/g2b_sft_design/posttrain/llama_prefill_topk.py` (commits `a92ec53f` and `ab4fbe20`). Timing begins after model/context load and includes the document/scoring/output loop; do not compare it directly to vanilla `llama-bench` PP.
+- RTX3070/4090 exact scorer rates and LFM3 top-K quant overlap are still unknown. No new web search round/topic was opened. M2 same-thread Extra High review and final integration handoff remain pending.
+
+Next-difficulty: 4.0 — finish M2 and integration; obtain the reported run's raw args/output if the integration target can provide them, then keep 3070/4090 rates explicitly unknown absent measurements.
 
 ## Pass 35: lane result delivery resumed
 - User resumed the blocked goal; reactivated the unchanged native objective and confirmed D/RESULT.md was missing. This pass will commit the in-repo status first, then write the requested concise lane RESULT.md; no AO sandbox writes.
