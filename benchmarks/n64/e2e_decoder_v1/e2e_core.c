@@ -73,6 +73,7 @@ static bool e_model_load_monad(e_model *m, const uint8_t *b, size_t len) {
     if (!isfinite(m->rms_norm_eps) || m->rms_norm_eps <= 0.0f ||
         !isfinite(rope_theta) || rope_theta <= 0.0f) return false;
     m->is_v2 = false;
+    memset(m->step_embed, 0, sizeof(m->step_embed));
     cursor = b + 64;
     end = b + len;
     if (!monad_matrix(&cursor, end, &m->emb, E_VOCAB, E_D)) return false;
@@ -439,7 +440,8 @@ int e_step(const e_model *m, e_state *s, const e_backend *be, unsigned token, bo
     s->tokens[s->pos] = token;
     TICK(s, S_EMBED, {
         for (unsigned c = 0; c < E_D; c++) {
-            float sc = (float)e_scale_q15(&m->emb, token, c / 64) / 32768.0f;
+            float sc = ldexpf((float)e_scale_q15(&m->emb, token, c / 64) / 32768.0f,
+                              (int)m->emb.scale_exp);
             s->x[c] = (float)e_code(&m->emb, token, c) * sc;
         }
     });
