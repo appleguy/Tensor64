@@ -81,3 +81,6 @@ https://arxiv.org/abs/2311.04850	2026-11-17	paper	Primary ICML study finds n-gra
 https://arxiv.org/abs/2401.06059	2026-11-17	paper	Primary GPT-2 from-scratch study distinguishes text/prompt overlap from answer/ground-truth contamination; n-gram criteria are inadequate.
 https://arxiv.org/abs/2602.12413	2026-11-17	paper	Primary semantic contamination study finds exact n-gram filters miss meaningful benchmark duplicates and benchmark scores can improve from them.
 https://aclanthology.org/2022.acl-long.577.pdf	2026-11-17	paper	Primary deduplication study finds repeated substrings/near duplicates; exact and approximate dedup reduced memorized emissions and train-test overlap.
+https://arxiv.org/abs/2609.11917	2026-11-17	paper	MoE repetition sensitivity rises with sparsity; 80M dense vs MoE results suggest 4x is a caution point, not a D640 safety guarantee (S334).
+https://arxiv.org/abs/2606.24998	2026-11-17	paper	Controlled dense-model replay shows non-monotonic repetition damage depends on repeated-subset fraction and repeat count (S335).
+https://papers.nips.cc/paper_files/paper/2023/file/9d89448b63ce1e2e8dc7af72c984c196-Paper-Conference.pdf	2026-11-17	paper	400+ dense model experiments find up to four epochs often have negligible loss change, then diminishing returns; not MoE-specific (S336).

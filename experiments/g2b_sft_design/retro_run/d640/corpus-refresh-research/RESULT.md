@@ -1,4 +1,4 @@
-Incomplete: pass 46, the exact D640 decontamination tool is now incorporated; next evaluate broader candidates and residual semantic leakage.
+Incomplete: pass 47, MoE repetition evidence advances exposure-risk guidance; next quantify eligible unique base-corpus supply and remaining candidate gaps.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
 
@@ -21,3 +21,6 @@ Pass 45 measured a compact licensed retro prose lead: Learn6502 CC BY 4.0 tutori
 M1 status transmission is now verified: Beads comment `6607074f-fe60-5a8b-a5ae-4b58cceaccec` and Agent Mail section to tensor64-lead. Draft queue file exists, but no observed PaperclipWeb run output/review yet. M2 and integration remain pending.
 
 Pass 46 incorporates `experiments/g2b_sft_design/decontam/decontam13.py` (main `25682dbb`, Bead `t-train.30`) as the required exact-overlap filter: stream all final source shards, index all eval variants/fields (including answer/reference), drop a document on a verified exact 13-token window, save manifest and audit hits. It is not semantic decontamination and the prior 250k/source scan is only a sample. Three DCLM answer/reference-side hits remain review/exclusion candidates; most other exact hits are question/title fragments. Primary papers S330-S333 support separate exact/approx dedup and explain lexical/semantic contamination limits.
+
+Pass 47: primary evidence S334-S336 shows repetition risk depends on sparse architecture and concentrated repeats; the MoE study flags degradation beginning around 4x in its setup, not a universal D640 limit. Full notes: `sources/S334.md`–`S336.md`; query log and synthesis: `SEARCHES.tsv`, `CURSOR.md`.
+Next-difficulty: 4.0 — the remaining work requires resolving corpus eligibility, D640-token supply, overlap, and architecture-specific exposure into a defensible mix.
