@@ -37,7 +37,7 @@ def record_for(source: str, path: Path, rownum: int, row: dict[str, Any], tok: T
     count = token_count if token_count is not None else len(tok.encode(text, add_special_tokens=False).ids)
     lic = row.get('license')
     meta = row.get('metadata') if isinstance(row.get('metadata'), dict) else {}
-    url = pick(row, 'url') or pick(meta, 'url') or pick(row, 'origin')
+    url = pick(row, 'url') or pick(meta, 'url') or pick(row, 'origin', 'seed_data')
     rowkey = pick(row, 'identifier', 'id', 'doc_id') or str(rownum)
     origin = f'{path.resolve()}#row={rownum}'
     content_hash = hashlib.sha256(text.encode('utf-8')).hexdigest()
