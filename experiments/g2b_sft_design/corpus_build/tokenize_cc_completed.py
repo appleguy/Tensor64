@@ -2,7 +2,7 @@
 """Tokenize checksum-verified local Common Corpus shards; safe to resume."""
 import argparse, hashlib, json
 from pathlib import Path
-from tokenize_parquet import TOKENIZER, Tokenizer, tokenize_file
+from tokenize_parquet import NORMALIZATION_VERSION, TOKENIZER, Tokenizer, tokenize_file
 
 
 def sha256(path: Path) -> str:
@@ -21,13 +21,13 @@ def main():
         if not src.exists() or src.with_suffix(src.suffix+'.aria2').exists(): continue
         if marker.exists() and dst.exists():
             state=json.loads(marker.read_text())
-            if state.get('input_sha256')==rec['sha256'] and state.get('output_sha256')==sha256(dst):
+            if state.get('input_sha256')==rec['sha256'] and state.get('output_sha256')==sha256(dst) and state.get('normalization_version')==NORMALIZATION_VERSION:
                 continue
         if src.stat().st_size!=int(rec['size']): raise ValueError(f'size mismatch: {src}')
         actual=sha256(src)
         if actual!=rec['sha256']: raise ValueError(f'checksum mismatch: {src}')
         result=tokenize_file('common_corpus',src,dst,tok,a.batch_size)
-        state={'path':rec['path'],'input_sha256':actual,'output_sha256':sha256(dst),**result}
+        state={'path':rec['path'],'input_sha256':actual,'output_sha256':sha256(dst),'normalization_version':NORMALIZATION_VERSION,**result}
         tmp=marker.with_suffix(marker.suffix+'.tmp');tmp.write_text(json.dumps(state,sort_keys=True)+'\n');tmp.replace(marker)
         completed+=1;print(json.dumps({'processed':completed,**result}),flush=True)
         if a.max_files and completed>=a.max_files: break

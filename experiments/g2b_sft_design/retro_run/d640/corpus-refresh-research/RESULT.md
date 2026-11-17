@@ -1,4 +1,4 @@
-Incomplete: pass 88 build live; 219/320 Common Corpus shards SHA-verified, 57 tokenized (632,670 docs / 5.254B normalized D640 tokens); two FineWeb shards tokenized (1.625M docs / 1.986B tokens); P2 and remaining sources processing.
+Incomplete: pass 89 corrected damaging whitespace collapse; normalization-v1 manifests are invalidated and being regenerated. Full acquisition, manifest schema, dedup, quality and full contamination filters remain.
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
 Incomplete: pass 86 found zero exact 13-gram hits in the ten-shard sample against available refs; heldout200/full-corpus scans, all-320 dedup, quality and M1/M2 remain.
 
@@ -267,3 +267,7 @@ Next-difficulty: 4.0 — full acquisition, all-source dedup, quality and heldout
 Latest live checkpoint: 219/320 Common Corpus shards checksum-complete (98,305,154,639 bytes); 57 shard manifests cover 632,670 eligible docs / 5,254,330,912 normalized D640 tokens. FineWeb-Edu: 2 files, 1,625,368 docs / 1,985,688,148 D640 tokens. P2 current-mix JSONL currently 365,550,475 bytes. Current process IDs: aria2c 44875, P2 62595, CC 94834, Vault 95408.
 
 Next-difficulty: 4.0 — acquisition plus full-source dedup, quality and heldout auditing remain.
+
+Latest progress at pass89 start: pinned CC 248/320 SHA-verified (110,484,207,105 bytes); new v1-normalized outputs are being recomputed. Previous collapsed-whitespace CC/Vault/P2 token counts are superseded and must not be used. Correct v1 retro outputs: ArcadeRTFM 4,320 / 6,382,586 tokens; Pan Docs 75 / 107,275 tokens. P2, CC and Vault tokenizers now run with the corrected v1 normalizer; download continues.
+
+Next-difficulty: 4.0 — the cross-source corpus build is still underway.

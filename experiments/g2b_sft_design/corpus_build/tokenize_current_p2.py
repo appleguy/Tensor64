@@ -4,10 +4,10 @@ import argparse, hashlib, json, sqlite3, unicodedata
 from pathlib import Path
 import numpy as np
 from tokenizers import Tokenizer
-from tokenize_parquet import EXPECTED_SHA, TOKENIZER
+from tokenize_parquet import EXPECTED_SHA, NORMALIZATION_VERSION, TOKENIZER
 
 
-def normalized(text): return ' '.join(unicodedata.normalize('NFC',text).split())
+def normalized(text): return unicodedata.normalize('NFC',text.replace('\r\n','\n').replace('\r','\n')).strip()
 def main():
  p=argparse.ArgumentParser();p.add_argument('--db',type=Path,default=Path('/Volumes/Vault/Tensor64/b-913l8-refresh/p2.sqlite'));p.add_argument('--tokenizer16',type=Path,default=Path('/Volumes/Vault/Tensor64/b-913l8-refresh/tokenizer.json'));p.add_argument('--output',type=Path,required=True);p.add_argument('--batch-size',type=int,default=2048);a=p.parse_args()
  d640bytes=TOKENIZER.read_bytes();sha=hashlib.sha256(d640bytes).hexdigest()
@@ -34,7 +34,7 @@ def main():
          'url_origin':None,'rights_note':'legacy P2 source-level rights/admission details not embedded in this SQLite row; carry forward only after provenance review',
          'd640_tokens':len(enc.ids),'content_hash':digest,'source_original_sha256':origsha,
          'dedup_cluster':None,'quality_score':None,'decontam_status':'pending',
-         'shard_offset':f'{a.db.resolve()}#documents.ordinal={ordinal}',
+         'shard_offset':f'{a.db.resolve()}#documents.ordinal={ordinal}','text_normalization':NORMALIZATION_VERSION,
          'split':'validation' if ordinal in held else 'train'}
     out.write(json.dumps(rec,ensure_ascii=False,separators=(',',':'))+'\n');docs+=1;tokens+=len(enc.ids)
     rows+=1

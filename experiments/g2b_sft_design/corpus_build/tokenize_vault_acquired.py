@@ -2,7 +2,7 @@
 """Resume tokenization of all currently acquired Vault candidate parquet files."""
 import argparse, hashlib, json
 from pathlib import Path
-from tokenize_parquet import TOKENIZER, Tokenizer, tokenize_file
+from tokenize_parquet import NORMALIZATION_VERSION, TOKENIZER, Tokenizer, tokenize_file
 
 SOURCES=('fineweb_edu_dedup','dclm_edu','cosmopedia_v2')
 def sha256(path):
@@ -20,9 +20,9 @@ def main():
    digest=sha256(src)
    if mark.exists() and dst.exists():
     state=json.loads(mark.read_text())
-    if state.get('input_sha256')==digest and state.get('output_sha256')==sha256(dst):continue
+    if state.get('input_sha256')==digest and state.get('output_sha256')==sha256(dst) and state.get('normalization_version')==NORMALIZATION_VERSION:continue
    result=tokenize_file(source,src,dst,tok,a.batch_size)
-   state={'path':str(rel),'input_sha256':digest,'output_sha256':sha256(dst),**result}
+   state={'path':str(rel),'input_sha256':digest,'output_sha256':sha256(dst),'normalization_version':NORMALIZATION_VERSION,**result}
    tmp=mark.with_suffix(mark.suffix+'.tmp');tmp.write_text(json.dumps(state,sort_keys=True)+'\n');tmp.replace(mark)
    print(json.dumps(result),flush=True)
 if __name__=='__main__':main()

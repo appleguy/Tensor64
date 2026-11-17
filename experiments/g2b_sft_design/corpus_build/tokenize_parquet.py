@@ -13,9 +13,10 @@ from tokenizers import Tokenizer
 
 TOKENIZER = Path('/Volumes/NVM/Tensor64-Private/working/d640-8k-frozen/tokenizer.json')
 EXPECTED_SHA = '27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611'
+NORMALIZATION_VERSION = 'unicode-nfc-canonical-line-endings-trim-v1'
 
 def normalized(text: str) -> str:
-    return ' '.join(unicodedata.normalize('NFC', text).split())
+    return unicodedata.normalize('NFC', text.replace('\r\n', '\n').replace('\r', '\n')).strip()
 
 def pick(row: dict[str, Any], *names: str) -> str | None:
     for name in names:
@@ -47,7 +48,7 @@ def record_for(source: str, path: Path, rownum: int, row: dict[str, Any], tok: T
     return {'doc_id': doc_id, 'source': source, 'license': lic, 'url_origin': url or origin,
             'rights_note': rights, 'd640_tokens': count, 'content_hash': content_hash,
             'dedup_cluster': None, 'quality_score': None, 'decontam_status': 'pending',
-            'shard_offset': origin, 'source_record_id': rowkey}
+            'shard_offset': origin, 'source_record_id': rowkey, 'text_normalization': NORMALIZATION_VERSION}
 
 def tokenize_file(source: str, path: Path, output: Path, tok: Tokenizer, batch_size: int) -> dict[str, Any]:
     pf = pq.ParquetFile(path)
