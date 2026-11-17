@@ -310,6 +310,7 @@ static bool cpu_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) 
     t64_quant tq = {(int16_t *)q->act, (int32_t *)q->sums, q->scale, m->cols};
     return t64_gemv_i4_q6_exp((const t64_mat *)m, &tq, m->scale_exp, out);
 }
+#if !E_EXACT_KV_F32_CFG
 /* CPU backend: ctx NULL means the e_state (it owns the KV banks). */
 static bool cpu_key(void *ctx, unsigned l, const int16_t *qc, int32_t *dots) {
     const e_state *s = ctx;
@@ -338,6 +339,9 @@ static bool cpu_val(void *ctx, unsigned l, const int16_t *wc, int32_t *dots) {
     return true;
 }
 const e_backend e_cpu_backend = {NULL, cpu_gemv, cpu_key, cpu_val, NULL, NULL};
+#else
+const e_backend e_cpu_backend = {NULL, cpu_gemv, NULL, NULL, NULL, NULL};
+#endif
 /* ctx for the CPU backend is the e_state; callers use e_backend_cpu_for(). */
 
 /* ---- deterministic exp (mirrors sim exp_f32) ---- */
@@ -468,11 +472,22 @@ static void rope(const e_model *m, unsigned pos, float *x, unsigned heads) {
 static bool store_kv(e_state *s, const e_backend *be, unsigned l) {
 #if E_EXACT_KV_F32_CFG
     (void)be;
+#if E_KV_SPILL_CFG
+    if (!s->kv_read_layer || !s->kv_write_token ||
+        (s->pos && !s->kv_read_layer(s->kv_ctx, l, s->pos,
+                                     &s->kc_f32[0][0], &s->vc_f32[0][0]))) return false;
+    for (unsigned h = 0; h < E_NKV; ++h) {
+        memcpy(&s->kc_f32[h][s->pos * E_HD], &s->k[h * E_HD], E_HD * sizeof(float));
+        memcpy(&s->vc_f32[h][s->pos * E_HD], &s->v[h * E_HD], E_HD * sizeof(float));
+    }
+    return s->kv_write_token(s->kv_ctx, l, s->pos, s->k, s->v);
+#else
     for (unsigned h = 0; h < E_NKV; ++h) {
         memcpy(&s->kc_f32[l][h][s->pos * E_HD], &s->k[h * E_HD], E_HD * sizeof(float));
         memcpy(&s->vc_f32[l][h][s->pos * E_HD], &s->v[h * E_HD], E_HD * sizeof(float));
     }
     return true;
+#endif
 #else
     if (!t64_kv_store_ctx(s->k, s->v, E_NKV, E_HD, E_CTX, s->pos,
                           (int8_t *)s->kc[l], (float *)s->ks[l],
@@ -490,11 +505,18 @@ static bool store_kv(e_state *s, const e_backend *be, unsigned l) {
 
 #if E_EXACT_KV_F32_CFG
 static bool attention_f32_exact(e_state *s, unsigned l) {
+#if E_KV_SPILL_CFG
+    (void)l;
+#endif
     float scores[E_CTX];
     unsigned n = s->pos + 1;
     for (unsigned h = 0; h < E_NH; ++h) {
         const float *q = &s->q[h * E_HD];
+#if E_KV_SPILL_CFG
+        const float *keys = s->kc_f32[h / (E_NH / E_NKV)];
+#else
         const float *keys = s->kc_f32[l][h / (E_NH / E_NKV)];
+#endif
         float max_score = -INFINITY;
         for (unsigned t = 0; t < n; ++t) {
             const float *k = &keys[t * E_HD];
@@ -505,7 +527,11 @@ static bool attention_f32_exact(e_state *s, unsigned l) {
         }
         float denominator = 0.0f;
         float weighted[E_HD] = {0};
+#if E_KV_SPILL_CFG
+        const float *values = s->vc_f32[h / (E_NH / E_NKV)];
+#else
         const float *values = s->vc_f32[l][h / (E_NH / E_NKV)];
+#endif
         for (unsigned t = 0; t < n; ++t) {
             float weight = expf(scores[t] - max_score);
             const float *v = &values[t * E_HD];
@@ -653,6 +679,9 @@ void e_engram_prefetch(const e_model *m, e_state *s, unsigned next_token, const 
 
 int e_step(const e_model *m, e_state *s, const e_backend *be, unsigned token, bool want_logits) {
     if (token >= E_VOCAB || s->pos >= E_CTX) return -1;
+#if E_KV_SPILL_CFG
+    if (!s->kv_read_layer || !s->kv_write_token) return -1;
+#endif
     s->tokens[s->pos] = token;
     TICK(s, S_EMBED, {
         for (unsigned c = 0; c < E_D; c++) {

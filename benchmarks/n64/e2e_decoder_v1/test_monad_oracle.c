@@ -25,6 +25,34 @@ typedef struct {
     bool pending;
 } file_asset;
 
+#if E_KV_SPILL_CFG
+typedef struct { float *keys, *values; size_t layer_floats; } host_kv_store;
+
+static bool host_kv_read(void *ctx, unsigned layer, unsigned positions, float *keys, float *values) {
+    host_kv_store *store = ctx;
+    if (layer >= E_LAYERS || positions > E_CTX) return false;
+    size_t n = (size_t)positions * E_HD;
+    for (unsigned h = 0; h < E_NKV; ++h) {
+        size_t base = ((size_t)layer * E_NKV + h) * E_CTX * E_HD;
+        memcpy(keys + (size_t)h * E_CTX * E_HD, store->keys + base, n * sizeof(float));
+        memcpy(values + (size_t)h * E_CTX * E_HD, store->values + base, n * sizeof(float));
+    }
+    return true;
+}
+
+static bool host_kv_write(void *ctx, unsigned layer, unsigned position,
+                          const float *key, const float *value) {
+    host_kv_store *store = ctx;
+    if (layer >= E_LAYERS || position >= E_CTX) return false;
+    for (unsigned h = 0; h < E_NKV; ++h) {
+        size_t base = ((size_t)layer * E_NKV + h) * E_CTX * E_HD + (size_t)position * E_HD;
+        memcpy(store->keys + base, key + (size_t)h * E_HD, E_HD * sizeof(float));
+        memcpy(store->values + base, value + (size_t)h * E_HD, E_HD * sizeof(float));
+    }
+    return true;
+}
+#endif
+
 static bool read_file(void *ctx, uint32_t offset, void *dst, size_t bytes) {
     file_asset *asset = ctx;
     if (asset->pending && asset->pending_offset == offset && asset->pending_bytes == bytes &&
@@ -66,6 +94,15 @@ int main(int argc, char **argv) {
     e_model *model = calloc(1, sizeof(*model));
     e_state *state = calloc(1, sizeof(*state));
     if (!embedding || !model || !state) fail("asset allocation", 0);
+#if E_KV_SPILL_CFG
+    size_t layer_floats = (size_t)E_LAYERS * E_NKV * E_CTX * E_HD;
+    float *kv_backing = calloc(2 * layer_floats, sizeof(float));
+    host_kv_store kv_store = {kv_backing, kv_backing ? kv_backing + layer_floats : NULL, layer_floats};
+    if (!kv_backing) fail("KV backing allocation", 0);
+    state->kv_read_layer = host_kv_read;
+    state->kv_write_token = host_kv_write;
+    state->kv_ctx = &kv_store;
+#endif
     if (!e_model_load_monad_stream(model, header, (size_t)asset_len, read_file, prefetch_file, &source,
                                    embedding, embedding_bytes)) fail("streamed asset parse", 0);
 
@@ -110,5 +147,8 @@ int main(int argc, char **argv) {
     free(state);
     free(model);
     free(embedding);
+#if E_KV_SPILL_CFG
+    free(kv_backing);
+#endif
     return 0;
 }

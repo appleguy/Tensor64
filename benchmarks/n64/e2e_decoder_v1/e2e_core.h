@@ -50,6 +50,15 @@
 #if E_EXACT_KV_F32_CFG != 0 && E_EXACT_KV_F32_CFG != 1
 #error "E_EXACT_KV_F32_CFG must be 0 or 1"
 #endif
+#ifndef E_KV_SPILL_CFG
+#define E_KV_SPILL_CFG 0
+#endif
+#if E_KV_SPILL_CFG != 0 && E_KV_SPILL_CFG != 1
+#error "E_KV_SPILL_CFG must be 0 or 1"
+#endif
+#if E_KV_SPILL_CFG && !E_EXACT_KV_F32_CFG
+#error "E_KV_SPILL_CFG requires exact FP32 KV"
+#endif
 #ifndef E_ENABLE_ASSET_STREAMING_CFG
 #define E_ENABLE_ASSET_STREAMING_CFG 0
 #endif
@@ -97,6 +106,13 @@ typedef struct {
 } e_model;
 
 typedef struct { int16_t act[E_MAXCOLS] __attribute__((aligned(16))); int32_t sums[(E_MAXCOLS + 63) / 64]; float scale; } e_quant;
+
+#if E_KV_SPILL_CFG
+typedef bool (*e_kv_read_layer_fn)(void *ctx, unsigned layer, unsigned positions,
+                                   float *keys, float *values);
+typedef bool (*e_kv_write_token_fn)(void *ctx, unsigned layer, unsigned position,
+                                    const float *key, const float *value);
+#endif
 
 /* Move the small nonnegative Q15 scale exponent onto RSP operands: doubling
  * both activation codes and signed group sums is algebraically identical to
@@ -152,17 +168,27 @@ typedef struct {
     uint8_t stream_blob[2][E_STREAM_BLOB_BYTES] __attribute__((aligned(64)));
     unsigned stream_slot;
 #endif
+    e_quant quant __attribute__((aligned(16)));
+#if !E_EXACT_KV_F32_CFG
     int16_t qcodes[E_NH * E_HD] __attribute__((aligned(16))), wcodes[E_NH * E_CTX] __attribute__((aligned(16)));
     float qscale[E_NH], wscale[E_NH];
     int32_t kdots[E_NH * E_CTX], vdots[E_NH * E_HD];
-    e_quant quant __attribute__((aligned(16)));
     /* K bank per (layer,kvh): [pos/8][dim64][pos%8]; V bank: [pos][dim64]. */
     int8_t kc[E_LAYERS][E_NKV][E_CTX * E_HD] __attribute__((aligned(16)));
     int8_t vc[E_LAYERS][E_NKV][E_CTX * E_HD] __attribute__((aligned(16)));
     float ks[E_LAYERS][E_NKV][E_CTX], vs[E_LAYERS][E_NKV][E_CTX];
+#endif
 #if E_EXACT_KV_F32_CFG
+#if E_KV_SPILL_CFG
+    float kc_f32[E_NKV][E_CTX * E_HD];
+    float vc_f32[E_NKV][E_CTX * E_HD];
+    e_kv_read_layer_fn kv_read_layer;
+    e_kv_write_token_fn kv_write_token;
+    void *kv_ctx;
+#else
     float kc_f32[E_LAYERS][E_NKV][E_CTX * E_HD];
     float vc_f32[E_LAYERS][E_NKV][E_CTX * E_HD];
+#endif
 #endif
     unsigned pos;
     uint32_t (*clock)(void);
