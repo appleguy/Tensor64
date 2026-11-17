@@ -1,4 +1,4 @@
-Incomplete: pass 90, final verdicts and integration item recorded; final Pro Web round awaits quota reset.
+Incomplete: pass 91, finalization rechecked (0 new sources); next final Pro round after quota reset.
 
 Local evidence reviewed: RECIPE.md/MOE/ENGRAM/RESULT, CHECKPOINT_EVALS, SEQ512_SWITCH, architecture.json, D640_POSTTRAIN.md, trainer, and D640_COHERENCE_CURVE.md. The curve is complete in `/Volumes/NVM/Tensor64-Private/results/b-913l8-retro/D640_COHERENCE_CURVE.md` (status complete; six checkpoint rows, heldout200/fixed95/panel391 BPB and 95-prompt stop counts). Important limitation: the qualitative section shows five matched N64 prompts, with 0/5 exact reference-topic mentions at every D640 checkpoint; 5B stopped 0/95. This is a strong coherence warning, but five prompts are not a broad capability estimate. The D512 continuation uses another tokenizer and does not isolate width.
 
@@ -475,3 +475,11 @@ Per the owner's FINALIZE stop instruction, no new research topic was opened. Cur
 Evidence gap: the completed local coherence curve is concerning (0/5 exact reference-topic mentions across displayed N64 prompts; 0/95 natural stops at 5B) but too small/aggregate to establish capability or justify KD. Review full fixed95 generations with a preregistered rubric and stratified paired comparisons before claiming coherence. M1 draft was queued but no M1 run/reply was found. The final Pro brief is queued unchanged at `/Volumes/NVM/AI_Agent_Runtime/web-runs/queue/t64/67-t64-recipe-next-final.md`; latest quota status is exhausted (24/10 estimate; reset window begins 2026-11-18 UTC). M2 has **not run**, so no saturation claim is made. Resume by allowing the queued Pro round after quota reset, read its synthesis and incorporate any applicable corrections; do not expand topic scope.
 
 Integration item: `b-75xmk` (label `integrate`, assigned `tensor64-lead`, related to `t-train.27`). Read this RESULT and verify the wrapper/deployed build and active run-state before any approved resume. Corpus ledger at Pass 89: 502 access rows, 452 unique URLs, 160 logged search rows. Saturation evidence: none claimed; the broad research coverage bar remains unfulfilled. Read first: this decision, `SEQ512_SWITCH.md`, `D640_COHERENCE_CURVE.md`, then the queued M2 output when available.
+
+## Pass 91 — resumed finalization state check
+
+At 2026-11-17T02:18Z, the final Pro brief remains queued and unsent; live fleet quota remains exhausted (used 24, estimated limit 10, reset window 2026-11-18T08:00Z–21:23Z). No M2 output exists, so no saturation or final-Web completion is claimed. No new sources/topics opened. Resume action: after quota reset, let the existing queued brief run, read its returned synthesis, fold in applicable corrections here and in the lane result, then finish the integration handoff. Integration bead `b-75xmk` remains assigned to `tensor64-lead`; exact seq512 flags and CPU smoke evidence remain as recorded above. This pass is a quota wait, not completion.
+
+Blocker: fleet ChatGPT Pro quota exhausted; final M2 Web round cannot run now. Resume: after the reported 2026-11-18 UTC reset, recheck `chatgpt-beta-run pro-quota status` and process the already queued final brief; do not create a replacement or open new topics.
+
+Next-difficulty: 4.0 — only final Web synthesis and evidence integration remain; no additional research topic is authorized.
