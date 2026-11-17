@@ -8,3 +8,6 @@ Incomplete: pass 2, engine API and quant evidence advanced, 8 new source pages, 
 - Reported only: secondary index repeats RTX3090 llama.cpp ~21.7k prefill tok/s, original inaccessible; localLLMrig's 3090/4090 speeds are formula estimates and not data. Generic 4090 pp baselines for other models exist but do not justify LFM3 card estimates. [index](https://raytone-lab.github.io/awesome-local-inference-recipes/hw/rtx-3090.html), [estimate disclaimer](https://localllmrig.com/can-i-run/lfm3-1.7b/rtx-4090)
 
 Source pages saved: 19; opened URLs logged: 22; no final card-specific tokens/s ranking yet. Continue.
+
+## M1 status
+Draft prepared and queued for the PaperclipWeb pump at `web-runs/queue/t64/68-t64-teacher-serve-research-draft.md`; M1 comment/mail sent to t64-teacher-score. Direct runner failed on transcript archive finalization; M1 is not marked reviewed, and its gaps remain open.
