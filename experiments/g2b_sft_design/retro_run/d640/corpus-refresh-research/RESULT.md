@@ -1,5 +1,5 @@
-Incomplete: pass 94 — active tokenizers reached 57 Common Corpus shards and 4 FineWeb files with complete v1 markers; DCLM/Cosmopedia remain unprocessed. Full acquisition/schema, global dedup, quality, decontamination and final manifest remain.
-Pass 94 live snapshot: Common Corpus 57 v1 markers / 3,939,880 selected rows / 5,332,103,456 tokens; FineWeb 4 v1 files / 3,250,736 rows / 4,053,214,728 tokens; DCLM/Cosmopedia 0. Candidate counts only, before rights admission, global dedup, quality or contamination filtering. Both tokenizer processes verified active after a 30-second wait.
+Incomplete: pass 95 — live tokenization reached 61/320 Common Corpus shards plus 4 acquired FineWeb files (v1 markers); DCLM/Cosmopedia and remaining source coverage, schema, dedup, quality, decontamination and final output remain.
+Pass 95 live snapshot: Common Corpus 61 v1 shard markers / 4,204,019 eligible rows / 5,741,390,977 tokens; FineWeb 4 v1 files / 3,250,736 rows / 4,053,214,728 tokens; DCLM/Cosmopedia 0. Candidate token counts only. Both tokenizer processes verified active after a 30-second wait.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
 Incomplete: pass 86 found zero exact 13-gram hits in the ten-shard sample against available refs; heldout200/full-corpus scans, all-320 dedup, quality and M1/M2 remain.

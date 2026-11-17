@@ -510,3 +510,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - v1-only complete marker snapshot advanced to Common Corpus 57 shards / 3,939,880 eligible rows / 5,332,103,456 D640 tokens and FineWeb 4 files / 3,250,736 rows / 4,053,214,728 tokens. DCLM and Cosmopedia remain 0 complete v1 markers. Counters include only markers with exact v1 normalization; all are candidate counts, not final kept tokens.
 - No schema response yet. Still no global exact/near dedup, accepted quality threshold, full decontam, full acquisition or final manifest. Four-file Vault acquisition remains partial per source inventory.
 - Next: current jobs are making measurable progress; let them continue, then audit all-source acquisition and run joint final gates over full eligible set.
+
+
+## Pass 95 — verified tokenizer progress
+- Native goal revalidated active; after a verified 30-second wait, re-polled CC PID 4912 and Vault PID 4931, both still alive and CPU-active.
+- Exact v1-only marker checkpoint advanced: Common Corpus 61 shards, 4,204,019 eligible rows / 5,741,390,977 tokens; FineWeb 4 files, 3,250,736 rows / 4,053,214,728 tokens; DCLM/Cosmopedia 0. These figures count only complete v1 markers, remain candidate totals, and are not final eligible/unique corpus totals.
+- Schema response remains missing; current-mix null license issue persists. No global dedup, near-dedup, quality acceptance, full-set decontam or final manifest yet.
+- Next: continue live full CC and current acquired Vault tokenization, then validate complete per-source coverage and run all-source dedup/quality/decontam.
