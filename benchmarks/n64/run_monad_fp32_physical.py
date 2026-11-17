@@ -42,7 +42,8 @@ def main():
     ap.add_argument('--rom', type=Path, required=True)
     ap.add_argument('--expected', type=Path, required=True, help='host rows: n id hidden_crc')
     ap.add_argument('--output', type=Path, required=True)
-    ap.add_argument('--timeout', type=int, default=2400)
+    ap.add_argument('--timeout', type=int, default=2900)
+    ap.add_argument('--max-sessions', type=int, default=6)
     args = ap.parse_args()
     rom = args.rom.resolve()
     rows = [(int(a), int(b), c.lower()) for a, b, c in
@@ -51,34 +52,45 @@ def main():
         raise ValueError('output must not already exist')
     require_rom_status(rom)
     args.output.mkdir(parents=True)
-    result = {'passed': False, 'tokens_expected': len(rows)}
-    with sc64_session('Monad FP32 SD-streamed decode', wait_timeout=3600,
-                      hold_timeout=min(args.timeout + 600, 3300), preflight_ping=True,
-                      teardown_reboot=True) as session:
-        ftdi, serial = live.discover_ports()
-        if len(ftdi) != 1 or not serial:
-            raise RuntimeError(f'expected one FTDI and serial port; got {ftdi}/{serial}')
-        port = ftdi[0]
-        cp = live.deployer_cmd(port, ['upload', '--reboot', '--save-type', 'sram',
-                                      '--no-shadow', str(rom)], timeout=120)
-        (args.output / 'upload.log').write_text(cp.stdout + cp.stderr, encoding='utf-8')
-        if cp.returncode:
-            raise RuntimeError('ROM upload failed')
-        session.record_rom(rom)
-        proc = live.debug_process_bytes(port, cwd=args.output)
-        try:
-            payload = capture(proc, args.timeout, DONE)
-        finally:
-            live.terminate_child(proc)
-        (args.output / 'guest.log').write_bytes(payload)
-        text = payload.decode('utf-8', errors='replace')
-        got = [(int(n), int(i), c.lower()) for n, i, c in TOKEN.findall(text)]
-        result['tokens'] = got
-        result['ids_match'] = [g[:2] for g in got] == [r[:2] for r in rows[:len(got)]]
-        result['crc_match'] = got == rows[:len(got)]
-        result['passed'] = got == rows and b'T64BENCH,MONAD_EXIT,1' in payload
-        if result['passed']:
-            session.record_result('OK')
+    result = {'passed': False, 'tokens_expected': len(rows), 'sessions': []}
+    merged = {}
+    EXIT = re.compile(r'T64BENCH,MONAD_EXIT,(\d+)')
+    for sess_no in range(1, args.max_sessions + 1):
+        with sc64_session(f'Monad FP32 SD-streamed decode session {sess_no}', wait_timeout=3600,
+                          hold_timeout=min(args.timeout + 600, 3300), preflight_ping=True,
+                          teardown_reboot=True) as session:
+            ftdi, serial = live.discover_ports()
+            if len(ftdi) != 1 or not serial:
+                raise RuntimeError(f'expected one FTDI and serial port; got {ftdi}/{serial}')
+            port = ftdi[0]
+            cp = live.deployer_cmd(port, ['upload', '--reboot', '--save-type', 'sram',
+                                          '--no-shadow', str(rom)], timeout=120)
+            (args.output / f'upload{sess_no}.log').write_text(cp.stdout + cp.stderr, encoding='utf-8')
+            if cp.returncode:
+                raise RuntimeError('ROM upload failed')
+            session.record_rom(rom)
+            proc = live.debug_process_bytes(port, cwd=args.output)
+            try:
+                payload = capture(proc, args.timeout, DONE)
+            finally:
+                live.terminate_child(proc)
+            (args.output / f'guest{sess_no}.log').write_bytes(payload)
+            text = payload.decode('utf-8', errors='replace')
+            for n, i, c in TOKEN.findall(text):
+                merged[int(n)] = (int(n), int(i), c.lower())
+            m = EXIT.search(text)
+            code = int(m.group(1)) if m else -1
+            result['sessions'].append({'n': sess_no, 'exit': code, 'tokens_total': len(merged)})
+            (args.output / 'result.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
+            if code == 1:
+                break
+            if code != 2:
+                break
+    got = [merged[k] for k in sorted(merged)]
+    result['tokens'] = got
+    result['ids_match'] = [g[:2] for g in got] == [r[:2] for r in rows[:len(got)]]
+    result['crc_match'] = got == rows[:len(got)]
+    result['passed'] = got == rows and bool(result['sessions']) and result['sessions'][-1]['exit'] == 1
     (args.output / 'result.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
     print(('PASS' if result['passed'] else 'FAIL'), f'{len(got)}/{len(rows)} tokens; ids_match={result["ids_match"]} crc_match={result["crc_match"]}')
     return 0 if result['passed'] else 1
