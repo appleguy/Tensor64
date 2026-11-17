@@ -551,3 +551,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Advanced beyond passive waiting: built existing Go dedup/quality tool and its test suite passed. Started `quality` over the 89 complete CC v1 manifests plus 4 FineWeb and 3 DCLM v1 manifests, using current source Parquet rows; outputs/samples are under W ignored `corpus_build/data/quality_partial_pass100*`. This is provisional because source coverage remains partial. PIDs 66394 (driver) and 66412 (Go worker) verified live at 1:52 elapsed, ~6.4 GB RSS; no result file yet because the tool writes output after finishing scoring. Let it finish, don't restart.
 - Excluded P2 and retro from this Go scan because their offsets use SQLite/JSON/document layouts rather than Parquet `#row` locations; they require separate quality support before inclusion. P2 rights still all unresolved/null.
 - Next: poll worker PID 66412; when complete, review reason rates and sample excerpts, record provisional measurement. Continue tokenizers and later rerun complete quality across all admissible sources after full acquisition/schema.
+
+
+## Pass 101 — measured-quality job remains active
+- Rechecked live state: CC PID 4912, Vault PID 4931, and quality worker PID 66412 all active. Quality has processed for 3:48 wall elapsed with about 6.4 GB RSS; output is not present yet because the Go tool emits it after its complete score pass. Do not restart.
+- Completed v1 marker snapshot: CC 94 / 6,524,111 rows / 9,069,236,680 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 3 / 2,328,000 / 3,876,119,373; Cosmopedia 0. Only complete 27ac+normalizer-v1 markers; partial candidate counts.
+- Provisional quality run inputs were fixed at launch: 89 CC + 4 FineWeb + 3 DCLM completed files; later tokenizer output files are not included. Samples requested per rule. Final quality will need full rerun. Schema response remains absent.
+- Next: poll specific quality PID 66412 until output or terminal; inspect drop-rate summary and review saved samples. Continue tokenizers, then expand all final stages to complete admissible sources.
