@@ -11,3 +11,5 @@ Source pages saved: 19; opened URLs logged: 22; no final card-specific tokens/s 
 
 ## M1 status
 Draft prepared and queued for the PaperclipWeb pump at `web-runs/queue/t64/68-t64-teacher-serve-research-draft.md`; M1 comment/mail sent to t64-teacher-score. Direct runner failed on transcript archive finalization; M1 is not marked reviewed, and its gaps remain open.
+
+Next-difficulty: 4.0 unresolved design choices across engine APIs, throughput comparability, and top-K quant fidelity.
