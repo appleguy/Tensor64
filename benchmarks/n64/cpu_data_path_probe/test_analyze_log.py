@@ -53,5 +53,22 @@ class AnalyzeTest(unittest.TestCase):
         self.assertIn("DATA BAD", markdown(res, "PHYS"))
 
 
+class PriceTest(unittest.TestCase):
+    def test_phys_replaces_emu_but_emu_never_replaces_phys(self):
+        import json
+        from price_cpu_roles import load_rates, roles
+        table = [{"row": r, "cond": "solo", "mbps_median": v} for r, v in
+                 (("ld_line", 99.0), ("cde_sd", 50.0), ("sd_alloc", 20.0), ("dmem_sw", 60.0), ("dmem_lw", 10.0), ("cart_lw", 2.0))]
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "a.json"
+            p.write_text(json.dumps({"table": table}))
+            emu = load_rates(p, None)
+            phys = load_rates(None, p)
+        self.assertEqual(emu["read"], (34.7, "MEASURED-PHYS", emu["read"][2]))
+        self.assertEqual(emu["write_cde"][:2], (50.0, "EMU"))
+        self.assertEqual(phys["read"][:2], (99.0, "MEASURED-PHYS"))
+        self.assertEqual(len(roles(phys)), 8)
+
+
 if __name__ == "__main__":
     unittest.main()
