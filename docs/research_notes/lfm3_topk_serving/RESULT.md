@@ -1,4 +1,4 @@
-Incomplete: M2 final Web round pending; saturation, target-card top-K throughput and quant top-K fidelity remain unmet
+Incomplete: pass 34, revalidated M1/saturation state, 0 new sources; M2 final Web round blocked on authorization for required external run-directory write
 
 ## Pass 24: hardware-ceiling cross-check (same throughput topic)
 - Opened and saved NVIDIA primary RTX 3070/3090/4090 specification whitepapers as S184-S185; dense FP16 Tensor/FP32-accumulate peaks are 40.6/71/165.2 TFLOPS and bandwidth 448/936/1008 GB/s. Sparsity-doubled figures excluded.
@@ -180,3 +180,10 @@ Next-difficulty: 4.0 — finish final saturation round and Web M2 via FIFO; no s
 - Lane is not complete: M2 final Extra High Web review and final integrate handoff remain required; no stop condition claimed.
 
 Next-difficulty: 4.0 — run M2 in the M1 thread and complete integration; no additional topic discovery is needed.
+
+## Pass 34: M2 authorization wait
+- Revalidated active native goal, current repo state, M1 sent marker, reviewed M1 findings, and R55-R57 saturation evidence; M1 review is integrated and no new research topic is open.
+- Blocker: M2 requires writing `FOLLOWUP.md` in the M1 Web run directory outside Tensor64; final Beads/Agent Mail integration also writes outside Tensor64. User authorization for those specific writes is pending; no such writes were made.
+- Resume: after explicit authorization, submit the M2 Extra High follow-up in the same M1 thread via FIFO, review the actual reply, then perform final integration and update the required handoff state. Goal remains active.
+
+Next-difficulty: 4.0 — perform the M2 Web follow-up and integration after authorization; no new discovery needed.
