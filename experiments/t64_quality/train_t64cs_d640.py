@@ -175,11 +175,15 @@ def kd_lambda_contract(args) -> Dict[str, Any]:
     }
 
 
-def _timed_inductor_backend(graph_module, example_inputs):
+def _timed_inductor_backend(graph_module, example_inputs, **compiler_kwargs):
     """Measure lazy Inductor backend compilation without changing the graph."""
     global _COMPILE_BACKEND_SECONDS
     started = time.perf_counter()
-    compiled = torch._inductor.compile(graph_module, example_inputs)
+    # torch.compile forwards mode/options to custom backends; use the registered
+    # Inductor adapter so those settings (notably reduce-overhead cudagraphs)
+    # are translated to compile_fx options instead of rejected as unexpected.
+    from torch._dynamo.backends.registry import lookup_backend
+    compiled = lookup_backend("inductor")(graph_module, example_inputs, **compiler_kwargs)
     _COMPILE_BACKEND_SECONDS += time.perf_counter() - started
     return compiled
 
@@ -963,6 +967,8 @@ def main() -> None:
     ap.add_argument("--compile", choices=["off", "block", "model"], default="off",
                     help="Opt-in torch.compile of the looped core block or the whole model (default off)")
     ap.add_argument("--compile-mode", default=None, help="torch.compile mode (e.g. max-autotune-no-cudagraphs)")
+    ap.add_argument("--pin-p-cores", action="store_true",
+                    help="W680-only: pin this trainer process (including compile threads) to P-cores via Windows topology API")
     ap.add_argument("--compile-fullgraph", action="store_true",
                     help="Require torch.compile to capture the full selected graph")
     ap.add_argument("--compile-dynamic", choices=["auto", "off"], default="auto",
@@ -1051,6 +1057,11 @@ def main() -> None:
     ap.add_argument("--adamw-capturable", action="store_true",
                     help="Opt-in: set capturable=True on fused CUDA AdamW (default off)")
     args = ap.parse_args()
+    if args.pin_p_cores:
+        from experiments.t64_quality.w680_core_affinity import apply_process_affinity
+        placement = apply_process_affinity("performance")
+        print(f"[cpu-affinity] role=P logical_cpus={placement['logical_cpus']}"
+              f" efficiency_class={placement['efficiency_class']} mask={placement['mask_hex']}", flush=True)
     sdpa_env = os.environ.get("T64_SDPA_BACKEND")
     if sdpa_env is not None:
         from experiments.t64_quality.sdpa_override import apply_sdpa_override, parse_sdpa_override

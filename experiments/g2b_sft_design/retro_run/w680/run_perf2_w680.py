@@ -1,0 +1,207 @@
+"""Run isolated D640 performance arms on W680 GPU0 and collect step/GPU metrics."""
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import os
+import subprocess
+from pathlib import Path
+
+GPU_UUID = "GPU-a2f24189-1da3-8b2b-db58-abba5a12904c"
+REMOTE_ROOT = r"D:\w680\d640-perf2-20261116"
+REMOTE_BAT = REMOTE_ROOT + r"\code\experiments\g2b_sft_design\retro_run\w680\run_d640_perf_w680.bat"
+LOG_DIR = Path("/Volumes/NVM/AI_Agent_Runtime/tmp/t64-train-perf-w680")
+OUT = LOG_DIR / "perf2_measurements.jsonl"
+
+PERF2 = ["--perf-q15-cache", "--perf-route-fullgraph", "--perf-async-save", "--perf-cudagraphs"]
+
+
+def ps_quote(value: str) -> str:
+    if "'" in value:
+        raise ValueError("PowerShell literal contains apostrophe")
+    return "'" + value + "'"
+
+
+def invoke(name: str, extra: list[str], *, batch: int = 16, accum: int = 32,
+           moe: str = "compact", allow_batch_scale: bool = False) -> dict:
+    run_dir = REMOTE_ROOT + "\\runs\\" + name
+    args = "@(" + ",".join(ps_quote(arg) for arg in extra) + ")"
+    script = f"""
+$ErrorActionPreference = 'Stop'
+$env:T64_RUN_NAME = {ps_quote(name)}
+$env:T64_BATCH_SIZE = {ps_quote(str(batch))}
+$env:T64_GRAD_ACCUM = {ps_quote(str(accum))}
+$env:T64_MOE_FAST = {ps_quote(moe)}
+$env:T64_ALLOW_BATCH_SCALE = {ps_quote('1' if allow_batch_scale else '0')}
+$run = {ps_quote(run_dir)}
+New-Item -ItemType Directory -Force -Path $run | Out-Null
+$csv = Join-Path $run 'gpu.csv'
+$gpu = Start-Process -FilePath 'nvidia-smi.exe' -ArgumentList @('--id={GPU_UUID}', '--query-gpu=timestamp,utilization.gpu,memory.used', '--format=csv,noheader,nounits', '--loop=1') -RedirectStandardOutput $csv -RedirectStandardError (Join-Path $run 'gpu.err') -PassThru -WindowStyle Hidden
+$bat = {ps_quote(REMOTE_BAT)}
+$trainerArgs = {args}
+& $bat @trainerArgs
+$rc = $LASTEXITCODE
+if ($gpu -and -not $gpu.HasExited) {{ Stop-Process -Id $gpu.Id -Force }}
+if (Test-Path $csv) {{ Get-Content $csv | ForEach-Object {{ Write-Output ('GPUCSV:' + $_) }} }}
+Write-Output ('RUN_RC:' + $rc)
+exit $rc
+"""
+    encoded = base64.b64encode(script.encode("utf-16le")).decode("ascii")
+    cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "w680",
+           "powershell.exe", "-NoProfile", "-EncodedCommand", encoded]
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    log_path = LOG_DIR / (name + ".log")
+    env = os.environ.copy()
+    env["PYTHONUNBUFFERED"] = "1"
+    print(f"START {name}: batch={batch} accum={accum} moe={moe} allow_batch_scale={allow_batch_scale} args={' '.join(extra)}", flush=True)
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, errors="replace", bufsize=1, env=env)
+    steps: dict[int, dict] = {}
+    gpu_samples: list[tuple[int, int]] = []
+    rc_marker = None
+    trainer_rc = None
+    training_complete = False
+    with log_path.open("w", encoding="utf-8") as log:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            log.write(line)
+            line = line.rstrip("\r\n")
+            if line.startswith("GPUCSV:"):
+                fields = [part.strip() for part in line.removeprefix("GPUCSV:").split(",")]
+                if len(fields) >= 3:
+                    try:
+                        gpu_samples.append((int(fields[1]), int(fields[2])))
+                    except ValueError:
+                        pass
+            elif line.startswith("RUN_RC:"):
+                try:
+                    rc_marker = int(line.split(":", 1)[1])
+                except ValueError:
+                    pass
+            elif line.startswith("T64_TRAINER_RC:"):
+                try:
+                    trainer_rc = int(line.split(":", 1)[1])
+                except ValueError:
+                    pass
+            elif line.startswith("[+] Training complete:"):
+                training_complete = True
+            elif line.startswith("{"):
+                try:
+                    item = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                step = item.get("step")
+                if step in (50, 100, 150, 200) and "loss" in item:
+                    steps[int(step)] = item
+                    print(f"{name} step={step} loss={item.get('loss')} tok_s={item.get('tok_s')} gpu_peak_gb={item.get('gpu_peak_gb')}", flush=True)
+    wait_rc = proc.wait()
+    rc = rc_marker if rc_marker is not None else wait_rc
+    result = {
+        "name": name, "exit_code": rc, "trainer_exit_code": trainer_rc,
+        "training_complete": training_complete, "batch_size_input": batch, "grad_accum_input": accum,
+        "effective_tokens_per_update": batch * 256 * accum,
+        "moe_fast": moe, "extra_args": extra,
+        "step_metrics": {str(k): steps[k] for k in sorted(steps)},
+        "gpu_samples": len(gpu_samples),
+        "gpu_util_avg_pct": round(sum(x[0] for x in gpu_samples) / len(gpu_samples), 1) if gpu_samples else None,
+        "gpu_util_max_pct": max((x[0] for x in gpu_samples), default=None),
+        "dedicated_memory_peak_mib": max((x[1] for x in gpu_samples), default=None),
+        "dedicated_memory_samples": [x[1] for x in gpu_samples],
+        "log_path": str(log_path),
+    }
+    with OUT.open("a", encoding="utf-8") as out:
+        out.write(json.dumps(result, sort_keys=True) + "\n")
+    print(f"END {name}: rc={rc} samples={len(gpu_samples)} gpu_avg={result['gpu_util_avg_pct']}% dedicated_peak={result['dedicated_memory_peak_mib']}MiB", flush=True)
+    return result
+
+
+def completed_names() -> set[str]:
+    if not OUT.exists():
+        return set()
+    found = set()
+    for line in OUT.read_text(encoding="utf-8").splitlines():
+        try:
+            found.add(json.loads(line)["name"])
+        except (json.JSONDecodeError, KeyError):
+            continue
+    return found
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--resume", action="store_true")
+    args = parser.parse_args()
+    done = completed_names() if args.resume else set()
+    if not args.resume and OUT.exists():
+        raise SystemExit(f"{OUT} exists; use --resume or archive it first")
+
+    arms = [
+        ("baseline", [], 16, 32, "compact"),
+        ("perf2", PERF2, 16, 32, "compact"),
+        ("grouped_mm", [], 16, 32, "grouped_mm"),
+        ("perf2_grouped_mm", PERF2, 16, 32, "grouped_mm"),
+        ("qat_fused", ["--qat-fused"], 16, 32, "compact"),
+    ]
+    results: dict[str, dict] = {}
+    for name, extra, batch, accum, moe in arms:
+        if name in done:
+            print(f"SKIP completed {name}", flush=True)
+            continue
+        results[name] = invoke(name, extra, batch=batch, accum=accum, moe=moe)
+
+    prior = []
+    if OUT.exists():
+        prior = [json.loads(line) for line in OUT.read_text(encoding="utf-8").splitlines() if line.strip()]
+    by_name = {item["name"]: item for item in prior}
+    baseline = by_name.get("baseline", {})
+    base_steps = baseline.get("step_metrics", {})
+    candidates = []
+    for name in ("baseline", "perf2", "grouped_mm", "perf2_grouped_mm"):
+        item = by_name.get(name)
+        if (not item or (item.get("exit_code") != 0 and item.get("trainer_exit_code") != 0)
+                or not item.get("training_complete") or len(item.get("step_metrics", {})) != 4):
+            continue
+        losses_equal = all(abs(item["step_metrics"][s]["loss"] - base_steps.get(s, {}).get("loss", 1e9)) <= 1e-3
+                           for s in ("50", "100", "150", "200"))
+        item["loss_equal_to_baseline"] = losses_equal
+        if losses_equal:
+            candidates.append(item)
+    if not candidates:
+        print("NO loss-equal completed core flag set; skipping pinning and batch scale-up", flush=True)
+        return
+    best = max(candidates, key=lambda item: item["step_metrics"]["200"].get("tok_s", 0))
+    print(f"BEST {best['name']} tok_s={best['step_metrics']['200'].get('tok_s')}", flush=True)
+
+    extra = PERF2 if best["name"] in ("perf2", "perf2_grouped_mm") else []
+    moe = "grouped_mm" if "grouped_mm" in best["name"] else "compact"
+    pinned = invoke("best_pinned", [*extra, "--pin-p-cores"], moe=moe)
+    pinned["loss_equal_to_baseline"] = all(
+        abs(pinned.get("step_metrics", {}).get(s, {}).get("loss", 1e9) - base_steps.get(s, {}).get("loss", -1e9)) <= 1e-3
+        for s in ("50", "100", "150", "200"))
+
+    allocated_gb = best["step_metrics"]["200"].get("gpu_peak_gb")
+    dedicated_mib = best.get("dedicated_memory_peak_mib")
+    if (allocated_gb is None or allocated_gb > 18.0 or dedicated_mib is None or dedicated_mib > 20000):
+        print(f"SKIP batch-size 2x/4x: insufficient headroom (allocated_peak_gb={allocated_gb}, dedicated_peak_mib={dedicated_mib}); shared-memory spill forbidden", flush=True)
+        with OUT.open("a", encoding="utf-8") as out:
+            for name in ("best_batch_2x", "best_batch_4x"):
+                out.write(json.dumps({"name": name, "status": "skipped-safety-headroom", "allocated_peak_gb": allocated_gb,
+                                      "dedicated_memory_peak_mib": dedicated_mib}) + "\n")
+        return
+    scale2 = invoke("best_batch_2x", extra, batch=32, accum=16, moe=moe, allow_batch_scale=True)
+    scale2["loss_equal_to_baseline"] = all(
+        abs(scale2.get("step_metrics", {}).get(s, {}).get("loss", 1e9) - base_steps.get(s, {}).get("loss", -1e9)) <= 1e-3
+        for s in ("50", "100", "150", "200"))
+    # Leave at least 4 GiB dedicated headroom before attempting the 4x micro-batch.
+    if scale2.get("exit_code") == 0 and scale2.get("dedicated_memory_peak_mib", 999999) <= 20000:
+        scale4 = invoke("best_batch_4x", extra, batch=64, accum=8, moe=moe, allow_batch_scale=True)
+        scale4["loss_equal_to_baseline"] = all(
+            abs(scale4.get("step_metrics", {}).get(s, {}).get("loss", 1e9) - base_steps.get(s, {}).get("loss", -1e9)) <= 1e-3
+            for s in ("50", "100", "150", "200"))
+    else:
+        print("SKIP best_batch_4x: 2x arm failed or dedicated GPU peak exceeded 20000 MiB safety bound", flush=True)
+
+
+if __name__ == "__main__":
+    main()
