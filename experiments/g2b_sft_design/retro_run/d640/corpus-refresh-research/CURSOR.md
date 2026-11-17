@@ -558,3 +558,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Completed v1 marker snapshot: CC 94 / 6,524,111 rows / 9,069,236,680 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 3 / 2,328,000 / 3,876,119,373; Cosmopedia 0. Only complete 27ac+normalizer-v1 markers; partial candidate counts.
 - Provisional quality run inputs were fixed at launch: 89 CC + 4 FineWeb + 3 DCLM completed files; later tokenizer output files are not included. Samples requested per rule. Final quality will need full rerun. Schema response remains absent.
 - Next: poll specific quality PID 66412 until output or terminal; inspect drop-rate summary and review saved samples. Continue tokenizers, then expand all final stages to complete admissible sources.
+
+
+## Pass 102 — DCLM full acquired subset completed
+- Re-polled the known quality worker PID 66412 after a 30-second wait: still active at 6:11 elapsed, 6.7 GB RSS, currently U/I/O-wait state. No output files yet; do not restart. CC PID 4912 and Vault PID 4931 also remain active.
+- Tokenization checkpoint: Common Corpus 101 v1 shards / 7,024,930 eligible rows / 9,755,908,545 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 0. DCLM covers all 4 files in this acquisition, but FineWeb (4/234), Cosmopedia (0/104), and Common Corpus (101/320) remain incomplete.
+- No schema approval reply. Quality run remains provisional on its fixed 96-file input snapshot, without results yet.
+- Next: continue quality worker until results; review sample files, keep tokenization running, then expand FineWeb/Cosmopedia coverage and perform full-corpus stages.
