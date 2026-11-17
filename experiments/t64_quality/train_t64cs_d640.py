@@ -977,8 +977,8 @@ def main() -> None:
     ap.add_argument("--compile-mode", default=None, help="torch.compile mode (e.g. max-autotune-no-cudagraphs)")
     ap.add_argument("--stable-grad-buffers", action="store_true",
                     help="Keep CUDA-graph leaf gradients at stable addresses; preserve unused-parameter skips")
-    ap.add_argument("--pin-p-cores", action="store_true",
-                    help="W680-only: pin this trainer process (including compile threads) to P-cores via Windows topology API")
+    ap.add_argument("--pin-p-cores", action=argparse.BooleanOptionalAction, default=None,
+                    help="W680-only (default on there, MEASURED 38.0k vs 21.7k tok/s): pin this trainer process (including compile threads) to P-cores via Windows topology API")
     ap.add_argument("--compile-fullgraph", action="store_true",
                     help="Require torch.compile to capture the full selected graph")
     ap.add_argument("--compile-dynamic", choices=["auto", "off"], default="auto",
@@ -1067,6 +1067,8 @@ def main() -> None:
     ap.add_argument("--adamw-capturable", action="store_true",
                     help="Opt-in: set capturable=True on fused CUDA AdamW (default off)")
     args = ap.parse_args()
+    if args.pin_p_cores is None:
+        args.pin_p_cores = os.environ.get("COMPUTERNAME", "").upper().startswith("W680")
     if args.pin_p_cores:
         from experiments.t64_quality.w680_core_affinity import apply_process_affinity
         placement = apply_process_affinity("performance")
