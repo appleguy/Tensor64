@@ -669,3 +669,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Complete exact-v1 Common Corpus markers advanced to 248/320 shards, 2,646,950 selected eligible docs / 22,418,139,613 D640 tokens. CC tokenization PID 4912 still active; candidate totals, not post-global-dedup or quality.
 - Schema reply not received. Full source coverage, rights resolution, near dedup, language-ID, decontam13 and final manifest/summary remain outstanding.
 - Next: allow the quality run to finish, examine samples and rates, then continue whole-candidate pipeline; keep tokenizer live.
+
+
+## Pass 118 — expanded quality scan reaches acquired Vault inputs
+- Revalidated native goal. Quality PID 96223 remains live at 15:35 elapsed / ~11.2GB RSS, and `lsof` shows it has finished the Common Corpus portion of the fixed input list and moved into `cosmopedia_v2/train-00002-of-00104.parquet` (the second of four locally acquired files). Output not yet emitted. Keep same worker.
+- CC tokenizer continues; complete v1 markers 258/320 shards, 2,732,676 selected eligible docs / 23,127,531,048 D640 tokens. These are partial candidate totals.
+- Quality snapshot covers all 204 complete-v1 Parquet markers present at its launch, i.e. that snapshot's Common Corpus plus currently acquired Vault files; P2 and retro excluded for format/rights support, and FineWeb/Cosmopedia source acquisitions remain incomplete. Need language ID and final policy validation.
+- Next: poll quality process through completion and review rates/samples; keep current full CC tokenization advancing.
