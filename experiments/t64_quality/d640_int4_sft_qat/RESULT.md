@@ -14,3 +14,13 @@ Checkpoint: `/Volumes/Vault/Tensor64/d640-int4-sft-qat/final.pt`, SHA256 `200d5d
 Exact host sampler inputs (SHA256): fixed95 `1e8b5f752c862b684f54eb37da274188d140510c8f7172f2f6692bb616428a13`; heldout200 IDs `050003669fcecf7a947e05330e8450e6f4cecfd124917cb8dc626c1dea68ee36`; panel391 IDs `62a96f1343b60be094001cbd48970f088741c0ec2bd2207b980b6b0d55715a4c`.
 
 Unquantized control queued as GPU2 item 04 after active queue item 03: 1200 steps from the same SFT checkpoint, seed1996, data mix, LR1e-4/WSD, seq512, batch16, GA32, coalesce1; `qat_start_frac=1.01` ensures QAT never starts. CPU watcher reuses the exact sampler bytes above and will report SFT vs INT4-QAT vs extra-trained-unquantized BPB; status pending at 2026-11-17T17:39Z.
+
+## Unquantized extra-training control (MEASURED-PHYS; quality BPB only)
+Queue item 04 completed rc=0: 1200 steps from the SFT checkpoint, seed1996, same mix/data, LR1e-4/WSD, seq512, batch16, GA32, coalesce1; `qat_start_frac=1.01` kept QAT disabled throughout. Full-precision checkpoint: `/Volumes/Vault/Tensor64/d640-sft-unquant-control/final.pt`, SHA256 `43a671945bf554781549133f33b0c8db7fc023547058db49a491f05137f442b2` (`SHA256SUMS` present).
+
+| Set | N | SFT BPB | INT4 QAT BPB | Unquantized +1200 BPB | Extra-training vs SFT | INT4 vs unquantized control |
+|---|---:|---:|---:|---:|---:|---:|
+| heldout200 | 200 | 1.51098082845439 | 1.3790138673778156 | 1.365022115386887 | -9.6599% | +1.0250% |
+| fixed95 | 95 | 1.8258867970896342 | 1.6370979448332341 | 1.628487984310079 | -10.8111% | +0.5287% |
+
+Scored full precision with QAT disabled using review_pack `cond_gap_nll`; SFT export was shared RoPE context only. Exact sampler SHA256: fixed95 `1e8b5f752c862b684f54eb37da274188d140510c8f7172f2f6692bb616428a13`, heldout200 IDs `050003669fcecf7a947e05330e8450e6f4cecfd124917cb8dc626c1dea68ee36`, panel391 IDs `62a96f1343b60be094001cbd48970f088741c0ec2bd2207b980b6b0d55715a4c`; tokenizer SHA256 `27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611`.
