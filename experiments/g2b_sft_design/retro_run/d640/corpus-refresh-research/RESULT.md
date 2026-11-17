@@ -1,4 +1,4 @@
-Incomplete: pass 118 — quality scan has reached the acquired Cosmopedia files; CC v1 at 258/320; source/global final gates remain incomplete.
+Incomplete: pass 119 — quality scan has progressed into DCLM; CC tokenization is 275/320; final corpus gates remain open.
 Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
@@ -367,5 +367,12 @@ Latest: Common Corpus acquisition complete (320/320 G4a shards, 143,308,291,891 
 - CC tokenizer continues; complete v1 markers 258/320 shards, 2,732,676 selected eligible docs / 23,127,531,048 D640 tokens. These are partial candidate totals.
 - Quality snapshot covers all 204 complete-v1 Parquet markers present at its launch, i.e. that snapshot's Common Corpus plus currently acquired Vault files; P2 and retro excluded for format/rights support, and FineWeb/Cosmopedia source acquisitions remain incomplete. Need language ID and final policy validation.
 - Next: poll quality process through completion and review rates/samples; keep current full CC tokenization advancing.
+
+
+## Pass 119 — quality snapshot advances to DCLM subset
+- Verified quality PID 96223 live at 20:27 elapsed / ~11.3GB RSS. It has progressed through the CC snapshot and four Cosmopedia Parquet files; now reads DCLM acquired shard `000_00002.parquet` (2/4). It has no final output yet. Continue same process, no restart.
+- CC tokenizer PID 4912 remains live. Completed exact-v1 marker snapshot: 275/320 shards, 2,928,267 eligible documents / 24,776,378,227 tokens. These are candidate metrics, pre-dedup/quality/contamination.
+- Schema response, complete source coverage/rights, near dedup, language-ID and final held-out decontam/manifest/summary remain open.
+- Next: let quality reach FineWeb and finish; review resulting sample artifacts, then continue full CC tokenization and remaining global gates.
 
 Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.
