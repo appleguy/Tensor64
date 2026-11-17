@@ -722,3 +722,9 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Near dedup launched with exact drops excluded over the 332 Parquet manifests (all 320 CC + acquired Vault Parquets; P2/retro excluded for non-Parquet offsets) using Go LSH 16x8, Jaccard threshold 0.8, 12 workers. Session 23597/PID 71377 live at 2:46, ~11.5GB RSS; currently reading Common Corpus shard group1. Do not restart; output will be partial until source acquisition and other formats are supported.
 - Outstanding: schema confirmation; complete Vault source acquisition/rights; P2 admission evidence; near-dedup completion/final keeper audit; language-ID final quality; full decontam13 against heldout200/fixed95/panel391; retro integration; final provenance manifest/per-source summary/recommendation.
 - Next: poll near PID 71377/session 23597, then verify clusters/drops; continue through the other final gates.
+
+
+## Pass 125 — near-dedup signature construction advances
+- Revalidated near-dedup session 23597/PID 71377. At 6:22 elapsed / ~11.6GB RSS, `lsof` shows current scan on Common Corpus group 2 `subset_1_1.parquet`, after earlier group1, confirming forward progress through its manifest-ordered text-signature pass. No near output emitted yet; keep same process.
+- All 320 CC tokenizer outputs remain validated complete (3,465,761 selected docs / 29,313,199,053 tokens). Existing exact snapshot is fixed and partial across current available sources.
+- Next: allow MinHash signature/candidate calculation to finish and inspect exact/near metrics; retain current limitations and final gates.
