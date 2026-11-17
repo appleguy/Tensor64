@@ -1,6 +1,6 @@
 # LFM3 → D640 cross-tokenizer distillation decision note
 
-Checked 2026-11-17 UTC. This consolidates the D640 inputs and lane corpus through S442 (435 opened-source records; 788 search/open log rows); it remains an engineering recommendation, not a measured D640 quality result. Final M2 Web review and integration are tracked in the lane.
+Checked 2026-11-17 UTC. This consolidates the D640 inputs and lane corpus through S442 (435 opened-source records; 791 SEARCHES.tsv rows, including redundant manual R15 summaries); it remains an engineering recommendation, not a measured D640 quality result. Final M2 Web review and integration are tracked in the lane.
 
 ## Pass 19 update — 2026-11-17
 
