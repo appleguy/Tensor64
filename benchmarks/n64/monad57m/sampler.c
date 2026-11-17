@@ -47,8 +47,13 @@ typedef struct {
     size_t positions;
     float *keys;
     float *values;
+    int8_t *keys_q8;
+    int8_t *values_q8;
+    float *key_scales;
+    float *value_scales;
     float *cosines;
     float *sines;
+    int quantized;
 } Cache;
 
 static uint32_t read_be32(const uint8_t *p) {
@@ -289,13 +294,26 @@ static void rotate_half(float *x, const float *cosine, const float *sine) {
     }
 }
 
-static int init_cache(Cache *cache, size_t positions, float theta) {
+static int init_cache(Cache *cache, size_t positions, float theta, int quantized) {
     cache->positions = positions;
-    cache->keys = (float *)calloc((size_t)LAYERS * positions * D, sizeof(float));
-    cache->values = (float *)calloc((size_t)LAYERS * positions * D, sizeof(float));
+    cache->quantized = quantized;
+    if (quantized) {
+        size_t vectors = (size_t)LAYERS * positions * HEADS;
+        size_t elements = vectors * HD;
+        cache->keys_q8 = (int8_t *)calloc(elements, sizeof(int8_t));
+        cache->values_q8 = (int8_t *)calloc(elements, sizeof(int8_t));
+        cache->key_scales = (float *)calloc(vectors, sizeof(float));
+        cache->value_scales = (float *)calloc(vectors, sizeof(float));
+    } else {
+        cache->keys = (float *)calloc((size_t)LAYERS * positions * D, sizeof(float));
+        cache->values = (float *)calloc((size_t)LAYERS * positions * D, sizeof(float));
+    }
     cache->cosines = (float *)malloc(positions * (HD / 2) * sizeof(float));
     cache->sines = (float *)malloc(positions * (HD / 2) * sizeof(float));
-    if (!cache->keys || !cache->values || !cache->cosines || !cache->sines) return 0;
+    if ((!quantized && (!cache->keys || !cache->values)) ||
+        (quantized && (!cache->keys_q8 || !cache->values_q8 ||
+                       !cache->key_scales || !cache->value_scales)) ||
+        !cache->cosines || !cache->sines) return 0;
     for (int j = 0; j < HD / 2; ++j) {
         float inv = 1.0f / powf(theta, (float)(2 * j) / (float)HD);
         for (size_t p = 0; p < positions; ++p) {
@@ -305,6 +323,58 @@ static int init_cache(Cache *cache, size_t positions, float theta) {
         }
     }
     return 1;
+}
+
+static size_t cache_vector_index(const Cache *cache, int layer, size_t position,
+                                int head) {
+    return (((size_t)layer * cache->positions + position) * HEADS + (size_t)head);
+}
+
+static int cache_store_vector(Cache *cache, int is_key, int layer, size_t position,
+                              int head, const float *source) {
+    size_t vector_index = cache_vector_index(cache, layer, position, head);
+    if (!cache->quantized) {
+        float *destination = (is_key ? cache->keys : cache->values) +
+            vector_index * HD;
+        memcpy(destination, source, HD * sizeof(float));
+        return 1;
+    }
+
+    int8_t *destination = (is_key ? cache->keys_q8 : cache->values_q8) +
+        vector_index * HD;
+    float *scales = is_key ? cache->key_scales : cache->value_scales;
+    float peak = 0.0f;
+    for (int d = 0; d < HD; ++d) {
+        float magnitude = fabsf(source[d]);
+        if (!isfinite(magnitude)) return 0;
+        if (magnitude > peak) peak = magnitude;
+    }
+    float scale = peak > 0.0f ? peak / 127.0f : 1.0f;
+    float inverse_scale = peak > 0.0f ? 1.0f / scale : 0.0f;
+    scales[vector_index] = scale;
+    for (int d = 0; d < HD; ++d) {
+        int32_t code = round_even(source[d] * inverse_scale);
+        if (code > 127) code = 127;
+        else if (code < -127) code = -127;
+        destination[d] = (int8_t)code;
+    }
+    return 1;
+}
+
+static void cache_load_vector(const Cache *cache, int is_key, int layer,
+                              size_t position, int head, float *destination) {
+    size_t vector_index = cache_vector_index(cache, layer, position, head);
+    if (!cache->quantized) {
+        const float *source = (is_key ? cache->keys : cache->values) +
+            vector_index * HD;
+        memcpy(destination, source, HD * sizeof(float));
+        return;
+    }
+
+    const int8_t *source = (is_key ? cache->keys_q8 : cache->values_q8) +
+        vector_index * HD;
+    float scale = (is_key ? cache->key_scales : cache->value_scales)[vector_index];
+    for (int d = 0; d < HD; ++d) destination[d] = (float)source[d] * scale;
 }
 
 static int forward(Model *model, Cache *cache, int token, size_t position,
@@ -323,20 +393,17 @@ static int forward(Model *model, Cache *cache, int token, size_t position,
         for (int head = 0; head < HEADS; ++head) {
             float *qh = q + head * HD;
             float *kh = k + head * HD;
-            float *kh_cache = cache->keys +
-                (((size_t)layer_index * cache->positions + position) * D + (size_t)head * HD);
-            float *vh_cache = cache->values +
-                (((size_t)layer_index * cache->positions + position) * D + (size_t)head * HD);
             const float *cosine = cache->cosines + position * (HD / 2);
             const float *sine = cache->sines + position * (HD / 2);
             rotate_half(qh, cosine, sine);
             rotate_half(kh, cosine, sine);
-            memcpy(kh_cache, kh, HD * sizeof(float));
-            memcpy(vh_cache, v + head * HD, HD * sizeof(float));
+            if (!cache_store_vector(cache, 1, layer_index, position, head, kh) ||
+                !cache_store_vector(cache, 0, layer_index, position, head, v + head * HD))
+                return 0;
             float max_score = -INFINITY;
             for (size_t past = 0; past <= position; ++past) {
-                const float *kp = cache->keys +
-                    (((size_t)layer_index * cache->positions + past) * D + (size_t)head * HD);
+                float kp[HD];
+                cache_load_vector(cache, 1, layer_index, past, head, kp);
                 float dot = 0.0f;
                 for (int d = 0; d < HD; ++d) dot = dot + qh[d] * kp[d];
                 scores[past] = dot * (1.0f / 8.0f);
@@ -346,8 +413,8 @@ static int forward(Model *model, Cache *cache, int token, size_t position,
             float weighted[HD] = {0};
             for (size_t past = 0; past <= position; ++past) {
                 float weight = expf(scores[past] - max_score);
-                const float *vp = cache->values +
-                    (((size_t)layer_index * cache->positions + past) * D + (size_t)head * HD);
+                float vp[HD];
+                cache_load_vector(cache, 0, layer_index, past, head, vp);
                 denominator = denominator + weight;
                 for (int d = 0; d < HD; ++d)
                     weighted[d] = weighted[d] + weight * vp[d];
@@ -438,23 +505,33 @@ int main(int argc, char **argv) {
     int *prompt = NULL;
     size_t prompt_count = 0, steps = 128;
     float logits[VOCAB];
-    char *endptr = NULL;
-    if (argc < 3 || argc > 4) {
-        fprintf(stderr, "usage: %s MONAD_INT4.bin PROMPT_IDS.txt [tokens]\n", argv[0]);
+    int quantized_kv = 0;
+    int saw_steps = 0;
+    if (argc < 3 || argc > 5) {
+        fprintf(stderr, "usage: %s MONAD_INT4.bin PROMPT_IDS.txt [tokens] [--kv-int8]\n", argv[0]);
         return 2;
     }
-    if (argc == 4) {
-        unsigned long parsed = strtoul(argv[3], &endptr, 10);
-        if (!endptr || *endptr || parsed == 0 || parsed > MAX_CTX) {
-            fprintf(stderr, "invalid token count: %s\n", argv[3]);
+    for (int arg = 3; arg < argc; ++arg) {
+        if (strcmp(argv[arg], "--kv-int8") == 0) {
+            quantized_kv = 1;
+        } else if (!saw_steps) {
+            char *endptr = NULL;
+            unsigned long parsed = strtoul(argv[arg], &endptr, 10);
+            if (!endptr || *endptr || parsed == 0 || parsed > MAX_CTX) {
+                fprintf(stderr, "invalid token count or option: %s\n", argv[arg]);
+                return 2;
+            }
+            steps = (size_t)parsed;
+            saw_steps = 1;
+        } else {
+            fprintf(stderr, "unexpected option: %s\n", argv[arg]);
             return 2;
         }
-        steps = (size_t)parsed;
     }
     if (!load_blob(argv[1], &model) || !parse_model(&model) ||
         !read_prompt(argv[2], &prompt, &prompt_count) ||
         prompt_count + steps > MAX_CTX ||
-        !init_cache(&cache, prompt_count + steps, model.rope_theta)) {
+        !init_cache(&cache, prompt_count + steps, model.rope_theta, quantized_kv)) {
         fprintf(stderr, "failed to initialize Monad sampler\n");
         return 1;
     }
@@ -478,6 +555,10 @@ int main(int argc, char **argv) {
     free(prompt);
     free(cache.keys);
     free(cache.values);
+    free(cache.keys_q8);
+    free(cache.values_q8);
+    free(cache.key_scales);
+    free(cache.value_scales);
     free(cache.cosines);
     free(cache.sines);
     free(model.final_norm);
