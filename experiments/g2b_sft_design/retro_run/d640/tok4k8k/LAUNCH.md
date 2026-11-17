@@ -83,15 +83,15 @@ Arms: {2K, 4K, 8K} x {KD on, KD off} = 6 SFT runs (KD arms for 2K wait on the 2K
 
 ### 4b. Exact-projection share of LFM3 top-32 mass (b-856u0)
 
-`exact_projection.py` (this dir): a teacher position is *aligned* if the teacher token's start byte is a student token start; at aligned positions a top-32 candidate is *exact* if its bytes encode to exactly one student token, *multi* if 2+ (only its first token is a valid target), *unmapped* if a control token or invalid UTF-8. `exact_share` = mean over all positions of exact mass / top-32 mass, misaligned positions counting 0. Sample: 35,644 teacher positions (items.jsonl think/answer spans plus the parity scorer jsonl, mixed Nemotron-style text). PROVISIONAL: the 1M-token mix8k fineweb top-32 file (`/Volumes/NVM/Tensor64-Private/working/b-856u0/lfm3_top32_1m.jsonl`, from t64-teacher-score) had not landed; re-run `exact_projection.py` on it to replace this table (command in the b-856u0 comment).
+`exact_projection.py` (this dir): a teacher position is *aligned* if the teacher token's start byte is a student token start; at aligned positions a top-32 candidate is *exact* if its bytes encode to exactly one student token, *multi* if 2+ (only its first token is a valid target), *unmapped* if a control token or invalid UTF-8. `exact_share` = mean over all positions of exact mass / top-32 mass, misaligned positions counting 0. Sample: 804,243 teacher positions (226 FineWeb docs, 1.0M mix8k source tokens, `/Volumes/NVM/Tensor64-Private/working/b-856u0/lfm3_top32_1m.jsonl` from t64-teacher-score; result `proj_1m.json` beside it). Earlier 35k-position Nemotron-style sample gave 0.777/0.687/0.589, so web text projects better than think text.
 
 | tokenizer | aligned_frac | exact_share | exact_share_aligned | multi_share_aligned | unmapped_share_aligned |
 |---|---|---|---|---|---|
-| 8K | 0.9979 | 0.7771 | 0.7788 | 0.2205 | 0.0007 |
-| 4K | 0.9974 | 0.6869 | 0.6887 | 0.3106 | 0.0007 |
-| 2K | 0.9981 | 0.5891 | 0.5902 | 0.4091 | 0.0007 |
+| 8K | 0.9973 | 0.8402 | 0.8425 | 0.1567 | 0.0008 |
+| 4K | 0.9974 | 0.7634 | 0.7654 | 0.2338 | 0.0008 |
+| 2K | 0.9975 | 0.6844 | 0.6861 | 0.3131 | 0.0008 |
 
-Smaller vocab loses top-32 mass to multi-token candidates (2K: 41% of aligned mass has no single-token target), so exact-token KD gets weaker as vocab shrinks.
+Smaller vocab loses top-32 mass to multi-token candidates (2K: 31% of aligned mass has no single-token target), so exact-token KD gets weaker as vocab shrinks.
 
 Reading: exact mass falls steadily as the vocab shrinks because more teacher candidates span several student tokens; KD on 2K can use only its exact share at the first token. The 2K KD arm has a materially smaller usable signal than 8K.
 
