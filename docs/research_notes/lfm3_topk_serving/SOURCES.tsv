@@ -150,3 +150,8 @@ https://willitrunai.com/models/lfm3-1.7b	2026-11-17	product	Page explicitly says
 https://llmrun.dev/model/liquidai-lfm3-1-7b	2026-11-17	product	Speed estimates derive from bandwidth/model-size/efficiency formula rather than an LFM3 benchmark; exclude.
 https://localmodel.run/can-i-run/lfm3-1-7b/nvidia-rtx-4090-24gb	2026-11-17	product	RTX 4090 result (~642 tok/s) is explicitly estimated, not a measured prompt-prefill result.
 https://api.github.com/repos/ggml-org/llama.cpp/pulls/31608	2026-11-17	repo	Official llama.cpp PR merged 2026-11-03 enables NVFP4 LFM3 GGUF and records reproducible llama-bench results on GB10, not target RTX cards.
+https://llamaperf.com/?engine=1&gpu=1817	2026-11-17	news	Current RTX 3070 llama.cpp tracker filter has 3 reports, none LFM3; it is not exhaustive but bounds this index.
+https://llamaperf.com/engine/llama-cpp/rtx-4090	2026-11-17	news	Current RTX 4090 llama.cpp tracker lists 16 reports, none LFM3; no exact-model target measurement there.
+https://fastflowlm.com/docs/benchmarks/lfm3_results/	2026-11-17	docs	FastFlowLM publishes LFM3-1.7B measured XDNA2 prefill 1,092–1,543 t/s across 1K–32K prompts, but on Strix Halo NPU, not target NVIDIA cards.
+https://huggingface.co/LiquidAI/LFM3-1.7B	2026-11-17	docs	Official model card confirms 24-layer hybrid architecture and lists BF16 vLLM/SGLang/Transformers, FP8/NVFP4 SGLang, and GGUF llama.cpp backends; edge prefill protocol is Q4_0 batch 1 at 32K, not target GPU.
+https://llamaperf.com/about	2026-11-17	docs	Tracker explains that records are community reports transcribed from source posts; measured vs estimated are labeled separately and medians use plain single-device runs.

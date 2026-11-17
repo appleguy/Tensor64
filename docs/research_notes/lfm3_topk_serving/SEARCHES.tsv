@@ -168,3 +168,13 @@ utc	query	opened URLs	S-ids
 2026-11-17T03:10Z	R37: "LFM3-1.7B" llama-bench pp512 CUDA GeForce	https://api.github.com/repos/ggml-org/llama.cpp/pulls/31608	S147
 2026-11-17T03:10Z	R37: site:huggingface.co LFM3-1.7B RTX 3070 4090 benchmark llama.cpp	https://llmrun.dev/model/liquidai-lfm3-1-7b	S145
 2026-11-17T03:10Z	R37: site:reddit.com LFM3 RTX 4090 prefill t/s benchmark	https://localmodel.run/can-i-run/lfm3-1-7b/nvidia-rtx-4090-24gb	S146
+2026-11-17T03:15Z	R38: LFM3-1.7B RTX 3070 llama.cpp benchmark prefill prompt eval	https://llamaperf.com/?engine=1&gpu=1817	S148
+2026-11-17T03:15Z	R38: "LiquidAI/LFM3-1.7B" "RTX 3070"		none
+2026-11-17T03:15Z	R38: LFM3 1.7B RTX 3070 prompt processing llama.cpp tokens per second		none
+2026-11-17T03:15Z	R38: site:github.com/ggml-org/llama.cpp/issues LFM3 "3070"		none
+2026-11-17T03:15Z	R38: site:reddit.com/r/LocalLLaMA LFM3 "3070" prefill		none
+2026-11-17T03:15Z	R39: "LFM3-1.7B" "RTX 4090" "prompt processing"	https://llamaperf.com/engine/llama-cpp/rtx-4090	S149
+2026-11-17T03:15Z	R39: "LiquidAI LFM3" RTX 4090 prefill benchmark	https://fastflowlm.com/docs/benchmarks/lfm3_results/	S150
+2026-11-17T03:15Z	R39: site:llamaperf.com/report LFM3 RTX 4090	https://llamaperf.com/about	S152
+2026-11-17T03:15Z	R39: site:huggingface.co "LFM3-1.7B" "4090" benchmark prompt	https://huggingface.co/LiquidAI/LFM3-1.7B	S151
+2026-11-17T03:15Z	R39: site:github.com "LFM3-1.7B" "RTX 4090" llama-bench		none
