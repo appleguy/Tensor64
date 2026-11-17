@@ -1,4 +1,4 @@
-Incomplete: pass 134 — near-dedup is processing acquired FineWeb shard 3; full output and corpus gates remain incomplete.
+Incomplete: pass 135 — near-dedup completed on 332 available Parquet manifests; source, quality and decontamination gates remain incomplete.
 Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
@@ -463,5 +463,10 @@ The active near worker (PID 71377/session 23597) is at 28:59 elapsed / ~18.1GB R
 
 ## Pass 134 — near-dedup advances to third acquired FineWeb shard
 PID 71377/session 23597 is live at 31:38 elapsed / ~20.1GB RSS and has advanced to `train-00003-of-00234.parquet`. No result has been emitted; the available source snapshot and final quality, decontamination, and manifest gates remain incomplete.
+
+## Pass 135 — near-dedup completes on the available Parquet snapshot
+Near-dedup produced `near_partial_pass124.jsonl` after 1,876.4s signature generation and 53.9s LSH: 11,246,051 signable docs, 3,239,009 candidates, 2,596,279 linked pairs, 122,741 near drops (1.09%; 16x8 bands/rows, Jaccard threshold .80). Output audit confirms 11,333,653 rows exactly matching the 332 input manifests: 11,123,313 kept, 87,599 exact drops and 122,741 near drops; three un-signable rows remain in the output.
+
+Near removed-source pairs (keeper → removed), joined against input provenance with no missing IDs or 12-char keeper-prefix collisions: CC→CC 47,699; CC→DCLM 32; CC→FineWeb 77; Cosmopedia→Cosmopedia 789; DCLM→CC 20; DCLM→DCLM 38,338; DCLM→FineWeb 29,150; FineWeb→CC 5; FineWeb→DCLM 6,364; FineWeb→FineWeb 267. Scope is partial: 4/234 FineWeb, 4/104 Cosmopedia, four DCLM Parquets, all 320 CC; P2/retro excluded. Not a final corpus dedup result.
 
 Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.

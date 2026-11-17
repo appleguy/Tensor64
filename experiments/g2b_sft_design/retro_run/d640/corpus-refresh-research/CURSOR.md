@@ -781,3 +781,9 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Native goal active; current task/scope still matches the same D640 corpus objective. PID 71377/session 23597 remains live and advanced from FineWeb shard 2 to shard 3 (`train-00003-of-00234.parquet`) at 31:38 elapsed / ~20.1GB RSS.
 - No near result emitted yet. Only the four currently acquired FineWeb files are in scope; remaining full inventory, P2/retro integration and final quality/decontamination gates remain outstanding.
 - Next: keep the existing run alive through its remaining input/signature/LSH stages and audit its terminal output.
+
+## Pass 135 — near-dedup completes on the available Parquet snapshot
+- The previously live near worker terminated successfully. Tool output: `near: docs=11246051 sign_secs=1876.4 docs/s=5993 lsh_secs=53.9 cand_pairs=3239009 linked=2596279 near_dropped=122741 (1.09%) bands=16 rows=8 thr=0.80`.
+- Audited output file `corpus_build/data/near_partial_pass124.jsonl`: 11,333,653 rows, matching exactly 332 input Parquet manifests. Counts: 11,123,313 keep; 87,599 exact drops carried into near output; 122,741 near drops. Three records lacked signatures but remain in output (difference from signable `docs` count).
+- Near drop source pairs, keeper -> removed (all 122,741 joined with zero missing doc IDs or 12-char keeper-prefix collisions): CC->CC 47,699; CC->DCLM 32; CC->FineWeb 77; Cosmopedia->Cosmopedia 789; DCLM->CC 20; DCLM->DCLM 38,338; DCLM->FineWeb 29,150; FineWeb->CC 5; FineWeb->DCLM 6,364; FineWeb->FineWeb 267. LSH uses 16x8, threshold .80; source snapshot is incomplete (4 FineWeb / 234, 4 Cosmopedia /104, 4 DCLM shards) and excludes P2/retro.
+- Next: solve incomplete acquisition and missing-schema/rights/LID gates; integrate near classifications with exact/quality on the complete set, then run full contamination and emit final output. This partial near result is not final dedup.
