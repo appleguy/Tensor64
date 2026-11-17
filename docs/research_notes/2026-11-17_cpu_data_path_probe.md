@@ -137,3 +137,11 @@ Pre-run predictions (ANALYTIC, frozen here so the console run is held-out):
 - Loops are `volatile` C, not hand-scheduled assembly, so ld_warm is loop-bound and not the D-cache peak.
 - Role prices rest on SIM-TICK attention terms and ANALYTIC compute rates (cycles/symbol, cycles/group, LUT cycles, MAC rate). Only the data-path terms are measured or emulated.
 - The 20% entropy-coding gain is an assumption. Its sign conclusion holds for any gain, because data movement alone already exceeds the full PI time.
+
+## Follow-up work
+- Console lane: run the probe ROM on the SC64 and fill all 60 console cells (15 rows × solo, +PI, +SP, +PI+SP), median of 7.
+- Console lane: measure the DMA-side rates (PI and SP DMA throughput alone and under CPU load); Ares models almost no contention.
+- Console lane: settle what a cart read during an in-flight PI DMA returns (stall, bus latch or corruption).
+- Console lane: confirm the uncached RDRAM rates; the Ares figures look implausible against the ANALYTIC 15-30 tick estimate.
+- Recompute the Tick price per CPU role in "CPU roles ranked" from console cells once filled, and re-rank.
+- Re-ask whether entropy decoding on the CPU pays for itself once the console copy and cart-read rows exist.
