@@ -28,3 +28,6 @@ Pass 48: new leading supplement candidate is canonical PleIAs/SYNTH (CC BY 4.0):
 Pass 48 update: SYNTH paper reports a 600M comparison favoring its synthetic curriculum over FineWiki/FinePDFs-Edu at those recipes, plus its own heldout-entity scan; not a D640-quality/decontamination substitute. 20-row viewer preview tokenized with frozen D640 8K tokenizer: 22,632 query+reason+answer tokens; sequential, partial API sample only. Truncated-answer user report could not be reproduced (linked viewer 429).
 
 Next-difficulty: 4.0 — quantifying model-specific unique capacity and judging synthetic-vs-web mix requires source-level evidence and data validation.
+
+
+Pass 49: Official SYNTH repo and schema support pinned shard checksums and stratified audit; no dedup rate, unique D640 capacity, or Tensor64 decontam result was found. User truncation report remains unverified; keep SYNTH as a canary/supplement pending raw-Parquet QA and global dedup. Sources `S350.md`–`S354.md`; one additional five-query round, saturation 0/3. M1/M2 and integration still pending.
