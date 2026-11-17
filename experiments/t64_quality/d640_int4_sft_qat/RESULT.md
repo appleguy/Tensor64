@@ -33,3 +33,6 @@ Queue item 05 is running from the verified step-50000 base in /srv/wNVM/AI_Agent
 
 ## 2026-11-17T20:02Z delayed selective-INT3 progress
 GPU2 run q50 reached step250/1200 with qat=false as scheduled before step600; loss2.706, lr1e-4, 57,651 tok/s, elapsed1,137s. Checkpoint ckpt_step_200.pt is present; QAT candidate final and CPU BPB review remain pending.
+
+## 2026-11-17T20:47Z delayed selective-INT3 step800
+Selective QAT is active; at step800/1200 validation NLL is 2.7925, loss2.7708, lr1e-4, tok/s57,046, elapsed3,676s; checkpoint ckpt_step_800.pt is present. The run stays on WRX80 GPU2 only. Paired CPU review remains armed and pending.
