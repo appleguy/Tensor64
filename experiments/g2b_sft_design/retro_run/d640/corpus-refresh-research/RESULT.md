@@ -1,4 +1,4 @@
-Incomplete: pass 88 continues full build; 155/320 pinned Common Corpus shards downloaded, 45 tokenized (493,170 docs / 4.043B normalized D640 tokens); two Vault FineWeb files tokenized (1.625M docs / 1.986B tokens); P2 and retro processing underway.
+Incomplete: pass 88 build continues; 178/320 Common Corpus shards SHA-verified, 48 tokenized (527,912 docs / 4.346B normalized D640 tokens); 2 FineWeb shards tokenized; P2 and resumed acquisition tokenizers active. Global dedup, quality and full decontamination remain.
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
 Incomplete: pass 86 found zero exact 13-gram hits in the ten-shard sample against available refs; heldout200/full-corpus scans, all-320 dedup, quality and M1/M2 remain.
 
@@ -259,3 +259,7 @@ Next-difficulty: 4.0 — remaining full acquisition, all-source dedup and qualit
 Current incremental status: 155/320 CC shards SHA-verified (70,340,044,480 bytes); 45 CC shards tokenized (493,170 eligible docs / 4,043,253,673 normalized tokens). FineWeb-Edu 2 present parquet shards tokenized (1,625,368 docs / 1,985,688,148 D640 tokens). The current P2 SQLite retokenizer is still running; no final P2 stats yet. Cleared retro outputs: ArcadeRTFM 4,320 records / 6,382,586 tokens and Pan Docs 75 docs / 107,350 tokens.
 
 Next-difficulty: 4.0 — remaining acquisition and corpus-wide dedup, quality and heldout work remain.
+
+Latest checkpoint: 178/320 Common Corpus files checksum-complete (80,507,445,519 bytes); 48 tokenization manifests (527,912 eligible docs / 4,346,026,485 D640 tokens). FineWeb-Edu 2 files tokenized (1,625,368 docs / 1,985,688,148 tokens); DCLM/Cosmopedia not yet complete. P2 retokenization wrote 154,697,392 bytes and remains in flight. Live aria2c PID 44875; resumed CC/Vault tokenizers PIDs 94834/95408; P2 PID 62595. The earlier CC/Vault tokenizer sessions terminated with KeyboardInterrupt; marker-verified resume restarted them and preserves complete shards.
+
+Next-difficulty: 4.0 — full acquisition, all-source dedup, quality and heldout remain.
