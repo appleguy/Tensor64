@@ -99,12 +99,15 @@ static void sd_eval_dispatch_epilogue(const uint32_t *meta, const uint16_t *dg_b
 #ifndef T64_FALCON_SD_PACK_BYTES
 #define T64_FALCON_SD_PACK_BYTES 0u
 #endif
+<<<<<<< HEAD
 #ifndef T64_FALCON_SD_TEST_FS
 #define T64_FALCON_SD_TEST_FS 0
 #endif
 #if T64_FALCON_SD_TEST_FS && !T64_FALCON_SD_BANK
 #error T64_FALCON_SD_TEST_FS requires T64_FALCON_SD_BANK
 #endif
+=======
+>>>>>>> ae16c90 (Add Falcon SD-bank PI streaming path)
 #ifndef T64_FALCON_TOKEN_CRC
 #define T64_FALCON_TOKEN_CRC 0
 #endif
