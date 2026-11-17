@@ -1,0 +1,16 @@
+# Resume cursor — t-train.26
+
+- Goal is still active; do not mark met until W/RESULT.md starts `Done:` and all goal checks are verified.
+- Worktree: `/Volumes/NVM/AI_Coding_Projects/.lane-worktrees/Tensor64/t64-corpus-refresh`; branch `lane/t64-corpus-refresh-20261116-2110`; canonical repo is read-only.
+- App-server flip requested for 07:45Z 2026-11-17; this is a WIP checkpoint only. Continue after reconnect.
+- Last code commits: `0108bae7`, `85cacc34`, `f13ba9e1`, `1d0aae39`, `2ccb24c5`, `3864282f`; WIP status commit follows this cursor.
+- Schema approved/frozen with tok-sonnet: primary D640 tokenizer SHA `27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611`; fit requires license != null and nonempty rights_note; no heldout text in manifests.
+- Common Corpus: all 320 tokenized markers exist under canonical `corpus_build/data/tokenized`; corrected enrichment now handles empty eligible shards. Resume PID 16701/session 9486; log `/Volumes/NVM/Tensor64-Private/working/corpus-build-20261117/logs/enrich_cc_schema5_resume_071020.log`; latest observed 295/320.
+- Current-mix tokenizers: P2 (789,952 docs / 960,502,224 tokens), unverified retro (34,947 / 139,121,594), Cosmopedia complete; FineWeb PID 8459/session 99882 and DCLM PID 8460/session 3414 still running. Check `tokenize_current_{fineweb,dclm}_20261117.log`; output Parquet on Vault, manifests in `schema5/nonfit/current_mix`.
+- Existing Vault acquisition enrichment: 12 files, 7,867,892 docs / 10,584,669,601 tokens, all non-fit for null license. Strict retro fit currently Arc+Pan only: 4,395 docs / 6,489,861 tokens; current-mix/GameFAQs-like retro remains non-fit.
+- Candidate root: `/Volumes/NVM/Tensor64-Private/working/corpus-build-20261117/manifests/schema5`; bulk root: `/Volumes/Vault/Tensor64/corpus-build-20261117`; do not include archived path-key collision files or legacy 171,929-row P2 subset in global dedup.
+- After all tokenizers and CC enrichment finish: verify 320 CC outputs; make one stable manifest list with nonempty fit manifests first, then non-fit except legacy P2 subset; run Vault `dedup exact`, `near` (16x8, J>=0.8), `quality`, then `merge`; exact pair output plus derive near source-pair counts.
+- Quality settings from measured peer tool: min words 50, max symbol .20, digit .30, repeated lines .50, non-ASCII .30, English stopword share >=.18, garble .25, boilerplate .20. Read final quality samples and record rates; LID is source English metadata + stopword proxy (not standalone classifier).
+- Materialize unique fit text on Vault; run `decontam13.py` vs heldout200, fixed95, panel391 (all fields incl answers), exact-only; answer hits drop. Keep audit on NVM and no heldout text in manifests.
+- Emit approved fit manifest + per-source summary under NVM Private; compute unique tokens, kept/dropped, budget epochs (6.5B/13B), retro share and <=4x replay; record build commands/wall times in RESULT. Comment `b-b1lv7` with `BEADS_ACTOR=t64-corpus-refresh`, send FYI to `t64-corpus-sonnet`, commit only W paths.
+- Re-run narrow tests; update RESULT first line to `Done:` only after all gates, then goal tool may mark complete. Current narrow tests: 8 passed (`test_enrich_manifest.py` + `test_tokenize_jsonl_candidates.py`).

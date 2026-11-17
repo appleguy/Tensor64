@@ -1,5 +1,5 @@
-Incomplete: CC schema enrichment resumed after zero-row shard fix; current-mix tokenization and global dedup/quality/decontam remain.
-Schema frozen with t64-tok-sonnet: D640 id8 27ac228a; license and rights_note required for fit; current_p2 stays non-fit.
-Commits: 0108bae7, 85cacc34, f13ba9e1, 1d0aae39, 2ccb24c5, 3864282f; narrow tests: 8 passed.
-Current P2 789,952 docs/960,502,224 tokens and unverified retro 34,947/139,121,594 are separate non-fit candidates.
-Next-difficulty: 4.0 — finish source tokenization, global dedup, quality review, heldout scan, and final manifest.
+Incomplete: 320/320 CC tokenized; enrichment is 295/320; P2/retro/Cosmopedia done, FineWeb/DCLM active; global gates remain.
+Schema frozen with t64-tok-sonnet: D640 id8 27ac228a; fit requires non-null license and rights_note; current_p2 stays non-fit.
+Commits: 0108bae7, 85cacc34, f13ba9e1, 1d0aae39, 2ccb24c5, 3864282f, d83aa4ad; narrow tests: 8 passed.
+Non-fit P2: 789,952/960,502,224 tokens; unverified current-mix retro: 34,947/139,121,594; logs/manifests under corpus-build-20261117.
+Next-difficulty: 4.0 — finish source processing, exact/near dedup, quality, decontam13, summaries and final fit manifest.
