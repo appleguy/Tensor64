@@ -263,6 +263,19 @@ def iter_batches(docs, docs_per_decode: int, n_batch: int):
         yield group
 
 
+def iter_decode_positions(group, start: int, chunk_tokens: int, interleave: bool):
+    end = start + chunk_tokens
+    if interleave:
+        for pos in range(start, end):
+            for seq_id, (_, ids) in enumerate(group):
+                if pos < len(ids) - 1:
+                    yield seq_id, pos
+        return
+    for seq_id, (_, ids) in enumerate(group):
+        for pos in range(start, min(end, len(ids) - 1)):
+            yield seq_id, pos
+
+
 def logits_row_layout(row_addresses: list[int], n_vocab: int) -> tuple[int, list[int]]:
     """Map batch-token indices to rows in llama.cpp's logits output buffer."""
     if not row_addresses or n_vocab < 1:
@@ -507,6 +520,11 @@ def main():
     )
     ap.add_argument("--docs-per-decode", type=int, default=1)
     ap.add_argument(
+        "--interleave-sequences",
+        action="store_true",
+        help="interleave positions across sequences in each llama_decode batch",
+    )
+    ap.add_argument(
         "--topk-chunk-tokens",
         type=int,
         default=0,
@@ -516,6 +534,11 @@ def main():
         "--kv-unified",
         action="store_true",
         help="unify KV allocation across concurrent sequences",
+    )
+    ap.add_argument(
+        "--swa-full",
+        action="store_true",
+        help="use full-size sliding-window attention cache",
     )
     ap.add_argument("--threads", type=int, default=8)
     ap.add_argument(
@@ -663,6 +686,7 @@ def main():
     cparams.n_outputs_max_per_seq = output_chunk_tokens
     cparams.n_threads = a.threads
     cparams.n_threads_batch = a.threads
+    cparams.swa_full = a.swa_full
     cparams.kv_unified = a.kv_unified
 
     ctx = lib.llama_init_from_model(model, cparams)
@@ -832,22 +856,21 @@ def main():
                 max_doc_tokens = max(len(ids) - 1 for _, ids in group)
                 for decode_start in range(0, max_doc_tokens, output_chunk_tokens):
                     batch.n_tokens = 0
-                    ranges = []
-                    for seq_id, (_, ids) in enumerate(group):
-                        start = decode_start
-                        end = min(start + output_chunk_tokens, len(ids) - 1)
-                        if start >= end:
-                            continue
-                        batch_start = batch.n_tokens
-                        for pos in range(start, end):
-                            out_index = batch.n_tokens
-                            batch.token[out_index] = ids[pos]
-                            batch.pos[out_index] = pos
-                            batch.n_seq_id[out_index] = 1
-                            batch.seq_id[out_index][0] = seq_id
-                            batch.logits[out_index] = 1
-                            batch.n_tokens += 1
-                        ranges.append((seq_id, start, end, batch_start, batch.n_tokens))
+                    indices_by_seq = [[] for _ in group]
+                    for seq_id, pos in iter_decode_positions(
+                        group,
+                        decode_start,
+                        output_chunk_tokens,
+                        a.interleave_sequences,
+                    ):
+                        out_index = batch.n_tokens
+                        batch.token[out_index] = group[seq_id][1][pos]
+                        batch.pos[out_index] = pos
+                        batch.n_seq_id[out_index] = 1
+                        batch.seq_id[out_index][0] = seq_id
+                        batch.logits[out_index] = 1
+                        batch.n_tokens += 1
+                        indices_by_seq[seq_id].append(out_index)
 
                     rc = lib.llama_decode(ctx, batch)
                     if rc != 0:
@@ -897,13 +920,10 @@ def main():
                         top_lp[topk_start:topk_end] = (top_v - lse).cpu().numpy()
                         top_ids[topk_start:topk_end] = top_i.to(torch.int32).cpu().numpy()
                         del lg, lse, top_v, top_i
-                    for seq_id, start, end, batch_start, batch_end in ranges:
-                        top_ids_parts[seq_id].append(
-                            top_ids[batch_start:batch_end].copy()
-                        )
-                        top_lp_parts[seq_id].append(
-                            top_lp[batch_start:batch_end].copy()
-                        )
+                    for seq_id, token_indices in enumerate(indices_by_seq):
+                        if token_indices:
+                            top_ids_parts[seq_id].append(top_ids[token_indices].copy())
+                            top_lp_parts[seq_id].append(top_lp[token_indices].copy())
                 trace(f"top-k complete for {n_in} tokens")
                 records = []
                 for seq_id, (doc_id, ids) in enumerate(group):
@@ -986,6 +1006,8 @@ def main():
             "topk_chunk_tokens": a.topk_chunk_tokens,
             "logprob_dtype": "float32" if a.logprob_f32 else "float16",
             "docs_per_decode": a.docs_per_decode,
+            "interleave_sequences": a.interleave_sequences,
+            "swa_full": a.swa_full,
             "kv_unified": a.kv_unified,
             "threads": a.threads,
             "compute_threads_pinned": compute_threads_pinned,

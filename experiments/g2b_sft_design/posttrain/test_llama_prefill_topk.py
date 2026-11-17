@@ -30,6 +30,7 @@ class ScorerBatchTests(unittest.TestCase):
 
     def test_context_params_match_w680_llama_abi(self):
         self.assertEqual(ctypes.sizeof(self.scorer.LlamaContextParams), 176)
+        self.assertEqual(self.scorer.LlamaContextParams.swa_full.offset, 148)
         self.assertEqual(self.scorer.LlamaContextParams.kv_unified.offset, 149)
         self.assertEqual(ctypes.sizeof(self.scorer.LlamaModelParams), 80)
         self.assertEqual(self.scorer.LlamaModelParams.main_gpu.offset, 32)
@@ -49,6 +50,17 @@ class ScorerBatchTests(unittest.TestCase):
         for batch in batches:
             self.assertLessEqual(len(batch), 3)
             self.assertLessEqual(sum(len(ids) - 1 for _, ids in batch), 6)
+
+    def test_decode_positions_can_interleave_independent_sequences(self):
+        group = [("a", [0, 10, 11, 12]), ("b", [0, 20, 21])]
+        self.assertEqual(
+            list(self.scorer.iter_decode_positions(group, 0, 3, False)),
+            [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1)],
+        )
+        self.assertEqual(
+            list(self.scorer.iter_decode_positions(group, 0, 3, True)),
+            [(0, 0), (1, 0), (0, 1), (1, 1), (0, 2)],
+        )
 
     def test_oversized_single_document_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "exceeds --n-batch"):
