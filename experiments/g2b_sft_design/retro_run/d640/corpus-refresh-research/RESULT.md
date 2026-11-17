@@ -1,4 +1,6 @@
-Incomplete: pass 90 — Common Corpus and Vault v1 tokenization remain active; P2 v1 emitted 789,952 rows / 960,502,224 D640 tokens, with schema agreement, complete-source validation, global dedup, quality, full decontamination and final recommendation outstanding.
+Incomplete: pass 91 — 72/320 Common Corpus shards and 4 acquired FineWeb shards have complete v1 tokenization; DCLM/Cosmopedia, full-source acquisition, schema/rights validation, global dedup, quality, full decontamination and final mix remain.
+Pass 91 checkpoint: Common Corpus 4,961,816 eligible rows / 6,808,844,247 D640 tokens (72 complete shard markers); FineWeb 3,250,736 rows / 4,035,708,717 tokens (4 acquired files); P2 789,952 rows / 960,502,224 tokens. Candidate totals only, before global dedup, quality, rights admission or contamination filtering. CC/Vault tokenizer processes were verified live. DCLM and Cosmopedia v1 markers were zero. Schema approval requested again from t64-tok-sonnet; P2 license remains unresolved and is not clean-fit-ready.
+
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
 Incomplete: pass 86 found zero exact 13-gram hits in the ten-shard sample against available refs; heldout200/full-corpus scans, all-320 dedup, quality and M1/M2 remain.
 
