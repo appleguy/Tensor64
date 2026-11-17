@@ -167,6 +167,10 @@ FORMATS: dict[str, Fmt] = {f.name: f for f in [
     Fmt('w6_g32', _uniform(6), 32, 'q6', pos=10, note='W6 g32'),
     Fmt('w4_g32', _uniform(4), 32, 'q6', pos=0, note='W4 g32 int -8..7 (production nibble+8), Q0.15 scale'),
     Fmt('w4_g64', _uniform(4), 64, 'q6', pos=0, note='W4 g64 (measured ScaledGemv grouping)'),
+    Fmt('w4m_g32', _uniform(4), 32, 'q6', pos=0, clip_search=False, note='W4 g32, min-max scale (no clip search)'),
+    Fmt('w4m_g64', _uniform(4), 64, 'q6', pos=0, clip_search=False, note='W4 g64, min-max scale'),
+    Fmt('w3m_g32', _uniform(3), 32, 'q6', pos=0, clip_search=False, note='W3 g32, min-max scale'),
+    Fmt('w2om_g32', _odd(2), 32, 'q6', pos=0, clip_search=False, note='W2 odd g32, min-max scale'),
     Fmt('w4o_g32', _odd(4), 32, 'q6', pos=0, note='W4 g32 odd grid +-1..15 (zero-free)'),
     Fmt('w3_g32', _uniform(3), 32, 'q6', pos=0, note='W3 g32 int -4..3'),
     Fmt('w3o_g32', _odd(3), 32, 'q6', pos=0, note='W3 g32 odd grid +-1..7'),
@@ -189,7 +193,7 @@ def _fp16(x: torch.Tensor) -> torch.Tensor:
 
 def group_scales(w: torch.Tensor, f: Fmt) -> torch.Tensor:
     """w [N, G, gs] float64 -> per-group scale [N, G, 1] (before scale-format rounding)."""
-    lmax = float(f.lv.abs().max())
+    lmax = float(min(-f.lv[0], f.lv[-1]))  # largest level usable on both sides (int4 -8..7 -> 7: no positive clipping)
     if f.absmean:
         return w.abs().mean(-1, keepdim=True).clamp_min(1e-12)
     amax = w.abs().amax(-1, keepdim=True).clamp_min(1e-12)

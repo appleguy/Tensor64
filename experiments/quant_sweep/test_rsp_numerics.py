@@ -140,6 +140,21 @@ def test_codes_on_grid_and_scale_codes():
             assert qw.scode.min() >= 0 and qw.scode.max() <= 2 ** f.ebits - 1
 
 
+def test_twos_complement_grids_do_not_clip_positive_extreme():
+    """Regression (b-5fbif.8): int4 -8..7 / int3 -4..3 scales must use the level usable on both sides (7 / 3),
+    so a group's largest positive weight is represented exactly by min-max RTN."""
+    torch.manual_seed(4)
+    w = torch.randn(16, 64)
+    for name in ('w4m_g32', 'w3m_g32'):
+        f = R.FORMATS[name]
+        qw = R.quantize_rtn(w, f)
+        wg = w.double().view(16, -1, 32)
+        dq = qw.dequant().view(16, -1, 32)
+        pos = wg.amax(-1) == wg.abs().amax(-1)
+        err = (dq.amax(-1) - wg.amax(-1)).abs() / wg.abs().amax(-1)
+        assert float(err[pos].max()) < 1e-3, (name, float(err[pos].max()))
+
+
 if __name__ == '__main__':
     for k, v in list(globals().items()):
         if k.startswith('test_'):
