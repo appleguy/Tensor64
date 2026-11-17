@@ -75,8 +75,9 @@ enum { E_STREAM_BLOB_BYTES = E_STREAM_MAX_ELEMS_CFG / 2 + E_STREAM_MAX_ELEMS_CFG
 enum { M_WQ, M_WK, M_WV, M_WO, M_WG, M_WU, M_WD };
 
 typedef bool (*e_asset_read_fn)(void *ctx, uint32_t offset, void *dst, size_t bytes);
-typedef struct { e_asset_read_fn read; void *ctx; uint32_t bytes; } e_asset_source;
-typedef struct { uint32_t data_offset; } e_stream_mat;
+typedef bool (*e_asset_prefetch_fn)(void *ctx, uint32_t offset, void *dst, size_t bytes);
+typedef struct { e_asset_read_fn read; e_asset_prefetch_fn prefetch; void *ctx; uint32_t bytes; } e_asset_source;
+typedef struct { uint32_t data_offset, data_bytes; } e_stream_mat;
 typedef struct { unsigned rows, cols; const uint8_t *codes, *scales; unsigned scale_exp; } e_mat;
 #define E_MAT_STREAMED_FLAG 0x80000000u
 typedef struct {
@@ -148,7 +149,8 @@ typedef struct {
     float logits[E_VOCAB];
     int32_t q6[E_VOCAB];
 #if E_ENABLE_ASSET_STREAMING_CFG
-    uint8_t stream_blob[E_STREAM_BLOB_BYTES] __attribute__((aligned(64)));
+    uint8_t stream_blob[2][E_STREAM_BLOB_BYTES] __attribute__((aligned(64)));
+    unsigned stream_slot;
 #endif
     int16_t qcodes[E_NH * E_HD] __attribute__((aligned(16))), wcodes[E_NH * E_CTX] __attribute__((aligned(16)));
     float qscale[E_NH], wscale[E_NH];
@@ -178,7 +180,8 @@ typedef struct {
 
 bool e_model_load(e_model *m, const uint8_t *blob, size_t len);
 bool e_model_load_monad_stream(e_model *m, const uint8_t header[64], size_t len,
-                               e_asset_read_fn read_asset, void *asset_ctx,
+                               e_asset_read_fn read_asset, e_asset_prefetch_fn prefetch,
+                               void *asset_ctx,
                                uint8_t *embedding_storage, size_t embedding_storage_bytes);
 bool e_model_set_rms_norm_eps(e_model *m, float eps);
 void e_model_set_engram_tables(e_model *m, const uint8_t *blob, uint32_t cart_base);

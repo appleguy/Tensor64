@@ -16,9 +16,36 @@ static void fail(const char *message, unsigned row) {
     exit(1);
 }
 
+typedef struct {
+    FILE *file;
+    uint32_t pending_offset;
+    size_t pending_bytes;
+    void *pending_dst;
+    unsigned prefetches;
+    bool pending;
+} file_asset;
+
 static bool read_file(void *ctx, uint32_t offset, void *dst, size_t bytes) {
-    FILE *file = ctx;
-    return fseek(file, (long)offset, SEEK_SET) == 0 && fread(dst, 1, bytes, file) == bytes;
+    file_asset *asset = ctx;
+    if (asset->pending && asset->pending_offset == offset && asset->pending_bytes == bytes &&
+        asset->pending_dst == dst) {
+        asset->pending = false;
+        return true;
+    }
+    return fseek(asset->file, (long)offset, SEEK_SET) == 0 &&
+           fread(dst, 1, bytes, asset->file) == bytes;
+}
+
+static bool prefetch_file(void *ctx, uint32_t offset, void *dst, size_t bytes) {
+    file_asset *asset = ctx;
+    if (asset->pending || fseek(asset->file, (long)offset, SEEK_SET) != 0 ||
+        fread(dst, 1, bytes, asset->file) != bytes) return false;
+    asset->pending_offset = offset;
+    asset->pending_bytes = bytes;
+    asset->pending_dst = dst;
+    asset->pending = true;
+    ++asset->prefetches;
+    return true;
 }
 
 int main(int argc, char **argv) {
@@ -33,12 +60,13 @@ int main(int argc, char **argv) {
     uint8_t header[64];
     if (asset_len < 64 || fseek(asset, 0, SEEK_SET) != 0 || fread(header, 1, sizeof(header), asset) != sizeof(header))
         fail("asset header", 0);
+    file_asset source = {.file = asset};
     size_t embedding_bytes = (size_t)E_VOCAB * E_D / 2 + (size_t)(E_VOCAB / 8) * (E_D / 64) * 2;
     uint8_t *embedding = malloc(embedding_bytes);
     e_model *model = calloc(1, sizeof(*model));
     e_state *state = calloc(1, sizeof(*state));
     if (!embedding || !model || !state) fail("asset allocation", 0);
-    if (!e_model_load_monad_stream(model, header, (size_t)asset_len, read_file, asset,
+    if (!e_model_load_monad_stream(model, header, (size_t)asset_len, read_file, prefetch_file, &source,
                                    embedding, embedding_bytes)) fail("streamed asset parse", 0);
 
     FILE *prompt_file = fopen(argv[2], "r");
@@ -73,6 +101,7 @@ int main(int argc, char **argv) {
             if (predicted < 0) fail("generated decode", row + 1);
         }
     }
+    if (source.prefetches == 0 || source.pending) fail("stream read-ahead", 128);
     if (fgets(line, sizeof(line), expected)) fail("extra expected rows", 128);
     if (fclose(expected) != 0) fail("close expected rows", 128);
     if (fclose(asset) != 0) fail("close asset", 128);

@@ -127,6 +127,7 @@ static bool monad_stream_matrix(e_mat *m, size_t *cursor, size_t len,
     } else {
         if (!source || !stream_mat || *cursor >= UINT32_MAX) return false;
         stream_mat->data_offset = (uint32_t)*cursor;
+        stream_mat->data_bytes = (uint32_t)(1 + payload_bytes);
         m->codes = (const uint8_t *)stream_mat;
         m->scales = (const uint8_t *)source;
         m->scale_exp = E_MAT_STREAMED_FLAG;
@@ -150,7 +151,8 @@ static bool monad_stream_norm(size_t *cursor, size_t len, e_asset_read_fn read_a
 }
 
 bool e_model_load_monad_stream(e_model *m, const uint8_t header[64], size_t len,
-                               e_asset_read_fn read_asset, void *asset_ctx,
+                               e_asset_read_fn read_asset, e_asset_prefetch_fn prefetch,
+                               void *asset_ctx,
                                uint8_t *embedding_storage, size_t embedding_storage_bytes) {
     static const uint8_t magic[8] = {'T','6','4','M','O','N','1',0};
     if (!m || !header || !read_asset || !embedding_storage || len < 64 || len > UINT32_MAX ||
@@ -169,7 +171,7 @@ bool e_model_load_monad_stream(e_model *m, const uint8_t header[64], size_t len,
     if (!isfinite(m->rms_norm_eps) || m->rms_norm_eps <= 0.0f ||
         !isfinite(rope_theta) || rope_theta <= 0.0f) return false;
     size_t cursor = 64;
-    m->streamed_asset = (e_asset_source){read_asset, asset_ctx, (uint32_t)len};
+    m->streamed_asset = (e_asset_source){read_asset, prefetch, asset_ctx, (uint32_t)len};
     size_t embedding_bytes = (size_t)E_VOCAB * E_D / 2 +
                              (size_t)(E_VOCAB / 8) * (E_D / 64) * 2;
     if (!monad_stream_matrix(&m->emb, &cursor, len, read_asset, asset_ctx,
@@ -199,9 +201,10 @@ bool e_model_load_monad_stream(e_model *m, const uint8_t header[64], size_t len,
 }
 #else
 bool e_model_load_monad_stream(e_model *m, const uint8_t header[64], size_t len,
-                               e_asset_read_fn read_asset, void *asset_ctx,
+                               e_asset_read_fn read_asset, e_asset_prefetch_fn prefetch,
+                               void *asset_ctx,
                                uint8_t *embedding_storage, size_t embedding_storage_bytes) {
-    (void)m; (void)header; (void)len; (void)read_asset; (void)asset_ctx;
+    (void)m; (void)header; (void)len; (void)read_asset; (void)prefetch; (void)asset_ctx;
     (void)embedding_storage; (void)embedding_storage_bytes;
     return false;
 }
@@ -363,7 +366,11 @@ static bool quantize(const float *x, unsigned cols, e_quant *q) {
     return ok;
 }
 
-static bool gemv_with_quant(e_state *s, const e_backend *be, const e_mat *m, const e_quant *q, float *out) {
+static bool gemv_with_quant(e_state *s, const e_backend *be, const e_mat *m, const e_quant *q,
+                            float *out, const e_mat *next) {
+#if !E_ENABLE_ASSET_STREAMING_CFG
+    (void)next;
+#endif
     bool ok = true;
     e_mat loaded = *m;
     if (m->scale_exp & E_MAT_STREAMED_FLAG) {
@@ -374,23 +381,43 @@ static bool gemv_with_quant(e_state *s, const e_backend *be, const e_mat *m, con
         size_t payload_bytes = 1 + matrix_bytes;
         const e_stream_mat *stream_mat = (const e_stream_mat *)m->codes;
         const e_asset_source *source = (const e_asset_source *)m->scales;
-        if (!stream_mat || !source || !source->read || payload_bytes > sizeof(s->stream_blob) ||
+        unsigned current_slot = s->stream_slot & 1u;
+        bool next_pending = false;
+        if (!stream_mat || !source || !source->read || payload_bytes > sizeof(s->stream_blob[0]) ||
             stream_mat->data_offset > source->bytes ||
             payload_bytes > source->bytes - stream_mat->data_offset) return false;
         TICK(s, S_GEMV, {
-            ok = source->read(source->ctx, stream_mat->data_offset, s->stream_blob, payload_bytes);
+            ok = source->read(source->ctx, stream_mat->data_offset,
+                              s->stream_blob[current_slot], payload_bytes);
             if (ok) {
-                unsigned loaded_exp = s->stream_blob[0];
+                unsigned loaded_exp = s->stream_blob[current_slot][0];
                 if (loaded_exp > 30) ok = false;
                 else {
-                    memmove(s->stream_blob, s->stream_blob + 1, matrix_bytes);
+                    memmove(s->stream_blob[current_slot], s->stream_blob[current_slot] + 1,
+                            matrix_bytes);
                     loaded.scale_exp = loaded_exp;
-                    loaded.codes = s->stream_blob;
-                    loaded.scales = s->stream_blob + codes_bytes;
-                    ok = be->gemv(be->ctx ? be->ctx : s, &loaded, q, s->q6);
+                    loaded.codes = s->stream_blob[current_slot];
+                    loaded.scales = s->stream_blob[current_slot] + codes_bytes;
+                    if (next && (next->scale_exp & E_MAT_STREAMED_FLAG) && source->prefetch) {
+                        const e_stream_mat *next_mat = (const e_stream_mat *)next->codes;
+                        const e_asset_source *next_source = (const e_asset_source *)next->scales;
+                        unsigned next_slot = current_slot ^ 1u;
+                        if (!next_mat || next_source != source || !next_mat->data_bytes ||
+                            next_mat->data_bytes > sizeof(s->stream_blob[0]) ||
+                            next_mat->data_offset > source->bytes ||
+                            next_mat->data_bytes > source->bytes - next_mat->data_offset)
+                            ok = false;
+                        else {
+                            ok = source->prefetch(source->ctx, next_mat->data_offset,
+                                s->stream_blob[next_slot], next_mat->data_bytes);
+                            next_pending = ok;
+                        }
+                    }
+                    if (ok) ok = be->gemv(be->ctx ? be->ctx : s, &loaded, q, s->q6);
                 }
             }
         });
+        if (ok && next_pending) s->stream_slot = current_slot ^ 1u;
 #else
         return false;
 #endif
@@ -424,12 +451,13 @@ static bool gemv_with_quant(e_state *s, const e_backend *be, const e_mat *m, con
     return ok;
 }
 
-static bool linear(e_state *s, const e_backend *be, const e_mat *m, const float *x, float *out) {
+static bool linear(e_state *s, const e_backend *be, const e_mat *m, const float *x,
+                   float *out, const e_mat *next) {
     e_quant *q = &s->quant;
     bool ok = true;
     TICK(s, S_QUANT, ok = quantize(x, m->cols, q));
     if (!ok) return false;
-    return gemv_with_quant(s, be, m, q, out);
+    return gemv_with_quant(s, be, m, q, out, next);
 }
 
 static void rope(const e_model *m, unsigned pos, float *x, unsigned heads) {
@@ -650,20 +678,23 @@ extern void t64_gate_pa_mid_token(void);
             TICK(s, S_NORM, ok = t64_norm_quant_eps(s->x, m->attn_norm[l], E_D, m->rms_norm_eps, &tq_attn, s->n));
             s->quant.scale = tq_attn.scale;
             if (!ok) return -1;
-            if (!gemv_with_quant(s, be, &W[M_WQ], &s->quant, s->q)) return -1;
+            if (!gemv_with_quant(s, be, &W[M_WQ], &s->quant, s->q,
+                                 r == 0 ? &W[M_WK] : &W[M_WO])) return -1;
             if (r == 0) {
-                if (!gemv_with_quant(s, be, &W[M_WK], &s->quant, s->k) || !gemv_with_quant(s, be, &W[M_WV], &s->quant, s->v)) return -1;
+                if (!gemv_with_quant(s, be, &W[M_WK], &s->quant, s->k, &W[M_WV]) ||
+                    !gemv_with_quant(s, be, &W[M_WV], &s->quant, s->v, &W[M_WO])) return -1;
             }
             TICK(s, S_ROPE, { rope(m, s->pos, s->q, E_NH); if (r == 0) rope(m, s->pos, s->k, E_NKV); });
             if (r == 0) TICK(s, S_KVSTORE, store_kv(s, be, l));
             if (!attention(s, be, l)) return -1;
-            if (!linear(s, be, &W[M_WO], s->a, s->o)) return -1;
+            if (!linear(s, be, &W[M_WO], s->a, s->o, &W[M_WG])) return -1;
             for (unsigned d = 0; d < E_D; d++) s->x[d] = s->x[d] + s->o[d];
             t64_quant tq_ffn = {s->quant.act, s->quant.sums, 0.0f, E_D};
             TICK(s, S_NORM, ok = t64_norm_quant_eps(s->x, m->ffn_norm[l], E_D, m->rms_norm_eps, &tq_ffn, s->n));
             s->quant.scale = tq_ffn.scale;
             if (!ok) return -1;
-            if (!gemv_with_quant(s, be, &W[M_WG], &s->quant, s->gate) || !gemv_with_quant(s, be, &W[M_WU], &s->quant, s->up)) return -1;
+            if (!gemv_with_quant(s, be, &W[M_WG], &s->quant, s->gate, &W[M_WU]) ||
+                !gemv_with_quant(s, be, &W[M_WU], &s->quant, s->up, &W[M_WD])) return -1;
             TICK(s, S_ACT, {
 #if E_EXACT_KV_F32_CFG
                 for (unsigned d = 0; d < E_F; ++d)
@@ -672,7 +703,9 @@ extern void t64_gate_pa_mid_token(void);
                 t64_swiglu(s->gate, s->up, E_F, s->ff);
 #endif
             });
-            if (!linear(s, be, &W[M_WD], s->ff, s->down)) return -1;
+            const e_mat *next_layer = l + 1 < E_LAYERS ? &m->w[l + 1][M_WQ] :
+                                      r + 1 < E_LOOPS ? &m->w[0][M_WQ] : NULL;
+            if (!linear(s, be, &W[M_WD], s->ff, s->down, next_layer)) return -1;
             TICK(s, S_ACT, t64_vec_add(s->x, s->down, E_D));
 
             if (m->is_v2 && r == 0 && l == 0) {
@@ -689,8 +722,8 @@ extern void t64_gate_pa_mid_token(void);
                         for (int d = 0; d < 64; d++)
                             s->engram_mem[i * 64 + d] = (float)(int8_t)row[d] * sc;
                     }
-                    if (!linear(s, be, &m->engram_k_proj, s->engram_mem, s->engram_k)) eng_ok = false;
-                    if (eng_ok && !linear(s, be, &m->engram_v_proj, s->engram_mem, s->engram_v)) eng_ok = false;
+                    if (!linear(s, be, &m->engram_k_proj, s->engram_mem, s->engram_k, NULL)) eng_ok = false;
+                    if (eng_ok && !linear(s, be, &m->engram_v_proj, s->engram_mem, s->engram_v, NULL)) eng_ok = false;
                     if (eng_ok) {
                         float h_norm_x[E_D], k_norm_k[E_D];
                         rms_norm(s->x, m->engram_h_norm, h_norm_x, m->rms_norm_eps);
