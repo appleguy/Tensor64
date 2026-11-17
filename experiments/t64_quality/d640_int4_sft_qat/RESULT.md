@@ -27,3 +27,6 @@ Scored full precision with QAT disabled using review_pack `cond_gap_nll`; SFT ex
 
 ## Selective INT3 retry queued
 The initial 1200-step candidate (QAT active from step 0) missed the heldout gate by 1.648%. To delay quantization adaptation until training has progressed, queued a distinct run from the verified D640 step-50000 base (`1676a867c0a584d5a9dcdfd75be67256a593285b1c7b0d113405cd4803529477`), 1200 steps with otherwise matching data/seed/LR/optimizer settings and `--qat-start-frac 0.5` (47 census tensors INT3, remaining tensors Q15 INT4). GPU2 queue item `/srv/wNVM/AI_Agent_Runtime/t64-gpu2-queue/05-int3-delayed-qstart.sh`; output `/srv/wNVM/AI_Agent_Runtime/t64-d640-int3-qat-q50-run`. It will run after the current fallback shard; CPU scoring against paired INT4 remains pending.
+
+## 2026-11-17T19:57Z delayed selective-INT3 run progress
+Queue item 05 is running from the verified step-50000 base in /srv/wNVM/AI_Agent_Runtime/t64-d640-int3-qat-q50-run. At step175/1200: qat=false (scheduled start step600), loss2.8993, lr1e-4, 59,362 tok/s, elapsed773s; validation not reached. GPU2 only. CPU scoring watcher is armed for completion.
