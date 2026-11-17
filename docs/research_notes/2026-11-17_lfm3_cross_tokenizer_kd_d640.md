@@ -1,6 +1,6 @@
 # LFM3 → D640 cross-tokenizer distillation decision note
 
-Checked 2026-11-17 UTC. This consolidates the current local D640 evidence and the lane corpus through S250; it is a provisional engineering recommendation, not a saturation claim or a measured D640 quality result.
+Checked 2026-11-17 UTC. This consolidates the current local D640 evidence and the lane corpus through S335; it is a provisional engineering recommendation, not a saturation claim or a measured D640 quality result.
 
 ## Ranked recommendation
 
@@ -133,3 +133,16 @@ The latest searches surfaced three relevant sources (S159–S161), so no topic i
 - DSKD-CMA's 124M GPT-2/Qwen1.5-1.8B recipe requires four GPUs and live teacher hidden states. DWA-KD has a 120M one-visible-GPU example but still online-forwards the teacher, computes full softmax/hidden states, and runs CUDA Soft-DTW. DSKD issue #24 also flags forward-KL vs paper AKL recipe ambiguity. These methods are research comparators rather than direct cached-top-k drop-ins.
 - KDFlow was previously inspected (S033–S057): its cross-tokenizer options remain overlap-only common-token KD or learned projector/alignment; it transfers teacher hidden states and recomputes full logits, not an offline top-K cross-tokenizer cache. Official Megatron Core/MaxText docs support offline top-K machinery for matching vocabulary IDs; MaxText notes hard-cut support. No implementation establishes the needed D640 mapping.
 - Pass 15 added 37 unique opened URLs and 16 searches; cumulative source/query records are 291/382. The implementation fit changed P2; no topic is saturated and no 2K/4K/8K quality winner is established.
+
+
+## Pass 16 — live aligned-ULD and scalar-span alternatives (2026-11-17 UTC)
+
+New implementation audit: Soup's Apache-2.0, actively maintained trainer ships `wasserstein_aligned` (v0.71.18; current release v0.77.2). It re-encodes decoded student text with the teacher tokenizer, runs the teacher live, mean-pools dense teacher logits over character-overlap/difflib-aligned spans, and applies sorted-Wasserstein-1 to each student position. Source caps alignment at 1,024 tokens/8,192 characters. This is an approximate rank-distribution surrogate, not exact event KL, and its public path has no offline top-K cache interface. The release reports a tiny-gpt2 / SmolLM2-135M RTX 3050 smoke but no x-token quality score or independent reproduction. Treat it as the strongest maintained executable fully-disjoint reference, not a drop-in D640 recipe. Sources: lane S314–S323, especially `sources/soup-src_soup_cli_utils_uld.py` and `sources/soup-src_soup_cli_trainer_distill.py`.
+
+Reliability audit found an external Soup report (#681) where the older `wasserstein`/`topk_align` path forwarded student IDs directly to a differently tokenized teacher and returned a plausible finite loss; a separate aligned-ULD bug (#1426) made unmatched student pieces uniform targets (~V/2 loss each). Current code adds ID-compatibility refusal and masks unaligned positions, with U+FFFD/empty-piece tests. This is evidence for mandatory fail-closed ID and offset tests, not a validation of the aligned heuristic. Sources S325–S329.
+
+ORDA 0.1.0 (Apache-2.0, 6 stars; last main commit 2026-09-16) has exact-string matched-mass projection, which drops unmatched teacher support, and an aligned-span binary KL/CE objective on the observed continuation. Its helper can precompute one teacher likelihood scalar per span from full teacher hidden/head data; this could reduce target storage but is ALM-like likelihood supervision, not a full next-token distribution. External alignment and full teacher-head scoring remain necessary. No substantive user report was found in its issue tracker (S299–S309).
+
+A Reddit user self-report for Qwen2.5-Coder 151K→1–4K BPE says first-piece projection retained 15% of teacher entropy and preliminary KD lost to CE (2.729 vs 2.081); chain-rule conditioned span rows reportedly raised retention to 83–86%, but final training was pending (S313). This warns against assuming first-piece mapping preserves uncertainty; it is not decision-grade quality evidence. The new offline-top-K/chunked-KL paper/repo concerns same-vocabulary training systems only (S310–S312).
+
+Pass 16 opened 37 source URLs (S299–S335) and logged 18 distinct queries, taking the corpus to 328 sources / 400 queries. This implementation evidence changes P2 and weakly informs P3; no fundamental new objective family, no D640 quality winner, and no topic saturates. Keep CE and the existing top-K cache as baseline; if affordable, evaluate Soup live ULD only as a small reference and a separately named offline teacher-span likelihood binary-KL ablation. Neither is equivalent to CSD or exact event KL. No D640 training, GPU run, install, spend or sealed-holdout access.
