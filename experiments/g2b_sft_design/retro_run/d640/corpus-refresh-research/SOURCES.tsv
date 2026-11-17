@@ -1,7 +1,13 @@
-url\taccessed (UTC date)\tkind\tone-line takeaway
-https://huggingface.co/datasets/PleIAs/common_corpus/blob/3c07e9fc01e6a3c90e6e3b8cb34902075e54db4f/README.md\t2026-11-17\tdocs\tPer-document source rights, language, date and Pleias-token count fields permit rights/time/topic filters; token count is not D640 count or global uniqueness (S105).
-https://huggingface.co/datasets/PleIAs/common_corpus/tree/main/common_corpus_1\t2026-11-17\tdocs\tOfficial hub lists a 434 GB parquet materialization with ~430 MB shards; pin and stream before full scan (S106).
-https://commons.wikimedia.org/wiki/File:Computer_Entertainer_1-11.pdf\t2026-11-17\tdocs\tIssue rights are CC-BY-4.0 for magazine IP, with third-party artwork/screenshots excluded; 16-page OCR PDF confirms format, not full-run volume (S107).
-https://archive.gamehistory.org/\t2026-11-17\tdocs\tVGHF archive full-text search includes documents/magazines but is incomplete and does not grant blanket training rights (S108).
-https://www.atarimagazines.com/about.html\t2026-11-17\tdocs\tClassic Computer Magazine Archive has OCR full text and says publisher permission for web availability, not a blanket ML license; permission/training rights need direct confirmation (S109).
-https://github.com/avwohl/retro_docs\t2026-11-17\trepo\tRetro manual repo explicitly says no license/status determination; exclude until item rights confirmed (S110).
+url	accessed (UTC date)	kind	one-line takeaway
+https://huggingface.co/datasets/PleIAs/common_corpus/blob/3c07e9fc01e6a3c90e6e3b8cb34902075e54db4f/README.md	2026-11-17	docs	Per-document source rights, language, date and Pleias-token count fields permit rights/time/topic filters; token count is not D640 count or global uniqueness (S105).
+https://huggingface.co/datasets/PleIAs/common_corpus/tree/main/common_corpus_1	2026-11-17	docs	Official hub lists a 434 GB parquet materialization with ~430 MB shards; pin and stream before full scan (S106).
+https://commons.wikimedia.org/wiki/File:Computer_Entertainer_1-11.pdf	2026-11-17	docs	Issue rights are CC-BY-4.0 for magazine IP, with third-party artwork/screenshots excluded; 16-page OCR PDF confirms format, not full-run volume (S107).
+https://archive.gamehistory.org/	2026-11-17	docs	VGHF archive full-text search includes documents/magazines but is incomplete and does not grant blanket training rights (S108).
+https://www.atarimagazines.com/about.html	2026-11-17	docs	Classic Computer Magazine Archive has OCR full text and says publisher permission for web availability, not a blanket ML license; permission/training rights need direct confirmation (S109).
+https://github.com/avwohl/retro_docs	2026-11-17	repo	Retro manual repo explicitly says no license/status determination; exclude until item rights confirmed (S110).
+https://huggingface.co/blog/common-pile/common-pile-v0p1-announcement	2026-11-17	docs	Official release: 8TB/30-source Common Pile and 1T/2T-trained Comma models, data/code public (S111).
+https://arxiv.org/abs/2506.05209	2026-11-17	paper	Common Pile paper defines open licensing, source scope, filtering and 7B training evidence (S112).
+https://huggingface.co/datasets/common-pile/comma_v0.1_training_dataset	2026-11-17	docs	Comma dataset gives source-wise tokenizer-based pool counts, weighted repeats and 521 GB/784M-row release (S113).
+https://github.com/r-three/common-pile/	2026-11-17	repo	Maintained source-processing repository includes collection/filtering/source code and MIT code license (S114).
+https://huggingface.co/blog/stellaathena/common-pile	2026-11-17	docs	Maintainer reports ablations beat Common Corpus/OLC/KL3M, tie Pile/OSCAR, lag FineWeb; legacy book OCR remains weakness (S115).
+https://huggingface.co/datasets/kernelmachine/open-license-corpus	2026-11-17	docs	OLC is 228B-token permissive English pool but lacks additional quality/PII filtering; overlaps other pools (S116).
