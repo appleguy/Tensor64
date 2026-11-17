@@ -1,4 +1,4 @@
-Incomplete: pass 19, SGLang concurrent prompt-logprob defect confirmed and fix still open; no new target-card throughput; next: pursue exact-score tests and remaining benchmarks
+Incomplete: pass 21, new reproducible LFM3 CUDA/RTX5090 prefill + generation top-5 parity evidence; target 3090/3070/4090 scoring rates still absent; next: continue saturation rounds
 
 ## Pass 13 update: release-specific SGLang gate and vLLM endpoint coverage
 - **SGLang release gate confirmed:** v0.5.23's tagged scheduler code skips finished/retracted requests before advancing the flat prompt-logprob cursor, matching #36938; #36939 remains open. Exclude this release for concurrent input-logprob batches where that condition can occur; require the merged fix plus a mixed-batch regression.
@@ -78,3 +78,16 @@ Sources added S101-S115; URL rows: 119; source-note files: 111; R26-R28, 8 queri
 - **vLLM raw output semantics confirmed, correctness still gated:** current config supports `raw_logits`; it does not resolve the previously found score-order variance report. [config](https://github.com/vllm-project/vllm/blob/main/vllm/config/model.py)
 - **ExLlamaV3 currentness:** latest release page shows v1.6.6 (Oct 31, 2026), and its PR list is active on hybrid/prompt-cache functionality. No turnkey all-token prompt top-K API surfaced. [releases](https://github.com/turboderp-org/exllamav3/releases), [PRs](https://github.com/turboderp-org/exllamav3/pulls)
 - Still missing target-card LFM3 prompt/top-K speed and top-K quant overlap. New reproducible bug evidence means the corpus remains unsaturated; M1 queued/unreviewed, M2/integration pending.
+
+
+## Pass 20 findings
+- Re-opened benchmark registry gives the exact RTX3090 Ti LFM3 result: Q8_0 llama.cpp, pp512 20,648.61 prompt tok/s, FA on, all layers GPU. Registry says submissions are user setups, not controlled; this is one measurement chain, not the exact RTX3090 SKU or top-K extraction rate. [Registry](https://llamaperf.com/?engine=1&gpu=3)
+- RTX4090 27.7 tok/s is explicitly estimated Q4_K_M decode, not prefill; RTX3070 compatibility pages only estimate memory. A search result implying a 3070 LFM3 rate was absent in the opened page. Exclude these from rate estimates. [4090 estimate](https://willitrunai.com/models/lfm3-1.7b), [3070 fit](https://periscale.ai/can-i-run/lfm3-1-7b/on/rtx-3070)
+- R46 did not change any conclusion. Direct 3070/4090 prompt speed, target-card top-K throughput and top-K quant fidelity remain unmeasured.
+
+
+## Pass 21 findings
+- **New reproducible CUDA baseline, RTX5090 only:** upstream llama.cpp PR #31419 reports Windows/CUDA 13.2/RTX5090 BF16 LFM3 `pp512` 36,417.22 tok/s on master and 37,054.73 on PR, `-r 5`, three interleaved rounds; it also reports bit-identical greedy outputs and generation top-5 logprobs across builds. This is not a 3090/3070/4090 result, prompt-row top-K score rate, or quant fidelity comparison. [Upstream PR](https://github.com/ggml-org/llama.cpp/pull/31419)
+- **Reproducible simple prefill harness outline:** Kinetic documents `llama-bench -m model.gguf -p 512 -n 128 -r 3 -ngl 99 -fa on`; LFM3 RTX3060 rows remain TBD, so it supplies method only. [Benchmark method](https://veloresearch.github.io/kinetic/benchmarks.html)
+- LiquidAI's 3.6B tokens/day on one B300 at 1,024 concurrency is generated-token throughput, not prefill; RTX4090 alternatives remain explicitly modeled decode rates and are excluded.
+- R47 changed the evidence base but not target-card conclusions. Need exact 3090/3070/4090 scoring throughput, all-position top-K quant overlap, and current engine correctness/API validation.

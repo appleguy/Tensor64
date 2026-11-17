@@ -174,3 +174,11 @@ https://github.com/vllm-project/vllm/blob/main/vllm/config/model.py	2026-11-17	r
 https://github.com/turboderp-org/exllamav3/releases	2026-11-17	repo	ExLlamaV3 latest release visible is v1.6.6 on Oct 31, 2026.
 https://github.com/turboderp-org/exllamav3/pulls	2026-11-17	repo	ExLlamaV3 PR list indicates active work on hybrid models/prompt cache; no scorer API in visible current list.
 https://github.com/sgl-project/sglang/pull/36939	2026-11-17	repo	SGLang cursor fix PR remains open; stock 0.5.22 reported affected, so release fix cannot be assumed.
+https://llamaperf.com/?engine=1&gpu=3	2026-11-17	news	Exact reported RTX3090Ti pp512 LFM3 Q8_0 llama.cpp result is 20,648.61 tok/s; same community report, not controlled or target-SKU.
+https://willitrunai.com/models/lfm3-1.7b	2026-11-17	product	RTX4090 rate is estimated Q4_K_M decode only; no measured prefill.
+https://runslocalai.com/gpu/rtx-3070	2026-11-17	product	RTX3070 page table has decode estimates for other models; no LFM3 rate in opened data.
+https://periscale.ai/can-i-run/lfm3-1-7b/on/rtx-3070	2026-11-17	product	RTX3070 fit/memory calculator gives no speed result, only estimated memory.
+https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/README.md	2026-11-17	docs	Official card separates B300 generated-token throughput (3.6B/day at 1024 concurrent) from consumer edge prefill; no target GPU scoring rate.
+https://locallmfit.com/can-i-run/lfm3-1-7b-on-rtx-4090-24gb/	2026-11-17	product	RTX4090 rates are modeled decode only; source explicitly says no public measurement.
+https://veloresearch.github.io/kinetic/benchmarks.html	2026-11-17	docs	Publishes reproducible llama-bench pp512 command/settings; LFM3 RTX3060 measurements remain TBD.
+https://github.com/ggml-org/llama.cpp/pull/31419	2026-11-17	repo	Merged llama.cpp PR reports Windows RTX5090 BF16 LFM3 pp512 36.4k tok/s and bit-identical generation top-5 logprobs across code builds.

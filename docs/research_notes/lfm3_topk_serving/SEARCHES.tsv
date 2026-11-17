@@ -208,3 +208,13 @@ utc	query	opened URLs	S-ids
 2026-11-17T03:20Z	R45: ExLlamaV3 prompt scoring perplexity logits model.forward all tokens documentation	https://github.com/turboderp-org/exllamav3/releases	S169
 2026-11-17T03:20Z	R45: site:github.com/vllm-project/vllm/issues LFM3 prompt_logprobs logits correctness	https://github.com/vllm-project/vllm/blob/main/vllm/config/model.py	S168
 2026-11-17T03:20Z	R45: site:github.com/sgl-project/sglang/issues LFM3 input_logprobs top_logprobs correctness	https://github.com/sgl-project/sglang/issues/36938; https://github.com/sgl-project/sglang/blob/main/docs/docs/basic_usage/sampling_params.mdx; https://github.com/sgl-project/sglang/pull/36939	S166,S167,S171
+2026-11-17T03:20Z	R46: "LFM3-1.7B" "RTX 3070" benchmark llama.cpp prefill	https://periscale.ai/can-i-run/lfm3-1-7b/on/rtx-3070	S176
+2026-11-17T03:20Z	R46: "LFM3-1.7B" "RTX 4090" "prefill" llama.cpp	https://willitrunai.com/models/lfm3-1.7b	S174
+2026-11-17T03:20Z	R46: "LFM3-1.7B" "RTX 3090" "prompt processing" llama-bench	https://llamaperf.com/?engine=1&gpu=3	S172
+2026-11-17T03:20Z	R46: site:github.com/ggml-org/llama.cpp "LFM3" "RTX 4090"	none	none
+2026-11-17T03:20Z	R46: site:llamaperf.com/report "LFM3-1.7B" "RTX 4090" OR "RTX 3070"	https://runslocalai.com/gpu/rtx-3070	S175
+2026-11-17T03:20Z	R47: "LFM3-1.7B" "4090" prefill tokens/s measured 2026	https://locallmfit.com/can-i-run/lfm3-1-7b-on-rtx-4090-24gb/	S178
+2026-11-17T03:20Z	R47: "LFM3 1.7B" "3070" prefill tokens per second measured	none	none
+2026-11-17T03:20Z	R47: LFM3-1.7B llama.cpp benchmark batch pp512 GPU RTX 4090	https://veloresearch.github.io/kinetic/benchmarks.html	S179
+2026-11-17T03:20Z	R47: LiquidAI LFM3 CUDA benchmark 3090 top logprobs scoring server throughput	https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/README.md; https://github.com/ggml-org/llama.cpp/pull/31419	S177,S180
+2026-11-17T03:20Z	R47: LFM3-1.7B vLLM RTX 4090 throughput prefill benchmark	none	none
