@@ -43,3 +43,6 @@ Pass 52: ICLR edition has 968.76B English and 1.13851T PD PleIAs tokens; inclusi
 
 
 Pass 53 correction: current official API SHA `307910e4` equals the G4 manifest SHA; those 320 shards are a selected subset of 10,000 current Parquet files, not an obsolete snapshot or completed fetch. Card/paper token totals still disagree at same reported SHA (measurement semantics unresolved). Schema mismatch report has no visible maintainer resolution. Sources `S365.md`–`S366.md`; 1 five-query round; saturation 0/3.
+
+
+Pass 54: One pinned Common Corpus shard (70,697 rows) contains 96.60M English PleIAs tokens; exact PD+CC0 labels total 68.57M (~71%), measured from metadata only. Not D640 tokens or unique capacity; no dedup/decontam. Common Pile paper adds global fuzzy dedup and controlled 1.7B comparison outperforming Common Corpus among open datasets; new quality rival. Wikimedia notes share-alike obligations; strict license whitelist required. Sources `S367.md`–`S370.md`; `count_cc_shard_metadata_pass54.py`; 1 five-query round; saturation 0/3.
