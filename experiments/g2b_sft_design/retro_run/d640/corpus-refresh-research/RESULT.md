@@ -1,4 +1,4 @@
-Incomplete: pass 112 — current P2 tokenization is at 600,064/789,952 rows and live; CC v1 is 176/320 shards; final gates remain open.
+Incomplete: pass 113 — P2 retokenization validated, partial exact dedup measured, and expanded quality scan running; global source coverage and all final gates remain open.
 Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
@@ -325,5 +325,13 @@ Latest: Common Corpus acquisition complete (320/320 G4a shards, 143,308,291,891 
 - CC v1 markers: 176/320 complete; 2,001,642 selected eligible documents / 17,001,062,519 D640 tokens. This advances from 170 shards; pre-dedup candidate totals only.
 - Added b-b1lv7 progress comment. All-source global exact/near dedup, measured finalized quality/language ID, decontam13, rights admission, complete source coverage, final manifest/summary and schema agreement remain unfulfilled.
 - Next: keep existing tokenization sessions running, then verify process terminal state and full rows before including stable outputs in corpus-wide gates.
+
+
+## Pass 113 — current P2 complete; provisional global exact dedup launched quality refresh
+- Revalidated active native goal. Current P2 retokenizer session 74896 exited 0; final worker stdout confirms all 789,952 rows / 960,502,224 tokens using tokenizer SHA 27ac228a…c611. Full JSONL audit: 789,952 unique doc_ids, all rows have 64-character content_hash and populated source, rights_note, token count, offset, normalization and split fields; every license is null. Thus P2 provenance is measurable but rights remain unresolved and it cannot enter the clean training fit absent evidence. Output is ignored W data `corpus_build/data/tokenized/current_p2_v1.jsonl`.
+- Launched Go exact dedup over a fixed snapshot of 202 manifests (completed v1 Parquet markers plus P2 and both retro JSONL outputs): 10,788,320 candidate rows; exact hash grouping kept 10,229,156 and dropped 559,164 (5.18%). Source-pair report records 499,387 `dclm_edu -> current_p2:dclm_edu0`, 29,342 DCLM self-dups, 21,662 CC self-dups, 8,686 Cosmopedia self-dups, and smaller cross-source pairs. Outputs `corpus_build/data/exact_partial_pass113.jsonl` + `_pairs.json`; this is a partial moving-corpus snapshot, not final/global completion. Hash-only exact is valid for these supplied manifests, but first-input retention makes it an audit and does not settle rights-based winner selection.
+- Started fresh Go quality pass over all 204 complete-v1 Parquet manifests currently present, excluding P2 and retro because their source offsets are SQLite/document layouts unsupported by quality reader. PID 96223 is verified live, currently reading Common Corpus shard `subset_1_1.parquet`, 48s elapsed, ~10.2 GB RSS. Do not restart; this is provisional and still lacks language-ID, retro and P2 coverage.
+- Added b-b1lv7 comment with the P2 validation, exact-dedup measurements and quality-job limitation. Schema mail still unanswered. CC tokenizer PID 4912 remains live. Full candidate acquisition, rights review, schema, complete exact/near dedup, language-aware quality, full decontam13 and final manifest/summary remain open.
+- Next: poll quality PID 96223/session 12776 through completion and review samples; continue CC tokenization, then rerun global stages over full eligible/admissible inventory with near dedup and contamination.
 
 Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.
