@@ -1,0 +1,1680 @@
+{
+ "label": "MEASURED-PC (not console)",
+ "model": "tiiuae/Falcon-H1-Tiny-90M-Instruct",
+ "ctx": 64,
+ "gen_tokens": 32,
+ "system_prefix_tokens": 32,
+ "system_text": "You are a helpful, honest and concise assistant. Answer briefly and plainly, never invent facts, and say when",
+ "n_prompts": 24,
+ "thinking": "off",
+ "baseline": "FP32 KV, full context (token-serial, no eviction)",
+ "q15_note": {
+  "clip_fraction": 0.5365170506988397,
+  "peak_abs_seen": 133.53884887695312
+ },
+ "max_prompt_tokens": 47,
+ "summary": {
+  "FP32": {
+   "free_run_token_agreement_pct": 87.11,
+   "teacher_forced_top1_agreement_pct": 94.53,
+   "prompts_fully_identical": 5,
+   "max_logit_delta": 34.494476318359375,
+   "mean_logit_delta": 1.612466312944889
+  },
+  "FP16": {
+   "free_run_token_agreement_pct": 87.11,
+   "teacher_forced_top1_agreement_pct": 94.53,
+   "prompts_fully_identical": 5,
+   "max_logit_delta": 34.49418640136719,
+   "mean_logit_delta": 1.6132885565360386
+  },
+  "Q15": {
+   "free_run_token_agreement_pct": 1.3,
+   "teacher_forced_top1_agreement_pct": 51.82,
+   "prompts_fully_identical": 0,
+   "max_logit_delta": 47.60096740722656,
+   "mean_logit_delta": 5.415898988644282
+  },
+  "INT8": {
+   "free_run_token_agreement_pct": 57.81,
+   "teacher_forced_top1_agreement_pct": 92.58,
+   "prompts_fully_identical": 3,
+   "max_logit_delta": 35.54899978637695,
+   "mean_logit_delta": 1.743225134909153
+  }
+ },
+ "prompts": [
+  {
+   "prompt": "Who are you?",
+   "prompt_tokens": 42,
+   "ref_tokens": [
+    564,
+    1582,
+    954,
+    14437,
+    3222,
+    3229,
+    4344,
+    1009,
+    6557,
+    5007,
+    535,
+    6812,
+    817,
+    15427,
+    951,
+    3458,
+    796,
+    5036,
+    535,
+    7960,
+    6505,
+    535,
+    823,
+    5590,
+    809,
+    17173,
+    910,
+    774,
+    8213,
+    2506,
+    813,
+    10352
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 26,
+     "first_div": 26,
+     "tf_top1": 29,
+     "max_logit_delta": 30.98756217956543,
+     "mean_logit_delta": 0.7598053812980652
+    },
+    "FP16": {
+     "free_agree": 26,
+     "first_div": 26,
+     "tf_top1": 29,
+     "max_logit_delta": 30.98200225830078,
+     "mean_logit_delta": 0.7607553601264954
+    },
+    "Q15": {
+     "free_agree": 1,
+     "first_div": 1,
+     "tf_top1": 21,
+     "max_logit_delta": 28.3920955657959,
+     "mean_logit_delta": 6.0897417068481445
+    },
+    "INT8": {
+     "free_agree": 25,
+     "first_div": 25,
+     "tf_top1": 28,
+     "max_logit_delta": 30.887088775634766,
+     "mean_logit_delta": 0.9363266229629517
+    }
+   }
+  },
+  {
+   "prompt": "What is the capital of France?",
+   "prompt_tokens": 45,
+   "ref_tokens": [
+    3431,
+    799,
+    537,
+    228,
+    709,
+    227,
+    2101,
+    709,
+    4662,
+    860,
+    784,
+    7889,
+    813,
+    8807,
+    554,
+    228,
+    709,
+    227,
+    963,
+    10259,
+    709,
+    568,
+    872,
+    2032,
+    596,
+    537,
+    228,
+    709,
+    227,
+    2101,
+    709,
+    4662
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 23,
+     "first_div": 23,
+     "tf_top1": 29,
+     "max_logit_delta": 33.85154724121094,
+     "mean_logit_delta": 1.8807536363601685
+    },
+    "FP16": {
+     "free_agree": 23,
+     "first_div": 23,
+     "tf_top1": 29,
+     "max_logit_delta": 33.83594512939453,
+     "mean_logit_delta": 1.8817899227142334
+    },
+    "Q15": {
+     "free_agree": 1,
+     "first_div": 0,
+     "tf_top1": 20,
+     "max_logit_delta": 42.32106399536133,
+     "mean_logit_delta": 6.129326820373535
+    },
+    "INT8": {
+     "free_agree": 23,
+     "first_div": 23,
+     "tf_top1": 29,
+     "max_logit_delta": 33.76632308959961,
+     "mean_logit_delta": 1.9941866397857666
+    }
+   }
+  },
+  {
+   "prompt": "Name three primary colors.",
+   "prompt_tokens": 43,
+   "ref_tokens": [
+    6127,
+    535,
+    6067,
+    535,
+    823,
+    10512,
+    537,
+    228,
+    709,
+    227,
+    2101,
+    709,
+    1105,
+    2705,
+    6892,
+    8826,
+    537,
+    228,
+    709,
+    227,
+    963,
+    10259,
+    709,
+    6127,
+    535,
+    6067,
+    535,
+    823,
+    5735,
+    537,
+    228,
+    709
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 31,
+     "first_div": 28,
+     "tf_top1": 31,
+     "max_logit_delta": 24.96368408203125,
+     "mean_logit_delta": 1.1915510892868042
+    },
+    "FP16": {
+     "free_agree": 31,
+     "first_div": 28,
+     "tf_top1": 31,
+     "max_logit_delta": 24.956436157226562,
+     "mean_logit_delta": 1.19258713722229
+    },
+    "Q15": {
+     "free_agree": 0,
+     "first_div": 0,
+     "tf_top1": 15,
+     "max_logit_delta": 47.60096740722656,
+     "mean_logit_delta": 7.11466646194458
+    },
+    "INT8": {
+     "free_agree": 31,
+     "first_div": 28,
+     "tf_top1": 31,
+     "max_logit_delta": 25.10195541381836,
+     "mean_logit_delta": 1.3987735509872437
+    }
+   }
+  },
+  {
+   "prompt": "What is 7 plus 5?",
+   "prompt_tokens": 46,
+   "ref_tokens": [
+    546,
+    731,
+    534,
+    731,
+    544,
+    731,
+    552,
+    731,
+    540,
+    541,
+    805,
+    1243,
+    2159,
+    813,
+    731,
+    546,
+    823,
+    731,
+    544,
+    860,
+    731,
+    540,
+    541,
+    537,
+    228,
+    709,
+    227,
+    2101,
+    709,
+    4662,
+    860,
+    731
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 27,
+     "first_div": 27,
+     "tf_top1": 31,
+     "max_logit_delta": 28.383583068847656,
+     "mean_logit_delta": 2.344773054122925
+    },
+    "FP16": {
+     "free_agree": 27,
+     "first_div": 27,
+     "tf_top1": 31,
+     "max_logit_delta": 28.38202667236328,
+     "mean_logit_delta": 2.34591007232666
+    },
+    "Q15": {
+     "free_agree": 2,
+     "first_div": 0,
+     "tf_top1": 19,
+     "max_logit_delta": 43.19790267944336,
+     "mean_logit_delta": 7.810211658477783
+    },
+    "INT8": {
+     "free_agree": 27,
+     "first_div": 27,
+     "tf_top1": 31,
+     "max_logit_delta": 28.662036895751953,
+     "mean_logit_delta": 2.376041889190674
+    }
+   }
+  },
+  {
+   "prompt": "Say hello in Spanish.",
+   "prompt_tokens": 44,
+   "ref_tokens": [
+    648,
+    618,
+    563,
+    9697,
+    524,
+    731,
+    648,
+    647,
+    558,
+    10252,
+    2721,
+    2963,
+    8823,
+    606,
+    554,
+    228,
+    709,
+    227,
+    2101,
+    709,
+    574,
+    875,
+    29260,
+    809,
+    11702,
+    537,
+    228,
+    709,
+    227,
+    963,
+    10259,
+    709
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 31,
+     "first_div": 30,
+     "tf_top1": 31,
+     "max_logit_delta": 29.61382293701172,
+     "mean_logit_delta": 1.6122958660125732
+    },
+    "FP16": {
+     "free_agree": 31,
+     "first_div": 30,
+     "tf_top1": 31,
+     "max_logit_delta": 29.60674285888672,
+     "mean_logit_delta": 1.6134871244430542
+    },
+    "Q15": {
+     "free_agree": 0,
+     "first_div": 0,
+     "tf_top1": 18,
+     "max_logit_delta": 36.21174240112305,
+     "mean_logit_delta": 4.529274940490723
+    },
+    "INT8": {
+     "free_agree": 5,
+     "first_div": 5,
+     "tf_top1": 29,
+     "max_logit_delta": 30.359458923339844,
+     "mean_logit_delta": 1.734419584274292
+    }
+   }
+  },
+  {
+   "prompt": "What do cats eat?",
+   "prompt_tokens": 43,
+   "ref_tokens": [
+    558,
+    2419,
+    10674,
+    7935,
+    17439,
+    535,
+    3143,
+    12477,
+    22278,
+    6218,
+    535,
+    3857,
+    606,
+    535,
+    823,
+    3491,
+    4234,
+    537,
+    2985,
+    1603,
+    17950,
+    2711,
+    23403,
+    1851,
+    23943,
+    1145,
+    823,
+    9499,
+    537,
+    228,
+    709,
+    227
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 29,
+     "first_div": 25,
+     "tf_top1": 30,
+     "max_logit_delta": 26.519744873046875,
+     "mean_logit_delta": 1.1219581365585327
+    },
+    "FP16": {
+     "free_agree": 29,
+     "first_div": 25,
+     "tf_top1": 30,
+     "max_logit_delta": 26.525577545166016,
+     "mean_logit_delta": 1.1224493980407715
+    },
+    "Q15": {
+     "free_agree": 1,
+     "first_div": 0,
+     "tf_top1": 13,
+     "max_logit_delta": 38.44403076171875,
+     "mean_logit_delta": 4.935123443603516
+    },
+    "INT8": {
+     "free_agree": 2,
+     "first_div": 2,
+     "tf_top1": 29,
+     "max_logit_delta": 26.843952178955078,
+     "mean_logit_delta": 1.2429300546646118
+    }
+   }
+  },
+  {
+   "prompt": "Why is the sky blue?",
+   "prompt_tokens": 44,
+   "ref_tokens": [
+    1243,
+    11653,
+    8687,
+    6067,
+    4018,
+    817,
+    784,
+    14996,
+    796,
+    813,
+    20324,
+    1009,
+    784,
+    20276,
+    809,
+    784,
+    5941,
+    530,
+    606,
+    11426,
+    535,
+    10674,
+    2489,
+    26653,
+    823,
+    7981,
+    16737,
+    537,
+    1449,
+    2261,
+    535,
+    3354
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 22,
+     "first_div": 22,
+     "tf_top1": 27,
+     "max_logit_delta": 21.476993560791016,
+     "mean_logit_delta": 0.9104869365692139
+    },
+    "FP16": {
+     "free_agree": 22,
+     "first_div": 22,
+     "tf_top1": 27,
+     "max_logit_delta": 21.47437286376953,
+     "mean_logit_delta": 0.9110612273216248
+    },
+    "Q15": {
+     "free_agree": 0,
+     "first_div": 0,
+     "tf_top1": 16,
+     "max_logit_delta": 31.554636001586914,
+     "mean_logit_delta": 5.92803955078125
+    },
+    "INT8": {
+     "free_agree": 22,
+     "first_div": 22,
+     "tf_top1": 27,
+     "max_logit_delta": 20.640201568603516,
+     "mean_logit_delta": 0.9906325936317444
+    }
+   }
+  },
+  {
+   "prompt": "Give me a short greeting.",
+   "prompt_tokens": 46,
+   "ref_tokens": [
+    12698,
+    524,
+    228,
+    709,
+    227,
+    2101,
+    709,
+    562,
+    975,
+    1366,
+    774,
+    4249,
+    3678,
+    11814,
+    537,
+    228,
+    709,
+    227,
+    963,
+    10259,
+    709,
+    18109,
+    12729,
+    524,
+    228,
+    709,
+    227,
+    2101,
+    709,
+    562,
+    975,
+    1366
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 22,
+     "first_div": 22,
+     "tf_top1": 29,
+     "max_logit_delta": 31.529197692871094,
+     "mean_logit_delta": 2.218196392059326
+    },
+    "FP16": {
+     "free_agree": 22,
+     "first_div": 22,
+     "tf_top1": 29,
+     "max_logit_delta": 31.517730712890625,
+     "mean_logit_delta": 2.2188756465911865
+    },
+    "Q15": {
+     "free_agree": 0,
+     "first_div": 0,
+     "tf_top1": 18,
+     "max_logit_delta": 31.17050552368164,
+     "mean_logit_delta": 4.932371139526367
+    },
+    "INT8": {
+     "free_agree": 1,
+     "first_div": 0,
+     "tf_top1": 27,
+     "max_logit_delta": 31.848159790039062,
+     "mean_logit_delta": 2.282877206802368
+    }
+   }
+  },
+  {
+   "prompt": "What is the opposite of hot?",
+   "prompt_tokens": 45,
+   "ref_tokens": [
+    1243,
+    9715,
+    813,
+    7848,
+    860,
+    10033,
+    537,
+    11,
+    3472,
+    14524,
+    2084,
+    549,
+    10799,
+    17695,
+    823,
+    10799,
+    6118,
+    796,
+    805,
+    1017,
+    14524,
+    731,
+    540,
+    549,
+    13796,
+    10799,
+    17695,
+    709,
+    830,
+    16337,
+    2566,
+    1968
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 29,
+     "first_div": 24,
+     "tf_top1": 31,
+     "max_logit_delta": 16.180866241455078,
+     "mean_logit_delta": 1.1431716680526733
+    },
+    "FP16": {
+     "free_agree": 29,
+     "first_div": 24,
+     "tf_top1": 31,
+     "max_logit_delta": 16.182544708251953,
+     "mean_logit_delta": 1.143743634223938
+    },
+    "Q15": {
+     "free_agree": 1,
+     "first_div": 0,
+     "tf_top1": 16,
+     "max_logit_delta": 29.877349853515625,
+     "mean_logit_delta": 4.140928745269775
+    },
+    "INT8": {
+     "free_agree": 31,
+     "first_div": 31,
+     "tf_top1": 31,
+     "max_logit_delta": 16.251693725585938,
+     "mean_logit_delta": 1.2711797952651978
+    }
+   }
+  },
+  {
+   "prompt": "Name a fruit that is yellow.",
+   "prompt_tokens": 45,
+   "ref_tokens": [
+    2128,
+    5466,
+    537,
+    3756,
+    5466,
+    998,
+    10512,
+    537,
+    228,
+    709,
+    227,
+    2101,
+    709,
+    1105,
+    774,
+    10808,
+    935,
+    860,
+    3937,
+    537,
+    228,
+    709,
+    227,
+    963,
+    10259,
+    709,
+    2376,
+    1265,
+    23538,
+    537,
+    4397,
+    1265
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 26,
+     "first_div": 26,
+     "tf_top1": 31,
+     "max_logit_delta": 29.06914520263672,
+     "mean_logit_delta": 2.1516950130462646
+    },
+    "FP16": {
+     "free_agree": 26,
+     "first_div": 26,
+     "tf_top1": 31,
+     "max_logit_delta": 29.07471466064453,
+     "mean_logit_delta": 2.1525824069976807
+    },
+    "Q15": {
+     "free_agree": 0,
+     "first_div": 0,
+     "tf_top1": 18,
+     "max_logit_delta": 35.449607849121094,
+     "mean_logit_delta": 4.9297027587890625
+    },
+    "INT8": {
+     "free_agree": 3,
+     "first_div": 3,
+     "tf_top1": 28,
+     "max_logit_delta": 29.133544921875,
+     "mean_logit_delta": 2.2538387775421143
+    }
+   }
+  },
+  {
+   "prompt": "How many days are in a week?",
+   "prompt_tokens": 46,
+   "ref_tokens": [
+    5291,
+    998,
+    731,
+    546,
+    3697,
+    809,
+    774,
+    5189,
+    537,
+    228,
+    709,
+    227,
+    2101,
+    709,
+    4604,
+    1932,
+    3697,
+    998,
+    809,
+    774,
+    3949,
+    554,
+    228,
+    709,
+    227,
+    963,
+    10259,
+    709,
+    5291,
+    998,
+    731,
+    542
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 31,
+     "first_div": 31,
+     "tf_top1": 31,
+     "max_logit_delta": 31.63721466064453,
+     "mean_logit_delta": 1.8078917264938354
+    },
+    "FP16": {
+     "free_agree": 31,
+     "first_div": 31,
+     "tf_top1": 31,
+     "max_logit_delta": 31.637481689453125,
+     "mean_logit_delta": 1.8085873126983643
+    },
+    "Q15": {
+     "free_agree": 0,
+     "first_div": 0,
+     "tf_top1": 19,
+     "max_logit_delta": 32.72030258178711,
+     "mean_logit_delta": 5.688954830169678
+    },
+    "INT8": {
+     "free_agree": 32,
+     "first_div": null,
+     "tf_top1": 32,
+     "max_logit_delta": 31.689285278320312,
+     "mean_logit_delta": 1.931221842765808
+    }
+   }
+  },
+  {
+   "prompt": "What is water made of?",
+   "prompt_tokens": 44,
+   "ref_tokens": [
+    19130,
+    860,
+    10674,
+    15923,
+    813,
+    17501,
+    23381,
+    1098,
+    731,
+    531,
+    563,
+    6698,
+    574,
+    896,
+    951,
+    10009,
+    9652,
+    813,
+    1503,
+    4011,
+    1851,
+    7981,
+    16737,
+    731,
+    531,
+    1807,
+    6698,
+    896,
+    1582,
+    2129,
+    1204,
+    731
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 28,
+     "first_div": 28,
+     "tf_top1": 29,
+     "max_logit_delta": 32.48127746582031,
+     "mean_logit_delta": 1.1283388137817383
+    },
+    "FP16": {
+     "free_agree": 28,
+     "first_div": 28,
+     "tf_top1": 29,
+     "max_logit_delta": 32.49737548828125,
+     "mean_logit_delta": 1.129165768623352
+    },
+    "Q15": {
+     "free_agree": 0,
+     "first_div": 0,
+     "tf_top1": 18,
+     "max_logit_delta": 31.10795021057129,
+     "mean_logit_delta": 5.226918697357178
+    },
+    "INT8": {
+     "free_agree": 28,
+     "first_div": 28,
+     "tf_top1": 29,
+     "max_logit_delta": 32.56642150878906,
+     "mean_logit_delta": 1.2696259021759033
+    }
+   }
+  },
+  {
+   "prompt": "Who wrote Romeo and Juliet?",
+   "prompt_tokens": 46,
+   "ref_tokens": [
+    573,
+    1180,
+    602,
+    823,
+    16857,
+    5632,
+    1179,
+    5106,
+    1009,
+    8957,
+    27250,
+    537,
+    11,
+    3472,
+    14524,
+    731,
+    540,
+    549,
+    9740,
+    784,
+    15355,
+    813,
+    784,
+    731,
+    587,
+    555,
+    587,
+    8908,
+    809,
+    13450,
+    805,
+    830
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 25,
+     "first_div": 25,
+     "tf_top1": 29,
+     "max_logit_delta": 19.048107147216797,
+     "mean_logit_delta": 1.3052058219909668
+    },
+    "FP16": {
+     "free_agree": 25,
+     "first_div": 25,
+     "tf_top1": 29,
+     "max_logit_delta": 19.052799224853516,
+     "mean_logit_delta": 1.3059172630310059
+    },
+    "Q15": {
+     "free_agree": 0,
+     "first_div": 0,
+     "tf_top1": 16,
+     "max_logit_delta": 38.09906768798828,
+     "mean_logit_delta": 5.599666595458984
+    },
+    "INT8": {
+     "free_agree": 25,
+     "first_div": 25,
+     "tf_top1": 30,
+     "max_logit_delta": 19.690185546875,
+     "mean_logit_delta": 1.4786978960037231
+    }
+   }
+  },
+  {
+   "prompt": "What sound does a dog make?",
+   "prompt_tokens": 45,
+   "ref_tokens": [
+    556,
+    7281,
+    4901,
+    774,
+    11007,
+    535,
+    28569,
+    15990,
+    29351,
+    537,
+    228,
+    709,
+    227,
+    2101,
+    709,
+    4662,
+    860,
+    784,
+    2102,
+    2716,
+    1358,
+    878,
+    774,
+    7281,
+    554,
+    228,
+    709,
+    227,
+    963,
+    10259,
+    709,
+    1243
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 32,
+     "first_div": null,
+     "tf_top1": 32,
+     "max_logit_delta": 30.52601432800293,
+     "mean_logit_delta": 1.9316636323928833
+    },
+    "FP16": {
+     "free_agree": 32,
+     "first_div": null,
+     "tf_top1": 32,
+     "max_logit_delta": 30.53220558166504,
+     "mean_logit_delta": 1.9322500228881836
+    },
+    "Q15": {
+     "free_agree": 0,
+     "first_div": 0,
+     "tf_top1": 19,
+     "max_logit_delta": 31.57483673095703,
+     "mean_logit_delta": 3.726917028427124
+    },
+    "INT8": {
+     "free_agree": 5,
+     "first_div": 4,
+     "tf_top1": 31,
+     "max_logit_delta": 30.414907455444336,
+     "mean_logit_delta": 1.9957154989242554
+    }
+   }
+  },
+  {
+   "prompt": "Tell me a one line joke.",
+   "prompt_tokens": 47,
+   "ref_tokens": [
+    11649,
+    3271,
+    530,
+    607,
+    6801,
+    8810,
+    14271,
+    554,
+    10119,
+    1375,
+    1972,
+    1341,
+    6947,
+    524,
+    228,
+    709,
+    227,
+    2101,
+    709,
+    575,
+    1187,
+    1366,
+    774,
+    1342,
+    1730,
+    1133,
+    3437,
+    537,
+    228,
+    709,
+    227,
+    963
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 32,
+     "first_div": null,
+     "tf_top1": 32,
+     "max_logit_delta": 34.494476318359375,
+     "mean_logit_delta": 2.5468862056732178
+    },
+    "FP16": {
+     "free_agree": 32,
+     "first_div": null,
+     "tf_top1": 32,
+     "max_logit_delta": 34.49418640136719,
+     "mean_logit_delta": 2.548332691192627
+    },
+    "Q15": {
+     "free_agree": 0,
+     "first_div": 0,
+     "tf_top1": 18,
+     "max_logit_delta": 44.575111389160156,
+     "mean_logit_delta": 7.687542915344238
+    },
+    "INT8": {
+     "free_agree": 4,
+     "first_div": 4,
+     "tf_top1": 30,
+     "max_logit_delta": 35.54899978637695,
+     "mean_logit_delta": 2.8961915969848633
+    }
+   }
+  },
+  {
+   "prompt": "What is the largest planet?",
+   "prompt_tokens": 44,
+   "ref_tokens": [
+    565,
+    18515,
+    537,
+    11,
+    3472,
+    14524,
+    2084,
+    549,
+    10799,
+    17695,
+    823,
+    10799,
+    6118,
+    796,
+    805,
+    1017,
+    14524,
+    731,
+    540,
+    549,
+    13796,
+    10799,
+    17695,
+    709,
+    830,
+    16337,
+    2566,
+    1968,
+    4644,
+    774,
+    4529,
+    731
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 27,
+     "first_div": 27,
+     "tf_top1": 31,
+     "max_logit_delta": 17.86882781982422,
+     "mean_logit_delta": 0.8983262777328491
+    },
+    "FP16": {
+     "free_agree": 27,
+     "first_div": 27,
+     "tf_top1": 31,
+     "max_logit_delta": 17.875465393066406,
+     "mean_logit_delta": 0.8994916677474976
+    },
+    "Q15": {
+     "free_agree": 0,
+     "first_div": 0,
+     "tf_top1": 14,
+     "max_logit_delta": 28.036766052246094,
+     "mean_logit_delta": 4.357831954956055
+    },
+    "INT8": {
+     "free_agree": 27,
+     "first_div": 27,
+     "tf_top1": 31,
+     "max_logit_delta": 18.314064025878906,
+     "mean_logit_delta": 1.0790899991989136
+    }
+   }
+  },
+  {
+   "prompt": "Spell the word cat.",
+   "prompt_tokens": 44,
+   "ref_tokens": [
+    5019,
+    1187,
+    784,
+    4514,
+    8246,
+    537,
+    228,
+    709,
+    227,
+    2101,
+    709,
+    5019,
+    1187,
+    784,
+    4514,
+    8246,
+    537,
+    228,
+    709,
+    227,
+    963,
+    10259,
+    709,
+    5019,
+    1187,
+    784,
+    4514,
+    8246,
+    537,
+    228,
+    709,
+    227
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 32,
+     "first_div": null,
+     "tf_top1": 32,
+     "max_logit_delta": 31.19964599609375,
+     "mean_logit_delta": 1.8668533563613892
+    },
+    "FP16": {
+     "free_agree": 32,
+     "first_div": null,
+     "tf_top1": 32,
+     "max_logit_delta": 31.19689178466797,
+     "mean_logit_delta": 1.8673368692398071
+    },
+    "Q15": {
+     "free_agree": 0,
+     "first_div": 0,
+     "tf_top1": 15,
+     "max_logit_delta": 33.0235595703125,
+     "mean_logit_delta": 5.344976902008057
+    },
+    "INT8": {
+     "free_agree": 32,
+     "first_div": null,
+     "tf_top1": 32,
+     "max_logit_delta": 31.762603759765625,
+     "mean_logit_delta": 2.0428714752197266
+    }
+   }
+  },
+  {
+   "prompt": "What season comes after winter?",
+   "prompt_tokens": 44,
+   "ref_tokens": [
+    1243,
+    8446,
+    935,
+    6050,
+    2164,
+    10093,
+    860,
+    11552,
+    537,
+    11,
+    3472,
+    14524,
+    731,
+    540,
+    549,
+    9740,
+    784,
+    15355,
+    813,
+    731,
+    587,
+    3690,
+    916,
+    5091,
+    587,
+    809,
+    852,
+    1667,
+    805,
+    830,
+    16337,
+    2566
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 32,
+     "first_div": null,
+     "tf_top1": 32,
+     "max_logit_delta": 20.08758544921875,
+     "mean_logit_delta": 1.3078073263168335
+    },
+    "FP16": {
+     "free_agree": 32,
+     "first_div": null,
+     "tf_top1": 32,
+     "max_logit_delta": 20.101932525634766,
+     "mean_logit_delta": 1.3084533214569092
+    },
+    "Q15": {
+     "free_agree": 1,
+     "first_div": 0,
+     "tf_top1": 14,
+     "max_logit_delta": 28.937541961669922,
+     "mean_logit_delta": 4.065986633300781
+    },
+    "INT8": {
+     "free_agree": 10,
+     "first_div": 9,
+     "tf_top1": 31,
+     "max_logit_delta": 20.39629364013672,
+     "mean_logit_delta": 1.443963885307312
+    }
+   }
+  },
+  {
+   "prompt": "Is the moon a star?",
+   "prompt_tokens": 44,
+   "ref_tokens": [
+    2762,
+    535,
+    784,
+    7044,
+    860,
+    1051,
+    774,
+    8785,
+    537,
+    1692,
+    860,
+    774,
+    3837,
+    1119,
+    2926,
+    537,
+    11,
+    3472,
+    14524,
+    2084,
+    549,
+    12968,
+    31998,
+    823,
+    2980,
+    31998,
+    805,
+    1017,
+    14524,
+    731,
+    540,
+    549
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 26,
+     "first_div": 24,
+     "tf_top1": 29,
+     "max_logit_delta": 30.430885314941406,
+     "mean_logit_delta": 1.3696913719177246
+    },
+    "FP16": {
+     "free_agree": 26,
+     "first_div": 24,
+     "tf_top1": 29,
+     "max_logit_delta": 30.429031372070312,
+     "mean_logit_delta": 1.3703025579452515
+    },
+    "Q15": {
+     "free_agree": 1,
+     "first_div": 0,
+     "tf_top1": 16,
+     "max_logit_delta": 39.46855545043945,
+     "mean_logit_delta": 4.981621742248535
+    },
+    "INT8": {
+     "free_agree": 26,
+     "first_div": 24,
+     "tf_top1": 29,
+     "max_logit_delta": 30.54802703857422,
+     "mean_logit_delta": 1.5032949447631836
+    }
+   }
+  },
+  {
+   "prompt": "How many legs does a spider have?",
+   "prompt_tokens": 47,
+   "ref_tokens": [
+    556,
+    1359,
+    1719,
+    1271,
+    731,
+    543,
+    13951,
+    537,
+    228,
+    709,
+    227,
+    2101,
+    709,
+    4604,
+    1932,
+    13951,
+    2157,
+    774,
+    1359,
+    1719,
+    1157,
+    554,
+    228,
+    709,
+    227,
+    963,
+    10259,
+    709,
+    556,
+    1359,
+    1719,
+    1271
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 32,
+     "first_div": null,
+     "tf_top1": 32,
+     "max_logit_delta": 29.843772888183594,
+     "mean_logit_delta": 2.4591386318206787
+    },
+    "FP16": {
+     "free_agree": 32,
+     "first_div": null,
+     "tf_top1": 32,
+     "max_logit_delta": 29.847557067871094,
+     "mean_logit_delta": 2.4598591327667236
+    },
+    "Q15": {
+     "free_agree": 0,
+     "first_div": 0,
+     "tf_top1": 19,
+     "max_logit_delta": 34.32255554199219,
+     "mean_logit_delta": 4.808758735656738
+    },
+    "INT8": {
+     "free_agree": 32,
+     "first_div": null,
+     "tf_top1": 32,
+     "max_logit_delta": 30.091514587402344,
+     "mean_logit_delta": 2.486964702606201
+    }
+   }
+  },
+  {
+   "prompt": "What is the color of grass?",
+   "prompt_tokens": 45,
+   "ref_tokens": [
+    1243,
+    1678,
+    813,
+    12477,
+    1097,
+    9982,
+    12024,
+    10107,
+    910,
+    784,
+    8219,
+    823,
+    7792,
+    3555,
+    537,
+    2370,
+    2716,
+    8826,
+    2340,
+    13887,
+    535,
+    21738,
+    535,
+    3937,
+    535,
+    823,
+    3703,
+    537,
+    805,
+    3212,
+    709,
+    27434
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 23,
+     "first_div": 23,
+     "tf_top1": 27,
+     "max_logit_delta": 31.57910919189453,
+     "mean_logit_delta": 1.804978609085083
+    },
+    "FP16": {
+     "free_agree": 23,
+     "first_div": 23,
+     "tf_top1": 27,
+     "max_logit_delta": 31.582008361816406,
+     "mean_logit_delta": 1.8060157299041748
+    },
+    "Q15": {
+     "free_agree": 0,
+     "first_div": 0,
+     "tf_top1": 9,
+     "max_logit_delta": 38.163291931152344,
+     "mean_logit_delta": 5.183038234710693
+    },
+    "INT8": {
+     "free_agree": 23,
+     "first_div": 23,
+     "tf_top1": 27,
+     "max_logit_delta": 31.861934661865234,
+     "mean_logit_delta": 1.8562142848968506
+    }
+   }
+  },
+  {
+   "prompt": "Count from one to five.",
+   "prompt_tokens": 44,
+   "ref_tokens": [
+    540,
+    535,
+    731,
+    541,
+    535,
+    731,
+    542,
+    535,
+    731,
+    543,
+    535,
+    731,
+    544,
+    805,
+    1243,
+    3095,
+    1064,
+    1342,
+    817,
+    5549,
+    860,
+    7344,
+    549,
+    6890,
+    1060,
+    731,
+    540,
+    823,
+    17723,
+    1060,
+    731,
+    544
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 25,
+     "first_div": 25,
+     "tf_top1": 30,
+     "max_logit_delta": 27.367652893066406,
+     "mean_logit_delta": 1.3962810039520264
+    },
+    "FP16": {
+     "free_agree": 25,
+     "first_div": 25,
+     "tf_top1": 30,
+     "max_logit_delta": 27.3701171875,
+     "mean_logit_delta": 1.3969818353652954
+    },
+    "Q15": {
+     "free_agree": 1,
+     "first_div": 0,
+     "tf_top1": 15,
+     "max_logit_delta": 46.514015197753906,
+     "mean_logit_delta": 7.6471171379089355
+    },
+    "INT8": {
+     "free_agree": 11,
+     "first_div": 10,
+     "tf_top1": 28,
+     "max_logit_delta": 27.060768127441406,
+     "mean_logit_delta": 1.6103702783584595
+    }
+   }
+  },
+  {
+   "prompt": "What language is spoken in Japan?",
+   "prompt_tokens": 45,
+   "ref_tokens": [
+    31227,
+    6330,
+    860,
+    20228,
+    809,
+    2098,
+    5914,
+    823,
+    10963,
+    537,
+    11,
+    3472,
+    14524,
+    2084,
+    549,
+    10799,
+    17695,
+    823,
+    784,
+    15204,
+    6118,
+    16644,
+    805,
+    1017,
+    14524,
+    731,
+    540,
+    549,
+    9740,
+    784,
+    15204,
+    6118
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 29,
+     "first_div": 28,
+     "tf_top1": 31,
+     "max_logit_delta": 27.51764678955078,
+     "mean_logit_delta": 1.2990719079971313
+    },
+    "FP16": {
+     "free_agree": 29,
+     "first_div": 28,
+     "tf_top1": 31,
+     "max_logit_delta": 27.523582458496094,
+     "mean_logit_delta": 1.29978346824646
+    },
+    "Q15": {
+     "free_agree": 1,
+     "first_div": 0,
+     "tf_top1": 16,
+     "max_logit_delta": 42.42766189575195,
+     "mean_logit_delta": 4.566161155700684
+    },
+    "INT8": {
+     "free_agree": 18,
+     "first_div": 18,
+     "tf_top1": 30,
+     "max_logit_delta": 28.075523376464844,
+     "mean_logit_delta": 1.4295541048049927
+    }
+   }
+  },
+  {
+   "prompt": "Name an animal that can fly.",
+   "prompt_tokens": 45,
+   "ref_tokens": [
+    1243,
+    12721,
+    860,
+    784,
+    828,
+    22658,
+    537,
+    228,
+    709,
+    227,
+    2101,
+    709,
+    1105,
+    954,
+    7988,
+    935,
+    1097,
+    30967,
+    537,
+    228,
+    709,
+    227,
+    963,
+    10259,
+    709,
+    1243,
+    12721,
+    860,
+    784,
+    828,
+    22658,
+    537
+   ],
+   "fmt": {
+    "FP32": {
+     "free_agree": 29,
+     "first_div": 29,
+     "tf_top1": 30,
+     "max_logit_delta": 29.21137237548828,
+     "mean_logit_delta": 2.2423696517944336
+    },
+    "FP16": {
+     "free_agree": 29,
+     "first_div": 29,
+     "tf_top1": 30,
+     "max_logit_delta": 29.207313537597656,
+     "mean_logit_delta": 2.2432057857513428
+    },
+    "Q15": {
+     "free_agree": 0,
+     "first_div": 0,
+     "tf_top1": 16,
+     "max_logit_delta": 29.8590087890625,
+     "mean_logit_delta": 4.556695938110352
+    },
+    "INT8": {
+     "free_agree": 1,
+     "first_div": 1,
+     "tf_top1": 29,
+     "max_logit_delta": 29.58074188232422,
+     "mean_logit_delta": 2.3324201107025146
+    }
+   }
+  }
+ ]
+}
