@@ -16,3 +16,6 @@ https://docs.nostalgialab.org/	2026-11-17	docs	NostalgiaDB offers metadata SQLit
 https://nostalgialab.org/programs	2026-11-17	docs	NostalgiaDB describes 1977–2005 game records, but API availability is restricted and no explicit corpus reuse license established (S119).
 https://retro.gg/api	2026-11-17	docs	Retro Spirit API explicitly NC-ND/noncommercial; exclude from model training (S120).
 https://www.regvault.org/terms	2026-11-17	docs	REG-Vault terms prohibit commercial description reuse and bulk export; exclude absent separate grant (S121).
+https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu	2026-11-17	docs	Primary card: ODC-By and Common Crawl terms; 1.3T threshold-3 or 5.4T threshold-2 reported tokens; code likely sparse; streamable.
+https://huggingface.co/datasets/mlfoundations/dclm-baseline-1.0	2026-11-17	docs	Primary card explicitly restricts intended use to research, despite CC-BY metadata; do not adopt as production standard without upstream clarification.
+https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus	2026-11-17	docs	Primary card bundles 220B FineWeb-Edu-Dedup, 39M Cosmopedia-v2 rows and Python-Edu; licenses and tokenizers are not uniform D640 counts.
