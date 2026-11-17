@@ -1,4 +1,4 @@
-Incomplete: pass 111 — CC v1 at 170/320 shards; current P2 mix re-tokenization at 397,197 rows and running; corpus gates remain open.
+Incomplete: pass 112 — current P2 tokenization is at 600,064/789,952 rows and live; CC v1 is 176/320 shards; final gates remain open.
 Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
@@ -318,5 +318,12 @@ Latest: Common Corpus acquisition complete (320/320 G4a shards, 143,308,291,891 
 - CC v1 marker snapshot advanced to 170/320 completed shards, 1,933,778 selected eligible docs / 16,431,568,363 D640 tokens (only exact v1 markers); PID 4912 still live. These are pre-dedup candidate counts.
 - Schema request still queued/unanswered at last check; P2 null-license rights unresolved. Full source acquisition, accepted quality policy/language-ID, global exact/near dedup, full decontamination, final manifest and summary remain open.
 - Next: let the two validated jobs complete/advance, then verify row provenance and proceed with cross-source processing.
+
+
+## Pass 112 — P2 and CC tokenization verified advancing
+- Revalidated native goal and lane scope; schema mailbox still had no reply at the last check. Polled session 74896: P2 PID 97435 remains live and flushed 600,064 rows / 732,735,844 D640 tokens; subsequent JSONL length can be ahead of last complete progress message. Target table total 789,952; output still incomplete. P2 all-null license means the resulting data remains rights-unresolved.
+- CC v1 markers: 176/320 complete; 2,001,642 selected eligible documents / 17,001,062,519 D640 tokens. This advances from 170 shards; pre-dedup candidate totals only.
+- Added b-b1lv7 progress comment. All-source global exact/near dedup, measured finalized quality/language ID, decontam13, rights admission, complete source coverage, final manifest/summary and schema agreement remain unfulfilled.
+- Next: keep existing tokenization sessions running, then verify process terminal state and full rows before including stable outputs in corpus-wide gates.
 
 Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.

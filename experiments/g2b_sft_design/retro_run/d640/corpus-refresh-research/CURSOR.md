@@ -627,3 +627,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - CC v1 marker snapshot advanced to 170/320 completed shards, 1,933,778 selected eligible docs / 16,431,568,363 D640 tokens (only exact v1 markers); PID 4912 still live. These are pre-dedup candidate counts.
 - Schema request still queued/unanswered at last check; P2 null-license rights unresolved. Full source acquisition, accepted quality policy/language-ID, global exact/near dedup, full decontamination, final manifest and summary remain open.
 - Next: let the two validated jobs complete/advance, then verify row provenance and proceed with cross-source processing.
+
+
+## Pass 112 — P2 and CC tokenization verified advancing
+- Revalidated native goal and lane scope; schema mailbox still had no reply at the last check. Polled session 74896: P2 PID 97435 remains live and flushed 600,064 rows / 732,735,844 D640 tokens; subsequent JSONL length can be ahead of last complete progress message. Target table total 789,952; output still incomplete. P2 all-null license means the resulting data remains rights-unresolved.
+- CC v1 markers: 176/320 complete; 2,001,642 selected eligible documents / 17,001,062,519 D640 tokens. This advances from 170 shards; pre-dedup candidate totals only.
+- Added b-b1lv7 progress comment. All-source global exact/near dedup, measured finalized quality/language ID, decontam13, rights admission, complete source coverage, final manifest/summary and schema agreement remain unfulfilled.
+- Next: keep existing tokenization sessions running, then verify process terminal state and full rows before including stable outputs in corpus-wide gates.
