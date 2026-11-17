@@ -24,7 +24,8 @@ def main() -> int:
         f'-DT64_SMOL_MAX_NEW={args.tokens}', '-DT64_SMOL_MAX_CTX=160',
         '-DT64_SMOL_PROMPT_TRUNC=1', '-DT64_SMOL_PROMPT=1',
         '-Ibenchmarks/n64', 'benchmarks/n64/falcon_decoder.c',
-        'benchmarks/n64/host_smol/main_falcon.c', '-lm', '-o', str(binary),
+        'benchmarks/n64/host_smol/main_falcon.c',
+        'benchmarks/n64/host_smol/n64_math.c', '-lm', '-o', str(binary),
     ]
     subprocess.run(cmd, cwd=ROOT, check=True, timeout=300)
     env = dict(os.environ, T64_PACK=str(pack))

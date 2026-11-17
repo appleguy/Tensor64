@@ -8,6 +8,7 @@
 
 #ifdef T64_NATIVE_FALCON
 #define T64_NATIVE_SMOL 1
+#include "host_smol/n64_math.h"
 #endif
 #ifdef T64_NATIVE_SMOL
 #include "host_smol/shim.h"
@@ -107,6 +108,13 @@ static void sd_eval_dispatch_epilogue(const uint32_t *meta, const uint16_t *dg_b
 #endif
 #ifndef T64_FALCON_TOKEN_CRC
 #define T64_FALCON_TOKEN_CRC 0
+#endif
+#ifdef T64_NATIVE_FALCON
+#define T64_FALCON_EXPF(x) t64_n64_expf(x)
+#define T64_FALCON_LOG1PF(x) t64_n64_log1pf(x)
+#else
+#define T64_FALCON_EXPF(x) expf(x)
+#define T64_FALCON_LOG1PF(x) log1pf(x)
 #endif
 
 #ifndef T64_FALCON_CACHED_ACT
@@ -1085,6 +1093,55 @@ static const sd_tensor_t *sd_tensor(const sd_t *s, uint32_t layer, uint32_t whic
 
 enum { SD_IN = 0, SD_Q, SD_K, SD_V, SD_O, SD_OUT, SD_GATE, SD_UP, SD_DOWN };
 
+/* Correctly rounded binary32 division, independent of host/MIPS FPU divide. */
+static float sd_div_rne(float a, float b)
+{
+    uint32_t ab, bb;
+    memcpy(&ab, &a, sizeof(ab));
+    memcpy(&bb, &b, sizeof(bb));
+    uint32_t ae = (ab >> 23) & 0xffu, be = (bb >> 23) & 0xffu;
+    if (ae == 0u || ae == 0xffu || be == 0u || be == 0xffu) {
+        return a / b;
+    }
+
+    uint32_t numerator_sig = 0x800000u | (ab & 0x7fffffu);
+    uint32_t denominator_sig = 0x800000u | (bb & 0x7fffffu);
+    int32_t result_exponent = (int32_t)ae - (int32_t)be;
+    uint32_t shift = 23u;
+    if (numerator_sig < denominator_sig) {
+        --result_exponent;
+        shift = 24u;
+    }
+
+    uint32_t quotient = 0, remainder = 0;
+    for (int32_t bit = 47; bit >= 0; --bit) {
+        uint32_t numerator_bit = bit >= (int32_t)shift
+            ? (numerator_sig >> (bit - (int32_t)shift)) & 1u : 0u;
+        remainder = (remainder << 1) | numerator_bit;
+        quotient <<= 1;
+        if (remainder >= denominator_sig) {
+            remainder -= denominator_sig;
+            quotient |= 1u;
+        }
+    }
+    uint32_t twice_remainder = remainder << 1;
+    if (twice_remainder > denominator_sig ||
+        (twice_remainder == denominator_sig && (quotient & 1u) != 0u)) {
+        ++quotient;
+    }
+    if (quotient == (1u << 24)) {
+        quotient >>= 1;
+        ++result_exponent;
+    }
+    if (result_exponent < -126 || result_exponent > 127) return a / b;
+    uint32_t result = ((ab ^ bb) & 0x80000000u) |
+        ((uint32_t)(result_exponent + 127) << 23) |
+        (quotient & 0x7fffffu);
+    float result_float;
+    memcpy(&result_float, &result, sizeof(result_float));
+    return result_float;
+}
+
 static void sd_quantize(sd_t *s, const float *x, uint32_t cols, uint32_t p)
 {
     uint32_t t0 = TICKS_READ();
@@ -1093,8 +1150,8 @@ static void sd_quantize(sd_t *s, const float *x, uint32_t cols, uint32_t p)
         float a = fabsf(x[c]);
         if (a > max_abs) max_abs = a;
     }
-    float scale = max_abs == 0.0f ? 1.0f : max_abs / 32767.0f;
-    float inverse = 1.0f / scale;
+    float scale = max_abs == 0.0f ? 1.0f : sd_div_rne(max_abs, 32767.0f);
+    float inverse = sd_div_rne(1.0f, scale);
     int16_t *a = s->act + (size_t)p * cols;
     uint32_t groups = cols / SD_GROUP;
     for (uint32_t g = 0; g < groups; ++g) {
@@ -1791,7 +1848,7 @@ static void sd_rms_norm(const float *x, float *y, const float *w, float eps)
 {
     double sum = 0.0;
     for (uint32_t i = 0; i < SD_HID; ++i) sum += (double)x[i] * x[i];
-    float inv = 1.0f / sqrtf((float)(sum / SD_HID) + eps);
+    float inv = sd_div_rne(1.0f, sqrtf((float)(sum / SD_HID) + eps));
     for (uint32_t i = 0; i < SD_HID; ++i) y[i] = (x[i] * inv) * w[i];
 }
 
@@ -1869,8 +1926,8 @@ static void sd_kv_store(const sd_t *s, uint32_t layer, uint32_t which, uint32_t 
         const float *v = x + h * SD_HD;
         float m = 0.0f;
         for (uint32_t i = 0; i < SD_HD; ++i) { float a = v[i] < 0 ? -v[i] : v[i]; if (a > m) m = a; }
-        float inv = m > 0.0f ? 127.0f / m : 0.0f;
-        sc[h] = m / 127.0f;
+        float inv = m > 0.0f ? sd_div_rne(127.0f, m) : 0.0f;
+        sc[h] = sd_div_rne(m, 127.0f);
         for (uint32_t i = 0; i < SD_HD; ++i) {
             float r = v[i] * inv;
             d[h * SD_HD + i] = (int8_t)(int32_t)(r >= 0.0f ? r + 0.5f : r - 0.5f);
@@ -1883,7 +1940,7 @@ static void sd_attention(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
 {
     uint32_t t0 = TICKS_READ();
     float scores[T64_SMOL_MAX_CTX];
-    const float scale = 1.0f / sqrtf((float)SD_HD);
+    const float scale = sd_div_rne(1.0f, sqrtf((float)SD_HD));
     for (uint32_t p = 0; p < P; ++p) {
         uint32_t n = pos0 + p + 1u;
         float k_scale[SD_KVH][T64_SMOL_MAX_CTX];
@@ -1907,10 +1964,10 @@ static void sd_attention(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
             }
             float denom = 0.0f;
             for (uint32_t j = 0; j < n; ++j) {
-                scores[j] = expf(scores[j] - maximum);
+                scores[j] = T64_FALCON_EXPF(scores[j] - maximum);
                 denom += scores[j];
             }
-            float inv = 1.0f / denom;
+            float inv = sd_div_rne(1.0f, denom);
             float ctx[SD_HD];
             for (uint32_t i = 0; i < SD_HD; i += 8) {
                 ctx[i + 0] = 0.0f;
@@ -1955,7 +2012,7 @@ static void sd_attention(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
 {
     uint32_t t0 = TICKS_READ();
     float scores[T64_SMOL_MAX_CTX];
-    const float scale = 1.0f / sqrtf((float)SD_HD);
+    const float scale = sd_div_rne(1.0f, sqrtf((float)SD_HD));
     for (uint32_t p = 0; p < P; ++p) {
         uint32_t n = pos0 + p + 1u;
         for (uint32_t head = 0; head < SD_QH; ++head) {
@@ -1987,13 +2044,13 @@ static void sd_attention(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
                 else if (s_eval_ctx && s_eval_ctx->exp_approx_mode == 2)
                     scores[j] = sd_eval_exp_poly(sc);
                 else
-                    scores[j] = expf(sc);
+                    scores[j] = T64_FALCON_EXPF(sc);
 #else
-                scores[j] = expf(sc);
+                scores[j] = T64_FALCON_EXPF(sc);
 #endif
                 denom += scores[j];
             }
-            float inv = 1.0f / denom;
+            float inv = sd_div_rne(1.0f, denom);
 #if T64_FALCON_FINE_PROFILE
             uint32_t t_at2 = TICKS_READ();
             s->prof.attn_softmax += t_at2 - t_at1;
@@ -2026,7 +2083,8 @@ static float sd_silu(float x)
         if (s_eval_ctx->silu_approx_mode == 2) return sd_eval_silu_poly(x);
     }
 #endif
-    return x >= 0.0f ? x / (1.0f + expf(-x)) : x * expf(x) / (1.0f + expf(x));
+    return x >= 0.0f ? x / (1.0f + T64_FALCON_EXPF(-x))
+        : x * T64_FALCON_EXPF(x) / (1.0f + T64_FALCON_EXPF(x));
 }
 
 static const float *sd_lp(const sd_t *s, uint32_t layer)
@@ -2074,7 +2132,7 @@ static void sd_mamba_step(sd_t *s, uint32_t L, const float *proj, float *y)
     }
     int16_t B_q15[SD_SSM_N];
     if (maxB > 0.0f) {
-        float invB = 32767.0f / maxB;
+        float invB = sd_div_rne(32767.0f, maxB);
         for (uint32_t n = 0; n < SD_SSM_N; ++n) {
             B_q15[n] = (int16_t)lrintf(B[n] * invB);
         }
@@ -2089,7 +2147,7 @@ static void sd_mamba_step(sd_t *s, uint32_t L, const float *proj, float *y)
     }
     int16_t C_q15[SD_SSM_N];
     if (maxC > 0.0f) {
-        float invC = 16383.0f / maxC;
+        float invC = sd_div_rne(16383.0f, maxC);
         for (uint32_t n = 0; n < SD_SSM_N; ++n) {
             C_q15[n] = (int16_t)lrintf(C[n] * invC);
         }
@@ -2108,8 +2166,8 @@ static void sd_mamba_step(sd_t *s, uint32_t L, const float *proj, float *y)
     /* Precompute r and c parameters for all 768 rows */
     for (uint32_t hd = 0; hd < SD_SSM_HEADS; ++hd) {
         float d = dt[hd] + dt_bias[hd];
-        float dth = d > 20.0f ? d : log1pf(expf(d));
-        float dA = expf(A[hd] * dth);
+        float dth = d > 20.0f ? d : T64_FALCON_LOG1PF(T64_FALCON_EXPF(d));
+        float dA = T64_FALCON_EXPF(A[hd] * dth);
         for (uint32_t p = 0; p < SD_SSM_HD; ++p) {
             uint32_t row = hd * SD_SSM_HD + p;
             float xv = x[row], dtx = dth * xv;
@@ -2117,8 +2175,8 @@ static void sd_mamba_step(sd_t *s, uint32_t L, const float *proj, float *y)
             float m_next = dA * m_prev + fabsf(dtx) * maxB;
             int16_t r_q15 = 0, c_q15 = 0;
             if (m_next > 1e-12f) {
-                float r = (dA * m_prev) / m_next;
-                float c = (maxB > 0.0f) ? (dtx * maxB) / m_next : 0.0f;
+                float r = sd_div_rne(dA * m_prev, m_next);
+                float c = (maxB > 0.0f) ? sd_div_rne(dtx * maxB, m_next) : 0.0f;
                 r_q15 = (int16_t)lrintf(r * 32767.0f);
                 c_q15 = (int16_t)lrintf(c * 32767.0f);
                 scales[row] = m_next;
@@ -2163,7 +2221,7 @@ static void sd_mamba_step(sd_t *s, uint32_t L, const float *proj, float *y)
             float m_next = scales[row];
             float acc = 0.0f;
             if (m_next > 1e-12f) {
-                acc = (float)s->mamba_dots[row] * (m_next * maxC / (32767.0f * 16383.0f));
+                acc = (float)s->mamba_dots[row] * sd_div_rne(m_next * maxC, 32767.0f * 16383.0f);
             }
             y[row] = (acc + D[hd] * xv) * sd_silu(z[row]);
         }
@@ -2177,11 +2235,11 @@ static void sd_mamba_step(sd_t *s, uint32_t L, const float *proj, float *y)
 #if T64_EVAL_HOOKS
         float dth = (s_eval_ctx && s_eval_ctx->softplus_approx_mode == 1)
             ? sd_eval_softplus_poly(d)
-            : (d > 20.0f ? d : log1pf(expf(d)));
+            : (d > 20.0f ? d : T64_FALCON_LOG1PF(T64_FALCON_EXPF(d)));
 #else
-        float dth = d > 20.0f ? d : log1pf(expf(d));
+        float dth = d > 20.0f ? d : T64_FALCON_LOG1PF(T64_FALCON_EXPF(d));
 #endif
-        float dA = expf(A[hd] * dth);
+        float dA = T64_FALCON_EXPF(A[hd] * dth);
         for (uint32_t p = 0; p < SD_SSM_HD; ++p) {
             uint32_t row = hd * SD_SSM_HD + p;
             float xv = x[row], dtx = dth * xv;
@@ -2190,8 +2248,8 @@ static void sd_mamba_step(sd_t *s, uint32_t L, const float *proj, float *y)
             float acc = 0.0f;
 
             if (m_next > 1e-12f) {
-                float r = (dA * m_prev) / m_next;
-                float c = (maxB > 0.0f) ? (dtx * maxB) / m_next : 0.0f;
+                float r = sd_div_rne(dA * m_prev, m_next);
+                float c = (maxB > 0.0f) ? sd_div_rne(dtx * maxB, m_next) : 0.0f;
                 int32_t r_q15 = (int32_t)lrintf(r * 32767.0f);
                 int32_t c_q15 = (int32_t)lrintf(c * 32767.0f);
 
@@ -2204,7 +2262,7 @@ static void sd_mamba_step(sd_t *s, uint32_t L, const float *proj, float *y)
                     dot_int += (int32_t)st[n] * (int32_t)C_q15[n];
                 }
                 scales[row] = m_next;
-                acc = (float)dot_int * (m_next * maxC / (32767.0f * 16383.0f));
+                acc = (float)dot_int * sd_div_rne(m_next * maxC, 32767.0f * 16383.0f);
             } else {
                 for (uint32_t n = 0; n < SD_SSM_N; ++n) st[n] = 0;
                 scales[row] = 0.0f;
@@ -2219,8 +2277,8 @@ static void sd_mamba_step(sd_t *s, uint32_t L, const float *proj, float *y)
     sd_state_t *st = (sd_state_t *)s->ssm + (size_t)L * SD_SSM_HEADS * SD_SSM_HD * SD_SSM_N;
     for (uint32_t hd = 0; hd < SD_SSM_HEADS; ++hd) {
         float d = dt[hd] + dt_bias[hd];
-        float dth = d > 20.0f ? d : log1pf(expf(d));
-        float dA = expf(A[hd] * dth);
+        float dth = d > 20.0f ? d : T64_FALCON_LOG1PF(T64_FALCON_EXPF(d));
+        float dA = T64_FALCON_EXPF(A[hd] * dth);
         for (uint32_t p = 0; p < SD_SSM_HD; ++p) {
             float xv = x[hd * SD_SSM_HD + p], dtx = dth * xv, acc = 0.0f;
             for (uint32_t n = 0; n < SD_SSM_N; ++n) {
@@ -2711,7 +2769,7 @@ static bool sd_init_centroids(sd_t *s)
                 }
             }
         }
-        float inv_rows = 1.0f / (float)S;
+        float inv_rows = sd_div_rne(1.0f, (float)S);
         for (uint32_t i = 0; i < T->cols; ++i) c[i] *= inv_rows;
     }
     s->prof.bytes = 0;
