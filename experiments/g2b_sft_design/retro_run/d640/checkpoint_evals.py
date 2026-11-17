@@ -1,5 +1,5 @@
 """Read-only D640 checkpoint checks (RECIPE items 3 and 5): routing, shared KV, QAT, length. CPU, no training."""
-import hashlib, json, math, sys
+import argparse, hashlib, json, math, sys
 from pathlib import Path
 import torch, torch.nn.functional as F
 
@@ -8,15 +8,26 @@ sys.path.insert(0, str(ROOT))
 from experiments.t64_quality.t64cs_hybrid import build_model
 from experiments.g2b_sft_design import templates
 
-CKPT = sys.argv[1]
-OUT = sys.argv[2]
+HERE = Path(__file__).resolve().parent
+ap = argparse.ArgumentParser(description=__doc__)
+ap.add_argument("--ckpt", required=True, help="D640 checkpoint .pt (any copy; model-only or full)")
+ap.add_argument("--step", type=int, default=None, help="expected step; abort if the checkpoint disagrees (default: take it from the checkpoint)")
+ap.add_argument("--out", default=None, help="output stem; writes <stem>.json and <stem>.md (default: CHECKPOINT_EVALS_<step> next to this script)")
+ap.add_argument("--baseline", default=str(HERE / "checkpoint_evals.json"), help="baseline json for the delta column")
+ap.add_argument("--threads", type=int, default=8)
+args = ap.parse_args()
+CKPT = args.ckpt
 TOK = "/Volumes/NVM/Tensor64-Private/working/d640-8k-frozen/tokenizer.json"
 P2 = Path("/Volumes/NVM/Tensor64-Private/working/corpus_admission_p2_v1")
 W, BS = 512, 8
-torch.set_num_threads(8)
+torch.set_num_threads(args.threads)
 torch.manual_seed(0)
 
 ck = torch.load(CKPT, map_location="cpu", weights_only=False)
+STEP = int(ck["step"])
+if args.step is not None and args.step != STEP:
+    sys.exit(f"checkpoint step {STEP} != --step {args.step}")
+OUT = Path(args.out) if args.out else HERE / f"CHECKPOINT_EVALS_{STEP}"
 model = build_model(ck["arch_config"])
 model.load_state_dict(ck["model_state_dict"], strict=True)
 model.eval()
@@ -91,17 +102,18 @@ ce_qat = torch.cat(ce_qat)
 print(f"qat ce={ce_qat.mean():.5f}", flush=True)
 res["a_agreement"] = [{"group": bi // P, "layer": bi % P, "loop": r, "top1_agree": v[0] / v[1], "n": v[1]} for (bi, r), v in sorted(agree.items())]
 res["qat_ce"] = float(ce_qat.mean())
-# d: per position buckets under the trained path
-res["d_buckets"] = {"0-255": float(ce_qat[:, :256].mean()), "256-511": float(ce_qat[:, 256:].mean()),
+# d: per position buckets under the trained path (512-token windows: positions 0-255 vs 256-511)
+H = W // 2
+res["d_buckets"] = {"0-255": float(ce_qat[:, :H].mean()), "256-511": float(ce_qat[:, H:].mean()),
                     "pos_64": [float(ce_qat[:, k:k + 64].mean()) for k in range(0, W, 64)]}
-d = (ce_qat[:, 256:].mean(1) - ce_qat[:, :256].mean(1))
+d = (ce_qat[:, H:].mean(1) - ce_qat[:, :H].mean(1))
 res["d_buckets"]["late_minus_early"] = {"delta": float(d.mean()), "se": float(d.std(unbiased=True) / math.sqrt(nwin))}
 
 # c: float
 model.enable_qat(False)
 ce_flt = ce_all("float")
 res["c_qat_vs_float"] = {"qat_ce": float(ce_qat.mean()), "float_ce": float(ce_flt.mean()), **paired(ce_qat, ce_flt)}
-res["d_buckets_float"] = {"0-255": float(ce_flt[:, :256].mean()), "256-511": float(ce_flt[:, 256:].mean())}
+res["d_buckets_float"] = {"0-255": float(ce_flt[:, :H].mean()), "256-511": float(ce_flt[:, H:].mean())}
 model.enable_qat(True)
 
 # a: same-token route executed instead of live (unshifted source)
@@ -138,5 +150,49 @@ for name, share in (("shared", True), ("full", False)):
 cfg.kv_share_loops = True
 dec["n_tokens"] = K * L
 res["b_decode"] = dec
-Path(OUT).write_text(json.dumps(res, indent=1))
-print(json.dumps(res, indent=1))
+Path(f"{OUT}.json").write_text(json.dumps(res, indent=1))
+
+# --- report with delta vs baseline (delta = this step - baseline; negative = better)
+bp = Path(args.baseline)
+base = json.loads(bp.read_text()) if bp.exists() else None
+def B(*k):
+    if base is None:
+        return None
+    d = base
+    for x in k:
+        d = d[x]
+    return d
+def f4(x): return "n/a" if x is None else f"{x:.4f}"
+def dl(new, old): return "n/a" if old is None else f"{new - old:+.3f}"
+def row(label, new, old): return f"| {label} | {new:.4f} | {f4(old)} | {dl(new, old)} |"
+bd, bt = B("b_decode"), B("b_tf")
+gap = lambda d: d["full"]["ce"] - d["shared"]["ce"]
+dd = res["b_decode"]; lm = res["d_buckets"]["late_minus_early"]; blm = B("d_buckets", "late_minus_early")
+L = [f"# D640 checkpoint checks, step {STEP}", "",
+     f"Checkpoint `{Path(CKPT).name}` step {STEP} (tokens_seen {res['tokens_seen']}), CPU, eval mode, no training. Baseline = step {B('step')} (`{bp.name}`); delta = this step - baseline (negative = better).",
+     f"Held-out: P2 DEV, {ndocs} docs, {nwin} non-overlapping {W}-token windows, n = {N} target tokens. Script `checkpoint_evals.py`; raw `{Path(OUT).name}.json`.", "",
+     "## a. MoE routing", "", "| route executed | CE | baseline CE | delta vs baseline |", "|---|---|---|---|",
+     row("live prev_token_early", res["qat_ce"], B("qat_ce")),
+     row("same-token", res["a_same_token_ce"]["same_token_ce"], B("a_same_token_ce", "same_token_ce")), "",
+     f"Same-token minus live: {res['a_same_token_ce']['delta']:+.3f} (SE {res['a_same_token_ce']['se']:.3f}); baseline {f4(B('a_same_token_ce', 'delta'))}.", "",
+     "| group | layer | loop | top-1 agree | baseline | delta |", "|---|---|---|---|---|---|"]
+bag = {(r["group"], r["layer"], r["loop"]): r["top1_agree"] for r in base["a_agreement"]} if base else {}
+for r in res["a_agreement"]:
+    o = bag.get((r["group"], r["layer"], r["loop"]))
+    L.append(f"| {r['group']} | {r['layer']} | {r['loop']} | {r['top1_agree']:.3f} | {'n/a' if o is None else format(o, '.3f')} | {dl(r['top1_agree'], o)} |")
+L += ["", "## b. Shared KV", "", "| form | shared CE | full per-loop KV CE | full - shared (SE) | baseline gap | shift |", "|---|---|---|---|---|---|",
+      f"| teacher-forced | {res['b_tf']['shared_ce']:.4f} | {res['b_tf']['full_kv_ce']:.4f} | {res['b_tf']['delta']:+.3f} ({res['b_tf']['se']:.3f}) | {f4(bt and bt['delta'])} | {dl(res['b_tf']['delta'], bt and bt['delta'])} |",
+      f"| decode (prefix recompute, pos 0-63, {dd['n_tokens']} tok) | {dd['shared']['ce']:.4f} | {dd['full']['ce']:.4f} | {gap(dd):+.3f} | {f4(bd and gap(bd))} | {dl(gap(dd), bd and gap(bd))} |", "",
+      f"Decode max |logit diff| vs teacher-forced: {dd['shared']['max_logit_diff_vs_tf']:.1e} (shared), {dd['full']['max_logit_diff_vs_tf']:.1e} (full).", "",
+      "## c. QAT", "", "| forward | CE | baseline CE | delta vs baseline |", "|---|---|---|---|",
+      row("fake-QAT (trained)", res["qat_ce"], B("qat_ce")), row("float", res["c_qat_vs_float"]["float_ce"], B("c_qat_vs_float", "float_ce")), "",
+      f"Float minus QAT: {res['c_qat_vs_float']['delta']:+.3f} (SE {res['c_qat_vs_float']['se']:.3f}); baseline {f4(B('c_qat_vs_float', 'delta'))}.", "",
+      f"## d. Length ({W}-token windows, positions 0-{H-1} vs {H}-{W-1}, trained path)", "",
+      "| positions | CE (QAT) | baseline | delta | CE (float) |", "|---|---|---|---|---|"]
+for k in ("0-255", "256-511"):
+    L.append(row(k, res["d_buckets"][k], B("d_buckets", k))[:-1] + f"| {res['d_buckets_float'][k]:.4f} |")
+L.append(f"| late - early | {lm['delta']:+.3f} (SE {lm['se']:.3f}) | {f4(blm and blm['delta'])} | {dl(lm['delta'], blm and blm['delta'])} | |")
+L += ["", "Per 64-position bucket (QAT): " + ", ".join(f"{x:.3f}" for x in res["d_buckets"]["pos_64"]) +
+      ("; baseline: " + ", ".join(f"{x:.3f}" for x in B("d_buckets", "pos_64")) if base else "")]
+Path(f"{OUT}.md").write_text("\n".join(L) + "\n")
+print("\n".join(L))
