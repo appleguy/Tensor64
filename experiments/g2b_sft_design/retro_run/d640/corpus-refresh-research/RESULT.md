@@ -1,4 +1,4 @@
-Incomplete: pass 88 build live; 86/320 pinned CC shards downloaded, 26 tokenized (278,301 docs / 2.224B D640 tokens); Vault acquisition tokenization underway; schema/dedup/quality/decontamination remain.
+Incomplete: pass 88 continues full build; 155/320 pinned Common Corpus shards downloaded, 45 tokenized (493,170 docs / 4.043B normalized D640 tokens); two Vault FineWeb files tokenized (1.625M docs / 1.986B tokens); P2 and retro processing underway.
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
 Incomplete: pass 86 found zero exact 13-gram hits in the ten-shard sample against available refs; heldout200/full-corpus scans, all-320 dedup, quality and M1/M2 remain.
 
@@ -255,3 +255,7 @@ Next-difficulty: 4.0 — acquisition and full cross-source pipeline remain unfin
 Live update: 86/320 Common Corpus shards SHA-verified (38,820,806,159 bytes); 26 shard manifests cover 278,301 eligible docs and 2,224,206,190 normalized D640 tokens. Vault tokenizer is actively processing the first available FineWeb file (CPU-bound); no Vault shard is committed complete yet. PIDs: aria2c 44875, CC tokenizer 83695, Vault tokenizer 98471.
 
 Next-difficulty: 4.0 — remaining full acquisition, all-source dedup and quality/decontamination stages are substantial.
+
+Current incremental status: 155/320 CC shards SHA-verified (70,340,044,480 bytes); 45 CC shards tokenized (493,170 eligible docs / 4,043,253,673 normalized tokens). FineWeb-Edu 2 present parquet shards tokenized (1,625,368 docs / 1,985,688,148 D640 tokens). The current P2 SQLite retokenizer is still running; no final P2 stats yet. Cleared retro outputs: ArcadeRTFM 4,320 records / 6,382,586 tokens and Pan Docs 75 docs / 107,350 tokens.
+
+Next-difficulty: 4.0 — remaining acquisition and corpus-wide dedup, quality and heldout work remain.
