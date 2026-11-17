@@ -1,15 +1,7 @@
-import json,struct,sys,numpy as np
-def rbin(p,k=32):
-    d=open(p,'rb').read();o=0;r={}
-    while o<len(d):
-        li,n=struct.unpack_from('<II',d,o);o+=8
-        i=d[o:o+li].decode();o+=li
-        ids=np.frombuffer(d,np.int32,n,o);o+=4*n
-        ti=np.frombuffer(d,np.int32,n*k,o).reshape(n,k);o+=4*n*k
-        lp=np.frombuffer(d,np.float16,n*k,o).reshape(n,k);o+=2*n*k
-        r[i]=(ids,ti,lp)
-    return r
-b=rbin(sys.argv[2]);rec=[];mx=0;nd=0;ntok=0
+import json,sys,numpy as np
+sys.path.insert(0,__import__("os").path.dirname(__import__("os").path.abspath(__file__)))
+from kd_bin import read_bin
+b=read_bin(sys.argv[2]);rec=[];mx=0;nd=0;ntok=0
 for l in open(sys.argv[1]):
     j=json.loads(l);ids,ti,lp=b[j['id']];nd+=1
     ja=np.array(j['top_ids']);jl=np.array(j['top_lp'])
