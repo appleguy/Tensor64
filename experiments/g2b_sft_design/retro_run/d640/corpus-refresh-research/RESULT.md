@@ -1,4 +1,4 @@
-Incomplete: pass 137 — expanded quality scan active; full source, schema and final corpus gates incomplete.
+Incomplete: pass 138 — expanded quality scan is processing CC group5; full source and final gates incomplete.
 Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
@@ -474,5 +474,8 @@ Launched a 12-worker quality scan over all 332 available Parquet manifests (320 
 
 ## Pass 137 — quality scan advances; schema reconciliation request sent
 Quality PID 63170/session 51314 remains active at 07:48 elapsed / ~12.9GB RSS, now on CC group4 `subset_4_2.parquet`; no output yet. An independent read-only check of shared NVM-Private `schema5` enrichment receipt verifies all 320 CC fit manifests and same frozen D640 tokenizer totals: 3,465,761 rows / 29,313,199,053 tokens. Its rows use `tok_counts{"27ac228a":N}`, `utf8_bytes`, `raw_sha256`, `teacher_scored`, `content_hash`, `url_origin`, `source_record_id`, `rights_note`, and `text_normalization`. This validates a compatible source schema exists but is not t64-tok-sonnet agreement or quality/decontam acceptance. Peer-mail ID 5969 requests explicit canonical schema/count/hash confirmation; no response claimed.
+
+## Pass 138 — quality scan advances through CC group 5
+At 10:05 elapsed, quality PID 63170/session 51314 is still active (~12.9GB RSS, ~939% CPU) and reading `common_corpus_5/subset_87_8.parquet`; it has emitted no output. t64-tok-sonnet has not replied to schema reconciliation mail 5969. This scan is still an incomplete partial-source pass, not accepted quality filtering.
 
 Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.

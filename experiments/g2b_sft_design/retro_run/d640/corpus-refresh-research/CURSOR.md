@@ -799,3 +799,8 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Read-only audit of the shared NVM-Private `schema5` export found a completed enrichment receipt for all 320 CC fit manifests: 3,465,761 fit rows / 29,313,199,053 tokenizer tokens under frozen SHA `27ac228a...c611`, independently matching the local CC tokenization count. This shared fit schema uses `tok_counts{"27ac228a":N}`, `utf8_bytes`, `raw_sha256`, `teacher_scored`, alongside `content_hash`, `url_origin`, source_record_id, rights_note and text_normalization. It is not evidence of peer agreement or final clean corpus (quality/decontam pending).
 - Sent peer-mail ID 5969 to t64-tok-sonnet asking to confirm/correct canonical count/hash field names and required provenance fields; inbox had no new response before this send. No schema agreement claimed.
 - Next: keep quality scan live; audit completion/samples. Fold peer reply if it arrives, continue missing source acquisition and all-corpus final gates.
+
+## Pass 138 — quality scan advances through CC group 5
+- Session 51314 / PID 63170 remains live at 10:05 elapsed / ~12.9GB RSS / ~939% CPU; `lsof` shows CC group5 shard `subset_87_8.parquet`. No output has emitted yet. This confirms continued input progress, not completion.
+- t64-tok-sonnet inbox still has no response to schema reconciliation mail 5969; no agreement claimed. Full-source and final gates remain unchanged.
+- Next: maintain the current scan, inspect complete output and samples, then address broad quality policy and remaining source/contamination requirements.
