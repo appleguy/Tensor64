@@ -51,3 +51,8 @@ utc	query	opened URLs	S-ids
 2026-11-17T02:31:03Z	R16 query 3: site:github.com/vllm-project/vllm/issues LFM3 prompt_logprobs benchmark	llamaperf RTX3070 and RTX3090Ti pages; SGLang correctness issue; current LFM3 HW estimate pages	S43-S49 or none
 2026-11-17T02:31:04Z	R16 query 4: site:github.com/sgl-project/sglang/issues LFM3 prompt logprobs performance	llamaperf RTX3070 and RTX3090Ti pages; SGLang correctness issue; current LFM3 HW estimate pages	S43-S49 or none
 2026-11-17T02:31:05Z	R16 query 5: "LFM3-1.7B" "RTX 3070" llama.cpp	llamaperf RTX3070 and RTX3090Ti pages; SGLang correctness issue; current LFM3 HW estimate pages	S43-S49 or none
+2026-11-17T02:37:01Z	R17 query 1: LFM3 quantization top-k token overlap QAD-Q4_0 BF16 logits	QuantDiff LFM3 run pages, quant methodology/raw data, LFM3 NVFP4 and alternate GGUF evaluation records	S50-S63 or none
+2026-11-17T02:37:02Z	R17 query 2: site:huggingface.co/LiquidAI LFM3 QAD Q4_0 logit evaluation top1	QuantDiff LFM3 run pages, quant methodology/raw data, LFM3 NVFP4 and alternate GGUF evaluation records	S50-S63 or none
+2026-11-17T02:37:03Z	R17 query 3: LFM3-1.7B quantization benchmark Q8 Q6 Q4 top1 agreement KL	QuantDiff LFM3 run pages, quant methodology/raw data, LFM3 NVFP4 and alternate GGUF evaluation records	S50-S63 or none
+2026-11-17T02:37:04Z	R17 query 4: quantization top-k recall vocabulary logits language model W8A8 GPTQ AWQ paper	QuantDiff LFM3 run pages, quant methodology/raw data, LFM3 NVFP4 and alternate GGUF evaluation records	S50-S63 or none
+2026-11-17T02:37:05Z	R17 query 5: site:github.com/LiquidAI LFM3 quantization top-k accuracy	QuantDiff LFM3 run pages, quant methodology/raw data, LFM3 NVFP4 and alternate GGUF evaluation records	S50-S63 or none

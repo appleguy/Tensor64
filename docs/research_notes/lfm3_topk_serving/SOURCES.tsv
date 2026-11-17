@@ -52,3 +52,17 @@ https://github.com/sgl-project/sglang/issues/20711	2026-11-17	forum	SGLang v0.5.
 https://rigperdollar.com/models/lfm3-1.7b/	2026-11-17	product	Secondary hardware estimator reports llama.cpp architecture support as master-only at an older checked date; avoid current install-status claim from stale snapshot.
 https://llmrun.dev/model/liquidai-lfm3-1-7b	2026-11-17	product	RTX4090 ~455 tok/s is based on bandwidth/model-size formula, not measured prompt throughput; cannot support target estimate.
 https://runslocalai.com/gpu/rtx-3070	2026-11-17	product	Current RTX3070 model table lacks LFM3; previously displayed LFM3 ~146 tok/s estimate is absent from this live opened page and is not a measured prefill result.
+https://www.quantdiff.com/models/lfm3-1.7b/	2026-11-17	product	Compares Q8/Q6/Q4 KLD and same-top-1, quality and M2 Pro pp512; no top-K set overlap.
+https://abliteration.org/models/orcarouter/LFM3-1.7B-abliterated-GGUF	2026-11-17	product	Independent full-vocabulary KLD and next-token match on 2K-context wikitext; does not report top-K set recall.
+https://huggingface.co/aceflooder/LFM3-1.7B-OT3-2M-GGUF	2026-11-17	repo	Trained Q8/Q6/Q4 benchmark reports downstream accuracy/decode, no target GPU prefill or top-K overlap.
+https://huggingface.co/BennyDaBall/LFM3-1.7B-NVFP4-GGUF	2026-11-17	repo	RTX5090 apples-to-apples report: llama.cpp b12110 pp512 Q8=48.5k, NVFP4=49.5k; 167K-token KLD and same-top1 metrics, not top-K overlap.
+https://huggingface.co/Arki05/LFM3-1.7B-GGUF	2026-11-17	repo	Large custom calibration set and per-quant assistant/all-token KLD; no top-K recall and custom quant format accuracy claims need primary artifact scrutiny.
+https://www.quantdiff.com/runs/20261027T223256_lfm3-1.7b--lmstudio-community--q8_0/	2026-11-17	product	Q8 full run is reproducible: exact gguf revision/hash, llama.cpp build, commands, test corpus, same-top-token 98.25%; not top-K set metric.
+https://www.quantdiff.com/methodology/	2026-11-17	docs	Methodology specifies full-vocab KLD at 25,500 positions, reports same-top-token only, exact reproducibility; no top-k overlap measured.
+https://www.quantdiff.com/runs/20261027T224450_lfm3-1.7b--lmstudio-community--q6_k/	2026-11-17	product	Q6 run detail page, supports reproducible KLD/top-1 comparison, not top-K overlap.
+https://huggingface.co/lmstudio-community/LFM3-1.7B-GGUF	2026-11-17	repo	Quant repository metadata and file artifact page; run pages provide hashed revision.
+https://huggingface.co/datasets	2026-11-17	product	Generic Hugging Face dataset index was incidentally opened; no task evidence.
+https://www.quantdiff.com/logs/20261027T223256_lfm3-1.7b--lmstudio-community--q8_0/kld.log	2026-11-17	product	Raw Q8 run prints per-chunk KLD and same top-p/top token summaries; no top-k intersection metric.
+https://www.quantdiff.com/logs/20261027T223256_lfm3-1.7b--lmstudio-community--q8_0/llama_bench.log	2026-11-17	product	Raw llama-bench output is available with run record; performance is Apple M2 Pro, not NVIDIA targets.
+https://www.quantdiff.com/data/	2026-11-17	product	Open data export and benchmark dataset/data code are available for independent reproduction.
+https://huggingface.co/models	2026-11-17	product	Generic model catalogue was incidentally opened; no task evidence.
