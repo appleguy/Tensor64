@@ -21,3 +21,14 @@ https://github.com/turboderp-org/exllamav3/blob/master/README.md	2026-11-17	repo
 https://raytone-lab.github.io/awesome-local-inference-recipes/hw/rtx-3090.html	2026-11-17	forum	Secondary index links RTX 3090 LFM3 llama.cpp ~21.7k prefill tok/s, but original is blocked and setup incomplete.
 https://www.fitmyllm.com/reports/rtx-4090-24gb	2026-11-17	product	Measured generic RTX4090 llama.cpp pp figures with explicit machine/version/method; not LFM3.
 https://localllmrig.com/can-i-run/lfm3-1.7b/rtx-4090	2026-11-17	product	LFM3 GPU speed values are explicitly estimates, not measured prefill throughput.
+https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/README.md	2026-11-17	docs	Official architecture 13 conv/5 sliding/6 global attention, 128K vocab; vendor lists vLLM and SGLang.
+https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF	2026-11-17	docs	Official GGUF card supports llama.cpp >=b11960 and documents Windows install, QAD Q4, quant file sizes.
+https://raytone-lab.github.io/awesome-local-inference-recipes/hw/rtx-3090.html	2026-11-17	forum	Secondary sourced index says RTX3090 LFM3 llama.cpp ~21.7k prefill at 256K context; original X inaccessible.
+https://fastflowlm.com/docs/benchmarks/lfm3_results/	2026-11-17	product	LFM3 NPU prefill results and methodology; no NVIDIA numbers.
+https://llamaperf.com/report/fab12169-3ebb-4254-8a47-1cb808cc9099	2026-11-17	product	Community report: RTX3090 Ti llama.cpp LFM3 Q8 pp512 20,648.6 tok/s, FA and full GPU offload.
+https://llamaperf.com/engine/llama-cpp	2026-11-17	product	Index has LFM3 on 3090 Ti; RTX3070 entries are other models.
+https://borowiecki.dev/pdf/2611.15671	2026-11-17	paper	Separate-model study quant agreement vs variation; not top-K overlap or LFM3 evidence.
+https://github.com/sgl-project/sglang/issues/41351	2026-11-17	forum	SGLang hybrid-model logprob drift issue; prompts cache correctness checks, not LFM3-specific.
+https://www.fitmyllm.com/reports/rtx-3090-24gb	2026-11-17	product	Measured generic RTX3090 prompt speed for non-LFM3 models; weak comparator only.
+https://www.reddit.com/r/LocalLLaMA/comments/1xhvwzu/how_can_i_use_lfm_3_17b_at_high_concurrency/	2026-11-17	forum	Anecdotal comparison of llama.cpp vs SGLang/vLLM concurrency; not benchmark.
+https://x.com/Layton_Gott/status/2115244678056464384	2026-11-17	forum	Linked RTX3090 original measured report failed to open (403); not counted as a read page.
