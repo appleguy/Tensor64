@@ -32,6 +32,7 @@ def test_common_corpus_filter_and_provenance():
     assert row['utf8_bytes']==len('Example document'.encode('utf-8'))
     assert row['tok_counts'][TOKENIZER_ID8]>0 and row['shard_offset'].endswith('#row=4')
     assert row['teacher_scored'] is False
+    assert row['text_normalization'] == 'unicode-nfc-collapse-whitespace-v1'
     assert record_for('common_corpus',Path('/tmp/shard.parquet'),4,{**base,'license':'CC-By'},tok) is None
     assert record_for('common_corpus',Path('/tmp/shard.parquet'),4,{**base,'language_type':'Spoken'},tok) is None
 
@@ -46,7 +47,8 @@ def test_tokenize_file_writes_fit_corpus_schema(tmp_path):
     output = tmp_path / 'tiny.jsonl'
     pq.write_table(pa.Table.from_pylist([
         {'language': 'English', 'language_type': 'Written', 'license': 'CC0',
-         'id': 'a', 'text': '  Cafe\u0301  text  '},
+         'id': 'a', 'text': '  Cafe\u0301  text  ', 'split': 'train',
+         'source_family': 'web', 'topic': 'education'},
         {'language': 'French', 'language_type': 'Written', 'license': 'CC0',
          'id': 'b', 'text': 'excluded document'},
     ]), source)
@@ -65,5 +67,9 @@ def test_tokenize_file_writes_fit_corpus_schema(tmp_path):
     assert set(rows[0]) >= {
         'doc_id', 'source', 'license', 'url_origin', 'rights_note', 'tok_counts',
         'utf8_bytes', 'raw_sha256', 'content_hash', 'dedup_cluster', 'quality_score',
-        'decontam_status', 'shard_offset', 'source_record_id', 'teacher_scored',
+        'decontam_status', 'shard_offset', 'source_record_id', 'text_normalization',
+        'split', 'source_family', 'topic', 'teacher_scored',
     }
+    assert rows[0]['split'] == 'train'
+    assert rows[0]['source_family'] == 'web'
+    assert rows[0]['topic'] == 'education'

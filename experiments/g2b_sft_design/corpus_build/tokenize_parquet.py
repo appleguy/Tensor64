@@ -20,7 +20,8 @@ from tokenizers import Tokenizer
 TOKENIZER = Path('/Volumes/NVM/Tensor64-Private/working/d640-8k-frozen/tokenizer.json')
 EXPECTED_SHA = '27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611'
 TOKENIZER_ID8 = EXPECTED_SHA[:8]
-MANIFEST_SCHEMA_VERSION = 2
+MANIFEST_SCHEMA_VERSION = 3
+TEXT_NORMALIZATION = 'unicode-nfc-collapse-whitespace-v1'
 
 def load_tokenizer() -> Tokenizer:
     data = TOKENIZER.read_bytes()
@@ -64,6 +65,9 @@ def record_for(
     lic = row.get('license')
     meta = row.get('metadata') if isinstance(row.get('metadata'), dict) else {}
     url = pick(row, 'url') or pick(meta, 'url') or pick(row, 'origin', 'seed_data')
+    source_family = pick(row, 'source_family') or pick(meta, 'source_family')
+    topic = pick(row, 'topic') or pick(meta, 'topic')
+    split = pick(row, 'split') or pick(meta, 'split')
     rowkey = pick(row, 'identifier', 'id', 'doc_id') or str(rownum)
     origin = f'{path.resolve()}#row={rownum}'
     content_hash = hashlib.sha256(text.encode('utf-8')).hexdigest()
@@ -74,7 +78,8 @@ def record_for(
             'rights_note': rights, 'tok_counts': counts, 'utf8_bytes': len(text.encode('utf-8')),
             'raw_sha256': hashlib.sha256(raw.encode('utf-8')).hexdigest(), 'content_hash': content_hash,
             'dedup_cluster': None, 'quality_score': None, 'decontam_status': 'pending',
-            'shard_offset': origin, 'source_record_id': rowkey, 'teacher_scored': False}
+            'shard_offset': origin, 'source_record_id': rowkey, 'text_normalization': TEXT_NORMALIZATION,
+            'split': split, 'source_family': source_family, 'topic': topic, 'teacher_scored': False}
 
 def tokenize_file(source: str, path: Path, output: Path, tok: Tokenizer, batch_size: int) -> dict[str, Any]:
     pf = pq.ParquetFile(path)
