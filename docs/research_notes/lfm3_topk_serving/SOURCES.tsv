@@ -168,3 +168,9 @@ https://raytone-lab.github.io/awesome-local-inference-recipes/hw/rtx-3090.html	2
 https://teapawt.net/Layton_Gott/status/2115244678056464384	2026-11-17	forum	User claims RTX3090 LFM3 21.7K prefill at 256K context without reproducible settings.
 https://www.reddit.com/r/LocalLLaMA/comments/1xhvwzu/how_can_i_use_lfm_3_17b_at_high_concurrency/	2026-11-17	forum	Windows llama.cpp LFM3 user reports concurrent prefill blocking; community suggests chunking.
 https://nvidia.github.io/TensorRT-LLM/latest/release-notes.html	2026-11-17	docs	Generic Mamba-Hybrid/return-context-logit features do not establish named LFM3 support.
+https://github.com/sgl-project/sglang/issues/36938	2026-11-17	repo	Issue provides CPU reproducer for concurrent SGLang input-logprob row-offset corruption on request retraction.
+https://github.com/sgl-project/sglang/blob/main/docs/docs/basic_usage/sampling_params.mdx	2026-11-17	docs	SGLang API returns per-position prompt top logprobs, up to vocab size.
+https://github.com/vllm-project/vllm/blob/main/vllm/config/model.py	2026-11-17	repo	vLLM config supports raw_logits mode and documents prompt-row semantics.
+https://github.com/turboderp-org/exllamav3/releases	2026-11-17	repo	ExLlamaV3 latest release visible is v1.6.6 on Oct 31, 2026.
+https://github.com/turboderp-org/exllamav3/pulls	2026-11-17	repo	ExLlamaV3 PR list indicates active work on hybrid models/prompt cache; no scorer API in visible current list.
+https://github.com/sgl-project/sglang/pull/36939	2026-11-17	repo	SGLang cursor fix PR remains open; stock 0.5.22 reported affected, so release fix cannot be assumed.

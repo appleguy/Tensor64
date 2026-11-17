@@ -203,3 +203,8 @@ utc	query	opened URLs	S-ids
 2026-11-17T03:20Z	R44: LFM3-1.7B ExLlamaV3 RTX 4090 benchmark	https://www.fitmyllm.com/reports/rtx-4090-24gb	S159
 2026-11-17T03:20Z	R44: TensorRT-LLM hybrid Mamba conv attention LFM3 support 2026	https://nvidia.github.io/TensorRT-LLM/latest/release-notes.html	S165
 2026-11-17T03:20Z	R44: LFM3-1.7B top-k logits throughput prefill vLLM llama.cpp benchmark	https://www.reddit.com/r/LocalLLaMA/comments/1xhvwzu/how_can_i_use_lfm_3_17b_at_high_concurrency/	S164
+2026-11-17T03:20Z	R45: site:github.com/turboderp-org/exllamav3/issues logits output all prompt tokens LFM3	none	none
+2026-11-17T03:20Z	R45: site:github.com/turboderp-org/exllamav3 pull request LFM3 model support	https://github.com/turboderp-org/exllamav3/pulls	S170
+2026-11-17T03:20Z	R45: ExLlamaV3 prompt scoring perplexity logits model.forward all tokens documentation	https://github.com/turboderp-org/exllamav3/releases	S169
+2026-11-17T03:20Z	R45: site:github.com/vllm-project/vllm/issues LFM3 prompt_logprobs logits correctness	https://github.com/vllm-project/vllm/blob/main/vllm/config/model.py	S168
+2026-11-17T03:20Z	R45: site:github.com/sgl-project/sglang/issues LFM3 input_logprobs top_logprobs correctness	https://github.com/sgl-project/sglang/issues/36938; https://github.com/sgl-project/sglang/blob/main/docs/docs/basic_usage/sampling_params.mdx; https://github.com/sgl-project/sglang/pull/36939	S166,S167,S171
