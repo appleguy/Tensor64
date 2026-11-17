@@ -544,3 +544,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - After 30-second verified wait, CC PID 4912 and Vault PID 4931 remain CPU-active. Valid v1 markers: CC 77 / 5,322,439 rows / 7,356,530,884 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 2 / 1,558,000 / 2,585,367,394; Cosmopedia 0. All counts candidate-only and pre-final global gates.
 - Acquisition inventory: local Vault parquet counts are 4 FineWeb, 4 DCLM, 4 Cosmopedia files; FineWeb/Cosmopedia are incomplete against 234/104 shards respectively. DCLM tokenization is progressing through the four present files.
 - Continue tokenization; next process Cosmopedia and remaining source inventory. Schema, exact+near dedup, measured quality, full decontam and final manifest remain open.
+
+
+## Pass 100 — broad provisional quality scan running
+- Revalidated 27ac tokenizer identity; no schema reply yet. Active CC PID 4912 and Vault PID 4931 continue. Latest v1 complete marker snapshot: CC 89 / 6,174,146 eligible rows / 8,561,611,780 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 3 / 2,328,000 / 3,876,119,373; Cosmopedia 0. Candidate values only.
+- Advanced beyond passive waiting: built existing Go dedup/quality tool and its test suite passed. Started `quality` over the 89 complete CC v1 manifests plus 4 FineWeb and 3 DCLM v1 manifests, using current source Parquet rows; outputs/samples are under W ignored `corpus_build/data/quality_partial_pass100*`. This is provisional because source coverage remains partial. PIDs 66394 (driver) and 66412 (Go worker) verified live at 1:52 elapsed, ~6.4 GB RSS; no result file yet because the tool writes output after finishing scoring. Let it finish, don't restart.
+- Excluded P2 and retro from this Go scan because their offsets use SQLite/JSON/document layouts rather than Parquet `#row` locations; they require separate quality support before inclusion. P2 rights still all unresolved/null.
+- Next: poll worker PID 66412; when complete, review reason rates and sample excerpts, record provisional measurement. Continue tokenizers and later rerun complete quality across all admissible sources after full acquisition/schema.

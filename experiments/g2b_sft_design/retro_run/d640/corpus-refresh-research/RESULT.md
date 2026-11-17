@@ -1,5 +1,5 @@
-Incomplete: pass 99 — 27ac v1 tokenization advanced to 77 Common Corpus shards, 4 FineWeb files and 2 DCLM files; Cosmopedia has no completed marker. Full source coverage, schema, global dedup, quality, decontamination and final outputs remain.
-Pass 99 snapshot: CC 77 v1 shards / 5,322,439 rows / 7,356,530,884 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 2 / 1,558,000 / 2,585,367,394; Cosmopedia 0. Candidate totals only. Both tokenizers verified active after a 30-second wait.
+Incomplete: pass 100 — v1 tokenization continues, and a broad provisional quality scoring run is active across 96 complete CC/Vault manifest files. Full acquisition, schema, all-source/global dedup, final quality, decontamination and final outputs remain.
+Pass 100 checkpoint: CC 89 v1 shards / 6,174,146 selected rows / 8,561,611,780 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 3 / 2,328,000 / 3,876,119,373; Cosmopedia 0. Candidate totals only. Provisional Go quality run started over these 96 complete Parquet manifests (CC+FineWeb+DCLM); worker PID 66412 active. P2/retro excluded pending offset-specific support.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
 Incomplete: pass 86 found zero exact 13-gram hits in the ten-shard sample against available refs; heldout200/full-corpus scans, all-320 dedup, quality and M1/M2 remain.
