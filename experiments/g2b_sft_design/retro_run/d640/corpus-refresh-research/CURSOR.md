@@ -649,3 +649,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - CC v1 tokenizer PID 4912 remains live. Exact v1 markers now 210/320 Common Corpus shards, 2,386,859 selected eligible documents / 20,244,290,458 D640 tokens. Candidate-only, before dedup/quality/contamination.
 - P2 full pass is complete (789,952 rows) but rights unresolved (all license null); current partial exact snapshot covered 10,788,320 records with 559,164 exact dups, while near dedup and final global rerun remain. M1/Web not applicable per build TASK.
 - Next: keep both known processes running; poll quality PID 96223 until terminal, then review its rates/samples. Continue CC tokenization and required full-candidate stages.
+
+
+## Pass 115 — quality process continues into CC shard group 4
+- Revalidated active native goal and the running quality process PID 96223 after a 60s wait. At 7:37 elapsed, ~10.0GB RSS, `lsof` shows it progressed from Common Corpus shard group 3 into `common_corpus_4/subset_1_1.parquet`. It remains on its fixed 204-manifest complete-v1 Parquet input; output not emitted, do not restart.
+- CC v1 exact-normalizer markers now 215/320 complete, 2,444,038 eligible selected docs / 20,724,743,860 D640 tokens. Candidate-only, pre-global-gates. CC tokenizer still active.
+- Schema response remains absent. Need full near-dedup, language-ID quality, full decontam13, full candidate source coverage/admission and final manifest/summary.
+- Next: continue polling verified quality PID until it completes and inspect the saved rates/samples; keep CC tokenizer live.

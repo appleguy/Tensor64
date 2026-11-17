@@ -1,4 +1,4 @@
-Incomplete: pass 114 — quality scan is reading CC shard set and remains live; CC tokenization at 210/320; all final corpus gates remain open.
+Incomplete: pass 115 — CC v1 tokenization is 215/320; expanded quality scan is live in shard group 4; final gates incomplete.
 Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
@@ -340,5 +340,12 @@ Latest: Common Corpus acquisition complete (320/320 G4a shards, 143,308,291,891 
 - CC v1 tokenizer PID 4912 remains live. Exact v1 markers now 210/320 Common Corpus shards, 2,386,859 selected eligible documents / 20,244,290,458 D640 tokens. Candidate-only, before dedup/quality/contamination.
 - P2 full pass is complete (789,952 rows) but rights unresolved (all license null); current partial exact snapshot covered 10,788,320 records with 559,164 exact dups, while near dedup and final global rerun remain. M1/Web not applicable per build TASK.
 - Next: keep both known processes running; poll quality PID 96223 until terminal, then review its rates/samples. Continue CC tokenization and required full-candidate stages.
+
+
+## Pass 115 — quality process continues into CC shard group 4
+- Revalidated active native goal and the running quality process PID 96223 after a 60s wait. At 7:37 elapsed, ~10.0GB RSS, `lsof` shows it progressed from Common Corpus shard group 3 into `common_corpus_4/subset_1_1.parquet`. It remains on its fixed 204-manifest complete-v1 Parquet input; output not emitted, do not restart.
+- CC v1 exact-normalizer markers now 215/320 complete, 2,444,038 eligible selected docs / 20,724,743,860 D640 tokens. Candidate-only, pre-global-gates. CC tokenizer still active.
+- Schema response remains absent. Need full near-dedup, language-ID quality, full decontam13, full candidate source coverage/admission and final manifest/summary.
+- Next: continue polling verified quality PID until it completes and inspect the saved rates/samples; keep CC tokenizer live.
 
 Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.
