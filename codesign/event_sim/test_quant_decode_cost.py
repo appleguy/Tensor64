@@ -8,7 +8,7 @@ class QuantDecodeCostTest(unittest.TestCase):
     def test_anchor_matches_checkpoint_tick_floor(self):
         g = ct.load_geometries()["PleIAs/Monad"]
         row = q.price(g, "int4_8x64_tile_anchor")
-        self.assertEqual(row["bytes_per_token"], ct._int4_floor_bytes(g.num_parameters))
+        self.assertEqual(row["bytes_per_token"], ct._int4_floor_bytes(q.matrix_params(g)))  # matrices only; num_parameters also holds norms
 
     def test_bits_per_weight_ordering(self):
         for g in ct.load_geometries().values():
@@ -27,6 +27,25 @@ class QuantDecodeCostTest(unittest.TestCase):
         self.assertAlmostEqual(row["rsp_cycles_per_mac"], 62.5 / 120.662, places=3)
         self.assertEqual(row["token_ms_overlap"], max(row["pi_floor_ms"], row["decode_compute_ms"]))
         self.assertIsNone(q.price(g, "codebook16_row_scale")["decode_compute_ms"])
+
+    def test_falcon_mamba_shapes_exact(self):
+        g = ct.load_geometries()["tiiuae/Falcon-H1-Tiny-90M-Instruct"]
+        m = {n: (o, i, c) for n, o, i, c in q.matrices(g)}
+        self.assertEqual(m["mamba_in_proj"], (1688, 512, 24))
+        self.assertEqual(m["mamba_out_proj"], (512, 768, 24))
+        self.assertEqual(q._scale_count(g, "row"), sum(o * c for o, _, c in m.values()))
+
+    def test_predict_format_default_unchanged_and_priced(self):
+        for g in ct.load_geometries().values():
+            base = ct.predict(g, 64)
+            self.assertEqual(ct.predict(g, 64, None), base)
+            p = ct.predict(g, 64, "int8_per_channel")
+            self.assertEqual(p["weights"]["bytes"], q.weight_bytes(g, "int8_per_channel"))
+            names = [e["name"] for e in p["events"]]
+            self.assertIn("weight_decode_int8_per_channel", names)
+            self.assertEqual(p["weights"]["rsp_cycles_label"], "ANALYTIC")
+        with self.assertRaises(ValueError):
+            ct.predict(g, 64, "codebook16_row_scale")
 
 
 if __name__ == "__main__":

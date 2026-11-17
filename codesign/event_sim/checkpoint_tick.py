@@ -174,9 +174,20 @@ def _event(name: str, ticks: float, detail: str,
             "detail": detail, "evidence_label": evidence_label}
 
 
-def predict(geometry: Geometry, context: int) -> dict[str, Any]:
+def predict(geometry: Geometry, context: int,
+            weight_format: str | None = None) -> dict[str, Any]:
+    """weight_format=None keeps the INT4 floor / Falcon ROM output; a quant_decode_cost
+    format name prices that format's bytes/token (FLOOR) plus RSP decode cycles."""
     if type(context) is not int or context <= 0:
         raise ValueError("context must be positive")
+    fmt = None
+    if weight_format is not None:
+        from . import quant_decode_cost as qdc
+        if weight_format not in qdc.FORMATS:
+            raise ValueError(f"unknown weight format {weight_format}")
+        fmt = qdc.FORMATS[weight_format]
+        if fmt["cycles"] is None:
+            raise ValueError(f"{weight_format} has no RSP decode price ({fmt['cycles_label']})")
     physical = FALCON_PHYSICAL["n20"]
     base_mamba = physical["mamba"]
     mamba_ops = _sum(base_mamba)
@@ -192,9 +203,17 @@ def predict(geometry: Geometry, context: int) -> dict[str, Any]:
     head_ratio = geometry.vocab_size * geometry.hidden_size / (32768 * 512)
     attention = _attn_parts(geometry, context)
     weight_bytes, weight_source = _weight_bytes(geometry)
+    if fmt is not None:
+        weight_bytes = qdc.weight_bytes(geometry, weight_format)
+        weight_source = f"FLOOR: {weight_format} ({fmt['note']}) from per-matrix geometry shapes"
     pi_ticks = weight_bytes / CURRENT_PI_BYTES_PER_SECOND * TICKS_PER_SECOND
     events = [_event("weight_PI", pi_ticks,
                      f"{weight_bytes:,} B; {CALIBRATION['pi_source']}", "FLOOR")]
+    if fmt is not None:
+        macs = qdc.matrix_params(geometry)
+        decode_ticks = macs * fmt["cycles"] / (qdc.RSP_MHZ * 1e6) * TICKS_PER_SECOND
+        events.append(_event(f"weight_decode_{weight_format}", decode_ticks,
+                             f"{macs:,} MACs x {fmt['cycles']:.4f} RSP cycles/MAC [{fmt['cycles_label']}] at {qdc.RSP_MHZ} MHz; serialized after PI"))
 
     if geometry.model_type == "falcon_h1":
         # Exact pinned Falcon-H1 state geometry matches the physically profiled
@@ -239,7 +258,8 @@ def predict(geometry: Geometry, context: int) -> dict[str, Any]:
         "context": context,
         "layers": len(geometry.layer_ops),
         "layer_ops": list(geometry.layer_ops[0]),
-        "weights": {"bytes": weight_bytes, "source_label": "MEASURED-PHYS" if geometry.model_type == "falcon_h1" else "FLOOR", "source": weight_source},
+        "weights": {"bytes": weight_bytes, "source_label": "FLOOR" if fmt is not None else "MEASURED-PHYS" if geometry.model_type == "falcon_h1" else "FLOOR", "source": weight_source,
+                    **({"format": weight_format, "rsp_cycles_per_mac": fmt["cycles"], "rsp_cycles_label": fmt["cycles_label"]} if fmt is not None else {})},
         "kv": {"bytes_bf16": kv_bytes, "bytes_per_context_position": geometry.kv_bytes_per_context_position, "precision_bytes": 2, "label": "SIM-TICK geometry; KV bandwidth priced in attention reduce event"},
         "mamba_state": {"elements": state_elements, "bytes_int16": state_elements * 2, "label": "SIM-TICK geometry; Falcon-H1 only"},
         "events": events,
@@ -316,14 +336,15 @@ def calibration_unit_costs() -> dict[str, Any]:
     }
 
 
-def render_markdown(geometries: dict[str, Geometry]) -> str:
+def render_markdown(geometries: dict[str, Geometry], weight_format: str | None = None) -> str:
     falcon = geometries["tiiuae/Falcon-H1-Tiny-90M-Instruct"]
     monad = geometries["PleIAs/Monad"]
-    predictions = [predict(model, ctx) for model in (falcon, monad) for ctx in (64, 256)]
+    predictions = [predict(model, ctx, weight_format) for model in (falcon, monad) for ctx in (64, 256)]
     heldout = heldout_falcon()
     lines = [
         "# Tick pinned-checkpoint predictions",
         "",
+        *([f"Weight format: {weight_format} (bytes FLOOR, decode cycles per quant_decode_cost.FORMATS)."] + [""] if weight_format else []),
         "Evidence labels are kept separate: MEASURED-PHYS calibrates constants, FLOOR is a transfer lower bound, and SIM-TICK is an extrapolated event schedule.",
         "",
         "## MEASURED-PHYS calibration",
@@ -375,14 +396,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--geometry", type=Path, default=GEOMETRY_PATH)
     parser.add_argument("--markdown", action="store_true")
+    parser.add_argument("--format", dest="weight_format", default=None,
+                        help="quant_decode_cost format name (default: INT4 floor / Falcon ROM)")
     args = parser.parse_args(argv)
     geometries = load_geometries(args.geometry)
     if args.markdown:
-        print(render_markdown(geometries), end="")
+        print(render_markdown(geometries, args.weight_format), end="")
     else:
         print(json.dumps({"calibration": CALIBRATION,
                           "heldout": heldout_falcon(),
-                          "predictions": [predict(model, ctx)
+                          "predictions": [predict(model, ctx, args.weight_format)
                                           for model in geometries.values()
                                           for ctx in (64, 256)]}, indent=2))
     return 0

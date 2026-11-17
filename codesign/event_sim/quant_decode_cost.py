@@ -33,27 +33,59 @@ FORMATS: dict[str, dict[str, Any]] = {
 }
 
 
+def matrices(g: ct.Geometry) -> list[tuple[str, int, int, int]]:
+    """Streamed matrices as (name, out_dim, in_dim, count) from the pinned geometry shapes.
+
+    Falcon-H1 Mamba2 in_proj is hidden -> 2*d_ssm + 2*n_groups*d_state + n_heads (768,24 heads,
+    d_state 64 -> 1688 rows) and out_proj is d_ssm -> hidden. The output head is streamed; the
+    input embedding is a one-row gather and is not.
+    """
+    rows: list[tuple[str, int, int, int]] = []
+    layers = g.num_hidden_layers
+    for name, (out, inp) in {**g.attention_shapes, **g.mlp_shapes}.items():
+        rows.append((name, out, inp, layers))
+    if g.model_type == "falcon_h1":
+        in_rows = 2 * g.mamba_d_ssm + 2 * g.mamba_n_groups * g.mamba_d_state + g.mamba_n_heads
+        rows.append(("mamba_in_proj", in_rows, g.hidden_size, layers))
+        rows.append(("mamba_out_proj", g.hidden_size, g.mamba_d_ssm, layers))
+    rows.append(("output_head", *g.output_head_shape, 1))
+    return rows
+
+
 def _read_params(g: ct.Geometry) -> int:
-    """Parameters streamed per token: all weights, minus an untied embedding (one-row gather)."""
+    """Parameters streamed per token: all weights, minus an untied embedding (one-row gather).
+
+    Geometry num_parameters based; kept for the tied/untied accounting check. price() uses
+    matrix_params(), which is exact from the shapes.
+    """
     embedding = g.embedding_shape[0] * g.embedding_shape[1]
     return g.num_parameters if g.tie_word_embeddings else g.num_parameters - embedding
 
 
+def matrix_params(g: ct.Geometry) -> int:
+    return sum(o * i * n for _, o, i, n in matrices(g))
+
+
 def _matrix_count(g: ct.Geometry) -> int:
-    per_layer = len(g.attention_shapes) + len(g.mlp_shapes)
-    if g.model_type == "falcon_h1":
-        per_layer += 2  # Mamba2 in_proj/out_proj (shapes not pinned in geometry; approximation)
-    return per_layer * g.num_hidden_layers + 1  # + output head
+    return sum(n for *_, n in matrices(g))
+
+
+def _scale_count(g: ct.Geometry, group: Any) -> int:
+    """Scales per matrix row: one per output row, or ceil(in/group) per row."""
+    return sum((o if group == "row" else o * -(-i // group)) * n for _, o, i, n in matrices(g))
+
+
+def weight_bytes(g: ct.Geometry, fmt: str) -> int:
+    spec = FORMATS[fmt]
+    packed = sum(-(-o * i * spec["bits"] // 8) * n for _, o, i, n in matrices(g))
+    return int(packed + _scale_count(g, spec["group"]) * spec["scale_bytes"] + spec["lut"] * _matrix_count(g))
 
 
 def price(g: ct.Geometry, fmt: str) -> dict[str, Any]:
     spec = FORMATS[fmt]
-    params = _read_params(g)
-    scales = params // g.hidden_size if spec["group"] == "row" else -(-params // spec["group"])  # row count approximated by params/hidden
-    weight_bytes = int(-(-params * spec["bits"] // 8))
-    scale_bytes = scales * spec["scale_bytes"]
-    lut_bytes = spec["lut"] * _matrix_count(g)
-    total = weight_bytes + scale_bytes + lut_bytes
+    params = matrix_params(g)
+    scales = _scale_count(g, spec["group"])
+    total = weight_bytes(g, fmt)
     pi_ms = total * ct.CURRENT_PI_TICKS_PER_BYTE / ct.TICKS_PER_MS
     cycles = spec["cycles"]
     rsp_ms = None if cycles is None else round(params * cycles / (RSP_MHZ * 1e3), 2)
@@ -73,7 +105,7 @@ def price(g: ct.Geometry, fmt: str) -> dict[str, Any]:
 def table() -> dict[str, Any]:
     out: dict[str, Any] = {"pi_ticks_per_byte": ct.CURRENT_PI_TICKS_PER_BYTE, "models": {}}
     for name, g in ct.load_geometries().items():
-        out["models"][name] = {"read_params": _read_params(g), "formats": [price(g, f) for f in FORMATS]}
+        out["models"][name] = {"read_params": matrix_params(g), "geometry_read_params": _read_params(g), "shape_source": "SIM-TICK exact per-matrix shapes (Mamba2 in/out_proj from d_ssm/heads/d_state)", "formats": [price(g, f) for f in FORMATS]}
     return out
 
 
