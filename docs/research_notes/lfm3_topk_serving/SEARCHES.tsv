@@ -254,3 +254,8 @@ utc	query	opened URLs	S-ids
 2026-11-17T05:02Z	R55: LFM3-1.7B RTX 4090 llama-bench prompt tokens per second	none	none
 2026-11-17T05:02Z	R55: 液体AI LFM3 RTX 3070 4090 推論速度 プリフィル	none	none
 2026-11-17T05:02Z	R55: LFM3 1.7B top-k logits extraction throughput RTX CUDA	none	none
+2026-11-17T05:08Z	R56: “LFM3” “RTX 4090” “PP” tok/s llama.cpp	https://localllmadvisor.com/hardware/rtx-3090-24gb.html	S209
+2026-11-17T05:08Z	R56: “LFM3” “RTX 3070” llama.cpp benchmark prompt evaluation	https://localllmadvisor.com/hardware/rtx-3090-24gb.html	S209
+2026-11-17T05:08Z	R56: “LFM3-1.7B” “GeForce RTX 3090” prefill measured	https://localllmadvisor.com/hardware/rtx-3090-24gb.html	S209
+2026-11-17T05:08Z	R56: LiquidAI LFM3 benchmark GeForce RTX 4090 prompt throughput	https://localllmadvisor.com/hardware/rtx-3090-24gb.html	S209
+2026-11-17T05:08Z	R56: LFM3-1.7B Benchmark RTX 3070 Vorverarbeitung Tokens pro Sekunde	https://localllmadvisor.com/hardware/rtx-3090-24gb.html	S209

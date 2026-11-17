@@ -165,3 +165,10 @@ Next-difficulty: 4.0 — continue saturation rounds on the same target-card benc
 - This is one no-new-candidate round only. Keep expected score rates unknown; M1 integrated, M2 and saturation still pending.
 
 Next-difficulty: 4.0 — continue required final query rounds, then M2/integration at actual saturation.
+
+
+## Pass 32: generation scaling is not a prompt benchmark
+- R56 searched five RTX-specific variants, including German-language prompt terms. A page displaying LFM3 Q8_0 on RTX3090 at ~264 tok/s explicitly labels it generation speed “scaled from measured”; the methodology says measured runs are short-context generation, with long-context speed estimated. It provides no prompt-preprocessing or top-K rate. S209 saved.
+- No new target-card prompt/top-K candidate or conclusion change. R55-R56 are two of three final no-new-target-candidate rounds; one more five-query round is required. M1 integrated, M2 pending.
+
+Next-difficulty: 4.0 — finish final saturation round and Web M2 via FIFO; no source justifies target-card top-K forecasts yet.

@@ -103,3 +103,6 @@ Pass 30 (2026-11-17 UTC): R54 five exact SKU/model/prompt query variants surface
 
 
 Pass 31 (2026-11-17 UTC): R55 ran five exact-card/model queries including Japanese-language terms for RTX3070/4090 prefill and top-K CUDA scoring. Search returned only already indexed RTX3090 anecdotal prefill, RTX4070 conversational runs, NPU or other-model records, and generation/fit estimates; no new relevant candidate was opened. This is one no-new-candidate round, not saturation. M1 reviewed; M2 pending.
+
+
+Pass 32 (2026-11-17 UTC): R56 (five exact-card/model and German variants) returned no target prefill/top-K record. A 3090 LFM3 ~264 tok/s table was opened; its page labels values “Speed (generation)” and this row “scaled from measured,” with methodology explicitly based on short-context generation and memory-bandwidth scaling. It does not change the throughput verdict. Saved S209. R55-R56 are first two final no-new-target-candidate rounds (R54 had an adjacent RTX3060 run); perform one more >=5-query round before saturation decision. M1 integrated; M2 pending.
