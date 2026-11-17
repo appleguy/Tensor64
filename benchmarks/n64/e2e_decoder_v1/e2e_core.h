@@ -50,11 +50,21 @@
 #if E_EXACT_KV_F32_CFG != 0 && E_EXACT_KV_F32_CFG != 1
 #error "E_EXACT_KV_F32_CFG must be 0 or 1"
 #endif
+#ifndef E_ENABLE_ASSET_STREAMING_CFG
+#define E_ENABLE_ASSET_STREAMING_CFG 0
+#endif
+#if E_ENABLE_ASSET_STREAMING_CFG != 0 && E_ENABLE_ASSET_STREAMING_CFG != 1
+#error "E_ENABLE_ASSET_STREAMING_CFG must be 0 or 1"
+#endif
 enum { E_D = E_D_CFG, E_QD = E_NH_CFG * E_HD_CFG, E_EM = 512, E_F = E_F_CFG,
        E_NH = E_NH_CFG, E_NKV = E_NKV_CFG, E_HD = E_HD_CFG, E_CTX = E_CTX_CFG,
        E_VOCAB = 8192, E_LAYERS = E_LAYERS_CFG, E_LOOPS = E_LOOPS_CFG,
        E_STEPS = E_LAYERS_CFG * E_LOOPS_CFG, E_NMAT = 7,
        E_MAXCOLS = (E_F_CFG > E_D_CFG ? E_F_CFG : E_D_CFG) };
+#define E_STREAM_MAX_ELEMS_CFG \
+    (((E_F_CFG * E_D_CFG) > (E_NH_CFG * E_HD_CFG * E_D_CFG)) ? \
+      (E_F_CFG * E_D_CFG) : (E_NH_CFG * E_HD_CFG * E_D_CFG))
+enum { E_STREAM_BLOB_BYTES = E_STREAM_MAX_ELEMS_CFG / 2 + E_STREAM_MAX_ELEMS_CFG / 256 + 16 };
 #if E_D_CFG == 640
 #define E_SQRT_D 25.298221281347036f /* sqrtf(640.0f) */
 #elif E_D_CFG == 256
@@ -64,7 +74,11 @@ enum { E_D = E_D_CFG, E_QD = E_NH_CFG * E_HD_CFG, E_EM = 512, E_F = E_F_CFG,
 #endif
 enum { M_WQ, M_WK, M_WV, M_WO, M_WG, M_WU, M_WD };
 
+typedef bool (*e_asset_read_fn)(void *ctx, uint32_t offset, void *dst, size_t bytes);
+typedef struct { e_asset_read_fn read; void *ctx; uint32_t bytes; } e_asset_source;
+typedef struct { uint32_t data_offset; } e_stream_mat;
 typedef struct { unsigned rows, cols; const uint8_t *codes, *scales; unsigned scale_exp; } e_mat;
+#define E_MAT_STREAMED_FLAG 0x80000000u
 typedef struct {
     bool is_v2;
     float rms_norm_eps;
@@ -72,6 +86,8 @@ typedef struct {
     e_mat emb;
     e_mat head_a, head_b;
     e_mat engram_k_proj, engram_v_proj;
+    e_asset_source streamed_asset;
+    e_stream_mat stream_mats[E_LAYERS][E_NMAT];
     float attn_norm[E_LAYERS][E_D], ffn_norm[E_LAYERS][E_D], final_norm[E_D], step_embed[E_STEPS][E_D];
     float rope_cos[E_CTX][32], rope_sin[E_CTX][32];
     float engram_h_norm[E_D], engram_k_norm[E_D];
@@ -131,6 +147,9 @@ typedef struct {
     float x[E_D], n[E_D], q[E_QD], k[E_NKV * E_HD], v[E_NKV * E_HD], a[E_QD], o[E_D], gate[E_F], up[E_F], ff[E_F], down[E_D];
     float logits[E_VOCAB];
     int32_t q6[E_VOCAB];
+#if E_ENABLE_ASSET_STREAMING_CFG
+    uint8_t stream_blob[E_STREAM_BLOB_BYTES] __attribute__((aligned(64)));
+#endif
     int16_t qcodes[E_NH * E_HD] __attribute__((aligned(16))), wcodes[E_NH * E_CTX] __attribute__((aligned(16)));
     float qscale[E_NH], wscale[E_NH];
     int32_t kdots[E_NH * E_CTX], vdots[E_NH * E_HD];
@@ -158,6 +177,9 @@ typedef struct {
 } e_state;
 
 bool e_model_load(e_model *m, const uint8_t *blob, size_t len);
+bool e_model_load_monad_stream(e_model *m, const uint8_t header[64], size_t len,
+                               e_asset_read_fn read_asset, void *asset_ctx,
+                               uint8_t *embedding_storage, size_t embedding_storage_bytes);
 bool e_model_set_rms_norm_eps(e_model *m, float eps);
 void e_model_set_engram_tables(e_model *m, const uint8_t *blob, uint32_t cart_base);
 void e_state_reset(e_state *s);

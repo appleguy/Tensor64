@@ -5,7 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if !E_EXACT_KV_F32_CFG || E_D_CFG != 256 || E_NH_CFG != 4 || E_NKV_CFG != 4 || \
+#if !E_ENABLE_ASSET_STREAMING_CFG || !E_EXACT_KV_F32_CFG || \
+    E_D_CFG != 256 || E_NH_CFG != 4 || E_NKV_CFG != 4 || \
     E_LAYERS_CFG != 64 || E_F_CFG != 768 || E_LOOPS_CFG != 1 || E_CTX_CFG != 256
 #error "test_monad_oracle requires the exact Monad host geometry"
 #endif
@@ -13,6 +14,11 @@
 static void fail(const char *message, unsigned row) {
     fprintf(stderr, "Monad oracle mismatch at row %u: %s\n", row, message);
     exit(1);
+}
+
+static bool read_file(void *ctx, uint32_t offset, void *dst, size_t bytes) {
+    FILE *file = ctx;
+    return fseek(file, (long)offset, SEEK_SET) == 0 && fread(dst, 1, bytes, file) == bytes;
 }
 
 int main(int argc, char **argv) {
@@ -24,13 +30,16 @@ int main(int argc, char **argv) {
     FILE *asset = fopen(argv[1], "rb");
     if (!asset || fseek(asset, 0, SEEK_END) != 0) fail("open/seek asset", 0);
     long asset_len = ftell(asset);
-    if (asset_len < 64 || fseek(asset, 0, SEEK_SET) != 0) fail("asset length", 0);
-    uint8_t *blob = malloc((size_t)asset_len);
+    uint8_t header[64];
+    if (asset_len < 64 || fseek(asset, 0, SEEK_SET) != 0 || fread(header, 1, sizeof(header), asset) != sizeof(header))
+        fail("asset header", 0);
+    size_t embedding_bytes = (size_t)E_VOCAB * E_D / 2 + (size_t)(E_VOCAB / 8) * (E_D / 64) * 2;
+    uint8_t *embedding = malloc(embedding_bytes);
     e_model *model = calloc(1, sizeof(*model));
     e_state *state = calloc(1, sizeof(*state));
-    if (!blob || !model || !state || fread(blob, 1, (size_t)asset_len, asset) != (size_t)asset_len)
-        fail("asset allocation/read", 0);
-    if (fclose(asset) != 0 || !e_model_load(model, blob, (size_t)asset_len)) fail("asset parse", 0);
+    if (!embedding || !model || !state) fail("asset allocation", 0);
+    if (!e_model_load_monad_stream(model, header, (size_t)asset_len, read_file, asset,
+                                   embedding, embedding_bytes)) fail("streamed asset parse", 0);
 
     FILE *prompt_file = fopen(argv[2], "r");
     if (!prompt_file) fail("open prompt", 0);
@@ -66,10 +75,11 @@ int main(int argc, char **argv) {
     }
     if (fgets(line, sizeof(line), expected)) fail("extra expected rows", 128);
     if (fclose(expected) != 0) fail("close expected rows", 128);
+    if (fclose(asset) != 0) fail("close asset", 128);
     printf("Monad 128-token host oracle exact: %ld B pack, prompt=%u, rows=128\n",
            asset_len, prompt_len);
     free(state);
     free(model);
-    free(blob);
+    free(embedding);
     return 0;
 }

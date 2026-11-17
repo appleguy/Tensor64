@@ -98,8 +98,118 @@ static bool e_model_load_monad(e_model *m, const uint8_t *b, size_t len) {
     return true;
 }
 
+#if E_ENABLE_ASSET_STREAMING_CFG
+static bool monad_stream_span(size_t off, size_t n, size_t len) {
+    return off <= len && n <= len - off && off <= UINT32_MAX && n <= UINT32_MAX - off;
+}
+
+static bool monad_stream_matrix(e_mat *m, size_t *cursor, size_t len,
+                                e_asset_read_fn read_asset, void *ctx,
+                                e_asset_source *source,
+                                e_stream_mat *stream_mat,
+                                unsigned rows, unsigned cols,
+                                uint8_t *resident, size_t resident_bytes) {
+    uint8_t exponent = 0;
+    size_t codes_bytes = (size_t)rows * cols / 2;
+    size_t scales_bytes = (size_t)(rows / 8) * (cols / 64) * 2;
+    size_t payload_bytes = codes_bytes + scales_bytes;
+    if (!m || !cursor || !read_asset || rows % 8 || cols % 64 ||
+        !monad_stream_span(*cursor, 1 + payload_bytes, len)) return false;
+    if (resident && (!read_asset(ctx, (uint32_t)*cursor, &exponent, 1) || exponent > 30)) return false;
+    m->rows = rows;
+    m->cols = cols;
+    if (resident) {
+        if (resident_bytes < payload_bytes ||
+            !read_asset(ctx, (uint32_t)(*cursor + 1), resident, payload_bytes)) return false;
+        m->codes = resident;
+        m->scales = resident + codes_bytes;
+        m->scale_exp = exponent;
+    } else {
+        if (!source || !stream_mat || *cursor >= UINT32_MAX) return false;
+        stream_mat->data_offset = (uint32_t)*cursor;
+        m->codes = (const uint8_t *)stream_mat;
+        m->scales = (const uint8_t *)source;
+        m->scale_exp = E_MAT_STREAMED_FLAG;
+    }
+    *cursor += 1 + payload_bytes;
+    return true;
+}
+
+static bool monad_stream_norm(size_t *cursor, size_t len, e_asset_read_fn read_asset,
+                              void *ctx, float *out, unsigned count) {
+    uint8_t bytes[E_D * 4];
+    size_t n = (size_t)count * 4;
+    if (!cursor || !read_asset || !out || count > E_D || !monad_stream_span(*cursor, n, len) ||
+        !read_asset(ctx, (uint32_t)*cursor, bytes, n)) return false;
+    for (unsigned i = 0; i < count; ++i) {
+        out[i] = rdf(bytes + (size_t)i * 4);
+        if (!isfinite(out[i])) return false;
+    }
+    *cursor += n;
+    return true;
+}
+
+bool e_model_load_monad_stream(e_model *m, const uint8_t header[64], size_t len,
+                               e_asset_read_fn read_asset, void *asset_ctx,
+                               uint8_t *embedding_storage, size_t embedding_storage_bytes) {
+    static const uint8_t magic[8] = {'T','6','4','M','O','N','1',0};
+    if (!m || !header || !read_asset || !embedding_storage || len < 64 || len > UINT32_MAX ||
+        embedding_storage_bytes < (size_t)E_VOCAB * E_D / 2 +
+                                  (size_t)(E_VOCAB / 8) * (E_D / 64) * 2 ||
+        memcmp(header, magic, sizeof(magic)) != 0 || rd32(header + 8) != 1 ||
+        rd32(header + 12) != E_LAYERS || rd32(header + 16) != E_VOCAB ||
+        rd32(header + 20) != E_D || rd32(header + 24) != E_NH ||
+        rd32(header + 28) != E_NKV || rd32(header + 32) != E_F ||
+        rd32(header + 36) < E_CTX || rd32(header + 36) > 2048 ||
+        rd32(header + 40) != E_HD || rd32(header + 44) != 1 ||
+        rd32(header + 56) != 1 || rd32(header + 60) != 1 + E_LAYERS * E_NMAT) return false;
+    memset(m, 0, sizeof(*m));
+    m->rms_norm_eps = rdf(header + 48);
+    float rope_theta = rdf(header + 52);
+    if (!isfinite(m->rms_norm_eps) || m->rms_norm_eps <= 0.0f ||
+        !isfinite(rope_theta) || rope_theta <= 0.0f) return false;
+    size_t cursor = 64;
+    m->streamed_asset = (e_asset_source){read_asset, asset_ctx, (uint32_t)len};
+    size_t embedding_bytes = (size_t)E_VOCAB * E_D / 2 +
+                             (size_t)(E_VOCAB / 8) * (E_D / 64) * 2;
+    if (!monad_stream_matrix(&m->emb, &cursor, len, read_asset, asset_ctx,
+                             &m->streamed_asset, NULL,
+                             E_VOCAB, E_D, embedding_storage, embedding_bytes)) return false;
+    for (unsigned l = 0; l < E_LAYERS; ++l) {
+        if (!monad_stream_norm(&cursor, len, read_asset, asset_ctx, m->attn_norm[l], E_D)) return false;
+        for (unsigned k = 0; k < E_NMAT; ++k) {
+            if (k == M_WG &&
+                !monad_stream_norm(&cursor, len, read_asset, asset_ctx, m->ffn_norm[l], E_D)) return false;
+            if (!monad_stream_matrix(&m->w[l][k], &cursor, len, read_asset, asset_ctx,
+                                    &m->streamed_asset, &m->stream_mats[l][k],
+                                    MROWS[k], MCOLS[k], NULL, 0)) return false;
+        }
+    }
+    if (!monad_stream_norm(&cursor, len, read_asset, asset_ctx, m->final_norm, E_D) || cursor != len)
+        return false;
+    for (unsigned p = 0; p < E_CTX; ++p) {
+        for (unsigned j = 0; j < E_HD / 2; ++j) {
+            float inv = 1.0f / powf(rope_theta, (float)(2 * j) / (float)E_HD);
+            float angle = (float)p * inv;
+            m->rope_cos[p][j] = cosf(angle);
+            m->rope_sin[p][j] = sinf(angle);
+        }
+    }
+    return true;
+}
+#else
+bool e_model_load_monad_stream(e_model *m, const uint8_t header[64], size_t len,
+                               e_asset_read_fn read_asset, void *asset_ctx,
+                               uint8_t *embedding_storage, size_t embedding_storage_bytes) {
+    (void)m; (void)header; (void)len; (void)read_asset; (void)asset_ctx;
+    (void)embedding_storage; (void)embedding_storage_bytes;
+    return false;
+}
+#endif
+
 bool e_model_load(e_model *m, const uint8_t *b, size_t len) {
-    if (len < 1024) return false;
+    if (!m || !b || len < 1024) return false;
+    memset(m, 0, sizeof(*m));
     if (len >= 8 && memcmp(b, "T64MON1\0", 8) == 0) return e_model_load_monad(m, b, len);
     bool is_v1 = (memcmp(b, "T64E2E01", 8) == 0 && rd32(b + 8) == N_ENTRIES_V1);
     bool is_v2 = (memcmp(b, "T64E2E02", 8) == 0 && rd32(b + 8) == N_ENTRIES_V2);
@@ -255,7 +365,38 @@ static bool quantize(const float *x, unsigned cols, e_quant *q) {
 
 static bool gemv_with_quant(e_state *s, const e_backend *be, const e_mat *m, const e_quant *q, float *out) {
     bool ok = true;
-    TICK(s, S_GEMV, ok = be->gemv(be->ctx ? be->ctx : s, m, q, s->q6));
+    e_mat loaded = *m;
+    if (m->scale_exp & E_MAT_STREAMED_FLAG) {
+#if E_ENABLE_ASSET_STREAMING_CFG
+        size_t codes_bytes = (size_t)m->rows * m->cols / 2;
+        size_t scales_bytes = (size_t)(m->rows / 8) * (m->cols / 64) * 2;
+        size_t matrix_bytes = codes_bytes + scales_bytes;
+        size_t payload_bytes = 1 + matrix_bytes;
+        const e_stream_mat *stream_mat = (const e_stream_mat *)m->codes;
+        const e_asset_source *source = (const e_asset_source *)m->scales;
+        if (!stream_mat || !source || !source->read || payload_bytes > sizeof(s->stream_blob) ||
+            stream_mat->data_offset > source->bytes ||
+            payload_bytes > source->bytes - stream_mat->data_offset) return false;
+        TICK(s, S_GEMV, {
+            ok = source->read(source->ctx, stream_mat->data_offset, s->stream_blob, payload_bytes);
+            if (ok) {
+                unsigned loaded_exp = s->stream_blob[0];
+                if (loaded_exp > 30) ok = false;
+                else {
+                    memmove(s->stream_blob, s->stream_blob + 1, matrix_bytes);
+                    loaded.scale_exp = loaded_exp;
+                    loaded.codes = s->stream_blob;
+                    loaded.scales = s->stream_blob + codes_bytes;
+                    ok = be->gemv(be->ctx ? be->ctx : s, &loaded, q, s->q6);
+                }
+            }
+        });
+#else
+        return false;
+#endif
+    } else {
+        TICK(s, S_GEMV, ok = be->gemv(be->ctx ? be->ctx : s, &loaded, q, s->q6));
+    }
     if (!ok) return false;
     TICK(s, S_EPI, {
         float f = q->scale / 64.0f;
