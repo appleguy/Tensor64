@@ -1,0 +1,7 @@
+# Research handoff
+
+## D640 trainer speed and RunPod (2026-11-17)
+Read first: `docs/research_notes/2026-11-17_d640_trainer_speed_runpod.md`; lane result: `/Volumes/NVM/AI_Agent_Runtime/workspaces/platform-lead-outside/lanes/t64-train-speed-research/RESULT.md`. Existing D640 3090 baseline at owner-selected 270W is measured 51,391.6 tok/s; highest-priority trainer changes (coalescing ×2, Dynamo recompile cap 32) are hypotheses pending checkpoint-fenced GPU A/B, not speedup claims. LLMQ’s 4×4090 Qwen2.5-1.5B rates are 52k BF16/71k FP8, not D640/RunPod. RunPod Secure list prices: 4090 $0.89, 5090 $1.39, H100 PCIe $2.89, H200 $5.29, B200 $7.99 per GPU-hour; D640 $/B sensitivity uses measured 3090 tok/s held constant and explicitly is not hardware-equivalent. Spot remains unresolved; recommend owner-capped Secure 4090 pilot only after checkpoint-resume and quote gates. Final Remote Desktop Commander/PaperclipWeb round is unavailable in this session, so the task remains incomplete pending that gate.
+
+## Pass 1: integrate research
+Beads `b-imbdp` assigned `t64-train-perf`; result `/Volumes/NVM/AI_Agent_Runtime/workspaces/platform-lead-outside/lanes/t64-train-speed-research/RESULT.md`; top adoptions: preserve 270W D640 baseline; prioritize checkpoint-fenced coalescing ×2 then recompile cap 32 A/B with loss gate; prefer an owner-capped Secure 4090 cloud pilot only after matched rate and checkpoint-resume gate. Final Web round still unavailable, so research remains incomplete.
