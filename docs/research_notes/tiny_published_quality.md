@@ -18,6 +18,8 @@ Stopped = fixed95 items whose greedy decode (cap 64) ended on a stop token.
 | D640 5B | bf16 | 1.6380 | 2.0503 | 1.2269 | 0 |
 | D512-7632 | bf16 | 1.4616 | 1.8272 | 1.0995 | 1 |
 | 81bf07a6 | bf16 | 1.4163 | 1.8013 | 1.0325 | 0 |
+| D640 step 50000 (7.35B tok) | INT4 q15 QAT | 1.6241 | 2.0667 | n/a (panel391 scored differently: nll_own 3.5214) | n/a |
+| D640 step 50000 + hot-INT3 QAT (47 tensors) | mixed INT3/INT4 | 1.6508 | 2.1030 | n/a | n/a |
 
 *Falcon stopped counts are on the first 24 fixed95 items only, decode cap 32 (no mamba_ssm on CPU, ~1.4 s/token); bpb uses all 200 items.
 Not comparable to the /95 rows; 0/24 is a lower bound under the short cap. Other models: cap 64 on all 95 (D640 used 96 for story prompts).
