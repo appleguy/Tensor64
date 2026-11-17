@@ -139,6 +139,9 @@ def selftest():
     assert NVDRS_SETTING_VER == 0x00013020, hex(NVDRS_SETTING_VER)
     assert NVDRS_APPLICATION_VER == 0x0004500C, hex(NVDRS_APPLICATION_VER)
     assert NVDRS_PROFILE_VER == 0x00011014, hex(NVDRS_PROFILE_VER)
+    assert ustr(uni("a\u0100")) == "a\u0100"
+    full = (ctypes.c_uint16 * 2)(0x0100, 0x0100)
+    assert ustr(full) == "\u0100\u0100"
     print("selftest ok: setting=%d app=%d profile=%d"
           % (ctypes.sizeof(NVDRS_SETTING), ctypes.sizeof(NVDRS_APPLICATION),
              ctypes.sizeof(NVDRS_PROFILE)))
@@ -158,7 +161,7 @@ def uni(text):
 def ustr(buf):
     raw = bytes(buf)
     end = raw.find(b"\x00\x00")
-    while end % 2:
+    while end >= 0 and end % 2:
         end = raw.find(b"\x00\x00", end + 1)
     return raw[: end if end >= 0 else len(raw)].decode("utf-16-le", "replace")
 
@@ -261,7 +264,9 @@ class Nvapi:
                                 [ctypes.c_void_p, ctypes.c_void_p, U32,
                                  ctypes.POINTER(U32), ctypes.POINTER(NVDRS_APPLICATION)])
         st = self._enumapp(h, ph, 0, ctypes.byref(count), arr)
-        return st, [ustr(a.appName) for a in arr[: count.value]]
+        if st != 0:
+            return st, []
+        return st, [ustr(a.appName) for a in arr[: min(count.value, max_apps)]]
     def set_setting(self, h, ph, setting):
         addr = self._addr(0x8A2CF5F5)
         if addr:
@@ -327,8 +332,10 @@ def main(argv=None):
             return 1
 
         st, hprofile = nv.find_profile(session, args.profile)
-        created = False
         if st != 0:
+            if args.check:
+                print("profile %r: not found (%d)" % (args.profile, st), file=sys.stderr)
+                return 1
             prof = NVDRS_PROFILE()
             prof.version = NVDRS_PROFILE_VER
             prof.profileName = uni(args.profile)
@@ -336,7 +343,6 @@ def main(argv=None):
             if st != 0:
                 print("create profile %r failed: %d" % (args.profile, st), file=sys.stderr)
                 return 1
-            created = True
             print("profile %r: created" % args.profile)
         else:
             print("profile %r: exists" % args.profile)
