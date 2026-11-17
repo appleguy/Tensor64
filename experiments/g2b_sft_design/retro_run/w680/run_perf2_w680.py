@@ -45,6 +45,12 @@ else {{ Write-Output 'SAFETY_TRAINER_NOT_FOUND' }}
                    stderr=subprocess.DEVNULL, timeout=10)
 
 
+def stop_shared_monitor(stop_file: str) -> None:
+    script = f"New-Item -ItemType File -Force -Path {ps_quote(stop_file)} | Out-Null"
+    subprocess.run(encoded_ssh_script(script), check=False, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL, timeout=15)
+
+
 def invoke(name: str, extra: list[str], *, batch: int = 16, accum: int = 32,
            moe: str = "compact", allow_batch_scale: bool = False) -> dict:
     run_dir = REMOTE_ROOT + "\\runs\\" + name
@@ -75,7 +81,13 @@ exit $rc
     env = os.environ.copy()
     env["PYTHONUNBUFFERED"] = "1"
     print(f"START {name}: batch={batch} accum={accum} moe={moe} allow_batch_scale={allow_batch_scale} args={' '.join(extra)}", flush=True)
-    shared_script = f"while ($true) {{ $v = (Get-Counter {ps_quote(W680_SHARED_COUNTER)}).CounterSamples[0].CookedValue; Write-Output ('SHARED_BYTES:' + [long]$v); Start-Sleep -Seconds 1 }}"
+    # The remote loop must end with the run: killing the local ssh does not stop it (no tty), so it
+    # exits on a stop file (written in the finally below) or after a hard 3 h deadline.
+    stop_file = run_dir + "\\shared_monitor.stop"
+    shared_script = (f"$stop = {ps_quote(stop_file)}; Remove-Item -Force -ErrorAction SilentlyContinue $stop; "
+                     f"$end = (Get-Date).AddHours(3); "
+                     f"while (-not (Test-Path $stop) -and (Get-Date) -lt $end) {{ $v = (Get-Counter {ps_quote(W680_SHARED_COUNTER)}).CounterSamples[0].CookedValue; "
+                     f"Write-Output ('SHARED_BYTES:' + [long]$v); Start-Sleep -Seconds 1 }}")
     shared_proc = subprocess.Popen(encoded_ssh_script(shared_script), stdout=subprocess.PIPE,
                                    stderr=subprocess.DEVNULL, text=True, errors="replace", bufsize=1)
     shared_samples: list[int] = []
@@ -142,6 +154,7 @@ exit $rc
                     steps[int(step)] = item
                     print(f"{name} step={step} loss={item.get('loss')} tok_s={item.get('tok_s')} gpu_peak_gb={item.get('gpu_peak_gb')}", flush=True)
     wait_rc = proc.wait()
+    stop_shared_monitor(stop_file)
     shared_proc.terminate()
     shared_thread.join(timeout=3)
     if shared_proc.poll() is None:
