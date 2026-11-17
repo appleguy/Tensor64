@@ -84,6 +84,71 @@ class TestQatHotInt3(unittest.TestCase):
             )
             self.assertNotEqual(proc.returncode, 0, f"expected failure for {bad_flag}")
 
+    def test_score_int3_qat_selective_linear(self):
+        from codesign.numerics_v1 import cuda_qat
+        import experiments.t64_quality.score_int3_qat as score_int3_qat
+
+        torch.manual_seed(0)
+        x = torch.randn(2, 64)
+        w = torch.randn(16, 64)
+        y3 = score_int3_qat.int3_qat_linear_batched_fp64_ste(x, w)
+        y4 = cuda_qat.linear_batched_fp64_ste(x, w)
+        self.assertEqual(y3.shape, (2, 16))
+        self.assertFalse(torch.equal(y3, y4))
+
+        cfg = T64CSConfig(
+            d_model=64,
+            n_physical_layers=2,
+            n_groups=5,
+            loops=2,
+            core_resident=False,
+            n_heads=4,
+            n_kv_heads=2,
+            head_dim=16,
+            shared_ffn_hidden=64,
+            vocab_size=256,
+            max_seq_len=32,
+            num_experts=4,
+            top_k=1,
+            expert_ffn_hidden=64,
+            use_engram=False,
+        )
+        model = T64CSHybrid(cfg)
+        hot_names = set(hot_census_names())
+        hot_name = next(iter(hot_names)).removesuffix(".weight")
+        hot_w = model.get_submodule(hot_name).weight
+        non_hot_w = next(
+            mod.weight
+            for name, mod in model.named_modules()
+            if isinstance(mod, torch.nn.Linear) and f"{name}.weight" not in hot_names
+        )
+        fallback_calls = []
+
+        def fake_fallback(inp, weight):
+            fallback_calls.append(weight.data_ptr())
+            return torch.zeros(inp.shape[0], weight.shape[0])
+
+        class _DummyCtx:
+            def __init__(self, _model, *_args, _linear=None, **_kwargs):
+                self._linear = _linear
+
+            def __enter__(self):
+                return self._linear
+
+            def __exit__(self, *_exc):
+                return False
+
+        orig = score_int3_qat.ORIGINAL_SHARED_C_QAT
+        score_int3_qat.ORIGINAL_SHARED_C_QAT = _DummyCtx
+        try:
+            with score_int3_qat.int3_qat_shared_c_qat(model, _linear=fake_fallback) as sel:
+                _ = sel(x, hot_w)
+                _ = sel(x, non_hot_w)
+        finally:
+            score_int3_qat.ORIGINAL_SHARED_C_QAT = orig
+
+        self.assertEqual(fallback_calls, [non_hot_w.data_ptr()])
+
 
 if __name__ == "__main__":
     unittest.main()

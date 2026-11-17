@@ -64,7 +64,7 @@ def cmd_answers(a):
         items = items[:a.limit]
     prompts = [prompt_ids(tok, [('user', it['question'])]) for it in items]
     ck = torch.load(a.ckpt, map_location='cpu', weights_only=False)
-    model = build_model(ck['arch_config'])
+    model = build_model(ck['arch_config']).to(a.device)
     model.load_state_dict(ck['model_state_dict'], strict=True)
     model.eval(); model.enable_qat(True); model.set_qat_scale('q15'); model.moe_dispatch = 'static'
     for blk in model.blocks:
@@ -76,7 +76,7 @@ def cmd_answers(a):
     t0 = time.time()
     with torch.no_grad(), exported_rope_context(model, a.export), shared_c_qat(
             model, g3_attention=True, g3_ops=True, g3_head=True, g3_engram_epilogue=model.engram is not None, g3_router=True,
-            _linear=linear_batched_fp64_ste, _device='cpu'):
+            _linear=linear_batched_fp64_ste, _device=a.device.split(':')[0]):
         for step in range(max(it['cap'] for it in items)):
             act = sorted((i for i, s in enumerate(stop) if s is None), key=lambda i: len(seqs[i]))
             if not act:
@@ -84,8 +84,8 @@ def cmd_answers(a):
             for c in range(0, len(act), a.batch):
                 idx = act[c:c + a.batch]
                 T = max(len(seqs[i]) for i in idx)
-                x = torch.tensor([seqs[i] + [PAD] * (T - len(seqs[i])) for i in idx])
-                logits = model(x, left_ctx=torch.full((len(idx), left_len), PAD))[0].float()
+                x = torch.tensor([seqs[i] + [PAD] * (T - len(seqs[i])) for i in idx], device=a.device)
+                logits = model(x, left_ctx=torch.full((len(idx), left_len), PAD, device=a.device))[0].float()
                 for j, i in enumerate(idx):
                     t = pick(logits[j, len(seqs[i]) - 1], set(seqs[i]), 't75')
                     seqs[i].append(t)
@@ -230,6 +230,7 @@ def main():
     for n in ('ckpt', 'export', 'tokenizer', 'gate', 'fixed95', 'out'):
         s.add_argument('--' + n, type=Path, required=True)
     s.add_argument('--threads', type=int, default=16); s.add_argument('--batch', type=int, default=24)
+    s.add_argument('--device', default='cpu')
     s.add_argument('--limit', type=int, default=0)
     s = sub.add_parser('pack')
     for n in ('score', 'answers', 'baseline', 'meta', 'out', 'nll_out'):
@@ -243,6 +244,7 @@ def main():
     s.add_argument('--tasks', type=lambda v: v.split(','), default='arc_easy,hellaswag,piqa,lambada,blimp'.split(','))
     s.add_argument('--cache', type=Path, default=Path('/Volumes/NVM/AI_Agent_Runtime/tmp/t38/hf'))
     s.add_argument('--threads', type=int, default=16); s.add_argument('--batch', type=int, default=24)
+    s.add_argument('--device', default='cpu')
     s.add_argument('--limit', type=int, default=0)
     s = sub.add_parser('benchmarks-doc')
     s.add_argument('--dir', type=Path, required=True); s.add_argument('--doc', type=Path, required=True)
