@@ -151,6 +151,7 @@ New primary source evidence: Common Pile's own training README provides per-sour
 
 M1 review and M2 Web round remain incomplete; saturation 0/3.
 
-Next-difficulty: 4.0 — remaining work requires full candidate tokenization and global dedup, source-quality/heldout filtering, and required Web reviews.
 
 Pass 71: the Common Corpus report’s duplicate claim is limited to early experiments and methods (metadata/source-level dedup); it is not a global dedup receipt. Dataset-card token_count is tokenizer-specific, and a user reports schema drift across 450 files. Pin/normalize schema, count each manifest shard, then globally exact-deduplicate text under D640 before projecting capacity. Sources S435-S437.
+
+Next-difficulty: 4.0 — remaining work requires full candidate tokenization and global dedup, source-quality/heldout filtering, and required Web reviews.
