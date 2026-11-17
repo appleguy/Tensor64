@@ -185,3 +185,67 @@ def test_cli_help():
     with pytest.raises(SystemExit) as e:
         d.main(["--help"])
     assert e.value.code == 0
+
+
+# ---- b-0gvf8 independent review matrix ------------------------------------
+def _fresh(tok):
+    return Tokenizer.from_str(tok.to_str())
+
+
+def test_exact_13_boundaries(tmp_path, tokfile):
+    ev = seq(0, 13).split()
+    cases = [
+        ("pre", " ".join(["w50"] + ev), True),               # at end
+        ("post", " ".join(ev + ["w50"]), True),              # at start
+        ("exact", " ".join(ev), True),
+        ("short12", " ".join(ev[:12]), False),
+        ("off_by_one_mid", " ".join(ev[:6] + ["w59"] + ev[7:]), False),
+        ("split_by_extra", " ".join(ev[:6] + ["w59"] + ev[6:]), False),
+        ("reordered", " ".join(reversed(ev)), False),
+    ]
+    rows = [{"id": n, "text": t} for n, t, _ in cases]
+    m, kept, drops = run(tmp_path, tokfile, rows, batch=3)
+    assert sorted(x["id"] for x in drops) == sorted(n for n, _, hit in cases if hit)
+    assert len(kept.splitlines()) == sum(1 for *_, hit in cases if not hit)
+
+
+def test_truncating_tokenizer_cannot_hide_overlap(tmp_path, tok):
+    t = _fresh(tok)
+    t.enable_truncation(max_length=20)
+    idx = d.EvalIndex(t, d.read_eval_variants([evalfile(tmp_path)]))
+    late = " ".join([seq(30, 25), seq(0, 14)])  # eval 13-gram starts after token 20
+    res, _ = d.process_lines(idx, [json.dumps({"id": "late", "text": late}).encode()])
+    assert res[0][0] == "drop"
+
+
+def test_padding_tokenizer_does_not_create_pad_windows(tmp_path, tok):
+    t = _fresh(tok)
+    t.enable_padding(length=64)  # pad windows would be indexed and drop every short doc
+    idx = d.EvalIndex(t, d.read_eval_variants([evalfile(tmp_path)]))
+    res, _ = d.process_lines(idx, [json.dumps({"id": "k", "text": "w1 w2 w3"}).encode()])
+    assert res[0][0] == "keep" and res[0][3] == 3
+
+
+def test_malformed_eval_line_fails_loudly(tmp_path, tokfile):
+    ev = tmp_path / "ev.jsonl"
+    jl(ev, [{"prompt": seq(0, 14)}, b"{broken", {"prompt": seq(20, 14)}])
+    src = jl(tmp_path / "a.jsonl", [{"id": "d", "text": seq(20, 14)}])
+    with pytest.raises(SystemExit):
+        d.run([src], [ev], tokfile, tmp_path / "o", 1, 2)
+
+
+def test_eval_without_any_window_refused(tmp_path, tokfile):
+    ev = jl(tmp_path / "ev.jsonl", [{"prompt": "w1 w2"}])  # all variants short
+    src = jl(tmp_path / "a.jsonl", [{"id": "d", "text": seq(0, 14)}])
+    with pytest.raises(SystemExit):
+        d.run([src], [ev], tokfile, tmp_path / "o", 1, 2)
+    assert not (tmp_path / "o").exists() or not list((tmp_path / "o").iterdir())
+
+
+def test_separator_span_and_collision_across_docs(tmp_path, tok):
+    class Const(d.EvalIndex):
+        hasher = staticmethod(lambda view: np.zeros(len(view), dtype=np.uint64))
+    idx = Const(tok, d.read_eval_variants([evalfile(tmp_path)]))
+    ev = tok.encode(seq(0, 13), add_special_tokens=False).ids
+    out, coll = idx.match_batch([ev[:6], ev[6:], ev, ev[:12] + [1]])
+    assert [o is not None for o in out] == [False, False, True, False]

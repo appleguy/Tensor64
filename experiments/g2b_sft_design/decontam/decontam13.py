@@ -75,10 +75,10 @@ def read_eval_variants(paths):
                     continue
                 try:
                     row = json.loads(line)
-                except ValueError:
-                    continue
+                except (ValueError, RecursionError):
+                    raise SystemExit(f"eval file {p.name}: malformed JSON line (would silently shrink the eval index)")
                 if not isinstance(row, dict):
-                    continue
+                    raise SystemExit(f"eval file {p.name}: non-object JSON line")
                 for field, text in labeled_pieces(row):
                     variants.append((f"{p.name}:{ridx}:{field}", text))
                 ridx += 1
@@ -91,6 +91,10 @@ class EvalIndex:
     hasher = staticmethod(poly_hash)
 
     def __init__(self, tokenizer, variants):
+        # truncation would hide windows past max_length (false negatives); padding would index
+        # all-pad windows (mass false drops). Both are tokenizer.json state: force them off.
+        tokenizer.no_truncation()
+        tokenizer.no_padding()
         self.tokenizer = tokenizer
         self.exact: dict = {}
         self.n_variants = len(variants)
@@ -360,6 +364,8 @@ def run(inputs, eval_paths, tokenizer_path, output_dir, workers=2, batch_size=10
     t0 = time.time()
     variants = read_eval_variants(eval_paths)
     index = EvalIndex(tok, variants)
+    if not index.exact:
+        raise SystemExit("eval produced no 13-token windows: refusing (every row would be kept)")
     build_s = time.time() - t0
     staged, summaries, to_publish = [], [], []
     try:
