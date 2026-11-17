@@ -30,3 +30,6 @@ The initial 1200-step candidate (QAT active from step 0) missed the heldout gate
 
 ## 2026-11-17T19:57Z delayed selective-INT3 run progress
 Queue item 05 is running from the verified step-50000 base in /srv/wNVM/AI_Agent_Runtime/t64-d640-int3-qat-q50-run. At step175/1200: qat=false (scheduled start step600), loss2.8993, lr1e-4, 59,362 tok/s, elapsed773s; validation not reached. GPU2 only. CPU scoring watcher is armed for completion.
+
+## 2026-11-17T20:02Z delayed selective-INT3 progress
+GPU2 run q50 reached step250/1200 with qat=false as scheduled before step600; loss2.706, lr1e-4, 57,651 tok/s, elapsed1,137s. Checkpoint ckpt_step_200.pt is present; QAT candidate final and CPU BPB review remain pending.
