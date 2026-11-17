@@ -1,0 +1,5 @@
+{"_note": "D640 run. Slots: retro=slot 'fineweb' (retro corpus), general=slot 'tinystories' (Cosmopedia-v2+FineWeb-Edu+DCLM-Edu), p2=slot 'instruct'. Unique tokens from t64-mix8k-v2 bins (exposure_report.json). Pre-swap mix 0.17/0.53/0.30 is the run_d640.sh default (steps 0-15264); post-swap 0.047/0.653/0.30 is run_meta.json args.mix on WRX80 t64-d640-run. 0.07/0.63/0.30 in mix_manifest.json is the builder plan, not the sampled mix. Pre-swap bins (mix8k v1) are gone, v2 sizes used.",
+ "tokens_per_step": 131072,
+ "sources": {"retro": {"unique_tokens": 139191488}, "general": {"unique_tokens": 11723668361}, "p2": {"unique_tokens": 960930718}},
+ "phases": [{"until_step": 15264, "mix": {"retro": 0.17, "general": 0.53, "p2": 0.30}},
+            {"mix": {"retro": 0.047, "general": 0.653, "p2": 0.30}}]}
