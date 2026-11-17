@@ -59,3 +59,5 @@ Pass 54: corrected Runpod spot status to “potentially GraphQL/UI available, no
 Pass 55: Muon evidence now supports only a conditional wall-clock-to-quality experiment, not raw throughput; exact D640 behavior is unknown. No direct RTX3070 pretraining rate or Runpod spot quote. Topic saturation and Web integration criteria remain open.
 
 Pass 56: RTX3070 has a reported 124M run, but token/step configuration conflicts prevent rate calculation; supports only feasibility, not D640 throughput. Fused AdamW small share independently confirmed; no reason to move above profile/compile. Current Runpod prices unchanged, no spot quote. Saturation and Web/integration gates open.
+
+Pass 57–58: added matched 124M compiled-PyTorch 3090/3060 rates, multiple measured kernel regressions, and a 4×PCIe A6000 DDP speed-versus-cost counterexample. Loader tuning is conditional on GPU-idle evidence; E-core and packing impact remain unmeasured. MoE kernels remain shape-specific; no D640 full-step/profile, exact 3070/M5 rate, spot quote, topic saturation, M1 review, M2 round or integration yet. Keep all topics open.

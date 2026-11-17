@@ -210,3 +210,8 @@ utc_date	round	query	opened_urls	sources
 2026-11-17	63	Runpod spot interruptible pods GraphQL spot price availability official documentation current	https://github.com/runpod/docs/blob/main/sdks/graphql/manage-pods.mdx; https://graphql-spec.runpod.io/ (403; body not readable)	S264; GraphQL spec refused (no source row)
 2026-11-17	63	Tensor64 D640 trainer recurrent MoE exact training profile torch compile cuda profile	https://arxiv.org/abs/2609.28568	S263
 2026-11-17	63	RTX 4090 124M full step training benchmark torch compile eager fused AdamW latest report	https://github.com/Filipeak/gpt; https://github.com/stas00/ml-engineering/blob/master/training/performance/README.md	S265;S266
+2026-11-17	64	PyTorch DataLoader Intel E cores performance CPU affinity GPU training benchmark token throughput	https://docs.pytorch.org/tutorials/intermediate/intermediate_data_loading_tutorial.html	S270
+2026-11-17	64	LLM training variable length sequence packing throughput measured 2025 2026	none; surfaced inference prepacking and SFT fine-tuning reports only, not a relevant training source opened	none
+2026-11-17	64	MoE token dispatch all-to-all training GPU kernel benchmark throughput Tutel MegaBlocks DeepEP official paper	https://pytorch.org/blog/training-moes/; https://arxiv.org/abs/2211.15841	S269;S271
+2026-11-17	64	D640 Engram MoE recurrent core training profile Tensor64 train_t64cs_d640.py	none	none
+2026-11-17	64	RTX 3090 GPT2 124M full training tokens per second benchmark PyTorch compile bf16 2026	https://www.runcrate.ai/benchmarks/training; https://www.gilesthomas.com/2025/12/llm-from-scratch-28-training-a-base-model-from-scratch	S267;S268
