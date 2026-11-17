@@ -59,3 +59,5 @@ https://www.gamepres.org/en/overview/manual/magazine-indexation/	2026-11-17	docs
 https://www.gamepres.org/public/%E5%85%A8%E5%B9%B4%E5%BA%A6%E9%9B%91%E8%AA%8C%E5%BA%83%E5%91%8A%E7%9B%AE%E9%8C%B2.xlsx	2026-11-17	repo	Measured CC0 all-years ad index: 90,039 distinct rows / 11.287M frozen D640 tokens after exact row dedup.
 https://www.gamepres.org/public/%E5%85%A8%E5%B9%B4%E5%BA%A6%E3%83%97%E3%83%AD%E3%82%B0%E3%83%A9%E3%83%A0%E3%83%AA%E3%82%B9%E3%83%88%E7%9B%AE%E9%8C%B2.xlsx	2026-11-17	repo	Measured CC0 program-listing index: 8,522 rows / 1.543M frozen D640 tokens; listing metadata, not source code.
 https://github.com/gamepres/gacn	2026-11-17	repo	GPS CC0 repository documents regenerated bulk JSON-LD catalog with per-record and bundle files, including games and print publications.
+https://github.com/gamepres/gacn	2026-11-17	repo	Pinned CC0 GACN catalog has 9,608 records; D640 selected factual fields yield 6.095M tokens, full non-image records 16.835M.
+https://www.gamepres.org/en/overview/manual/magazine-indexation/	2026-11-17	docs	Filtering identifiers/page/issue fields cuts GPS ad+program metadata from 12.83M raw to 4.958M D640 content-field tokens.
