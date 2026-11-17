@@ -37,3 +37,6 @@ Pass 50: Common Corpus materially expands the licensed-base shortlist: paper rep
 
 
 Pass 51: Prior Tensor64 G4a Common Corpus manifests enumerate 320 mixed shards (~133 GiB) at old revision `307910e4`; the plan explicitly requires row-level filtering and has no license gating. It is not a fetched/validated corpus or capacity result; do not reuse as-is. Sources `S359.md`–`S360.md`; 1 five-query local search round, saturation 0/3.
+
+
+Pass 52: ICLR edition has 968.76B English and 1.13851T PD PleIAs tokens; inclusion-exclusion lower-bounds English∩PD at 108.62B in that edition, not D640 unique capacity. Latest card is 2.267T vs paper 1.999T; resolve revision. HF user report flags 450 schema-mismatched Parquet files; require schema-normalizing shard audit. Sources `S361.md`–`S364.md`; 1 five-query round, saturation 0/3.
