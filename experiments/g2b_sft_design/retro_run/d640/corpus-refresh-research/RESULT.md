@@ -1,4 +1,4 @@
-Incomplete: pass 41, verified VGHF archive scale but no blanket rights or authorized full-run text feed; next find machine-readable cleared retro data and measure supply.
+Incomplete: pass 42, measured 12.83M tokens of CC0 GPS game-ad/program index metadata; combined verified retro pool is only ~23.93M tokens, next measure overlap/quality and broaden useful retro prose.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
 
