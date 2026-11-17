@@ -1,4 +1,4 @@
-Incomplete: pass 128 — near-dedup signatures have advanced to CC group 5, but final metrics and required corpus gates remain incomplete.
+Incomplete: pass 129 — near-dedup signature pass has reached CC group 6 and remains active; full candidate integration and final gates remain.
 Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
@@ -439,5 +439,11 @@ Latest: Common Corpus acquisition complete (320/320 G4a shards, 143,308,291,891 
 - Revalidated near session 23597/PID 71377 after 60s: 15:32 elapsed / ~12.2GB RSS; `lsof` shows it has moved from CC group4 into `common_corpus_5/subset_43_4.parquet`. It remains active in the text-signature pass; output not yet emitted. Continue the same worker.
 - No new schema response; full-source, near results, language-aware quality, decontam and manifest finalization remain outstanding.
 - Next: keep polling until the full near pass exits; then inspect output row counts and drop metrics.
+
+
+## Pass 129 — near-dedup scan advances to CC group 6
+- Revalidated near session 23597/PID 71377: live at 18:12 elapsed / ~12.4GB RSS, `lsof` shows it advanced into `common_corpus_6/subset_58_9.parquet`. It is still CPU active in signature construction, no output yet. Do not restart.
+- Output remains limited to the fixed available Parquet candidate inputs; P2 and retro are not in the near pass. Full schema, source rights/completeness, LID, decontamination and final output remain outstanding.
+- Next: allow the job to finish signature work, LSH candidates and emit metrics; verify before integration.
 
 Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.

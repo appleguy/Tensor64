@@ -748,3 +748,9 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Revalidated near session 23597/PID 71377 after 60s: 15:32 elapsed / ~12.2GB RSS; `lsof` shows it has moved from CC group4 into `common_corpus_5/subset_43_4.parquet`. It remains active in the text-signature pass; output not yet emitted. Continue the same worker.
 - No new schema response; full-source, near results, language-aware quality, decontam and manifest finalization remain outstanding.
 - Next: keep polling until the full near pass exits; then inspect output row counts and drop metrics.
+
+
+## Pass 129 — near-dedup scan advances to CC group 6
+- Revalidated near session 23597/PID 71377: live at 18:12 elapsed / ~12.4GB RSS, `lsof` shows it advanced into `common_corpus_6/subset_58_9.parquet`. It is still CPU active in signature construction, no output yet. Do not restart.
+- Output remains limited to the fixed available Parquet candidate inputs; P2 and retro are not in the near pass. Full schema, source rights/completeness, LID, decontamination and final output remain outstanding.
+- Next: allow the job to finish signature work, LSH candidates and emit metrics; verify before integration.
