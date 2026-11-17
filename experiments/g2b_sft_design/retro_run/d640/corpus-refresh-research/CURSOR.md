@@ -565,3 +565,9 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Tokenization checkpoint: Common Corpus 101 v1 shards / 7,024,930 eligible rows / 9,755,908,545 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 0. DCLM covers all 4 files in this acquisition, but FineWeb (4/234), Cosmopedia (0/104), and Common Corpus (101/320) remain incomplete.
 - No schema approval reply. Quality run remains provisional on its fixed 96-file input snapshot, without results yet.
 - Next: continue quality worker until results; review sample files, keep tokenization running, then expand FineWeb/Cosmopedia coverage and perform full-corpus stages.
+
+
+## Pass 103 — provisional quality scan advances through source shards
+- Re-polled quality worker PID 66412 (9:10 elapsed, ~6.7 GB RSS, live); `lsof` shows it currently reading FineWeb `train-00002-of-00234.parquet`, indicating it has passed the 89 CC input files and first FineWeb file. Output is still not emitted (tool writes after scoring). Do not restart. Tokenizers PID 4912/4931 also active.
+- Current valid v1 marker snapshot: CC 111 / 7,761,379 rows / 10,733,505,298 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 2. Candidate totals, not globally filtered.
+- Schema request still has no reply. The quality pass covers only the frozen 96-file input list, so cannot be described as final.
