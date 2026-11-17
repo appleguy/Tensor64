@@ -33,3 +33,6 @@ Checked against commit ee4ca555: resumed latest.prev.pt (step 17725) with the co
 
 ## Lead decision 2026-11-16 (VRAM)
 GPU2 read-only check 10:41Z: 22,903 of 24,576 MiB used at 100% utilization, so about 1.7 GiB free (allocator cache included). Doubling tokens per forward is not safe. Primary: `--seq-len 512 --perf-coalesce 1 --grad-accum 32` (16 x 512 = 8,192 tokens per forward, same as now; 131,072 per update). The coalesce-2 variant is only an option if a later read shows several GiB free.
+
+## Correction — grad-accum arithmetic for coalesce=1 (2026-11-16)
+The lead-decision line above says `--grad-accum 32` while claiming 131,072 tokens/update; that arithmetic is inconsistent with the checked-in wrapper, which fixes raw batch size at 16. Read-only `--d640-print-config` verifies that `seq_len=512, grad_accum=32, coalesce=1` yields 262,144 tokens/update. To preserve the current 131,072-token update and 8,192-token forward, use `--d640-grad-accum 16 --d640-perf-coalesce 1`. Baseline preflight is 16×256×32 with coalesce 2 = 131,072 tokens/update. No training process was started. This replaces only the mistaken arithmetic/action in the lead-decision note; historical source text remains above.
