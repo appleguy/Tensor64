@@ -3,7 +3,7 @@
 
 perf2: copy of train_t64cs_d640_perf.py (95df5cd0) plus three opt-in levers, each behind its own flag:
   --perf-route-fullgraph  router and Q15 stats free of graph breaks (combine with --compile-fullgraph to assert);
-                          --perf-cudagraphs additionally compiles with mode reduce-overhead (opt-in, GPU-untested).
+  --perf-cudagraphs additionally compiles with mode reduce-overhead and stable grad buffers.
   --perf-q15-cache        fake-quantized Q15 weights computed once per optimizer step per weight (global optimizer
                           step post-hook refresh, pre-hook stale check); bitwise-identical forward, identity STE.
   --perf-async-save       periodic latest.pt: host snapshot, background torch.save + fsync + atomic rename, at most
@@ -589,7 +589,7 @@ def main():
             raise ValueError("--perf-cudagraphs requires --perf-route-fullgraph and --compile model")
         if "--compile-mode" in rest or any(a.startswith("--compile-mode=") for a in rest):
             raise ValueError("--perf-cudagraphs sets --compile-mode itself")
-        rest += ["--compile-mode", "reduce-overhead"] + ([] if "--compile-fullgraph" in rest else ["--compile-fullgraph"])
+        rest += ["--compile-mode", "reduce-overhead", "--stable-grad-buffers"] + ([] if "--compile-fullgraph" in rest else ["--compile-fullgraph"])
     if perf.perf_route_fullgraph:
         _install_route_fullgraph()
     if perf.perf_q15_cache:

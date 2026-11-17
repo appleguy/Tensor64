@@ -975,6 +975,8 @@ def main() -> None:
     ap.add_argument("--compile", choices=["off", "block", "model"], default="off",
                     help="Opt-in torch.compile of the looped core block or the whole model (default off)")
     ap.add_argument("--compile-mode", default=None, help="torch.compile mode (e.g. max-autotune-no-cudagraphs)")
+    ap.add_argument("--stable-grad-buffers", action="store_true",
+                    help="Keep CUDA-graph leaf gradients at stable addresses; preserve unused-parameter skips")
     ap.add_argument("--pin-p-cores", action="store_true",
                     help="W680-only: pin this trainer process (including compile threads) to P-cores via Windows topology API")
     ap.add_argument("--compile-fullgraph", action="store_true",
@@ -1561,6 +1563,14 @@ def main() -> None:
         opt = build_optimizer(args.optimizer, groups, args.lr, args.weight_decay, args.muon_lr_mult, device.type == "cuda")
     for name,g in zip(("decay_2d","decay_other","no_decay","engram") if args.optimizer != "adamw" else ("decay","no_decay","engram"),opt.param_groups):
         print(f"[*] optimizer_group={name} params={sum(p.numel() for p in g['params'])} tensors={len(g['params'])}",flush=True)
+    stable_grad_buffers = None
+    if args.stable_grad_buffers:
+        if device.type != "cuda" or args.compile_mode != "reduce-overhead":
+            raise ValueError("--stable-grad-buffers requires CUDA --compile-mode reduce-overhead")
+        from experiments.t64_quality.stable_grad_buffers import StableGradBuffers
+        stable_grad_buffers = StableGradBuffers(
+            parameter for group in opt.param_groups for parameter in group["params"])
+        print(f"[*] stable_grad_buffers tensors={len(stable_grad_buffers.parameters)}", flush=True)
     matrix_groups = opt.param_groups[:1] if args.optimizer != "adamw" else []
     adam_groups = opt.param_groups[1:] if args.optimizer != "adamw" else opt.param_groups
     print(f"[*] optimizer={args.optimizer} matrix_params={sum(p.numel() for g in matrix_groups for p in g['params'])} matrix_tensors={sum(len(g['params']) for g in matrix_groups)} adamw_params={sum(p.numel() for g in adam_groups for p in g['params'])} adamw_tensors={sum(len(g['params']) for g in adam_groups)}",flush=True)
@@ -2241,7 +2251,10 @@ def main() -> None:
             from experiments.t64_quality.step_profiler import StepProfiler
             active_profiler = StepProfiler(model, opt, args.torch_profile_dir)
             active_profiler.start()
-        opt.zero_grad(set_to_none=True)
+        if stable_grad_buffers is None:
+            opt.zero_grad(set_to_none=True)
+        else:
+            stable_grad_buffers.zero_grad(opt)
         kd_step_stats = torch.zeros(5, device=device) if kd_cache is not None else None
         active_microbatches = 0
         byte_order_mode = bool(getattr(sampler.train, "is_byte_matched_order", False)) if args.v2_corpus_root is not None else False
@@ -2342,7 +2355,14 @@ def main() -> None:
             raise FloatingPointError("non-finite G2-B fixture gradient before optimizer step")
         if args.finite_guard != "off":
             nf_dev += (~torch.isfinite(gnorm.detach())).long()
-        opt.step()
+        if stable_grad_buffers is None:
+            opt.step()
+        else:
+            suspended = stable_grad_buffers.suspend_unused()
+            try:
+                opt.step()
+            finally:
+                stable_grad_buffers.restore(suspended)
         if active_profiler is not None and step + 1 == profile_window.stop:
             active_profiler.stop(step)
             active_profiler = None
