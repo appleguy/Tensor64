@@ -6,6 +6,11 @@ set -euo pipefail
 R=/srv/wNVM/AI_Agent_Runtime
 OUT=$R/t64-kd-ce/run1
 mkdir -p "$OUT"
+S=$R/t64-kd-ce/shards
+# records are rebuilt from the kd_lfm3_d1 .bin shards (teacher ids -> text), same 8 shards x 2500 docs
+KD_TEACHER_TOK=$R/t64-kd-ce/tools/lfm3-tokenizer.json /home/tech/t64-venv/bin/python $R/t64-kd-ce/tools/build_kd_ce_records.py $R/t64-kd-ce/kdce_records.jsonl \
+  $S/fineweb_0002.top32.bin $S/dclm_0002.top32.bin $S/cosmopedia_0001.top32.bin $S/p2_0001.top32.bin \
+  $S/fineweb_0003.top32.bin $S/dclm_0003.top32.bin $S/cosmopedia_0002.top32.bin $S/p2_0002.top32.bin --per-shard 2500
 export PYTHONPATH=$R/t64-d640-eval-code PYTHONDONTWRITEBYTECODE=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 exec /home/tech/t64-venv/bin/python $R/t64-d640-eval-code/experiments/g2b_sft_design/sft_open.py \
   --d640 --seq-len 512 --sequence-pack --threads 8 --device cuda:0 --compile \

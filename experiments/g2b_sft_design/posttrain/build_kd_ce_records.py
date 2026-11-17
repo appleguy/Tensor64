@@ -6,13 +6,13 @@ re-tokenizes it inside sft_open.py (--d640 packs documents into 512 windows). On
 the text as the assistant turn. Docs at the 2047/2048 scoring cap are marked completion_finished=false (no invented EOS).
 usage: build_kd_ce_records.py OUT.jsonl SHARD [SHARD ...] [--max-docs N] [--per-shard N]
 """
-import argparse, json, sys
+import argparse, json, os, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from kd_bin import read_bin
 from tokenizers import Tokenizer
 
-TEACHER_TOK = '/Volumes/NVM/Tensor64-Private/working/teacher_instruction_transfer_20261101/lfm-base-historical/tokenizer.json'
+TEACHER_TOK = os.environ.get('KD_TEACHER_TOK', '/Volumes/NVM/Tensor64-Private/working/teacher_instruction_transfer_20261101/lfm-base-historical/tokenizer.json')
 CAP = 2047
 
 
