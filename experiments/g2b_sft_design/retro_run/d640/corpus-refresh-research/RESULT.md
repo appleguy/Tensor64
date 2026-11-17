@@ -1,4 +1,4 @@
-Incomplete: pass 125 — near-dedup signature construction is progressing across CC shards; current source snapshot and all final gates remain incomplete.
+Incomplete: pass 126 — near-dedup signature pass is active through CC group 3 on available Parquet sources; final global gates remain open.
 Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
@@ -419,5 +419,12 @@ Latest: Common Corpus acquisition complete (320/320 G4a shards, 143,308,291,891 
 - Revalidated near-dedup session 23597/PID 71377. At 6:22 elapsed / ~11.6GB RSS, `lsof` shows current scan on Common Corpus group 2 `subset_1_1.parquet`, after earlier group1, confirming forward progress through its manifest-ordered text-signature pass. No near output emitted yet; keep same process.
 - All 320 CC tokenizer outputs remain validated complete (3,465,761 selected docs / 29,313,199,053 tokens). Existing exact snapshot is fixed and partial across current available sources.
 - Next: allow MinHash signature/candidate calculation to finish and inspect exact/near metrics; retain current limitations and final gates.
+
+
+## Pass 126 — near-dedup scan advances to CC shard group 3
+- Revalidated near session 23597/PID 71377; at 9:12 elapsed / ~11.8GB RSS, `lsof` shows it has advanced from CC group2 to group3 `subset_14_5.parquet` while constructing MinHash signatures. It remains CPU/I/O active; no output yet. Continue the same process.
+- Full CC v1 tokenization completion and pass124 exact/quality results remain as previously documented.
+- Near-stage output cannot yet be evaluated; current scope is the fixed 332 Parquet subset, not retro/P2, and final source acquisition/rights, LID and decontamination remain open.
+- Next: poll this active worker until it exits and emits near result, then validate its clusters and per-source drops.
 
 Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.

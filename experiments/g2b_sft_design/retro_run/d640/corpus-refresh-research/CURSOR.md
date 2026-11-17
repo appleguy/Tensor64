@@ -728,3 +728,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Revalidated near-dedup session 23597/PID 71377. At 6:22 elapsed / ~11.6GB RSS, `lsof` shows current scan on Common Corpus group 2 `subset_1_1.parquet`, after earlier group1, confirming forward progress through its manifest-ordered text-signature pass. No near output emitted yet; keep same process.
 - All 320 CC tokenizer outputs remain validated complete (3,465,761 selected docs / 29,313,199,053 tokens). Existing exact snapshot is fixed and partial across current available sources.
 - Next: allow MinHash signature/candidate calculation to finish and inspect exact/near metrics; retain current limitations and final gates.
+
+
+## Pass 126 — near-dedup scan advances to CC shard group 3
+- Revalidated near session 23597/PID 71377; at 9:12 elapsed / ~11.8GB RSS, `lsof` shows it has advanced from CC group2 to group3 `subset_14_5.parquet` while constructing MinHash signatures. It remains CPU/I/O active; no output yet. Continue the same process.
+- Full CC v1 tokenization completion and pass124 exact/quality results remain as previously documented.
+- Near-stage output cannot yet be evaluated; current scope is the fixed 332 Parquet subset, not retro/P2, and final source acquisition/rights, LID and decontamination remain open.
+- Next: poll this active worker until it exits and emits near result, then validate its clusters and per-source drops.
