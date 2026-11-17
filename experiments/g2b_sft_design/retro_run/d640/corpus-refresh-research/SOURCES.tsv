@@ -66,3 +66,14 @@ https://github.com/gbdev/homebrewhub	2026-11-17	repo	Official Homebrew Hub datab
 https://github.com/avwohl/retro_docs	2026-11-17	repo	Vintage manual scans/OCR explicitly have no repository license or rights assertion; exclude absent document-level clearance.
 https://www.reddit.com/r/playtesters/comments/1wg18oh/unpaid_playtest_looking_for_a_collection_of_restored_open-source-browser-games/	2026-11-17	forum	Libre Arcade author solicits user playtesting; useful user report but not independent rights/adoption evidence.
 https://manx-docs.org/about.php	2026-11-17	product	Broad retro manual catalogue is a discovery resource, not blanket training permission.
+https://github.com/JumpLink/Learn6502/blob/main/packages/learn/tutorial.mdx	2026-11-17	repo	English 6502 assembly tutorial is explicitly CC BY 4.0; measured 12,377 raw D640 tokens at pinned commit.
+https://github.com/JumpLink/Learn6502/blob/main/packages/learn/README.md	2026-11-17	repo	Package README confirms tutorial CC BY 4.0 separately from GPL transformation code.
+https://opensource.microsoft.com/blog/2025/09/03/microsoft-open-source-historic-6502-basic/	2026-11-17	product	Microsoft confirms its historical 6502 BASIC code release is under an open-source license; relevant code, little prose.
+https://prog8.readthedocs.io/_/downloads/en/latest/pdf/	2026-11-17	docs	6502 family programming manual with GPL-3 notice; 174,397 D640 tokens in downloaded 12.2-SNAPSHOT PDF text.
+https://github.com/mamedev/docs	2026-11-17	repo	Official historical MAME documentation repo marked CC0; 34 RST files yield 107,811 raw D640 tokens before per-file filtering.
+https://docs.mamedev.org/_files/MAME.pdf	2026-11-17	docs	Current MAME docs PDF measures 435,221 tokens but project-wide GPL grant is not a text-specific clearance; not counted as confirmed supply.
+https://github.com/mamedev/mame/blob/master/docs/source/license.rst	2026-11-17	repo	Official source states project-wide GPL-2.0+; current docs' file-level reuse scope still merits audit.
+https://jumplink.eu/Learn6502/en/	2026-11-17	product	6502 interactive learning application reports 31.1K installs; this is publisher-reported usage, not independent review.
+https://github.com/JumpLink/Learn6502	2026-11-17	repo	Pinned 2026-11-13 commit has explicit separate licenses for application code, tutorial prose and metadata; 91 stars/7 forks.
+https://github.com/irmen/prog8	2026-11-17	repo	Active 6502 compiler with 202 docs; popularity evidence (202 stars/26 forks) but manual content scope needs audit.
+https://prog8.readthedocs.io/en/latest/index.html	2026-11-17	docs	Current Prog8 manual describes 6502-family targets and states GPL 3.0 software terms.
