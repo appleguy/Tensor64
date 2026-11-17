@@ -24,3 +24,6 @@ Queue item 04 completed rc=0: 1200 steps from the SFT checkpoint, seed1996, same
 | fixed95 | 95 | 1.8258867970896342 | 1.6370979448332341 | 1.628487984310079 | -10.8111% | +0.5287% |
 
 Scored full precision with QAT disabled using review_pack `cond_gap_nll`; SFT export was shared RoPE context only. Exact sampler SHA256: fixed95 `1e8b5f752c862b684f54eb37da274188d140510c8f7172f2f6692bb616428a13`, heldout200 IDs `050003669fcecf7a947e05330e8450e6f4cecfd124917cb8dc626c1dea68ee36`, panel391 IDs `62a96f1343b60be094001cbd48970f088741c0ec2bd2207b980b6b0d55715a4c`; tokenizer SHA256 `27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611`.
+
+## Selective INT3 retry queued
+The initial 1200-step candidate (QAT active from step 0) missed the heldout gate by 1.648%. To delay quantization adaptation until training has progressed, queued a distinct run from the verified D640 step-50000 base (`1676a867c0a584d5a9dcdfd75be67256a593285b1c7b0d113405cd4803529477`), 1200 steps with otherwise matching data/seed/LR/optimizer settings and `--qat-start-frac 0.5` (47 census tensors INT3, remaining tensors Q15 INT4). GPU2 queue item `/srv/wNVM/AI_Agent_Runtime/t64-gpu2-queue/05-int3-delayed-qstart.sh`; output `/srv/wNVM/AI_Agent_Runtime/t64-d640-int3-qat-q50-run`. It will run after the current fallback shard; CPU scoring against paired INT4 remains pending.
