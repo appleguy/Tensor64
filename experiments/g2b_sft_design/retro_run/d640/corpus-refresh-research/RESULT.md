@@ -1,4 +1,4 @@
-Incomplete: pass 85 measured exact cross-shard overlap in a ten-file convenience sample; all-320-shard dedup, quality, heldout filtering, and M1/M2 remain.
+Incomplete: pass 86 found zero exact 13-gram hits in the ten-shard sample against available refs; heldout200/full-corpus scans, all-320 dedup, quality and M1/M2 remain.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
 
@@ -199,3 +199,7 @@ Next-difficulty: 4.0 — remaining work requires global dedup, source-quality/he
 Pass 85: across one file from each of ten folders, exact global SHA256 dedup removed 200 cross-shard duplicate docs / 200,174 D640 tokens (102,953 selected rows; 102,324 unique documents; 866,021,270 tokens after global exact dedup). This is not a random or full-manifest dedup rate; no near/source-family dedup or heldout/quality filter. Receipt/script `cc_exact_dedup_first_shard_each_folder_pass85.json` / `.py`.
 
 Next-difficulty: 4.0 — remaining work requires full-manifest dedup, quality/heldout filtering, complete candidate comparison and required Web reviews.
+
+Pass 86: exact 13-D640-token-shingle scan of 102,953 eligible docs / 866.329M tokens across the ten first-shard-per-folder sample found zero document hits against sealed loop_eval_questions95, fixed95_references, panel391, and blind_screen_128_prompts. Fingerprints were used only as lookup and all hits tuple-verified. `heldout200` file was absent and not tested; no semantic/near-duplicate claim. Receipt/script `cc_first_shard_decontam_pass86.json` / `scan_cc_first_shard_decontam_pass86.py`.
+
+Next-difficulty: 4.0 — remaining work requires heldout200/full-source contamination, global dedup, source-quality filtering, candidate comparison and required Web reviews.

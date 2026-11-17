@@ -437,3 +437,11 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - This is direct measured cross-shard exact overlap for this convenience sample, not a full-manifest rate: one shard/folder, folder8 first shard is 0 selected, no near duplicates/source-family/quality/heldout checks. It narrows the earlier uncertainty but does not support a 320-shard global-unique projection.
 - No new web round; 185 opened sources, saturation 0/3. M1 queue has no reply artifact and remains unreviewed; M2 absent.
 - Next: use the ten-file result as a quality/heldout audit input, broaden exact dedup across additional shards (especially second folder8 shard already sampled), and continue the requested candidate evidence.
+
+
+## Pass 86 (2026-11-17)
+- Re-read instructions and ran exact heldout overlap on all ten `subset_1_1` folder shards (same G4a revision, English + Written + exact PD/CC0; tokenizer SHA 27ac228a…c611). For each candidate doc, scan contiguous doc-boundary-preserving 13-token shingles against all fields and question+answer concatenations in available sealed `loop_eval_questions95`, `fixed95_references`, `panel391`, and `blind_screen_128_prompts`. Fast uint64 fingerprints are only an index and every candidate hash hit is verified by exact 13-token tuple. 102,953 eligible docs / 866,329,197 D640 tokens, zero matching docs in all four sets. Script/receipt `scan_cc_first_shard_decontam_pass86.py` / `cc_first_shard_decontam_pass86.json`.
+- Important limitation: the requested `heldout200` artifact is absent from the sealed-holdout directory and was not tested; `loop_eval_questions95` is not a substitute. Results are sample-only and only exact 13-gram contamination, not semantic/OCR corruption/near duplicates. `fixed95` and `panel391` were tested against full listed fields.
+- First naive Python per-shingle attempt was interrupted after proving impractically slow; optimized vectorized fingerprint pass completed, with exact tuple verification on every hash collision candidate. No scientific results from the interrupted attempt.
+- No new source/web search; saturation 0/3, M1/M2 unchanged.
+- Next: locate or regenerate authorized heldout200 reference artifact, extend contamination scan to full eligible candidate source, then apply quality/dedup/rights decisions.
