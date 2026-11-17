@@ -1,3 +1,4 @@
+Incomplete: pass 88 launched pinned Common Corpus acquisition (14/320 files initially complete); source tokenization pipeline is staged, schema/dedup/quality/decontamination/final manifest remain.
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
 Incomplete: pass 86 found zero exact 13-gram hits in the ten-shard sample against available refs; heldout200/full-corpus scans, all-320 dedup, quality and M1/M2 remain.
 
@@ -239,3 +240,8 @@ Pass 87: heldout200 found at `/Volumes/Vault/Tensor64/b-913l8-refresh/evals/held
 Build inventory (read-only): pinned Common Corpus manifest has 320 remote shards (143,308,291,891 bytes) and zero local files. Vault acquisition contains only 4 parquet files per each of FineWeb-Edu dedup (3,250,736 rows), DCLM-Edu (3,112,000), and Cosmopedia v2 (1,505,156); these are partial, present-file totals, not full source totals. Full tokenization remains blocked on absent candidate shards. Receipt/tool: `experiments/g2b_sft_design/corpus_build/source_inventory.json` / `inventory_sources.py`.
 
 Next-difficulty: 4.0 — full-corpus build and cross-source design remain unresolved.
+
+
+Pass 88: downloaded Common Corpus shards into ignored `experiments/g2b_sft_design/corpus_build/data/cc` using exact G4a SHA256 checks. At latest check 16/320 files (6,935,472,240 bytes), 8 files partial; aria2c PID 93374 still live, log at `experiments/g2b_sft_design/corpus_build/data/cc_download.log`. Poll the same process. Added reproducible preparer and batched D640 tokenizer; unit tests 3 passed. The tokenizer's provisional output has `quality_score`/`dedup_cluster` null and decontamination pending; don't consume before remaining stages.
+
+Next-difficulty: 4.0 — finish a 143GB acquisition and implement cross-source dedup, quality, decontamination and agreed manifest.

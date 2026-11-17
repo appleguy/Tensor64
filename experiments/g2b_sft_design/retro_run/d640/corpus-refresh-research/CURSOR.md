@@ -454,3 +454,9 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Next: resume full-build prerequisites after schema response and include heldout200 in full-source decontamination.
 
 - Build inventory (read-only, pyarrow parquet metadata): Common Corpus G4a is 320 pinned shards / 143,308,291,891 bytes but zero local shards; Vault acquisition currently has only 4 local parquet files each for FineWeb-Edu dedup (3,250,736 rows; 9,558,014,757 bytes), DCLM-Edu (3,112,000 rows; 11,631,599,310 bytes), and Cosmopedia v2 (1,505,156 rows; 4,704,968,847 bytes). These are present-file counts, not complete candidate sizes; tokenization cannot yet start for unavailable CC shards and each Vault collection is partial. Inventory utility/receipt: `experiments/g2b_sft_design/corpus_build/inventory_sources.py` / `source_inventory.json`.
+
+
+## Pass 88 — begin full pinned Common Corpus acquisition
+- Continued the build, not sampling. Added a reproducible downloader for the 320-shard G4a manifest using pinned revision and SHA256 checks (`experiments/g2b_sft_design/corpus_build/prepare_common_corpus_download.py`). Started aria2c with checksum validation/resume; live PID 93374, log `experiments/g2b_sft_design/corpus_build/data/cc_download.log`, input list in ignored local data directory. Initial state: 16/320 files complete and 6,935,472,240 bytes present; 8 partials. This is ongoing and must be polled, not restarted. Data outputs are under W and excluded from Git.
+- Added streaming D640 JSONL provenance tokenizer (batch encode, frozen tokenizer SHA gate, strict per-row English/Written/PD-or-CC0 filter for Common Corpus, stable normalized-text SHA256, shard row locator) and three unit tests; all pass. Tokenizer emits explicit pending quality/dedup/decontamination fields and unresolved rights for source rows without license evidence; not final admission.
+- Schema request remains unanswered. No all-source tokenization or final dedup/filter yet.
