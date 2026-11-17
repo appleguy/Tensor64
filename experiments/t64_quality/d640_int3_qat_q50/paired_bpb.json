@@ -1,0 +1,18 @@
+{
+  "score": {
+    "heldout200": {
+      "items": 200,
+      "int4_bits_per_byte": 1.6240882915660213,
+      "int3_clipped_bits_per_byte": 1.6311532223115335,
+      "relative_change_percent": 0.43500903135629265
+    },
+    "fixed95": {
+      "items": 95,
+      "int4_bits_per_byte": 2.0666773112938466,
+      "int3_clipped_bits_per_byte": 2.067290983718526,
+      "relative_change_percent": 0.029693674059605435
+    }
+  },
+  "heldout200_within_1_percent": true,
+  "decision": "adopt"
+}

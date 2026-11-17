@@ -1,0 +1,16 @@
+# D640 delayed selective INT3 QAT result
+
+Done: selective INT3 QAT passed the heldout gate; paired scores are MEASURED-PHYS quality BPB only.
+
+| Set | N | INT4 paired BPB | Selective INT3 BPB | Relative change |
+|---|---:|---:|---:|---:|
+| heldout200 | 200 | 1.6240882916 | 1.6311532223 | +0.4350% |
+| fixed95 | 95 | 2.0666773113 | 2.0672909837 | +0.0297% |
+
+Run item 05: WRX80 GPU2 only; initialized from `/Volumes/Vault/Tensor64/d640-step50000/final.pt` (SHA256 `1676a867c0a584d5a9dcdfd75be67256a593285b1c7b0d113405cd4803529477`); seed1996, 1200 steps, LR1e-4/WSD, seq512, batch16, grad-accum32, coalesce1, same mix/data; QAT activated at step600, 47 census tensors INT3 and remaining tensors Q15 INT4. Completed rc=0, 314,572,800 tokens, validation NLL2.7761, 0 nonfinite, 5,501.55s, 57,179 tok/s; checkpoints steps200/400/600/800/1000/final.
+
+Checkpoint `/Volumes/Vault/Tensor64/d640-int3-qat-q50/final.pt`, SHA256 `5dab9ac97e3e1ac971667815d22500a98f8316299686c928fb4b92bfdd60d434`; `SHA256SUMS` verified. Export: `review_pack/export_ckpt.py`, schema `t64-g3-export-v1`, checkpoint SHA above, architecture SHA `315ec5b67d99d98d2f25f4c19b49f1ddad15d64aab5cedce488774a0ce3b20bf`, tokenizer SHA `27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611`, context256; export structural validation only, numerical equivalence not established. CPU scoring used `review_pack` `cond_gap_nll`; same paired INT4 reference and exact host sampler bytes.
+
+Sampler SHA256: fixed95 `1e8b5f752c862b684f54eb37da274188d140510c8f7172f2f6692bb616428a13`; heldout200 IDs `050003669fcecf7a947e05330e8450e6f4cecfd124917cb8dc626c1dea68ee36`; panel391 IDs `62a96f1343b60be094001cbd48970f088741c0ec2bd2207b980b6d0d55715a4c`. Gate `heldout200 <= +1.0%` passed; decision adopt.
+
+The requested unquantized control after item03 was already run as queue item04, so no duplicate was added: SFT-init, 1200 steps, seed1996, same data/LR/settings, QAT disabled; heldout200 1.365022 vs INT4 1.379014 (+1.0250% INT4 effect), fixed95 1.628488 vs INT4 1.637098 (+0.5287%). GPU2 queue runner PID1700137 remains active on the standing fallback; GPU0/1 untouched.
