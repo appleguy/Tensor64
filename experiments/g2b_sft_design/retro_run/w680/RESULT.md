@@ -1,5 +1,5 @@
-Incomplete: fixed-seed archived baseline: tok/s/loss @50/100/150/200 = 18,677/3.0468; 24,802/2.8810; 23,829/2.9872; 21,722/2.9638; allocated peak 21.44 GB, dedicated peak 23,951/24,576 MiB, GPU avg 68.3%; no trainer remains and lease l-bcdk7a was released.
-PID 16208 llama-perplexity was not ours and was already absent; it was left untouched.
-R2 perf2 failed before step 50 on old `compile_fx(mode)` forwarding; grouped_mm safety-stopped at shared +1,222 MiB; combined hit CUDAGraph output-overwrite before step 50 (RC 9009, dedicated peak 11,990 MiB).
-QAT-fused compiled and reached steps 50/100/150 at 22,867/3.0527; 29,199/2.8596; 32,203/2.9713 tok/s/loss vs baseline 21,722 tok/s, then stopped at shared +480 MiB (dedicated peak 24,263 MiB); pin preflight refused shared 1,098 MiB, batch 2x/4x skipped for baseline 21.44 GB/23,951 MiB headroom.
-Commit 8e2f3684; W680 backend unittest 2/2 PASS, local affinity unittest 3/3 and py_compile PASS; local Ruff/backend tests unavailable (ruff/torch absent). Next-difficulty: 3.4 rerun perf2/pinning/scaling only after W680 shared usage safely resets; resolve combined cudagraph failure.
+Incomplete: no remaining A/B arm reran; W680 3090 stayed occupied, so perf2, grouped_mm, combo, QAT-fused, pin comparison, and batch scaling remain unmeasured.
+W680 GPU0 showed llama-perplexity PID 10740, 1774 MiB dedicated and 1,151,598,592 shared bytes at 0% util; not ours, left untouched; released lease l-xobtbr.
+Prior fixed-seed baseline was 18,677/24,802/23,829/21,722 tok/s at steps 50/100/150/200; earlier QAT-fused partial reached steps 50/100/150 then safety-stopped.
+Commit e9a2583b; focused unittest PASS 2/2, py_compile/Ruff PASS; GetLogicalProcessorInformationEx confirmed P 0-15/E 16-23, with --pin-p-cores opt-in in the launcher.
+Next-difficulty: 4.0 GPU0 scorer conflicts with full-memory A/B; rerun when the card is clear or the process is explicitly authorized to stop.
