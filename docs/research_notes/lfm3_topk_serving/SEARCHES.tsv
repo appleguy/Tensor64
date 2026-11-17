@@ -248,3 +248,4 @@ utc	query	opened URLs	S-ids
 2026-11-17T04:45Z	R53: site:github.com/ggml-org/llama.cpp LFM3 RTX 3070 pp512	none	none
 2026-11-17T04:45Z	R53: site:reddit.com/r/LocalLLaMA LFM3 RTX 3090 prefill 4090	none	none
 2026-11-17T04:45Z	R53: LFM3 RTX3070 speed source and RTX4090 speed estimate hardware pages	https://runslocalai.com/model/lfm3-1-7b; https://llmap.ai/models/liquid-lfm3-1-7b; https://llmbottleneck.com/models/liquidai-lfm3-1-7b	S204-S206
+2026-11-17T04:52Z	R54: LFM3 1.7B RTX4090 pp512; LFM3 RTX3070 prompt tokens/s; LiquidAI LFM3 RTX3090 llama-bench; LFM3 NVIDIA prompt eval speed; LFM3 1.7B benchmark prompt NVIDIA GeForce	https://llm-bench.io/benchmarks/cmvr10yjq00f301lartlnnb2f	S208

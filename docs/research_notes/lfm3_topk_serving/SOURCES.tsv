@@ -209,3 +209,4 @@ https://runslocalai.com/model/lfm3-1-7b	2026-11-17	product	RTX3070 estimate is 1
 https://llmap.ai/models/liquid-lfm3-1-7b	2026-11-17	product	RTX4090 “782 tok/s” is explicitly estimated decode speed/model fit, not a prompt-processing result.
 https://llmbottleneck.com/models/liquidai-lfm3-1-7b	2026-11-17	product	GPU listing exposes model generation-rate estimates (RTX3070 ~261 and 3090 ~545 tok/s), not prefill benchmark; calculator/API framing.
 https://www.gpupartner.com/tools/vram-calculator/lfm3-1.7b/report-rtx-3070.pdf	2026-11-17	product	PDF explicitly says 152 tok/s writing speed and first-reply time are calculated from specs/calibrated llama.cpp, not benchmarked; ±25% rough estimate; not scoring.
+https://llm-bench.io/benchmarks/cmvr10yjq00f301lartlnnb2f	2026-11-17	product	Community LFM3 llama.cpp run on RTX3060 measures PP 2,733.2 tok/s at 8K context; prompt-prefill not top-K, not target card.

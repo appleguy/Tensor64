@@ -151,3 +151,10 @@ Next-difficulty: 4.0 — queue M2 only after saturation criteria; close remainin
 - M1 findings remain integrated; M2 final Web round pending, saturation/stop unmet.
 
 Next-difficulty: 4.0 — continue same-topic saturation checks and close only after M2 plus integration; do not promote estimated decode outputs to prefill rates.
+
+
+## Pass 30: adjacent RTX 3060 LFM3 prefill run
+- R54 found a community llama.cpp b11941 LFM3-1.7B RTX3060 report: PP 2,733.2 tok/s at 8K context, with 84.3 tok/s generation. The run page gives build, scenario and client, but this remains one conversational task and is neither an exact target SKU nor top-K scoring.
+- This improves adjacent NVIDIA measurement context only; no measured LFM3 RTX3070/3090/4090 all-position top-K throughput surfaced. Do not scale the 3060 rate. S208 saved and R54 queries logged. M1 review is integrated; M2 pending.
+
+Next-difficulty: 4.0 — continue saturation rounds on the same target-card benchmark unknown and then run M2; no rate scaling from adjacent devices.
