@@ -178,3 +178,28 @@ utc	query	opened URLs	S-ids
 2026-11-17T03:15Z	R39: site:llamaperf.com/report LFM3 RTX 4090	https://llamaperf.com/about	S152
 2026-11-17T03:15Z	R39: site:huggingface.co "LFM3-1.7B" "4090" benchmark prompt	https://huggingface.co/LiquidAI/LFM3-1.7B	S151
 2026-11-17T03:15Z	R39: site:github.com "LFM3-1.7B" "RTX 4090" llama-bench		none
+2026-11-17T03:20Z	R40: site:github.com/NVIDIA/TensorRT-LLM Lfm3ForCausalLM LFM3	https://github.com/NVIDIA/TensorRT-LLM/blob/main/docs/source/models/supported-models.md	S153
+2026-11-17T03:20Z	R40: site:github.com/NVIDIA/TensorRT-LLM/issues LFM3 model support	https://github.com/NVIDIA/TensorRT-LLM/blob/main/docs/source/models/supported-models.md	S153
+2026-11-17T03:20Z	R40: site:github.com/turboderp-org/exllamav3 LFM3 model support logits	https://github.com/turboderp-org/exllamav3/blob/master/README.md	S154
+2026-11-17T03:20Z	R40: site:github.com/turboderp-org/exllamav3 "Lfm3"	https://github.com/turboderp-org/exllamav3/blob/master/README.md	S154
+2026-11-17T03:20Z	R40: TensorRT-LLM LFM3-1.7B support hybrid convolution attention	https://github.com/NVIDIA/TensorRT-LLM/blob/main/docs/source/models/supported-models.md	S153
+2026-11-17T03:20Z	R41: site:github.com/turboderp-org/exllamav3 "get_logits"	none	none
+2026-11-17T03:20Z	R41: site:github.com/turboderp-org/exllamav3 logits processor forward logits API	none	none
+2026-11-17T03:20Z	R41: site:github.com/turboderp-org/exllamav3 prompt logprobs top-k logits scoring	none	none
+2026-11-17T03:20Z	R41: site:github.com/vllm-project/vllm "Lfm3ForCausalLM" prompt_logprobs	none	none
+2026-11-17T03:20Z	R41: site:github.com/sgl-project/sglang "Lfm3ForCausalLM" input_logprobs	none	none
+2026-11-17T03:20Z	R42: site:github.com/turboderp-org/exllamav3/releases latest release ExLlamaV3 2026	https://github.com/turboderp-org/exllamav3	S156
+2026-11-17T03:20Z	R42: site:github.com/turboderp-org/exllamav3/blob/master/exllamav3/model/model.py "def forward"	https://github.com/turboderp-org/exllamav3/blob/master/sc_measure.py	S155
+2026-11-17T03:20Z	R42: site:github.com/turboderp-org/exllamav3/blob/master/examples/generation_loop.py model.prefill input_ids logits	https://github.com/turboderp-org/exllamav3/blob/master/examples/generation_loop.py	S157
+2026-11-17T03:20Z	R42: ExLlamaV3 license GitHub repository license	https://github.com/turboderp-org/exllamav3	S156
+2026-11-17T03:20Z	R42: site:github.com/turboderp-org/exllamav3/issues LFM3 logits prefill	none	none
+2026-11-17T03:20Z	R43: ExLlamaV3 LFM3-1.7B successful benchmark user report	none	none
+2026-11-17T03:20Z	R43: site:github.com/turboderp-org/exllamav3/issues LFM3	none	none
+2026-11-17T03:20Z	R43: ExLlamaV3 LFM3 RTX 4090 prefill tokens per second	https://www.fitmyllm.com/reports/rtx-4090-24gb; https://llamaperf.com/?gpu=8&sort=slowest	S159,S160
+2026-11-17T03:20Z	R43: ExLlamaV3 LFM3 RTX 3070 prefill tokens per second	https://llamaperf.com/?gpu=8&reports=all&sort=context-asc	S161
+2026-11-17T03:20Z	R43: site:github.com/turboderp-org/exllamav3 model.forward logits all input positions	https://pypi.org/project/tokenomos/	S158
+2026-11-17T03:20Z	R44: ExLlamaV3 Lfm3ForCausalLM LFM3 support README model forward logits official	https://github.com/turboderp-org/exllamav3/blob/master/README.md	S154
+2026-11-17T03:20Z	R44: LFM3-1.7B ExLlamaV3 RTX 3090 benchmark prefill	https://raytone-lab.github.io/awesome-local-inference-recipes/hw/rtx-3090.html; https://teapawt.net/Layton_Gott/status/2115244678056464384	S162,S163
+2026-11-17T03:20Z	R44: LFM3-1.7B ExLlamaV3 RTX 4090 benchmark	https://www.fitmyllm.com/reports/rtx-4090-24gb	S159
+2026-11-17T03:20Z	R44: TensorRT-LLM hybrid Mamba conv attention LFM3 support 2026	https://nvidia.github.io/TensorRT-LLM/latest/release-notes.html	S165
+2026-11-17T03:20Z	R44: LFM3-1.7B top-k logits throughput prefill vLLM llama.cpp benchmark	https://www.reddit.com/r/LocalLLaMA/comments/1xhvwzu/how_can_i_use_lfm_3_17b_at_high_concurrency/	S164

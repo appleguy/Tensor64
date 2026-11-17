@@ -155,3 +155,16 @@ https://llamaperf.com/engine/llama-cpp/rtx-4090	2026-11-17	news	Current RTX 4090
 https://fastflowlm.com/docs/benchmarks/lfm3_results/	2026-11-17	docs	FastFlowLM publishes LFM3-1.7B measured XDNA2 prefill 1,092–1,543 t/s across 1K–32K prompts, but on Strix Halo NPU, not target NVIDIA cards.
 https://huggingface.co/LiquidAI/LFM3-1.7B	2026-11-17	docs	Official model card confirms 24-layer hybrid architecture and lists BF16 vLLM/SGLang/Transformers, FP8/NVFP4 SGLang, and GGUF llama.cpp backends; edge prefill protocol is Q4_0 batch 1 at 32K, not target GPU.
 https://llamaperf.com/about	2026-11-17	docs	Tracker explains that records are community reports transcribed from source posts; measured vs estimated are labeled separately and medians use plain single-device runs.
+https://github.com/NVIDIA/TensorRT-LLM/blob/main/docs/source/models/supported-models.md	2026-11-17	repo	Current core supported-model list has no named LFM3 model entry.
+https://github.com/turboderp-org/exllamav3/blob/master/README.md	2026-11-17	repo	README lists Lfm3ForCausalLM architecture support.
+https://github.com/turboderp-org/exllamav3/blob/master/sc_measure.py	2026-11-17	repo	Internal measurement code retains per-row full-vocabulary logits with CPU/chunked handling.
+https://github.com/turboderp-org/exllamav3	2026-11-17	repo	Repository metadata shows MIT license and active history.
+https://github.com/turboderp-org/exllamav3/blob/master/examples/generation_loop.py	2026-11-17	repo	Example shows context prefill and recurrent forward logits; not all-position scorer.
+https://pypi.org/project/tokenomos/	2026-11-17	product	Third-party LFM3-VL 2B RTX measurements are distinct from text LFM3-1.7B.
+https://www.fitmyllm.com/reports/rtx-4090-24gb	2026-11-17	product	RTX4090 report covers other models; no LFM3 target result found.
+https://llamaperf.com/?gpu=8&sort=slowest	2026-11-17	news	Current RTX4090 registry view has no LFM3 record.
+https://llamaperf.com/?gpu=8&reports=all&sort=context-asc	2026-11-17	news	Alternate all-record RTX4090 registry view has no LFM3 record.
+https://raytone-lab.github.io/awesome-local-inference-recipes/hw/rtx-3090.html	2026-11-17	product	Secondary index reproduces the one RTX3090 LFM3 ~21.7K prefill claim, not independent validation.
+https://teapawt.net/Layton_Gott/status/2115244678056464384	2026-11-17	forum	User claims RTX3090 LFM3 21.7K prefill at 256K context without reproducible settings.
+https://www.reddit.com/r/LocalLLaMA/comments/1xhvwzu/how_can_i_use_lfm_3_17b_at_high_concurrency/	2026-11-17	forum	Windows llama.cpp LFM3 user reports concurrent prefill blocking; community suggests chunking.
+https://nvidia.github.io/TensorRT-LLM/latest/release-notes.html	2026-11-17	docs	Generic Mamba-Hybrid/return-context-logit features do not establish named LFM3 support.
