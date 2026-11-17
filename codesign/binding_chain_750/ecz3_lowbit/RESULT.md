@@ -1,0 +1,5 @@
+Incomplete: exact INT3 subset saves 0 B/token (0% of PI, below the 1% stop threshold); no low-bit build was made.
+Census: 14,757,760 B/token reconciled; 8,602,130/117,555,200 codes (7.3175%) outside [-4,3]; 0/70 shared matrices and 0/300 expert slices fully representable.
+Lossy sizing only: 10% needs 1,475,776 B/token; greedy clipping candidate saves 1,505,280 B/token and clips 803,408/12,042,240 selected values; 25% is unreachable by INT3 alone (max 3,635,200; short 54,240). Accuracy cost/token not measured; needs a lossy build, fresh expected and 128-token replay.
+Verify: `python3 codesign/binding_chain_750/ecz3_lowbit/census.py --build /Volumes/NVM/Tensor64-Private/working/b-ecz4/build_fast_round_poll/g5l2 --export /Volumes/NVM/Tensor64-Private/working/b-ecz4/export --output codesign/binding_chain_750/ecz3_lowbit` and Ruff check passed; no export_lowbit bank or card/console operation; existing extents unchanged.
+Next-difficulty: 4.0 — lossy requantization design and per-token accuracy evaluation remain.
