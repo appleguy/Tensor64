@@ -77,12 +77,12 @@ def test_tokenize_file_writes_fit_corpus_schema(tmp_path):
 
 
 def test_current_mix_retokenizes_and_builds_parquet_pointers(tmp_path):
-    raw_rows = [{'text': '  P2  one  '}, {'text': 'P2 two'}]
+    raw_rows = [{'text': '  P2  one  '}, {'text': 'unused raw row'}, {'text': 'P2 two'}]
     text_path = tmp_path / 'p2.jsonl'
     provenance_path = tmp_path / 'current_p2.jsonl'
     text_path.write_text(''.join(json.dumps(row) + '\n' for row in raw_rows))
     provenance = []
-    for i, row in enumerate(raw_rows):
+    for i, row in ((1, raw_rows[2]), (0, raw_rows[0])):
         provenance.append({
             'doc_id': f'p2-{i}',
             'source': 'current_p2:test',
@@ -105,7 +105,8 @@ def test_current_mix_retokenizes_and_builds_parquet_pointers(tmp_path):
     assert len(rows) == len(parquet_rows) == 2
     assert rows[0]['doc_id'] == 'p2-0'
     assert rows[0]['rights_note'] == 'legacy provenance unverified'
-    assert rows[0]['raw_sha256'] == provenance[0]['source_original_sha256']
+    p2_zero = next(item for item in provenance if item['doc_id'] == 'p2-0')
+    assert rows[0]['raw_sha256'] == p2_zero['source_original_sha256']
     assert rows[0]['shard_offset'] == f'{parquet_path.resolve()}#row=0'
     assert rows[1]['shard_offset'].endswith('#row=1')
     assert parquet_rows[0]['text'] == raw_rows[0]['text']
