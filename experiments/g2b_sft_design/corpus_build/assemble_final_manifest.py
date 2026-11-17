@@ -41,6 +41,24 @@ def _record(handle: TextIO, path: Path, label: str, line_no: int) -> dict[str, A
     return value
 
 
+def _load_exact_by_doc_id(path: Path) -> dict[str, dict[str, Any]]:
+    """Exact-stage output is partition-merged, so join it by ID, not line order."""
+    records: dict[str, dict[str, Any]] = {}
+    with path.open(encoding="utf-8") as stream:
+        for line_no, line in enumerate(stream, 1):
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"exact stage malformed JSON at {path}:{line_no}: {exc}") from exc
+            if not isinstance(record, dict) or not isinstance(record.get("doc_id"), str):
+                raise ValueError(f"exact stage missing doc_id at {path}:{line_no}")
+            doc_id = record["doc_id"]
+            if doc_id in records:
+                raise ValueError(f"duplicate exact-stage doc_id {doc_id}")
+            records[doc_id] = record
+    return records
+
+
 def _check_eof(handle: TextIO, label: str) -> None:
     if handle.readline():
         raise ValueError(f"{label} contains extra records after input manifests ended")
@@ -148,6 +166,7 @@ def assemble(
     if not paths or len(paths) != len(set(paths)):
         raise ValueError("manifest list is empty or contains duplicate paths")
     fit_root = fit_root.resolve()
+    exact_records = _load_exact_by_doc_id(exact_path)
     decontam_drops, decontam_drop_reasons = read_decontam_drops(decontam_manifest)
     quality_rules = read_quality_rule_counts(quality_log)
     exact_pairs = _load_json(exact_pairs_path)
@@ -163,7 +182,6 @@ def assemble(
     try:
         with os.fdopen(manifest_fd, "w", encoding="utf-8") as final_stream, \
              os.fdopen(audit_fd, "w", encoding="utf-8") as audit_stream, \
-             exact_path.open(encoding="utf-8") as exact_stream, \
              near_path.open(encoding="utf-8") as near_stream, \
              quality_path.open(encoding="utf-8") as quality_stream, \
              status_path.open(encoding="utf-8") as status_stream:
@@ -186,7 +204,9 @@ def assemble(
                             raise ValueError(f"missing doc_id/source at {manifest_path}:{line_no}")
                         if not isinstance(tok_count, int) or tok_count < 0:
                             raise ValueError(f"missing D640 count at {manifest_path}:{line_no}")
-                        exact = _record(exact_stream, manifest_path, "exact", line_no)
+                        exact = exact_records.pop(doc_id, None)
+                        if exact is None:
+                            raise ValueError(f"exact stage missing {doc_id} at {manifest_path}:{line_no}")
                         near = _record(near_stream, manifest_path, "near", line_no)
                         quality = _record(quality_stream, manifest_path, "quality", line_no)
                         status = _record(status_stream, manifest_path, "merged status", line_no)
@@ -287,9 +307,11 @@ def assemble(
                             source_counts["pre_decontam_dropped_tokens"] += tok_count
                             totals["pre_decontam_dropped_docs"] += 1
                             totals["pre_decontam_dropped_tokens"] += tok_count
-            for stream, label in ((exact_stream, "exact"), (near_stream, "near"),
-                                  (quality_stream, "quality"), (status_stream, "merged status")):
+            for stream, label in ((near_stream, "near"), (quality_stream, "quality"),
+                                  (status_stream, "merged status")):
                 _check_eof(stream, label)
+            if exact_records:
+                raise ValueError(f"exact stage contains {len(exact_records)} unmatched records")
         missing_hits = set(decontam_drops) - seen_decontam_ids
         if missing_hits:
             sample = sorted(missing_hits)[:3]

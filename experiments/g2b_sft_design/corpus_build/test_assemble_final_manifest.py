@@ -56,7 +56,7 @@ def test_assemble_join_filters_and_pair_counts(tmp_path: Path) -> None:
     ]
     exact_path, near_path = tmp_path / "exact.jsonl", tmp_path / "near.jsonl"
     quality_path, status_path = tmp_path / "quality.jsonl", tmp_path / "status.jsonl"
-    write_jsonl(exact_path, exact)
+    write_jsonl(exact_path, list(reversed(exact)))
     write_jsonl(near_path, near)
     write_jsonl(quality_path, quality)
     write_jsonl(status_path, status)
