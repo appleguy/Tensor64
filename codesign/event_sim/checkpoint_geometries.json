@@ -1,0 +1,90 @@
+{
+  "schema": "Tensor64 Tick pinned checkpoint geometry v1",
+  "candidate_results_source": "6346db32:codesign/candidates/real-checkpoints-v2/results.json",
+  "models": [
+    {
+      "model_id": "PleIAs/Monad",
+      "revision": "d8fce6b01ee5c5575bf00a74f6e6463ab5796112",
+      "config_url": "https://huggingface.co/PleIAs/Monad/resolve/d8fce6b01ee5c5575bf00a74f6e6463ab5796112/config.json",
+      "implementation_url": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/llama/modeling_llama.py",
+      "model_type": "llama",
+      "hidden_size": 256,
+      "intermediate_size": 768,
+      "num_hidden_layers": 64,
+      "vocab_size": 8192,
+      "num_attention_heads": 4,
+      "num_key_value_heads": 4,
+      "head_dim": 64,
+      "num_parameters": 56656128,
+      "tie_word_embeddings": true,
+      "shape_convention": "[out_features, in_features]",
+      "layer_type_runs": [
+        {"count": 64, "ops": ["attention", "MLP"]}
+      ],
+      "attention_shapes": {
+        "q_proj": [256, 256],
+        "k_proj": [256, 256],
+        "v_proj": [256, 256],
+        "o_proj": [256, 256]
+      },
+      "mlp_shapes": {
+        "gate_proj": [768, 256],
+        "up_proj": [768, 256],
+        "down_proj": [256, 768]
+      },
+      "embedding_shape": [8192, 256],
+      "output_head_shape": [8192, 256],
+      "geometry_sources": [
+        "real-checkpoints-v2 results.json pinned HF revision",
+        "HF config.json at pinned revision; shapes derived from hidden_size, attention heads, head_dim, intermediate_size"
+      ]
+    },
+    {
+      "model_id": "tiiuae/Falcon-H1-Tiny-90M-Instruct",
+      "revision": "e6389502a0b12cd8da894b395ba5bf7436873b16",
+      "config_url": "https://huggingface.co/tiiuae/Falcon-H1-Tiny-90M-Instruct/resolve/e6389502a0b12cd8da894b395ba5bf7436873b16/config.json",
+      "implementation_url": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/falcon_h1/modeling_falcon_h1.py",
+      "model_type": "falcon_h1",
+      "hidden_size": 512,
+      "intermediate_size": 768,
+      "num_hidden_layers": 24,
+      "vocab_size": 32768,
+      "num_attention_heads": 8,
+      "num_key_value_heads": 2,
+      "head_dim": 64,
+      "num_parameters": 91131072,
+      "tie_word_embeddings": false,
+      "shape_convention": "[out_features, in_features]",
+      "mamba_d_ssm": 768,
+      "mamba_n_heads": 24,
+      "mamba_d_head": 32,
+      "mamba_n_groups": 1,
+      "mamba_d_state": 64,
+      "mamba_d_conv": 4,
+      "mamba_expand": 2,
+      "mamba_use_mlp": true,
+      "mlp_expansion_factor": 8,
+      "layer_type_runs": [
+        {"count": 24, "ops": ["Mamba2", "attention", "MLP"]}
+      ],
+      "attention_shapes": {
+        "q_proj": [512, 512],
+        "k_proj": [128, 512],
+        "v_proj": [128, 512],
+        "o_proj": [512, 512]
+      },
+      "mlp_shapes": {
+        "gate_proj": [768, 512],
+        "up_proj": [768, 512],
+        "down_proj": [512, 768]
+      },
+      "mamba_state_shape": [24, 32, 64],
+      "embedding_shape": [32768, 512],
+      "output_head_shape": [32768, 512],
+      "geometry_sources": [
+        "real-checkpoints-v2 results.json pinned HF revision",
+        "HF config.json at pinned revision; Falcon-H1 hybrid block runs Mamba2, attention, then MLP"
+      ]
+    }
+  ]
+}
