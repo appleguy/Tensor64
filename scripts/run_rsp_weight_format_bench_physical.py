@@ -158,7 +158,7 @@ def main() -> int:
             raw = log_path.read_bytes()
             markers = [marker.decode("ascii") for marker in MARKERS if marker in raw]
             kernel_lines = [line for line in raw.splitlines() if line.startswith(b"T64BENCH,KERNEL,")]
-            seen = {match.decode("ascii") for line in kernel_lines
+            seen = {match.group(1).decode("ascii") for line in kernel_lines
                     if (match := re.search(rb"variant=([a-z0-9_]+)", line))}
             nonzero = [line.decode("utf-8", errors="replace") for line in kernel_lines
                        if (match := re.search(rb"max_err=([0-9.eE+-]+)", line)) and float(match.group(1)) != 0.0]
