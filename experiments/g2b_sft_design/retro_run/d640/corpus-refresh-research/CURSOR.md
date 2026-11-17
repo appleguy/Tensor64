@@ -697,3 +697,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - CC tokenizer PID 4912 is active; exact-v1 markers now 296/320, 3,175,330 eligible selected docs / 26,854,821,624 D640 tokens. Candidate-only.
 - Schema, full-source acquisition/rights, exact final rerun, near dedup, language-ID quality, full decontam and final output remain incomplete.
 - Next: allow quality to finish its remaining FineWeb files, inspect metrics/sample artifacts, continue full CC tokenizer.
+
+
+## Pass 122 — CC tokenization advances while CPU-heavy FineWeb scan runs
+- Revalidated quality PID 96223: 31:19 elapsed, ~11.3GB RSS, still CPU-active (sampled CPU increased) while `lsof` remained on FineWeb shard 3 for about three minutes. This is not a terminal process or confirmed stall; keep and poll the existing worker rather than restarting. No output yet.
+- CC tokenizer PID 4912 continues; exact-v1 complete markers 306/320, 3,296,412 selected eligible docs / 27,880,870,593 D640 tokens. Candidate-only.
+- Full corpus gates remain open; current quality snapshot is fixed/partial and lacks P2, retro and language-ID. Schema reply remains absent.
+- Next: continue same running scan and tokenizer, then review exact completion and sample output before further whole-corpus stages.
