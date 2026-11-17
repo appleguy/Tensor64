@@ -462,11 +462,29 @@ def moe_forward_compact(
         h = torch.bmm(expert_buf.view(e, capacity, d), w_gu.to(buf.dtype))
         g, u = h.chunk(2, dim=-1)
         act = F.silu(g) * u
-        out = torch.bmm(act, w_dn.to(buf.dtype)).view(e * capacity, d)
-        out = torch.cat((out, out.new_zeros(1, d)), dim=0)
-
+        if torch.is_grad_enabled():
+            out = torch.bmm(act, w_dn.to(buf.dtype)).view(e * capacity, d)
+        else:
+            # Validation/inference can run with the training allocator already
+            # near its limit. Stream expert down-projections so the full
+            # (experts * capacity * d_model) output is never resident at once.
+            y = x.new_zeros(n, d)
+            for expert in range(e):
+                expert_out = torch.mm(act[expert], w_dn[expert].to(buf.dtype))
+                expert_keep = keep & (flat_e == expert)
+                safe_pos = torch.where(expert_keep, pos, torch.zeros_like(pos))
+                selected = expert_out.index_select(0, safe_pos)
+                selected = torch.where(expert_keep.unsqueeze(1), selected, torch.zeros_like(selected))
+                scale = (flat_w.to(expert_out.dtype) * expert_keep.to(expert_out.dtype)).unsqueeze(1)
+                y = y + selected * scale
+            return y.to(x.dtype), 1.0 - keep.float().mean()
+        # Avoid copying the full expert-output buffer just to add a dropped-token
+        # sentinel row; masked tokens gather row 0 and are zeroed below.
+        safe_slot = torch.where(keep, slot, torch.zeros_like(slot))
+        selected = out.index_select(0, safe_slot)
+        selected = torch.where(keep.unsqueeze(1), selected, torch.zeros_like(selected))
         scale = (flat_w.to(out.dtype) * keep.to(out.dtype)).unsqueeze(1)
-        y = (out.index_select(0, slot) * scale).to(x.dtype)
+        y = (selected * scale).to(x.dtype)
         dropped = 1.0 - keep.float().mean()
         return y, dropped
 

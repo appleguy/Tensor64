@@ -18,9 +18,12 @@ def generate(model, tok, prompt, device, context=256, limit=96):
         raise ValueError('prompt contains a control token')
     generated = []
     stop = None
+    prompt_len = len(ids)
+    evicted = 0
     with torch.inference_mode():
         for _ in range(limit):
             start = max(0, len(ids) - context)
+            evicted = max(evicted, min(start, prompt_len))
             left = ([t.PAD] * max(0, 2 - start) + ids[max(0, start - 2):start])[-2:]
             x = torch.tensor([ids[start:]], dtype=torch.long, device=device)
             logits, _ = model(x, left_ctx=torch.tensor([left], dtype=torch.long, device=device))
@@ -33,7 +36,8 @@ def generate(model, tok, prompt, device, context=256, limit=96):
     return {'answer': tok.decode(generated, skip_special_tokens=True),
             'answer_tokens': len(generated), 'stopped_at_eos': stop == t.EOS,
             'stopped_at_eot': stop == t.EOT, 'clipped': stop is None,
-            'prompt_clipped': len(ids) - len(generated) > context,
+            'prompt_clipped': evicted > 0,  # any prompt token slid out of the window at any step, incl. mid-answer
+            'prompt_tokens_evicted': evicted,
             'context_clipped': len(ids) > context}
 
 

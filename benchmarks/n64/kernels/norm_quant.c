@@ -11,12 +11,13 @@ int32_t t64_rne_f32_to_i32(float value) {
     return base % 2 == 0 ? base : base + 1;
 }
 
-void t64_rmsnorm(const float *x, const float *gamma, unsigned d, float *out) {
+void t64_rmsnorm_eps(const float *x, const float *gamma, unsigned d, float eps,
+                     float *out) {
     float s = 0.0f;
     for (unsigned i = 0; i < d; i++) {
         s += x[i] * x[i];
     }
-    float inv = 1.0f / sqrtf(s / (float)d + 1e-6f);
+    float inv = 1.0f / sqrtf(s / (float)d + eps);
     unsigned i = 0;
     for (; i + 4 <= d; i += 4) {
         out[i + 0] = (x[i + 0] * inv) * gamma[i + 0];
@@ -27,6 +28,10 @@ void t64_rmsnorm(const float *x, const float *gamma, unsigned d, float *out) {
     for (; i < d; i++) {
         out[i] = (x[i] * inv) * gamma[i];
     }
+}
+
+void t64_rmsnorm(const float *x, const float *gamma, unsigned d, float *out) {
+    t64_rmsnorm_eps(x, gamma, d, 1e-6f, out);
 }
 
 bool t64_quantize_act(const float *x, unsigned cols, t64_quant *q) {
@@ -62,12 +67,16 @@ bool t64_quantize_act(const float *x, unsigned cols, t64_quant *q) {
     return true;
 }
 
-bool t64_norm_quant(const float *x, const float *gamma, unsigned d, t64_quant *q, float *y_out) {
+bool t64_norm_quant_eps(const float *x, const float *gamma, unsigned d, float eps,
+                        t64_quant *q, float *y_out) {
+    if (x == NULL || gamma == NULL || q == NULL || q->act == NULL ||
+        q->sums == NULL || d == 0 || !isfinite(eps) || eps <= 0.0f)
+        return false;
     float s = 0.0f;
     for (unsigned i = 0; i < d; i++) {
         s += x[i] * x[i];
     }
-    float inv = 1.0f / sqrtf(s / (float)d + 1e-6f);
+    float inv = 1.0f / sqrtf(s / (float)d + eps);
 
     /* Compute normalized vector and find max abs in one pass */
     float amax = 1e-8f;
@@ -110,4 +119,9 @@ bool t64_norm_quant(const float *x, const float *gamma, unsigned d, t64_quant *q
         q->sums[g] = sum;
     }
     return true;
+}
+
+bool t64_norm_quant(const float *x, const float *gamma, unsigned d,
+                    t64_quant *q, float *y_out) {
+    return t64_norm_quant_eps(x, gamma, d, 1e-6f, q, y_out);
 }

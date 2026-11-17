@@ -463,3 +463,344 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Schema request remains unanswered. No all-source tokenization or final dedup/filter yet.
 - Live checkpoint: checksum-complete Common Corpus inputs now 45/320 shards (19,894,427,546 bytes); tokenizer has 14 shard manifests, 149,855 eligible docs and 1,200,032,684 normalized D640 tokens. aria2c currently PID 44875; resumable tokenizer currently PID 83695. Manifest outputs and raw shards remain in W/ignored data only.
 - Latest measured checkpoint: Common Corpus 86/320 SHA-verified (38,820,806,159 bytes); 26 tokenized shard manifests, 278,301 eligible docs and 2,224,206,190 normalized D640 tokens. Vault tokenization process is live and CPU-active on the first FineWeb shard, but no Vault shard has completed yet. Live PIDs: downloader 44875, CC tokenizer 83695, Vault tokenizer 98471.
+- Current mix and retro tier advanced: started re-tokenizing current P2 SQLite with deterministic train/validation split labels; process PID 62595, writing only ignored W data. Tokenized the available rights-cleared ArcadeRTFM database and 75 Pan Docs text files: 4,320 records / 6,382,586 tokens and 75 docs / 107,350 tokens, matching prior independent counts; each row now has license, rights note, hash and pending quality/dedup/decontamination fields. Other cited retro supply is not represented in these two files yet.
+- Recovery/current checkpoint: the earlier CC and Vault tokenizer sessions ended in `KeyboardInterrupt`; verified terminal state, then restarted both using per-shard input/output SHA markers (no completed manifest is reprocessed). Now 178/320 CC files are checksum-complete (80,507,445,519 bytes), 48 CC manifests cover 527,912 docs / 4,346,026,485 normalized D640 tokens, and two FineWeb shards cover 1,625,368 docs / 1,985,688,148 tokens. P2 JSONL is 154,697,392 bytes, still running. Live processes: downloader 44875, CC 94834, Vault 95408, P2 62595.
+- Live checkpoint: 219/320 CC shards checksum-complete (98,305,154,639 bytes); 57 per-shard manifests = 632,670 eligible docs / 5,254,330,912 normalized D640 tokens. FineWeb two shards = 1,625,368 docs / 1,985,688,148 tokens. Current P2 JSONL is growing (365,550,475 bytes). Processes active: download 44875, P2 62595, CC 94834, Vault 95408.
+
+
+## Pass 89 — preserve source whitespace in canonical text normalization
+- Rechecked output against the actual P2 build recipe. The initial `NFC + collapse all whitespace` normalizer changed content structure and removed 47,356 D640 tokens in a 1,000-document decoded-P2 comparison (4.4%); preserving interior spaces/newlines is required for fidelity, especially code/prose. Replaced with NFC, CRLF/CR→LF, trim outer whitespace only; explicit `text_normalization=unicode-nfc-canonical-line-endings-trim-v1`. A 1,000-record no-collapse comparison yielded 1,065,273 tokens. This is a one-off comparison, not corpus total.
+- Stopped the old-version CC and Vault tokenizers only after confirming source Parquets were intact; restarted them with normalizer-version-aware markers. The prior CC/Vault/P2 manifests are invalid for final use and are being regenerated. P2 full old-version run finished (789,952 docs, 916,825,533 tokens) but is superseded; new P2 process is live. Correct-normalization retro tokenization rerun: ArcadeRTFM 4,320 / 6,382,586; Pan Docs 75 / 107,275 tokens (outer-trim-only version).
+- Common Corpus download was at 248/320 SHA-verified (110,484,207,105 bytes) at this revision; current live process IDs: downloader 44875, CC 4912, Vault 4931, P2 5032. No all-source dedup, quality threshold or full-set contamination filtering yet.
+- Acquisition completion: all 320 G4a files now local under W, each exact expected byte size, aggregate 143,308,291,891 bytes. aria2 input required per-file sha-256 and integrity checks; all 320 finished, zero partials. Correct-normalizer v1 tokenization is in progress: 13 Common Corpus shard manifests (139,110 eligible docs / 1,130,572,674 tokens) and one FineWeb shard (812,684 docs / 1,021,881,730 tokens). P2 v1 output is being rewritten (171,301,053 bytes so far). Live tokenizers: CC PID 4912, Vault PID 4931, P2 PID 5032.
+
+
+## Pass 90 — v1 tokenizer continuation checkpoint
+- Re-read current D/TASK.md and GOAL.md. The active native goal is the D640 full-build objective; build is incomplete and goal remains active. No schema reply in inbox; only the earlier request is visible.
+- Verified the P2 v1 rewrite process is no longer present. Its current JSONL has 789,952 rows and 960,502,224 D640 tokens (measured by streaming the complete output); this output still needs complete field/split validation and cannot substitute for all source inputs.
+- Common Corpus v1 tokenizer PID 4912 and Vault v1 tokenizer PID 4931 are still CPU-active at checkpoint. Do not interrupt or count unfinished output. Full 320-shard inputs are local and aria2 integrity-enabled; all required Vault candidate acquisition must be checked against current TASK path, and partiality remains open.
+- No global dedup/near-dedup, measured quality acceptance, full decontam13, consolidated final manifest or per-source summary has been completed. Schema agreement and rights treatment for fit-corpus use remain open.
+- Next: allow current runs to finish; count only complete v1 markers, validate P2 rows/splits/fields, then make the all-source manifest streamable and run global dedup, quality and heldout filtering.
+
+
+## Pass 91 — completed-shard checkpoint and schema escalation
+- Re-read D/TASK.md, GOAL.md, CURSOR.md; goal remains active. Complete v1 markers: Common Corpus 72 shards, 4,961,816 eligible rows / 6,808,844,247 D640 tokens; acquired FineWeb 4 files, 3,250,736 rows / 4,035,708,717 tokens. Current P2 manifest measured at 789,952 rows / 960,502,224 tokens. These are tokenized candidate totals, not unique/quality/rights-cleared final counts.
+- Verified CC PID 4912 and Vault PID 4931 still running. DCLM and Cosmopedia have zero completed v1 markers at checkpoint. Vault acquisition directory holds only four parquet files per collection, despite larger advertised shard counts; full candidate completeness is not established.
+- Schema remains unconfirmed. Sent a specific schema approval/change request to t64-tok-sonnet and commented b-b1lv7 with measured progress and caveat. CC rows carry source_record_id and text_normalization; P2 uses `url_origin`, adds source_family/topic and split, but carries null license and explicitly unresolved legacy rights. Must not admit P2 rows to clean training fit without rights resolution.
+- No dedup/quality/decontam processing yet. Next: continue active tokenizers and resolve P2 license/provenance and schema before consolidating; then global processing must include every source, not just current partial Vault acquisition.
+
+
+## Pass 92 — correct v1-only tokenization accounting
+- Revalidated native goal and active tokenizers. Both remain active (CC PID 4912; Vault PID 4931).
+- Correction to pass91 totals: marker inventory counted old-normalizer markers as if complete v1. Current valid v1-only marker snapshot is Common Corpus 45 shards / 3,134,910 eligible rows / 4,105,044,690 tokens and FineWeb 3 files / 2,438,052 rows / 3,060,351,361 tokens. DCLM/Cosmopedia remain 0 completed v1 markers. Active workers are regenerating old-version markers, so these are moving checkpoint figures; count only marker `normalization_version=unicode-nfc-canonical-line-endings-trim-v1`.
+- P2 output remains 789,952 rows / 960,502,224 tokens from pass90, with unverified per-row rights and null license; exclude from clean fit corpus pending provenance resolution.
+- Vault acquisition `dl.sh` explicitly downloads only shards 1–4 for each of FineWeb (of 234), Cosmopedia v2 (of 104), and DCLM-Edu (listed four files); therefore present tokenization is a partial candidate snapshot, not all source coverage. Do not claim completed Vault coverage.
+- No schema reply. No global dedup, quality, full decontam, final manifest or recommendation yet. Next: continue current v1 jobs; then complete acquisition from authoritative source inventories/rights policy, cover current mix, and proceed with final global gates.
+
+
+## Pass 93 — live tokenization and P2 rights audit
+- Revalidated native goal active. Verified CC PID 4912 and Vault PID 4931 live, then read complete marker snapshots filtered to exact v1 normalizer. Common Corpus: 49 complete v1 shard markers, 3,399,988 selected rows / 4,513,306,239 tokens. FineWeb: 4 complete v1 files, 3,250,736 rows / 4,053,214,728 tokens. DCLM/Cosmopedia: 0. These counts are moving and represent only completed v1 marker files.
+- Full P2 output audit: 789,952 rows, 960,502,224 tokens; split is 788,952 train / 1,000 validation; all rows carry the current normalization tag and required doc/source/token/hash/offset/rights-note fields. However, all 789,952 have `license=null`; provenance note itself says legacy P2 rights/admission details are absent. Thus P2 is tokenized but not admissible as a provenance-clean training fit corpus absent external rights evidence.
+- Tokenizer unit suite via repo `.venv` passes (3 tests). System Python 3.15 lacks pytest; no dependency installed.
+- Schema response still absent; full dedup/near-dup, quality, full decontam, complete dataset coverage and final summary/recommendation remain. Next: continue current jobs, classify all P2 rows excluded/unresolved unless source rights can be joined, then process all final sources jointly.
+
+
+## Pass 94 — verified tokenizer continuation
+- Goal remains active; observed a 30-second wait on the previously verified live tokenizer PIDs, then re-polled both. CC PID 4912 and Vault PID 4931 remain alive and CPU-active.
+- v1-only complete marker snapshot advanced to Common Corpus 57 shards / 3,939,880 eligible rows / 5,332,103,456 D640 tokens and FineWeb 4 files / 3,250,736 rows / 4,053,214,728 tokens. DCLM and Cosmopedia remain 0 complete v1 markers. Counters include only markers with exact v1 normalization; all are candidate counts, not final kept tokens.
+- No schema response yet. Still no global exact/near dedup, accepted quality threshold, full decontam, full acquisition or final manifest. Four-file Vault acquisition remains partial per source inventory.
+- Next: current jobs are making measurable progress; let them continue, then audit all-source acquisition and run joint final gates over full eligible set.
+
+
+## Pass 95 — verified tokenizer progress
+- Native goal revalidated active; after a verified 30-second wait, re-polled CC PID 4912 and Vault PID 4931, both still alive and CPU-active.
+- Exact v1-only marker checkpoint advanced: Common Corpus 61 shards, 4,204,019 eligible rows / 5,741,390,977 tokens; FineWeb 4 files, 3,250,736 rows / 4,053,214,728 tokens; DCLM/Cosmopedia 0. These figures count only complete v1 markers, remain candidate totals, and are not final eligible/unique corpus totals.
+- Schema response remains missing; current-mix null license issue persists. No global dedup, near-dedup, quality acceptance, full-set decontam or final manifest yet.
+- Next: continue live full CC and current acquired Vault tokenization, then validate complete per-source coverage and run all-source dedup/quality/decontam.
+
+
+## Pass 96 — D640 tokenizer identity conflict surfaced
+- Revalidated active goal and workers. Current complete v1 markers: CC 62 shards / 4,269,816 rows / 5,843,965,290 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 1 / 789,000 / 1,289,311,122; Cosmopedia 0. CC PID 4912 and Vault PID 4931 remain active.
+- New tokenizer-agent mail states D640 8K is LFM3-matched 8192 tokenizer, path `/Volumes/NVM/Tensor64-Private/working/tok-match/best/LFM3-1.7B/8192/tokenizer.json`, SHA256 `4918b86541f7e04e9341513aaf1c3f7199573d283777fa81483d0cda30d91919`. Current authoritative D/TASK instead explicitly freezes `/Volumes/NVM/Tensor64-Private/working/d640-8k-frozen/tokenizer.json`, SHA256 `27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611`; direct hashes confirm both distinct files. Current tokenizer code verifies 27ac and all active outputs use it.
+- Sent conflict to `t64-corpus-sonnet` for authoritative decision and potential rebuild scope; no silent tokenizer switch. Continue under current D/TASK authority until clarified. Because token count/hash corpus identity could change, do not treat any checkpoint as final.
+- Other requirements remain incomplete: schema not agreed, Vault partial, near/exact global dedup and quality/decontam not run, consolidated manifest/recommendation absent.
+
+
+## Pass 97 — tokenizer identity conflict resolved; resume full build
+- Revalidated native goal active, current D/TASK and cursor. Lead mailbox received t64-tok-sonnet correction: primary D640 8K tokenizer is frozen 27ac228a; earlier claim that LFM3 8192 SHA 4918b865 was D640 was wrong. 4918 is a distinct auxiliary token-count tokenizer. Explicitly says no corpus rework needed. This matches TASK and code, so keep active jobs/outputs; mark tokenizer identity resolved.
+- Recounted complete v1 markers: Common Corpus 69 shards / 4,751,106 selected rows / 6,549,731,846 tokens; FineWeb 4 files / 3,250,736 rows / 4,053,214,728 tokens; DCLM 1 / 789,000 / 1,289,311,122; Cosmopedia 0. These are 27ac candidate counts, not final post-dedup/quality/decontam totals. CC PID 4912 and Vault PID 4931 still active.
+- Manifest schema approval remains unconfirmed. Full CC (320 shards) and complete Vault source coverage remain in progress/partial; no global dedup, quality acceptance, full decontam or final output yet.
+- Next: proceed under resolved 27ac tokenizer, continue active tokenizers, and obtain explicit schema agreement; then run joint corpus gates.
+
+
+## Pass 98 — resumed tokenization after identity resolution
+- Verified a 30-second wait on CC PID 4912 and Vault PID 4931; both remain active and CPU-using. D640 tokenizer identity resolved per t64-tok-sonnet correction; current runs remain on required 27ac.
+- v1 marker snapshot now: Common Corpus 72 / 4,961,816 rows / 6,853,852,138 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 1 / 789,000 / 1,289,311,122; Cosmopedia 0.
+- Schema approval request resent to t64-tok-sonnet using stdin-form peer-mail send; no reply as of checkpoint. Four acquired FineWeb files and one DCLM file remain partial/incomplete source coverage. Other final gates remain open.
+
+
+## Pass 99 — DCLM and Common Corpus tokenization advance
+- Revalidated 27ac primary identity from t64-tok-sonnet correction; native goal remains active. Schema confirmation inbox check still shows no reply.
+- After 30-second verified wait, CC PID 4912 and Vault PID 4931 remain CPU-active. Valid v1 markers: CC 77 / 5,322,439 rows / 7,356,530,884 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 2 / 1,558,000 / 2,585,367,394; Cosmopedia 0. All counts candidate-only and pre-final global gates.
+- Acquisition inventory: local Vault parquet counts are 4 FineWeb, 4 DCLM, 4 Cosmopedia files; FineWeb/Cosmopedia are incomplete against 234/104 shards respectively. DCLM tokenization is progressing through the four present files.
+- Continue tokenization; next process Cosmopedia and remaining source inventory. Schema, exact+near dedup, measured quality, full decontam and final manifest remain open.
+
+
+## Pass 100 — broad provisional quality scan running
+- Revalidated 27ac tokenizer identity; no schema reply yet. Active CC PID 4912 and Vault PID 4931 continue. Latest v1 complete marker snapshot: CC 89 / 6,174,146 eligible rows / 8,561,611,780 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 3 / 2,328,000 / 3,876,119,373; Cosmopedia 0. Candidate values only.
+- Advanced beyond passive waiting: built existing Go dedup/quality tool and its test suite passed. Started `quality` over the 89 complete CC v1 manifests plus 4 FineWeb and 3 DCLM v1 manifests, using current source Parquet rows; outputs/samples are under W ignored `corpus_build/data/quality_partial_pass100*`. This is provisional because source coverage remains partial. PIDs 66394 (driver) and 66412 (Go worker) verified live at 1:52 elapsed, ~6.4 GB RSS; no result file yet because the tool writes output after finishing scoring. Let it finish, don't restart.
+- Excluded P2 and retro from this Go scan because their offsets use SQLite/JSON/document layouts rather than Parquet `#row` locations; they require separate quality support before inclusion. P2 rights still all unresolved/null.
+- Next: poll worker PID 66412; when complete, review reason rates and sample excerpts, record provisional measurement. Continue tokenizers and later rerun complete quality across all admissible sources after full acquisition/schema.
+
+
+## Pass 101 — measured-quality job remains active
+- Rechecked live state: CC PID 4912, Vault PID 4931, and quality worker PID 66412 all active. Quality has processed for 3:48 wall elapsed with about 6.4 GB RSS; output is not present yet because the Go tool emits it after its complete score pass. Do not restart.
+- Completed v1 marker snapshot: CC 94 / 6,524,111 rows / 9,069,236,680 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 3 / 2,328,000 / 3,876,119,373; Cosmopedia 0. Only complete 27ac+normalizer-v1 markers; partial candidate counts.
+- Provisional quality run inputs were fixed at launch: 89 CC + 4 FineWeb + 3 DCLM completed files; later tokenizer output files are not included. Samples requested per rule. Final quality will need full rerun. Schema response remains absent.
+- Next: poll specific quality PID 66412 until output or terminal; inspect drop-rate summary and review saved samples. Continue tokenizers, then expand all final stages to complete admissible sources.
+
+
+## Pass 102 — DCLM full acquired subset completed
+- Re-polled the known quality worker PID 66412 after a 30-second wait: still active at 6:11 elapsed, 6.7 GB RSS, currently U/I/O-wait state. No output files yet; do not restart. CC PID 4912 and Vault PID 4931 also remain active.
+- Tokenization checkpoint: Common Corpus 101 v1 shards / 7,024,930 eligible rows / 9,755,908,545 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 0. DCLM covers all 4 files in this acquisition, but FineWeb (4/234), Cosmopedia (0/104), and Common Corpus (101/320) remain incomplete.
+- No schema approval reply. Quality run remains provisional on its fixed 96-file input snapshot, without results yet.
+- Next: continue quality worker until results; review sample files, keep tokenization running, then expand FineWeb/Cosmopedia coverage and perform full-corpus stages.
+
+
+## Pass 103 — provisional quality scan advances through source shards
+- Re-polled quality worker PID 66412 (9:10 elapsed, ~6.7 GB RSS, live); `lsof` shows it currently reading FineWeb `train-00002-of-00234.parquet`, indicating it has passed the 89 CC input files and first FineWeb file. Output is still not emitted (tool writes after scoring). Do not restart. Tokenizers PID 4912/4931 also active.
+- Current valid v1 marker snapshot: CC 111 / 7,761,379 rows / 10,733,505,298 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 2. Candidate totals, not globally filtered.
+- Schema request still has no reply. The quality pass covers only the frozen 96-file input list, so cannot be described as final.
+
+
+## Pass 104 — quality worker reads next FineWeb shard
+- Verified quality PID 66412 remains live at 10:30 elapsed, ~6.7 GB RSS, and has FineWeb `train-00003-of-00234.parquet` open. Quality output is still pending; keep the same process. CC/Vault PIDs 4912/4931 remain active.
+- Current v1 complete markers: CC 115 / 8,052,038 / 11,122,794,538; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 3 / 1,128,867 / 1,022,599,750.
+- FineWeb/Cosmopedia full source acquisition and output remain partial; DCLM's four local files are complete. Schema response still absent.
+
+
+## Pass 105 — acquired Vault shard set fully tokenized
+- Vault v1 tokenizer PID 4931 has terminated; its session output ended after confirming Cosmopedia shard 4 completed. Valid v1 marker counts now equal all currently acquired files: FineWeb 4/4, DCLM 4/4, Cosmopedia 4/4. These remain partial source acquisitions for FineWeb (4/234) and Cosmopedia (4/104); DCLM's listed 4 are all present.
+- Current totals: CC 122 / 8,566,933 rows / 11,805,576,417 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463.
+- Quality worker PID 66412 remains active at 12:36 and has moved to DCLM shard 1 after reading CC and FineWeb inputs; output remains pending. CC tokenizer PID 4912 remains live. Schema reply still absent.
+- Next: finish provisional quality job, review output/samples; continue full 320 CC, then solve missing FineWeb/Cosmopedia acquisition and final global gates.
+
+
+## Pass 106 — completed provisional quality scan; corrected eligible-row accounting
+- Re-read TASK/GOAL/CURSOR and verified native goal active. Primary tokenizer remains frozen SHA 27ac228a…c611; agent correction confirms 4918b865 is auxiliary only.
+- Quality worker PID 66412 finished. The frozen input was 96 Parquet manifests (89 CC, 4 FineWeb, 3 DCLM), not the later-growing tokenized corpus: 5,754,421 scored, 5,677,641 kept, 76,780 dropped (1.333%). Reason counts: low-stopword 30,242; symbol 463; repeated lines 1,074; short 33,627; garble 3,251; non-ASCII 1,041; digit-heavy 1,857; boilerplate 10,827. Mean score .77646. Reviewed 32 excerpts sampled across 16 keep/drop reason files. Findings include valid Arabic/Greek/classical text and short legal decisions rejected, digit-heavy tables may be valid, and a legitimate eBook hit boilerplate; therefore rates are diagnostic, not an accepted threshold. Full notes/samples at `experiments/g2b_sft_design/corpus_build/data/quality_partial_pass100.jsonl` and sibling `quality_partial_pass100_samples/` (ignored generated data).
+- Important correction: earlier cursor “rows” figures for CC were raw parquet rows, not eligible selected documents. Correct v1 selected counts at this checkpoint: CC 1,464,493 eligible docs / 12,399,115,717 tokens (128 complete markers); FineWeb 3,250,736 / 4,053,214,728; DCLM 3,112,000 / 5,168,153,410; Cosmopedia 1,505,156 / 1,363,301,463. Do not use historical CC `rows` as eligible counts. These are candidate totals, before global dedup/quality/contamination; CC tokenizer PID 4912 still live.
+- Still missing: explicit manifest-schema agreement; complete FineWeb (4/234) and Cosmopedia (4/104) acquisition; P2 rights admission (all license null); retro support; production quality including language-ID (current heuristic scan lacks it); global exact/near dedup; full decontam13 and final manifest/summary. The provisional scan does not cover P2/retro, later markers, or the full acquisition.
+- Next: keep the existing CC tokenizer running; obtain schema response; resolve source completeness/rights and add language-ID, then run full global dedup, quality and decontam gates. No completion claim.
+
+
+## Pass 107 — CC tokenizer continues after quality scan
+- Confirmed native goal active; re-read current lane instructions. Waited 30s on the previously verified CC tokenizer PID 4912; it remains live. Exact v1 marker snapshot advanced from 136 to 140 Common Corpus shards. CC currently has 1,598,380 selected (eligible) documents / 13,555,622,997 D640 tokens. The prior pass106 snapshot was 1,464,493 / 12,399,115,717. This is incremental live progress, not complete coverage or final corpus size. Vault acquired-set counts unchanged: FineWeb 4 files (3,250,736 selected / 4,053,214,728 tokens), DCLM 4 (3,112,000 / 5,168,153,410), Cosmopedia 4 (1,505,156 / 1,363,301,463).
+- Rechecked t64-tok-sonnet inbox: no schema reply. Sent a Beads progress comment to b-b1lv7 with the current corrected counts and remaining gates.
+- Scope still incomplete: CC 140/320; FineWeb 4/234 and Cosmopedia 4/104; complete source/rights admission, schema agreement, language-ID, global exact/near dedup, full decontam13, final manifest/summary/recommendation remain. The quality scan is the fixed partial input snapshot from pass100 only, and no quality policy is finalized.
+- Next: let the validated CC tokenizer advance; pursue schema/source resolution and continue implementing the global pipeline without treating the partial scan as final.
+
+
+## Pass 108 — tokenize rights-cleared retro sources with per-row provenance
+- Confirmed native goal active; inspected existing tokenization code before running it. Ran `tokenize_retro_cleared.py` under frozen D640 tokenizer SHA 27ac228a…c611. It emitted 4,320 ArcadeRTFM machine records / 6,382,586 tokens and 75 Pan Docs documents / 107,275 tokens, each with source, license, rights note, origin, row/document offset, D640 count, normalized-text SHA-256, and pending dedup/decontam fields. Validation found all required values populated and 4,395 distinct row content hashes. Files are ignored generated outputs at `experiments/g2b_sft_design/corpus_build/data/tokenized/arcadertfm_cc0.jsonl` and `pandocs_cc0.jsonl`.
+- This run's reproducible Pan Docs count (107,275) differs by 75 tokens from prior stored pass45/pass62 figure (107,350); use the emitted current output as direct measurement and reconcile the discrepancy before final recommendation. Combined additive supply here is 6,489,861 tokens before cross-source dedup. At one inclusion, that is 0.099844% of 6.5B and 0.049922% of 13B; this does not establish final deduplicated retro share and is far below a meaningful 5% steering allocation without heavy replay. Other retro source counts in prior research (e.g. VGHF) are separate and not part of this particular tokenizer output.
+- Posted this measured update to b-b1lv7. Schema remains unconfirmed; CC tokenization and full-source coverage are incomplete; global dedup, full language/quality filter, decontam13, final retro tier/replay recommendation and final manifest/summary remain open.
+- Next: reconcile included retro inventory/measurement, obtain schema confirmation, keep CC tokenization moving and proceed toward whole-candidate dedup/quality/decontamination rather than treating this emitted subset as the final corpus.
+
+
+## Pass 109 — restart current-mix provenance pass and request explicit schema
+- Re-read lane TASK/GOAL/CURSOR and confirmed native goal active. Existing output review showed no `current_p2_v1.jsonl`; started the provided read-only-SQLite re-tokenizer against `/Volumes/Vault/Tensor64/b-913l8-refresh/p2.sqlite`, writing only under the Tensor64 repo generated-data directory. Its live process PID 97435 has the 2.1GB SQLite input open; no output yet at 1:56 elapsed, so keep/poll this exact process and do not duplicate it. P2 all-null licensing remains unresolved, so output is provenance audit only and not admissible for training absent rights proof.
+- Resent a precise manifest schema approve/correct request to `t64-tok-sonnet` (doc_id, source, license, url_origin, rights_note, d640_tokens, content_hash, dedup_cluster, quality_score, decontam_status, shard_offset, text_normalization plus source-specific provenance/split) and asked if it meets tokenizer provenance-clean fit requirements. It is queued to mailbox; no response claimed.
+- CC tokenizer PID 4912 remains live. Outstanding source coverage, P2 rights, explicit schema agreement, global exact/near dedup, final quality including language ID, full decontam13 and final outputs remain.
+- Next: poll PID 97435, verify complete row count/hash/rights fields, check schema inbox, continue advancing full CC tokenization and cross-source gates.
+
+
+## Pass 110 — P2 re-tokenization confirmed live and advancing
+- Polled the existing P2 worker session (PID 97435) and confirmed progress, not a stale handle: emitted 200,704 complete rows / 243,750,292 D640 tokens at the latest flushed batch; output file has subsequently reached 210,931 lines / 55 MB while the process remains CPU-active. Keep this exact worker running. Target SQLite table has 789,952 docs; no completion claim yet.
+- The P2 output retains null license and an explicit unresolved-rights note for every document, so even completed provenance/tokenization is not clean-corpus admission.
+- Manifest-schema request remains unanswered in mailbox; no schema agreement asserted. Continue checking; pipeline stays incomplete on every global gate.
+- Next: poll session 74896/PID 97435 until it exits normally, validate exact count/hash and sample fields, then continue CC and source-wide dedup/quality/decontamination.
+
+
+## Pass 111 — simultaneous candidate tokenization advances
+- Re-read D/TASK/GOAL/CURSOR; native goal active. Re-polled P2 session 74896/PID 97435: still live at 6:27, CPU-active; latest flushed batch 301,056 rows / 368,166,648 D640 tokens; output now 397,197 complete JSONL lines. Target is 789,952 rows. Continue same process.
+- CC v1 marker snapshot advanced to 170/320 completed shards, 1,933,778 selected eligible docs / 16,431,568,363 D640 tokens (only exact v1 markers); PID 4912 still live. These are pre-dedup candidate counts.
+- Schema request still queued/unanswered at last check; P2 null-license rights unresolved. Full source acquisition, accepted quality policy/language-ID, global exact/near dedup, full decontamination, final manifest and summary remain open.
+- Next: let the two validated jobs complete/advance, then verify row provenance and proceed with cross-source processing.
+
+
+## Pass 112 — P2 and CC tokenization verified advancing
+- Revalidated native goal and lane scope; schema mailbox still had no reply at the last check. Polled session 74896: P2 PID 97435 remains live and flushed 600,064 rows / 732,735,844 D640 tokens; subsequent JSONL length can be ahead of last complete progress message. Target table total 789,952; output still incomplete. P2 all-null license means the resulting data remains rights-unresolved.
+- CC v1 markers: 176/320 complete; 2,001,642 selected eligible documents / 17,001,062,519 D640 tokens. This advances from 170 shards; pre-dedup candidate totals only.
+- Added b-b1lv7 progress comment. All-source global exact/near dedup, measured finalized quality/language ID, decontam13, rights admission, complete source coverage, final manifest/summary and schema agreement remain unfulfilled.
+- Next: keep existing tokenization sessions running, then verify process terminal state and full rows before including stable outputs in corpus-wide gates.
+
+
+## Pass 113 — current P2 complete; provisional global exact dedup launched quality refresh
+- Revalidated active native goal. Current P2 retokenizer session 74896 exited 0; final worker stdout confirms all 789,952 rows / 960,502,224 tokens using tokenizer SHA 27ac228a…c611. Full JSONL audit: 789,952 unique doc_ids, all rows have 64-character content_hash and populated source, rights_note, token count, offset, normalization and split fields; every license is null. Thus P2 provenance is measurable but rights remain unresolved and it cannot enter the clean training fit absent evidence. Output is ignored W data `corpus_build/data/tokenized/current_p2_v1.jsonl`.
+- Launched Go exact dedup over a fixed snapshot of 202 manifests (completed v1 Parquet markers plus P2 and both retro JSONL outputs): 10,788,320 candidate rows; exact hash grouping kept 10,229,156 and dropped 559,164 (5.18%). Source-pair report records 499,387 `dclm_edu -> current_p2:dclm_edu0`, 29,342 DCLM self-dups, 21,662 CC self-dups, 8,686 Cosmopedia self-dups, and smaller cross-source pairs. Outputs `corpus_build/data/exact_partial_pass113.jsonl` + `_pairs.json`; this is a partial moving-corpus snapshot, not final/global completion. Hash-only exact is valid for these supplied manifests, but first-input retention makes it an audit and does not settle rights-based winner selection.
+- Started fresh Go quality pass over all 204 complete-v1 Parquet manifests currently present, excluding P2 and retro because their source offsets are SQLite/document layouts unsupported by quality reader. PID 96223 is verified live, currently reading Common Corpus shard `subset_1_1.parquet`, 48s elapsed, ~10.2 GB RSS. Do not restart; this is provisional and still lacks language-ID, retro and P2 coverage.
+- Added b-b1lv7 comment with the P2 validation, exact-dedup measurements and quality-job limitation. Schema mail still unanswered. CC tokenizer PID 4912 remains live. Full candidate acquisition, rights review, schema, complete exact/near dedup, language-aware quality, full decontam13 and final manifest/summary remain open.
+- Next: poll quality PID 96223/session 12776 through completion and review samples; continue CC tokenization, then rerun global stages over full eligible/admissible inventory with near dedup and contamination.
+
+
+## Pass 114 — expanded quality scan advances through CC shard set
+- Native goal remains active; current inbox check still has no schema reply. After a verified 60-second wait, quality PID 96223 remains live at 4:52 elapsed / ~10.6GB RSS; `lsof` shows it has advanced from CC shard1 to `common_corpus_2/subset_7_3.parquet`. It is running the fixed 204-manifest complete-v1 Parquet snapshot launched pass113; no result file yet, as output is emitted after finishing. Do not restart.
+- CC v1 tokenizer PID 4912 remains live. Exact v1 markers now 210/320 Common Corpus shards, 2,386,859 selected eligible documents / 20,244,290,458 D640 tokens. Candidate-only, before dedup/quality/contamination.
+- P2 full pass is complete (789,952 rows) but rights unresolved (all license null); current partial exact snapshot covered 10,788,320 records with 559,164 exact dups, while near dedup and final global rerun remain. M1/Web not applicable per build TASK.
+- Next: keep both known processes running; poll quality PID 96223 until terminal, then review its rates/samples. Continue CC tokenization and required full-candidate stages.
+
+
+## Pass 115 — quality process continues into CC shard group 4
+- Revalidated active native goal and the running quality process PID 96223 after a 60s wait. At 7:37 elapsed, ~10.0GB RSS, `lsof` shows it progressed from Common Corpus shard group 3 into `common_corpus_4/subset_1_1.parquet`. It remains on its fixed 204-manifest complete-v1 Parquet input; output not emitted, do not restart.
+- CC v1 exact-normalizer markers now 215/320 complete, 2,444,038 eligible selected docs / 20,724,743,860 D640 tokens. Candidate-only, pre-global-gates. CC tokenizer still active.
+- Schema response remains absent. Need full near-dedup, language-ID quality, full decontam13, full candidate source coverage/admission and final manifest/summary.
+- Next: continue polling verified quality PID until it completes and inspect the saved rates/samples; keep CC tokenizer live.
+
+
+## Pass 116 — expanded quality pass active in CC group 5
+- Revalidated native goal active. After a 60-second verified wait, quality PID 96223 remains live at 10:52 elapsed / ~10.8GB RSS, with `common_corpus_5/subset_65_1.parquet` open; fixed 204-manifest pass113 snapshot has no emitted result yet. Do not restart this exact worker.
+- CC tokenizer PID 4912 continues. Exact-v1 completed markers now 232/320, with 2,584,480 eligible selected docs / 21,901,805,767 tokens; these remain candidate values pre-global gates.
+- Schema agreement and full candidate processing remain incomplete. Next: keep process running; inspect final scan and samples once produced; proceed toward full dedup, language-ID, decontam and manifest after scan.
+
+
+## Pass 117 — CC candidates and active quality scan advance
+- Verified quality PID 96223 live after a 60-second wait: 13:33 elapsed, ~10.8GB RSS, currently reading `common_corpus_6/subset_74_4.parquet`. It continues the fixed 204-v1-Parquet quality snapshot, with no final output emitted; don't restart.
+- Complete exact-v1 Common Corpus markers advanced to 248/320 shards, 2,646,950 selected eligible docs / 22,418,139,613 D640 tokens. CC tokenization PID 4912 still active; candidate totals, not post-global-dedup or quality.
+- Schema reply not received. Full source coverage, rights resolution, near dedup, language-ID, decontam13 and final manifest/summary remain outstanding.
+- Next: allow the quality run to finish, examine samples and rates, then continue whole-candidate pipeline; keep tokenizer live.
+
+
+## Pass 118 — expanded quality scan reaches acquired Vault inputs
+- Revalidated native goal. Quality PID 96223 remains live at 15:35 elapsed / ~11.2GB RSS, and `lsof` shows it has finished the Common Corpus portion of the fixed input list and moved into `cosmopedia_v2/train-00002-of-00104.parquet` (the second of four locally acquired files). Output not yet emitted. Keep same worker.
+- CC tokenizer continues; complete v1 markers 258/320 shards, 2,732,676 selected eligible docs / 23,127,531,048 D640 tokens. These are partial candidate totals.
+- Quality snapshot covers all 204 complete-v1 Parquet markers present at its launch, i.e. that snapshot's Common Corpus plus currently acquired Vault files; P2 and retro excluded for format/rights support, and FineWeb/Cosmopedia source acquisitions remain incomplete. Need language ID and final policy validation.
+- Next: poll quality process through completion and review rates/samples; keep current full CC tokenization advancing.
+
+
+## Pass 119 — quality snapshot advances to DCLM subset
+- Verified quality PID 96223 live at 20:27 elapsed / ~11.3GB RSS. It has progressed through the CC snapshot and four Cosmopedia Parquet files; now reads DCLM acquired shard `000_00002.parquet` (2/4). It has no final output yet. Continue same process, no restart.
+- CC tokenizer PID 4912 remains live. Completed exact-v1 marker snapshot: 275/320 shards, 2,928,267 eligible documents / 24,776,378,227 tokens. These are candidate metrics, pre-dedup/quality/contamination.
+- Schema response, complete source coverage/rights, near dedup, language-ID and final held-out decontam/manifest/summary remain open.
+- Next: let quality reach FineWeb and finish; review resulting sample artifacts, then continue full CC tokenization and remaining global gates.
+
+
+## Pass 120 — quality scan reaches final DCLM acquired file
+- Revalidated quality PID 96223 live at 23:53 / ~11.3GB RSS. `lsof` shows it on DCLM acquired shard `000_00004.parquet` (4/4), with FineWeb still remaining in the fixed manifest order. No quality output yet; keep the same process.
+- CC tokenizer PID 4912 live; complete v1 markers now 286/320, 3,055,159 selected eligible docs / 25,845,060,195 D640 tokens. Candidate-only values.
+- All final gates remain open, including schema, near dedup, language-ID, full-set contamination checks, acquisition completeness and final manifest/recommendation.
+- Next: let quality proceed through FineWeb and terminate normally; inspect outputs and samples, continue the all-320 tokenizer.
+
+
+## Pass 121 — quality snapshot progresses across FineWeb inputs
+- Verified quality PID 96223 still live after 60 seconds: 27:04 elapsed, ~11.3GB RSS, advanced from FineWeb shard 1 to `train-00002-of-00234.parquet` (2/4 acquired files). This fixed pass113 snapshot has no output yet; continue same process.
+- CC tokenizer PID 4912 is active; exact-v1 markers now 296/320, 3,175,330 eligible selected docs / 26,854,821,624 D640 tokens. Candidate-only.
+- Schema, full-source acquisition/rights, exact final rerun, near dedup, language-ID quality, full decontam and final output remain incomplete.
+- Next: allow quality to finish its remaining FineWeb files, inspect metrics/sample artifacts, continue full CC tokenizer.
+
+
+## Pass 122 — CC tokenization advances while CPU-heavy FineWeb scan runs
+- Revalidated quality PID 96223: 31:19 elapsed, ~11.3GB RSS, still CPU-active (sampled CPU increased) while `lsof` remained on FineWeb shard 3 for about three minutes. This is not a terminal process or confirmed stall; keep and poll the existing worker rather than restarting. No output yet.
+- CC tokenizer PID 4912 continues; exact-v1 complete markers 306/320, 3,296,412 selected eligible docs / 27,880,870,593 D640 tokens. Candidate-only.
+- Full corpus gates remain open; current quality snapshot is fixed/partial and lacks P2, retro and language-ID. Schema reply remains absent.
+- Next: continue same running scan and tokenizer, then review exact completion and sample output before further whole-corpus stages.
+
+
+## Pass 123 — all CC tokenization complete; expanded quality and exact dedup measured
+- Revalidated native goal. CC tokenizer PID 4912 is no longer present; authoritative exact-v1 marker audit verifies 320/320 Common Corpus markers with output files, 3,465,761 selected eligible rows / 29,313,199,053 D640 tokens; 19 shards have zero selected rows. This is tokenized candidate supply, not unique/final.
+- Expanded quality worker session 12776 exited 0 for its frozen 204 complete-v1 Parquet manifests: 10,050,236 scored, 9,898,916 kept, 151,320 dropped (1.505636%). Per-rule counts: short 65,988; low_stopword 66,465; boilerplate 14,656; garble 6,802; digit 4,276; non-ASCII 2,322; repeated lines 2,508; symbol 1,015 (overlapping). Reviewed 32 excerpts, two from each of 16 rule keep/drop sample files. False-positive concerns confirmed: low-stopword and non-ASCII reject valid Arabic, low-stopword also catches historical OCR, `short` rejects valid court decisions, boilerplate can reject valid eBooks; digit-heavy official tables may be valid. These heuristic rates do not define an accepted policy; no LID used. Results `corpus_build/data/quality_partial_pass113.jsonl`, samples sibling directory (ignored generated data); partial acquisition and snapshot remain non-final.
+- Current exact snapshot completed over 335 manifests (320 CC + 12 acquired Vault Parquet + full P2 + 2 retro JSONL): 12,128,000 rows; 11,540,987 kept; 587,013 exact duplicate rows dropped (4.84%). Pair counts at `exact_partial_pass124_pairs.json`; output `exact_partial_pass124.jsonl`. This is a moving candidate snapshot and not final source admission/keeper policy.
+- Launched current near-dedup pass over the 332 Parquet manifests (excluding P2 SQLite and retro JSONL offsets) and skipping exact drops via pass124 output. Session 23597 remains the process to poll. This stage is partial but advances the needed near-dedup implementation.
+- Schema reply still not received; FineWeb/Cosmopedia are only 4/234 and 4/104 acquired; P2 license remains null; final quality needs language ID and retro offsets; full decontam13 and final manifest/summary/recommendation remain.
+- Next: poll near-dedup to completion, validate metrics, then address remaining format/rights coverage and final contamination stage.
+
+
+## Pass 124 — updated full-CC exact snapshot; near-dedup active
+- Re-read lane TASK/GOAL/CURSOR, native goal active. CC tokenizer PID 4912 is terminal; validated all 320 complete v1 markers and outputs, with 3,465,761 eligible docs / 29,313,199,053 D640 tokens.
+- Completed exact dedup on a 335-manifest snapshot (all 320 CC, all 12 currently acquired Vault Parquets, complete P2 re-tokenization, ArcadeRTFM and Pan Docs): 12,128,000 input rows, 11,540,987 retained, 587,013 exact duplicate rows dropped (4.84%). By kept-source -> duplicate-source: CC->CC 49,510; DCLM->P2:dclm_edu0 499,387; DCLM->DCLM 29,342; Cosmopedia->Cosmopedia 8,686; remaining cross pairs: DCLM->FineWeb 59, DCLM->CC 2, FineWeb->P2 27. Full pair receipt `exact_partial_pass124_pairs.json`; per-doc result `exact_partial_pass124.jsonl`. Snapshot is still partial source inventory (FineWeb 4/234, Cosmopedia 4/104); P2 null-license rights unresolved, and first-occurrence retention is not a final rights-aware keeper policy.
+- Pass113 quality scan completed on a fixed subset of 204 complete v1 Parquet manifests: 10,050,236 docs; 9,898,916 kept / 151,320 dropped (1.5056%). Reviewed two excerpts per each of 16 sample files (32 samples). Examples confirm valid Arabic gets rejected by low-stopword/non-ASCII/garble rules, valid short legal opinions get rejected, and boilerplate can hit genuine eBook text; rule combination/rates are not accepted quality policy. No LID yet. Receipts/results under ignored `corpus_build/data/quality_partial_pass113*`.
+- Near dedup launched with exact drops excluded over the 332 Parquet manifests (all 320 CC + acquired Vault Parquets; P2/retro excluded for non-Parquet offsets) using Go LSH 16x8, Jaccard threshold 0.8, 12 workers. Session 23597/PID 71377 live at 2:46, ~11.5GB RSS; currently reading Common Corpus shard group1. Do not restart; output will be partial until source acquisition and other formats are supported.
+- Outstanding: schema confirmation; complete Vault source acquisition/rights; P2 admission evidence; near-dedup completion/final keeper audit; language-ID final quality; full decontam13 against heldout200/fixed95/panel391; retro integration; final provenance manifest/per-source summary/recommendation.
+- Next: poll near PID 71377/session 23597, then verify clusters/drops; continue through the other final gates.
+
+
+## Pass 125 — near-dedup signature construction advances
+- Revalidated near-dedup session 23597/PID 71377. At 6:22 elapsed / ~11.6GB RSS, `lsof` shows current scan on Common Corpus group 2 `subset_1_1.parquet`, after earlier group1, confirming forward progress through its manifest-ordered text-signature pass. No near output emitted yet; keep same process.
+- All 320 CC tokenizer outputs remain validated complete (3,465,761 selected docs / 29,313,199,053 tokens). Existing exact snapshot is fixed and partial across current available sources.
+- Next: allow MinHash signature/candidate calculation to finish and inspect exact/near metrics; retain current limitations and final gates.
+
+
+## Pass 126 — near-dedup scan advances to CC shard group 3
+- Revalidated near session 23597/PID 71377; at 9:12 elapsed / ~11.8GB RSS, `lsof` shows it has advanced from CC group2 to group3 `subset_14_5.parquet` while constructing MinHash signatures. It remains CPU/I/O active; no output yet. Continue the same process.
+- Full CC v1 tokenization completion and pass124 exact/quality results remain as previously documented.
+- Near-stage output cannot yet be evaluated; current scope is the fixed 332 Parquet subset, not retro/P2, and final source acquisition/rights, LID and decontamination remain open.
+- Next: poll this active worker until it exits and emits near result, then validate its clusters and per-source drops.
+
+
+## Pass 127 — near-dedup signature pass advances to CC group 4
+- Revalidated the active near process after a 60-second wait: PID 71377/session23597 at 12:21 elapsed / ~12.0GB RSS, now reading CC group4 `subset_27_9.parquet`, after group3. This is live progress in signature construction, not result completion; keep same worker.
+- Rechecked tokenizer peer inbox: no schema response yet. Do not claim schema agreement.
+- Existing coverage and remaining-gate status unchanged: no final full-source acquisition, near results, rights-admission, LID quality, full contamination, or final manifest/recommendation.
+- Next: continue polling near worker; validate output upon terminal exit.
+
+
+## Pass 128 — near-dedup signature builder reaches CC group 5
+- Revalidated near session 23597/PID 71377 after 60s: 15:32 elapsed / ~12.2GB RSS; `lsof` shows it has moved from CC group4 into `common_corpus_5/subset_43_4.parquet`. It remains active in the text-signature pass; output not yet emitted. Continue the same worker.
+- No new schema response; full-source, near results, language-aware quality, decontam and manifest finalization remain outstanding.
+- Next: keep polling until the full near pass exits; then inspect output row counts and drop metrics.
+
+
+## Pass 129 — near-dedup scan advances to CC group 6
+- Revalidated near session 23597/PID 71377: live at 18:12 elapsed / ~12.4GB RSS, `lsof` shows it advanced into `common_corpus_6/subset_58_9.parquet`. It is still CPU active in signature construction, no output yet. Do not restart.
+- Output remains limited to the fixed available Parquet candidate inputs; P2 and retro are not in the near pass. Full schema, source rights/completeness, LID, decontamination and final output remain outstanding.
+- Next: allow the job to finish signature work, LSH candidates and emit metrics; verify before integration.
+
+
+## Pass 130 — near-dedup signatures reach CC group 7
+- Verified PID 71377/session23597 remains active at 20:51 / ~12.8GB RSS, with `common_corpus_7/subset_7_3.parquet` open. It has progressed from group6 to group7; signature construction is ongoing, no near output yet. Keep this exact process.
+- Partial exact and quality evidence is logged in pass123–124. Remaining final-source coverage/rights, near output audit, schema, LID and decontamination still open.
+- Next: wait/poll for signature scan completion and LSH result; then check source-pair/dedup stats and actual row coverage.
+
+## Pass 131 — near-dedup advances through CC group 9
+- Re-read lane TASK.md, GOAL.md and CURSOR.md; native goal remains active. The requested `AO_PROMPT.96652.md` path is absent at `/Volumes/NVM/Paperclip/workspaces/platform-lead-outside/lanes/t64-corpus-refresh/`; relied on current lane TASK and authoritative GOAL/CURSOR instead.
+- Near-dedup session 23597/PID 71377 remains live at 23:52 elapsed / ~13.4GB RSS. `lsof` shows current input `common_corpus_9/subset_58_9.parquet`, progressing through CC group 9. No output/result has been emitted; do not restart.
+- All 320 CC tokenization and the pass124 partial exact/quality snapshots remain as recorded above. This near job still excludes P2/retro, and source acquisition, schema, rights, language-aware quality and full-set decontamination/final output remain incomplete.
+- Next: continue polling the same near-dedup process through terminal completion, then validate its output and resume remaining gates.
+
+## Pass 132 — near-dedup reaches acquired DCLM Parquet
+- Revalidated native goal and lane files. The prior near-dedup process has advanced beyond CC group 9 and Cosmopedia inputs into acquired DCLM shard `000_00001.parquet`; PID 71377/session 23597 is live at 27:24 elapsed / ~14.7GB RSS. This is continued signature processing, not emitted metrics.
+- Near scope remains the fixed 332-Parquet snapshot; P2/retro excluded and the upstream inventory is incomplete. No outcome is claimed for near duplicates.
+- Next: continue observing this same worker through terminal completion, then validate output coverage and counts before taking final gates.
+
+## Pass 133 — near-dedup reaches FineWeb
+- Revalidated the active native goal and current D/TASK.md, GOAL.md, CURSOR.md. Near job PID 71377/session 23597 remains live at 28:59 elapsed / ~18.1GB RSS and has advanced from DCLM to acquired FineWeb shard `train-00001-of-00234.parquet`.
+- No output has been emitted; this remains a partial input snapshot (4 acquired FineWeb shards, 4 DCLM, 4 Cosmopedia, all CC) and excludes P2/retro. No near-dedup result is claimed.
+- Next: continue the existing worker until terminal completion and validate output coverage/metrics, then advance remaining all-corpus gates.
+
+## Pass 134 — near-dedup advances to third acquired FineWeb shard
+- Native goal active; current task/scope still matches the same D640 corpus objective. PID 71377/session 23597 remains live and advanced from FineWeb shard 2 to shard 3 (`train-00003-of-00234.parquet`) at 31:38 elapsed / ~20.1GB RSS.
+- No near result emitted yet. Only the four currently acquired FineWeb files are in scope; remaining full inventory, P2/retro integration and final quality/decontamination gates remain outstanding.
+- Next: keep the existing run alive through its remaining input/signature/LSH stages and audit its terminal output.
+
+## Pass 135 — near-dedup completes on the available Parquet snapshot
+- The previously live near worker terminated successfully. Tool output: `near: docs=11246051 sign_secs=1876.4 docs/s=5993 lsh_secs=53.9 cand_pairs=3239009 linked=2596279 near_dropped=122741 (1.09%) bands=16 rows=8 thr=0.80`.
+- Audited output file `corpus_build/data/near_partial_pass124.jsonl`: 11,333,653 rows, matching exactly 332 input Parquet manifests. Counts: 11,123,313 keep; 87,599 exact drops carried into near output; 122,741 near drops. Three records lacked signatures but remain in output (difference from signable `docs` count).
+- Near drop source pairs, keeper -> removed (all 122,741 joined with zero missing doc IDs or 12-char keeper-prefix collisions): CC->CC 47,699; CC->DCLM 32; CC->FineWeb 77; Cosmopedia->Cosmopedia 789; DCLM->CC 20; DCLM->DCLM 38,338; DCLM->FineWeb 29,150; FineWeb->CC 5; FineWeb->DCLM 6,364; FineWeb->FineWeb 267. LSH uses 16x8, threshold .80; source snapshot is incomplete (4 FineWeb / 234, 4 Cosmopedia /104, 4 DCLM shards) and excludes P2/retro.
+- Next: solve incomplete acquisition and missing-schema/rights/LID gates; integrate near classifications with exact/quality on the complete set, then run full contamination and emit final output. This partial near result is not final dedup.
+
+## Pass 136 — expanded quality scan launched over all available Parquet rows
+- Current goal/task/checklist re-read; native goal active. Launched quality against all 332 current Parquet manifests (all 320 CC + acquired Vault files) with 12 workers and per-rule samples, output `experiments/g2b_sft_design/corpus_build/data/quality_partial_pass136.jsonl`, samples `.../quality_partial_pass136_samples/`. Runner `.../data/run_quality_available_pass136.py`; live exec session 51314 / PID 63170.
+- Verified PID 63170 active at 02:25 elapsed / ~12.8GB RSS / ~456% CPU, reading CC group10 `subset_36_2.parquet`; no output yet. Same provisional heuristic thresholds as pass113; this broadens measurement/sampling but does not cure known English/Arabic policy errors or provide LID, so it is not final quality acceptance.
+- The near pass is now complete only for its partial snapshot (pass135). Acquisition remains 4 FineWeb/234, 4 Cosmopedia/104, 4 DCLM Parquets. Schema agreement, full dedup, LID quality, decontam, retro and final manifest remain open.
+- Next: keep session 51314/PID 63170 running; audit quality counts and samples at completion, then iterate policy/language-aware quality and remaining whole-corpus gates.
+
+## Pass 137 — quality scan advances; schema reconciliation request sent
+- Revalidated native goal and lane authority. Expanded quality process remains active, PID 63170/session 51314 at 07:48 elapsed / ~12.9GB RSS, now reading CC group4 `subset_4_2.parquet`; no output yet.
+- Read-only audit of the shared NVM-Private `schema5` export found a completed enrichment receipt for all 320 CC fit manifests: 3,465,761 fit rows / 29,313,199,053 tokenizer tokens under frozen SHA `27ac228a...c611`, independently matching the local CC tokenization count. This shared fit schema uses `tok_counts{"27ac228a":N}`, `utf8_bytes`, `raw_sha256`, `teacher_scored`, alongside `content_hash`, `url_origin`, source_record_id, rights_note and text_normalization. It is not evidence of peer agreement or final clean corpus (quality/decontam pending).
+- Sent peer-mail ID 5969 to t64-tok-sonnet asking to confirm/correct canonical count/hash field names and required provenance fields; inbox had no new response before this send. No schema agreement claimed.
+- Next: keep quality scan live; audit completion/samples. Fold peer reply if it arrives, continue missing source acquisition and all-corpus final gates.
+
+## Pass 138 — quality scan advances through CC group 5
+- Session 51314 / PID 63170 remains live at 10:05 elapsed / ~12.9GB RSS / ~939% CPU; `lsof` shows CC group5 shard `subset_87_8.parquet`. No output has emitted yet. This confirms continued input progress, not completion.
+- t64-tok-sonnet inbox still has no response to schema reconciliation mail 5969; no agreement claimed. Full-source and final gates remain unchanged.
+- Next: maintain the current scan, inspect complete output and samples, then address broad quality policy and remaining source/contamination requirements.

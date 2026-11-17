@@ -45,6 +45,12 @@ else {{ Write-Output 'SAFETY_TRAINER_NOT_FOUND' }}
                    stderr=subprocess.DEVNULL, timeout=10)
 
 
+def stop_shared_monitor(stop_file: str) -> None:
+    script = f"New-Item -ItemType File -Force -Path {ps_quote(stop_file)} | Out-Null"
+    subprocess.run(encoded_ssh_script(script), check=False, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL, timeout=15)
+
+
 def invoke(name: str, extra: list[str], *, batch: int = 16, accum: int = 32,
            moe: str = "compact", allow_batch_scale: bool = False) -> dict:
     run_dir = REMOTE_ROOT + "\\runs\\" + name
@@ -75,7 +81,13 @@ exit $rc
     env = os.environ.copy()
     env["PYTHONUNBUFFERED"] = "1"
     print(f"START {name}: batch={batch} accum={accum} moe={moe} allow_batch_scale={allow_batch_scale} args={' '.join(extra)}", flush=True)
-    shared_script = f"while ($true) {{ $v = (Get-Counter {ps_quote(W680_SHARED_COUNTER)}).CounterSamples[0].CookedValue; Write-Output ('SHARED_BYTES:' + [long]$v); Start-Sleep -Seconds 1 }}"
+    # The remote loop must end with the run: killing the local ssh does not stop it (no tty), so it
+    # exits on a stop file (written in the finally below) or after a hard 3 h deadline.
+    stop_file = run_dir + "\\shared_monitor.stop"
+    shared_script = (f"$stop = {ps_quote(stop_file)}; Remove-Item -Force -ErrorAction SilentlyContinue $stop; "
+                     f"$end = (Get-Date).AddHours(3); "
+                     f"while (-not (Test-Path $stop) -and (Get-Date) -lt $end) {{ $v = (Get-Counter {ps_quote(W680_SHARED_COUNTER)}).CounterSamples[0].CookedValue; "
+                     f"Write-Output ('SHARED_BYTES:' + [long]$v); Start-Sleep -Seconds 1 }}")
     shared_proc = subprocess.Popen(encoded_ssh_script(shared_script), stdout=subprocess.PIPE,
                                    stderr=subprocess.DEVNULL, text=True, errors="replace", bufsize=1)
     shared_samples: list[int] = []
@@ -142,6 +154,7 @@ exit $rc
                     steps[int(step)] = item
                     print(f"{name} step={step} loss={item.get('loss')} tok_s={item.get('tok_s')} gpu_peak_gb={item.get('gpu_peak_gb')}", flush=True)
     wait_rc = proc.wait()
+    stop_shared_monitor(stop_file)
     shared_proc.terminate()
     shared_thread.join(timeout=3)
     if shared_proc.poll() is None:
@@ -189,7 +202,7 @@ def main() -> None:
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--remaining", action="store_true", help="Reuse prior baseline and run only remaining arms")
     parser.add_argument("--tag", default="", help="Prefix new run names to preserve previous run artifacts")
-    parser.add_argument("--only", choices=("baseline", "perf2", "grouped_mm", "perf2_grouped_mm", "qat_fused"))
+    parser.add_argument("--only", choices=("baseline", "perf2", "perf2_nocg", "pin_compile_block", "pin_compile_model", "pin_telemetry_logonly", "grouped_mm", "perf2_grouped_mm", "qat_fused"))
     args = parser.parse_args()
     done = completed_names() if args.resume else set()
     if not args.resume and OUT.exists():
@@ -198,6 +211,12 @@ def main() -> None:
     arms = [
         ("baseline", [], 16, 32, "compact"),
         ("perf2", PERF2, 16, 32, "compact"),
+        # perf2 without --perf-cudagraphs: r8 perf2 OOMed with 8 GiB of CUDA-graph private pools on the 24 GiB card
+        ("perf2_nocg", [a for a in PERF2 if a != "--perf-cudagraphs"], 16, 32, "compact"),
+        # D640 compile x telemetry factorial on the P-core-pinned baseline (M1_GAPS.md rank 1)
+        ("pin_compile_block", ["--pin-p-cores", "--compile", "block"], 16, 32, "compact"),
+        ("pin_compile_model", ["--pin-p-cores", "--compile", "model"], 16, 32, "compact"),
+        ("pin_telemetry_logonly", ["--pin-p-cores", "--moe-telemetry-log-only"], 16, 32, "compact"),
         ("grouped_mm", [], 16, 32, "grouped_mm"),
         ("perf2_grouped_mm", PERF2, 16, 32, "grouped_mm"),
         ("qat_fused", ["--qat-fused"], 16, 32, "compact"),
@@ -218,6 +237,8 @@ def main() -> None:
             continue
         results[name] = invoke(name, extra, batch=batch, accum=accum, moe=moe)
 
+    if args.only and args.only.startswith("pin_"):
+        return  # factorial arms only; skip the best-flag-set analysis and pinning/batch scale-up
     prior = []
     if OUT.exists():
         prior = [json.loads(line) for line in OUT.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -249,6 +270,10 @@ def main() -> None:
     if best["name"] == tagged("qat_fused"):
         extra = [*extra, "--qat-fused"]
     moe = "grouped_mm" if "grouped_mm" in best["name"] else "compact"
+    unpinned = invoke(tagged("best_unpinned"), [*extra, "--no-pin-p-cores"], moe=moe)
+    unpinned["loss_equal_to_baseline"] = all(
+        abs(unpinned.get("step_metrics", {}).get(s, {}).get("loss", 1e9) - base_steps.get(s, {}).get("loss", -1e9)) <= 1e-3
+        for s in ("50", "100", "150", "200"))
     pinned = invoke(tagged("best_pinned"), [*extra, "--pin-p-cores"], moe=moe)
     pinned["loss_equal_to_baseline"] = all(
         abs(pinned.get("step_metrics", {}).get(s, {}).get("loss", 1e9) - base_steps.get(s, {}).get("loss", -1e9)) <= 1e-3

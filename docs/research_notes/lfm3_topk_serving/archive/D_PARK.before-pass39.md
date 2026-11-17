@@ -1,0 +1,2 @@
+Blocker: authorization to write M2 `FOLLOWUP.md` in the M1 Web run and final Beads/Agent Mail integration outside Tensor64 is pending; M2/final handoff cannot be completed without those writes.
+Resume: after explicit authorization, queue M2 Extra High in the same M1 thread through FIFO, read and integrate its actual reply, perform final t64-teacher-score handoff, then verify stop evidence and update the native goal.

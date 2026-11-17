@@ -130,7 +130,7 @@ static e_mat expert_mat(const uint8_t *bank,unsigned f_e,unsigned which) {
     unsigned off=0; e_mat m={0};
     for(unsigned i=0;i<=which;i++) {
         unsigned rows=i<2?f_e:E_D,cols=i<2?E_D:f_e;
-        e_mat cur={rows,cols,bank+off,bank+off+rows*cols/2};
+        e_mat cur={rows,cols,bank+off,bank+off+rows*cols/2,0};
         if(i==which) m=cur;
         off+=t64_moe_matrix_bytes(rows,cols);
     }

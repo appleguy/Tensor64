@@ -22,13 +22,13 @@ static uint32_t u32(const uint8_t *p) {
 static bool host_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) {
     (void)ctx;
     t64_quant tq = {(int16_t *)q->act, (int32_t *)q->sums, q->scale, m->cols};
-    return t64_gemv_i4_q6((const t64_mat *)m, &tq, out);
+    return t64_gemv_i4_q6_exp((const t64_mat *)m, &tq, m->scale_exp, out);
 }
 static int check_head(const char *acp, const char *asp, const char *bcp, const char *bsp) {
     size_t n = 0; uint8_t *ac = read_file(acp, &n), *as = read_file(asp, &n);
     uint8_t *bc = read_file(bcp, &n), *bs = read_file(bsp, &n);
     if (!ac || !as || !bc || !bs) return 0;
-    e_mat a = {128, 512, ac, as}, b = {16384, 128, bc, bs};
+    e_mat a = {128, 512, ac, as, 0}, b = {16384, 128, bc, bs, 0};
     e_backend be = {.gemv = host_gemv};
     e_quant q = {0}, refq = {0};
     float input[512], rank[128], reference_rank[128], logits[16384];

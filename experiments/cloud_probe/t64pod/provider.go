@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -219,11 +220,11 @@ type gpu struct {
 	} `json:"dataCenters"`
 }
 
-func (p *provider) catalog(ctx context.Context) ([]gpu, error) {
+func (p *provider) catalog(ctx context.Context, count int64) ([]gpu, error) {
 	var out struct {
 		GPUs []gpu `json:"gpus"`
 	}
-	err := p.call(ctx, "GET", "/catalog/gpus?include=AVAILABILITY&product=POD&cloud=SECURE&minCudaVersion=12.8&count=1", nil, &out)
+	err := p.call(ctx, "GET", "/catalog/gpus?include=AVAILABILITY&product=POD&cloud=SECURE&minCudaVersion=12.8&count="+strconv.FormatInt(count, 10), nil, &out)
 	if err == nil && out.GPUs == nil {
 		err = errors.New("catalog missing gpus")
 	}

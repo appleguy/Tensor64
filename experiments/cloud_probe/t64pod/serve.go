@@ -178,7 +178,7 @@ func executeServe(ctx context.Context, p *provider, l *ledger, state, resultRoot
 		if err = p.call(activeCtx, "GET", "/pods/"+created.ID, nil, &status); err != nil {
 			return err
 		}
-		if status.hourly() <= 0 || status.hourly() > chosen.Hourly {
+		if status.hourly() <= 0 || status.hourly() > chosen.Hourly*USD(arm.gpuN()) {
 			return errors.New("live GPU rate missing or exceeds reserved catalog rate")
 		}
 		var models struct {

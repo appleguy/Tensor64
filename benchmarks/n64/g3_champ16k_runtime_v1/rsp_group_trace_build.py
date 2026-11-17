@@ -19,9 +19,9 @@ def instrument(asm):
             ' RSPQ_DefineCommand ScaledGemv_FenceInit, 4\n'
             ' RSPQ_DefineCommand ScaledGemv_TraceInit, 12\n')
     # Eleven pairs, trace pointers, then one sampled prefetch and group count.
-    # D512 source now uses a conditional saved-state size. Trace consumes the
+    # D256/D512 source uses a conditional saved-state size. Trace consumes the
     # final 112 DMEM bytes and cannot coexist with D640's full-sized state.
-    # Keep the existing D512 trace image unchanged, fail closed for D640.
+    # Keep the existing D256/D512 trace image unchanged, fail closed for D640.
     replace('#include <rsp_queue.inc>',
             '#include <rsp_queue.inc>\n#if E_D_CFG == 640\n#error "D640 RSP trace exceeds DMEM"\n#endif')
     replace('#define GV_STATE_BYTES 0xD10', '#define GV_STATE_BYTES 0xD80')
@@ -41,9 +41,9 @@ def instrument(asm):
     # This particular transfer is 1024 contiguous bytes, after a full-idle
     # wait, and its DMEM address is not used after issue. Inline the SDK's
     # register writes so the clock read is immediately before the issue.
-    # Only instrument D512's old prefetch; D640 has a second DMA sequence
+    # Only instrument the shared D256/D512 prefetch; D640 has a second DMA sequence
     # of this shape but intentionally fails closed for trace mode.
-    prefix = '#if E_D_CFG == 512\n beqz t0, .Lbatch_no_prefetch\n move s4, k0\n'
+    prefix = '#if E_D_CFG == 512 || E_D_CFG == 256\n beqz t0, .Lbatch_no_prefetch\n move s4, k0\n'
     replace(prefix + ' li t0, 1023\n move t1, zero\n jal DMAInAsync\n nop\n li t4, GV_PARAM',
             prefix + ' li t0, 1023\n mtc0 s0, COP0_DMA_RAMADDR\n mtc0 s4, COP0_DMA_SPADDR\n'
             ' mfc0 t2, COP0_DP_CLOCK\n mtc0 t0, COP0_DMA_READ\n'

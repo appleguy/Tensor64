@@ -46,6 +46,20 @@ static void test_norm_quant(void) {
     for (int g = 0; g < D / 64; g++) {
         assert(sums_ref[g] == sums_fused[g]);
     }
+
+    float y_eps[D], rms_eps[D], rms_ref[D];
+    int16_t act_eps[D];
+    int32_t sums_eps[D / 64];
+    t64_quant q_eps = {act_eps, sums_eps, 0.0f, D};
+    float sum = 0.0f;
+    for (unsigned i = 0; i < D; i++) sum = sum + x[i] * x[i];
+    float inverse = 1.0f / sqrtf(sum / (float)D + 1e-5f);
+    for (unsigned i = 0; i < D; i++) rms_ref[i] = (x[i] * inverse) * gamma[i];
+    t64_rmsnorm_eps(x, gamma, D, 1e-5f, rms_eps);
+    assert(memcmp(rms_eps, rms_ref, sizeof(rms_ref)) == 0);
+    assert(t64_norm_quant_eps(x, gamma, D, 1e-5f, &q_eps, y_eps));
+    assert(memcmp(y_eps, rms_ref, sizeof(rms_ref)) == 0);
+    assert(!t64_norm_quant_eps(x, gamma, D, 0.0f, &q_eps, y_eps));
     printf("PASSED\n");
 }
 
@@ -113,6 +127,31 @@ static void test_rope(void) {
             assert(fabsf(x[h * 64 + j + 32] - exp_b) < 1e-6f);
         }
     }
+
+    enum { LONG_CTX = 2048 };
+    float *long_cos = malloc((size_t)LONG_CTX * 32 * sizeof(float));
+    float *long_sin = malloc((size_t)LONG_CTX * 32 * sizeof(float));
+    assert(long_cos != NULL && long_sin != NULL);
+    assert(t64_rope_build_table(long_cos, long_sin, LONG_CTX, 10000.0f));
+    const unsigned positions[] = {0, 127, 128, LONG_CTX - 1};
+    for (unsigned p = 0; p < sizeof(positions) / sizeof(positions[0]); p++) {
+        unsigned pos = positions[p];
+        for (unsigned j = 0; j < 32; j++) {
+            float inv = 1.0f / powf(10000.0f, (float)(2 * j) / (float)64);
+            float angle = (float)pos * inv;
+            float expected_cos = cosf(angle), expected_sin = sinf(angle);
+            if (long_cos[(size_t)pos * 32 + j] != expected_cos ||
+                long_sin[(size_t)pos * 32 + j] != expected_sin)
+                fprintf(stderr, "RoPE table mismatch p=%u j=%u got=%a,%a expected=%a,%a\n",
+                        pos, j, long_cos[(size_t)pos * 32 + j],
+                        long_sin[(size_t)pos * 32 + j], expected_cos, expected_sin);
+            assert(long_cos[(size_t)pos * 32 + j] == expected_cos);
+            assert(long_sin[(size_t)pos * 32 + j] == expected_sin);
+        }
+    }
+    assert(!t64_rope_build_table(long_cos, long_sin, LONG_CTX, 0.0f));
+    free(long_cos);
+    free(long_sin);
     printf("PASSED\n");
 }
 
@@ -231,6 +270,39 @@ static void test_gemv_and_head(void) {
         float expected = (float)out_q6[r] * f;
         assert(fabsf(out_f32[r] - expected) < 1e-5f);
     }
+
+    /* Monad's matrix exponent must apply before each tile's Q6 floor. */
+    int16_t exp_act[COLS];
+    int32_t exp_sums[COLS / 64] = {0};
+    for (unsigned i = 0; i < COLS; i++) {
+        exp_act[i] = (int16_t)(act[i] / 2048);
+        exp_sums[i / 64] += exp_act[i];
+    }
+    t64_quant exp_q = {exp_act, exp_sums, q.scale, COLS};
+    for (unsigned exponent = 0; exponent <= 10; exponent++) {
+        assert(t64_gemv_i4_q6_exp(&mat, &exp_q, exponent, out_q6));
+        for (unsigned r = 0; r < ROWS; r++) {
+            int64_t expected_q6 = 0;
+            for (unsigned g = 0; g < COLS / 64; g++) {
+                int32_t dot = 0;
+                for (unsigned j = 0; j < 64; j++)
+                    dot += t64_mat_get_code(&mat, r, g * 64 + j) * exp_act[g * 64 + j];
+                unsigned scale = t64_mat_get_scale_q15(&mat, r, g);
+                int64_t product = (int64_t)dot * scale;
+                if (exponent <= 9) {
+                    int64_t divisor = INT64_C(1) << (9 - exponent);
+                    int64_t quotient = product / divisor;
+                    if (product % divisor < 0) quotient--;
+                    expected_q6 += quotient;
+                } else {
+                    expected_q6 += product * (INT64_C(1) << (exponent - 9));
+                }
+            }
+            assert(expected_q6 == out_q6[r]);
+        }
+    }
+    assert(t64_gemv_i4_q6_exp_checked(&mat, &q, 31, out_q6) == T64_STATUS_RANGE);
+    assert(t64_gemv_i4_q6_exp(&mat, &q, 0, out_q6));
 
     /* Head argmax: verify integer argmax matches float argmax */
     float logits[ROWS];

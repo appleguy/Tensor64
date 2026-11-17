@@ -176,4 +176,29 @@ Ledger now 295 source rows / 217 unique URLs; 222 query rows. No topic saturated
 
 
 Pass 61 (2026-11-17 UTC): re-read TASK/GOAL/CURSOR; R67 ran five distinct searches on RTX3070 124M rates, Runpod API migration/price status, D640 recurrence/packing, M5/MPS, and completed small-model runs. Opened/saved S282–S286. First-person RTX3070/GPT-2 124M report claims 1.64B tokens in 38.5h (~11.8k tok/s by arithmetic), a weak local-card proxy but no D640 transfer. Two separately reported 124M completions provide scale anchors: H100 ~295k tok/s with cost estimate contradicted by provider's $0 MTD ledger; A100 ~176k tok/s; neither Runpod quote. M1 Pro ~1,750 tok/s and historical MPS compile correctness issue are not direct M5 evidence. A 124M cumulative optimization ladder shows large gains are possible but non-separable and workload-specific. Runpod Q3 official release confirms GraphQL ends Jan 2027; it does not establish spot availability/prices.
-Ledger now 300 opened-source rows / 222 unique URLs; 227 search rows. No topic saturated; final search rounds 0/3; M1 review unknown, M2/integration pending.
+Ledger now 300 opened-source rows / 227 unique URLs; 227 search rows. No topic saturated; final search rounds 0/3; M1 review unknown, M2/integration pending.
+
+
+FINALIZE search round 68 (2026-11-17 UTC): five existing-topic queries on small-GPT compile, FP8, Runpod rates, RTX3070, M5. Reopened known 124M 4090/H100 compile study S93 and official Runpod rate card S01; both conclusions unchanged.
+FINALIZE search round 69 (2026-11-17 UTC): five existing-topic queries on Muon, fused AdamW, recurrent packing, Runpod spot, and 3090/3070/4090 124M; surfaced only already-known sources or non-training hits, no new relevant candidate opened.
+FINALIZE search round 70 (2026-11-17 UTC): five existing-topic queries on compile, small MoE, 3070, M5 MPS, and Runpod spot APIs. Opened/saved S287: M1 Max GPT-2 124M MPS 4,024 tok/s at fp32/batch4×256; adjacent device/workload and does not change the separate-experiment fleet recommendation. No new adoption candidate. R68–R70 are the final three search rounds; passes R69–R70 meet the two-consecutive-source-stable saturation rule for each checklist topic.
+Ledger now 303 source rows / 228 unique URLs; 242 search rows.
+M1 dispatch history: ticket `4af912` first queued with `sent:false` while slots were full; the FIFO admission pump later sent it (receipt at `docs/research_notes/d640-train-speed/WEB_M1.marker`). Do not retry it. M1 response review/M2 still pending.
+Pass 63 finalization: integration Beads item `t-train.28.3` created for `t64-train-perf`; no M1 send/review or M2 final round yet. Ticket `4af912` remains pending; no retry. Saturation is established for the existing topics, but the stop condition is not met until the actual M1/M2 reviews are completed and verdicts folded into RESULT.md.
+Pass 64 (2026-11-17 05:32 UTC): `chatgpt-beta-run occupancy` shows 1/2 slots occupied and ticket `4af912` still #1 in queue at 12 minutes; marker absent. Runner source confirms queued sends are replayed FIFO by web-pump. Do not retry or invoke shared pump; M1/M2 stop gate remains open.
+
+## Milestones
+[fired 2026-11-17] /Volumes/NVM/AI_Agent_Runtime/web-runs/observed-paperclipweb/6afbe7ba-c918-83e8-acf3-ed57d0439a2d (M1 Extra High; ticket 4af912 sent by FIFO pump).
+M1 state at 2026-11-17 05:37 UTC: generating=true; no reply reviewed yet, M2 not fired.
+M1 state at 2026-11-17 UTC: completed and reviewed; M1_GAPS.md and sources/M1-REPLY.md folded into RESULT.md; S265/S266 source notes restored. M2 not fired.
+
+M1 review: integrated — docs/research_notes/d640-train-speed/RESULT.md Pass 66, with gaps and full reply at M1_GAPS.md and sources/M1-REPLY.md; static dispatch/default correction verified against local trainer and ULTRA_DECISION_LEDGER.md.
+
+Pass 66 (2026-11-17 UTC): reread TASK/GOAL/CURSOR and inbox; reviewed completed M1, corrected static-default/X3-vs-D640 interpretation, restored S265/S266 source notes, and folded top adoptions and limitations into RESULT. Corpus ledger has 303 data rows / 227 distinct URLs; 246 SEARCHES.tsv data rows. R68–R70 saturation and M1 review are complete; M2 final review/integration remained open at this pass.
+
+[fired 2026-11-17] /Volumes/NVM/AI_Agent_Runtime/web-runs/observed-paperclipweb/6afbe7ba-c918-83e8-acf3-ed57d0439a2d (M2 Extra High follow-up; marker docs/research_notes/d640-train-speed/WEB_M2.marker).
+M2 state at 2026-11-17 UTC: submitted and completed in the same M1 thread; reply captured at sources/M2-REPLY.md and folded into M2_SYNTHESIS.md/RESULT.md. M2 synthesis commit: 53050638.
+
+Stop condition: met — checklist topics are saturated under two source-stable passes, R68–R70 final rounds each had five queries, M1 and M2 Extra High reviews fired and were folded into final verdicts, and integration is queued.
+Integration: t-train.28.3 — t64-train-perf benchmark/integration follow-up; final result docs/research_notes/d640-train-speed/RESULT.md, synthesis docs/research_notes/d640-train-speed/M2_SYNTHESIS.md.
+Integration mail 5923 sent FYI to t64-train-perf and tensor64-lead; Beads comment updated; item remains open for authorized D640 validation.

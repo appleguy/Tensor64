@@ -19,16 +19,207 @@ static uint32_t rd32(const uint8_t *p) { return ((uint32_t)p[0] << 24) | ((uint3
 static float rdf(const uint8_t *p) { uint32_t u = rd32(p); float f; memcpy(&f, &u, 4); return f; }
 
 enum { N_ENTRIES_V1 = E_LAYERS * E_NMAT * 2 + 8, N_ENTRIES_V2 = E_LAYERS * E_NMAT * 2 + 18 };
-static const unsigned MROWS[E_NMAT] = {E_QD, 128, 128, E_D, E_F, E_F, E_D};
+static const unsigned MROWS[E_NMAT] = {E_QD, E_NKV * E_HD, E_NKV * E_HD, E_D, E_F, E_F, E_D};
 static const unsigned MCOLS[E_NMAT] = {E_D, E_D, E_D, E_QD, E_D, E_D, E_F};
 
+static bool monad_take(const uint8_t **cursor, const uint8_t *end, size_t n,
+                       const uint8_t **out) {
+    if (!cursor || !*cursor || !end || !out || *cursor > end || (size_t)(end - *cursor) < n)
+        return false;
+    *out = *cursor;
+    *cursor += n;
+    return true;
+}
+
+static bool monad_matrix(const uint8_t **cursor, const uint8_t *end, e_mat *m,
+                         unsigned rows, unsigned cols) {
+    const uint8_t *exponent, *codes, *scales;
+    if (!m || rows % 8 || cols % 64 ||
+        !monad_take(cursor, end, 1, &exponent) || *exponent > 30 ||
+        !monad_take(cursor, end, (size_t)rows * cols / 2, &codes) ||
+        !monad_take(cursor, end, (size_t)(rows / 8) * (cols / 64) * 2, &scales)) return false;
+    m->rows = rows;
+    m->cols = cols;
+    m->codes = codes;
+    m->scales = scales;
+    m->scale_exp = *exponent;
+    return true;
+}
+
+static bool monad_norm(const uint8_t **cursor, const uint8_t *end, float *out,
+                       unsigned count) {
+    const uint8_t *bytes;
+    if (!out || !monad_take(cursor, end, (size_t)count * 4, &bytes)) return false;
+    for (unsigned i = 0; i < count; ++i) {
+        out[i] = rdf(bytes + (size_t)i * 4);
+        if (!isfinite(out[i])) return false;
+    }
+    return true;
+}
+
+/* Direct view of the trained, sequential T64MON1 pack; matrix bytes stay in
+ * caller-owned storage while the small BE norm vectors are decoded in place. */
+static bool e_model_load_monad(e_model *m, const uint8_t *b, size_t len) {
+    static const uint8_t magic[8] = {'T','6','4','M','O','N','1',0};
+    const uint8_t *cursor, *end;
+    if (!m || !b || len < 64 || memcmp(b, magic, sizeof(magic)) != 0 ||
+        rd32(b + 8) != 1 || rd32(b + 12) != E_LAYERS || rd32(b + 16) != E_VOCAB ||
+        rd32(b + 20) != E_D || rd32(b + 24) != E_NH || rd32(b + 28) != E_NKV ||
+        rd32(b + 32) != E_F || rd32(b + 36) < E_CTX || rd32(b + 36) > 2048 ||
+        rd32(b + 40) != E_HD || rd32(b + 44) != 1 || rd32(b + 56) != 1 ||
+        rd32(b + 60) != 1 + E_LAYERS * E_NMAT) return false;
+    m->rms_norm_eps = rdf(b + 48);
+    float rope_theta = rdf(b + 52);
+    if (!isfinite(m->rms_norm_eps) || m->rms_norm_eps <= 0.0f ||
+        !isfinite(rope_theta) || rope_theta <= 0.0f) return false;
+    m->is_v2 = false;
+    memset(m->step_embed, 0, sizeof(m->step_embed));
+    cursor = b + 64;
+    end = b + len;
+    if (!monad_matrix(&cursor, end, &m->emb, E_VOCAB, E_D)) return false;
+    for (unsigned l = 0; l < E_LAYERS; ++l) {
+        if (!monad_norm(&cursor, end, m->attn_norm[l], E_D)) return false;
+        for (unsigned k = 0; k < E_NMAT; ++k) {
+            if (k == M_WG) {
+                if (!monad_norm(&cursor, end, m->ffn_norm[l], E_D)) return false;
+            }
+            if (!monad_matrix(&cursor, end, &m->w[l][k], MROWS[k], MCOLS[k])) return false;
+        }
+    }
+    if (!monad_norm(&cursor, end, m->final_norm, E_D) || cursor != end) return false;
+    for (unsigned p = 0; p < E_CTX; ++p) {
+        for (unsigned j = 0; j < E_HD / 2; ++j) {
+            float inv = 1.0f / powf(rope_theta, (float)(2 * j) / (float)E_HD);
+            float angle = (float)p * inv;
+            m->rope_cos[p][j] = cosf(angle);
+            m->rope_sin[p][j] = sinf(angle);
+        }
+    }
+    return true;
+}
+
+#if E_ENABLE_ASSET_STREAMING_CFG
+static bool monad_stream_span(size_t off, size_t n, size_t len) {
+    return off <= len && n <= len - off && off <= UINT32_MAX && n <= UINT32_MAX - off;
+}
+
+static bool monad_stream_matrix(e_mat *m, size_t *cursor, size_t len,
+                                e_asset_read_fn read_asset, void *ctx,
+                                e_asset_source *source,
+                                e_stream_mat *stream_mat,
+                                unsigned rows, unsigned cols,
+                                uint8_t *resident, size_t resident_bytes) {
+    uint8_t exponent = 0;
+    size_t codes_bytes = (size_t)rows * cols / 2;
+    size_t scales_bytes = (size_t)(rows / 8) * (cols / 64) * 2;
+    size_t payload_bytes = codes_bytes + scales_bytes;
+    if (!m || !cursor || !read_asset || rows % 8 || cols % 64 ||
+        !monad_stream_span(*cursor, 1 + payload_bytes, len)) return false;
+    if (resident && (!read_asset(ctx, (uint32_t)*cursor, &exponent, 1) || exponent > 30)) return false;
+    m->rows = rows;
+    m->cols = cols;
+    if (resident) {
+        if (resident_bytes < payload_bytes ||
+            !read_asset(ctx, (uint32_t)(*cursor + 1), resident, payload_bytes)) return false;
+        m->codes = resident;
+        m->scales = resident + codes_bytes;
+        m->scale_exp = exponent;
+    } else {
+        if (!source || !stream_mat || *cursor >= UINT32_MAX) return false;
+        stream_mat->data_offset = (uint32_t)*cursor;
+        stream_mat->data_bytes = (uint32_t)(1 + payload_bytes);
+        m->codes = (const uint8_t *)stream_mat;
+        m->scales = (const uint8_t *)source;
+        m->scale_exp = E_MAT_STREAMED_FLAG;
+    }
+    *cursor += 1 + payload_bytes;
+    return true;
+}
+
+static bool monad_stream_norm(size_t *cursor, size_t len, e_asset_read_fn read_asset,
+                              void *ctx, float *out, unsigned count) {
+    uint8_t bytes[E_D * 4];
+    size_t n = (size_t)count * 4;
+    if (!cursor || !read_asset || !out || count > E_D || !monad_stream_span(*cursor, n, len) ||
+        !read_asset(ctx, (uint32_t)*cursor, bytes, n)) return false;
+    for (unsigned i = 0; i < count; ++i) {
+        out[i] = rdf(bytes + (size_t)i * 4);
+        if (!isfinite(out[i])) return false;
+    }
+    *cursor += n;
+    return true;
+}
+
+bool e_model_load_monad_stream(e_model *m, const uint8_t header[64], size_t len,
+                               e_asset_read_fn read_asset, e_asset_prefetch_fn prefetch,
+                               void *asset_ctx,
+                               uint8_t *embedding_storage, size_t embedding_storage_bytes) {
+    static const uint8_t magic[8] = {'T','6','4','M','O','N','1',0};
+    if (!m || !header || !read_asset || !embedding_storage || len < 64 || len > UINT32_MAX ||
+        embedding_storage_bytes < (size_t)E_VOCAB * E_D / 2 +
+                                  (size_t)(E_VOCAB / 8) * (E_D / 64) * 2 ||
+        memcmp(header, magic, sizeof(magic)) != 0 || rd32(header + 8) != 1 ||
+        rd32(header + 12) != E_LAYERS || rd32(header + 16) != E_VOCAB ||
+        rd32(header + 20) != E_D || rd32(header + 24) != E_NH ||
+        rd32(header + 28) != E_NKV || rd32(header + 32) != E_F ||
+        rd32(header + 36) < E_CTX || rd32(header + 36) > 2048 ||
+        rd32(header + 40) != E_HD || rd32(header + 44) != 1 ||
+        rd32(header + 56) != 1 || rd32(header + 60) != 1 + E_LAYERS * E_NMAT) return false;
+    memset(m, 0, sizeof(*m));
+    m->rms_norm_eps = rdf(header + 48);
+    float rope_theta = rdf(header + 52);
+    if (!isfinite(m->rms_norm_eps) || m->rms_norm_eps <= 0.0f ||
+        !isfinite(rope_theta) || rope_theta <= 0.0f) return false;
+    size_t cursor = 64;
+    m->streamed_asset = (e_asset_source){read_asset, prefetch, asset_ctx, (uint32_t)len};
+    size_t embedding_bytes = (size_t)E_VOCAB * E_D / 2 +
+                             (size_t)(E_VOCAB / 8) * (E_D / 64) * 2;
+    if (!monad_stream_matrix(&m->emb, &cursor, len, read_asset, asset_ctx,
+                             &m->streamed_asset, NULL,
+                             E_VOCAB, E_D, embedding_storage, embedding_bytes)) return false;
+    for (unsigned l = 0; l < E_LAYERS; ++l) {
+        if (!monad_stream_norm(&cursor, len, read_asset, asset_ctx, m->attn_norm[l], E_D)) return false;
+        for (unsigned k = 0; k < E_NMAT; ++k) {
+            if (k == M_WG &&
+                !monad_stream_norm(&cursor, len, read_asset, asset_ctx, m->ffn_norm[l], E_D)) return false;
+            if (!monad_stream_matrix(&m->w[l][k], &cursor, len, read_asset, asset_ctx,
+                                    &m->streamed_asset, &m->stream_mats[l][k],
+                                    MROWS[k], MCOLS[k], NULL, 0)) return false;
+        }
+    }
+    if (!monad_stream_norm(&cursor, len, read_asset, asset_ctx, m->final_norm, E_D) || cursor != len)
+        return false;
+    for (unsigned p = 0; p < E_CTX; ++p) {
+        for (unsigned j = 0; j < E_HD / 2; ++j) {
+            float inv = 1.0f / powf(rope_theta, (float)(2 * j) / (float)E_HD);
+            float angle = (float)p * inv;
+            m->rope_cos[p][j] = cosf(angle);
+            m->rope_sin[p][j] = sinf(angle);
+        }
+    }
+    return true;
+}
+#else
+bool e_model_load_monad_stream(e_model *m, const uint8_t header[64], size_t len,
+                               e_asset_read_fn read_asset, e_asset_prefetch_fn prefetch,
+                               void *asset_ctx,
+                               uint8_t *embedding_storage, size_t embedding_storage_bytes) {
+    (void)m; (void)header; (void)len; (void)read_asset; (void)prefetch; (void)asset_ctx;
+    (void)embedding_storage; (void)embedding_storage_bytes;
+    return false;
+}
+#endif
+
 bool e_model_load(e_model *m, const uint8_t *b, size_t len) {
-    if (len < 1024) return false;
+    if (!m || !b || len < 1024) return false;
+    memset(m, 0, sizeof(*m));
+    if (len >= 8 && memcmp(b, "T64MON1\0", 8) == 0) return e_model_load_monad(m, b, len);
     bool is_v1 = (memcmp(b, "T64E2E01", 8) == 0 && rd32(b + 8) == N_ENTRIES_V1);
     bool is_v2 = (memcmp(b, "T64E2E02", 8) == 0 && rd32(b + 8) == N_ENTRIES_V2);
     if (!is_v1 && !is_v2) return false;
     unsigned n_ent = is_v2 ? N_ENTRIES_V2 : N_ENTRIES_V1;
     m->is_v2 = is_v2;
+    m->rms_norm_eps = 1e-6f;
     uint32_t off[N_ENTRIES_V2], sz[N_ENTRIES_V2];
     for (unsigned i = 0; i < n_ent; i++) {
         off[i] = rd32(b + 16 + 8 * i); sz[i] = rd32(b + 20 + 8 * i);
@@ -39,27 +230,33 @@ bool e_model_load(e_model *m, const uint8_t *b, size_t len) {
         for (unsigned k = 0; k < E_NMAT; k++) {
             e_mat *w = &m->w[l][k];
             w->rows = MROWS[k]; w->cols = MCOLS[k];
+            w->scale_exp = 0;
             if (sz[e] != w->rows * w->cols / 2 || sz[e + 1] != w->rows * w->cols / 256) return false;
             w->codes = b + off[e]; w->scales = b + off[e + 1]; e += 2;
         }
     m->emb.rows = E_VOCAB; m->emb.cols = E_D;
+    m->emb.scale_exp = 0;
     if (sz[e] != E_VOCAB * E_D / 2 || sz[e + 1] != E_VOCAB * E_D / 256) return false;
     m->emb.codes = b + off[e]; m->emb.scales = b + off[e + 1]; e += 2;
 
     if (is_v2) {
         m->head_a.rows = 128; m->head_a.cols = E_D;
+        m->head_a.scale_exp = 0;
         if (sz[e] != 128 * E_D / 2 || sz[e + 1] != 128 * E_D / 256) return false;
         m->head_a.codes = b + off[e]; m->head_a.scales = b + off[e + 1]; e += 2;
 
         m->head_b.rows = E_VOCAB; m->head_b.cols = 128;
+        m->head_b.scale_exp = 0;
         if (sz[e] != E_VOCAB * 128 / 2 || sz[e + 1] != E_VOCAB * 128 / 256) return false;
         m->head_b.codes = b + off[e]; m->head_b.scales = b + off[e + 1]; e += 2;
 
         m->engram_k_proj.rows = E_D; m->engram_k_proj.cols = E_EM;
+        m->engram_k_proj.scale_exp = 0;
         if (sz[e] != E_D * E_EM / 2 || sz[e + 1] != E_D * E_EM / 256) return false;
         m->engram_k_proj.codes = b + off[e]; m->engram_k_proj.scales = b + off[e + 1]; e += 2;
 
         m->engram_v_proj.rows = E_D; m->engram_v_proj.cols = E_EM;
+        m->engram_v_proj.scale_exp = 0;
         if (sz[e] != E_D * E_EM / 2 || sz[e + 1] != E_D * E_EM / 256) return false;
         m->engram_v_proj.codes = b + off[e]; m->engram_v_proj.scales = b + off[e + 1]; e += 2;
     }
@@ -76,6 +273,12 @@ bool e_model_load(e_model *m, const uint8_t *b, size_t len) {
         float *d = f[i].dst;
         for (unsigned j = 0; j < f[i].n; j++) d[j] = rdf(b + off[e] + 4 * j);
     }
+    return true;
+}
+
+bool e_model_set_rms_norm_eps(e_model *m, float eps) {
+    if (m == NULL || !isfinite(eps) || eps <= 0.0f) return false;
+    m->rms_norm_eps = eps;
     return true;
 }
 
@@ -105,13 +308,14 @@ void e_state_reset(e_state *s) {
 static bool cpu_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) {
     (void)ctx;
     t64_quant tq = {(int16_t *)q->act, (int32_t *)q->sums, q->scale, m->cols};
-    return t64_gemv_i4_q6((const t64_mat *)m, &tq, out);
+    return t64_gemv_i4_q6_exp((const t64_mat *)m, &tq, m->scale_exp, out);
 }
+#if !E_EXACT_KV_F32_CFG
 /* CPU backend: ctx NULL means the e_state (it owns the KV banks). */
 static bool cpu_key(void *ctx, unsigned l, const int16_t *qc, int32_t *dots) {
     const e_state *s = ctx;
     for (unsigned h = 0; h < E_NH; h++) {
-        const int8_t *k = s->kc[l][h / 4];
+        const int8_t *k = s->kc[l][h / (E_NH / E_NKV)];
         for (unsigned t = 0; t < E_CTX; t++) {
             int64_t sum = 0;
             for (unsigned d = 0; d < E_HD; d++) sum += (int64_t)k[((t >> 3) * E_HD + d) * 8 + (t & 7)] * qc[h * E_HD + d];
@@ -124,7 +328,7 @@ static bool cpu_key(void *ctx, unsigned l, const int16_t *qc, int32_t *dots) {
 static bool cpu_val(void *ctx, unsigned l, const int16_t *wc, int32_t *dots) {
     const e_state *s = ctx;
     for (unsigned h = 0; h < E_NH; h++) {
-        const int8_t *v = s->vc[l][h / 4];
+        const int8_t *v = s->vc[l][h / (E_NH / E_NKV)];
         for (unsigned d = 0; d < E_HD; d++) {
             int64_t sum = 0;
             for (unsigned t = 0; t < E_CTX; t++) sum += (int64_t)v[t * E_HD + d] * wc[h * E_CTX + t];
@@ -135,6 +339,9 @@ static bool cpu_val(void *ctx, unsigned l, const int16_t *wc, int32_t *dots) {
     return true;
 }
 const e_backend e_cpu_backend = {NULL, cpu_gemv, cpu_key, cpu_val, NULL, NULL};
+#else
+const e_backend e_cpu_backend = {NULL, cpu_gemv, NULL, NULL, NULL, NULL};
+#endif
 /* ctx for the CPU backend is the e_state; callers use e_backend_cpu_for(). */
 
 /* ---- deterministic exp (mirrors sim exp_f32) ---- */
@@ -152,8 +359,8 @@ uint32_t e_crc32_be_floats(const float *x, unsigned n) {
 /* ---- decoder ---- */
 #define TICK(st, stage, ...) do { uint32_t t0_ = (st)->clock ? (st)->clock() : 0; __VA_ARGS__; if ((st)->clock) (st)->ticks[stage] += (uint32_t)((st)->clock() - t0_); } while (0)
 
-static void rms_norm(const float *x, const float *g, float *y) {
-    t64_rmsnorm(x, g, E_D, y);
+static void rms_norm(const float *x, const float *g, float *y, float eps) {
+    t64_rmsnorm_eps(x, g, E_D, eps, y);
 }
 
 static bool quantize(const float *x, unsigned cols, e_quant *q) {
@@ -163,9 +370,65 @@ static bool quantize(const float *x, unsigned cols, e_quant *q) {
     return ok;
 }
 
-static bool gemv_with_quant(e_state *s, const e_backend *be, const e_mat *m, const e_quant *q, float *out) {
+static bool gemv_with_quant(e_state *s, const e_backend *be, const e_mat *m, const e_quant *q,
+                            float *out, const e_mat *next) {
+#if !E_ENABLE_ASSET_STREAMING_CFG
+    (void)next;
+#endif
     bool ok = true;
-    TICK(s, S_GEMV, ok = be->gemv(be->ctx ? be->ctx : s, m, q, s->q6));
+    e_mat loaded = *m;
+    if (m->scale_exp & E_MAT_STREAMED_FLAG) {
+#if E_ENABLE_ASSET_STREAMING_CFG
+        size_t codes_bytes = (size_t)m->rows * m->cols / 2;
+        size_t scales_bytes = (size_t)(m->rows / 8) * (m->cols / 64) * 2;
+        size_t matrix_bytes = codes_bytes + scales_bytes;
+        size_t payload_bytes = 1 + matrix_bytes;
+        const e_stream_mat *stream_mat = (const e_stream_mat *)m->codes;
+        const e_asset_source *source = (const e_asset_source *)m->scales;
+        unsigned current_slot = s->stream_slot & 1u;
+        bool next_pending = false;
+        if (!stream_mat || !source || !source->read || payload_bytes > sizeof(s->stream_blob[0]) ||
+            stream_mat->data_offset > source->bytes ||
+            payload_bytes > source->bytes - stream_mat->data_offset) return false;
+        TICK(s, S_GEMV, {
+            ok = source->read(source->ctx, stream_mat->data_offset,
+                              s->stream_blob[current_slot], payload_bytes);
+            if (ok) {
+                unsigned loaded_exp = s->stream_blob[current_slot][0];
+                if (loaded_exp > 30) ok = false;
+                else {
+                    memmove(s->stream_blob[current_slot], s->stream_blob[current_slot] + 1,
+                            matrix_bytes);
+                    loaded.scale_exp = loaded_exp;
+                    loaded.codes = s->stream_blob[current_slot];
+                    loaded.scales = s->stream_blob[current_slot] + codes_bytes;
+                    if (next && (next->scale_exp & E_MAT_STREAMED_FLAG) && source->prefetch) {
+                        const e_stream_mat *next_mat = (const e_stream_mat *)next->codes;
+                        const e_asset_source *next_source = (const e_asset_source *)next->scales;
+                        unsigned next_slot = current_slot ^ 1u;
+                        if (!next_mat || next_source != source || !next_mat->data_bytes ||
+                            next_mat->data_bytes > sizeof(s->stream_blob[0]) ||
+                            next_mat->data_offset > source->bytes ||
+                            next_mat->data_bytes > source->bytes - next_mat->data_offset)
+                            ok = false;
+                        else {
+                            ok = source->prefetch(source->ctx, next_mat->data_offset,
+                                s->stream_blob[next_slot], next_mat->data_bytes);
+                            next_pending = ok;
+                        }
+                    }
+                    if (ok && be->sync_out) be->sync_out(be->ctx, loaded.codes, matrix_bytes);
+                    if (ok) ok = be->gemv(be->ctx ? be->ctx : s, &loaded, q, s->q6);
+                }
+            }
+        });
+        if (ok && next_pending) s->stream_slot = current_slot ^ 1u;
+#else
+        return false;
+#endif
+    } else {
+        TICK(s, S_GEMV, ok = be->gemv(be->ctx ? be->ctx : s, &loaded, q, s->q6));
+    }
     if (!ok) return false;
     TICK(s, S_EPI, {
         float f = q->scale / 64.0f;
@@ -193,12 +456,13 @@ static bool gemv_with_quant(e_state *s, const e_backend *be, const e_mat *m, con
     return ok;
 }
 
-static bool linear(e_state *s, const e_backend *be, const e_mat *m, const float *x, float *out) {
+static bool linear(e_state *s, const e_backend *be, const e_mat *m, const float *x,
+                   float *out, const e_mat *next) {
     e_quant *q = &s->quant;
     bool ok = true;
     TICK(s, S_QUANT, ok = quantize(x, m->cols, q));
     if (!ok) return false;
-    return gemv_with_quant(s, be, m, q, out);
+    return gemv_with_quant(s, be, m, q, out, next);
 }
 
 static void rope(const e_model *m, unsigned pos, float *x, unsigned heads) {
@@ -206,32 +470,99 @@ static void rope(const e_model *m, unsigned pos, float *x, unsigned heads) {
 }
 
 static bool store_kv(e_state *s, const e_backend *be, unsigned l) {
+#if E_EXACT_KV_F32_CFG
+    (void)be;
+#if E_KV_SPILL_CFG
+    if (!s->kv_read_layer || !s->kv_write_token ||
+        (s->pos && !s->kv_read_layer(s->kv_ctx, l, s->pos,
+                                     &s->kc_f32[0][0], &s->vc_f32[0][0]))) return false;
+    for (unsigned h = 0; h < E_NKV; ++h) {
+        memcpy(&s->kc_f32[h][s->pos * E_HD], &s->k[h * E_HD], E_HD * sizeof(float));
+        memcpy(&s->vc_f32[h][s->pos * E_HD], &s->v[h * E_HD], E_HD * sizeof(float));
+    }
+    return s->kv_write_token(s->kv_ctx, l, s->pos, s->k, s->v);
+#else
+    for (unsigned h = 0; h < E_NKV; ++h) {
+        memcpy(&s->kc_f32[l][h][s->pos * E_HD], &s->k[h * E_HD], E_HD * sizeof(float));
+        memcpy(&s->vc_f32[l][h][s->pos * E_HD], &s->v[h * E_HD], E_HD * sizeof(float));
+    }
+    return true;
+#endif
+#else
     if (!t64_kv_store_ctx(s->k, s->v, E_NKV, E_HD, E_CTX, s->pos,
                           (int8_t *)s->kc[l], (float *)s->ks[l],
                           (int8_t *)s->vc[l], (float *)s->vs[l])) return false;
     if (be->sync_out) {
         unsigned p = s->pos;
-        for (unsigned h = 0; h < 2; h++) {
+        for (unsigned h = 0; h < E_NKV; h++) {
             be->sync_out(be->ctx, &s->kc[l][h][(p >> 3) * E_HD * 8], E_HD * 8);
             be->sync_out(be->ctx, &s->vc[l][h][p * E_HD], E_HD);
         }
     }
     return true;
+#endif
 }
 
+#if E_EXACT_KV_F32_CFG
+static bool attention_f32_exact(e_state *s, unsigned l) {
+#if E_KV_SPILL_CFG
+    (void)l;
+#endif
+    float scores[E_CTX];
+    unsigned n = s->pos + 1;
+    for (unsigned h = 0; h < E_NH; ++h) {
+        const float *q = &s->q[h * E_HD];
+#if E_KV_SPILL_CFG
+        const float *keys = s->kc_f32[h / (E_NH / E_NKV)];
+#else
+        const float *keys = s->kc_f32[l][h / (E_NH / E_NKV)];
+#endif
+        float max_score = -INFINITY;
+        for (unsigned t = 0; t < n; ++t) {
+            const float *k = &keys[t * E_HD];
+            float dot = 0.0f;
+            for (unsigned d = 0; d < E_HD; ++d) dot = dot + q[d] * k[d];
+            scores[t] = dot * (1.0f / 8.0f);
+            if (scores[t] > max_score) max_score = scores[t];
+        }
+        float denominator = 0.0f;
+        float weighted[E_HD] = {0};
+#if E_KV_SPILL_CFG
+        const float *values = s->vc_f32[h / (E_NH / E_NKV)];
+#else
+        const float *values = s->vc_f32[l][h / (E_NH / E_NKV)];
+#endif
+        for (unsigned t = 0; t < n; ++t) {
+            float weight = expf(scores[t] - max_score);
+            const float *v = &values[t * E_HD];
+            denominator = denominator + weight;
+            for (unsigned d = 0; d < E_HD; ++d)
+                weighted[d] = weighted[d] + weight * v[d];
+        }
+        for (unsigned d = 0; d < E_HD; ++d)
+            s->a[h * E_HD + d] = weighted[d] / denominator;
+    }
+    return true;
+}
+#endif
+
 static bool attention(e_state *s, const e_backend *be, unsigned l) {
+#if E_EXACT_KV_F32_CFG
+    (void)be;
+    return attention_f32_exact(s, l);
+#else
     unsigned n = s->pos + 1;
     bool ok = true;
     TICK(s, S_AQUANT, {
         for (unsigned h = 0; h < E_NH && ok; h++) {
             float mx = 1e-8f;
-            for (unsigned d = 0; d < E_HD; d++) { float v = s->q[h * 64 + d]; if (!isfinite(v)) ok = false; float a = fabsf(v); if (a > mx) mx = a; }
+            for (unsigned d = 0; d < E_HD; d++) { float v = s->q[h * E_HD + d]; if (!isfinite(v)) ok = false; float a = fabsf(v); if (a > mx) mx = a; }
             float qs = mx / 8191.0f; s->qscale[h] = qs;
             for (unsigned d = 0; d < E_HD; d++) {
-                long c = t64_fast_lrintf(s->q[h * 64 + d] / qs);
+                long c = t64_fast_lrintf(s->q[h * E_HD + d] / qs);
                 if (c > 8191) c = 8191;
                 if (c < -8191) c = -8191;
-                s->qcodes[h * 64 + d] = (int16_t)c;
+                s->qcodes[h * E_HD + d] = (int16_t)c;
             }
         }
         if (be->sync_out) be->sync_out(be->ctx, s->qcodes, sizeof(s->qcodes));
@@ -241,7 +572,7 @@ static bool attention(e_state *s, const e_backend *be, unsigned l) {
     if (!ok) return false;
     TICK(s, S_ASOFT, {
         for (unsigned h = 0; h < E_NH; h++) {
-            const float *ks = s->ks[l][h / 4], *vs = s->vs[l][h / 4];
+            const float *ks = s->ks[l][h / (E_NH / E_NKV)], *vs = s->vs[l][h / (E_NH / E_NKV)];
             float sc[E_CTX], mxs = -3.402823466e+38f;
             for (unsigned t = 0; t < n; t++) {
                 float v = (float)s->kdots[h * E_CTX + t] * s->qscale[h];
@@ -267,9 +598,10 @@ static bool attention(e_state *s, const e_backend *be, unsigned l) {
     if (!ok) return false;
     TICK(s, S_AFIN, {
         for (unsigned h = 0; h < E_NH; h++)
-            for (unsigned d = 0; d < E_HD; d++) s->a[h * 64 + d] = (float)s->vdots[h * E_HD + d] * s->wscale[h];
+            for (unsigned d = 0; d < E_HD; d++) s->a[h * E_HD + d] = (float)s->vdots[h * E_HD + d] * s->wscale[h];
     });
     return true;
+#endif
 }
 
 static const uint32_t engram_mult_o2[4][3] = {
@@ -347,10 +679,14 @@ void e_engram_prefetch(const e_model *m, e_state *s, unsigned next_token, const 
 
 int e_step(const e_model *m, e_state *s, const e_backend *be, unsigned token, bool want_logits) {
     if (token >= E_VOCAB || s->pos >= E_CTX) return -1;
+#if E_KV_SPILL_CFG
+    if (!s->kv_read_layer || !s->kv_write_token) return -1;
+#endif
     s->tokens[s->pos] = token;
     TICK(s, S_EMBED, {
         for (unsigned c = 0; c < E_D; c++) {
-            float sc = (float)e_scale_q15(&m->emb, token, c / 64) / 32768.0f;
+            float sc = ldexpf((float)e_scale_q15(&m->emb, token, c / 64) / 32768.0f,
+                              (int)m->emb.scale_exp);
             s->x[c] = (float)e_code(&m->emb, token, c) * sc;
         }
     });
@@ -365,31 +701,41 @@ extern void t64_gate_pa_mid_token(void);
             }
 #endif
             const e_mat *W = m->w[l];
-            const float *se = m->step_embed[r * 3 + l];
+            const float *se = m->step_embed[r * E_LAYERS + l];
             for (unsigned d = 0; d < E_D; d++) s->x[d] = s->x[d] + se[d];
             bool ok = true;
             t64_quant tq_attn = {s->quant.act, s->quant.sums, 0.0f, E_D};
-            TICK(s, S_NORM, ok = t64_norm_quant(s->x, m->attn_norm[l], E_D, &tq_attn, s->n));
+            TICK(s, S_NORM, ok = t64_norm_quant_eps(s->x, m->attn_norm[l], E_D, m->rms_norm_eps, &tq_attn, s->n));
             s->quant.scale = tq_attn.scale;
             if (!ok) return -1;
-            if (!gemv_with_quant(s, be, &W[M_WQ], &s->quant, s->q)) return -1;
+            if (!gemv_with_quant(s, be, &W[M_WQ], &s->quant, s->q,
+                                 r == 0 ? &W[M_WK] : &W[M_WO])) return -1;
             if (r == 0) {
-                if (!gemv_with_quant(s, be, &W[M_WK], &s->quant, s->k) || !gemv_with_quant(s, be, &W[M_WV], &s->quant, s->v)) return -1;
+                if (!gemv_with_quant(s, be, &W[M_WK], &s->quant, s->k, &W[M_WV]) ||
+                    !gemv_with_quant(s, be, &W[M_WV], &s->quant, s->v, &W[M_WO])) return -1;
             }
             TICK(s, S_ROPE, { rope(m, s->pos, s->q, E_NH); if (r == 0) rope(m, s->pos, s->k, E_NKV); });
             if (r == 0) TICK(s, S_KVSTORE, store_kv(s, be, l));
             if (!attention(s, be, l)) return -1;
-            if (!linear(s, be, &W[M_WO], s->a, s->o)) return -1;
+            if (!linear(s, be, &W[M_WO], s->a, s->o, &W[M_WG])) return -1;
             for (unsigned d = 0; d < E_D; d++) s->x[d] = s->x[d] + s->o[d];
             t64_quant tq_ffn = {s->quant.act, s->quant.sums, 0.0f, E_D};
-            TICK(s, S_NORM, ok = t64_norm_quant(s->x, m->ffn_norm[l], E_D, &tq_ffn, s->n));
+            TICK(s, S_NORM, ok = t64_norm_quant_eps(s->x, m->ffn_norm[l], E_D, m->rms_norm_eps, &tq_ffn, s->n));
             s->quant.scale = tq_ffn.scale;
             if (!ok) return -1;
-            if (!gemv_with_quant(s, be, &W[M_WG], &s->quant, s->gate) || !gemv_with_quant(s, be, &W[M_WU], &s->quant, s->up)) return -1;
+            if (!gemv_with_quant(s, be, &W[M_WG], &s->quant, s->gate, &W[M_WU]) ||
+                !gemv_with_quant(s, be, &W[M_WU], &s->quant, s->up, &W[M_WD])) return -1;
             TICK(s, S_ACT, {
+#if E_EXACT_KV_F32_CFG
+                for (unsigned d = 0; d < E_F; ++d)
+                    s->ff[d] = (s->gate[d] / (1.0f + expf(-s->gate[d]))) * s->up[d];
+#else
                 t64_swiglu(s->gate, s->up, E_F, s->ff);
+#endif
             });
-            if (!linear(s, be, &W[M_WD], s->ff, s->down)) return -1;
+            const e_mat *next_layer = l + 1 < E_LAYERS ? &m->w[l + 1][M_WQ] :
+                                      r + 1 < E_LOOPS ? &m->w[0][M_WQ] : NULL;
+            if (!linear(s, be, &W[M_WD], s->ff, s->down, next_layer)) return -1;
             TICK(s, S_ACT, t64_vec_add(s->x, s->down, E_D));
 
             if (m->is_v2 && r == 0 && l == 0) {
@@ -406,12 +752,12 @@ extern void t64_gate_pa_mid_token(void);
                         for (int d = 0; d < 64; d++)
                             s->engram_mem[i * 64 + d] = (float)(int8_t)row[d] * sc;
                     }
-                    if (!linear(s, be, &m->engram_k_proj, s->engram_mem, s->engram_k)) eng_ok = false;
-                    if (eng_ok && !linear(s, be, &m->engram_v_proj, s->engram_mem, s->engram_v)) eng_ok = false;
+                    if (!linear(s, be, &m->engram_k_proj, s->engram_mem, s->engram_k, NULL)) eng_ok = false;
+                    if (eng_ok && !linear(s, be, &m->engram_v_proj, s->engram_mem, s->engram_v, NULL)) eng_ok = false;
                     if (eng_ok) {
                         float h_norm_x[E_D], k_norm_k[E_D];
-                        rms_norm(s->x, m->engram_h_norm, h_norm_x);
-                        rms_norm(s->engram_k, m->engram_k_norm, k_norm_k);
+                        rms_norm(s->x, m->engram_h_norm, h_norm_x, m->rms_norm_eps);
+                        rms_norm(s->engram_k, m->engram_k_norm, k_norm_k, m->rms_norm_eps);
                         float dot = 0.0f;
                         for (int d = 0; d < E_D; d++) dot += h_norm_x[d] * k_norm_k[d];
                         float scaled = dot / E_SQRT_D;
@@ -427,7 +773,7 @@ extern void t64_gate_pa_mid_token(void);
     if (m->is_v2) {
         e_quant *q = &s->quant; bool ok = true;
         t64_quant tq_final = {q->act, q->sums, 0.0f, E_D};
-        TICK(s, S_NORM, ok = t64_norm_quant(s->x, m->final_norm, E_D, &tq_final, s->n));
+        TICK(s, S_NORM, ok = t64_norm_quant_eps(s->x, m->final_norm, E_D, m->rms_norm_eps, &tq_final, s->n));
         q->scale = tq_final.scale;
         if (!ok) return -1;
         TICK(s, S_HEAD, {
@@ -466,7 +812,7 @@ extern void t64_gate_pa_mid_token(void);
     {
         e_quant *q = &s->quant; bool ok = true;
         t64_quant tq_final = {q->act, q->sums, 0.0f, E_D};
-        TICK(s, S_NORM, ok = t64_norm_quant(s->x, m->final_norm, E_D, &tq_final, s->n));
+        TICK(s, S_NORM, ok = t64_norm_quant_eps(s->x, m->final_norm, E_D, m->rms_norm_eps, &tq_final, s->n));
         q->scale = tq_final.scale;
         if (!ok) return -1;
         TICK(s, S_HEAD, ok = be->gemv(be->ctx ? be->ctx : s, &m->emb, q, s->q6));

@@ -1,8 +1,8 @@
 @echo off
 rem Isolated D640 perf-slice launcher; never targets the D512 run or RTX 3070.
 rem Usage: set T64_RUN_NAME=arm-name && run_d640_perf_w680.bat [trainer overrides]
-rem Opt-in P-core placement: append --pin-p-cores. GetLogicalProcessorInformationEx
-rem confirmed class 1 = logical CPUs 0-15 (P), class 0 = CPUs 16-23 (E) on W680.
+rem W680 defaults to P-core pinning; pass --no-pin-p-cores to opt out.
+rem GetLogicalProcessorInformationEx: class 1 = logical CPUs 0-15 (P), class 0 = 16-23 (E).
 setlocal
 set R=D:\w680\d640-perf2-20261116
 if exist "%R%\STOP" (

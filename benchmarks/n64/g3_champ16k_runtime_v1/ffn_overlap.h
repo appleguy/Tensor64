@@ -12,6 +12,8 @@ static uint16_t *g3_expert_raw(e_state *s, unsigned k) {
 }
 static int16_t g3_expert_act[E_D] __attribute__((aligned(64)));
 static int32_t g3_expert_sums[E_D/64];
+static int16_t g3_expert_scaled_act[2][E_D] __attribute__((aligned(64)));
+static int32_t g3_expert_scaled_sums[2][E_D/64] __attribute__((aligned(64)));
 static float g3_expert_scale;
 static unsigned g3_expert_layer;
 static bool g3_expert_pending;
@@ -46,9 +48,14 @@ static bool g3_ffn_overlap(void *ctx, const void *model_ptr, void *state_ptr, un
                              g3_edge_group_shape_for(&ex[1],3)};
 #endif
     for (unsigned k=0;k<2;k++) {
-        rspq_write(scaled_overlay,1,w7_phys24(ex[k].codes),w7_phys24(q->act),
+        const int16_t *act; const int32_t *sums;
+        if (!e_quant_exp_inputs(q,E_D,ex[k].scale_exp,g3_expert_scaled_act[k],
+                               g3_expert_scaled_sums[k],&act,&sums)) return false;
+        kernel_cache_wb((void *)act,E_D*sizeof(*act));
+        kernel_cache_wb((void *)sums,(E_D/64)*sizeof(*sums));
+        rspq_write(scaled_overlay,1,w7_phys24(ex[k].codes),w7_phys24(act),
                    w7_phys24(g3_expert_raw(s,k)),ex[k].rows,w7_phys24(ex[k].scales),
-                   w7_phys24(q->sums),E_D/64,0);
+                   w7_phys24(sums),E_D/64,0);
 #ifdef G3_EDGE_GROUP_COUNT
         edge_ids[k]=g3_edge_command_submit(edge_shapes[k]);
 #endif

@@ -76,9 +76,15 @@ typedef enum {
  * Kernel 1: INT4 GEMV with fused Q0.15 scale epilogue
  * ------------------------------------------------------------------------- */
 
-/* Compute integer Q6 partials: out_q6[r] = sum_g floor( (dot(W_rg, act_g) * Scale_rg) / 512 ) */
+/* Compute integer Q6 partials: out_q6[r] = sum_g floor(
+ * dot(W_rg, act_g) * Scale_rg * 2^scale_exp / 512). The exponent is applied
+ * before each tile's floor, matching D640/G3 per-matrix extended Q0.15 scales. */
 bool t64_gemv_i4_q6(const t64_mat *m, const t64_quant *q, int32_t *out_q6);
 t64_status t64_gemv_i4_q6_checked(const t64_mat *m, const t64_quant *q, int32_t *out_q6);
+bool t64_gemv_i4_q6_exp(const t64_mat *m, const t64_quant *q,
+                        unsigned scale_exp, int32_t *out_q6);
+t64_status t64_gemv_i4_q6_exp_checked(const t64_mat *m, const t64_quant *q,
+                                      unsigned scale_exp, int32_t *out_q6);
 
 /* Fused GEMV + scale epilogue directly yielding float32 outputs:
  * out_f32[r] = out_q6[r] * (q->scale / 64.0f) */
@@ -108,9 +114,13 @@ unsigned t64_mat_get_scale_q15(const t64_mat *m, unsigned r, unsigned g);
  * q->act[i] = clamp(round(y[i] / q->scale), -8191, 8191)
  * Optional y_out: if non-NULL, writes float normalized vector y. */
 bool t64_norm_quant(const float *x, const float *gamma, unsigned d, t64_quant *q, float *y_out);
+bool t64_norm_quant_eps(const float *x, const float *gamma, unsigned d, float eps,
+                        t64_quant *q, float *y_out);
 
 /* Standalone RMSNorm */
 void t64_rmsnorm(const float *x, const float *gamma, unsigned d, float *out);
+void t64_rmsnorm_eps(const float *x, const float *gamma, unsigned d, float eps,
+                     float *out);
 
 /* Standalone activation quantization */
 bool t64_quantize_act(const float *x, unsigned cols, t64_quant *q);
@@ -156,6 +166,9 @@ static inline float t64_expf(float x) {
  * x[h*64 + j + 32] = b * cos + a * sin */
 void t64_rope(float *x, unsigned heads, unsigned pos,
               const float cos_table[128][32], const float sin_table[128][32]);
+/* Build host-sampler-compatible RoPE tables for positions [0, positions). */
+bool t64_rope_build_table(float *cos_table, float *sin_table,
+                          unsigned positions, float theta);
 
 /* -------------------------------------------------------------------------
  * Kernel 5: GQA Attention over 128-token INT8 KV

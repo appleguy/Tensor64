@@ -1,0 +1,1 @@
+Candidates only (t-train.8, b-tox): fit_v3 + teacher train-split answers, P1 envelope, controls 0..8 as P16. NOT frozen; metrics in ../PER_TEACHER_12K16K_metrics.json; builder ../per_teacher_12k16k.py

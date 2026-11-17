@@ -24,14 +24,29 @@ static bool t64_mat_quant_valid(const t64_mat *m, const t64_quant *q) {
         && m->cols > 0 && q->cols > 0 && q->cols <= m->cols;
 }
 
-static int64_t t64_floor_div_512(int64_t value) {
-    int64_t quotient = value / 512;
-    int64_t remainder = value % 512;
+static int64_t t64_floor_div_pow2(int64_t value, unsigned shift) {
+    int64_t divisor = INT64_C(1) << shift;
+    int64_t quotient = value / divisor;
+    int64_t remainder = value % divisor;
     return quotient - (remainder < 0 ? 1 : 0);
 }
 
+static t64_status t64_scale_product_q6(int64_t product, unsigned scale_exp,
+                                       int64_t *out) {
+    if (scale_exp <= 9) {
+        *out = t64_floor_div_pow2(product, 9 - scale_exp);
+        return T64_STATUS_OK;
+    }
+    unsigned shift = scale_exp - 9;
+    int64_t factor = INT64_C(1) << shift;
+    if (product > INT64_MAX / factor || product < INT64_MIN / factor)
+        return T64_STATUS_OVERFLOW;
+    *out = product * factor;
+    return T64_STATUS_OK;
+}
+
 static t64_status t64_row_q6(const t64_mat *m, const t64_quant *q,
-                             unsigned row, int32_t *out) {
+                             unsigned scale_exp, unsigned row, int32_t *out) {
     int64_t acc = 0;
     unsigned groups = (m->cols + 63) / 64;
     for (unsigned g = 0; g < groups; g++) {
@@ -45,24 +60,40 @@ static t64_status t64_row_q6(const t64_mat *m, const t64_quant *q,
         unsigned scale = t64_mat_get_scale_q15(m, row, g);
         if (scale > 32767) return T64_STATUS_RANGE;
         int64_t product = (int64_t)dot * (int64_t)scale;
-        acc += t64_floor_div_512(product);
+        int64_t scaled;
+        t64_status status = t64_scale_product_q6(product, scale_exp, &scaled);
+        if (status != T64_STATUS_OK) return status;
+        if ((scaled > 0 && acc > INT64_MAX - scaled) ||
+            (scaled < 0 && acc < INT64_MIN - scaled)) return T64_STATUS_OVERFLOW;
+        acc += scaled;
     }
     if (acc < INT32_MIN || acc > INT32_MAX) return T64_STATUS_OVERFLOW;
     *out = (int32_t)acc;
     return T64_STATUS_OK;
 }
 
-t64_status t64_gemv_i4_q6_checked(const t64_mat *m, const t64_quant *q, int32_t *out_q6) {
+t64_status t64_gemv_i4_q6_exp_checked(const t64_mat *m, const t64_quant *q,
+                                      unsigned scale_exp, int32_t *out_q6) {
     if (!t64_mat_quant_valid(m, q) || out_q6 == NULL) return T64_STATUS_ARGUMENT;
+    if (scale_exp > 30) return T64_STATUS_RANGE;
     for (unsigned r = 0; r < m->rows; r++) {
-        t64_status status = t64_row_q6(m, q, r, &out_q6[r]);
+        t64_status status = t64_row_q6(m, q, scale_exp, r, &out_q6[r]);
         if (status != T64_STATUS_OK) return status;
     }
     return T64_STATUS_OK;
 }
 
+t64_status t64_gemv_i4_q6_checked(const t64_mat *m, const t64_quant *q, int32_t *out_q6) {
+    return t64_gemv_i4_q6_exp_checked(m, q, 0, out_q6);
+}
+
 bool t64_gemv_i4_q6(const t64_mat *m, const t64_quant *q, int32_t *out_q6) {
     return t64_gemv_i4_q6_checked(m, q, out_q6) == T64_STATUS_OK;
+}
+
+bool t64_gemv_i4_q6_exp(const t64_mat *m, const t64_quant *q,
+                        unsigned scale_exp, int32_t *out_q6) {
+    return t64_gemv_i4_q6_exp_checked(m, q, scale_exp, out_q6) == T64_STATUS_OK;
 }
 
 bool t64_q6_epilogue(int32_t q6, float activation_scale, float *out) {

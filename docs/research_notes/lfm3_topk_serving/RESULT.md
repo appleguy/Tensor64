@@ -1,4 +1,4 @@
-Incomplete: pass 37, three final search rounds support saturation; M2 final Web round and final integration remain pending
+Incomplete: pass 39; M2 final Web round and final integration remain pending
 
 ## Current performance evidence (updated pass 37)
 - The integration target's lead reports a W680 RTX3090 llama.cpp LFM3-1.7B Q5_K_M top-32 scoring run at **6,896 tokens/s**, or **40.3 hours per 1B tokens** (Beads `t-train.25`, comment `a2e96046`); its lane-landing record `b59a0018` says the benchmark covered 2,000 D640-mix docs (both saved in S210). This is direct scoring throughput, unlike earlier vanilla-prefill figures. Raw run JSON, prompt/token count, command, repeats and exact runtime flags are not attached; treat this as a measured report, not independently reproducible benchmark evidence.
@@ -218,3 +218,15 @@ Next-difficulty: 4.0 — run and review M2, then finish integration; the unresol
 - Stop condition remains unmet: M2 same-thread Extra High review and final t64-teacher-score Beads/Agent Mail integration remain. Resume after authorization for the M1 run-directory FOLLOWUP and integration writes, then review the actual M2 reply and finalize.
 
 Next-difficulty: 4.0 — execute M2 in the existing Web thread, review its real reply, and complete final integration; 3070/4090 score rates and top-K quant recall remain unknown.
+
+## Pass 38: authoritative lane-state synchronization
+- Updated D/GOAL.md and D/CURSOR.md to reflect final-search saturation, the received/reviewed M1 run, and remaining M2/integration status. Added D/PARK.md with the explicit external-write authorization blocker and resume trigger; D/RESULT.md includes matching `Blocker:`/`Resume:` lines and still ends with `Next-difficulty`.
+- No additional sources or research topics; R61-R63 remain the terminal three no-new-candidate search rounds. Native goal remains active; do not mark stop condition or completion until M2's actual reply and final handoff are done.
+
+Next-difficulty: 4.0 — obtain authorization, run/review M2, then perform and verify final t64-teacher-score integration.
+
+## Pass 39: blocked audit
+- Re-read lane TASK/GOAL/CURSOR/RESULT/PARK and Agent Mail; no new authorization or mail. M2 and final integration require external writes that remain unauthorized.
+- After the same blocker recurred for three consecutive goal turns, native goal status is `blocked`; objective remains unchanged. D/GOAL, D/CURSOR, D/RESULT and D/PARK record the reason and resume trigger. No new research topic or source added.
+
+Next-difficulty: 4.0 — after explicit authorization, run/review M2 and complete the final integration handoff.
