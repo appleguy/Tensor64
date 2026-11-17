@@ -1,0 +1,38 @@
+[Debug]: Started
+Wrote 320x64 pixels to [screenshot-261117094301.967556000.png]
+T64STATUS,SCREEN,phase=BOOT,width=320,height=64,ticks=838785
+WARNING: Allocations beyond 4 MiB: this ROM requires the expansion pak to work properly.
+WARNING: Call assert_memory_expanded() or is_memory_expanded() in main to disable this warning.
+T64BENCH,FALCON_BEGIN,bank_lba=10000000,maxpos=160,n_prompt=27,n_new=128,bank_bytes=182262144
+T64BENCH,FALCON_RESUME,pos=105,n_ids=79,gen=18
+T64BENCH,FALCON_TOKEN,n=79,id=537,hidden_crc=9684620c,step_ticks=3982050629
+T64BENCH,FALCON_CHECKPOINT,gen=19,next_pos=106,n_ids=80
+T64BENCH,FALCON_TOKEN,n=80,id=3462,hidden_crc=5952a51c,step_ticks=3984981701
+T64BENCH,FALCON_TOKEN,n=81,id=20324,hidden_crc=027f0aee,step_ticks=3983402495
+T64BENCH,FALCON_TOKEN,n=82,id=23768,hidden_crc=fc18f1ba,step_ticks=3983242624
+T64BENCH,FALCON_TOKEN,n=83,id=784,hidden_crc=2b4b8d22,step_ticks=3984058271
+T64BENCH,FALCON_TOKEN,n=84,id=5941,hidden_crc=2c314dfd,step_ticks=3985579050
+T64BENCH,FALCON_TOKEN,n=85,id=530,hidden_crc=3a7c4ef7,step_ticks=3985356071
+T64BENCH,FALCON_TOKEN,n=86,id=606,hidden_crc=239383b1,step_ticks=3987373774
+T64BENCH,FALCON_CHECKPOINT,gen=20,next_pos=113,n_ids=87
+T64BENCH,FALCON_TOKEN,n=87,id=4907,hidden_crc=eec2a4dd,step_ticks=3990094279
+T64BENCH,FALCON_TOKEN,n=88,id=535,hidden_crc=0c900636,step_ticks=3991844392
+T64BENCH,FALCON_TOKEN,n=89,id=979,hidden_crc=d93487c5,step_ticks=3990717633
+T64BENCH,FALCON_TOKEN,n=90,id=860,hidden_crc=f53dd6b2,step_ticks=3992259744
+T64BENCH,FALCON_TOKEN,n=91,id=17348,hidden_crc=0067dc23,step_ticks=3992583716
+T64BENCH,FALCON_TOKEN,n=92,id=23824,hidden_crc=14a27f24,step_ticks=3994887787
+T64BENCH,FALCON_TOKEN,n=93,id=731,hidden_crc=e488ccf8,step_ticks=3994090787
+T64BENCH,FALCON_TOKEN,n=94,id=531,hidden_crc=e5e88920,step_ticks=3995383200
+T64BENCH,FALCON_CHECKPOINT,gen=21,next_pos=121,n_ids=95
+T64BENCH,FALCON_TOKEN,n=95,id=589,hidden_crc=d683c361,step_ticks=3998090923
+T64BENCH,FALCON_TOKEN,n=96,id=812,hidden_crc=22b3a11f,step_ticks=4000280819
+T64BENCH,FALCON_TOKEN,n=97,id=532,hidden_crc=c29f19d8,step_ticks=4000912657
+T64BENCH,FALCON_TOKEN,n=98,id=4018,hidden_crc=db714863,step_ticks=4003078357
+T64BENCH,FALCON_TOKEN,n=99,id=817,hidden_crc=f8391245,step_ticks=4002509007
+T64BENCH,FALCON_TOKEN,n=100,id=784,hidden_crc=92a773d2,step_ticks=4004093752
+T64BENCH,FALCON_TOKEN,n=101,id=5268,hidden_crc=c66329d9,step_ticks=4002084517
+T64BENCH,FALCON_TOKEN,n=102,id=813,hidden_crc=ea3161ed,step_ticks=4007470120
+T64BENCH,FALCON_CHECKPOINT,gen=22,next_pos=129,n_ids=103
+T64BENCH,FALCON_TOKEN,n=103,id=22892,hidden_crc=85efddf8,step_ticks=4009723280
+T64BENCH,FALCON_TOKEN,n=104,id=535,hidden_crc=ae6be4af,step_ticks=4010556014
+T64BENCH,FALCON_TOKEN,n=105,id=1275,hidden_crc=a03b667d,step_ticks=4010066311

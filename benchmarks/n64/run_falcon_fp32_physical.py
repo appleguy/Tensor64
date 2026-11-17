@@ -88,7 +88,7 @@ def main():
             (args.output / 'result.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
             if code == 1:
                 break
-            if code != 2:
+            if code != 2 and not (code == -1 and "FALCON_CHECKPOINT" in text):
                 break
     got = [merged[k] for k in sorted(merged)]
     result['tokens'] = got

@@ -19,6 +19,12 @@
 #define NST 64
 #define CONVD 896
 #define PROJ 1688
+#ifdef FX_TRACE
+extern void fx_mark(int, int);
+#define MARK(a, b) fx_mark(a, b)
+#else
+#define MARK(a, b) ((void)0)
+#endif
 #define EMB_MUL 0.11083984375f
 
 static double fx_exp(double x) {
@@ -46,7 +52,8 @@ static double fx_softplus(double x) { /* torch threshold 20 */
 }
 static double fx_silu(double g) { return g / (1.0 + fx_exp(-g)); }
 
-static float bf(uint16_t be) { union { uint32_t u; float f; } v; v.u = (uint32_t)be << 16; return v.f; }
+/* VR4300 traps on denormal operands (FS only flushes results): flush denormal BF16 weights to +-0. */
+static float bf(uint16_t be) { union { uint32_t u; float f; } v; v.u = (be & 0x7f80u) ? (uint32_t)be << 16 : (uint32_t)(be & 0x8000u) << 16; return v.f; }
 static uint16_t rd16(const uint8_t *p) { return (uint16_t)((p[0] << 8) | p[1]); }
 static float fbits(unsigned int u) { union { unsigned int u; float f; } v; v.u = u; return v.f; }
 
@@ -124,6 +131,7 @@ static int mamba(FalconCtx *c, int l, uint64_t lo, const float *h, float *out) {
     float *st = c->ssm + (size_t)l * NSH * SHD * NST;
     uint8_t w[2 * CONVD * 4], b[2 * CONVD], sm[2 * NSH], dm[2 * NSH], dtb[2 * NSH];
     if (matvec(c, lo + INP, PROJ, D, h, proj)) return 1;
+    MARK(6,l);
     const float *gate = proj, *xbc = proj + DSSM, *dtr = proj + DSSM + CONVD;
     if (rdv(c, lo + CW, CONVD * 4, w) || rdv(c, lo + CB, CONVD, b)) return 1;
     for (int ch = 0; ch < CONVD; ++ch) {
@@ -136,9 +144,11 @@ static int mamba(FalconCtx *c, int l, uint64_t lo, const float *h, float *out) {
         s[0] = s[1]; s[1] = s[2]; s[2] = xbc[ch];
         bc[ch] = (float)fx_silu((double)(float)acc);
     }
+    MARK(7,l);
     if (rdv(c, lo + ALOG, NSH, sm) || rdv(c, lo + DD, NSH, dm) || rdv(c, lo + DTB, NSH, dtb)) return 1;
     const float *xs = bc, *B = bc + DSSM, *C = bc + DSSM + NST;
     for (int hh = 0; hh < NSH; ++hh) {
+        if (l == 22) MARK(8,hh);
         float dt = (float)fx_softplus((double)(dtr[hh] + bf(rd16(dtb + 2 * hh))));
         float A = (float)-fx_exp((double)bf(rd16(sm + 2 * hh)));
         float dA = (float)fx_exp((double)(dt * A));
@@ -155,6 +165,7 @@ static int mamba(FalconCtx *c, int l, uint64_t lo, const float *h, float *out) {
             sy[hh * SHD + p] = (float)acc + Dh * xv;
         }
     }
+    MARK(9,l);
     for (int i = 0; i < DSSM; ++i) sy[i] = sy[i] * (float)fx_silu((double)gate[i]);
     return matvec(c, lo + OUTP, D, DSSM, sy, out);
 }
@@ -192,15 +203,20 @@ static int attention(FalconCtx *c, int l, uint64_t lo, const float *h, int pos, 
 int falcon_step(FalconCtx *c, int tok, int pos, float *hidden) {
     float *x = c->x, *xn = c->xn, *y = c->y, *ao = c->ao;
     uint8_t row[2 * D];
+    MARK(1, pos);
     if (pos >= FALCON_ROPE_NPOS) return 2;
     if (rdv(c, (uint64_t)tok * D, D, row)) return 1;
     for (int i = 0; i < D; ++i) x[i] = bf(rd16(row + 2 * i)) * EMB_MUL;
     for (int l = 0; l < FALCON_LAYERS; ++l) {
         uint64_t lo = off_layer(l);
+        MARK(2, l);
         if (rmsnorm(c, lo + LN1, x, xn)) return 1;
         if (pos > 0 && c->kv_load(c->user, l, pos, c->kv)) return 1;
+        MARK(3, l);
         if (mamba(c, l, lo, xn, y)) return 1;
+        MARK(4, l);
         if (attention(c, l, lo, xn, pos, ao)) return 1;
+        MARK(5, l);
         for (int i = 0; i < D; ++i) x[i] = x[i] + (y[i] + ao[i]);
         if (rmsnorm(c, lo + LN2, x, xn)) return 1;
         if (matvec(c, lo + WG, FFN, D, xn, c->g)) return 1;

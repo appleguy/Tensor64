@@ -1,0 +1,3 @@
+The sky appears blue because of the scattering of sunlight by the gases in the Earth's atmosphere, primarily nitrogen and oxygen, which scatter shorter, more blue wavelengths of light. Additionally, the Earth's atmosphere is opaque, allowing light to pass through and create the blue color we perceive.
+
+Sunsets appear red because of the way sunlight interacts with the Earth's surface. When sunlight hits the Earth's surface, it is refracted (bent) due to the angle of incidence, which is the angle between the incoming light and the normal (a line perpendicular to the surface). This refraction

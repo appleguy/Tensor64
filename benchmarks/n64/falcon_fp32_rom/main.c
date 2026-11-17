@@ -74,6 +74,11 @@ static int sd_rd(void *user, uint64_t off, void *dst, uint32_t len)
 }
 
 static FalconCtx g_ctx;
+void fx_mark(int a, int b)
+{
+    static int n;
+    if (n++ < 400) debugf("T64BENCH,FX_MARK,%d,%d\n", a, b);
+}
 static float *g_state; /* ssm floats then conv floats */
 static uint8_t g_kvbuf[SEC * 2] __attribute__((aligned(16)));
 
@@ -168,6 +173,8 @@ static bool state_load(size_t cache_bytes)
 
 static int run(void)
 {
+    /* VR4300 raises an unimplemented-operation exception on denormal floats; flush them to zero. */
+    C1_WRITE_FCR31(C1_FCR31() | C1_FCR31_FS);
     if (cart_init() != 0 || cart_type != CART_SC) {
         debugf("STATUS,cart_init,failed\n");
         return 0;

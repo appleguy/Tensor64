@@ -1,0 +1,44 @@
+[Debug]: Started
+Wrote 320x64 pixels to [screenshot-261117062921.050508000.png]
+T64STATUS,SCREEN,phase=BOOT,width=320,height=64,ticks=822135
+WARNING: Allocations beyond 4 MiB: this ROM requires the expansion pak to work properly.
+WARNING: Call assert_memory_expanded() or is_memory_expanded() in main to disable this warning.
+T64BENCH,FALCON_BEGIN,bank_lba=10000000,maxpos=160,n_prompt=27,n_new=128,bank_bytes=182262144
+T64BENCH,FALCON_RESUME,pos=1,n_ids=0,gen=1
+T64BENCH,FALCON_PREFILL,pos=1,hidden_crc=a009ab06,step_ticks=3877718194,sd_ticks=1869954590
+T64BENCH,FALCON_CHECKPOINT,gen=2,next_pos=2,n_ids=0
+T64BENCH,FALCON_PREFILL,pos=2,hidden_crc=49598d57,step_ticks=3879382803,sd_ticks=3740961821
+T64BENCH,FALCON_PREFILL,pos=3,hidden_crc=dc13a60b,step_ticks=3881752240,sd_ticks=1318904863
+T64BENCH,FALCON_PREFILL,pos=4,hidden_crc=bcd33248,step_ticks=3882580122,sd_ticks=3191916790
+T64BENCH,FALCON_PREFILL,pos=5,hidden_crc=7a84404d,step_ticks=3882232626,sd_ticks=768776880
+T64BENCH,FALCON_PREFILL,pos=6,hidden_crc=bc96ae37,step_ticks=3884318391,sd_ticks=2642051920
+T64BENCH,FALCON_PREFILL,pos=7,hidden_crc=e5e489ea,step_ticks=3884300348,sd_ticks=219704900
+T64BENCH,FALCON_PREFILL,pos=8,hidden_crc=3123ed9f,step_ticks=3886807960,sd_ticks=2093449626
+T64BENCH,FALCON_CHECKPOINT,gen=3,next_pos=9,n_ids=0
+T64BENCH,FALCON_PREFILL,pos=9,hidden_crc=44dd05da,step_ticks=3886269282,sd_ticks=3964826462
+T64BENCH,FALCON_PREFILL,pos=10,hidden_crc=58f972b5,step_ticks=3887527446,sd_ticks=1541387549
+T64BENCH,FALCON_PREFILL,pos=11,hidden_crc=1e6e963c,step_ticks=4133195879,sd_ticks=3657632797
+T64BENCH,FALCON_PREFILL,pos=12,hidden_crc=f0c395ba,step_ticks=3888948775,sd_ticks=1233265395
+T64BENCH,FALCON_PREFILL,pos=13,hidden_crc=2d08f193,step_ticks=3889828546,sd_ticks=3103604685
+T64BENCH,FALCON_PREFILL,pos=14,hidden_crc=f78042cc,step_ticks=3890683288,sd_ticks=678597389
+T64BENCH,FALCON_PREFILL,pos=15,hidden_crc=6e47d538,step_ticks=3890803237,sd_ticks=2547606275
+T64BENCH,FALCON_PREFILL,pos=16,hidden_crc=f6c9fce1,step_ticks=3890384480,sd_ticks=120071395
+T64BENCH,FALCON_CHECKPOINT,gen=4,next_pos=17,n_ids=0
+T64BENCH,FALCON_PREFILL,pos=17,hidden_crc=bd37caa4,step_ticks=4138105419,sd_ticks=2233477723
+T64BENCH,FALCON_PREFILL,pos=18,hidden_crc=9546cc60,step_ticks=3893184831,sd_ticks=4101114966
+T64BENCH,FALCON_PREFILL,pos=19,hidden_crc=65bfaed9,step_ticks=3895741223,sd_ticks=1675623288
+T64BENCH,FALCON_PREFILL,pos=20,hidden_crc=97d5c134,step_ticks=3895470916,sd_ticks=3543771540
+T64BENCH,FALCON_PREFILL,pos=21,hidden_crc=d43304e9,step_ticks=3895574692,sd_ticks=1116157401
+T64BENCH,FALCON_PREFILL,pos=22,hidden_crc=36bccf3e,step_ticks=3899565880,sd_ticks=2986575465
+T64BENCH,FALCON_PREFILL,pos=23,hidden_crc=6605a42e,step_ticks=4051199706,sd_ticks=713016109
+T64BENCH,FALCON_PREFILL,pos=24,hidden_crc=735bf163,step_ticks=3898868757,sd_ticks=2581640798
+T64BENCH,FALCON_CHECKPOINT,gen=5,next_pos=25,n_ids=0
+T64BENCH,FALCON_PREFILL,pos=25,hidden_crc=42d2c075,step_ticks=4139862536,sd_ticks=392451547
+T64BENCH,FALCON_TOKEN,n=0,id=1243,hidden_crc=b7943797,step_ticks=3902455412
+T64BENCH,FALCON_TOKEN,n=1,id=11653,hidden_crc=3d3d4e86,step_ticks=3903680594
+T64BENCH,FALCON_TOKEN,n=2,id=8687,hidden_crc=9fabc3b9,step_ticks=3906119257
+T64BENCH,FALCON_TOKEN,n=3,id=6067,hidden_crc=bfb9b2a2,step_ticks=4143081109
+T64BENCH,FALCON_TOKEN,n=4,id=2392,hidden_crc=f2bbe263,step_ticks=3908103206
+T64BENCH,FALCON_TOKEN,n=5,id=813,hidden_crc=626f02c2,step_ticks=3909393514
+T64BENCH,FALCON_TOKEN,n=6,id=784,hidden_crc=b61d40be,step_ticks=3909502873
+T64BENCH,FALCON_CHECKPOINT,gen=6,next_pos=33,n_ids=7
