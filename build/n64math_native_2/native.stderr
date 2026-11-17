@@ -1,0 +1,13 @@
+T64BENCH,SMOL_INIT,ctx=160,max_prompt=1,heap_used=0,rdram=8388608
+T64BENCH,SMOL_PROMPT,index=1,tokens=1,label=What is gravity?
+T64BENCH,SMOL_PREFILL,n=1,total_ticks=1128562,dma_ticks=26906,rsp_ticks=476625,epilogue_ticks=41017,quant_ticks=5721,attn_ticks=56199,norm_act_ticks=12608,rom_bytes=49962016,heap_used=0
+T64BENCH,SMOL_PREFILL_HEAD,head_ticks=195093
+T64BENCH,SMOL_TOKEN,n=0,id=830,pos=1,logit_milli=12036,hex=2a2a
+T64BENCH,FALCON_TOKEN,n=0,id=830,logits_crc=4b782faa
+T64BENCH,SMOL_STEP,n=1,total_ticks=764437,dma_ticks=1171,rsp_ticks=467850,epilogue_ticks=40418,quant_ticks=5712,attn_ticks=53908,norm_act_ticks=12374,rom_bytes=49473568,heap_used=0
+T64BENCH,SMOL_STEP_SPLIT,n=1,fwd=628312,head=136125
+T64BENCH,SMOL_TOKEN,n=1,id=11401,pos=2,logit_milli=22502,hex=5363686564756c65
+T64BENCH,FALCON_TOKEN,n=1,id=11401,logits_crc=094e9b14
+T64BENCH,SMOL_TEXT_DONE,generated=2,prompt_tokens=1
+T64BENCH,SMOL_RUN_DONE,1
+native falcon decoder: ok

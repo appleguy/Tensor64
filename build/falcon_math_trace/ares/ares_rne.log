@@ -1,0 +1,192 @@
+sandbox_extension_issue_file_to_process failed for /Applications/Ares.app: 1 (Operation not permitted)
+2026-11-16 22:27:34.792 ares[7635:162520975] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T/dev.ares.ares.savedState
+2026-11-16 22:27:37.891 ares[7635:162521419] Resizing output buffers to 1536, 1152
+Loaded falcon_math_trace
+Vulkan disabled: using software RDP
+T64LIVE,BOOT,usb=0,emu=1,recovery_kind=0,recovery_held=0
+Tensor64 Hardware Benchmark
+
+Falcon model benchmark
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=1
+Tensor64 Hardware Benchmark
+
+Loading Falcon model from ROM
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=2
+T64BENCH,PI_TIMING_REQUEST,requested_lat=-1,requested_pwd=-1,requested_pgs=-1,requested_rls=-1,boot_lat=64,boot_pwd=18,boot_pgs=7,boot_rls=3
+Tensor64 Hardware Benchmark
+
+Model ready; starting decode
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=3
+T64BENCH,HEAP_SAFETY,heap_top=0x80536000,slab0=0x80711800,headroom=1947648
+T64BENCH,SMOL_INIT,ctx=160,max_prompt=1,heap_used=5068936,rdram=8388608
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=1
+T64BENCH,SMOL_PROMPT,index=1,tokens=1,label=What is gravity?
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+(prefill...)
+
+[run] tokens=0 last=0.0s
+margin=0.00 [............]
+T64MATH,quant,n=0,p=0,cols=512,max=405c4d9c,scale=38dc4f55,inv=4614bc67,x0=3f272979,q0=6216
+T64MATH,expf,n=0,in=bd6d30b1,out=3f7198bf
+T64MATH,expf,n=1,in=bd6d30b1,out=3f7198bf
+T64MATH,expf,n=2,in=bf16dee2,out=3f0e006f
+T64MATH,expf,n=3,in=bf16dee2,out=3f0e006f
+T64MATH,expf,n=4,in=bdeb1a28,out=3f643c7e
+T64MATH,expf,n=5,in=bca529cc,out=3f7ae3ed
+T64MATH,expf,n=6,in=bca529cc,out=3f7ae3ed
+T64MATH,expf,n=7,in=bd56aa41,out=3f72edcf
+T64MATH,expf,n=8,in=bc8e8491,out=3f7b95b8
+T64MATH,expf,n=9,in=bc8e8491,out=3f7b95b8
+T64MATH,expf,n=10,in=bf68283e,out=3ecebd5e
+T64MATH,expf,n=11,in=be0396fa,out=3f6120ec
+T64MATH,expf,n=12,in=be890189,out=3f43e590
+T64MATH,expf,n=13,in=bd827026,out=3f703420
+T64MATH,expf,n=14,in=bd827026,out=3f703420
+T64MATH,expf,n=15,in=bdcc68f5,out=3f67aeb8
+T64MATH,expf,n=16,in=bdcc68f5,out=3f67aeb8
+T64MATH,expf,n=17,in=bd18e12b,out=3f769f03
+T64MATH,expf,n=18,in=bd18e12b,out=3f769f03
+T64MATH,expf,n=19,in=be798834,out=3f48a2e4
+T64MATH,expf,n=20,in=bd09edf2,out=3f7785df
+T64MATH,expf,n=21,in=be8234cc,out=3f468408
+T64MATH,expf,n=22,in=be8234cc,out=3f468408
+T64MATH,expf,n=23,in=bc2e033a,out=3f7d4ba2
+T64MATH,log1pf,n=0,in=3b93731d,out=3b931e71
+T64MATH,log1pf,n=1,in=3d0560eb,out=3d0340c4
+T64MATH,log1pf,n=2,in=3ce4c398,out=3ce1a0cd
+T64MATH,log1pf,n=3,in=3b8e0b3d,out=3b8dbca7
+T64MATH,log1pf,n=4,in=3d02dd1f,out=3d00d116
+T64MATH,log1pf,n=5,in=3d030f05,out=3d010171
+T64MATH,log1pf,n=6,in=3bce417e,out=3bcd9c02
+T64MATH,log1pf,n=7,in=3b46d88b,out=3b468b79
+T64MATH,log1pf,n=8,in=3d060e12,out=3d03e872
+T64MATH,log1pf,n=9,in=3cc8ed1c,out=3cc68070
+T64MATH,log1pf,n=10,in=3d08ae00,out=3d0672e1
+T64MATH,log1pf,n=11,in=3d0cdc9e,out=3d0a7e6a
+T64MATH,log1pf,n=12,in=3af67032,out=3af634f6
+T64MATH,log1pf,n=13,in=3cbd0f0a,out=3cbae900
+T64MATH,log1pf,n=14,in=3d069c4a,out=3d047226
+T64MATH,log1pf,n=15,in=3cb73169,out=3cb52cbb
+T64MATH,log1pf,n=16,in=3cf87c7b,out=3cf4cac9
+T64MATH,log1pf,n=17,in=3c2febeb,out=3c2efbda
+T64MATH,log1pf,n=18,in=3c187fa4,out=3c17cb13
+T64MATH,log1pf,n=19,in=3d09aece,out=3d076b5c
+T64MATH,log1pf,n=20,in=3b361688,out=3b35d5e5
+T64MATH,log1pf,n=21,in=3c55ab9a,out=3c5449fe
+T64MATH,log1pf,n=22,in=3baa88be,out=3baa1789
+T64MATH,log1pf,n=23,in=3d0c68a9,out=3d0a0e4e
+T64MATH,quant,n=1,p=0,cols=512,max=3f154a29,scale=37954b54,inv=475b7c6b,x0=3eb0538f,q0=19351
+T64MATH,quant,n=2,p=0,cols=768,max=3f81699c,scale=38016a9f,inv=46fd32b2,x0=39f411ac,q0=15
+T64MATH,quant,n=3,p=0,cols=512,max=4143de95,scale=39c3e01d,inv=45274a3d,x0=3e83bb0e,q0=689
+T64MATH,quant,n=4,p=0,cols=768,max=3f30da21,scale=37b0db83,inv=47394776,x0=37d940bf,q0=1
+T64MATH,quant,n=5,p=0,cols=512,max=4104b939,scale=3984ba42,inv=4576e1b3,x0=3e8bb0bd,q0=1078
+T64MATH,quant,n=6,p=0,cols=512,max=3e4a74c9,scale=36ca765e,inv=4821d8ec,x0=3cce4163,q0=4173
+T64MATH,quant,n=7,p=0,cols=768,max=3e2e2aa2,scale=36ae2bfe,inv=483c22d3,x0=bae177d8,q0=-331
+T64MATH,quant,n=8,p=0,cols=512,max=409e5951,scale=391e5a8e,inv=45ceeddc,x0=3e01579e,q0=836
+T64MATH,quant,n=9,p=0,cols=768,max=3f8e60b0,scale=380e61cd,inv=46e62432,x0=bc6c0101,q0=-424
+T64MATH,quant,n=10,p=0,cols=512,max=4176c1e5,scale=39f6c3d3,inv=4504ca54,x0=bcb71577,q0=-47
+T64MATH,quant,n=11,p=0,cols=512,max=3f34b4d0,scale=37b4b639,inv=473553d0,x0=3e6f0b68,q0=10836
+T64MATH,quant,n=12,p=0,cols=768,max=408f3192,scale=390f32b0,inv=45e4d47c,x0=bdfc196c,q0=-901
+T64MATH,quant,n=13,p=0,cols=512,max=40ec075f,scale=396c0937,inv=458ad387,x0=3dba335e,q0=404
+T64MATH,quant,n=14,p=0,cols=768,max=41cc562b,scale=3a4c57c4,inv=44a05ba3,x0=3b4370dd,q0=4
+T64MATH,quant,n=15,p=0,cols=512,max=4178c46f,scale=39f8c661,inv=4503b7ab,x0=3e0eb70c,q0=294
+T64MATH,quant,n=16,p=0,cols=512,max=3f5e7202,scale=37de73bf,inv=47134db9,x0=bf5e7202,q0=-32767
+T64MATH,quant,n=17,p=0,cols=768,max=3ff32939,scale=38732b1f,inv=4686c11c,x0=ba8a7a6a,q0=-18
+T64MATH,quant,n=18,p=0,cols=512,max=4103ed2a,scale=3983ee32,inv=45785f90,x0=3d92dff3,q0=285
+T64MATH,quant,n=19,p=0,cols=768,max=411f5076,scale=399f51b5,inv=454dacd9,x0=3a7b064f,q0=3
+T64MATH,quant,n=20,p=0,cols=512,max=41905d15,scale=3a105e36,inv=44e2f9ba,x0=3e2814c7,q0=298
+T64MATH,quant,n=21,p=0,cols=512,max=3f6167fe,scale=37e169c1,inv=47115e60,x0=bd088e98,q0=-1241
+T64MATH,quant,n=22,p=0,cols=768,max=41905415,scale=3a105536,inv=44e307e1,x0=3b213534,q0=4
+T64MATH,quant,n=23,p=0,cols=512,max=410a1bbf,scale=398a1cd3,inv=456d4175,x0=3de6ef11,q0=428
+T64MATH,quant,n=24,p=0,cols=768,max=41c1f57b,scale=3a41f6ff,inv=44a8f017,x0=3b096826,q0=3
+T64MATH,quant,n=25,p=0,cols=512,max=415cc4a5,scale=39dcc65f,inv=45146c35,x0=3dd77a31,q0=250
+T64MATH,quant,n=26,p=0,cols=512,max=4028be92,scale=38a8bfe3,inv=46422e66,x0=3f1a20f6,q0=7482
+T64MATH,quant,n=27,p=0,cols=768,max=42eb9246,scale=3b6b941d,inv=438b1889,x0=be412116,q0=-52
+T64MATH,quant,n=28,p=0,cols=512,max=40d178e2,scale=39517a85,inv=459c6d2e,x0=3e525181,q0=1028
+T64MATH,quant,n=29,p=0,cols=768,max=451b7848,scale=3d9b797f,inv=4152c2d9,x0=bb19e0fb,q0=0
+T64MATH,quant,n=30,p=0,cols=512,max=41d072e5,scale=3a507486,inv=449d31c9,x0=bc3fbeb0,q0=-15
+T64MATH,quant,n=31,p=0,cols=512,max=4031a4f1,scale=38b1a654,inv=463873ef,x0=3e8dfb41,q0=3274
+T64MATH,quant,n=32,p=0,cols=768,max=407d1f76,scale=38fd2170,inv=46017372,x0=3cc615ca,q0=200
+T64MATH,quant,n=33,p=0,cols=512,max=416a816a,scale=39ea833f,inv=450bba62,x0=bbe69122,q0=-16
+T64MATH,quant,n=34,p=0,cols=768,max=3fa0f322,scale=3820f464,inv=46cb95d6,x0=3dda6596,q0=2779
+T64MATH,quant,n=35,p=0,cols=512,max=417db523,scale=39fdb71e,inv=45012713,x0=bc4995e3,q0=-25
+T64MATH,quant,n=36,p=0,cols=512,max=3f8707df,scale=380708ed,inv=46f2a9cb,x0=3e54a597,q0=6450
+T64MATH,quant,n=37,p=0,cols=768,max=40e427ec,scale=396429b4,inv=458f9ddf,x0=3ba1c374,q0=23
+T64MATH,quant,n=38,p=0,cols=512,max=41783868,scale=39f83a58,inv=450401fa,x0=bbdcf7c3,q0=-14
+T64MATH,quant,n=39,p=0,cols=768,max=3f50f24d,scale=37d0f3ef,inv=471cd1ef,x0=bc8cce5d,q0=-690
+T64MATH,quant,n=40,p=0,cols=512,max=41cc55f9,scale=3a4c5792,inv=44a05bca,x0=bc48d247,q0=-16
+T64MATH,quant,n=41,p=0,cols=512,max=403ec260,scale=38bec3de,inv=462bc57e,x0=3f567cae,q0=9211
+T64MATH,quant,n=42,p=0,cols=768,max=410eac17,scale=398ead34,inv=4565aa92,x0=3d889705,q0=245
+T64MATH,quant,n=43,p=0,cols=512,max=418712bb,scale=3a0713c9,inv=44f29649,x0=bbfdd7a7,q0=-15
+T64MATH,quant,n=44,p=0,cols=768,max=3febfca2,scale=386bfe7a,inv=468ad9d8,x0=3d6b50c9,q0=1021
+T64MATH,quant,n=45,p=0,cols=512,max=41871372,scale=3a071480,inv=44f29500,x0=bc675c1c,q0=-27
+T64MATH,quant,n=46,p=0,cols=512,max=3f6d201b,scale=37ed21f5,inv=470a2f2c,x0=bf2092b7,q0=-22189
+T64MATH,quant,n=47,p=0,cols=768,max=41989413,scale=3a189544,inv=44d6c152,x0=bc79c3b0,q0=-26
+T64MATH,quant,n=48,p=0,cols=512,max=419c561e,scale=3a1c5757,inv=44d197c9,x0=bc1d1bf9,q0=-16
+T64MATH,quant,n=49,p=0,cols=768,max=402f96a2,scale=38af9801,inv=463a9cd0,x0=3b9007a5,q0=52
+T64MATH,quant,n=50,p=0,cols=512,max=4176df3b,scale=39f6e129,inv=4504ba8c,x0=bc8fe6be,q0=-37
+T64MATH,quant,n=51,p=0,cols=512,max=400394b9,scale=388395c0,inv=46790682,x0=3fcd2457,q0=25543
+T64MATH,quant,n=52,p=0,cols=768,max=411f211c,scale=399f225a,inv=454dea0e,x0=3c3cfa5e,q0=38
+T64MATH,quant,n=53,p=0,cols=512,max=4176db55,scale=39f6dd43,inv=4504bca5,x0=bbfc68a5,q0=-16
+T64MATH,quant,n=54,p=0,cols=768,max=3f649f96,scale=37e4a15f,inv=470f52b3,x0=bd8658f3,q0=-2407
+T64MATH,quant,n=55,p=0,cols=512,max=41819ad6,scale=3a019bd9,inv=44fcd287,x0=bc955512,q0=-37
+T64MATH,quant,n=56,p=0,cols=512,max=3f992537,scale=38192669,inv=46d5f5ca,x0=3d0004ce,q0=856
+T64MATH,quant,n=57,p=0,cols=768,max=40bf1802,scale=393f1980,inv=45ab7885,x0=3efbf273,q0=2700
+T64MATH,quant,n=58,p=0,cols=512,max=41824989,scale=3a024a8e,inv=44fb7f85,x0=bc1af396,q0=-19
+T64MATH,quant,n=59,p=0,cols=768,max=3fba7ce5,scale=383a7e5a,inv=46afb4af,x0=bd753b95,q0=-1347
+T64MATH,quant,n=60,p=0,cols=512,max=41a49374,scale=3a2494bd,inv=44c7197a,x0=bc965fb7,q0=-29
+T64MATH,quant,n=61,p=0,cols=512,max=4014cdf0,scale=3894cf1a,inv=465c33a6,x0=be28b920,q0=-2322
+T64MATH,quant,n=62,p=0,cols=768,max=4172e6de,scale=39f2e8c4,inv=4506e5eb,x0=be9997d5,q0=-647
+T64MATH,quant,n=63,p=0,cols=512,max=418d40f4,scale=3a0d420f,inv=44e7f8ff,x0=bc337455,q0=-20
+T64BENCH,SMOL_PREFILL,n=1,total_ticks=477378222,dma_ticks=187339706,rsp_ticks=33527157,epilogue_ticks=52719274,quant_ticks=152202760,attn_ticks=45433248,norm_act_ticks=4039513,rom_bytes=50385952,heap_used=5068936
+T64BENCH,PI_ROOFLINE_STEP,n=1,desc_issued=243,bytes_issued=50383872,desc_completed=243,bytes_completed=50383872,desc_consumed=248,bytes_consumed=51240960,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=41635639,dma_ticks=448922527
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=2
+T64BENCH,PI_ROOFLINE,n=1,desc_issued=243,bytes_issued=50383872,desc_completed=243,bytes_completed=50383872,desc_consumed=248,bytes_consumed=51240960,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=41635639,dma_ticks=448922527
+T64BENCH,PI_ROOFLINE_TOTAL,n=1,desc_issued=248,bytes_issued=51240960,desc_completed=248,bytes_completed=51240960,desc_consumed=248,bytes_consumed=51240960,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=41683413,dma_ticks=456559379
+T64BENCH,SMOL_PREFILL_HEAD,head_ticks=85365866
+T64WATCH,HEARTBEAT,seq=4
+T64BENCH,SMOL_TOKEN,n=0,id=830,pos=1,logit_milli=12036,hex=2a2a
+T64BENCH,FALCON_TOKEN,n=0,id=830,logits_crc=4b782faa
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**
+
+[run] tokens=1 last=10.2s
+margin=0.71 [#...........]
+T64WATCH,HEARTBEAT,seq=5
+T64WATCH,HEARTBEAT,seq=6
+T64BENCH,SMOL_STEP,n=1,total_ticks=466317972,dma_ticks=324659456,rsp_ticks=33483904,epilogue_ticks=52323833,quant_ticks=3585036,attn_ticks=46128398,norm_act_ticks=4049753,rom_bytes=51243040,heap_used=5069136
+T64BENCH,PI_ROOFLINE_STEP,n=1,desc_issued=248,bytes_issued=51240960,desc_completed=248,bytes_completed=51240960,desc_consumed=248,bytes_consumed=51240960,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=16297919,dma_ticks=456507329
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=3
+T64BENCH,PI_ROOFLINE,n=1,desc_issued=248,bytes_issued=51240960,desc_completed=248,bytes_completed=51240960,desc_consumed=248,bytes_consumed=51240960,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=16297919,dma_ticks=456507329
+T64BENCH,PI_ROOFLINE_TOTAL,n=1,desc_issued=496,bytes_issued=102481920,desc_completed=496,bytes_completed=102481920,desc_consumed=496,bytes_consumed=102481920,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=57981332,dma_ticks=913066708
+T64BENCH,SMOL_STEP_SPLIT,n=1,fwd=380952990,head=85364982
+T64BENCH,SMOL_TOKEN,n=1,id=11401,pos=2,logit_milli=22527,hex=5363686564756c65
+T64BENCH,FALCON_TOKEN,n=1,id=11401,logits_crc=ab7e9914
+T64BENCH,SMOL_TEXT_DONE,generated=2,prompt_tokens=1
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=4
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule
+
+[done] tokens=2 last=9.9s
+STATUS,actual_decode,passed
+FALCON PI TELEMETRY
+The model pack is being read from cartridge ROM.
+Keep the console connected to a display.
+
+PI sweeps run with VI scanout active.
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=5

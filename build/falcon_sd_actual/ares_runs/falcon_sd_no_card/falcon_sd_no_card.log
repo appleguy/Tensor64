@@ -1,0 +1,31 @@
+sandbox_extension_issue_file_to_process failed for /Applications/ares.app: 1 (Operation not permitted)
+2026-11-16 19:54:19.985 ares[94461:157918040] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T/dev.ares.ares.savedState
+2026-11-16 19:54:21.311 ares[94461:157919101] Resizing output buffers to 1536, 1152
+Loaded falcon_sd_no_card
+Vulkan disabled: using software RDP
+T64LIVE,BOOT,usb=0,emu=1,recovery_kind=0,recovery_held=0
+Tensor64 Hardware Benchmark
+
+Falcon model benchmark
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=1
+Tensor64 Hardware Benchmark
+
+Loading Falcon model from ROM
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=2
+T64BENCH,SMOL_ERROR,sd_card_init,1
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=1
+Tensor64 Hardware Benchmark
+
+Model load failed; inspect SRAM capture
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=3
+STATUS,capture,incomplete
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=2

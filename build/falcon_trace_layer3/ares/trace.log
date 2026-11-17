@@ -1,0 +1,227 @@
+sandbox_extension_issue_file_to_process failed for /Applications/ares.app: 1 (Operation not permitted)
+2026-11-16 21:39:01.822 ares[64644:161182864] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T/dev.ares.ares.savedState
+2026-11-16 21:39:04.620 ares[64644:161183464] Resizing output buffers to 1536, 1152
+Loaded falcon_trace_layer3
+Vulkan disabled: using software RDP
+T64LIVE,BOOT,usb=0,emu=1,recovery_kind=0,recovery_held=0
+Tensor64 Hardware Benchmark
+
+Falcon model benchmark
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=1
+Tensor64 Hardware Benchmark
+
+Loading Falcon model from ROM
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=2
+T64BENCH,PI_TIMING_REQUEST,requested_lat=-1,requested_pwd=-1,requested_pgs=-1,requested_rls=-1,boot_lat=64,boot_pwd=18,boot_pgs=7,boot_rls=3
+Tensor64 Hardware Benchmark
+
+Model ready; starting decode
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=3
+T64BENCH,HEAP_SAFETY,heap_top=0x80656000,slab0=0x80711800,headroom=768000
+T64BENCH,SMOL_INIT,ctx=160,max_prompt=1,heap_used=6248592,rdram=8388608
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=1
+T64BENCH,SMOL_PROMPT,index=1,tokens=1,label=What is gravity?
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+(prefill...)
+
+[run] tokens=0 last=0.0s
+margin=0.00 [............]
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3ea7285c,scale=38dc4f55,inverse=4614bc67,scaled=45423cb4,r=3108,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e2c299c,scale=39c3e01d,inverse=45274a3d,scaled=43e10224,r=450,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e869f18,scale=3984ba42,inverse=4576e1b3,scaled=4481d391,r=1039,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e3b50f2,scale=391e5a8e,inverse=45ceeddc,scaled=4497692e,r=1211,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3f0191dc,scale=39f6c3d3,inverse=4504ca54,scaled=44866b3a,r=1075,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e56a205,scale=396c0937,inverse=458ad387,scaled=4468c95f,r=931,round=0
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=h_in,count=512,crc=19319eed
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e78882e,scale=39f8c661,inverse=4503b7ab,scaled=43ffbffe,r=511,round=0
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=in_norm,count=512,crc=292f81d5
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=in_scale,count=1,crc=b0a56b59
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=in_inverse,count=1,crc=65488b55
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=in_quant,count=512,crc=a26b7095
+T64BENCH,FALCON_QUANT_TRACE,layer=3,pos=0,scaled=9283fd1f,round_diffs=0,act_diffs=0,round=0
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=in_proj,count=1696,crc=f8639b5e
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=mamba_y,count=768,crc=659c0bb0
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=q,count=512,crc=2a63f886
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=k,count=128,crc=a4be6fdc
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=v,count=128,crc=57cce52b
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=q_rope,count=512,crc=2a63f886
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=k_rope,count=128,crc=a4be6fdc
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=attention,count=512,crc=74c31244
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=o_proj,count=512,crc=9b911acf
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=o_residual,count=512,crc=7d9f5e10
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=out_proj,count=512,crc=22c4f15d
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=out_residual,count=512,crc=eaf1b9af
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3de2ded6,scale=3983ee32,inverse=45785f90,scaled=43dc1c90,r=440,round=0
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=ff_quant,count=512,crc=d80de460
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=gate,count=768,crc=0ae38306
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=up,count=768,crc=388caba6
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=swiglu,count=768,crc=82e09d7d
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=down_proj,count=512,crc=4d0da6d9
+T64BENCH,FALCON_TRACE,layer=3,pos=0,stage=h_out,count=512,crc=ce390107
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3dc1be82,scale=3a105e36,inverse=44e2f9ba,scaled=432bc72e,r=172,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3d067189,scale=398a1cd3,inverse=456d4175,scaled=42f932f8,r=125,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3f2bce9a,scale=39dcc65f,inverse=45146c35,scaled=44c73820,r=1594,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3ff203cd,scale=39517a85,inverse=459c6d2e,scaled=4613e188,r=9464,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3c8a8496,scale=3a507486,inverse=449d31c9,scaled=41aa1c80,r=21,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3c0d01f9,scale=39ea833f,inverse=450bba62,scaled=4199ed77,r=19,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3c5ac7d7,scale=39fdb71e,inverse=45012713,scaled=41dcc030,r=28,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3beb67b1,scale=39f83a58,inverse=450401fa,scaled=4172c691,r=15,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3c5f79cd,scale=3a4c5792,inverse=44a05bca,scaled=418bfc41,r=17,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3bd94058,scale=3a0713c9,inverse=44f29649,scaled=414dde5d,r=13,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3c34edc8,scale=3a071480,inverse=44f29500,scaled=41ab7215,r=21,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3bbfd330,scale=3a1c5757,inverse=44d197c9,scaled=411d0d26,r=10,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3c2fbe8b,scale=39f6e129,inverse=4504ba8c,scaled=41b63ca0,r=23,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3b48829f,scale=39f6dd43,inverse=4504bca5,scaled=40cfee36,r=6,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3b54b651,scale=3a019bd9,inverse=44fcd287,scaled=40d21265,r=7,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3ab99c49,scale=3a024a8e,inverse=44fb7f85,scaled=403658b1,r=3,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3b240697,scale=3a2494bd,inverse=44c7197a,scaled=407f22e4,r=4,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3acab3a2,scale=3a0d420f,inverse=44e7f8ff,scaled=4037ad3f,r=3,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3ba5a3f6,scale=3a120f4e,inverse=44e058b4,scaled=411128dc,r=9,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3b284a8f,scale=3a0df079,inverse=44e6dbf3,scaled=4097c394,r=5,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3bc59532,scale=39de2d10,inverse=45137c96,scaled=4163a9a7,r=14,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3b4dafe7,scale=3a00e958,inverse=44fe309d,scaled=40cc3b96,r=6,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3b5a01b1,scale=39c99ada,inverse=45228926,scaled=410a69dd,r=9,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3ad8e843,scale=3a14cbe6,inverse=44dc3863,scaled=403a9760,r=3,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3a19d65b,scale=3a08749d,inverse=44f02309,scaled=3f904e03,r=1,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=baa281bd,scale=3a12ba83,inverse=44df52ee,scaled=c00dc3a8,r=-2,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=bbab2ffb,scale=39f83a9c,inverse=450401d6,scaled=c1308bef,r=-11,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=ba0a623b,scale=3a1f13c6,inverse=44cdfced,scaled=bf5eb2c4,r=-1,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=bbc2605a,scale=39b50479,inverse=4535056d,scaled=c189723e,r=-17,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=bbec5741,scale=3a233afd,inverse=44c8bf34,scaled=c13954b0,r=-12,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=bc234a6a,scale=39e7d62f,inverse=450d5745,scaled=c1b44f4d,r=-23,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=bbde5c79,scale=3a1637cc,inverse=44da22e9,scaled=c13d7912,r=-12,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=bbcbbd31,scale=39fdcf4d,inverse=45011ac5,scaled=c14d7f47,r=-13,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=bbc84624,scale=3a1f3d5d,inverse=44cdc720,scaled=c120fbf2,r=-10,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=bba93060,scale=3a03ca55,inverse=44f8a327,scaled=c12452b1,r=-10,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e393852,scale=3a2f64e7,inverse=44bad32f,scaled=43872bb7,r=270,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e1ab427,scale=399d7690,inverse=45501979,scaled=43fb8389,r=503,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e434908,scale=3a49b1e6,inverse=44a27694,scaled=4377dd57,r=248,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e164148,scale=39ca1c3b,inverse=4522211b,scaled=43be517c,r=381,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=c07dcf83,scale=3a1b684c,inverse=44d2da2c,scaled=c5d10c88,r=-6690,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=c2288154,scale=3b90ebc4,inverse=43621c06,scaled=c614d49e,r=-9525,round=0
+T64BENCH,SMOL_PREFILL,n=1,total_ticks=470491668,dma_ticks=110363297,rsp_ticks=33456189,epilogue_ticks=52913848,quant_ticks=200736037,attn_ticks=46281817,norm_act_ticks=4986077,rom_bytes=49694752,heap_used=6248592
+T64BENCH,PI_ROOFLINE_STEP,n=1,desc_issued=240,bytes_issued=49692672,desc_completed=239,bytes_completed=49204224,desc_consumed=244,bytes_consumed=50061312,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=46260814,dma_ticks=438384500
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=2
+T64BENCH,PI_ROOFLINE,n=1,desc_issued=240,bytes_issued=49692672,desc_completed=239,bytes_completed=49204224,desc_consumed=244,bytes_consumed=50061312,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=46260814,dma_ticks=438384500
+T64BENCH,PI_ROOFLINE_TOTAL,n=1,desc_issued=245,bytes_issued=50549760,desc_completed=244,bytes_completed=50061312,desc_consumed=244,bytes_consumed=50061312,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=46308234,dma_ticks=446021240
+T64BENCH,SMOL_PREFILL_HEAD,head_ticks=76970292
+T64WATCH,HEARTBEAT,seq=4
+T64BENCH,SMOL_TOKEN,n=0,id=830,pos=1,logit_milli=12036,hex=2a2a
+T64BENCH,FALCON_TOKEN,n=0,id=830,logits_crc=4b782faa
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**
+
+[run] tokens=1 last=10.0s
+margin=0.71 [#...........]
+T64WATCH,HEARTBEAT,seq=5
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e8562fe,scale=38d86150,inverse=46176fec,scaled=451dcf69,r=2525,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e291dbb,scale=39bc4c85,inverse=452e056d,scaled=43e5eb95,r=460,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3ca4baa5,scale=39768644,inverse=4584eb7c,scaled=42ab0f88,r=86,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3dfbbdd8,scale=3913cf13,inverse=45ddb112,scaled=445a0103,r=872,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3f083974,scale=39de9f33,inverse=451330f8,scaled=449ca619,r=1253,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e8ef8a7,scale=3924bd14,inverse=45c6e8b9,scaled=44de2c94,r=1777,round=0
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=h_in,count=512,crc=3695edfe
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3ed815ed,scale=397de7e7,inverse=45810e42,scaled=44d9de2b,r=1743,round=0
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=in_norm,count=512,crc=af721b8a
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=in_scale,count=1,crc=df1f81c4
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=in_inverse,count=1,crc=6b280b96
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=in_quant,count=512,crc=da64878b
+T64BENCH,FALCON_QUANT_TRACE,layer=3,pos=1,scaled=aefb6d1d,round_diffs=0,act_diffs=0,round=0
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=in_proj,count=1696,crc=3775a0c3
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=mamba_y,count=768,crc=f4382a8c
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=q,count=512,crc=97828abb
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=k,count=128,crc=de709410
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=v,count=128,crc=5cfccf27
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=q_rope,count=512,crc=47f40292
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=k_rope,count=128,crc=de3fc538
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=attention,count=512,crc=54957435
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=o_proj,count=512,crc=fbcb4cd7
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=o_residual,count=512,crc=b5a2944c
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=out_proj,count=512,crc=299bb89f
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=out_residual,count=512,crc=940b7292
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e2b5978,scale=38fc5a8a,inverse=4601d979,scaled=44add34b,r=1391,round=0
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=ff_quant,count=512,crc=a805fae7
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=gate,count=768,crc=d06493f9
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=up,count=768,crc=582059d0
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=swiglu,count=768,crc=5974adfa
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=down_proj,count=512,crc=bc809f47
+T64BENCH,FALCON_TRACE,layer=3,pos=1,stage=h_out,count=512,crc=608b2f70
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3df512e3,scale=39bbdce7,inverse=452e6cd2,scaled=43a6fb03,r=334,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e426991,scale=3918da9b,inverse=45d65fe6,scaled=44a2cd13,r=1302,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=bf09b89c,scale=39aa682a,inverse=45404aee,scaled=c4cee589,r=-1655,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3edfa63c,scale=3a20a9d7,inverse=44cbf44d,scaled=44322e3f,r=713,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3eb90188,scale=3a52093e,inverse=449c02e3,scaled=43e17e0a,r=451,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e3e874f,scale=39ec4b3d,inverse=450aacbd,scaled=43ce6b00,r=413,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e99d855,scale=39ffa427,inverse=45002dfd,scaled=441a0f9b,r=616,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e1eddcc,scale=39fa2115,inverse=45030119,scaled=43a2985c,r=325,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e9b804d,scale=3a4de83e,inverse=449f23c0,scaled=43c154ce,r=387,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e2f79e9,scale=3a081cec,inverse=44f0bdbf,scaled=43a5045a,r=330,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e8fa7ee,scale=3a081dd0,inverse=44f0bc2b,scaled=44071707,r=540,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e112a7e,scale=3a1d8bc5,inverse=44cffd76,scaled=436be22c,r=236,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e9960cd,scale=39f8ca2c,inverse=4503b5a9,scaled=441dd2bf,r=631,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3df16f68,scale=39f8c695,inverse=4503b790,scaled=43787241,r=248,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e5fe0f7,scale=3a029d10,inverse=44fae0a6,scaled=43db6627,r=439,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3df4ac06,scale=3a034d6f,inverse=44f98fa9,scaled=436e849f,r=239,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e54c196,scale=3a25db06,inverse=44c591cb,scaled=43a43223,r=328,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e0163a3,scale=3a0e5949,inverse=44e631f7,scaled=4368b18b,r=233,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e644514,scale=3a132fa8,inverse=44dea130,scaled=43c683a2,r=397,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3dff41da,scale=3a0f08d8,inverse=44e5176d,scaled=43646d44,r=228,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e569d6e,scale=39dfe4ca,inverse=45125aec,scaled=43f56404,r=491,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e0723e7,scale=3a01e896,inverse=44fc3d2f,scaled=438527a4,r=266,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e4f55bc,scale=39cb2b8c,inverse=45214898,scaled=44029fb6,r=522,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e09ab6c,scale=3a15f30d,inverse=44da86eb,scaled=436b0910,r=235,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e46491f,scale=3a0983df,inverse=44ee4959,scaled=43b890cb,r=369,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e0d4b3a,scale=3a13e056,inverse=44dd9731,scaled=43749ac7,r=245,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e579602,scale=39fa2dca,inverse=4502fa71,scaled=43dc9a29,r=441,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e1526dd,scale=3a205473,inverse=44cc60ed,scaled=436e26e2,r=238,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e44385e,scale=39b67348,inverse=4533997e,scaled=4409a910,r=551,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e1038f4,scale=3a248d36,inverse=44c72296,scaled=43605f83,r=224,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e389777,scale=39e9b665,inverse=450c34db,scaled=43ca31e4,r=404,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e19d63e,scale=3a176cf9,inverse=44d86587,scaled=438209c7,r=260,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e2645cd,scale=39ffdd95,inverse=45001138,scaled=43a65c2b,r=333,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e20f595,scale=3a2098b5,inverse=44cc0a10,scaled=43804a06,r=257,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e32483a,scale=3a04ef62,inverse=44f67f0a,scaled=43aba9e1,r=343,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e3669cb,scale=3a4358cb,inverse=44a7be1f,scaled=436f0cf8,r=239,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e1330f8,scale=39af531d,inverse=453ae623,scaled=43d6ebcd,r=430,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e321ad5,scale=3a6092be,inverse=4491e98e,scaled=434b0760,r=203,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3e11abed,scale=39e0e3cc,inverse=4511b4f7,scaled=43a5d2b5,r=332,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=3ff8b717,scale=3a193764,inverse=44d5de14,scaled=454fc818,r=3325,round=0
+T64BENCH,FALCON_QUANT_INNER,index=510,x=41a69071,scale=3b94bb04,inverse=435c5163,scaled=458f5915,r=4587,round=0
+T64WATCH,HEARTBEAT,seq=6
+T64BENCH,SMOL_STEP,n=1,total_ticks=455567019,dma_ticks=124209548,rsp_ticks=33448241,epilogue_ticks=52282122,quant_ticks=172760608,attn_ticks=47520401,norm_act_ticks=5005334,rom_bytes=49574944,heap_used=6248792
+T64BENCH,PI_ROOFLINE_STEP,n=1,desc_issued=243,bytes_issued=49572864,desc_completed=243,bytes_completed=49572864,desc_consumed=244,bytes_consumed=50061312,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=19878731,dma_ticks=441691608
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=3
+T64BENCH,PI_ROOFLINE,n=1,desc_issued=243,bytes_issued=49572864,desc_completed=243,bytes_completed=49572864,desc_consumed=244,bytes_consumed=50061312,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=19878731,dma_ticks=441691608
+T64BENCH,PI_ROOFLINE_TOTAL,n=1,desc_issued=488,bytes_issued=100122624,desc_completed=488,bytes_completed=100122624,desc_consumed=488,bytes_consumed=100122624,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=66186965,dma_ticks=892063813
+T64BENCH,SMOL_STEP_SPLIT,n=1,fwd=378120250,head=77446769
+T64BENCH,SMOL_TOKEN,n=1,id=11401,pos=2,logit_milli=22527,hex=5363686564756c65
+T64BENCH,FALCON_TOKEN,n=1,id=11401,logits_crc=ab7e9914
+T64BENCH,SMOL_TEXT_DONE,generated=2,prompt_tokens=1
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=4
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule
+
+[done] tokens=2 last=9.7s
+STATUS,actual_decode,passed
+FALCON PI TELEMETRY
+The model pack is being read from cartridge ROM.
+Keep the console connected to a display.
+
+PI sweeps run with VI scanout active.
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=5
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=6

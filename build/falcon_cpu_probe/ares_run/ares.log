@@ -1,0 +1,2 @@
+sandbox_extension_issue_file_to_process failed for /Applications/ares.app: 1 (Operation not permitted)
+2026-11-16 20:23:06.864 ares[59832:158893351] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T/dev.ares.ares.savedState

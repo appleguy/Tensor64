@@ -1,0 +1,129 @@
+    [CC] bench.c
+[01m[Kbench.c:3058:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kbenchmark_pi_dma[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 3058 | static void [01;35m[Kbenchmark_pi_dma[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~~~[m[K
+[01m[Kbench.c:2995:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kbenchmark_cpu_rsp_overlap[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 2995 | static void [01;35m[Kbenchmark_cpu_rsp_overlap[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kbench.c:2941:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kbenchmark_rsp_matvec[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 2941 | static void [01;35m[Kbenchmark_rsp_matvec[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kbench.c:2924:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kbenchmark_cpu_f32_matvec[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 2924 | static void [01;35m[Kbenchmark_cpu_f32_matvec[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kbench.c:2881:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kbenchmark_rsp_dma[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 2881 | static void [01;35m[Kbenchmark_rsp_dma[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~[m[K
+[01m[Kbench.c:2863:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kbenchmark_rsp_sync_baseline[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 2863 | static void [01;35m[Kbenchmark_rsp_sync_baseline[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kbench.c:2837:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kbenchmark_cpu_i8_dot[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 2837 | static void [01;35m[Kbenchmark_cpu_i8_dot[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kbench.c:1850:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kbenchmark_cpu_pi_contention[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1850 | static bool [01;35m[Kbenchmark_cpu_pi_contention[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kbench.c:1594:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kbenchmark_pi_sp_contention[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1594 | static bool [01;35m[Kbenchmark_pi_sp_contention[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kbench.c:1518:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kbenchmark_rdram_contention[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1518 | static void [01;35m[Kbenchmark_rdram_contention[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kbench.c:1161:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kbenchmark_scaled_gemv[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1161 | static void [01;35m[Kbenchmark_scaled_gemv[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kbench.c:1010:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kbenchmark_packed_i4_gemv[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1010 | static void [01;35m[Kbenchmark_packed_i4_gemv[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kbench.c:713:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kbenchmark_tiled_gemv[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  713 | static void [01;35m[Kbenchmark_tiled_gemv[m[K(bool memory_expanded)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~[m[K
+    [CC] rsp/vec.c
+    [RSP] rsp/rsp_vec.S
+      text       data        bss      total filename
+       856       1568          0       2424 build/falcon_ares2_strict/rsp/rsp_vec.elf
+    [CC] rsp/gemv.c
+    [RSP] rsp/rsp_gemv.S
+      text       data        bss      total filename
+      1776       4032          0       5808 build/falcon_ares2_strict/rsp/rsp_gemv.elf
+    [CC] rsp/gemv_i4.c
+    [RSP] rsp/rsp_gemv_i4.S
+      text       data        bss      total filename
+      1344       3712          0       5056 build/falcon_ares2_strict/rsp/rsp_gemv_i4.elf
+    [RSP] rsp/rsp_gemv_i4v.S
+      text       data        bss      total filename
+      3192       3168          0       6360 build/falcon_ares2_strict/rsp/rsp_gemv_i4v.elf
+    [CC] rsp/mamba_scan.c
+    [RSP] rsp/rsp_mamba_scan.S
+      text       data        bss      total filename
+      1488       2976          0       4464 build/falcon_ares2_strict/rsp/rsp_mamba_scan.elf
+    [CC] swiglu.c
+    [CC] model_trace.c
+    [CC] smol_stream_probe.c
+    [CC] model_residency.c
+    [CC] model_decoder.c
+[01m[Kmodel_decoder.c:197:26:[m[K [01;35m[Kwarning: [m[K'[01m[Kprompt_16_text[m[K' defined but not used [[01;35m[K-Wunused-const-variable=[m[K]
+  197 | static const char *const [01;35m[Kprompt_16_text[m[K =
+      |                          [01;35m[K^~~~~~~~~~~~~~[m[K
+[01m[Kmodel_decoder.c:193:23:[m[K [01;35m[Kwarning: [m[K'[01m[Kprompt_16_ids[m[K' defined but not used [[01;35m[K-Wunused-const-variable=[m[K]
+  193 | static const uint16_t [01;35m[Kprompt_16_ids[m[K[] = {
+      |                       [01;35m[K^~~~~~~~~~~~~[m[K
+[01m[Kmodel_decoder.c:192:26:[m[K [01;35m[Kwarning: [m[K'[01m[Kprompt_8_text[m[K' defined but not used [[01;35m[K-Wunused-const-variable=[m[K]
+  192 | static const char *const [01;35m[Kprompt_8_text[m[K = "During the early years of the twentieth century,";
+      |                          [01;35m[K^~~~~~~~~~~~~[m[K
+[01m[Kmodel_decoder.c:189:23:[m[K [01;35m[Kwarning: [m[K'[01m[Kprompt_8_ids[m[K' defined but not used [[01;35m[K-Wunused-const-variable=[m[K]
+  189 | static const uint16_t [01;35m[Kprompt_8_ids[m[K[] = {
+      |                       [01;35m[K^~~~~~~~~~~~[m[K
+    [CC] rsp/epilogue_b1.c
+    [RSP] rsp/rsp_epilogue_b1.S
+      text       data        bss      total filename
+      1496       3136          0       4632 build/falcon_ares2_strict/rsp/rsp_epilogue_b1.elf
+    [CC] falcon_decoder.c
+[01m[Kfalcon_decoder.c:[m[K In function '[01m[Ksd_generate[m[K':
+[01m[Kfalcon_decoder.c:3942:18:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Kdiagnostic_ticks[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 3942 |         uint64_t [01;35m[Kdiagnostic_ticks[m[K = 0;
+      |                  [01;35m[K^~~~~~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:3831:14:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Kprefill_ui_ticks[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 3831 |     uint64_t [01;35m[Kprefill_ui_ticks[m[K = 0;
+      |              [01;35m[K^~~~~~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:3830:14:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Kprefill_diag_ticks[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 3830 |     uint64_t [01;35m[Kprefill_diag_ticks[m[K = 0;
+      |              [01;35m[K^~~~~~~~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:[m[K At top level:
+[01m[Kfalcon_decoder.c:819:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ksd_ring_publish_head[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  819 | static void [01;35m[Ksd_ring_publish_head[m[K(const uint32_t *chosen, uint32_t K)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:637:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ksd_cursor_advance[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  637 | static void [01;35m[Ksd_cursor_advance[m[K(const sd_t *s, sd_cursor_t *c)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:174:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ksd_stream_wait[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  174 | static void [01;35m[Ksd_stream_wait[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:168:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ksd_stream_begin[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  168 | static void [01;35m[Ksd_stream_begin[m[K(void *dst, uint32_t rom_offset, uint32_t len)
+      |             [01;35m[K^~~~~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:155:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ksd_writeback[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  155 | static void [01;35m[Ksd_writeback[m[K(void *p, size_t n)
+      |             [01;35m[K^~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:136:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ksd_gemv_submit_batch2[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  136 | static void [01;35m[Ksd_gemv_submit_batch2[m[K(const uint8_t *weights,
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~~[m[K
+    [CC] sc64aux.c
+    [CC] crash_recovery.c
+    [CC] hardware_telemetry.c
+    [CC] pi_calibration.c
+[01m[Kpi_calibration.c:2073:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kpi_research_source_row[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 2073 | static bool [01;35m[Kpi_research_source_row[m[K(uint8_t *storage, uint32_t cart_base,
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kpi_calibration.c:1976:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kpi_research_source_decode64k[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1976 | static bool [01;35m[Kpi_research_source_decode64k[m[K(uint8_t *storage,
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kpi_calibration.c:1897:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kpi_research_transaction_alignment_repeat[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1897 | static bool [01;35m[Kpi_research_transaction_alignment_repeat[m[K(uint8_t *storage,
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[m[K
+    [LD] build/falcon_ares2_strict/falcon_ares2_strict.elf
+      text       data        bss      total filename
+    173080      50348     105076     328504 build/falcon_ares2_strict/falcon_ares2_strict.elf
+    [DFS] build/falcon_ares2_strict/falcon_ares2_strict.dfs
+    [Z64] falcon_ares2_strict.z64
+patched hardware_telemetry.z64: header[0x3b:0x3e]=NZL (32 KiB SRAM)

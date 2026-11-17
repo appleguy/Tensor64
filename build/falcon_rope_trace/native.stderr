@@ -1,0 +1,33 @@
+T64ROPE,i=0,pos=0,inv=3f800000,angle=00000000,cos=3f800000,sin=00000000
+T64ROPE,i=0,pos=1,inv=3f800000,angle=3f800000,cos=3f0a5140,sin=3f576aa4
+T64ROPE,i=0,pos=2,inv=3f800000,angle=40000000,cos=bed51133,sin=3f68c7b7
+T64ROPE,i=0,pos=3,inv=3f800000,angle=40400000,cos=bf7d7026,sin=3e1081c3
+T64ROPE,i=1,pos=0,inv=3ee80460,angle=00000000,cos=3f800000,sin=00000000
+T64ROPE,i=1,pos=1,inv=3ee80460,angle=3ee80460,cos=3f662960,sin=3ee02848
+T64ROPE,i=1,pos=2,inv=3ee80460,angle=3f680460,cos=3f1ddcbe,sin=3f49886b
+T64ROPE,i=1,pos=3,inv=3ee80460,angle=3fae0348,cos=3e56c933,sin=3f7a4e21
+T64ROPE,i=2,pos=0,inv=3e5247ed,angle=00000000,cos=3f800000,sin=00000000
+T64ROPE,i=2,pos=1,inv=3e5247ed,angle=3e5247ed,cos=3f7a9f09,sin=3e50ce61
+T64ROPE,i=2,pos=2,inv=3e5247ed,angle=3ed247ed,cos=3f6ab600,sin=3ecc6b42
+T64ROPE,i=2,pos=3,inv=3e5247ed,angle=3f1db5f2,cos=3f50f00c,sin=3f13ec24
+T64ROPE,i=3,pos=0,inv=3dbe94c7,angle=00000000,cos=3f800000,sin=00000000
+T64ROPE,i=3,pos=1,inv=3dbe94c7,angle=3dbe94c7,cos=3f7ee472,sin=3dbe4e64
+T64ROPE,i=3,pos=2,inv=3dbe94c7,angle=3e3e94c7,cos=3f7b943c,sin=3e3d7b9a
+T64ROPE,i=3,pos=3,inv=3dbe94c7,angle=3e8eef95,cos=3f7616b6,sin=3e8d1620
+T64BENCH,SMOL_INIT,ctx=160,max_prompt=1,heap_used=0,rdram=8388608
+T64BENCH,SMOL_PROMPT,index=1,tokens=1,label=What is gravity?
+T64BENCH,SMOL_PREFILL,n=1,total_ticks=1003266,dma_ticks=4172,rsp_ticks=482165,epilogue_ticks=42185,quant_ticks=6374,attn_ticks=199972,norm_act_ticks=80673,rom_bytes=49962016,heap_used=0
+T64BENCH,SMOL_PREFILL_HEAD,head_ticks=143485
+T64BENCH,SMOL_TOKEN,n=0,id=830,pos=1,logit_milli=12036,hex=2a2a
+T64BENCH,FALCON_TOKEN,n=0,id=830,logits_crc=4b782faa
+T64BENCH,SMOL_STEP,n=1,total_ticks=966422,dma_ticks=1408,rsp_ticks=465802,epilogue_ticks=41201,quant_ticks=6701,attn_ticks=197249,norm_act_ticks=79028,rom_bytes=49473568,heap_used=0
+T64BENCH,SMOL_STEP_SPLIT,n=1,fwd=837094,head=129328
+T64BENCH,SMOL_TOKEN,n=1,id=11401,pos=2,logit_milli=22502,hex=5363686564756c65
+T64BENCH,FALCON_TOKEN,n=1,id=11401,logits_crc=094e9b14
+T64BENCH,SMOL_STEP,n=2,total_ticks=1140469,dma_ticks=1173,rsp_ticks=571922,epilogue_ticks=47914,quant_ticks=6975,attn_ticks=224203,norm_act_ticks=88971,rom_bytes=49473568,heap_used=0
+T64BENCH,SMOL_STEP_SPLIT,n=2,fwd=980109,head=160360
+T64BENCH,SMOL_TOKEN,n=2,id=813,pos=3,logit_milli=-2037,hex=206f66
+T64BENCH,FALCON_TOKEN,n=2,id=813,logits_crc=87566577
+T64BENCH,SMOL_TEXT_DONE,generated=3,prompt_tokens=1
+T64BENCH,SMOL_RUN_DONE,1
+native falcon decoder: ok

@@ -1,0 +1,30 @@
+[01m[Kfalcon_decoder.c:[m[K In function '[01m[Ksd_generate[m[K':
+[01m[Kfalcon_decoder.c:4049:18:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Kdiagnostic_ticks[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 4049 |         uint64_t [01;35m[Kdiagnostic_ticks[m[K = 0;
+      |                  [01;35m[K^~~~~~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:3930:14:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Kprefill_ui_ticks[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 3930 |     uint64_t [01;35m[Kprefill_ui_ticks[m[K = 0;
+      |              [01;35m[K^~~~~~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:3929:14:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Kprefill_diag_ticks[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 3929 |     uint64_t [01;35m[Kprefill_diag_ticks[m[K = 0;
+      |              [01;35m[K^~~~~~~~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:[m[K At top level:
+[01m[Kfalcon_decoder.c:834:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ksd_ring_publish_head[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  834 | static void [01;35m[Ksd_ring_publish_head[m[K(const uint32_t *chosen, uint32_t K)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:652:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ksd_cursor_advance[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  652 | static void [01;35m[Ksd_cursor_advance[m[K(const sd_t *s, sd_cursor_t *c)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:189:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ksd_stream_wait[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  189 | static void [01;35m[Ksd_stream_wait[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:183:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ksd_stream_begin[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  183 | static void [01;35m[Ksd_stream_begin[m[K(void *dst, uint32_t rom_offset, uint32_t len)
+      |             [01;35m[K^~~~~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:170:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ksd_writeback[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  170 | static void [01;35m[Ksd_writeback[m[K(void *p, size_t n)
+      |             [01;35m[K^~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:151:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ksd_gemv_submit_batch2[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  151 | static void [01;35m[Ksd_gemv_submit_batch2[m[K(const uint8_t *weights,
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~~[m[K
+patched hardware_telemetry.z64: header[0x3b:0x3e]=NZL (32 KiB SRAM)

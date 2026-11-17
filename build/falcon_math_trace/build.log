@@ -1,0 +1,34 @@
+    [CC] falcon_decoder.c
+[01m[Kfalcon_decoder.c:[m[K In function '[01m[Ksd_generate[m[K':
+[01m[Kfalcon_decoder.c:4079:18:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Kdiagnostic_ticks[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 4079 |         uint64_t [01;35m[Kdiagnostic_ticks[m[K = 0;
+      |                  [01;35m[K^~~~~~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:3968:14:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Kprefill_ui_ticks[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 3968 |     uint64_t [01;35m[Kprefill_ui_ticks[m[K = 0;
+      |              [01;35m[K^~~~~~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:3967:14:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Kprefill_diag_ticks[m[K' [[01;35m[K-Wunused-variable[m[K]
+ 3967 |     uint64_t [01;35m[Kprefill_diag_ticks[m[K = 0;
+      |              [01;35m[K^~~~~~~~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:[m[K At top level:
+[01m[Kfalcon_decoder.c:933:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ksd_ring_publish_head[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  933 | static void [01;35m[Ksd_ring_publish_head[m[K(const uint32_t *chosen, uint32_t K)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:706:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ksd_cursor_advance[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  706 | static void [01;35m[Ksd_cursor_advance[m[K(const sd_t *s, sd_cursor_t *c)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:237:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ksd_stream_wait[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  237 | static void [01;35m[Ksd_stream_wait[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:231:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ksd_stream_begin[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  231 | static void [01;35m[Ksd_stream_begin[m[K(void *dst, uint32_t rom_offset, uint32_t len)
+      |             [01;35m[K^~~~~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:218:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ksd_writeback[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  218 | static void [01;35m[Ksd_writeback[m[K(void *p, size_t n)
+      |             [01;35m[K^~~~~~~~~~~~[m[K
+[01m[Kfalcon_decoder.c:199:13:[m[K [01;35m[Kwarning: [m[K'[01m[Ksd_gemv_submit_batch2[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  199 | static void [01;35m[Ksd_gemv_submit_batch2[m[K(const uint8_t *weights,
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~~[m[K
+    [LD] ../../build/falcon_math_trace/falcon_math_trace.elf
+      text       data        bss      total filename
+    173400      50524     105092     329016 ../../build/falcon_math_trace/falcon_math_trace.elf
+    [Z64] falcon_math_trace.z64

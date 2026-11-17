@@ -1,0 +1,4 @@
+    [LD] build/falcon_sd_verify/falcon_sd_verify.elf
+      text       data        bss      total filename
+    188760      27628      24280     240668 build/falcon_sd_verify/falcon_sd_verify.elf
+    [Z64] falcon_sd_verify.z64

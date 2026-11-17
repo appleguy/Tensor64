@@ -1,0 +1,79 @@
+sandbox_extension_issue_file_to_process failed for /Applications/ares.app: 1 (Operation not permitted)
+2026-11-16 20:59:27.458 ares[68642:160012049] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T/dev.ares.ares.savedState
+2026-11-16 20:59:29.824 ares[68642:160012799] Resizing output buffers to 1536, 1152
+Loaded falcon_ares_fpstrict
+Vulkan disabled: using software RDP
+T64LIVE,BOOT,usb=0,emu=1,recovery_kind=0,recovery_held=0
+Tensor64 Hardware Benchmark
+
+Falcon model benchmark
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=1
+Tensor64 Hardware Benchmark
+
+Loading Falcon model from ROM
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=2
+T64BENCH,PI_TIMING_REQUEST,requested_lat=-1,requested_pwd=-1,requested_pgs=-1,requested_rls=-1,boot_lat=64,boot_pwd=18,boot_pgs=7,boot_rls=3
+Tensor64 Hardware Benchmark
+
+Model ready; starting decode
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=3
+T64BENCH,HEAP_SAFETY,heap_top=0x806e5000,slab0=0x80711800,headroom=182272
+T64BENCH,SMOL_INIT,ctx=160,max_prompt=1,heap_used=6838416,rdram=8388608
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=1
+T64BENCH,SMOL_PROMPT,index=1,tokens=1,label=What is gravity?
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+(prefill...)
+
+[run] tokens=0 last=0.0s
+margin=0.00 [............]
+T64BENCH,SMOL_PREFILL,n=1,total_ticks=442574846,dma_ticks=302170726,rsp_ticks=33530232,epilogue_ticks=52195662,quant_ticks=3421456,attn_ticks=45356905,norm_act_ticks=3805300,rom_bytes=48616480,heap_used=6838416
+T64BENCH,PI_ROOFLINE_STEP,n=1,desc_issued=237,bytes_issued=48614400,desc_completed=237,bytes_completed=48614400,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=23124713,dma_ticks=433111311
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=2
+T64BENCH,PI_ROOFLINE,n=1,desc_issued=237,bytes_issued=48614400,desc_completed=237,bytes_completed=48614400,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=23124713,dma_ticks=433111311
+T64BENCH,PI_ROOFLINE_TOTAL,n=1,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=23172311,dma_ticks=440747681
+T64BENCH,SMOL_PREFILL_HEAD,head_ticks=69380653
+T64WATCH,HEARTBEAT,seq=4
+T64BENCH,SMOL_TOKEN,n=0,id=830,pos=1,logit_milli=12035,hex=2a2a
+T64BENCH,FALCON_TOKEN,n=0,id=830,logits_crc=ce8e3f1d
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**
+
+[run] tokens=1 last=9.4s
+margin=0.71 [#...........]
+T64WATCH,HEARTBEAT,seq=5
+T64WATCH,HEARTBEAT,seq=6
+T64BENCH,SMOL_STEP,n=1,total_ticks=450321448,dma_ticks=309428667,rsp_ticks=33530451,epilogue_ticks=52191812,quant_ticks=3428373,attn_ticks=45841683,norm_act_ticks=3819242,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=1,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=16384796,dma_ticks=440746985
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=3
+T64BENCH,PI_ROOFLINE,n=1,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=16384796,dma_ticks=440746985
+T64BENCH,PI_ROOFLINE_TOTAL,n=1,desc_issued=484,bytes_issued=98942976,desc_completed=484,bytes_completed=98942976,desc_consumed=484,bytes_consumed=98942976,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=39557107,dma_ticks=881494666
+T64BENCH,SMOL_STEP_SPLIT,n=1,fwd=380937783,head=69383665
+T64BENCH,SMOL_TOKEN,n=1,id=11401,pos=2,logit_milli=22510,hex=5363686564756c65
+T64BENCH,FALCON_TOKEN,n=1,id=11401,logits_crc=23aa1a6e
+T64BENCH,SMOL_TEXT_DONE,generated=2,prompt_tokens=1
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=4
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule
+
+[done] tokens=2 last=9.6s
+STATUS,actual_decode,passed
+FALCON PI TELEMETRY
+The model pack is being read from cartridge ROM.
+Keep the console connected to a display.
+
+PI sweeps run with VI scanout active.

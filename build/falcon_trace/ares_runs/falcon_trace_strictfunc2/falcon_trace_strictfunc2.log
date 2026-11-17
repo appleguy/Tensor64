@@ -1,0 +1,153 @@
+sandbox_extension_issue_file_to_process failed for /Applications/ares.app: 1 (Operation not permitted)
+2026-11-16 19:47:01.254 ares[23018:157650781] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T/dev.ares.ares.savedState
+2026-11-16 19:47:03.311 ares[23018:157651428] Resizing output buffers to 1536, 1152
+Loaded falcon_trace_strictfunc2
+Vulkan disabled: using software RDP
+T64LIVE,BOOT,usb=0,emu=1,recovery_kind=0,recovery_held=0
+Tensor64 Hardware Benchmark
+
+Falcon model benchmark
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=1
+Tensor64 Hardware Benchmark
+
+Loading Falcon model from ROM
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=2
+T64BENCH,PI_TIMING_REQUEST,requested_lat=-1,requested_pwd=-1,requested_pgs=-1,requested_rls=-1,boot_lat=64,boot_pwd=18,boot_pgs=7,boot_rls=3
+Tensor64 Hardware Benchmark
+
+Model ready; starting decode
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=3
+T64BENCH,HEAP_SAFETY,heap_top=0x806e6000,slab0=0x80711800,headroom=178176
+T64BENCH,SMOL_INIT,ctx=160,max_prompt=1,heap_used=6838416,rdram=8388608
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=1
+T64BENCH,SMOL_PROMPT,index=1,tokens=1,label=What is gravity?
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+(prefill...)
+
+[run] tokens=0 last=0.0s
+margin=0.00 [............]
+T64BENCH,FALCON_LAYER_CRC,step=prefill,phase=embed,crc=caf73598
+T64BENCH,FALCON_STAGE_CRC,stage=norm_in,xn=1460ac56,act=db8bc241,scale=fca835b7
+T64BENCH,FALCON_STAGE_CRC,stage=in_dots,crc=988c1899
+T64BENCH,FALCON_STAGE_CRC,stage=in_epi_inputs,raw=3bc8bd48,meta=3bc8bd48,dot=332931,gsum=12825,scale=3bc80000,bias=bd480000,dotf=44fe0196,biasf=c41c8e20,pair=44afba86,acc=44afba86
+T64BENCH,FALCON_STAGE_CRC,stage=in_epi,crc=4bdd6e1a
+T64BENCH,FALCON_STAGE_CRC,stage=in_out_bits,v0=be168a5a,v1=3e3c39be,v2=bf1ab1cc,v3=3e0a1e6b,v4=3e2c4a57,v5=bdea1e90,v6=3e1bb71a,v7=3e2d12ec
+T64BENCH,FALCON_STAGE_CRC,stage=in,proj=4bdd6e1a
+T64BENCH,FALCON_STAGE_CRC,stage=mamba,y=4b8d7af2
+T64BENCH,FALCON_STAGE_CRC,stage=qkv,q=e81e92b8,k=b508a32e,v=f100db05
+T64BENCH,FALCON_STAGE_CRC,stage=rope,q=e81e92b8,k=b508a32e
+T64BENCH,FALCON_STAGE_CRC,stage=attention,q=33c6d225
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=0,crc=c604875d
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=1,crc=e10bd4db
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=2,crc=19319eed
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=3,crc=a2d21402
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=4,crc=139fad84
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=5,crc=a884167c
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=6,crc=4fd1849f
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=7,crc=2720bad2
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=8,crc=00582da0
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=9,crc=cc1b77a5
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=10,crc=c130e79d
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=11,crc=b1250df1
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=12,crc=ecd599cb
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=13,crc=d3cbf832
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=14,crc=1f8a44d8
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=15,crc=8987f27f
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=16,crc=263f3e7a
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=17,crc=6585b342
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=18,crc=caec67c4
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=19,crc=e3bc6ab5
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=20,crc=a050f9b9
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=21,crc=d7468161
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=22,crc=cd091fe4
+T64BENCH,FALCON_LAYER_CRC,step=prefill,layer=23,crc=92529326
+T64BENCH,SMOL_PREFILL,n=1,total_ticks=469475483,dma_ticks=180058522,rsp_ticks=34393646,epilogue_ticks=68595852,quant_ticks=3433972,attn_ticks=45298418,norm_act_ticks=3809981,rom_bytes=48616480,heap_used=6838416
+T64BENCH,PI_ROOFLINE_STEP,n=1,desc_issued=237,bytes_issued=48614400,desc_completed=237,bytes_completed=48614400,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=49918930,dma_ticks=433112893
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=2
+T64BENCH,PI_ROOFLINE,n=1,desc_issued=237,bytes_issued=48614400,desc_completed=237,bytes_completed=48614400,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=49918930,dma_ticks=433112893
+T64BENCH,PI_ROOFLINE_TOTAL,n=1,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=49966990,dma_ticks=440748815
+T64BENCH,SMOL_PREFILL_HEAD,head_ticks=68403352
+T64WATCH,HEARTBEAT,seq=4
+T64BENCH,SMOL_TOKEN,n=0,id=830,pos=1,logit_milli=12035,hex=2a2a
+T64BENCH,FALCON_TOKEN,n=0,id=830,logits_crc=ce8e3f1d
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**
+
+[run] tokens=1 last=10.0s
+margin=0.71 [#...........]
+T64WATCH,HEARTBEAT,seq=5
+T64BENCH,FALCON_LAYER_CRC,step=1,phase=embed,crc=2aa679a1
+T64BENCH,FALCON_STAGE_CRC,stage=in_dots,crc=9bbbdf0f
+T64BENCH,FALCON_STAGE_CRC,stage=in_epi_inputs,raw=3bc8bd48,meta=3bc8bd48,dot=863601,gsum=81872,scale=3bc80000,bias=bd480000,dotf=45a4b804,biasf=c579da80,pair=449f2b10,acc=449f2b10
+T64BENCH,FALCON_STAGE_CRC,stage=in_epi,crc=ad5421a9
+T64BENCH,FALCON_STAGE_CRC,stage=in_out_bits,v0=3e641c38,v1=3e2ba57b,v2=bf68a855,v3=beaf2a53,v4=bd46c2d6,v5=c01429f9,v6=3e0c420f,v7=3e97ea61
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=0,crc=781a257d
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=1,crc=6ac3e17e
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=2,crc=3695edfe
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=3,crc=e4bf6d18
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=4,crc=5dec8537
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=5,crc=ab331b2b
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=6,crc=99b63720
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=7,crc=ed7ceba8
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=8,crc=e7b8fbe0
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=9,crc=90a9ae00
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=10,crc=b94ef160
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=11,crc=bd871058
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=12,crc=6a18b44d
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=13,crc=351e0578
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=14,crc=74a49f7d
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=15,crc=730cdb07
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=16,crc=e99d58c1
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=17,crc=a3412d78
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=18,crc=8c1635ef
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=19,crc=7ffdc376
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=20,crc=dae811b7
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=21,crc=1d2c4581
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=22,crc=483f67e8
+T64BENCH,FALCON_LAYER_CRC,step=1,layer=23,crc=d09ed32f
+T64WATCH,HEARTBEAT,seq=6
+T64BENCH,SMOL_STEP,n=1,total_ticks=476155177,dma_ticks=191964010,rsp_ticks=34387401,epilogue_ticks=68613915,quant_ticks=3437789,attn_ticks=45794710,norm_act_ticks=3822702,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=1,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=41961972,dma_ticks=440746868
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=3
+T64BENCH,PI_ROOFLINE,n=1,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=41961972,dma_ticks=440746868
+T64BENCH,PI_ROOFLINE_TOTAL,n=1,desc_issued=484,bytes_issued=98942976,desc_completed=484,bytes_completed=98942976,desc_consumed=484,bytes_consumed=98942976,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=91928962,dma_ticks=881495683
+T64BENCH,SMOL_STEP_SPLIT,n=1,fwd=407753222,head=68401955
+T64BENCH,SMOL_TOKEN,n=1,id=11401,pos=2,logit_milli=22510,hex=5363686564756c65
+T64BENCH,FALCON_TOKEN,n=1,id=11401,logits_crc=23aa1a6e
+T64BENCH,SMOL_TEXT_DONE,generated=2,prompt_tokens=1
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=4
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule
+
+[done] tokens=2 last=10.2s
+STATUS,actual_decode,passed
+FALCON PI TELEMETRY
+The model pack is being read from cartridge ROM.
+Keep the console connected to a display.
+
+PI sweeps run with VI scanout active.
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=5
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=6
+STATUS,model_pi_suite,passed,rsp_checksum=a72f98e1
+STATUS,model_pi_overall,passed
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=7
+STATUS,model_pi_suite,passed
+T64BENCH,SMOL_RUN_DONE,1
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=8
+STATUS,capture,passed
+T64BENCH,SAVE_DMA_COMPLETE,DONE,seq=9
