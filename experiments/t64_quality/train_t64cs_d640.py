@@ -1001,6 +1001,8 @@ def main() -> None:
     ap.add_argument("--torch-profile-steps", type=int, default=1,
                     help="Number of consecutive optimizer steps in the profiler window (default 1)")
     ap.add_argument("--qat-bits", type=int, default=4, help="Tile fake-quant bit width (4 = existing behavior)")
+    ap.add_argument("--qat-hot-int3", action="store_true",
+                    help="Fake-quant only the 47 census hot tensors at 3 bits; keep remaining tensors at INT4")
     ap.add_argument("--qat-scale", choices=("fp32", "q15"), default="fp32",
                     help="QAT dequantization scales: legacy FP32 or deployed Q15/FP16 storage")
     ap.add_argument("--no-persona-eval", action="store_true", help="Skip persona benchmark at checkpoints")
@@ -1465,12 +1467,17 @@ def main() -> None:
     from experiments.t64_quality.qat_bits_v1 import apply_qat_bits
     if args.qat_scale == "q15" and args.qat_bits != 4:
         raise ValueError("--qat-scale q15 requires --qat-bits 4 (CDB3 INT4 ABI)")
+    if args.qat_hot_int3 and args.qat_bits != 4:
+        raise ValueError("--qat-hot-int3 requires --qat-bits 4 (only the 47 census tensors use 3 bits)")
     apply_qat_bits(args.qat_bits)
     cfg = T64CSConfig(vocab_size=runtime_vocab_size, max_seq_len=runtime_max_seq_len, **arch_overrides)
     torch.manual_seed(args.seed)
     random.seed(args.seed)
     model = T64CSHybrid(cfg).to(device)
     model.set_qat_scale(args.qat_scale)
+    if args.qat_hot_int3:
+        from experiments.t64_quality.qat_scales import hot_census_names, set_qat_tensor_bits
+        set_qat_tensor_bits(model, hot_census_names(), bits=3, scale_mode=args.qat_scale)
     model.device_telemetry = bool(args.device_telemetry)
     model.moe_telemetry_log_only = bool(args.moe_telemetry_log_only or args.s2_no_sync)
     model.s2_no_sync = bool(args.s2_no_sync)
@@ -1540,6 +1547,8 @@ def main() -> None:
     opt_ctx: Dict[str, Any] = {}
     if args.qat_fused and (args.qat_fast or args.qat_bits != 4):
         raise ValueError("--qat-fused is mutually exclusive with --qat-fast and requires --qat-bits 4")
+    if args.qat_hot_int3 and (args.qat_fast or args.qat_fused):
+        raise ValueError("--qat-hot-int3 is mutually exclusive with --qat-fast and --qat-fused")
     if active_opt_flags:
         from experiments.t64_quality import kernel_optimizations as kopt
         opt_ctx = kopt.apply_optimizations(model, cfg, active_opt_flags, device=device, compile_mode=args.compile)
@@ -2087,6 +2096,8 @@ def main() -> None:
             d["distributed"] = ddp_checkpoint_contract(args, world_size, mix, tokenizer_path, run_meta["arch_config"])
         if args.qat_bits != 4:
             d["qat_bits"] = args.qat_bits
+        if args.qat_hot_int3:
+            d["qat_hot_int3"] = True
         if args.lr_schedule == "wsd":
             d["lr_schedule"] = args.lr_schedule
             d["wsd_cooldown_frac"] = args.wsd_cooldown_frac

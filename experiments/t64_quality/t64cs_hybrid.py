@@ -223,7 +223,10 @@ class SwiGLU(nn.Module):
 
     def forward(self, x: torch.Tensor, qat: bool = False) -> torch.Tensor:
         q = qat_quantizer(self, fake_quantize_tile_int4) if qat else (lambda w: w)
-        return F.linear(F.silu(F.linear(x, q(self.gate_proj.weight))) * F.linear(x, q(self.up_proj.weight)), q(self.down_proj.weight))
+        qg = qat_quantizer(self.gate_proj, q) if qat else q
+        qu = qat_quantizer(self.up_proj, q) if qat else q
+        qd = qat_quantizer(self.down_proj, q) if qat else q
+        return F.linear(F.silu(F.linear(x, qg(self.gate_proj.weight))) * F.linear(x, qu(self.up_proj.weight)), qd(self.down_proj.weight))
 
 
 def _fq_stacked(w: torch.Tensor, quantize=None) -> torch.Tensor:
@@ -395,10 +398,14 @@ def attention(attn: T64Q1Attention, x: torch.Tensor, cos: torch.Tensor, sin: tor
         return fast(attn, x, cos, sin, qat, kv, gate)
     b, s, _ = x.shape
     q_fn = qat_quantizer(attn, fake_quantize_tile_int4) if qat else (lambda w: w)
-    q = F.linear(x, q_fn(attn.q_proj.weight)).view(b, s, attn.n_heads, attn.head_dim).transpose(1, 2)
+    qq = qat_quantizer(attn.q_proj, q_fn) if qat else q_fn
+    qk = qat_quantizer(attn.k_proj, q_fn) if qat else q_fn
+    qv = qat_quantizer(attn.v_proj, q_fn) if qat else q_fn
+    qo = qat_quantizer(attn.o_proj, q_fn) if qat else q_fn
+    q = F.linear(x, qq(attn.q_proj.weight)).view(b, s, attn.n_heads, attn.head_dim).transpose(1, 2)
     if kv is None:
-        k = F.linear(x, q_fn(attn.k_proj.weight)).view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
-        v = F.linear(x, q_fn(attn.v_proj.weight)).view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
+        k = F.linear(x, qk(attn.k_proj.weight)).view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
+        v = F.linear(x, qv(attn.v_proj.weight)).view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
         q, k = apply_rotary_pos_emb(q, k, cos, sin)
     else:
         k, v = kv
@@ -407,7 +414,7 @@ def attention(attn: T64Q1Attention, x: torch.Tensor, cos: torch.Tensor, sin: tor
     out = F.scaled_dot_product_attention(q, k.repeat_interleave(rep, dim=1), v.repeat_interleave(rep, dim=1), is_causal=True)
     if gate is not None:
         out = out * torch.sigmoid(gate(x)).transpose(1, 2).unsqueeze(-1)
-    out = F.linear(out.transpose(1, 2).contiguous().view(b, s, -1), q_fn(attn.o_proj.weight))
+    out = F.linear(out.transpose(1, 2).contiguous().view(b, s, -1), qo(attn.o_proj.weight))
     return out, (k, v)
 
 

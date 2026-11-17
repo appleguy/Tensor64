@@ -66,6 +66,33 @@ def set_qat_scale(model, mode):
             del module._qat_quantize
 
 
+def hot_census_names(census_path=None):
+    """Return the 47 census-selected shared matrix parameter names for 3-bit QAT."""
+    import json
+    from pathlib import Path
+    p = Path(census_path) if census_path is not None else (
+        Path(__file__).resolve().parents[2] / "codesign/binding_chain_750/ecz3_lowbit/CENSUS.json"
+    )
+    return json.loads(p.read_text())["summary"]["lossy_hard_clipping_plans"]["10_percent"]["selected_tensors"]
+
+
+def set_qat_tensor_bits(model, tensor_names, bits: int = 3, *, scale_mode: str = "fp32"):
+    """Override tile fake-quant bit width on specific Linear.weight parameters only."""
+    if bits not in (3, 4):
+        raise ValueError("bits must be 3 or 4")
+    from experiments.t64_quality.model import fake_quantize_tile_int4
+    stats = getattr(model, "_qat_scale_stats", None) if scale_mode == "q15" else None
+    modules = dict(model.named_modules())
+    params = dict(model.named_parameters())
+    fn = partial(fake_quantize_tile_int4, scale_mode=scale_mode, stats=stats, bits=bits)
+    for name in tensor_names:
+        if name not in params or not name.endswith(".weight"):
+            raise ValueError(f"unsupported QAT tensor override: {name}")
+        mod_name = name[:-len(".weight")]
+        mod = modules[mod_name]
+        mod._qat_quantize = fn
+
+
 def qat_forward(model, forward, *args, **kwargs):
     if getattr(model, "qat_scale", "fp32") == "fp32" or not model.qat_enabled:
         return forward(*args, **kwargs)

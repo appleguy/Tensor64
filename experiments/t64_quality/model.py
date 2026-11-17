@@ -42,17 +42,21 @@ class T64Q1Config:
 
 
 def fake_quantize_tile_int4(w: torch.Tensor, tile_rows: int = 8, tile_cols: int = 64,
-                            *, scale_mode: str = "fp32", stats=None) -> torch.Tensor:
-    """Fake-quantize a 2D weight matrix using INT4 symmetric quantization per 8x64 tile.
+                            *, scale_mode: str = "fp32", stats=None, bits: int = 4) -> torch.Tensor:
+    """Fake-quantize a 2D weight matrix using INT4/INT3 symmetric quantization per 8x64 tile.
 
     Matches the Tensor64 b1_q14 tile format contract:
-    - Code range: [-8, 7] (INT4 signed)
-    - Scale per 8-row x 64-column tile: scale = max(|tile|) / 7.0
+    - Code range: [-8, 7] (INT4) or [-4, 3] (INT3) signed
+    - Scale per 8-row x 64-column tile: scale = max(|tile|) / qmax
     - Opt-in q15: keep those codes, dequantize with the stored Q0.15 scale.
     - Straight-Through Estimator (STE) for gradient backpropagation.
     """
     if scale_mode not in ("fp32", "q15"):
         raise ValueError("scale_mode must be fp32 or q15")
+    if bits not in (3, 4):
+        raise ValueError("bits must be 3 or 4")
+    qmax = 7.0 if bits == 4 else 3.0
+    qmin = -8.0 if bits == 4 else -4.0
     rows, cols = w.shape
     assert rows % tile_rows == 0, f"rows {rows} not divisible by tile_rows {tile_rows}"
     if cols % tile_cols:
@@ -60,7 +64,7 @@ def fake_quantize_tile_int4(w: torch.Tensor, tile_rows: int = 8, tile_cols: int 
         # columns; quantize the padded matrix and crop (e.g. 672-wide MoE/shared FFN down_proj, 10.5 tiles).
         pad = tile_cols - cols % tile_cols
         return fake_quantize_tile_int4(F.pad(w, (0, pad)), tile_rows, tile_cols,
-                                       scale_mode=scale_mode, stats=stats)[:, :cols]
+                                       scale_mode=scale_mode, stats=stats, bits=bits)[:, :cols]
 
     # Reshape into tiles: (num_row_tiles, tile_rows, num_col_tiles, tile_cols)
     num_row_tiles = rows // tile_rows
@@ -70,10 +74,10 @@ def fake_quantize_tile_int4(w: torch.Tensor, tile_rows: int = 8, tile_cols: int 
 
     # Compute max absolute value per (tile_rows x tile_cols) tile
     max_val = w_tiles.abs().amax(dim=(-2, -1), keepdim=True)
-    scales = torch.clamp(max_val / 7.0, min=1e-8)
+    scales = torch.clamp(max_val / qmax, min=1e-8)
 
-    # Quantize to [-8, 7]
-    codes = torch.clamp(torch.round(w_tiles / scales), -8.0, 7.0)
+    # Quantize to [qmin, qmax]
+    codes = torch.clamp(torch.round(w_tiles / scales), qmin, qmax)
     if scale_mode == "q15":
         from experiments.t64_quality.qat_scales import q15_tile_scale
         w_quant = codes * q15_tile_scale(scales, stats=stats)
