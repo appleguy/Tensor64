@@ -1,0 +1,63 @@
+{
+  "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611",
+  "eval_files": [
+    "loop_eval_questions95.jsonl",
+    "fixed95_references.jsonl",
+    "panel391.jsonl",
+    "blind_screen_128_prompts.jsonl"
+  ],
+  "method": "exact 13-token contiguous token subsequence, uint64 rolling hash candidate plus token-by-token verification; per-doc boundaries respected",
+  "pool_limit": "250k admitted docs each",
+  "results": {
+    "fineweb_dedup0.jsonl": {
+      "docs": 250000,
+      "body_tokens": 310373993,
+      "docs_with_exact_13_token_eval_shingle_verified": 3,
+      "hit_doc_ids": [
+        "fineweb_dedup0:0de263a368827cf1da7081be4ea1",
+        "fineweb_dedup0:512f7f7db6b64093c62db144038a",
+        "fineweb_dedup0:22b7161947dc076ed0885ff8c0e0"
+      ]
+    },
+    "dclm_edu0.jsonl": {
+      "docs": 250000,
+      "body_tokens": 404070458,
+      "docs_with_exact_13_token_eval_shingle_verified": 15,
+      "hit_doc_ids": [
+        "dclm_edu0:a0ffe1d371e8c23adffa26298d0f",
+        "dclm_edu0:6a1a2b07b7da93724d43f1321a12",
+        "dclm_edu0:84ef4ef2d498a4309c9a7ca32833",
+        "dclm_edu0:f39cdee240a2f1e62a0581257ecb",
+        "dclm_edu0:9036755424684acb9e9b54063026",
+        "dclm_edu0:429694cdc99f08245a492a5e489a",
+        "dclm_edu0:71e483682aa70d2738088b5f06a5",
+        "dclm_edu0:6c76c01e14d83267df6a96ecb2ea",
+        "dclm_edu0:24b552bf5a29aa37e7c46ba4b9ba",
+        "dclm_edu0:564fb33983e99a194371fb4f73a2",
+        "dclm_edu0:7468d2d53a56946e717f889f8e6f",
+        "dclm_edu0:6a4fcdf6f8d37209225cd5f0791a",
+        "dclm_edu0:e0bb7ccaff86fe990f4e53849aa9",
+        "dclm_edu0:cddac201a0dab5da3d189bc56565",
+        "dclm_edu0:756f4d7a39c5c11d5d52202e3992"
+      ]
+    },
+    "cosmopedia0.jsonl": {
+      "docs": 250000,
+      "body_tokens": 226437456,
+      "docs_with_exact_13_token_eval_shingle_verified": 10,
+      "hit_doc_ids": [
+        "cosmopedia0:0ea2862764ad9c46f39a55de9d9c",
+        "cosmopedia0:8ff6206611f20d4b9eac5527364a",
+        "cosmopedia0:731cee48e5f0afb59d183bb094dd",
+        "cosmopedia0:f199375ae68ec0246d15a16adb99",
+        "cosmopedia0:4f46044d532e272835ffe740a327",
+        "cosmopedia0:4cf3195b03fba52c1bd8b3c6f4f2",
+        "cosmopedia0:6d1afb8a3ba30444efa3243e332b",
+        "cosmopedia0:a7660c0b9aaa345ffdbee9285211",
+        "cosmopedia0:37375145bb669c1d9f77e3b1dd11",
+        "cosmopedia0:82411a23f2de5248a795bf785459"
+      ]
+    }
+  },
+  "elapsed_seconds": 1715.5
+}

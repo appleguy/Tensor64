@@ -11,3 +11,8 @@ https://huggingface.co/datasets/common-pile/comma_v0.1_training_dataset	2026-11-
 https://github.com/r-three/common-pile/	2026-11-17	repo	Maintained source-processing repository includes collection/filtering/source code and MIT code license (S114).
 https://huggingface.co/blog/stellaathena/common-pile	2026-11-17	docs	Maintainer reports ablations beat Common Corpus/OLC/KL3M, tie Pile/OSCAR, lag FineWeb; legacy book OCR remains weakness (S115).
 https://huggingface.co/datasets/kernelmachine/open-license-corpus	2026-11-17	docs	OLC is 228B-token permissive English pool but lacks additional quality/PII filtering; overlaps other pools (S116).
+local://corpus-refresh-research/EVAL_SCAN_RECEIPT.json	2026-11-17	paper	Exact 13-token scan over 250k docs/source finds 3 FineWeb, 15 DCLM and 10 Cosmopedia exact-overlap docs; context adjudication pending (S117).
+https://docs.nostalgialab.org/	2026-11-17	docs	NostalgiaDB offers metadata SQLite exports for 45 platforms behind login; no training data license evidence in docs (S118).
+https://nostalgialab.org/programs	2026-11-17	docs	NostalgiaDB describes 1977–2005 game records, but API availability is restricted and no explicit corpus reuse license established (S119).
+https://retro.gg/api	2026-11-17	docs	Retro Spirit API explicitly NC-ND/noncommercial; exclude from model training (S120).
+https://www.regvault.org/terms	2026-11-17	docs	REG-Vault terms prohibit commercial description reuse and bulk export; exclude absent separate grant (S121).
