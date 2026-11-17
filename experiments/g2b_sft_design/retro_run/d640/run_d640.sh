@@ -1,7 +1,8 @@
 #!/bin/bash
 # Long retro run restarted on D640 + mix-8K (console layout: 8 q heads, sh576/ex512/E10) on WRX80 GPU2 (RTX 3090). Resumable: rerun the same command.
 # Install next to run_retro.sh: /srv/wrx-windows/T/Tensor64/b-913l8-retro/run_d640.sh (log run_d640.log). Do not start while run_retro.sh holds GPU2.
-# usage: run_d640.sh [extra trainer args]   Same schedule as run_retro.sh: 16x256x32 = 131,072 tok/update, re-warm 100, WSD 4e-4 hold, last 15% decay,
+# usage: run_d640.sh [trainer args] [--d640-trainer FILE --d640-seq-len N --d640-grad-accum N --d640-perf-coalesce N]
+#   Same default schedule: 16x256x32 = 131,072 tok/update, re-warm 100, WSD 4e-4 hold, last 15% decay,
 #   QAT int4 q15 from step 0, Engram LR x5, compiled + profiled, ckpt every 1908 updates (~250M tokens). STEPS (50000 = 6.55B tokens) overrides.
 # env: TRAINER=<file in experiments/t64_quality> (default train_t64cs_d640.py; train_t64cs_d640_perf.py = 95df5cd0 coalesce, +18% at 270 W)
 # env: DATA=<mix dir> (default $T/mix8k)  MIX=<--mix shares> (default fineweb=0.17,tinystories=0.53,instruct=0.30); swapped
@@ -19,16 +20,61 @@ FROZEN=$E/d640-8k-frozen   # tokenizer.json sha256 27ac228a, architecture.json s
 ARCH=${ARCH:-$FROZEN/architecture.json}
 REVIEW=${REVIEW:-$T/review/review_checkpoint.sh}
 REVIEW_EVERY=${REVIEW_EVERY:-1000000000}
-mkdir -p "$SAVE/profile"
 export CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=2 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=$CODE
 INIT_ARGS=(); [ -z "${INIT:-}" ] || INIT_ARGS=(--init-from "$INIT")
+TRAINER=${TRAINER:-train_t64cs_d640.py}
+SEQ_LEN=${SEQ_LEN:-256}
+GRAD_ACCUM=${GRAD_ACCUM:-32}
+PERF_COALESCE=${PERF_COALESCE:-}
+PRINT_CONFIG=0
+TRAIN_ARGS=()
+while (($#)); do
+  case "$1" in
+    --d640-trainer) TRAINER=$2; shift 2 ;;
+    --d640-seq-len) SEQ_LEN=$2; shift 2 ;;
+    --d640-grad-accum) GRAD_ACCUM=$2; shift 2 ;;
+    --d640-perf-coalesce) PERF_COALESCE=$2; shift 2 ;;
+    --d640-print-config) PRINT_CONFIG=1; shift ;;
+    --) shift; TRAIN_ARGS+=("$@"); break ;;
+    *) TRAIN_ARGS+=("$1"); shift ;;
+  esac
+done
+case "$TRAINER" in
+  train_t64cs_d640.py|train_t64cs_d640_perf.py) ;;
+  *) echo "unsupported D640 trainer: $TRAINER" >&2; exit 2 ;;
+esac
+[[ "$SEQ_LEN" =~ ^[0-9]+$ ]] && ((SEQ_LEN > 0)) || { echo "invalid --d640-seq-len: $SEQ_LEN" >&2; exit 2; }
+[[ "$GRAD_ACCUM" =~ ^[0-9]+$ ]] && ((GRAD_ACCUM > 0)) || { echo "invalid --d640-grad-accum: $GRAD_ACCUM" >&2; exit 2; }
+PERF_ARGS=()
+EFFECTIVE_COALESCE=1
+if [ -n "$PERF_COALESCE" ]; then
+  [ "$TRAINER" = train_t64cs_d640_perf.py ] || { echo "--d640-perf-coalesce requires --d640-trainer train_t64cs_d640_perf.py" >&2; exit 2; }
+  case "$PERF_COALESCE" in 1|2|4) PERF_ARGS=(--perf-coalesce "$PERF_COALESCE") ;; *) echo "invalid --d640-perf-coalesce: $PERF_COALESCE" >&2; exit 2 ;; esac
+  EFFECTIVE_COALESCE=$PERF_COALESCE
+elif [ "$TRAINER" = train_t64cs_d640_perf.py ]; then
+  # Match the wrapper's CLI default explicitly so preflight and launch agree.
+  EFFECTIVE_COALESCE=2
+  PERF_ARGS=(--perf-coalesce "$EFFECTIVE_COALESCE")
+fi
+if ((PRINT_CONFIG)); then
+  ((GRAD_ACCUM % EFFECTIVE_COALESCE == 0)) || { echo "grad_accum must be divisible by perf_coalesce" >&2; exit 2; }
+  EFFECTIVE_BATCH=$((16 * EFFECTIVE_COALESCE))
+  EFFECTIVE_ACCUM=$((GRAD_ACCUM / EFFECTIVE_COALESCE))
+  TOKENS_PER_UPDATE=$((EFFECTIVE_BATCH * SEQ_LEN * EFFECTIVE_ACCUM))
+  TOKENS_PER_FORWARD=$((EFFECTIVE_BATCH * SEQ_LEN))
+  printf 'trainer=%s seq_len=%s batch_size=%s grad_accum=%s perf_coalesce=%s effective_batch=%s effective_grad_accum=%s tokens_per_forward=%s tokens_per_update=%s\n' \
+    "$TRAINER" "$SEQ_LEN" 16 "$GRAD_ACCUM" "${PERF_COALESCE:-$([ "$TRAINER" = train_t64cs_d640_perf.py ] && echo 2 || echo off)}" \
+    "$EFFECTIVE_BATCH" "$EFFECTIVE_ACCUM" "$TOKENS_PER_FORWARD" "$TOKENS_PER_UPDATE"
+  exit 0
+fi
+mkdir -p "$SAVE/profile"
 
 train() {
   cd "$CODE"
-  /home/tech/t64-venv/bin/python experiments/t64_quality/${TRAINER:-train_t64cs_d640.py} \
+  /home/tech/t64-venv/bin/python experiments/t64_quality/$TRAINER \
     --data-dir ${DATA:-$T/mix8k} --save-dir "$SAVE" \
     --tokenizer $FROZEN/tokenizer.json --arch-file "$ARCH" "${INIT_ARGS[@]}" \
-    --seed 1996 --steps ${STEPS:-50000} --batch-size 16 --seq-len 256 --grad-accum 32 \
+    --seed 1996 --steps ${STEPS:-50000} --batch-size 16 --seq-len "$SEQ_LEN" --grad-accum "$GRAD_ACCUM" "${PERF_ARGS[@]}" \
     --mix ${MIX:-fineweb=0.17,tinystories=0.53,instruct=0.30} --no-persona-eval --device cuda \
     --lr 0.0004 --lr-schedule wsd --wsd-cooldown-frac 0.15 --min-lr-frac 0.1 --warmup 100 \
     --weight-decay 0.1 --engram-lr-mult 5.0 --aux-coef 0.01 \
@@ -37,7 +83,7 @@ train() {
     --ckpt-every-minutes 20 --latest-generations 2 --finite-guard abort --step-timing \
     --compile model --defer-telemetry --fused-ce chunked --pinned-prefetch --moe-fast compact \
     --engram-vector-hash --device-telemetry --defer-stats --moe-telemetry-log-only --s2-no-sync --moe-dispatch static \
-    --torch-profile-dir "$SAVE/profile" --torch-profile-step 20 --pause-file "$SAVE/PAUSE" "$@"
+    --torch-profile-dir "$SAVE/profile" --torch-profile-step 20 --pause-file "$SAVE/PAUSE" "${TRAIN_ARGS[@]}"
 }
 step() { tail -1 "$SAVE/progress.jsonl" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["step"])' 2>/dev/null || echo 0; }
 label() { python3 -c 'import sys; t=int(sys.argv[1]); print(f"{t//10**9}B" if t % 10**9 == 0 else f"{t//10**6}M")' "$1"; }
