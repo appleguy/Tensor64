@@ -26,7 +26,12 @@ static double mn_exp(double x) {
     return p * s.d;
 }
 
-static float bf(uint16_t be) { union { uint32_t u; float f; } v; v.u = (uint32_t)be << 16; return v.f; }
+/* BF16 -> FP32; denormal BF16 flush to +-0 (the VR4300 cannot do denormals, FCR31.FS) */
+static float bf(uint16_t be) {
+    union { uint32_t u; float f; } v;
+    v.u = (be & 0x7f80u) ? (uint32_t)be << 16 : (uint32_t)(be & 0x8000u) << 16;
+    return v.f;
+}
 static uint16_t rd16(const uint8_t *p) { return (uint16_t)((p[0] << 8) | p[1]); }
 static float fbits(unsigned int u) { union { unsigned int u; float f; } v; v.u = u; return v.f; }
 
@@ -103,18 +108,24 @@ int monad_step(MonadCtx *c, int tok, int pos, float *hidden) {
     int first = c->window && pos + 1 > c->window ? pos + 1 - c->window : 0;
     for (int l = 0; l < LAYERS; ++l) {
         uint64_t lo = off_layer(l);
-        float *kc = c->cache + ((size_t)slot * LAYERS + l) * 2 * D, *vc = kc + D;
+        float *kc = c->kv_rd ? c->rec : c->cache + ((size_t)slot * LAYERS + l) * 2 * D, *vc = kc + D;
         if (rmsnorm(c, lo + LN1, x, xn)) return 1;
         if (matvec(c, lo + WQ, D, D, xn, q)) return 1;
         if (matvec(c, lo + WK, D, D, xn, kc)) return 1;
         if (matvec(c, lo + WV, D, D, xn, vc)) return 1;
         rope(q, pos); rope(kc, pos);
+        if (c->kv_rd) { /* external KV (SDRAM): layer-major [l][MONAD_MAXPOS] records of K[D],V[D] */
+            uint64_t base = ((uint64_t)l * MONAD_MAXPOS) * (2 * D * sizeof(float));
+            if (c->kv_wr(c->kv_user, base + (uint64_t)pos * (2 * D * sizeof(float)), c->rec, 2 * D * sizeof(float))) return 3;
+            if (pos && c->kv_rd(c->kv_user, base, c->kvbuf, (uint32_t)pos * (2 * D * sizeof(float)))) return 3;
+            memcpy(c->kvbuf + (size_t)pos * 2 * D, c->rec, 2 * D * sizeof(float));
+        }
         for (int h = 0; h < NH; ++h) {
             double m = -1e300;
             int n = pos + 1 - first;
             for (int t = 0; t < n; ++t) {
                 int p = first + t, s = c->window ? p % c->window : p;
-                const float *kk = c->cache + ((size_t)s * LAYERS + l) * 2 * D + h * HD;
+                const float *kk = (c->kv_rd ? c->kvbuf + (size_t)p * 2 * D : c->cache + ((size_t)s * LAYERS + l) * 2 * D) + h * HD;
                 double a = 0.0;
                 for (int j = 0; j < HD; ++j) a += (double)q[h * HD + j] * (double)kk[j];
                 c->sc[t] = a * 0.125;
@@ -126,7 +137,8 @@ int monad_step(MonadCtx *c, int tok, int pos, float *hidden) {
                 double a = 0.0;
                 for (int t = 0; t < n; ++t) {
                     int s = c->window ? (first + t) % c->window : first + t;
-                    a += c->sc[t] * (double)c->cache[((size_t)s * LAYERS + l) * 2 * D + D + h * HD + j];
+                    a += c->sc[t] * (double)(c->kv_rd ? c->kvbuf[(size_t)(first + t) * 2 * D + D + h * HD + j]
+                                                      : c->cache[((size_t)s * LAYERS + l) * 2 * D + D + h * HD + j]);
                 }
                 att[h * HD + j] = (float)(a / sum);
             }

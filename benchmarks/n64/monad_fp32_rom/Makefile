@@ -4,7 +4,7 @@ endif
 
 PROJECT_ROOT ?= ../../..
 BUILD_DIR ?= build
-MONAD_WINDOW ?= 32
+MONAD_WINDOW ?= 0
 MONAD_BANK_LBA ?= 9600000
 MONAD_RUN_ID ?= 1
 
