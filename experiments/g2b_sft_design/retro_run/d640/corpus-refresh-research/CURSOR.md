@@ -766,3 +766,8 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Near-dedup session 23597/PID 71377 remains live at 23:52 elapsed / ~13.4GB RSS. `lsof` shows current input `common_corpus_9/subset_58_9.parquet`, progressing through CC group 9. No output/result has been emitted; do not restart.
 - All 320 CC tokenization and the pass124 partial exact/quality snapshots remain as recorded above. This near job still excludes P2/retro, and source acquisition, schema, rights, language-aware quality and full-set decontamination/final output remain incomplete.
 - Next: continue polling the same near-dedup process through terminal completion, then validate its output and resume remaining gates.
+
+## Pass 132 — near-dedup reaches acquired DCLM Parquet
+- Revalidated native goal and lane files. The prior near-dedup process has advanced beyond CC group 9 and Cosmopedia inputs into acquired DCLM shard `000_00001.parquet`; PID 71377/session 23597 is live at 27:24 elapsed / ~14.7GB RSS. This is continued signature processing, not emitted metrics.
+- Near scope remains the fixed 332-Parquet snapshot; P2/retro excluded and the upstream inventory is incomplete. No outcome is claimed for near duplicates.
+- Next: continue observing this same worker through terminal completion, then validate output coverage and counts before taking final gates.
