@@ -1,4 +1,4 @@
-Incomplete: pass 10, first-person RTX 3090 report found (~21.7K prefill tok/s at loaded 256K context); 3070/4090 scoring speeds, reproducibility and top-K quality remain open.
+Incomplete: pass 11, source audit confirms RTX 3090 ~21.7K prefill is one method-poor author report; 3070/4090 scoring speeds, reproducibility and top-K quality remain open.
 
 ## Pass 10 update: exact RTX 3090 report, method-poor
 An archived mirror of a first-person report says unquantized LFM3-1.7B on an exact RTX 3090 achieved approximately 21.7K prefill tok/s and 384 decode tok/s with the full 256K context loaded (~3.9GB). This is the first exact-3090 reported value in the corpus and corrects earlier tracker-only absence language. Treat it as reported, not a confirmed/reproducible benchmark: no command, llama.cpp revision, prompt length, repetitions, or measurement protocol was supplied, and nothing shows all-position logits extraction or top-K reduction was included. The original X endpoint returned 403; an archive preserves the post and author reply.
@@ -33,3 +33,6 @@ Opened URLs: 86; saved source notes: 78; R19/R20 five queries each. Not saturate
 - Still no direct RTX 3070/4090 measurement and no exact LFM3/3090 (non-Ti) report in the checked public tracker. No published all-position top-K scoring t/s or top-K quant set overlap.
 
 Opened URLs: 95; saved source notes: 87; R21 five exact model/card queries. Not saturated. M1 remains queued/unreviewed.
+
+## Pass 11 update: provenance and reproducibility bounds
+R24-R25 reconfirmed the single source chain behind the RTX3090 ~21.7K prefill value: the RTX3090 recipe tracker links one X post, and DiggTop's separate digest attributes the 384 tok/s decode figure to that same author and explicitly labels the digest a transcription, not an independent re-measurement. Therefore this remains one reported prefill measurement, not two. Official LiquidAI model-card benchmarking uses llama.cpp Q4_0 at 32K context, batch 1 and 100 generated tokens, but on AMD/Apple/phone devices only. A current llama.cpp RTX3090 issue demonstrates kernel/build/configuration differences can shift prefill on a different model; it supports pinning the entire benchmark setup, not any LFM3 performance extrapolation. Target-card 3070/4090 evidence remains absent from these searches; estimates remain excluded.

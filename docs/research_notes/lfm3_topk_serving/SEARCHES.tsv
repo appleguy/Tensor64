@@ -86,3 +86,12 @@ utc	query	opened URLs	S-ids
 2026-11-17T02:44:00Z	R23 query 3: “384” “21.7K” LFM3 RTX 3090 prefill	RTX3090 community report; target-card query or archived X mirror; adjacent RTX3060 community report	S92-S97; X source attempt returned 403
 2026-11-17T02:44:00Z	R23 query 4: “LFM3-1.7B” “256K context” “RTX 3090” prefill 21.7k	RTX3090 community report; target-card query or archived X mirror; adjacent RTX3060 community report	S92-S97; X source attempt returned 403
 2026-11-17T02:44:00Z	R23 query 5: “running all 6 new LFM3 models” RTX 3060 2048 prefill	RTX3090 community report; target-card query or archived X mirror; adjacent RTX3060 community report	S92-S97; X source attempt returned 403
+2026-11-17T02:48:00Z	R24 query 1: LFM3-1.7B RTX 3090 21.7K prefill benchmark llama.cpp	Exact RTX3090 provenance; RTX3070/4090 LFM3 records; reproducible llama.cpp settings	S98; S100; repeated RTX3090 recipe/mirror pages
+2026-11-17T02:48:00Z	R24 query 2: "21.7K" "LFM3" RTX 3090	Exact RTX3090 provenance; RTX3070/4090 LFM3 records; reproducible llama.cpp settings	S98; S100; repeated RTX3090 recipe/mirror pages
+2026-11-17T02:48:00Z	R24 query 3: site:github.com LFM3 RTX 3090 pp512 benchmark	Exact RTX3090 provenance; RTX3070/4090 LFM3 records; reproducible llama.cpp settings	no new relevant opened source
+2026-11-17T02:48:00Z	R24 query 4: LiquidAI LFM3 1.7B RTX 3070 prefill llama.cpp benchmark	Exact RTX3090 provenance; RTX3070/4090 LFM3 records; reproducible llama.cpp settings	no new relevant opened source
+2026-11-17T02:49:00Z	R25 query 1: "2115244678056464384" llama.cpp LFM3 benchmark command	Exact RTX3090 provenance; RTX3070/4090 LFM3 records; reproducible llama.cpp settings	no new relevant opened source
+2026-11-17T02:49:00Z	R25 query 2: "LFM3-1.7B" "RTX 4090" prefill tok/s measured	Exact RTX3090 provenance; RTX3070/4090 LFM3 records; reproducible llama.cpp settings	no new relevant opened source
+2026-11-17T02:49:00Z	R25 query 3: site:reddit.com/r/LocalLLaMA "LFM3" "RTX 4090" benchmark	Exact RTX3090 provenance; RTX3070/4090 LFM3 records; reproducible llama.cpp settings	no new relevant opened source
+2026-11-17T02:49:00Z	R25 query 4: site:github.com/ggerganov/llama.cpp LFM3 benchmark pp512 issue	Exact RTX3090 provenance; RTX3070/4090 LFM3 records; reproducible llama.cpp settings	no new relevant opened source
+2026-11-17T02:49:00Z	R25 query 5: LFM3 llama.cpp 3090 prefill 21700 command benchmark	Exact RTX3090 provenance; RTX3070/4090 LFM3 records; reproducible llama.cpp settings	no new relevant opened source
