@@ -1074,6 +1074,8 @@ def main() -> None:
         placement = apply_process_affinity("performance")
         print(f"[cpu-affinity] role=P logical_cpus={placement['logical_cpus']}"
               f" efficiency_class={placement['efficiency_class']} mask={placement['mask_hex']}", flush=True)
+    if args.compile_fullgraph and args.torch_profile_dir is not None:
+        print("[*] skipping step-profiler hooks with --compile-fullgraph", flush=True)
     sdpa_env = os.environ.get("T64_SDPA_BACKEND")
     if sdpa_env is not None:
         from experiments.t64_quality.sdpa_override import apply_sdpa_override, parse_sdpa_override
@@ -2248,7 +2250,8 @@ def main() -> None:
         for g in opt.param_groups:
             g["lr"] = lr * g["lr_mult"]
 
-        if (args.torch_profile_dir is not None and step == profile_window.start
+        if (args.torch_profile_dir is not None and not args.compile_fullgraph
+                and step == profile_window.start
                 and device.type == "cuda"):
             from experiments.t64_quality.step_profiler import StepProfiler
             active_profiler = StepProfiler(model, opt, args.torch_profile_dir)
