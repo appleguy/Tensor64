@@ -498,3 +498,6 @@ https://proceedings.mlr.press/v306/li26dr.html	2026-11-17	paper	WinQ proposes sp
 https://aclanthology.org/anthology-files/anthology-files/pdf/naacl/2025.naacl-long.117.pdf	2026-11-17	paper	MoE expert merging by simple averaging can suffer interference and require fine-tuning; distinct from same-run checkpoint averaging.
 https://arxiv.org/abs/2611.15271	2026-11-17	paper	Small MoE layout changes can flip >90% routing decisions while preserving quality; routing is sensitive to small changes.
 https://arxiv.org/abs/2610.05329	2026-11-17	paper	PTQ-aware averaging benefits are fragile and kernel/quantization dependent; not validated for D640 QAT checkpoint averaging.
+https://arxiv.org/abs/2609.16179	2026-11-17	paper	Z-loss gradients depend on architecture/fused path/active-route scaling; same scalar coefficient need not mean same update.
+https://arxiv.org/abs/2408.15664	2026-11-17	paper	Loss-Free Balancing controls expert bias without auxiliary gradients; standard auxiliary coefficient has balance-quality tradeoff.
+https://github.com/pytorch/torchtitan/blob/main/torchtitan/models/common/moe/moe.py	2026-11-17	repo	TorchTitan implementation separates bias-only routing correction from gate scores and adds a post-step load-balance bias update.
