@@ -2,7 +2,7 @@ import contextlib, hashlib, os, pathlib, select, sys, time
 root=pathlib.Path(__file__).resolve().parents[3]; sys.path.insert(0,str(root/'scripts'))
 import sc64_live as live
 from sc64_lock import sc64_session
-busy=pathlib.Path('/Volumes/NVM/Paperclip/workspaces/platform-lead-outside/lanes/CONSOLE-BUSY')
+busy=pathlib.Path('/Volumes/NVM/AI_Agent_Runtime/state/t64-lanes/CONSOLE-BUSY')
 @contextlib.contextmanager
 def reserve_console():
  fd=os.open(busy,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
@@ -17,7 +17,7 @@ out=pathlib.Path('/Volumes/NVM/Tensor64-Private/working/g3_cpu_group_probe/t64-p
 out.mkdir(parents=True,exist_ok=True)
 run=int(sys.argv[1]); log=out/f'guest-{run}.log'
 if log.exists(): raise SystemExit('capture exists')
-if pathlib.Path('/Volumes/NVM/Paperclip/workspaces/platform-lead-outside/lanes/CONSOLE-BUSY').exists(): raise SystemExit('console reserved')
+if pathlib.Path('/Volumes/NVM/AI_Agent_Runtime/state/t64-lanes/CONSOLE-BUSY').exists(): raise SystemExit('console reserved')
 live.guard()
 with sc64_session('CPU group probe',wait_timeout=3600,hold_timeout=300,preflight_ping=True,teardown_reboot=True), reserve_console():
  port=live.choose_port(); cp=live.deployer_cmd(port,['upload','--reboot','--save-type','sram','--no-shadow',str(rom)],timeout=180)

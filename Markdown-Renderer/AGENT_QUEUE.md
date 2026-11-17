@@ -1,4 +1,6 @@
-# Tensor64 Markdown Renderer: durable Paperclip execution queue
+# Historical snapshot — Tensor64 Markdown Renderer Paperclip queue
+
+This 2026-11-03 queue and its issue/run references are retained as historical context; the queue is not an active Tensor64 work ledger.
 
 Updated 2026-11-03 03:10 Pacific. This is an **existing Tensor64 project** in Paperclip, not a new mission, lead, or replica.
 

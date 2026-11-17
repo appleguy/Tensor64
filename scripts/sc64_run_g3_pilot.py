@@ -18,7 +18,7 @@ BANK = PRIVATE / 'sol11_synthetic_trained_geometry_v1.bin'
 VERIFY = PRIVATE / 'sd_verify_ffna_trainedgeom_v1/sd_file_verify.z64'
 EXPECTED = PRIVATE / 't75_frozen_physical_v2/replay.log'
 OUTPUT = Path('/Volumes/NVM/Tensor64-Private/working/sabi-sc64-runs')
-INBOX = Path('/Volumes/NVM/Paperclip/workspaces/platform-lead-outside/lanes/t64-hw-sonnet/INBOX.md')
+INBOX = Path('/Volumes/NVM/AI_Agent_Runtime/state/t64-lanes/t64-hw-sonnet/INBOX.md')
 PINS = {
     'rom_sha256': '3ceabcfba7370b635c4b6bb438931f76129ce6db16fb37bcef1cf98a8a25447c',
     'elf_sha256': '2dcc96e7c9192ac4aa65e6841670ba07f7ddca531f36cc150a33a6a75cc26841',

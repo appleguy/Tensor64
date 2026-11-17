@@ -7,7 +7,7 @@ out=pathlib.Path('/Volumes/NVM/Tensor64-Private/working/cpu_whole_numerics_probe
 out.mkdir(parents=True,exist_ok=True)
 run=int(sys.argv[1]); log=out/f'guest-{run}.log'
 if log.exists(): raise SystemExit('capture exists')
-if pathlib.Path('/Volumes/NVM/Paperclip/workspaces/platform-lead-outside/lanes/CONSOLE-BUSY').exists(): raise SystemExit('console reserved')
+if pathlib.Path('/Volumes/NVM/AI_Agent_Runtime/state/t64-lanes/CONSOLE-BUSY').exists(): raise SystemExit('console reserved')
 live.guard()
 with sc64_session('whole numerics probe',wait_timeout=3600,hold_timeout=300,preflight_ping=True,teardown_reboot=True):
  port=live.choose_port(); cp=live.deployer_cmd(port,['upload','--reboot','--save-type','sram','--no-shadow',str(rom)],timeout=180)

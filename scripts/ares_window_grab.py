@@ -114,7 +114,7 @@ def main():
                 "Path B screencapture blocked by TCC: Screen Recording permission needed for /usr/sbin/screencapture "
                 "or terminal runtime.\n"
             )
-            inbox_path = Path("/Volumes/NVM/Paperclip/workspaces/platform-lead-outside/lanes/tensor64-lead/INBOX.md")
+            inbox_path = Path("/Volumes/NVM/AI_Agent_Runtime/state/t64-lanes/tensor64-lead/INBOX.md")
             if inbox_path.exists():
                 with open(inbox_path, "a") as f:
                     f.write(inbox_note)

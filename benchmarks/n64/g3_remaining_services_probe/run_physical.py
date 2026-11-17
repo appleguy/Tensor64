@@ -12,7 +12,7 @@ run = int(sys.argv[1])
 log = out / f'guest-{run}.log'
 if log.exists():
     raise SystemExit('capture exists')
-if pathlib.Path('/Volumes/NVM/Paperclip/workspaces/platform-lead-outside/lanes/CONSOLE-BUSY').exists():
+if pathlib.Path('/Volumes/NVM/AI_Agent_Runtime/state/t64-lanes/CONSOLE-BUSY').exists():
     raise SystemExit('console reserved')
 
 live.guard()

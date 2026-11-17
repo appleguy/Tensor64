@@ -7,7 +7,7 @@ on a hard overrun and drops PACE-EXEMPT from lanes that keep no ledger.
 """
 import argparse, hashlib, json, os, re, subprocess, time
 
-LANES = '/Volumes/NVM/Paperclip/workspaces/platform-lead-outside/lanes'
+LANES = '/Volumes/NVM/AI_Agent_Runtime/state/t64-lanes'
 STATE = '/Volumes/NVM/AI_Agent_Runtime/state/t64-research'
 DEDUPE_S = 12 * 3600
 
