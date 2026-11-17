@@ -50,7 +50,7 @@ static void check_split_128(e_state *s) {
 int main(void) {
     uint8_t gemv_codes[256], gemv_scales[16];
     int16_t gemv_act[64];
-    int32_t gemv_sums[1], gemv_out[8];
+    int32_t gemv_out[8];
     memset(gemv_codes, 0x99, sizeof gemv_codes);
     for (unsigned i = 0; i < sizeof gemv_scales; i += 2) {
         gemv_scales[i] = 0x40;

@@ -8,6 +8,7 @@ static bool g3_cpu_split_matrix(const e_mat *m) {
     return false;
 }
 static bool g3_cpu_suffix(const e_mat *m, const e_quant *q, unsigned first, int32_t *out) {
+    if (m->scale_exp > 1) return false;
     const unsigned groups = (m->cols + 63u) / 64u;
     /* PI owns these source lines before this callback; RSP only reads them. */
     for (unsigned g = 0; g < groups; ++g) {
@@ -37,6 +38,7 @@ static bool g3_cpu_suffix(const e_mat *m, const e_quant *q, unsigned first, int3
             unsigned scale = e_scale_q15(m, row, g);
             if (scale > 32767u) return false;
             int64_t p = (int64_t)dot * scale;
+            if (m->scale_exp) p *= 2;
             total += p >= 0 ? p / 512 : -((-p + 511) / 512);
         }
         if (total < INT32_MIN || total > INT32_MAX) return false;

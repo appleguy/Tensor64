@@ -47,10 +47,10 @@ static bool attn(void *ctx,void *state,unsigned layer){
 typedef struct { e_state *s; const e_mat *g,*u; bool issue_done[O_CHUNKS][2]; } fctx;
 static bool f_issue(fctx *p,unsigned c,bool up){
     const e_mat *m=up?p->u:p->g;unsigned off=c*O_ROWS;
-    e_mat part={O_ROWS,m->cols,m->codes+(size_t)off*m->cols/2,m->scales+(size_t)off*m->cols/256};
+    e_mat part={O_ROWS,m->cols,m->codes+(size_t)off*m->cols/2,m->scales+(size_t)off*m->cols/256,m->scale_exp};
     t64_quant tq={(int16_t*)p->s->quant.act,(int32_t*)p->s->quant.sums,p->s->quant.scale,part.cols};
     int32_t *dst=p->s->q6+(up?E_F:0)+off;
-    bool ok=t64_gemv_i4_q6((const t64_mat*)&part,&tq,dst);
+    bool ok=t64_gemv_i4_q6_exp((const t64_mat*)&part,&tq,part.scale_exp,dst);
     p->issue_done[c][up]=ok;
     return ok;
 }

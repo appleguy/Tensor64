@@ -33,6 +33,7 @@ static void g3_edge_group_observe(const e_mat *m, unsigned path) {
 #endif
 static bool g3_tile_epilogue(void *ctx, const e_mat *m, const e_quant *q, float *out) {
     (void)ctx;
+    if (m->scale_exp) return false; /* RSP overlay has no exponent ABI yet. */
     if (m->rows % 32 || m->cols % 64 || m->rows * 4u > DOT_BYTES) {
         int32_t *dots = state.q6;
         if (!rsp_gemv(ctx,m,q,dots)) return false;

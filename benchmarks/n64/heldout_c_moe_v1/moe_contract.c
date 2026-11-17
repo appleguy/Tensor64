@@ -108,7 +108,7 @@ static e_mat expert_mat(const uint8_t *bank,unsigned which) {
     unsigned off=0; e_mat m={0};
     for(unsigned i=0;i<=which;i++) {
         unsigned rows=i<2?512:512,cols=i<2?512:512;
-        e_mat cur={rows,cols,bank+off,bank+off+rows*cols/2};
+        e_mat cur={rows,cols,bank+off,bank+off+rows*cols/2,0};
         if(i==which) m=cur;
         off+=rows*cols/2+rows*cols/64*2;
     }

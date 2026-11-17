@@ -49,7 +49,7 @@ static void mark_cpu(void *p,bool begin){row_check*r=p;if(begin){for(unsigned i=
 static bool rsp_done(void*p,unsigned rows,int32_t*out){(void)p;(void)rows;(void)out;return true;}
 static void check_split(unsigned rows,unsigned cols,unsigned cpu){
     size_t cn=(size_t)rows*cols/2, sn=(size_t)rows*cols/256;uint8_t*codes=calloc(cn,1),*scales=calloc(sn,1);assert(codes&&scales);
-    e_mat m={rows,cols,codes,scales};row_check r={.codes=codes,.rows=rows,.cols=cols,.cpu_begin=rows-cpu,.cpu_count=cpu};w7_split_ops o={&r,NULL,mark_rsp,mark_cpu,rsp_done};
+    e_mat m={rows,cols,codes,scales,0};row_check r={.codes=codes,.rows=rows,.cols=cols,.cpu_begin=rows-cpu,.cpu_count=cpu};w7_split_ops o={&r,NULL,mark_rsp,mark_cpu,rsp_done};
     int32_t out[1024]={0};e_quant q={0};
     if(cpu) { o.cpu_rows=NULL; assert(w7_split_gemv_rows(&o,&m,&q,out,cpu)); }
     else assert(w7_full_split_gemv(&o,&m,&q,out));

@@ -33,7 +33,7 @@ static bool g3_head_b_pi(void *ctx, const e_mat *b, const e_quant *q, int32_t *o
             dma_read_async(g3_hb_buf[(c + 1) & 1], g3_head_b_rom + (c + 1) * G3_HB_REC, G3_HB_REC);
             inflight = true;
         }
-        e_mat sub = {G3_HB_ROWS, 128, cur, cur + G3_HB_CODES};
+        e_mat sub = {G3_HB_ROWS, 128, cur, cur + G3_HB_CODES, b->scale_exp};
         if (!rsp_gemv(ctx, &sub, q, out + c * G3_HB_ROWS)) ok = false;
     }
     if (inflight) dma_wait();

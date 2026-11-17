@@ -99,7 +99,7 @@ typedef struct {
 static inline e_mat w7_split_tail(const e_mat *m, unsigned rsp_rows) {
     e_mat tail = {m->rows - rsp_rows, m->cols,
                   m->codes + (size_t)rsp_rows * m->cols / 2,
-                  m->scales + (size_t)rsp_rows * m->cols / 256};
+                  m->scales + (size_t)rsp_rows * m->cols / 256, m->scale_exp};
     return tail;
 }
 static inline bool w7_split_gemv_rows(const w7_split_ops *o, const e_mat *m, const e_quant *q,

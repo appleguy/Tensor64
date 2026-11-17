@@ -20,6 +20,7 @@ static bool g3_ffn_overlap(void *ctx, const void *model_ptr, void *state_ptr, un
     e_state *s=state_ptr; const e_model *m=model_ptr;
     const e_mat *w=m->w[layer], *ex=m->moe_w[layer];
     const e_quant *q=&s->quant;
+    if (w[M_WG].scale_exp || w[M_WU].scale_exp || ex[0].scale_exp || ex[1].scale_exp) return false;
     if (w[M_WG].rows!=E_F || w[M_WU].rows!=E_F ||
         ex[0].rows!=X5V6_MOE_EXPERT || ex[1].rows!=X5V6_MOE_EXPERT ||
         ex[0].cols!=E_D || ex[1].cols!=E_D || E_D%64) return false;

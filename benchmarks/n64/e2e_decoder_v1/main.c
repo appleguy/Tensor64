@@ -105,7 +105,7 @@ static uint32_t phys24(const void *p) { return PhysicalAddr(p) & 0xffffffu; }
 
 static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) {
     (void)ctx;
-    if (m->rows % 32 || m->cols % 64 || m->rows * 4u > DOT_BYTES) return false;
+    if (m->scale_exp || m->rows % 32 || m->cols % 64 || m->rows * 4u > DOT_BYTES) return false;
     data_cache_hit_writeback((void *)q->act, m->cols * sizeof(int16_t));
     data_cache_hit_writeback((void *)q->sums, (m->cols / 64) * sizeof(int32_t));
     rspq_write(scaled_overlay, 1,

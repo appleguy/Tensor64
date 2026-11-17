@@ -278,7 +278,7 @@ int main(void){
     /* Validate the 4096-column down projection, beyond the old 1024-column ABI limit. */
     {
         unsigned width=4096,off=2*(width*512/2+width*512/256);
-        e_mat m={512,width,bank+off,bank+off+512*width/2};
+        e_mat m={512,width,bank+off,bank+off+512*width/2,0};
         t64_quant q={wide->act,wide->sums,1,width};
         memset(wide->sums,0,sizeof(wide->sums));
         for(unsigned i=0;i<width;i++){int a=(int)(i*37%16383)-8191;wide->act[i]=a;wide->sums[i/64]+=a;}
