@@ -115,6 +115,49 @@ class QatFusedParity(unittest.TestCase):
                 self.assertLessEqual((outs[0][1][n] - outs[1][1][n]).abs().max().item(), TOL, n)
 
 
+class QatFusedBitwiseMatrix(unittest.TestCase):
+    """b-frdck review: dtype x scale-mode x shape matrix, forward and STE grad bit-identical to the reference."""
+
+    def test_bitwise_matrix(self):
+        g = torch.Generator().manual_seed(0)
+        for dt in (torch.float32, torch.bfloat16, torch.float16):
+            for mode in ("fp32", "q15"):
+                for shp in ((8, 32), (16, 100), (8, 64), (24, 672)):
+                    with self.subTest(dtype=dt, mode=mode, shape=shp):
+                        w = (torch.randn(*shp, generator=g) * 0.05).to(dt)
+                        a, b = w.clone().requires_grad_(True), w.clone().requires_grad_(True)
+                        yr, yf = ref(a, scale_mode=mode), fused(b, scale_mode=mode)
+                        up = torch.randn(yr.shape, generator=g).to(yr.dtype)
+                        (yr * up).sum().backward()
+                        (yf * up).sum().backward()
+                        self.assertEqual(yr.dtype, yf.dtype)
+                        self.assertTrue(torch.equal(yr, yf))
+                        self.assertEqual(a.grad.dtype, b.grad.dtype)
+                        self.assertTrue(torch.equal(a.grad, b.grad))
+
+    def test_nonfinite_nograd_retain_stacked(self):
+        for mode in ("fp32", "q15"):
+            for bad in (float("nan"), float("inf")):
+                w = torch.randn(8, 64)
+                w[0, 0] = bad
+                self.assertTrue(torch.equal(ref(w, scale_mode=mode).isnan(), fused(w, scale_mode=mode).isnan()))
+            w = torch.randn(8, 64)
+            self.assertFalse(fused(w, scale_mode=mode).requires_grad)
+            b = w.clone().requires_grad_(True)
+            y = fused(b, scale_mode=mode)
+            y.sum().backward(retain_graph=True)
+            y.sum().backward()
+            self.assertTrue(bool((b.grad == 2).all()))
+            s = torch.randn(3, 128, 64)
+            a2, b2 = s.clone().requires_grad_(True), s.clone().requires_grad_(True)
+            r = _fq_stacked(a2, lambda x: ref(x, scale_mode=mode))
+            f = _fq_stacked(b2, lambda x: fused(x, scale_mode=mode))
+            up = torch.randn(r.shape)
+            (r * up).sum().backward()
+            (f * up).sum().backward()
+            self.assertTrue(torch.equal(r, f) and torch.equal(a2.grad, b2.grad))
+
+
 class QatFusedFlagWiring(unittest.TestCase):
     src = TRAIN.read_text()
 
