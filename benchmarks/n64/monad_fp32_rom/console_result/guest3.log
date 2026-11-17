@@ -1,0 +1,31 @@
+[Debug]: Started
+Wrote 320x64 pixels to [screenshot-261117035209.647551000.png]
+T64STATUS,SCREEN,phase=BOOT,width=320,height=64,ticks=807192
+WARNING: Allocations beyond 4 MiB: this ROM requires the expansion pak to work properly.
+WARNING: Call assert_memory_expanded() or is_memory_expanded() in main to disable this warning.
+T64BENCH,MONAD_BEGIN,bank_lba=9600000,window=32,n_prompt=28,n_new=128,bank_bytes=113312256
+T64BENCH,MONAD_RESUME,pos=136,n_ids=109,gen=21
+T64BENCH,MONAD_TOKEN,n=109,id=659,hidden_crc=a429770f,step_ticks=2789280783
+T64BENCH,MONAD_CHECKPOINT,gen=22,next_pos=137,n_ids=110
+T64BENCH,MONAD_TOKEN,n=110,id=29,hidden_crc=a4fa8a99,step_ticks=2790186091
+T64BENCH,MONAD_TOKEN,n=111,id=174,hidden_crc=d220360e,step_ticks=2790335842
+T64BENCH,MONAD_TOKEN,n=112,id=174,hidden_crc=8f355697,step_ticks=2790361675
+T64BENCH,MONAD_TOKEN,n=113,id=659,hidden_crc=18d2d18a,step_ticks=2789993915
+T64BENCH,MONAD_TOKEN,n=114,id=29,hidden_crc=f1db2bae,step_ticks=2789675220
+T64BENCH,MONAD_TOKEN,n=115,id=174,hidden_crc=85d90746,step_ticks=2789689823
+T64BENCH,MONAD_TOKEN,n=116,id=174,hidden_crc=8ce94554,step_ticks=2789950086
+T64BENCH,MONAD_CHECKPOINT,gen=23,next_pos=144,n_ids=117
+T64BENCH,MONAD_TOKEN,n=117,id=659,hidden_crc=31fccfef,step_ticks=2794756318
+T64BENCH,MONAD_TOKEN,n=118,id=29,hidden_crc=9ac2fef5,step_ticks=2794792455
+T64BENCH,MONAD_TOKEN,n=119,id=174,hidden_crc=bf787ab0,step_ticks=2794776739
+T64BENCH,MONAD_TOKEN,n=120,id=174,hidden_crc=a0a863ce,step_ticks=2794350286
+T64BENCH,MONAD_TOKEN,n=121,id=659,hidden_crc=c9bfc502,step_ticks=3040594961
+T64BENCH,MONAD_TOKEN,n=122,id=29,hidden_crc=4329f98d,step_ticks=2794477277
+T64BENCH,MONAD_TOKEN,n=123,id=174,hidden_crc=15b5cd4a,step_ticks=2795237568
+T64BENCH,MONAD_TOKEN,n=124,id=174,hidden_crc=f31d4e4a,step_ticks=2794896051
+T64BENCH,MONAD_CHECKPOINT,gen=24,next_pos=152,n_ids=125
+T64BENCH,MONAD_TOKEN,n=125,id=659,hidden_crc=49cdf648,step_ticks=2795727580
+T64BENCH,MONAD_TOKEN,n=126,id=29,hidden_crc=e6ea6456,step_ticks=2795495690
+T64BENCH,MONAD_TOKEN,n=127,id=174,hidden_crc=fd4dae2e,step_ticks=2795791706
+T64BENCH,MONAD_DONE,1,sd_reads=36518,sd_bytes=2152942592
+T64BENCH,MONAD_EXIT,1

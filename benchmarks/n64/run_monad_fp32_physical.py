@@ -43,6 +43,7 @@ def main():
     ap.add_argument('--expected', type=Path, required=True, help='host rows: n id hidden_crc')
     ap.add_argument('--output', type=Path, required=True)
     ap.add_argument('--timeout', type=int, default=2900)
+    ap.add_argument('--prior-log', type=Path, action='append', default=[], help='earlier guest log(s) whose tokens seed the merge when resuming')
     ap.add_argument('--max-sessions', type=int, default=6)
     args = ap.parse_args()
     rom = args.rom.resolve()
@@ -54,6 +55,9 @@ def main():
     args.output.mkdir(parents=True)
     result = {'passed': False, 'tokens_expected': len(rows), 'sessions': []}
     merged = {}
+    for pl in args.prior_log:
+        for n, i, c in TOKEN.findall(pl.read_text(errors='replace')):
+            merged[int(n)] = (int(n), int(i), c.lower())
     EXIT = re.compile(r'T64BENCH,MONAD_EXIT,(\d+)')
     for sess_no in range(1, args.max_sessions + 1):
         with sc64_session(f'Monad FP32 SD-streamed decode session {sess_no}', wait_timeout=3600,

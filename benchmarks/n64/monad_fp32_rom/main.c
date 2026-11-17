@@ -152,7 +152,7 @@ static int run(void)
     }
     size_t cache_bytes = (size_t)MONAD_WINDOW * 64 * 2 * 256 * sizeof(float);
     g_ctx.rd = sd_rd; g_ctx.user = NULL; g_ctx.window = MONAD_WINDOW;
-    g_ctx.cache = malloc(cache_bytes);
+    g_ctx.cache = memalign(64, cache_bytes);
     if (!g_ctx.cache) { debugf("STATUS,cache_alloc,failed,bytes=%lu\n", (unsigned long)cache_bytes); return 0; }
     debugf("T64BENCH,MONAD_BEGIN,bank_lba=%lu,window=%d,n_prompt=%d,n_new=%d,bank_bytes=%lu\n",
            (unsigned long)MONAD_BANK_LBA, MONAD_WINDOW, MONAD_NPROMPT, MONAD_NNEW,
