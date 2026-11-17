@@ -517,3 +517,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Exact v1-only marker checkpoint advanced: Common Corpus 61 shards, 4,204,019 eligible rows / 5,741,390,977 tokens; FineWeb 4 files, 3,250,736 rows / 4,053,214,728 tokens; DCLM/Cosmopedia 0. These figures count only complete v1 markers, remain candidate totals, and are not final eligible/unique corpus totals.
 - Schema response remains missing; current-mix null license issue persists. No global dedup, near-dedup, quality acceptance, full-set decontam or final manifest yet.
 - Next: continue live full CC and current acquired Vault tokenization, then validate complete per-source coverage and run all-source dedup/quality/decontam.
+
+
+## Pass 96 — D640 tokenizer identity conflict surfaced
+- Revalidated active goal and workers. Current complete v1 markers: CC 62 shards / 4,269,816 rows / 5,843,965,290 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 1 / 789,000 / 1,289,311,122; Cosmopedia 0. CC PID 4912 and Vault PID 4931 remain active.
+- New tokenizer-agent mail states D640 8K is LFM3-matched 8192 tokenizer, path `/Volumes/NVM/Tensor64-Private/working/tok-match/best/LFM3-1.7B/8192/tokenizer.json`, SHA256 `4918b86541f7e04e9341513aaf1c3f7199573d283777fa81483d0cda30d91919`. Current authoritative D/TASK instead explicitly freezes `/Volumes/NVM/Tensor64-Private/working/d640-8k-frozen/tokenizer.json`, SHA256 `27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611`; direct hashes confirm both distinct files. Current tokenizer code verifies 27ac and all active outputs use it.
+- Sent conflict to `t64-corpus-sonnet` for authoritative decision and potential rebuild scope; no silent tokenizer switch. Continue under current D/TASK authority until clarified. Because token count/hash corpus identity could change, do not treat any checkpoint as final.
+- Other requirements remain incomplete: schema not agreed, Vault partial, near/exact global dedup and quality/decontam not run, consolidated manifest/recommendation absent.
