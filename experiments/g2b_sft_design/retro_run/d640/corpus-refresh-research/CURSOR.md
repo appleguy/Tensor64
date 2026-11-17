@@ -394,3 +394,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Seven folder-index convenience samples span 86.23M–102.85M tokens/shard. This observed range should not be interpreted as the full distribution; no cross-file exact dedup or semantic/quality/heldout filtering.
 - No new search round; 185 sources; saturation and M1/M2 unchanged.
 - Next: measure other shard patterns/folders; quantify cross-shard dedup and verify row metadata/license coverage before settling capacity.
+
+
+## Pass 80 (2026-11-17)
+- Re-read TASK/GOAL/CURSOR; sampled folder 8 shard `common_corpus_8/subset_1_1.parquet` (397,230,296 compressed bytes), pinned G4a. Under the same narrow target filter English + Written + exact PD/CC0, it had zero selected documents among 46,573 rows; script receipt `cc_measure_single_shard_pass80.json`. Follow-up metadata-only profile confirms this is not a parser failure: dominant English PD rows (10,903) are labeled Spoken; 3,613 English Spoken rows are CC-By-SA; 3,245 rows are Multilingual Semantic data CC0; rest include spoken and code. Profile `cc_measure_single_shard_pass80_profile.json`.
+- This provides a concrete counterexample to treating each shard as comparable yield: folder 8's first shard is outside the exact English-written filter by composition. Do not count its large raw shard size as eligible token capacity. Whether English spoken audio transcripts should qualify is an open mix decision (different distribution/modality and CC licenses), not silently included in this conservative text corpus.
+- Source count 185; no internet search round; saturation 0/3, M1/M2 remain outstanding.
+- Next: stratify at collection-folder and open_type/language_type level; consider permissible English spoken rows only as an explicit separate bin, and avoid unweighted scaling from selected shard means.

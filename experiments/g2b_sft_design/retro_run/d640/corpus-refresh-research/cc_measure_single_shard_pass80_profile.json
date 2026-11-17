@@ -1,0 +1,70 @@
+{
+  "revision": "307910e4c5d040d6f318e6edf2a2b97849155771",
+  "path": "common_corpus_8/subset_1_1.parquet",
+  "manifest_sha256": "6eb08d308f4877cc1ce561a1daa20836f0544d11226cf8f6d9c9cfa02f894739",
+  "rows": 46573,
+  "eligible_english_written_pd_cc0_rows": 0,
+  "top_language_type_license_rows": [
+    {
+      "language": "English",
+      "language_type": "Spoken",
+      "license": "Public Domain",
+      "rows": 10903
+    },
+    {
+      "language": "English",
+      "language_type": "Spoken",
+      "license": "CC-By-SA",
+      "rows": 3613
+    },
+    {
+      "language": "Multilingual",
+      "language_type": "Semantic data",
+      "license": "CC0",
+      "rows": 3245
+    },
+    {
+      "language": "JavaScript",
+      "language_type": "Code",
+      "license": "MIT",
+      "rows": 1977
+    },
+    {
+      "language": "French",
+      "language_type": "Spoken",
+      "license": "Public Domain",
+      "rows": 1914
+    },
+    {
+      "language": "English",
+      "language_type": "Spoken",
+      "license": "CC-By",
+      "rows": 1225
+    },
+    {
+      "language": "PHP",
+      "language_type": "Code",
+      "license": "MIT",
+      "rows": 1023
+    },
+    {
+      "language": "Java",
+      "language_type": "Code",
+      "license": "Apache-2.0",
+      "rows": 907
+    },
+    {
+      "language": "Unknown",
+      "language_type": "Unknown",
+      "license": "Public Domain",
+      "rows": 815
+    },
+    {
+      "language": "TypeScript",
+      "language_type": "Code",
+      "license": "MIT",
+      "rows": 771
+    }
+  ],
+  "interpretation": "Zero selected is structurally expected: the dominant English Public Domain rows are labeled Spoken, not Written; CC0 rows are Semantic data. Excludes from target Written-text slice; not a missing-data or parser failure. Full source contains useful other licensed subdomains requiring separate objective/eligibility decisions."
+}
