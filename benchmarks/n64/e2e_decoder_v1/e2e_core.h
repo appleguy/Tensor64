@@ -59,7 +59,7 @@
 enum { E_D = E_D_CFG, E_QD = E_NH_CFG * E_HD_CFG, E_EM = 512, E_F = E_F_CFG,
        E_NH = E_NH_CFG, E_NKV = E_NKV_CFG, E_HD = E_HD_CFG, E_CTX = E_CTX_CFG,
        E_VOCAB = 8192, E_LAYERS = E_LAYERS_CFG, E_LOOPS = E_LOOPS_CFG,
-       E_STEPS = E_LAYERS_CFG * E_LOOPS_CFG, E_NMAT = 7,
+       E_STEPS = E_LAYERS_CFG * E_LOOPS_CFG, E_NMAT = 7, E_ENGRAM_DIM = (E_D_CFG > 512 ? E_D_CFG : 512),
        E_MAXCOLS = (E_F_CFG > E_D_CFG ? E_F_CFG : E_D_CFG) };
 #define E_STREAM_MAX_ELEMS_CFG \
     (((E_F_CFG * E_D_CFG) > (E_NH_CFG * E_HD_CFG * E_D_CFG)) ? \
@@ -171,7 +171,7 @@ typedef struct {
     uint32_t tokens[E_CTX];
     bool engram_prefetched;
     uint8_t engram_prefetch_buf[8 * 80] __attribute__((aligned(16)));
-    float engram_mem[E_D] __attribute__((aligned(16)));
+    float engram_mem[E_ENGRAM_DIM] __attribute__((aligned(16)));
     float engram_k[E_D] __attribute__((aligned(16)));
     float engram_v[E_D] __attribute__((aligned(16)));
     float h_mid[128] __attribute__((aligned(16)));
