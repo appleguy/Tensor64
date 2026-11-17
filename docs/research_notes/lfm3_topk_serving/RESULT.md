@@ -111,3 +111,5 @@ Pass 23 operational progress: Beads `t-train.25` commented; Agent Mail id `5653`
 Operational follow-up: admission queue confirms M1 ticket d12fb4 still pending behind 7242b3; no M1 marker. Occupancy 1/2 (Pro 1/1). The 60s ztick pump job is active but fails on missing `tensor64-lead/.web-pump.lock` path from M2's view; requested repair from `tensor64-lead`, did not bypass queue. Final Web run still not done.
 
 Queue advance: fresh pump dispatched the older FIFO ticket 7242b3 first; confirmed by its sent marker. M1 d12fb4 is now FIFO #1 but pending (no marker); occupancy 2/2. Do not duplicate or bypass. Final Web/M1 review pending.
+
+Owner-seat routing update: tensor64-lead diagnosed the mount mismatch (M2 cannot see lane directories); do not bypass/retry tickets. FYI result now sent to owning seat `t64-tok-sonnet`. M1 d12fb4 remains FIFO #1 pending; first ticket 7242b3 is generating. Wait until pump log clears the lock error before retrying M1. Goal remains active.

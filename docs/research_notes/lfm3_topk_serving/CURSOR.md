@@ -85,3 +85,6 @@ Operational follow-up (2026-11-17 UTC; no new research topics): live admission q
 
 
 Queue advance (2026-11-17 UTC): ran the current committed-source pump once on Mac Pro (the scheduled M2 wrapper cannot see the Mac-Pro lane tree). It honored FIFO and sent older ticket 7242b3 first (marker confirms `sent=true`, URL in its run record); did not bypass it. M1 ticket d12fb4 is now FIFO #1, still pending, no marker. Occupancy is 2/2 (one Pro slot) while the restart-redteam Web run is active. Wait for that slot to free; then pump M1, review its reply/gaps, and fire final round in the same thread. No new research topic.
+
+
+Pump diagnosis and seat handoff (2026-11-17 UTC): tensor64-lead reports M2's NVM view hides `lanes/tensor64-lead` and this lane; scheduled web-pump ticks fail acquiring `.web-pump.lock`. Direction: do not bypass/retry queued tickets; continue non-Web deliverable items, resume M1 after `web-pump.out` stops logging that missing path. Current active Web ticket 7242b3 is generating, occupancy 2/2; our M1 d12fb4 remains FIFO #1 with no marker. Agent Mail FYI result sent to new owning seat `t64-tok-sonnet`; preliminary t-train.25 comment and earlier t64-teacher-score FYI remain. No new research topic; M1/M2 and stop unmet.
