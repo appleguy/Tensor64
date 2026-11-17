@@ -12,3 +12,5 @@ Pass 36: measured MAME 0.289 full hash XML data: 777 files/113,791,214 bytes; 67
 
 Pass 37: OSGL current repo snapshot (commit fc981264…, 2026-10-10) has 2,063 entry Markdown files; raw entries total 903,338 D640 tokens, including tools/frameworks/metadata. CC0, but contemporary OSS focus, erroneous/outdated-data caveat and small scale make it only an auxiliary source, not meaningful retro supply. Earlier 1,486/site-2021 figure was stale. Still incomplete.
 Correction: Pass 35 cited an unrelated pre-existing S291 for MAME docs; correct saved MAME doc is S293. MAME COPYING is S292.
+
+Pass 38: 101 BASIC Computer Games is a high-relevance lead but only 516,230 D640 tokens; its 1975 DEC printing itself says copyright DEC, and games credit distinct contributors. Ahl public-domain release is reported secondhand, while rights in contributor submissions/DEC edition are unconfirmed. Exclude until rights instrument/chain confirmed; archive hosting is not a license. Core confirmed retro pool remains ~11.1M raw tokens before cross-dedup/quality cuts, insufficient for meaningful training share. Still incomplete.
