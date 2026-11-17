@@ -69,6 +69,8 @@
 #include "hardware_telemetry.h"
 #undef debugf
 #define debugf t64_hwtelemetry_logf
+#else
+#define t64_hwtelemetry_logf(...) ((void)0)
 #endif
 
 #ifndef T64_MODEL_LIFECYCLE
