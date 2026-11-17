@@ -82,3 +82,6 @@ Pass 23 integration note: comment added to Beads `t-train.25`, FYI Agent Mail id
 
 
 Operational follow-up (2026-11-17 UTC; no new research topics): live admission queue still has ticket 7242b3 (FIFO #1, Restart window red-team) and our M1 ticket d12fb4 (FIFO #2); M1 marker absent. Fresh runner occupancy reports 1/2 slots occupied (Pro 1/1), queued=2. Scheduled ztick web-pump is live and its one-shot job ran, but `web-pump.out` reports failure opening `/Volumes/NVM/AI_Agent_Runtime/workspaces/platform-lead-outside/lanes/tensor64-lead/.web-pump.lock`; M2 cannot stat that lane directory although Mac Pro can. Sent answer-needed Agent Mail to `tensor64-lead` asking for pump-path repair/availability. Did not bypass or retry FIFO tickets. Final Web/M1 review remain pending; goal active.
+
+
+Queue advance (2026-11-17 UTC): ran the current committed-source pump once on Mac Pro (the scheduled M2 wrapper cannot see the Mac-Pro lane tree). It honored FIFO and sent older ticket 7242b3 first (marker confirms `sent=true`, URL in its run record); did not bypass it. M1 ticket d12fb4 is now FIFO #1, still pending, no marker. Occupancy is 2/2 (one Pro slot) while the restart-redteam Web run is active. Wait for that slot to free; then pump M1, review its reply/gaps, and fire final round in the same thread. No new research topic.

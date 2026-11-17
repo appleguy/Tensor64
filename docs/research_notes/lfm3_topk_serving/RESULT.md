@@ -109,3 +109,5 @@ Sources added S101-S115; URL rows: 119; source-note files: 111; R26-R28, 8 queri
 Pass 23 operational progress: Beads `t-train.25` commented; Agent Mail id `5653` FYI sent to `t64-teacher-score`. M1 ticket `d12fb4` is queued at FIFO position 2 (not sent; no marker). Fresh arm64 runner built from committed zagent source with network module fetch disabled, bypassing stale M2 Paperclip-root binary for ticket admission. Final Web round not run; goal remains active.
 
 Operational follow-up: admission queue confirms M1 ticket d12fb4 still pending behind 7242b3; no M1 marker. Occupancy 1/2 (Pro 1/1). The 60s ztick pump job is active but fails on missing `tensor64-lead/.web-pump.lock` path from M2's view; requested repair from `tensor64-lead`, did not bypass queue. Final Web run still not done.
+
+Queue advance: fresh pump dispatched the older FIFO ticket 7242b3 first; confirmed by its sent marker. M1 d12fb4 is now FIFO #1 but pending (no marker); occupancy 2/2. Do not duplicate or bypass. Final Web/M1 review pending.
