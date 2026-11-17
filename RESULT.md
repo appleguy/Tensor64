@@ -1,5 +1,5 @@
-Incomplete: commits c2ba2fee,4417972b,c859f8e3; D256 scratch-ABI build path and exponent-aware Q6 C GEMV only; no complete Monad ROM/build artifact.
-Tests: N64 D256 overlay unittest (3 PASS); host test_kernels_host.c compiled with cc -std=c11 -O2 -Wall -Wextra -Werror and all host kernels — PASS, including scale_exp 0..10.
-Oracle floor: 28,533,321 B/token; PI-raw floor 1465 ms/token at 19.5 MB/s; exact card-write/sustained-run commands unavailable because no Monad build/assets.
-Validation: no Ares smoke, console, SC64, card writes, or 128-token/CRC run; b-oqnlw remains open with no Tick prediction comparison landed.
-Next-difficulty: 5.0 implement actual D256 4Q/4KV 64-layer decode, eps/ctx2048 RoPE, tied head and fail-closed SD stream loader; then Ares smoke and exact 128-token oracle parity.
+Incomplete: commits c2ba2fee,c859f8e3 add D256 scratch-ABI build gates and exponent-aware Q6 host GEMV; no Monad ROM/stream decoder.
+Tests: `python3 -m unittest -v benchmarks.n64.g3_champ16k_runtime_v1.test_d640_rsp.D640Rsp.test_makefile_propagates_width_only_to_nondefault benchmarks.n64.g3_champ16k_runtime_v1.test_d640_rsp.D640Rsp.test_linked_d512_identity_and_d640_4096_limits benchmarks.n64.g3_champ16k_runtime_v1.test_d640_rsp.D640Rsp.test_counter_and_optional_trace_d512_compatibility` (3 PASS); host test_kernels_host.c (-Wall -Wextra -Werror) PASS, scale_exp 0..10.
+Blocker: 28-token prompt +128 output =156 positions; exact FP32 KV=20,447,232 B vs 8,388,608 B RDRAM; Q8=5,431,296 B but ref matches only 104/128 IDs.
+Floor/status: 28,533,321 B/token, PI-raw floor 1465 ms/token; no card-write/sustained command or card operation; b-oqnlw open/no Tick comparison.
+Next-difficulty: 5.0 resolve lossless KV/storage strategy within constraints, then build 4Q/4KV 64-layer eps/RoPE/tied-head SD runtime and prove Ares plus 128-token parity.
