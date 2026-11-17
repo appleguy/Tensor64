@@ -1,4 +1,4 @@
-Incomplete: FINALIZE pass, final ChatGPT Web round did not dispatch; target-card top-K throughput and quant top-K fidelity remain unmeasured
+Incomplete: M2 final Web round pending; saturation, target-card top-K throughput and quant top-K fidelity remain unmet
 
 ## Pass 24: hardware-ceiling cross-check (same throughput topic)
 - Opened and saved NVIDIA primary RTX 3070/3090/4090 specification whitepapers as S184-S185; dense FP16 Tensor/FP32-accumulate peaks are 40.6/71/165.2 TFLOPS and bandwidth 448/936/1008 GB/s. Sparsity-doubled figures excluded.
@@ -134,3 +134,20 @@ Owner-seat routing update: tensor64-lead diagnosed the mount mismatch (M2 cannot
 - R51 search log corrected to include the opened second RTX4070 run and model index; no benchmark conclusion change. M1 remains queued/unreviewed; M2 has not run.
 
 Next-difficulty: 4.0 — resolve FIFO Web delivery/review and finish evidence-bounded ranking without extrapolating unlock or adjacent-card rates.
+
+
+## Pass 28: M1 Web findings reviewed and integrated
+- M1 run `6afbd7b4-e718-83e8-9462-e0b7b0b9a2e5` completed a 4-turn review; its full local deliverable is `M1_WEB_DRAFT.md` and saved conversation capture. It independently supports the no-speed-winner verdict and points to exact semantic/API corrections.
+- Adopted: llama.cpp C API/process path is the best Windows-native dynamic teacher-top-K prototype candidate, but requires custom top-K and explicit per-row output; SGLang exposes true `max_new_tokens=0` prompt top-logprobs, but only normalized logprobs and must stay concurrency-gated on #36938/#36939; vLLM's documented generate scorer requires `max_tokens>=1`, so it is not strict zero-generation. vLLM's per-row candidate-ID API scores only provided candidates, not dynamic teacher top-K.
+- Folded crucial alignment gate: prompt-token logprobs score the observed token from its preceding context; they do not inherently return the post-final-input distribution. Define BOS, token/row mapping and terminal prediction explicitly; validate first/interior/final positions and each document's convolution-state reset before throughput. Windows native llama.cpp remains conditional first prototype, not a speed winner.
+- No target GPU runs, no quant top-K overlap, no 3070/4090 direct measurement. M1 reviewed; M2 final Web round remains pending, so the stop condition remains unmet.
+
+Next-difficulty: 4.0 — queue M2 only after saturation criteria; close remaining API/alignment and measured-rate unknowns without breaking Web FIFO.
+
+
+## Pass 29: apparent card rates are generated estimates, not benchmarks
+- R53 found multiple exact-model/card speed pages that could be mistaken for target-card measurements. GPU Partner's PDF calls RTX3070 LFM3 Q8_0 152 tok/s “writing speed,” but explicitly says it is calculated from specs (memory bandwidth/bytes per token plus latency calibrated to llama.cpp), not benchmarked, roughly ±25%; its RTX4090 301 tok/s is similarly estimated. RunsLocal, LLMap, and LLMBottleneck likewise expose estimated generation/decode rates, not prefill/top-K scoring.
+- This adds source-backed negative evidence for the report but does **not** create any measured 3070/4090 LFM3 score throughput. Keep all target-card expected scoring rates unknown; don't mistake estimated chat generation for corpus prefill. S203-S207, including the source PDF.
+- M1 findings remain integrated; M2 final Web round pending, saturation/stop unmet.
+
+Next-difficulty: 4.0 — continue same-topic saturation checks and close only after M2 plus integration; do not promote estimated decode outputs to prefill rates.
