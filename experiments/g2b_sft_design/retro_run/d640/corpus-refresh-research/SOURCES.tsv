@@ -1,0 +1,7 @@
+url\taccessed (UTC date)\tkind\tone-line takeaway
+https://huggingface.co/datasets/PleIAs/common_corpus/blob/3c07e9fc01e6a3c90e6e3b8cb34902075e54db4f/README.md\t2026-11-17\tdocs\tPer-document source rights, language, date and Pleias-token count fields permit rights/time/topic filters; token count is not D640 count or global uniqueness (S105).
+https://huggingface.co/datasets/PleIAs/common_corpus/tree/main/common_corpus_1\t2026-11-17\tdocs\tOfficial hub lists a 434 GB parquet materialization with ~430 MB shards; pin and stream before full scan (S106).
+https://commons.wikimedia.org/wiki/File:Computer_Entertainer_1-11.pdf\t2026-11-17\tdocs\tIssue rights are CC-BY-4.0 for magazine IP, with third-party artwork/screenshots excluded; 16-page OCR PDF confirms format, not full-run volume (S107).
+https://archive.gamehistory.org/\t2026-11-17\tdocs\tVGHF archive full-text search includes documents/magazines but is incomplete and does not grant blanket training rights (S108).
+https://www.atarimagazines.com/about.html\t2026-11-17\tdocs\tClassic Computer Magazine Archive has OCR full text and says publisher permission for web availability, not a blanket ML license; permission/training rights need direct confirmation (S109).
+https://github.com/avwohl/retro_docs\t2026-11-17\trepo\tRetro manual repo explicitly says no license/status determination; exclude until item rights confirmed (S110).

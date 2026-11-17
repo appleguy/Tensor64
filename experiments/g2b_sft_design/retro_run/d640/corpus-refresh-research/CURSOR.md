@@ -1,0 +1,11 @@
+# D640 corpus recommendation research cursor
+
+Task source: `/Volumes/NVM/Paperclip/workspaces/platform-lead-outside/lanes/t64-corpus-refresh/TASK.md`; authoritative ongoing research state remains the lane cursor there. This repository copy is the task's shippable, own-path artifact per AO prompt.
+
+## Pass 27 — corpus ingest feasibility and retro permissions (2026-11-17)
+- Five-query discovery round broadened retro candidates and Common Corpus access. Added S105-S110, saved verbatim relied-on source passages in `sources/`.
+- Common Corpus v2 card's row-level license/language/date/token_count/source metadata is confirmed, and official Hub lists a 434 GB parquet release. Its 1.999T Pleias-token total from earlier pinned card is not a D640-tokenized unique count. Candidate top contender; next measure English/permissible row-level yield with bounded shard stream, D640 tokenizer and cross-source dedup; inspect model/release discussions and exact license mix.
+- Computer Entertainer's individual 16-page scanned issue has CC BY 4.0 for magazine IP, explicitly excluding third-party assets; full-run quantity and OCR accessibility remain unmeasured. VGHF's searchable archive is still in progress, not a blanket bulk export. Adjacent Classic Computer Magazine Archive has OCR but says permission is to make materials available on the web; do not treat that as ML-training license without explicit permission. `retro_docs` explicitly disclaims copyright determination.
+- Exact full-sealed-eval scanner remains running PID 50754/session 21865 after ~23m25s; at latest poll Cosmopedia reached 100k/250k and shows one preliminary matching doc. Not final; must inspect result at completion. Existing FineWeb 3 and DCLM 15 hits are exact span candidates, not blanket contamination proof; fixed95/panel391 cover heldout200 item texts.
+- Search saturation: 0/3 final rounds. M1 draft queued, no returned reply yet; don't claim review. M2/integration pending. Native goal active.
+- Next: complete scanner; assess public dataset access/data schema and progress stream + D640 count without a full download; analyze Computer Entertainer bulk export and per-issue OCR, then licensed alternatives; advance mix count/exposure and source saturation.
