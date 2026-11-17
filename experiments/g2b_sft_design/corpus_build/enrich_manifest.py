@@ -66,19 +66,20 @@ def verify_tokenizer() -> None:
 def enrich_one(manifest: Path, output_dir: Path, input_root: Path | None = None) -> dict[str, Any]:
     verify_tokenizer()
     first = next(_manifest_rows(manifest), None)
-    if first is None:
-        raise ValueError(f"empty token manifest: {manifest}")
-    norm = first.get("text_normalization")
-    if norm != NORMALIZATION:
-        raise ValueError(f"{manifest}: unexpected normalization {norm!r}")
-    source_path = str(first.get("shard_offset", "")).rsplit("#row=", 1)[0]
-    if not source_path or not Path(source_path).is_file():
-        raise ValueError(f"{manifest}: missing parquet source pointer {source_path!r}")
-    source = first.get("source")
-    if not isinstance(source, str) or not source:
-        raise ValueError(f"{manifest}: missing source")
     root = input_root.resolve() if input_root else manifest.parent.resolve()
     relative = manifest.resolve().relative_to(root)
+    source = first.get("source") if first else (relative.parts[0] if relative.parts else None)
+    if not isinstance(source, str) or not source:
+        raise ValueError(f"{manifest}: cannot infer source for empty token manifest")
+    if first is not None:
+        norm = first.get("text_normalization")
+        if norm != NORMALIZATION:
+            raise ValueError(f"{manifest}: unexpected normalization {norm!r}")
+        source_path = str(first.get("shard_offset", "")).rsplit("#row=", 1)[0]
+        if not source_path or not Path(source_path).is_file():
+            raise ValueError(f"{manifest}: missing parquet source pointer {source_path!r}")
+    else:
+        source_path = None
     if relative.parts and relative.parts[0] == source:
         relative = Path(*relative.parts[1:])
     if not relative.parts or relative.is_absolute() or ".." in relative.parts:
@@ -107,6 +108,26 @@ def enrich_one(manifest: Path, output_dir: Path, input_root: Path | None = None)
                 and saved.get("fit_sha256") == _sha_file(fit_path)
                 and saved.get("nonfit_sha256") == _sha_file(nonfit_path)):
             return saved["result"]
+    if first is None:
+        for target in (fit_path, nonfit_path):
+            fd, tmp_name = tempfile.mkstemp(prefix=target.name + ".", suffix=".tmp", dir=target.parent)
+            os.close(fd)
+            os.replace(tmp_name, target)
+        result = {"manifest": str(manifest), "source_path": None, "source": source,
+                  "rows_scanned": 0, "rows_selected": 0, "fit_rows": 0, "fit_tokens": 0,
+                  "nonfit_rows": 0, "nonfit_tokens": 0,
+                  "source_sha256": marker_input_sha, "input_sha256": manifest_sha,
+                  "tokenizer_sha256": TOKENIZER_SHA256,
+                  "source_tokenizer_sha256": marker_tokenizer_sha or TOKENIZER_SHA256,
+                  "fit_manifest": str(fit_path), "nonfit_manifest": str(nonfit_path)}
+        checkpoint.parent.mkdir(parents=True, exist_ok=True)
+        saved = {"input_sha256": manifest_sha, "source_sha256": marker_input_sha,
+                 "fit_sha256": _sha_file(fit_path), "nonfit_sha256": _sha_file(nonfit_path),
+                 "result": result}
+        tmp_checkpoint = checkpoint.with_suffix(checkpoint.suffix + ".tmp")
+        tmp_checkpoint.write_text(json.dumps(saved, sort_keys=True) + "\n")
+        os.replace(tmp_checkpoint, checkpoint)
+        return result
     tmp_files: list[tuple[Path, Path]] = []
     outputs: dict[str, Any] = {}
     try:

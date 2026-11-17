@@ -107,3 +107,19 @@ def test_identical_manifest_filenames_from_distinct_folders_do_not_collide(tmp_p
         enrich_one(manifest, out, root)
     assert (out / "fit/common_corpus/folder-a/same.jsonl.jsonl").is_file()
     assert (out / "fit/common_corpus/folder-b/same.jsonl.jsonl").is_file()
+
+
+def test_empty_eligible_shard_emits_empty_receipts_and_manifests(tmp_path):
+    root = tmp_path / "input"
+    manifest = root / "common_corpus" / "common_corpus_8" / "subset_14_5.parquet.jsonl"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text("", encoding="utf-8")
+
+    result = enrich_one(manifest, tmp_path / "out", root)
+
+    fit = tmp_path / "out/fit/common_corpus/common_corpus_8/subset_14_5.parquet.jsonl.jsonl"
+    nonfit = tmp_path / "out/nonfit/common_corpus/common_corpus_8/subset_14_5.parquet.jsonl.jsonl"
+    assert result["source"] == "common_corpus"
+    assert result["fit_rows"] == 0 and result["fit_tokens"] == 0
+    assert fit.read_text(encoding="utf-8") == ""
+    assert nonfit.read_text(encoding="utf-8") == ""
