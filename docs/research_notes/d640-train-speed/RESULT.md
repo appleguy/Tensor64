@@ -1,4 +1,4 @@
-Incomplete: pass 51, Runpod rate history and recurrent-kernel boundary refined; saturation, D640 validation, Web final, and integration remain open.
+Incomplete: pass 52, fused-AdamW support and optimizer-share evidence refined; saturation, D640 validation, Web final, and integration remain open.
 
 ## Pass 39: 124M M5 training, optimizer and FP8 counterexamples
 - R45 opened/saved S191–S196. First-person MacBook Air M5 report directly trains GPT-2 124M in PyTorch MPS at ~597 tok/s with sleep/GC pauses or ~1,800 with caffeinate; its MLX port reports ~2,032. 10K-step FineWeb AdamW/Muon run averages 2,079/1,946 tok/s with AdamW much better held-out loss. This is close scale for an M5 analog, but the repo calls it a “1B-token run” even though code defaults imply 16,384 tokens/step × 10,000 = 163.84M input tokens and throughput×elapsed also ~166M. Treat label as 1B-token dataset/sample, not 1B actually consumed. Single author/MacBook Air, GPT2 dense, not owner M5/D640. M5 is a plausible independent small arm/validation device but not a competitive throughput worker based on these proxies.
@@ -373,3 +373,10 @@ Use cost/B = hourly GPU price × 1,000,000,000 ÷ (measured tokens/s × 3,600). 
 - TFLA's paper reports a two-level tiled sequence-parallel mLSTM kernel and algorithm-specific speed comparisons. D640's recurrent core is not established as that operation, so it is a candidate to map against the implemented recurrence—not a transferable speedup or immediate swap. [TFLA paper](https://arxiv.org/abs/2503.14376)
 - Reopened HiMA confirms its 345M/4090 speedup comes from removing parameter updates; at 124M, authors say GPU underutilization masks differences. This further excludes it from the semantics-preserving D640 speed rank. [HiMA](https://www.preprints.org/frontend/manuscript/8f1a997022d215fbbad8b9fb1c614e3e/download_pub)
 - No isolated fused-AdamW 100M benchmark, qualified 3070 training rate, or new M5 run was found. Corpus 256 source rows / 199 unique URLs; no saturation/final round/M2 or integration yet.
+
+
+## Pass 52: fused optimizer support and denominator check
+- PyTorch 2.14 documents fused AdamW as supported/stable on CUDA and beta on MPS; its general fused > foreach > for-loop guidance is not a quantitative D640 speed claim. Given Tensor64's measured ~0.6% optimizer step share, fused AdamW ranks as a low-cost full-step test, not a major speedup forecast. [PyTorch 2.14 optimizer docs](https://docs.pytorch.org/docs/2.14/optim.html)
+- Re-opened 124M/RTX3060 full-step repository supports the previously known compile result (~7.9k eager vs 9.6k compile at context256), but its optimizer share (~22ms/229ms) demonstrates profile variability; it does not override the local D640/L255 profile or establish 3070 performance. [RTX3060 report](https://github.com/Filipeak/gpt)
+- M5 source re-open provides no changed result: 124M proxy, MPS ~597/1,800 with/without sleep prevention, MLX 2,032 tok/s; optimizer comparison still favors AdamW on both throughput and reported loss, and run token count is lower than headline label. [M5 report](https://github.com/lingengyuan/gpt2-from-scratch)
+- R58 found no matched 3070 benchmark, direct Runpod spot quote or D640 recurrent-kernel fit evidence. Corpus 259 source rows / 200 unique URLs; saturation remains open.

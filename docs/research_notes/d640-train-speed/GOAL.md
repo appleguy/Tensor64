@@ -48,3 +48,6 @@ Pass 50 evidence: added a provisional owner decision table with public Runpod GP
 
 
 Pass 51 evidence: Runpod rate levels are confirmed on current official display; reported Nov13 5090 repricing date conflicts with official page stamp, so live checkout remains required. TFLA is algorithm-specific mLSTM evidence, no D640 transfer. HiMA 124M underutilization is another caution against importing selective-freeze gains. Corpus 256/199; no saturation.
+
+
+Pass 52 evidence: fused AdamW supported/stable in CUDA PyTorch but no performance figure; D640 local optimizer-share makes expected gain small. Re-opened 3060 and M5 proxies add no changed result; 3070 remains unmeasured. Corpus 259/200; no saturation.
