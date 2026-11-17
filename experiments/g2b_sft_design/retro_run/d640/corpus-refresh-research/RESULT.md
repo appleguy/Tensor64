@@ -1,4 +1,4 @@
-Incomplete: pass 48, SYNTH adds a scale-aligned synthetic MoE candidate but its true D640 unique capacity and quality remain unverified; next inspect a representative slice and quantify eligible base pools.
+Incomplete: pass 60, measured three more Common Corpus shards and updated repetition evidence, 8 new sources; next resolve final Web M2 and global unique/decontamination gates.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
 
@@ -58,3 +58,14 @@ Pass 58: with the exact D640 tokenizer SHA, one pinned Common Corpus shard produ
 
 
 Pass 59 exact 13-D640-token heldout scan of the one measured shard found zero verified matches across `loop_eval_questions95`, `fixed95_references`, `panel391`, and `blind_screen_128_prompts`. This is sample-only; paraphrase/semantic leakage and all other corpus documents remain unchecked. See `cc_sample_decontam_pass59.json` and S385; do not call the candidate decontaminated.
+
+
+Pass 60: measured three additional G4a shards using frozen D640 tokenizer; output `cc_shard_samples_pass60.json`, scanner `scan_cc_shard_samples_pass60.py`. Across partitions 2–4: 305.58M exact-within-shard unique-document D640 tokens; adding prior partition-1 slice gives 392.84M observed, not cross-shard/global unique. New literature supports caution on MoE repeats but mixture studies show no universal one-epoch limit. Sources S386–S388. Saturation 0/3; M1 review/M2/integration still pending.
+
+
+## FINALIZE provisional verdict (2026-11-17)
+Standardization candidate: revision-pinned Common Corpus G4a, English+Written, exact Public Domain/CC0 only; not production-ready pending global unique-yield, legal/provenance, and complete heldout decontamination gates. Four measured sample shards provide 392.84M within-shard exact-document-unique D640 tokens, not globally unique capacity. Extrapolating their 1.2615 D640/PleIAs-token ratio to the exact 23.176B English Written PD/CC0 PleIAs metadata count gives ~29.24B D640 tokens, only a rough projection before global dedup/quality/decontamination; if fully usable, 6.5B/13B would consume ~0.22/~0.44 of this pool (not epochs/repeats). FineWeb-Edu remains a quality benchmark/fallback; DCLM-Baseline is excluded based on its research-only terms in prior evidence; SmolLM subcorpora overlap and are not additive unique supply. No responsible final 6.5B/13B source epoch totals are possible until globally unique eligible pool and shares are measured.
+
+Build sequence, gates, and unknowns are in CURSOR.md. Integration item: `b-b1lv7` (tensor64-lead, integrate). Sources: 141 logged source rows (142 physical lines including header); newly added primary sources S386–S393. The FINALIZE web-search round was run and five official/primary pages were opened, but the required ChatGPT Web Extra High final follow-up in the M1 thread is unavailable in this environment; therefore the research goal remains incomplete and the native goal stays active.
+
+Next-difficulty: 4.0 — remaining work requires resolving Web milestone access and turning projected candidate capacity into a measured globally deduplicated/decontaminated mixture with defensible shares and exposure.

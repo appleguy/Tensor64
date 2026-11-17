@@ -1,0 +1,57 @@
+{
+  "method": "D640 tokenizer batch encode no special tokens; exact text SHA256 duplicate document removal within each shard; English Written exact Public Domain/CC0 filter",
+  "results": [
+    {
+      "d640_tokens_unique_exact_docs": 103203545,
+      "exact_duplicate_docs": 27,
+      "licenses_rows": {
+        "CC0": 30,
+        "Public Domain": 11689
+      },
+      "manifest_sha256": "e255dc1f1ce2f8b0db26165b003f49d249c1af8c6f4003ad643ca918b1fc711e",
+      "metadata_bytes_read": 458662806,
+      "path": "common_corpus_2/subset_100_2.parquet",
+      "pleias_tokens": 82096531,
+      "range_requests": 5,
+      "rows_read": 65690,
+      "selected_docs": 11719,
+      "shard_bytes": 463879452,
+      "unique_exact_docs": 11692
+    },
+    {
+      "d640_tokens_unique_exact_docs": 102586941,
+      "exact_duplicate_docs": 37,
+      "licenses_rows": {
+        "CC0": 34,
+        "Public Domain": 12359
+      },
+      "manifest_sha256": "e3eb464a508332f3289ed0d83b461f0569e46f733f8968ef46a11a6169fda920",
+      "metadata_bytes_read": 455399810,
+      "path": "common_corpus_3/subset_100_2.parquet",
+      "pleias_tokens": 81159087,
+      "range_requests": 5,
+      "rows_read": 69525,
+      "selected_docs": 12393,
+      "shard_bytes": 460917354,
+      "unique_exact_docs": 12356
+    },
+    {
+      "d640_tokens_unique_exact_docs": 99786001,
+      "exact_duplicate_docs": 25,
+      "licenses_rows": {
+        "CC0": 33,
+        "Public Domain": 11385
+      },
+      "manifest_sha256": "43f9b14327b01d136b3d2c9db0d25e01c01468918062466220303a16da96a90e",
+      "metadata_bytes_read": 459013846,
+      "path": "common_corpus_4/subset_100_2.parquet",
+      "pleias_tokens": 78976880,
+      "range_requests": 5,
+      "rows_read": 72500,
+      "selected_docs": 11418,
+      "shard_bytes": 464917674,
+      "unique_exact_docs": 11393
+    }
+  ],
+  "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611"
+}
