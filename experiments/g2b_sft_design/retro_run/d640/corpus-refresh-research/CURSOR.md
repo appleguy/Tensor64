@@ -742,3 +742,9 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Rechecked tokenizer peer inbox: no schema response yet. Do not claim schema agreement.
 - Existing coverage and remaining-gate status unchanged: no final full-source acquisition, near results, rights-admission, LID quality, full contamination, or final manifest/recommendation.
 - Next: continue polling near worker; validate output upon terminal exit.
+
+
+## Pass 128 — near-dedup signature builder reaches CC group 5
+- Revalidated near session 23597/PID 71377 after 60s: 15:32 elapsed / ~12.2GB RSS; `lsof` shows it has moved from CC group4 into `common_corpus_5/subset_43_4.parquet`. It remains active in the text-signature pass; output not yet emitted. Continue the same worker.
+- No new schema response; full-source, near results, language-aware quality, decontam and manifest finalization remain outstanding.
+- Next: keep polling until the full near pass exits; then inspect output row counts and drop metrics.

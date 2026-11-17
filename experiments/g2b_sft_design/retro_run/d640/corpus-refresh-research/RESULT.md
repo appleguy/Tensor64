@@ -1,4 +1,4 @@
-Incomplete: pass 127 — near-dedup signature pass is advancing through CC group 4; no final dedup results or remaining corpus gates yet.
+Incomplete: pass 128 — near-dedup signatures have advanced to CC group 5, but final metrics and required corpus gates remain incomplete.
 Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
@@ -433,5 +433,11 @@ Latest: Common Corpus acquisition complete (320/320 G4a shards, 143,308,291,891 
 - Rechecked tokenizer peer inbox: no schema response yet. Do not claim schema agreement.
 - Existing coverage and remaining-gate status unchanged: no final full-source acquisition, near results, rights-admission, LID quality, full contamination, or final manifest/recommendation.
 - Next: continue polling near worker; validate output upon terminal exit.
+
+
+## Pass 128 — near-dedup signature builder reaches CC group 5
+- Revalidated near session 23597/PID 71377 after 60s: 15:32 elapsed / ~12.2GB RSS; `lsof` shows it has moved from CC group4 into `common_corpus_5/subset_43_4.parquet`. It remains active in the text-signature pass; output not yet emitted. Continue the same worker.
+- No new schema response; full-source, near results, language-aware quality, decontam and manifest finalization remain outstanding.
+- Next: keep polling until the full near pass exits; then inspect output row counts and drop metrics.
 
 Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.
