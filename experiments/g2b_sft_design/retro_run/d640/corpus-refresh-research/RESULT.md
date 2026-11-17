@@ -1,4 +1,4 @@
-Incomplete: pass 129 — near-dedup signature pass has reached CC group 6 and remains active; full candidate integration and final gates remain.
+Incomplete: pass 130 — near-dedup is processing CC group 7; final near metrics and full-corpus gates remain incomplete.
 Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
@@ -445,5 +445,11 @@ Latest: Common Corpus acquisition complete (320/320 G4a shards, 143,308,291,891 
 - Revalidated near session 23597/PID 71377: live at 18:12 elapsed / ~12.4GB RSS, `lsof` shows it advanced into `common_corpus_6/subset_58_9.parquet`. It is still CPU active in signature construction, no output yet. Do not restart.
 - Output remains limited to the fixed available Parquet candidate inputs; P2 and retro are not in the near pass. Full schema, source rights/completeness, LID, decontamination and final output remain outstanding.
 - Next: allow the job to finish signature work, LSH candidates and emit metrics; verify before integration.
+
+
+## Pass 130 — near-dedup signatures reach CC group 7
+- Verified PID 71377/session23597 remains active at 20:51 / ~12.8GB RSS, with `common_corpus_7/subset_7_3.parquet` open. It has progressed from group6 to group7; signature construction is ongoing, no near output yet. Keep this exact process.
+- Partial exact and quality evidence is logged in pass123–124. Remaining final-source coverage/rights, near output audit, schema, LID and decontamination still open.
+- Next: wait/poll for signature scan completion and LSH result; then check source-pair/dedup stats and actual row coverage.
 
 Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.
