@@ -45,6 +45,37 @@ class FixedPointFormat:
             raise ValueError('zero point outside storage range')
 
 
+def _bad_text(*values):
+    return any(not isinstance(x, str) or not x.strip() for x in values)
+
+
+@dataclass(frozen=True)
+class Conversion:
+    """Optional metadata: this event converts between number formats on a unit."""
+    unit: str
+    format_in: str
+    format_out: str
+    bytes: int
+
+    def __post_init__(self):
+        if _bad_text(self.unit, self.format_in, self.format_out) or type(self.bytes) is not int or self.bytes < 0:
+            raise ValueError('invalid conversion')
+
+
+@dataclass(frozen=True)
+class Handoff:
+    """Optional metadata: this event moves data between units (e.g. CPU <-> RSP)."""
+    src_unit: str
+    dst_unit: str
+    format: str
+    bytes: int
+
+    def __post_init__(self):
+        if (_bad_text(self.src_unit, self.dst_unit, self.format) or self.src_unit == self.dst_unit
+                or type(self.bytes) is not int or self.bytes < 0):
+            raise ValueError('invalid handoff')
+
+
 @dataclass(frozen=True)
 class Event:
     id: str
@@ -65,6 +96,8 @@ class Event:
     unit: str | None = None
     number_format: str | None = None
     fixed_point: FixedPointFormat | None = None
+    conversion: Conversion | None = None
+    handoff: Handoff | None = None
 
 
 @dataclass(frozen=True)
@@ -122,6 +155,9 @@ class Graph:
                 raise ValueError('invalid unit or number format')
             if event.fixed_point is not None and not isinstance(event.fixed_point, FixedPointFormat):
                 raise ValueError('invalid fixed-point metadata')
+            if ((event.conversion is not None and not isinstance(event.conversion, Conversion))
+                    or (event.handoff is not None and not isinstance(event.handoff, Handoff))):
+                raise ValueError('invalid conversion or handoff metadata')
             if event.service_ref is not None and (not isinstance(event.service_ref, str) or not event.service_ref.strip()):
                 raise ValueError('invalid service reference')
             if event.size is not None and (not isinstance(event.size, Quantity) or event.size.unit != 'byte'):

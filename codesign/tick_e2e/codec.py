@@ -6,17 +6,25 @@ coverage flag is a claim, not independent certification of runtime fidelity.
 from dataclasses import asdict
 import json
 
-from .event_ir import Event, FixedPointFormat, Graph, Lease
+from .event_ir import Conversion, Event, FixedPointFormat, Handoff, Graph, Lease
 from .inventory import Quantity
 
 SCHEMA = 't64.tick.event.v1'
+
+
+def _event_dict(event):
+    row = asdict(event)
+    for key in ('conversion', 'handoff'):  # optional: absent keeps legacy output byte-identical
+        if row[key] is None:
+            del row[key]
+    return row
 
 
 def dumps(graph: Graph) -> str:
     if not isinstance(graph, Graph):
         raise TypeError('expected Graph')
     return json.dumps({'schema': SCHEMA, 'complete': graph.complete,
-                       'events': [asdict(e) for e in graph.events],
+                       'events': [_event_dict(e) for e in graph.events],
                        'leases': [asdict(x) for x in graph.leases], 'omissions': list(graph.omissions)},
                       sort_keys=True, separators=(',', ':'), allow_nan=False)
 
@@ -39,7 +47,7 @@ def loads(data: str) -> Graph:
             raise ValueError('invalid event graph envelope')
         events = []
         fields = set(Event.__dataclass_fields__)
-        optional = {'kind', 'triggered_by', 'interruptible_at', 'priority', 'alt_group', 'alt_choice', 'unit', 'number_format', 'fixed_point'}
+        optional = {'kind', 'triggered_by', 'interruptible_at', 'priority', 'alt_group', 'alt_choice', 'unit', 'number_format', 'fixed_point', 'conversion', 'handoff'}
         for row in doc['events']:
             if not isinstance(row, dict) or not (fields - optional <= set(row) <= fields):
                 raise ValueError('invalid event fields')
@@ -58,6 +66,9 @@ def loads(data: str) -> Graph:
                 raise ValueError('invalid service reference')
             if row.get('fixed_point') is not None:
                 row['fixed_point'] = FixedPointFormat(**row['fixed_point'])
+            for key, cls in (('conversion', Conversion), ('handoff', Handoff)):
+                if row.get(key) is not None:
+                    row[key] = cls(**row[key])
             if row['size'] is not None:
                 row['size'] = Quantity(**row['size'])
             events.append(Event(**row))
