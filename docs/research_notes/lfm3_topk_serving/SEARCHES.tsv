@@ -6,18 +6,18 @@ utc	query	opened URLs	S-ids
 2026-11-17T02:15Z	SGLang LFM3 top_logprobs_num prefill_only API; ExLlamaV3 LFM3 prompt logits; LFM3 3090/3070/4090 prefill benchmark	SGLang sampling params; SGLang io_struct.py; SGLang scheduler.py; FitMyLLM RTX4090; recipe index RTX3090; localLLMrig RTX4090	S12,S13,S17,S18,S19
 2026-11-17T02:25Z	SGLang is_prefill_only request max_new_tokens 0; TensorRT-LLM LFM3 support; LFM3 quant top-k logit KL Q4 Q8; QuantDiff settings	SGLang schedule_batch.py; TensorRT-LLM support matrix; QuantDiff LFM3 page; QuantDiff Q4 vs Q8	S12,S13,S14,S15
 2026-11-17T02:35Z	ExLlamaV3 LFM3 support; RTX 4090 LFM3 prefill; LFM3 quant rank agreement	ExLlamaV3 README; TensorRT-LLM matrix; QuantDiff; localLLMrig; RTX 3090 secondary index	S14,S15,S16,S17,S19
-2026-11-17T02:400Z	R8 query 1: LFM3 1.7B RTX 3090 prefill benchmark prompt tokens per second	FastFlowLM benchmark; RTX3090 recipe index; llamaperf RTX3090Ti report; FitMyLLM generic RTX3090 report	S22,S23,S24,S28
-2026-11-17T02:401Z	R8 query 2: Liquid AI LFM3-1.7B 3090 inference benchmark prefill tokens per second	FastFlowLM benchmark; RTX3090 recipe index; llamaperf RTX3090Ti report; FitMyLLM generic RTX3090 report	S22,S23,S24,S28
-2026-11-17T02:402Z	R8 query 3: LFM3 1.7B RTX 4090 benchmark prefill tok/s	FastFlowLM benchmark; RTX3090 recipe index; llamaperf RTX3090Ti report; FitMyLLM generic RTX3090 report	S22,S23,S24,S28
-2026-11-17T02:403Z	R8 query 4: LFM3-1.7B RTX 3070 llama.cpp prompt processing benchmark	FastFlowLM benchmark; RTX3090 recipe index; llamaperf RTX3090Ti report; FitMyLLM generic RTX3090 report	S22,S23,S24,S28
-2026-11-17T02:404Z	R8 query 5: Liquid LFM3 benchmark GPU tokens per second prompt processing	FastFlowLM benchmark; RTX3090 recipe index; llamaperf RTX3090Ti report; FitMyLLM generic RTX3090 report	S22,S23,S24,S28
-2026-11-17T02:450Z	R9 query 1: site:github.com/turboderp/exllamav3 LFM3 prompt logprobs support	SGLang sampling params; SGLang hybrid logprob issue; RTX4090 generic benchmark	S27
-2026-11-17T02:451Z	R9 query 2: ExLlamaV3 LFM3 prompt logits API top_k	SGLang sampling params; SGLang hybrid logprob issue; RTX4090 generic benchmark	S27
-2026-11-17T02:452Z	R9 query 3: SGLang LFM3 top_logprobs_num prefill benchmark GitHub	SGLang sampling params; SGLang hybrid logprob issue; RTX4090 generic benchmark	S27
-2026-11-17T02:453Z	R9 query 4: vLLM LFM3 prompt_logprobs throughput benchmark RTX 4090	SGLang sampling params; SGLang hybrid logprob issue; RTX4090 generic benchmark	S27
-2026-11-17T02:454Z	R9 query 5: llama.cpp LFM3 hybrid conv attention batch prompt benchmark RTX 3090	SGLang sampling params; SGLang hybrid logprob issue; RTX4090 generic benchmark	S27
-2026-11-17T02:500Z	R10 query 1: LiquidAI LFM3-1.7B model card architecture sliding window convolution attention official	LiquidAI model card; LiquidAI GGUF card; RTX3090 report index; Quantization noise paper	S20,S21,S22,S26
-2026-11-17T02:501Z	R10 query 2: LiquidAI LFM3-1.7B GGUF llama.cpp CUDA benchmark RTX 3090 exact prompt eval	LiquidAI model card; LiquidAI GGUF card; RTX3090 report index; Quantization noise paper	S20,S21,S22,S26
-2026-11-17T02:502Z	R10 query 3: LFM3 1.7B WSL Windows CUDA llama.cpp SGLang support	LiquidAI model card; LiquidAI GGUF card; RTX3090 report index; Quantization noise paper	S20,S21,S22,S26
-2026-11-17T02:503Z	R10 query 4: RTX 3070 LFM3 1.7B prompt processing speed benchmark	LiquidAI model card; LiquidAI GGUF card; RTX3090 report index; Quantization noise paper	S20,S21,S22,S26
-2026-11-17T02:504Z	R10 query 5: LFM3 top k logits accuracy quantization top-k overlap BF16 Q8	LiquidAI model card; LiquidAI GGUF card; RTX3090 report index; Quantization noise paper	S20,S21,S22,S26
+2026-11-17T02:40:00Z	R8 query 1: LFM3 1.7B RTX 3090 prefill benchmark prompt tokens per second	FastFlowLM benchmark; RTX3090 recipe index; llamaperf RTX3090Ti report; FitMyLLM generic RTX3090 report	S22,S23,S24,S28
+2026-11-17T02:40:01Z	R8 query 2: Liquid AI LFM3-1.7B 3090 inference benchmark prefill tokens per second	FastFlowLM benchmark; RTX3090 recipe index; llamaperf RTX3090Ti report; FitMyLLM generic RTX3090 report	S22,S23,S24,S28
+2026-11-17T02:40:02Z	R8 query 3: LFM3 1.7B RTX 4090 benchmark prefill tok/s	FastFlowLM benchmark; RTX3090 recipe index; llamaperf RTX3090Ti report; FitMyLLM generic RTX3090 report	S22,S23,S24,S28
+2026-11-17T02:40:03Z	R8 query 4: LFM3-1.7B RTX 3070 llama.cpp prompt processing benchmark	FastFlowLM benchmark; RTX3090 recipe index; llamaperf RTX3090Ti report; FitMyLLM generic RTX3090 report	S22,S23,S24,S28
+2026-11-17T02:40:04Z	R8 query 5: Liquid LFM3 benchmark GPU tokens per second prompt processing	FastFlowLM benchmark; RTX3090 recipe index; llamaperf RTX3090Ti report; FitMyLLM generic RTX3090 report	S22,S23,S24,S28
+2026-11-17T02:45:00Z	R9 query 1: site:github.com/turboderp/exllamav3 LFM3 prompt logprobs support	SGLang sampling params; SGLang hybrid logprob issue; RTX4090 generic benchmark	S27
+2026-11-17T02:45:01Z	R9 query 2: ExLlamaV3 LFM3 prompt logits API top_k	SGLang sampling params; SGLang hybrid logprob issue; RTX4090 generic benchmark	S27
+2026-11-17T02:45:02Z	R9 query 3: SGLang LFM3 top_logprobs_num prefill benchmark GitHub	SGLang sampling params; SGLang hybrid logprob issue; RTX4090 generic benchmark	S27
+2026-11-17T02:45:03Z	R9 query 4: vLLM LFM3 prompt_logprobs throughput benchmark RTX 4090	SGLang sampling params; SGLang hybrid logprob issue; RTX4090 generic benchmark	S27
+2026-11-17T02:45:04Z	R9 query 5: llama.cpp LFM3 hybrid conv attention batch prompt benchmark RTX 3090	SGLang sampling params; SGLang hybrid logprob issue; RTX4090 generic benchmark	S27
+2026-11-17T02:50:00Z	R10 query 1: LiquidAI LFM3-1.7B model card architecture sliding window convolution attention official	LiquidAI model card; LiquidAI GGUF card; RTX3090 report index; Quantization noise paper	S20,S21,S22,S26
+2026-11-17T02:50:01Z	R10 query 2: LiquidAI LFM3-1.7B GGUF llama.cpp CUDA benchmark RTX 3090 exact prompt eval	LiquidAI model card; LiquidAI GGUF card; RTX3090 report index; Quantization noise paper	S20,S21,S22,S26
+2026-11-17T02:50:02Z	R10 query 3: LFM3 1.7B WSL Windows CUDA llama.cpp SGLang support	LiquidAI model card; LiquidAI GGUF card; RTX3090 report index; Quantization noise paper	S20,S21,S22,S26
+2026-11-17T02:50:03Z	R10 query 4: RTX 3070 LFM3 1.7B prompt processing speed benchmark	LiquidAI model card; LiquidAI GGUF card; RTX3090 report index; Quantization noise paper	S20,S21,S22,S26
+2026-11-17T02:50:04Z	R10 query 5: LFM3 top k logits accuracy quantization top-k overlap BF16 Q8	LiquidAI model card; LiquidAI GGUF card; RTX3090 report index; Quantization noise paper	S20,S21,S22,S26
