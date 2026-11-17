@@ -13,6 +13,8 @@ The PC study (`2026-11-17_pc_study_monad_falcon.md`, lane t64-pc-study, commit 0
 - Forcing Monad to skip thinking (prefill `</think>`) gives wrong or degenerate answers ("the largest planet is the Moon", "7 + 8 = 9", repeated headings).
 - So Monad fails its stated tasks at 64 tokens while Falcon passes. That was the switch condition set when Monad was the provisional pick.
 
+Falcon already runs coherently on the console. Its published BF16 weights were upcast to FP32 math on the VR4300 and streamed from SD, over 5 sessions using checkpoint and resume. All 128 of 128 greedy ids match the host FP32 reference, and the decoded text is on topic, e.g. "The sky appears blue because of the scattering of sunlight…" (PHYSICAL; `benchmarks/n64/falcon_fp32_rom/console_result/`, commit 386b4a1f, b-17tn6).
+
 What Falcon gives up against Monad:
 
 | | Monad 57M | Falcon-H1-Tiny 90M |
