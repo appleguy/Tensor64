@@ -82,16 +82,17 @@ def sens_summary(out: Path):
 
 
 def entropy(out: Path):
-    lines = ['| format (sequential GPTQ codes) | code bits | H(codes) bits/w | scale bits/w | entropy-coded bpw | PI ms saved/token | break-even VR4300 cycles/symbol |',
+    lines = ['| format (one-shot GPTQ codes, 448 body matrices) | code bits | H(codes) bits/w | scale bits/w | entropy-coded bpw | PI ms saved/token | break-even VR4300 cycles/symbol |',
              '|---|---:|---:|---:|---:|---:|---:|']
     n_body = sum(o * i for _, o, i in T.MATS) * 64
-    for p in sorted((out / 'qcache').glob('sgptq.*.pt')):
-        fmt = p.name.split('.')[1]
-        if fmt.startswith('plan') or fmt not in R.FORMATS:
+    fmts = sorted({p.name.split('.')[0] for p in (out / 'qcache').glob('*.gptq.model.*.pt')})
+    for fmt in fmts:
+        files = sorted((out / 'qcache').glob(f'{fmt}.gptq.model.*.pt'))
+        if fmt not in R.FORMATS or fmt not in T.PRICE or len(files) != 448:
             continue
-        qws = torch.load(p, weights_only=False)
         h = n = 0
-        for qw in qws.values():
+        for fp in files:
+            qw = torch.load(fp, weights_only=False)
             k = qw.codes.numel()
             h += R.code_entropy_bits(qw.codes) * k
             n += k

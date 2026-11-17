@@ -89,3 +89,43 @@ KV conclusion: **INT8 per head vector** (fp16 scale, or a pow2 exponent if the R
 It matches the b-5fbif.1/.3 ctx-64 agreement result and here costs KL 0.0002. Q15 raw is rejected again (KL 2.84).
 Below 8 bits keys break first: K4V8 KL 0.054 vs K8V4 0.014. INT6/K8V4 save another 138 ms for KL 0.003-0.014;
 they are a later option, not the plan.
+
+## What the console must confirm (none of this has been run on hardware)
+
+Each item names the emulator assumption it checks; golden vectors can be dumped from `rsp_numerics.rsp_gemv`
+with the `qcache` codes for any Monad layer.
+
+1. **VMULF/VMACF lane semantics** (`readout`, `mac=vd16/acc32`): VMULF adds 0x8000 once, VMACF does not; VD =
+   clamp_s16(acc[47:16]); -32768 x -32768 gives 0x7FFF; HI:MD `vsar` read is unclamped. Test ROM: the edge and
+   random lanes of `test_vmulf_vd16_and_acc32_match_scalar_chain`, bit-exact.
+2. **48-bit accumulator wraps** (not saturates) after more than 65,536 VMACF of 2^31
+   (`test_48bit_accumulator_wraps`). It is unreachable for Monad shapes (K <= 768) but the emulator assumes wrap.
+3. **VMUDH/VMADH HI:MD read wraps at 32 bits** (`mac=exact`). This decides the headroom: with LPV lanes
+   (code<<8) and full-scale Q15 activations a 256-long dot overflows 2^31, so the emulator needs 1-4 bits of
+   per-layer activation headroom on most W8-LPV layers (`headroom_hist` in `summary.S3.json`). For W4 with the nibble at
+   bits 3:0 the dot is < 2^23 and only the LM head needs headroom. Confirm the wrap and confirm no clamp on the `vsar` path.
+4. **LPV = signed byte<<8, LUV = unsigned byte<<7** (documented by t64-numerics-design on epic b-5fbif; emulated as
+   such). Load bytes 0x00/0x7F/0x80/0xFF and read the lanes back.
+5. **Production W4 contract with 32-column groups**: the measured ScaledGemv is 64-input groups (0.518 cyc/MAC,
+   MEASURED-PHYS). The g32 epilogue (+0.0547 cyc/MAC) is EXTRAPOLATED. Measure ScaledGemv at g32 and check
+   floor(D*S/512) Q6 outputs bit-exactly against `test_production_w4_contract_floor_q6`'s C reference on Monad
+   shapes 256x256, 768x256, 256x768 and the 8192x256 head.
+6. **INT8 KV attention cost**: Tick scales only `attention_reduce` by KV bytes and prices no dequant. Measure the
+   Monad attention at ctx 64 with INT8 per-head KV (scale applied once per head vector, or as a pow2 shift) against FP16.
+7. **PI FLOOR with per-matrix formats**: a mixed plan changes the DMA chunk sizes per block. Confirm the PI rate
+   (2.4078 ticks/B, MEASURED-PHYS) holds for the streamed W4/W3/W8 mix, and measure kernel-switch overhead per block.
+8. **Low-bit unpack cost** (only if a W3/W2 plan is picked): W3 0.60 and W2/ternary 0.735 cyc/MAC are ASSUMED/
+   ANALYTIC; the b-m0wu8 / b-5fbif.6 bench ROMs must measure them. They stay below PI in every plan priced here.
+9. **End-to-end exactness**: run 2-3 Monad layers of the chosen plan on the console from a fixed activation vector
+   and compare every output word with the emulator (golden file from `rsp_gemv`), then one full token's logits.
+
+## Status: PARTIAL (run hit its $15 cap)
+
+The promo run ended at its cap before the weight-format results, mixed-precision allocation and QAT were measured. Contract, method, Tick pricing and KV-format results above stand; the rest is open.
+
+## Follow-up work
+
+1. Run the weight-format grid (int4/int8/mixed, GPTQ vs min-max) under N64-exact numerics on heldout200 + 30 PC prompts with `experiments/quant_sweep/n64_sweep.py`, and fill the results table.
+2. Run the Tick-budget mixed-precision allocator (`n64_report.py`) and report accuracy vs Tick price per variant, including code-entropy break-even.
+3. Run `qat_selfdistill.py` (STE/LSQ) on the best 4-bit variant and compare to GPTQ.
+4. Console confirmation of the winning format on hardware (nothing here has run on the N64).
