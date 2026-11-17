@@ -1,8 +1,13 @@
-Incomplete: pass 66, M1 reviewed and corrections folded; M2 final Web round and integration handoff remain pending.
+Done: saturated, 303 sources, M1+M2 fired.
 
-## Pass 67: M2 final review dispatched
-- After folding M1 reply and gaps, submitted the required Extra High follow-up to the same PaperclipWeb conversation (2026-11-17 UTC); marker `WEB_M2.marker` confirms `sent=true`, URL is the existing M1 thread. Attachments were updated RESULT, M1_GAPS and full M1 reply.
-- M2 is generating; no final-review claims or goal completion yet. The integration item remains `t-train.28.3` for `t64-train-perf`; final FYI mail and completed verdicts wait for the M2 reply.
+## Final synthesis: M2 reviewed and integrated
+- M1 and M2 Extra High rounds both fired in the same PaperclipWeb thread; M1 gaps and M2 reply are captured at `M1_GAPS.md`, `sources/M1-REPLY.md`, and `sources/M2-REPLY.md`. M2 final synthesis is `M2_SYNTHESIS.md` (commit `53050638`); full decision tables and primary-source links are there.
+- Ranked decision: (1) exact D640 compile × device/deferred-telemetry and no-sync factorial; D640 gain unknown (older 112M Tensor64 compile 1.53–1.59× and telemetry +23.6% only). (2) profile recurrence/MoE/Engram/QAT before kernels; static MoE is already D640 default and X3 1.51–1.68× is not a D640 uplift. (3) inspect input stalls, host sync, padding and batch geometry; only fix measured bottlenecks. (4) run cards as independent experiments; DDP only after same-host Linux/NCCL semantics/scaling validation. (5) selective FP8 pilot only on profiled supported matrix paths; gains may be negative. Keep BF16 and fused AdamW; NorMuon is time-to-quality, not TPS.
+- Fleet roles: released 4090 is reference/seed arm; 3090 independent probe subject to D640 fit; 3070 low-memory diagnostics only; M5 data prep/MPS/MLX correctness, not CUDA fleet scaling. Preserve protected GPU leases; no training or live hardware changes performed.
+- Runpod: current public on-demand rates and a hypothetical normalized sensitivity table are in `M2_SYNTHESIS.md`; spot has no verified quote and per-DC stock was not queried. Cost/B formula is `hourly rate × 1e9 / (measured D640 full-step tok/s × 3600)`. Since matched D640 throughput is absent, no numeric actual D640 cost/B or speedup is claimed. Secure 4090 is the first future quote to request; no spend authorized.
+- Saturation: 303 opened-source ledger rows (304 lines including header), 227 distinct source URLs, 287 consecutive S01–S287 source notes; 246 search rows (247 lines including header). Final rounds R68–R70 each ran five queries; R69–R70 added no conclusion-changing source. Two source-stable passes per topic and both Web milestones are complete. (Older CURSOR pass counts are historical snapshots.)
+- Remaining evidence gaps: measured D640 full-step rate/profile and quality-gated compile/telemetry factorial; GPU fit/rates across 4090/3090/3070/M5; homogeneous Linux/NCCL result; live per-DC Runpod quote/availability and billing overhead; `perf.py`/`perf2.py` were absent from inspected checkout. Beads `t-train.28.3` is the integration/benchmark queue for `t64-train-perf`; research completion is not GPU certification or implementation authorization.
+- Integration queued: Beads `t-train.28.3` remains open for `t64-train-perf`; final FYI Agent Mail 5923 sent to `t64-train-perf` and `tensor64-lead`. No D640 GPU job, cloud pod, spend or production changes.
 
 ## Pass 65: M1 draft dispatched
 - The FIFO admission pump sent M1 at 2026-11-17 05:35 UTC, Extra High, to [the PaperclipWeb thread](https://chatgpt.com/g/g-p-6aeae2c708f88191a40dbe10a0cdd678-paperclipweb/c/6afbe7ba-c918-83e8-acf3-ed57d0439a2d); admission ticket `4af912` moved to `done/4af912.sent`. The runner receipt confirms `sent=true`; this is a fired draft, not a reviewed result.
@@ -486,4 +491,4 @@ Time/B = 1,000,000,000 ÷ (reported tok/s × 3,600); cost/B = public hourly GPU 
 - Archived 4×H100 speedrun reached a validation threshold after 10.49M validation tokens in 4.98 minutes, but does not state consumed training tokens/rate in the opened passage; exclude from per-B cost.
 - Ledger now 295 source rows / 217 unique URLs / 222 search queries. Topics remain unsaturated, final rounds 0/3; M1 review unknown, M2/integration pending.
 
-Next-difficulty: 4.0 — remaining work is cross-source M1/M2 review and integration handoff; D640 GPU runs and spending are out of scope.
+Next-difficulty: 4.0 — remaining implementation is a matched D640 compile/telemetry factorial plus hardware-gated quality validation; cross-module correctness and measurement are required.
