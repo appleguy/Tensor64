@@ -1,4 +1,4 @@
-Incomplete: pass 67, Creative Computing rights are not cleared; corpus-wide unique yield and M1/M2 remain.
+Incomplete: pass 68, newly surfaced retro magazine collections lack verified reuse rights; unique-capacity and M1/M2 remain.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
 
@@ -124,3 +124,11 @@ Primary records now contradict blanket reuse assumptions: VGHF's official catalo
 M1 review and M2 Web follow-up remain incomplete; no saturation/stop claim.
 
 Next-difficulty: 4.0 — remaining work requires rights/unique-yield closure across sources, exact and semantic contamination checks, and required Web rounds.
+
+
+### Pass 68 — adjacent retro-magazine leads and preservation rights
+A newly found 1979–85 Computing Today archive is topical but has no reuse grant; exclude it absent rights-holder authorization. Game Preservation Society policy confirms that preservation/archive display does not itself convey rights and quoted source works retain their own rights. A secondary MHDL guide describes older, mostly pre-1964 media trade periodicals with public-domain research and OCR downloads, but the accessible collection page did not expose the corpus and this era/domain is only adjacent; not measured or included. Sources S424-S427; 175 opened-source rows total. No new eligible D640 capacity.
+
+M1 review/M2 Web follow-up remain incomplete. Search saturation is 0/3; no stop condition.
+
+Next-difficulty: 4.0 — remaining work needs rights-clear, measured base/retro capacity, global dedup and contamination audit, and required Web milestone rounds.
