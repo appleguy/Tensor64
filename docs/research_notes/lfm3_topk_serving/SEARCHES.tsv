@@ -21,3 +21,28 @@ utc	query	opened URLs	S-ids
 2026-11-17T02:50:02Z	R10 query 3: LFM3 1.7B WSL Windows CUDA llama.cpp SGLang support	LiquidAI model card; LiquidAI GGUF card; RTX3090 report index; Quantization noise paper	S20,S21,S22,S26
 2026-11-17T02:50:03Z	R10 query 4: RTX 3070 LFM3 1.7B prompt processing speed benchmark	LiquidAI model card; LiquidAI GGUF card; RTX3090 report index; Quantization noise paper	S20,S21,S22,S26
 2026-11-17T02:50:04Z	R10 query 5: LFM3 top k logits accuracy quantization top-k overlap BF16 Q8	LiquidAI model card; LiquidAI GGUF card; RTX3090 report index; Quantization noise paper	S20,S21,S22,S26
+2026-11-17T02:28:01Z	R11 query 1: site:github.com/ggml-org/llama.cpp llama_get_logits_ith batch logits llama_batch.logits API	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:02Z	R11 query 2: site:github.com/ggml-org/llama.cpp llama-bench pp512 prompt processing exact flags	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:03Z	R11 query 3: site:github.com/ggml-org/llama.cpp logits_all llama_batch_get_one logits output batch	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:04Z	R11 query 4: llama.cpp extract top k logits each prompt token C API server scores endpoint	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:05Z	R11 query 5: llama.cpp prefill-only top-k logits prompt tokens custom C++ batch processing	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:01Z	R12 query 1: "LFM3" "RTX 4090" "prefill" llama.cpp	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:02Z	R12 query 2: "LFM3-1.7B" "RTX 3070" tokens per second	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:03Z	R12 query 3: "LFM3 1.7B" "RTX 4090" tokens per second prompt	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:04Z	R12 query 4: "LFM3" llama-bench pp512 NVIDIA	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:05Z	R12 query 5: site:llamaperf.com/report LFM3 NVIDIA RTX 4090	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:01Z	R13 query 1: site:github.com/vllm-project/vllm LFM3 prompt_logprobs logits output all positions	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:02Z	R13 query 2: site:github.com/sgl-project/sglang LFM3 top_logprobs_num max_new_tokens 0 prompt output	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:03Z	R13 query 3: SGLang return_logprob prompt top_logprobs_num every prompt position spec docs	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:04Z	R13 query 4: vLLM prompt_logprobs output top k each prompt token documentation	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:05Z	R13 query 5: LFM3 d1 no memory llama.cpp batch conv sequences	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:01Z	R14 query 1: llamaperf LFM2.5-1.2B RTX 4090 prompt processing llama.cpp report	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:02Z	R14 query 2: llamaperf LFM2 1.2B RTX 3090 prefill prompt processing	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:03Z	R14 query 3: RTX 4090 llama.cpp pp512 Llama 3.2 1B RTX 3090 comparison prompt processing	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:04Z	R14 query 4: llama-bench RTX 4090 RTX 3090 same model pp512 Q8_0 benchmark	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:05Z	R14 query 5: RTX 3070 RTX 3090 llama.cpp pp512 same model prompt processing benchmark	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:01Z	R15 query 1: site:github.com/ggml-org/llama.cpp/discussions/15013 RTX 3070 pp512	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:02Z	R15 query 2: llama.cpp CUDA benchmark RTX 3070 pp512 Llama 2 7B Q4_0	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:03Z	R15 query 3: RTX 3070 llama-bench pp512 7B llama.cpp prompt processing	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:04Z	R15 query 4: llama-tq RTX 3070 prompt processing benchmark pp512	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none
+2026-11-17T02:28:05Z	R15 query 5: LFM3 1.7B llama.cpp prompt benchmark RTX 3070 4090 measured	llama.cpp API/docs; GPU-specific benchmark searches	S30-S42 or none

@@ -32,3 +32,16 @@ https://github.com/sgl-project/sglang/issues/41351	2026-11-17	forum	SGLang hybri
 https://www.fitmyllm.com/reports/rtx-3090-24gb	2026-11-17	product	Measured generic RTX3090 prompt speed for non-LFM3 models; weak comparator only.
 https://www.reddit.com/r/LocalLLaMA/comments/1xhvwzu/how_can_i_use_lfm_3_17b_at_high_concurrency/	2026-11-17	forum	Anecdotal comparison of llama.cpp vs SGLang/vLLM concurrency; not benchmark.
 https://x.com/Layton_Gott/status/2115244678056464384	2026-11-17	forum	Linked RTX3090 original measured report failed to open (403); not counted as a read page.
+https://github.com/ggml-org/llama.cpp/discussions/15013	2026-11-17	forum	Mixed-model community pp512 results include RTX 3090 and 3060 WSL2, but not a matched LFM3 comparison.
+https://github.com/ggml-org/llama.cpp/blob/master/include/llama.h	2026-11-17	repo	Current C API has per-token output selection and a configurable output cap; supports custom scoring integration.
+https://github.com/ggml-org/llama.cpp/blob/master/tools/llama-bench/README.md	2026-11-17	docs	llama-bench measures pp and tg separately with repeat statistics; pp is not score extraction.
+https://github.com/ggml-org/llama.cpp/blob/master/examples/simple/simple.cpp	2026-11-17	repo	Example processes prompt and selects logits for the final token; extension needed to mark every position.
+https://github.com/ggml-org/llama.cpp/blob/master/tools/server/server-context.cpp	2026-11-17	repo	Special LFM3-D1 decision path has batch restrictions; do not generalize to base LFM3-1.7B.
+https://docs.sglang.ai/advanced_features/sampling_params.html	2026-11-17	docs	Sampling API offers prompt logprobs and top-logprobs controls; request output alignment still needs verification.
+https://docs.vllm.ai/en/latest/examples/offline_inference/prompt_logprobs.html	2026-11-17	docs	vLLM prompt scoring returns selected top-k candidate logprobs aligned to prompt positions.
+https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md	2026-11-17	docs	Server docs describe endpoint surface; not evidence of a ready-made all-position raw top-k scorer.
+https://localllmrig.com/models/lfm3-1.7b	2026-11-17	product	RTX 4090 speed is expressly estimated, decode-oriented; exclude as measured prefill.
+https://runslocal.com/models/lfm3-1.7b	2026-11-17	product	No usable matching LFM3 RTX 3070 measured prompt benchmark in opened page.
+https://nodegrove.com/models/lfm3-1.7b	2026-11-17	product	RTX4090 throughput is formula-derived estimate, not direct measurement.
+https://llm-speed.com/	2026-11-17	product	Same-model 3090/4090 experience suggests direction only; derived prefill and non-LFM3, not transferable.
+https://github.com/ggml-org/llama.cpp/blob/master/src/llama-context.cpp	2026-11-17	repo	Implementation context source opened for output/logit API; no direct performance evidence.
