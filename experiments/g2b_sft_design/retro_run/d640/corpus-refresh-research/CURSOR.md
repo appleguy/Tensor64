@@ -771,3 +771,8 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Revalidated native goal and lane files. The prior near-dedup process has advanced beyond CC group 9 and Cosmopedia inputs into acquired DCLM shard `000_00001.parquet`; PID 71377/session 23597 is live at 27:24 elapsed / ~14.7GB RSS. This is continued signature processing, not emitted metrics.
 - Near scope remains the fixed 332-Parquet snapshot; P2/retro excluded and the upstream inventory is incomplete. No outcome is claimed for near duplicates.
 - Next: continue observing this same worker through terminal completion, then validate output coverage and counts before taking final gates.
+
+## Pass 133 — near-dedup reaches FineWeb
+- Revalidated the active native goal and current D/TASK.md, GOAL.md, CURSOR.md. Near job PID 71377/session 23597 remains live at 28:59 elapsed / ~18.1GB RSS and has advanced from DCLM to acquired FineWeb shard `train-00001-of-00234.parquet`.
+- No output has been emitted; this remains a partial input snapshot (4 acquired FineWeb shards, 4 DCLM, 4 Cosmopedia, all CC) and excludes P2/retro. No near-dedup result is claimed.
+- Next: continue the existing worker until terminal completion and validate output coverage/metrics, then advance remaining all-corpus gates.
