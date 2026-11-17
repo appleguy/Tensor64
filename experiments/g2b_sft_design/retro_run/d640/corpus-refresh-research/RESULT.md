@@ -1,5 +1,5 @@
-Incomplete: pass 104 — tokenization now has 114 CC shards, all 4 acquired DCLM files, 4 FineWeb files, and 3 Cosmopedia files with complete v1 markers; provisional quality scan is still reading FineWeb shard 3. Full source coverage and final gates remain.
-Pass 104 v1 snapshot: CC 115 / 8,052,038 rows / 11,122,794,538 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 3 / 1,128,867 / 1,022,599,750. Quality worker remains active at FineWeb shard 3.
+Incomplete: pass 105 — all currently acquired FineWeb, DCLM and Cosmopedia files are tokenized; CC v1 has 118/320 shards. FineWeb/Cosmopedia acquisitions are partial, quality scan active, schema and final global gates remain.
+Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
 Incomplete: pass 86 found zero exact 13-gram hits in the ten-shard sample against available refs; heldout200/full-corpus scans, all-320 dedup, quality and M1/M2 remain.

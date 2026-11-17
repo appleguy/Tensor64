@@ -577,3 +577,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Verified quality PID 66412 remains live at 10:30 elapsed, ~6.7 GB RSS, and has FineWeb `train-00003-of-00234.parquet` open. Quality output is still pending; keep the same process. CC/Vault PIDs 4912/4931 remain active.
 - Current v1 complete markers: CC 115 / 8,052,038 / 11,122,794,538; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 3 / 1,128,867 / 1,022,599,750.
 - FineWeb/Cosmopedia full source acquisition and output remain partial; DCLM's four local files are complete. Schema response still absent.
+
+
+## Pass 105 — acquired Vault shard set fully tokenized
+- Vault v1 tokenizer PID 4931 has terminated; its session output ended after confirming Cosmopedia shard 4 completed. Valid v1 marker counts now equal all currently acquired files: FineWeb 4/4, DCLM 4/4, Cosmopedia 4/4. These remain partial source acquisitions for FineWeb (4/234) and Cosmopedia (4/104); DCLM's listed 4 are all present.
+- Current totals: CC 122 / 8,566,933 rows / 11,805,576,417 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463.
+- Quality worker PID 66412 remains active at 12:36 and has moved to DCLM shard 1 after reading CC and FineWeb inputs; output remains pending. CC tokenizer PID 4912 remains live. Schema reply still absent.
+- Next: finish provisional quality job, review output/samples; continue full 320 CC, then solve missing FineWeb/Cosmopedia acquisition and final global gates.
