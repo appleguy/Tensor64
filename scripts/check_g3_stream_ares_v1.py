@@ -32,7 +32,10 @@ def main():
             raise ValueError(f'guest/CPU-oracle mismatch at token {i}')
     alloc = exactly(rows, 'T64BENCH,G3_ALLOC,', 1)[0]
     final = exactly(rows, 'T64BENCH,X5_FINAL,', 1)[0]
-    if int(alloc['head_bytes']) != 1089792 or int(alloc['resident_bytes']) >= 100000:
+    # The head size follows the build geometry (16K: 1,089,792 B; D640 8K: 569,664 B).
+    head_file = Path(a.build) / 'build/obj/fsroot/z3_head.bin'
+    head_want = head_file.stat().st_size if head_file.exists() else 1089792
+    if int(alloc['head_bytes']) != head_want or int(alloc['resident_bytes']) >= 100000:
         raise ValueError('factor allocation or compact resident size is unexpected')
     print(json.dumps({'class': 'ARES functional, not physical timing or fit',
                       'status': 'PASS', 'matched_tokens_and_logits_crc': 4,
