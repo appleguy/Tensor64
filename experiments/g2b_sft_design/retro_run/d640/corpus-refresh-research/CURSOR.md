@@ -760,3 +760,9 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Verified PID 71377/session23597 remains active at 20:51 / ~12.8GB RSS, with `common_corpus_7/subset_7_3.parquet` open. It has progressed from group6 to group7; signature construction is ongoing, no near output yet. Keep this exact process.
 - Partial exact and quality evidence is logged in pass123–124. Remaining final-source coverage/rights, near output audit, schema, LID and decontamination still open.
 - Next: wait/poll for signature scan completion and LSH result; then check source-pair/dedup stats and actual row coverage.
+
+## Pass 131 — near-dedup advances through CC group 9
+- Re-read lane TASK.md, GOAL.md and CURSOR.md; native goal remains active. The requested `AO_PROMPT.96652.md` path is absent at `/Volumes/NVM/Paperclip/workspaces/platform-lead-outside/lanes/t64-corpus-refresh/`; relied on current lane TASK and authoritative GOAL/CURSOR instead.
+- Near-dedup session 23597/PID 71377 remains live at 23:52 elapsed / ~13.4GB RSS. `lsof` shows current input `common_corpus_9/subset_58_9.parquet`, progressing through CC group 9. No output/result has been emitted; do not restart.
+- All 320 CC tokenization and the pass124 partial exact/quality snapshots remain as recorded above. This near job still excludes P2/retro, and source acquisition, schema, rights, language-aware quality and full-set decontamination/final output remain incomplete.
+- Next: continue polling the same near-dedup process through terminal completion, then validate its output and resume remaining gates.
