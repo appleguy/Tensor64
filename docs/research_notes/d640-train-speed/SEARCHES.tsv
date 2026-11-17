@@ -205,3 +205,8 @@ utc_date	round	query	opened_urls	sources
 2026-11-17	62	site:github.com/runpod/docs spot interruptible pod GraphQL price current API	none opened	none; prior Runpod GraphQL distinction S252
 2026-11-17	62	MacBook M5 124M GPT-2 training benchmark PyTorch MPS tokens per second	none opened	none; prior M5 S246
 2026-11-17	62	small model fused AdamW speed benchmark optimizer step PyTorch 124M CUDA fused foreach	https://vidyal.ai/blog/fast-llm-training/; https://paperscode.org/articles/fused-vs-foreach-adamw-step/ (403; content not read)	S261; one page refused (403)
+2026-11-17	63	RTX 3070 GPT-2 pretraining 124M tokens per second benchmark run 2025 2026	none	none
+2026-11-17	63	M5 MacBook Air GPT2 124M training PyTorch MPS tokens per second full run report	none	none; prior M5 source S246
+2026-11-17	63	Runpod spot interruptible pods GraphQL spot price availability official documentation current	https://github.com/runpod/docs/blob/main/sdks/graphql/manage-pods.mdx; https://graphql-spec.runpod.io/ (403; body not readable)	S264; GraphQL spec refused (no source row)
+2026-11-17	63	Tensor64 D640 trainer recurrent MoE exact training profile torch compile cuda profile	https://arxiv.org/abs/2609.28568	S263
+2026-11-17	63	RTX 4090 124M full step training benchmark torch compile eager fused AdamW latest report	https://github.com/Filipeak/gpt; https://github.com/stas00/ml-engineering/blob/master/training/performance/README.md	S265;S266
