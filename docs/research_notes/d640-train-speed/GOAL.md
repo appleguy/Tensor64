@@ -61,3 +61,5 @@ Pass 55: Muon evidence now supports only a conditional wall-clock-to-quality exp
 Pass 56: RTX3070 has a reported 124M run, but token/step configuration conflicts prevent rate calculation; supports only feasibility, not D640 throughput. Fused AdamW small share independently confirmed; no reason to move above profile/compile. Current Runpod prices unchanged, no spot quote. Saturation and Web/integration gates open.
 
 Pass 57–58: added matched 124M compiled-PyTorch 3090/3060 rates, multiple measured kernel regressions, and a 4×PCIe A6000 DDP speed-versus-cost counterexample. Loader tuning is conditional on GPU-idle evidence; E-core and packing impact remain unmeasured. MoE kernels remain shape-specific; no D640 full-step/profile, exact 3070/M5 rate, spot quote, topic saturation, M1 review, M2 round or integration yet. Keep all topics open.
+
+Pass 59: FP8 evidence is explicitly matrix-shape dependent; official large-model MoE kernel speedups are not transferable to D640. No RTX3070 benchmark, E-core evidence or small-model Runpod training measurement emerged. Keep all topics open; D640 profile, saturation, Web rounds and integration remain required.

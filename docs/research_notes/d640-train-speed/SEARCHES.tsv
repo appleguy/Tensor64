@@ -215,3 +215,8 @@ utc_date	round	query	opened_urls	sources
 2026-11-17	64	MoE token dispatch all-to-all training GPU kernel benchmark throughput Tutel MegaBlocks DeepEP official paper	https://pytorch.org/blog/training-moes/; https://arxiv.org/abs/2211.15841	S269;S271
 2026-11-17	64	D640 Engram MoE recurrent core training profile Tensor64 train_t64cs_d640.py	none	none
 2026-11-17	64	RTX 3090 GPT2 124M full training tokens per second benchmark PyTorch compile bf16 2026	https://www.runcrate.ai/benchmarks/training; https://www.gilesthomas.com/2025/12/llm-from-scratch-28-training-a-base-model-from-scratch	S267;S268
+2026-11-17	65	RTX 3070 124M GPT-2 pretraining training throughput tokens/s full run non fine tuning	none	none
+2026-11-17	65	Runpod H100 H200 B200 RTX 5090 124M GPT-2 training tokens per second measured full step cost 2026	https://www.qrun.cloud/measurements (opened; only image/video inference)	S272; excluded from training evidence
+2026-11-17	65	100M transformer training FP8 versus BF16 speedup benchmark GPU small model 2025 2026	https://developer.nvidia.com/blog/faster-training-throughput-in-fp8-precision-with-nvidia-nemo/; https://developer.nvidia.com/blog/how-to-optimize-transformer-based-models-for-low-precision-training/; https://nvidia.github.io/TransformerEngine/features/low_precision_training/speedups.html; https://github.com/chenwg2000/nanogpt-fp8-mxfp8	S273;S274;S275;S276
+2026-11-17	65	MoE training CUDA token dispatch fused kernel small batch training throughput comparison topk	https://developer.nvidia.com/blog/boosting-moe-training-throughput-with-advanced-fusion-kernels	S277
+2026-11-17	65	Intel 13th gen E-core pinned PyTorch DataLoader GPU training speed benchmark affinity	none	none
