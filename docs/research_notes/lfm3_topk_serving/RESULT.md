@@ -1,4 +1,4 @@
-Incomplete: pass 14, added RTX 3090 quant fidelity evidence and excluded target-card speed estimates; next quantify exact top-K scorer throughput/reproducibility and direct quant top-K overlap
+Incomplete: pass 15, found vLLM prompt-score request-order correctness risk and confirmed current LFM3 support; next resolve fix status and score invariance gate
 
 ## Pass 13 update: release-specific SGLang gate and vLLM endpoint coverage
 - **SGLang release gate confirmed:** v0.5.23's tagged scheduler code skips finished/retracted requests before advancing the flat prompt-logprob cursor, matching #36938; #36939 remains open. Exclude this release for concurrent input-logprob batches where that condition can occur; require the merged fix plus a mixed-batch regression.
@@ -57,3 +57,10 @@ Sources added S101-S115; URL rows: 119; source-note files: 111; R26-R28, 8 queri
 - New LFM3 reports give quantized top-1/KL results, including an RTX 3090 mixed BFP4/BFP8 teacher-forced custom variant. They differ in checkpoint, formats and protocol; none measures per-position top-K set recall. One author-reported RTX 3090 study says aggressive q4/q3 KV caused ~3x slower prefill under its setup—warning to avoid assuming cache quant improves prefill.
 - A separate KV benchmark demonstrates final-logit Top-5 overlap as a useful fidelity metric, but it is on other models and does not establish LFM3 results.
 - New sources S120-S132; 136 opened URL rows / 128 notes; R30-R32 five queries each. Still incomplete/unsaturated. No benchmarks run. M1 remains queued and unreviewed; M2 and integration not fired.
+
+
+## Pass 15 update: vLLM correctness gate
+- Current vLLM support matrix now confirms `Lfm3ForCausalLM` for LFM3-1.7B/Base; the Oct feature request describes the then-missing implementation and is historical.
+- New cross-model user report #42019 shows prompt-logprob changes with request order. A proposed fix #42245 remains open/needs rebase; cached positions become zero placeholders, not true scores. Another report says order effects remained with cache disabled in a later build. This is not proof of an LFM3 defect, but score invariance must be demonstrated on pinned LFM3 inputs before vLLM is ranked as a valid scoring path. Keep the vLLM speed/correctness confidence provisional.
+- New custom RTX3090 mixed-quant corpus report deepens top-1/KL evidence but still lacks top-K set overlap and is not base GGUF.
+- Added S133-S139; 143 opened URL rows / 135 notes; R33-R35 five searches each. No target-card measured speed; remain incomplete/unsaturated.

@@ -143,3 +143,18 @@ utc	query	opened URLs	S-ids
 2026-11-17T03:06Z	R32: large language model quantization top-k prediction agreement rank overlap benchmark	https://github.com/Minato-Hayakawa/KV-Cache-Quantization-Benchmark	S132
 2026-11-17T03:06Z	R32: top-k logits consistency quantized language model KL top-1 not top-k metrics	https://github.com/Minato-Hayakawa/KV-Cache-Quantization-Benchmark	S132
 2026-11-17T03:06Z	R32: site:github.com LFM3 quantization top-k recall logits	https://github.com/crusaderky/pixi-llm-recipes/blob/main/perplexity/LFM3-1.7B/README.md; https://pirateface.co/Lottolabs/LFM3-1.7B-TT-Mixed-BFP4-BFP8-P150	S125,S127
+2026-11-17T03:10Z	R33: site:docs.vllm.ai/en/stable LFM3-1.7B supported models Lfm3ForCausalLM prompt_logprobs	https://github.com/vllm-project/vllm/blob/main/vllm/config/model.py	S133
+2026-11-17T03:10Z	R33: site:github.com/vllm-project/vllm Lfm3ForCausalLM prompt_logprobs	https://github.com/vllm-project/vllm/issues/42019	S134
+2026-11-17T03:10Z	R33: site:github.com/ggml-org/llama.cpp LFM3 RTX 4090 benchmark prefill		none
+2026-11-17T03:10Z	R33: site:llamaperf.com LFM3 RTX 3070 prompt tokens/s OR RTX 4090		none
+2026-11-17T03:10Z	R33: LiquidAI LFM3-1.7B top k logits scoring benchmark RTX 3090 3070 4090	https://rapidjerry.cc.cd/Lottolabs/LFM3-1.7B-TT-Mixed-BFP4-BFP8-P150	S135
+2026-11-17T03:10Z	R34: site:github.com/vllm-project/vllm/issues/42019 prompt_logprobs request order current fix	https://github.com/vllm-project/vllm/issues/42019	S134
+2026-11-17T03:10Z	R34: site:github.com/vllm-project/vllm prompt_logprobs order-sensitive	https://github.com/vllm-project/vllm/blob/main/vllm/config/model.py	S133
+2026-11-17T03:10Z	R34: site:github.com/vllm-project/vllm Lfm3ForCausalLM	https://github.com/vllm-project/vllm/blob/main/docs/models/supported_models.md	S136
+2026-11-17T03:10Z	R34: site:docs.vllm.ai Lfm3ForCausalLM	https://github.com/vllm-project/vllm/issues/64645	S137
+2026-11-17T03:10Z	R34: vLLM raw_logits prompt_logprobs LFM3 LFM3ForCausalLM	https://github.com/vllm-project/vllm/blob/main/vllm/config/model.py	S133
+2026-11-17T03:10Z	R35: site:github.com/vllm-project/vllm/issues/42019 fix prompt_logprobs order batch	https://github.com/vllm-project/vllm/issues/42019; https://github.com/vllm-project/vllm/pull/42245	S134,S138
+2026-11-17T03:10Z	R35: site:github.com/vllm-project/vllm/commit prompt_logprobs request order prefix cache	https://github.com/vllm-project/vllm/pull/42245; https://github.com/vllm-project/vllm/blob/main/vllm/outputs.py	S138,S139
+2026-11-17T03:10Z	R35: LFM3-1.7B vLLM RTX 3090 CUDA prefill throughput benchmark		none
+2026-11-17T03:10Z	R35: LFM3-1.7B RTX 3070 llama.cpp pp512 benchmark results		none
+2026-11-17T03:10Z	R35: LFM3-1.7B RTX 4090 llama.cpp pp512 benchmark results		none
