@@ -101,3 +101,24 @@ Command (variant V = 4k or 8k, D = data dir, TK = tokenizer, A = this dir):
 `PYTHONPATH=. python -B experiments/t64_quality/train_t64cs_d640.py --data-dir $D --save-dir $O --tokenizer $TK --arch-file $A/arch_$V.json --seed 1996 --steps 20 --batch-size 2 --seq-len 128 --grad-accum 1 --mix fineweb=0.17,tinystories=0.53,instruct=0.30 --no-persona-eval --device cpu --lr 0.0004 --lr-schedule wsd --wsd-cooldown-frac 0.15 --min-lr-frac 0.1 --warmup 5 --weight-decay 0.1 --engram-lr-mult 5.0 --aux-coef 0.01 --qat-start-frac 0 --qat-bits 4 --qat-scale q15 --log-every 5 --val-every 20 --val-seqs 8 --ckpt-every 20 --finite-guard abort --moe-dispatch static`
 
 `eval_bpb.py --smoke` on the 4K smoke checkpoint: 5.33 BPB over 6 items (untrained, pipeline check only).
+
+## 8. SC64 tokenizer cart asset and byte cost (t-train.34)
+
+Tool: `codesign/rdram_placer/tokenizer_cart_asset.py` (tests: `test_tokenizer_cart_asset.py`). Builds `T64TOKC1` (`visitor_cart_layout.build`) for the LFM3 2K/4K/8K tokenizers, requires two builds to be byte-identical, derives a visitor-v2 ledger (cart_sdram, `tokenizer_cart_asset` = rom_offset 5343264, bytes) and runs `check_ledger` (PASS_LEDGER_V2_LIMITED on all three), then decodes 1000 heldout lines (fixed95 + panel391 text; every 8th wrapped in bos/user/eos) through the compiled C reader and compares to `tokenizers.decode` byte for byte: 0 mismatches on every size.
+`PYTHONPATH=<repo> python -B codesign/rdram_placer/tokenizer_cart_asset.py --out DIR --heldout-dir /Volumes/NVM/Tensor64-Private/working/t-train18-20261114/sealed-holdout-v1`
+
+| | 2K | 4K | 8K |
+|---|---|---|---|
+| tokenizer sha8 | b6dca7ac | 5d42c7c3 | 4918b865 |
+| asset sha256 (first 16) | 5ba1aa45ededd042 | 115b863de26bb3d2 | b9f78b5e4d2b42b4 |
+| SC64 bytes | 157,736 | 317,992 | 639,528 |
+| merges / hash slots | 2,548 / 8,192 | 5,865 / 16,384 | 13,253 / 32,768 |
+| of which hash table / index / pool | 131,072 / 16,384 / 9,180 | 262,144 / 32,768 / 21,980 | 524,288 / 65,536 / 48,604 |
+| RDRAM bytes, cart-resident | 564 (reader state) | 564 | 564 |
+| RDRAM bytes if tables were resident | 157,660 | 317,916 | 639,452 |
+| 657 KB slack left if resident (657 KiB = 672,768 B) | 515,108 | 354,852 | 33,316 |
+| embedding V x 640 INT4 / INT8 | 640 KiB / 1,280 KiB | 1,280 KiB / 2,560 KiB | 2,560 KiB / 5,120 KiB |
+| untied head 128 x (640+V) INT4 / INT8 | 168 KiB / 336 KiB | 296 KiB / 592 KiB | 552 KiB / 1,104 KiB |
+| emb + head INT4 / INT8 | 808 KiB / 1,616 KiB | 1,576 KiB / 3,152 KiB | 3,112 KiB / 6,224 KiB |
+
+Reading: with the tokenizer on the cart (cart_sdram) the RDRAM slack changes only by the 564 B reader state, for any of the three sizes; the asset costs SC64 space (0.15 to 0.61 MB, versus the 16K prior's 756,776). Resident tables would not fit the 8K student's slack. Embedding and head bytes are raw weights (no scales/codebook) and are the only vocab-dependent model cost; INT4 8K to 4K saves 1,536 KiB, 4K to 2K 768 KiB. Not run: the real ROM link and placement (the ledger is the v2 fixture with only the tokenizer asset and sha swapped; rom_offset is the fixture's, to be set by the solver at ROM build).
