@@ -181,6 +181,8 @@ def process_lines(index: EvalIndex, lines):
             res[i] = ("malformed", None, None, 0)
             continue
         did = row.get("id")
+        if not isinstance(did, str):
+            did = row.get("doc_id")
         did = did if isinstance(did, str) else None
         t = row.get("text")
         # Fail-closed: a row with no scannable text is dropped (never kept unscanned). Validity is judged on

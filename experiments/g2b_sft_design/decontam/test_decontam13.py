@@ -95,6 +95,16 @@ def test_drop_keep_metadata_and_order(tmp_path, tokfile):
     assert m["totals"]["rows_dropped_overlap"] == 2 and m["totals"]["rows_kept"] == 3
 
 
+def test_doc_id_alias_is_reported_for_answer_hit(tmp_path, tokfile):
+    rows = [{"doc_id": "answer-row-1", "text": seq(21, 13)}]
+    m, kept, drops = run(tmp_path, tokfile, rows, name="doc-id.jsonl")
+    assert kept == b""
+    assert len(drops) == 1
+    assert drops[0]["id"] == "answer-row-1"
+    assert any(label.endswith(":answer") for label in drops[0]["eval_labels"])
+    assert m["totals"]["rows_dropped_overlap"] == 1
+
+
 def test_doc_boundary_not_matched(tmp_path, tokfile):
     full = seq(0, 13).split()
     rows = [{"id": "a", "text": " ".join(full[:7])}, {"id": "b", "text": " ".join(full[7:])}]
