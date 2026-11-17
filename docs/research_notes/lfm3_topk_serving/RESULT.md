@@ -1,4 +1,4 @@
-Incomplete: pass 15, found vLLM prompt-score request-order correctness risk and confirmed current LFM3 support; next resolve fix status and score invariance gate
+Incomplete: pass 16, added SGLang prompt-top-logprob API and llama.cpp GB10 reproducible prefill evidence; no measured target RTX 3070/4090 or top-K scoring throughput; next: continue target-card and correctness-gated engine searches
 
 ## Pass 13 update: release-specific SGLang gate and vLLM endpoint coverage
 - **SGLang release gate confirmed:** v0.5.23's tagged scheduler code skips finished/retracted requests before advancing the flat prompt-logprob cursor, matching #36938; #36939 remains open. Exclude this release for concurrent input-logprob batches where that condition can occur; require the merged fix plus a mixed-batch regression.
