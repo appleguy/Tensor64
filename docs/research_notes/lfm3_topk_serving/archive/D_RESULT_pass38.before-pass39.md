@@ -1,0 +1,21 @@
+Incomplete: pass 38; M2 final Web round and final t64-teacher-score integration remain pending.
+
+## Ranked plan
+1. W680/Windows RTX3090: use the existing llama.cpp C API scorer (`experiments/g2b_sft_design/posttrain/llama_prefill_topk.py`), which requests per-row logits, batches independent docs by sequence ID, then reduces top-K/log-normalization in torch. The integration lead reports Q5_K_M top-32 at 6,896 tokens/s on 2,000 D640-mix docs (40.3 h/1B; Beads `t-train.25`, comments `a2e96046`/`b59a0018`, local source S210). This is a measured report, not independently reproducible: command, raw logs, token count, repeats and exact flags are absent. [llama.cpp row-logit code](https://github.com/ggml-org/llama.cpp/blob/master/src/llama-graph.cpp)
+2. Known candidate token IDs only: vLLM `prompt_logprob_token_ids` gathers chosen per-row IDs efficiently; it does not discover teacher top-K. Dynamic top-K: consider vLLM prompt logprobs with raw-logits only after pinned LFM3 alignment and request-order invariance checks. [vLLM scoring docs](https://docs.vllm.ai/en/v0.33.0/training/prompt_token_id_logprobs/), [vLLM raw-logits mode](https://docs.vllm.ai/en/v0.15.1/configuration/engine_args/)
+3. Keep SGLang gated on the mixed-batch cursor bug fix plus regression; ExLlamaV3 is a custom-integration challenger; TensorRT-LLM core has no named LFM3 support; no validated bespoke torch/FlashAttention hybrid scorer surfaced. LFM3's conv/attention state means custom loops must preserve per-document state. [SGLang issue](https://github.com/sgl-project/sglang/issues/36938), [LFM3 model card](https://huggingface.co/LiquidAI/LFM3-1.7B)
+
+## Rates, precision and procedure
+- RTX3090: reported top-32 scorer 6,896 tok/s above. Separate ~21.7K RTX3090 prefill is a method-poor vanilla-prefill report, not top-K scoring. RTX3070 and RTX4090 top-K rates remain unknown; do not scale or substitute decode estimates.
+- RTX3090 Ti Q8_0 pp512 (20,649 tok/s) and RTX5090 BF16/NVFP4 pp (33,555/~53-55K) are adjacent-SKU vanilla prefill only. NVFP4 W4A4 top-1 agreement is 90.3% Liquid / 92.0% tuned; top-K set recall is not reported. Start with BF16/Q8 and validate position-wise top-K overlap on the teacher corpus. [RTX5090 quant report](https://huggingface.co/BennyDaBall/LFM3-1.7B-NVFP4)
+- PP smoke command: `llama-bench -m /path/to/LFM3-1.7B-Q8_0.gguf -p 512 -n 128 -r 5 -ngl 99 -fa on` (not a scorer benchmark). Production scorer outline: current script + `--lib <llama.dll> --model <Q5_K_M.gguf> --docs <corpus.jsonl> --out <topk.bin> --topk 32`; tune batch/ubatch/doc packing, pin commit/model/template, verify against serial logits including BOS/terminal alignment, and time tokenization, decode, reduction and output separately. `llama-debug --save-logits` is a parity diagnostic, not the fast path.
+
+## Evidence and completion
+- Corpus: 234 opened URL rows + 1 internal Beads record; 295 search-query rows; source notes S1-S232. Read `docs/research_notes/lfm3_topk_serving/FINALIZE_LOCAL_REVIEW.md`, then `RESULT.md`, `SOURCES.tsv`, `SEARCHES.tsv` and source S210/S220/S230-S231.
+- Search saturation: R61-R63 each had five distinct queries; no new target-card LFM3 top-K throughput candidate. M1 reply reviewed and integrated in `FINALIZE_LOCAL_REVIEW.md` (Web run `6afbd7b4-e718-83e8-9462-e0b7b0b9a2e5`).
+- Tensor64 commit: `d58da24a`; focused validation: `git diff --check` passed; URL/internal/query counts asserted.
+- M2 Extra High same-thread Web review and final Beads/Agent Mail integration are not done. Resume after authorization for the M1 run-directory `FOLLOWUP.md` and final integration writes; submit M2 through FIFO, review its actual reply, then hand off to `t64-teacher-score` (`t-train.25`). No GPU jobs or spend.
+
+Blocker: authorization to write the M2 same-thread `FOLLOWUP.md` and final Beads/Agent Mail handoff outside Tensor64 is pending; M2 and final integration cannot proceed without those writes.
+Resume: after explicit authorization, queue M2 Extra High through FIFO, read/integrate its actual reply, perform final t64-teacher-score handoff, and verify the stop condition before marking the native goal met.
+Next-difficulty: 4.0 — complete M2 review and integration; exact RTX3070/4090 scorer speeds and LFM3 top-K quant recall remain unknown.
