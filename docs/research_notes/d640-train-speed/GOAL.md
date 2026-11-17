@@ -33,3 +33,6 @@ Pass 45: Official v2 SDK/API confirms live GPU availability is a separate catalo
 
 
 Pass 46: matched 124M GPT-2 compile uplift is +13.4% on 4090 / +26.5% H100; checkpoint only memory gated. Current Runpod Pod page confirms 3090/4090/5090 and H100/H200 prices. 3070, M5 Pro and D640 measured rates remain missing; Muon results favor separating tok/s from time-to-quality.
+
+
+Pass 47: 5090 FP8 user report exposes FA3 `sm_120` incompatibility and SDPA fallback; require actual-kernel/precision coverage check, not an assumed uplift. Separate Runpod 126.7M H100 report confirms 222,427 tok/s proxy and exact warmup/measurement boundary, but no H200/B200 or D640 rate.

@@ -155,3 +155,8 @@ utc_date	round	query	opened_urls	sources
 2026-11-17	52	D640 recurrent MoE training speed 100M parameters benchmark small GPU	none opened	S224-S228
 2026-11-17	52	Runpod REST v2 catalog GPU price availability official API documentation pricing per hour	https://www.runpod.io/pricing	S224-S228
 2026-11-17	52	Muon optimizer GPT-2 124M 4090 training speed comparison AdamW tokens per second	https://ttlab.hopto.org/blog/llm-training-2026-02-muon-measured?lang=en; https://github.com/Padraigobrien08/nanogpt-from-scratch	S224-S228
+2026-11-17	53	Runpod H100 124M GPT-2 training tokens per second measured Pod full training	https://ai-systems-engineering.com/en/posts/training-prep-01-repository-runpod/	S229-S231
+2026-11-17	53	Runpod H200 GPT-2 124M training benchmark tokens/sec measured	none opened	S229-S231
+2026-11-17	53	Runpod B200 GPT-2 124M training benchmark tokens/sec	none opened	S229-S231
+2026-11-17	53	RTX 5090 GPT-2 124M training tokens per second controlled benchmark from scratch	https://github.com/karpathy/nanochat/discussions/819; https://github.com/karpathy/nanochat	S229-S231
+2026-11-17	53	RTX 3070 GPT-2 124M training step benchmark tokens per second	none opened	S229-S231
