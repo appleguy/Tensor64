@@ -202,7 +202,7 @@ def main() -> None:
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--remaining", action="store_true", help="Reuse prior baseline and run only remaining arms")
     parser.add_argument("--tag", default="", help="Prefix new run names to preserve previous run artifacts")
-    parser.add_argument("--only", choices=("baseline", "perf2", "perf2_nocg", "grouped_mm", "perf2_grouped_mm", "qat_fused"))
+    parser.add_argument("--only", choices=("baseline", "perf2", "perf2_nocg", "pin_compile_block", "pin_compile_model", "pin_telemetry_logonly", "grouped_mm", "perf2_grouped_mm", "qat_fused"))
     args = parser.parse_args()
     done = completed_names() if args.resume else set()
     if not args.resume and OUT.exists():
@@ -213,6 +213,10 @@ def main() -> None:
         ("perf2", PERF2, 16, 32, "compact"),
         # perf2 without --perf-cudagraphs: r8 perf2 OOMed with 8 GiB of CUDA-graph private pools on the 24 GiB card
         ("perf2_nocg", [a for a in PERF2 if a != "--perf-cudagraphs"], 16, 32, "compact"),
+        # D640 compile x telemetry factorial on the P-core-pinned baseline (M1_GAPS.md rank 1)
+        ("pin_compile_block", ["--pin-p-cores", "--compile", "block"], 16, 32, "compact"),
+        ("pin_compile_model", ["--pin-p-cores", "--compile", "model"], 16, 32, "compact"),
+        ("pin_telemetry_logonly", ["--pin-p-cores", "--moe-telemetry-log-only"], 16, 32, "compact"),
         ("grouped_mm", [], 16, 32, "grouped_mm"),
         ("perf2_grouped_mm", PERF2, 16, 32, "grouped_mm"),
         ("qat_fused", ["--qat-fused"], 16, 32, "compact"),
@@ -233,6 +237,8 @@ def main() -> None:
             continue
         results[name] = invoke(name, extra, batch=batch, accum=accum, moe=moe)
 
+    if args.only and args.only.startswith("pin_"):
+        return  # factorial arms only; skip the best-flag-set analysis and pinning/batch scale-up
     prior = []
     if OUT.exists():
         prior = [json.loads(line) for line in OUT.read_text(encoding="utf-8").splitlines() if line.strip()]
