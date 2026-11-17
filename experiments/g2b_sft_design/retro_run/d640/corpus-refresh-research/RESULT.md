@@ -1,9 +1,7 @@
-Incomplete: pass 31, sparse-model repetition evidence advanced, 4 sources added, next validate official Engram and source-level counts.
+Incomplete: pass 32, retro rights and measured D640 supply advanced, 2 local sources logged, next identify more rights-cleared retro text.
 
-Repetition evidence is mixed, not a universal epoch ceiling: a 2026 MoE preprint reports 80M MoEs begin degrading near 4x repeats and more sparsity worsens effects; ICML 2026 sparse scaling finds delayed saturation and tests through 16 epochs. Neither is D640-calibrated. D640 should use unique-token supply and per-source exposure, with heldout checkpoint curves; do not certify “safe epochs” from one paper. An independent Engram replication reports perplexity but no downstream benefit at much larger models; not canonical evidence for D640.
+Confirmed locally: Pan Docs CC0/public-domain export is 75 text files, 321,564 bytes, 107,350 body tokens under frozen D640 tokenizer SHA-256 27ac228a…c611. At 4.7% of a 6.5B/13B budget it would replay ~2,846/~5,692 times; 4x-limited shares are only 0.00661%/0.00330%. This cannot furnish meaningful retro steering alone. Local manifest has 160 Nintendo Power/other magazine issues (3.692GB expected) all marked not-cleared; exclude pending rights. See `sources/S129.md` and `CURSOR.md`.
 
-Current leading recipe candidate: SmolLM-Corpus (pass 30), but exact D640 unique counts/source licensing/overlap and retro cleared supply remain unmeasured. DCLM baseline card says research-only. Details and source passages: `CURSOR.md`, `SOURCES.tsv`, `sources/S125.md`–`S128.md`.
+Candidate seed: SmolLM-Corpus still plausible for broad base after exact D640 count and component rights/dedup checks; DCLM-Baseline card is research-only. No final mixture or recommendation yet; public unique pools, source-level license details, more licensed retro corpus, heldout assessment, M1 review/M2, saturation and integration remain open.
 
-Still missing: exact globally deduped candidate mix counts at D640 tokenizer, rights-cleared retro quantity, D640-specific training horizon, M1 review/M2, saturation/integration.
-
-Next-difficulty: 4.0 — must unite legal/source component details, unique-token measurement and model-specific evaluation.
+Next-difficulty: 4.0 — rights-cleared retro supply and broad-corpus D640 unique tokens remain measured gaps.
