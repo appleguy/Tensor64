@@ -122,3 +122,16 @@ https://github.com/sgl-project/sglang/blob/v0.5.23/python/sglang/srt/managers/sc
 https://github.com/vllm-project/vllm/blob/main/tests/v1/sample/test_logprobs.py	2026-11-17	repo	Current V1 regression test verifies prompt_logprobs honors raw_logits mode with max_tokens=1.
 https://docs.vllm.ai/en/stable/cli/serve/	2026-11-17	docs	Stable server CLI documents raw_logits prompt_logprobs mode and default max-logprobs cap 20.
 https://docs.vllm.ai/en/stable/serving/online_serving/openai_compatible_server/	2026-11-17	docs	Current OpenAI-compatible completion/chat parameter docs expose prompt_logprobs.
+https://www.bottleneckonline.com/ai-gpu/rtx-3070.html	2026-11-17	product	Lists LFM3-1.7B Q8_0 at estimated 115–180 tok/s; model is a decode estimate, not measured prefill or top-k scoring.
+https://huggingface.co/dohxjb/LFM3-1.7B?local-app=docker-model-runner	2026-11-17	repo	Edge benchmark covers Q4_0 batch-1 inference on Ryzen AI Max+ 395, M5 Max and iPhone 17, not RTX 3070/3090/4090.
+https://localllmrig.com/can-i-run/lfm3-1.7b/rtx-4090	2026-11-17	product	RTX 4090 fit/performance page labels figures estimates; no measured prompt scoring datapoint.
+https://willitrunai.com/models/lfm3-1.7b	2026-11-17	product	LFM3 speed figure is estimated decode throughput at Q4; not observed prompt prefill/top-k.
+https://www.reddit.com/r/LocalLLaMA/comments/1xme6c5/lfm317b_quantization_report_36_gb_vram_lossless/	2026-11-17	forum	Reddit post points readers to author’s LFM3 quant report; lead rather than independent measurement.
+https://github.com/crusaderky/pixi-llm-recipes/blob/main/perplexity/LFM3-1.7B/README.md	2026-11-17	repo	Report compares LFM3 quant variants against BF16: Q8_0 top-1 96.855% and mean KL .006607; more aggressive variants lose more agreement. Reports ~3x slower prefill with aggressive low-bit KV on RTX 3090; author report, not independently reproduced.
+https://api.github.com/repos/crusaderky/pixi-llm-recipes/contents/perplexity/LFM3-1.7B	2026-11-17	repo	GitHub directory API exposes README, logs and plots underpinning the quant report; useful audit trail, no separate experiment.
+https://pirateface.co/Lottolabs/LFM3-1.7B-TT-Mixed-BFP4-BFP8-P150	2026-11-17	product	Custom mixed BFP4/BFP8 teacher-forced test on RTX 3090: 38 records/57,876 tokens; reports top-1 .9318 and mean KL .0243; unlike base GGUF quant and no top-k set recall.
+https://abliteration.org/models/orcarouter/LFM3-1.7B-abliterated-GGUF	2026-11-17	product	Abliterated LFM3 variant WikiText2 quant comparison reports next-token agreement/KL, not original base checkpoint or top-k set overlap.
+https://quantized.uk/quant-hub/lfm3-1-7b/	2026-11-17	product	No usable per-quant quality sweep or target-card measured prefill throughput.
+https://raytone-lab.github.io/awesome-local-inference-recipes/hw/rtx-3090.html	2026-11-17	repo	Secondary RTX 3090 page repeats the same author’s ~21.7K LFM3 prefill claim; not an independent remeasurement.
+https://github.com/Anbeeld/beellama.cpp/issues/157	2026-11-17	repo	Issue concerns Qwen model usage, not LFM3; excluded from LFM3 speed/fidelity evidence.
+https://github.com/Minato-Hayakawa/KV-Cache-Quantization-Benchmark	2026-11-17	repo	Primary benchmark methodology explicitly measures final-logit Top-5 overlap, illustrating a direct metric absent from LFM3 reports; tested Llama 3.1 8B/Mistral 7B, not LFM3 or target GPUs.

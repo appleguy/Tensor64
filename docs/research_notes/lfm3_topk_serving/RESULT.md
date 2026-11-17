@@ -1,4 +1,4 @@
-Incomplete: pass 13, confirmed SGLang v0.5.23 still carries the mixed-prefill logprob offset bug; vLLM prompt raw-logit path and online exposure sharpened, while exact-card scoring rates and top-K quant overlap remain open.
+Incomplete: pass 14, added RTX 3090 quant fidelity evidence and excluded target-card speed estimates; next quantify exact top-K scorer throughput/reproducibility and direct quant top-K overlap
 
 ## Pass 13 update: release-specific SGLang gate and vLLM endpoint coverage
 - **SGLang release gate confirmed:** v0.5.23's tagged scheduler code skips finished/retracted requests before advancing the flat prompt-logprob cursor, matching #36938; #36939 remains open. Exclude this release for concurrent input-logprob batches where that condition can occur; require the merged fix plus a mixed-batch regression.
@@ -50,3 +50,10 @@ R24-R25 reconfirmed the single source chain behind the RTX3090 ~21.7K prefill va
 - **ExLlamaV3:** current architecture list includes `Lfm3ForCausalLM`, but this search found no supported prompt top-K extraction API. Architecture support alone is insufficient.
 - Stack rank for exact raw top-K values now leans vLLM V2 prompt top-logits path, then llama.cpp C API direct full-row extraction as Windows-native implementation baseline; SGLang is eligible only if normalized log probabilities suffice or a raw-logit adapter is added, and after its correctness gate. No target-card scoring throughput values were found; do not translate the 3090 vanilla prefill claim into expected top-K score throughput.
 Sources added S101-S115; URL rows: 119; source-note files: 111; R26-R28, 8 queries each. Still incomplete.
+
+
+## Pass 14 update: target-card estimates and quant metrics
+- No direct RTX 3070/4090 LFM3 prompt measurement found. Public fit pages’ numbers are estimates/decode rates, and the HF edge benchmark is AMD/Apple/phone; do not use these as expected scoring throughput.
+- New LFM3 reports give quantized top-1/KL results, including an RTX 3090 mixed BFP4/BFP8 teacher-forced custom variant. They differ in checkpoint, formats and protocol; none measures per-position top-K set recall. One author-reported RTX 3090 study says aggressive q4/q3 KV caused ~3x slower prefill under its setup—warning to avoid assuming cache quant improves prefill.
+- A separate KV benchmark demonstrates final-logit Top-5 overlap as a useful fidelity metric, but it is on other models and does not establish LFM3 results.
+- New sources S120-S132; 136 opened URL rows / 128 notes; R30-R32 five queries each. Still incomplete/unsaturated. No benchmarks run. M1 remains queued and unreviewed; M2 and integration not fired.

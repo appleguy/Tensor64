@@ -128,3 +128,18 @@ utc	query	opened URLs	S-ids
 2026-11-17T02:56:00Z	R29 query 7: site:github.com/sgl-project/sglang logprob offset prefill v0.5.23	https://github.com/sgl-project/sglang/blob/v0.5.23/python/sglang/srt/managers/scheduler_components/batch_result_processor.py	S116
 2026-11-17T02:56:00Z	R29 query 8: site:github.com/vllm-project/vllm prompt_logprobs raw_logits test_prompt_logprobs_mode	https://github.com/vllm-project/vllm/blob/main/tests/v1/sample/test_logprobs.py	S117
 2026-11-17T02:56:00Z	R29 query 9: vLLM server prompt_logprobs raw_logits OpenAI endpoint prompt scoring	https://docs.vllm.ai/en/stable/serving/online_serving/openai_compatible_server/	S118-S119
+2026-11-17T03:06Z	R30: LFM3-1.7B RTX 4090 prompt prefill benchmark measured	https://localllmrig.com/can-i-run/lfm3-1.7b/rtx-4090	S122
+2026-11-17T03:06Z	R30: LFM3-1.7B RTX 3070 measured prompt processing	https://www.bottleneckonline.com/ai-gpu/rtx-3070.html; https://huggingface.co/dohxjb/LFM3-1.7B?local-app=docker-model-runner	S120,S121
+2026-11-17T03:06Z	R30: Reddit LFM3 4090 user benchmark and inference	https://www.reddit.com/r/LocalLLaMA/comments/1xme6c5/lfm317b_quantization_report_36_gb_vram_lossless/	S124
+2026-11-17T03:06Z	R30: GitHub llama.cpp LFM3 RTX 4090 benchmark	https://huggingface.co/dohxjb/LFM3-1.7B?local-app=docker-model-runner	S121
+2026-11-17T03:06Z	R30: exact RTX 3070 LFM3 prefill throughput	https://www.bottleneckonline.com/ai-gpu/rtx-3070.html	S120
+2026-11-17T03:06Z	R31: LFM3 quantization RTX 3090 top1 KL benchmark report	https://github.com/crusaderky/pixi-llm-recipes/blob/main/perplexity/LFM3-1.7B/README.md; https://pirateface.co/Lottolabs/LFM3-1.7B-TT-Mixed-BFP4-BFP8-P150	S125,S127
+2026-11-17T03:06Z	R31: LFM3 abliterated GGUF quantization agreement benchmark	https://abliteration.org/models/orcarouter/LFM3-1.7B-abliterated-GGUF	S128
+2026-11-17T03:06Z	R31: LFM3 quantized.uk Q8 Q6 Q4 measured quality	https://quantized.uk/quant-hub/lfm3-1-7b/	S129
+2026-11-17T03:06Z	R31: RTX 3090 LFM3 prefill 21.7k independent report	https://raytone-lab.github.io/awesome-local-inference-recipes/hw/rtx-3090.html	S130
+2026-11-17T03:06Z	R31: BeeLLaMA quantization issue topk logits	https://github.com/Anbeeld/beellama.cpp/issues/157	S131
+2026-11-17T03:06Z	R32: LFM3-1.7B quantized logits top-k set overlap recall Q8 Q6	https://github.com/crusaderky/pixi-llm-recipes/blob/main/perplexity/LFM3-1.7B/README.md	S125
+2026-11-17T03:06Z	R32: quantization impact on token top-k set recall per-position logits LLM	https://github.com/Minato-Hayakawa/KV-Cache-Quantization-Benchmark	S132
+2026-11-17T03:06Z	R32: large language model quantization top-k prediction agreement rank overlap benchmark	https://github.com/Minato-Hayakawa/KV-Cache-Quantization-Benchmark	S132
+2026-11-17T03:06Z	R32: top-k logits consistency quantized language model KL top-1 not top-k metrics	https://github.com/Minato-Hayakawa/KV-Cache-Quantization-Benchmark	S132
+2026-11-17T03:06Z	R32: site:github.com LFM3 quantization top-k recall logits	https://github.com/crusaderky/pixi-llm-recipes/blob/main/perplexity/LFM3-1.7B/README.md; https://pirateface.co/Lottolabs/LFM3-1.7B-TT-Mixed-BFP4-BFP8-P150	S125,S127
