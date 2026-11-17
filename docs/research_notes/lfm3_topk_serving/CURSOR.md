@@ -100,3 +100,6 @@ Pass 29 (2026-11-17 UTC): R53 searched five direct exact GPU/model terms plus a 
 
 
 Pass 30 (2026-11-17 UTC): R54 five exact SKU/model/prompt query variants surfaced no target-card benchmark, but revealed one measured adjacent RTX3060 LFM3 llama.cpp b11941 report at PP 2,733.2 tok/s, context 8K. Saved S208; this is a community single chat scenario and not teacher-selected top-K. No direct 3070/3090/4090 scorer rate. M1 integrated; M2 not fired. Saturation continues.
+
+
+Pass 31 (2026-11-17 UTC): R55 ran five exact-card/model queries including Japanese-language terms for RTX3070/4090 prefill and top-K CUDA scoring. Search returned only already indexed RTX3090 anecdotal prefill, RTX4070 conversational runs, NPU or other-model records, and generation/fit estimates; no new relevant candidate was opened. This is one no-new-candidate round, not saturation. M1 reviewed; M2 pending.

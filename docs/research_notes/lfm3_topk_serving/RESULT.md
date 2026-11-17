@@ -158,3 +158,10 @@ Next-difficulty: 4.0 — continue same-topic saturation checks and close only af
 - This improves adjacent NVIDIA measurement context only; no measured LFM3 RTX3070/3090/4090 all-position top-K throughput surfaced. Do not scale the 3060 rate. S208 saved and R54 queries logged. M1 review is integrated; M2 pending.
 
 Next-difficulty: 4.0 — continue saturation rounds on the same target-card benchmark unknown and then run M2; no rate scaling from adjacent devices.
+
+
+## Pass 31: exact-card query round, no new candidate
+- R55 searched exact RTX3090/3070/4090 LFM3 prefill/top-K strings plus Japanese prefill terms. Results repeated known 3090 report and unrelated/estimated outputs; no new relevant measurement candidate appeared. No pages opened, so no source rows added.
+- This is one no-new-candidate round only. Keep expected score rates unknown; M1 integrated, M2 and saturation still pending.
+
+Next-difficulty: 4.0 — continue required final query rounds, then M2/integration at actual saturation.
