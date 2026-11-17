@@ -214,6 +214,12 @@ def cmd_benchmarks(a):
     zeroshot_pack.run(a)
 
 
+def cmd_benchmarks_doc(a):
+    sys.path.insert(0, str(Path(__file__).parent))
+    import zeroshot_pack
+    zeroshot_pack.doc_rows(a)
+
+
 def main():
     sys.argv = [('benchmarks' if x == '--benchmarks' else x) for x in sys.argv]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -238,12 +244,15 @@ def main():
     s.add_argument('--cache', type=Path, default=Path('/Volumes/NVM/AI_Agent_Runtime/tmp/t38/hf'))
     s.add_argument('--threads', type=int, default=16); s.add_argument('--batch', type=int, default=24)
     s.add_argument('--limit', type=int, default=0)
+    s = sub.add_parser('benchmarks-doc')
+    s.add_argument('--dir', type=Path, required=True); s.add_argument('--doc', type=Path, required=True)
+    s.add_argument('--row', action='append', required=True, help="'LABEL=Name' of a result json in --dir; repeat")
     s = sub.add_parser('compare')
     s.add_argument('--dir', action='append', required=True, help="'NAME=DIR' of a review dir; repeat")
     s.add_argument('--gain', action='append', default=[], help="'B:A' decision line, e.g. 'D640 anneal:D640 plain'")
     s.add_argument('--tokens', required=True); s.add_argument('--seen', required=True); s.add_argument('--out', type=Path, required=True)
     a = ap.parse_args()
-    {'sets': cmd_sets, 'answers': cmd_answers, 'pack': cmd_pack, 'benchmarks': cmd_benchmarks, 'compare': cmd_compare}[a.cmd](a)
+    {'sets': cmd_sets, 'answers': cmd_answers, 'pack': cmd_pack, 'benchmarks': cmd_benchmarks, 'benchmarks-doc': cmd_benchmarks_doc, 'compare': cmd_compare}[a.cmd](a)
 
 
 if __name__ == '__main__':

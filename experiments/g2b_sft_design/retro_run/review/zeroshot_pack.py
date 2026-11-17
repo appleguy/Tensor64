@@ -111,7 +111,7 @@ class _Base:
                 with torch.no_grad():
                     logits = torch.zeros(len(seqs), T, self.vocab)
                     for j, s in enumerate(seqs):
-                        logits[j, :len(s)] = self.logits(torch.tensor([s]))[0]
+                        logits[j, :len(s)] = self._alone(s, spans[j][0])
             for j, i in enumerate(idx):
                 a, b = spans[j]
                 lp = torch.log_softmax(logits[j, a - 1:b - 1].float(), -1)
@@ -123,6 +123,23 @@ class _Base:
 
 
 class G3(_Base):
+    def _alone(self, s, a):
+        """One sequence; a real-row router tie drops 1..8 oldest context tokens (keeps BOS and the continuation) and counts it."""
+        import torch
+        for k in range(9):
+            t = s[:1] + s[1 + k:] if k else s
+            try:
+                lg = self.logits(torch.tensor([t]))[0]
+            except RuntimeError as e:
+                if 'router tie' not in str(e) or a - k < 2:
+                    raise
+                continue
+            if k:
+                self.tie_trimmed = getattr(self, 'tie_trimmed', 0) + 1
+                lg = torch.cat([lg[:1].expand(k, -1), lg])  # keep row alignment; the dropped rows are never read
+            return lg
+        raise RuntimeError('router tie persists after trimming')
+
     def __init__(self, ckpt, export, tokenizer, threads):
         import torch
         torch.set_num_threads(threads)
@@ -228,5 +245,29 @@ def run(a):
         out['tasks'][t]['seconds'] = round(time.time() - t0)
         print(a.label, t, out['tasks'][t], flush=True)
     out['router_tie_batch_retries'] = getattr(be, 'tie_retries', 0)
+    out['router_tie_trimmed_seqs'] = getattr(be, 'tie_trimmed', 0)
     suffix = f'.limit{a.limit}' if a.limit else ''
     (a.out / f'{a.label}{suffix}.json').write_text(json.dumps(out, indent=1))
+
+
+NAMES = {'arc_easy': 'ARC-E', 'hellaswag': 'HellaSwag', 'piqa': 'PIQA', 'lambada': 'LAMBADA', 'blimp': 'BLiMP'}
+BEGIN, END = '<!-- zeroshot-benchmarks:begin -->', '<!-- zeroshot-benchmarks:end -->'
+
+
+def doc_rows(a):
+    """Rewrite the zero-shot section of the coherence curve doc: one row per --row LABEL=NAME (result json in --dir)."""
+    L = [BEGIN, '', '## Zero-shot benchmarks (500-item fixed subsets, acc ± SE, CPU loglikelihood)', '',
+         '| Checkpoint | ' + ' | '.join(NAMES.values()) + ' |', '|---|' + '---:|' * len(NAMES)]
+    for spec in a.row:
+        label, name = spec.split('=', 1)
+        t = json.loads((a.dir / f'{label}.json').read_text())['tasks']
+        L.append(f'| {name} | ' + ' | '.join(f"{100 * t[k]['acc']:.1f} ± {100 * t[k]['acc_se']:.1f}" for k in NAMES) + ' |')
+    L += ['', 'ARC-E/HellaSwag/PIQA: acc (acc_norm in the per-checkpoint json); LAMBADA: greedy last-word match; BLiMP: good>bad sum-logprob. '
+          'Chance: ARC-E 25, HellaSwag 25, PIQA 50, LAMBADA 0, BLiMP 50.', '', END]
+    p = a.doc
+    s = p.read_text(encoding='utf8')
+    if BEGIN in s:
+        s = s[:s.index(BEGIN)] + '\n'.join(L) + s[s.index(END) + len(END):]
+    else:
+        s = s.rstrip('\n') + '\n\n' + '\n'.join(L) + '\n'
+    p.write_text(s, encoding='utf8')
