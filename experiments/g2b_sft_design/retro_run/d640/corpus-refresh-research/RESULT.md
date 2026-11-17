@@ -55,3 +55,6 @@ Pass 57 result: strict English+Written+exact PD/CC0 in the pinned 320-shard Comm
 
 
 Pass 58: with the exact D640 tokenizer SHA, one pinned Common Corpus shard produced 87.263M English Written exact-PD/CC0 D640 tokens after within-shard exact-document dedup (10,604 unique docs); tokenizer ratio 1.271x vs PleIAs metadata on this shard. This is not a global or representative capacity estimate. See `cc_sample_d640_tokenization_pass58.json` and S381; goal remains incomplete.
+
+
+Pass 59 exact 13-D640-token heldout scan of the one measured shard found zero verified matches across `loop_eval_questions95`, `fixed95_references`, `panel391`, and `blind_screen_128_prompts`. This is sample-only; paraphrase/semantic leakage and all other corpus documents remain unchecked. See `cc_sample_decontam_pass59.json` and S385; do not call the candidate decontaminated.
