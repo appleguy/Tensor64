@@ -106,3 +106,6 @@ Pass 31 (2026-11-17 UTC): R55 ran five exact-card/model queries including Japane
 
 
 Pass 32 (2026-11-17 UTC): R56 (five exact-card/model and German variants) returned no target prefill/top-K record. A 3090 LFM3 ~264 tok/s table was opened; its page labels values “Speed (generation)” and this row “scaled from measured,” with methodology explicitly based on short-context generation and memory-bandwidth scaling. It does not change the throughput verdict. Saved S209. R55-R56 are first two final no-new-target-candidate rounds (R54 had an adjacent RTX3060 run); perform one more >=5-query round before saturation decision. M1 integrated; M2 pending.
+
+
+Pass 33 (2026-11-17 UTC): R57 ran five exact target-card/API terms plus Chinese-language prefill terms. Search produced only known RTX3090 one-user report, RTX3070/4090 generation estimates, RTX3060/4070 adjacent benchmark, and unrelated hardware/model pages; no new relevant target throughput/top-K candidate. R55-R57 are three consecutive >=5-query rounds with no new relevant target candidate (R54's RTX3060 run predates them). Saturation search criterion is met for the benchmark topic; conclusions remain no measured RTX3070/3090/4090 dynamic top-K score rate. Search discovery saturation does not finish lane: M2 Web and integration still pending. M1 reviewed.
