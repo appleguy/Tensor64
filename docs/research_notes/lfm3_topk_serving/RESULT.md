@@ -1,5 +1,12 @@
 Incomplete: FINALIZE pass, final ChatGPT Web round did not dispatch; target-card top-K throughput and quant top-K fidelity remain unmeasured
 
+## Pass 24: hardware-ceiling cross-check (same throughput topic)
+- Opened and saved NVIDIA primary RTX 3070/3090/4090 specification whitepapers as S184-S185; dense FP16 Tensor/FP32-accumulate peaks are 40.6/71/165.2 TFLOPS and bandwidth 448/936/1008 GB/s. Sparsity-doubled figures excluded.
+- Scaling the uncontrolled ~21.7K RTX3090 vanilla-prefill report by compute peaks yields arithmetic proxies ~12.4K (3070) and ~50.5K (4090) tok/s, but they are **not expected top-K scoring rates**: workload precision, compute-vs-bandwidth limit, sequence/context and row-logit transfer are unverified. Keep target-card top-K scores unmeasured; do not use these proxies as forecasts.
+- No new topic; M1 `d12fb4` is still not reviewed and the final Web round has not run. Searches logged in `SEARCHES.tsv`; source notes/PDFs S184-S185 saved under `sources/`.
+
+Next-difficulty: 4.0 — complete queued M1 review, then synthesize M2 gaps and route integration without bypassing Web FIFO.
+
 
 ## Pass 13 update: release-specific SGLang gate and vLLM endpoint coverage
 - **SGLang release gate confirmed:** v0.5.23's tagged scheduler code skips finished/retracted requests before advancing the flat prompt-logprob cursor, matching #36938; #36939 remains open. Exclude this release for concurrent input-logprob batches where that condition can occur; require the merged fix plus a mixed-batch regression.
