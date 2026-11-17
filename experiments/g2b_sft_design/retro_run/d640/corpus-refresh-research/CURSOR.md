@@ -690,3 +690,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - CC tokenizer PID 4912 live; complete v1 markers now 286/320, 3,055,159 selected eligible docs / 25,845,060,195 D640 tokens. Candidate-only values.
 - All final gates remain open, including schema, near dedup, language-ID, full-set contamination checks, acquisition completeness and final manifest/recommendation.
 - Next: let quality proceed through FineWeb and terminate normally; inspect outputs and samples, continue the all-320 tokenizer.
+
+
+## Pass 121 — quality snapshot progresses across FineWeb inputs
+- Verified quality PID 96223 still live after 60 seconds: 27:04 elapsed, ~11.3GB RSS, advanced from FineWeb shard 1 to `train-00002-of-00234.parquet` (2/4 acquired files). This fixed pass113 snapshot has no output yet; continue same process.
+- CC tokenizer PID 4912 is active; exact-v1 markers now 296/320, 3,175,330 eligible selected docs / 26,854,821,624 D640 tokens. Candidate-only.
+- Schema, full-source acquisition/rights, exact final rerun, near dedup, language-ID quality, full decontam and final output remain incomplete.
+- Next: allow quality to finish its remaining FineWeb files, inspect metrics/sample artifacts, continue full CC tokenizer.

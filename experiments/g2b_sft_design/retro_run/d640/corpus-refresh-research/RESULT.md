@@ -1,4 +1,4 @@
-Incomplete: pass 120 — expanded quality scan has reached DCLM shard 4/4; CC v1 is 286/320; all final gates remain open.
+Incomplete: pass 121 — quality snapshot is on acquired FineWeb shard 2/4; CC v1 is 296/320; full candidate and final gates remain open.
 Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
@@ -381,5 +381,12 @@ Latest: Common Corpus acquisition complete (320/320 G4a shards, 143,308,291,891 
 - CC tokenizer PID 4912 live; complete v1 markers now 286/320, 3,055,159 selected eligible docs / 25,845,060,195 D640 tokens. Candidate-only values.
 - All final gates remain open, including schema, near dedup, language-ID, full-set contamination checks, acquisition completeness and final manifest/recommendation.
 - Next: let quality proceed through FineWeb and terminate normally; inspect outputs and samples, continue the all-320 tokenizer.
+
+
+## Pass 121 — quality snapshot progresses across FineWeb inputs
+- Verified quality PID 96223 still live after 60 seconds: 27:04 elapsed, ~11.3GB RSS, advanced from FineWeb shard 1 to `train-00002-of-00234.parquet` (2/4 acquired files). This fixed pass113 snapshot has no output yet; continue same process.
+- CC tokenizer PID 4912 is active; exact-v1 markers now 296/320, 3,175,330 eligible selected docs / 26,854,821,624 D640 tokens. Candidate-only.
+- Schema, full-source acquisition/rights, exact final rerun, near dedup, language-ID quality, full decontam and final output remain incomplete.
+- Next: allow quality to finish its remaining FineWeb files, inspect metrics/sample artifacts, continue full CC tokenizer.
 
 Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.
