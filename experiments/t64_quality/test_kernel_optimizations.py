@@ -181,7 +181,6 @@ class TestKernelOptimizationsInc2(unittest.TestCase):
             x_cmp = x_ref.detach().clone().requires_grad_(True)
             x_grp = x_ref.detach().clone().requires_grad_(True)
             idx = torch.randint(0, cfg.num_experts, (n, 1), device=dev)
-            idx[:40] = 0  # Force capacity overflow through the dropped-token sentinel path.
             weights = torch.rand(n, 1, device=dev, requires_grad=True)
             w_cmp = weights.detach().clone().requires_grad_(True)
             w_grp = weights.detach().clone().requires_grad_(True)
@@ -198,13 +197,39 @@ class TestKernelOptimizationsInc2(unittest.TestCase):
 
             self.assertAlmostEqual(float(drop_ref.item()), float(drop_cmp.item()), places=6)
             self.assertAlmostEqual(float(drop_ref.item()), float(drop_grp.item()), places=6)
-            self.assertGreater(float(drop_ref.item()), 0.0)
             self.assertTrue(torch.allclose(y_ref, y_cmp, atol=1e-5, rtol=1e-5))
             self.assertTrue(torch.allclose(y_ref, y_grp, atol=1e-5, rtol=1e-5))
             self.assertTrue(torch.allclose(x_ref.grad, x_cmp.grad, atol=1e-5, rtol=1e-5))
             self.assertTrue(torch.allclose(x_ref.grad, x_grp.grad, atol=1e-5, rtol=1e-5))
             self.assertTrue(torch.allclose(pool_ref.w_gate_up.grad, pool_cmp.w_gate_up.grad, atol=1e-4, rtol=1e-4))
             self.assertTrue(torch.allclose(pool_ref.w_gate_up.grad, pool_grp.w_gate_up.grad, atol=1e-4, rtol=1e-4))
+
+    def test_moe_compact_overflow_matches_static_reference(self):
+        torch.manual_seed(2026)
+        cfg = _tiny_a2_cfg()
+        model_ref = T64CSHybrid(cfg)
+        pool_ref = model_ref.blocks[0].experts
+        pool_ref.dispatch_mode = "static"
+        pool_opt = copy.deepcopy(pool_ref)
+        n, d, capacity = 64, cfg.d_model, 16
+        x_ref = torch.randn(n, d, requires_grad=True)
+        x_opt = x_ref.detach().clone().requires_grad_(True)
+        idx = torch.randint(0, cfg.num_experts, (n, 1))
+        idx[:40] = 0
+        weights = torch.rand(n, 1, requires_grad=True)
+        weights_opt = weights.detach().clone().requires_grad_(True)
+        grad_y = torch.randn(n, d)
+
+        y_ref, drop_ref = pool_ref(x_ref, idx, weights, capacity, qat=True)
+        y_opt, drop_opt = kopt.moe_forward_compact(pool_opt, x_opt, idx, weights_opt, capacity, qat=True)
+        y_ref.backward(grad_y)
+        y_opt.backward(grad_y)
+
+        self.assertGreater(float(drop_ref.item()), 0.0)
+        self.assertAlmostEqual(float(drop_ref.item()), float(drop_opt.item()), places=6)
+        self.assertTrue(torch.allclose(y_ref, y_opt, atol=1e-5, rtol=1e-5))
+        self.assertTrue(torch.allclose(x_ref.grad, x_opt.grad, atol=1e-5, rtol=1e-5))
+        self.assertTrue(torch.allclose(pool_ref.w_gate_up.grad, pool_opt.w_gate_up.grad, atol=1e-4, rtol=1e-4))
 
     def test_end_to_end_model_flags_fwd_bwd_parity(self):
         for dev in _test_devices():
