@@ -1,4 +1,4 @@
-Incomplete: pass 68, newly surfaced retro magazine collections lack verified reuse rights; unique-capacity and M1/M2 remain.
+Incomplete: pass 69, open-base candidate comparison sharpened but D640 unique capacity and M1/M2 remain.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
 
@@ -132,3 +132,11 @@ A newly found 1979–85 Computing Today archive is topical but has no reuse gran
 M1 review/M2 Web follow-up remain incomplete. Search saturation is 0/3; no stop condition.
 
 Next-difficulty: 4.0 — remaining work needs rights-clear, measured base/retro capacity, global dedup and contamination audit, and required Web milestone rounds.
+
+
+### Pass 69 — release structure and open-base candidate comparison
+Common Pile is confirmed as a serious open-text alternative: official release separates raw 8TB/30-source data from 31 filtered/deduplicated source artifacts; NeurIPS reports Comma 7B experiments at 1T and 2T *exposure*. These are not D640 unique-token capacity or safe-epoch proof. Common Corpus remains the leading base candidate on claimed per-document provenance and permissive/public-domain scope, but current measured D640 evidence is only small-shard extrapolation, not globally unique capacity. No final mix can yet be supported. Sources S428-S431; 179 opened sources.
+
+M1 review/M2 final Web round are still outstanding; saturation 0/3.
+
+Next-difficulty: 4.0 — decisive work remains actual streaming/tokenizer/global dedup, per-row rights/quality filters, exposure modeling, and required Web integration.

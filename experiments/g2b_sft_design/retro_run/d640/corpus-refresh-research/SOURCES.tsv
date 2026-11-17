@@ -174,3 +174,7 @@ https://casrai.org/guides/media-history-digital-library	2026-11-17	product	Secon
 https://8bs.com/computing-today-mag.htm	2026-11-17	product	Third-party archive lists full Computing Today magazine run (1979-1985), but no reuse license is stated.
 https://www.gamepres.org/en/overview/preservation-policy/	2026-11-17	docs	Official Game Preservation Society policy distinguishes preservation from copyright permission and states quoted works retain original rights.
 https://archive.org/details/mediahistory	2026-11-17	product	Internet Archive collection page rendered only a JavaScript requirement; item rights and downloadable corpus could not be verified.
+https://proceedings.neurips.cc/paper_files/paper/2025/hash/52acc050138d6f40dad6f12f91a4ce22-Abstract-Datasets_and_Benchmarks_Track.html	2026-11-17	paper	NeurIPS proceedings confirms Common Pile spans 30 sources and reports 7B Comma training at 1T/2T exposure.
+https://huggingface.co/common-pile	2026-11-17	product	Maintainer collection distinguishes the 8TB raw Common Pile release from a separately filtered/deduplicated 31-artifact release.
+https://arxiv.org/abs/2506.01732	2026-11-17	paper	Common Corpus primary report abstract describes ~2T PleIAs tokens from uncopyrighted or permissibly licensed content with provenance/curation documentation.
+https://huggingface.co/collections/common-pile/common-pile-v01-filtered-data	2026-11-17	product	Maintainer enumerates 31 filtered Common Pile source artifacts; release listing alone does not establish D640 unique yield or global dedup rate.
