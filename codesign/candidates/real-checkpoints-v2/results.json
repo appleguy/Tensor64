@@ -1,0 +1,1731 @@
+{
+  "candidates": [
+    {
+      "active_parameters": 5115456,
+      "created_at": "2026-10-24",
+      "evidence_label": "FLOOR",
+      "family": "llama",
+      "hidden_size": 192,
+      "int4_g64": {
+        "active_parameters_per_token": 5115456,
+        "best_6mb_residency_bytes": 2877444,
+        "best_6mb_streamed_bytes_per_token": 0,
+        "fits_rom_64mib_minus_save_reserve": true,
+        "full_checkpoint_image_bytes": 2877444,
+        "full_unembedding_bytes_per_token": 2877444,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 0.0,
+          "full_unembedding": 0.14779360499154343,
+          "shortlist_2k": 0.11371171072032611
+        },
+        "shortlist_2k_bytes_per_token": 2213892,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 6144
+      },
+      "intermediate_size": 512,
+      "layer_count": 9,
+      "model_id": "DedeProGames/Wisp-5M-Instruct",
+      "model_type": "llama",
+      "parameters": 5115456,
+      "rank_by_full_unembedding_floor": 1,
+      "rdram_placer_result": {
+        "aggregate_two_object_abstraction": true,
+        "evidence_label": "FLOOR",
+        "placement_tiers": {
+          "resident_active_slice": "rdram"
+        },
+        "policy_bytes": 6000000,
+        "qualification": "aggregate divisible-weight abstraction; serial PI only, not a deployable layout",
+        "status": "OPTIMAL_EXPERIMENTAL",
+        "stream_bytes_per_token": 0
+      },
+      "revision": "929cfc118f7dc9259ad39cc2ede7acb5530f44a0",
+      "runtime_work": "New dense Llama/GQA kernels and KV cache",
+      "source": "https://huggingface.co/DedeProGames/Wisp-5M-Instruct/tree/929cfc118f7dc9259ad39cc2ede7acb5530f44a0",
+      "source_kind": "HF search safetensors metadata + pinned config",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": true,
+      "tied": true,
+      "vocabulary_size": 8192
+    },
+    {
+      "active_parameters": 15531840,
+      "created_at": "2026-10-24",
+      "evidence_label": "FLOOR",
+      "family": "llama",
+      "hidden_size": 320,
+      "int4_g64": {
+        "active_parameters_per_token": 15531840,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 2736660,
+        "fits_rom_64mib_minus_save_reserve": true,
+        "full_checkpoint_image_bytes": 8736660,
+        "full_unembedding_bytes_per_token": 8736660,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 0.14056254336701504,
+          "full_unembedding": 0.44873939405438223,
+          "shortlist_2k": 0.3919362369356867
+        },
+        "shortlist_2k_bytes_per_token": 7630740,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 6144
+      },
+      "intermediate_size": 864,
+      "layer_count": 12,
+      "model_id": "DedeProGames/Wisp-15M-Instruct",
+      "model_type": "llama",
+      "parameters": 15531840,
+      "rank_by_full_unembedding_floor": 2,
+      "rdram_placer_result": {
+        "aggregate_two_object_abstraction": true,
+        "evidence_label": "FLOOR",
+        "placement_tiers": {
+          "remainder": "cart_rom",
+          "resident_active_slice": "rdram"
+        },
+        "policy_bytes": 6000000,
+        "qualification": "aggregate divisible-weight abstraction; serial PI only, not a deployable layout",
+        "status": "OPTIMAL_EXPERIMENTAL",
+        "stream_bytes_per_token": 2736660
+      },
+      "revision": "dd3c59fb898f06a656c9502212c108362fcbc37d",
+      "runtime_work": "New dense Llama/GQA kernels and KV cache",
+      "source": "https://huggingface.co/DedeProGames/Wisp-15M-Instruct/tree/dd3c59fb898f06a656c9502212c108362fcbc37d",
+      "source_kind": "HF search safetensors metadata + pinned config",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": true,
+      "tied": true,
+      "vocabulary_size": 8192
+    },
+    {
+      "active_parameters": 56656128,
+      "evidence_label": "FLOOR",
+      "family": "llama",
+      "hidden_size": 256,
+      "int4_g64": {
+        "active_parameters_per_token": 56656128,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 25869072,
+        "fits_rom_64mib_minus_save_reserve": true,
+        "full_checkpoint_image_bytes": 31869072,
+        "full_unembedding_bytes_per_token": 31869072,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 1.3287081898607918,
+          "full_unembedding": 1.636885040548159,
+          "shortlist_2k": 1.5914425148532025
+        },
+        "shortlist_2k_bytes_per_token": 30984336,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 6144
+      },
+      "intermediate_size": 768,
+      "layer_count": 64,
+      "model_id": "PleIAs/Monad",
+      "model_type": "llama",
+      "parameters": 56656128,
+      "rank_by_full_unembedding_floor": 3,
+      "rdram_placer_result": {
+        "aggregate_two_object_abstraction": true,
+        "evidence_label": "FLOOR",
+        "placement_tiers": {
+          "remainder": "cart_rom",
+          "resident_active_slice": "rdram"
+        },
+        "policy_bytes": 6000000,
+        "qualification": "aggregate divisible-weight abstraction; serial PI only, not a deployable layout",
+        "status": "OPTIMAL_EXPERIMENTAL",
+        "stream_bytes_per_token": 25869072
+      },
+      "revision": "d8fce6b01ee5c5575bf00a74f6e6463ab5796112",
+      "runtime_work": "New dense Llama/GQA kernels and KV cache",
+      "source": "https://huggingface.co/PleIAs/Monad/tree/d8fce6b01ee5c5575bf00a74f6e6463ab5796112",
+      "source_kind": "HF safetensors metadata + config.json",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": true,
+      "tied": true,
+      "vocabulary_size": 8192
+    },
+    {
+      "active_parameters": 67397848,
+      "created_at": "2026-10-21",
+      "evidence_label": "FLOOR",
+      "family": "rambley_v2",
+      "geometry_note": "HF tensor metadata count 67.40M; card labels it 64M",
+      "hidden_size": 384,
+      "int4_g64": {
+        "active_parameters_per_token": 67397848,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 31911290,
+        "fits_rom_64mib_minus_save_reserve": true,
+        "full_checkpoint_image_bytes": 37911290,
+        "full_unembedding_bytes_per_token": 37911290,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 1.6390534755952122,
+          "full_unembedding": 1.9472303262825794,
+          "shortlist_2k": 1.7881814863502319
+        },
+        "shortlist_2k_bytes_per_token": 34814714,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 14336
+      },
+      "intermediate_size": 2560,
+      "layer_count": 18,
+      "model_id": "glossia/Rambley-V2.1-64M",
+      "model_type": "rambley_v2",
+      "parameters": 67397848,
+      "rank_by_full_unembedding_floor": 4,
+      "rdram_placer_result": {
+        "aggregate_two_object_abstraction": true,
+        "evidence_label": "FLOOR",
+        "placement_tiers": {
+          "remainder": "cart_rom",
+          "resident_active_slice": "rdram"
+        },
+        "policy_bytes": 6000000,
+        "qualification": "aggregate divisible-weight abstraction; serial PI only, not a deployable layout",
+        "status": "OPTIMAL_EXPERIMENTAL",
+        "stream_bytes_per_token": 31911290
+      },
+      "revision": "7eeaef197a37d1db27cd4f4fb6ae88b7d2855264",
+      "runtime_work": "New Rambley GQA kernels and custom architecture lowering",
+      "source": "https://huggingface.co/glossia/Rambley-V2.1-64M/tree/7eeaef197a37d1db27cd4f4fb6ae88b7d2855264",
+      "source_kind": "HF search safetensors metadata + pinned config",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": true,
+      "tied": true,
+      "vocabulary_size": 16384
+    },
+    {
+      "active_parameters": 69837360,
+      "checkpoint_config_sha256": "eebba4439cbe4006d4b19b6515afd3bef0803ba7f8e14cfa0528c864c7052ff4",
+      "evidence_label": "FLOOR",
+      "family": "gpt_neox",
+      "hidden_size": 512,
+      "int4_g64": {
+        "active_parameters_per_token": 69837360,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 33283515,
+        "fits_rom_64mib_minus_save_reserve": true,
+        "full_checkpoint_image_bytes": 53770779,
+        "full_unembedding_bytes_per_token": 39283515,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 1.7095348054176243,
+          "full_unembedding": 2.0177116561049915,
+          "shortlist_2k": 1.3038853149800511
+        },
+        "shortlist_2k_bytes_per_token": 25385787,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 48256
+      },
+      "layer_count": 6,
+      "layer_types": [],
+      "model_config_available": true,
+      "model_id": "EleutherAI/pythia-70m",
+      "moe": false,
+      "parameters": 95592496,
+      "params_excluding_input_only_embedding": 69837360,
+      "rank_by_full_unembedding_floor": 5,
+      "rdram_placer_result": {
+        "aggregate_two_object_abstraction": true,
+        "evidence_label": "FLOOR",
+        "placement_tiers": {
+          "remainder": "cart_rom",
+          "resident_active_slice": "rdram"
+        },
+        "policy_bytes": 6000000,
+        "qualification": "aggregate divisible-weight abstraction; serial PI only, not a deployable layout",
+        "status": "OPTIMAL_EXPERIMENTAL",
+        "stream_bytes_per_token": 33283515
+      },
+      "revision": "a39f36b100fe8a5377810d56c3f4789b9c53ac42",
+      "runtime_work": "New dense GPT-NeoX attention/KV kernels",
+      "source": "https://huggingface.co/EleutherAI/pythia-70m/tree/a39f36b100fe8a5377810d56c3f4789b9c53ac42",
+      "source_kind": "v1 pinned safetensors/config metadata",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": false,
+      "tied": false,
+      "vocabulary_size": 50304
+    },
+    {
+      "active_parameters": 91131072,
+      "checkpoint_config_sha256": "ee9715c91b7aad6be59d21fe658d4c261d75fceaf6b5242ffe16eb2e7e3d7dc2",
+      "evidence_label": "FLOOR",
+      "family": "falcon_h1",
+      "hidden_size": 512,
+      "int4_g64": {
+        "active_parameters_per_token": 91131072,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 45261228,
+        "fits_rom_64mib_minus_save_reserve": true,
+        "full_checkpoint_image_bytes": 51261228,
+        "full_unembedding_bytes_per_token": 51261228,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 2.3247437838804803,
+          "full_unembedding": 2.6329206345678475,
+          "shortlist_2k": 2.1784953776182836
+        },
+        "shortlist_2k_bytes_per_token": 42413868,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 30720
+      },
+      "layer_count": 24,
+      "layer_types": [],
+      "model_config_available": true,
+      "model_id": "tiiuae/Falcon-H1-Tiny-90M-Instruct",
+      "moe": false,
+      "parameters": 91131072,
+      "params_excluding_input_only_embedding": 91131072,
+      "rank_by_full_unembedding_floor": 6,
+      "rdram_placer_result": {
+        "aggregate_two_object_abstraction": true,
+        "evidence_label": "FLOOR",
+        "placement_tiers": {
+          "remainder": "cart_rom",
+          "resident_active_slice": "rdram"
+        },
+        "policy_bytes": 6000000,
+        "qualification": "aggregate divisible-weight abstraction; serial PI only, not a deployable layout",
+        "status": "OPTIMAL_EXPERIMENTAL",
+        "stream_bytes_per_token": 45261228
+      },
+      "revision": "e6389502a0b12cd8da894b395ba5bf7436873b16",
+      "runtime_work": "Existing Falcon hybrid runtime (Mamba2 + attention); already console-run",
+      "source": "https://huggingface.co/tiiuae/Falcon-H1-Tiny-90M-Instruct/tree/e6389502a0b12cd8da894b395ba5bf7436873b16",
+      "source_kind": "v1 pinned safetensors/config metadata",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events",
+          "Mamba2 recurrence/scan work, recurrent-state buffers and state-update scheduling"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": true,
+      "tied": true,
+      "vocabulary_size": 32768
+    },
+    {
+      "active_parameters": 98975308,
+      "created_at": "2026-10-22",
+      "evidence_label": "FLOOR",
+      "family": "klm",
+      "geometry_note": "Gated DeltaNet state mixed with attention/KV",
+      "hidden_size": 512,
+      "int4_g64": {
+        "active_parameters_per_token": 98975308,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 49673611,
+        "fits_rom_64mib_minus_save_reserve": true,
+        "full_checkpoint_image_bytes": 55673611,
+        "full_unembedding_bytes_per_token": 55673611,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 2.5513761667082266,
+          "full_unembedding": 2.859553017395594,
+          "shortlist_2k": 2.8283112809803113
+        },
+        "shortlist_2k_bytes_per_token": 55065355,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 2112
+      },
+      "intermediate_size": 1408,
+      "layer_count": 24,
+      "model_id": "MinimaLabs/KLM-1.5",
+      "model_type": "klm",
+      "parameters": 98975308,
+      "rank_by_full_unembedding_floor": 7,
+      "rdram_placer_result": {
+        "aggregate_two_object_abstraction": true,
+        "evidence_label": "FLOOR",
+        "placement_tiers": {
+          "remainder": "cart_rom",
+          "resident_active_slice": "rdram"
+        },
+        "policy_bytes": 6000000,
+        "qualification": "aggregate divisible-weight abstraction; serial PI only, not a deployable layout",
+        "status": "OPTIMAL_EXPERIMENTAL",
+        "stream_bytes_per_token": 49673611
+      },
+      "revision": "b2bbc22327c2b85316c23e871a91b1287aefa795",
+      "runtime_work": "New Gated DeltaNet state + attention/KV kernels",
+      "source": "https://huggingface.co/MinimaLabs/KLM-1.5/tree/b2bbc22327c2b85316c23e871a91b1287aefa795",
+      "source_kind": "HF search safetensors metadata + pinned config",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events",
+          "Gated DeltaNet recurrent state/update path in addition to attention/KV"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": true,
+      "tied": true,
+      "vocabulary_size": 4160
+    },
+    {
+      "active_parameters": 124600000,
+      "evidence_label": "FLOOR",
+      "family": "mobilellm",
+      "hidden_size": 576,
+      "int4_g64": {
+        "active_parameters_per_token": 124600000,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 64087500,
+        "fits_rom_64mib_minus_save_reserve": false,
+        "full_checkpoint_image_bytes": 70087500,
+        "full_unembedding_bytes_per_token": 70087500,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 3.291713986404441,
+          "full_unembedding": 3.599890837091808,
+          "shortlist_2k": 3.1014431333752546
+        },
+        "shortlist_2k_bytes_per_token": 60383052,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 29952
+      },
+      "intermediate_size": 1536,
+      "layer_count": 30,
+      "model_id": "facebook/MobileLLM-125M",
+      "parameter_basis": "HF model card rounded 124.6M; gated checkpoint has no exposed safetensors count",
+      "parameters": 124600000,
+      "rank_by_full_unembedding_floor": 8,
+      "rdram_placer_result": {
+        "evidence_label": "FLOOR",
+        "reason": "full idealized checkpoint image exceeds the current ROM image budget",
+        "status": "ROM_CAP_EXCEEDED_NOT_SOLVED",
+        "upper_bound_stream_bytes": 64087500
+      },
+      "revision": "f6820a829b347aaa6674a705c82be3db47b1f9ee",
+      "runtime_work": "New dense MobileLLM GQA kernels",
+      "source": "https://huggingface.co/facebook/MobileLLM-125M/tree/f6820a829b347aaa6674a705c82be3db47b1f9ee",
+      "source_kind": "HF model card rounded 124.6M; gated checkpoint has no exposed safetensors count",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tied": true,
+      "vocabulary_size": 32000
+    },
+    {
+      "active_parameters": 129135360,
+      "checkpoint_config_sha256": "15712344f2496dc7843f240407db5429b6e8eb50e43fddca9fd75865d5bae7c4",
+      "evidence_label": "FLOOR",
+      "family": "mamba",
+      "hidden_size": 768,
+      "int4_g64": {
+        "active_parameters_per_token": 129135360,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 66638640,
+        "fits_rom_64mib_minus_save_reserve": false,
+        "full_checkpoint_image_bytes": 72638640,
+        "full_unembedding_bytes_per_token": 72638640,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 3.4227477015482024,
+          "full_unembedding": 3.7309245522355696,
+          "shortlist_2k": 2.6607175701461467
+        },
+        "shortlist_2k_bytes_per_token": 51802416,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 48232
+      },
+      "layer_count": 24,
+      "layer_types": [],
+      "model_config_available": true,
+      "model_id": "state-spaces/mamba-130m-hf",
+      "moe": false,
+      "parameters": 129135360,
+      "params_excluding_input_only_embedding": 129135360,
+      "rank_by_full_unembedding_floor": 9,
+      "rdram_placer_result": {
+        "evidence_label": "FLOOR",
+        "reason": "full idealized checkpoint image exceeds the current ROM image budget",
+        "status": "ROM_CAP_EXCEEDED_NOT_SOLVED",
+        "upper_bound_stream_bytes": 66638640
+      },
+      "revision": "1e76775f628fbf1350fbe4dbb3d971ba64af25a1",
+      "runtime_work": "New Mamba recurrent-state/scan kernels; state lifecycle and checkpoint lowering",
+      "source": "https://huggingface.co/state-spaces/mamba-130m-hf/tree/1e76775f628fbf1350fbe4dbb3d971ba64af25a1",
+      "source_kind": "v1 pinned safetensors/config metadata",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events",
+          "Mamba2 recurrence/scan work, recurrent-state buffers and state-update scheduling"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": null,
+      "tied": null,
+      "vocabulary_size": 50280
+    },
+    {
+      "active_parameters": 134515008,
+      "checkpoint_config_sha256": "751e4f1215bfcf2b078afff2df942944ccac28aac1617b809497de99bdf72d45",
+      "evidence_label": "FLOOR",
+      "family": "llama",
+      "hidden_size": 576,
+      "int4_g64": {
+        "active_parameters_per_token": 134515008,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 69664692,
+        "fits_rom_64mib_minus_save_reserve": false,
+        "full_checkpoint_image_bytes": 75664692,
+        "full_unembedding_bytes_per_token": 75664692,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 3.5781742307775706,
+          "full_unembedding": 3.886351081464938,
+          "shortlist_2k": 3.1024675132269395
+        },
+        "shortlist_2k_bytes_per_token": 60402996,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 47104
+      },
+      "layer_count": 30,
+      "layer_types": [],
+      "model_config_available": true,
+      "model_id": "HuggingFaceTB/SmolLM2-135M",
+      "moe": false,
+      "parameters": 134515008,
+      "params_excluding_input_only_embedding": 134515008,
+      "rank_by_full_unembedding_floor": 10,
+      "rdram_placer_result": {
+        "evidence_label": "FLOOR",
+        "reason": "full idealized checkpoint image exceeds the current ROM image budget",
+        "status": "ROM_CAP_EXCEEDED_NOT_SOLVED",
+        "upper_bound_stream_bytes": 69664692
+      },
+      "revision": "93efa2f097d58c2a74874c7e644dbc9b0cee75a2",
+      "runtime_work": "New dense Llama/GQA kernels and KV cache",
+      "source": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M/tree/93efa2f097d58c2a74874c7e644dbc9b0cee75a2",
+      "source_kind": "v1 pinned safetensors/config metadata",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": true,
+      "tied": true,
+      "vocabulary_size": 49152
+    },
+    {
+      "active_parameters": 134515008,
+      "checkpoint_config_sha256": "1d4ea893998717d5a3c9751b23e190e1d666ecde58b94037932542963a720ced",
+      "evidence_label": "FLOOR",
+      "family": "llama",
+      "hidden_size": 576,
+      "int4_g64": {
+        "active_parameters_per_token": 134515008,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 69664692,
+        "fits_rom_64mib_minus_save_reserve": false,
+        "full_checkpoint_image_bytes": 75664692,
+        "full_unembedding_bytes_per_token": 75664692,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 3.5781742307775706,
+          "full_unembedding": 3.886351081464938,
+          "shortlist_2k": 3.1024675132269395
+        },
+        "shortlist_2k_bytes_per_token": 60402996,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 47104
+      },
+      "layer_count": 30,
+      "layer_types": [],
+      "model_config_available": true,
+      "model_id": "HuggingFaceTB/SmolLM2-135M-Instruct",
+      "moe": false,
+      "parameters": 134515008,
+      "params_excluding_input_only_embedding": 134515008,
+      "rank_by_full_unembedding_floor": 11,
+      "rdram_placer_result": {
+        "evidence_label": "FLOOR",
+        "reason": "full idealized checkpoint image exceeds the current ROM image budget",
+        "status": "ROM_CAP_EXCEEDED_NOT_SOLVED",
+        "upper_bound_stream_bytes": 69664692
+      },
+      "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+      "runtime_work": "New dense Llama/GQA kernels and KV cache",
+      "source": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/tree/12fd25f77366fa6b3b4b768ec3050bf629380bac",
+      "source_kind": "v1 pinned safetensors/config metadata",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": true,
+      "tied": true,
+      "vocabulary_size": 49152
+    },
+    {
+      "active_parameters": 140248512,
+      "checkpoint_config_sha256": null,
+      "evidence_label": "FLOOR",
+      "family": "mobilellm",
+      "geometry_note": "gated config fetch denied; fields from the official model card",
+      "hidden_size": 576,
+      "int4_g64": {
+        "active_parameters_per_token": 140248512,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 72889788,
+        "fits_rom_64mib_minus_save_reserve": false,
+        "full_checkpoint_image_bytes": 78889788,
+        "full_unembedding_bytes_per_token": 78889788,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 3.7438242188516413,
+          "full_unembedding": 4.052001069539009,
+          "shortlist_2k": 1.9559645718591439
+        },
+        "shortlist_2k_bytes_per_token": 38081340,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 125952
+      },
+      "intermediate_size": 2048,
+      "layer_count": 15,
+      "layer_types": [],
+      "model_config_available": false,
+      "model_id": "facebook/MobileLLM-R1.5-140M",
+      "moe": false,
+      "parameters": 140248512,
+      "params_excluding_input_only_embedding": null,
+      "rank_by_full_unembedding_floor": 12,
+      "rdram_placer_result": {
+        "evidence_label": "FLOOR",
+        "reason": "full idealized checkpoint image exceeds the current ROM image budget",
+        "status": "ROM_CAP_EXCEEDED_NOT_SOLVED",
+        "upper_bound_stream_bytes": 72889788
+      },
+      "revision": "b3fcd0d55336c709a0a68142fa35905bda79af94",
+      "runtime_work": "New dense MobileLLM GQA kernels",
+      "source": "https://huggingface.co/facebook/MobileLLM-R1.5-140M/tree/b3fcd0d55336c709a0a68142fa35905bda79af94",
+      "source_kind": "v1 pinned safetensors/config metadata",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": null,
+      "tied": true,
+      "vocabulary_size": 128000
+    },
+    {
+      "active_parameters": 174021984,
+      "checkpoint_config_sha256": "9d508c1b9106fd4d70ea9f9414f09b21d024b384a867e0f121e4d1071c5fdbe5",
+      "evidence_label": "FLOOR",
+      "family": "gpt_neox",
+      "hidden_size": 768,
+      "int4_g64": {
+        "active_parameters_per_token": 174021984,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 91887366,
+        "fits_rom_64mib_minus_save_reserve": false,
+        "full_checkpoint_image_bytes": 119618262,
+        "full_unembedding_bytes_per_token": 97887366,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 4.719593178639577,
+          "full_unembedding": 5.027770029326944,
+          "shortlist_2k": 3.9570305176395335
+        },
+        "shortlist_2k_bytes_per_token": 77040774,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 48256
+      },
+      "layer_count": 12,
+      "layer_types": [],
+      "model_config_available": true,
+      "model_id": "EleutherAI/pythia-160m",
+      "moe": false,
+      "parameters": 212654688,
+      "params_excluding_input_only_embedding": 174021984,
+      "rank_by_full_unembedding_floor": 13,
+      "rdram_placer_result": {
+        "evidence_label": "FLOOR",
+        "reason": "full idealized checkpoint image exceeds the current ROM image budget",
+        "status": "ROM_CAP_EXCEEDED_NOT_SOLVED",
+        "upper_bound_stream_bytes": 91887366
+      },
+      "revision": "50f5173d932e8e61f858120bcb800b97af589f46",
+      "runtime_work": "New dense GPT-NeoX attention/KV kernels",
+      "source": "https://huggingface.co/EleutherAI/pythia-160m/tree/50f5173d932e8e61f858120bcb800b97af589f46",
+      "source_kind": "v1 pinned safetensors/config metadata",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": false,
+      "tied": false,
+      "vocabulary_size": 50304
+    },
+    {
+      "active_parameters": 229693184,
+      "checkpoint_config_sha256": "684179ca4acf08d69c0d7f6480da5e7a1de95140369f9cb5848ebc3149187434",
+      "evidence_label": "FLOOR",
+      "family": "lfm2",
+      "hidden_size": 1024,
+      "int4_g64": {
+        "active_parameters_per_token": 229693184,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 123202416,
+        "fits_rom_64mib_minus_save_reserve": false,
+        "full_checkpoint_image_bytes": 129202416,
+        "full_unembedding_bytes_per_token": 129202416,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 6.328022093325816,
+          "full_unembedding": 6.636198944013183,
+          "shortlist_2k": 4.757907881954985
+        },
+        "shortlist_2k_bytes_per_token": 92633328,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 63488
+      },
+      "layer_count": 14,
+      "layer_types": [
+        "conv",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv"
+      ],
+      "model_config_available": true,
+      "model_id": "LiquidAI/LFM2.5-230M",
+      "moe": false,
+      "parameters": 229693184,
+      "params_excluding_input_only_embedding": 229693184,
+      "rank_by_full_unembedding_floor": 14,
+      "rdram_placer_result": {
+        "evidence_label": "FLOOR",
+        "reason": "full idealized checkpoint image exceeds the current ROM image budget",
+        "status": "ROM_CAP_EXCEEDED_NOT_SOLVED",
+        "upper_bound_stream_bytes": 123202416
+      },
+      "revision": "40cb2ad3b3044d5a41eee083a6103c8b523afa45",
+      "runtime_work": "New LFM2 conv-state + attention/KV kernels and layer schedule",
+      "source": "https://huggingface.co/LiquidAI/LFM2.5-230M/tree/40cb2ad3b3044d5a41eee083a6103c8b523afa45",
+      "source_kind": "v1 pinned safetensors/config metadata",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events",
+          "LFM2 convolution cache/state and conv-to-attention block transitions"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": true,
+      "tied": true,
+      "vocabulary_size": 65536
+    },
+    {
+      "active_parameters": 229693184,
+      "checkpoint_config_sha256": "684179ca4acf08d69c0d7f6480da5e7a1de95140369f9cb5848ebc3149187434",
+      "evidence_label": "FLOOR",
+      "family": "lfm2",
+      "hidden_size": 1024,
+      "int4_g64": {
+        "active_parameters_per_token": 229693184,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 123202416,
+        "fits_rom_64mib_minus_save_reserve": false,
+        "full_checkpoint_image_bytes": 129202416,
+        "full_unembedding_bytes_per_token": 129202416,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 6.328022093325816,
+          "full_unembedding": 6.636198944013183,
+          "shortlist_2k": 4.757907881954985
+        },
+        "shortlist_2k_bytes_per_token": 92633328,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 63488
+      },
+      "layer_count": 14,
+      "layer_types": [
+        "conv",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv"
+      ],
+      "model_config_available": true,
+      "model_id": "LiquidAI/LFM2.5-230M-Base",
+      "moe": false,
+      "parameters": 229693184,
+      "params_excluding_input_only_embedding": 229693184,
+      "rank_by_full_unembedding_floor": 15,
+      "rdram_placer_result": {
+        "evidence_label": "FLOOR",
+        "reason": "full idealized checkpoint image exceeds the current ROM image budget",
+        "status": "ROM_CAP_EXCEEDED_NOT_SOLVED",
+        "upper_bound_stream_bytes": 123202416
+      },
+      "revision": "9d2be5519834990d30996f878b6771cccbd24f2c",
+      "runtime_work": "New LFM2 conv-state + attention/KV kernels and layer schedule",
+      "source": "https://huggingface.co/LiquidAI/LFM2.5-230M-Base/tree/9d2be5519834990d30996f878b6771cccbd24f2c",
+      "source_kind": "v1 pinned safetensors/config metadata",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events",
+          "LFM2 convolution cache/state and conv-to-attention block transitions"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": true,
+      "tied": true,
+      "vocabulary_size": 65536
+    },
+    {
+      "active_parameters": 268098176,
+      "checkpoint_config_sha256": null,
+      "evidence_label": "FLOOR",
+      "family": "gemma3",
+      "geometry_note": "15 sliding-attention and 3 full-attention blocks; tied embeddings inferred from the parameter total",
+      "hidden_size": 640,
+      "int4_g64": {
+        "active_parameters_per_token": 268098176,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 144805224,
+        "fits_rom_64mib_minus_save_reserve": false,
+        "full_checkpoint_image_bytes": 150805224,
+        "full_unembedding_bytes_per_token": 150805224,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 7.43760298256646,
+          "full_unembedding": 7.7457798332538275,
+          "shortlist_2k": 2.9364458638709396
+        },
+        "shortlist_2k_bytes_per_token": 57170664,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 260096
+      },
+      "intermediate_size": 2048,
+      "layer_count": 18,
+      "layer_types": [],
+      "model_config_available": false,
+      "model_id": "google/gemma-3-270m",
+      "moe": false,
+      "parameters": 268098176,
+      "params_excluding_input_only_embedding": null,
+      "rank_by_full_unembedding_floor": 16,
+      "rdram_placer_result": {
+        "evidence_label": "FLOOR",
+        "reason": "full idealized checkpoint image exceeds the current ROM image budget",
+        "status": "ROM_CAP_EXCEEDED_NOT_SOLVED",
+        "upper_bound_stream_bytes": 144805224
+      },
+      "revision": "9b0cfec892e2bc2afd938c98eabe4e4a7b1e0ca1",
+      "runtime_work": "New Gemma 3 kernels; mixed sliding/full attention and KV",
+      "source": "https://huggingface.co/google/gemma-3-270m/tree/9b0cfec892e2bc2afd938c98eabe4e4a7b1e0ca1",
+      "source_kind": "v1 pinned safetensors/config metadata",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events",
+          "sliding-window versus full-attention KV/event split"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": null,
+      "tied": true,
+      "vocabulary_size": 262144
+    },
+    {
+      "active_parameters": 268098176,
+      "checkpoint_config_sha256": null,
+      "evidence_label": "FLOOR",
+      "family": "gemma3",
+      "geometry_note": "15 sliding-attention and 3 full-attention blocks; tied embeddings inferred from the parameter total",
+      "hidden_size": 640,
+      "int4_g64": {
+        "active_parameters_per_token": 268098176,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 144805224,
+        "fits_rom_64mib_minus_save_reserve": false,
+        "full_checkpoint_image_bytes": 150805224,
+        "full_unembedding_bytes_per_token": 150805224,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 7.43760298256646,
+          "full_unembedding": 7.7457798332538275,
+          "shortlist_2k": 2.9364458638709396
+        },
+        "shortlist_2k_bytes_per_token": 57170664,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 260096
+      },
+      "intermediate_size": 2048,
+      "layer_count": 18,
+      "layer_types": [],
+      "model_config_available": false,
+      "model_id": "google/gemma-3-270m-it",
+      "moe": false,
+      "parameters": 268098176,
+      "params_excluding_input_only_embedding": null,
+      "rank_by_full_unembedding_floor": 17,
+      "rdram_placer_result": {
+        "evidence_label": "FLOOR",
+        "reason": "full idealized checkpoint image exceeds the current ROM image budget",
+        "status": "ROM_CAP_EXCEEDED_NOT_SOLVED",
+        "upper_bound_stream_bytes": 144805224
+      },
+      "revision": "ac82b4e820549b854eebf28ce6dedaf9fdfa17b3",
+      "runtime_work": "New Gemma 3 kernels; mixed sliding/full attention and KV",
+      "source": "https://huggingface.co/google/gemma-3-270m-it/tree/ac82b4e820549b854eebf28ce6dedaf9fdfa17b3",
+      "source_kind": "v1 pinned safetensors/config metadata",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events",
+          "sliding-window versus full-attention KV/event split"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": null,
+      "tied": true,
+      "vocabulary_size": 262144
+    },
+    {
+      "active_parameters": 271527168,
+      "checkpoint_config_sha256": "2023e8839ce7689e8545ff98cad77c7599c8bd1fb61230a35e8840013fc32c58",
+      "evidence_label": "FLOOR",
+      "family": "openelm",
+      "geometry_note": "per-layer OpenELM widths are nonuniform",
+      "hidden_size": 1280,
+      "int4_g64": {
+        "active_parameters_per_token": 271527168,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 146734032,
+        "fits_rom_64mib_minus_save_reserve": false,
+        "full_checkpoint_image_bytes": 152734032,
+        "full_unembedding_bytes_per_token": 152734032,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 7.536671978403226,
+          "full_unembedding": 7.844848829090593,
+          "shortlist_2k": 6.737187265276031
+        },
+        "shortlist_2k_bytes_per_token": 131168592,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 29952
+      },
+      "intermediate_size": null,
+      "layer_count": 16,
+      "layer_types": [],
+      "model_config_available": true,
+      "model_id": "apple/OpenELM-270M",
+      "moe": false,
+      "parameters": 271527168,
+      "params_excluding_input_only_embedding": 271527168,
+      "rank_by_full_unembedding_floor": 18,
+      "rdram_placer_result": {
+        "evidence_label": "FLOOR",
+        "reason": "full idealized checkpoint image exceeds the current ROM image budget",
+        "status": "ROM_CAP_EXCEEDED_NOT_SOLVED",
+        "upper_bound_stream_bytes": 146734032
+      },
+      "revision": "e2b9003235d55a404567faf06e74883081c65e65",
+      "runtime_work": "New dense OpenELM kernels; per-layer nonuniform heads/FFN",
+      "source": "https://huggingface.co/apple/OpenELM-270M/tree/e2b9003235d55a404567faf06e74883081c65e65",
+      "source_kind": "v1 pinned safetensors/config metadata",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events",
+          "per-layer varying attention heads and FFN widths"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": null,
+      "tied": true,
+      "vocabulary_size": 32000
+    },
+    {
+      "active_parameters": 320956992,
+      "evidence_label": "FLOOR",
+      "family": "llama",
+      "hidden_size": 576,
+      "int4_g64": {
+        "active_parameters_per_token": 320956992,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 174538308,
+        "fits_rom_64mib_minus_save_reserve": false,
+        "full_checkpoint_image_bytes": 180538308,
+        "full_unembedding_bytes_per_token": 180538308,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 8.964777680623618,
+          "full_unembedding": 9.272954531310985,
+          "shortlist_2k": 8.216415808903248
+        },
+        "shortlist_2k_bytes_per_token": 159968196,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 63488
+      },
+      "intermediate_size": 1536,
+      "layer_count": 80,
+      "model_id": "PleIAs/Baguettotron",
+      "model_type": "llama",
+      "parameters": 320956992,
+      "rank_by_full_unembedding_floor": 19,
+      "rdram_placer_result": {
+        "evidence_label": "FLOOR",
+        "reason": "full idealized checkpoint image exceeds the current ROM image budget",
+        "status": "ROM_CAP_EXCEEDED_NOT_SOLVED",
+        "upper_bound_stream_bytes": 174538308
+      },
+      "revision": "504b4c11c8a48c168ce3cbae8afa4ed759eb5b25",
+      "runtime_work": "New dense Llama/GQA kernels and KV cache",
+      "source": "https://huggingface.co/PleIAs/Baguettotron/tree/504b4c11c8a48c168ce3cbae8afa4ed759eb5b25",
+      "source_kind": "HF safetensors metadata + config.json",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": true,
+      "tied": true,
+      "vocabulary_size": 65536
+    },
+    {
+      "active_parameters": 325362688,
+      "created_at": "2026-10-26",
+      "evidence_label": "FLOOR",
+      "family": "llama",
+      "geometry_note": "byte-level vocab; shortlist includes all 256 outputs and is not output-changing",
+      "hidden_size": 1024,
+      "int4_g64": {
+        "active_parameters_per_token": 325362688,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 177016512,
+        "fits_rom_64mib_minus_save_reserve": false,
+        "full_checkpoint_image_bytes": 183163968,
+        "full_unembedding_bytes_per_token": 183016512,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 9.092065197970424,
+          "full_unembedding": 9.400242048657791,
+          "shortlist_2k": 9.400242048657791
+        },
+        "shortlist_2k_bytes_per_token": 183016512,
+        "shortlist_output_changes": false,
+        "shortlist_rows_removed": 0
+      },
+      "intermediate_size": 3584,
+      "layer_count": 20,
+      "model_id": "FINAL-Bench/VKORE-325M-NPU-Base",
+      "model_type": "llama",
+      "parameters": 325624832,
+      "rank_by_full_unembedding_floor": 20,
+      "rdram_placer_result": {
+        "evidence_label": "FLOOR",
+        "reason": "full idealized checkpoint image exceeds the current ROM image budget",
+        "status": "ROM_CAP_EXCEEDED_NOT_SOLVED",
+        "upper_bound_stream_bytes": 177016512
+      },
+      "revision": "c0f79a3368cba5296063aa8e6c0273ae27232671",
+      "runtime_work": "New dense Llama/GQA kernels and KV cache",
+      "source": "https://huggingface.co/FINAL-Bench/VKORE-325M-NPU-Base/tree/c0f79a3368cba5296063aa8e6c0273ae27232671",
+      "source_kind": "HF search safetensors metadata + pinned config",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": false,
+      "tied": false,
+      "vocabulary_size": 256
+    },
+    {
+      "active_parameters": 340332224,
+      "checkpoint_config_sha256": "67bfa9feeb67620518a5e9e78ed27e034cc5d88fd72649163f3b4ca9e8374297",
+      "evidence_label": "FLOOR",
+      "family": "granitemoehybrid",
+      "hidden_size": 768,
+      "int4_g64": {
+        "active_parameters_per_token": 340332224,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 185436876,
+        "fits_rom_64mib_minus_save_reserve": false,
+        "full_checkpoint_image_bytes": 191436876,
+        "full_unembedding_bytes_per_token": 191436876,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 9.52455874116397,
+          "full_unembedding": 9.832735591851337,
+          "shortlist_2k": 7.65149435849343
+        },
+        "shortlist_2k_bytes_per_token": 148969548,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 98304
+      },
+      "layer_count": 32,
+      "layer_types": [
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "attention",
+        "mamba",
+        "mamba",
+        "attention",
+        "mamba",
+        "mamba",
+        "mamba",
+        "attention",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "attention",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba"
+      ],
+      "model_config_available": true,
+      "model_id": "ibm-granite/granite-4.0-h-350m",
+      "moe": false,
+      "parameters": 340332224,
+      "params_excluding_input_only_embedding": 340332224,
+      "rank_by_full_unembedding_floor": 21,
+      "rdram_placer_result": {
+        "evidence_label": "FLOOR",
+        "reason": "full idealized checkpoint image exceeds the current ROM image budget",
+        "status": "ROM_CAP_EXCEEDED_NOT_SOLVED",
+        "upper_bound_stream_bytes": 185436876
+      },
+      "revision": "3b17b717b8f2f5d305b0a92c1491e239aeda19c8",
+      "runtime_work": "New Mamba + attention/KV kernels; hybrid layer schedule",
+      "source": "https://huggingface.co/ibm-granite/granite-4.0-h-350m/tree/3b17b717b8f2f5d305b0a92c1491e239aeda19c8",
+      "source_kind": "v1 pinned safetensors/config metadata",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events",
+          "Mamba2 recurrence/scan work, recurrent-state buffers and state-update scheduling"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": true,
+      "tied": true,
+      "vocabulary_size": 100352
+    },
+    {
+      "active_parameters": 348583480,
+      "created_at": "2026-10-27",
+      "evidence_label": "FLOOR",
+      "family": "rambley_v2",
+      "hidden_size": 896,
+      "int4_g64": {
+        "active_parameters_per_token": 348583480,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 190078208,
+        "fits_rom_64mib_minus_save_reserve": false,
+        "full_checkpoint_image_bytes": 196078208,
+        "full_unembedding_bytes_per_token": 196078208,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 9.762950587623054,
+          "full_unembedding": 10.071127438310421,
+          "shortlist_2k": 9.700013478468277
+        },
+        "shortlist_2k_bytes_per_token": 188852864,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 14336
+      },
+      "intermediate_size": 6144,
+      "layer_count": 18,
+      "model_id": "glossia/Rambley-V2.1-350M",
+      "model_type": "rambley_v2",
+      "parameters": 348583480,
+      "rank_by_full_unembedding_floor": 22,
+      "rdram_placer_result": {
+        "evidence_label": "FLOOR",
+        "reason": "full idealized checkpoint image exceeds the current ROM image budget",
+        "status": "ROM_CAP_EXCEEDED_NOT_SOLVED",
+        "upper_bound_stream_bytes": 190078208
+      },
+      "revision": "31fca4bf0b33242a8c33fd2ffc29e0709ede02ac",
+      "runtime_work": "New Rambley GQA kernels and custom architecture lowering",
+      "source": "https://huggingface.co/glossia/Rambley-V2.1-350M/tree/31fca4bf0b33242a8c33fd2ffc29e0709ede02ac",
+      "source_kind": "HF search safetensors metadata + pinned config",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": true,
+      "tied": true,
+      "vocabulary_size": 16384
+    },
+    {
+      "active_parameters": 348583480,
+      "created_at": "2026-10-26",
+      "evidence_label": "FLOOR",
+      "family": "rambley_v2",
+      "hidden_size": 896,
+      "int4_g64": {
+        "active_parameters_per_token": 348583480,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 190078208,
+        "fits_rom_64mib_minus_save_reserve": false,
+        "full_checkpoint_image_bytes": 196078208,
+        "full_unembedding_bytes_per_token": 196078208,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 9.762950587623054,
+          "full_unembedding": 10.071127438310421,
+          "shortlist_2k": 9.700013478468277
+        },
+        "shortlist_2k_bytes_per_token": 188852864,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 14336
+      },
+      "intermediate_size": 6144,
+      "layer_count": 18,
+      "model_id": "glossia/Rambley-V2.1-350M-Pretrain",
+      "model_type": "rambley_v2",
+      "parameters": 348583480,
+      "rank_by_full_unembedding_floor": 23,
+      "rdram_placer_result": {
+        "evidence_label": "FLOOR",
+        "reason": "full idealized checkpoint image exceeds the current ROM image budget",
+        "status": "ROM_CAP_EXCEEDED_NOT_SOLVED",
+        "upper_bound_stream_bytes": 190078208
+      },
+      "revision": "d5fa7debe97d8d2f834c48375fce1a0d257b986d",
+      "runtime_work": "New Rambley GQA kernels and custom architecture lowering",
+      "source": "https://huggingface.co/glossia/Rambley-V2.1-350M-Pretrain/tree/d5fa7debe97d8d2f834c48375fce1a0d257b986d",
+      "source_kind": "HF search safetensors metadata + pinned config",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": true,
+      "tied": true,
+      "vocabulary_size": 16384
+    },
+    {
+      "active_parameters": 352379904,
+      "checkpoint_config_sha256": "2534f4c623ce13876c2967cc87b67b63b1fb6e2af0d53501a529d1e0f3fd6414",
+      "evidence_label": "FLOOR",
+      "family": "granitemoehybrid",
+      "hidden_size": 1024,
+      "int4_g64": {
+        "active_parameters_per_token": 352379904,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 192213696,
+        "fits_rom_64mib_minus_save_reserve": false,
+        "full_checkpoint_image_bytes": 198213696,
+        "full_unembedding_bytes_per_token": 198213696,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 9.87263524870983,
+          "full_unembedding": 10.180812099397198,
+          "shortlist_2k": 7.272490454919987
+        },
+        "shortlist_2k_bytes_per_token": 141590592,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 98304
+      },
+      "layer_count": 28,
+      "layer_types": [
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention"
+      ],
+      "model_config_available": true,
+      "model_id": "ibm-granite/granite-4.0-350m",
+      "moe": false,
+      "parameters": 352379904,
+      "params_excluding_input_only_embedding": 352379904,
+      "rank_by_full_unembedding_floor": 24,
+      "rdram_placer_result": {
+        "evidence_label": "FLOOR",
+        "reason": "full idealized checkpoint image exceeds the current ROM image budget",
+        "status": "ROM_CAP_EXCEEDED_NOT_SOLVED",
+        "upper_bound_stream_bytes": 192213696
+      },
+      "revision": "bd8a1497065c0d6ba1ef19af6b0d2b14bacf71c2",
+      "runtime_work": "New dense attention/GQA kernels; exact Granite head and norm path",
+      "source": "https://huggingface.co/ibm-granite/granite-4.0-350m/tree/bd8a1497065c0d6ba1ef19af6b0d2b14bacf71c2",
+      "source_kind": "v1 pinned safetensors/config metadata",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": true,
+      "tied": true,
+      "vocabulary_size": 100352
+    },
+    {
+      "active_parameters": 354483968,
+      "evidence_label": "FLOOR",
+      "family": "lfm2",
+      "geometry_note": "16-layer conv/attention stack",
+      "hidden_size": 1024,
+      "int4_g64": {
+        "active_parameters_per_token": 354483968,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 193397232,
+        "fits_rom_64mib_minus_save_reserve": false,
+        "full_checkpoint_image_bytes": 199397232,
+        "full_unembedding_bytes_per_token": 199397232,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 9.933424981569019,
+          "full_unembedding": 10.241601832256386,
+          "shortlist_2k": 8.363310770198186
+        },
+        "shortlist_2k_bytes_per_token": 162828144,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 63488
+      },
+      "intermediate_size": null,
+      "layer_count": 16,
+      "model_id": "LiquidAI/LFM2-350M",
+      "model_type": "lfm2",
+      "parameters": 354483968,
+      "rank_by_full_unembedding_floor": 25,
+      "rdram_placer_result": {
+        "evidence_label": "FLOOR",
+        "reason": "full idealized checkpoint image exceeds the current ROM image budget",
+        "status": "ROM_CAP_EXCEEDED_NOT_SOLVED",
+        "upper_bound_stream_bytes": 193397232
+      },
+      "revision": "f37d3f5c8c5484bc01dad379a595cf4c68c4e70e",
+      "runtime_work": "New LFM2 conv-state + attention/KV kernels and layer schedule",
+      "source": "https://huggingface.co/LiquidAI/LFM2-350M/tree/f37d3f5c8c5484bc01dad379a595cf4c68c4e70e",
+      "source_kind": "HF safetensors metadata + config.json; LFM2 tie_embedding defaults true",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events",
+          "LFM2 convolution cache/state and conv-to-attention block transitions"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": true,
+      "tied": true,
+      "vocabulary_size": 65536
+    },
+    {
+      "active_parameters": 354483968,
+      "checkpoint_config_sha256": "d0934646a810aa9f32bcebaf8fa0a818f9e374b0a1639e1f7af5c07d83c7efd7",
+      "evidence_label": "FLOOR",
+      "family": "lfm2",
+      "hidden_size": 1024,
+      "int4_g64": {
+        "active_parameters_per_token": 354483968,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 193397232,
+        "fits_rom_64mib_minus_save_reserve": false,
+        "full_checkpoint_image_bytes": 199397232,
+        "full_unembedding_bytes_per_token": 199397232,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 9.933424981569019,
+          "full_unembedding": 10.241601832256386,
+          "shortlist_2k": 8.363310770198186
+        },
+        "shortlist_2k_bytes_per_token": 162828144,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 63488
+      },
+      "layer_count": 16,
+      "layer_types": [
+        "conv",
+        "conv",
+        "full_attention",
+        "conv",
+        "conv",
+        "full_attention",
+        "conv",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv"
+      ],
+      "model_config_available": true,
+      "model_id": "LiquidAI/LFM2.5-350M",
+      "moe": false,
+      "parameters": 354483968,
+      "params_excluding_input_only_embedding": 354483968,
+      "rank_by_full_unembedding_floor": 26,
+      "rdram_placer_result": {
+        "evidence_label": "FLOOR",
+        "reason": "full idealized checkpoint image exceeds the current ROM image budget",
+        "status": "ROM_CAP_EXCEEDED_NOT_SOLVED",
+        "upper_bound_stream_bytes": 193397232
+      },
+      "revision": "9e6c6ccf47cd318696e137d381a7ded8fe4df09f",
+      "runtime_work": "New LFM2 conv-state + attention/KV kernels and layer schedule",
+      "source": "https://huggingface.co/LiquidAI/LFM2.5-350M/tree/9e6c6ccf47cd318696e137d381a7ded8fe4df09f",
+      "source_kind": "v1 pinned safetensors/config metadata",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events",
+          "LFM2 convolution cache/state and conv-to-attention block transitions"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": true,
+      "tied": true,
+      "vocabulary_size": 65536
+    },
+    {
+      "active_parameters": 354483968,
+      "checkpoint_config_sha256": "d0934646a810aa9f32bcebaf8fa0a818f9e374b0a1639e1f7af5c07d83c7efd7",
+      "evidence_label": "FLOOR",
+      "family": "lfm2",
+      "hidden_size": 1024,
+      "int4_g64": {
+        "active_parameters_per_token": 354483968,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 193397232,
+        "fits_rom_64mib_minus_save_reserve": false,
+        "full_checkpoint_image_bytes": 199397232,
+        "full_unembedding_bytes_per_token": 199397232,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 9.933424981569019,
+          "full_unembedding": 10.241601832256386,
+          "shortlist_2k": 8.363310770198186
+        },
+        "shortlist_2k_bytes_per_token": 162828144,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 63488
+      },
+      "layer_count": 16,
+      "layer_types": [
+        "conv",
+        "conv",
+        "full_attention",
+        "conv",
+        "conv",
+        "full_attention",
+        "conv",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv"
+      ],
+      "model_config_available": true,
+      "model_id": "LiquidAI/LFM2.5-350M-Base",
+      "moe": false,
+      "parameters": 354483968,
+      "params_excluding_input_only_embedding": 354483968,
+      "rank_by_full_unembedding_floor": 27,
+      "rdram_placer_result": {
+        "evidence_label": "FLOOR",
+        "reason": "full idealized checkpoint image exceeds the current ROM image budget",
+        "status": "ROM_CAP_EXCEEDED_NOT_SOLVED",
+        "upper_bound_stream_bytes": 193397232
+      },
+      "revision": "9960764e30892e01f29a6dc23df2533fcd8bd5ae",
+      "runtime_work": "New LFM2 conv-state + attention/KV kernels and layer schedule",
+      "source": "https://huggingface.co/LiquidAI/LFM2.5-350M-Base/tree/9960764e30892e01f29a6dc23df2533fcd8bd5ae",
+      "source_kind": "v1 pinned safetensors/config metadata",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events",
+          "LFM2 convolution cache/state and conv-to-attention block transitions"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": true,
+      "tied": true,
+      "vocabulary_size": 65536
+    },
+    {
+      "active_parameters": 359431168,
+      "checkpoint_config_sha256": null,
+      "evidence_label": "FLOOR",
+      "family": "mobilellm",
+      "geometry_note": "gated config fetch denied; fields from the official model card",
+      "hidden_size": 1024,
+      "int4_g64": {
+        "active_parameters_per_token": 359431168,
+        "best_6mb_residency_bytes": 6000000,
+        "best_6mb_streamed_bytes_per_token": 196180032,
+        "fits_rom_64mib_minus_save_reserve": false,
+        "full_checkpoint_image_bytes": 202180032,
+        "full_unembedding_bytes_per_token": 202180032,
+        "pi_floor_seconds": {
+          "best_6mb_residency": 10.07635740491782,
+          "full_unembedding": 10.384534255605187,
+          "shortlist_2k": 6.65824714861876
+        },
+        "shortlist_2k_bytes_per_token": 129631680,
+        "shortlist_output_changes": true,
+        "shortlist_rows_removed": 125952
+      },
+      "intermediate_size": 4096,
+      "layer_count": 15,
+      "layer_types": [],
+      "model_config_available": false,
+      "model_id": "facebook/MobileLLM-R1.5-360M",
+      "moe": false,
+      "parameters": 359431168,
+      "params_excluding_input_only_embedding": null,
+      "rank_by_full_unembedding_floor": 28,
+      "rdram_placer_result": {
+        "evidence_label": "FLOOR",
+        "reason": "full idealized checkpoint image exceeds the current ROM image budget",
+        "status": "ROM_CAP_EXCEEDED_NOT_SOLVED",
+        "upper_bound_stream_bytes": 196180032
+      },
+      "revision": "b8a298b98305a657651dc2d9f5899fd18b86abd3",
+      "runtime_work": "New dense MobileLLM GQA kernels",
+      "source": "https://huggingface.co/facebook/MobileLLM-R1.5-360M/tree/b8a298b98305a657651dc2d9f5899fd18b86abd3",
+      "source_kind": "v1 pinned safetensors/config metadata",
+      "tick": {
+        "label": "FLOOR",
+        "missing": [
+          "checkpoint-to-Tick lowering; exact attention/KV event and cache model",
+          "exact embedding, unembedding, tokenizer/head and per-tensor layout events"
+        ],
+        "reason": "No exact published-checkpoint geometry is expressible by the current synthetic Tick front door.",
+        "sim_tick_run": false
+      },
+      "tie_word_embeddings": null,
+      "tied": true,
+      "vocabulary_size": 128000
+    }
+  ],
+  "derived_from": [
+    "codesign/candidates/real-checkpoints-v1/results.json",
+    "codesign/candidates/real-checkpoint-plans-v1 (Oct 15)"
+  ],
+  "held_out_falcon": {
+    "bytes_per_token_approx": 49800000,
+    "current_path_floor_seconds": 2.5578678607051475,
+    "current_pi_bytes_per_second": 19469340.36939314,
+    "current_pi_floor_label": "FLOOR",
+    "evidence_input": "MEASURED-PHYS",
+    "measured_seconds_per_token_approx": 10.0,
+    "old_path_error_fraction_vs_10s_approx": -0.04780114722753339,
+    "old_path_error_seconds_vs_10s_approx": -0.4780114722753339,
+    "old_path_floor_seconds": 9.521988527724666,
+    "old_path_prediction_label": "FLOOR",
+    "old_pi_bytes_per_second": 5230000,
+    "source": "docs/research_notes/2026-10-24_arm_prereg_draft_mamba2_hybrid_v1.md:12"
+  },
+  "hf_search": {
+    "cli": "hf models ls --pipeline-tag text-generation --sort created_at; targeted --search queries for Wisp, KLM-1.5, Rambley-V2.1, VKORE-325M, Tinctura",
+    "date_checked": "2026-11-16",
+    "post_cutoff_candidates_included": [
+      "DedeProGames/Wisp-5M-Instruct",
+      "DedeProGames/Wisp-15M-Instruct",
+      "glossia/Rambley-V2.1-64M",
+      "MinimaLabs/KLM-1.5",
+      "FINAL-Bench/VKORE-325M-NPU-Base",
+      "glossia/Rambley-V2.1-350M",
+      "glossia/Rambley-V2.1-350M-Pretrain"
+    ],
+    "scope_note": "Targeted current-Hub search, not an exhaustive census of every Hub repository; only causal-LM candidates with <=400M reported parameters were added.",
+    "screened_out_pre_cutoff": [
+      {
+        "created_at": "2026-09-23",
+        "model_id": "bench-labs/tinctura-v1",
+        "reason": "HF Hub createdAt precedes cutoff"
+      },
+      {
+        "created_at": "2026-09-09",
+        "model_id": "GODELEV/Rose-1.5-Medium",
+        "reason": "HF Hub createdAt precedes cutoff"
+      }
+    ],
+    "token_source": "~/.cache/huggingface/token (secret not recorded)"
+  },
+  "method": {
+    "active_parameter_rule": "v1 params_excluding_input_only_embedding when available; otherwise total params, except untied models subtract the input-only d_model*vocab table",
+    "decimal_MB": true,
+    "g64_pack_bytes_per_parameter": "9/16 (36 bytes per 64 values: 32 INT4 codes + one 2-byte BF16 scale + one 2-byte BF16 bias)",
+    "per_token_scope": "all active decoder weights plus the full output projection; one-row input-embedding lookups, padding/alignment, tokenizer, biases outside source params, CPU/RSP, KV/state and quantization quality are excluded",
+    "pi_rate_bytes_per_second": 19469340.36939314,
+    "pi_rate_derivation": "14,757,760 B / 0.758 s from today's D640 ROM; historical PI rate excluded",
+    "rdram": "optimistic divisible active-weight upper bound: place min(active G64 bytes, 6,000,000) bytes resident and stream the remainder; this is not a deployed layout or measured residency",
+    "shortlist": "output projection rows capped at 2048; changes logits/support and does not imply token-quality equivalence; unchanged one-row embedding lookup is excluded",
+    "tick": "No exact checkpoint mapping into current Tick CLI's synthetic groups/layers/loops/FFN shape; no proxy Tick times were substituted."
+  },
+  "physical_anchor": {
+    "bead": "b-ecz.3",
+    "bytes_per_token": 14757760,
+    "evidence": "MEASURED-PHYS",
+    "measured_wall_ms_per_token": 1118.62,
+    "raw_pi_floor_ms": 758,
+    "rom_sha256": "f2a408f269aa6362f2775768fc87ce4f29b59da7d504b173585d99f057b2bf32",
+    "sources": [
+      "codesign/binding_chain_750/ecz3_bytes/CENSUS.md",
+      "owner-provided current b-ecz.3 measured wall time (1118.62 ms/token)"
+    ]
+  },
+  "rdram_placer": {
+    "assumption": "Treat active G64 weight stream as arbitrarily divisible, which is a best-case upper bound and not a tensor-level layout result",
+    "evidence": "FLOOR",
+    "layout_status": "NOT_DEPLOYABLE; the placer README says no model-weight residency optimizer is implemented or measured",
+    "policy": "6,000,000 B model-weight what-if within strict 7,597,480 B RDRAM policy",
+    "rom_capacity_note": "Full-image INT4 estimate checked against 66977792 B (64 MiB minus 128 KiB reserve); rows above it cannot fit current cartridge-image budget without a different layout/quantization/storage design.",
+    "solver_run": "MILP run on two aggregate objects (resident active slice + remaining checkpoint image) for image-fit rows; confirms only the divisible upper bound, not placement of actual model tensors."
+  },
+  "schema": "tensor64.real-checkpoints-v2"
+}
