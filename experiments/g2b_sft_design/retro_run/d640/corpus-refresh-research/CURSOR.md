@@ -366,3 +366,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Across sampled folder-1/2/3 shards, D640 eligible yield is 86.2M–102.8M per shard, and PleIAs-to-D640 ratios remain around 1.26. This shows individual shard yield varies while tokenization ratio appears steady in these three folder samples; it still cannot establish the mean of 320 shards, global duplicate rate, or filtered unique pool.
 - No new web search this pass, source total 185, saturation 0/3. Web milestone status unchanged.
 - Next: measure additional manifest folders / summarize license distributions from official metadata; pursue full manifest scan and global dedup rather than assume the three-shard profile represents all sources.
+
+
+## Pass 76 (2026-11-17)
+- Re-read TASK/GOAL/CURSOR; measured fourth distinct Common Corpus collection folder: `common_corpus_4/subset_1_1.parquet` (457,467,413 compressed bytes). Pinned G4a, English + Written + exact PD/CC0, frozen D640 tokenizer. 72,712 rows; 11,055 eligible; 16 exact within-shard duplicates; 11,039 unique docs; 96,075,280 D640 tokens and 75,748,279 PleIAs tokens. Receipt/script `cc_measure_single_shard_pass76.json` / `.py`.
+- Four-folder single-shard D640 token yield range now 86.23M–102.85M, average 96.05M. This is descriptive only: four consecutive folder-index samples aren't a random/stratified probability sample of the 320-manifest shards, and there is no cross-shard exact/near dedup or quality/heldout reduction. Do not use it as a whole-manifest measured count.
+- No new web round; 185 opened-source records; saturation remains 0/3 and M1/M2 incomplete.
+- Next: sample further folders or quantify metadata over all 320 shard records; then perform global dedup and heldout analysis before offering a model-ready budget.
