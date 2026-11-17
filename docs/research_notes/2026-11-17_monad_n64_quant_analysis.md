@@ -40,3 +40,52 @@ VD16 and HI:MD vs scalar chain on random and edge lanes, the -32768^2 case, VMUD
 calibration, GPTQ < RTN error for every format family, codes on grid);
 `PYTHONPATH=. t64-event-sim/bin/python experiments/quant_sweep/test_tick_plan_price.py` (reproduces b-nw4x0
 `token_row` bytes/ms for W8 LPV, W16 and W4 g32 and the Tick attention events at ctx 32/48/64).
+
+## Tick price of each format (SIM-TICK, context 64; `tick_plan_price.py`)
+
+Per token: weight resources overlap (max of PI FLOOR, SP DMA, RSP), then attention is added. Body = all 448
+matrices in the format; head/tied embedding W8 LPV row (2.1M weights) in every row. fp16-base and Q0.15
+group-scale bytes are counted (W4 g32 = 4.5 b/w + 2 B per row). Monad attention at ctx 64 is 1850 ms with
+fp16 KV: 1109 ms of it is the KV-byte-linear `attention_reduce` term, the only term a KV format changes.
+
+| body format | bpw incl. head | PI ms | SP DMA ms | RSP ms | RSP cycles/MAC label | token ms, KV fp16 | token ms, KV int8_h64 | token ms, KV int4_h64 |
+|---|---:|---:|---:|---:|---|---:|---:|---:|
+| w16_row | 15.71 | 5710 | 1767 | 334 | EXTRAPOLATED (b-nw4x0 ledger) | 7560 | 7023 | 6746 |
+| w8_lpv_row | 8.05 | 2928 | 906 | 334 | EXTRAPOLATED (b-nw4x0 ledger) | 4778 | 4241 | 3964 |
+| w8_g32 | 8.54 | 3103 | 960 | 430 | ANALYTIC (row ledger + g32 epilogue) | 4953 | 4416 | 4139 |
+| w6_g32 | 6.61 | 2403 | 744 | 675 | ASSUMED 0.65 unpack (no source) | 4253 | 3716 | 3439 |
+| w4_g32 | 4.68 | 1703 | 527 | 512 | EXTRAPOLATED (anchor 0.518 + g32 epilogue) | 3553 | 3016 | 2738 |
+| w4_g64 | 4.44 | 1615 | 500 | 464 | MEASURED-PHYS anchor 0.518 | 3465 | 2928 | 2651 |
+| bfp4_e3_g16 | 4.38 | 1593 | 493 | 560 | ASSUMED (anchor + shift epilogue / 16) | 3443 | 2906 | 2629 |
+| w3_g32 | 3.72 | 1352 | 418 | 631 | ASSUMED 0.60 (int3, no source) | 3203 | 2666 | 2388 |
+| bfp3_e3_g16 | 3.42 | 1243 | 385 | 631 | ASSUMED | 3093 | 2556 | 2279 |
+| w2o_g16 | 3.24 | 1177 | 364 | 845 | ANALYTIC frozen ternary_2bit 0.735 | 3028 | 2491 | 2213 |
+| w2o_g32 / t_g32 | 2.76 | 1002 | 310 | 749 | ANALYTIC frozen ternary_2bit 0.735 | 2853 | 2316 | 2038 |
+| t_g64 | 2.52 | 915 | 283 | 701 | ANALYTIC frozen ternary_2bit 0.735 | 2765 | 2228 | 1951 |
+| t158_row (5 trits/byte) | 1.89 | 687 | 213 | 1004 | ANALYTIC frozen 1.136 (Ares K=40 only) | 2854 (RSP-bound) | 2317 | 2039 |
+| nf4_g32 | 4.68 | 1703 | 2007 | 334 | UNPRICED LUT decode; SP DMA carries Q15 | >= 3857 | >= 3320 | >= 3043 |
+
+Reading: every RSP-native candidate stays PI-bound, so ms/token tracks bytes. KV format is as large a lever as
+weight bits: fp16 -> int8 KV saves 537 ms, the same as W4 -> W3 (350 ms) plus more; going W4 -> W2 saves 701 ms.
+Non-uniform codebooks (NF4/NF3) lose on the console: the RSP has no vector gather, so a LUT decode must happen
+off-RSP (RDP TLUT, b-5fbif.4, unmeasured, or VR4300) and the decoded Q15 stream doubles/quadruples SP DMA.
+
+## KV formats (MEASURED-PC, FP32 weights so only KV differs; heldout200 + 30 PC prompts at ctx 64)
+
+| KV format | B/elem | attention ms ctx64 (SIM-TICK) | bpb | KL to FP32 | top-1 | PC ctx64 match / identical of 30 |
+|---|---:|---:|---:|---:|---:|---|
+| fp16 | 2.000 | 1850 | 1.2929 | 0.0000 | 0.999 | 1.000 / 30 |
+| q15_h64 (Q15 + fp16 scale per head vector) | 2.031 | 1868 | 1.2929 | 0.0000 | 1.000 | 1.000 / 30 |
+| q15_raw (unscaled, [-1,1)) | 2.000 | 1850 | 2.4016 | 2.8425 | 0.181 | 0.090 / 0 |
+| **int8_h64** (INT8 + fp16 scale per head vector) | 1.031 | **1313** | 1.2936 | 0.0002 | 0.991 | 0.947 / 26 |
+| int8_pow2 (INT8 + pow2 exponent, RSP shift) | 1.016 | 1305 | 1.2936 | 0.0004 | 0.986 | 0.908 / 24 |
+| int6_h64 | 0.781 | 1175 | 1.2934 | 0.0034 | 0.964 | 0.805 / 18 |
+| k8v4 (K int8, V int4) | 0.781 | 1175 | 1.2959 | 0.0142 | 0.932 | 0.630 / 7 |
+| k4v8 (K int4, V int8) | 0.781 | 1175 | 1.3148 | 0.0544 | 0.866 | 0.465 / 1 |
+| int4_g16 | 0.625 | 1088 | 1.3149 | 0.0326 | 0.898 | 0.558 / 4 |
+| int4_h64 | 0.531 | 1036 | 1.3195 | 0.0702 | 0.846 | 0.431 / 2 |
+
+KV conclusion: **INT8 per head vector** (fp16 scale, or a pow2 exponent if the RSP applies the scale as a shift).
+It matches the b-5fbif.1/.3 ctx-64 agreement result and here costs KL 0.0002. Q15 raw is rejected again (KL 2.84).
+Below 8 bits keys break first: K4V8 KL 0.054 vs K8V4 0.014. INT6/K8V4 save another 138 ms for KL 0.003-0.014;
+they are a later option, not the plan.
