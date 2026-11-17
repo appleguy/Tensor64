@@ -1,3 +1,4 @@
+Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
 Incomplete: pass 86 found zero exact 13-gram hits in the ten-shard sample against available refs; heldout200/full-corpus scans, all-320 dedup, quality and M1/M2 remain.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
@@ -203,3 +204,8 @@ Next-difficulty: 4.0 — remaining work requires full-manifest dedup, quality/he
 Pass 86: exact 13-D640-token-shingle scan of 102,953 eligible docs / 866.329M tokens across the ten first-shard-per-folder sample found zero document hits against sealed loop_eval_questions95, fixed95_references, panel391, and blind_screen_128_prompts. Fingerprints were used only as lookup and all hits tuple-verified. `heldout200` file was absent and not tested; no semantic/near-duplicate claim. Receipt/script `cc_first_shard_decontam_pass86.json` / `scan_cc_first_shard_decontam_pass86.py`.
 
 Next-difficulty: 4.0 — remaining work requires heldout200/full-source contamination, global dedup, source-quality filtering, candidate comparison and required Web reviews.
+
+
+Pass 87: heldout200 found at `/Volumes/Vault/Tensor64/b-913l8-refresh/evals/heldout200.jsonl`; folder10 first shard scan: 12,350 eligible docs / 102,835,818 D640 tokens, zero exact 13-token hits against heldout200 and four eval references. One-shard-only. Schema-confirmation request sent to tokenizer integrator; no reply yet. Receipt/script in `experiments/g2b_sft_design/retro_run/d640/corpus-refresh-research/`.
+
+Next-difficulty: 4.0 — full-corpus build and cross-source design remain unresolved.

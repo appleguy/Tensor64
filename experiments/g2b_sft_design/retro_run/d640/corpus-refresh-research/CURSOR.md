@@ -445,3 +445,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - First naive Python per-shingle attempt was interrupted after proving impractically slow; optimized vectorized fingerprint pass completed, with exact tuple verification on every hash collision candidate. No scientific results from the interrupted attempt.
 - No new source/web search; saturation 0/3, M1/M2 unchanged.
 - Next: locate or regenerate authorized heldout200 reference artifact, extend contamination scan to full eligible candidate source, then apply quality/dedup/rights decisions.
+
+
+## Pass 87 — full-build kickoff and heldout200 availability
+- Re-read latest TASK/GOAL/CURSOR. Lead shifted scope from research to full corpus build; no additional source-discovery pass. Schema-confirmation request sent to `t64-tok-sonnet`; response pending. Proposed fields cover doc/source/rights, token count, content hash, dedup cluster, quality/decontamination status and source offset. Commented on `b-b1lv7`. Native goal remains active but still has the superseded research objective; available goal tools cannot edit an active objective.
+- Corrected pass86's mistaken `heldout200` absence claim: artifact exists at `/Volumes/Vault/Tensor64/b-913l8-refresh/evals/heldout200.jsonl` (50,583 bytes). Added it to exact 13-D640-token shingle scan for `common_corpus_10/subset_1_1.parquet`, pinned G4a, tokenizer SHA `27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611`. On 12,350 English + Written + exact PD/CC0 docs / 102,835,818 tokens: zero exact hits against heldout200 plus four eval references. Fingerprints only index lookups; candidate shingles are tuple-verified. One shard only, not a full-corpus or near-dup claim. Receipt/script: `cc_first_shard_decontam_pass87.json` / `scan_cc_first_shard_decontam_pass87.py`.
+- Full 320-shard tokenization, global dedup, quality and full-set decontamination not done; no data artifacts outside repo created.
+- Next: resume full-build prerequisites after schema response and include heldout200 in full-source decontamination.
