@@ -1,0 +1,1572 @@
+                           Computer Entertainer
+                              the newsletter
+                                        5916 Lemona Avenue, Van Nuys, CA 91411
+   February, 1988                                             Volume 6, Number 11                                                     $3.50
+In This Issue
+Chip Shortage in Japan Delays
+ New Games                                 ADVENTURE OF LINK Delayed Again
+'88 Sierra Plans                          One of the most eagerly awaited games of 1988 is ZELDA II-THE ADVENTURE OF LINK. The
+New for Nintendo from Activision
+REVIEWS Include                           level of anticipation for this game is SO great that we've heard some pretty wild stories: a number
+SNEAK PREVEW OF                           of "sightings" of the game in various stores (not true) and various store clerks telling customers that
+  Fighting Golf                           they've "just sold out and expect more in a week or two" (also not true). The real story is that all
+     .for Nintendo
+Renegade                                  you adventurers will have to wait a little longer, since the game has been re-scheduled for the May
+Karnov                                    to June time period. According to sources at Nintendo and their licensees, there is an "accelerating
+Jaws
+                                          PC chip shortage" in Japan which is affecting release dates on new games as well as the re-stocking
+Karate Kid
+   .for Nintendo                          of existing titles which were cleaned out of many stores by the hungry hordes of consumers who
+Speed Buggy                               bought Nintendo systems at Christmas. Before we went to press on this issue, we were given delayed
+Zig Zag
+                                          release dates on a number of new titles for the Nintendo system, and we expect that there will be
+MISL Superstar Soccer
+   .for Commodore 64                      many more over the next several months. Be sure to check the Availability Update for any changes,
+Tetris
+                                          which will be published as we learn of them.
+Gauntlet
+  ..for IBM
+Penguin Land                               Interactive Game-Playing Network to Debut
+  ...for Sega
+                                           Interactive Game Network, Inc. has recently announced a patent-protected technology that will
+Battlezone
+   ..for XE Game System                   allow TV viewers in the U.S. and Canada to compete against each other in live game shows and
+Slam Dunk Basketball                      sports programs. Development is being funded by a coalition of major broadcast and entertainment
+   ..for Intellivision
+THE TOP TWENTY                            companies, including National Broadcasting Company, United Cable Television Corp., Le Groupe
+1. Spy vs Spy Arctic Antics (Epy/Co)      Videotron, United Artists Communications, Inc., General Electronics, Ltd., and the Paul Kagan
+2. Test Drive (Aco/Co)                    Ventures Fund.
+3. Paperboy (Min/Co)
+4. Mini-Putt (Aco/Co)                      Unlimited Participation
+5. Gauntlet (Min/Co)                       CEO and president of Interactive Game Network, David Lockton, was the founder of Dataspeed,
+6. Maniac Mansion (Act/Co)
+                                          Inc., a pioneer of digital data broadcasting which was acquired by Lotus Development Corporation
+7. Skate or Die (EA/Co)
+8. Leisure Suit Larry (Sie/I)             in 1985. Lockton says that his company's new system "will ultimately allow an unlimited number
+9. California Games (Epy/Co)              of the 100 million Americans tuned in to TV and cable game shows and sports events to actually
+10. Gunship (Mic/Co)
+                                          participate and compete 'live' from their living rooms. Working non-exclusively with leading
+11. Street Sports Basketball (Epx/Co)
+12. Police Quest (Sie/I)                  companies developing TV programming, personal computer games, video games and interactive
+13. Beyond Zork (Inf/Ap)                  toys, we will offer a home entertainment system using a wireless hand-held device which offers an
+14. Tomahawk (DS/Co)
+15. Sub Battle Simulator (Epx/I)          entirely new way for people to creatively spend their leisure time at home."
+16. Earl Weaver Baseball (EA/Am)          The People Involved
+17. C. Yeager Flight Simulator (EA/I)
+                                          Others involved with the project are the company chairman, John D. Lockton, Jr. (formerly
+18. Bard's Tale II (EA/Ap)
+19. 4th & Inches (Aco/Co)                 president of Warner-Amex Cable and executive vice-president of Pacific Bell) and an impressive
+20. Beyond Zork (Inf/Co)                  list of board members. These include Thomas S. Rogers, NBC vice president of planning and
+TOP TEN VIDEOGAMES
+                                          business development; Mark L. Schneider, vice president of corporate development at United
+1. Punch-Out (Nin/NES)
+2. Wizards & Warriors (Acc/NES)           Cable; Peter Sprague, chairman of National Semiconductor; Jim Levy, founder of Activision; John
+3. Top Gun (Kon/NES)                      E. Fox, chairman of Regency Electronics; and Mike Korodi, developer of Warner Cable's CUBE.
+4. Goonies II (Kon/NES)
+5. Karnov (DE/NES)                        Technical advisers to Interactive Game Network include Professor Nicholas Negroponte, head of
+6. Double Dribble (Kon/NES)               MIT's Media Laboratory; Apple Fellow and Xerox PARC founder Alan Kay; and Jerry Rubin,
+7. Legend of Zelda (Nin/NES)
+                                          founder of Mead Data Central and currently group vice-president of Times-Mirror Corporation.
+8. Ikari Warriors (SNK/NES)
+9. Mega-Man (Cap/NES)
+10. Fantasy Zone II (Sega/Sega)
+COMING
+REVIEWS include                           New Game System?
+Master Ninja                               We have heard from several sources that there is a new game system in Japan, and that it might
+First Expedition
+                                          be introduced to the U.S. market in the future. Made by NEC, which already sells products in the
+   for IBM
+And, of course, Our Normal                U.S. such as computers and monitors, the game system is described in highly complimentary terms
+  Surprises!                              by those who have seen it. One of its most impressive features is said to be its ability to animate
+                                          extremely large figures (full-screen height). Predictably, the system is not compatible with either
+                                          Nintendo or Sega.
+           ISSN #0890-2143
+
+                                                                                                                                         1
+                                                                            graphics. Once you get used to the handling (mainly how to get your
+Adventure Plus Education in DISCOVERY                                       buggy up on two wheels to slip through tight spots), you'll find it
+                                                                            extremely easy to handle. You will need fast reflexes; however, as the
+               from Microllusions
+                                                                            obstacles come fast and without warning. It's a nice variation on a
+    MicroIllusions recently released DISCOVERY for Amiga, a pro-            racing theme which should provide for several hours of enjoyment
+gram for youngsters that combines the fun of adventure gaming with          (one player; joystick required; Atari ST version coming)
+the challenge of educational software. The player's goal is to collect      Recommended (MSR $29.95)
+fuel crystals and restore a crashed ship to usefulness. Joystick skill is
+a must, but there is also the challenge of answering questions on
+spelling or math at several grade levels. A science expansion disk is       MISL SOCCER (***/***) is the latest in sports games from
+also available, and other expansion disks are planned. More Adven-          Mindscape, this one officially licensed from the Major Indoor Soccer
+ture from MicroIllusions AtCES, MicroIllusions showed a variety of
+new products in the Activision suite, since the company is now one of                      MINDSCAPE
+Activision's Affiliated Publishers. New adventures included LAND
+OF LEGENDS (MSR $49.95), slated to be the first in a series of fully
+animated adventures with dungeons, monsters, and three kinds of
+magic spells, and EBONSTAR ($39.95), a seek-and-destroy space
+adventure for up to four players. The company also showed GALAC-
+TIC INVASION ($24.95), a space dogfight that pits galaxy against
+galaxy in a game for solo play or for tow players head-to-head or via
+modem. PLANETARIUM ($69.95) features over 9000 stars in a
+powerful, accurate, and graphically spectacular home planetarium. All
+four titles will be released initially for Amiga, with versions for C64/
+128, Apple IIGS, and IBM/Tandy to follow this spring.
+Microllusions Conversions
+Amiga owners have been enjoying MicroIllusions games, but owners
+of IBM, Apple IIGS and C64/128 computers will also get a chance at
+FAERY TALE ADVENTURE ($49.95), a fantasy role-playing game                  League (MISL). This game allows you to play, coach, or be the general
+with 19,000 different graphic screens. FIRE POWER, an arcade-style          manager. As the player, you'll take on control of either the goalkeeper
+tank battle game, will be available for C64/128 and Apple IIGS              or midfielder. As midfielder, you need to know the eight joystick
+($24.95) and IBM ($27.95). The card-playing tutorial for up to five         positions which represent the members of your team SO you can pass
+players, BLACK JACK ACADEMY ($39.95) comes to C64/128 and                   accurately. You can also shoot the ball. There's an indicator bar that
+Apple IIGS. The adult-themed ROMANTIC ENCOUNTERS AT                         will come up on screen which will cycle up and down. The bar indicates
+"THE DOME" ($39.95) a fantasy about a high-tech singles' club, will         towards which side of the goal your shot will travel. Use that bar to help
+be available for C64/128 and Apple II.                                      aim your shot. You can also, with a little practice, head the ball (leap
+ MicroIllusions for Musicians and Artists                                   into the air and strike the ball with your head) or pull off a bicycle kick.
+The company also showed MUSIC-X ($299.95), a professional music             As the goalkeeper, you must guard the net within the goalkeeper's box.
+sequencer for Amiga with advanced features such as keyboard map-            Catch the ball and throw it back out. As the coach, you'll do all the
+ping, real-time recording of systems exclusive data, and full graphic-      things necessary to make your team strong such as setting the lineup,
+oriented and event-oriented editing of sequences. For the artistically      substitute players and call the plays. Under offensive plays you have
+inclined, MicroIllusions showed CELL ANIMATOR ($149.95) for                 three choices pass, shoot, or mix. Within the defensive mode, you'll
+Amiga, the first module of an integrated video animation system which       choose among Defend 1, Defend 2, Cover 1 and Cover 2. All the
+will be called PHOTON VIDEO. CELL ANIMATOR lets users store
+                                                                            strategies are covered in the booklet which come with the program.
+drawings on disk SO that each frame can be called up repeatedly and         Finally, as General Manager you'll want to improve your club with
+manipulated within a sequence after being "shot" only once. PHOTON          trades and recruitments as you try to turn an expansion club into a
+PAINT ($99.95) is a full-featured Hold and Modify (HAM) paint               league power.
+program for Amiga. Utilizing the HAM protocol, the program allows            Good Movement On Field
+all of the 4096 colors accessible on the Amiga to be used on the screen      The game flows with a very good movement on field as up to twelve
+           The program also includes other unique features, including       players at a time are on the field and moving (you, of course, are only
+the ability to move the menu containing the brush gadgets and color         controlling one). The gameplay is fast and challenging with many
+palette anywhere on the screen-or even remove it entirely during            options available for the type of play you choose. The graphics are
+painting operations.                                                        good with figures which are a little larger and more detail-orientated
+                                                                            than some games of this type. Overall, it's a good all-around soccer
+Top Designer Joins Accolade                                                 game providing not only good gameplay, but the statistical options of
+                                                                            coaching and managing a team as well. (one player; two player
+    Well-known Steve Cartwright has just joined Accolade as Senior          simultaneous; joystick required)
+Designer in which he will be responsible for developing new concepts        Recommended (MSR $34.95)
+in game design and organizing teams of designers, coordinating all
+aspects of the creation and development of new games. Steve's work          PLASMATRON (***1/2/***) is the latest from the Avantage
+is well-known from his early days creating for the 2600 (Barnstorming,      budget line of Accolade. A Defender-type space game, the premise is
+Seaquest and Frost Bite) and then on to computers with games such as        simple but fun. You pilot a Plasmatron fighter to explores a deserted
+Hacker I and Hacker II, Aliens, and Gee Bee Air Rally.                      colony which was one part of a hostile empire. As you fly through this
+
+
+
+        COMMODORE 64/128 Software                                           THERATING SYSTEM:
+                                                                            4 STARS = EXCELLENT                2 STARS = FAIR
+                                                                            3 STARS = GOOD                      1 STAR = POOR
+SPEED BUGGY (***/***) is an arcade-style racing simulation
+from Data East which allows you to race on any one of five tracks
+                                                                              = ENTERTAINMENT PROGRAMS (1st set of stars=quality of
+included, each with more difficult terrain and sharper curves than the
+                                                                            graphics; 2nd set=quality of game play and entertainment value)
+last. You gain bonus points and time by running over flags, jumping
+over obstacles and driving on two wheels. You'll need to avoid the            = APPLICATION PROGRAMS (1st set of open stars=quality of
+fallen trees, boulders, walls, etc. which racing against the clock. Your    graphics; 2nd set=quality of performance and suitability of use in
+buggy has two gears - high and low - as you make your way through           home)
+the course.                                                                 NA - Not Applicable (i.e. all-text programs not rated for graphics)
+    Good Graphic Detail
+    The game has very good sound effects as well as crisp, colorful
+
+2
+                                                                                                            Computer Entertainer - February, 1988
+ alien colony, you come across every type of enemy attack ship. As you
+                                                                                  when we got into the game and discovered that this version is definitely
+ move through the landscape, there are more and more waves of enemy
+                                                                                  one-player only, we went back to the packaging which clearly states it
+ attacks, each more ferocious than the last. There's everything from
+                                                                                  is an interactive 2-player game. Talk about misleading information!
+ meteor attacks from above to fires in the alien cities spewing out deadly
+                                                                                  Anyone who knows and loves Ikari Warriors realizes that one of the
+ smoke. Fast reflexes and constant shooting are the only things which
+                                                                                 strong points of the game is the two-player cooperative effort which
+ will save you.
+                                                                                 plays such an important part of the game. While all the versions allow
+  Beautiful Graphics
+                                                                                 for one-player, all the other versions we've seen (Nintendo and IBM)
+  The graphics in this horizontally scrolling game are quite gorgeous as
+                                                                                  also have the 2-player cooperative which helped make it the hit in the
+ they are bright and varying from screen to screen. There is all sorts of
+                                                                                 arcades. While we can't speculate as to whether the Apple couldn't
+ interesting detail to the various alien cities, mountainscapes, etc.,
+                                                                                 handle the programming for the two-player version, the packaging
+ which, if you're not careful, will take your eye away from the ever
+                                                                                 should have been corrected. There could be a lot of disappointed
+ present waves of enemy attacks. Certainly the premise is not new but
+                                                                                 gamers when they get home with their new Apple game and find they
+ the background is very rich and for the price, it's a great little space
+                                                                                 can't play it with a friend! The gameplay in the one-player mode is
+ game for your library! (one player; joystick required)
+                                                                                 quite good, SO don't get us wrong-just make the packaging accurate!
+ Recommended (MSR $14.95)
+                                                                                 (one player ONLY)
+                                                                                 (MSR $34.95)
+ ZIG ZAG (***/***1/2) is one of the games brought to us through
+ Spectrum HoloByte's International Series (see story in this issue).
+ This game, from the United Kingdom is a maddening trip through                  DEATHLORD (***/***1/2) is a graphic adventure of epic pro-
+ narrow passageways of the Matrix of Zog somewhere in the 12th                   portion from Electronic Built in a style somewhat reminiscent of
+ dimension. In this game which will probably drive you daffy, you are            the "Ultima" series, DEATHLORD features an Asian theme, highly
+ the supreme star pilot who must survive to locate the Eight Crystals of         complex characters, a world of 16 continents, the passing of time and
+ Zog. You begin innocently enough down a corridor (you can stay on               changing of weather and climate conditions, 128 different kinds of
+ the ground or, with your joystick, raise your fighter up) and suddenly          monsters, 84 magic spells, 157 dungeon levels, and a whole armory
+ there's a blank wall. Boing bounce off it and return to where you               full of Japanese weaponry and armor. The player can send as many as
+ started. Then you notice little triangles in the center of the floors (called   six adventurers into the countryside to seek the Deathlord and attempt
+ prisms) which have to be hit right in order to turn your fighter down           to end his reign of terror over the land of Lorn. For your first, get-
+ another corridor. We promise you that you'l bounce around several               acquainted game it's easiest to use the game's ready-made party of
+ times before you master the precise way to hit these little devils (we          adventurers. After you've gotten a bit of a feel for the game, however,
+ also had the experience that, after moving around several turns, we             you'll want to conjure your own characters or transfer experienced
+ suddenly hit a wall turned back around and our ship backed right                ones from "The Bard's Tale," "Ultima III," or any of the first three
+ through all the corridors hitting the triangles on the way out). There are      "Wizardry" scenarios. (Conjuring a character involves determining
+ ramps, traps, and disappearing barriers, as well as the inevitable aliens       race, attributes, moral alignment, class, and sex.) Once your ideal party
+ which are out to stop you. As you work your way through the maze,               is set, you have a great many hours of adventuring ahead. Many
+ there are three special zones: Save Zone, Death Zone, and Shop Zone.            elements of the game will be familiar to experienced adventures, but
+ If you enter the Save Zone, you will be shown the opening screen in             there are a few different twists in DEATHLORD. For example, it's not
+ which a special save code will be shown. You can jot these codes down           always necessary to do battle with every monster you meet. Sometimes
+ and use them later to return to the part of the maze that corresponds to        it's possible to negotiate with them. And we really appreciated the
+ that code. The Death Zone is just enter it! The Shop Zone                       ability to create macros, which allow you to chain a group of com-
+ contains many items which can make the difference in your success or            mands for faster execution and better gameplay. In fact, this game is
+ failure. You can purchase such items as U-turns, allowing you to turn           remarkably easy to learn and begin playing for such a large program.
+ around without striking a wall or prism; Zapps which destroy all the            However, it is definitely NOT an easy game to win, SO seasoned
+ aliens on the screen at the time; maps of the parts of the maze you've          adventurers will find more than enough challenge. (Solo play; Key-
+ already visited; x-ray vision for seeing through walls; infrared vision         board; Blank disks required.) Apple II version reviewed; coming soon
+ for seeing in the dark; as well as extra lives, missiles, etc.                  for C64/128.                  Recommended. (MSR $49.95)
+  Maddeningly Addictive
+  This is another one of those "just ten more minutes" type of games             WIZARDRY: THE RETURN OF WERDNA is
+that finds you sitting in front of the computer for hours. While billed          the fourth WIZARDRY scenario from Sir-Tech. The package cau-
+as an arcade game, it requires careful thought and skill (as opposed to          tions that this program is for expert players only and requires previous
+just "aim and shoot") as you attempt to maneuver around the various              experience with the first WIZARDRY scenario, PROVING
+corridors, bouncing off prisms in just the way to head down a new                GROUNDS OF THE MAD OVERLORD. Believe them, folks. This
+corridor. We found ourselves, more than once, bouncing back and                  is one diabolically difficult game that is three times larger than all three
+forth helplessly as we attempted to get the ship in the right place to           of the previous WIZARDRY scenarios combined. Assuming that the
+bounce off the prism. The packaging tells us there are 1400 screens              player is indeed an expert, Sir-Tech states that time needed for
+which could take a lifetime to bounce through. Somehow we can                    completion (you should do so well!) is approximately 125 to 150
+                                                                                 hours.
+picture a maniacal British scientist in a back room somewhere design-
+ing this little gem, laughing hysterically! (one player; joystick re-             Becoming an Evil Character for a Change
+quired)                                                                           If for some reason you have not yet tasted the joys and frustrations of
+Recommended (MSR $24.95)                                                         the WIZARDRY series, you are not ready for THE RETURN OF
+                                                                                 WERDNA. However, the availability of the fourth scenario gives you
+                APPLE II Software                                                a good excuse to find out what you've been missing. In the first
+                                                                                 scenario, your party of adventurers in the employ of Trebor, the Mad
+                                                                                 Overlord, defeated the evil wizard, Werdna, and nabbed the magical
+IKARI WARRIORS (***/**1/2) has been a popular arcade game                        amulet from him. Werdna now lies heavily guarded at the bottom of a
+and now finds its way to the Apple II from Data East. This commando-             ten-level dungeon, and his lust for the amulet stirs him from his torpor
+style game finds you deep in the jungles of Southeast Asia, attempting           at the beginning of the new game. Best of all, you get to be an evil
+reach the village and conquer the enemy leader. You begin in the jungle          character this time, taking the role of Werdna himself as he seeks the
+where your warrior is faced with enemy guerilla fighters. In order to            amulet and his revenge on Trebor. And your guards are 500 genuine
+get through the jungle, you must work your way around obstacles,                 WIZARDRY adventurers collected by Sir-Tech from player submis-
+avoid enemy fire and attack the oncoming enemy. You have a gun and               sions over the years. Rebuild your magical powers, gather monsters to
+hand grenades and you can pick up additional weaponry on the way to              help you against the enemy, and prepare to battle the do-gooders who
+the village. You can also use a tank at certain strategic locations to help      stole your amulet! The lineage of this game is impeccable, its theme of
+in your battle.                                                                  role-reversal an intriguing twist on the usual adventures, and its
+ Packaging Very Misleading                                                       execution is the best yet in the WIZARDRY series. It's a game by and
+ We were going to let slide the pictures on the package which depict             for the only the most expert of adventurers. (Solo play; Keyboard;
+the arcade version (definitely NOT the Apple version) because, after             Blank disks required.) Available for Apple II only.
+all, the fine print indicates this is the arcade version pictured. However,      Recommended. (MSR $59.95)
+
+                                                                                                                                                     3
+Computer Entertainer - February, 1988
+            MULTI-SYSTEM Software                                                          IBM PC & COMPATIBLES
+TETRIS (****/***1/2) is the latest in Spectrum HoloByte's
+International Series and features the first entertainment software every       MINI-PUTT (***/***) has been converted by Accolade for
+to reach the West from the Soviet Union. With Soko-Ban from Japan              IB Mers so they, too, can play a wacky round of miniature golf. There
+(reviewed in December, '87), Zig Zag (reviewed in this issue), and
+now Tetris, we are convinced that Spectrum is trying to make us go a
+little daft! But, we're getting a little ahead of ourselves. A game of skill
+requiring fast thinking and quick reflexes, Tetris was designed by a 30-
+year-old Soviet, Alexi Paszitnov, a researcher at the USSR Academy
+of Scientists (now known as Academy Soft). The original program-
+ming was done by Vagim Gerasimov, an 18-year-old student of
+Computer Informatics at Moscow University. Described by Phillip
+Adams of Sphere Inc. (Spectrum Holol Byte is a division of Sphere) as
+the Rubik's Cube of software (we tend to agree), it's a race against time
+as you try to rotate and/or flip moving pieces to fit as they descend from
+the top of the screen to the bottom. You must try to make the pieces fit
+precisely with te others for form a complete row with no blank spaces.
+The quicker you position each piece and make it drop, the better your
+score. The name "Tetris" comes from the four squares making up each
+of the different shapes that descend from the top of the screen while the                                                           JON
+player attempts to rotate and manipulate as they fall. As complete rows                                                             PAR        11
+are formed, they automatically disappear from the screen. When ten
+rows have been successfully removed, the player advances on to a
+                                                                                                                                    PUTTS
+higher level where the pieces fall even faster! There are ten difficulty
+levels, five heights to start from*, help screen, as well as other features.
+A RAM resident version of the game is included in each IBM package
+which can be loaded into memory and called up for a few minutes of
+play between working on a spreadsheet. A keystroke will return the
+                                                                               are four courses on the disk, each filled with insane holes which are
+player to his work (and the boss will not be the wiser!)
+ Addictive, Maddening, Stunning                                                filled with walls, water, bridges, gates, and just plain crazy layouts
+ From the last few games we've seen from Spectrum HoloB we're                  which make your ball ricochet all over the place. You can also choose
+convinced that they're trying to see if we are coordinated. After some         individual holes to practice on. Your weekend duffer is a silly looking
+of these games, we're wondering if we are or not! This is one tough,
+                                                                               fellow with a golfer's tam on his head all decked out for a day on the
+tough game which is SO deceptively simple that you'll think "no
+                                                                               mini-links. The views included are an overview of the hole, a view of
+problem!" Think again! You will go nutty trying to better your last
+score, and we assure you you'll have more than a little trouble walking        our golfer, as well as a play screen window of the immediate area. As
+away from it. By the way, instead of simply featuring the area where           you'll find in most golfing games, there is a power bar and accuracy bar
+these various shaped cubes descend, the designer has given us stunning
+                                                                               to help plan your shot.
+backgrounds of Russia to enjoy as we're playing. You'l by awestruck
+                                                                                Just Good Fun
+by the beautiful graphics of Red Square, a Russian Space Station, the
+USSR Ice Hockey Team, among others. This is a truly different type              This is one of those games which will test your patience but certainly
+of puzzle game which is guaranteed to drive you crazy - it's lawfully          entertain you for many hours as you whack away at hole after hole,
+good to fine hone your hand and eye coordination! (one player;                 wondering if you'll ever see par. The graphics are colorful with each
+reviewed on IBM and Commodore 64/128; IBM version includes both
+                                                                               hole being a little wilder than the last. You should be able to have a lot
+5-1/4" and 3-1/2" disks)
+Recommended (MSR $34.95-IBM; $24.95-Commodore)                                 of fun with this game (one to four players; 256K; CGA/EGA or
+(*-in IBM version only)                                                        Hercules MGA required; joystick optional; also available for Commo-
+                                                                               dore 64/128)
+    New Hint Book for Adventure Gamers                                         Recommended (MSR $29.95)
+    M.K. Simon, author of KEYS TO SOLVING ADVENTURE
+GAMES (Prentice Hall paperback), has completed a sequel to the first
+                                                                               GAUNTLET (**1/2/***), adapted now for the IBM by Mind-
+book. Book II follows the format of the original, providing maps, hints,       scape, is a adaptation of the coin-op game from Atari Games. The
+and some complete solutions for a group of current adventure games.            game features dungeons and treasures, nasty creatures, and plenty of
+The clearly drawn maps are labeled with numbers which refer the                action. You choose which of four heroes you wish to play, each with
+reader to a scrambled list of clues. Because no two clues from adjacent
+                                                                               their own strengths and qualities. In an interesting cooperative ven-
+ areas of a single game appear near each other in the master list of clues,
+ it's impossible to learn more than you want to find out and therefore         tures, in the two-player version, you each choose a different hero and
+ spoil the fun of solving most of the adventure for yourself. For              then work together facing the dangers in the dungeon. Even if your
+ beginners and the hopelessly lost, complete, step-by-step solutions are       friends comes over in the middle of your adventure, he can still take on
+ provided for all but seven of the games covered in Book II. Maps and
+                                                                               a hero (already chosen by the computer) and work with you. Your goal
+ hints are included for "Breakers" and "Essex" (Broderbund/Synapse);
+"Deja Vu," "Uninvited" and "Shadowgate" (Mindscape); "Enchanted                 is to explore all the dungeons, destroy as many of the creatures as
+Scepters" (Silicon Beach); and "Space Quest" (Sierra). Maps, hints             possible, while collecting all the treasure you can.
+and complete solutions are provided for "Arazok's Tomb" (Aegis);                 It's Exciting
+ "Bureaucracy," "Hollywood Hijinx," "Moonmist" (all four vari-                  It's a fast-moving game which has held much of the arcade feel in the
+ ations), "Stationfall" and "The Lurking Horror" (Infocom); "Fellow-
+                                                                                home adaptation. We still don't like the graphics too much, however,
+ ship of the Ring: Part I & II" (Addison-Wesley); "Goldfinger," "High
+ Stakes" and "Indiana Jones" (Mindscape); "Gunslinger" (Datasoft);              as the characters are not clearly defined. However, the gameplay over-
+ and "The Pawn" (Firebird). We recommend both of Simon's excellent              shadows our concerns there and we especially like the two-player
+ books to adventurers looking for a little or even a lot of help with their
+ games.
+
+4                                                                                                         Computer Entertainer - February, 1988
+                                                     IBM PC & COMPATIBLES
+ cooperative mode, something we'd like to see more of. When (!) you           ELITE (***1/2/***1/2) was Firebird's first entry into the U.S.
+ master all of the dungeons, you can purchase Mindscape's add-ondisk          market back in the middle of 1986 for Apple and Commodore. This
+ with 500 new mazes entitled GAUNTLET: THE DEEPER DUN-
+                                                                              conversion works extremely well on the IBM machine because of the
+ GEONS. (one player; two-player cooperative; 256K; color or en-               subject matter as well as the vector-type graphics. A combination
+ hanced graphics adaptor required; joystick optional; also available for
+                                                                                            Rear View
+ Commodore 64/128, Atari XE/XL; coming for Atari ST)
+ Recommended (MSR $39.95)
+
+TOMAHAWK (***/**1/2) is Datasoft's latest helicopter simula-
+tor, now translated for the IBM. You're at the controls of an AH-64A
+
+Apache helicopter in which you can engage air-to-air or air-to-ground
+attacks. There are thirteen on-board computers helping you combat
+enemies and all sorts of weather conditions. You can take on a training
+mission before you try combat and there are four levels of play. In this
+3D real-world display, you'll fly over buildings, trees, mountains,                   FORE-SHIELD                                        SPEED
+                                                                                     AFT-SHIELD
+enemy tanks, guns, etc. (all vector-graphics). The map, accessible                      FUEL
+                                                                                     CABIN
+ whenever you need to refer to it, is a grid divided into 16 rows of 8               LASER TEMP
+                                                                                      ALTITUDE
+sectors. Each sector contains 8 enemy targets, guns and/or tanks,
+                                                                                      MISSILES      DOD
+giving a total of 1024 targets across the map. You can choose your
+missions day or night, various weather turbulence with crosswinds,
+                                                                                        COMMANDER MONEYBAG
+etc.
+                                                                                        System:        LAVE
+ Enjoyable                                                                              Hypersystem:    RIEDQUAI
+                                                                                        Fuel                Light Years
+ While we still do not feel this is the best of the genre (as we originally             Cash           4310.5 Credits
+reviewed it for Commodore 64 in December, 1987 issue), it is a good
+                                                                                        Legal Status: Clean
+                                                                                        Rating         Harmless
+combat simulator. The vector graphics are more pleasing on the IBM
+                                                                                        EQUIPMENT:
+                                                                                        Missile (3)
+than the Commodore due to the graphic capabilities of the two                           Cargo Bay Extension
+                                                                                        ECM System
+machines (the Commodore handles full graphics better than the IBM,                      Pulse Laser (Aft)
+                                                                                        Beam Laser (Fore, Right, Left)
+therefore, that's what we tend to look for). This is one of those games                 Fuel Scoops
+                                                                                        Escape Capsule
+that we would suggest you take a look at in the store before purchase,
+if that's possible (one player; joystick optional; 256k; both 5-1/4" and
+3-1/2" disks enclosed; also available for Commodore 64/128, Atari
+XE/XL, Apple II)
+(MSR $29.95)
+
+                                                                              space action/strategy/trading computer game, the action takes place in
+INTO THE EAGLE'SNES (****/***1/2) has been a big hit for                      deep space. Not unlike some more recent releases such as Space
+the various computer systems it's already available for and now               M+A+X, you must navigate among the stars as well as trade between
+Mindscape has taken this program by Pandora and converted it for
+                                                                              countless planets. Your multiple goals include trade with interplane-
+the IBM market. Set in World War II in the secret Nazi fortress known
+                                                                              tary locals for profit, building the equipment and armaments of your
+as the Eagle's Nest, the game finds the player infiltrating the heavily       ship, and increasing your combat rating to at least "dangerous,"
+guarded Nazi stronghold to rescue three captured allied saboteurs, save
+                                                                              perhaps all the way to "elite." Your status with the law can change too
+art treasures, and blow up the Eagles Nest. As you attempt to infiltrate      if you decide to take the "quick and dirty" route to increased wealth by
+the Nest, your view is from above as you see the floorplan scrolling in       trading in illegal goods or preying on innocent ships. Your ships is
+four directions below you. Of course, there are Nazi guards every-            equipped with a wide range of instruments which help you to achieve
+where and you'll have to shoot most of them to accomplish your                your goals (that is, once you learn how to utilize them). In addition to
+objectives. Obviously, they will attempt to hit you as well. You begin        the normal gauges such as altimeter, radar, compass, etc., there's also
+the game with 99 rounds of ammunition, but you can find more stashed          galactic charts and the Worldata link. The former lets you know where
+in the fortress. You'll have to find keys to get through the steel doors,     you are and where you're trying to go and the latter supplies planetary
+shoot your way through wooden doors, as well as finding first aid kits,
+                                                                              information on worlds you might be considering for possible trade
+food, etc. There are eight increasingly difficult missions - each             deals. Part of the strategy is knowing the type of political and economic
+mission requiring that your search all the rooms to find your captured        climate on a potential trade for the best success. The planetary status
+friends.
+                                                                              reports supplied by Worldata link also contain bits of key information
+ Non-Stop Action                                                              about the planet or its inhabitants-some of it quite humorous as the
+ We're glad to see that IBMers will have the opportunity to play this         English can be! Included in the package are a very complete Space
+really fine game as the action is non-stop while there's some good            Trader's Flight Training Manual, a Ship Identification Chart as well as
+adventuring as well. There's plenty of surprises and suspense around          a novella which sets the scenario for the game.
+every corner and the graphics are just terrific. The detailing makes it        Great Gaming
+a pleasure to play. (one player; 256K; color or enhanced graphics              We enjoyed this game when it first was released in 1986 and the new
+adaptor required; also available for Amiga, Apple II, Atari ST, Com-          version feels just as fresh now, fitting right into the games of the genre
+modore 64/128)                                                                available more recently. With the huge number of destination planets,
+Recommended (MSR $34.95)
+                                                                                                                                                 5
+Computer Entertainer - February, 1988
+large quantities of friendly and enemy craft to encounter in space,          ($39.95) is a hardware device that plugs into the serial port and
+
+plenty of opportunity for combat, as well as all sorts of ways to amass      connects to your 1541 disk drive. The trouble is that it's a little on the
+
+wealth and fame, ELITE offers a terrific blend of action and strategy        slow side. While business programs run satisfactorily, arcade games
+
+    with just a bit of humor tossed in. This is a perfect game for IBMers!   tend to run at half speed or less. Keep your C64 unless it breaks.
+
+(one player; joystick and/or keyboard; also available for Commodore          Blending Video with Computer Graphics
+64/128 and Apple II)                                                         This report would not be complete if one failed to note the prolifera-
+Recommended (MSR $39.95)                                                     tiion of products to merge video imagery with computer graphics. At
+                                                                             the bottom were the video titlers like VIDEO TITLER (Aegis) and TV
+
+ A Report from Ami Expo                                                      TEXT (Brown-Wagh). A-Squared was marketing LIVE!, which al-
+                                                                             lows one to frame grab color images (6 frames/second) right off your
+ Many new entertainment packages for the Amiga were debuted or
+                                                                             video camera. Then there was the incredible MANDELA (Very Vivid,
+shown at the Ami Expo, which was held in Los Angeles, Calif. January
+                                                                             Inc., $335), a software product which can be combined with LIVE! and
+16-18, 1988. Apparently the huge success of the Amiga 500 and the
+                                                                             a color camera to allow a person to become part of the animated
+abrupt softening of the Atari ST software market have encouraged
+                                                                             graphics show. It combines the imagery in colorful ways and allows
+many developers to switch to the Amiga, or at least to broaden their line
+                                                                             the live imagery to control the graphics and sounds. The live actor can
+to include the Amiga. For example, MichTron (along with its enter-
+                                                                             touch a ball, have it bounce around the screen, or tap a magical drum
+tainment division, Microdeal) has been an exclusively Atari developer
+                                                                             on the screen and hear its sound. The demonstrations were proof that
+but showed a new Amiga version of its ST classic, TIME BANDITS.
+                                                                             the Amiga is entering the video revolution and will be a presence in
+ Some of Best Games from MicroIllusions
+                                                                             some live stage shows.
+MicroIllusions showed some of the best game software. Their LAND
+                                                                                                                      -Jeffrey Stanton
+OF LEGENDS (MSR $49.95) is dungeons-and-dragons style gaming
+at its best. It has the dungeon look of "The Bard's Tale" and the tilted
+overhead viewpoint of "Ultima III's" battles scenes, yet it accepts           Nothing To Do with Computers
+word commands like an adventure game and can be controlled by a              Regular readers of Computer Entertainer have seen software reviews
+mouse. Players can import characters from "Bard's Tale" or "Ultima           by Jeffrey Stanton from time to time. A man of many interests and
+III." EBON STAR ($39.95) is a space shoot-'em-up with a twist. A             wide-ranging talents, Jeff is not only a respected reviewer, but also
+satellite warps the grid into a synthetic black hole as it moves randomly    photographer, engineer, and sometime historian of Venice, California.
+about the playfield. One to four players shoot rubber-like bullets at        Even though it has absolutely nothing to do with computers, we wanted
+their opponents in order to knock them into the gravitational hole. In       to let you know about Jeff's latest book, VENICE OF AMERICA:
+addition, MicroIllusions showed a sophisticated paint package called         "CONEY ISLAND OF THE PACIFIC." It's a fascinating look at this
+PHOTO PAINT ($99.95) and CELL ANIMATOR ($149.95) for                         eccentric beach town that once had gondolas on its canals and a whole
+
+doing animation in desktop video productions.                                succession of amusement parks and attractions on its piers. The large-
+
+ Full-Color Comic Strips                                                     format book is full of historic photos, all beautifully reproduced. Ittells
+
+ One of the more interesting graphics packages was Gold Disk's               the stories of the old Venice that will never be seen again, and it tells
+
+COMICSETTER ($99.95), a desktop publishing program for creating              of the new Venice that tourists flock to see and experience. The book
+
+full-color comic strips. Naturally, one would need a color ink-jet           is a must for anyone interested in amusement parks and the history of
+
+printer to take full advantage of the program.                               seaside resort towns. Although it may be difficult to find in your local
+
+    Some Good Games, Some Not So Good                                        bookstore, it can be ordered directly from the author for $17.95,
+ While the arcade game ARKANOID ($49.95) from Discovery Soft-                postage included ($19.00 for California residents, including tax).
+ware is a virtual clone of the coin-op except for the ability to start on    Write to Jeffrey Stanton, 3710 Pacific Ave. #16, Venice, CA 90291.
+any of the first twenty levels, many other companies showed mediocre
+translations of Commodore 64 games. Top Down Development
+                                                                                                  New in the Arcades
+showed two forgettable games: a "Pac-Man" clone called FOOTMAN
+($29.95) and a vertically scrolling space shoot-'em-up called Vyper             Atari has just introduced a new space action game called Blas-
+
+($29.95). ANCO debuted GRID START, a "Pole Position" look-alike,               teroids, a follow-up to their 1979 classic, Asteroids. In this new
+and KARTING GRAND PRIX, an overhead racing game. Micro-                        game, players blast their way through four different galaxies filled
+Partners showed C64 translations like MISSION ELEVATOR,                        with asteroids and other challenging obstacles. After each galaxy
+EWESTERN GAMES, and an "Arkanoid" clone called CRYSTAL                         has been cleared, the player meets Mukor, the green slime monster
+HAMMER. In a somewhat more serious vein, Aegis demonstrated                    who taunts, "Mukor controls this galaxy." The player can choose
+their new PORTS OF CALL ($49.95), an economic simulation in                    from four different starting difficulties. With the press of a button,
+which you play the owner of a tramp cargo ship. The object is to roam          the player can change his ship into three different sizes, each with
+the world's harbors, take on freight, and transport it to make a profit.       its own advantages and disadvantages for different game play
+Even a small company like ASDG was attempting to enter the lucrative           situations. In the "hidden source of energy" feature, crystals
+game market with an "Asteroids" variation calaled CUBEMASTER                   concealed within red asteroids provide the player with the energy
+($34.95 - Spring '88). Each of the colored asteroids does different            needed to continue the outer space adventure. The game features
+things to the player's jetpack-controlled man. For example, a collision        Atari's new Housequake sound system, with the deep rumbling
+with a red block depletes the shield while a collision with the yellow         sound effects felt through the vibration of the cabinet.
+block confuses. There is a red ball villain that periodically comes out
+to attack your man.                                                             Vigilante from Data East focuses on street fighting. As Vigilante
+ Running C64 Software on Amiga                                                 the player fights the thugs and deadbeats with his nanchucks and
+ Last but not least was ReadySoft's solution to running all of your old        experiences an actual street fight as he tries to save his love,
+C64 software once you trade up to the Amiga. The 64 Emulator                   Madonna.
+
+
+
+6
+                                                                                                        Computer Entertainer - February, 1988
+  Firebird Acquires Eight Titles from                                         New from Absolute Entertainment
+                      Bantam Software                                         Absolute Entertainment, a new company which has previously intro-
+
+  Eight familiar titles from the software publishing division of Bantam      duced new games for the Atari 2600 (TITLE MATCH PRO WRES-
+ Books now belong to Firebird and will be re-released as part of             TLING and SKATEBOARDIN' (A RADICAL ADVENTURE ON
+ Firebird's budget range of recreational software (MSR $9.99 each).          WHEELS), has just announced its first two computer titles. CROSS-
+ The programs are THE FOURTH PROTOCOL (Commodore 64/128                      BONES (MSR $39.95) is an eight-level action-adventure set in the
+ only); THE CAVE OF TIME and ESCAPE (C64/128 and Apple II);                  middle ages which features high-resolution graphics and realistic
+ I, DAMIANO (Apple II and IBM); and four titles for Apple II, C64/           sound effects for Commodore 64/128, IBM PC and compatibles, and
+ 128 and IBM: FANTASTIC ANIMALS, CREATIVE CONTRAP-                           Apple II. X-15 ALPHA MISSION ($29.95) for C64/128 is an arcade-
+ TIONS, ROAD RALLY, and SHERLOCK HOLMES. (Firebird's                         style flight simulation program featuring NASA's X-15 in a mission
+ products are distributed by Activision.)                                    to destroy a terrorist-controlled space station. Absolute
+   Use ADVANCED ART STUDIO to Win Trip to Paris                              Entertainment's programs are distributed by Activision.
+  In further news from Firebird, the company recently announced a
+ contest for users of the ADVANCED ART STUDIO, a graphics and
+ drawing program for C64/128 and Atari ST. The contest is co-
+ sponsored by AHOY! magazine for Commodore users and ATARI                      '88 Plans From Sierra
+ EXPLORER for ST users. First-prize winners in each division will
+                                                                              Ten new products as well as conversions of some existing product has
+ receive a trip to the Louvre Museum in Paris, France (including airfare
+ and hotel accommodations). Fifteen runners-up in each format will           just been announced by Sierra. Among the new products announced
+ have their works published in the appropriate sponsoring publication.       are Manhunter and Gold Rush, two 3D animated adventures.
+ The deadline for entries is June 1, 1988.                                     Gold Rush, which promises to be historically accurate and loaded
+                                                                             with real-life adventure, is the story of one man who pioneers his way
+                                                                             from New York to the gold fields of California in his quest to trike it
+  Two New Affiliated Labels Sign                                             rich. Two completely different games make up this epic adventure, as
+                  with Electronic Arts                                       the player chooses from one of two routes that can take him to the
+                                                                             California gold country. You can travel by ship to Panama, where you
+  Quantum Computer Services, Inc. and Paragon Software are the               must land and journey on foot (nope, the Canal hasn't been built yet).
+ newest members of the Electronic Arts affiliated labels program,            Forge the rugged jungles of Central America as you head for the Pacific
+ expanding the number of publishers associated with EA to fourteen.
+                                                                             Ocean where you will travel by ship once again as you make your way
+ Quantum's RABBIT JACK'S CASINO GAMES, which includes the                    up the coastline to San Francisco. Or, you can travel across the
+ QUANTUMLINK STARTER KIT (MSR $14.95), lets Commodore                        heartland of American by wagon train and face everything from the
+ 64/128 owners play on-line simulations of Las Vegas-style games and         mountain ranges to hostile American natives. Initially available for
+ explore the fun of communicating with other Commodore owners.               MS-DOS machines, versions for the IIGS, Macintosh, and Amiga will
+ Paragon's initial products to be distributed by Electronic Arts include     follow.
+ ALIEN FIRES-2199 A.D. (MSR $39.95), a futuristic role-playing                Manhunter, a foreboding science fiction epic, is the latest creation
+ adventure game for Amiga, TWILIGHTS RANSOM, and MASTER                      from the authors of The Ancient Art of War. A dark vision of our
+ NINJA: SHADOW WARRIOR OF DEATH ($34.95), a martial arts                     planet's future, Manhunter evolves around the life of a detective in
+ graphic adventure for IBM PC and compatibles. Electronic Arts will
+                                                                             New York City two years after alien invasion and consequent world
+ also distribute Paragon's OUT OF THE BLUE DEVELOPMENT                       takeover. The hero of the the story is contracted by the newly founded
+ SYSTEM for IBM PC and compatibles.                                          alien dictatorship as a bounty hunter, his goal being to track down and
+                                                                             destroy a ring of human saboteurs and militants out to end the alien
+                                                                             rule. The game includes split-screen animation and advanced window-
+  RETURN TO ATLANTIS for Amiga-Finally!                                      ing effects. This also will be initially available for MS-DOS machines
+                                                                             with Apple IIGS, Macintosh, and Amiga versions to follow.
+ Yes, it really has been three years in the making, but Electronic Arts       Telecommunications Entertainment to Continue
+ has finally released RETURN TO ATLANTIS (MSR $49.95), de-                    Sierra has been very successful with its 3-D Helicopter Simulator
+ scribed by the company as an "Undersea Adventure on a Grand Scale."         which allows you to play with a friend across the room or across the
+The role-playing game casts the player as an agent for The Foundation.       country via modem hook-up. Therefore, it's inevitable that the next in
+The agent must complete fourteen missions, each a game in itself, in         the series would be introduced Sierra' 3-D Tank Simulator. allows
+order eventually to discover the secret of Atlantis.
+                                                                             you to wage full-scale warefare with your friend or, used in conjunc-
+                                                                             tion with 3-D Helicopter Simulator, you can engage in air-to-ground
+  Infocom Announces Solid Gold Series                                        combat. Meanwhile, for all you Helicopter Simulator owners, there's
+  Likening them to paperback versions of your favorite traditional           a Mission Disk #1 being finished which will include three dangerous
+                                                                             challenges. There's a timed race course, obstacle course protected by
+ novel, Infocom has announced unabridged but repackaged versions of
+ two of its best-sellers: ZORK I and THE HITCHHIKER'S GUIDET                 enemy missile launchers, and a mission that requires the pilot to
+                                                                             successfully land in enemy territory.
+THE GALAXY (MSR $14.95 each). To help those who may be new                    More New Titles
+ to interactive fiction, the games will include on-screen hints. Available
+ for Apple II, IBM PC and compatibles, Macintosh and Commodore                Silpheed is a 3-dimensional space extravaganze which Sierra prom-
+                                                                             ises will redefine arcade excitement with a multitude of increasingly
+ 64/128, the Solid Gold titles will join Activision's Solid Gold series.
+                                                                             difficult scenarios and energetic musical soundtrack. This is the scond
+ (Infocom products are distribuited by Activision.)
+ Novels Based on Infocom Games                                               hit title in Sierra's licensing agreement with Game Arts of Japan (the
+
+ And speaking of paperbacks, a series of novels based on six of the best-    first being Thexder). It's planned for MS-DOS machines and the Apple
+                                                                             IIGS.
+ selling Infocom titles will soon be published by Avon books. Con-
+                                                                              King's Quest has grown into one of the most popular adventure series
+ ceived and produced by Byron Preiss Visual Publications, the stories
+                                                                             around SO it's appropriate that The Perils of Rosella, King's Quest IV
+ are not novelizations of the games but original adventures in familiar
+                                                                             will be introduced. With over 10 man years of development in its
+ Infocom settings. The first two releases are expected in May of this
+                                                                             creation, it will be released for the MS-DOS machines, with versions
+year: WISHBRINGER, written by Arthur Byran Cover, and PLAN-
+ETFALL by Craig Shaw Gardner.                                                for the Apple IIGS, Macintosh, and Amiga to follow.
+                                                                              More Follow-Ups
+ Two Disks in Infocom Games for IBM
+ Infocom has announced a small price increase for IBM versions of all
+                                                                              More sequels are planned as the third chapter in the Space Quest
+                                                                             trilogy is in the works, as well as a Police Quest adventure that is much
+new releases. Suggested retail of IBM versions of Infocom games will
+                                                                             broader in scope than its predecessor, as well as more silly escapades
+now be $42.95 because the packages will include both 5.25-inch and
+                                                                             for your friend and ours, Leisure Suit Larry.
+3.5-inch disks. The first Infocom title packaged with two disks is
+SHERLOCK: THE RIDDLE OF THE CROWN JEWELS, which is
+reviewed in this issue.
+
+                                                                                                                                              7
+Computer Entertainer - February, 1988
+         MULTI-SYSTEM Software                                                                        AMIGA Software
+KID NIKI (**/**1/2 for C64/128, ***/**1/2 for Apple II) from
+Data East is a martial arts action-adventure based on the arcade game         FIRE POWER (**/**/1/2) from MicroIllusions recreates the clas-
+of the same name. The player takes the role of the spike-haired, pint-        sic game of tank warfare on a scrolling, split-screen battlefield. The
+sized Ninja warrior, Kid Niki, in a quest to rescue his girlfriend,           object is to capture the opponent's flag, which is hidden in one of his
+Princess Margo, from the Stone Wizard. Kid Niki's weapon is a                 buildings. Naturally, finding it is somewhat hazardous as the enemy
+fearsome spinning sword that helps him cut his way through myriads            playfield is replete with mines, gun emplacements along fortified
+of enemies in the seven levels of the game. He runs and jumps his way         walls, and enemy helicopters that constantly harass and fire missiles at
+through the horizontally scrolling adventure screens, finally meeting         your tank. A radar screen helps in finding the flag, since it and the
+up with a "boss" enemy at the end of each level.                              enemy mines appear as green dots. Of secondary importance is the
+ Conventional Action-Adventure                                                rescue of your comrades held prisoner in several nondescript build-
+ This is a very conventional action-adventure with nothing special to         ings, which must be blown up to set the prisoners free. Points are scored
+elevate it above the average for this type of game. It follows one of the     by transporting them safely aboard your tank to the Red Cross Center.
+typical formulas-rescue the main character's girlfriend from a bad             Playing Modes
+guy while making your way through lots of enemy fighters sent by the           While one person can play against the computer, the game is much
+chief bad guy to thwart your progress. The Apple version fares                     playable with two people-either in the same room or playing by
+somewhat better than the Commodore from the graphic standpoint,               modem. The two-player game pits one tank directly against the other
+with clearly defined characters and music and sound effects that are          in a split-screen display, whereas the single-player game has no
+about as good as possible for the system. The Commodore version,              computer-controlled enemy tank. Two-player competition via modem
+however, suffers from under-utilization of the system's capabilities.         is novel, works in real-time with no slow-down in gameplay, and may
+Graphics are fair, at best, and the music is very disappointing. There        be the best reason to buy the product if you don't have someone to play
+are definitely better arcade-style games available, especially for C64/       against in your household. Unconventional Steering Method The
+128. (Solo play; Pause for Apple only; Joystick or keyboard; Continu-         tank's joystick steering system take some getting used to since it is
+ation feature.) C64/128 (MSR $29.95) and 128K Apple II ($34.95)               different from that of any other previous tank game. FIRE POWER
+versions reviewed. Also available for Nintendo Entertainment System           automatically steers the tank in the direction one points the joystick.
+       $44.95).                                                               Frankly, this makes precise aiming difficult, since the tank tends to turn
+Not recommended.                                                              in an arc rather than pivoting about its treads. If you do get stuck, you
+                                                                              can reverse by pulling back on the stick. On the other hand, tanks in all
+DECISIVE BATTLES OF THE AMERICAN CIVIL WAR:                                   other known tank games since the type debuted back in 1978 on the
+VOLUME ONE, BULL RUN TO CHANCELLORSVILLE                                      Atari 2600 have been steered by left/right joystick movement and "up"
+(***/****) should prove irresistible to those who love strategic              to move forward. The FIRE POWER system lacks the complex ability
+wargaming. Designed by the talented team of Roger Keating and Ian             to rotate the tank turret in any direction other than forward, and one
+Trout of Strategic Studies Group of Australia (distributed by Elec-           does need to be careful in reversing while firing lest one inadvertently
+tronic Arts in the U.S.), the game covers the battles of First and Second     lay a proximity mine beneath the tank and not be able to clear the area
+Bull Run, Shiloh, Antietam, Fredericksburg, and Chancellorsville. As          rapidly.
+with all SSG games, a clear and easy-to-follow tutorial gets you into          Graphics and Game Play
+the game quickly and painlessly. Playable by one against the computer          The graphics in FIRE POWER are fine for a game with an overhead-
+or by two friends, the game makes you an Army Commander of Corps,             scrolling terrain playfield. The tank can drive beneath the trees, this
+Divisions and Brigades. Artificial intelligence allows for the use of         doesn't seem to camouflage the tank from the hovering helicopters.
+subordinates, or you can personally command all units. The program            The sound is realistic: digitized helicopter and explosion sound effects.
+also includes SSG's Warplan, a construction kit that allows you to            Game play, especially in the one-player mode, leaves something to be
+restructure historic battles or create your own original battles, and         desired. The helicopters are extremely dumb and easy to shoot down.
+Warpaint, a complete graphics editor for customizing icon and terrain         Similarly, enemy gun emplacements can only fire at 45-degree angles
+symbols in both shape and color. The American Civil War is a source           and won't fire in their own defense. This leaves them vulnerable and
+of endless fascination for wargamers, who will not be disappointed            allows one's tank to sneak in. Playing against another person is much
+with Keating and Trout's characteristically excellent portrayal of the        more of a tactical game. FIRE POWER is a nice attempt to update the
+period. (Solo or 2-player competitive; Keyboard.) C64/128 and Apple           classic arcade-style game. However, it is flawed by a weak solo game
+II versions reviewed.                                                         mode that should have had computer-controlled enemy tanks to battle.
+Recommended. (MSR $39.95)                                                     It is also marred by a control system that makes close, accurate combat
+                                                                              difficult. (Solo or 2-player competitive; Modem Play; Joystick.)
+SHERLOCK: THE RIDDLE OF THE CROWN JEWELS (NA/                                 Reviewed on Amiga and coming soon for other systems.
+***1/2) by Bob Bates of Challenge, Inc. for Infocom is a                      MSR $24.95                     -Jeffrey Stanton
+celebration of the famous sleuth's 100th anniversary as a character in
+mystery fiction. Now he has become the star of a piece of interactive
+fiction, and the player has the privilege of taking the role of Dr. Watson.    MOVED??
+The story opens with Holmes in a blue funk. His housekeeper, Mrs.             Don't forget to tell us SO you don't miss any issues. Send us your new
+Hudson, has summoned you in hopes that you can bring him out of it.           address, along with your old zip code and subscriber number (the last
+There has been a visitor from the government, bearing the bad news            FOUR digits of your mailing label) and we'll do the rest.
+that the crown jewels have been stolen just 48 hours before the
+scheduled beginning of the Queen's Golden Jubilee. What better to
+arouse Holmes from his mood than a mystery to solve? And SO the
+game is afoot, with Watson in charge of the investigation while                BACK ISSUES AVAILABLE
+Holmes contributes his inestimable aid. The two of you travel all              Don't miss out on all the great back issues! We've been covering
+around London, seeking to unravel the clues provided by-who else-             entertainment software for over five years and we've reviewed hun-
+Professor Moriarty! It's all wonderful fun in the best Infocom tradition,     dreds and hundreds of titles. Most issues are still available (Voll,
+with the added bonus of well-loved characters, lots of historical             #1,2,3, and 4 are available as xeroxed copies only at a cost of $2.50
+information about Victorian England, and even on-screen hints.                each). Send $2.00 for each back issue you want. Buy six or more, and
+SHERLOCK is a must for anyone who ever wished they could help the             they're just $1.50 each. Make certain you have a complete set! You can
+immortal Holmes solve a mystery! (Solo play; Keyboard; Blank disk             also purchase the SPECIAL EDITION, published in Spring, 1987 in
+required.) Available now for IBM, C64/128 and Apple II; versions              celebration of our Fifth Anniversary. It covers everything from a look
+with sound to be available soon for Apple IIGS, Macintosh, Atari ST           at videogaming to capsule revlews of some of the top games of all time.
+and Amiga.                                                                    This Special Edition is $2.00.
+Recommended. (MSR $42.95 $34.95 C64/128; $39.95 others)
+
+
+8
+                                                                                                        Computer Entertainer - February, 1988
+                         THE VIDEO GAME UPDATE
+                                   A Day in the Life of a Game Cartridge-Revisited
+ Five years ago, when the frustration level of our readers was being         haven't even mentioned. So, the next time you're told that a release
+tested by delays in release dates of Coleco Vision, Intellivision, and       date has been pushed back, try not to take out your frustration on your
+Atari games, we ran a semi-serious article about all the things that can     local game dealer or the game company's customer service depart-
+go wrong before a new game cartridge finally appears in stores. With         ment. They aren't holding outon you. They want you to have that game
+today's new generation of video games also subject to delays in release      just as much as you want to play it!
+dates, we thought it was time to run that article again-but with a few
+changes to bring it up to date. And by the way, these release-delaying
+factors are not exclusive to videogame cartridges, because they also          New Intellivision Games for 1988
+affect many disk-based computer games as well.                                INTV Corporation recently announced its lineup of new games for
+ In the Beginning                                                            1988, with more new titles than ever before slated to be introduced in
+ An individual designer or design team gets an idea for a great new          a single year. New to the series of "Super Pro" sports games (MSR
+game. The idea is taken to the bosses in the company, and all agree that
+                                                                             approx. $20 each) are SUPER PRO SKIING (1-6 players on built-in
+it's a dynamite concept that will be a big seller. The designers go to
+                                                                             courses or design your own), SUPER PRO DECATHLON (10 events
+work immediately but soon run into unanticipated problems in imple-          for 1 to 4 players), SUPER PRO WRESTLING (one-on-one or tag
+menting the design. (A variation on this scenario is the decision to
+                                                                             team), SUPER PRO MONSTER TRUCK RALLY (design your own
+convert an existing title to a new format. This can be just as subject to
+                                                                             big-wheel truck for mud, monster hills, or rolling over piles of cars),
+unforeseen design problems as a game designed "from scratch.")
+                                                                             SUPER PRO VOLLEYBALL (doubles play for 1 or 2 players),
+Meanwhile, the company's marketing department is eager to start pre-         SUPER EUROPEAN BIKERALLY (sprints and distance events
+selling the game and pushes for a release date. They get their date, slot
+                                                                             on a 10-speed), SUPER PRO POOL/BILLIARDS (Eight Ball, Rota-
+the new title into the company's published release schedule, and start
+                                                                             tion, Straight Pool, Billiards and Bumper Pool for 1 to 4 players),
+planning a big campaign with ads to appear a month or two before the
+                                                                             SUPER PRO AUTO RACING (overhead racing for 1 or 2 with built-
+release. Meanwhile, the design team is not making the progress               in or design-your-own tracks), and SUPER PRO HORSE RACING.
+expected of them. However, the release date has been publicized and          Other new Intellivision titles for 1988 include KARATEKA (the
+the game fanatics are ALREADY calling every store looking for the
+                                                                             classic movie-like karate game licensed from Broderbund), FLIGHT
+game. They figure that if they've heard about it, it MUST be out!
+                                                                             SIMULATOR (fly a single-prop trainer or engage in a World War II
+ Delays and More Delays                                                      dogfight against enemy biplanes), and MS. PAC MAN (based on the
+ The release date is pushed back a month as it becomes obvious that
+                                                                             classic arcade game). See Availability Update for projected release
+the game won't be finished in time, due to minor programming                 dates.
+problems and changes suggested by various people within the game
+company. The release is delayed again when the sample packaging
+fails to win approval from the marketing department. Meanwhile, the           Classic Atari 2600 Games Revived by Activision
+game itself is completed and ready for testing. The game's release is
+                                                                              Activision has recently re-released some classic Atari 2600 games of
+bumped a third time as programming glitches are found which must be
+corrected. Then someone notices that the game's newest release date          their own, plus some titles originally done by Imagic. The newly-
+nearly coincides with that of a potential blockbuster due to be released
+                                                                             added titles are THE ACTIVISION DECATHLON, ROBOT TANK,
+by a competitor! A strategic decision is made to delay the release yet
+                                                                             ATLANTIS, DEMON ATTACK, and MOONSWEEPER. These
+                                                                             games are distributed primarily to nationwide toy store chains, such as
+again. In the meantime, the competitor's game is also delayed, and the
+marketing department collectively gets a few more gray hairs. And
+                                                                             Toys'R' and Kaybee Toys.
+gamers, not knowing any of the behind-the-scenes problems, become
+more impatient. There are rumors that someone has seen the game in            Activision to Introduce New Games for Nintendo
+a store somewhere. Some store clerks are telling customers that the           After its initial release of SUPER PITFALL for the Nintendo Enter-
+game is "sold out" and should be back in stock before long. Worse yet,
+someone in the game company's customer service department hasn't             tainment System (NES) at the end of 1987, Activision plans to
+                                                                             introduce two new NES titles, which were shown at this month's 85th
+received the latest updates and has been telling callers that the game has
+just been released!                                                          American International Toy Fair in New York City. The first new title
+ Bumped Yet Again!                                                           is PREDATOR, an adaptation of the hit 20th Century Fox film starring
+ Disaster strikes again when the instruction booklet comes back from         Arnold Schwarzenegger. As the leader of an elite military rescue team
+the printer with a couple of major errors. Or in the case of a Japanese      deep in the jungles of South America, you are stalked by an alien hunter
+game being brought to the U.S. market, the instructions have been            from another planet. PREDATOR is said to feature arcade-style
+translated from Japanese to English. Unfortunately, the translation was      animation, exciting battle action, and a final confrontation with the
+done in Japan by someone with less-than-perfect knowledge of Eng-            alien manhunter that's filled with action and suspense. ZOMBIE
+lish, and portions of the booklet are awkwardly phrased and don't            HUNTER is a fantasy arcade adventure in which players explore an
+make a lot of sense. As the instruction booklet is hastily corrected, the
+                                                                             ancient world of mystery and danger. As the Zombie Hunter, you must
+                                                                             battle bizarre inhabitants of this world, such as elf soldiers, axe-
+final delay occurs as the game itself is ready to go into production.
+                                                                             maidens, prehistoric birds, and the dreaded zombies themselve as you
+Manufacturing is delayed by a strike at the duplication company-or
+a shortage of chips in Japan-or a bad batch of diskettes-or any of           gather treasures and make your way to the castle of the Beast. The game
+several other potential problems. At this point, the combined frustra-
+                                                                             is said to feature 3-D graphics, special effects, and arcade-quality
+                                                                             sounds and animation.
+tion level is monumental. Everyone from the game company's man-
+agement to distributors, retailers, and game consumers wants this
+game on dealer's shelves. It finally appears, albeit six months later than
+                                                                                      TradeWest: Video Games from Texas
+the originally announced release date, and in quantities too small to
+satisfy pent-updemand. Many gamers have to wait for a second or third         One of the newest Nintendo licensees is Trade West, a company based
+shipment, meanwhile driving retailers and the game company's cus-            in Texas that intends to bring only the very best of their arcade titles to
+tomer service department crazy because every store has sold out of           the NES. Their first title is DOUBLE DRAGON (MSR $44.95), now
+their initial allotment. But the marketing department is happy. They         expected to be in the stores this June. This extremely popular coin-op
+have a hit!                                                                  game features the finesse of martial arts fighting with the sometimes
+ A Fictional Account                                                         "down and dirty" techniques of gang-style street-fighting. The home
+  This is a fictional account, and it is rare for any one game to            version will have three play modes: solo against the computer, two
+experience all of these delays. However, each of these delay-causing         players taking turns against the computer, or two players in one-on-one
+events is a realistic possibility, along with a number of others we          competition. The one-on-one mode is exclusive to the NES version,
+
+
+                                                                                                                                                9
+Computer Entertainer - February, 1988
+since it is not part of the arcade game. And by late summer, Trade West                                         60003 DO Gold
+expects to have its second NES game, JOHN ELWAY'S QUARTER-                                                          PERIOD 2        1
+BACK, ready for home play. This game is based on the coin-op,
+QUARTERBACK, which is currently the highest-grossing game in
+the arcades. The endorsement by Elway, popular quarterback of the
+Denver Broncos, is expected to gain the NES version of the game
+plenty of notice among football fans. Trade West is also working with
+Electronic Arts to produce disk versions of both DOUBLE DRAGON
+and JOHNELWAY'S QUARTERBACK for Commodore 64/128 and
+possibly other computer systems.                                                                                                &
+
+     A Preview Look                                                                  Nintendo
+
+
+     It's always been tough getting artwork for game screens when we                                 It's fast skatin', hip checkin, high
+                                                                                                     scoring action. Choose a country for
+ review the product, SO we were especially amazed when Nintendo sent
+                                                                                                     you and your opponent and get ready
+ along line art (often not done at all) on anticipated games and acces-
+                                                                                                     to face-off at center ice to become
+ sories that won't be available, in some cases, until May or June. We
+                                                                                                     top goal scorer in Nintendo's
+ were SO excited to get this artwork, and we've been getting SOOOOO
+ many requests from our readers on "whatdoes it look like," that we are                              Ice Hockey.
+ running these screens early. Please check the Availability Update for
+                                                                           The new NES Max, a small lap controller featuring Turbo buttons.
+ anticipated release dates.
+  By the way, we expect a couple of screen photographs from Sega
+ shortly on AfterBurner, as well as a couple of upcoming 3D games.
+When they get in, we will run those also.
+
+
+
+
+                            Use your sword to ward-off enemies
+                            you'll encounter as you explore the
+                            endless terrain of the Kingdom in
+                            Zelda II - The Adventure of Link. A
+                            never ending Gold Pak Adventure.
+
+
+
+
+                                                                                The
+                                                                                Official
+                                                                                Nintendo
+                                                                                Player's
+                                                              OMPH
+                                                                                 Guide
+                            It's you against four other all-star
+                            racers in this R.C. competition.
+                            Choose from 32 courses and face
+                            hair-pin turns and oil slicks that are
+                            sure to test your driving skills to
+                            be the winner in R.C. Pro-Am.
+
+
+
+                                                                          The new configuration for the NES Control Deck, featuring the
+                                                                          Official Nintendo Player's Guide which has reviews of over 90 games
+                                                                          for your NES.
+
+
+
+
+10
+                                                                                                  Computer Entertainer - February, 1988
+               NINTENDO Software                                                               SNEAK PREVIEW
+ RENEGADE (**1/2/**) is an eagerly awaited title from Taito with                FIGHTING GOLF (***1/2/***1/2) is a "surprise" title shown at
+ a street-fighting theme. You are the Renegade, a sort of good guy/             the Winter C.E.S. by SNK and planned for release in the next several
+ vigilante type who's out to clean up the riff-raff in the city. Playable at    weeks. The title may throw you off a bit (it did for us) as it is simply a
+ any of three difficulty levels, the game has four stages of play. The first    golf game for one to four players. It's a pretty straight-forward game
+ stage sets you against street punks on a subway platform, the second           of golf where you can choose to practice or play on a U.S. or Japanese
+ takes you to the wharf for a showdown with outlaw bikers, the third is         course. Once you've chosen which one of four players you wish to
+ an alley fight against Kung Fu females, and the fourth lets you go            represent, it's on to the links where you'll have all sorts of views to help
+ against the hoodlums of the streets. In each stage the action is three         you in your game. You can flip through a view from the tee, overhead
+against and the bad guys will go after you with everything they've             of the entire hole, or the green. Once you're ready to tee-off, you must
+got. Your weapons are your fists and your killer kicks-along with a             choose the club you wish to use and position the cursor for the direction
+few extra moves such as a shoulder throw and the old knee-to-the-groin         of your shot. You '11 see your player from right behind them as well as
+gambit. Make no mistake about it, RENEGADE is definitely violent.              a split-screen overhead shot of the entire hole. Once the ball is hit, the
+But violence seems to be very popular with gamers at the moment, and            view will change to show where the ball is heading and where it lands.
+the designers are obliging the gamers' desire for vicarious violence.          There 'll be a small inset picture of your golfer as you move on. Once
+ Too Repetitive                                                                you reach the green, you '11 deal with the slope and speed of the green.
+ With practice, we managed to get far enough into the game to get a            Throughout your afternoon on the links, you'l have to watch for
+feel for its pacing and playability. We had expected to like RENE-              sandtraps, water traps, bunkers, and more. There's a leader board in
+GADE simply because it was one of those titles that many gamers                 which high scores are posted.
+seemed so eager to have. Now that we've played it for ourselves,                 Very Complete
+however, we just don't understand why there was so much advance                 This is a very complete golf game and, in fact, offers more than the
+interest. It's not that we have a problem with the violence, because           original Golf made by Nintendo. The timing on your swing is pretty
+ we'v played and enjoyed other violent games. However, RENE-                   tricky so you'll have to practice to get it right. The graphics and
+GADE seems to be just too much of the same thing over and over again.           multiple screens are quite nice allowing you to really get into the game.
+Even with the special powers that can be earned, the different settings,       All in all, it's great fun for golfing fans (one to four players)
+and the variety of fighting moves, we just couldn't get over the feeling       Recommended (Estimated MSR $42.95)
+that there was too little game stretched over too many stages of play.
+Playing this game gave us the same feeling we've experienced while
+watching a TV movie that seemed thin on content and fat with filler-
+                                                                                                    SEGA Software
+about 15 minutes worth of plot made to fill an hour of time. If you
+simply must have RENEGADE, that's up to you, but we would                      PENGUIN LAND (***/***) is the first cartridge from Sega to
+recommend trying a friend's copy before you decide to buy this one.            have a built-in lithium battery. The game is a maze adventure which
+(Solo or 2-player alternating; Pause.) Available for NES only.                 appears to have a childish theme: Overbite, the penguin commander,
+Not recommended. (MSR $34.95)                                                  must rescue Penguin Eggs and return them to the penguin space ship.
+                                                                               Despite its cutesy theme, however, the game is far from child's play.
+KARNOV (***1/2/****) is the latest from Data East, and we think                There are 50 levels of subterranean mazes, the first 30 accessible by
+it's their best game yet. KARNOV is an action adventure in which a             player choice at the beginning of the game. The mazes consist of rock
+ fireball-shooting circus strongman attempts to recover the Lost Treas-        blocks and breakable ice blocks, and they're populated by bears and
+ ure of Babylon for his village. The treasure was stolen by the evil           condor-like birds that are dangerous to the eggs. Each maze covers
+dragon, Ryu, and its up to Karnov to get it back. His trip through nine        several screens which scroll gradually downward, and figuring your
+levels of play is a bizarre journey through monster-infested country-          way through them without getting Overbite killed or the egg scrambled
+ side. He runs, jumps, climbs, swims and flies through a variety of            is quite a series of puzzles. When the game is paused, you have the
+settings. And he meets some of the most wonderfully grotesque                  ability to scroll through the maze of your current level. This helps you
+creatures we've ever encountered in a video or computer game. As               to plan your moves without stopping for extended periods during the
+Karnov makes his way through the countryside, many options can be              actual game. (Stopping while playing is dangerous, because it brings
+collected to help him in his travels. There are ladders for reaching the       on the condor-like bird, which drops bricks on your egg.) The battery
+unreachable, special boots that make him jump higher, extra weapons,           in the cartridge is not used for saving your progress in the game, but
+and many other items that are useful or even necessary to his quest. The       instead for saving mazes which you design. PENGUIN LAND con-
+game is full of surprises, too, it's not exactly the same every time you       tains a game editor in which you can build your own mazes to add new
+play. And you will want to play this one again and again. KARNOV               levels to the game. The battery's capacity is fifteen custom mazes, and
+is highly challenging, imaginatively programmed, graphically inter-            the mazes can be saved at any stage of completion.
+esting, and just plain fun to play. And it has dinosaurs among its             Good Choice for Older Players
+wonderful cast of monsters. How could you not love a great game that           PENGUIN LAND will appeal most to those gamers who love to solve
+has dinosaurs in it? (Solo play; Pause; Continuation feature.) Available       puzzles. Although eye-hand coordination is certainly a factor in your
+for NES only.                                                                  success, the ability to visualize solutions and find your way through
+Recommended. (MSR $39.95)                                                      tough spots is much more important. As a result, we think that
+                                                                               PENGUIN LAND is a good choice for older players who appreciate
+                                                                               a mental challenge more than a physical one-despite the somewhat
+  Many Delays Expected in New Games for NES                                    childish theme of the game. We found PENGUIN LAND enjoyable to
+                                                                               play, although we would prefer to see a little more variety in the
+  Largely due to the current PC chip shortage in Japan, delays are
+                                                                               enemies placed within the mazes. It is a good puzzle game, though not
+expected in release dates for many NES games. Nintendo announced               a great one. However, the ability to build your own mazes adds value
+revisions in their entire schedule for the first half of 1988, delaying        to the basic game and extends it appeal. (Solo play; Pause.)
+                        OF LINK, SUPER MARIOBRO                                MSR approx. $50-55.
+ R.C. PRO-AM RACING and ICE HOCKEY. RETURN OF DON-
+KEY KONG has been moved to the second half of the year, and
+                                                                               Japanese Game Fanatics' Tip of the Month
+DRAGON WARRIOR has been removed from the first-half lineup.
+We do not know if or when DRAGON WARRIOR will be released.                      This month's tip adds a continuation feature to Acclaim's popular
+We expect that Nintendo's licensees will also be affected, and we have         helicopter action game for the Nintendo system, TIGER HELI.
+already learned that Trade West's DOUBLE DRAGON and Sunsoft's                  Immediately after you lose your last helicopter, and before the title
+FREEDOM FORCE have been rescheduled. As always, when we                        screen reappears, simply push the A and B buttons at the same time,
+receive revised schedules from the manufacturers, the information              holding them both down for about 10-15 seconds. The game will then
+appears in the Availability Update.                                            re-start where you lost your last helicopter.
+
+
+                                                                                                                                                   11
+Computer Entertainer February, 1988
+                                                                            and the other is Chozen; this game is straightforward combat without
+
+                 NINTENDO Software                                          the stages and bonus techniques of the basic game.)
+                                                                            Four Stages
+                                                                            The first stage of the game is a karate tournament with four succes-
+JAWS (**1/2/**) is a recent entry from into the Nintendo                    sively more difficult opponents. Daniel-San's weapons are the usual
+arena which trades more off the name than game quality or depth. You        kicks and punches plus four powerful "crane kicks" which will be
+begin in a schooner on a map, navigating around islands. You want to        familiar to anyone who has seen the Karate Kid movies. Winning the
+avoid fighting Jaws if possible; however, if he touches the boat (his fin   tournament leads to the next stage, Daniel-San in Okinawa. This
+will appear out of nowhere), you'll be forced to go up against him.         portion is a scrolling action-adventure in which enemies must be
+Usually, though, you'll be going up against smaller sea creatures.          defeated karate-style as Daniel-San makes his way to the final screen
+When the boat "hits" something, the view will change to a side view         of the stage, where Chozen is waiting for him. Along the way, extra
+and you'll go underwater as a diver. There you'll shoot at the stingray-    Crane Kicks and Drum Punches can be gathered by touching symbols
+type creatures, trying to collect shells which will increase your energy    that appear briefly. Occasional dark doorways lead to one of three
+level. Once you've played the side view screens a number of times, the      bonus stages, where additional Crane Kicks and Drum Punches can be
+screen will change into a bonus screen where you can collect the conch      earned. Bonus stages involve catching flies with chopsticks, breaking
+shells by bombing the jellyfish with your airplane overhead. There are      ice blocks, and practicing the Drum Punch technique by dodging a
+two harbors in the map scene where you can go and pick up a                 swinging hammer. The third stage, The Typhoon Strikes, adds wind-
+transmitter (so you can track Jaws with sound) or additional energy -       driven sticks and backward-flying birds to the expected enemy fight-
+both available depending on the number of conch shells you have.            ers. At the end, Daniel-San must defeat Chozen and rescue a child who
+Once your score reaches a certain level, the mini-sub will appear on the    is trapped on a tower. The final stage is the Summer Festival, where
+map scene which you can use until it is attacked by Jaws or one of the      Daniel-San fights his enemies among the ruins of a castle by the sea,
+other sea creatures. The final scene is one in which you confront Jaws
+                                                                            meets up with Chozen again, and must rescue Kumiko.
+with you boat - drive the front of your boat into him and you win.           Better-than-Aven Portrayal of Movie Theme
+ Repetitive                                                                 The LJN designers have done a better-than-average job of portraying
+ Back and forth your diver goes, shooting the creatures, catching           a movie theme in a game. This could have been just another tourna-
+shells. There just isn't enough to this one to hold your interest. We       ment-style martial arts game, but the addition of the action-adventure
+found ourselves quickly tiring of the game. There needs to be more          sequences makes the game more interesting and playable. However,
+variation in what is encountered in the ocean depths. The graphics are      the graphic portrayal of the martial arts fighting is not as authentic and
+not bad, but pretty simple in rendition. The game gets a lot of requests,   smoothly animated as we would like to see. Especially in the first stage,
+mainly from the title. This is a case where the licensed name is stronger   the tournament, we found it disconcerting that the two fighters would
+than the game it represents. (one player)                                   simply freeze in mid-air when the winning blow was delivered. Also,
+Not Recommended (MSR $39.95)                                                sound effects are minimal in this game, and the music of the introduc-
+                                                                            tion is nowhere near what this system is capable of producing. The
+GOTCHA (***/***) is the latest game for the Zapper light gun                movie story is faithfully portrayed, but the game itself could have been
+which pits you against enemy commandos in three stages - the forest,        stronger with better animation and perhaps a little more variety in the
+Bronx, and a winter scene. The game, from LIN Toys, finds you               martial arts moves. (Solo, 2-player alternating, or 1-on-1; Pause.)
+pitting your shooting skills against an enemy who fires back at you. In     Available for NES only.
+the first scene, the enemy hides behind trees and runs through the forest   MSR $39.95
+in army fatigues, taking a ready stance to fire at you if you don't fire
+first. In the background, some commandos work through the trees
+carrying ammo. Shoot them and get more ammunition for your gun. In
+the second stage, you're up against hardcore city thugs who fire at you                 ATARI XE Game Software
+through windows and run down the street to take aim. Finally, in the
+winter scene, you'll be up against the enemy who'll come up from
+behind the fort or log cabin to attack you.                                 BATTLEZONE (*1/2/**) is an old warhorse that has been resur-
+ Always A Demand for a Gun Game                                             rected for the Atari XE Game system. Compared to what's out there
+
+ We know our Nintendo owners love games they can use with their             now, it shows its age. The premise is simple you must save the world
+
+zappers and this one offers some good shooting. There are three levels      from power-hungry rebels who have sent out a fleet of robot war
+of skill so you can move slowly or quickly through the challenge.           machines. All you have is a vintage military tank which must seek out
+
+Unlike other gun games available, you can lose by being shot by the         and destroy these enemies. You can maneuver pretty well, with the
+
+enemy. The other games are over when you run out of ammo or miss            ability to turn completely around. The controls onboard include a radar
+
+too many of the shots. This gives you that additional challenge,            which will let you know if an enemy is nearby. Once you get the enemy
+
+knowing you must gun down the enemy before giving him time to set           within your gunsights, fire away.
+
+his sights on you. This a good addition to the library of gun games for      Doesn't Hold Up Against New Games
+the Nintendo (one player)                                                     This was, of course, one of the venerable hits in the Atari stable.
+
+Recommended (MSR $39.95)                                                    Unfortunately, as gaming as moved forward with graphics and game-
+                                                                            play becoming more and more sophisticated, this game has not "aged"
+THE KARATE KID (**1/2/**1/2) is a martial arts action adven-                well. It features vector graphics which are sparse at best and there is
+
+ture from LJN Toys which is based on the second "Karate Kid" movie.         nothing challenging about the gameplay. Simply move your tank and
+
+The basic game is played in four main stages with three bonus stages.       shoot. The game just isn't good enough to make up for the graphics
+
+The player controls Daniel-San against Chozen and his followers.            which are no longer acceptable. (one player; cartridge)
+
+(There is also a one-on-one game in which one player is Daniel-San          Not Recommended (MSR $19.95)
+
+
+
+12
+                                                                                                      Computer Entertainer - February, 1988
+             INTELLIVISION Software                                                        Availability Update continued from Page 14
+
+
+                                                                                Price Is Right (GT)                                         ARC...Arcadia
+                                                                                Skate Or Die (ULT)                                            T...Atari
+                                                                                Speed Rumbler (CAP)                                         BAN...Bandai
+ COMMANDO (**/**) is one of two new games for Intellivision by                  Zombie Hunter (ACT)                                         BAU. Baudville
+                                                                                JULY                                                        BRO. Broderbund
+                                                                               Super Mario Bros 2 (NIN)                                     CAP. Capcom USA
+ INTV Corp. Due to the limitations of the system, this one just does not       Tecmo Football (TEC)                                         CIN Cinemaware
+                                                                                AUGUST                                                      COS. Cosmi
+ translate. You are a lone commando in enemy territory attempting to            John Elway's Quarterback (TW)                               DE. Data East
+                                                                                SECOND HALF '88                                             DS. DataSoft
+ rescue prisoners of war. Your only weapons are a machine gun and a             Rampage (DE)                                                EA. Electronic Arts
+                                                                               Return of Donkey Kong (NIN)                                  EPY. Epyx
+ limited number of hand grenades. The enemy is attacking from every            Robo-Cop (DE)                                                FCI...FCI
+                                                                               Terminator (SUN)                                             FIR. Firebird
+ angle - from behind bushes, barricades, and from trenches. Your goal                                                                       GAM. Gamestar
+                                                                                SEGA                                                        GDW .Game Designer's Workshop
+                                                                                DECEMBER '87                                                 GT...GameTek
+ is to reach the gates of the enemy stronghold, enter, and rescue your          x-Fantasy Zone II (SEG)                                       F...Infocom
+ comrades.                                                                      x-Great Basketball (SEG)
+                                                                                JANUARY '88
+                                                                                                                                            INS. Interstel
+                                                                                                                                            INT. INTV Corp.
+                                                                                x-Penguin Land (SEG)                                        IRM. Irem
+  Just Doesn't Have It                                                          MARCH                                                       JAL...Jaleco
+                                                                                Aztec Adventure (SEG)                                       KON...Konami
+  Perhaps we've been looking at the games for Nintendo and Sega for             Global Defense (SEG)                                        LF.. Lucasfilm Games
+                                                                                APRIL                                                       LG. Leisure Genius
+                                                                                After Burner (SEG)
+ too long, but this game just doesn't have what it takes, even with the                                                                     LJN. LJN Toys
+                                                                                Alien Syndrome (SEG)                                        MD. aMicroDeal/MichTron
+                                                                                Maze Hunter 3-D (SEG)                                       MI...Microlllusions
+ realization that the system is limited. We've seen Commando for                Monopoly (SEG)                                                 C...MicroProse
+                                                                                Rescue Mission (SEG)                                            ...Mindscape
+ several systems and found the gameplay and graphics rich. This                MAY                                                               ...Nintendo
+                                                                                Fantasy Zone: The Maze (SEG)                                NWC...New World Computing
+ version is quite a jolt as the graphics are exceedingly spare (we've seen      Parlour Games (SEG)                                         ORI ...Origin Systems
+                                                                               Zaxxon 3D (SEG)                                              PAR .Paragon
+ better on Intellivision) and the gameplay monotonous. We just                 JUNE                                                         POL...Polarware
+                                                                                Alex Kidd: Lost Stars (SEG)                                 PSY. Psygnosis
+                                                                                SECOND HALF
+ couldn't get into it. (one player; two player alternating)                    Blade Eagle 3-D
+                                                                                                                                            SEG...Sega
+                                                                                                                                            SIE. Sierra
+                                                                                Cube Zone (SEG)
+ Not Recommended (MSR $19.95)                                                  Miracle Warriors (SEG)
+                                                                                                                                            SIL Silicon Beach S/W
+                                                                                                                                            SIR. SirTech
+                                                                               Phantasy Star (SEG)                                          SNK. SNK Corp
+                                                                               Rampage (DE)                                                 SPE. Spectrum HoloByte
+                                                                               Robo Cop (DE)                                                SPN. Spinnaker
+ SLAM DUNK SUPER PRO BASKETBALL (**1/2/***1/2),                                 Space Harrier 3-D (SEG)                                     SPR. Springboard
+                                                                                Wonder Boy: Monster Land (SEG)                              SS. Simon & Schuster
+ also from INTV Corp., is, on the other hand, rich in gameplay and             Zillion II: Triformation (SEG)                               SSG. Strategic Studies Gp
+                                                                                                                                            SSI. Strategic Simulations
+                                                                                NOTE: Programs noted "x" have shipped as of press           ST. .Software Toolworks
+ challenges the abilities of the Intellivision. This is a multi-tiered game
+                                                                                time but may not yet be distributed nation-wide Projected   SUB Sublogic
+                                                                                shipping dates are provided by manufacturers and            SUN. Sunsoft
+ allowing you to enter into the many aspects of the sport of basketball.        subject to change.                                          TAI...Taito
+                                                                                                                                            TEC. .Tecmo
+ First, as owner, you assemble your players from a pool of over 70              COMPANY CODES                                               TEN. Tengen
+                                                                                ABS. ..Absolute Entertainment
+                                                                                                                                            TS. Three-Sixty Pacific
+ choices with the stats based on real pro players. You also have a budget      ACC. Access                                                  TW ...TradeWest
+                                                                                ACM. Acclaim Entertainment                                  ULT...Ultra
+ to stay within SO you must watch the salaries. As manager, you decide         ACO. Accolade                                                USG U.S. Gold
+                                                                               ACT Activision
+                                                                                AH. Avalon Hill                                             UXB UXB S/W
+ when to put your players into the game and when to pull them. When
+ it's time to play, you can battle against the computer or a friend with
+ the real rules of the game. There's a 24-second clock, time-outs, 3
+ point half-court shots, fouls, free throws, as well as five different play   Does this copy belong to a friend? Why not get your own subscrip-
+                                                                              tion and save each issue for future reference. Send this coupon in
+ levels. Passing is done by zones. In other words, each half court is
+                                                                              with a check, money order, or bankcard information and we'll get
+ divided into 9 zones which correspond to your keypad.
+                                                                              you started right away SO you can get all the news, previews, and
+  Very Complete                                                               reviews before you can get them anywhere else!
+ Anyone who enjoys basketball will find that all the elements are here,
+ from the ability to set up your own team to substitutions, and full team
+                                                                              Name:
+ play. The action is fast and furious with lots going on. You'll be able      Address:
+ to play a very satisfying game of basketball as you look down on the
+entire court proceedings (one player; two player simultaneous)                City:
+Recommended (MSR $19.95)
+                                                                              State:                                 Zip:
+
+                                                                                    One Year FIRST CLASS $25.00                                              Check/M.O. Enclosed
+                                                                                    One Year THIRD CLASS-$21.00                                                Visa/MC/Amex
+Top Gun Shooting Contest                                                            One Year FOREIGN AIR - $38.00
+  Konani has just announced its Top Gun Shoot Out Contest in which
+
+you can become a finalist, receiving an all-expense-pad trip to New           Bankcard # (all digits):
+ York City for the Finals aboard the U.S.S. Intrepid in May, 1988! The
+player with the highest score there will win $5,000; the second place         Expriation Date:
+
+finisher will win $2,500; the third place winner will receive $1,200 and
+                                                                              Phone #: (              )
+the fourth place player will win $600. To enter, simply run up your
+highest score and photograph the screen. Send that in with an entry           Cardholder Name (Print):
+form (either in your game box or at a special display at your videogame
+store). If you can't find a form, send the photo in with your name,           Cardholder Signature (required):
+
+address, and telephone number (don't forget your area code) hand-             Send to: COMPUTER ENTERTAINER
+printed or typed on a 3x5" card to: TOP GUN SHOOT OUT CON-                                  5916 Lemona Avenue
+TEST, P.O. Box 728, Benton Harbor, 49022. Good Luck and if any                              Van Nuys, CA 91411
+of our readers reach the finals, let us know!                                               (818) 761-1516
+                                                                              (Order your subscription by phone with bankcard - Outside
+                                                                              California call 1-800-228-4336)
+
+
+                                                                                                                                                                              13
+Computer Entertainer - February, 1988
+ATARIXEIXL
+JANUARY '88
+Bismarck: N Sea Chase (DS)
+                                                                               AVAILABILITYUPDATE                                                                            Ebonstar (MI)
+                                                                                                                                                                             4th & Inches (ACO)
+                                                                                                                                                                             Galactic Invasion (MI)
+Sons of Liberty (SSI)
+                                                                                                                                                                             Impossible Mission II (EPY)
+FIRST QUARTER
+                                                                                                                                                                             Land of Legends (MI)
+Jewels of Darkness (FIR)
+                                                                                                                                                                             PHM Pegasus (LF)
+Paperboy (MIN)                             Bubble Ghost (ACO)                          x-Superstar Soccer (MIN)                   Might and Magic (NWC)
+                                                                                                                                                                             Sporting News Baseball (EPY)
+Spy VS Spy 3: Arctic (EPY)                 Circus Charlie (KON)                       MARCH                                       Police Quest (SIE)
+Trailblazer (MIN)                          Destroyer Escort (MIC)                     Bard's Tale III (EA)                        MARCH                                      Sticker Maker (EPY)
+                                                                                                                                                                             Street Sports Soccer (EPY)
+Ultima (ORI)                               Dondra: New Beginning (SPE)                Dive Bomber (USG)                           Ancient Art of War at Sea (BRO)
+                                                                                                                                                                             The Games-Winter Edition (EPY)
+SECOND QUARTER                             Druid (FIR)                                Gamma Force-Pit/Thousand Screams (INF)      Fire Power (MI)
+                                                                                                                                                                             THIRD QUARTER
+Hunt for Red October (DS)                  4X4 Off-Road Racing (EPY)                  Home Video Producer (EPY)                   Sherlock Riddle/Crown Jewels (INF)
+                                                                                                                                                                             Apollo 18 (ACO)
+                                           Global Commander (DS)                      Lane Mastodon Vs Blubbermen (INF)           Where in World/Carmen Sandiego (BRO)
+                                                                                                                                  JUNE                                       Power at Sea (ACO)
+ATARIST                                    Golden Path (FIR)                          L.A. Crackdown (EPY)
+                                                                                                                                                                             Sarge (CAP)
+JANUARY '88                                Goofy's Word Factory (SIE)                 Police Quest-128K (SIE)                     Harpoon (TS)
+                                                                                                                                                                             Stocker (CAP)
+Leatherneck (MD)                           Gradius (KON)                               Rampage (ACT)                              FIRST QUARTER                              Train, The (ACO)
+x-Police Quest (SIE)                       Iron Horse (KON)                            Star Rank Boxing II (GAM)                  Android Arena (SIL)
+Slaygon (MD)                               Jailbreak (KON)                             Wasteland (EA)                             Award Maker Plus (BAU)
+                                                                                                                                                                              INTELLIVISION
+x-Speed Buggy (DE)                         King of Chicago (CIN)                       Where/Europe Is Carmen Sandiego (BRO)      Beyond Dark Castle (SIL)                    JANUARY
+x-Tanglewood (MD)                          Lock On (DE)                               Zorkquest: Egreth Castle (INF)              Citadel (MIN)
+                                                                                                                                                                              Pole Position (INT)
+FEBRUARY                                   Old Scores (DS)                             APRIL                                      King's Quest III (SIE)                      FEBRUARY
+Fright Night (MD)                          Rockford (ARC)                              Crossbones (ABS)                           Knight Orc (FIR)
+                                                                                                                                                                              Super Pro Skiing (INT)
+Goldrunner II (MD)                         Rubicon Alliance (DS)                       Last Ninja, The (ACT)                      Leisure Suit Larry (SIE)                   MARCH
+Gunship (MIC)                              S.D.I. (CIN)                                FIRST QUARTER                              North Atlantic '86 (SSI)
+                                                                                                                                                                              Super Pro Decathlon (INT)
+Hunt for Red October (DS)                                                              Ancient Art of War (BRO)                   Orbiter (SPE)
+                                           Sinbad & Throne/Falcon (CIN)                                                                                                       APRIL
+Int'1 Soccer (MD)                          Sons of Liberty (SSI)                       B-24 (SSI)                                 Roadwar 2000 (SSI)
+                                                                                                                                                                              Super Pro Wrestling (INT)
+Omega Run (MD)                             Street Football (CAP)                       Commando (DE)                                    (CIN)                                 MAY
+x-Shadowgate (MIN)                         Super Basketball (KON)                      Global Comm ander (DS)                     Sinbad & Throne/Falcon (CIN)
+                                                                                                                                                                              Super Pro Monster Truck Rally (INT)
+Univ Military Sim (FIR)                    Swords & Sorcery (DS)                       Golden Path (FIR)                          Ultima IV (ORI)                             JUNE
+MARCH                                      Trojan (CAP)                                Into Eagle's Nest (MIN)                    SECOND QUARTER
+                                                                                                                                                                              Karateka (INT)
+Dive Bomber (USG)                                                                      Knight Orc (FIR)                           4th & Inches (ACO)
+                                           Victory Road (DE)                                                                                                                  JULY
+Metrocross (USG)                           War in S Pacific (SSI)                      Old Scores (DS)                            Hunt for Red October (DS)
+                                                                                                                                                                              Super Pro Volleyball (INT)
+Sherlock: Riddle/Crown Jewels (INF)        SECOND QUARTER                              Panzer Strike! (SSI)                       Sky Travel (MI)
+                                                                                                                                                                              AUGUST
+Street Cat (USG)                           Death Sword (EPY)                           Pharaoh's Revenge (EA)                     THIRD QUARTER
+                                                                                                                                                                              Super Pro European Bike Rally (INT)
+APRIL                                      Ebonstar (MI)                               Rubicon Alliance (DS)                      AutoDuel (ORI)                              SEPTEMBER
+Rocket Ranger (CIN)                        Galactic Invasion (MI)                      Sons of Liberty (SSI)                      Train, The (ACO)
+                                                                                                                                                                              Flight Simulator (INT)
+Three Stooges (CIN)                        Street Sports Soccer (EPY)                  Spy vs Spy 3: Arctic (EPY)                                                             OCTOBER
+JUNE                                       Impossible Mission II (EPY)                 Street Sports Baseball (EPY)               IBM PC/Tandy 1000
+                                                                                                                                                                              Super Pro Pool/Billiards (INT)
+Alt Reality 2: Dungeon (DS)                Land of Legends (MI)                        Street Sports Basketball (EPY)             JANUARY '88                                 NOVEMBER
+SEPTEMBER                                  Sky Travel (MI)                             Sub Battle Simulator (EPY)                 x-Black Jack Academy (MI)
+                                                                                                                                                                              Ms. Pac Man (INT)
+Beyond Dark Castle (TS)                    Sporting News Baseball (EPY)                Superstar Ice Hockey (MIN)                 x-Guild of Thieves (FIR)                    DECEMBER
+FIRST QUARTER                              Street Fighter (CAP)                        Super Sunday (AH)                          x-Hat Trick (CAP)
+                                                                                                                                                                              Super Pro Auto Racing (INT)
+Award Maker Plus (BAU)                     THIRD QUARTER                               Swords & Sorcery (DS)                      x-Ikari Warriors (DE)
+                                                                                                                                                                              Super Pro Horse Racing (INT)
+B-24 (SSI)                                 Sarge (Cap)                                 Ultima (ORI)                               x-Pawn, The (FIR)
+Bard's Tale (EA)                           Stocker (CAP)                               War in Pacific (SSI)                       Pirates (MIC)
+                                                                                                                                                                              ATARI 2600
+BattleDroidz (DS)                                                                      SECOND QUARTER                             x-Search & Destroy (BRO)                    FOURTH QUARTER '87
+Black Lamp (FIR)                           AMIGA                                       Death Sword (EPY)                          x-Sherlock: Riddle/Crown Jewels (INF)
+                                                                                                                                                                              [Boxing] (AT)
+Bubble Ghost (ACO)                         JANUARY '88                                 Dream Zone (BAU)                           Sons of Liberty (SSI)
+                                                                                                                                                                              Cracked (AT)
+Championship Baseball (GAM)                x-Black Jack Academy (MI)                   Hunt for Red October (DS)                  x-Star Rank Boxing II (GAM)
+                                                                                                                                                                              Crossbow (AT)
+Frank'n'Ernest Adv (POL)                   Deluxe (EA)                                 Impossible Mission II (EPY)                x-Superbike Challenge (BRO)
+                                                                                                                                                                              Desert Falcon (AT)
+Global Commander (DS)                      x-Galactic Invasion (MI)                    John Madden Football (EA)                  x-Tetris (SPE)
+                                                                                                                                                                              Super Stunt Cycle (AT)
+Gridiron (BS)                              x-Moebius (ORI)                             Sky Travel (MI)                            x-Trojan (CAP)
+                                                                                                                                                                              a working title only
+Impossible Mission II (EPY)                Rocket Ranger (CIN)                         Sporting News Baseball (EPY)               FEBRUARY                                    JANUARY '88
+Karateka (BRO)                             Three Stooges (CIN)                         Sticker Maker (EPY)                        Corporate Raider (COS)
+                                                                                                                                                                              x-Skateboardin' (ABS)
+King of Chicago (CIN)                      FEBRUARY                                    Street Sports Soccer (EPY)                 Elite (FIR)
+                                                                                                                                                                              MARCH
+Leisure Suit Larry (SIE)                   Aargh (ARC)                                 Test Drive (ACO)                           Faery Tale Adventure (MI)
+                                                                                                                                                                              Commando (ACT)
+Lock On (DE)                               x-Alien Fires-2199 (PAR)                    The Games-Winter Edition (EPY)             Fire Power (MI)
+Music Construction Set (EA)                Hunt for Red October (DS)                   THIRD QUARTER                              x-First Expedition (INS)                    ATARI 7800
+Phutos (MIN)                               Metropolis (ARC)                            Card Sharks (ACO)                          x-Gauntlet (MIN)                            DECEMBER '87
+O-Ball (MIN)                               Planetarium (MI)                            FOURTH QUARTER                             Hunt for Red October (DS)
+                                                                                                                                                                              x-Desert Falcon (AT)
+Rings of Triton (MD)                       x-Return to Atlantis (EA)                   Gunship (MIC)                              x-Into Eagle's Nest (MIN)
+                                                                                                                                                                              FOURTH QUARTER '87
+Shadow World (MD)                          Road Warriors (ARC)                                                                    x-Naster Ninja (PAR)
+                                                                                                                                                                              Atari Team Wrestling (AT)
+Shard of Spring (SSI)                      Time Bandits (MD)                           APPLE IIGS                                 x-Mini-Putt (ACO)
+                                                                                                                                                                              Ballblazer (AT)
+Sinbad/Throne Falcon (CIN)                 MARCH                                       JANUARY '88                                President Is Missing (COS)
+                                                                                                                                                                              GATO (AT)
+Spy vs Spy 3: Arctic (EPY)                 Bard's Tale II (EA)                         x-Black Jack Academy (MI)                  x-Tomahawk (DS)
+                                                                                                                                                                              Hat Trick (AT)
+ST Art/Film Director (BRO)                 Ebonstar (MI)                               Defender of Crown (CIN)                    MARCH                                       Impossible Mission (AT)
+10th Frame Bowling (ACC)                   Ferrari Formula One (EA)                    Tomahawk (DS)                              Alien Fires-2199 A.D. (PAR)
+                                                                                                                                                                              Midnight Magic (AT)
+Thexder (SIE)                              Music Studio (ACT)                          FEBRUARY                                   Bismarck: N Sea Chase (DS)
+                                                                                                                                                                              Summer Games (AT)
+3D Helicopter Simulator (SIE)              Sherlock: Riddle/Crown Jewels (INF)         Fire Power (MI)                            Dive Bomber (USG)
+                                                                                                                                                                              Super Huey (AT)
+SECOND QUARTER                              Street Cat. (USG)                          MARCH                                      Gamma Force-Pit/Thousand Screams (INF)
+                                                                                                                                                                              Winter Games (AT)
+Death Sword (EPY)                           World Tour Golf (EA)                       DeluxePrint II (EA)                        Home Video Producer (EPY)                   JANUARY '88
+THIRD QUARTER                              APRIL                                       Last Ninja, The (ACT)                      L.A Crackdown (EPY)
+                                                                                                                                                                              Skyfox (AT)
+Harpoon (TS)                               DeluxePhotoLab (EA)                         Music Studio (ACT)                          Lane Mastodon Vs Blubbermen (INF)
+                                                                                                                                                                              Touchdown Football (AT)
+                                            DeluxePrint II (EA)                        Paintworks Gold (ACT)                       Last Ninja, The (ACT)
+COMMODORE 64/128                            DeluxeProductions (EA)                     Sherlock: Riddle/Crown Jewels (INF)         Rampage (ACT)                              ATARIX GAME SYSTEM
+JANUARY '88                                Interceptor (EA)                            Teleworks Plus (ACT)                       Skyfox II (EA)                              JANUARY '88
+x-Black Jack Academy (MI)                  MAY                                         APRIL                                      Street Cat (USG)
+                                                                                                                                                                              x-Battlezone (AT)
+x-Card Sharks (ACO)                         Dive Bomber (USG)                          Dark Castle (TS)                            Where/Europe Is Carmen Sandiego (BRO)
+Dark Castle (TS)                           JUNE                                        MAY                                        Zorkquest: Egreth Castle (INF)
+                                                                                                                                                                              NINTENDO
+x-Hat Trick (CAP)                           Alt Reality 2: Dungeon (DS)                Rocket Ranger (CIN)                        APRIL                                       JANUARY '88
+x-Kid Niki (DE)                             SEPTEMBER                                  Three Stooges (CIN)                        Crossbones (ABS)
+                                                                                                                                                                              x-Karnov (DE)
+x-Magnetron (BRO)                           Beyond Dark Castle (TS)                    FIRST QUARTER                               DeluxePaint II (EA)
+                                                                                                                                                                              x-Renegade (TAI)
+x-Mini Golf (CAP)                           FIRST QUARTER                              Bubble Ghost (ACO)                         Harpoon (TS)
+                                                                                                                                                                              x-Wizards & Warriors (ACM)
+Panzer Strike! (SSI)                        Award Maker Plus (BAU)                     DeluxeWrite (EA)                           Rocket Ranger (CIN)                         FEBRUARY
+x-Plasmatron (ACO)                          Black Cauldron (SIE)                       Destroyer (EPY)                             MAY
+                                                                                                                                                                              Contra (KON)
+x-Power at Sea (ACO)                        Championship Baseball (GAM)                Dondra: New Beginning (SPE)                Futuremagic (EA)                            MARCH
+x-Sherlock: Riddle/Crown Jewels (INF)       Donald Duck's Playgrd (SIE)                Drawing Table (BRO)                        Three Stooges (CIN)
+                                                                                                                                                                              Aerobics (BAN)
+ x-Speed Buggy (DE)                         GATO (SPE)                                 Hacker II (ACT)                            JUNE
+                                                                                                                                                                              Dragon Power (BAN)
+Star Rank Boxing II (GAM)                   GFL Champshp Football (GAM)                Hot & Cool Jazz (EA)                        Alt Reality 2: Dungeon (DS)
+                                                                                                                                   SEPTEMBER                                  Fighting Golf (SNK)
+x-Stealth Mission (SUB)                     Into Eagle's Nest (MIN)                    Instant Music (EA)
+                                                                                                                                                                              Freedom Force (SUN)
+x-Strike Fleet (EA)                         Kampfgruppe (SSI)                          It's Only Rock'r Roll (EA)                  Airborne Ranger (MIC)
+                                                                                                                                                                              Gunsmoke (CAP)
+x-Tetris (SPE)                              Leisure Suit Larry (SIE)                   King of Chicago (CIN)                       Beyond Dark Castle (TS)
+                                                                                                                                                                              Ice Hockey (NIN)
+Three Stooges (CIN)                         Orbiter (SPE)                              King's Quest (SIE)                          Red Storm Rising (MIC)
+                                                                                                                                                                              Jeopardy (GT)
+x-Train: Escape to Normandy (ACO)           Police Quest (SIE)                         King's Quest II (SIE)                       Stealth Fighter (MIC)
+                                                                                                                                                                              NES Max Joypad (NIN)
+FEBRUARY                                    Rockford (ARC)                             King's Quest III (SIE)                     FIRST QUARTER                               1943 (CAP)
+Crossbones (ABS)                            Silent Service (MIC)                       Leisure Suit Larry (SIE)                    Award Maker Plus (BAU)
+                                                                                                                                                                              Pro Am Racing (NIN)
+x-Decisive Battles/Civ War (SSG)            Street Sports Basketball (EPY)             Newsmaker (BRO)                             B-24 (SSI)
+                                                                                                                                                                              Ultima (FCI)
+Faery Tale Adventure (MI)                   Superstar Soccer (MIN)                     Police Quest (SIE)                          Bionic Commando (CAP)
+                                                                                                                                                                              Victory Road (SNK)
+Fire Power (MI)                             10th Frame (ACC)                           Print Shop (BRO)                           Bop'r Wrestle (MIN)
+                                                                                                                                                                              Wheel of Fortune (GT)
+Navcom 6: Gulf Defense (COS)                SECOND QUARTER                             S.D.I. (CIN)                               Bubble Ghost (ACO)                          APRIL
+President Is Missing (COS)                  BattleDroidz (DS)                          ShowOff (BRO)                              Championship Baseball (GAM)                 Bad Street Brawler (MIN)
+ X-15 Alpha Mission (ABS)                   Bubble Ghost (ACO)                         Silent Service (MIC)                        Commando (DE)
+                                                                                                                                                                              Bases Loaded (JAL)
+MARCH                                       4X4 Off Road Racing (EPY)                  Sinbad & Throne/Falcon (CIN)                Dondra: New Beginning (SPE)
+                                                                                                                                                                              City Connection (JAL)
+ Gamma Force-Pit/Thousand Screams (INF)     4th & Inches (ACO)                         Sub Battle Simulator (EPY)                  Earl Weaver Baseball (EA)
+                                                                                                                                                                              Dr. Chaos (FCI)
+ Home Video Producer (EPY)                  Global Commander (DS)                      3D Helicopter Simulator (SIE)               4X4 Off-Road Racing (EPY)
+                                                                                                                                                                              Gauntlet (TEN)
+ Hunt for Red October (DS)                  Gunship (MIC)                              World Tour Golf (EA)                       Global Command (DS)
+                                                                                                                                                                              Indiana Jones-Temple/Doom (MIN)
+ L.A. Crackdown (EPY)                       Land of Legends (MI)                       SECOND QUARTER                              HardBall (ACO)
+                                                                                                                                                                              Jackal (KON)
+ Lane Mastodon Vs Blubbermen (INF)          Pinball Wizard (ACO)                       Dream Zone (BAU)                           Hat Trick (CAP)
+                                                                                                                                                                              Maj League Baseball (LJN)
+ Metrocross (USG)                           THIRD QUARTER                              Ebonstar (MI)                              King of Chicago (CIN)
+                                                                                                                                                                              Rambo (ACM)
+ PaperClip Publisher (EA)                   Apollo 18 (ACO)                            Faery Tale Adventure (MI)                  Lock on (DE)
+                                                                                                                                                                              R.B.I. Baseball (TEN)
+Rampage (ACT)                               Harpoon (TS)                               4th & Inches (ACO)                         Lords of Conquest (EA)
+                                                                                                                                                                              Surfing/Skateboarding (LJN)
+ Street Cat (USG)                           Power at Sea (ACO)                         Galactic Invasion (MI)                     Metropolis (ARC)
+                                                                                                                                                                              Tecmo Baseball (TEC)
+The Games-Winter Edition (EPY)                                                         Land of Legends (MI)                       Operation Market Gdn (SSI)
+                                            Train, The (ACO)                                                                                                                  TNK (SNK)
+Zorkquest: Egreth Castle (INF)                                                         Mini Putt (ACO)                            Phantasie (SSI)
+                                                                                                                                                                              Xenophobe (SUN)
+APRIL                                       APPLE Hellic                               Sky Travel (MI)                             Print Magic (EPY)                          MAY
+Arcade Game Construction Kit (BRO)         JANUARY '88                                 Pinball Wizard (ACO)                        Rad Warrior (EPY)
+                                                                                                                                                                              Bionic Commando (CAP)
+Dan Bunten's Sportt of War (EA)             Force (DS)                                 Title Shop Graphics Comp (DS)               Rubicon Alliance (DS)
+                                                                                                                                                                              Bubble Bobble (TAI)
+ Dive Bomber (ÜSG)                          x-Ikari Warriors (DE)                      Video Title Shop (DS)                       Side Arms (CAP)
+                                                                                                                                                                              Metal Gear (ULT)
+ Red Storm Rising (MIC)                     x-Kid Niki (DE)                            THIRD QUARTER                              Sinbad & Throne/Falcon (CIN)                JUNE
+ Rocket Ranger (CIN)                        King's Quest III-128K (SIE)                Card Sharks (ACO)                           Spy vs Spy 3: Arctic (EPY)
+                                                                                                                                                                              Adventure of Link (NIN)
+ MAY                                         x-Pirates (MIC)                           FOURTH QUARTER                              Star Fleet 2 (INS)
+                                                                                                                                                                              Double Dragon (TW)
+ Where/Europe Is Carmen Sandiego (BRO)      x-Sherlock: Riddle/Crown Jewels (INF)      Futuremagic (EA)                            Superstar Soccer (MIN)
+                                                                                                                                                                              Dragon Ninia (TEC)
+ SEPTEMBER                                  Tobruk: Clash of Armour (DS)               Pirates (MIC)                               Tag Team Wrestling (DE)
+                                                                                                                                                                              Hollywood Squares (GT)
+ Beyond Dark Castle (TS)                    x-2400 A.D. (ORI)                                                                      Univ Military Sim (FIR)
+                                                                                                                                                                              Password (GT)
+ FIRST QUARTER                              FEBRUARY                                   MACINTOSH                                   Victory Road (DE)
+                                                                                                                                                                              Platoon (SUN)
+ Bard's Tale III (EA)                       x-Deathlord (EA)                           JANUARY                                     SECOND QUARTER
+                                                                                                                                                                               Predator (ACT)
+ Battle of Chickamauga (GDW)                x-Decisive Battles/Civ War (SSG)           x-Jewels of Darkness (FIR)                  Card Sharks (ACO)
+ BattleDroidz (DS)                          x-Strike Fleet (LF)                        x-Silicon Dreams (FIR)                      Dan Bunten's Sport of War (EA)
+ Bionic Commando (CAP)                                                                 FEBRUARY                                    Death Sword (EPY)                                            .continued on Page 13
+                                            x-Superstar Indoor Sports (MIN)
+ Black Tiger (CAP)
+
+
+    1988 Computer Entertainer and Video Game Update. $35 annually in U.S. funds for 12 issues, published monthly, via first class mail. Foreign $42 airmail. Send payment to: Computer Entertainer, 5916 Lemona
+ Avenue, Van Nuys, CA 91411. (818) 761-1516. Computer Entertainer accepts no advertising from any software manufacturer. The philosophy of this newsletter is to provide the reader with honest evaluations of
+ products on the market. It is our intention to act as an independent watchdog, providing critical commentary and analysis. The opinions are solely those of Computer Entertainer and are not influenced by the
+ manufacturers. To describe a program, we may use existing literature from the manufacturer, but that will have no bearing on the rating system. Any reproduction, duplication, or re-publication of this copyrighted
+ work without written consent of Computer Entertainer is strictly prohibited. Any violation of applicable copyright laws will be vigorously prosecuted and subject to civil and criminal penalties. This work may not
+ be changed or altered in any way.
+
+ 14                                                                                                                                                          Computer Entertainer - February, 1988
+                                    SUBSCRIBER BUYING SERVICE
+  Program                                                Cost           Sys/Format       Quantity     Total
+  Battlezone (Atari XE Game-cartridge)                   14.80
+  Blackjack Academy (I)                                  31.70
+  Blackjack Academy (Am;Co;GS)                           28.80
+  Commando (Int)                                         18.40
+  Deathlord (Ap)                                         36.40
+  Decisive Battles/American Civil War (Ap/Co)            28.80
+  Elite (I)                                              28.80
+  Elite (Ap;Co)                                          18.70
+  Fighting Golf (NES) price estimated ;may change        32.90
+  FirePower (Am;GS*)                                     18.70
+  FirePower (I")                                         20.30
+  Gauntlet (I)                                           28.80
+  Gauntlet (Co;At)                                       22.30
+  Gauntlet (ST)                                          36.40
+  Gotcha (NES)                                           30.90
+  Ikari Warriors (Ap)                                    26.10
+  Ikari Warriors (Co*)                                   22.30
+  Ikari Warriors (NES)                                   32.90
+  Jaws (NES)                                             30.90
+  Karate Kid (NES)                                       30.90
+  Karnov (NES)                                           30.90
+  Kid Niki (Ap)                                          26.10
+  Kid Niki (Co)                                          22.30
+  Kid Niki (NES)                                         30.90
+  Mini Putt (I;Co)                                       22.30
+  Penguin Land (Sega)                                    43.90
+  Plasmatron (Co)                                        11.20
+  Renegade (NES)                                         30.70
+  Return of WSerdna (Ap)                                 43.60
+  Shadowgate (ST;Am;Mac)                                 36.40
+  Sherlock:Riddle of Crown Jewels (Co)                   26.10
+  Sherlock:Riddle of Crown Jewels (Ap;Am*;ST*;Mac*;GS*) 28.80
+  Sherlock:Riddle of Crown Jewels (I)            31.70
+  Slam Dunk Super Pro Basketball (Int)                   18.40
+  Speed Buggy (Co)                                       22.30
+  Speed Buggy (ST*)                                      32.90
+  MISL Superstar Soccer (Co)                             26.10
+  Tetris (I)                                             26.10
+  Tetris (Co)                                            18.70
+  Tomahawk (I;Co;Ap)                                     22.30
+  Zig Zag (Co)                                           18.70
+
+
+  RENEW YOUR SUBSCRIPTION SO YOU DON'T MISS AN ISSUE!
+  One Year First Class Renewal                           21.00
+  One Year Third Class Renewal                           18.00
+  Two Year First Class Renewal                           38.00
+  One Year Overseas Air Mail Renewal
+
+
+  NAME:                                                                 Sub-Total
+  ADDRESS:                                                              61/2% Tax (CA only)
+  CITY                                                                  Shipping:
+  STATE                             ZIP                                 TOTAL ENCLOSED:
+  Phone                                   Subscriber #                  Shipping Chart: UPS - $2.00 for 1st
+       Check/MO          Bankcard    Expiration Date                    item; 50c each additl item (48 states)
+  Card #:                                                               POSTAL: $3.75 for 1st item; 75c each additl
+  Signature:                                                            item (US/APO/FPO)
+  KEY: *=preorder;AM=Amiga;At=Atari) XE/XL;Ap=Apple II;                 CANADA: $4.75 1st item; 75c ea additl item
+  Co=Commodore 64/128;I=IBM PC/compatibles;Mac=Macintosh                FOREIGN: Please consult us
+  ST=Atari ST; NES=Nintendo; SEGA=Sega; Int=Intellvision
+
+
+  Save time and PHONE your order in at 1-800-228-4336 (outside Calif.) Monday-Friday (closed Saturday, Sunday, Holidays) from 9:30am-
+  5pm (WEST COAST TIME)
+
+
+
+
+                                                                                                                             15
+Computer Entertainer - February, 1988
+From:
+                                                                                                                                 NO POSTAGE
+                                                                                                                                 NECESSARY
+                                                                                                                                IF MAILED
+                                                                                                                                  IN THE
+                                                                                                                              UNITED STATES
+                                             BUSINESS REPLY MAIL
+                                     FIRST CLASS PERMIT NO. 715 NORTH HOLLYWOOD CA 91607
+
+                                             POSTAGE WILL BE PAID BY ADDRESSEE
+
+
+
+
+                                                    ComputerEntertainer
+                                                         5916 Lemona Avenue
+                                                         Van Nuys, CA 91411
+
+
+Self Mailing folder. Fold Here
+
+                                                         COMPUTER SOFTWARE SALE
+We've been buying product from stores going out of business. All product brand new. Act quickly many titles in extremely small quantities. All subject to
+prior sale. All Sales Final Sale expires March 15, 1988 or whenever supplies are gone, whichever is first.
+Commodore 64/128                                                    7.00        Shiloh                       9.00       Atari ST
+                                       Roadwar Europa
+                           9.00        Sanxion                      5.00        Sons of Liberty              7.00       Airball Construction Set 7.00
+Alternate Reality: City
+Amnesia                    6.00        Scrabble                     6.00        Street Spts Baseball         8.00       Alternate Reality: City  8.00
+                         14.00         Shiloh                       7.00        Tag Team Wrestling           7.00       Defender of the Crown   12.00
+Apollo 18
+Arctic Antics            12.00         Sidearms                     5.00        Xevious                      8.00       Gauntlet                13.00
+Beamrider                10.00                                     13.00                                                Guild of Thieves        11.00
+                                       Skyfox II
+                           8.00                                     5.00        Apple IIGS                              Kings Quest              9.00
+Bop N Rumble                           Spiderbot
+Boulder Dash Construction 7.00         Sub Battle Simulator        11.00        DeluxePaint II              25.00       Marble Madness           9.00
+Cauldron                 14.00                                      7.00        816/Paint                   11.00       President Elect          8.00
+                                       Tag Team Wrestling
+                         15.00                                      8.00        List Plus                   15.00       Roadwar Europa           7.00
+Chuck Yeager                           Thunderchopper
+                           5.00                                     5.00        Paper Models:XMAS Kit        9.00       Uridium                  8.00
+Coil Cop                               Top Gun
+Commando                   6.00        Touchdown Football           8.00        Roadwar 2000                 8.00       Wargame Construction Set 9.00
+                           4.00        Ultima I                    10.00        Tass Times/Tonetown         15.00       Wizard's Crown           8.00
+Cyrus Chess
+                           6.00                                     8.00                                                Xevious                  7.00
+Deja Vu                                Zoids
+Delta Man                  4.00                                                 IBM
+Demon Stalkers             8.00                                                 Ace of Aces                7.00         Macintosh
+                                       Apple II
+                           8.00                                  4.00           Advs in So America         5.00         Apache Strike              14.00
+Destroyer                              Ace Reporter
+                         10.00                                   3.00           Amnesia                    7.00         Defender of the Crown       8.00
+Dragons Lair                           Ardy
+                           5.00        B-24                      7.00           Arctic Fox                 8.00         Guild of Thieves            9.00
+Express Raider
+Fast Tracks              10.00         Balance of Power          9.00           Bard's Tale                6.00         Hacker II                   9.00
+Firework Celebration      12.00                                  6.00           Boulder Dash Construction 8.00          Hardball                    8.00
+                                       Battle in Normandy
+4th & Inches              10.00                                  8.00           Dark Castle              11.00          Hypercard                  25.00
+                                       Bop N Wrestle
+                           5.00                                                 Defender of the Crown    12.00          Pawn, The                  10.00
+Ghosts & Goblins                       Boulder Dash Construction 8.00
+Golf                       6.00        Bruce Lee                 7.00           Earl Weaver Baseball     14.00          Silicon Dreams              8.00
+                           5.00        California Games         11.00           FileNotes                  6.00         Thunder                     7.00
+Graphics Magician Jr
+Hacker II                 13.00                                                 GBA champ Basketball      16.00         Trust & Betrayal           13.00
+                                       Choplifter/David
+Halls of Montezuma         6.00                                     6.00        Ghosts & Goblins           7.00
+                                           Midnite Magic
+                           9.00                                    12.00        Guild of Thieves          10.00         Amiga
+Infiltrator II                         Chuck Yeager
+                                                                                                           9.00         Dark Castle                 11.00
+Instant Music              9.00         Commando                    7.00        Gunship
+                           9.00                                    10.00        Hacker                     9.00         Guild of Thieves            13.00
+Into the Eagles Nest                    816/Paint
+                           5.00                                     7.00        Hardball                   9.00         Hardball                    10.00
+Jeopardy                                Eternal Dagger
+Jet                        7.00                                     9.00        Hat Trick                 11.00         Into the Eagles Nest        12.00
+                                        Gamemaker Sports Lib
+                           7.00                                    13.00        Jewels of Darkness         7.00         Jewels of Darkness          11.00
+Karate Champ                            GBA Champ Baseketball
+                           7.00                                    14.00        Lords of Conquest          7.00         Lurking Horror              10.00
+Kung Fu Master                          GFL Champ Football
+                          14.00         Golf                        4.00        Mech Brigade               6.00         Plutos                       8.00
+Labyrinth
+LodeRunner                 6.00         Guild of Thieves           10.00        Newsroom Pro              15.00         Q-Ball                      15.00
+                           9.00         Hacker II                  15.00        Paper Models:XMAS Kit      8.00         Roadwar Europa               9.00
+Might and Magic
+Ms Pac-Man                 7.00         Halls of Montezuma          8.00        Pawn, The                 10.00         SDI                         10.00
+Ole                        4.00         Infiltrator II              8.00        Rebel Charge at Chickamauga 7.00
+                          11.00                                     6.00        Rings of Zilfin            6.00         Atari XE/XL
+Outragious Pages                        Intrigue
+                           9.00                                     8.00        Roadwar Europa             7.00         Goonies                      7.00
+Paper Models: XMAS Kit                  Karate Champ
+                          12.00                                     7.00        Robot Rascals              6.00         LodeRunner                   5.00
+PaperBoy                                Kung Fu Master
+                                                                    4.00        Search & Destroy           5.00         Phantasie II                 7.00
+Paperclip III             12.00         Match Wits
+                           7.00                                     7.00        SDI                        6.00         Rainy Day Games              5.00
+Pastfinder                              Panzer Strike
+                          10.00         Pathwords                   5.00        Shard of Spring            6.00
+Pawn, The
+PlayNet                    2.00         Postcards                   7.00        Shiloh                     7.00         BOOKS
+                                                                    9.00        Soko-Ban                  11.00         Kings Quest Hints            4.00
+Postcards                 11.00         Print Magic
+                                                                                                           7.00         CP/M Primer                  4.00
+ Project Space Station    12.00         Project Space Station       9.00        Space Quest
+ Rad Warrior                7.00        Rad Warrior                 6.00        Street Spts Basketball     8.00         Pascal Prgms
+                                                                                                           7.00            for DataBase              3.00
+ Rainy Day Games            4.00        Roadwar Europa              7.00        Superbike Challenge
+                                                                                                          11.00         Earl Weaver Baseball         4.00
+ Realms of Darkness         7.00        Rocky Horror Pix Show       8.00        Superstar Indoor Sports
+ Road to Moscow             6.00        Russia Great War in East    7.00        Talisman                   6.00
+
+
+16                                                                                                       Computer Entertainer - February, 1988
+

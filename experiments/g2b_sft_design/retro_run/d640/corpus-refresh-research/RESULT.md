@@ -1,4 +1,4 @@
-Incomplete: pass 61, advanced rights-cleared VGHF retro-source access evidence, 5 opened records; next retrieve/tokenize the complete run and satisfy M1/M2.
+Incomplete: pass 62, measured the complete CC BY Computer Entertainer run at 3.795M D640 tokens, 5 new sources; next find further retro supply and complete Web M1/M2.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
 
@@ -76,3 +76,12 @@ Next-difficulty: 4.0 — remaining work requires resolving Web milestone access 
 
 ### Pass 61: VGHF Computer Entertainer (S399–S403)
 The rights-holder collection record states a full digitized run, CC BY 4.0 with VGHF attribution, and 102 issues (plus 3 volumes); the archive search resolves to 102 documents and two folder records. An individual item record embeds a downloadable unrestricted PDF descriptor and 18.2 MB length; one Commons sample PDF is text-extractable, but this is not evidence that every issue has OCR or that Commons hosts the full run. Exploratory guessed download endpoints return 403, and no PDF corpus/token count was obtained. Treat this as a high-priority rights-cleared retro candidate—not yet included in measured supply. Cards S399–S403 and matching D lane copies.
+
+### Pass 62 — VGHF Computer Entertainer
+The full 102-issue public-download set was retrieved through VGHF's item download API and machine-text extracted. Frozen D640 tokenizer output: 3,795,445 tokens, zero exact duplicate extracted documents, 16.76M chars. Repro artifacts: `vghf_102_item_manifest_pass62.tsv`, `vghf_102_item_measurement_pass62.json`, `measure_vghf_102_pass62.py`; source cards S404-S408 and PDF/OCR sample S404.
+
+Combined with the preexisting ArcadeRTFM + Pan Docs figures, the raw additive upper bound is 10,285,381 tokens (not cross-deduplicated). That is only 0.1582%/0.0791% of 6.5B/13B; 5% share would replay about 31.6x/63.2x. It strengthens source rights/relevance but does not yield a meaningful low-replay retro fraction. OCR and contamination quality remain unverified; no production inclusion until QA, dedup, heldout exclusion, and attribution metadata are applied.
+
+Current source log: 156 opened-source records (157 physical lines including header); Pass 62 added S404–S408. M1 review and same-thread M2 ChatGPT Web round remain incomplete, so no saturation/stop claim is made.
+
+Next-difficulty: 4.0 — remaining work requires more rights-cleared retro supply and corpus-wide OCR/near-dedup/decontamination QA, plus the unavailable same-thread Web milestone review.

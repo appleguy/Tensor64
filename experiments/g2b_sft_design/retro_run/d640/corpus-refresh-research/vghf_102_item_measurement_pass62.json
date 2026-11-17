@@ -1,0 +1,14 @@
+{
+  "retrieved_utc": "2026-11-17T02:28Z",
+  "items_expected": 102,
+  "items_success": 102,
+  "pdf_bytes": 1738284516,
+  "extracted_chars": 16759845,
+  "exact_text_duplicates": 0,
+  "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611",
+  "d640_tokens_raw": 3795445,
+  "d640_tokens_after_exact_text_dedup": 3795445,
+  "known_retro_pool_before": 6489936,
+  "known_retro_pool_additive_upper_bound": 10285381,
+  "caveat": "No near-dedup/cross-source decontamination, OCR-quality adjudication, heldout scan, or semantic quality filter; additive figure is an upper bound."
+}
