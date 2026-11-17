@@ -81,7 +81,7 @@ def main() -> int:
     source_hashes = {
         str(path.relative_to(source_root)): sha256(path)
         for path in sorted(source_root.rglob("*"))
-        if path.is_file() and path.suffix in {".c", ".h", ".S", ".py"} or path.name == "Makefile"
+        if path.is_file() and (path.suffix in {".c", ".h", ".S", ".py"} or path.name == "Makefile")
     }
     rom_hash, deployer_hash = sha256(rom), sha256(live.DEPLOYER)
     output.mkdir(parents=True, exist_ok=False)
@@ -126,6 +126,7 @@ def main() -> int:
             (output / "upload.log").write_text(upload.stdout + upload.stderr, encoding="utf-8")
             if upload.returncode:
                 raise RuntimeError("SC64 ROM upload failed")
+            session.record_rom(rom)
             receipt["upload_sha256"] = rom_hash
             receipt["uploaded_utc"] = dt.datetime.now(dt.timezone.utc).isoformat()
             write_json(receipt_path, receipt)
@@ -163,6 +164,8 @@ def main() -> int:
                     if (match := re.search(rb"variant=([a-z0-9_]+)", line))}
             nonzero = [line.decode("utf-8", errors="replace") for line in kernel_lines
                        if (match := re.search(rb"max_err=([0-9.eE+-]+)", line)) and float(match.group(1)) != 0.0]
+            malformed_kernel_rows = [line.decode("utf-8", errors="replace") for line in kernel_lines
+                                     if not re.search(rb"max_err=([0-9.eE+-]+)", line)]
             missing_markers = [marker.decode("ascii") for marker in MARKERS if marker not in raw]
             missing_variants = sorted(VARIANTS - seen)
             receipt.update({
@@ -170,13 +173,14 @@ def main() -> int:
                 "markers_seen": markers,
                 "kernel_variants_seen": sorted(seen),
                 "kernel_nonzero_max_err": nonzero,
+                "kernel_rows_missing_max_err": malformed_kernel_rows,
                 "missing_markers": missing_markers,
                 "missing_variants": missing_variants,
                 "guest_done": done,
                 "guest_crashed": crashed,
-                "status": "complete" if done and not crashed and not missing_markers and not missing_variants and not nonzero else "attention",
+                "status": "complete" if done and not crashed and not missing_markers and not missing_variants and not nonzero and not malformed_kernel_rows else "attention",
             })
-            session.record_result("PASS" if receipt["status"] == "complete" else "FAIL")
+            session.record_result("OK" if receipt["status"] == "complete" else "FAIL")
             write_json(receipt_path, receipt)
     except Exception as exc:
         receipt.update({"status": "failed", "error": str(exc),
