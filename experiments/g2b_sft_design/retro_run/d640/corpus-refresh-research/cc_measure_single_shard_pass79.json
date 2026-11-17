@@ -1,0 +1,20 @@
+{
+  "compressed_bytes": 430341490,
+  "d640_tokens_exact_unique_docs": 95003615,
+  "exact_unique_docs": 11251,
+  "filter": "English AND Written AND exact license Public Domain or CC0; exact text SHA256 within shard; no near/source-family dedup or quality/heldout filtering",
+  "license_rows": {
+    "CC0": 24,
+    "Public Domain": 11249
+  },
+  "manifest_sha256": "fbd6667327a0d19f0154fb5c6bd1450e9d3d7d44dc6f6dead8effca2ab3e3bc1",
+  "metadata_bytes_read": 425152412,
+  "path": "common_corpus_7/subset_1_1.parquet",
+  "pleias_tokens_selected_rows": 75124364,
+  "range_requests": 5,
+  "revision": "307910e4c5d040d6f318e6edf2a2b97849155771",
+  "rows_read": 67289,
+  "selected_docs": 11273,
+  "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611",
+  "within_shard_exact_duplicate_docs": 22
+}

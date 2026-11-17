@@ -387,3 +387,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Six folder-index samples span 86.23M–102.85M exact-unique tokens per shard, with no obvious monotonic trend. These are six selected shards, not a probability sample; global exact cross-shard dedup and near-dup remain unmeasured.
 - No web round this pass; 185 opened-source records, saturation 0/3; M1/M2 and integration remain pending.
 - Next: widen shard sampling; quantify exact cross-shard duplicates within sampled files at minimum, then incorporate heldout and quality removal.
+
+
+## Pass 79 (2026-11-17)
+- Re-read TASK/GOAL/CURSOR; measured folder 7 shard `common_corpus_7/subset_1_1.parquet` (430,341,490 compressed bytes), pinned G4a. Under English + Written + exact PD/CC0 and D640 tokenizer SHA 27ac228a…c611: scanned 67,289 rows, selected 11,273, 22 exact within-shard duplicates, 11,251 unique docs; 95,003,615 D640 tokens and 75,124,364 PleIAs tokens. Receipt/script `cc_measure_single_shard_pass79.json` / `.py`.
+- Seven folder-index convenience samples span 86.23M–102.85M tokens/shard. This observed range should not be interpreted as the full distribution; no cross-file exact dedup or semantic/quality/heldout filtering.
+- No new search round; 185 sources; saturation and M1/M2 unchanged.
+- Next: measure other shard patterns/folders; quantify cross-shard dedup and verify row metadata/license coverage before settling capacity.
