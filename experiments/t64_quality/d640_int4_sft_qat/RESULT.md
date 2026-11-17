@@ -1,0 +1,14 @@
+# D640 SFT INT4 QAT quality review
+
+**MEASURED-PHYS — quality BPB only; CPU review_pack comparison.** QAT candidate versus its unquantized SFT source:
+
+| Set | N | SFT BPB | INT4 QAT BPB | Relative change |
+|---|---:|---:|---:|---:|
+| heldout200 | 200 | 1.51098082845439 | 1.3790138673778156 | -8.7339% |
+| fixed95 | 95 | 1.8258867970896342 | 1.6370979448332341 | -10.3396% |
+
+QAT: SFT `final.pt` SHA256 `a06bc844b27cb6dcc3fb5ab2f26747457699ff93d19cc52d4aeb2f30bf1829b1`; 1200 steps, lr `1e-4`, seq512, batch16, GA32, coalesce1, all tensors Q15 INT4 (`--qat-bits 4`, no hot INT3); final train loss 2.7803 and validation NLL 2.7806. Exported with `review_pack/export_ckpt.py` and scored using the CPU `cond_gap_nll` review path.
+
+Checkpoint: `/Volumes/Vault/Tensor64/d640-int4-sft-qat/final.pt`, SHA256 `200d5d78061e7658205d11c4be33a5e9926ae38fe5aeee0cde2ef098e8d882d4`; `SHA256SUMS` accompanies it. Tokenizer SHA256 `27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611`.
+
+Exact host sampler inputs (SHA256): fixed95 `1e8b5f752c862b684f54eb37da274188d140510c8f7172f2f6692bb616428a13`; heldout200 IDs `050003669fcecf7a947e05330e8450e6f4cecfd124917cb8dc626c1dea68ee36`; panel391 IDs `62a96f1343b60be094001cbd48970f088741c0ec2bd2207b980b6b0d55715a4c`.
