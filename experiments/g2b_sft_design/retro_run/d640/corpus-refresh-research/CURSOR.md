@@ -409,3 +409,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Folder8 contains only 1.067B exact PD/CC0 English-written PleIAs tokens (~4.6% of total) versus ~2.20–2.59B in the other individual folders. This supports pass80's heterogeneity; the single zero-yield shard is one member of a generally lower-selected folder. Full-corpus D640 exact dedup is not yet done.
 - No web round this pass; 185 opened sources, saturation 0/3; M1/M2/integration outstanding.
 - Next: inspect folder8's remaining eligible shards and other license-language bins; prioritize full exact dedup, then source-quality/heldout filters.
+
+
+## Pass 82 (2026-11-17)
+- Re-read TASK/GOAL/CURSOR; followed pass81's folder8 heterogeneity lead by measuring its highest English-written PD/CC0 metadata shard, `common_corpus_8/subset_87_8.parquet` (450,146,022 compressed bytes), pinned G4a. Tokenizer SHA 27ac228a…c611: scanned 65,645 rows; 12,675 eligible; 24 in-shard exact duplicates; 12,651 exact unique; 104,750,638 D640 tokens vs 83,045,051 PleIAs. Receipt/script `cc_measure_single_shard_pass82.json` / `.py`.
+- This contrasts with folder8's `subset_1_1` zero eligible rows: folder8 is heterogeneous within-folder, not wholly ineligible. Its 1.067B all-folder English-written PD/CC0 PleIAs metadata remains valid, while whole-shard averages conceal eligibility; per-file selection needs exact metadata. Do not infer whole-folder D640 ratio from one or two samples.
+- No new search round; source count 185, final search saturation 0/3; Web M1/M2 remain outstanding.
+- Next: complete folder-level shard profiles or inspect other non-PD license bins; globally dedup the 320 selected texts and validate quality/heldout.

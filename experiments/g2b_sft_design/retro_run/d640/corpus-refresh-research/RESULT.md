@@ -1,4 +1,4 @@
-Incomplete: pass 81 confirms 320-shard metadata totals but not D640/global unique capacity; quality, heldout filtering, and M1/M2 remain.
+Incomplete: pass 82 shows folder 8 contains both zero-yield and high-yield shards; full D640/global unique capacity, quality, heldout filtering, and M1/M2 remain.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
 
@@ -184,5 +184,8 @@ Pass 80: folder 8 shard yielded zero rows for the target English + Written + exa
 Next-difficulty: 4.0 — remaining work requires full candidate tokenization and global dedup, source-quality/heldout filtering, and required Web reviews.
 
 Pass 81: a successful metadata scan across all 320 pinned G4a shards sums 23.176B PleIAs tokens / 3.466M rows for English + Written + exact PD/CC0. This is not D640-tokenized or globally unique. Folder 8 contributes 1.067B (~4.6%), much lower than other folder ranges (~2.20–2.59B); the selected pool is not shard-uniform. A misspelled `Publc Domain` label contributes another 56.6M but remains excluded until verified. Receipt/script `cc_manifest_stratification_pass81.json` / `.py`.
+
+
+Pass 82: folder8 `subset_87_8` produced 104.751M D640 tokens across 12,651 exact-unique eligible docs, contrasting with `subset_1_1` zero eligible rows. Folder8 is heterogeneous; shardwise source/license metadata must drive eligibility, not folder-level average. Receipt/script `cc_measure_single_shard_pass82.json` / `.py`.
 
 Next-difficulty: 4.0 — remaining work requires global dedup, source-quality/heldout filtering, complete candidate comparison and required Web reviews.
