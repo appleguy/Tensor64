@@ -1,4 +1,5 @@
-Done: f76864fd; build `/Volumes/NVM/Tensor64-Private/working/b-ecz4/build_resident/g5l2`; saves 928,000 B/token recurring (920,750 amortized over 128 tokens).
-Test: resident-tensor tests passed; host replay matched all 128 expected rows byte-for-byte (SHA-256 9b68cdddf442f21e696a7e703ab4a2b8904ee5c12e7d0a458a85ba52052f7bac); no console/card access.
-Gates: RDRAM estimate 6,884,384 < 7,597,480; projected high-water 7,589,936; I-cache alias overlap false; build hotset audit passed.
-Next-difficulty: 1.0 physical sustained run is delegated to t64-hw-sonnet; host-only scope complete.
+Incomplete: commit c2ba2fee adds only the D256 GEMV/KV scratch-ABI build path; no Monad ROM/build artifact yet.
+Test: `python3 -m unittest -v benchmarks.n64.g3_champ16k_runtime_v1.test_d640_rsp.D640Rsp.test_makefile_propagates_width_only_to_nondefault benchmarks.n64.g3_champ16k_runtime_v1.test_d640_rsp.D640Rsp.test_linked_d512_identity_and_d640_4096_limits benchmarks.n64.g3_champ16k_runtime_v1.test_d640_rsp.D640Rsp.test_counter_and_optional_trace_d512_compatibility` — PASS; D256 images equal D512.
+Oracle floor: 28,533,321 B/token; 1465 ms PI-raw lower bound; no Ares, console, SC64 or card operation performed.
+Tick comparison: b-oqnlw remains open; no Monad/Tick prediction comparison landed; card-write and sustained-run commands remain undone.
+Next-difficulty: 5.0 implement exponent-aware Q6, 4Q/4KV dense 64-layer execution, eps=1e-5/context-2048 RoPE, tied head and fail-closed SD stream loader; then exact Ares and 128-token oracle checks.
