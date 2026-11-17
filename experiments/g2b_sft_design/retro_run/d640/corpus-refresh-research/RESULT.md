@@ -1,4 +1,4 @@
-Incomplete: pass 64, reviewed 7 representative VGHF page renders for readability; no corpus-level OCR accuracy estimate; next design stratified gold QA and resolve Web M1/M2.
+Incomplete: pass 65, 18-page seeded OCR cross-check found median lexical bag agreement 0.970 but is not ground truth; article-level quality filter and M1/M2 remain.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
 
@@ -101,3 +101,10 @@ Convenience sample: issue first pages from 1982/1984/1988/1990 plus page 8 from 
 Current source log: 163 opened-source records (164 physical lines including header); Pass 64 added S413–S415. M1 review/M2 Web follow-up remain outstanding, so no saturation/stop claim is made.
 
 Next-difficulty: 4.0 — remaining work requires stratified ground-truth OCR/near-dedup/semantic decontamination, further rights-cleared retro supply, and completing required Web reviews.
+
+### Pass 65 — independent OCR disagreement screen
+Seed 65 selected two issues per volume grouping (9 volumes), then a uniform random page from each (18 pages). Embedded PDF text and Tesseract 5 output had median normalized word-bag F1 0.970 (mean 0.947, minimum 0.710); low values were concentrated in dense release/availability tables. Sequence edit rate is not valid OCR accuracy here because different column-reading order dominates. Files `vghf_ocr_sample_pass65.tsv`, `vghf_ocr_sample_pass65.json`, and both scripts preserve the measurements. This is an anomaly/engine-disagreement screen, not a ground-truth quality estimate. Use article-level segmentation, remove mail-order/ad boilerplate and poorly ordered tables, and require a stratified manual transcription QA before the source enters training.
+
+Current source log: 166 opened-source records (167 physical lines including header); Pass 65 added S416–S418. M1 review and M2 Web follow-up remain incomplete; do not mark saturation or stop condition met.
+
+Next-difficulty: 4.0 — remaining work is manual ground-truth OCR and content cleanup, global dedup/semantic contamination, broader retro volume, and Web milestone completion.
