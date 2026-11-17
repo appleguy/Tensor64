@@ -2,7 +2,7 @@
 
 - Native goal verified active; stop only after every checklist item passes and RESULT.md starts `Done:`.
 - W `/Volumes/NVM/AI_Coding_Projects/.lane-worktrees/Tensor64/t64-corpus-refresh`; branch `lane/t64-corpus-refresh-20261116-2110`; canonical repo read-only.
-- 2026-11-17 07:41Z; App-server flip at 07:45Z. Latest pre-flip WIP commit will include runner + refreshed status/cursor.
+- 2026-11-17 07:41Z; App-server flip at 07:45Z. Latest pre-flip WIP commit `ced0f03c` includes runner and refreshed status/cursor; exact PID 73297 runs from runner session 43701.
 - Schema frozen with tok-sonnet: D640 SHA `27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611`; fit requires license != null and nonempty rights_note; no heldout text in manifests.
 - Common Corpus 320/320 tokenized/enriched; 3,465,761 fit rows / 29,313,199,053 D640 tokens. Summary `manifests/schema5/enrichment.summary.json`; log `logs/enrich_cc_schema5_resume_071020.log`.
 - Acquired sets: 7,867,892 docs / 10,584,669,601 tokens (nonfit); strict retro Arc+Pan 4,395 / 6,489,861 fit tokens. Current-mix FineWeb 4,007,337 / 4,933,293,170; DCLM 3,698,843 / 6,005,970,790; P2 789,952 / 960,502,224; old retro 34,947 / 139,121,594; Cosmopedia complete. All candidates are tokenized.
