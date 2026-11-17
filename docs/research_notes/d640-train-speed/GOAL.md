@@ -27,3 +27,9 @@ Pass 43: independent 124M RTX4090 full-run report ~120k tok/s, alongside ~160k p
 
 
 Pass 44: M4 Max 124M full-sequence benchmark shows MLX ~2.12× PyTorch MPS; M4 not owner M5. Muon on 2×4090 speeds time-to-quality via fewer tokens but not tok/s; dataloader gain confounded with runtime upgrade.
+
+
+Pass 45: Official v2 SDK/API confirms live GPU availability is a separate catalog query (`include=AVAILABILITY&product=POD`) from rate; per-DC stock must be checked. No matched 3070/M5 Pro/D640 throughput and no measured D640 cost/B; spot remains contradictory and unbudgeted.
+
+
+Pass 46: matched 124M GPT-2 compile uplift is +13.4% on 4090 / +26.5% H100; checkpoint only memory gated. Current Runpod Pod page confirms 3090/4090/5090 and H100/H200 prices. 3070, M5 Pro and D640 measured rates remain missing; Muon results favor separating tok/s from time-to-quality.
