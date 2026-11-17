@@ -270,6 +270,10 @@ def main() -> None:
     if best["name"] == tagged("qat_fused"):
         extra = [*extra, "--qat-fused"]
     moe = "grouped_mm" if "grouped_mm" in best["name"] else "compact"
+    unpinned = invoke(tagged("best_unpinned"), [*extra, "--no-pin-p-cores"], moe=moe)
+    unpinned["loss_equal_to_baseline"] = all(
+        abs(unpinned.get("step_metrics", {}).get(s, {}).get("loss", 1e9) - base_steps.get(s, {}).get("loss", -1e9)) <= 1e-3
+        for s in ("50", "100", "150", "200"))
     pinned = invoke(tagged("best_pinned"), [*extra, "--pin-p-cores"], moe=moe)
     pinned["loss_equal_to_baseline"] = all(
         abs(pinned.get("step_metrics", {}).get(s, {}).get("loss", 1e9) - base_steps.get(s, {}).get("loss", -1e9)) <= 1e-3

@@ -230,6 +230,14 @@ class TestKernelOptimizationsInc2(unittest.TestCase):
         self.assertTrue(torch.allclose(y_ref, y_opt, atol=1e-5, rtol=1e-5))
         self.assertTrue(torch.allclose(x_ref.grad, x_opt.grad, atol=1e-5, rtol=1e-5))
         self.assertTrue(torch.allclose(pool_ref.w_gate_up.grad, pool_opt.w_gate_up.grad, atol=1e-4, rtol=1e-4))
+        self.assertTrue(torch.allclose(pool_ref.w_down.grad, pool_opt.w_down.grad, atol=1e-4, rtol=1e-4))
+        with torch.no_grad():
+            y_ref_eval, drop_ref_eval = pool_ref(x_ref, idx, weights, capacity, qat=True)
+            y_opt_eval, drop_opt_eval = kopt.moe_forward_compact(
+                pool_opt, x_opt, idx, weights_opt, capacity, qat=True
+            )
+        self.assertAlmostEqual(float(drop_ref_eval.item()), float(drop_opt_eval.item()), places=6)
+        self.assertTrue(torch.allclose(y_ref_eval, y_opt_eval, atol=1e-5, rtol=1e-5))
 
     def test_end_to_end_model_flags_fwd_bwd_parity(self):
         for dev in _test_devices():
