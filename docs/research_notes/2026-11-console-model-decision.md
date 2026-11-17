@@ -27,6 +27,28 @@ What Falcon gives up against Monad:
 
 The Tick prices come from `codesign/event_sim/results/tick_quant_format_per_token_v1.md`. Their attention component is extrapolated, not captured on the console.
 
+## Capacity bound on the format
+
+Arithmetic from the published safetensors (tensor64-lead, 2026-11-17; not Tick, not physical):
+
+- Falcon-H1-Tiny has 91.13M parameters. The tied embedding and LM head is 16.78M, `mamba.in_proj` 20.74M, the FFN 28.31M, `mamba.out_proj` 9.44M and attention 15.73M.
+- With scales, W8 is 94.0 MB, W6 71.2 MB and W4 g64 48.4 MB. SC64 SDRAM is 67.1 MB, so W8 everywhere does not fit and has to stream from SD.
+- Keeping every weight in SDRAM, with about 60 MB free for weights, allows a mean of 5.27 bits per parameter. For example, about one third of the weights at W8 and two thirds at W4.
+- Decode reads every weight byte once per token, so ms/token scales with mean bits. The format choice is therefore a mixed-precision allocation under a bit budget, ranked by KL per byte.
+- RDRAM (8.39 MB) holds:
+  - the Mamba SSM state: 4.72 MB in FP32, or 2.36 MB in FP16;
+  - the conv state: 0.26 MB in FP32;
+  - FP16 KV: 12,288 B per token, so 0.79 MB at 64 context;
+  - code and buffers.
+- Lane t64-falcon-layout (t-train.8.12) turns this into deterministic layout plans.
+
+The low-bit research synthesis (`2026-11-17_low_bit_quant_small_lms.md`, 85e968b9) ranks the candidates in this order:
+
+1. Mixed groupwise W4, with the Mamba A/D/dt, conv and state paths kept in high precision.
+2. Quamba2-style Mamba W4 calibration.
+3. GPTQ W4 as the baseline.
+4. Mixed W3, exploratory.
+
 ## Open work that picks the weight format
 
 1. Falcon 8-bit per-row RTN produces only `<|pad|>` in the PC study, and int8_pc and int4_g64 give NaN in the quant sweep. 8-bit g32 is fine (KL 0.0022). Find the cause before trusting any Falcon low-bit number.
