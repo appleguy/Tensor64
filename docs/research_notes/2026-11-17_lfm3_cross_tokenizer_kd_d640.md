@@ -149,3 +149,9 @@ Pass 16 opened 37 source URLs (S299–S335) and logged 18 distinct queries, taki
 
 
 Pass 16 follow-up search (2026-11-17 07:33Z): six additional queries on offline cross-tokenizer caches, scalar span likelihoods, ULD cache fit and Chinese terminology rediscovered already-recorded CSD/BLD/ORDA/Megatron/Reddit leads. No pages opened or new sources counted. Lane corpus: 328 opened sources, 406 queries; research remains unsaturated.
+
+
+Follow-up discovery round 2 (2026-11-17 07:37Z): six distinct queries on sub-200M studies, answer/EOS/Unicode handling, LFM3 tokenizer configuration, GitHub reports and Chinese terminology rediscovered only existing candidates (CSD/ACTD/CTPD/ByteSampler/ALM/OPD/Reddit); no pages opened or sources added. This is a second consecutive no-new-candidate round but not saturation. Lane corpus: 328 sources, 412 queries.
+
+
+Pass 17 package-registry breadth (2026-11-17 07:39Z): six GitHub/PyPI/HN/Reddit/Japanese queries found no new x-token KD family. S336 `tokenizer-adapter` maps new-vocabulary embeddings, not teacher logits, and the PyPI page conflicts on Apache-2.0 vs MIT; S337 `silverspoon-kd` provides generic logit/intermediate KD but no vocabulary mapping. Both excluded, so ranking unchanged. Corpus through this pass: 330 source records, 418 query rows. Last three six-query discovery rounds added no relevant candidate, but other topic-specific saturation and final handoffs remain pending.
