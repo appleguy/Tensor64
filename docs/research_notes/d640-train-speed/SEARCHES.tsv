@@ -165,3 +165,13 @@ utc_date	round	query	opened_urls	sources
 2026-11-17	54	MacBook Air M5 from scratch language model training GPT-2 throughput tokens per second PyTorch MLX	none opened	S232
 2026-11-17	54	Runpod H200 B200 small language model training benchmark full-step throughput 100M	https://www.lancedb.com/blog/practical-llm-pretraining	S232
 2026-11-17	54	Runpod GPU Pod H100 126M transformer training tok/s cost per billion tokens	none opened	S232
+2026-11-17	55	124M GPT-2 H100 single GPU full pretraining model card tokens per second and compute cost	https://ctxnn.github.io/gpt-2/	S233-S235
+2026-11-17	55	124M GPT-2 RTX 4090 FP8 BF16 end-to-end training comparison	https://www.runcrate.ai/benchmarks/training	S233-S235
+2026-11-17	55	torch.compile GPT-2 124M RTX 4090 measured training throughput ablation	https://www.runcrate.ai/benchmarks/training	S233-S235
+2026-11-17	55	RTX 3070 GPT-2 124M full pretraining tokens per second benchmark	none opened	S233-S235
+2026-11-17	55	MacBook Air M5 GPT-2 124M training benchmark AdamW PyTorch MPS MLX repository	none opened	S233-S235
+2026-11-17	56	RTX 3070 GPT-2 124M training throughput benchmark	none opened	no new direct matched rate
+2026-11-17	56	PyTorch MPS GPT-2 124M M5 MacBook training benchmark throughput	https://github.com/lingengyuan/gpt2-from-scratch; https://arxiv.org/abs/2609.22991	S237, S239 (M5 repo re-opened; no new rate conclusion)
+2026-11-17	56	Runpod H200 B200 124M language model training tokens per second actual pod	none opened	no new matched training throughput
+2026-11-17	56	D640 recurrent MoE torch.compile CUDA graph small model benchmark	https://docs.pytorch.org/tutorials/recipes/regional_compilation.html	S236
+2026-11-17	56	RTX 4090 FP8 BF16 GPT-2 training throughput benchmark	https://openreview.net/pdf?id=nEev1u9Kzm; https://www.preprints.org/frontend/manuscript/8f1a997022d215fbbad8b9fb1c614e3e/download_pub	S238; LLMQ re-opened at S40
