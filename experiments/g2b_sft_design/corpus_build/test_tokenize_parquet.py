@@ -6,6 +6,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from tokenizers import Tokenizer
 
+from tokenize_current_mix import build_current_mix
 from tokenize_parquet import (
     EXPECTED_SHA,
     MANIFEST_SCHEMA_VERSION,
@@ -73,3 +74,39 @@ def test_tokenize_file_writes_fit_corpus_schema(tmp_path):
     assert rows[0]['split'] == 'train'
     assert rows[0]['source_family'] == 'web'
     assert rows[0]['topic'] == 'education'
+
+
+def test_current_mix_retokenizes_and_builds_parquet_pointers(tmp_path):
+    raw_rows = [{'text': '  P2  one  '}, {'text': 'P2 two'}]
+    text_path = tmp_path / 'p2.jsonl'
+    provenance_path = tmp_path / 'current_p2.jsonl'
+    text_path.write_text(''.join(json.dumps(row) + '\n' for row in raw_rows))
+    provenance = []
+    for i, row in enumerate(raw_rows):
+        provenance.append({
+            'doc_id': f'p2-{i}',
+            'source': 'current_p2:test',
+            'license': None,
+            'rights_note': 'legacy provenance unverified',
+            'source_original_sha256': hashlib.sha256(row['text'].encode()).hexdigest(),
+            'source_family': 'test-family',
+            'topic': 'test-topic',
+        })
+    provenance_path.write_text(''.join(json.dumps(row) + '\n' for row in provenance))
+    parquet_path = tmp_path / 'out' / 'p2.parquet'
+    manifest_path = tmp_path / 'manifest' / 'current_p2.jsonl'
+
+    receipt = build_current_mix(text_path, provenance_path, parquet_path, manifest_path, batch_size=1)
+    rows = [json.loads(line) for line in manifest_path.read_text().splitlines()]
+    parquet_rows = pq.read_table(parquet_path).to_pylist()
+
+    assert receipt['rows'] == 2
+    assert receipt['tokenizer_sha256'] == EXPECTED_SHA
+    assert len(rows) == len(parquet_rows) == 2
+    assert rows[0]['doc_id'] == 'p2-0'
+    assert rows[0]['rights_note'] == 'legacy provenance unverified'
+    assert rows[0]['raw_sha256'] == provenance[0]['source_original_sha256']
+    assert rows[0]['shard_offset'] == f'{parquet_path.resolve()}#row=0'
+    assert rows[1]['shard_offset'].endswith('#row=1')
+    assert parquet_rows[0]['text'] == raw_rows[0]['text']
+    assert all('text' not in row for row in rows)
