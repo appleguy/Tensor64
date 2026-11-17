@@ -202,7 +202,7 @@ def main() -> None:
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--remaining", action="store_true", help="Reuse prior baseline and run only remaining arms")
     parser.add_argument("--tag", default="", help="Prefix new run names to preserve previous run artifacts")
-    parser.add_argument("--only", choices=("baseline", "perf2", "grouped_mm", "perf2_grouped_mm", "qat_fused"))
+    parser.add_argument("--only", choices=("baseline", "perf2", "perf2_nocg", "grouped_mm", "perf2_grouped_mm", "qat_fused"))
     args = parser.parse_args()
     done = completed_names() if args.resume else set()
     if not args.resume and OUT.exists():
@@ -211,6 +211,8 @@ def main() -> None:
     arms = [
         ("baseline", [], 16, 32, "compact"),
         ("perf2", PERF2, 16, 32, "compact"),
+        # perf2 without --perf-cudagraphs: r8 perf2 OOMed with 8 GiB of CUDA-graph private pools on the 24 GiB card
+        ("perf2_nocg", [a for a in PERF2 if a != "--perf-cudagraphs"], 16, 32, "compact"),
         ("grouped_mm", [], 16, 32, "grouped_mm"),
         ("perf2_grouped_mm", PERF2, 16, 32, "grouped_mm"),
         ("qat_fused", ["--qat-fused"], 16, 32, "compact"),
