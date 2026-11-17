@@ -44,6 +44,8 @@ OVERRIDES = {
 ADDITIONS = [
     dict(model_id="PleIAs/Monad", parameters=56_656_128, vocabulary_size=8192,
         hidden_size=256, layer_count=64, intermediate_size=768, tied=True,
+        num_attention_heads=4, num_key_value_heads=4, head_dim=64,
+        max_position_embeddings=2048, rope_theta=10000, rms_norm_eps=1e-5,
         family="llama", revision="d8fce6b01ee5c5575bf00a74f6e6463ab5796112",
         source_kind="HF safetensors metadata + config.json"),
     dict(model_id="PleIAs/Baguettotron", parameters=320_956_992, vocabulary_size=65_536,
@@ -231,6 +233,115 @@ def load_models():
     return rows
 
 
+def owner_focus_analysis(models):
+    """Per-unit transfer floors and independent what-if deltas for Falcon/Monad."""
+    by_id = {m["model_id"]: m for m in models}
+    falcon = by_id["tiiuae/Falcon-H1-Tiny-90M-Instruct"]
+    monad = by_id["PleIAs/Monad"]
+    rate = PI_BYTES / PI_FLOOR_S
+
+    def unit(name, count, byte_count):
+        return {
+            "unit": name,
+            "units_per_token": count,
+            "bytes_per_unit": byte_count,
+            "pi_floor_ms_per_unit": byte_count / rate * 1000,
+            "total_bytes_per_token": count * byte_count,
+            "total_pi_floor_ms": count * byte_count / rate * 1000,
+            "evidence": "FLOOR",
+        }
+
+    # Falcon G64 bodies use the pinned execution plan's row padding: 1,696
+    # rows for Mamba in-projection, plus 512x768 Mamba out, GQA, and SwiGLU.
+    f_geometry = json.loads((REPO / "codesign/candidates/real-checkpoint-plans-v1/falcon-h1-90m.json").read_text())["geometry"]
+    f_hidden, f_ffn, f_layers = f_geometry["hidden"], f_geometry["ffn"], f_geometry["layers"]
+    f_mamba = ceil_pack((1696 + f_ffn) * f_hidden)
+    f_attention = ceil_pack(2 * f_hidden * f_hidden + 2 * f_geometry["kv_heads"] * f_geometry["head_dim"] * f_hidden)
+    f_ffn_bytes = ceil_pack(3 * f_hidden * f_ffn)
+    f_head = ceil_pack(falcon["vocabulary_size"] * f_hidden)
+    f_plan = json.loads((REPO / "codesign/candidates/real-checkpoint-plans-v1/falcon-h1-90m.json").read_text())
+    if (f_mamba + f_attention + f_ffn_bytes) * f_layers != f_plan["streaming_schedule"]["body_weight_bytes"]:
+        raise AssertionError("Falcon per-layer G64 decomposition differs from pinned execution plan")
+    f_other = falcon["int4_g64"]["full_unembedding_bytes_per_token"] - f_head - f_layers * (f_mamba + f_attention + f_ffn_bytes)
+    if f_other < 0:
+        raise AssertionError("Falcon G64 unit decomposition exceeds full model bytes")
+    f_units = [unit("Mamba2 in/out projections", f_layers, f_mamba),
+               unit("GQA Q/K/V/O projections", f_layers, f_attention),
+               unit("SwiGLU gate/up/down", f_layers, f_ffn_bytes),
+               unit("tied full-vocabulary head", 1, f_head),
+               unit("norm/scalar and tensor-count residual", 1, f_other)]
+
+    d, f, layers = monad["hidden_size"], monad["intermediate_size"], monad["layer_count"]
+    attn_params = 4 * d * d  # 4Q/4KV, head_dim 64, no GQA reduction
+    ffn_params = 3 * d * f  # SwiGLU gate/up/down
+    norm_params = 2 * d
+    m_attention, m_ffn = ceil_pack(attn_params), ceil_pack(ffn_params)
+    m_norm, m_final_norm = ceil_pack(norm_params), ceil_pack(d)
+    m_head = ceil_pack(monad["vocabulary_size"] * d)
+    m_units = [unit("Llama self-attention Q/K/V/O", layers, m_attention),
+               unit("SwiGLU gate/up/down", layers, m_ffn),
+               unit("two RMSNorm vectors", layers, m_norm),
+               unit("final RMSNorm", 1, m_final_norm),
+               unit("tied 8K output head", 1, m_head)]
+    if sum(x["total_bytes_per_token"] for x in m_units) != monad["int4_g64"]["full_unembedding_bytes_per_token"]:
+        raise AssertionError("Monad per-layer G64 decomposition differs from full parameter screen")
+    kv_per_position = layers * 2 * monad["num_key_value_heads"] * monad["head_dim"] * 2  # BF16 K and V
+
+    def optimizer_savings(model):
+        q = model["int4_g64"]
+        full = q["full_unembedding_bytes_per_token"]
+        return [
+            {"optimization": "6 MB weight residency", "bytes_saved_per_token": full - q["best_6mb_streamed_bytes_per_token"],
+             "pi_floor_ms_saved": (full - q["best_6mb_streamed_bytes_per_token"]) / rate * 1000,
+             "effect": "PI transfer only; abstract divisible residency; not additive to other rows"},
+            {"optimization": "2K-row output shortlist", "bytes_saved_per_token": full - q["shortlist_2k_bytes_per_token"],
+             "pi_floor_ms_saved": (full - q["shortlist_2k_bytes_per_token"]) / rate * 1000,
+             "output_changes": q["shortlist_output_changes"],
+             "effect": "PI transfer only; output support changes; not additive to other rows"},
+            {"optimization": "layer fusion", "bytes_saved_per_token": 0, "pi_floor_ms_saved": 0.0,
+             "non_pi_ms_saved": None,
+             "effect": "does not remove cartridge weights; CPU/RSP/SP-DMA time awaits model-specific SIM-TICK timeline"},
+        ]
+
+    monad_kv = {
+        "dtype_baseline": "BF16 assumption (2 bytes per K/V element)",
+        "bytes_per_context_position": kv_per_position,
+        "bytes_at_context_128": kv_per_position * 128,
+        "bytes_at_context_2048": kv_per_position * monad["max_position_embeddings"],
+        "int8_bytes_at_context_128": kv_per_position * 128 // 2,
+        "int8_storage_and_attention_read_bytes_saved_at_context_128": kv_per_position * 128 // 2,
+        "max_context_under_strict_rdram_bf16_no_other_allocations": STRICT_RDRAM // kv_per_position,
+        "max_context_under_strict_rdram_int8_no_other_allocations": STRICT_RDRAM // (kv_per_position // 2),
+        "max_context_with_6mb_weights_bf16_no_other_allocations": (STRICT_RDRAM - RDRAM_CAP) // kv_per_position,
+        "max_context_with_6mb_weights_int8_no_other_allocations": (STRICT_RDRAM - RDRAM_CAP) // (kv_per_position // 2),
+        "pi_bytes_saved": 0,
+        "non_pi_ms_saved": None,
+        "effect": "KV is RDRAM/SP-DMA traffic, not cartridge PI; conversion cost and timing require SIM-TICK/runtime measurement",
+    }
+    return {
+        "scope": "Owner 2026-11-16 direction: detailed work on Falcon-H1-Tiny-90M and Monad; other checkpoints retain floor-only screens",
+        "pi_rate_bytes_per_second": rate,
+        "falcon": {"evidence": "FLOOR", "geometry_source": "pinned v1 falcon-h1-90m execution plan",
+                   "unit_timeline": f_units,
+                   "full_g64_bytes": falcon["int4_g64"]["full_unembedding_bytes_per_token"],
+                   "full_pi_floor_seconds": falcon["int4_g64"]["pi_floor_seconds"]["full_unembedding"],
+                   "optimizations": optimizer_savings(falcon)},
+        "monad": {"evidence": "FLOOR", "geometry_source": monad["source"], "unit_timeline": m_units,
+                  "monad_hidden_size": d, "attention_heads": monad["num_attention_heads"],
+                  "key_value_heads": monad["num_key_value_heads"], "head_dim": monad["head_dim"],
+                  "full_g64_bytes": monad["int4_g64"]["full_unembedding_bytes_per_token"],
+                  "full_pi_floor_seconds": monad["int4_g64"]["pi_floor_seconds"]["full_unembedding"],
+                  "kv": monad_kv, "optimizations": optimizer_savings(monad),
+                  "host_int4_pack": {"commit": "ea104864", "pack_bytes": 28_665_345,
+                                     "bytes_per_token": 28_533_321,
+                                     "current_pi_floor_seconds": 28_533_321 / rate,
+                                     "fp32_greedy_ids_matching": 13, "generated_tokens": 128,
+                                     "first_divergence_token": 4,
+                                     "evidence": "FLOOR", "source": "b-sss9z host oracle result; no console/card I/O"}},
+        "tick_scope": "Per-unit rows above are PI transfer FLOORs only, not SIM-TICK timelines; full non-PI unit timelines require checkpoint-specific attention/KV and Falcon Mamba2 state/scan lowering.",
+    }
+
+
 def solve_aggregate_residency(models):
     """Run the placer on an optimistic divisible two-object aggregate split."""
     sys.path.insert(0, str(REPO / "codesign/rdram_placer"))
@@ -295,12 +406,64 @@ def table_rows(models):
     return "\n".join(lines)
 
 
+def deep_report(focus):
+    lines = [
+        "## Owner-selected Falcon and Monad deep dive",
+        "Only Falcon-H1-Tiny-90M and Monad receive model-specific timing/optimization work; all other candidates remain floor-only.",
+        "### Per-unit cartridge-transfer timeline (`FLOOR`, not `SIM-TICK`)",
+        "Each unit's seconds are bytes divided by today's measured D640 raw-PI slope. These are transfer floors only; they are not CPU/RSP/SP-DMA schedules or wall-time predictions.",
+        "| Model | Unit per decode | Count | G64 B/unit | PI floor ms/unit | Total MB/token | Total PI floor ms | Label |",
+        "|---|---|---:|---:|---:|---:|---:|---|",
+    ]
+    for name, model in (("Falcon-H1-Tiny-90M", focus["falcon"]), ("PleIAs/Monad", focus["monad"])):
+        for row in model["unit_timeline"]:
+            lines.append(
+                f"| {name} | {row['unit']} | {row['units_per_token']} | {row['bytes_per_unit']:,} | "
+                f"{row['pi_floor_ms_per_unit']:.3f} | {row['total_bytes_per_token']/1e6:.3f} | "
+                f"{row['total_pi_floor_ms']:.3f} | FLOOR |"
+            )
+        lines.append(
+            f"| {name} | **whole weight stream** | 1 | {model['full_g64_bytes']:,} | "
+            f"{model['full_pi_floor_seconds']*1000:.3f} | {model['full_g64_bytes']/1e6:.3f} | "
+            f"{model['full_pi_floor_seconds']*1000:.3f} | FLOOR |"
+        )
+    monad = focus["monad"]
+    kv = monad["kv"]
+    lines.extend([
+        "",
+        f"Monad host INT4 oracle pack is {monad['host_int4_pack']['pack_bytes']:,} B and streams {monad['host_int4_pack']['bytes_per_token']:,} B/token (commit `{monad['host_int4_pack']['commit']}`), giving a separate current-path `FLOOR` of {monad['host_int4_pack']['current_pi_floor_seconds']:.3f} s/token; this is not the hypothetical affine G64 row above and is not `MEASURED-PHYS`. Host fixed-point INT4 greedy IDs match FP32 on {monad['host_int4_pack']['fp32_greedy_ids_matching']}/{monad['host_int4_pack']['generated_tokens']} tokens; first divergence is generated token {monad['host_int4_pack']['first_divergence_token']} (host-only quality warning, not console evidence).",
+        f"Monad pinned geometry is d={monad['monad_hidden_size']}, 64 layers, 4Q/4KV heads × d64. BF16 KV costs {kv['bytes_per_context_position']:,} B/context position ({kv['bytes_at_context_128']:,} B at ctx128, already above the entire 8 MiB RDRAM); INT8 halves it to {kv['int8_bytes_at_context_128']:,} B at ctx128, which still cannot coexist with a 6,000,000 B weight pin. Ignoring all other allocations, strict-RDRAM maxima are ctx{kv['max_context_under_strict_rdram_bf16_no_other_allocations']} BF16 or ctx{kv['max_context_under_strict_rdram_int8_no_other_allocations']} INT8, and only ctx{kv['max_context_with_6mb_weights_bf16_no_other_allocations']} / ctx{kv['max_context_with_6mb_weights_int8_no_other_allocations']} with 6 MB weights. KV reads use RDRAM/SP-DMA, not PI.",
+        "### Ranked independent optimization deltas (PI-floor savings only)",
+        "These are independent what-ifs against full G64 transfer, not additive and not wall-time savings. Non-PI fusion/KV savings are intentionally withheld until the checkpoint-aware `SIM-TICK` per-unit timeline exists.",
+        "| Model | Rank by known PI-floor saving | Weight bytes avoided/token | PI floor ms saved | Effect / caveat | Label |",
+        "|---|---|---:|---:|---|---|",
+    ])
+    for name, model in (("Falcon-H1-Tiny-90M", focus["falcon"]), ("PleIAs/Monad", focus["monad"])):
+        opts = sorted(model["optimizations"], key=lambda x: -x["pi_floor_ms_saved"])
+        for rank, opt in enumerate(opts, 1):
+            lines.append(
+                f"| {name} | {rank}. {opt['optimization']} | {opt['bytes_saved_per_token']:,} | "
+                f"{opt['pi_floor_ms_saved']:.3f} | {opt['effect']} | FLOOR |"
+            )
+        if name == "PleIAs/Monad":
+            lines.append(
+                f"| {name} | {len(opts)+1}. BF16→INT8 KV at ctx128 | {kv['int8_storage_and_attention_read_bytes_saved_at_context_128']:,} RDRAM B | "
+                f"0.000 PI ms | halves KV storage/read bytes; non-PI ms saved requires Tick's RDRAM/SP-DMA timeline | FLOOR |"
+            )
+    lines.extend([
+        "",
+        "Fusion removes no cartridge weights, so its PI-floor saving is exactly 0 ms; any CPU/RSP/SP-DMA speedup must come from the per-unit Tick event timeline. Likewise KV compression changes RDRAM cache traffic/capacity, not PI bytes. The owner-selected full CPU/RSP/PI/SP-DMA `SIM-TICK` timelines and non-PI optimization deltas are still not supplied by the old synthetic CLI; do not interpret this floor table as satisfying those pending Tick forecasts.",
+    ])
+    return "\n".join(lines) + "\n\n"
+
+
 def render(models):
     pi_rate = PI_BYTES / PI_FLOOR_S
     old_falcon_bytes, old_falcon_rate, old_falcon_measured = 49_800_000, 5_230_000, 10.0
     old_pred = old_falcon_bytes / old_falcon_rate
     current_pred = old_falcon_bytes / pi_rate
     error = old_pred - old_falcon_measured
+    focus = owner_focus_analysis(models)
     v2 = {
         "schema": "tensor64.real-checkpoints-v2",
         "derived_from": ["codesign/candidates/real-checkpoints-v1/results.json",
@@ -340,6 +503,7 @@ def render(models):
             "current_path_floor_seconds": current_pred,
             "source": "docs/research_notes/2026-10-24_arm_prereg_draft_mamba2_hybrid_v1.md:12",
         },
+        "owner_selected_deep_dive": focus,
         "hf_search": {
             "cli": "hf models ls --pipeline-tag text-generation --sort created_at; targeted --search queries for Wisp, KLM-1.5, Rambley-V2.1, VKORE-325M, Tinctura",
             "token_source": "~/.cache/huggingface/token (secret not recorded)",
@@ -399,7 +563,8 @@ def render(models):
         f"{old_pred:.3f} s/token; error {error:+.3f} s ({error/old_falcon_measured:+.2%} vs approximate 10 s). On today's D640 PI "
         f"slope ({pi_rate/1e6:.6f} MB/s), the same ~49.8 MB/token predicts a `FLOOR` of {current_pred:.3f} s/token. This does not "
         "claim a new Falcon run or whole-token runtime. Physical source: `docs/research_notes/2026-10-24_arm_prereg_draft_mamba2_hybrid_v1.md:12`.\n\n"
-        "HF CLI searches used the local token without recording it; only configs and metadata were fetched, never weights. "
+        + deep_report(focus)
+        + "HF CLI searches used the local token without recording it; only configs and metadata were fetched, never weights. "
         "The selected post-cutoff additions are listed in results.json with exact revisions and Hub creation dates. Tinctura-v1 "
         "and Rose-1.5-Medium were found but excluded because Hub `createdAt` predates 2026-10-15. MobileLLM-125M and "
         "MobileLLM-R1.5 gated config fetches returned access denied; geometry/parameter/vocab values use official model cards. "

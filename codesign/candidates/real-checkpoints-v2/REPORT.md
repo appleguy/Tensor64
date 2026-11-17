@@ -53,6 +53,41 @@ Tick's front door takes synthetic groups/layers-per-group/loops/FFN shapes, not 
 
 `MEASURED-PHYS` old configuration: ~49.8 MB/token at 5.23 MB/s PI and ~10 s/token. The PI-only `FLOOR` predicts 9.522 s/token; error -0.478 s (-4.78% vs approximate 10 s). On today's D640 PI slope (19.469340 MB/s), the same ~49.8 MB/token predicts a `FLOOR` of 2.558 s/token. This does not claim a new Falcon run or whole-token runtime. Physical source: `docs/research_notes/2026-10-24_arm_prereg_draft_mamba2_hybrid_v1.md:12`.
 
+## Owner-selected Falcon and Monad deep dive
+Only Falcon-H1-Tiny-90M and Monad receive model-specific timing/optimization work; all other candidates remain floor-only.
+### Per-unit cartridge-transfer timeline (`FLOOR`, not `SIM-TICK`)
+Each unit's seconds are bytes divided by today's measured D640 raw-PI slope. These are transfer floors only; they are not CPU/RSP/SP-DMA schedules or wall-time predictions.
+| Model | Unit per decode | Count | G64 B/unit | PI floor ms/unit | Total MB/token | Total PI floor ms | Label |
+|---|---|---:|---:|---:|---:|---:|---|
+| Falcon-H1-Tiny-90M | Mamba2 in/out projections | 24 | 709,632 | 36.449 | 17.031 | 874.769 | FLOOR |
+| Falcon-H1-Tiny-90M | GQA Q/K/V/O projections | 24 | 368,640 | 18.934 | 8.847 | 454.425 | FLOOR |
+| Falcon-H1-Tiny-90M | SwiGLU gate/up/down | 24 | 663,552 | 34.082 | 15.925 | 817.965 | FLOOR |
+| Falcon-H1-Tiny-90M | tied full-vocabulary head | 1 | 9,437,184 | 484.720 | 9.437 | 484.720 | FLOOR |
+| Falcon-H1-Tiny-90M | norm/scalar and tensor-count residual | 1 | 20,268 | 1.041 | 0.020 | 1.041 | FLOOR |
+| Falcon-H1-Tiny-90M | **whole weight stream** | 1 | 51,261,228 | 2632.921 | 51.261 | 2632.921 | FLOOR |
+| PleIAs/Monad | Llama self-attention Q/K/V/O | 64 | 147,456 | 7.574 | 9.437 | 484.720 | FLOOR |
+| PleIAs/Monad | SwiGLU gate/up/down | 64 | 331,776 | 17.041 | 21.234 | 1090.621 | FLOOR |
+| PleIAs/Monad | two RMSNorm vectors | 64 | 288 | 0.015 | 0.018 | 0.947 | FLOOR |
+| PleIAs/Monad | final RMSNorm | 1 | 144 | 0.007 | 0.000 | 0.007 | FLOOR |
+| PleIAs/Monad | tied 8K output head | 1 | 1,179,648 | 60.590 | 1.180 | 60.590 | FLOOR |
+| PleIAs/Monad | **whole weight stream** | 1 | 31,869,072 | 1636.885 | 31.869 | 1636.885 | FLOOR |
+
+Monad host INT4 oracle pack is 28,665,345 B and streams 28,533,321 B/token (commit `ea104864`), giving a separate current-path `FLOOR` of 1.466 s/token; this is not the hypothetical affine G64 row above and is not `MEASURED-PHYS`. Host fixed-point INT4 greedy IDs match FP32 on 13/128 tokens; first divergence is generated token 4 (host-only quality warning, not console evidence).
+Monad pinned geometry is d=256, 64 layers, 4Q/4KV heads × d64. BF16 KV costs 65,536 B/context position (8,388,608 B at ctx128, already above the entire 8 MiB RDRAM); INT8 halves it to 4,194,304 B at ctx128, which still cannot coexist with a 6,000,000 B weight pin. Ignoring all other allocations, strict-RDRAM maxima are ctx115 BF16 or ctx231 INT8, and only ctx24 / ctx48 with 6 MB weights. KV reads use RDRAM/SP-DMA, not PI.
+### Ranked independent optimization deltas (PI-floor savings only)
+These are independent what-ifs against full G64 transfer, not additive and not wall-time savings. Non-PI fusion/KV savings are intentionally withheld until the checkpoint-aware `SIM-TICK` per-unit timeline exists.
+| Model | Rank by known PI-floor saving | Weight bytes avoided/token | PI floor ms saved | Effect / caveat | Label |
+|---|---|---:|---:|---|---|
+| Falcon-H1-Tiny-90M | 1. 2K-row output shortlist | 8,847,360 | 454.425 | PI transfer only; output support changes; not additive to other rows | FLOOR |
+| Falcon-H1-Tiny-90M | 2. 6 MB weight residency | 6,000,000 | 308.177 | PI transfer only; abstract divisible residency; not additive to other rows | FLOOR |
+| Falcon-H1-Tiny-90M | 3. layer fusion | 0 | 0.000 | does not remove cartridge weights; CPU/RSP/SP-DMA time awaits model-specific SIM-TICK timeline | FLOOR |
+| PleIAs/Monad | 1. 6 MB weight residency | 6,000,000 | 308.177 | PI transfer only; abstract divisible residency; not additive to other rows | FLOOR |
+| PleIAs/Monad | 2. 2K-row output shortlist | 884,736 | 45.443 | PI transfer only; output support changes; not additive to other rows | FLOOR |
+| PleIAs/Monad | 3. layer fusion | 0 | 0.000 | does not remove cartridge weights; CPU/RSP/SP-DMA time awaits model-specific SIM-TICK timeline | FLOOR |
+| PleIAs/Monad | 4. BF16→INT8 KV at ctx128 | 4,194,304 RDRAM B | 0.000 PI ms | halves KV storage/read bytes; non-PI ms saved requires Tick's RDRAM/SP-DMA timeline | FLOOR |
+
+Fusion removes no cartridge weights, so its PI-floor saving is exactly 0 ms; any CPU/RSP/SP-DMA speedup must come from the per-unit Tick event timeline. Likewise KV compression changes RDRAM cache traffic/capacity, not PI bytes. The owner-selected full CPU/RSP/PI/SP-DMA `SIM-TICK` timelines and non-PI optimization deltas are still not supplied by the old synthetic CLI; do not interpret this floor table as satisfying those pending Tick forecasts.
+
 HF CLI searches used the local token without recording it; only configs and metadata were fetched, never weights. The selected post-cutoff additions are listed in results.json with exact revisions and Hub creation dates. Tinctura-v1 and Rose-1.5-Medium were found but excluded because Hub `createdAt` predates 2026-10-15. MobileLLM-125M and MobileLLM-R1.5 gated config fetches returned access denied; geometry/parameter/vocab values use official model cards. `MobileLLM-125M` has no Hub safetensors count, so its published rounded 124.6M parameter count is marked in results.json.
 
 ## Close alternative

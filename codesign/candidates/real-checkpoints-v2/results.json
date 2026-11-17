@@ -117,6 +117,7 @@
       "active_parameters": 56656128,
       "evidence_label": "FLOOR",
       "family": "llama",
+      "head_dim": 64,
       "hidden_size": 256,
       "int4_g64": {
         "active_parameters_per_token": 56656128,
@@ -136,8 +137,11 @@
       },
       "intermediate_size": 768,
       "layer_count": 64,
+      "max_position_embeddings": 2048,
       "model_id": "PleIAs/Monad",
       "model_type": "llama",
+      "num_attention_heads": 4,
+      "num_key_value_heads": 4,
       "parameters": 56656128,
       "rank_by_full_unembedding_floor": 3,
       "rdram_placer_result": {
@@ -153,6 +157,8 @@
         "stream_bytes_per_token": 25869072
       },
       "revision": "d8fce6b01ee5c5575bf00a74f6e6463ab5796112",
+      "rms_norm_eps": 1e-05,
+      "rope_theta": 10000,
       "runtime_work": "New dense Llama/GQA kernels and KV cache",
       "source": "https://huggingface.co/PleIAs/Monad/tree/d8fce6b01ee5c5575bf00a74f6e6463ab5796112",
       "source_kind": "HF safetensors metadata + config.json",
@@ -1706,6 +1712,191 @@
     "rdram": "optimistic divisible active-weight upper bound: place min(active G64 bytes, 6,000,000) bytes resident and stream the remainder; this is not a deployed layout or measured residency",
     "shortlist": "output projection rows capped at 2048; changes logits/support and does not imply token-quality equivalence; unchanged one-row embedding lookup is excluded",
     "tick": "No exact checkpoint mapping into current Tick CLI's synthetic groups/layers/loops/FFN shape; no proxy Tick times were substituted."
+  },
+  "owner_selected_deep_dive": {
+    "falcon": {
+      "evidence": "FLOOR",
+      "full_g64_bytes": 51261228,
+      "full_pi_floor_seconds": 2.6329206345678475,
+      "geometry_source": "pinned v1 falcon-h1-90m execution plan",
+      "optimizations": [
+        {
+          "bytes_saved_per_token": 6000000,
+          "effect": "PI transfer only; abstract divisible residency; not additive to other rows",
+          "optimization": "6 MB weight residency",
+          "pi_floor_ms_saved": 308.17685068736716
+        },
+        {
+          "bytes_saved_per_token": 8847360,
+          "effect": "PI transfer only; output support changes; not additive to other rows",
+          "optimization": "2K-row output shortlist",
+          "output_changes": true,
+          "pi_floor_ms_saved": 454.42525694956413
+        },
+        {
+          "bytes_saved_per_token": 0,
+          "effect": "does not remove cartridge weights; CPU/RSP/SP-DMA time awaits model-specific SIM-TICK timeline",
+          "non_pi_ms_saved": null,
+          "optimization": "layer fusion",
+          "pi_floor_ms_saved": 0.0
+        }
+      ],
+      "unit_timeline": [
+        {
+          "bytes_per_unit": 709632,
+          "evidence": "FLOOR",
+          "pi_floor_ms_per_unit": 36.4486924844963,
+          "total_bytes_per_token": 17031168,
+          "total_pi_floor_ms": 874.768619627911,
+          "unit": "Mamba2 in/out projections",
+          "units_per_token": 24
+        },
+        {
+          "bytes_per_unit": 368640,
+          "evidence": "FLOOR",
+          "pi_floor_ms_per_unit": 18.93438570623184,
+          "total_bytes_per_token": 8847360,
+          "total_pi_floor_ms": 454.42525694956413,
+          "unit": "GQA Q/K/V/O projections",
+          "units_per_token": 24
+        },
+        {
+          "bytes_per_unit": 663552,
+          "evidence": "FLOOR",
+          "pi_floor_ms_per_unit": 34.081894271217315,
+          "total_bytes_per_token": 15925248,
+          "total_pi_floor_ms": 817.9654625092155,
+          "unit": "SwiGLU gate/up/down",
+          "units_per_token": 24
+        },
+        {
+          "bytes_per_unit": 9437184,
+          "evidence": "FLOOR",
+          "pi_floor_ms_per_unit": 484.7202740795351,
+          "total_bytes_per_token": 9437184,
+          "total_pi_floor_ms": 484.7202740795351,
+          "unit": "tied full-vocabulary head",
+          "units_per_token": 1
+        },
+        {
+          "bytes_per_unit": 20268,
+          "evidence": "FLOOR",
+          "pi_floor_ms_per_unit": 1.0410214016219264,
+          "total_bytes_per_token": 20268,
+          "total_pi_floor_ms": 1.0410214016219264,
+          "unit": "norm/scalar and tensor-count residual",
+          "units_per_token": 1
+        }
+      ]
+    },
+    "monad": {
+      "attention_heads": 4,
+      "evidence": "FLOOR",
+      "full_g64_bytes": 31869072,
+      "full_pi_floor_seconds": 1.636885040548159,
+      "geometry_source": "https://huggingface.co/PleIAs/Monad/tree/d8fce6b01ee5c5575bf00a74f6e6463ab5796112",
+      "head_dim": 64,
+      "host_int4_pack": {
+        "bytes_per_token": 28533321,
+        "commit": "ea104864",
+        "current_pi_floor_seconds": 1.4655515009052864,
+        "evidence": "FLOOR",
+        "first_divergence_token": 4,
+        "fp32_greedy_ids_matching": 13,
+        "generated_tokens": 128,
+        "pack_bytes": 28665345,
+        "source": "b-sss9z host oracle result; no console/card I/O"
+      },
+      "key_value_heads": 4,
+      "kv": {
+        "bytes_at_context_128": 8388608,
+        "bytes_at_context_2048": 134217728,
+        "bytes_per_context_position": 65536,
+        "dtype_baseline": "BF16 assumption (2 bytes per K/V element)",
+        "effect": "KV is RDRAM/SP-DMA traffic, not cartridge PI; conversion cost and timing require SIM-TICK/runtime measurement",
+        "int8_bytes_at_context_128": 4194304,
+        "int8_storage_and_attention_read_bytes_saved_at_context_128": 4194304,
+        "max_context_under_strict_rdram_bf16_no_other_allocations": 115,
+        "max_context_under_strict_rdram_int8_no_other_allocations": 231,
+        "max_context_with_6mb_weights_bf16_no_other_allocations": 24,
+        "max_context_with_6mb_weights_int8_no_other_allocations": 48,
+        "non_pi_ms_saved": null,
+        "pi_bytes_saved": 0
+      },
+      "monad_hidden_size": 256,
+      "optimizations": [
+        {
+          "bytes_saved_per_token": 6000000,
+          "effect": "PI transfer only; abstract divisible residency; not additive to other rows",
+          "optimization": "6 MB weight residency",
+          "pi_floor_ms_saved": 308.17685068736716
+        },
+        {
+          "bytes_saved_per_token": 884736,
+          "effect": "PI transfer only; output support changes; not additive to other rows",
+          "optimization": "2K-row output shortlist",
+          "output_changes": true,
+          "pi_floor_ms_saved": 45.442525694956416
+        },
+        {
+          "bytes_saved_per_token": 0,
+          "effect": "does not remove cartridge weights; CPU/RSP/SP-DMA time awaits model-specific SIM-TICK timeline",
+          "non_pi_ms_saved": null,
+          "optimization": "layer fusion",
+          "pi_floor_ms_saved": 0.0
+        }
+      ],
+      "unit_timeline": [
+        {
+          "bytes_per_unit": 147456,
+          "evidence": "FLOOR",
+          "pi_floor_ms_per_unit": 7.573754282492736,
+          "total_bytes_per_token": 9437184,
+          "total_pi_floor_ms": 484.7202740795351,
+          "unit": "Llama self-attention Q/K/V/O",
+          "units_per_token": 64
+        },
+        {
+          "bytes_per_unit": 331776,
+          "evidence": "FLOOR",
+          "pi_floor_ms_per_unit": 17.040947135608658,
+          "total_bytes_per_token": 21233664,
+          "total_pi_floor_ms": 1090.620616678954,
+          "unit": "SwiGLU gate/up/down",
+          "units_per_token": 64
+        },
+        {
+          "bytes_per_unit": 288,
+          "evidence": "FLOOR",
+          "pi_floor_ms_per_unit": 0.014792488832993625,
+          "total_bytes_per_token": 18432,
+          "total_pi_floor_ms": 0.946719285311592,
+          "unit": "two RMSNorm vectors",
+          "units_per_token": 64
+        },
+        {
+          "bytes_per_unit": 144,
+          "evidence": "FLOOR",
+          "pi_floor_ms_per_unit": 0.0073962444164968125,
+          "total_bytes_per_token": 144,
+          "total_pi_floor_ms": 0.0073962444164968125,
+          "unit": "final RMSNorm",
+          "units_per_token": 1
+        },
+        {
+          "bytes_per_unit": 1179648,
+          "evidence": "FLOOR",
+          "pi_floor_ms_per_unit": 60.59003425994189,
+          "total_bytes_per_token": 1179648,
+          "total_pi_floor_ms": 60.59003425994189,
+          "unit": "tied 8K output head",
+          "units_per_token": 1
+        }
+      ]
+    },
+    "pi_rate_bytes_per_second": 19469340.36939314,
+    "scope": "Owner 2026-11-16 direction: detailed work on Falcon-H1-Tiny-90M and Monad; other checkpoints retain floor-only screens",
+    "tick_scope": "Per-unit rows above are PI transfer FLOORs only, not SIM-TICK timelines; full non-PI unit timelines require checkpoint-specific attention/KV and Falcon Mamba2 state/scan lowering."
   },
   "physical_anchor": {
     "bead": "b-ecz.3",
