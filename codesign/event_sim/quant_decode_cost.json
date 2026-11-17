@@ -5,6 +5,12 @@
       "read_params": 56656128,
       "formats": [
         {
+          "rsp_cycles_per_mac": 0.518,
+          "rsp_cycles_label": "MEASURED-PHYS",
+          "decode_compute_ms": 469.54,
+          "decode_compute_label": "SIM-TICK (cycles x MACs; GEMV batch 1)",
+          "token_ms_overlap": 1466.48,
+          "token_ms_serial": 1936.02,
           "format": "int4_8x64_tile_anchor",
           "note": "existing floor: INT4 + 1 scale byte/256",
           "bits_per_weight": 4.0312,
@@ -20,6 +26,12 @@
           "required_decode_melem_per_s": 38.63
         },
         {
+          "rsp_cycles_per_mac": 0.962,
+          "rsp_cycles_label": "ANALYTIC",
+          "decode_compute_ms": 872.05,
+          "decode_compute_label": "SIM-TICK (cycles x MACs; GEMV batch 1)",
+          "token_ms_overlap": 2932.96,
+          "token_ms_serial": 3805.01,
           "format": "int8_per_channel",
           "note": "fp16 scale per output row",
           "bits_per_weight": 8.0625,
@@ -35,6 +47,12 @@
           "required_decode_melem_per_s": 19.32
         },
         {
+          "rsp_cycles_per_mac": 0.5727,
+          "rsp_cycles_label": "ANALYTIC",
+          "decode_compute_ms": 519.13,
+          "decode_compute_label": "SIM-TICK (cycles x MACs; GEMV batch 1)",
+          "token_ms_overlap": 1637.0,
+          "token_ms_serial": 2156.13,
           "format": "int4_group32",
           "note": "fp16 scale per 32 weights",
           "bits_per_weight": 4.5,
@@ -50,6 +68,12 @@
           "required_decode_melem_per_s": 34.61
         },
         {
+          "rsp_cycles_per_mac": 0.518,
+          "rsp_cycles_label": "MEASURED-PHYS (kernel is 64-input groups)",
+          "decode_compute_ms": 469.54,
+          "decode_compute_label": "SIM-TICK (cycles x MACs; GEMV batch 1)",
+          "token_ms_overlap": 1546.06,
+          "token_ms_serial": 2015.6,
           "format": "int4_group64",
           "note": "fp16 scale per 64 weights",
           "bits_per_weight": 4.25,
@@ -65,6 +89,96 @@
           "required_decode_melem_per_s": 36.65
         },
         {
+          "rsp_cycles_per_mac": 0.4907,
+          "rsp_cycles_label": "ANALYTIC",
+          "decode_compute_ms": 444.8,
+          "decode_compute_label": "SIM-TICK (cycles x MACs; GEMV batch 1)",
+          "token_ms_overlap": 1500.58,
+          "token_ms_serial": 1945.38,
+          "format": "int4_group128",
+          "note": "fp16 scale per 128 weights",
+          "bits_per_weight": 4.125,
+          "bytes_per_token": 29213316,
+          "pi_floor_ms": 1500.58,
+          "label": "FLOOR",
+          "decode_work": {
+            "elements": 56656128,
+            "scale_loads": 442626,
+            "lut_lookups": 0,
+            "label": "DECODE-WORK (unpriced; needs RSP/CPU probe)"
+          },
+          "required_decode_melem_per_s": 37.76
+        },
+        {
+          "rsp_cycles_per_mac": 0.6,
+          "rsp_cycles_label": "ANALYTIC (assumption, no source)",
+          "decode_compute_ms": 543.9,
+          "decode_compute_label": "SIM-TICK (cycles x MACs; GEMV batch 1)",
+          "token_ms_overlap": 1182.28,
+          "token_ms_serial": 1726.18,
+          "format": "int3_group64",
+          "note": "3-bit planes, fp16 scale per 64",
+          "bits_per_weight": 3.25,
+          "bytes_per_token": 23016552,
+          "pi_floor_ms": 1182.28,
+          "label": "FLOOR",
+          "decode_work": {
+            "elements": 56656128,
+            "scale_loads": 885252,
+            "lut_lookups": 0,
+            "label": "DECODE-WORK (unpriced; needs RSP/CPU probe)"
+          },
+          "required_decode_melem_per_s": 47.92
+        },
+        {
+          "rsp_cycles_per_mac": 1.136,
+          "rsp_cycles_label": "ANALYTIC (frozen, Ares K=40 only)",
+          "decode_compute_ms": 1029.78,
+          "decode_compute_label": "SIM-TICK (cycles x MACs; GEMV batch 1)",
+          "token_ms_overlap": 1029.78,
+          "token_ms_serial": 1634.56,
+          "format": "ternary_5trit_row",
+          "note": "5 trits/byte, fp16 row scale",
+          "bits_per_weight": 1.6625,
+          "bytes_per_token": 11773852,
+          "pi_floor_ms": 604.78,
+          "label": "FLOOR",
+          "decode_work": {
+            "elements": 56656128,
+            "scale_loads": 221313,
+            "lut_lookups": 0,
+            "label": "DECODE-WORK (unpriced; needs RSP/CPU probe)"
+          },
+          "required_decode_melem_per_s": 93.68
+        },
+        {
+          "rsp_cycles_per_mac": 0.735,
+          "rsp_cycles_label": "ANALYTIC (frozen)",
+          "decode_compute_ms": 666.28,
+          "decode_compute_label": "SIM-TICK (cycles x MACs; GEMV batch 1)",
+          "token_ms_overlap": 750.29,
+          "token_ms_serial": 1416.57,
+          "format": "ternary_2bit_row",
+          "note": "2 bits/weight, fp16 row scale",
+          "bits_per_weight": 2.0625,
+          "bytes_per_token": 14606658,
+          "pi_floor_ms": 750.29,
+          "label": "FLOOR",
+          "decode_work": {
+            "elements": 56656128,
+            "scale_loads": 221313,
+            "lut_lookups": 0,
+            "label": "DECODE-WORK (unpriced; needs RSP/CPU probe)"
+          },
+          "required_decode_melem_per_s": 75.51
+        },
+        {
+          "rsp_cycles_per_mac": null,
+          "rsp_cycles_label": "UNPRICED (RSP has no vector gather)",
+          "decode_compute_ms": null,
+          "decode_compute_label": "SIM-TICK (cycles x MACs; GEMV batch 1)",
+          "token_ms_overlap": null,
+          "token_ms_serial": null,
           "format": "codebook16_row_scale",
           "note": "16-entry fp16 codebook per matrix, fp16 row scale",
           "bits_per_weight": 4.0645,
@@ -80,6 +194,12 @@
           "required_decode_melem_per_s": 38.32
         },
         {
+          "rsp_cycles_per_mac": null,
+          "rsp_cycles_label": "UNPRICED (RSP has no vector gather)",
+          "decode_compute_ms": null,
+          "decode_compute_label": "SIM-TICK (cycles x MACs; GEMV batch 1)",
+          "token_ms_overlap": null,
+          "token_ms_serial": null,
           "format": "codebook256_row_scale",
           "note": "256-entry fp16 codebook per matrix, fp16 row scale",
           "bits_per_weight": 8.095,
@@ -100,6 +220,12 @@
       "read_params": 74353856,
       "formats": [
         {
+          "rsp_cycles_per_mac": 0.518,
+          "rsp_cycles_label": "MEASURED-PHYS",
+          "decode_compute_ms": 616.22,
+          "decode_compute_label": "SIM-TICK (cycles x MACs; GEMV batch 1)",
+          "token_ms_overlap": 1924.56,
+          "token_ms_serial": 2540.78,
           "format": "int4_8x64_tile_anchor",
           "note": "existing floor: INT4 + 1 scale byte/256",
           "bits_per_weight": 4.0313,
@@ -115,6 +241,12 @@
           "required_decode_melem_per_s": 38.63
         },
         {
+          "rsp_cycles_per_mac": 0.962,
+          "rsp_cycles_label": "ANALYTIC",
+          "decode_compute_ms": 1144.45,
+          "decode_compute_label": "SIM-TICK (cycles x MACs; GEMV batch 1)",
+          "token_ms_overlap": 3834.21,
+          "token_ms_serial": 4978.66,
           "format": "int8_per_channel",
           "note": "fp16 scale per output row",
           "bits_per_weight": 8.0312,
@@ -130,6 +262,12 @@
           "required_decode_melem_per_s": 19.39
         },
         {
+          "rsp_cycles_per_mac": 0.5727,
+          "rsp_cycles_label": "ANALYTIC",
+          "decode_compute_ms": 681.29,
+          "decode_compute_label": "SIM-TICK (cycles x MACs; GEMV batch 1)",
+          "token_ms_overlap": 2148.35,
+          "token_ms_serial": 2829.64,
           "format": "int4_group32",
           "note": "fp16 scale per 32 weights",
           "bits_per_weight": 4.5,
@@ -145,6 +283,12 @@
           "required_decode_melem_per_s": 34.61
         },
         {
+          "rsp_cycles_per_mac": 0.518,
+          "rsp_cycles_label": "MEASURED-PHYS (kernel is 64-input groups)",
+          "decode_compute_ms": 616.22,
+          "decode_compute_label": "SIM-TICK (cycles x MACs; GEMV batch 1)",
+          "token_ms_overlap": 2029.0,
+          "token_ms_serial": 2645.22,
           "format": "int4_group64",
           "note": "fp16 scale per 64 weights",
           "bits_per_weight": 4.25,
@@ -160,6 +304,96 @@
           "required_decode_melem_per_s": 36.65
         },
         {
+          "rsp_cycles_per_mac": 0.4907,
+          "rsp_cycles_label": "ANALYTIC",
+          "decode_compute_ms": 583.74,
+          "decode_compute_label": "SIM-TICK (cycles x MACs; GEMV batch 1)",
+          "token_ms_overlap": 1969.32,
+          "token_ms_serial": 2553.06,
+          "format": "int4_group128",
+          "note": "fp16 scale per 128 weights",
+          "bits_per_weight": 4.125,
+          "bytes_per_token": 38338708,
+          "pi_floor_ms": 1969.32,
+          "label": "FLOOR",
+          "decode_work": {
+            "elements": 74353856,
+            "scale_loads": 580890,
+            "lut_lookups": 0,
+            "label": "DECODE-WORK (unpriced; needs RSP/CPU probe)"
+          },
+          "required_decode_melem_per_s": 37.76
+        },
+        {
+          "rsp_cycles_per_mac": 0.6,
+          "rsp_cycles_label": "ANALYTIC (assumption, no source)",
+          "decode_compute_ms": 713.8,
+          "decode_compute_label": "SIM-TICK (cycles x MACs; GEMV batch 1)",
+          "token_ms_overlap": 1551.59,
+          "token_ms_serial": 2265.39,
+          "format": "int3_group64",
+          "note": "3-bit planes, fp16 scale per 64",
+          "bits_per_weight": 3.25,
+          "bytes_per_token": 30206254,
+          "pi_floor_ms": 1551.59,
+          "label": "FLOOR",
+          "decode_work": {
+            "elements": 74353856,
+            "scale_loads": 1161779,
+            "lut_lookups": 0,
+            "label": "DECODE-WORK (unpriced; needs RSP/CPU probe)"
+          },
+          "required_decode_melem_per_s": 47.92
+        },
+        {
+          "rsp_cycles_per_mac": 1.136,
+          "rsp_cycles_label": "ANALYTIC (frozen, Ares K=40 only)",
+          "decode_compute_ms": 1351.46,
+          "decode_compute_label": "SIM-TICK (cycles x MACs; GEMV batch 1)",
+          "token_ms_overlap": 1351.46,
+          "token_ms_serial": 2130.24,
+          "format": "ternary_5trit_row",
+          "note": "5 trits/byte, fp16 row scale",
+          "bits_per_weight": 1.6313,
+          "bytes_per_token": 15161216,
+          "pi_floor_ms": 778.78,
+          "label": "FLOOR",
+          "decode_work": {
+            "elements": 74353856,
+            "scale_loads": 145222,
+            "lut_lookups": 0,
+            "label": "DECODE-WORK (unpriced; needs RSP/CPU probe)"
+          },
+          "required_decode_melem_per_s": 95.48
+        },
+        {
+          "rsp_cycles_per_mac": 0.735,
+          "rsp_cycles_label": "ANALYTIC (frozen)",
+          "decode_compute_ms": 874.4,
+          "decode_compute_label": "SIM-TICK (cycles x MACs; GEMV batch 1)",
+          "token_ms_overlap": 969.74,
+          "token_ms_serial": 1844.14,
+          "format": "ternary_2bit_row",
+          "note": "2 bits/weight, fp16 row scale",
+          "bits_per_weight": 2.0312,
+          "bytes_per_token": 18878908,
+          "pi_floor_ms": 969.74,
+          "label": "FLOOR",
+          "decode_work": {
+            "elements": 74353856,
+            "scale_loads": 145222,
+            "lut_lookups": 0,
+            "label": "DECODE-WORK (unpriced; needs RSP/CPU probe)"
+          },
+          "required_decode_melem_per_s": 76.67
+        },
+        {
+          "rsp_cycles_per_mac": null,
+          "rsp_cycles_label": "UNPRICED (RSP has no vector gather)",
+          "decode_compute_ms": null,
+          "decode_compute_label": "SIM-TICK (cycles x MACs; GEMV batch 1)",
+          "token_ms_overlap": null,
+          "token_ms_serial": null,
           "format": "codebook16_row_scale",
           "note": "16-entry fp16 codebook per matrix, fp16 row scale",
           "bits_per_weight": 4.032,
@@ -175,6 +409,12 @@
           "required_decode_melem_per_s": 38.63
         },
         {
+          "rsp_cycles_per_mac": null,
+          "rsp_cycles_label": "UNPRICED (RSP has no vector gather)",
+          "decode_compute_ms": null,
+          "decode_compute_label": "SIM-TICK (cycles x MACs; GEMV batch 1)",
+          "token_ms_overlap": null,
+          "token_ms_serial": null,
           "format": "codebook256_row_scale",
           "note": "256-entry fp16 codebook per matrix, fp16 row scale",
           "bits_per_weight": 8.0432,

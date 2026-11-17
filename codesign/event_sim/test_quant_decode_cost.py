@@ -21,6 +21,13 @@ class QuantDecodeCostTest(unittest.TestCase):
         g = ct.load_geometries()["tiiuae/Falcon-H1-Tiny-90M-Instruct"]
         self.assertEqual(q._read_params(g), g.num_parameters - 32768 * 512)
 
+    def test_anchor_rsp_rate_is_measured_phys(self):
+        g = ct.load_geometries()["PleIAs/Monad"]
+        row = q.price(g, "int4_8x64_tile_anchor")
+        self.assertAlmostEqual(row["rsp_cycles_per_mac"], 62.5 / 120.662, places=3)
+        self.assertEqual(row["token_ms_overlap"], max(row["pi_floor_ms"], row["decode_compute_ms"]))
+        self.assertIsNone(q.price(g, "codebook16_row_scale")["decode_compute_ms"])
+
 
 if __name__ == "__main__":
     unittest.main()
