@@ -1,4 +1,4 @@
-Incomplete: pass 62, measured the complete CC BY Computer Entertainer run at 3.795M D640 tokens, 5 new sources; next find further retro supply and complete Web M1/M2.
+Incomplete: pass 63, exact 13-token decontamination of 102 VGHF issues found zero heldout matches; OCR quality still unverified and M1/M2 remain.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
 
@@ -85,3 +85,12 @@ Combined with the preexisting ArcadeRTFM + Pan Docs figures, the raw additive up
 Current source log: 156 opened-source records (157 physical lines including header); Pass 62 added S404–S408. M1 review and same-thread M2 ChatGPT Web round remain incomplete, so no saturation/stop claim is made.
 
 Next-difficulty: 4.0 — remaining work requires more rights-cleared retro supply and corpus-wide OCR/near-dedup/decontamination QA, plus the unavailable same-thread Web milestone review.
+
+### Pass 63 — VGHF exact decontamination
+Compared all extracted VGHF issue text against 13-token exact shingles from every available question/prompt/answer/reference/source-passage field in the sealed loop_eval_questions95, fixed95, panel391 and blind-screen128 fixtures. The 102-document corpus contained 3,634,243 unique 13-grams and yielded zero matching documents (receipt and script: `vghf_eval_scan_pass63.json`, `scan_vghf_eval_pass63.py`; fixture hashes included). The existing holdout lineage establishes heldout200 as 95 fixed + 105 panel items drawn from fixed95 and panel391. This is a positive exact-overlap screen, not semantic/paraphrase clearance or OCR-noise-proof clearance.
+
+OCR quality remains an open gate: adjacent historical digitization research shows searchable raw OCR can have meaningful word error. None of those benchmark rates transfer to VGHF. See S409-S412. Do not treat all extracted text as clean without a page-level sampled audit.
+
+Current source log: 160 opened-source records (161 physical lines including header); Pass 63 added S409–S412. Integration remains `b-b1lv7` (`tensor64-lead`, integrate). M1 review/M2 Web follow-up remain outstanding; no saturation or stop condition is claimed.
+
+Next-difficulty: 4.0 — remaining work is stratified OCR/near-dedup/semantic decontamination, identifying more rights-cleared retro volume, and completing the required Web reviews.

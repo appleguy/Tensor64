@@ -1,0 +1,22 @@
+{
+  "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611",
+  "method": "exact contiguous D640 13-token shingle; each issue PDF-to-text is a doc; matches against all question/prompt/answer/reference/source_passage fields and question+answer pair in sealed target eval fixtures",
+  "fixture_sha256": {
+    "loop_eval_questions95.jsonl": "c2022e0e7406e3c1792ce9a4897bae58d5a36600229063446e9c3f337c847292",
+    "fixed95_references.jsonl": "1679373d1f996bc21c05c3c06c133988717a0151f4f2edf450e172ab1227eac4",
+    "panel391.jsonl": "5593b9d1ff926eaf3ad2ce0ed2e963d77a026144e80fa6c045985a5380aaecd1",
+    "blind_screen_128_prompts.jsonl": "e95a483b0092a2540dfd9d131bebe6611e942ce5fd8af467a176f431087acecb"
+  },
+  "doc_count": 102,
+  "tokens": 3795445,
+  "unique_13grams": 3634243,
+  "exact_text_duplicates": 0,
+  "ref_13gram_counts": [
+    448,
+    2171,
+    16667,
+    1514
+  ],
+  "match_doc_count": 0,
+  "match_docs": []
+}
