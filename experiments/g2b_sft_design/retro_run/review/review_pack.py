@@ -7,6 +7,8 @@
           response seen set, lowest-ID ties) on the exported-G3 integer CPU path of cond_gap_nll_b.py. Caps as the gate:
           gate answer_cap_tokens (64, 96 story), 64 for the other fixed95 items. Prefix recompute, batch padded to its longest row.
   pack    --label S --ckpt-sha S --score DIR --answers DIR --baseline JSON --meta JSON --out answers.md [--nll-out JSON]
+  benchmarks (or --benchmarks) --label S --backend g3|hf --out DIR [--ckpt F --export DIR --tokenizer F | --hf-model S --hf-revision S]
+          zero-shot ARC-Easy/HellaSwag/PIQA/LAMBADA/BLiMP, fixed 500-item subsets, pinned dataset revisions; see zeroshot_pack.py
   compare --dir NAME=DIR ... [--gain 'B:A' ...] --tokens S --seen S --out compare.md   (runs x branches, earlier reviews)
 """
 from __future__ import annotations
@@ -15,6 +17,7 @@ import argparse
 import json
 import math
 import random
+import sys
 from pathlib import Path
 
 
@@ -205,7 +208,14 @@ def cmd_compare(a):
     Path(a.out).write_text('\n'.join(L), encoding='utf8')
 
 
+def cmd_benchmarks(a):
+    sys.path.insert(0, str(Path(__file__).parent))
+    import zeroshot_pack
+    zeroshot_pack.run(a)
+
+
 def main():
+    sys.argv = [('benchmarks' if x == '--benchmarks' else x) for x in sys.argv]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
     s = sub.add_parser('sets'); s.add_argument('--heldout200', type=Path, required=True)
@@ -219,12 +229,21 @@ def main():
     for n in ('score', 'answers', 'baseline', 'meta', 'out', 'nll_out'):
         s.add_argument('--' + n.replace('_', '-'), type=Path, required=n not in ('baseline', 'nll_out'))
     s.add_argument('--label', required=True); s.add_argument('--ckpt-sha', required=True)
+    s = sub.add_parser('benchmarks')
+    s.add_argument('--label', required=True); s.add_argument('--backend', choices=('g3', 'hf'), required=True)
+    s.add_argument('--out', type=Path, required=True)
+    s.add_argument('--ckpt', type=Path); s.add_argument('--export', type=Path); s.add_argument('--tokenizer', type=Path)
+    s.add_argument('--hf-model'); s.add_argument('--hf-revision')
+    s.add_argument('--tasks', type=lambda v: v.split(','), default='arc_easy,hellaswag,piqa,lambada,blimp'.split(','))
+    s.add_argument('--cache', type=Path, default=Path('/Volumes/NVM/AI_Agent_Runtime/tmp/t38/hf'))
+    s.add_argument('--threads', type=int, default=16); s.add_argument('--batch', type=int, default=24)
+    s.add_argument('--limit', type=int, default=0)
     s = sub.add_parser('compare')
     s.add_argument('--dir', action='append', required=True, help="'NAME=DIR' of a review dir; repeat")
     s.add_argument('--gain', action='append', default=[], help="'B:A' decision line, e.g. 'D640 anneal:D640 plain'")
     s.add_argument('--tokens', required=True); s.add_argument('--seen', required=True); s.add_argument('--out', type=Path, required=True)
     a = ap.parse_args()
-    {'sets': cmd_sets, 'answers': cmd_answers, 'pack': cmd_pack, 'compare': cmd_compare}[a.cmd](a)
+    {'sets': cmd_sets, 'answers': cmd_answers, 'pack': cmd_pack, 'benchmarks': cmd_benchmarks, 'compare': cmd_compare}[a.cmd](a)
 
 
 if __name__ == '__main__':
