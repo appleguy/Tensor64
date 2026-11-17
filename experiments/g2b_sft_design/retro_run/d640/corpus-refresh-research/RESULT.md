@@ -1,4 +1,4 @@
-Incomplete: pass 110 — current P2 provenance/tokenization pass has emitted 200,704/789,952 rows and remains live; final gates incomplete.
+Incomplete: pass 111 — CC v1 at 170/320 shards; current P2 mix re-tokenization at 397,197 rows and running; corpus gates remain open.
 Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
@@ -311,5 +311,12 @@ Latest: Common Corpus acquisition complete (320/320 G4a shards, 143,308,291,891 
 - The P2 output retains null license and an explicit unresolved-rights note for every document, so even completed provenance/tokenization is not clean-corpus admission.
 - Manifest-schema request remains unanswered in mailbox; no schema agreement asserted. Continue checking; pipeline stays incomplete on every global gate.
 - Next: poll session 74896/PID 97435 until it exits normally, validate exact count/hash and sample fields, then continue CC and source-wide dedup/quality/decontamination.
+
+
+## Pass 111 — simultaneous candidate tokenization advances
+- Re-read D/TASK/GOAL/CURSOR; native goal active. Re-polled P2 session 74896/PID 97435: still live at 6:27, CPU-active; latest flushed batch 301,056 rows / 368,166,648 D640 tokens; output now 397,197 complete JSONL lines. Target is 789,952 rows. Continue same process.
+- CC v1 marker snapshot advanced to 170/320 completed shards, 1,933,778 selected eligible docs / 16,431,568,363 D640 tokens (only exact v1 markers); PID 4912 still live. These are pre-dedup candidate counts.
+- Schema request still queued/unanswered at last check; P2 null-license rights unresolved. Full source acquisition, accepted quality policy/language-ID, global exact/near dedup, full decontamination, final manifest and summary remain open.
+- Next: let the two validated jobs complete/advance, then verify row provenance and proceed with cross-source processing.
 
 Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.

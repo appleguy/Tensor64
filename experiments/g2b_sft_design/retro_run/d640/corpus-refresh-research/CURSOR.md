@@ -620,3 +620,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - The P2 output retains null license and an explicit unresolved-rights note for every document, so even completed provenance/tokenization is not clean-corpus admission.
 - Manifest-schema request remains unanswered in mailbox; no schema agreement asserted. Continue checking; pipeline stays incomplete on every global gate.
 - Next: poll session 74896/PID 97435 until it exits normally, validate exact count/hash and sample fields, then continue CC and source-wide dedup/quality/decontamination.
+
+
+## Pass 111 — simultaneous candidate tokenization advances
+- Re-read D/TASK/GOAL/CURSOR; native goal active. Re-polled P2 session 74896/PID 97435: still live at 6:27, CPU-active; latest flushed batch 301,056 rows / 368,166,648 D640 tokens; output now 397,197 complete JSONL lines. Target is 789,952 rows. Continue same process.
+- CC v1 marker snapshot advanced to 170/320 completed shards, 1,933,778 selected eligible docs / 16,431,568,363 D640 tokens (only exact v1 markers); PID 4912 still live. These are pre-dedup candidate counts.
+- Schema request still queued/unanswered at last check; P2 null-license rights unresolved. Full source acquisition, accepted quality policy/language-ID, global exact/near dedup, full decontamination, final manifest and summary remain open.
+- Next: let the two validated jobs complete/advance, then verify row provenance and proceed with cross-source processing.
