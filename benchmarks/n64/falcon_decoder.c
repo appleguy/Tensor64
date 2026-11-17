@@ -740,9 +740,12 @@ static struct {
     uint32_t dma_start_tick;
 } sd_ring;
 
-static void sd_ring_pump(void)
+static void sd_ring_pump_one(void)
 {
-    if (sd_ring.paused || sd_ring.inflight || (SD_PI_REG(0x10) & 3u)) return;
+    if (sd_ring.paused || sd_ring.inflight) return;
+#if !T64_FALCON_SD_BANK
+    if (SD_PI_REG(0x10) & 3u) return;
+#endif
     if (sd_ring.pump_tail == sd_ring.pub_head) return; /* publication barrier: no descriptors published */
 
     sd_t *s = sd_ring.s;
@@ -765,6 +768,27 @@ static void sd_ring_pump(void)
 
     uint8_t *dst = sd_ring.base + off;
     data_cache_hit_invalidate(dst, len);
+#if T64_FALCON_SD_BANK
+    uint32_t read_start = TICKS_READ();
+    bool ok = sd_card_read_bytes(s, T->offset + (uint32_t)desc.slab * T->slab_bytes,
+        dst, len);
+    if (!ok) {
+        memset(dst, 0, len);
+        s->io_failed = true;
+        sd_log_err("sd_ring_read", ((uint32_t)desc.t << 16) | desc.slab);
+    }
+    uint32_t read_ticks = TICKS_READ() - read_start;
+    ++sd_ring.pump_tail;
+    ++sd_ring.issued;
+    ++sd_ring.done;
+    sd_ring.slot_state[i] = SD_SLOT_COMPLETED;
+    sd_ring.total_roofline.desc_issued++;
+    sd_ring.total_roofline.bytes_issued += len;
+    sd_ring.total_roofline.desc_completed++;
+    sd_ring.total_roofline.bytes_completed += len;
+    sd_ring.total_roofline.dma_init_to_irq_ticks += read_ticks;
+    s->prof.bytes += len;
+#else
     SD_PI_REG(0x00) = (uint32_t)dst & 0x1FFFFFFFu;
     SD_PI_REG(0x04) = (sd_pi_base + T->offset + (uint32_t)desc.slab * T->slab_bytes) & 0x1FFFFFFFu;
 
@@ -784,6 +808,20 @@ static void sd_ring_pump(void)
     s->prof.bytes += len;
 
     SD_PI_REG(0x0C) = len - 1u; /* ROM -> RDRAM, starts the DMA */
+#endif
+}
+
+static void sd_ring_pump(void)
+{
+#if T64_FALCON_SD_BANK
+    while (!sd_ring.paused && !sd_ring.inflight) {
+        uint32_t before = sd_ring.pump_tail;
+        sd_ring_pump_one();
+        if (sd_ring.pump_tail == before) break;
+    }
+#else
+    sd_ring_pump_one();
+#endif
 }
 
 static void sd_ring_irq(void)
@@ -817,8 +855,10 @@ static void sd_ring_init(sd_t *s, void *base, uint32_t size)
     sd_ring.s = s;
     sd_ring.base = base;
     sd_ring.size = size;
+#if !T64_FALCON_SD_BANK
     register_PI_handler(sd_ring_irq);
     set_PI_interrupt(1);
+#endif
 }
 
 static void sd_ring_pause(void)
@@ -836,8 +876,13 @@ static void sd_ring_resume(void)
     if (!sd_ring.s) return;
     disable_interrupts();
     sd_ring.paused = false;
+#if !T64_FALCON_SD_BANK
     sd_ring_pump();
     enable_interrupts();
+#else
+    enable_interrupts();
+    sd_ring_pump();
+#endif
 }
 
 static void sd_ring_publish_forward(sd_t *s)
@@ -928,8 +973,13 @@ static const uint8_t *sd_slab_acquire(sd_t *s, uint32_t tensor, uint32_t slab)
         sd_ring_reset(tensor, slab);
     }
     disable_interrupts();
+#if !T64_FALCON_SD_BANK
     sd_ring_pump();
     enable_interrupts();
+#else
+    enable_interrupts();
+    sd_ring_pump();
+#endif
     while (sd_ring.done <= sd_ring.cons) { }
     uint32_t curr = sd_ring.cons % SD_RQ;
     sd_ring.slot_state[curr] = SD_SLOT_ACQUIRED;
