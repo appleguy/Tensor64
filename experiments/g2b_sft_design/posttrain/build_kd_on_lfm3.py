@@ -15,6 +15,7 @@ usage: build_kd_on_lfm3.py RECORDS OUT.jsonl.gz SHARD.bin [SHARD.bin ...] --teac
 import argparse
 import gzip
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -57,14 +58,17 @@ def check_roundtrip(tok, vb, name):
 
 
 def supervised_starts(x, y, svb):
-    """[(byte_start, y_index, nbytes)] for the first consecutive supervised run of content tokens (EOS has 0 bytes)."""
+    """[(byte_start, y_index, nbytes)] for the first consecutive run of supervised targets (an EOS target has 0 bytes).
+
+    y[i] is the next-token target at position i (x[i + 1]); the KD y index is that position i, matching sft_open's
+    kd_cache rows (kd_cache_qwen.student_spans: y index = ids index - 1)."""
     starts, pos, prev = [], 0, None
-    for i, t in enumerate(y):
-        if t == -100:
+    for i in range(len(y) - 1):
+        if y[i] == -100:
             continue
-        b = svb.get(x[i])
+        b = svb.get(x[i + 1])
         if b is None:
-            continue  # special (EOS/BOS): no bytes, cannot anchor a 1:1 row
+            continue  # special target (EOS/BOS): no bytes, cannot anchor a 1:1 row
         if prev is not None and i != prev + 1:
             break  # non-contiguous supervised run: only one assistant span per record
         starts.append((pos, i, len(b)))
@@ -125,9 +129,7 @@ def main():
                             continue
                         pr = {}
                         for c, lp in zip(tids[j], tlps[j]):
-                            p = float(lp)
-                            if p <= 0:
-                                continue
+                            p = math.exp(float(lp))  # lp are teacher logprobs (f16)
                             b = tvb.get(int(c))
                             sid = srev.get(b) if b is not None else None
                             if sid is None:
