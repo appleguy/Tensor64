@@ -1,4 +1,4 @@
-Incomplete: pass 66, retro magazine rights search yielded no new vetted corpus; M1/M2 and unique-capacity validation remain.
+Incomplete: pass 67, Creative Computing rights are not cleared; corpus-wide unique yield and M1/M2 remain.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
 
@@ -116,3 +116,11 @@ Search/open records: `sources/S419.md`–`S421.md`; query log in `SEARCHES.tsv`;
 M1 review and M2 Web follow-up remain incomplete; do not claim saturation or stop condition met.
 
 Next-difficulty: 4.0 — remaining work requires rights scope verification, sufficient unique-token sources and global decontamination, plus required Web reviews.
+
+
+### Pass 67 — Creative Computing chain-of-title check
+Primary records now contradict blanket reuse assumptions: VGHF's official catalog says it holds a partial 45-issue collection and places Ziff Davis's acquisition around June 1982; a contemporaneous 1984 Creative Computing article says the acquisition occurred in 1981. The reported public-domain statement concerns Ahl's works and has not been found as a primary source; it cannot clear the whole magazine, contributors, embedded content, or post-acquisition issues. Exclude this candidate pending rights-holder documentation. See `sources/S422.md`–`S423.md` and query log. No new eligible corpus or D640 yield; measured known retro remains 10,285,381 additive tokens before dedup/filtering.
+
+M1 review and M2 Web follow-up remain incomplete; no saturation/stop claim.
+
+Next-difficulty: 4.0 — remaining work requires rights/unique-yield closure across sources, exact and semantic contamination checks, and required Web rounds.
