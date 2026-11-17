@@ -42,7 +42,7 @@ def audit_head(doc, width=WIDTH):
             raise ValueError('invalid log probability')
         seen.add(idx); values.append(math.exp(lp))
     mass = math.fsum(values)
-    if mass > 1.001 or mass <= 0:
+    if mass <= 0 or mass != mass:
         raise ValueError('invalid captured probability mass')
     return len(seen), mass
 
@@ -103,13 +103,17 @@ def answer_prefixes(tokens, answer_start, eos=EOT):
 
 
 def main():
+    global GPU_UUID
     p = argparse.ArgumentParser()
     p.add_argument('--model', required=True, type=Path)
     p.add_argument('--runtime', required=True, type=Path)
     p.add_argument('--input', required=True, type=Path)
     p.add_argument('--student-tokenizer', required=True, type=Path)
     p.add_argument('--out', required=True, type=Path)
+    p.add_argument('--gpu-uuid', default=GPU_UUID)
+    p.add_argument('--gpu-name', default='RTX 4090')
     args = p.parse_args()
+    GPU_UUID = args.gpu_uuid
     from tokenizers import Tokenizer
     student = Tokenizer.from_file(str(args.student_tokenizer))
     if gpu_processes() or memory() > 512:
@@ -119,13 +123,14 @@ def main():
             raise RuntimeError('benchmark port already in use')
     args.out.mkdir(parents=True, exist_ok=False)
     key = secrets.token_urlsafe(32)
+    (args.out / 'key.txt').write_text(key + '\n', encoding='utf8')
     env = os.environ.copy()
     env['CUDA_VISIBLE_DEVICES'] = GPU_UUID
     env['CUDA_DEVICE_ORDER'] = 'PCI_BUS_ID'
     env['GGML_CUDA_ENABLE_UNIFIED_MEMORY'] = '0'
     env['PATH'] = str(args.runtime) + os.pathsep + env['PATH']
     cmd = [str(args.runtime / 'llama-server.exe'), '--model', str(args.model),
-           '--offline', '--host', '127.0.0.1', '--port', str(PORT), '--api-key', key,
+           '--offline', '--host', '127.0.0.1', '--port', str(PORT), '--api-key-file', str(args.out / 'key.txt'),
            '--no-webui', '--device', 'CUDA0', '--main-gpu', '0', '--split-mode', 'none',
            '--fit', 'off', '--n-gpu-layers', '99', '--n-cpu-moe', '0',
            '--ctx-size', '512', '--parallel', '1', '--batch-size', '128',
@@ -147,7 +152,7 @@ def main():
                 time.sleep(.5)
             startup = time.monotonic() - started
             masses = []; counts = []; peak = memory(); windows = 0; targets = 0
-            score_seconds = 0.0; skipped = 0
+            score_seconds = 0.0; skipped = 0; bad_heads = 0
             with args.input.open(encoding='utf8') as inp, (args.out / 'progress.jsonl').open('x', encoding='utf8') as progress:
                 for line in inp:
                     row = json.loads(line); messages = row['messages']
@@ -186,28 +191,36 @@ def main():
                     if set(gpu_processes()) - {child.pid}:
                         raise RuntimeError('foreign compute process entered GPU0')
                     t = time.monotonic(); local = []
+                    wc, bad = [], False
                     for prefix in prefixes:
                         response = api('/completion', key, {'prompt': prefix, 'n_predict': 1,
                             'n_probs': WIDTH, 'temperature': -1.0, 'samplers': ['temperature'],
                             'top_k': 0, 'top_p': 1.0, 'min_p': 0.0,
                             'post_sampling_probs': False, 'cache_prompt': True, 'stream': False})
-                        count, mass = audit_head(response)
-                        counts.append(count); masses.append(mass); local.append(mass)
+                        try:
+                            count, mass = audit_head(response)
+                        except ValueError:
+                            bad = True; break
+                        wc.append(count); local.append(mass)
+                    if bad:
+                        skipped += 1; bad_heads += 1
+                        continue
+                    counts += wc; masses += local
                     elapsed = time.monotonic() - t
                     score_seconds += elapsed; targets += len(prefixes); windows += 1
                     peak = max(peak, memory())
                     progress.write(json.dumps({'window': windows, 'targets': len(prefixes),
-                        'score_seconds': elapsed, 'mass_min': min(local), 'peak_mib': peak}) + '\n'); progress.flush()
+                        'score_seconds': elapsed, 'mass_min': min(local), 'mass_max': max(local), 'peak_mib': peak}) + '\n'); progress.flush()
                     if windows >= 200:
                         break
             if windows < 200:
                 raise RuntimeError('only %d valid windows, skipped %d' % (windows, skipped))
-            result = {'gpu': GPU_UUID, 'gpu_name': 'RTX 4090', 'model_sha256': MODEL_SHA,
+            result = {'gpu': GPU_UUID, 'gpu_name': args.gpu_name, 'model_sha256': MODEL_SHA,
                       'startup_seconds': startup, 'targets': targets, 'windows': windows,
                       'score_seconds': score_seconds, 'heads_per_second': targets / score_seconds,
                       'gpu_seconds_per_head_wall_proxy': score_seconds / targets,
                       'vram_peak_mib_sampled': peak, 'captured_mass_mean': math.fsum(masses)/len(masses),
-                      'captured_mass_min': min(masses), 'head_counts_min': min(counts),
+                      'captured_mass_min': min(masses), 'captured_mass_max': max(masses), 'windows_skipped_bad_head': bad_heads, 'heads_mass_over_1.001': sum(m > 1.001 for m in masses), 'head_counts_min': min(counts),
                       'head_counts_max': max(counts), 'head_width': WIDTH,
                       'projection': 'requires eligible assistant-token and EOS counts; not supplied',
                       'note': 'serial HTTP per teacher head; screened SFT complete conversations, not replayed G2-B windows; full rendered template token IDs used for boundary alignment'}

@@ -36,6 +36,12 @@ class GenerationTests(unittest.TestCase):
         self.assertTrue(result['stopped_at_eos'])
         self.assertFalse(result['clipped'])
         self.assertFalse(result['context_clipped'])
+    def test_eviction_during_answer_is_logged(self):
+        # prompt is 6 tokens, fits context 7; the third forward (two answer tokens in) slides BOS out mid-answer
+        result = generate(Model([12, 13, 1]), Tokenizer(), 'question', 'cpu', context=7)
+        self.assertTrue(result['prompt_clipped'])
+        self.assertEqual(result['prompt_tokens_evicted'], 1)
+        self.assertFalse(generate(Model([12, 1]), Tokenizer(), 'question', 'cpu', context=7)['prompt_clipped'])
     def test_eot_and_clip_and_left_context(self):
         model = Model([12, 2])
         result = generate(model, Tokenizer(), 'q', 'cpu', context=4)

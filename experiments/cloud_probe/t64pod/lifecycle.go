@@ -418,7 +418,7 @@ func execute(ctx context.Context, p *provider, l *ledger, state, resultRoot, job
 		if err = p.call(workCtx, "GET", "/pods/"+created.ID, nil, &current); err != nil {
 			return err
 		}
-		if current.hourly() > selected.Hourly {
+		if current.hourly() > selected.Hourly*USD(arm.gpuN()) {
 			return errors.New("pod hourly price exceeds quote; terminating immediately")
 		}
 		if current.Status == "RUNNING" && current.SSH.Direct != nil {

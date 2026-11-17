@@ -1,0 +1,126 @@
+{
+ "n_train": 1364,
+ "n_heldout": 229,
+ "rows": [
+  {
+   "name": "P16-control-16384",
+   "vocab": 16384,
+   "decode_table_bytes": 166261,
+   "piece_pool_bytes": 100721,
+   "controls_match_p16": true,
+   "control_ids": {
+    "<|t64_bos|>": 0,
+    "<|t64_eos|>": 1,
+    "<|t64_eot|>": 2,
+    "<|t64_pad|>": 3,
+    "<|t64_system|>": 4,
+    "<|t64_user|>": 5,
+    "<|t64_assistant|>": 6,
+    "<|t64_think_start|>": 7,
+    "<|t64_think_end|>": 8
+   },
+   "bytes_per_token_qwen": 4.757,
+   "tokens_per_answer_qwen": 38.49,
+   "bytes_per_token_nemo": 4.862,
+   "tokens_per_answer_nemo": 36.12,
+   "bytes_per_token_reviewed": 4.65,
+   "tokens_per_answer_reviewed": 38.42
+  },
+  {
+   "name": "qwen-mix-12288",
+   "vocab": 12288,
+   "decode_table_bytes": 122108,
+   "piece_pool_bytes": 72952,
+   "controls_match_p16": true,
+   "control_ids": {
+    "<|t64_bos|>": 0,
+    "<|t64_eos|>": 1,
+    "<|t64_eot|>": 2,
+    "<|t64_pad|>": 3,
+    "<|t64_system|>": 4,
+    "<|t64_user|>": 5,
+    "<|t64_assistant|>": 6,
+    "<|t64_think_start|>": 7,
+    "<|t64_think_end|>": 8
+   },
+   "bytes_per_token_qwen": 4.605,
+   "tokens_per_answer_qwen": 39.76,
+   "bytes_per_token_nemo": 4.689,
+   "tokens_per_answer_nemo": 37.45,
+   "bytes_per_token_reviewed": 4.507,
+   "tokens_per_answer_reviewed": 39.64
+  },
+  {
+   "name": "qwen-mix-16384",
+   "vocab": 16384,
+   "decode_table_bytes": 166555,
+   "piece_pool_bytes": 101015,
+   "controls_match_p16": true,
+   "control_ids": {
+    "<|t64_bos|>": 0,
+    "<|t64_eos|>": 1,
+    "<|t64_eot|>": 2,
+    "<|t64_pad|>": 3,
+    "<|t64_system|>": 4,
+    "<|t64_user|>": 5,
+    "<|t64_assistant|>": 6,
+    "<|t64_think_start|>": 7,
+    "<|t64_think_end|>": 8
+   },
+   "bytes_per_token_qwen": 4.794,
+   "tokens_per_answer_qwen": 38.19,
+   "bytes_per_token_nemo": 4.927,
+   "tokens_per_answer_nemo": 35.64,
+   "bytes_per_token_reviewed": 4.684,
+   "tokens_per_answer_reviewed": 38.14
+  },
+  {
+   "name": "nemo-mix-12288",
+   "vocab": 12288,
+   "decode_table_bytes": 122121,
+   "piece_pool_bytes": 72965,
+   "controls_match_p16": true,
+   "control_ids": {
+    "<|t64_bos|>": 0,
+    "<|t64_eos|>": 1,
+    "<|t64_eot|>": 2,
+    "<|t64_pad|>": 3,
+    "<|t64_system|>": 4,
+    "<|t64_user|>": 5,
+    "<|t64_assistant|>": 6,
+    "<|t64_think_start|>": 7,
+    "<|t64_think_end|>": 8
+   },
+   "bytes_per_token_qwen": 4.602,
+   "tokens_per_answer_qwen": 39.78,
+   "bytes_per_token_nemo": 4.69,
+   "tokens_per_answer_nemo": 37.45,
+   "bytes_per_token_reviewed": 4.509,
+   "tokens_per_answer_reviewed": 39.62
+  },
+  {
+   "name": "nemo-mix-16384",
+   "vocab": 16384,
+   "decode_table_bytes": 166578,
+   "piece_pool_bytes": 101038,
+   "controls_match_p16": true,
+   "control_ids": {
+    "<|t64_bos|>": 0,
+    "<|t64_eos|>": 1,
+    "<|t64_eot|>": 2,
+    "<|t64_pad|>": 3,
+    "<|t64_system|>": 4,
+    "<|t64_user|>": 5,
+    "<|t64_assistant|>": 6,
+    "<|t64_think_start|>": 7,
+    "<|t64_think_end|>": 8
+   },
+   "bytes_per_token_qwen": 4.797,
+   "tokens_per_answer_qwen": 38.17,
+   "bytes_per_token_nemo": 4.93,
+   "tokens_per_answer_nemo": 35.62,
+   "bytes_per_token_reviewed": 4.687,
+   "tokens_per_answer_reviewed": 38.12
+  }
+ ]
+}

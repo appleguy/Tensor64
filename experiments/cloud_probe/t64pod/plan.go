@@ -54,6 +54,7 @@ type plan struct {
 	Args            []string `json:"trainer_args"`
 	Kind            string   `json:"kind,omitempty"`
 	GPUs            []string `json:"gpu_preferences,omitempty"`
+	GPUCount        int      `json:"gpu_count,omitempty"` // GPUs on the one pod (default 1, max 8); rates and the reservation scale with it
 	Command         []string `json:"command,omitempty"`
 	ServeEngine     string   `json:"serve_engine,omitempty"`
 	Model           string   `json:"hf_model,omitempty"`
@@ -81,6 +82,13 @@ func loadPlan(file string) (p plan, err error) {
 func (p plan) seconds() int64 {
 	return p.TrainSeconds + p.SetupSeconds + p.TransferSeconds + p.TeardownSeconds
 }
+func (p plan) gpuN() int64 {
+	if p.GPUCount <= 0 {
+		return 1
+	}
+	return int64(p.GPUCount)
+}
+
 func (p plan) jobKind() string {
 	if p.Kind == "" {
 		return "train"
@@ -92,6 +100,9 @@ var hfID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9
 
 func (p plan) validate(pins bool) error {
 	kind := p.jobKind()
+	if p.GPUCount < 0 || p.GPUCount > 8 {
+		return errors.New("gpu_count must be 1..8")
+	}
 	if kind != "train" && kind != "experiment" && kind != "serve" {
 		return errors.New("kind must be train, experiment or serve")
 	}
