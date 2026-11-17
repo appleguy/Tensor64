@@ -1,4 +1,4 @@
-Incomplete: pass 83 adds folder9 evidence, but full D640/global unique capacity, quality, heldout filtering, and M1/M2 remain.
+Incomplete: pass 84 samples all ten collection folders, but not all 320 shards; global D640 uniqueness, quality, heldout filtering, and M1/M2 remain.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
 
@@ -190,5 +190,8 @@ Pass 82: folder8 `subset_87_8` produced 104.751M D640 tokens across 12,651 exact
 
 
 Pass 83: folder9 `subset_1_1` yielded 94.003M exact-unique D640 tokens from 11,294 eligible docs. Together with folder8’s zero-yield counterexample and 104.751M high-eligible shard, this reinforces file-level filtering. These convenience samples do not estimate total unique corpus size. Receipt/script `cc_measure_single_shard_pass83.json` / `.py`.
+
+
+Pass 84: folder10 `subset_1_1` yields 102.828M exact-unique D640 tokens from 12,156 eligible docs; 194 in-shard exact duplicates. Now one matching first-shard sample exists for each of ten folders, plus folder8 second sample and ten `subset_100_2` shards. This remains convenience sampling, not all-manifest D640/global unique capacity. Receipt/script `cc_measure_single_shard_pass84.json` / `.py`.
 
 Next-difficulty: 4.0 — remaining work requires global dedup, source-quality/heldout filtering, complete candidate comparison and required Web reviews.

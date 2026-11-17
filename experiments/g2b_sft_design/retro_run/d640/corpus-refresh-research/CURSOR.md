@@ -423,3 +423,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Nine folder-index convenience samples (plus separate folder8 high-eligible shard) suggest common shards can carry ~86–105M D640 tokens, but folder8 subset_1_1 is zero eligible; no statistical weighting, and global dup/quality/heldout effects remain unmeasured. Do not present this sample range as overall corpus unique capacity.
 - No web round; 185 sources; saturation 0/3, M1/M2 still missing.
 - Next: sample folder10 and test another shard pattern; prioritize run-ready full dedup/final integration gates.
+
+
+## Pass 84 (2026-11-17)
+- Re-read TASK/GOAL/CURSOR and completed one first-shard convenience sample for every folder 1–10: `common_corpus_10/subset_1_1.parquet` (468,662,762 compressed bytes), pinned G4a; English + Written + exact PD/CC0 under frozen D640 tokenizer. 76,662 rows; 12,350 eligible; 194 within-shard duplicates (notably higher than other samples); 12,156 exact-unique docs; 102,828,089 D640 tokens vs 81,512,879 PleIAs. Receipt/script `cc_measure_single_shard_pass84.json` / `.py`.
+- Ten-folder one-file convenience sample totals are still not an estimator: selected shard names align across folders but semantic/source composition varies. Folder8 first shard zero-eligible and another selected shard 104.75M. All 320 manifest metadata provides correct target PleIAs denominator, but total actual D640 tokens/global unique documents remain open.
+- Existing M1 queue draft checked by pathname only: still no reply artifact observed; do not claim M1 review. No new search round; source count 185, saturation 0/3; M2 not run.
+- Next: estimate row-level eligibility across all files using existing full metadata scan; continue the build toward cross-file exact dedup and holdout-filtered D640 counts.
