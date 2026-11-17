@@ -29,7 +29,7 @@ def sha256(text: bytes) -> str:
 
 
 def _row(old: dict[str, Any], raw: str, text: str, tokens: int, source_record_id: str,
-         source_family: str, topic: str) -> dict[str, Any]:
+         source_family: str, topic: str, shard_offset: str | None = None) -> dict[str, Any]:
     content_hash = sha256(text.encode("utf-8"))
     if old.get("license") != "CC0-1.0" or not str(old.get("rights_note", "")).strip():
         raise ValueError(f"{old.get('doc_id')}: missing per-item CC0 rights")
@@ -37,7 +37,7 @@ def _row(old: dict[str, Any], raw: str, text: str, tokens: int, source_record_id
         "doc_id": old["doc_id"], "source": old["source"], "license": old["license"],
         "url_origin": old.get("url_origin"), "rights_note": old["rights_note"],
         "content_hash": content_hash, "dedup_cluster": None, "quality_score": None,
-        "decontam_status": "pending", "shard_offset": old["shard_offset"],
+        "decontam_status": "pending", "shard_offset": shard_offset or old["shard_offset"],
         "source_record_id": source_record_id, "text_normalization": NORMALIZATION_VERSION,
         "split": "train", "source_family": source_family, "topic": topic,
         "tok_counts": {ID8: tokens}, "utf8_bytes": len(text.encode("utf-8")),
@@ -75,7 +75,8 @@ def build(arcade_json: Path, arcade_manifest: Path, pandocs_dir: Path,
             if prior is None or prior.get("shard_offset", "").endswith(f"#record={i}") is False:
                 raise ValueError(f"ArcadeRTFM manifest alignment mismatch at record {i}")
             row = _row(prior, raw, text, token_count, str(record.get("id", i)),
-                       "retro_arcade_database", "arcade-hardware")
+                       "retro_arcade_database", "arcade-hardware",
+                       f"{arcade_json.resolve()}#record={i}")
             arcade_hash_changes += prior.get("content_hash") != row["content_hash"]
             arcade_token_changes += int(prior.get("d640_tokens", -1)) != token_count
             out.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
@@ -125,7 +126,7 @@ def build(arcade_json: Path, arcade_manifest: Path, pandocs_dir: Path,
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--arcade-json", type=Path, default=Path("/Volumes/NVM/AI_Agent_Runtime/tmp/arcadertfm_machines.json"))
+    ap.add_argument("--arcade-json", type=Path, default=Path("/Volumes/Vault/Tensor64/corpus-build-20261117/retro/arcadertfm_machines.json"))
     ap.add_argument("--arcade-manifest", type=Path, default=Path("/Volumes/NVM/Tensor64-Private/working/corpus-build-20261117/manifests/tokenized/arcadertfm_cc0.jsonl"))
     ap.add_argument("--pandocs-dir", type=Path, default=Path("/Volumes/NVM/Tensor64-Private/working/t64-corpus/cc0_pandocs_full_20261011/cleaned_text"))
     ap.add_argument("--pandocs-manifest", type=Path, default=Path("/Volumes/NVM/Tensor64-Private/working/corpus-build-20261117/manifests/tokenized/pandocs_cc0.jsonl"))

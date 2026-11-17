@@ -63,7 +63,7 @@ def verify_tokenizer() -> None:
         raise RuntimeError(f"frozen D640 tokenizer SHA mismatch: {actual}")
 
 
-def enrich_one(manifest: Path, output_dir: Path) -> dict[str, Any]:
+def enrich_one(manifest: Path, output_dir: Path, input_root: Path | None = None) -> dict[str, Any]:
     verify_tokenizer()
     first = next(_manifest_rows(manifest), None)
     if first is None:
@@ -77,8 +77,15 @@ def enrich_one(manifest: Path, output_dir: Path) -> dict[str, Any]:
     source = first.get("source")
     if not isinstance(source, str) or not source:
         raise ValueError(f"{manifest}: missing source")
-    fit_path = output_dir / "fit" / source / (manifest.name + ".jsonl")
-    nonfit_path = output_dir / "nonfit" / source / (manifest.name + ".jsonl")
+    root = input_root.resolve() if input_root else manifest.parent.resolve()
+    relative = manifest.resolve().relative_to(root)
+    if relative.parts and relative.parts[0] == source:
+        relative = Path(*relative.parts[1:])
+    if not relative.parts or relative.is_absolute() or ".." in relative.parts:
+        raise ValueError(f"{manifest}: unsafe manifest-relative path {relative}")
+    relative_output = relative.parent / (relative.name + ".jsonl")
+    fit_path = output_dir / "fit" / source / relative_output
+    nonfit_path = output_dir / "nonfit" / source / relative_output
     fit_path.parent.mkdir(parents=True, exist_ok=True)
     nonfit_path.parent.mkdir(parents=True, exist_ok=True)
     marker_path = Path(str(manifest) + ".done.json")
@@ -91,7 +98,7 @@ def enrich_one(manifest: Path, output_dir: Path) -> dict[str, Any]:
     marker_tokenizer_sha = marker.get("tokenizer_sha256")
     if marker_tokenizer_sha and marker_tokenizer_sha != TOKENIZER_SHA256:
         raise ValueError(f"{manifest}: D640 tokenizer SHA mismatch: {marker_tokenizer_sha}")
-    checkpoint = output_dir / "receipts" / source / (manifest.name + ".json")
+    checkpoint = output_dir / "receipts" / source / (relative.parent / (relative.name + ".json"))
     if checkpoint.is_file():
         saved = json.loads(checkpoint.read_text())
         if (saved.get("input_sha256") == manifest_sha
@@ -286,7 +293,7 @@ def main() -> None:
     receipt = outroot / "enrichment.receipts.jsonl"
     with receipt.open("a", encoding="utf-8") as rf:
         for path in sorted(manifests):
-            result = enrich_one(path, outroot)
+            result = enrich_one(path, outroot, root)
             rf.write(json.dumps(result, separators=(",", ":")) + "\n")
             rf.flush()
             count += 1

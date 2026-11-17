@@ -83,3 +83,27 @@ def test_nonnull_license_cannot_enter_p2_nonfit_router(tmp_path):
     import pytest
     with pytest.raises(ValueError, match="not null-license nonfit"):
         copy_null_license_nonfit(manifest, tmp_path / "out")
+
+
+def test_identical_manifest_filenames_from_distinct_folders_do_not_collide(tmp_path):
+    source = tmp_path / "one.parquet"
+    text = "body words here"
+    pq.write_table(pa.Table.from_pylist([{
+        "text": text, "language": "English", "language_type": "Written", "license": "CC0",
+    }]), source)
+    root = tmp_path / "input"
+    paths = [root / "common_corpus" / folder / "same.jsonl" for folder in ("folder-a", "folder-b")]
+    for i, manifest in enumerate(paths):
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text(json.dumps({
+            "doc_id": f"doc-{i}", "source": "common_corpus", "license": "CC0",
+            "rights_note": "row license=CC0", "content_hash": hashlib.sha256(text.encode()).hexdigest(),
+            "d640_tokens": 3, "shard_offset": f"{source}#row=0",
+            "text_normalization": NORMALIZATION,
+        }) + "\n")
+    from enrich_manifest import enrich_one
+    out = tmp_path / "out"
+    for manifest in paths:
+        enrich_one(manifest, out, root)
+    assert (out / "fit/common_corpus/folder-a/same.jsonl.jsonl").is_file()
+    assert (out / "fit/common_corpus/folder-b/same.jsonl.jsonl").is_file()
