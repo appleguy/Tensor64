@@ -2083,8 +2083,8 @@ static float sd_silu(float x)
         if (s_eval_ctx->silu_approx_mode == 2) return sd_eval_silu_poly(x);
     }
 #endif
-    return x >= 0.0f ? x / (1.0f + T64_FALCON_EXPF(-x))
-        : x * T64_FALCON_EXPF(x) / (1.0f + T64_FALCON_EXPF(x));
+    return x >= 0.0f ? sd_div_rne(x, 1.0f + T64_FALCON_EXPF(-x))
+        : sd_div_rne(x * T64_FALCON_EXPF(x), 1.0f + T64_FALCON_EXPF(x));
 }
 
 static const float *sd_lp(const sd_t *s, uint32_t layer)
@@ -3347,11 +3347,25 @@ static bool sd_allocate(sd_t *s)
     s->down_group_norms = sd_alloc((size_t)SD_LAYERS * 12u * sizeof(float));
 #endif
     for (uint32_t i = 0; i < SD_HD / 2u; ++i) {
+#ifndef T64_NATIVE_FALCON
         float inv = powf(s->rope_theta, -2.0f * (float)i / (float)SD_HD);
+#endif
         for (uint32_t pos = 0; pos < T64_SMOL_MAX_CTX; ++pos) {
+#ifdef T64_NATIVE_FALCON
+            float cos_value, sin_value;
+            if (!t64_n64_falcon_rope(s->rope_theta, i, pos, &cos_value, &sin_value)) {
+                float inv = powf(s->rope_theta, -2.0f * (float)i / (float)SD_HD);
+                float angle = (float)pos * inv;
+                cos_value = cosf(angle);
+                sin_value = sinf(angle);
+            }
+            s->rope_cos[(size_t)pos * (SD_HD / 2u) + i] = cos_value;
+            s->rope_sin[(size_t)pos * (SD_HD / 2u) + i] = sin_value;
+#else
             float angle = (float)pos * inv;
             s->rope_cos[(size_t)pos * (SD_HD / 2u) + i] = cosf(angle);
             s->rope_sin[(size_t)pos * (SD_HD / 2u) + i] = sinf(angle);
+#endif
         }
     }
     return true;

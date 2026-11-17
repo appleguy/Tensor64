@@ -10,6 +10,7 @@
  * granted, provided that this notice is preserved.
  */
 #include "n64_math.h"
+#include "falcon_rope_table.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -36,6 +37,19 @@ static float n64_math_word_float(uint32_t word)
     float x;
     memcpy(&x, &word, sizeof(x));
     return x;
+}
+
+bool t64_n64_falcon_rope(float theta, uint32_t i, uint32_t pos,
+    float *cos_out, float *sin_out)
+{
+    uint32_t theta_bits;
+    if (!cos_out || !sin_out || i >= 32u || pos >= 160u) return false;
+    memcpy(&theta_bits, &theta, sizeof(theta_bits));
+    if (theta_bits != UINT32_C(0x51ba43b7)) return false;
+    uint32_t index = (pos * 32u + i) * 2u;
+    *cos_out = n64_math_word_float(t64_falcon_rope_cs[index]);
+    *sin_out = n64_math_word_float(t64_falcon_rope_cs[index + 1u]);
+    return true;
 }
 
 float t64_n64_expf(float x)
