@@ -85,3 +85,18 @@ https://note.com/hacklog_stealth/n/nf4458ebcdfa1?hl=en	2026-11-17	forum	Original
 https://github.com/littlecedar/sparkrun-recipe-registry	2026-11-17	repo	Registry exposes a detailed LFM3 Q4_K_M llama.cpp measurement; source README details GB10 hardware and pp2048.
 https://github.com/littlecedar/sparkrun-recipe-registry/blob/main/recipes/liquidai/README.md	2026-11-17	repo	Detailed five-run GB10/SM121 measurement: llama.cpp 6023692 Q4_K_M pp2048 12,762.8±99.6 tok/s; not a target card.
 https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF	2026-11-17	repo	Vendor GGUF repository opened to identify model artifact; no new target-card speed result.
+https://canitrun.dev/models/lfm3-1.7b/	2026-11-17	product	Q4_K_M run snippet is chat/generation; speed values are estimates, not prefill or top-K measurements.
+https://locallmfit.com/can-i-run/lfm3-1-7b-on-rtx-4090-24gb/	2026-11-17	product	RTX4090 QAD-Q4_0/Q4_K_M/Q8 speeds are explicitly estimates; page states no verified measurement.
+https://llamaperf.com/engine/llama-cpp	2026-11-17	product	Current index contains RTX3090Ti LFM3 Q8 pp512 20,648.6; visible RTX3070 (3 reports) and RTX4090 (16) cohorts contain no LFM3.
+https://github.com/torridfish/lfm3-local	2026-11-17	repo	Lunar Lake-specific experiment measures OpenVINO prefill 4190–4296 t/s at 512 input; SWA-full benefits repeated-prefix caching, not targets.
+https://llamaperf.com/engine/llama-cpp/rtx-4090	2026-11-17	product	Current RTX4090 llama.cpp cohort contains 16 reports, no LFM3; tracker explicitly labels heterogeneous reports.
+https://llamaperf.com/?engine=1&gpu=1817	2026-11-17	product	Current RTX3070 filtered llama.cpp cohort shows 3 unrelated-model reports, no LFM3.
+https://llamaperf.com/report/4cdaa032-636d-4d10-a6cf-973dce395fcd	2026-11-17	product	LFM3 Q8_0 on AMD Strix Halo has 4,100 prompt t/s, demonstrating model report is on AMD, not RTX4090.
+https://llamaperf.com/report/fab12169-3ebb-4254-8a47-1cb808cc9099	2026-11-17	product	Full LFM3 RTX3090Ti Q8_0 llama-bench report: pp512 20,648.6 t/s, FA on, all layers on GPU.
+https://llamaperf.com/gpu/rtx-3090	2026-11-17	product	RTX3090 page index has 254 reports; current featured/top view does not surface LFM3, but not proof no record anywhere in tracker.
+https://raytone-lab.github.io/awesome-local-inference-recipes/explore.html?family=Bonsai&lang=en	2026-11-17	repo	Explore index records a reported RTX3090 LFM3 prefill result near 21.7K tok/s at loaded 256K context; original source is X mirror, methods incomplete.
+https://www.diggtop.com/digests/x-local-model-bench-digest-2026-10-29	2026-11-17	news	Digest preserves a separate RTX3060 Q8_0 LFM3 16K-context, 68-slot server report, but no prefill throughput.
+https://ailocalcheck.com/hardware/rtx-3070-8gb	2026-11-17	product	Opened RTX3070 page does not substantiate an LFM3 benchmark; visible speed entries are estimates or unrelated.
+https://www.reddit.com/r/LocalLLaMA/comments/1xivkcc/anyone_tried_magnitude_claims_to_be_2x_faster/	2026-11-17	forum	User reports LFM3 Q8 pp2048 on RTX3060 Mobile: llama.cpp 5710.16±16.44 tok/s vs Magnitude 5257.71±81.66; adjacent device only.
+https://teapawt.org/Layton_Gott/status/2115244678056464384	2026-11-17	forum	First-person mirrored post reports unquantized LFM3-1.7B on exact RTX3090: about 21.7K prefill tok/s, about 384 decode tok/s, full 256K context loaded, ~3.9GB; no benchmark command/settings.
+https://teapaw.org/moonyousee	2026-11-17	forum	Mirrored X profile thread reports RTX3060 12GB LFM3 Q8_0 llama-server with 68 parallel slots and 16K context/slot; reports decode, not prefill rate.

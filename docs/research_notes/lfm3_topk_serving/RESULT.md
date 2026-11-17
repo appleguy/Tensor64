@@ -1,4 +1,13 @@
-Incomplete: pass 8, adjacent RTX3060/GB10 prefill measurements surfaced, but exact 3090/3070/4090 top-K scoring rates and top-K quant overlap remain open.
+Incomplete: pass 10, first-person RTX 3090 report found (~21.7K prefill tok/s at loaded 256K context); 3070/4090 scoring speeds, reproducibility and top-K quality remain open.
+
+## Pass 10 update: exact RTX 3090 report, method-poor
+An archived mirror of a first-person report says unquantized LFM3-1.7B on an exact RTX 3090 achieved approximately 21.7K prefill tok/s and 384 decode tok/s with the full 256K context loaded (~3.9GB). This is the first exact-3090 reported value in the corpus and corrects earlier tracker-only absence language. Treat it as reported, not a confirmed/reproducible benchmark: no command, llama.cpp revision, prompt length, repetitions, or measurement protocol was supplied, and nothing shows all-position logits extraction or top-K reduction was included. The original X endpoint returned 403; an archive preserves the post and author reply.
+
+A separate adjacent RTX3060 Mobile user comparison reports LFM3 Q8 pp2048 at 5,710±16 tok/s in llama.cpp versus 5,258±82 in Magnitude. It is not transferable as a target-card estimate. A second RTX3060 digest describes 68-slot serving and decode only, with no prefill speed. No new LFM3 RTX3070 or RTX4090 measurement emerged. Thus target-card expected scoring throughput remains unknown; do not multiply or scale these heterogeneous figures into a projected score rate.
+
+Source additions: S92-S97; R22-R23 (five queries each). Opened URL rows: 101; saved source notes: 93. Still incomplete and unsaturated; top-K overlap, reproducible prompt throughput per exact card, and validated command remain open.
+
+Incomplete: pass 9, refreshed tracker confirms only RTX 3090 Ti LFM3 speed data; exact 3090/3070/4090 top-K serving rates and quant overlap remain open.
 
 ## Pass 7 findings
 - **TensorRT nuance:** NVIDIA TensorRT-Model-Connect currently lists LFM3-1.7B BF16/FP16 single-device text-generation recipes and a dedicated LFM3 builder/runtime. That is a separate integration product and does not imply LFM3 is supported in TensorRT-LLM's core supported-model matrix. There is no documented prompt top-K scorer. It is Latest/unreleased; x86_64 requires Linux source build + Docker/NVIDIA Container Toolkit; no native Windows path or x86_64 release wheel. Treat it as experimental Linux fallback, not default W680 recommendation. [Model matrix](https://nvidia.github.io/TensorRT-Model-Connect/models-recipes/overview/), [LFM3 recipe](https://nvidia.github.io/TensorRT-Model-Connect/models-recipes/model-recipes/families/lfm3/), [system requirements](https://nvidia.github.io/TensorRT-Model-Connect/getting-started/environment-and-repro/), [release status](https://nvidia.github.io/TensorRT-Model-Connect/release-support/overview/)
@@ -15,3 +24,12 @@ Opened URLs: 78; saved source notes: 70; R18: five queries. Not saturated. M1 dr
 - No top-K scoring measurement or top-K quant set-recall result was found. Keep the full-vocabulary-logits plus top-k reduction design recommendation provisional until benchmarked with a fixed corpus and output-row instrumentation.
 
 Opened URLs: 86; saved source notes: 78; R19/R20 five queries each. Not saturated. M1 draft remains queued/unreviewed.
+
+
+## Pass 9 findings
+- **Tracker check, explicitly bounded:** current llamaperf index lists LFM3 Q8_0 at 4,100 prompt t/s on AMD Strix Halo and 20,648.6 pp512 on RTX 3090 Ti. The same current tracker has only three llama.cpp reports for RTX 3070 and 16 for RTX 4090, none LFM3. The checked RTX 3090 page has 254 total reports but no target-model item surfaced in its current view; absence from that view does not prove none elsewhere. [Current engine index](https://llamaperf.com/engine/llama-cpp), [RTX 3070 cohort](https://llamaperf.com/?engine=1&gpu=1817), [RTX 4090 cohort](https://llamaperf.com/engine/llama-cpp/rtx-4090), [3090 Ti report](https://llamaperf.com/report/fab12169-3ebb-4254-8a47-1cb808cc9099), [Strix Halo report](https://llamaperf.com/report/4cdaa032-636d-4d10-a6cf-973dce395fcd)
+- **4090 estimates remain estimates:** CanItRun and LocalLM Fit offer fit/speed estimates, while LocalLM Fit explicitly says no verified measurement is attached. These do not answer expected prefill top-K throughput. [CanItRun](https://canitrun.dev/models/lfm3-1.7b/), [LocalLM Fit](https://locallmfit.com/can-i-run/lfm3-1-7b-on-rtx-4090-24gb/)
+- **Adjacent engine optimization, not transferable:** the Lunar Lake-specific llama.cpp repo reports large repeated-turn SWA cache savings with `--swa-full`, and an OpenVINO prefill result above 4k tok/s at 512 tokens. This concerns a different device and repeated chat prefixes, not independent-document corpus scoring; do not use as expected rate. [LFM3 local measurements](https://github.com/torridfish/lfm3-local)
+- Still no direct RTX 3070/4090 measurement and no exact LFM3/3090 (non-Ti) report in the checked public tracker. No published all-position top-K scoring t/s or top-K quant set overlap.
+
+Opened URLs: 95; saved source notes: 87; R21 five exact model/card queries. Not saturated. M1 remains queued/unreviewed.

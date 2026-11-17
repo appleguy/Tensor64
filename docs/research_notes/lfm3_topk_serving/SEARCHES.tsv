@@ -71,3 +71,18 @@ utc	query	opened URLs	S-ids
 2026-11-17T02:38:00Z	R20 query 3: “LFM3-1.7B” “RTX 3060” “PP” llama.cpp	adjacent RTX3060 prompt-processing report	S78
 2026-11-17T02:38:00Z	R20 query 4: LFM3 llama.cpp benchmark prompt processing Nvidia GPU llama-bench result	candidate run receipts and non-target GPU results	S80-S81
 2026-11-17T02:38:00Z	R20 query 5: site:github.com/ggml-org/llama.cpp LFM3 pp512 RTX benchmark	llama.cpp direct sources and benchmark reports	S80-S81
+2026-11-17T02:42:00Z	R21 query 1: “LFM3-1.7B” “RTX 4090” llama-bench OR pp512 OR “prompt processing”	CanItRun/LocalLMFit speed estimates; current llamaperf target-card cohorts and LFM3 reports	S83-S91 or none
+2026-11-17T02:42:00Z	R21 query 2: “LFM3-1.7B” “RTX 3070” llama-bench OR pp512 OR “prompt processing”	CanItRun/LocalLMFit speed estimates; current llamaperf target-card cohorts and LFM3 reports	S83-S91 or none
+2026-11-17T02:42:00Z	R21 query 3: “LiquidAI/LFM3-1.7B” “RTX 4090” benchmark	CanItRun/LocalLMFit speed estimates; current llamaperf target-card cohorts and LFM3 reports	S83-S91 or none
+2026-11-17T02:42:00Z	R21 query 4: “LiquidAI/LFM3-1.7B” “RTX 3070” benchmark	CanItRun/LocalLMFit speed estimates; current llamaperf target-card cohorts and LFM3 reports	S83-S91 or none
+2026-11-17T02:42:00Z	R21 query 5: GitHub LFM3 benchmark llama.cpp RTX 4090 3070 prefill	CanItRun/LocalLMFit speed estimates; current llamaperf target-card cohorts and LFM3 reports	S83-S91 or none
+2026-11-17T02:43:00Z	R22 query 1: "LFM3" "RTX 3090" "llama-bench" -Ti	RTX3090 community report; target-card query or archived X mirror; adjacent RTX3060 community report	S92-S97; X source attempt returned 403
+2026-11-17T02:43:00Z	R22 query 2: "LFM3" "GeForce RTX 3090" "prefill" -Ti	RTX3090 community report; target-card query or archived X mirror; adjacent RTX3060 community report	S92-S97; X source attempt returned 403
+2026-11-17T02:43:00Z	R22 query 3: "LFM3" "RTX 4090" "prompt processing" -estimate -estimated	RTX3090 community report; target-card query or archived X mirror; adjacent RTX3060 community report	S92-S97; X source attempt returned 403
+2026-11-17T02:43:00Z	R22 query 4: "LFM3" "RTX 3070" "prompt processing"	RTX3090 community report; target-card query or archived X mirror; adjacent RTX3060 community report	S92-S97; X source attempt returned 403
+2026-11-17T02:43:00Z	R22 query 5: site:reddit.com/r/LocalLLaMA LFM3 RTX 3090 4090 3070 benchmark prefill	RTX3090 community report; target-card query or archived X mirror; adjacent RTX3060 community report	S92-S97; X source attempt returned 403
+2026-11-17T02:44:00Z	R23 query 1: “2115244678056464384”	RTX3090 community report; target-card query or archived X mirror; adjacent RTX3060 community report	S92-S97; X source attempt returned 403
+2026-11-17T02:44:00Z	R23 query 2: “Layton_Gott” LFM3-1.7B 21.7K prefill RTX 3090	RTX3090 community report; target-card query or archived X mirror; adjacent RTX3060 community report	S92-S97; X source attempt returned 403
+2026-11-17T02:44:00Z	R23 query 3: “384” “21.7K” LFM3 RTX 3090 prefill	RTX3090 community report; target-card query or archived X mirror; adjacent RTX3060 community report	S92-S97; X source attempt returned 403
+2026-11-17T02:44:00Z	R23 query 4: “LFM3-1.7B” “256K context” “RTX 3090” prefill 21.7k	RTX3090 community report; target-card query or archived X mirror; adjacent RTX3060 community report	S92-S97; X source attempt returned 403
+2026-11-17T02:44:00Z	R23 query 5: “running all 6 new LFM3 models” RTX 3060 2048 prefill	RTX3090 community report; target-card query or archived X mirror; adjacent RTX3060 community report	S92-S97; X source attempt returned 403
