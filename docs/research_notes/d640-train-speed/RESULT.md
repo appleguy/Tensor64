@@ -1,4 +1,8 @@
-Incomplete: pass 63, integration queued; M1 remains unsent/unreviewed and M2 pending.
+Incomplete: pass 64, integration queued; M1 remains unsent/unreviewed and M2 pending.
+
+## Pass 64: admission ticket and current Web occupancy
+- Checked `chatgpt-beta-run occupancy` at 2026-11-17 05:32 UTC: one of two slots occupied, ticket `4af912` still queue position 1 (12 minutes); the M1 marker is still absent. M1 is therefore not sent, and M2 remains dependent on receiving and reviewing M1.
+- Runner source confirms busy sends are durably queued and the web pump replays them FIFO (`zagent/go/cmd/chatgpt-beta-run/webqueue.go`); I did not retry the send or invoke the shared pump, which services other lanes as well. Continue waiting for the designated pump to dispatch the queued ticket.
 
 ## Pass 63: finalization state and integration queue
 - Confirmed the three final search rounds and topic saturation evidence from pass 62; no new research topic or source opened. Final verdicts remain conditional: Tensor64 compile plus deferred telemetry is the best first matched D640 test; static dispatch, FP8, and recurrent-safe packing stay behind parity/profile gates; no D640 full-step tokens/s exists, so $/B remains a formula rather than a numeric estimate.
