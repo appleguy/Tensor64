@@ -185,3 +185,8 @@ utc_date	round	query	opened_urls	sources
 2026-11-17	58	Runpod current Pod spot interruptible GPU docs availability	none opened	no new direct primary spot result surfaced
 2026-11-17	58	Flash Linear Attention TFLA mLSTM GitHub issue throughput scaling	none opened	no new implementation evidence opened
 2026-11-17	58	MacBook Air M5 GPT-2 full pretraining AdamW Muon PyTorch MPS training report	https://github.com/lingengyuan/gpt2-from-scratch	S246 (re-open; see prior S192 analysis)
+2026-11-17	59	Runpod current spot GPU pod price spot interruptible no longer available official API 2026	https://www.runpod.io/product/cloud-gpus	S247
+2026-11-17	59	RTX 3070 GPT2 124M training from scratch benchmark tokens per second	none opened	none
+2026-11-17	59	D640 trainer performance torch.compile recurrent MoE Tensor64 train_t64cs_d640 code profile	none opened	none
+2026-11-17	59	small model training fused AdamW optimizer overhead 124M GPT2 4090 benchmark	https://proceedings.neurips.cc/paper_files/paper/2024/file/10e9204f14c4daa08041343455435308-Paper-Conference.pdf; https://www.preprints.org/manuscript/202603.2457; https://github.com/netrunner20/gpt2-124m	S248;S249;S250
+2026-11-17	59	M5 MacBook training GPT-2 124M actual token count AdamW Muon reproducibility	none opened	none

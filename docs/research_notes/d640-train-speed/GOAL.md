@@ -51,3 +51,5 @@ Pass 51 evidence: Runpod rate levels are confirmed on current official display; 
 
 
 Pass 52 evidence: fused AdamW supported/stable in CUDA PyTorch but no performance figure; D640 local optimizer-share makes expected gain small. Re-opened 3060 and M5 proxies add no changed result; 3070 remains unmeasured. Corpus 259/200; no saturation.
+
+Pass 53 evidence: 124M/L4 cumulative optimization ladder adds a recipe-composition anchor but does not isolate components; primary optimizer comparison leaves fused AdamW unquantified. Runpod spot docs remain contradictory, no quote is budgeted. 3070 and D640 rates remain unknown; all topics unsaturated and M1 review/M2/integration outstanding.
