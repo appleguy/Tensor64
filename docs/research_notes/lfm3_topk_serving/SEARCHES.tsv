@@ -119,3 +119,12 @@ utc	query	opened URLs	S-ids
 2026-11-17T02:51:00Z	R28 query 6: site:github.com/sgl-project/sglang/issues return_flat_raw_top_logprobs	Prompt top-k semantics, raw-logit availability, prefill-only paths, correctness reports, current versions	S101-S115
 2026-11-17T02:51:00Z	R28 query 7: SGLang 0.5.23 license Apache 2.0 release LFM3 logprob	Prompt top-k semantics, raw-logit availability, prefill-only paths, correctness reports, current versions	S101-S115
 2026-11-17T02:51:00Z	R28 query 8: ExLlamaV3 LFM3 prefill logits output API prompt scoring	Prompt top-k semantics, raw-logit availability, prefill-only paths, correctness reports, current versions	S101-S115
+2026-11-17T02:53:00Z	R29 query 1: site:github.com/sgl-project/sglang/pull/36939 36939 prompt logprob retraction merged	https://github.com/sgl-project/sglang/pull/36939	S108
+2026-11-17T02:53:00Z	R29 query 2: site:github.com/sgl-project/sglang/releases v0.5.23 36939	https://github.com/sgl-project/sglang/releases	S109
+2026-11-17T02:53:00Z	R29 query 3: site:github.com/vllm-project/vllm/commit/266e9df prompt_logprobs raw_logits	https://github.com/vllm-project/vllm/commit/266e9df	S113
+2026-11-17T02:53:00Z	R29 query 4: vLLM prompt_logprobs raw_logits HTTP OpenAI API offline LLM.generate current	https://github.com/vllm-project/vllm/blob/main/docs/training/prompt_token_id_logprobs.md	S101
+2026-11-17T02:56:00Z	R29 query 5: site:github.com/sgl-project/sglang/pull/36939 Merged	https://github.com/sgl-project/sglang/pull/36939	S108
+2026-11-17T02:56:00Z	R29 query 6: site:github.com/sgl-project/sglang/commit logprob_pt retracted prefill	https://github.com/sgl-project/sglang/blob/v0.5.23/python/sglang/srt/managers/scheduler_components/batch_result_processor.py	S116
+2026-11-17T02:56:00Z	R29 query 7: site:github.com/sgl-project/sglang logprob offset prefill v0.5.23	https://github.com/sgl-project/sglang/blob/v0.5.23/python/sglang/srt/managers/scheduler_components/batch_result_processor.py	S116
+2026-11-17T02:56:00Z	R29 query 8: site:github.com/vllm-project/vllm prompt_logprobs raw_logits test_prompt_logprobs_mode	https://github.com/vllm-project/vllm/blob/main/tests/v1/sample/test_logprobs.py	S117
+2026-11-17T02:56:00Z	R29 query 9: vLLM server prompt_logprobs raw_logits OpenAI endpoint prompt scoring	https://docs.vllm.ai/en/stable/serving/online_serving/openai_compatible_server/	S118-S119

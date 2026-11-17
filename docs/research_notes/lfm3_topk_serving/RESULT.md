@@ -1,4 +1,10 @@
-Incomplete: pass 12, raw-logit prompt scoring APIs now narrow the stack ranking; throughput for exact cards and correctness under load still require validation.
+Incomplete: pass 13, confirmed SGLang v0.5.23 still carries the mixed-prefill logprob offset bug; vLLM prompt raw-logit path and online exposure sharpened, while exact-card scoring rates and top-K quant overlap remain open.
+
+## Pass 13 update: release-specific SGLang gate and vLLM endpoint coverage
+- **SGLang release gate confirmed:** v0.5.23's tagged scheduler code skips finished/retracted requests before advancing the flat prompt-logprob cursor, matching #36938; #36939 remains open. Exclude this release for concurrent input-logprob batches where that condition can occur; require the merged fix plus a mixed-batch regression.
+- **vLLM exact values path strengthened:** current main V1 regression exercises `prompt_logprobs` under `raw_logits` (`max_tokens=1`) and checks logits differ from logprobs. Stable serve CLI exposes raw_logits and a default cap of 20; OpenAI-compatible completion/chat APIs document prompt_logprobs. For a large corpus, offline `LLM.generate` can avoid HTTP serialization, but online support exists. Pin a build with fix 266e9df, set K/cap explicitly, and test prompt-row alignment for LFM3.
+- Sources S116-S119; 123 opened URL rows / 115 source-note files; R29 nine queries. No GPU benchmarks run. Exact 3090/3070/4090 top-K scoring rates, LFM3 end-to-end row validation and quant top-K set recall remain missing.
+
 
 ## Pass 10 update: exact RTX 3090 report, method-poor
 An archived mirror of a first-person report says unquantized LFM3-1.7B on an exact RTX 3090 achieved approximately 21.7K prefill tok/s and 384 decode tok/s with the full 256K context loaded (~3.9GB). This is the first exact-3090 reported value in the corpus and corrects earlier tracker-only absence language. Treat it as reported, not a confirmed/reproducible benchmark: no command, llama.cpp revision, prompt length, repetitions, or measurement protocol was supplied, and nothing shows all-position logits extraction or top-K reduction was included. The original X endpoint returned 403; an archive preserves the post and author reply.
