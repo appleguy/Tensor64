@@ -76,9 +76,15 @@ typedef enum {
  * Kernel 1: INT4 GEMV with fused Q0.15 scale epilogue
  * ------------------------------------------------------------------------- */
 
-/* Compute integer Q6 partials: out_q6[r] = sum_g floor( (dot(W_rg, act_g) * Scale_rg) / 512 ) */
+/* Compute integer Q6 partials: out_q6[r] = sum_g floor(
+ * dot(W_rg, act_g) * Scale_rg * 2^scale_exp / 512). The exponent is applied
+ * before each tile's floor, matching D640/G3 per-matrix extended Q0.15 scales. */
 bool t64_gemv_i4_q6(const t64_mat *m, const t64_quant *q, int32_t *out_q6);
 t64_status t64_gemv_i4_q6_checked(const t64_mat *m, const t64_quant *q, int32_t *out_q6);
+bool t64_gemv_i4_q6_exp(const t64_mat *m, const t64_quant *q,
+                        unsigned scale_exp, int32_t *out_q6);
+t64_status t64_gemv_i4_q6_exp_checked(const t64_mat *m, const t64_quant *q,
+                                      unsigned scale_exp, int32_t *out_q6);
 
 /* Fused GEMV + scale epilogue directly yielding float32 outputs:
  * out_f32[r] = out_q6[r] * (q->scale / 64.0f) */

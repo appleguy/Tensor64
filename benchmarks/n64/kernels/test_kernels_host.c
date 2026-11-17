@@ -232,6 +232,39 @@ static void test_gemv_and_head(void) {
         assert(fabsf(out_f32[r] - expected) < 1e-5f);
     }
 
+    /* Monad's matrix exponent must apply before each tile's Q6 floor. */
+    int16_t exp_act[COLS];
+    int32_t exp_sums[COLS / 64] = {0};
+    for (unsigned i = 0; i < COLS; i++) {
+        exp_act[i] = (int16_t)(act[i] / 2048);
+        exp_sums[i / 64] += exp_act[i];
+    }
+    t64_quant exp_q = {exp_act, exp_sums, q.scale, COLS};
+    for (unsigned exponent = 0; exponent <= 10; exponent++) {
+        assert(t64_gemv_i4_q6_exp(&mat, &exp_q, exponent, out_q6));
+        for (unsigned r = 0; r < ROWS; r++) {
+            int64_t expected_q6 = 0;
+            for (unsigned g = 0; g < COLS / 64; g++) {
+                int32_t dot = 0;
+                for (unsigned j = 0; j < 64; j++)
+                    dot += t64_mat_get_code(&mat, r, g * 64 + j) * exp_act[g * 64 + j];
+                unsigned scale = t64_mat_get_scale_q15(&mat, r, g);
+                int64_t product = (int64_t)dot * scale;
+                if (exponent <= 9) {
+                    int64_t divisor = INT64_C(1) << (9 - exponent);
+                    int64_t quotient = product / divisor;
+                    if (product % divisor < 0) quotient--;
+                    expected_q6 += quotient;
+                } else {
+                    expected_q6 += product * (INT64_C(1) << (exponent - 9));
+                }
+            }
+            assert(expected_q6 == out_q6[r]);
+        }
+    }
+    assert(t64_gemv_i4_q6_exp_checked(&mat, &q, 31, out_q6) == T64_STATUS_RANGE);
+    assert(t64_gemv_i4_q6_exp(&mat, &q, 0, out_q6));
+
     /* Head argmax: verify integer argmax matches float argmax */
     float logits[ROWS];
     int best_float = t64_head_argmax(&mat, &q, logits, ROWS);
