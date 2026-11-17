@@ -21,7 +21,10 @@ Repeated loop uses count again; loop-cached weights count only when quantized.
         self.tiles = 0
 
     def record(self, rounded):
-        if self.enabled:
+        if self.enabled and torch.compiler.is_compiling():
+            # torch 2.14 dynamo rejects the clamp counter (aliased tensor in a higher-order-op subgraph): skip the count under compile
+            self.tiles += rounded.numel()
+        elif self.enabled:
             count = (rounded > 32767).sum().detach()
             self.clamped = count if self.clamped is None else self.clamped + count
             self.tiles += rounded.numel()
