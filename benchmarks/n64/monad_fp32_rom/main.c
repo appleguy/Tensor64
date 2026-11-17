@@ -17,6 +17,7 @@
 #include <cop1.h>
 
 #include "../crash_recovery.h"
+#include "../sc64aux.h"
 #include "../common/t64_status.h"
 #include "../monad57m/fp32_monad.h"
 #include "prompt.h"
@@ -43,17 +44,57 @@
 #define MONAD_CKPT_EVERY 8
 #endif
 #ifndef MONAD_KV_BASE
-#define MONAD_KV_BASE 0x11000000u /* SC64 SDRAM, past the ROM image; same region the PB probe stages through */
+#define MONAD_KV_BASE 0x10100000u /* 1 MiB ROM keepout, then the full-context KV arena */
 #endif
 #define MONAD_REC_BYTES (2u * 256u * 4u)
+#define MONAD_SDRAM_BASE 0x10000000u
+#define MONAD_ROM_KEEP_BYTES 0x00100000u
+#define MONAD_SDRAM_USB_BASE 0x13FE0000u
+#define MONAD_SDRAM_USB_BYTES 0x00020000u
+#define MONAD_KV_BYTES (64u * MONAD_MAXPOS * MONAD_REC_BYTES)
 #define MONAD_LAYER_SECT (MONAD_MAXPOS * MONAD_REC_BYTES / 512u)
 #define MONAD_STATE_SLOT_SECT (1u + 64u * MONAD_LAYER_SECT)
 #define TICKS_PER_SEC 46875000u
 #define SEC 512u
 #define RDBUF (65536u + SEC)
 
+#define MONAD_SC64_SCR 0x1FFF0000u
+#define MONAD_SC64_DATA0 0x1FFF0004u
+#define MONAD_SC64_DATA1 0x1FFF0008u
+#define MONAD_SC64_KEY 0x1FFF0010u
+#define MONAD_SC64_KEY_UNLOCK_1 0x5F554E4Cu
+#define MONAD_SC64_KEY_UNLOCK_2 0x4F434B5Fu
+#define MONAD_SC64_CONFIG_SET 'C'
+#define MONAD_SC64_CFG_ROM_WRITE_ENABLE 1u
+#define MONAD_SC64_CMD_BUSY (1u << 31)
+#define MONAD_SC64_CMD_ERROR (1u << 30)
+
 static uint8_t g_rd[RDBUF] __attribute__((aligned(16)));
 static uint32_t g_sd_reads, g_sd_bytes, g_sd_ticks;
+static uint32_t g_rom_write_previous;
+static bool g_rom_write_enabled;
+
+/* PI writes to cartridge SDRAM are protected by SC64 until ROM_WRITE_ENABLE is set. */
+static bool sc64_rom_write_set(bool enabled, uint32_t *previous)
+{
+    io_write(MONAD_SC64_KEY, 0u);
+    io_write(MONAD_SC64_KEY, MONAD_SC64_KEY_UNLOCK_1);
+    io_write(MONAD_SC64_KEY, MONAD_SC64_KEY_UNLOCK_2);
+    io_write(MONAD_SC64_DATA0, MONAD_SC64_CFG_ROM_WRITE_ENABLE);
+    io_write(MONAD_SC64_DATA1, enabled ? 1u : 0u);
+    io_write(MONAD_SC64_SCR, MONAD_SC64_CONFIG_SET);
+
+    uint32_t start = get_ticks();
+    uint32_t status;
+    do {
+        status = io_read(MONAD_SC64_SCR);
+        if (!(status & MONAD_SC64_CMD_BUSY)) break;
+        sc64aux_poll();
+    } while ((uint32_t)(get_ticks() - start) < TICKS_PER_SEC / 4u);
+    if (status & (MONAD_SC64_CMD_BUSY | MONAD_SC64_CMD_ERROR)) return false;
+    if (previous) *previous = io_read(MONAD_SC64_DATA1) & 1u;
+    return true;
+}
 
 /* Read len bytes at byte offset off of the bank via sector reads. */
 static int sd_rd(void *user, uint64_t off, void *dst, uint32_t len)
@@ -94,18 +135,40 @@ static int kv_wr(void *u, uint64_t off, const void *src, uint32_t len)
     (void)u;
     data_cache_hit_writeback((void *)src, len);
     dma_write(src, MONAD_KV_BASE + (uint32_t)off, len);
+    dma_wait();
     return 0;
 }
 /* SDRAM write/readback self-test at the top of the KV region (PI write enable + addressing). */
 static bool kv_selftest(void)
 {
     uint32_t *a = (uint32_t *)g_ctx.kvbuf, *b = a + 1024;
-    uint64_t off = (uint64_t)64 * MONAD_MAXPOS * MONAD_REC_BYTES - 4096u;
+    uint64_t off = (uint64_t)MONAD_KV_BYTES - 4096u;
+    uint64_t kv_end = (uint64_t)MONAD_KV_BASE + MONAD_KV_BYTES;
+    uint64_t cart_end = (uint64_t)MONAD_SDRAM_BASE + cart_size;
+    uint64_t usable_end = cart_end < MONAD_SDRAM_USB_BASE ? cart_end : MONAD_SDRAM_USB_BASE;
+    uint32_t probe = MONAD_KV_BASE + (uint32_t)off;
+    bool layout_ok = MONAD_KV_BASE >= MONAD_SDRAM_BASE + MONAD_ROM_KEEP_BYTES &&
+                     kv_end <= usable_end && cart_end <= MONAD_SDRAM_USB_BASE;
+    debugf("T64BENCH,MONAD_SDRAM_LAYOUT,cart_base=0x%08lx,cart_bytes=%lu,rom_keepout_base=0x%08lx,rom_keepout_bytes=%lu,kv_base=0x%08lx,kv_bytes=%lu,kv_end=0x%08lx,usb_stage_base=0x%08lx,usb_stage_bytes=%lu,probe_base=0x%08lx,probe_bytes=4096\n",
+           (unsigned long)MONAD_SDRAM_BASE, (unsigned long)cart_size,
+           (unsigned long)MONAD_SDRAM_BASE, (unsigned long)MONAD_ROM_KEEP_BYTES,
+           (unsigned long)MONAD_KV_BASE, (unsigned long)MONAD_KV_BYTES,
+           (unsigned long)kv_end, (unsigned long)MONAD_SDRAM_USB_BASE,
+           (unsigned long)MONAD_SDRAM_USB_BYTES, (unsigned long)probe);
+    if (!layout_ok) {
+        debugf("T64BENCH,MONAD_SDRAM_SELFTEST,pass=0,reason=layout\n");
+        return false;
+    }
     for (int i = 0; i < 1024; ++i) a[i] = 0x9e3779b9u * (uint32_t)(i + 1);
     kv_wr(NULL, off, a, 4096);
     memset(b, 0, 4096);
+    data_cache_hit_writeback_invalidate(b, 4096);
     kv_rd(NULL, off, b, 4096);
-    return memcmp(a, b, 4096) == 0;
+    data_cache_hit_invalidate(b, 4096);
+    bool pass = memcmp(a, b, 4096) == 0;
+    debugf("T64BENCH,MONAD_SDRAM_SELFTEST,probe_base=0x%08lx,probe_bytes=4096,write_enable=1,readback=%s\n",
+           (unsigned long)probe, pass ? "pass" : "fail");
+    return pass;
 }
 #endif
 
@@ -222,6 +285,11 @@ static int run(void)
         debugf("STATUS,sd_card_init,failed\n");
         return 0;
     }
+    if (!sc64_rom_write_set(true, &g_rom_write_previous)) {
+        debugf("STATUS,sdram_write_enable,failed\n");
+        return 0;
+    }
+    g_rom_write_enabled = true;
     C1_WRITE_FCR31(C1_FCR31() | C1_FCR31_FS); /* VR4300 has no denormals; host bf() flushes BF16 denormals */
     g_ctx.rd = sd_rd; g_ctx.user = NULL; g_ctx.window = MONAD_WINDOW;
 #if MONAD_WINDOW == 0
@@ -229,8 +297,7 @@ static int run(void)
     g_ctx.kvbuf = memalign(64, cache_bytes);
     if (!g_ctx.kvbuf) { debugf("STATUS,kvbuf_alloc,failed,bytes=%lu\n", (unsigned long)cache_bytes); return 0; }
     g_ctx.kv_rd = kv_rd; g_ctx.kv_wr = kv_wr;
-    if (cart_size < (MONAD_KV_BASE - 0x10000000u) + 64u * MONAD_MAXPOS * MONAD_REC_BYTES ||
-        !kv_selftest()) {
+    if (!kv_selftest()) {
         debugf("STATUS,sdram_kv_selftest,failed,cart_size=%lu\n", (unsigned long)cart_size);
         return 0;
     }
@@ -299,6 +366,13 @@ int main(void)
     t64_status_init("monad_fp32_rom", T64_BUILD_SHA);
     if (!debug_init_usblog()) return 1;
     int rc = run();
+    if (g_rom_write_enabled) {
+        if (!sc64_rom_write_set(g_rom_write_previous != 0, NULL)) {
+            debugf("STATUS,sdram_write_restore,failed\n");
+            rc = 0;
+        }
+        g_rom_write_enabled = false;
+    }
     debugf("T64BENCH,MONAD_EXIT,%d\n", rc);
     return rc == 1 ? 0 : (rc == 2 ? 0 : 1);
 }
