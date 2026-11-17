@@ -1,10 +1,9 @@
-Incomplete: pass 47, MoE repetition evidence advances exposure-risk guidance; next quantify eligible unique base-corpus supply and remaining candidate gaps.
+Incomplete: pass 48, SYNTH adds a scale-aligned synthetic MoE candidate but its true D640 unique capacity and quality remain unverified; next inspect a representative slice and quantify eligible base pools.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
 
 Magazine scans and manuals are not cleared; do not use GameFAQs/textfiles/retro_docs absent per-item rights. Broad candidates still need exact D640 global dedup and source-level licenses; heldout eval scan only samples 250k docs/source. M1 queued, no review, M2/saturation/integration pending.
 
-Next-difficulty: 4.0 — likely requires finding/clearing more retro text, or evidence-backed revision of retro share/exposure.
 
 Pass 35: MAME upstream COPYING confirms only its `hash` data directory is CC0, not all MAME code/media; software lists are XML metadata (S291). This is a newly identified retro-domain candidate; size and practical unique D640-token yield remain unmeasured, so recommendation remains incomplete.
 
@@ -23,4 +22,9 @@ M1 status transmission is now verified: Beads comment `6607074f-fe60-5a8b-a5ae-4
 Pass 46 incorporates `experiments/g2b_sft_design/decontam/decontam13.py` (main `25682dbb`, Bead `t-train.30`) as the required exact-overlap filter: stream all final source shards, index all eval variants/fields (including answer/reference), drop a document on a verified exact 13-token window, save manifest and audit hits. It is not semantic decontamination and the prior 250k/source scan is only a sample. Three DCLM answer/reference-side hits remain review/exclusion candidates; most other exact hits are question/title fragments. Primary papers S330-S333 support separate exact/approx dedup and explain lexical/semantic contamination limits.
 
 Pass 47: primary evidence S334-S336 shows repetition risk depends on sparse architecture and concentrated repeats; the MoE study flags degradation beginning around 4x in its setup, not a universal D640 limit. Full notes: `sources/S334.md`–`S336.md`; query log and synthesis: `SEARCHES.tsv`, `CURSOR.md`.
-Next-difficulty: 4.0 — the remaining work requires resolving corpus eligibility, D640-token supply, overlap, and architecture-specific exposure into a defensible mix.
+
+Pass 48: new leading supplement candidate is canonical PleIAs/SYNTH (CC BY 4.0): source paper tests a 13B-total/1B-active MoE on about 50B tokens; dataset scale is about 75B Pleias tokens, 80% English by sample count, not D640 tokens. Truncated-answer user report requires raw-data quality audit. See sources/S337.md–S343.md and S345.md–S349.md, SEARCHES.tsv, and CURSOR.md.
+
+Pass 48 update: SYNTH paper reports a 600M comparison favoring its synthetic curriculum over FineWiki/FinePDFs-Edu at those recipes, plus its own heldout-entity scan; not a D640-quality/decontamination substitute. 20-row viewer preview tokenized with frozen D640 8K tokenizer: 22,632 query+reason+answer tokens; sequential, partial API sample only. Truncated-answer user report could not be reproduced (linked viewer 429).
+
+Next-difficulty: 4.0 — quantifying model-specific unique capacity and judging synthetic-vs-web mix requires source-level evidence and data validation.
