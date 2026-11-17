@@ -17,8 +17,11 @@ import json
 import multiprocessing as mp
 import os
 import platform
+import shutil
+import socket
 import sys
 import time
+import uuid
 from pathlib import Path
 
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
@@ -180,8 +183,11 @@ def process_lines(index: EvalIndex, lines):
         did = row.get("id")
         did = did if isinstance(did, str) else None
         t = row.get("text")
-        if not isinstance(t, str) or not t:
-            res[i] = ("no_text", did, None, 0)
+        # Fail-closed: a row with no scannable text is dropped (never kept unscanned). Validity is judged on
+        # t.strip() only; valid text is scanned and kept byte-for-byte unchanged (no whitespace normalisation).
+        if not isinstance(t, str) or not t.strip():
+            kind = "absent" if "text" not in row else ("blank" if isinstance(t, str) else "non_string")
+            res[i] = ("no_text", did, kind, 0)
             continue
         texts.append(t)
         where.append((i, did))
@@ -243,12 +249,19 @@ def ordered_results(batch_iter, index, workers):
             yield l, res, stats
 
 
-class Staged:
-    """Write to a fresh staging file, then no-clobber publish."""
+MARKER_MAGIC = "decontam13-staging-v1"
+_STAGE_FILE_SUFFIXES = (".kept.jsonl", ".drops.jsonl", ".summary.json")
 
-    def __init__(self, final: Path):
-        self.final = final
-        self.stage = final.with_name(f".{final.name}.staging-{os.getpid()}")
+
+def _boundary(name: str) -> None:
+    """Deterministic crash/failure-injection point (no-op in production; tests patch it)."""
+
+
+class Staged:
+    """Exclusive-create a file inside the private staging directory (published later as a whole directory)."""
+
+    def __init__(self, path: Path):
+        self.stage = path
         self.fh = open(self.stage, "xb")
         self.h = hashlib.sha256()
         self.size = 0
@@ -259,23 +272,110 @@ class Staged:
         self.size += len(b)
 
     def close(self):
-        self.fh.flush()
-        os.fsync(self.fh.fileno())
-        self.fh.close()
-
-    def publish(self):
-        os.link(self.stage, self.final)  # fails if final exists: never clobbers
-        os.unlink(self.stage)
+        if not self.fh.closed:
+            self.fh.flush()
+            os.fsync(self.fh.fileno())
+            self.fh.close()
 
     def abort(self):
         try:
             self.fh.close()
         except Exception:
             pass
+
+
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _stage_names(outdir: Path, token: str):
+    base = f".{outdir.name}.staging-{token}"
+    return outdir.parent / base, outdir.parent / (base + ".owner")
+
+
+def _create_stage(outdir: Path):
+    """Unique staging dir + sibling owner marker (marker first, so a crash never leaves an unowned dir)."""
+    token = f"{os.getpid()}-{uuid.uuid4().hex[:12]}"
+    stage, marker = _stage_names(outdir, token)
+    info = {"magic": MARKER_MAGIC, "token": token, "pid": os.getpid(), "host": socket.gethostname(),
+            "created": time.time(), "target": outdir.name}
+    with open(marker, "xb") as f:
+        f.write(json.dumps(info).encode())
+        f.flush()
+        os.fsync(f.fileno())
+    try:
+        os.mkdir(stage)
+    except BaseException:
+        os.unlink(marker)
+        raise
+    return stage, marker
+
+
+def _remove_stage(stage: Path, marker: Path, strict: bool) -> bool:
+    """Remove a staging dir we created. strict=True (stale sweep): only whitelisted regular files, else leave."""
+    if stage.is_symlink() or (stage.exists() and not stage.is_dir()):
+        return False
+    if stage.exists():
+        if strict:
+            for e in stage.iterdir():
+                ok = e.is_file() and not e.is_symlink() and (e.name == "manifest.json" or e.name.endswith(_STAGE_FILE_SUFFIXES))
+                if not ok:
+                    return False
+            for e in stage.iterdir():
+                e.unlink()
+            stage.rmdir()
+        else:
+            shutil.rmtree(stage, ignore_errors=True)
+    try:
+        marker.unlink()
+    except FileNotFoundError:
+        pass
+    return True
+
+
+def sweep_stale_stages(outdir: Path):
+    """Reclaim staging dirs left by hard-killed runs targeting this output name.
+
+    Strictly bounded: only `.<name>.staging-<token>.owner` markers with valid decontam13 JSON whose token matches the
+    filename, whose host is this host and whose pid is dead.  A live (or recycled-live) pid is never touched, a dir
+    holding any non-decontam entry is left alone.  Returns list of removed staging dir names."""
+    removed = []
+    host = socket.gethostname()
+    for marker in sorted(outdir.parent.glob(f".{outdir.name}.staging-*.owner")):
         try:
-            os.unlink(self.stage)
-        except FileNotFoundError:
-            pass
+            info = json.loads(marker.read_bytes())
+            token = info["token"]
+            if (info["magic"] != MARKER_MAGIC or info["target"] != outdir.name or not isinstance(info["pid"], int)
+                    or not isinstance(token, str) or _stage_names(outdir, token)[1] != marker):
+                continue
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if info["host"] != host or _pid_alive(info["pid"]):
+            continue
+        stage = _stage_names(outdir, token)[0]
+        if _remove_stage(stage, marker, strict=True):
+            removed.append(stage.name)
+    return removed
+
+
+def _publish_dir(stage: Path, outdir: Path):
+    """Atomic directory publication: rename(2) makes the complete output appear at once.  Fails (never merges or
+    clobbers) when outdir is a non-empty directory/file; an empty pre-existing outdir is replaced atomically."""
+    os.rename(stage, outdir)
+    try:
+        fd = os.open(outdir.parent, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    except OSError:
+        pass
 
 
 def out_names(stem):
@@ -283,6 +383,7 @@ def out_names(stem):
 
 
 def decontaminate_file(index, src: Path, outdir: Path, workers, batch_size, staged_list):
+    # outdir here is the private staging directory
     stem = src.name[:-6] if src.name.endswith(".jsonl") else src.name
     names = out_names(stem)
     kept = Staged(outdir / names["kept"])
@@ -312,9 +413,11 @@ def decontaminate_file(index, src: Path, outdir: Path, workers, batch_size, stag
                         "n_matching_windows": m["n_windows"], "first_token_pos": m["first_pos"],
                         "first_window_hash": m["hash"], "eval_labels": m["labels"][:MAX_LABELS_LOGGED],
                         "n_eval_labels": len(m["labels"])}) + "\n").encode())
+                elif status == "no_text":
+                    c["no_text_dropped"] += 1
+                    drops.write((json.dumps({"line": lineno, "id": did, "reason": "no_text",
+                                             "text_kind": m}) + "\n").encode())
                 else:
-                    if status == "no_text":
-                        c["kept_without_text"] += 1
                     c["rows_kept"] += 1
                     kept.write(line if line.endswith(b"\n") else line + b"\n")
     kept.close()
@@ -324,7 +427,7 @@ def decontaminate_file(index, src: Path, outdir: Path, workers, batch_size, stag
         "input": str(src), "input_sha256": in_hash.hexdigest(), "input_bytes": src.stat().st_size,
         "lines": c["lines"], "rows_kept": c["rows_kept"], "rows_dropped_overlap": c["rows_dropped_overlap"],
         "malformed_dropped": c["malformed_dropped"], "blank_lines_skipped": c["blank_lines_skipped"],
-        "kept_without_text": c["kept_without_text"], "body_tokens": c["body_tokens"],
+        "no_text_dropped": c["no_text_dropped"], "body_tokens": c["body_tokens"],
         "hash_only_collisions_rejected": c["hash_only_collisions_rejected"],
         "elapsed_seconds": round(elapsed, 2),
         "tokens_per_second": round(c["body_tokens"] / elapsed) if elapsed > 0 else None,
@@ -354,11 +457,11 @@ def run(inputs, eval_paths, tokenizer_path, output_dir, workers=2, batch_size=10
             raise SystemExit(f"input missing: {p}")
         if outdir == p.parent:
             raise SystemExit("output dir must not be an input directory (no in-place replacement)")
-    finals = [outdir / "manifest.json"] + [outdir / n for s in stems for n in out_names(s).values()]
-    exist = [str(x) for x in finals if x.exists()]
-    if exist:
-        raise SystemExit(f"refusing: output path(s) already exist: {exist}")
-    outdir.mkdir(parents=True, exist_ok=True)
+    if outdir.is_symlink() or (outdir.exists() and not outdir.is_dir()):
+        raise SystemExit(f"refusing: output path exists and is not a directory: {outdir}")
+    if outdir.exists() and any(outdir.iterdir()):
+        raise SystemExit(f"refusing: output path(s) already exist: {sorted(x.name for x in outdir.iterdir())}")
+    outdir.parent.mkdir(parents=True, exist_ok=True)
     tok_path = Path(tokenizer_path)
     tok = Tokenizer.from_file(str(tok_path))
     t0 = time.time()
@@ -367,12 +470,15 @@ def run(inputs, eval_paths, tokenizer_path, output_dir, workers=2, batch_size=10
     if not index.exact:
         raise SystemExit("eval produced no 13-token windows: refusing (every row would be kept)")
     build_s = time.time() - t0
-    staged, summaries, to_publish = [], [], []
+    sweep_stale_stages(outdir)
+    stage, marker = _create_stage(outdir)
+    staged, summaries = [], []
     try:
+        _boundary("stage_created")
         for p in inputs:
-            s, files = decontaminate_file(index, p, outdir, workers, batch_size, staged)
+            s, _files = decontaminate_file(index, p, stage, workers, batch_size, staged)
             summaries.append(s)
-            to_publish += files
+            _boundary("source_staged")
         manifest = {
             "tool": "decontam13.py", "bead": "t-train.30", "window_tokens": N,
             "command": argv if argv is not None else sys.argv,
@@ -386,20 +492,24 @@ def run(inputs, eval_paths, tokenizer_path, output_dir, workers=2, batch_size=10
             "workers": workers, "batch_size": batch_size,
             "sources": summaries,
             "totals": {k: sum(s[k] for s in summaries) for k in
-                       ("lines", "rows_kept", "rows_dropped_overlap", "malformed_dropped", "body_tokens")},
+                       ("lines", "rows_kept", "rows_dropped_overlap", "malformed_dropped", "no_text_dropped", "body_tokens")},
             "note": "no raw text is stored in logs; drops reference corpus ids, eval labels and window hashes",
         }
-        man = Staged(outdir / "manifest.json")
+        man = Staged(stage / "manifest.json")
         staged.append(man)
         man.write((json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode())
         man.close()
-        to_publish.append(man)
-        for st in to_publish[:-1] + [man]:
-            st.publish()
+        _boundary("before_publish")
+        _publish_dir(stage, outdir)
     except BaseException:
         for st in staged:
             st.abort()
+        _remove_stage(stage, marker, strict=False)
         raise
+    try:
+        marker.unlink()
+    except FileNotFoundError:
+        pass
     return manifest
 
 

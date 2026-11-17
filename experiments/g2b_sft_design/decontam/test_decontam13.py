@@ -114,9 +114,10 @@ def test_short_empty_malformed(tmp_path, tokfile):
     m, kept, drops = run(tmp_path, tokfile, rows)
     s = m["sources"][0]
     assert s["malformed_dropped"] == 2 and s["blank_lines_skipped"] == 1
-    assert s["rows_kept"] == 4 and s["kept_without_text"] == 3 and s["rows_dropped_overlap"] == 1
-    assert [json.loads(x)["id"] for x in kept.splitlines()] == ["e", "n", "s", "nt"]
-    assert sorted(x["reason"] for x in drops) == ["eval_13gram_exact", "malformed", "malformed"]
+    assert s["rows_kept"] == 1 and s["no_text_dropped"] == 3 and s["rows_dropped_overlap"] == 1
+    assert [json.loads(x)["id"] for x in kept.splitlines()] == ["s"]
+    assert sorted(x["reason"] for x in drops) == ["eval_13gram_exact", "malformed", "malformed",
+                                                  "no_text", "no_text", "no_text"]
 
 
 def test_hash_collision_not_dropped(tmp_path, tok):
@@ -249,3 +250,127 @@ def test_separator_span_and_collision_across_docs(tmp_path, tok):
     ev = tok.encode(seq(0, 13), add_special_tokens=False).ids
     out, coll = idx.match_batch([ev[:6], ev[6:], ev, ev[:12] + [1]])
     assert [o is not None for o in out] == [False, False, True, False]
+
+
+# ---- b-1k26p hardening: unscanned rows, crash recovery, atomic publication --------------------------------
+import signal  # noqa: E402
+import subprocess  # noqa: E402
+import textwrap  # noqa: E402
+
+
+def test_no_text_rows_never_kept_unscanned(tmp_path, tokfile):
+    secret = "PRIVATE-SECRET"
+    rows = [{"id": "abs"}, {"id": "int", "text": 5}, {"id": "lst", "text": [secret]}, {"id": "nul", "text": None},
+            {"id": "ws", "text": "  \n\t "}, {"id": "empty", "text": ""},
+            {"id": "ok", "text": "  w1 w2  "}]  # valid text with surrounding whitespace is kept unchanged
+    m, kept, drops = run(tmp_path, tokfile, rows)
+    s = m["sources"][0]
+    assert s["no_text_dropped"] == 6 and s["rows_kept"] == 1 and m["totals"]["no_text_dropped"] == 6
+    assert [json.loads(x) for x in kept.splitlines()] == [{"id": "ok", "text": "  w1 w2  "}]
+    kinds = {x["id"]: x["text_kind"] for x in drops if x["reason"] == "no_text"}
+    assert kinds == {"abs": "absent", "int": "non_string", "lst": "non_string", "nul": "non_string",
+                     "ws": "blank", "empty": "blank"}
+    assert all(x["line"] >= 1 for x in drops)
+    assert secret not in (tmp_path / "out" / "a.drops.jsonl").read_text()
+
+
+CRASH = textwrap.dedent("""
+    import os, signal, sys
+    sys.path.insert(0, sys.argv[1])
+    import decontam13 as d
+    def b(name):
+        if name == sys.argv[2]:
+            os.kill(os.getpid(), signal.SIGKILL)
+    d._boundary = b
+    d.run([sys.argv[3]], [sys.argv[4]], sys.argv[5], sys.argv[6], 1, 2, argv=["t"])
+""")
+
+
+def _crash(tmp_path, tokfile, at, out="out"):
+    src = jl(tmp_path / "a.jsonl", [{"id": "a", "text": seq(0, 14)}, {"id": "b", "text": "w1"}])
+    script = tmp_path / "crash_script.py"
+    script.write_text(CRASH)
+    r = subprocess.run([sys.executable, str(script), str(Path(d.__file__).parent), at, str(src),
+                        str(evalfile(tmp_path)), str(tokfile), str(tmp_path / out)], timeout=120)
+    assert r.returncode == -signal.SIGKILL
+    return src
+
+
+@pytest.mark.parametrize("at", ["stage_created", "source_staged", "before_publish"])
+def test_sigkill_midstage_leaves_no_output_and_rerun_recovers(tmp_path, tokfile, at):
+    _crash(tmp_path, tokfile, at)
+    assert not (tmp_path / "out").exists()  # nothing visible to readers
+    stale = [p.name for p in tmp_path.iterdir() if ".staging-" in p.name]
+    assert len(stale) == 2  # staging dir + owner marker
+    unrelated = tmp_path / ".out.staging-other"
+    unrelated.write_text("user data")
+    m, kept, drops = run(tmp_path, tokfile, [{"id": "a", "text": seq(0, 14)}, {"id": "b", "text": "w1"}])
+    assert len(drops) == 1 and m["totals"]["rows_kept"] == 1
+    assert unrelated.read_text() == "user data"
+    assert [p.name for p in tmp_path.iterdir() if ".staging-" in p.name] == [".out.staging-other"]
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == [
+        "a.drops.jsonl", "a.kept.jsonl", "a.summary.json", "manifest.json"]
+
+
+def _fake_stale(tmp_path, pid, extra=None, host=None):
+    import socket
+    token = f"{pid}-deadbeef0000"
+    stage = tmp_path / f".out.staging-{token}"
+    stage.mkdir()
+    (stage / "a.kept.jsonl").write_text("x")
+    if extra:
+        (stage / extra).write_text("user")
+    marker = tmp_path / f".out.staging-{token}.owner"
+    marker.write_text(json.dumps({"magic": d.MARKER_MAGIC, "token": token, "pid": pid,
+                                  "host": host or socket.gethostname(), "created": 0, "target": "out"}))
+    return stage, marker
+
+
+def test_sweep_never_touches_live_pid_foreign_host_or_foreign_files(tmp_path, tokfile):
+    dead = subprocess.Popen([sys.executable, "-c", "pass"])
+    dead.wait()  # reaped: pid is dead
+    live_stage, live_marker = _fake_stale(tmp_path, os.getpid())  # recycled/live pid: must survive
+    foreign = tmp_path / "f"; foreign.mkdir()
+    fh_stage, fh_marker = _fake_stale(foreign, dead.pid + 1, host="other-host")
+    user_stage, user_marker = _fake_stale(tmp_path, dead.pid, extra="precious.txt")
+    out = tmp_path / "out"
+    assert d.sweep_stale_stages(out) == []
+    assert live_stage.exists() and user_stage.exists() and (user_stage / "precious.txt").read_text() == "user"
+    assert d.sweep_stale_stages(foreign / "out") == []
+    assert fh_stage.exists()
+    (user_stage / "precious.txt").unlink()
+    assert d.sweep_stale_stages(out) == [user_stage.name]
+    assert not user_stage.exists() and not user_marker.exists() and live_stage.exists() and live_marker.exists()
+
+
+def test_failed_publish_rolls_back_and_retry_works(tmp_path, tokfile, monkeypatch):
+    src = jl(tmp_path / "a.jsonl", [{"id": "a", "text": seq(0, 14)}, {"id": "b", "text": "w1"}])
+    ev = evalfile(tmp_path)
+
+    def boom(stage, outdir):
+        assert not outdir.exists()
+        raise OSError("injected publish failure")
+    monkeypatch.setattr(d, "_publish_dir", boom)
+    with pytest.raises(OSError):
+        d.run([src], [ev], tokfile, tmp_path / "out", 1, 2, argv=["t"])
+    assert not (tmp_path / "out").exists()
+    assert not [p for p in tmp_path.iterdir() if ".staging-" in p.name]
+    monkeypatch.undo()
+    m = d.run([src], [ev], tokfile, tmp_path / "out", 1, 2, argv=["t"])
+    assert m["totals"]["rows_kept"] == 1 and len(list((tmp_path / "out").iterdir())) == 4
+
+
+def test_publish_is_all_or_nothing_for_existing_and_multi_source(tmp_path, tokfile):
+    a = jl(tmp_path / "a.jsonl", [{"id": "a", "text": "w1"}])
+    b = jl(tmp_path / "b.jsonl", [{"id": "b", "text": "w2"}])
+    ev = evalfile(tmp_path)
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "user.txt").write_text("mine")
+    with pytest.raises(SystemExit):
+        d.run([a, b], [ev], tokfile, out, 1, 2, argv=["t"])
+    assert [p.name for p in out.iterdir()] == ["user.txt"]
+    (out / "user.txt").unlink()  # empty pre-existing dir is fine
+    m = d.run([a, b], [ev], tokfile, out, 2, 2, argv=["t"])
+    assert len(m["sources"]) == 2 and len(list(out.iterdir())) == 7
+    assert [p.name for p in tmp_path.iterdir() if p.name.startswith(".")] == []
