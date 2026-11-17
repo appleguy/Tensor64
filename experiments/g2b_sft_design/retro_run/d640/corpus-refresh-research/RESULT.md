@@ -1,5 +1,5 @@
-Incomplete: pass 98 — 27ac tokenization remains active, reaching 72 Common Corpus shards, 4 FineWeb files, and 1 DCLM file with completed v1 markers. Full source coverage, schema approval, global dedup, quality, decontamination and final outputs remain.
-Pass 98 snapshot: CC 72 v1 shards / 4,961,816 rows / 6,853,852,138 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 1 / 789,000 / 1,289,311,122; Cosmopedia 0. Candidate counts only, using primary 27ac tokenizer.
+Incomplete: pass 99 — 27ac v1 tokenization advanced to 77 Common Corpus shards, 4 FineWeb files and 2 DCLM files; Cosmopedia has no completed marker. Full source coverage, schema, global dedup, quality, decontamination and final outputs remain.
+Pass 99 snapshot: CC 77 v1 shards / 5,322,439 rows / 7,356,530,884 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 2 / 1,558,000 / 2,585,367,394; Cosmopedia 0. Candidate totals only. Both tokenizers verified active after a 30-second wait.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
 Incomplete: pass 86 found zero exact 13-gram hits in the ten-shard sample against available refs; heldout200/full-corpus scans, all-320 dedup, quality and M1/M2 remain.
