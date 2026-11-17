@@ -1,4 +1,11 @@
-Incomplete: pass 60, found recurrent-safe packing constraints and a historical 8×H200 Runpod cost case; current D640 speed, saturation, Web final, and integration remain open.
+Incomplete: pass 61, added first-person RTX 3070 and independent 124M full-run anchors; D640 speed, saturation, Web final, and integration remain open.
+
+
+## Pass 61: 124M full-run and RTX 3070 anchors
+- R67 ran five searches spanning RTX 3070, Runpod API/current rate status, D640 packing, M5/MPS, and measured 124M runs. Opened/saved S282–S286. A first-person RTX 3070 GPT-2 124M report claims 1.64B tokens in 38.5h (~11.8k tok/s by arithmetic), but lacks detailed measurement protocol and D640 comparability. It advances the 3070 feasibility/rate unknown without changing fleet ranking.
+- Two full-run 124M reports offer independent throughput anchors: ctxnn reports verified 9.9997B tokens in 33,846.821s (~295,441 tok/s) on H100, with $25.39 estimated compute but $0 platform-reported spend; John Machado reports 9.85B/15.6h on A100 (~175,392 tok/s by arithmetic, reported 176k). Neither is a Runpod price quote or D640 rate. Machado’s M1 Pro ~1,750 tok/s and historical MPS compile correctness issue are not direct M5 findings.
+- Schwartz’s 124M optimization ladder reports nested BF16 1.59×, FlashAttention 1.78×, compile 2.05× and fused AdamW 2.91× over its baseline, plus ~350k tok/s at 65k batch on H100. These are cumulative, workload-specific results; no transfer forecast. Runpod Q3 update confirms GraphQL migration deadlines but does not resolve current spot availability/pricing.
+- Ledger now has 300 opened-source rows / 222 unique URLs; 227 search rows. Topic saturation none; final 3 search rounds 0/3; M1 review unknown, M2 and integration pending.
 
 ## Pass 39: 124M M5 training, optimizer and FP8 counterexamples
 - R45 opened/saved S191–S196. First-person MacBook Air M5 report directly trains GPT-2 124M in PyTorch MPS at ~597 tok/s with sleep/GC pauses or ~1,800 with caffeinate; its MLX port reports ~2,032. 10K-step FineWeb AdamW/Muon run averages 2,079/1,946 tok/s with AdamW much better held-out loss. This is close scale for an M5 analog, but the repo calls it a “1B-token run” even though code defaults imply 16,384 tokens/step × 10,000 = 163.84M input tokens and throughput×elapsed also ~166M. Treat label as 1B-token dataset/sample, not 1B actually consumed. Single author/MacBook Air, GPT2 dense, not owner M5/D640. M5 is a plausible independent small arm/validation device but not a competitive throughput worker based on these proxies.

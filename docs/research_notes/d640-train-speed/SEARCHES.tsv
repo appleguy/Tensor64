@@ -225,3 +225,8 @@ utc_date	round	query	opened_urls	sources
 2026-11-17	66	Runpod GPT-2 training tokens/s H100 124M	https://garvitpahal.com/blog/gpt-2-for-128-dollars; https://github.com/Any-Winter-4079/Nano-GPT-Speedrun-Track	S279;S280
 2026-11-17	66	E-core DataLoader pytorch training GPU cpu affinity Intel benchmark	none; unrelated GPU inference thread excluded	none
 2026-11-17	66	GPT training sequence packing pretraining exact tokens/s recurrent model benchmark packing variable length	https://huggingface.co/docs/transformers/v5.14.0/padding_free; https://srini-anirudh.github.io/blogs/train-an-llm-from-scratch/	S278;S281
+2026-11-17	67	RTX 3070 GPT-2 124M from-scratch training rate tokens per second 2026	https://codycollier.com/lx/2026/2026-07-28-notes-on-summer-gpt-2-training.html	S282
+2026-11-17	67	Runpod official Q3 2026 GraphQL end-of-life rate limits GPU catalog spot price update	https://www.runpod.io/blog/runpod-q3-2026-releases	S285
+2026-11-17	67	Tensor64 D640 recurrent MoE Engram sequence packing trainer speed profile train_t64cs_d640.py	none	none
+2026-11-17	67	Apple M5 PyTorch MPS GPT-2 training from scratch optimizer throughput 124M; M1 Pro proxy	https://johnmachado.dev/blog/how-i-trained-gpt2-small/	S284
+2026-11-17	67	small GPT-2 124M training Runpod H200 H100 measured full run tokens per second cost	https://github.com/ctxnn/gpt-2/blob/main/reports/training_report.md; https://jjschwartz.github.io/blog/scaling-gpt2.html	S283;S286

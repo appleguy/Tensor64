@@ -65,3 +65,6 @@ Pass 57–58: added matched 124M compiled-PyTorch 3090/3060 rates, multiple meas
 Pass 59: FP8 evidence is explicitly matrix-shape dependent; official large-model MoE kernel speedups are not transferable to D640. No RTX3070 benchmark, E-core evidence or small-model Runpod training measurement emerged. Keep all topics open; D640 profile, saturation, Web rounds and integration remain required.
 
 Pass 60: sequence packing requires explicit segment/recurrent-state boundaries; no safe speedup assumed. Historical 8×H200 Runpod GPT-2 cost suggests ~$2.54/B at 2024 prices, not current D640. RTX3070 and E-core data remain unsupported. All topics remain open.
+
+
+Pass 61 evidence: a first-person 124M RTX3070 run gives a rough ~11.8k tok/s proxy but no benchmark protocol or D640 transfer; two verified/reported 124M full runs add H100/A100 throughput anchors, not Runpod prices. M1 Pro throughput and historical MPS compile bug are not direct M5 evidence. Runpod GraphQL sunset date confirmed; spot unresolved. Checklist remains open: no matched D640 speed/profile, all topics unsaturated, final Web round and integration pending.
