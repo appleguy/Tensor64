@@ -17,8 +17,7 @@ PROJECT = "3fc929dc-4663-41c9-b3b4-a5022901d135"
 LEAD = "bddd515a-8353-4133-bd35-017c22b334f3"
 RUNTIME = "a4222e05-4839-4fde-bf8a-fe2b3c8a6d17"
 DEADLINE = dt.datetime(2026, 11, 3, 12, 0, tzinfo=ZoneInfo("America/Los_Angeles"))
-NODE = "/opt/homebrew/bin/node"
-CLI = "/Volumes/NVM/Paperclip/cli/current/node_modules/paperclipai/dist/index.js"
+CLI = "/Volumes/NVM/AI/Ops/bin/pc"
 STATE_DIR = Path("/Volumes/NVM/AI_Agent_Runtime/state/markdown_renderer_guard")
 QUEUE = {
     LEAD: (
@@ -37,7 +36,7 @@ QUEUE = {
 def call(*args: str) -> object:
     """CLI obtains its own Board credential; never disclose or pass a secret."""
     result = subprocess.run(
-        [NODE, CLI, *args, "--json"],
+        [CLI, *args, "--json"],
         capture_output=True,
         text=True,
         timeout=35,
