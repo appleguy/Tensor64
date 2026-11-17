@@ -1,3 +1,3 @@
-Incomplete: INT4 CPU score completed; clipped export is ready (47 tensors, 803,408 clipped values, 1,505,280 B/token estimate); clipped BPB/decision/Bead/sampler remain unmeasured because local idle CPU fell to 3–10% and the INT3 run stopped at 168/1173 heldout sequences.
-Code commit: d6cc5859; tests: py_compile OK, clip_export.py OK, INT4 cond_gap_nll.py CPU run OK; INT3 run interrupted.
-Next-difficulty: 3.0 rerun clipped CPU score when a local idle-core window is available, compare review_pack BPB, then decide adoption or QAT Bead.
+Done: heldout200 1.792192 → 1.864974 BPB (+4.0611%); fixed95 2.309862 → 2.409015 (+4.2926%); do not adopt; QAT Bead t-train.29.3; commits d6cc5859, 2f3ab1e9.
+Test: clip_export.py produced 47 tensors/803,408 clipped values/1,505,280 B-token estimate; INT4 and clipped CPU cond_gap_nll runs completed; review_pack.nll_table confirmed the gate.
+Next-difficulty: 2.0 D640 INT3 QAT follow-up is filed under t-train.29.3; no further work in this lane per the >1% gate.
