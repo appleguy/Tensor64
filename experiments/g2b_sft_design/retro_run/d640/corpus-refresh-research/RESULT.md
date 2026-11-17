@@ -1,4 +1,4 @@
-Incomplete: pass 116 — CC v1 at 232/320 shards, and expanded quality scan remains live in group 5; final corpus stages incomplete.
+Incomplete: pass 117 — CC v1 at 248/320, expanded quality scan still live in CC group 6; all corpus-finalization gates remain open.
 Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
@@ -353,5 +353,12 @@ Latest: Common Corpus acquisition complete (320/320 G4a shards, 143,308,291,891 
 - Revalidated native goal active. After a 60-second verified wait, quality PID 96223 remains live at 10:52 elapsed / ~10.8GB RSS, with `common_corpus_5/subset_65_1.parquet` open; fixed 204-manifest pass113 snapshot has no emitted result yet. Do not restart this exact worker.
 - CC tokenizer PID 4912 continues. Exact-v1 completed markers now 232/320, with 2,584,480 eligible selected docs / 21,901,805,767 tokens; these remain candidate values pre-global gates.
 - Schema agreement and full candidate processing remain incomplete. Next: keep process running; inspect final scan and samples once produced; proceed toward full dedup, language-ID, decontam and manifest after scan.
+
+
+## Pass 117 — CC candidates and active quality scan advance
+- Verified quality PID 96223 live after a 60-second wait: 13:33 elapsed, ~10.8GB RSS, currently reading `common_corpus_6/subset_74_4.parquet`. It continues the fixed 204-v1-Parquet quality snapshot, with no final output emitted; don't restart.
+- Complete exact-v1 Common Corpus markers advanced to 248/320 shards, 2,646,950 selected eligible docs / 22,418,139,613 D640 tokens. CC tokenization PID 4912 still active; candidate totals, not post-global-dedup or quality.
+- Schema reply not received. Full source coverage, rights resolution, near dedup, language-ID, decontam13 and final manifest/summary remain outstanding.
+- Next: allow the quality run to finish, examine samples and rates, then continue whole-candidate pipeline; keep tokenizer live.
 
 Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.

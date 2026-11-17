@@ -662,3 +662,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Revalidated native goal active. After a 60-second verified wait, quality PID 96223 remains live at 10:52 elapsed / ~10.8GB RSS, with `common_corpus_5/subset_65_1.parquet` open; fixed 204-manifest pass113 snapshot has no emitted result yet. Do not restart this exact worker.
 - CC tokenizer PID 4912 continues. Exact-v1 completed markers now 232/320, with 2,584,480 eligible selected docs / 21,901,805,767 tokens; these remain candidate values pre-global gates.
 - Schema agreement and full candidate processing remain incomplete. Next: keep process running; inspect final scan and samples once produced; proceed toward full dedup, language-ID, decontam and manifest after scan.
+
+
+## Pass 117 — CC candidates and active quality scan advance
+- Verified quality PID 96223 live after a 60-second wait: 13:33 elapsed, ~10.8GB RSS, currently reading `common_corpus_6/subset_74_4.parquet`. It continues the fixed 204-v1-Parquet quality snapshot, with no final output emitted; don't restart.
+- Complete exact-v1 Common Corpus markers advanced to 248/320 shards, 2,646,950 selected eligible docs / 22,418,139,613 D640 tokens. CC tokenization PID 4912 still active; candidate totals, not post-global-dedup or quality.
+- Schema reply not received. Full source coverage, rights resolution, near dedup, language-ID, decontam13 and final manifest/summary remain outstanding.
+- Next: allow the quality run to finish, examine samples and rates, then continue whole-candidate pipeline; keep tokenizer live.
