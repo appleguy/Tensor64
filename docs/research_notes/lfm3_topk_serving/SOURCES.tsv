@@ -10,3 +10,14 @@ https://github.com/ggml-org/llama.cpp/blob/master/docs/models.md	2026-11-17	docs
 https://fastflowlm.com/docs/benchmarks/lfm3_results/	2026-11-17	docs	Only explicit LFM3 prefill datapoints found so far are XDNA2 NPU, not the requested RTX cards.
 https://raytone-lab.github.io/awesome-local-inference-recipes/hw/rtx-3090.html	2026-11-17	forum	Secondary index reports 21.7k prefill tok/s on RTX 3090 llama.cpp; source X post inaccessible, so not reproducible yet.
 https://localllmrig.com/can-i-run/lfm3-1.7b/rtx-3090	2026-11-17	product	Generic speed estimates explicitly derived from specs, not measured prefill throughput.
+https://raw.githubusercontent.com/sgl-project/sglang/main/python/sglang/srt/models/lfm3.py	2026-11-17	repo	SGLang main implements Lfm3ForCausalLM with conv, full-attention and sliding-attention blocks; code presence is not a hardware smoke test.
+https://github.com/sgl-project/sglang/blob/main/docs/docs/basic_usage/sampling_params.mdx	2026-11-17	docs	SGLang top_logprobs_num returns per-position top K with return_logprob; token_ids_logprob can select IDs.
+https://github.com/sgl-project/sglang/blob/main/python/sglang/srt/managers/io_struct.py	2026-11-17	repo	SGLang request fields include prompt logprob controls and flat raw top-logprobs output.
+https://github.com/sgl-project/sglang/blob/main/python/sglang/srt/managers/schedule_batch.py	2026-11-17	repo	SGLang marks max_new_tokens=0 requests prefill-only when speculative mode is off.
+https://www.quantdiff.com/models/lfm3-1.7b/	2026-11-17	product	Measured quant comparison: Q8 top-1 match 98.3%, Q6 95.1%, Q4_K_M 85.1%; no top-K-set metric; speed from M2 Pro.
+https://www.quantdiff.com/compare/q4_k_m-vs-q8_0/	2026-11-17	product	LFM3 Q4/Q8 benchmark reports similar fixed-task score but Q4 lower tool-call pass; independent methodology page linked.
+https://github.com/NVIDIA/TensorRT-LLM/blob/main/docs/source/models/supported-models.md	2026-11-17	docs	Current TensorRT-LLM support matrix has no LFM3 architecture entry; feature-branch support caveat applies.
+https://github.com/turboderp-org/exllamav3/blob/master/README.md	2026-11-17	repo	ExLlamaV3 supported-model list includes Lfm3ForCausalLM; top-K prompt interface not established.
+https://raytone-lab.github.io/awesome-local-inference-recipes/hw/rtx-3090.html	2026-11-17	forum	Secondary index links RTX 3090 LFM3 llama.cpp ~21.7k prefill tok/s, but original is blocked and setup incomplete.
+https://www.fitmyllm.com/reports/rtx-4090-24gb	2026-11-17	product	Measured generic RTX4090 llama.cpp pp figures with explicit machine/version/method; not LFM3.
+https://localllmrig.com/can-i-run/lfm3-1.7b/rtx-4090	2026-11-17	product	LFM3 GPU speed values are explicitly estimates, not measured prefill throughput.

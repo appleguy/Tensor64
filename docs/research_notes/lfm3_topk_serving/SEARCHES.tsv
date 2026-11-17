@@ -3,3 +3,6 @@ utc	query	opened URLs	S-ids
 2026-11-17T02:00Z	vLLM/SGLang LFM3 support and RTX 4090 prefill benchmarks	vLLM supported models; SGLang supported models	S02
 2026-11-17T02:02Z	LFM3 stack support llama.cpp TensorRT-LLM ExLlamaV3; vLLM prompt_logprobs	vLLM issue; vLLM prompt-token-id logprobs; llama.cpp server README; llama.cpp models docs	S02,S03,S04
 2026-11-17T02:04Z	LFM3-1.7B RTX 3090/3070/4090 prefill tokens/s direct tests	RTX 3090 recipe table; RTX 3070 model speed table; TensorRT-LLM support matrix	S06,S07
+2026-11-17T02:15Z	SGLang LFM3 top_logprobs_num prefill_only API; ExLlamaV3 LFM3 prompt logits; LFM3 3090/3070/4090 prefill benchmark	SGLang sampling params; SGLang io_struct.py; SGLang scheduler.py; FitMyLLM RTX4090; recipe index RTX3090; localLLMrig RTX4090	S12,S13,S17,S18,S19
+2026-11-17T02:25Z	SGLang is_prefill_only request max_new_tokens 0; TensorRT-LLM LFM3 support; LFM3 quant top-k logit KL Q4 Q8; QuantDiff settings	SGLang schedule_batch.py; TensorRT-LLM support matrix; QuantDiff LFM3 page; QuantDiff Q4 vs Q8	S12,S13,S14,S15
+2026-11-17T02:35Z	ExLlamaV3 LFM3 support; RTX 4090 LFM3 prefill; LFM3 quant rank agreement	ExLlamaV3 README; TensorRT-LLM matrix; QuantDiff; localLLMrig; RTX 3090 secondary index	S14,S15,S16,S17,S19
