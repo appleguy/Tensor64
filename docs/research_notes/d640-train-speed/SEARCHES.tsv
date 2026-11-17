@@ -160,3 +160,8 @@ utc_date	round	query	opened_urls	sources
 2026-11-17	53	Runpod B200 GPT-2 124M training benchmark tokens/sec	none opened	S229-S231
 2026-11-17	53	RTX 5090 GPT-2 124M training tokens per second controlled benchmark from scratch	https://github.com/karpathy/nanochat/discussions/819; https://github.com/karpathy/nanochat	S229-S231
 2026-11-17	53	RTX 3070 GPT-2 124M training step benchmark tokens per second	none opened	S229-S231
+2026-11-17	54	RTX 3070 8GB GPT-2 from scratch pretraining nanoGPT 124M training speed tokens per second	none opened	S232
+2026-11-17	54	3070 8GB transformer training 100M parameters tokens per second benchmark	none opened	S232
+2026-11-17	54	MacBook Air M5 from scratch language model training GPT-2 throughput tokens per second PyTorch MLX	none opened	S232
+2026-11-17	54	Runpod H200 B200 small language model training benchmark full-step throughput 100M	https://www.lancedb.com/blog/practical-llm-pretraining	S232
+2026-11-17	54	Runpod GPU Pod H100 126M transformer training tok/s cost per billion tokens	none opened	S232

@@ -36,3 +36,6 @@ Pass 46: matched 124M GPT-2 compile uplift is +13.4% on 4090 / +26.5% H100; chec
 
 
 Pass 47: 5090 FP8 user report exposes FA3 `sm_120` incompatibility and SDPA fallback; require actual-kernel/precision coverage check, not an assumed uplift. Separate Runpod 126.7M H100 report confirms 222,427 tok/s proxy and exact warmup/measurement boundary, but no H200/B200 or D640 rate.
+
+
+Pass 48: independent 124M 8×H100 result 3.18M tok/s; oversized loader threads/GIL reduced throughput, while measured packing helps only when corpus has padding. Prioritize stage profiling before E-core/worker changes; D640 and 3070/M5 rates remain unmeasured.
