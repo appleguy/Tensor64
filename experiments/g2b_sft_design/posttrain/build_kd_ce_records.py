@@ -51,7 +51,7 @@ def main():
                 if not text.strip():
                     continue
                 f.write(json.dumps({'record_id': i, 'turns': [['user', ''], ['assistant', text]],
-                                    'completion_finished': len(ids) < CAP}, ensure_ascii=False) + '\n')
+                                    'completion_finished': len(ids) < CAP}, ensure_ascii=True) + '\n')
                 n += 1; toks += len(ids)
                 if a.max_docs and n >= a.max_docs:
                     print(json.dumps({'docs': n, 'teacher_tokens': toks})); return
