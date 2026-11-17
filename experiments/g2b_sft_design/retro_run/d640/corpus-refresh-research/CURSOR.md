@@ -642,3 +642,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Started fresh Go quality pass over all 204 complete-v1 Parquet manifests currently present, excluding P2 and retro because their source offsets are SQLite/document layouts unsupported by quality reader. PID 96223 is verified live, currently reading Common Corpus shard `subset_1_1.parquet`, 48s elapsed, ~10.2 GB RSS. Do not restart; this is provisional and still lacks language-ID, retro and P2 coverage.
 - Added b-b1lv7 comment with the P2 validation, exact-dedup measurements and quality-job limitation. Schema mail still unanswered. CC tokenizer PID 4912 remains live. Full candidate acquisition, rights review, schema, complete exact/near dedup, language-aware quality, full decontam13 and final manifest/summary remain open.
 - Next: poll quality PID 96223/session 12776 through completion and review samples; continue CC tokenization, then rerun global stages over full eligible/admissible inventory with near dedup and contamination.
+
+
+## Pass 114 — expanded quality scan advances through CC shard set
+- Native goal remains active; current inbox check still has no schema reply. After a verified 60-second wait, quality PID 96223 remains live at 4:52 elapsed / ~10.6GB RSS; `lsof` shows it has advanced from CC shard1 to `common_corpus_2/subset_7_3.parquet`. It is running the fixed 204-manifest complete-v1 Parquet snapshot launched pass113; no result file yet, as output is emitted after finishing. Do not restart.
+- CC v1 tokenizer PID 4912 remains live. Exact v1 markers now 210/320 Common Corpus shards, 2,386,859 selected eligible documents / 20,244,290,458 D640 tokens. Candidate-only, before dedup/quality/contamination.
+- P2 full pass is complete (789,952 rows) but rights unresolved (all license null); current partial exact snapshot covered 10,788,320 records with 559,164 exact dups, while near dedup and final global rerun remain. M1/Web not applicable per build TASK.
+- Next: keep both known processes running; poll quality PID 96223 until terminal, then review its rates/samples. Continue CC tokenization and required full-candidate stages.
