@@ -22,8 +22,84 @@ enum { N_ENTRIES_V1 = E_LAYERS * E_NMAT * 2 + 8, N_ENTRIES_V2 = E_LAYERS * E_NMA
 static const unsigned MROWS[E_NMAT] = {E_QD, E_NKV * E_HD, E_NKV * E_HD, E_D, E_F, E_F, E_D};
 static const unsigned MCOLS[E_NMAT] = {E_D, E_D, E_D, E_QD, E_D, E_D, E_F};
 
+static bool monad_take(const uint8_t **cursor, const uint8_t *end, size_t n,
+                       const uint8_t **out) {
+    if (!cursor || !*cursor || !end || !out || *cursor > end || (size_t)(end - *cursor) < n)
+        return false;
+    *out = *cursor;
+    *cursor += n;
+    return true;
+}
+
+static bool monad_matrix(const uint8_t **cursor, const uint8_t *end, e_mat *m,
+                         unsigned rows, unsigned cols) {
+    const uint8_t *exponent, *codes, *scales;
+    if (!m || rows % 8 || cols % 64 ||
+        !monad_take(cursor, end, 1, &exponent) || *exponent > 30 ||
+        !monad_take(cursor, end, (size_t)rows * cols / 2, &codes) ||
+        !monad_take(cursor, end, (size_t)(rows / 8) * (cols / 64) * 2, &scales)) return false;
+    m->rows = rows;
+    m->cols = cols;
+    m->codes = codes;
+    m->scales = scales;
+    m->scale_exp = *exponent;
+    return true;
+}
+
+static bool monad_norm(const uint8_t **cursor, const uint8_t *end, float *out,
+                       unsigned count) {
+    const uint8_t *bytes;
+    if (!out || !monad_take(cursor, end, (size_t)count * 4, &bytes)) return false;
+    for (unsigned i = 0; i < count; ++i) {
+        out[i] = rdf(bytes + (size_t)i * 4);
+        if (!isfinite(out[i])) return false;
+    }
+    return true;
+}
+
+/* Direct view of the trained, sequential T64MON1 pack; matrix bytes stay in
+ * caller-owned storage while the small BE norm vectors are decoded in place. */
+static bool e_model_load_monad(e_model *m, const uint8_t *b, size_t len) {
+    static const uint8_t magic[8] = {'T','6','4','M','O','N','1',0};
+    const uint8_t *cursor, *end;
+    if (!m || !b || len < 64 || memcmp(b, magic, sizeof(magic)) != 0 ||
+        rd32(b + 8) != 1 || rd32(b + 12) != E_LAYERS || rd32(b + 16) != E_VOCAB ||
+        rd32(b + 20) != E_D || rd32(b + 24) != E_NH || rd32(b + 28) != E_NKV ||
+        rd32(b + 32) != E_F || rd32(b + 36) < E_CTX || rd32(b + 36) > 2048 ||
+        rd32(b + 40) != E_HD || rd32(b + 44) != 1 || rd32(b + 56) != 1 ||
+        rd32(b + 60) != 1 + E_LAYERS * E_NMAT) return false;
+    m->rms_norm_eps = rdf(b + 48);
+    float rope_theta = rdf(b + 52);
+    if (!isfinite(m->rms_norm_eps) || m->rms_norm_eps <= 0.0f ||
+        !isfinite(rope_theta) || rope_theta <= 0.0f) return false;
+    m->is_v2 = false;
+    cursor = b + 64;
+    end = b + len;
+    if (!monad_matrix(&cursor, end, &m->emb, E_VOCAB, E_D)) return false;
+    for (unsigned l = 0; l < E_LAYERS; ++l) {
+        if (!monad_norm(&cursor, end, m->attn_norm[l], E_D)) return false;
+        for (unsigned k = 0; k < E_NMAT; ++k) {
+            if (k == M_WG) {
+                if (!monad_norm(&cursor, end, m->ffn_norm[l], E_D)) return false;
+            }
+            if (!monad_matrix(&cursor, end, &m->w[l][k], MROWS[k], MCOLS[k])) return false;
+        }
+    }
+    if (!monad_norm(&cursor, end, m->final_norm, E_D) || cursor != end) return false;
+    for (unsigned p = 0; p < E_CTX; ++p) {
+        for (unsigned j = 0; j < E_HD / 2; ++j) {
+            float inv = 1.0f / powf(rope_theta, (float)(2 * j) / (float)E_HD);
+            float angle = (float)p * inv;
+            m->rope_cos[p][j] = cosf(angle);
+            m->rope_sin[p][j] = sinf(angle);
+        }
+    }
+    return true;
+}
+
 bool e_model_load(e_model *m, const uint8_t *b, size_t len) {
     if (len < 1024) return false;
+    if (len >= 8 && memcmp(b, "T64MON1\0", 8) == 0) return e_model_load_monad(m, b, len);
     bool is_v1 = (memcmp(b, "T64E2E01", 8) == 0 && rd32(b + 8) == N_ENTRIES_V1);
     bool is_v2 = (memcmp(b, "T64E2E02", 8) == 0 && rd32(b + 8) == N_ENTRIES_V2);
     if (!is_v1 && !is_v2) return false;
