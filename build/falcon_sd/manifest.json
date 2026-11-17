@@ -1,0 +1,25 @@
+{
+  "schema": "t64-falcon-sd-v1",
+  "pack": {
+    "path": "falcon.t64f",
+    "bytes": 52104960,
+    "sha256": "4f52583b2d99187e1b6d5e0f7645a469d99e1230efd41927f0afbef256f00237"
+  },
+  "bank": {
+    "path": "falcon-bank.bin",
+    "bytes": 52105216,
+    "sha256": "d3198d46bbbede6f75fba2d5c4ddf943902f8d9385e220d16a7086fbb0f20579"
+  },
+  "engram_layout": {
+    "sector_bytes": 512,
+    "start_lba": 9400000,
+    "last_lba": 9501767,
+    "sectors_needed": 101768,
+    "sector_extents": [
+      [
+        9400000,
+        101768
+      ]
+    ]
+  }
+}

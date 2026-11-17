@@ -1,0 +1,373 @@
+sandbox_extension_issue_file_to_process failed for /Applications/ares.app: 1 (Operation not permitted)
+2026-11-16 20:23:38.473 ares[64226:158906944] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T/dev.ares.ares.savedState
+2026-11-16 20:23:40.417 ares[64226:158908000] Resizing output buffers to 1536, 1152
+Loaded falcon_sd_filetest
+Vulkan disabled: using software RDP
+T64LIVE,BOOT,usb=0,emu=1,recovery_kind=0,recovery_held=0
+Tensor64 Hardware Benchmark
+
+Falcon model benchmark
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=1
+Tensor64 Hardware Benchmark
+
+Loading Falcon model from ROM
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=2
+T64BENCH,FALCON_SD_TEST_FS,active=1,bytes=52104960
+Tensor64 Hardware Benchmark
+
+Model ready; starting decode
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=3
+T64BENCH,HEAP_SAFETY,heap_top=0x806df000,slab0=0x80711800,headroom=206848
+T64BENCH,SMOL_INIT,ctx=160,max_prompt=1,heap_used=6838392,rdram=8388608
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=1
+T64BENCH,SMOL_PROMPT,index=1,tokens=1,label=What is gravity?
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+(prefill...)
+
+[run] tokens=0 last=0.0s
+margin=0.00 [............]
+T64BENCH,SMOL_PREFILL,n=1,total_ticks=821265965,dma_ticks=681026241,rsp_ticks=33463856,epilogue_ticks=51790890,quant_ticks=3461287,attn_ticks=45401869,norm_act_ticks=3817490,rom_bytes=49473568,heap_used=6838392
+T64BENCH,SD_PI_RAW,n=1,bytes=49603584,raw_ticks=454553195,raw_ms=9697
+T64BENCH,SMOL_PREFILL_HEAD,head_ticks=122558515
+T64WATCH,HEARTBEAT,seq=4
+T64BENCH,SMOL_TOKEN,n=0,id=830,pos=1,logit_milli=12035,hex=2a2a
+T64BENCH,FALCON_TOKEN,n=0,id=830,logits_crc=ce8e3f1d
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**
+
+[run] tokens=1 last=17.5s
+margin=0.71 [#...........]
+T64WATCH,HEARTBEAT,seq=5
+T64WATCH,HEARTBEAT,seq=6
+T64BENCH,SMOL_STEP,n=1,total_ticks=821633686,dma_ticks=680902217,rsp_ticks=33460632,epilogue_ticks=51791979,quant_ticks=3465161,attn_ticks=45900145,norm_act_ticks=3825829,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=1,bytes=49603584,raw_ticks=454562692,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=1,fwd=699177305,head=122456381
+T64BENCH,SMOL_TOKEN,n=1,id=11401,pos=2,logit_milli=22510,hex=5363686564756c65
+T64BENCH,FALCON_TOKEN,n=1,id=11401,logits_crc=23aa1a6e
+T64WATCH,HEARTBEAT,seq=7
+T64WATCH,HEARTBEAT,seq=8
+T64BENCH,SMOL_STEP,n=2,total_ticks=822122998,dma_ticks=680923866,rsp_ticks=33463873,epilogue_ticks=51796329,quant_ticks=3467899,attn_ticks=46328634,norm_act_ticks=3855597,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=2,bytes=49603584,raw_ticks=454559958,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=2,fwd=699635310,head=122487688
+T64BENCH,SMOL_TOKEN,n=2,id=878,pos=3,logit_milli=-2019,hex=20666f72
+T64BENCH,FALCON_TOKEN,n=2,id=878,logits_crc=0344a6e6
+T64WATCH,HEARTBEAT,seq=9
+T64WATCH,HEARTBEAT,seq=10
+T64BENCH,SMOL_STEP,n=3,total_ticks=822472782,dma_ticks=680963939,rsp_ticks=33459714,epilogue_ticks=51787598,quant_ticks=3470002,attn_ticks=46663536,norm_act_ticks=3840592,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=3,bytes=49603584,raw_ticks=454560375,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=3,fwd=699961802,head=122510980
+T64BENCH,SMOL_TOKEN,n=3,id=774,pos=4,logit_milli=-4701,hex=2061
+T64BENCH,FALCON_TOKEN,n=3,id=774,logits_crc=ac2ba0d3
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule for a
+
+[run] tokens=4 last=17.5s
+margin=1.44 [##..........]
+T64WATCH,HEARTBEAT,seq=11
+T64WATCH,HEARTBEAT,seq=12
+T64BENCH,SMOL_STEP,n=4,total_ticks=822754737,dma_ticks=680911584,rsp_ticks=33463579,epilogue_ticks=51793336,quant_ticks=3469565,attn_ticks=46980931,norm_act_ticks=3848342,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=4,bytes=49603584,raw_ticks=454563045,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=4,fwd=700296635,head=122458102
+T64BENCH,SMOL_TOKEN,n=4,id=1661,pos=5,logit_milli=-3834,hex=20436f6d
+T64BENCH,FALCON_TOKEN,n=4,id=1661,logits_crc=f4f7f5c5
+T64WATCH,HEARTBEAT,seq=13
+T64WATCH,HEARTBEAT,seq=14
+T64BENCH,SMOL_STEP,n=5,total_ticks=823361857,dma_ticks=681016639,rsp_ticks=33461068,epilogue_ticks=51785158,quant_ticks=3467318,attn_ticks=47478919,norm_act_ticks=3859413,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=5,bytes=49603584,raw_ticks=454563854,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=5,fwd=700836785,head=122525072
+T64BENCH,SMOL_TOKEN,n=5,id=25821,pos=6,logit_milli=-2052,hex=70726568656e73
+T64BENCH,FALCON_TOKEN,n=5,id=25821,logits_crc=cb3685c1
+T64WATCH,HEARTBEAT,seq=15
+T64WATCH,HEARTBEAT,seq=16
+T64BENCH,SMOL_STEP,n=6,total_ticks=823696340,dma_ticks=680954694,rsp_ticks=33459435,epilogue_ticks=51787538,quant_ticks=3474621,attn_ticks=47862333,norm_act_ticks=3871539,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=6,bytes=49603584,raw_ticks=454556355,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=6,fwd=701202134,head=122494206
+T64BENCH,SMOL_TOKEN,n=6,id=975,pos=7,logit_milli=7332,hex=697665
+T64BENCH,FALCON_TOKEN,n=6,id=975,logits_crc=27679362
+T64WATCH,HEARTBEAT,seq=17
+T64WATCH,HEARTBEAT,seq=18
+T64BENCH,SMOL_STEP,n=7,total_ticks=824029893,dma_ticks=680955468,rsp_ticks=33462618,epilogue_ticks=51789747,quant_ticks=3470204,attn_ticks=48186262,norm_act_ticks=3873164,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=7,bytes=49603584,raw_ticks=454563426,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=7,fwd=701480759,head=122549134
+T64BENCH,SMOL_TOKEN,n=7,id=12759,pos=8,logit_milli=-3084,hex=20526576696577
+T64BENCH,FALCON_TOKEN,n=7,id=12759,logits_crc=2e299773
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule for a Comprehensive Review
+
+[run] tokens=8 last=17.6s
+margin=0.23 [............]
+T64WATCH,HEARTBEAT,seq=19
+T64WATCH,HEARTBEAT,seq=20
+T64BENCH,SMOL_STEP,n=8,total_ticks=824314789,dma_ticks=680934547,rsp_ticks=33461239,epilogue_ticks=51789379,quant_ticks=3468887,attn_ticks=48499528,norm_act_ticks=3867803,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=8,bytes=49603584,raw_ticks=454561176,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=8,fwd=701800196,head=122514593
+T64BENCH,SMOL_TOKEN,n=8,id=805,pos=9,logit_milli=-1936,hex=0a0a
+T64BENCH,FALCON_TOKEN,n=8,id=805,logits_crc=a354882b
+T64WATCH,HEARTBEAT,seq=21
+T64WATCH,HEARTBEAT,seq=22
+T64BENCH,SMOL_STEP,n=9,total_ticks=824728081,dma_ticks=680892445,rsp_ticks=33462507,epilogue_ticks=51798159,quant_ticks=3465062,attn_ticks=48961327,norm_act_ticks=3858381,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=9,bytes=49603584,raw_ticks=454571292,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=9,fwd=702264393,head=122463688
+T64BENCH,SMOL_TOKEN,n=9,id=830,pos=10,logit_milli=-1710,hex=2a2a
+T64BENCH,FALCON_TOKEN,n=9,id=830,logits_crc=becaaa26
+T64WATCH,HEARTBEAT,seq=23
+T64WATCH,HEARTBEAT,seq=24
+T64BENCH,SMOL_STEP,n=10,total_ticks=825036226,dma_ticks=680926905,rsp_ticks=33461173,epilogue_ticks=51788772,quant_ticks=3471903,attn_ticks=49238139,norm_act_ticks=3862768,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=10,bytes=49603584,raw_ticks=454558110,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=10,fwd=702535412,head=122500814
+T64BENCH,SMOL_TOKEN,n=10,id=15501,pos=11,logit_milli=-181,hex=496e74726f64756374696f6e
+T64BENCH,FALCON_TOKEN,n=10,id=15501,logits_crc=4f5e1a50
+T64WATCH,HEARTBEAT,seq=25
+T64WATCH,HEARTBEAT,seq=26
+T64BENCH,SMOL_STEP,n=11,total_ticks=825476102,dma_ticks=680924396,rsp_ticks=33462361,epilogue_ticks=51790416,quant_ticks=3473058,attn_ticks=49665378,norm_act_ticks=3870558,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=11,bytes=49603584,raw_ticks=454563149,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=11,fwd=702980360,head=122495742
+T64BENCH,SMOL_TOKEN,n=11,id=830,pos=12,logit_milli=694,hex=2a2a
+T64BENCH,FALCON_TOKEN,n=11,id=830,logits_crc=eef2d1f9
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule for a Comprehensive Review
+
+**Introduction**
+
+[run] tokens=12 last=17.6s
+margin=4.92 [#########...]
+T64WATCH,HEARTBEAT,seq=27
+T64WATCH,HEARTBEAT,seq=28
+T64BENCH,SMOL_STEP,n=12,total_ticks=825732732,dma_ticks=680924523,rsp_ticks=33466261,epilogue_ticks=51789049,quant_ticks=3470374,attn_ticks=49938991,norm_act_ticks=3848723,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=12,bytes=49603584,raw_ticks=454565895,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=12,fwd=703245076,head=122487656
+T64BENCH,SMOL_TOKEN,n=12,id=805,pos=13,logit_milli=-209,hex=0a0a
+T64BENCH,FALCON_TOKEN,n=12,id=805,logits_crc=e5faae61
+T64WATCH,HEARTBEAT,seq=29
+T64WATCH,HEARTBEAT,seq=30
+T64BENCH,SMOL_STEP,n=13,total_ticks=826167545,dma_ticks=680920462,rsp_ticks=33460260,epilogue_ticks=51791059,quant_ticks=3468391,attn_ticks=50374983,norm_act_ticks=3863197,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=13,bytes=49603584,raw_ticks=454559732,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=13,fwd=703697991,head=122469554
+T64BENCH,SMOL_TOKEN,n=13,id=2353,pos=14,logit_milli=-1630,hex=54686973
+T64BENCH,FALCON_TOKEN,n=13,id=2353,logits_crc=abf57174
+T64WATCH,HEARTBEAT,seq=31
+T64WATCH,HEARTBEAT,seq=32
+T64BENCH,SMOL_STEP,n=14,total_ticks=826389885,dma_ticks=680770928,rsp_ticks=33462037,epilogue_ticks=51789045,quant_ticks=3472031,attn_ticks=50735769,norm_act_ticks=3866502,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=14,bytes=49603584,raw_ticks=454553853,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=14,fwd=703924476,head=122465409
+T64BENCH,SMOL_TOKEN,n=14,id=3221,pos=15,logit_milli=-2419,hex=207265706f7274
+T64BENCH,FALCON_TOKEN,n=14,id=3221,logits_crc=e13fd76a
+T64WATCH,HEARTBEAT,seq=33
+T64WATCH,HEARTBEAT,seq=34
+T64BENCH,SMOL_STEP,n=15,total_ticks=826930195,dma_ticks=680933592,rsp_ticks=33463949,epilogue_ticks=51784597,quant_ticks=3470154,attn_ticks=51103518,norm_act_ticks=3885121,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=15,bytes=49603584,raw_ticks=454561015,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=15,fwd=704383545,head=122546650
+T64BENCH,SMOL_TOKEN,n=15,id=16554,pos=16,logit_milli=-1295,hex=2070726573656e7473
+T64BENCH,FALCON_TOKEN,n=15,id=16554,logits_crc=928545d0
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule for a Comprehensive Review
+
+**Introduction**
+
+This report presents
+
+[run] tokens=16 last=17.6s
+margin=1.33 [##..........]
+T64WATCH,HEARTBEAT,seq=35
+T64WATCH,HEARTBEAT,seq=36
+T64BENCH,SMOL_STEP,n=16,total_ticks=827260434,dma_ticks=680917287,rsp_ticks=33461247,epilogue_ticks=51793458,quant_ticks=3469806,attn_ticks=51456128,norm_act_ticks=3868095,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=16,bytes=49603584,raw_ticks=454561823,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=16,fwd=704737759,head=122522675
+T64BENCH,SMOL_TOKEN,n=16,id=774,pos=17,logit_milli=164,hex=2061
+T64BENCH,FALCON_TOKEN,n=16,id=774,logits_crc=634be4b8
+T64WATCH,HEARTBEAT,seq=37
+T64WATCH,HEARTBEAT,seq=38
+T64BENCH,SMOL_STEP,n=17,total_ticks=827509542,dma_ticks=680950770,rsp_ticks=33463617,epilogue_ticks=51785372,quant_ticks=3468873,attn_ticks=51697805,norm_act_ticks=3851420,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=17,bytes=49603584,raw_ticks=454568143,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=17,fwd=704971699,head=122537843
+T64BENCH,SMOL_TOKEN,n=17,id=4378,pos=18,logit_milli=576,hex=2064657461696c6564
+T64BENCH,FALCON_TOKEN,n=17,id=4378,logits_crc=12ecb165
+T64WATCH,HEARTBEAT,seq=39
+T64WATCH,HEARTBEAT,seq=40
+T64BENCH,SMOL_STEP,n=18,total_ticks=828056034,dma_ticks=680909684,rsp_ticks=33462061,epilogue_ticks=51792088,quant_ticks=3471684,attn_ticks=52262765,norm_act_ticks=3878122,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=18,bytes=49603584,raw_ticks=454561133,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=18,fwd=705566557,head=122489477
+T64BENCH,SMOL_TOKEN,n=18,id=2501,pos=19,logit_milli=-2147,hex=20706c616e
+T64BENCH,FALCON_TOKEN,n=18,id=2501,logits_crc=fc5bd76d
+T64WATCH,HEARTBEAT,seq=41
+T64WATCH,HEARTBEAT,seq=42
+T64BENCH,SMOL_STEP,n=19,total_ticks=828406482,dma_ticks=680907199,rsp_ticks=33460508,epilogue_ticks=51796645,quant_ticks=3472142,attn_ticks=52605891,norm_act_ticks=3869907,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=19,bytes=49603584,raw_ticks=454562826,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=19,fwd=705938535,head=122467947
+T64BENCH,SMOL_TOKEN,n=19,id=878,pos=20,logit_milli=1586,hex=20666f72
+T64BENCH,FALCON_TOKEN,n=19,id=878,logits_crc=975f6919
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule for a Comprehensive Review
+
+**Introduction**
+
+This report presents a detailed plan f
+or
+
+[run] tokens=20 last=17.7s
+margin=4.86 [#########...]
+T64WATCH,HEARTBEAT,seq=43
+T64WATCH,HEARTBEAT,seq=44
+T64BENCH,SMOL_STEP,n=20,total_ticks=828802611,dma_ticks=680991275,rsp_ticks=33465449,epilogue_ticks=51790426,quant_ticks=3471772,attn_ticks=52928231,norm_act_ticks=3854841,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=20,bytes=49603584,raw_ticks=454565076,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=20,fwd=706255930,head=122546681
+T64BENCH,SMOL_TOKEN,n=20,id=784,pos=21,logit_milli=-798,hex=20746865
+T64BENCH,FALCON_TOKEN,n=20,id=784,logits_crc=c975cca6
+T64WATCH,HEARTBEAT,seq=45
+T64WATCH,HEARTBEAT,seq=46
+T64BENCH,SMOL_STEP,n=21,total_ticks=829081451,dma_ticks=681024023,rsp_ticks=33461348,epilogue_ticks=51789959,quant_ticks=3473049,attn_ticks=53201457,norm_act_ticks=3834887,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=21,bytes=49603584,raw_ticks=454560539,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=21,fwd=706575183,head=122506268
+T64BENCH,SMOL_TOKEN,n=21,id=30598,pos=22,logit_milli=-3240,hex=207570636f6d696e67
+T64BENCH,FALCON_TOKEN,n=21,id=30598,logits_crc=8e0aa9b6
+T64WATCH,HEARTBEAT,seq=47
+T64WATCH,HEARTBEAT,seq=48
+T64BENCH,SMOL_STEP,n=22,total_ticks=829507553,dma_ticks=680869683,rsp_ticks=33463834,epilogue_ticks=51786632,quant_ticks=3473758,attn_ticks=53748458,norm_act_ticks=3867648,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=22,bytes=49603584,raw_ticks=454561240,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=22,fwd=706962051,head=122545502
+T64BENCH,SMOL_TOKEN,n=22,id=3220,pos=23,logit_milli=-4115,hex=2070726f6a656374
+T64BENCH,FALCON_TOKEN,n=22,id=3220,logits_crc=965e01d8
+T64WATCH,HEARTBEAT,seq=49
+T64WATCH,HEARTBEAT,seq=50
+T64BENCH,SMOL_STEP,n=23,total_ticks=829856017,dma_ticks=680904560,rsp_ticks=33461817,epilogue_ticks=51789137,quant_ticks=3477687,attn_ticks=54053625,norm_act_ticks=3874999,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=23,bytes=49603584,raw_ticks=454560617,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=23,fwd=707331717,head=122524300
+T64BENCH,SMOL_TOKEN,n=23,id=535,pos=24,logit_milli=-234,hex=2c
+T64BENCH,FALCON_TOKEN,n=23,id=535,logits_crc=77e361c8
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule for a Comprehensive Review
+
+**Introduction**
+
+This report presents a detailed plan f
+or the upcoming project,
+
+[run] tokens=24 last=17.7s
+margin=3.59 [#######.....]
+T64WATCH,HEARTBEAT,seq=51
+T64WATCH,HEARTBEAT,seq=52
+T64BENCH,SMOL_STEP,n=24,total_ticks=830151139,dma_ticks=680935990,rsp_ticks=33460974,epilogue_ticks=51789156,quant_ticks=3476371,attn_ticks=54340431,norm_act_ticks=3853280,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=24,bytes=49603584,raw_ticks=454560563,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=24,fwd=707614302,head=122536837
+T64BENCH,SMOL_TOKEN,n=24,id=3143,pos=25,logit_milli=-1400,hex=20696e636c7564696e67
+T64BENCH,FALCON_TOKEN,n=24,id=3143,logits_crc=4d8c0a93
+T64WATCH,HEARTBEAT,seq=53
+T64WATCH,HEARTBEAT,seq=54
+T64BENCH,SMOL_STEP,n=25,total_ticks=830627316,dma_ticks=680948798,rsp_ticks=33463663,epilogue_ticks=51787827,quant_ticks=3483697,attn_ticks=54786387,norm_act_ticks=3864644,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=25,bytes=49603584,raw_ticks=454562622,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=25,fwd=708088796,head=122538520
+T64BENCH,SMOL_TOKEN,n=25,id=4713,pos=26,logit_milli=134,hex=2074696d
+T64BENCH,FALCON_TOKEN,n=25,id=4713,logits_crc=40ee77bb
+T64WATCH,HEARTBEAT,seq=55
+T64WATCH,HEARTBEAT,seq=56
+T64BENCH,SMOL_STEP,n=26,total_ticks=831089513,dma_ticks=680923199,rsp_ticks=33455816,epilogue_ticks=51785390,quant_ticks=3492075,attn_ticks=55272049,norm_act_ticks=3875404,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=26,bytes=49603584,raw_ticks=454563465,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=26,fwd=708593239,head=122496274
+T64BENCH,SMOL_TOKEN,n=26,id=8576,pos=27,logit_milli=-450,hex=656c696e6573
+T64BENCH,FALCON_TOKEN,n=26,id=8576,logits_crc=6fefa1a1
+T64WATCH,HEARTBEAT,seq=57
+T64WATCH,HEARTBEAT,seq=58
+T64BENCH,SMOL_STEP,n=27,total_ticks=831308561,dma_ticks=680911202,rsp_ticks=33460231,epilogue_ticks=51786607,quant_ticks=3491803,attn_ticks=55498313,norm_act_ticks=3873074,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=27,bytes=49603584,raw_ticks=454567665,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=27,fwd=708817335,head=122491226
+T64BENCH,SMOL_TOKEN,n=27,id=535,pos=28,logit_milli=-303,hex=2c
+T64BENCH,FALCON_TOKEN,n=27,id=535,logits_crc=9bffe5fd
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule for a Comprehensive Review
+
+**Introduction**
+
+This report presents a detailed plan f
+or the upcoming project, including tim
+elines,
+
+[run] tokens=28 last=17.7s
+margin=3.28 [######......]
+T64WATCH,HEARTBEAT,seq=59
+T64WATCH,HEARTBEAT,seq=60
+T64BENCH,SMOL_STEP,n=28,total_ticks=831810744,dma_ticks=681014046,rsp_ticks=33462011,epilogue_ticks=51790842,quant_ticks=3499728,attn_ticks=55890335,norm_act_ticks=3861899,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=28,bytes=49603584,raw_ticks=454562763,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=28,fwd=709316268,head=122494476
+T64BENCH,SMOL_TOKEN,n=28,id=4859,pos=29,logit_milli=3098,hex=207265736f75726365
+T64BENCH,FALCON_TOKEN,n=28,id=4859,logits_crc=7e0e81c2
+T64WATCH,HEARTBEAT,seq=61
+T64WATCH,HEARTBEAT,seq=62
+T64BENCH,SMOL_STEP,n=29,total_ticks=831976622,dma_ticks=680772303,rsp_ticks=33458971,epilogue_ticks=51792267,quant_ticks=3496738,attn_ticks=56292795,norm_act_ticks=3873294,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=29,bytes=49603584,raw_ticks=454560794,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=29,fwd=709522401,head=122454221
+T64BENCH,SMOL_TOKEN,n=29,id=9823,pos=30,logit_milli=-861,hex=20726571756972656d656e7473
+T64BENCH,FALCON_TOKEN,n=29,id=9823,logits_crc=ae30d78a
+T64WATCH,HEARTBEAT,seq=63
+T64WATCH,HEARTBEAT,seq=64
+T64BENCH,SMOL_STEP,n=30,total_ticks=832407053,dma_ticks=680889830,rsp_ticks=33464856,epilogue_ticks=51790230,quant_ticks=3493942,attn_ticks=56598840,norm_act_ticks=3870632,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=30,bytes=49603584,raw_ticks=454559035,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=30,fwd=709856294,head=122550759
+T64BENCH,SMOL_TOKEN,n=30,id=535,pos=31,logit_milli=236,hex=2c
+T64BENCH,FALCON_TOKEN,n=30,id=535,logits_crc=0eb6ff60
+T64WATCH,HEARTBEAT,seq=65
+T64WATCH,HEARTBEAT,seq=66
+T64BENCH,SMOL_STEP,n=31,total_ticks=832779395,dma_ticks=680887583,rsp_ticks=33458980,epilogue_ticks=51788947,quant_ticks=3500448,attn_ticks=56990293,norm_act_ticks=3862455,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=31,bytes=49603584,raw_ticks=454569280,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=31,fwd=710268926,head=122510469
+T64BENCH,SMOL_TOKEN,n=31,id=823,pos=32,logit_milli=3357,hex=20616e64
+T64BENCH,FALCON_TOKEN,n=31,id=823,logits_crc=a7589125
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule for a Comprehensive Review
+
+**Introduction**
+
+This report presents a detailed plan f
+or the upcoming project, including tim
+elines, resource requirements, and
+
+[run] tokens=32 last=17.8s
+margin=4.71 [#########...]
+T64BENCH,SMOL_TEXT_DONE,generated=32,prompt_tokens=1
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=2
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule for a Comprehensive Review
+
+**Introduction**
+
+This report presents a detailed plan f
+or the upcoming project, including tim
+elines, resource requirements, and
+
+[done] tokens=32 last=17.8s
+STATUS,actual_decode,passed
+STATUS,model_pi_suite,skipped_file_backed_sd_test
+T64BENCH,SMOL_RUN_DONE,1
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=3
+STATUS,capture,passed
+T64BENCH,SAVE_DMA_COMPLETE,DONE,seq=4

@@ -1,0 +1,263 @@
+sandbox_extension_issue_file_to_process failed for /Applications/ares.app: 1 (Operation not permitted)
+2026-11-16 20:17:14.254 ares[2612:158672875] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T/dev.ares.ares.savedState
+2026-11-16 20:17:16.138 ares[2612:158673870] Resizing output buffers to 1536, 1152
+Loaded falcon_sd_filetest
+Vulkan disabled: using software RDP
+T64LIVE,BOOT,usb=0,emu=1,recovery_kind=0,recovery_held=0
+Tensor64 Hardware Benchmark
+
+Falcon model benchmark
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=1
+Tensor64 Hardware Benchmark
+
+Loading Falcon model from ROM
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=2
+T64BENCH,FALCON_SD_TEST_FS,active=1,bytes=52104960
+Tensor64 Hardware Benchmark
+
+Model ready; starting decode
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=3
+T64BENCH,HEAP_SAFETY,heap_top=0x806df000,slab0=0x80711800,headroom=206848
+T64BENCH,SMOL_INIT,ctx=160,max_prompt=1,heap_used=6838392,rdram=8388608
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=1
+T64BENCH,SMOL_PROMPT,index=1,tokens=1,label=What is gravity?
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+(prefill...)
+
+[run] tokens=0 last=0.0s
+margin=0.00 [............]
+CRASH: CPU Exception: type=2, code=4 (Program counter in invalid 64-bit address), epc=0xbbda3d5a, badvaddr=0xbbda3d5a
+T64BENCH,CRASH,kind=cpu,type=2,code=4,epc=0xbbda3d5a,capsule_saved=1
+T64BENCH,CRASH_AUTO_REBOOT,window_ms=8000
+T64LIVE,BOOT,usb=0,emu=1,recovery_kind=0,recovery_held=0
+Tensor64 Hardware Benchmark
+
+Falcon model benchmark
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=1
+Tensor64 Hardware Benchmark
+
+Loading Falcon model from ROM
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=2
+T64BENCH,FALCON_SD_TEST_FS,active=1,bytes=52104960
+Tensor64 Hardware Benchmark
+
+Model ready; starting decode
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=3
+T64BENCH,HEAP_SAFETY,heap_top=0x806df000,slab0=0x80711800,headroom=206848
+T64BENCH,SMOL_INIT,ctx=160,max_prompt=1,heap_used=6838392,rdram=8388608
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=1
+T64BENCH,SMOL_PROMPT,index=1,tokens=1,label=What is gravity?
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+(prefill...)
+
+[run] tokens=0 last=0.0s
+margin=0.00 [............]
+CRASH: CPU Exception: type=2, code=4 (Program counter in invalid 64-bit address), epc=0xbbda3d5a, badvaddr=0xbbda3d5a
+T64BENCH,CRASH,kind=cpu,type=2,code=4,epc=0xbbda3d5a,capsule_saved=1
+T64BENCH,CRASH_AUTO_REBOOT,window_ms=8000
+T64LIVE,BOOT,usb=0,emu=1,recovery_kind=0,recovery_held=0
+Tensor64 Hardware Benchmark
+
+Falcon model benchmark
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=1
+Tensor64 Hardware Benchmark
+
+Loading Falcon model from ROM
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=2
+T64BENCH,FALCON_SD_TEST_FS,active=1,bytes=52104960
+Tensor64 Hardware Benchmark
+
+Model ready; starting decode
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=3
+T64BENCH,HEAP_SAFETY,heap_top=0x806df000,slab0=0x80711800,headroom=206848
+T64BENCH,SMOL_INIT,ctx=160,max_prompt=1,heap_used=6838392,rdram=8388608
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=1
+T64BENCH,SMOL_PROMPT,index=1,tokens=1,label=What is gravity?
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+(prefill...)
+
+[run] tokens=0 last=0.0s
+margin=0.00 [............]
+CRASH: CPU Exception: type=2, code=4 (Program counter in invalid 64-bit address), epc=0xbbda3d5a, badvaddr=0xbbda3d5a
+T64BENCH,CRASH,kind=cpu,type=2,code=4,epc=0xbbda3d5a,capsule_saved=1
+T64BENCH,CRASH_AUTO_REBOOT,window_ms=8000
+T64LIVE,BOOT,usb=0,emu=1,recovery_kind=0,recovery_held=0
+Tensor64 Hardware Benchmark
+
+Falcon model benchmark
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=1
+Tensor64 Hardware Benchmark
+
+Loading Falcon model from ROM
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=2
+T64BENCH,FALCON_SD_TEST_FS,active=1,bytes=52104960
+Tensor64 Hardware Benchmark
+
+Model ready; starting decode
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=3
+T64BENCH,HEAP_SAFETY,heap_top=0x806df000,slab0=0x80711800,headroom=206848
+T64BENCH,SMOL_INIT,ctx=160,max_prompt=1,heap_used=6838392,rdram=8388608
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=1
+T64BENCH,SMOL_PROMPT,index=1,tokens=1,label=What is gravity?
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+(prefill...)
+
+[run] tokens=0 last=0.0s
+margin=0.00 [............]
+CRASH: CPU Exception: type=2, code=4 (Program counter in invalid 64-bit address), epc=0xbbda3d5a, badvaddr=0xbbda3d5a
+T64BENCH,CRASH,kind=cpu,type=2,code=4,epc=0xbbda3d5a,capsule_saved=1
+T64BENCH,CRASH_AUTO_REBOOT,window_ms=8000
+T64LIVE,BOOT,usb=0,emu=1,recovery_kind=0,recovery_held=0
+Tensor64 Hardware Benchmark
+
+Falcon model benchmark
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=1
+Tensor64 Hardware Benchmark
+
+Loading Falcon model from ROM
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=2
+T64BENCH,FALCON_SD_TEST_FS,active=1,bytes=52104960
+Tensor64 Hardware Benchmark
+
+Model ready; starting decode
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=3
+T64BENCH,HEAP_SAFETY,heap_top=0x806df000,slab0=0x80711800,headroom=206848
+T64BENCH,SMOL_INIT,ctx=160,max_prompt=1,heap_used=6838392,rdram=8388608
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=1
+T64BENCH,SMOL_PROMPT,index=1,tokens=1,label=What is gravity?
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+(prefill...)
+
+[run] tokens=0 last=0.0s
+margin=0.00 [............]
+CRASH: CPU Exception: type=2, code=4 (Program counter in invalid 64-bit address), epc=0xbbda3d5a, badvaddr=0xbbda3d5a
+T64BENCH,CRASH,kind=cpu,type=2,code=4,epc=0xbbda3d5a,capsule_saved=1
+T64BENCH,CRASH_AUTO_REBOOT,window_ms=8000
+T64LIVE,BOOT,usb=0,emu=1,recovery_kind=0,recovery_held=0
+Tensor64 Hardware Benchmark
+
+Falcon model benchmark
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=1
+Tensor64 Hardware Benchmark
+
+Loading Falcon model from ROM
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=2
+T64BENCH,FALCON_SD_TEST_FS,active=1,bytes=52104960
+Tensor64 Hardware Benchmark
+
+Model ready; starting decode
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=3
+T64BENCH,HEAP_SAFETY,heap_top=0x806df000,slab0=0x80711800,headroom=206848
+T64BENCH,SMOL_INIT,ctx=160,max_prompt=1,heap_used=6838392,rdram=8388608
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=1
+T64BENCH,SMOL_PROMPT,index=1,tokens=1,label=What is gravity?
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+(prefill...)
+
+[run] tokens=0 last=0.0s
+margin=0.00 [............]
+CRASH: CPU Exception: type=2, code=4 (Program counter in invalid 64-bit address), epc=0xbbda3d5a, badvaddr=0xbbda3d5a
+T64BENCH,CRASH,kind=cpu,type=2,code=4,epc=0xbbda3d5a,capsule_saved=1
+T64BENCH,CRASH_AUTO_REBOOT,window_ms=8000
+T64LIVE,BOOT,usb=0,emu=1,recovery_kind=0,recovery_held=0
+Tensor64 Hardware Benchmark
+
+Falcon model benchmark
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=1
+Tensor64 Hardware Benchmark
+
+Loading Falcon model from ROM
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=2
+T64BENCH,FALCON_SD_TEST_FS,active=1,bytes=52104960
+Tensor64 Hardware Benchmark
+
+Model ready; starting decode
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=3
+T64BENCH,HEAP_SAFETY,heap_top=0x806df000,slab0=0x80711800,headroom=206848
+T64BENCH,SMOL_INIT,ctx=160,max_prompt=1,heap_used=6838392,rdram=8388608
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=1
+T64BENCH,SMOL_PROMPT,index=1,tokens=1,label=What is gravity?
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+(prefill...)
+
+[run] tokens=0 last=0.0s
+margin=0.00 [............]
+CRASH: CPU Exception: type=2, code=4 (Program counter in invalid 64-bit address), epc=0xbbda3d5a, badvaddr=0xbbda3d5a
+T64BENCH,CRASH,kind=cpu,type=2,code=4,epc=0xbbda3d5a,capsule_saved=1

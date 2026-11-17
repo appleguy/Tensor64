@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Reverify the Falcon SD extent, then compare physical token ids/logit CRCs to native replay."""
+import argparse
+import hashlib
+import json
+import os
+import re
+import select
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT), str(ROOT / 'scripts')]
+from sc64_lock import sc64_session, require_rom_status
+import sc64_live as live
+
+DEPLOYER = ROOT / 'dist/summercart64_payload/host-tools/sc64deployer'
+TOKEN = re.compile(r'T64BENCH,FALCON_TOKEN,n=(\d+),id=(\d+),logits_crc=([0-9a-fA-F]{8})')
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open('rb') as f:
+        for block in iter(lambda: f.read(1 << 20), b''):
+            h.update(block)
+    return h.hexdigest()
+
+
+def capture(proc: subprocess.Popen[bytes], timeout: int, marker: bytes) -> bytes:
+    data = bytearray()
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline and marker not in data:
+        ready, _, _ = select.select([proc.stdout.fileno()], [], [], 0.25)
+        if not ready:
+            if proc.poll() is not None:
+                break
+            continue
+        chunk = os.read(proc.stdout.fileno(), 65536)
+        if not chunk:
+            break
+        data.extend(chunk)
+        sys.stdout.write(chunk.decode('utf-8', errors='replace'))
+        sys.stdout.flush()
+    return bytes(data)
+
+
+def expected_rows(path: Path) -> list[tuple[int, int, str]]:
+    rows = []
+    for line in path.read_text(encoding='utf-8').splitlines():
+        if line.strip():
+            fields = line.split()
+            if len(fields) != 3:
+                raise ValueError('expected rows use: index token_id logits_crc')
+            rows.append((int(fields[0]), int(fields[1]), fields[2].lower()))
+    if len(rows) not in (2, 32, 128) or [x[0] for x in rows] != list(range(len(rows))):
+        raise ValueError('expected exactly 2, 32 or 128 consecutive oracle rows')
+    return rows
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--build', type=Path, required=True)
+    ap.add_argument('--rom', type=Path, required=True)
+    ap.add_argument('--verify-rom', type=Path, required=True)
+    ap.add_argument('--expected', type=Path, required=True)
+    ap.add_argument('--output', type=Path, required=True)
+    ap.add_argument('--timeout', type=int, default=1200)
+    args = ap.parse_args()
+    build, rom, verify = args.build.resolve(), args.rom.resolve(), args.verify_rom.resolve()
+    meta = json.loads((build / 'manifest.json').read_text(encoding='utf-8'))
+    rows = expected_rows(args.expected)
+    pack = meta['pack']; bank = meta['bank']; layout = meta['engram_layout']
+    extents = layout['sector_extents']
+    if extents != [[9400000, layout['sectors_needed']]] or bank['bytes'] != layout['sectors_needed'] * 512:
+        raise ValueError('Falcon manifest extent/sector geometry rejected')
+    pack_path, bank_path = build / pack['path'], build / bank['path']
+    if (pack_path.stat().st_size != pack['bytes'] or sha256(pack_path) != pack['sha256'] or
+        bank_path.stat().st_size != bank['bytes'] or sha256(bank_path) != bank['sha256']):
+        raise ValueError('Falcon pack/bank does not match the build manifest')
+    if args.timeout < 1 or args.output.exists():
+        raise ValueError('timeout must be positive and output must not already exist')
+    require_rom_status(rom); require_rom_status(verify)
+    args.output.mkdir(parents=True)
+    result = {'passed': False, 'tokens_expected': len(rows), 'extent': extents,
+              'pack_sha256': pack['sha256'], 'bank_sha256': bank['sha256']}
+    with sc64_session('Falcon raw SD bank precheck and sustained decode', wait_timeout=3600,
+                      hold_timeout=args.timeout + 600, preflight_ping=True, teardown_reboot=True) as session:
+        ftdi, serial = live.discover_ports()
+        if len(ftdi) != 1 or not serial:
+            raise RuntimeError(f'expected one FTDI and serial port; got {ftdi}/{serial}')
+        port = ftdi[0]
+        for image in (verify, rom):
+            cp = live.deployer_cmd(port, ['upload', '--reboot', '--save-type', 'sram',
+                                          '--no-shadow', str(image)], timeout=120)
+            (args.output / f'{image.stem}-upload.log').write_text(cp.stdout + cp.stderr, encoding='utf-8')
+            if cp.returncode:
+                raise RuntimeError(f'ROM upload failed: {image}')
+            session.record_rom(image)
+            proc = live.debug_process_bytes(port, cwd=args.output)
+            try:
+                marker = b'T64BENCH,FALCON_SD_DONE,' if image == verify else b'T64BENCH,SMOL_RUN_DONE,1'
+                payload = capture(proc, args.timeout, marker)
+            finally:
+                live.terminate_child(proc)
+            (args.output / f'{image.stem}-guest.log').write_bytes(payload)
+            text = payload.decode('utf-8', errors='replace')
+            if image == verify:
+                found = [(int(a), int(b)) for a, b in re.findall(
+                    r'T64BENCH,FALCON_SD_EXTENT,index=\d+,lba=(\d+),sectors=(\d+)', text)]
+                if (found != [tuple(extents[0])] or
+                    f'T64BENCH,FALCON_SD_SHA256,{bank["sha256"]}' not in text or
+                    'T64BENCH,FALCON_SD_DONE,sha_match=1,release=0,reopen=0' not in text):
+                    raise RuntimeError('raw Falcon bank extent/SHA precheck failed; decoder withheld')
+                continue
+            got = [(int(n), int(i), c.lower()) for n, i, c in TOKEN.findall(text)]
+            target = rows[:len(got)]
+            if got != target or len(got) != len(rows):
+                raise RuntimeError(f'Falcon token/CRC mismatch or truncation: got {len(got)}, want {len(rows)}')
+            if 'T64BENCH,SMOL_RUN_DONE,1' not in text:
+                raise RuntimeError('Falcon ROM did not report successful completion')
+            result['passed'] = True
+            result['tokens'] = got
+            session.record_result('OK')
+    (args.output / 'result.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
+    print(f'PASS: {len(rows)} Falcon token ids and logits CRCs match native oracle')
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

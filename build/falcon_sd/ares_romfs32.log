@@ -1,0 +1,474 @@
+sandbox_extension_issue_file_to_process failed for /Applications/ares.app: 1 (Operation not permitted)
+2026-11-16 20:47:18.553 ares[65118:159637024] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T/dev.ares.ares.savedState
+2026-11-16 20:47:20.509 ares[65118:159638081] Resizing output buffers to 1536, 1152
+Loaded falcon_romfs_32
+Vulkan disabled: using software RDP
+T64LIVE,BOOT,usb=0,emu=1,recovery_kind=0,recovery_held=0
+Tensor64 Hardware Benchmark
+
+Falcon model benchmark
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=1
+Tensor64 Hardware Benchmark
+
+Loading Falcon model from ROM
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=2
+T64BENCH,PI_TIMING_REQUEST,requested_lat=-1,requested_pwd=-1,requested_pgs=-1,requested_rls=-1,boot_lat=64,boot_pwd=18,boot_pgs=7,boot_rls=3
+Tensor64 Hardware Benchmark
+
+Model ready; starting decode
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=3
+T64BENCH,HEAP_SAFETY,heap_top=0x806e7000,slab0=0x80711800,headroom=174080
+T64BENCH,SMOL_INIT,ctx=160,max_prompt=1,heap_used=6838416,rdram=8388608
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=1
+T64BENCH,SMOL_PROMPT,index=1,tokens=1,label=What is gravity?
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+(prefill...)
+
+[run] tokens=0 last=0.0s
+margin=0.00 [............]
+T64BENCH,SMOL_PREFILL,n=1,total_ticks=442568057,dma_ticks=302265520,rsp_ticks=33495449,epilogue_ticks=52210983,quant_ticks=3447160,attn_ticks=45259502,norm_act_ticks=3807892,rom_bytes=48616480,heap_used=6838416
+T64BENCH,PI_ROOFLINE_STEP,n=1,desc_issued=237,bytes_issued=48614400,desc_completed=237,bytes_completed=48614400,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=23120175,dma_ticks=433109656
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=2
+T64BENCH,PI_ROOFLINE,n=1,desc_issued=237,bytes_issued=48614400,desc_completed=237,bytes_completed=48614400,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=23120175,dma_ticks=433109656
+T64BENCH,PI_ROOFLINE_TOTAL,n=1,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=23167433,dma_ticks=440745427
+T64BENCH,SMOL_PREFILL_HEAD,head_ticks=69377204
+T64WATCH,HEARTBEAT,seq=4
+T64BENCH,SMOL_TOKEN,n=0,id=830,pos=1,logit_milli=12035,hex=2a2a
+T64BENCH,FALCON_TOKEN,n=0,id=830,logits_crc=ce8e3f1d
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**
+
+[run] tokens=1 last=9.4s
+margin=0.71 [#...........]
+T64WATCH,HEARTBEAT,seq=5
+T64WATCH,HEARTBEAT,seq=6
+T64BENCH,SMOL_STEP,n=1,total_ticks=450315841,dma_ticks=309511445,rsp_ticks=33494562,epilogue_ticks=52204948,quant_ticks=3453893,attn_ticks=45756591,norm_act_ticks=3822719,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=1,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=16386718,dma_ticks=440746857
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=3
+T64BENCH,PI_ROOFLINE,n=1,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=16386718,dma_ticks=440746857
+T64BENCH,PI_ROOFLINE_TOTAL,n=1,desc_issued=484,bytes_issued=98942976,desc_completed=484,bytes_completed=98942976,desc_consumed=484,bytes_consumed=98942976,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=39554151,dma_ticks=881492284
+T64BENCH,SMOL_STEP_SPLIT,n=1,fwd=380935221,head=69380620
+T64BENCH,SMOL_TOKEN,n=1,id=11401,pos=2,logit_milli=22510,hex=5363686564756c65
+T64BENCH,FALCON_TOKEN,n=1,id=11401,logits_crc=23aa1a6e
+T64WATCH,HEARTBEAT,seq=7
+T64WATCH,HEARTBEAT,seq=8
+T64BENCH,SMOL_STEP,n=2,total_ticks=450316346,dma_ticks=309097471,rsp_ticks=33496828,epilogue_ticks=52206100,quant_ticks=3454868,attn_ticks=46139786,norm_act_ticks=3850621,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=2,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=9875262,dma_ticks=440747035
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=4
+T64BENCH,PI_ROOFLINE,n=2,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=9875262,dma_ticks=440747035
+T64BENCH,PI_ROOFLINE_TOTAL,n=2,desc_issued=726,bytes_issued=148414464,desc_completed=726,bytes_completed=148414464,desc_consumed=726,bytes_consumed=148414464,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=49429413,dma_ticks=1322239319
+T64BENCH,SMOL_STEP_SPLIT,n=2,fwd=380936765,head=69379581
+T64BENCH,SMOL_TOKEN,n=2,id=878,pos=3,logit_milli=-2019,hex=20666f72
+T64BENCH,FALCON_TOKEN,n=2,id=878,logits_crc=0344a6e6
+T64WATCH,HEARTBEAT,seq=9
+T64WATCH,HEARTBEAT,seq=10
+T64BENCH,SMOL_STEP,n=3,total_ticks=450316523,dma_ticks=308708704,rsp_ticks=33490669,epilogue_ticks=52204445,quant_ticks=3455697,attn_ticks=46550295,norm_act_ticks=3833300,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=3,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=9915217,dma_ticks=440746484
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=5
+T64BENCH,PI_ROOFLINE,n=3,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=9915217,dma_ticks=440746484
+T64BENCH,PI_ROOFLINE_TOTAL,n=3,desc_issued=968,bytes_issued=197885952,desc_completed=968,bytes_completed=197885952,desc_consumed=968,bytes_consumed=197885952,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=59344630,dma_ticks=1762985803
+T64BENCH,SMOL_STEP_SPLIT,n=3,fwd=380937342,head=69379181
+T64BENCH,SMOL_TOKEN,n=3,id=774,pos=4,logit_milli=-4701,hex=2061
+T64BENCH,FALCON_TOKEN,n=3,id=774,logits_crc=ac2ba0d3
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule for a
+
+[run] tokens=4 last=9.6s
+margin=1.44 [##..........]
+T64WATCH,HEARTBEAT,seq=11
+T64WATCH,HEARTBEAT,seq=12
+T64BENCH,SMOL_STEP,n=4,total_ticks=450322830,dma_ticks=308355818,rsp_ticks=33495553,epilogue_ticks=52199918,quant_ticks=3460257,attn_ticks=46897632,norm_act_ticks=3841977,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=4,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=16599034,dma_ticks=440747474
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=6
+T64BENCH,PI_ROOFLINE,n=4,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=16599034,dma_ticks=440747474
+T64BENCH,PI_ROOFLINE_TOTAL,n=4,desc_issued=1210,bytes_issued=247357440,desc_completed=1210,bytes_completed=247357440,desc_consumed=1210,bytes_consumed=247357440,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=75943664,dma_ticks=2203733277
+T64BENCH,SMOL_STEP_SPLIT,n=4,fwd=380940249,head=69382581
+T64BENCH,SMOL_TOKEN,n=4,id=1661,pos=5,logit_milli=-3834,hex=20436f6d
+T64BENCH,FALCON_TOKEN,n=4,id=1661,logits_crc=f4f7f5c5
+T64WATCH,HEARTBEAT,seq=13
+T64WATCH,HEARTBEAT,seq=14
+T64BENCH,SMOL_STEP,n=5,total_ticks=450313590,dma_ticks=307952121,rsp_ticks=33493103,epilogue_ticks=52203607,quant_ticks=3458272,attn_ticks=47285341,norm_act_ticks=3849332,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=5,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10009204,dma_ticks=440746891
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=7
+T64BENCH,PI_ROOFLINE,n=5,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10009204,dma_ticks=440746891
+T64BENCH,PI_ROOFLINE_TOTAL,n=5,desc_issued=1452,bytes_issued=296828928,desc_completed=1452,bytes_completed=296828928,desc_consumed=1452,bytes_consumed=296828928,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=85952868,dma_ticks=2644480168
+T64BENCH,SMOL_STEP_SPLIT,n=5,fwd=380933686,head=69379904
+T64BENCH,SMOL_TOKEN,n=5,id=25821,pos=6,logit_milli=-2052,hex=70726568656e73
+T64BENCH,FALCON_TOKEN,n=5,id=25821,logits_crc=cb3685c1
+T64WATCH,HEARTBEAT,seq=15
+T64WATCH,HEARTBEAT,seq=16
+T64BENCH,SMOL_STEP,n=6,total_ticks=450315578,dma_ticks=307572451,rsp_ticks=33498170,epilogue_ticks=52198855,quant_ticks=3460323,attn_ticks=47642515,norm_act_ticks=3863940,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=6,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10061203,dma_ticks=440747621
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=8
+T64BENCH,PI_ROOFLINE,n=6,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10061203,dma_ticks=440747621
+T64BENCH,PI_ROOFLINE_TOTAL,n=6,desc_issued=1694,bytes_issued=346300416,desc_completed=1694,bytes_completed=346300416,desc_consumed=1694,bytes_consumed=346300416,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=96014071,dma_ticks=3085227789
+T64BENCH,SMOL_STEP_SPLIT,n=6,fwd=380938858,head=69376720
+T64BENCH,SMOL_TOKEN,n=6,id=975,pos=7,logit_milli=7332,hex=697665
+T64BENCH,FALCON_TOKEN,n=6,id=975,logits_crc=27679362
+T64WATCH,HEARTBEAT,seq=17
+T64WATCH,HEARTBEAT,seq=18
+T64BENCH,SMOL_STEP,n=7,total_ticks=450321707,dma_ticks=307164839,rsp_ticks=33495591,epilogue_ticks=52196064,quant_ticks=3461543,attn_ticks=48056305,norm_act_ticks=3868873,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=7,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10097244,dma_ticks=440750034
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=9
+T64BENCH,PI_ROOFLINE,n=7,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10097244,dma_ticks=440750034
+T64BENCH,PI_ROOFLINE_TOTAL,n=7,desc_issued=1936,bytes_issued=395771904,desc_completed=1936,bytes_completed=395771904,desc_consumed=1936,bytes_consumed=395771904,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=106111315,dma_ticks=3525977823
+T64BENCH,SMOL_STEP_SPLIT,n=7,fwd=380941137,head=69380570
+T64BENCH,SMOL_TOKEN,n=7,id=12759,pos=8,logit_milli=-3084,hex=20526576696577
+T64BENCH,FALCON_TOKEN,n=7,id=12759,logits_crc=2e299773
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule for a Comprehensive Review
+
+[run] tokens=8 last=9.6s
+margin=0.23 [............]
+T64WATCH,HEARTBEAT,seq=19
+T64WATCH,HEARTBEAT,seq=20
+T64BENCH,SMOL_STEP,n=8,total_ticks=450321707,dma_ticks=306874213,rsp_ticks=33491717,epilogue_ticks=52195923,quant_ticks=3463727,attn_ticks=48362847,norm_act_ticks=3860350,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=8,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=16771194,dma_ticks=440748367
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=10
+T64BENCH,PI_ROOFLINE,n=8,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=16771194,dma_ticks=440748367
+T64BENCH,PI_ROOFLINE_TOTAL,n=8,desc_issued=2178,bytes_issued=445243392,desc_completed=2178,bytes_completed=445243392,desc_consumed=2178,bytes_consumed=445243392,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=122882509,dma_ticks=3966726190
+T64BENCH,SMOL_STEP_SPLIT,n=8,fwd=380941171,head=69380536
+T64BENCH,SMOL_TOKEN,n=8,id=805,pos=9,logit_milli=-1936,hex=0a0a
+T64BENCH,FALCON_TOKEN,n=8,id=805,logits_crc=a354882b
+T64WATCH,HEARTBEAT,seq=21
+T64WATCH,HEARTBEAT,seq=22
+T64BENCH,SMOL_STEP,n=9,total_ticks=450319509,dma_ticks=306471849,rsp_ticks=33494063,epilogue_ticks=52188014,quant_ticks=3463893,attn_ticks=48774264,norm_act_ticks=3851218,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=9,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10185621,dma_ticks=440749802
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=11
+T64BENCH,PI_ROOFLINE,n=9,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10185621,dma_ticks=440749802
+T64BENCH,PI_ROOFLINE_TOTAL,n=9,desc_issued=2420,bytes_issued=494714880,desc_completed=2420,bytes_completed=494714880,desc_consumed=2420,bytes_consumed=494714880,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=133068130,dma_ticks=4407475992
+T64BENCH,SMOL_STEP_SPLIT,n=9,fwd=380941977,head=69377532
+T64BENCH,SMOL_TOKEN,n=9,id=830,pos=10,logit_milli=-1710,hex=2a2a
+T64BENCH,FALCON_TOKEN,n=9,id=830,logits_crc=becaaa26
+T64WATCH,HEARTBEAT,seq=23
+T64WATCH,HEARTBEAT,seq=24
+T64BENCH,SMOL_STEP,n=10,total_ticks=450319436,dma_ticks=306152197,rsp_ticks=33495728,epilogue_ticks=52186066,quant_ticks=3460149,attn_ticks=49096992,norm_act_ticks=3855627,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=10,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10230693,dma_ticks=440748125
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=12
+T64BENCH,PI_ROOFLINE,n=10,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10230693,dma_ticks=440748125
+T64BENCH,PI_ROOFLINE_TOTAL,n=10,desc_issued=2662,bytes_issued=544186368,desc_completed=2662,bytes_completed=544186368,desc_consumed=2662,bytes_consumed=544186368,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=143298823,dma_ticks=4848224117
+T64BENCH,SMOL_STEP_SPLIT,n=10,fwd=380938792,head=69380644
+T64BENCH,SMOL_TOKEN,n=10,id=15501,pos=11,logit_milli=-181,hex=496e74726f64756374696f6e
+T64BENCH,FALCON_TOKEN,n=10,id=15501,logits_crc=4f5e1a50
+T64WATCH,HEARTBEAT,seq=25
+T64WATCH,HEARTBEAT,seq=26
+T64BENCH,SMOL_STEP,n=11,total_ticks=450313998,dma_ticks=305723958,rsp_ticks=33495459,epilogue_ticks=52194991,quant_ticks=3493331,attn_ticks=49473960,norm_act_ticks=3859799,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=11,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10291653,dma_ticks=440747832
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=13
+T64BENCH,PI_ROOFLINE,n=11,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10291653,dma_ticks=440747832
+T64BENCH,PI_ROOFLINE_TOTAL,n=11,desc_issued=2904,bytes_issued=593657856,desc_completed=2904,bytes_completed=593657856,desc_consumed=2904,bytes_consumed=593657856,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=153590476,dma_ticks=5288971949
+T64BENCH,SMOL_STEP_SPLIT,n=11,fwd=380935910,head=69378088
+T64BENCH,SMOL_TOKEN,n=11,id=830,pos=12,logit_milli=694,hex=2a2a
+T64BENCH,FALCON_TOKEN,n=11,id=830,logits_crc=eef2d1f9
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule for a Comprehensive Review
+
+**Introduction**
+
+[run] tokens=12 last=9.6s
+margin=4.92 [#########...]
+T64WATCH,HEARTBEAT,seq=27
+T64WATCH,HEARTBEAT,seq=28
+T64BENCH,SMOL_STEP,n=12,total_ticks=450322358,dma_ticks=305431595,rsp_ticks=33498408,epilogue_ticks=52187052,quant_ticks=3495096,attn_ticks=49788790,norm_act_ticks=3841958,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=12,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=18617997,dma_ticks=440748992
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=14
+T64BENCH,PI_ROOFLINE,n=12,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=18617997,dma_ticks=440748992
+T64BENCH,PI_ROOFLINE_TOTAL,n=12,desc_issued=3146,bytes_issued=643129344,desc_completed=3146,bytes_completed=643129344,desc_consumed=3146,bytes_consumed=643129344,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=172208473,dma_ticks=5729720941
+T64BENCH,SMOL_STEP_SPLIT,n=12,fwd=380941018,head=69381340
+T64BENCH,SMOL_TOKEN,n=12,id=805,pos=13,logit_milli=-209,hex=0a0a
+T64BENCH,FALCON_TOKEN,n=12,id=805,logits_crc=e5faae61
+T64WATCH,HEARTBEAT,seq=29
+T64WATCH,HEARTBEAT,seq=30
+T64BENCH,SMOL_STEP,n=13,total_ticks=450316844,dma_ticks=304486967,rsp_ticks=33498535,epilogue_ticks=52183556,quant_ticks=3931262,attn_ticks=50258718,norm_act_ticks=3856620,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=13,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10364953,dma_ticks=440749771
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=15
+T64BENCH,PI_ROOFLINE,n=13,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10364953,dma_ticks=440749771
+T64BENCH,PI_ROOFLINE_TOTAL,n=13,desc_issued=3388,bytes_issued=692600832,desc_completed=3388,bytes_completed=692600832,desc_consumed=3388,bytes_consumed=692600832,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=182573426,dma_ticks=6170470712
+T64BENCH,SMOL_STEP_SPLIT,n=13,fwd=380937234,head=69379610
+T64BENCH,SMOL_TOKEN,n=13,id=2353,pos=14,logit_milli=-1630,hex=54686973
+T64BENCH,FALCON_TOKEN,n=13,id=2353,logits_crc=abf57174
+T64WATCH,HEARTBEAT,seq=31
+T64WATCH,HEARTBEAT,seq=32
+T64BENCH,SMOL_STEP,n=14,total_ticks=450319935,dma_ticks=304009894,rsp_ticks=33500070,epilogue_ticks=52170723,quant_ticks=4022145,attn_ticks=50690472,norm_act_ticks=3854892,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=14,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10416819,dma_ticks=440750938
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=16
+T64BENCH,PI_ROOFLINE,n=14,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10416819,dma_ticks=440750938
+T64BENCH,PI_ROOFLINE_TOTAL,n=14,desc_issued=3630,bytes_issued=742072320,desc_completed=3630,bytes_completed=742072320,desc_consumed=3630,bytes_consumed=742072320,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=192990245,dma_ticks=6611221650
+T64BENCH,SMOL_STEP_SPLIT,n=14,fwd=380942543,head=69377392
+T64BENCH,SMOL_TOKEN,n=14,id=3221,pos=15,logit_milli=-2419,hex=207265706f7274
+T64BENCH,FALCON_TOKEN,n=14,id=3221,logits_crc=e13fd76a
+T64WATCH,HEARTBEAT,seq=33
+T64WATCH,HEARTBEAT,seq=34
+T64BENCH,SMOL_STEP,n=15,total_ticks=450327380,dma_ticks=303603873,rsp_ticks=33500209,epilogue_ticks=52176747,quant_ticks=3466136,attn_ticks=51637359,norm_act_ticks=3871072,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=15,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10467013,dma_ticks=440755465
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=17
+T64BENCH,PI_ROOFLINE,n=15,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10467013,dma_ticks=440755465
+T64BENCH,PI_ROOFLINE_TOTAL,n=15,desc_issued=3872,bytes_issued=791543808,desc_completed=3872,bytes_completed=791543808,desc_consumed=3872,bytes_consumed=791543808,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=203457258,dma_ticks=7051977115
+T64BENCH,SMOL_STEP_SPLIT,n=15,fwd=380951126,head=69376254
+T64BENCH,SMOL_TOKEN,n=15,id=16554,pos=16,logit_milli=-1295,hex=2070726573656e7473
+T64BENCH,FALCON_TOKEN,n=15,id=16554,logits_crc=928545d0
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule for a Comprehensive Review
+
+**Introduction**
+
+This report presents
+
+[run] tokens=16 last=9.6s
+margin=1.33 [##..........]
+T64WATCH,HEARTBEAT,seq=35
+T64WATCH,HEARTBEAT,seq=36
+T64BENCH,SMOL_STEP,n=16,total_ticks=450331058,dma_ticks=303284542,rsp_ticks=33498294,epilogue_ticks=52174133,quant_ticks=3460560,attn_ticks=51974610,norm_act_ticks=3863118,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=16,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=20421216,dma_ticks=440753205
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=18
+T64BENCH,PI_ROOFLINE,n=16,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=20421216,dma_ticks=440753205
+T64BENCH,PI_ROOFLINE_TOTAL,n=16,desc_issued=4114,bytes_issued=841015296,desc_completed=4114,bytes_completed=841015296,desc_consumed=4114,bytes_consumed=841015296,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=223878474,dma_ticks=7492730320
+T64BENCH,SMOL_STEP_SPLIT,n=16,fwd=380951542,head=69379516
+T64BENCH,SMOL_TOKEN,n=16,id=774,pos=17,logit_milli=164,hex=2061
+T64BENCH,FALCON_TOKEN,n=16,id=774,logits_crc=634be4b8
+T64WATCH,HEARTBEAT,seq=37
+T64WATCH,HEARTBEAT,seq=38
+T64BENCH,SMOL_STEP,n=17,total_ticks=450328901,dma_ticks=303031227,rsp_ticks=33503536,epilogue_ticks=52167780,quant_ticks=3459660,attn_ticks=52248676,norm_act_ticks=3843964,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=17,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10554885,dma_ticks=440753580
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=19
+T64BENCH,PI_ROOFLINE,n=17,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10554885,dma_ticks=440753580
+T64BENCH,PI_ROOFLINE_TOTAL,n=17,desc_issued=4356,bytes_issued=890486784,desc_completed=4356,bytes_completed=890486784,desc_consumed=4356,bytes_consumed=890486784,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=234433359,dma_ticks=7933483900
+T64BENCH,SMOL_STEP_SPLIT,n=17,fwd=380947060,head=69381841
+T64BENCH,SMOL_TOKEN,n=17,id=4378,pos=18,logit_milli=576,hex=2064657461696c6564
+T64BENCH,FALCON_TOKEN,n=17,id=4378,logits_crc=12ecb165
+T64WATCH,HEARTBEAT,seq=39
+T64WATCH,HEARTBEAT,seq=40
+T64BENCH,SMOL_STEP,n=18,total_ticks=450325786,dma_ticks=302581368,rsp_ticks=33499001,epilogue_ticks=52163584,quant_ticks=3467226,attn_ticks=52673219,norm_act_ticks=3867624,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=18,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10610387,dma_ticks=440751738
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=20
+T64BENCH,PI_ROOFLINE,n=18,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10610387,dma_ticks=440751738
+T64BENCH,PI_ROOFLINE_TOTAL,n=18,desc_issued=4598,bytes_issued=939958272,desc_completed=4598,bytes_completed=939958272,desc_consumed=4598,bytes_consumed=939958272,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=245043746,dma_ticks=8374235638
+T64BENCH,SMOL_STEP_SPLIT,n=18,fwd=380944319,head=69381467
+T64BENCH,SMOL_TOKEN,n=18,id=2501,pos=19,logit_milli=-2147,hex=20706c616e
+T64BENCH,FALCON_TOKEN,n=18,id=2501,logits_crc=fc5bd76d
+T64WATCH,HEARTBEAT,seq=41
+T64WATCH,HEARTBEAT,seq=42
+T64BENCH,SMOL_STEP,n=19,total_ticks=450323648,dma_ticks=302139470,rsp_ticks=33501098,epilogue_ticks=52171332,quant_ticks=3462824,attn_ticks=53111326,norm_act_ticks=3864943,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=19,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10647449,dma_ticks=440751539
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=21
+T64BENCH,PI_ROOFLINE,n=19,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10647449,dma_ticks=440751539
+T64BENCH,PI_ROOFLINE_TOTAL,n=19,desc_issued=4840,bytes_issued=989429760,desc_completed=4840,bytes_completed=989429760,desc_consumed=4840,bytes_consumed=989429760,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=255691195,dma_ticks=8814987177
+T64BENCH,SMOL_STEP_SPLIT,n=19,fwd=380944317,head=69379331
+T64BENCH,SMOL_TOKEN,n=19,id=878,pos=20,logit_milli=1586,hex=20666f72
+T64BENCH,FALCON_TOKEN,n=19,id=878,logits_crc=975f6919
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule for a Comprehensive Review
+
+**Introduction**
+
+This report presents a detailed plan f
+or
+
+[run] tokens=20 last=9.6s
+margin=4.86 [#########...]
+T64WATCH,HEARTBEAT,seq=43
+T64WATCH,HEARTBEAT,seq=44
+T64BENCH,SMOL_STEP,n=20,total_ticks=450327329,dma_ticks=301745855,rsp_ticks=33503469,epilogue_ticks=52172867,quant_ticks=3459614,attn_ticks=53514406,norm_act_ticks=3848181,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=20,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=21393833,dma_ticks=440752436
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=22
+T64BENCH,PI_ROOFLINE,n=20,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=21393833,dma_ticks=440752436
+T64BENCH,PI_ROOFLINE_TOTAL,n=20,desc_issued=5082,bytes_issued=1038901248,desc_completed=5082,bytes_completed=1038901248,desc_consumed=5082,bytes_consumed=1038901248,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=277085028,dma_ticks=9255739613
+T64BENCH,SMOL_STEP_SPLIT,n=20,fwd=380947353,head=69379976
+T64BENCH,SMOL_TOKEN,n=20,id=784,pos=21,logit_milli=-798,hex=20746865
+T64BENCH,FALCON_TOKEN,n=20,id=784,logits_crc=c975cca6
+T64WATCH,HEARTBEAT,seq=45
+T64WATCH,HEARTBEAT,seq=46
+T64BENCH,SMOL_STEP,n=21,total_ticks=450319839,dma_ticks=301452366,rsp_ticks=33498965,epilogue_ticks=52168532,quant_ticks=3467744,attn_ticks=53819362,norm_act_ticks=3827565,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=21,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10737635,dma_ticks=440752873
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=23
+T64BENCH,PI_ROOFLINE,n=21,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10737635,dma_ticks=440752873
+T64BENCH,PI_ROOFLINE_TOTAL,n=21,desc_issued=5324,bytes_issued=1088372736,desc_completed=5324,bytes_completed=1088372736,desc_consumed=5324,bytes_consumed=1088372736,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=287822663,dma_ticks=9696492486
+T64BENCH,SMOL_STEP_SPLIT,n=21,fwd=380942696,head=69377143
+T64BENCH,SMOL_TOKEN,n=21,id=30598,pos=22,logit_milli=-3240,hex=207570636f6d696e67
+T64BENCH,FALCON_TOKEN,n=21,id=30598,logits_crc=8e0aa9b6
+T64WATCH,HEARTBEAT,seq=47
+T64WATCH,HEARTBEAT,seq=48
+T64BENCH,SMOL_STEP,n=22,total_ticks=450322293,dma_ticks=301010040,rsp_ticks=33505484,epilogue_ticks=52169296,quant_ticks=3460427,attn_ticks=54231065,norm_act_ticks=3860619,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=22,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10786348,dma_ticks=440753027
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=24
+T64BENCH,PI_ROOFLINE,n=22,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10786348,dma_ticks=440753027
+T64BENCH,PI_ROOFLINE_TOTAL,n=22,desc_issued=5566,bytes_issued=1137844224,desc_completed=5566,bytes_completed=1137844224,desc_consumed=5566,bytes_consumed=1137844224,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=298609011,dma_ticks=10137245513
+T64BENCH,SMOL_STEP_SPLIT,n=22,fwd=380944289,head=69378004
+T64BENCH,SMOL_TOKEN,n=22,id=3220,pos=23,logit_milli=-4115,hex=2070726f6a656374
+T64BENCH,FALCON_TOKEN,n=22,id=3220,logits_crc=965e01d8
+T64WATCH,HEARTBEAT,seq=49
+T64WATCH,HEARTBEAT,seq=50
+T64BENCH,SMOL_STEP,n=23,total_ticks=450327992,dma_ticks=300643339,rsp_ticks=33502731,epilogue_ticks=52168087,quant_ticks=3467721,attn_ticks=54600806,norm_act_ticks=3865463,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=23,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10832956,dma_ticks=440753587
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=25
+T64BENCH,PI_ROOFLINE,n=23,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10832956,dma_ticks=440753587
+T64BENCH,PI_ROOFLINE_TOTAL,n=23,desc_issued=5808,bytes_issued=1187315712,desc_completed=5808,bytes_completed=1187315712,desc_consumed=5808,bytes_consumed=1187315712,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=309441967,dma_ticks=10577999100
+T64BENCH,SMOL_STEP_SPLIT,n=23,fwd=380946889,head=69381103
+T64BENCH,SMOL_TOKEN,n=23,id=535,pos=24,logit_milli=-234,hex=2c
+T64BENCH,FALCON_TOKEN,n=23,id=535,logits_crc=77e361c8
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule for a Comprehensive Review
+
+**Introduction**
+
+This report presents a detailed plan f
+or the upcoming project,
+
+[run] tokens=24 last=9.6s
+margin=3.59 [#######.....]
+T64WATCH,HEARTBEAT,seq=51
+T64WATCH,HEARTBEAT,seq=52
+T64BENCH,SMOL_STEP,n=24,total_ticks=450323699,dma_ticks=300280633,rsp_ticks=33502707,epilogue_ticks=52175653,quant_ticks=3466926,attn_ticks=54972547,norm_act_ticks=3845445,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=24,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=20826679,dma_ticks=440753095
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=26
+T64BENCH,PI_ROOFLINE,n=24,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=20826679,dma_ticks=440753095
+T64BENCH,PI_ROOFLINE_TOTAL,n=24,desc_issued=6050,bytes_issued=1236787200,desc_completed=6050,bytes_completed=1236787200,desc_consumed=6050,bytes_consumed=1236787200,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=330268646,dma_ticks=11018752195
+T64BENCH,SMOL_STEP_SPLIT,n=24,fwd=380943797,head=69379902
+T64BENCH,SMOL_TOKEN,n=24,id=3143,pos=25,logit_milli=-1400,hex=20696e636c7564696e67
+T64BENCH,FALCON_TOKEN,n=24,id=3143,logits_crc=4d8c0a93
+T64WATCH,HEARTBEAT,seq=53
+T64WATCH,HEARTBEAT,seq=54
+T64BENCH,SMOL_STEP,n=25,total_ticks=450323864,dma_ticks=299888105,rsp_ticks=33505241,epilogue_ticks=52175848,quant_ticks=3477403,attn_ticks=55342957,norm_act_ticks=3856946,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=25,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10930312,dma_ticks=440754939
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=27
+T64BENCH,PI_ROOFLINE,n=25,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10930312,dma_ticks=440754939
+T64BENCH,PI_ROOFLINE_TOTAL,n=25,desc_issued=6292,bytes_issued=1286258688,desc_completed=6292,bytes_completed=1286258688,desc_consumed=6292,bytes_consumed=1286258688,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=341198958,dma_ticks=11459507134
+T64BENCH,SMOL_STEP_SPLIT,n=25,fwd=380947496,head=69376368
+T64BENCH,SMOL_TOKEN,n=25,id=4713,pos=26,logit_milli=134,hex=2074696d
+T64BENCH,FALCON_TOKEN,n=25,id=4713,logits_crc=40ee77bb
+T64WATCH,HEARTBEAT,seq=55
+T64WATCH,HEARTBEAT,seq=56
+T64BENCH,SMOL_STEP,n=26,total_ticks=450324848,dma_ticks=299513615,rsp_ticks=33499878,epilogue_ticks=52173004,quant_ticks=3477248,attn_ticks=55717364,norm_act_ticks=3864338,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=26,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10962657,dma_ticks=440753415
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=28
+T64BENCH,PI_ROOFLINE,n=26,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10962657,dma_ticks=440753415
+T64BENCH,PI_ROOFLINE_TOTAL,n=26,desc_issued=6534,bytes_issued=1335730176,desc_completed=6534,bytes_completed=1335730176,desc_consumed=6534,bytes_consumed=1335730176,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=352161615,dma_ticks=11900260549
+T64BENCH,SMOL_STEP_SPLIT,n=26,fwd=380944290,head=69380558
+T64BENCH,SMOL_TOKEN,n=26,id=8576,pos=27,logit_milli=-450,hex=656c696e6573
+T64BENCH,FALCON_TOKEN,n=26,id=8576,logits_crc=6fefa1a1
+T64WATCH,HEARTBEAT,seq=57
+T64WATCH,HEARTBEAT,seq=58
+T64BENCH,SMOL_STEP,n=27,total_ticks=450321910,dma_ticks=299151831,rsp_ticks=33503211,epilogue_ticks=52170197,quant_ticks=3482737,attn_ticks=56066631,norm_act_ticks=3866234,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=27,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=11018454,dma_ticks=440751713
+T64BENCH,SAVE_DMA_COMPLETE,INCOMPLETE_TRUNCATED,seq=29
+T64BENCH,PI_ROOFLINE,n=27,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=11018454,dma_ticks=440751713
+T64BENCH,PI_ROOFLINE_TOTAL,n=27,desc_issued=6776,bytes_issued=1385201664,desc_completed=6776,bytes_completed=1385201664,desc_consumed=6776,bytes_consumed=1385201664,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=363180069,dma_ticks=12341012262
+T64BENCH,SMOL_STEP_SPLIT,n=27,fwd=380941945,head=69379965
+T64BENCH,SMOL_TOKEN,n=27,id=535,pos=28,logit_milli=-303,hex=2c
+T64BENCH,FALCON_TOKEN,n=27,id=535,logits_crc=9bffe5fd
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule for a Comprehensive Review
+
+**Introduction**
+
+This report presents a detailed plan f
+or the upcoming project, including tim
+elines,
+
+[run] tokens=28 last=9.6s
+margin=3.28 [######......]
+T64WATCH,HEARTBEAT,seq=59
+T64WATCH,HEARTBEAT,seq=60
+T64BENCH,SMOL_STEP,n=28,total_ticks=450324100,dma_ticks=298773533,rsp_ticks=33503355,epilogue_ticks=52173210,quant_ticks=3484850,attn_ticks=56456897,norm_act_ticks=3854588,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=28,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=21854824,dma_ticks=440755316
+T64BENCH,SAVE_DMA_COMPLETE,INCOMPLETE_TRUNCATED,seq=30
+T64BENCH,PI_ROOFLINE,n=28,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=21854824,dma_ticks=440755316
+T64BENCH,PI_ROOFLINE_TOTAL,n=28,desc_issued=7018,bytes_issued=1434673152,desc_completed=7018,bytes_completed=1434673152,desc_consumed=7018,bytes_consumed=1434673152,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=385034893,dma_ticks=12781767578
+T64BENCH,SMOL_STEP_SPLIT,n=28,fwd=380944167,head=69379933
+T64BENCH,SMOL_TOKEN,n=28,id=4859,pos=29,logit_milli=3098,hex=207265736f75726365
+T64BENCH,FALCON_TOKEN,n=28,id=4859,logits_crc=7e0e81c2
+T64WATCH,HEARTBEAT,seq=61
+T64WATCH,HEARTBEAT,seq=62
+T64BENCH,SMOL_STEP,n=29,total_ticks=450320149,dma_ticks=298412915,rsp_ticks=33502139,epilogue_ticks=52175929,quant_ticks=3483091,attn_ticks=56806225,norm_act_ticks=3862262,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=29,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=11038662,dma_ticks=440752967
+T64BENCH,SAVE_DMA_COMPLETE,INCOMPLETE_TRUNCATED,seq=31
+T64BENCH,PI_ROOFLINE,n=29,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=11038662,dma_ticks=440752967
+T64BENCH,PI_ROOFLINE_TOTAL,n=29,desc_issued=7260,bytes_issued=1484144640,desc_completed=7260,bytes_completed=1484144640,desc_consumed=7260,bytes_consumed=1484144640,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=396073555,dma_ticks=13222520545
+T64BENCH,SMOL_STEP_SPLIT,n=29,fwd=380942332,head=69377817
+T64BENCH,SMOL_TOKEN,n=29,id=9823,pos=30,logit_milli=-861,hex=20726571756972656d656e7473
+T64BENCH,FALCON_TOKEN,n=29,id=9823,logits_crc=ae30d78a
+T64WATCH,HEARTBEAT,seq=63
+T64WATCH,HEARTBEAT,seq=64
+T64BENCH,SMOL_STEP,n=30,total_ticks=450322750,dma_ticks=298046917,rsp_ticks=33502696,epilogue_ticks=52158280,quant_ticks=3493297,attn_ticks=57177276,norm_act_ticks=3865016,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=30,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=11014713,dma_ticks=440752659
+T64BENCH,SAVE_DMA_COMPLETE,INCOMPLETE_TRUNCATED,seq=32
+T64BENCH,PI_ROOFLINE,n=30,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=11014713,dma_ticks=440752659
+T64BENCH,PI_ROOFLINE_TOTAL,n=30,desc_issued=7502,bytes_issued=1533616128,desc_completed=7502,bytes_completed=1533616128,desc_consumed=7502,bytes_consumed=1533616128,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=407088268,dma_ticks=13663273204
+T64BENCH,SMOL_STEP_SPLIT,n=30,fwd=380943229,head=69379521
+T64BENCH,SMOL_TOKEN,n=30,id=535,pos=31,logit_milli=236,hex=2c
+T64BENCH,FALCON_TOKEN,n=30,id=535,logits_crc=0eb6ff60
+T64WATCH,HEARTBEAT,seq=65
+T64WATCH,HEARTBEAT,seq=66
+T64BENCH,SMOL_STEP,n=31,total_ticks=450321649,dma_ticks=297687951,rsp_ticks=33499315,epilogue_ticks=52161293,quant_ticks=3492227,attn_ticks=57543919,norm_act_ticks=3854324,rom_bytes=49473568,heap_used=6838616
+T64BENCH,PI_ROOFLINE_STEP,n=31,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10996238,dma_ticks=440753781
+T64BENCH,SAVE_DMA_COMPLETE,INCOMPLETE_TRUNCATED,seq=33
+T64BENCH,PI_ROOFLINE,n=31,desc_issued=242,bytes_issued=49471488,desc_completed=242,bytes_completed=49471488,desc_consumed=242,bytes_consumed=49471488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=10996238,dma_ticks=440753781
+T64BENCH,PI_ROOFLINE_TOTAL,n=31,desc_issued=7744,bytes_issued=1583087616,desc_completed=7744,bytes_completed=1583087616,desc_consumed=7744,bytes_consumed=1583087616,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=418084506,dma_ticks=14104026985
+T64BENCH,SMOL_STEP_SPLIT,n=31,fwd=380940492,head=69381157
+T64BENCH,SMOL_TOKEN,n=31,id=823,pos=32,logit_milli=3357,hex=20616e64
+T64BENCH,FALCON_TOKEN,n=31,id=823,logits_crc=a7589125
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule for a Comprehensive Review
+
+**Introduction**
+
+This report presents a detailed plan f
+or the upcoming project, including tim
+elines, resource requirements, and
+
+[run] tokens=32 last=9.6s
+margin=4.71 [#########...]
+T64BENCH,SMOL_TEXT_DONE,generated=32,prompt_tokens=1
+T64BENCH,SAVE_DMA_COMPLETE,INCOMPLETE_TRUNCATED,seq=34
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**Schedule for a Comprehensive Review
+
+**Introduction**
+
+This report presents a detailed plan f
+or the upcoming project, including tim
+elines, resource requirements, and
+
+[done] tokens=32 last=9.6s
+FALCON PI TELEMETRY
+The model pack is being read from cartridge ROM.
+Keep the console connected to a display.
+
+PI sweeps run with VI scanout active.
+T64BENCH,SAVE_DMA_COMPLETE,INCOMPLETE_TRUNCATED,seq=35
+T64BENCH,SAVE_DMA_COMPLETE,INCOMPLETE_TRUNCATED,seq=36
+T64BENCH,SAVE_DMA_COMPLETE,INCOMPLETE_TRUNCATED,seq=37
+T64BENCH,SMOL_RUN_DONE,1
+T64BENCH,SAVE_DMA_COMPLETE,INCOMPLETE_TRUNCATED,seq=38
+T64BENCH,SAVE_DMA_COMPLETE,INCOMPLETE_TRUNCATED,seq=39

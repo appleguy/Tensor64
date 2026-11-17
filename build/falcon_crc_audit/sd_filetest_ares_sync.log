@@ -1,0 +1,67 @@
+sandbox_extension_issue_file_to_process failed for /Applications/ares.app: 1 (Operation not permitted)
+2026-11-16 20:22:31.318 ares[54635:158874611] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T/dev.ares.ares.savedState
+2026-11-16 20:22:33.266 ares[54635:158875479] Resizing output buffers to 1536, 1152
+Loaded falcon_sd_filetest
+Vulkan disabled: using software RDP
+T64LIVE,BOOT,usb=0,emu=1,recovery_kind=0,recovery_held=0
+Tensor64 Hardware Benchmark
+
+Falcon model benchmark
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=1
+Tensor64 Hardware Benchmark
+
+Loading Falcon model from ROM
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=2
+T64BENCH,FALCON_SD_TEST_FS,active=1,bytes=52104960
+Tensor64 Hardware Benchmark
+
+Model ready; starting decode
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=3
+T64BENCH,HEAP_SAFETY,heap_top=0x806df000,slab0=0x80711800,headroom=206848
+T64BENCH,SMOL_INIT,ctx=160,max_prompt=1,heap_used=6838392,rdram=8388608
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=1
+T64BENCH,SMOL_PROMPT,index=1,tokens=1,label=What is gravity?
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+(prefill...)
+
+[run] tokens=0 last=0.0s
+margin=0.00 [............]
+T64BENCH,SMOL_PREFILL,n=1,total_ticks=821265609,dma_ticks=681025608,rsp_ticks=33463994,epilogue_ticks=51791000,quant_ticks=3462397,attn_ticks=45402039,norm_act_ticks=3817479,rom_bytes=49473568,heap_used=6838392
+T64BENCH,SD_PI_RAW,n=1,bytes=49603584,raw_ticks=454552858,raw_ms=9697
+T64BENCH,SMOL_PREFILL_HEAD,head_ticks=122558226
+T64WATCH,HEARTBEAT,seq=4
+T64BENCH,SMOL_TOKEN,n=0,id=830,pos=1,logit_milli=12035,hex=2a2a
+T64BENCH,FALCON_TOKEN,n=0,id=830,logits_crc=ce8e3f1d
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+**
+
+[run] tokens=1 last=17.5s
+margin=0.71 [#...........]
+T64WATCH,HEARTBEAT,seq=5
+T64WATCH,HEARTBEAT,seq=6
+T64BENCH,SMOL_STEP,n=1,total_ticks=821634744,dma_ticks=680902814,rsp_ticks=33462046,epilogue_ticks=51791103,quant_ticks=3465259,attn_ticks=45900617,norm_act_ticks=3825883,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=1,bytes=49603584,raw_ticks=454563533,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=1,fwd=699177658,head=122457086
+T64BENCH,SMOL_TOKEN,n=1,id=11401,pos=2,logit_milli=22510,hex=5363686564756c65
+T64BENCH,FALCON_TOKEN,n=1,id=11401,logits_crc=23aa1a6e
+T64WATCH,HEARTBEAT,seq=7
+T64WATCH,HEARTBEAT,seq=8
+T64BENCH,SMOL_STEP,n=2,total_ticks=822121870,dma_ticks=680925170,rsp_ticks=33461701,epilogue_ticks=51796363,quant_ticks=3467710,attn_ticks=46328657,norm_act_ticks=3855562,rom_bytes=49473568,heap_used=6838592
+T64BENCH,SD_PI_RAW,n=2,bytes=49603584,raw_ticks=454557585,raw_ms=9697
+T64BENCH,SMOL_STEP_SPLIT,n=2,fwd=699633107,head=122488763
+T64BENCH,SMOL_TOKEN,n=2,id=878,pos=3,logit_milli=-2019,hex=20666f72
+T64BENCH,FALCON_TOKEN,n=2,id=878,logits_crc=0344a6e6
+T64WATCH,HEARTBEAT,seq=9

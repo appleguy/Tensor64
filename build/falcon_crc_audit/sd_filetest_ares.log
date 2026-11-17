@@ -1,0 +1,40 @@
+sandbox_extension_issue_file_to_process failed for /Applications/ares.app: 1 (Operation not permitted)
+2026-11-16 20:14:16.022 ares[74603:158569422] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T/dev.ares.ares.savedState
+2026-11-16 20:14:17.971 ares[74603:158570024] Resizing output buffers to 1536, 1152
+Loaded falcon_sd_filetest
+Vulkan disabled: using software RDP
+T64LIVE,BOOT,usb=0,emu=1,recovery_kind=0,recovery_held=0
+Tensor64 Hardware Benchmark
+
+Falcon model benchmark
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=1
+Tensor64 Hardware Benchmark
+
+Loading Falcon model from ROM
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=2
+T64BENCH,FALCON_SD_TEST_FS,active=1,bytes=52104960
+Tensor64 Hardware Benchmark
+
+Model ready; starting decode
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=3
+T64BENCH,HEAP_SAFETY,heap_top=0x807ce000,slab0=0x801e5e10,headroom=-6193648
+T64BENCH,SMOL_ERROR,heap_slab_collision,2155667456
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=1
+Tensor64 Hardware Benchmark
+
+Heap/slab overlap; reduce pinned slabs
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=4
+STATUS,capture,incomplete
+T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=2
