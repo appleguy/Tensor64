@@ -58,6 +58,28 @@ class FloatAlternativesTest(unittest.TestCase):
         if q['label'] == fa.MEASURED:
             self.assertLessEqual(q['observed_isolated_max_error_head_b'], q['analytic_bound_at_max_observed_abs_dot_1386254'])
 
+    def test_ops_rows_measured_and_sane(self):
+        rows = {r['op']: r for r in fa.build()['rows']}
+        for op in ('input_row_dequant', 'engram', 'rope_residual_swiglu_head'):
+            b = rows[op]['error_bound']
+            if b['label'] == fa.MEASURED:
+                self.assertIn('ops_dev_stats.json', rows[op]['measurement_source'])
+                self.assertTrue(b['unmeasured_parts'])
+            else:
+                self.assertTrue(b['missing_measurement'])
+        e = rows['engram']['error_bound']
+        if e['label'] == fa.MEASURED:
+            for st in e['ops'].values():
+                self.assertLessEqual(st['min'], st['max'])
+            # Q8.8 round trip error is at most half an LSB when nothing saturates
+            for st in e['ops'].values():
+                if st['q8_8_saturated'] == 0:
+                    self.assertLessEqual(st['q8_8_roundtrip_max_abs_error'], 1/512 + 1e-6)
+        m = rows['rope_residual_swiglu_head']['error_bound']
+        if m['label'] == fa.MEASURED:
+            self.assertEqual(set(m['ops']), {'rope', 'residual', 'swiglu', 'head'})
+            self.assertGreater(m['ops']['residual']['stream_in']['q8_8_saturated'], 0)
+
     def test_missing_private_degrades(self):
         old = fa.PRIVATE
         fa.PRIVATE = Path('/nonexistent/x')

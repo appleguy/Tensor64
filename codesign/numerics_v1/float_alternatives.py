@@ -144,14 +144,32 @@ def build():
                      's32 dot x u0.31 scale -> s16.16 via s64 product, nearest ties away, overflow rejected', eb, src,
                      'not deployed; only head A/B measured'))
 
+    ops = (_load('ops_dev_stats.json') or {}).get('ops')
+
+    def _ops(group, keep):
+        g = (ops or {}).get(group)
+        if not g:
+            return None
+        return {k: {f: v for f, v in g[k].items() if f in keep} for k in g}
+
+    keep = ('min', 'max', 'q8_8_saturated', 'q8_8_roundtrip_max_abs_error', 'fixed_max_abs_error',
+            'fixed_q8_8_max_abs_error', 'fixed_q8_8_max_abs_logit_error', 'top1_changes', 'vectors',
+            'lut_max_abs_error', 'lut_gate_max_abs_error', 'lut_saturated_domain',
+            's16_q0_15_scale_range', 'scale_unrepresentable_below_2^-15')
+    src_ops = 'ops_dev_stats.json (ops_dev_stats.py: 8 DEV windows x 8 tokens, host simulation, not guest trace)'
+    guest = 'guest trace equivalence and whole-kernel error'
+    r = _ops('input_row', keep)
     rows.append(_row('input_row_dequant', 'int code times float scale (input_row.h)',
-                     's code x Q0.15 scale, scale carried to consumers',
-                     _unmeasured('input-row activation range and downstream error on DEV/guest traces'),
-                     'none: no DEV stat covers input rows', 'unpriced'))
+                     's16 code x per-row Q0.15 scale, scale carried to consumers',
+                     {'label': MEASURED, 'ops': r, 'unmeasured_parts': guest} if r else
+                     _unmeasured('ops_dev_stats.json input_row run'),
+                     src_ops if r else 'ops_dev_stats.json missing', 'not deployed; Q0.15 scale underflows on some rows' if r else 'unpriced'))
+    r = _ops('engram', keep)
     rows.append(_row('engram', 'float row scale, RMS, sigmoid gate (x5v6_engram_real.h)',
-                     'integer row scales and RMS, LUT sigmoid',
-                     _unmeasured('Engram decode/norm/gate ranges and kernel error on DEV'),
-                     'none: no DEV stat covers Engram', 'unpriced'))
+                     'Q8.8 operands, sigmoid LUT (257 entries, h=1/8, Q0.16), Q16 out',
+                     {'label': MEASURED, 'ops': r, 'unmeasured_parts': guest + ', integer RMS of h_norm/k_norm'} if r else
+                     _unmeasured('ops_dev_stats.json engram run'),
+                     src_ops if r else 'ops_dev_stats.json missing', 'not deployed' if r else 'unpriced'))
 
     # Sampler
     if dev:
@@ -177,11 +195,19 @@ def build():
         src = 'hybrid_preserve_quality.json (does not substitute these ops)'
     else:
         hb, src = _unmeasured('hybrid_preserve_quality.json'), 'missing'
+    rr = {g: _ops(g, keep) for g in ('rope', 'residual', 'swiglu', 'head')}
+    if all(rr.values()):
+        mb = {'label': MEASURED, 'ops': rr,
+              'finding': 'Q8.8 saturates the residual stream and SwiGLU product/down_out; RoPE and head hold in Q8.8',
+              'unmeasured_parts': guest + ', wider residual format not tried',
+              'context_hybrid_substituted_only': hb}
+        src = src_ops
+    else:
+        mb = {'label': UNMEAS, 'value': None,
+              'missing_measurement': 'ops_dev_stats.json rope/residual/swiglu/head run', 'context': hb}
     rows.append(_row('rope_residual_swiglu_head', 'float (g3_rope.py, residual add, SwiGLU, head)',
-                     'fixed-point with bounded accumulators and function tables (unspecified)',
-                     {'label': UNMEAS, 'value': None,
-                      'missing_measurement': 'per-op error with these ops fixed-point; no characterization exists',
-                      'context': hb}, src, 'uncharacterized'))
+                     'RoPE Q0.15 cos/sin Q8.8 q/k; residual Q8.8; silu LUT 257@h=1/8; head Q8.8 rank', mb, src,
+                     'Q8.8 residual/SwiGLU rejected; not deployed' if all(rr.values()) else 'uncharacterized'))
     return {'labels': list(LABELS), 'checkpoint_sha256_prefix': (dev or {}).get('checkpoint_sha256', '')[:8],
             'scope': 'CPU host only; no SIM-TICK or MEASURED-PHYS numbers', 'rows': rows}
 

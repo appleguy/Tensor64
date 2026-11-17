@@ -103,26 +103,84 @@
     {
       "op": "input_row_dequant",
       "current_float_use": "int code times float scale (input_row.h)",
-      "fixed_point_format": "s code x Q0.15 scale, scale carried to consumers",
+      "fixed_point_format": "s16 code x per-row Q0.15 scale, scale carried to consumers",
       "error_bound": {
-        "label": "UNMEASURED",
-        "value": null,
-        "missing_measurement": "input-row activation range and downstream error on DEV/guest traces"
+        "label": "MEASURED-HOST",
+        "ops": {
+          "embedding_row": {
+            "min": -1.431488037109375,
+            "max": 2.31268310546875,
+            "q8_8_saturated": 0,
+            "q8_8_roundtrip_max_abs_error": 0.001953125,
+            "fixed_max_abs_error": 3.0517578125e-05,
+            "s16_q0_15_scale_range": [
+              3.0517578125e-05,
+              9.1552734375e-05
+            ],
+            "scale_unrepresentable_below_2^-15": 31
+          }
+        },
+        "unmeasured_parts": "guest trace equivalence and whole-kernel error"
       },
-      "measurement_source": "none: no DEV stat covers input rows",
-      "candidate_status": "unpriced"
+      "measurement_source": "ops_dev_stats.json (ops_dev_stats.py: 8 DEV windows x 8 tokens, host simulation, not guest trace)",
+      "candidate_status": "not deployed; Q0.15 scale underflows on some rows"
     },
     {
       "op": "engram",
       "current_float_use": "float row scale, RMS, sigmoid gate (x5v6_engram_real.h)",
-      "fixed_point_format": "integer row scales and RMS, LUT sigmoid",
+      "fixed_point_format": "Q8.8 operands, sigmoid LUT (257 entries, h=1/8, Q0.16), Q16 out",
       "error_bound": {
-        "label": "UNMEASURED",
-        "value": null,
-        "missing_measurement": "Engram decode/norm/gate ranges and kernel error on DEV"
+        "label": "MEASURED-HOST",
+        "ops": {
+          "row_concat": {
+            "min": -4.689453125,
+            "max": 4.69287109375,
+            "q8_8_saturated": 0,
+            "q8_8_roundtrip_max_abs_error": 0.001953125
+          },
+          "k": {
+            "min": -34.76863479614258,
+            "max": 31.337759017944336,
+            "q8_8_saturated": 0,
+            "q8_8_roundtrip_max_abs_error": 0.001953125
+          },
+          "v": {
+            "min": -28.735044479370117,
+            "max": 25.348106384277344,
+            "q8_8_saturated": 0,
+            "q8_8_roundtrip_max_abs_error": 0.001953125
+          },
+          "k_norm_out": {
+            "min": -9.139150619506836,
+            "max": 7.670132160186768,
+            "q8_8_saturated": 0,
+            "q8_8_roundtrip_max_abs_error": 0.001953125
+          },
+          "h_norm_out": {
+            "min": -8.317058563232422,
+            "max": 6.432233810424805,
+            "q8_8_saturated": 0,
+            "q8_8_roundtrip_max_abs_error": 0.001953020691871643
+          },
+          "gate_logit": {
+            "min": -1.9737321138381958,
+            "max": 5.069660186767578,
+            "q8_8_saturated": 0,
+            "q8_8_roundtrip_max_abs_error": 0.0019442439079284668,
+            "lut_gate_max_abs_error": 0.0005069375038146973
+          },
+          "output": {
+            "min": -82.95606994628906,
+            "max": 62.902008056640625,
+            "q8_8_saturated": 0,
+            "q8_8_roundtrip_max_abs_error": 0.001953125,
+            "fixed_max_abs_error": 0.009052276611328125
+          }
+        },
+        "unmeasured_parts": "guest trace equivalence and whole-kernel error, integer RMS of h_norm/k_norm"
       },
-      "measurement_source": "none: no DEV stat covers Engram",
-      "candidate_status": "unpriced"
+      "measurement_source": "ops_dev_stats.json (ops_dev_stats.py: 8 DEV windows x 8 tokens, host simulation, not guest trace)",
+      "candidate_status": "not deployed"
     },
     {
       "op": "sampler",
@@ -145,12 +203,122 @@
     {
       "op": "rope_residual_swiglu_head",
       "current_float_use": "float (g3_rope.py, residual add, SwiGLU, head)",
-      "fixed_point_format": "fixed-point with bounded accumulators and function tables (unspecified)",
+      "fixed_point_format": "RoPE Q0.15 cos/sin Q8.8 q/k; residual Q8.8; silu LUT 257@h=1/8; head Q8.8 rank",
       "error_bound": {
-        "label": "UNMEASURED",
-        "value": null,
-        "missing_measurement": "per-op error with these ops fixed-point; no characterization exists",
-        "context": {
+        "label": "MEASURED-HOST",
+        "ops": {
+          "rope": {
+            "q_out": {
+              "min": -15.724761009216309,
+              "max": 16.31298065185547,
+              "q8_8_saturated": 0,
+              "q8_8_roundtrip_max_abs_error": 0.001953125,
+              "fixed_max_abs_error": 0.004623964428901672
+            },
+            "k_out": {
+              "min": -15.228385925292969,
+              "max": 16.049633026123047,
+              "q8_8_saturated": 0,
+              "q8_8_roundtrip_max_abs_error": 0.001953125,
+              "fixed_max_abs_error": 0.004460811614990234
+            },
+            "q_in": {
+              "min": -16.19656753540039,
+              "max": 8.38820743560791,
+              "q8_8_saturated": 0,
+              "q8_8_roundtrip_max_abs_error": 0.001953125
+            },
+            "k_in": {
+              "min": -16.19656753540039,
+              "max": 11.641207695007324,
+              "q8_8_saturated": 0,
+              "q8_8_roundtrip_max_abs_error": 0.001953125
+            }
+          },
+          "residual": {
+            "stream_in": {
+              "min": -2215.230712890625,
+              "max": 2036.20068359375,
+              "q8_8_saturated": 1387,
+              "q8_8_roundtrip_max_abs_error": 2087.230712890625
+            },
+            "attn_delta": {
+              "min": -60.991424560546875,
+              "max": 13.582046508789062,
+              "q8_8_saturated": 0,
+              "q8_8_roundtrip_max_abs_error": 0.001953125,
+              "fixed_max_abs_error": 2087.22998046875
+            },
+            "stream_mid": {
+              "min": -2214.72216796875,
+              "max": 2035.6346435546875,
+              "q8_8_saturated": 1403,
+              "q8_8_roundtrip_max_abs_error": 2086.72216796875
+            }
+          },
+          "swiglu": {
+            "up": {
+              "min": -11.97844123840332,
+              "max": 19.45783233642578,
+              "q8_8_saturated": 0,
+              "q8_8_roundtrip_max_abs_error": 0.001953125
+            },
+            "product": {
+              "min": -107.82206726074219,
+              "max": 142.39007568359375,
+              "q8_8_saturated": 8,
+              "q8_8_roundtrip_max_abs_error": 14.39398193359375,
+              "fixed_max_abs_error": 14.39398193359375
+            },
+            "down_out": {
+              "min": -922.2799682617188,
+              "max": 903.9059448242188,
+              "q8_8_saturated": 263,
+              "q8_8_roundtrip_max_abs_error": 794.2799682617188
+            },
+            "gate_pre": {
+              "min": -15.58330249786377,
+              "max": 24.22667694091797,
+              "q8_8_saturated": 0,
+              "q8_8_roundtrip_max_abs_error": 0.001953125
+            },
+            "silu_out": {
+              "min": -0.27846455574035645,
+              "max": 24.22667694091797,
+              "q8_8_saturated": 0,
+              "q8_8_roundtrip_max_abs_error": 0.001953125,
+              "lut_max_abs_error": 8.226676940917969,
+              "lut_saturated_domain": 8
+            }
+          },
+          "head": {
+            "final_hidden": {
+              "min": -7.556922435760498,
+              "max": 4.732470989227295,
+              "q8_8_saturated": 0,
+              "q8_8_roundtrip_max_abs_error": 0.0019530951976776123
+            },
+            "rank": {
+              "min": -12.252771377563477,
+              "max": 5.241102695465088,
+              "q8_8_saturated": 0,
+              "q8_8_roundtrip_max_abs_error": 0.001952528953552246,
+              "fixed_q8_8_max_abs_error": 0.008685588836669922
+            },
+            "logits": {
+              "min": -12.872118949890137,
+              "max": 13.906449317932129,
+              "q8_8_saturated": 0,
+              "q8_8_roundtrip_max_abs_error": 0.001953125,
+              "fixed_q8_8_max_abs_logit_error": 0.01680469512939453,
+              "top1_changes": 0,
+              "vectors": 8
+            }
+          }
+        },
+        "finding": "Q8.8 saturates the residual stream and SwiGLU product/down_out; RoPE and head hold in Q8.8",
+        "unmeasured_parts": "guest trace equivalence and whole-kernel error, wider residual format not tried",
+        "context_hybrid_substituted_only": {
           "label": "MEASURED-HOST",
           "scope": "hybrid: these ops stay FLOAT; value is the error of the substituted components only",
           "hybrid_max_logit_abs_error": 0.0867304801940918,
@@ -158,8 +326,8 @@
           "missing_measurement": "fixed-point RoPE, residual, SwiGLU, final head with bounded accumulators and function tables"
         }
       },
-      "measurement_source": "hybrid_preserve_quality.json (does not substitute these ops)",
-      "candidate_status": "uncharacterized"
+      "measurement_source": "ops_dev_stats.json (ops_dev_stats.py: 8 DEV windows x 8 tokens, host simulation, not guest trace)",
+      "candidate_status": "Q8.8 residual/SwiGLU rejected; not deployed"
     }
   ]
 }
