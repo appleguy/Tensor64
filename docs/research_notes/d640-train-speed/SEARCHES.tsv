@@ -220,3 +220,8 @@ utc_date	round	query	opened_urls	sources
 2026-11-17	65	100M transformer training FP8 versus BF16 speedup benchmark GPU small model 2025 2026	https://developer.nvidia.com/blog/faster-training-throughput-in-fp8-precision-with-nvidia-nemo/; https://developer.nvidia.com/blog/how-to-optimize-transformer-based-models-for-low-precision-training/; https://nvidia.github.io/TransformerEngine/features/low_precision_training/speedups.html; https://github.com/chenwg2000/nanogpt-fp8-mxfp8	S273;S274;S275;S276
 2026-11-17	65	MoE training CUDA token dispatch fused kernel small batch training throughput comparison topk	https://developer.nvidia.com/blog/boosting-moe-training-throughput-with-advanced-fusion-kernels	S277
 2026-11-17	65	Intel 13th gen E-core pinned PyTorch DataLoader GPU training speed benchmark affinity	none	none
+2026-11-17	66	"RTX 3070" "tokens per second" GPT-2 training benchmark 124M	none	none
+2026-11-17	66	site:github.com "RTX 3070" nanoGPT training benchmark tokens/sec	none	none
+2026-11-17	66	Runpod GPT-2 training tokens/s H100 124M	https://garvitpahal.com/blog/gpt-2-for-128-dollars; https://github.com/Any-Winter-4079/Nano-GPT-Speedrun-Track	S279;S280
+2026-11-17	66	E-core DataLoader pytorch training GPU cpu affinity Intel benchmark	none; unrelated GPU inference thread excluded	none
+2026-11-17	66	GPT training sequence packing pretraining exact tokens/s recurrent model benchmark packing variable length	https://huggingface.co/docs/transformers/v5.14.0/padding_free; https://srini-anirudh.github.io/blogs/train-an-llm-from-scratch/	S278;S281
