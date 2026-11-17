@@ -12,6 +12,7 @@ Rows are packed back to back, so a row may span two sectors.
   sd_rows_card.py usb ROWS [--dry-run | --yes]           write the rows extent over SC64 USB (raw SD sector commands, card stays in the
                                                          cart); one sc64_session; guards bank sectors LBA 8192 / bank-last before+after
   sd_rows_card.py usb-image ROWS IMG                     host test: run the usb path against a sparse image file instead of the SC64
+  sd_rows_card.py usb-monad PACK [--dry-run | --yes]       verify/write the fixed Monad bank at LBA 9600000
 """
 import argparse, hashlib, os, struct, sys
 
@@ -20,6 +21,13 @@ ROWS_LBA = int(os.environ.get('G3_SD_ROWS_LBA', 1048576))   # G3_SD_ROWS_LBA (en
 BANK_LBA = 8192      # SD_BASE in build_g3_stream_decoder_v1.py
 ROWS = int(os.environ.get('G3_ROWS', 16384))   # vocab rows (G3_ROWS=8192 for the D640 8K tokenizer)
 BANK_BYTES = 429504512   # sol11_bank.bin (LBA 8192..8192+838876-1)
+MONAD_LBA = 9600000
+MONAD_PACK_BYTES = 28665345
+MONAD_PACK_SHA256 = '698838d4ead244dfc3d073a410ece221ad63d71a3a8547ecf6bc5ff8e9a5c604'
+MONAD_PROTECTED = (
+    (8500000, 9338876), (8410000, 8415440), (414208, 1253120),
+    (8388608, 8399488), (8400000, 8405440), (9400000, 9500000),
+)
 USB_CHUNK = 128 * 1024   # SC64 SDRAM staging buffer length (sc64deployer SD_CARD_BUFFER_LENGTH)
 USB_BUF = 0x03FE_0000    # sc64deployer SD_CARD_BUFFER_ADDRESS
 USB_INFO = 0x0500_2BE0   # sc64deployer SD_CARD_INFO_BUFFER_ADDRESS (CSD+CID, 32 B)
@@ -229,9 +237,62 @@ def usb_bank(bank_path, lba, sd, write):
     return 0 if h.hexdigest() == want else 1
 
 
+def _assert_monad_extent_safe(lba, sectors):
+    if lba != MONAD_LBA or sectors <= 0:
+        raise ValueError('Monad bank must start at its assigned LBA and be nonempty')
+    end = lba + sectors
+    if end > 0x100000000:
+        raise ValueError('Monad bank extent exceeds SD address space')
+    for lo, hi in MONAD_PROTECTED:
+        if lba < hi and lo < end:
+            raise ValueError(f'Monad extent {lba}..{end - 1} overlaps protected {lo}..{hi - 1}')
+
+
+def _monad_source_hash(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for block in iter(lambda: f.read(1 << 20), b''):
+            h.update(block)
+    return h.hexdigest()
+
+
+def usb_monad_bank(bank_path, sd, write):
+    size = os.path.getsize(bank_path)
+    if size != MONAD_PACK_BYTES or _monad_source_hash(bank_path) != MONAD_PACK_SHA256:
+        raise ValueError('Monad pack length/SHA-256 mismatch')
+    sectors = (size + SECT - 1) // SECT
+    _assert_monad_extent_safe(MONAD_LBA, sectors)
+    if MONAD_LBA + sectors > sd.capacity_sectors():
+        raise ValueError('Monad bank extent beyond card capacity')
+    guards = (MONAD_LBA - 1, MONAD_LBA + sectors)
+    guard_before = {lba: hashlib.sha256(sd.read(lba, 1)).digest() for lba in guards}
+    expected = hashlib.sha256()
+    chunk = 1024
+    with open(bank_path, 'rb') as f:
+        for first in range(0, sectors, chunk):
+            count = min(chunk, sectors - first)
+            data = f.read(count * SECT)
+            if len(data) < count * SECT:
+                data += bytes(count * SECT - len(data))
+            expected.update(data)
+            if write and sd.read(MONAD_LBA + first, count) != data:
+                sd.write(MONAD_LBA + first, data)
+    if not write:
+        print(f'Monad dry-run LBA {MONAD_LBA}..{MONAD_LBA + sectors - 1}; no sectors written')
+        return 0
+    actual = hashlib.sha256()
+    for first in range(0, sectors, chunk):
+        actual.update(sd.read(MONAD_LBA + first, min(chunk, sectors - first)))
+    guard_after = {lba: hashlib.sha256(sd.read(lba, 1)).digest() for lba in guards}
+    ok = actual.digest() == expected.digest() and guard_after == guard_before
+    print(f'Monad readback LBA {MONAD_LBA}..{MONAD_LBA + sectors - 1}, sectors={sectors}, '
+          f'sha256={actual.hexdigest()}, guards={"IDENTICAL" if guard_after == guard_before else "CHANGED"}')
+    return 0 if ok else 1
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('mode', choices=['image', 'device', 'verify', 'usb', 'usb-image', 'usb-bank'])
+    ap.add_argument('mode', choices=['image', 'device', 'verify', 'usb', 'usb-image', 'usb-bank', 'usb-monad'])
     ap.add_argument('rows')
     ap.add_argument('target', nargs='?')
     ap.add_argument('--bank')
@@ -249,7 +310,7 @@ def main():
         rc = usb_rows(a.rows, sd, True, bank_bytes=16 * SECT)
         print('write log:', min(l for l, n in sd.log), max(l + n for l, n in sd.log) - 1)
         return rc or (1 if verify(a.rows, a.target) else 0)
-    if a.mode in ('usb', 'usb-bank'):
+    if a.mode in ('usb', 'usb-bank', 'usb-monad'):
         if not (a.dry_run or a.yes):
             sys.exit('usb mode writes sectors; use --dry-run or --yes')
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'scripts'))
@@ -268,6 +329,8 @@ def main():
                 try:
                     if a.mode == 'usb-bank':
                         return usb_bank(a.bank, a.bank_lba, sd, not a.dry_run)
+                    if a.mode == 'usb-monad':
+                        return usb_monad_bank(a.rows, sd, not a.dry_run)
                     return usb_rows(a.rows, sd, not a.dry_run, extra_guards=a.guard_lba)
                 finally:
                     sd.close()
