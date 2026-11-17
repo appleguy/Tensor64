@@ -1,0 +1,5 @@
+Incomplete: ran the 200-step baseline from archived D640 checkpoint/data with live seed/mix; left teacher-scoring llama untouched, stopped our grouped_mm trainer, and released the lease.
+Baseline tok/s/loss @50/100/150/200: 18,677/3.0468; 24,802/2.8810; 23,829/2.9872; 21,722/2.9638; CUDA peak 21.44 GB; dedicated peak 23,951/24,576 MiB (97.5%), GPU avg 68.3%; training-complete marker, wrapper RC 9009.
+perf2 failed before step 50: `_timed_inductor_backend` rejected `mode`; fixed callback to forward compiler kwargs through registered Inductor; W680 mocked-backend unit passed; no loss-equality comparison.
+Grouped_mm stopped before step 50 as shared usage rose 84.2→1,564.2 MiB (dedicated 24,253 MiB, 98.7%); combined, QAT-fused, pin comparison, and batch 2x/4x did not start; added opt-in `--pin-p-cores`; no loader/tokenizer workers exist.
+Code commit 7f23afde; tests: W680 `python -m unittest experiments.t64_quality.test_timed_inductor_backend -v` PASS, local affinity unittest/Ruff/py_compile PASS. Next-difficulty: 3.1 rerun remaining GPU arms after backend fix on a W680 lease with safe dedicated/shared headroom.
