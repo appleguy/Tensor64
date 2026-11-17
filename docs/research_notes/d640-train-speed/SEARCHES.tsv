@@ -200,3 +200,8 @@ utc_date	round	query	opened_urls	sources
 2026-11-17	61	RTX A5000 124M GPT-2 training 50000 tokens second report compile BF16 telemetry	none opened	none; prior A5000 report S251
 2026-11-17	61	D640 Tensor64 train_t64cs_d640 training speed profile MoE recurrence CUDA compile source	none opened	none
 2026-11-17	61	PyTorch fused AdamW optimizer training benchmark 100M model small GPU measured optimizer overhead	https://ttlab.hopto.org/blog/llm-training-2026-02-muon-measured?lang=en; https://github.com/KookiesNKareem/optim-study; https://github.com/mandeepnh5/muon-vs-adam-optimiser	S256;S257;S258
+2026-11-17	62	"RTX 3070" "GPT-2" training tok/s 124M pretraining	https://huggingface.co/edeneldith/WiggleGPT/blob/main/README.md; https://github.com/Eden-Eldith/WiggleGPT/blob/main/config_gpt2_bio_3070.py	S259;S260
+2026-11-17	62	site:runpod.io/pricing RTX 3070 3090 4090 H100 current rate spot GraphQL 2026	https://www.runpod.io/pricing	S262
+2026-11-17	62	site:github.com/runpod/docs spot interruptible pod GraphQL price current API	none opened	none; prior Runpod GraphQL distinction S252
+2026-11-17	62	MacBook M5 124M GPT-2 training benchmark PyTorch MPS tokens per second	none opened	none; prior M5 S246
+2026-11-17	62	small model fused AdamW speed benchmark optimizer step PyTorch 124M CUDA fused foreach	https://vidyal.ai/blog/fast-llm-training/; https://paperscode.org/articles/fused-vs-foreach-adamw-step/ (403; content not read)	S261; one page refused (403)
