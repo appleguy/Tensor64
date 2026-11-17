@@ -496,3 +496,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - P2 output remains 789,952 rows / 960,502,224 tokens from pass90, with unverified per-row rights and null license; exclude from clean fit corpus pending provenance resolution.
 - Vault acquisition `dl.sh` explicitly downloads only shards 1–4 for each of FineWeb (of 234), Cosmopedia v2 (of 104), and DCLM-Edu (listed four files); therefore present tokenization is a partial candidate snapshot, not all source coverage. Do not claim completed Vault coverage.
 - No schema reply. No global dedup, quality, full decontam, final manifest or recommendation yet. Next: continue current v1 jobs; then complete acquisition from authoritative source inventories/rights policy, cover current mix, and proceed with final global gates.
+
+
+## Pass 93 — live tokenization and P2 rights audit
+- Revalidated native goal active. Verified CC PID 4912 and Vault PID 4931 live, then read complete marker snapshots filtered to exact v1 normalizer. Common Corpus: 49 complete v1 shard markers, 3,399,988 selected rows / 4,513,306,239 tokens. FineWeb: 4 complete v1 files, 3,250,736 rows / 4,053,214,728 tokens. DCLM/Cosmopedia: 0. These counts are moving and represent only completed v1 marker files.
+- Full P2 output audit: 789,952 rows, 960,502,224 tokens; split is 788,952 train / 1,000 validation; all rows carry the current normalization tag and required doc/source/token/hash/offset/rights-note fields. However, all 789,952 have `license=null`; provenance note itself says legacy P2 rights/admission details are absent. Thus P2 is tokenized but not admissible as a provenance-clean training fit corpus absent external rights evidence.
+- Tokenizer unit suite via repo `.venv` passes (3 tests). System Python 3.15 lacks pytest; no dependency installed.
+- Schema response still absent; full dedup/near-dup, quality, full decontam, complete dataset coverage and final summary/recommendation remain. Next: continue current jobs, classify all P2 rows excluded/unresolved unless source rights can be joined, then process all final sources jointly.
