@@ -373,3 +373,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Four-folder single-shard D640 token yield range now 86.23M–102.85M, average 96.05M. This is descriptive only: four consecutive folder-index samples aren't a random/stratified probability sample of the 320-manifest shards, and there is no cross-shard exact/near dedup or quality/heldout reduction. Do not use it as a whole-manifest measured count.
 - No new web round; 185 opened-source records; saturation remains 0/3 and M1/M2 incomplete.
 - Next: sample further folders or quantify metadata over all 320 shard records; then perform global dedup and heldout analysis before offering a model-ready budget.
+
+
+## Pass 77 (2026-11-17)
+- Re-read TASK/GOAL/CURSOR; measured Common Corpus folder 5 shard `common_corpus_5/subset_1_1.parquet` (446,774,889 compressed bytes), pinned G4a. Filter English + Written + exact PD/CC0, tokenizer SHA 27ac228a…c611: 72,539 rows scanned, 11,278 eligible, 30 exact within-shard duplicates, 11,248 exact-unique docs; 96,771,780 D640 tokens vs 76,688,177 PleIAs tokens. Receipt/script `cc_measure_single_shard_pass77.json` / `.py`.
+- Folders 1–5 sampled in consecutive indices now yield 86.23M–102.85M D640 tokens per selected shard; folder-5 is 96.77M. These convenience samples cannot be assumed iid; each collection's files/records differ. No cross-shard duplicate accounting, quality gates or heldout decontamination.
+- No web search round this pass, source total 185; saturation 0/3 and M1/M2 outstanding.
+- Next: continue selected shard measurements across folders; expand to license/language classes and full-manifest dedup before final recommendation.
