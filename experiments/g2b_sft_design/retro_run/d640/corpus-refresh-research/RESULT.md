@@ -1,7 +1,7 @@
-Incomplete: pass 32, retro rights and measured D640 supply advanced, 2 local sources logged, next identify more rights-cleared retro text.
+Incomplete: pass 33, retro rights-cleared source landscape broadened, 7 pages opened/3 new source files, next measure ArcadeRTFM CC0 database.
 
-Confirmed locally: Pan Docs CC0/public-domain export is 75 text files, 321,564 bytes, 107,350 body tokens under frozen D640 tokenizer SHA-256 27ac228a…c611. At 4.7% of a 6.5B/13B budget it would replay ~2,846/~5,692 times; 4x-limited shares are only 0.00661%/0.00330%. This cannot furnish meaningful retro steering alone. Local manifest has 160 Nintendo Power/other magazine issues (3.692GB expected) all marked not-cleared; exclude pending rights. See `sources/S129.md` and `CURSOR.md`.
+Retro sources: locally measured Pan Docs CC0 = 107,350 body tokens (75 docs, D640 frozen tokenizer); not enough for material share alone. New candidate ArcadeRTFM grants CC0 to its compiled machine database and reports 4,240 machine records; linked manuals are not licensed, and data are mostly MAME-derived structured facts. Aggregate D640 count unavailable. Do not include retro_docs, GameFAQs guides, textfiles.com or magazine scans without per-item rights; 160 magazine issues locally are marked not-cleared. See `CURSOR.md`, `sources/S129.md`–`S132.md`.
 
-Candidate seed: SmolLM-Corpus still plausible for broad base after exact D640 count and component rights/dedup checks; DCLM-Baseline card is research-only. No final mixture or recommendation yet; public unique pools, source-level license details, more licensed retro corpus, heldout assessment, M1 review/M2, saturation and integration remain open.
+Broad candidate remains SmolLM-Corpus pending component rights/overlap and exact tokenizer count; DCLM baseline card says research-only. Objective not saturated; no final mix, M1 review, M2 or integration yet.
 
-Next-difficulty: 4.0 — rights-cleared retro supply and broad-corpus D640 unique tokens remain measured gaps.
+Next-difficulty: 4.0 — must quantify another potentially usable retro pool and source-level unique counts.
