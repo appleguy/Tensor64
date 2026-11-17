@@ -1,4 +1,4 @@
-Incomplete: pass 108 — tokenized ArcadeRTFM and Pan Docs with row-level provenance (6.490M tokens additive); full candidate processing and all global gates remain.
+Incomplete: pass 109 — current P2 re-tokenization is running for provenance audit; schema request resent; all global corpus gates remain incomplete.
 Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
@@ -297,5 +297,12 @@ Latest: Common Corpus acquisition complete (320/320 G4a shards, 143,308,291,891 
 - This run's reproducible Pan Docs count (107,275) differs by 75 tokens from prior stored pass45/pass62 figure (107,350); use the emitted current output as direct measurement and reconcile the discrepancy before final recommendation. Combined additive supply here is 6,489,861 tokens before cross-source dedup. At one inclusion, that is 0.099844% of 6.5B and 0.049922% of 13B; this does not establish final deduplicated retro share and is far below a meaningful 5% steering allocation without heavy replay. Other retro source counts in prior research (e.g. VGHF) are separate and not part of this particular tokenizer output.
 - Posted this measured update to b-b1lv7. Schema remains unconfirmed; CC tokenization and full-source coverage are incomplete; global dedup, full language/quality filter, decontam13, final retro tier/replay recommendation and final manifest/summary remain open.
 - Next: reconcile included retro inventory/measurement, obtain schema confirmation, keep CC tokenization moving and proceed toward whole-candidate dedup/quality/decontamination rather than treating this emitted subset as the final corpus.
+
+
+## Pass 109 — restart current-mix provenance pass and request explicit schema
+- Re-read lane TASK/GOAL/CURSOR and confirmed native goal active. Existing output review showed no `current_p2_v1.jsonl`; started the provided read-only-SQLite re-tokenizer against `/Volumes/Vault/Tensor64/b-913l8-refresh/p2.sqlite`, writing only under the Tensor64 repo generated-data directory. Its live process PID 97435 has the 2.1GB SQLite input open; no output yet at 1:56 elapsed, so keep/poll this exact process and do not duplicate it. P2 all-null licensing remains unresolved, so output is provenance audit only and not admissible for training absent rights proof.
+- Resent a precise manifest schema approve/correct request to `t64-tok-sonnet` (doc_id, source, license, url_origin, rights_note, d640_tokens, content_hash, dedup_cluster, quality_score, decontam_status, shard_offset, text_normalization plus source-specific provenance/split) and asked if it meets tokenizer provenance-clean fit requirements. It is queued to mailbox; no response claimed.
+- CC tokenizer PID 4912 remains live. Outstanding source coverage, P2 rights, explicit schema agreement, global exact/near dedup, final quality including language ID, full decontam13 and final outputs remain.
+- Next: poll PID 97435, verify complete row count/hash/rights fields, check schema inbox, continue advancing full CC tokenization and cross-source gates.
 
 Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.
