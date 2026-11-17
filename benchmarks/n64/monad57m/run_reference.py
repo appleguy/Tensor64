@@ -31,6 +31,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--checkpoint", type=Path, default=DEFAULT_CHECKPOINT)
     parser.add_argument("--out", type=Path, default=Path(__file__).parent)
     parser.add_argument("--tokens", type=int, default=128)
+    parser.add_argument(
+        "--window", type=int, default=0,
+        help="sliding attention window W (keys j with i-W < j <= i, absolute RoPE positions); 0=full context",
+    )
     args = parser.parse_args(argv)
     if not 1 <= args.tokens <= 2048:
         parser.error("--tokens must be between 1 and 2048")
@@ -69,19 +73,33 @@ def main(argv: list[str] | None = None) -> int:
     cache = None
     current = input_ids
     with torch.inference_mode():
+        if args.window < 0:
+            parser.error("--window must be >= 0")
         for _ in range(args.tokens):
-            result = model(input_ids=current, past_key_values=cache, use_cache=True)
-            cache = result.past_key_values
+            if args.window:
+                # Windowed: recompute the full sequence with a banded causal mask (no cache),
+                # so every position, prefill included, sees only its last W keys.
+                seq = torch.cat([input_ids, torch.tensor([generated], dtype=torch.long)], dim=1) if generated else input_ids
+                n = seq.shape[1]
+                idx = torch.arange(n)
+                allowed = (idx[None, :] <= idx[:, None]) & (idx[None, :] > idx[:, None] - args.window)
+                mask = torch.zeros(1, 1, n, n, dtype=torch.float32).masked_fill(~allowed, torch.finfo(torch.float32).min)
+                result = model(input_ids=seq, attention_mask=mask, use_cache=False)
+            else:
+                result = model(input_ids=current, past_key_values=cache, use_cache=True)
+                cache = result.past_key_values
             token = int(result.logits[0, -1].argmax().item())
             generated.append(token)
             current = torch.tensor([[token]], dtype=torch.long)
 
     args.out.mkdir(parents=True, exist_ok=True)
     prompt_ids = input_ids[0].tolist()
-    (args.out / "prompt_tokens.txt").write_text(
-        " ".join(str(token) for token in prompt_ids) + "\n", encoding="utf-8"
-    )
-    (args.out / "fp32_expected.json").write_text(
+    if not args.window:
+        (args.out / "prompt_tokens.txt").write_text(
+            " ".join(str(token) for token in prompt_ids) + "\n", encoding="utf-8"
+        )
+    name = f"fp32_expected_w{args.window}.json" if args.window else "fp32_expected.json"
+    (args.out / name).write_text(
         json.dumps(
             {
                 "source": "PleIAs/Monad",
@@ -93,6 +111,7 @@ def main(argv: list[str] | None = None) -> int:
                 "generated_token_ids": generated,
                 "generated_text": tokenizer.decode(generated, skip_special_tokens=False),
                 "tokens": args.tokens,
+                **({"window": args.window} if args.window else {}),
             },
             indent=2,
             ensure_ascii=False,
