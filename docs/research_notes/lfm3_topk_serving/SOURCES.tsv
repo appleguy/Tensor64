@@ -1,0 +1,12 @@
+url	accessed (UTC date)	kind	takeaway
+https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/config.json	2026-11-17	docs	LFM3 is a 24-layer mixed conv/full/sliding attention network, width-7 conv, 256 sliding window, 262K max context.
+https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/README.md	2026-11-17	docs	LiquidAI's GPU eval is BF16; published llama.cpp LFM3 edge test is Q4_0 but not NVIDIA desktop cards.
+https://docs.vllm.ai/en/latest/models/supported_models/	2026-11-17	docs	Current docs list native Lfm3ForCausalLM.
+https://github.com/vllm-project/vllm/issues/64645	2026-11-17	forum	LFM3 originally required width-7 conv and hybrid attention support; historical blocker now superseded for model support.
+https://github.com/vllm-project/vllm/blob/main/docs/training/prompt_token_id_logprobs.md	2026-11-17	docs	vLLM supports top-K prompt scores and selected-token scoring, with selected-token route non-OpenAI and documented constraints.
+https://github.com/vllm-project/vllm/blob/main/vllm/outputs.py	2026-11-17	repo	Prompt-token scores are next-token predictions aligned to prompt positions.
+https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md	2026-11-17	docs	llama-server top_logprobs documented for generated tokens; prompt top-K extraction unclear.
+https://github.com/ggml-org/llama.cpp/blob/master/docs/models.md	2026-11-17	docs	llama.cpp requires GGUF; supports quantized GGUF models.
+https://fastflowlm.com/docs/benchmarks/lfm3_results/	2026-11-17	docs	Only explicit LFM3 prefill datapoints found so far are XDNA2 NPU, not the requested RTX cards.
+https://raytone-lab.github.io/awesome-local-inference-recipes/hw/rtx-3090.html	2026-11-17	forum	Secondary index reports 21.7k prefill tok/s on RTX 3090 llama.cpp; source X post inaccessible, so not reproducible yet.
+https://localllmrig.com/can-i-run/lfm3-1.7b/rtx-3090	2026-11-17	product	Generic speed estimates explicitly derived from specs, not measured prefill throughput.

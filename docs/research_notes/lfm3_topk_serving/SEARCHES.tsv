@@ -1,0 +1,5 @@
+utc	query	opened URLs	S-ids
+2026-11-17T01:55Z	LFM3 model card architecture and RTX inference benchmark	HF README; HF config; FastFlowLM benchmark	S01,S05
+2026-11-17T02:00Z	vLLM/SGLang LFM3 support and RTX 4090 prefill benchmarks	vLLM supported models; SGLang supported models	S02
+2026-11-17T02:02Z	LFM3 stack support llama.cpp TensorRT-LLM ExLlamaV3; vLLM prompt_logprobs	vLLM issue; vLLM prompt-token-id logprobs; llama.cpp server README; llama.cpp models docs	S02,S03,S04
+2026-11-17T02:04Z	LFM3-1.7B RTX 3090/3070/4090 prefill tokens/s direct tests	RTX 3090 recipe table; RTX 3070 model speed table; TensorRT-LLM support matrix	S06,S07
