@@ -1,4 +1,4 @@
-Incomplete: pass 119 — quality scan has progressed into DCLM; CC tokenization is 275/320; final corpus gates remain open.
+Incomplete: pass 120 — expanded quality scan has reached DCLM shard 4/4; CC v1 is 286/320; all final gates remain open.
 Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
@@ -374,5 +374,12 @@ Latest: Common Corpus acquisition complete (320/320 G4a shards, 143,308,291,891 
 - CC tokenizer PID 4912 remains live. Completed exact-v1 marker snapshot: 275/320 shards, 2,928,267 eligible documents / 24,776,378,227 tokens. These are candidate metrics, pre-dedup/quality/contamination.
 - Schema response, complete source coverage/rights, near dedup, language-ID and final held-out decontam/manifest/summary remain open.
 - Next: let quality reach FineWeb and finish; review resulting sample artifacts, then continue full CC tokenization and remaining global gates.
+
+
+## Pass 120 — quality scan reaches final DCLM acquired file
+- Revalidated quality PID 96223 live at 23:53 / ~11.3GB RSS. `lsof` shows it on DCLM acquired shard `000_00004.parquet` (4/4), with FineWeb still remaining in the fixed manifest order. No quality output yet; keep the same process.
+- CC tokenizer PID 4912 live; complete v1 markers now 286/320, 3,055,159 selected eligible docs / 25,845,060,195 D640 tokens. Candidate-only values.
+- All final gates remain open, including schema, near dedup, language-ID, full-set contamination checks, acquisition completeness and final manifest/recommendation.
+- Next: let quality proceed through FineWeb and terminate normally; inspect outputs and samples, continue the all-320 tokenizer.
 
 Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.

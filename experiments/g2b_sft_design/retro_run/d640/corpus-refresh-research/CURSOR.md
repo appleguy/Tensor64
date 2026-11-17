@@ -683,3 +683,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - CC tokenizer PID 4912 remains live. Completed exact-v1 marker snapshot: 275/320 shards, 2,928,267 eligible documents / 24,776,378,227 tokens. These are candidate metrics, pre-dedup/quality/contamination.
 - Schema response, complete source coverage/rights, near dedup, language-ID and final held-out decontam/manifest/summary remain open.
 - Next: let quality reach FineWeb and finish; review resulting sample artifacts, then continue full CC tokenization and remaining global gates.
+
+
+## Pass 120 — quality scan reaches final DCLM acquired file
+- Revalidated quality PID 96223 live at 23:53 / ~11.3GB RSS. `lsof` shows it on DCLM acquired shard `000_00004.parquet` (4/4), with FineWeb still remaining in the fixed manifest order. No quality output yet; keep the same process.
+- CC tokenizer PID 4912 live; complete v1 markers now 286/320, 3,055,159 selected eligible docs / 25,845,060,195 D640 tokens. Candidate-only values.
+- All final gates remain open, including schema, near dedup, language-ID, full-set contamination checks, acquisition completeness and final manifest/recommendation.
+- Next: let quality proceed through FineWeb and terminate normally; inspect outputs and samples, continue the all-320 tokenizer.
