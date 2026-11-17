@@ -1,16 +1,15 @@
 # Resume cursor — t-train.26
 
-- Goal remains active; only mark met when W/RESULT.md starts `Done:` and every native-goal check is verified.
-- Worktree `/Volumes/NVM/AI_Coding_Projects/.lane-worktrees/Tensor64/t64-corpus-refresh`; branch `lane/t64-corpus-refresh-20261116-2110`; canonical repo read-only.
-- App-server flip scheduled 07:45Z 2026-11-17. WIP checkpoint commits: `84540037` (before cutoff) plus this refreshed cursor checkpoint; continue after reconnect.
-- Code commits: `0108bae7`, `85cacc34`, `f13ba9e1`, `1d0aae39`, `2ccb24c5`, `3864282f`; status commits `d83aa4ad`, `84540037`.
-- Schema approved/frozen with tok-sonnet: D640 SHA `27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611`; fit requires license != null and nonempty rights_note; no heldout text in manifests.
-- Common Corpus: all 320/320 tokenized and schema-enriched; 3,465,761 fit rows / 29,313,199,053 D640 tokens. Empty eligible shards have zero-row fit/nonfit receipts. Summary `manifests/schema5/enrichment.summary.json`; run log `logs/enrich_cc_schema5_resume_071020.log`; enrichment finished successfully.
-- Current mix: P2 789,952 / 960,502,224 tokens complete nonfit; old retro admitted 34,947 / 139,121,594 complete nonfit; Cosmopedia complete; FineWeb PID 8459/session 99882 and DCLM PID 8460/session 3414 still active. Watch `logs/tokenize_current_{fineweb,dclm}_20261117.log`; final Parquet on Vault and manifests under `schema5/nonfit/current_mix`.
-- Existing Vault acquisition enrichment: 12 files, 7,867,892 docs / 10,584,669,601 tokens, all nonfit for null license. Strict fit retro Arc+Pan: 4,395 docs / 6,489,861 tokens; current-mix/GameFAQs-like retro remains nonfit.
-- Private manifest root `/Volumes/NVM/Tensor64-Private/working/corpus-build-20261117/manifests/schema5`; bulk root `/Volumes/Vault/Tensor64/corpus-build-20261117`. Exclude archives/path-key-collision and legacy 171,929-row P2 subset from global list.
-- Once FineWeb/DCLM finish, verify their receipts and make one stable path list: nonempty fit manifests first, then nonfit except legacy P2 subset. Run Vault Go dedup exact (`-parts 64`), near (16x8, J>=0.8), quality, then merge; retain exact per-source pairs and derive near source-pair counts.
-- Quality thresholds measured by peer tool: min words 50, symbol .20, digit .30, repeated lines .50, non-ASCII .30, stopword share .18, garble .25, boilerplate .20. Read final sample excerpts and record rates; English LID is source metadata plus stopword proxy, not standalone classifier.
-- Materialize only fit+dedup/quality-kept text on Vault; run `decontam13.py` vs heldout200, fixed95, panel391 (all fields incl answers), exact-only; hits drop. Keep audit on NVM and no heldout text in manifests.
-- Emit final fit JSONL and per-source summary under NVM Private; compute unique tokens, kept/dropped, budgets 6.5B/13B, retro share and <=4x replay; record build commands/wall times/rebuild path in RESULT.
-- Then `BEADS_ACTOR=t64-corpus-refresh bd comments add b-b1lv7 ...`, peer-mail FYI `t64-corpus-sonnet`, rerun narrow tests, update RESULT first line to `Done:` only after all gates, and mark goal complete. Latest tests: 8 passed (`test_enrich_manifest.py` + `test_tokenize_jsonl_candidates.py`).
+- Native goal verified active; stop only after all checklist items pass and RESULT.md starts `Done:`.
+- W `/Volumes/NVM/AI_Coding_Projects/.lane-worktrees/Tensor64/t64-corpus-refresh`; branch `lane/t64-corpus-refresh-20261116-2110`; canonical repo read-only.
+- 2026-11-17 07:36Z; App-server flip scheduled 07:45Z. WIP checkpoint commit `1471cd5d`; commit an updated checkpoint before cutoff if there is material progress.
+- Schema frozen with tok-sonnet: D640 SHA `27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611`; fit requires license != null and nonempty rights_note; no heldout text in manifests.
+- Common Corpus: 320/320 tokenized/enriched; 3,465,761 fit rows / 29,313,199,053 tokens. Summary `manifests/schema5/enrichment.summary.json`; log `logs/enrich_cc_schema5_resume_071020.log`.
+- Acquired sets: 7,867,892 docs / 10,584,669,601 tokens in nonfit; strict retro Arc+Pan 4,395 / 6,489,861 fit tokens. Current-mix P2 789,952 / 960,502,224 and unverified retro 34,947 / 139,121,594 are nonfit; Cosmopedia candidate complete.
+- Current-mix FineWeb PID 8459/session 99882 and DCLM PID 8460/session 3414 continue from admitted JSONL; outputs to Vault `current_mix/candidate.{fineweb,dclm}.parquet` and Private `manifests/schema5/nonfit/current_mix/candidate.{fineweb,dclm}.jsonl`; logs `logs/tokenize_current_{fineweb,dclm}_20261117.log`.
+- Dedup binary `/Volumes/Vault/Tensor64/corpus-build-20261117/dedup/dedup`; exact/near smoke passed on Arc+Pan (4,395 docs; 0 exact, 514 near drops). Full Go near uses 16x8 LSH and J>=.8. Final global exact pairs, near source-pairs, quality samples/rates still required.
+- Build global manifest list after current candidate tokenization ends; include all nonempty schema5 fit/nonfit JSONLs, exclude legacy `nonfit/current_p2`. Keep all bulk data on Vault; manifests/audits on NVM Private.
+- Run exact + near + quality + merge; materialize only fit rows on Vault; run `decontam13.py` vs heldout200, fixed95, panel391 including answers. Answer-side hit rows must drop; no heldout text in outputs.
+- Emit final fit JSONL and source summary; calculate unique tokens, shares, epochs at 6.5B/13B, retro replay <=4x; record honest limitations (quality English stopword proxy is not standalone LID).
+- Then FYI `t64-corpus-sonnet`, `BEADS_ACTOR=t64-corpus-refresh bd comments add b-b1lv7 ...`, run narrow tests, finalize RESULT (Done only after all checks), mark goal complete.
+- Latest code tests: 8 passed (`test_enrich_manifest.py`, `test_tokenize_jsonl_candidates.py`).
