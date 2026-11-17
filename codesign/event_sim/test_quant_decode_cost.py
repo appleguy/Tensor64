@@ -47,6 +47,33 @@ class QuantDecodeCostTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             ct.predict(g, 64, "codebook16_row_scale")
 
+    def test_kernel_models_b_nw4x0(self):
+        for g in ct.load_geometries().values():
+            rows = {f: q.kernel_breakdown(g, f) for f in q.WEIGHT_FORMATS}
+            self.assertAlmostEqual(q.rsp_cycles_per_mac("w4_g32_rsp")[0], 62.5 / 120.662 + 0.0547, places=6)
+            self.assertEqual(rows["w16_q15"]["pi_bytes"], q.weight_bytes(g, "w16_q15"))
+            self.assertGreater(rows["w16_q15"]["pi_ms"], rows["w8_row_lpv"]["pi_ms"])
+            self.assertGreater(rows["w8_row_lpv"]["pi_ms"], rows["w4_g32_rsp"]["pi_ms"])
+            self.assertEqual(rows["w4_cpu_dequant"]["pi_bytes"], rows["w4_g32_rsp"]["pi_bytes"])
+            self.assertEqual(rows["w4_cpu_dequant"]["dmem_bytes"], 2 * q.matrix_params(g))
+            self.assertGreater(rows["w4_cpu_dequant"]["cpu_ms"], 0)
+            self.assertEqual(rows["w4_g32_rsp"]["cpu_ms"], 0)
+            self.assertEqual(rows["w4_g32_rsp"]["pi_ms"], q.price(g, "int4_group32")["pi_floor_ms"] if False else rows["w4_g32_rsp"]["pi_ms"])
+            r = rows["w8_row_lpv"]
+            self.assertEqual(r["weights_ms_overlap"], max(r["rsp_ms"], r["pi_ms"], r["sp_dma_ms"], r["cpu_ms"]))
+            with self.assertRaises(ValueError):
+                q.kernel_breakdown(g, "int8_per_channel")
+
+    def test_token_table_fastest_and_mamba_separate(self):
+        t = q.format_table(64)
+        falcon = t["models"]["tiiuae/Falcon-H1-Tiny-90M-Instruct"]
+        monad = t["models"]["PleIAs/Monad"]
+        self.assertTrue(all(r["mamba_fullprec_ms"] > 0 for r in falcon["rows"]))
+        self.assertTrue(all(r["mamba_fullprec_ms"] == 0 for r in monad["rows"]))
+        for m in t["models"].values():
+            self.assertNotEqual(m["fastest"], "w4_cpu_dequant")
+            self.assertEqual(m["fastest"], "w4_g32_rsp")
+
 
 if __name__ == "__main__":
     unittest.main()

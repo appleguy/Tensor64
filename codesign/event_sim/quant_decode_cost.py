@@ -102,14 +102,108 @@ def price(g: ct.Geometry, fmt: str) -> dict[str, Any]:
     }
 
 
+# ---- b-nw4x0: four RSP-native kernel models (W8 LPV/LUV, W16 Q15, W4 g32 RSP unpack, W4 CPU dequant) ----
+# Ledger terms are cycles/MAC from the 2026-10-19 promoted-INT4 accounting (MEASURED-PHYS total 0.518; named terms ANALYTIC).
+SP_DMA_BYTES_PER_S = 65.6e6   # MEASURED-PHYS rev4 SP DMA RDRAM->DMEM at 2 KiB (65.4-65.8 MB/s)
+SP_DMA_PI_SLOWDOWN = 1.0427   # MEASURED-PHYS U08 SP slowdown while PI streams; PI slowdown 1.0001 (ignored)
+CPU_DEQUANT_BYTES_PER_S = 12.2e6   # MEASURED-PHYS CPU_AFFINE_EPILOGUE (best measured CPU read/modify/write rate); optimistic
+CPU_DEQUANT_BYTES_PER_S_LOW = 7.0e6   # MEASURED-PHYS CPU_ACTIVATION_QUANTIZATION; pessimistic
+T_UNPACK, T_DOT, T_LOAD_VEC, T_REDUCE, T_EPI64, T_RESIDUAL = 0.1875, 0.125, 0.125, 0.0234, 0.0547, 0.084
+WEIGHT_FORMATS = ("w8_row_lpv", "w16_q15", "w4_g32_rsp", "w4_cpu_dequant")
+FORMATS.update({
+    "w8_row_lpv": {"cycles": None, "cycles_label": "EXTRAPOLATED (kernel_breakdown)", "bits": 8, "scale_bytes": 2, "group": "row", "lut": 0, "note": "W8 per-row scale, LPV/LUV bytes straight into 16-bit lanes"},
+    "w16_q15": {"cycles": None, "cycles_label": "EXTRAPOLATED (kernel_breakdown)", "bits": 16, "scale_bytes": 0, "group": "row", "lut": 0, "note": "W16 Q15, LQV"},
+    "w4_g32_rsp": {"cycles": None, "cycles_label": "EXTRAPOLATED (kernel_breakdown)", "bits": 4, "scale_bytes": 2, "group": 32, "lut": 0, "note": "W4 g32 fp16 scale, RSP shift/mask unpack"},
+    "w4_cpu_dequant": {"cycles": None, "cycles_label": "EXTRAPOLATED (kernel_breakdown)", "bits": 4, "scale_bytes": 2, "group": 32, "lut": 0, "note": "W4 g32 over PI, VR4300 dequants to Q15 in RDRAM, RSP runs W16 kernel"},
+})
+
+
+def rsp_cycles_per_mac(fmt: str, in_dim: int = 256) -> tuple[float, str]:
+    """RSP cycles/MAC for a kernel model; serialized ledger (no dual-issue credit) so it is an upper estimate of the ledger."""
+    if fmt in ("w8_row_lpv", "w16_q15", "w4_cpu_dequant"):
+        # no unpack; one 8-lane load per vector MAC (LPV/LUV/LQV); per-row epilogue amortised over in_dim not 64
+        return T_DOT + T_LOAD_VEC + T_REDUCE + T_EPI64 * 64 / in_dim + T_RESIDUAL, "EXTRAPOLATED"
+    if fmt == "w4_g32_rsp":
+        return ANCHOR_CYCLES + T_EPI64, "EXTRAPOLATED (anchor MEASURED-PHYS 0.518 + g32 epilogue, unpack already in anchor)"
+    raise ValueError(fmt)
+
+
+def kernel_breakdown(g: ct.Geometry, fmt: str) -> dict[str, Any]:
+    """Per-token weight-streaming resources in ms: RSP compute, PI, SP DMA, CPU. Resources run concurrently (overlap) or serial."""
+    if fmt not in WEIGHT_FORMATS:
+        raise ValueError(f"unknown kernel format {fmt}")
+    params = matrix_params(g)
+    rsp_cycles = sum(o * i * n * rsp_cycles_per_mac(fmt, i)[0] for _, o, i, n in matrices(g))
+    rsp_ms = rsp_cycles / (RSP_MHZ * 1e3)
+    pi_bytes = weight_bytes(g, fmt)  # cartridge bytes: W4 for cpu_dequant too
+    pi_ms = pi_bytes * ct.CURRENT_PI_TICKS_PER_BYTE / ct.TICKS_PER_MS
+    cpu_ms = cpu_ms_low = 0.0
+    if fmt == "w4_cpu_dequant":
+        dmem_bytes = params * 2 + _scale_count(g, 32) * 0  # Q15 weights fed to RSP
+        cpu_touch = pi_bytes + params * 2  # read packed+scales, write Q15
+        cpu_ms, cpu_ms_low = (cpu_touch / r * 1e3 for r in (CPU_DEQUANT_BYTES_PER_S, CPU_DEQUANT_BYTES_PER_S_LOW))
+    else:
+        dmem_bytes = pi_bytes
+    sp_ms = dmem_bytes / SP_DMA_BYTES_PER_S * SP_DMA_PI_SLOWDOWN * 1e3
+    parts = {"rsp_ms": rsp_ms, "pi_ms": pi_ms, "sp_dma_ms": sp_ms, "cpu_ms": cpu_ms}
+    return {"format": fmt, "note": FORMATS[fmt]["note"], "pi_bytes": pi_bytes, "dmem_bytes": dmem_bytes, "macs": params,
+            "rsp_cycles_per_mac_mean": round(rsp_cycles / params, 4), "cpu_ms_pessimistic": cpu_ms_low,
+            **parts, "weights_ms_overlap": max(parts.values()), "weights_ms_serial": sum(parts.values()),
+            "bound_by": max(parts, key=parts.get),
+            "labels": {"rsp_ms": rsp_cycles_per_mac(fmt)[1], "pi_ms": "FLOOR (MEASURED-PHYS 2.4078 ticks/B)",
+                       "sp_dma_ms": "MEASURED-PHYS rate x U08 slowdown, EXTRAPOLATED to bytes/token",
+                       "cpu_ms": "EXTRAPOLATED from MEASURED-PHYS CPU 12.2 MB/s (low 7 MB/s); no CPU dequant probe"}}
+
+
+def token_row(g: ct.Geometry, fmt: str, context: int = 64) -> dict[str, Any]:
+    """Weight kernel breakdown + non-weight events (attention SIM-TICK, Falcon Mamba MEASURED-PHYS full precision, priced separately).
+    Excludes MLP_norm_other/vocab_head: those are INT4-ROM GEMV residuals already covered by the kernel model."""
+    k = kernel_breakdown(g, fmt)
+    ev = {e["name"]: e["ms"] for e in ct.predict(g, context)["events"]}
+    mamba = sum(v for n, v in ev.items() if n.startswith("Mamba2_"))
+    attn = sum(v for n, v in ev.items() if n.startswith("attention_"))
+    return {**k, "mamba_fullprec_ms": mamba, "attention_ms": attn, "context": context,
+            "token_ms_overlap": k["weights_ms_overlap"] + mamba + attn, "token_ms_serial": k["weights_ms_serial"] + mamba + attn}
+
+
+def format_table(context: int = 64) -> dict[str, Any]:
+    out: dict[str, Any] = {"context": context, "label": "SIM-TICK kernel models; see per-field labels", "models": {}}
+    for name, g in ct.load_geometries().items():
+        rows = [token_row(g, f, context) for f in WEIGHT_FORMATS]
+        out["models"][name] = {"rows": rows, "fastest": min(rows, key=lambda r: r["token_ms_overlap"])["format"]}
+    return out
+
+
+def format_table_md(t: dict[str, Any]) -> str:
+    lines = [f"# Tick per-token pricing, four weight formats, context {t['context']}", "",
+             "ms/token. Weight resources run concurrently (overlap = max, serial = sum) then add attention (SIM-TICK) and Falcon Mamba (MEASURED-PHYS, full precision).",
+             "RSP=EXTRAPOLATED ledger from MEASURED-PHYS 0.518 cyc/MAC; PI=FLOOR at 2.4078 ticks/B; SP DMA=MEASURED-PHYS 65.6 MB/s x1.0427; CPU=EXTRAPOLATED from 12.2 MB/s (7 MB/s low).", ""]
+    for name, m in t["models"].items():
+        lines += [f"## {name} (fastest: {m['fastest']})", "", "| format | RSP | PI | SP DMA | CPU (low) | Mamba | attn | overlap | serial | bound |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
+        for r in m["rows"]:
+            lines.append(f"| {r['format']} | {r['rsp_ms']:.1f} | {r['pi_ms']:.1f} | {r['sp_dma_ms']:.1f} | {r['cpu_ms']:.1f} ({r['cpu_ms_pessimistic']:.1f}) | {r['mamba_fullprec_ms']:.1f} | {r['attention_ms']:.1f} | {r['token_ms_overlap']:.1f} | {r['token_ms_serial']:.1f} | {r['bound_by']} |")
+        lines.append("")
+    lines += ["Uncertainty: RSP terms +/-30% (ledger not traced; frozen plan puts W8 at 0.962 cyc/MAC, which would still be PI-bound); CPU term +/-70%; PI/SP DMA rates measured, bytes exact from shapes."]
+    return "\n".join(lines) + "\n"
+
+
 def table() -> dict[str, Any]:
     out: dict[str, Any] = {"pi_ticks_per_byte": ct.CURRENT_PI_TICKS_PER_BYTE, "models": {}}
     for name, g in ct.load_geometries().items():
-        out["models"][name] = {"read_params": matrix_params(g), "geometry_read_params": _read_params(g), "shape_source": "SIM-TICK exact per-matrix shapes (Mamba2 in/out_proj from d_ssm/heads/d_state)", "formats": [price(g, f) for f in FORMATS]}
+        out["models"][name] = {"read_params": matrix_params(g), "geometry_read_params": _read_params(g), "shape_source": "SIM-TICK exact per-matrix shapes (Mamba2 in/out_proj from d_ssm/heads/d_state)", "formats": [price(g, f) for f in FORMATS if f not in WEIGHT_FORMATS]}
     return out
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "--formats":
+        t = format_table()
+        if len(argv) > 2:
+            open(argv[1], "w").write(json.dumps(t, indent=2) + "\n")
+            open(argv[2], "w").write(format_table_md(t))
+        else:
+            json.dump(t, sys.stdout, indent=2)
+        return 0
     json.dump(table(), sys.stdout, indent=2)
     print()
     return 0
