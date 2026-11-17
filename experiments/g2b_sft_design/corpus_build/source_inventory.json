@@ -1,0 +1,57 @@
+{
+  "acquisition_root": "/Volumes/Vault/Tensor64/acquisition_20261115",
+  "common_corpus": {
+    "bytes_pinned": 143308291891,
+    "local_shards": 0,
+    "manifest": "/Volumes/NVM/Tensor64-Private/working/sco292_demo_dryrun_v1/clean-source-v1/experiments/t64_quality/g4a_fetch_list_cc_v1.json",
+    "note": "remote pinned shards are not counted as locally tokenized",
+    "revision": "307910e4c5d040d6f318e6edf2a2b97849155771",
+    "shards_pinned": 320
+  },
+  "sources": [
+    {
+      "bytes_present": 9558014757,
+      "errors": [],
+      "fields_union": [
+        "id",
+        "metadata",
+        "text"
+      ],
+      "files_present": 4,
+      "name": "fineweb_edu_dedup",
+      "rows_in_present_files": 3250736
+    },
+    {
+      "bytes_present": 11631599310,
+      "errors": [],
+      "fields_union": [
+        "edu_int_score",
+        "edu_score",
+        "fasttext_score",
+        "id",
+        "language",
+        "language_score",
+        "text",
+        "url"
+      ],
+      "files_present": 4,
+      "name": "dclm_edu",
+      "rows_in_present_files": 3112000
+    },
+    {
+      "bytes_present": 4704968847,
+      "errors": [],
+      "fields_union": [
+        "audience",
+        "format",
+        "prompt",
+        "seed_data",
+        "text",
+        "token_length"
+      ],
+      "files_present": 4,
+      "name": "cosmopedia_v2",
+      "rows_in_present_files": 1505156
+    }
+  ]
+}

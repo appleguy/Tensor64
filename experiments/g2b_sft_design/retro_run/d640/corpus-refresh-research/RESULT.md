@@ -28,6 +28,8 @@ Pass 48: new leading supplement candidate is canonical PleIAs/SYNTH (CC BY 4.0):
 
 Pass 48 update: SYNTH paper reports a 600M comparison favoring its synthetic curriculum over FineWiki/FinePDFs-Edu at those recipes, plus its own heldout-entity scan; not a D640-quality/decontamination substitute. 20-row viewer preview tokenized with frozen D640 8K tokenizer: 22,632 query+reason+answer tokens; sequential, partial API sample only. Truncated-answer user report could not be reproduced (linked viewer 429).
 
+Build inventory (read-only): pinned Common Corpus manifest has 320 remote shards (143,308,291,891 bytes) and zero local files. Vault acquisition contains only 4 parquet files per each of FineWeb-Edu dedup (3,250,736 rows), DCLM-Edu (3,112,000), and Cosmopedia v2 (1,505,156); these are partial, present-file totals, not full source totals. Full tokenization remains blocked on absent candidate shards. Receipt/tool: `experiments/g2b_sft_design/corpus_build/source_inventory.json` / `inventory_sources.py`.
+
 Next-difficulty: 4.0 — quantifying model-specific unique capacity and judging synthetic-vs-web mix requires source-level evidence and data validation.
 
 
@@ -73,6 +75,8 @@ Build sequence, gates, and unknowns are in CURSOR.md. Integration item: `b-b1lv7
 ## Illustrative one-pass mix arithmetic (not yet a production recipe)
 Using the two currently rights-cleared local retro assets only (ArcadeRTFM database 6,382,586 + Pan Docs 107,350 = 6,489,936 D640 tokens, before cross-source dedup), include each retro token once. At 6.5B total that is 0.09985% retro / 99.90015% broad base; at 13B it is 0.04992% / 99.95008%. This avoids replaying the known retro pool, but is too little to claim substantial retro steering. Reaching 5% would require 50.1x replay at 6.5B and 100.2x at 13B, a poor fit with MoE repetition evidence. Therefore no feasible safe and meaningfully retro-steered final mixture is currently evidenced. Do not silently fill the old retro slot with rights-uncleared GameFAQs. Increase retro share only after locating additional rights-cleared unique material and measuring its deduplicated D640 yield, or after owner explicitly accepts higher repetition risk.
 
+Build inventory (read-only): pinned Common Corpus manifest has 320 remote shards (143,308,291,891 bytes) and zero local files. Vault acquisition contains only 4 parquet files per each of FineWeb-Edu dedup (3,250,736 rows), DCLM-Edu (3,112,000), and Cosmopedia v2 (1,505,156); these are partial, present-file totals, not full source totals. Full tokenization remains blocked on absent candidate shards. Receipt/tool: `experiments/g2b_sft_design/corpus_build/source_inventory.json` / `inventory_sources.py`.
+
 Next-difficulty: 4.0 — remaining work requires resolving Web milestone access and turning projected candidate capacity into a measured globally deduplicated/decontaminated mixture with defensible shares and exposure.
 
 ### Pass 61: VGHF Computer Entertainer (S399–S403)
@@ -85,6 +89,8 @@ Combined with the preexisting ArcadeRTFM + Pan Docs figures, the raw additive up
 
 Current source log: 156 opened-source records (157 physical lines including header); Pass 62 added S404–S408. M1 review and same-thread M2 ChatGPT Web round remain incomplete, so no saturation/stop claim is made.
 
+Build inventory (read-only): pinned Common Corpus manifest has 320 remote shards (143,308,291,891 bytes) and zero local files. Vault acquisition contains only 4 parquet files per each of FineWeb-Edu dedup (3,250,736 rows), DCLM-Edu (3,112,000), and Cosmopedia v2 (1,505,156); these are partial, present-file totals, not full source totals. Full tokenization remains blocked on absent candidate shards. Receipt/tool: `experiments/g2b_sft_design/corpus_build/source_inventory.json` / `inventory_sources.py`.
+
 Next-difficulty: 4.0 — remaining work requires more rights-cleared retro supply and corpus-wide OCR/near-dedup/decontamination QA, plus the unavailable same-thread Web milestone review.
 
 ### Pass 63 — VGHF exact decontamination
@@ -94,6 +100,8 @@ OCR quality remains an open gate: adjacent historical digitization research show
 
 Current source log: 160 opened-source records (161 physical lines including header); Pass 63 added S409–S412. Integration remains `b-b1lv7` (`tensor64-lead`, integrate). M1 review/M2 Web follow-up remain outstanding; no saturation or stop condition is claimed.
 
+Build inventory (read-only): pinned Common Corpus manifest has 320 remote shards (143,308,291,891 bytes) and zero local files. Vault acquisition contains only 4 parquet files per each of FineWeb-Edu dedup (3,250,736 rows), DCLM-Edu (3,112,000), and Cosmopedia v2 (1,505,156); these are partial, present-file totals, not full source totals. Full tokenization remains blocked on absent candidate shards. Receipt/tool: `experiments/g2b_sft_design/corpus_build/source_inventory.json` / `inventory_sources.py`.
+
 Next-difficulty: 4.0 — remaining work is stratified OCR/near-dedup/semantic decontamination, identifying more rights-cleared retro volume, and completing the required Web reviews.
 
 ### Pass 64 — visual OCR spot-check
@@ -101,12 +109,16 @@ Convenience sample: issue first pages from 1982/1984/1988/1990 plus page 8 from 
 
 Current source log: 163 opened-source records (164 physical lines including header); Pass 64 added S413–S415. M1 review/M2 Web follow-up remain outstanding, so no saturation/stop claim is made.
 
+Build inventory (read-only): pinned Common Corpus manifest has 320 remote shards (143,308,291,891 bytes) and zero local files. Vault acquisition contains only 4 parquet files per each of FineWeb-Edu dedup (3,250,736 rows), DCLM-Edu (3,112,000), and Cosmopedia v2 (1,505,156); these are partial, present-file totals, not full source totals. Full tokenization remains blocked on absent candidate shards. Receipt/tool: `experiments/g2b_sft_design/corpus_build/source_inventory.json` / `inventory_sources.py`.
+
 Next-difficulty: 4.0 — remaining work requires stratified ground-truth OCR/near-dedup/semantic decontamination, further rights-cleared retro supply, and completing required Web reviews.
 
 ### Pass 65 — independent OCR disagreement screen
 Seed 65 selected two issues per volume grouping (9 volumes), then a uniform random page from each (18 pages). Embedded PDF text and Tesseract 5 output had median normalized word-bag F1 0.970 (mean 0.947, minimum 0.710); low values were concentrated in dense release/availability tables. Sequence edit rate is not valid OCR accuracy here because different column-reading order dominates. Files `vghf_ocr_sample_pass65.tsv`, `vghf_ocr_sample_pass65.json`, and both scripts preserve the measurements. This is an anomaly/engine-disagreement screen, not a ground-truth quality estimate. Use article-level segmentation, remove mail-order/ad boilerplate and poorly ordered tables, and require a stratified manual transcription QA before the source enters training.
 
 Current source log: 166 opened-source records (167 physical lines including header); Pass 65 added S416–S418. M1 review and M2 Web follow-up remain incomplete; do not mark saturation or stop condition met.
+
+Build inventory (read-only): pinned Common Corpus manifest has 320 remote shards (143,308,291,891 bytes) and zero local files. Vault acquisition contains only 4 parquet files per each of FineWeb-Edu dedup (3,250,736 rows), DCLM-Edu (3,112,000), and Cosmopedia v2 (1,505,156); these are partial, present-file totals, not full source totals. Full tokenization remains blocked on absent candidate shards. Receipt/tool: `experiments/g2b_sft_design/corpus_build/source_inventory.json` / `inventory_sources.py`.
 
 Next-difficulty: 4.0 — remaining work is manual ground-truth OCR and content cleanup, global dedup/semantic contamination, broader retro volume, and Web milestone completion.
 
@@ -116,6 +128,8 @@ Search/open records: `sources/S419.md`–`S421.md`; query log in `SEARCHES.tsv`;
 
 M1 review and M2 Web follow-up remain incomplete; do not claim saturation or stop condition met.
 
+Build inventory (read-only): pinned Common Corpus manifest has 320 remote shards (143,308,291,891 bytes) and zero local files. Vault acquisition contains only 4 parquet files per each of FineWeb-Edu dedup (3,250,736 rows), DCLM-Edu (3,112,000), and Cosmopedia v2 (1,505,156); these are partial, present-file totals, not full source totals. Full tokenization remains blocked on absent candidate shards. Receipt/tool: `experiments/g2b_sft_design/corpus_build/source_inventory.json` / `inventory_sources.py`.
+
 Next-difficulty: 4.0 — remaining work requires rights scope verification, sufficient unique-token sources and global decontamination, plus required Web reviews.
 
 
@@ -123,6 +137,8 @@ Next-difficulty: 4.0 — remaining work requires rights scope verification, suff
 Primary records now contradict blanket reuse assumptions: VGHF's official catalog says it holds a partial 45-issue collection and places Ziff Davis's acquisition around June 1982; a contemporaneous 1984 Creative Computing article says the acquisition occurred in 1981. The reported public-domain statement concerns Ahl's works and has not been found as a primary source; it cannot clear the whole magazine, contributors, embedded content, or post-acquisition issues. Exclude this candidate pending rights-holder documentation. See `sources/S422.md`–`S423.md` and query log. No new eligible corpus or D640 yield; measured known retro remains 10,285,381 additive tokens before dedup/filtering.
 
 M1 review and M2 Web follow-up remain incomplete; no saturation/stop claim.
+
+Build inventory (read-only): pinned Common Corpus manifest has 320 remote shards (143,308,291,891 bytes) and zero local files. Vault acquisition contains only 4 parquet files per each of FineWeb-Edu dedup (3,250,736 rows), DCLM-Edu (3,112,000), and Cosmopedia v2 (1,505,156); these are partial, present-file totals, not full source totals. Full tokenization remains blocked on absent candidate shards. Receipt/tool: `experiments/g2b_sft_design/corpus_build/source_inventory.json` / `inventory_sources.py`.
 
 Next-difficulty: 4.0 — remaining work requires rights/unique-yield closure across sources, exact and semantic contamination checks, and required Web rounds.
 
@@ -132,6 +148,8 @@ A newly found 1979–85 Computing Today archive is topical but has no reuse gran
 
 M1 review/M2 Web follow-up remain incomplete. Search saturation is 0/3; no stop condition.
 
+Build inventory (read-only): pinned Common Corpus manifest has 320 remote shards (143,308,291,891 bytes) and zero local files. Vault acquisition contains only 4 parquet files per each of FineWeb-Edu dedup (3,250,736 rows), DCLM-Edu (3,112,000), and Cosmopedia v2 (1,505,156); these are partial, present-file totals, not full source totals. Full tokenization remains blocked on absent candidate shards. Receipt/tool: `experiments/g2b_sft_design/corpus_build/source_inventory.json` / `inventory_sources.py`.
+
 Next-difficulty: 4.0 — remaining work needs rights-clear, measured base/retro capacity, global dedup and contamination audit, and required Web milestone rounds.
 
 
@@ -139,6 +157,8 @@ Next-difficulty: 4.0 — remaining work needs rights-clear, measured base/retro 
 Common Pile is confirmed as a serious open-text alternative: official release separates raw 8TB/30-source data from 31 filtered/deduplicated source artifacts; NeurIPS reports Comma 7B experiments at 1T and 2T *exposure*. These are not D640 unique-token capacity or safe-epoch proof. Common Corpus remains the leading base candidate on claimed per-document provenance and permissive/public-domain scope, but current measured D640 evidence is only small-shard extrapolation, not globally unique capacity. No final mix can yet be supported. Sources S428-S431; 179 opened sources.
 
 M1 review/M2 final Web round are still outstanding; saturation 0/3.
+
+Build inventory (read-only): pinned Common Corpus manifest has 320 remote shards (143,308,291,891 bytes) and zero local files. Vault acquisition contains only 4 parquet files per each of FineWeb-Edu dedup (3,250,736 rows), DCLM-Edu (3,112,000), and Cosmopedia v2 (1,505,156); these are partial, present-file totals, not full source totals. Full tokenization remains blocked on absent candidate shards. Receipt/tool: `experiments/g2b_sft_design/corpus_build/source_inventory.json` / `inventory_sources.py`.
 
 Next-difficulty: 4.0 — decisive work remains actual streaming/tokenizer/global dedup, per-row rights/quality filters, exposure modeling, and required Web integration.
 
@@ -182,6 +202,8 @@ Pass 79: folder 7 sample yielded 95.004M exact-unique D640 tokens from 11,251 el
 
 Pass 80: folder 8 shard yielded zero rows for the target English + Written + exact PD/CC0 filter, although it contains 46,573 rows. Metadata shows prevalent English PD records are tagged Spoken and CC0 rows semantic data. Treat as a real composition exclusion, not missing tokens; build subtype-aware capacity estimates. See `cc_measure_single_shard_pass80.json` and `_profile.json`.
 
+Build inventory (read-only): pinned Common Corpus manifest has 320 remote shards (143,308,291,891 bytes) and zero local files. Vault acquisition contains only 4 parquet files per each of FineWeb-Edu dedup (3,250,736 rows), DCLM-Edu (3,112,000), and Cosmopedia v2 (1,505,156); these are partial, present-file totals, not full source totals. Full tokenization remains blocked on absent candidate shards. Receipt/tool: `experiments/g2b_sft_design/corpus_build/source_inventory.json` / `inventory_sources.py`.
+
 Next-difficulty: 4.0 — remaining work requires full candidate tokenization and global dedup, source-quality/heldout filtering, and required Web reviews.
 
 Pass 81: a successful metadata scan across all 320 pinned G4a shards sums 23.176B PleIAs tokens / 3.466M rows for English + Written + exact PD/CC0. This is not D640-tokenized or globally unique. Folder 8 contributes 1.067B (~4.6%), much lower than other folder ranges (~2.20–2.59B); the selected pool is not shard-uniform. A misspelled `Publc Domain` label contributes another 56.6M but remains excluded until verified. Receipt/script `cc_manifest_stratification_pass81.json` / `.py`.
@@ -195,17 +217,25 @@ Pass 83: folder9 `subset_1_1` yielded 94.003M exact-unique D640 tokens from 11,2
 
 Pass 84: folder10 `subset_1_1` yields 102.828M exact-unique D640 tokens from 12,156 eligible docs; 194 in-shard exact duplicates. Now one matching first-shard sample exists for each of ten folders, plus folder8 second sample and ten `subset_100_2` shards. This remains convenience sampling, not all-manifest D640/global unique capacity. Receipt/script `cc_measure_single_shard_pass84.json` / `.py`.
 
+Build inventory (read-only): pinned Common Corpus manifest has 320 remote shards (143,308,291,891 bytes) and zero local files. Vault acquisition contains only 4 parquet files per each of FineWeb-Edu dedup (3,250,736 rows), DCLM-Edu (3,112,000), and Cosmopedia v2 (1,505,156); these are partial, present-file totals, not full source totals. Full tokenization remains blocked on absent candidate shards. Receipt/tool: `experiments/g2b_sft_design/corpus_build/source_inventory.json` / `inventory_sources.py`.
+
 Next-difficulty: 4.0 — remaining work requires global dedup, source-quality/heldout filtering, complete candidate comparison and required Web reviews.
 
 Pass 85: across one file from each of ten folders, exact global SHA256 dedup removed 200 cross-shard duplicate docs / 200,174 D640 tokens (102,953 selected rows; 102,324 unique documents; 866,021,270 tokens after global exact dedup). This is not a random or full-manifest dedup rate; no near/source-family dedup or heldout/quality filter. Receipt/script `cc_exact_dedup_first_shard_each_folder_pass85.json` / `.py`.
+
+Build inventory (read-only): pinned Common Corpus manifest has 320 remote shards (143,308,291,891 bytes) and zero local files. Vault acquisition contains only 4 parquet files per each of FineWeb-Edu dedup (3,250,736 rows), DCLM-Edu (3,112,000), and Cosmopedia v2 (1,505,156); these are partial, present-file totals, not full source totals. Full tokenization remains blocked on absent candidate shards. Receipt/tool: `experiments/g2b_sft_design/corpus_build/source_inventory.json` / `inventory_sources.py`.
 
 Next-difficulty: 4.0 — remaining work requires full-manifest dedup, quality/heldout filtering, complete candidate comparison and required Web reviews.
 
 Pass 86: exact 13-D640-token-shingle scan of 102,953 eligible docs / 866.329M tokens across the ten first-shard-per-folder sample found zero document hits against sealed loop_eval_questions95, fixed95_references, panel391, and blind_screen_128_prompts. Fingerprints were used only as lookup and all hits tuple-verified. `heldout200` file was absent and not tested; no semantic/near-duplicate claim. Receipt/script `cc_first_shard_decontam_pass86.json` / `scan_cc_first_shard_decontam_pass86.py`.
 
+Build inventory (read-only): pinned Common Corpus manifest has 320 remote shards (143,308,291,891 bytes) and zero local files. Vault acquisition contains only 4 parquet files per each of FineWeb-Edu dedup (3,250,736 rows), DCLM-Edu (3,112,000), and Cosmopedia v2 (1,505,156); these are partial, present-file totals, not full source totals. Full tokenization remains blocked on absent candidate shards. Receipt/tool: `experiments/g2b_sft_design/corpus_build/source_inventory.json` / `inventory_sources.py`.
+
 Next-difficulty: 4.0 — remaining work requires heldout200/full-source contamination, global dedup, source-quality filtering, candidate comparison and required Web reviews.
 
 
 Pass 87: heldout200 found at `/Volumes/Vault/Tensor64/b-913l8-refresh/evals/heldout200.jsonl`; folder10 first shard scan: 12,350 eligible docs / 102,835,818 D640 tokens, zero exact 13-token hits against heldout200 and four eval references. One-shard-only. Schema-confirmation request sent to tokenizer integrator; no reply yet. Receipt/script in `experiments/g2b_sft_design/retro_run/d640/corpus-refresh-research/`.
+
+Build inventory (read-only): pinned Common Corpus manifest has 320 remote shards (143,308,291,891 bytes) and zero local files. Vault acquisition contains only 4 parquet files per each of FineWeb-Edu dedup (3,250,736 rows), DCLM-Edu (3,112,000), and Cosmopedia v2 (1,505,156); these are partial, present-file totals, not full source totals. Full tokenization remains blocked on absent candidate shards. Receipt/tool: `experiments/g2b_sft_design/corpus_build/source_inventory.json` / `inventory_sources.py`.
 
 Next-difficulty: 4.0 — full-corpus build and cross-source design remain unresolved.
