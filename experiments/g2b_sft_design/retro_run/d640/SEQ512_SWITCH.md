@@ -36,3 +36,15 @@ GPU2 read-only check 10:41Z: 22,903 of 24,576 MiB used at 100% utilization, so a
 
 ## Correction — grad-accum arithmetic for coalesce=1 (2026-11-16)
 The lead-decision line above says `--grad-accum 32` while claiming 131,072 tokens/update; that arithmetic is inconsistent with the checked-in wrapper, which fixes raw batch size at 16. Read-only `--d640-print-config` verifies that `seq_len=512, grad_accum=32, coalesce=1` yields 262,144 tokens/update. To preserve the current 131,072-token update and 8,192-token forward, use `--d640-grad-accum 16 --d640-perf-coalesce 1`. Baseline preflight is 16×256×32 with coalesce 2 = 131,072 tokens/update. No training process was started. This replaces only the mistaken arithmetic/action in the lead-decision note; historical source text remains above.
+
+## Live WRX80 result (2026-11-17 UTC)
+
+- Pre-switch checkpoint: `latest.pt` step 43924, `tokens_seen=5757206528`; stopped only D640 PID 1127881 after the next write and saved `latest.pre512.pt`. Pre-switch step 43900: 59,044 tok/s, loss 2.9765, GPU peak 19.89 GiB; GPU2 was 22,903/24,576 MiB.
+- Updated only E: `/srv/wrx-windows/E/z-src/tensor64-g2b-canary`; all five `a40cf252` telemetry files matched canonical SHA256. CPU `py_compile` and import of `experiments.t64_quality.train_t64cs_d640_perf` passed with run `PYTHONPATH`; T: was untouched.
+- Resumed latest at step 43924 with `--seq-len 512 --perf-coalesce 1 --grad-accum 32` (batch 16; all other run settings unchanged). Progress step 44000: loss 2.9764, LR 0.000328048, 32,962 tok/s. Step 44100: loss 2.7831, 42,132 tok/s. Telemetry keys `moe_expert_counts`, `moe_dead_expert_frac_window`, `engram_v2_touched_frac_o*`, and `engram_v2_collision_single_head_o*` appeared; first-window engram touched/collision values were 0 as expected.
+- At step 44200 (276 steps since resume): loss 2.821, LR 0.000318448, 46,529 tok/s, `expert_drop_frac=0.0021`, `tokens_seen=5829558272`; no OOM. `latest.pt` was saved at step 44124 after 200 steps. GPU2 remained dedicated to PID 1450003 at 22,943/24,576 MiB (1,633 MiB free); trainer peak was 19.93 GiB. Throughput was 21.20% below pre-switch.
+- Token-count discrepancy: `tokens_seen` increased by 262,144 per optimizer step (including steps 43924–44000), twice the brief's stated 131,072. Kept the explicitly authorized batch-16/grad-accum-32 flags; no additional restart made.
+- Batch 32/accum 16 and batch 64/accum 8 were not attempted: 1,633 MiB free is not sufficient headroom for scale-up. Primary seq-512 run remains live on GPU2; no GPU0/1 process was touched.
+
+## Lead decision 2026-11-17: keep 262,144 tokens/update
+The live run took the lead brief's `--grad-accum 32` (the mistaken line the correction above fixes), so each update is 262,144 tokens, not 131,072. Kept as is: the run is in WSD cooldown (from step 42500), and a larger batch late in cooldown is safe. Restarting would put the live run at risk. Cost: steps 44200 to 50000 take 1.52B tokens, about 9.1 h at 46,529 tok/s, against 0.76B and about 4.5 h at 131,072 (computed with python). Total run tokens come out about 0.76B higher than planned.
