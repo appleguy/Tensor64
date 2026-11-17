@@ -1,0 +1,23 @@
+# Tiny published checkpoints vs D640 (t-train.37)
+
+Held-out200 / fixed95 / panel391 bpb (answer NLL / ln2 / UTF-8 bytes, EOS excluded), CPU only, HF bf16 weights.
+INT4 = symmetric G64 fake-quant on all nn.Linear (in%64==0); embeddings/lm_head stay bf16.
+Stopped = fixed95 items whose greedy decode (cap 64) ended on a stop token.
+
+| model | prec | heldout200 | fixed95 | panel391 | stopped/95 |
+|---|---|---|---|---|---|
+| Monad 57M | bf16 | 1.2936 | 1.4268 | 1.1731 | 1 |
+| Monad 57M | INT4 G64 | 1.5167 | 1.7064 | 1.3451 | 3 |
+| SmolLM2-135M-Instruct | bf16 | 1.2433 | 1.4305 | 1.0740 | 39 |
+| SmolLM2-135M-Instruct | INT4 G64 | 1.3537 | 1.5654 | 1.1622 | 6 |
+| Falcon-H1-Tiny-90M-Instruct | bf16 / INT4 | pending | pending | pending | pending |
+| D640 250M | bf16 | 1.8665 | 2.3384 | 1.4027 | 14 |
+| D640 1B | bf16 | 1.7191 | 2.1523 | 1.2934 | 4 |
+| D640 2.25B | bf16 | 1.7921 | 2.3097 | 1.2850 | 1 |
+| D640 5B | bf16 | 1.6380 | 2.0503 | 1.2269 | 0 |
+| D512-7632 | bf16 | 1.4616 | 1.8272 | 1.0995 | 1 |
+| 81bf07a6 | bf16 | 1.4163 | 1.8013 | 1.0325 | 0 |
+
+Caveats: decode cap 64 (D640 used 96 for story prompts). Falcon-H1 has no mamba_ssm on CPU, so the reference SSM path
+runs ~1.4 s/token; its run had not finished after >1 h. Per-item rows: /Volumes/NVM/Tensor64-Private/results/tiny-published-quality/.
+Script: experiments/g2b_sft_design/retro_run/review/tiny_published_score.py
