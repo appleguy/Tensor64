@@ -1,4 +1,4 @@
-Incomplete: pass 126 — near-dedup signature pass is active through CC group 3 on available Parquet sources; final global gates remain open.
+Incomplete: pass 127 — near-dedup signature pass is advancing through CC group 4; no final dedup results or remaining corpus gates yet.
 Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
@@ -426,5 +426,12 @@ Latest: Common Corpus acquisition complete (320/320 G4a shards, 143,308,291,891 
 - Full CC v1 tokenization completion and pass124 exact/quality results remain as previously documented.
 - Near-stage output cannot yet be evaluated; current scope is the fixed 332 Parquet subset, not retro/P2, and final source acquisition/rights, LID and decontamination remain open.
 - Next: poll this active worker until it exits and emits near result, then validate its clusters and per-source drops.
+
+
+## Pass 127 — near-dedup signature pass advances to CC group 4
+- Revalidated the active near process after a 60-second wait: PID 71377/session23597 at 12:21 elapsed / ~12.0GB RSS, now reading CC group4 `subset_27_9.parquet`, after group3. This is live progress in signature construction, not result completion; keep same worker.
+- Rechecked tokenizer peer inbox: no schema response yet. Do not claim schema agreement.
+- Existing coverage and remaining-gate status unchanged: no final full-source acquisition, near results, rights-admission, LID quality, full contamination, or final manifest/recommendation.
+- Next: continue polling near worker; validate output upon terminal exit.
 
 Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.

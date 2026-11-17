@@ -735,3 +735,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Full CC v1 tokenization completion and pass124 exact/quality results remain as previously documented.
 - Near-stage output cannot yet be evaluated; current scope is the fixed 332 Parquet subset, not retro/P2, and final source acquisition/rights, LID and decontamination remain open.
 - Next: poll this active worker until it exits and emits near result, then validate its clusters and per-source drops.
+
+
+## Pass 127 — near-dedup signature pass advances to CC group 4
+- Revalidated the active near process after a 60-second wait: PID 71377/session23597 at 12:21 elapsed / ~12.0GB RSS, now reading CC group4 `subset_27_9.parquet`, after group3. This is live progress in signature construction, not result completion; keep same worker.
+- Rechecked tokenizer peer inbox: no schema response yet. Do not claim schema agreement.
+- Existing coverage and remaining-gate status unchanged: no final full-source acquisition, near results, rights-admission, LID quality, full contamination, or final manifest/recommendation.
+- Next: continue polling near worker; validate output upon terminal exit.
