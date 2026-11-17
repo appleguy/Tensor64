@@ -40,27 +40,33 @@ bool e_model_load(e_model *m, const uint8_t *b, size_t len) {
         for (unsigned k = 0; k < E_NMAT; k++) {
             e_mat *w = &m->w[l][k];
             w->rows = MROWS[k]; w->cols = MCOLS[k];
+            w->scale_exp = 0;
             if (sz[e] != w->rows * w->cols / 2 || sz[e + 1] != w->rows * w->cols / 256) return false;
             w->codes = b + off[e]; w->scales = b + off[e + 1]; e += 2;
         }
     m->emb.rows = E_VOCAB; m->emb.cols = E_D;
+    m->emb.scale_exp = 0;
     if (sz[e] != E_VOCAB * E_D / 2 || sz[e + 1] != E_VOCAB * E_D / 256) return false;
     m->emb.codes = b + off[e]; m->emb.scales = b + off[e + 1]; e += 2;
 
     if (is_v2) {
         m->head_a.rows = 128; m->head_a.cols = E_D;
+        m->head_a.scale_exp = 0;
         if (sz[e] != 128 * E_D / 2 || sz[e + 1] != 128 * E_D / 256) return false;
         m->head_a.codes = b + off[e]; m->head_a.scales = b + off[e + 1]; e += 2;
 
         m->head_b.rows = E_VOCAB; m->head_b.cols = 128;
+        m->head_b.scale_exp = 0;
         if (sz[e] != E_VOCAB * 128 / 2 || sz[e + 1] != E_VOCAB * 128 / 256) return false;
         m->head_b.codes = b + off[e]; m->head_b.scales = b + off[e + 1]; e += 2;
 
         m->engram_k_proj.rows = E_D; m->engram_k_proj.cols = E_EM;
+        m->engram_k_proj.scale_exp = 0;
         if (sz[e] != E_D * E_EM / 2 || sz[e + 1] != E_D * E_EM / 256) return false;
         m->engram_k_proj.codes = b + off[e]; m->engram_k_proj.scales = b + off[e + 1]; e += 2;
 
         m->engram_v_proj.rows = E_D; m->engram_v_proj.cols = E_EM;
+        m->engram_v_proj.scale_exp = 0;
         if (sz[e] != E_D * E_EM / 2 || sz[e + 1] != E_D * E_EM / 256) return false;
         m->engram_v_proj.codes = b + off[e]; m->engram_v_proj.scales = b + off[e + 1]; e += 2;
     }
@@ -112,7 +118,7 @@ void e_state_reset(e_state *s) {
 static bool cpu_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) {
     (void)ctx;
     t64_quant tq = {(int16_t *)q->act, (int32_t *)q->sums, q->scale, m->cols};
-    return t64_gemv_i4_q6((const t64_mat *)m, &tq, out);
+    return t64_gemv_i4_q6_exp((const t64_mat *)m, &tq, m->scale_exp, out);
 }
 /* CPU backend: ctx NULL means the e_state (it owns the KV banks). */
 static bool cpu_key(void *ctx, unsigned l, const int16_t *qc, int32_t *dots) {

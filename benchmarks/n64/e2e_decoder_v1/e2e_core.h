@@ -58,7 +58,7 @@ enum { E_D = E_D_CFG, E_QD = E_NH_CFG * E_HD_CFG, E_EM = 512, E_F = E_F_CFG,
 #endif
 enum { M_WQ, M_WK, M_WV, M_WO, M_WG, M_WU, M_WD };
 
-typedef struct { unsigned rows, cols; const uint8_t *codes, *scales; } e_mat;
+typedef struct { unsigned rows, cols; const uint8_t *codes, *scales; unsigned scale_exp; } e_mat;
 typedef struct {
     bool is_v2;
     float rms_norm_eps;

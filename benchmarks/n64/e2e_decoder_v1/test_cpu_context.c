@@ -48,6 +48,23 @@ static void check_split_128(e_state *s) {
 }
 
 int main(void) {
+    uint8_t gemv_codes[256], gemv_scales[16];
+    int16_t gemv_act[64];
+    int32_t gemv_sums[1], gemv_out[8];
+    memset(gemv_codes, 0x99, sizeof gemv_codes);
+    for (unsigned i = 0; i < sizeof gemv_scales; i += 2) {
+        gemv_scales[i] = 0x40;
+        gemv_scales[i + 1] = 0x00;
+    }
+    for (unsigned i = 0; i < 64; ++i) gemv_act[i] = 1;
+    e_mat gemv_mat = {8, 64, gemv_codes, gemv_scales, 1};
+    e_quant gemv_q = {0};
+    memcpy(gemv_q.act, gemv_act, sizeof gemv_act);
+    gemv_q.sums[0] = 64;
+    gemv_q.scale = 1.0f;
+    assert(e_cpu_backend.gemv(NULL, &gemv_mat, &gemv_q, gemv_out));
+    for (unsigned i = 0; i < 8; ++i) assert(gemv_out[i] == 4096);
+
     e_model model = {0};
     assert(!e_model_set_rms_norm_eps(&model, 0.0f));
     assert(e_model_set_rms_norm_eps(&model, 1e-5f));
