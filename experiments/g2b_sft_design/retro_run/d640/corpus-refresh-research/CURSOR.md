@@ -401,3 +401,11 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - This provides a concrete counterexample to treating each shard as comparable yield: folder 8's first shard is outside the exact English-written filter by composition. Do not count its large raw shard size as eligible token capacity. Whether English spoken audio transcripts should qualify is an open mix decision (different distribution/modality and CC licenses), not silently included in this conservative text corpus.
 - Source count 185; no internet search round; saturation 0/3, M1/M2 remain outstanding.
 - Next: stratify at collection-folder and open_type/language_type level; consider permissible English spoken rows only as an explicit separate bin, and avoid unweighted scaling from selected shard means.
+
+
+## Pass 81 (2026-11-17)
+- Re-read instructions; audited the complete pass57 metadata output across all 320 G4a manifest shards (no scan errors), grouped by folder and exact license. Under English + Written, exact Public Domain and CC0 total 23,176,476,202 PleIAs tokens / 3,465,767 rows. This confirms the metadata denominator in earlier projections, but not D640 tokens, text-level global uniqueness, or a fully rights-cleared/quality-filtered pool. Aggregation receipt/script `cc_manifest_stratification_pass81.json` / `.py`.
+- License distribution exposes an operational hazard: `Publc Domain` (typo) adds 56.6M PleIAs-token metadata, but the exact eligibility filter excludes it; do not silently normalize rights labels without source verification. CC-By (6.036T), CC-By-SA (1.050T), unclear/non-commercial/various license fields remain out of conservative PD/CC0 total pending obligations/rights review.
+- Folder8 contains only 1.067B exact PD/CC0 English-written PleIAs tokens (~4.6% of total) versus ~2.20–2.59B in the other individual folders. This supports pass80's heterogeneity; the single zero-yield shard is one member of a generally lower-selected folder. Full-corpus D640 exact dedup is not yet done.
+- No web round this pass; 185 opened sources, saturation 0/3; M1/M2/integration outstanding.
+- Next: inspect folder8's remaining eligible shards and other license-language bins; prioritize full exact dedup, then source-quality/heldout filters.

@@ -1,0 +1,50 @@
+{
+  "source": "cc_g4a_manifest_written_license_pass57.json",
+  "files": 320,
+  "folders": 10,
+  "raw_scan_errors": 0,
+  "english_written_license_tokens": {
+    "Public Domain": 23121677843,
+    "CC-By": 6036194533,
+    "CC-By-SA": 1049606670,
+    "Various open science": 804542104,
+    "Various open data": 395572882,
+    "Publc Domain": 56597767,
+    "CC0": 54798359,
+    "Open Government Licence": 50384766,
+    "Non-Commercial": 31518625,
+    "Open Parliament Licence v3.0": 11852708,
+    "The A2AJ has obtained these documents directly from the Immigration and Refugee Board without any licensing restrictions. Note: This is an unofficial reproduction of an Immigration and Refugee Board d": 3516258,
+    "": 1502736,
+    "CC-BY-SA 4.0": 882506,
+    "The CHRT website from which this document was scraped does not (as of 28 July 2025) include any licensing restrictions. Note: This is an unofficial reproduction of a Canadian Human Rights Tribunal dec": 218574
+  },
+  "exact_PD_CC0_pleias_tokens": 23176476202,
+  "exact_PD_CC0_rows": 3465767,
+  "folder_exact_PD_CC0_pleias_tokens": {
+    "common_corpus_1": 2195576592,
+    "common_corpus_10": 2593362057,
+    "common_corpus_2": 2588233062,
+    "common_corpus_3": 2547420447,
+    "common_corpus_4": 2473524435,
+    "common_corpus_5": 2438054499,
+    "common_corpus_6": 2399788208,
+    "common_corpus_7": 2423523696,
+    "common_corpus_8": 1067004736,
+    "common_corpus_9": 2449988470
+  },
+  "folder8_share_of_total_PD_CC0": 0.0460382642598586,
+  "top_10_subtypes_PD_CC0_pleias_tokens": {
+    "subset_87_8.parquet": 780915814,
+    "subset_20_7.parquet": 778894432,
+    "subset_100_2.parquet": 777372562,
+    "subset_84_7.parquet": 773846720,
+    "subset_71_3.parquet": 773452760,
+    "subset_11_4.parquet": 773379591,
+    "subset_90_9.parquet": 772735288,
+    "subset_27_9.parquet": 772232951,
+    "subset_36_2.parquet": 772136942,
+    "subset_78_5.parquet": 770717844
+  },
+  "interpretation": "All 320 shards were successfully metadata-scanned in pass57. Exact English+Written+PD/CC0 sum is 23,176,476,202 PleIAs-token counts, not D640 tokens and not globally unique. Folder 8 has a materially lower selected amount than other folders; the pass80 zero-eligible first shard is consistent with this folder-level heterogeneity. Folder-level counts remain before exact cross-file dedup, near-duplicate filtering, quality and heldout filtering."
+}
