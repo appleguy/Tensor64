@@ -15,6 +15,7 @@ import struct
 import subprocess
 import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor
 import time
 from contextlib import nullcontext
 from itertools import chain
@@ -540,6 +541,11 @@ def main():
         action="store_true",
         help="use full-size sliding-window attention cache",
     )
+    ap.add_argument(
+        "--async-topk",
+        action="store_true",
+        help="run top-k and writing on a worker thread, overlapping the next decode",
+    )
     ap.add_argument("--threads", type=int, default=8)
     ap.add_argument(
         "--prefetch-batches",
@@ -843,6 +849,8 @@ def main():
 
         pinned_threads = False
         normal_completion = False
+        topk_pool = ThreadPoolExecutor(max_workers=1) if a.async_topk else None
+        topk_futures = []
         try:
             for group in groups:
                 if isinstance(group, Exception):
@@ -904,47 +912,75 @@ def main():
                     arr = np.ctypeslib.as_array(
                         logits_ptr, shape=(n_chunk * n_vocab,)
                     ).reshape(n_chunk, n_vocab)
-                    top_ids = np.empty((n_chunk, a.topk), dtype=np.int32)
-                    top_lp = np.empty((n_chunk, a.topk), dtype=np.float32)
-                    topk_chunk = a.topk_chunk_tokens or n_chunk
-                    for topk_start in range(0, n_chunk, topk_chunk):
-                        topk_end = min(topk_start + topk_chunk, n_chunk)
-                        rows = output_rows[topk_start:topk_end]
-                        if all(row == rows[0] + i for i, row in enumerate(rows)):
-                            logits = arr[rows[0] : rows[-1] + 1]
-                        else:
-                            logits = arr[rows]
-                        lg = torch.from_numpy(logits).to(dev)
-                        lse = torch.logsumexp(lg, dim=-1, keepdim=True)
-                        top_v, top_i = torch.topk(lg, a.topk, dim=-1)
-                        top_lp[topk_start:topk_end] = (top_v - lse).cpu().numpy()
-                        top_ids[topk_start:topk_end] = top_i.to(torch.int32).cpu().numpy()
-                        del lg, lse, top_v, top_i
-                    for seq_id, token_indices in enumerate(indices_by_seq):
-                        if token_indices:
-                            top_ids_parts[seq_id].append(top_ids[token_indices].copy())
-                            top_lp_parts[seq_id].append(top_lp[token_indices].copy())
-                trace(f"top-k complete for {n_in} tokens")
-                records = []
-                for seq_id, (doc_id, ids) in enumerate(group):
-                    top_ids = np.concatenate(top_ids_parts[seq_id], axis=0)
-                    top_lp = np.concatenate(top_lp_parts[seq_id], axis=0)
-                    if not a.logprob_f32:
-                        top_lp = top_lp.astype(np.float16)
-                    records.append((doc_id, ids, top_ids, top_lp))
-                if writer_queue is not None:
-                    if not put_until_stopped(writer_queue, records, stopped):
-                        if writer_errors:
-                            raise RuntimeError(
-                                "top-k writer failed"
-                            ) from writer_errors[0]
-                        raise RuntimeError("top-k writer stopped unexpectedly")
+                    if a.async_topk:
+                        # The next llama_decode overwrites the logits buffer, so
+                        # snapshot it and let the worker run top-k meanwhile.
+                        arr = arr[output_rows].copy()
+                        output_rows = list(range(n_chunk))
+
+                    def topk_chunk_job(arr=arr, output_rows=output_rows,
+                                       n_chunk=n_chunk, indices_by_seq=indices_by_seq,
+                                       top_ids_parts=top_ids_parts,
+                                       top_lp_parts=top_lp_parts):
+                        top_ids = np.empty((n_chunk, a.topk), dtype=np.int32)
+                        top_lp = np.empty((n_chunk, a.topk), dtype=np.float32)
+                        topk_chunk = a.topk_chunk_tokens or n_chunk
+                        for topk_start in range(0, n_chunk, topk_chunk):
+                            topk_end = min(topk_start + topk_chunk, n_chunk)
+                            rows = output_rows[topk_start:topk_end]
+                            if all(row == rows[0] + i for i, row in enumerate(rows)):
+                                logits = arr[rows[0] : rows[-1] + 1]
+                            else:
+                                logits = arr[rows]
+                            lg = torch.from_numpy(logits).to(dev)
+                            lse = torch.logsumexp(lg, dim=-1, keepdim=True)
+                            top_v, top_i = torch.topk(lg, a.topk, dim=-1)
+                            top_lp[topk_start:topk_end] = (top_v - lse).cpu().numpy()
+                            top_ids[topk_start:topk_end] = top_i.to(torch.int32).cpu().numpy()
+                            del lg, lse, top_v, top_i
+                        for seq_id, token_indices in enumerate(indices_by_seq):
+                            if token_indices:
+                                top_ids_parts[seq_id].append(top_ids[token_indices].copy())
+                                top_lp_parts[seq_id].append(top_lp[token_indices].copy())
+
+                    if topk_pool is not None:
+                        topk_futures.append(topk_pool.submit(topk_chunk_job))
+                    else:
+                        topk_chunk_job()
+
+                def finish_group(group=group, top_ids_parts=top_ids_parts,
+                                 top_lp_parts=top_lp_parts):
+                    records = []
+                    for seq_id, (doc_id, ids) in enumerate(group):
+                        top_ids = np.concatenate(top_ids_parts[seq_id], axis=0)
+                        top_lp = np.concatenate(top_lp_parts[seq_id], axis=0)
+                        if not a.logprob_f32:
+                            top_lp = top_lp.astype(np.float16)
+                        records.append((doc_id, ids, top_ids, top_lp))
+                    if writer_queue is not None:
+                        if not put_until_stopped(writer_queue, records, stopped):
+                            if writer_errors:
+                                raise RuntimeError(
+                                    "top-k writer failed"
+                                ) from writer_errors[0]
+                            raise RuntimeError("top-k writer stopped unexpectedly")
+                    else:
+                        write_results(fout, records, a.format, a.logprob_f32)
+
+                if topk_pool is not None:
+                    topk_futures.append(topk_pool.submit(finish_group))
+                    while len(topk_futures) > 4:
+                        topk_futures.pop(0).result()
                 else:
-                    write_results(fout, records, a.format, a.logprob_f32)
+                    finish_group()
                 total_tokens += n_in
                 total_docs += len(group)
+            for fut in topk_futures:
+                fut.result()
             normal_completion = True
         finally:
+            if topk_pool is not None:
+                topk_pool.shutdown(wait=normal_completion)
             if not normal_completion:
                 stopped.set()
             if producer_thread is not None:
