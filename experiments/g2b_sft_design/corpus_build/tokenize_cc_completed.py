@@ -5,7 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from tokenize_parquet import load_tokenizer, tokenize_file
+from tokenize_parquet import MANIFEST_SCHEMA_VERSION, TOKENIZER_ID8, load_tokenizer, tokenize_file
 
 
 def sha256(path: Path) -> str:
@@ -24,7 +24,10 @@ def main():
         if not src.exists() or src.with_suffix(src.suffix+'.aria2').exists(): continue
         if marker.exists() and dst.exists():
             state=json.loads(marker.read_text())
-            if state.get('input_sha256')==rec['sha256'] and state.get('output_sha256')==sha256(dst):
+            if (state.get('input_sha256')==rec['sha256']
+                    and state.get('output_sha256')==sha256(dst)
+                    and state.get('manifest_schema_version')==MANIFEST_SCHEMA_VERSION
+                    and state.get('tokenizer_ids')==[TOKENIZER_ID8]):
                 continue
         if src.stat().st_size!=int(rec['size']): raise ValueError(f'size mismatch: {src}')
         actual=sha256(src)

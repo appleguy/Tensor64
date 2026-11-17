@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import unicodedata
+from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,8 @@ from tokenizers import Tokenizer
 
 TOKENIZER = Path('/Volumes/NVM/Tensor64-Private/working/d640-8k-frozen/tokenizer.json')
 EXPECTED_SHA = '27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611'
+TOKENIZER_ID8 = EXPECTED_SHA[:8]
+MANIFEST_SCHEMA_VERSION = 2
 
 def load_tokenizer() -> Tokenizer:
     data = TOKENIZER.read_bytes()
@@ -36,20 +39,28 @@ def pick(row: dict[str, Any], *names: str) -> str | None:
             return value
     return None
 
-def record_for(source: str, path: Path, rownum: int, row: dict[str, Any], tok: Tokenizer, token_count: int | None = None) -> dict[str, Any] | None:
+def record_for(
+    source: str,
+    path: Path,
+    rownum: int,
+    row: dict[str, Any],
+    tok: Tokenizer,
+    token_counts: dict[str, int] | None = None,
+    raw_text: str | None = None,
+) -> dict[str, Any] | None:
     if source == 'common_corpus' and (
         row.get('language') != 'English'
         or row.get('language_type') != 'Written'
         or row.get('license') not in ('Public Domain', 'CC0')
     ):
         return None
-    text = pick(row, 'text', 'answer', 'content')
+    raw = raw_text if raw_text is not None else pick(row, 'text', 'answer', 'content')
+    if not raw:
+        return None
+    text = normalized(raw)
     if not text:
         return None
-    text = normalized(text)
-    if not text:
-        return None
-    count = token_count if token_count is not None else len(tok.encode(text, add_special_tokens=False).ids)
+    counts = token_counts or {TOKENIZER_ID8: len(tok.encode(text, add_special_tokens=False).ids)}
     lic = row.get('license')
     meta = row.get('metadata') if isinstance(row.get('metadata'), dict) else {}
     url = pick(row, 'url') or pick(meta, 'url') or pick(row, 'origin', 'seed_data')
@@ -60,14 +71,16 @@ def record_for(source: str, path: Path, rownum: int, row: dict[str, Any], tok: T
     rights = (f'row license={lic}; exact allowlist' if source == 'common_corpus'
               else 'license is not asserted by this record; pending dataset-level rights validation')
     return {'doc_id': doc_id, 'source': source, 'license': lic, 'url_origin': url or origin,
-            'rights_note': rights, 'd640_tokens': count, 'content_hash': content_hash,
+            'rights_note': rights, 'tok_counts': counts, 'utf8_bytes': len(text.encode('utf-8')),
+            'raw_sha256': hashlib.sha256(raw.encode('utf-8')).hexdigest(), 'content_hash': content_hash,
             'dedup_cluster': None, 'quality_score': None, 'decontam_status': 'pending',
-            'shard_offset': origin, 'source_record_id': rowkey}
+            'shard_offset': origin, 'source_record_id': rowkey, 'teacher_scored': False}
 
 def tokenize_file(source: str, path: Path, output: Path, tok: Tokenizer, batch_size: int) -> dict[str, Any]:
     pf = pq.ParquetFile(path)
     output.parent.mkdir(parents=True, exist_ok=True)
-    total = selected = tokens = 0
+    total = selected = 0
+    tokens_by_tokenizer: dict[str, int] = defaultdict(int)
     with output.open('w', encoding='utf-8') as out:
         for batch in pf.iter_batches(batch_size=batch_size):
             cols = batch.to_pylist()
@@ -80,16 +93,21 @@ def tokenize_file(source: str, path: Path, output: Path, tok: Tokenizer, batch_s
                 raw = pick(row, 'text', 'answer', 'content')
                 text = normalized(raw) if raw else ''
                 if text:
-                    prepared.append((idx, row, text))
-            encodings = tok.encode_batch([item[2] for item in prepared], add_special_tokens=False)
-            for (idx, row, text), encoding in zip(prepared, encodings):
-                rec = record_for(source, path, idx, {**row, 'text': text}, tok, token_count=len(encoding.ids))
+                    prepared.append((idx, row, raw, text))
+            encodings = tok.encode_batch([item[3] for item in prepared], add_special_tokens=False)
+            for (idx, row, raw, text), encoding in zip(prepared, encodings):
+                counts = {TOKENIZER_ID8: len(encoding.ids)}
+                rec = record_for(source, path, idx, {**row, 'text': text}, tok,
+                                 token_counts=counts, raw_text=raw)
                 if rec is not None:
                     out.write(json.dumps(rec, ensure_ascii=False, separators=(',', ':')) + '\n')
                     selected += 1
-                    tokens += rec['d640_tokens']
+                    for tokenizer_id8, count in rec['tok_counts'].items():
+                        tokens_by_tokenizer[tokenizer_id8] += count
     return {'source': source, 'path': str(path), 'output': str(output), 'rows': total,
-            'selected': selected, 'd640_tokens': tokens, 'bytes': path.stat().st_size}
+            'selected': selected, 'tok_counts': dict(tokens_by_tokenizer),
+            'tokenizer_ids': sorted(tokens_by_tokenizer), 'manifest_schema_version': MANIFEST_SCHEMA_VERSION,
+            'tokenizer_sha256': EXPECTED_SHA, 'bytes': path.stat().st_size}
 
 def main() -> None:
     ap = argparse.ArgumentParser()
