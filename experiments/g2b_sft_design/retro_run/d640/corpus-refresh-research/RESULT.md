@@ -1,4 +1,4 @@
-Incomplete: pass 89 corrected damaging whitespace collapse; normalization-v1 manifests are invalidated and being regenerated. Full acquisition, manifest schema, dedup, quality and full contamination filters remain.
+Incomplete: pass 89 corrected whitespace handling; all 320 pinned CC shards are downloaded and size-verified, while v1 tokenization is running. Dedup, quality, full decontamination, schema agreement and final mix remain.
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
 Incomplete: pass 86 found zero exact 13-gram hits in the ten-shard sample against available refs; heldout200/full-corpus scans, all-320 dedup, quality and M1/M2 remain.
 
@@ -271,3 +271,7 @@ Next-difficulty: 4.0 — acquisition plus full-source dedup, quality and heldout
 Latest progress at pass89 start: pinned CC 248/320 SHA-verified (110,484,207,105 bytes); new v1-normalized outputs are being recomputed. Previous collapsed-whitespace CC/Vault/P2 token counts are superseded and must not be used. Correct v1 retro outputs: ArcadeRTFM 4,320 / 6,382,586 tokens; Pan Docs 75 / 107,275 tokens. P2, CC and Vault tokenizers now run with the corrected v1 normalizer; download continues.
 
 Next-difficulty: 4.0 — the cross-source corpus build is still underway.
+
+Latest: Common Corpus acquisition complete (320/320 G4a shards, 143,308,291,891 bytes; all present with exact manifest sizes, per-file SHA256 was required by aria2). Correct-normalizer v1 tokenization currently has 13 CC shards (139,110 docs / 1,130,572,674 tokens) and one FineWeb shard (812,684 docs / 1,021,881,730 tokens). P2 v1 rewrite is active; other Vault source groups are not yet processed with v1.
+
+Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.
