@@ -26,7 +26,8 @@ sys.path.insert(0, str(HERE))
 
 from analyze_log import analyze, markdown  # noqa: E402
 
-EXPECTED_SAMPLES = 16 * 4 * 7  # rows x conditions x reps (cart under PI runs last)
+EXPECTED_SAMPLES = 16 * 5 * 7  # rows x conditions x reps (cart under PI runs last)
+EXPECTED_INVALID_SAMPLES = 42  # DMEM rows under SP DMA and cart reads under PI
 
 
 def capture(live, port: str, rom: Path, out: Path, repeat: int, deadline_s: float) -> Path:
@@ -72,7 +73,7 @@ def main() -> None:
     ap.add_argument("--rom", type=Path, required=True)
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--port")
-    ap.add_argument("--repeats", type=int, default=2)
+    ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--deadline", type=float, default=300.0, help="seconds per repeat")
     a = ap.parse_args()
     import sc64_live as live
@@ -86,7 +87,7 @@ def main() -> None:
     live.guard()
     digest = hashlib.sha256(rom.read_bytes()).hexdigest()
     receipt = {"rom_sha256": digest, "repeats": [], "evidence": "PHYS"}
-    with sc64_session("cpu data path probe (b-5fbif.9)", wait_timeout=3600, hold_timeout=1200,
+    with sc64_session("cpu data path probe (b-5fbif.5)", wait_timeout=3600, hold_timeout=1200,
                       preflight_ping=True, teardown_reboot=True):
         out.mkdir(parents=True, exist_ok=False)
         shutil.copyfile(rom, out / rom.name)
@@ -101,10 +102,20 @@ def main() -> None:
             res = analyze(log_path, "PHYS", rom)
             (out / f"analysis-{repeat}.json").write_text(json.dumps(res, indent=2) + "\n")
             (out / f"analysis-{repeat}.md").write_text(markdown(res, "PHYS"))
-            receipt["repeats"].append({"log": log_path.name, "samples": res["sample_count"], "done": res["done"]})
-            if res["sample_count"] != EXPECTED_SAMPLES or not res["done"] or not res["done"]["ok"]:
+            compute = [e for e in res["table"] if e["cond"] == "sp_compute"]
+            compute_ok = len(compute) == 16 and all(
+                e["sp_active_whole_window"] is True and e["sp_dma_zero"] is True
+                and e["sp_compute_iters_median"] > 0 for e in compute
+            )
+            receipt["repeats"].append({"log": log_path.name, "samples": res["sample_count"],
+                                       "expected_invalid": res["expected_invalid_count"], "done": res["done"]})
+            if (res["sample_count"] != EXPECTED_SAMPLES or
+                    res["expected_invalid_count"] != EXPECTED_INVALID_SAMPLES or
+                    not res["done"] or res["done"]["expected_invalid"] != EXPECTED_INVALID_SAMPLES or
+                    not res["done"]["ok"] or not compute_ok):
                 (out / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
-                raise RuntimeError(f"repeat {repeat}: {res['sample_count']} samples, done={res['done']}")
+                raise RuntimeError(f"repeat {repeat}: samples={res['sample_count']} expected_invalid="
+                                   f"{res['expected_invalid_count']} compute_ok={compute_ok} done={res['done']}")
     (out / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
     print(f"PHYS_DONE {out}")
 

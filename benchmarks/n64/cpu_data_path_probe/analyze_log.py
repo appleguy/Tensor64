@@ -17,9 +17,9 @@ from pathlib import Path
 
 SAMPLE = re.compile(r"T64CPU,S,(.*)$")
 START = re.compile(r"T64CPU,START,(.*)$")
-DONE = re.compile(r"T64CPU,DONE,ok=(\d+),fail=(\d+),conflict_bad=(\d+)")
+DONE = re.compile(r"T64CPU,DONE,ok=(\d+),fail=(\d+),conflict_bad=(\d+)(?:,expected_invalid=(\d+))?")
 ROW = re.compile(r"T64CPU,ROW,id=(\d+),name=([a-z0-9_]+),bytes=(\d+),desc=(.*)$")
-CONDS = ("solo", "pi", "sp", "pisp")
+CONDS = ("solo", "pi", "sp", "sp_compute", "pisp")
 SP_DMA_BYTES = 2048
 
 
@@ -46,12 +46,17 @@ def parse(log: Path) -> dict:
                 "ticks": int(d["ticks"]), "ok": int(d["ok"]), "pi_busy_end": int(d["pi_busy_end"]),
                 "pi_dram_delta": int(d["pi_dram_delta"]), "sp_dmas": int(d["sp_dmas"]),
                 "sp_ok": int(d["sp_ok"]), "pi_data_ok": int(d["pi_data_ok"]), "conflict": int(d["conflict"]),
+                "sp_compute_iters": int(d.get("sp_compute_iters", "0")),
+                "expected_invalid": int(d.get("expected_invalid", "0")),
+                "invalid_reason": d.get("invalid_reason", "none"),
             })
         elif m := DONE.search(line):
-            done = {"ok": int(m.group(1)), "fail": int(m.group(2)), "conflict_bad": int(m.group(3))}
+            done = {"ok": int(m.group(1)), "fail": int(m.group(2)), "conflict_bad": int(m.group(3)),
+                    "expected_invalid": int(m.group(4) or 0)}
     if start is None:
         raise ValueError("no T64CPU,START line")
-    return {"start": start, "done": done, "rows": rows, "samples": samples}
+    return {"start": start, "done": done, "rows": rows, "samples": samples,
+            "expected_invalid_count": sum(s["expected_invalid"] for s in samples)}
 
 
 def summarize(parsed: dict) -> dict:
@@ -65,18 +70,25 @@ def summarize(parsed: dict) -> dict:
         med = statistics.median(ticks)
         nbytes = ss[0]["bytes"]
         with_pi = cond in ("pi", "pisp")
-        with_sp = cond in ("sp", "pisp")
+        with_sp_dma = cond in ("sp", "pisp")
+        with_sp = with_sp_dma or cond == "sp_compute"
+        expected_invalid = any(s["expected_invalid"] for s in ss)
+        invalid_reasons = sorted({s["invalid_reason"] for s in ss if s["expected_invalid"]})
         entry = {
             "row": row, "cond": cond, "n": len(ss), "bytes": nbytes,
             "ticks_median": med, "ticks_min": min(ticks), "ticks_max": max(ticks),
             "mbps_median": (nbytes * tps / med / 1e6) if nbytes and med else None,
             "data_ok": all(s["ok"] for s in ss),
+            "expected_invalid": expected_invalid,
+            "expected_invalid_reason": ",".join(invalid_reasons) if invalid_reasons else None,
             "conflict_row": bool(ss[0]["conflict"]),
             "pi_busy_whole_window": all(s["pi_busy_end"] for s in ss) if with_pi else None,
             "pi_data_ok": all(s["pi_data_ok"] for s in ss) if with_pi else None,
             "sp_active_whole_window": all(s["sp_ok"] for s in ss) if with_sp else None,
+            "sp_dma_zero": all(s["sp_dmas"] == 0 for s in ss) if cond == "sp_compute" else None,
+            "sp_compute_iters_median": statistics.median(s["sp_compute_iters"] for s in ss) if cond == "sp_compute" else None,
             "pi_window_mbps_median": statistics.median(s["pi_dram_delta"] * tps / s["ticks"] / 1e6 for s in ss) if with_pi else None,
-            "sp_window_mbps_median": statistics.median(s["sp_dmas"] * SP_DMA_BYTES * tps / s["ticks"] / 1e6 for s in ss) if with_sp else None,
+            "sp_window_mbps_median": statistics.median(s["sp_dmas"] * SP_DMA_BYTES * tps / s["ticks"] / 1e6 for s in ss) if with_sp_dma else None,
         }
         table.append(entry)
     solo = {e["row"]: e["ticks_median"] for e in table if e["cond"] == "solo"}
@@ -101,30 +113,37 @@ def markdown(summary: dict, evidence: str) -> str:
             return "-"
         if e["mbps_median"] is None:
             return "n/a"
-        flag = "" if e["data_ok"] else (" (conflict: data bad)" if e["conflict_row"] else " (DATA BAD)")
+        if e["expected_invalid"]:
+            flag = f" (EXPECTED INVALID: {e['expected_invalid_reason']})"
+        else:
+            flag = "" if e["data_ok"] else (" (conflict: data bad)" if e["conflict_row"] else " (DATA BAD)")
         valid = ""
         if e["pi_busy_whole_window"] is False:
             valid += " (PI idle by end)"
         if e["sp_active_whole_window"] is False:
             valid += " (SP inactive)"
+        if e["sp_dma_zero"] is True:
+            valid += " (SP active; no DMA)"
+        if e["sp_dma_zero"] is False:
+            valid += " (unexpected SP DMA)"
         return f"{e['mbps_median']:.2f}{flag}{valid}"
 
-    out = [f"| row ({evidence}) | bytes | solo MB/s | +PI MB/s | +SP MB/s | +PI+SP MB/s | PI+SP CPU time vs solo |",
-           "|---|---:|---:|---:|---:|---:|---:|"]
+    out = [f"| row ({evidence}) | bytes | solo MB/s | +PI MB/s | +SP DMA MB/s | +SP compute MB/s | +PI+SP MB/s | PI+SP CPU time vs solo |",
+           "|---|---:|---:|---:|---:|---:|---:|---:|"]
     for row, nbytes in rows:
         e = by.get((row, "pisp"))
         slow = f"{e['cpu_time_vs_solo']:.3f}x" if e and e["cpu_time_vs_solo"] else "-"
-        out.append(f"| {row} | {nbytes} | {cell(row, 'solo')} | {cell(row, 'pi')} | {cell(row, 'sp')} | {cell(row, 'pisp')} | {slow} |")
-    out += ["", f"| row ({evidence}) | PI MB/s in window (+PI) | PI MB/s (+PI+SP) | SP MB/s in window (+SP) | SP MB/s (+PI+SP) |",
-            "|---|---:|---:|---:|---:|"]
+        out.append(f"| {row} | {nbytes} | {cell(row, 'solo')} | {cell(row, 'pi')} | {cell(row, 'sp')} | {cell(row, 'sp_compute')} | {cell(row, 'pisp')} | {slow} |")
+    out += ["", f"| row ({evidence}) | PI MB/s in window (+PI) | PI MB/s (+PI+SP) | SP DMA MB/s (+SP) | SP DMA MB/s (+PI+SP) | SP compute iterations (+SP compute) |",
+            "|---|---:|---:|---:|---:|---:|"]
 
     def f(v):
         return "-" if v is None else f"{v:.2f}"
     for row, _ in rows:
         a, b = by.get((row, "pi"), {}), by.get((row, "pisp"), {})
-        c, d = by.get((row, "sp"), {}), by.get((row, "pisp"), {})
+        c, d, compute = by.get((row, "sp"), {}), by.get((row, "pisp"), {}), by.get((row, "sp_compute"), {})
         out.append(f"| {row} | {f(a.get('pi_window_mbps_median'))} | {f(b.get('pi_window_mbps_median'))} | "
-                   f"{f(c.get('sp_window_mbps_median'))} | {f(d.get('sp_window_mbps_median'))} |")
+                   f"{f(c.get('sp_window_mbps_median'))} | {f(d.get('sp_window_mbps_median'))} | {f(compute.get('sp_compute_iters_median'))} |")
     return "\n".join(out) + "\n"
 
 
@@ -137,7 +156,7 @@ def analyze(log: Path, evidence: str, rom: Path | None = None) -> dict:
         "log_sha256": hashlib.sha256(log.read_bytes()).hexdigest(),
         "rom_sha256": hashlib.sha256(rom.read_bytes()).hexdigest() if rom and rom.is_file() else None,
         "start": parsed["start"], "done": parsed["done"], "rows": parsed["rows"],
-        "sample_count": len(parsed["samples"]), **summary,
+        "sample_count": len(parsed["samples"]), "expected_invalid_count": parsed["expected_invalid_count"], **summary,
     }
 
 

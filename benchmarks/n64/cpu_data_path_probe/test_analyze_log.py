@@ -9,13 +9,15 @@ from analyze_log import analyze, markdown
 LOG = """T64CPU,START,build=deadbeef,ticks_per_sec=46875000,reps=3,pi_bytes=524288,sp_dma_bytes=2048
 T64CPU,ROW,id=0,name=idle,bytes=0,desc=spin
 T64CPU,ROW,id=1,name=ld_cold,bytes=65536,desc=cold LD
-{samples}T64CPU,DONE,ok=1,fail=0,conflict_bad=0
+{samples}T64CPU,DONE,ok=1,fail=0,conflict_bad=0,expected_invalid=0
 """
 
 
-def sample(row, cond, rep, nbytes, ticks, pi_end=0, pid=0, spd=0, ok=1):
+def sample(row, cond, rep, nbytes, ticks, pi_end=0, pid=0, spd=0, ok=1, spok=1,
+           sp_compute_iters=0, expected_invalid=0, invalid_reason="none"):
     return (f"T64CPU,S,row={row},cond={cond},rep={rep},bytes={nbytes},ticks={ticks},ok={ok},pi_busy_end={pi_end},"
-            f"pi_dram_delta={pid},sp_dmas={spd},sp_ok=1,pi_data_ok=1,conflict=0\n")
+            f"pi_dram_delta={pid},sp_dmas={spd},sp_compute_iters={sp_compute_iters},sp_ok={spok},pi_data_ok=1,"
+            f"conflict=0,expected_invalid={expected_invalid},invalid_reason={invalid_reason}\n")
 
 
 class AnalyzeTest(unittest.TestCase):
@@ -40,7 +42,7 @@ class AnalyzeTest(unittest.TestCase):
         self.assertTrue(pisp["pi_busy_whole_window"])
         self.assertAlmostEqual(pisp["sp_window_mbps_median"], 100 * 2048 * 46875000 / 104500 / 1e6)
         self.assertIsNone(by[("idle", "sp")]["mbps_median"])
-        self.assertEqual(res["done"], {"ok": 1, "fail": 0, "conflict_bad": 0})
+        self.assertEqual(res["done"], {"ok": 1, "fail": 0, "conflict_bad": 0, "expected_invalid": 0})
         self.assertIn("| ld_cold | 65536 |", markdown(res, "EMU"))
 
     def test_bad_data_flagged(self):
@@ -51,6 +53,32 @@ class AnalyzeTest(unittest.TestCase):
             res = analyze(p, "PHYS")
         self.assertFalse(res["table"][0]["data_ok"])
         self.assertIn("DATA BAD", markdown(res, "PHYS"))
+
+    def test_expected_invalid_and_compute_only_no_dma(self):
+        s = sample("dmem_lw", "sp", 0, 16384, 95000, spd=30, ok=0,
+                   expected_invalid=1, invalid_reason="sp_dmem")
+        s += "".join(sample("ld_cold", "sp_compute", rep, 65536, 100000,
+                            spd=0, spok=1, sp_compute_iters=1000 + rep)
+                      for rep in range(3))
+        log = LOG.format(samples=s).replace(
+            "T64CPU,DONE,ok=1,fail=0,conflict_bad=0,expected_invalid=0",
+            "T64CPU,DONE,ok=1,fail=0,conflict_bad=0,expected_invalid=1")
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "log.txt"
+            p.write_text(log)
+            res = analyze(p, "PHYS")
+        by = {(e["row"], e["cond"]): e for e in res["table"]}
+        invalid = by[("dmem_lw", "sp")]
+        self.assertTrue(invalid["expected_invalid"])
+        self.assertEqual(invalid["expected_invalid_reason"], "sp_dmem")
+        self.assertIn("EXPECTED INVALID: sp_dmem", markdown(res, "PHYS"))
+        compute = by[("ld_cold", "sp_compute")]
+        self.assertTrue(compute["sp_active_whole_window"])
+        self.assertTrue(compute["sp_dma_zero"])
+        self.assertEqual(compute["sp_compute_iters_median"], 1001)
+        self.assertIsNone(compute["sp_window_mbps_median"])
+        self.assertIn("SP active; no DMA", markdown(res, "PHYS"))
+        self.assertEqual(res["expected_invalid_count"], 1)
 
 
 class PriceTest(unittest.TestCase):

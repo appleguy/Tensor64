@@ -6,7 +6,7 @@
  * uncached LD/LW/SD/SW, CPU reads/writes of SP DMEM and CPU reads direct from
  * cartridge space.  Every row runs alone, under a concurrent PI DMA, under a
  * concurrent SP DMA (an RSP loop streaming 2 KiB RDRAM->DMEM reads back to
- * back) and under both (the PI+SP+CPU triple contention).
+ * back), with compute-only RSP activity, and under both (PI+SP+CPU contention).
  *
  * Output: T64CPU lines on the SC64 USB log (console) or ISViewer (Ares).
  * Ticks are CP0 Count (TICKS_PER_SECOND, 46.875 MHz nominal).  Each timed
@@ -27,6 +27,7 @@
 #endif
 
 DEFINE_RSP_UCODE(rsp_dma_loop);
+DEFINE_RSP_UCODE(rsp_compute_loop);
 
 #define KB 1024u
 #define STREAM (64u * KB)       /* cached stream rows: 8x the 8 KiB D-cache */
@@ -64,8 +65,8 @@ static uint64_t sum_src, sum_src_even, sum_src_unc, sum_src_unc_w, sum_warm, sum
 static uint64_t g_seed;
 static uint32_t g_dmem_last;
 
-enum { C_SOLO = 0, C_PI = 1, C_SP = 2, C_PISP = 3, NCOND = 4 };
-static const char *const cname[NCOND] = {"solo", "pi", "sp", "pisp"};
+enum { C_SOLO = 0, C_PI = 1, C_SP = 2, C_SP_COMPUTE = 3, C_PISP = 4, NCOND = 5 };
+static const char *const cname[NCOND] = {"solo", "pi", "sp", "sp_compute", "pisp"};
 
 static inline uint32_t payload_word(uint32_t k) { return (k * 0x9E3779B1u) ^ 0xA5A5F00Du; }
 
@@ -288,10 +289,11 @@ static const row_t rows[] = {
 #define ROW_CART (NROWS - 1)
 
 /* ----------------------------------------------------------------- driver */
-static unsigned g_fail, g_conflict_bad;
+static unsigned g_fail, g_conflict_bad, g_expected_invalid;
 
-static void rsp_start(void)
+static void rsp_start(int compute_only)
 {
+    rsp_load(compute_only ? &rsp_compute_loop : &rsp_dma_loop);
     SP_DMEM[SP_COUNTER_OFF / 4] = 0;
     SP_DMEM[SP_BASE_OFF / 4] = PhysicalAddr(spring);
     *SP_STATUS = SP_WSTATUS_CLEAR_SIG0;
@@ -325,8 +327,10 @@ static int pi_data_ok(void)
 static void run_block(unsigned r, unsigned c, int conflict)
 {
     const row_t *row = &rows[r];
-    const int with_pi = (c == C_PI || c == C_PISP), with_sp = (c == C_SP || c == C_PISP);
-    uint32_t ticks[REPS], pib[REPS], spd[REPS];
+    const int with_pi = (c == C_PI || c == C_PISP);
+    const int with_sp_dma = (c == C_SP || c == C_PISP);
+    const int with_sp = with_sp_dma || c == C_SP_COMPUTE;
+    uint32_t ticks[REPS], pib[REPS], spd[REPS], spiters[REPS];
     uint8_t ok[REPS], piend[REPS], spok[REPS];
     for (unsigned rep = 0; rep < REPS; rep++) {
         g_seed = 0x0123456789ABCDEFull + 0x10001ull * rep + 0x100000000ull * r + 0x1000000000ull * c;
@@ -345,17 +349,26 @@ static void run_block(unsigned r, unsigned c, int conflict)
         ticks[rep] = t1 - t0;
         pib[rep] = with_pi ? pd1 - pd0 : 0;
         piend[rep] = with_pi ? (pst & 1u) : 0;
-        spd[rep] = with_sp ? sc1 - sc0 : 0;
+        spd[rep] = with_sp_dma ? sc1 - sc0 : 0;
+        spiters[rep] = c == C_SP_COMPUTE ? sc1 - sc0 : 0;
         spok[rep] = with_sp ? (!(sps & SP_STATUS_HALTED) && sc1 > sc0) : 1;
         ok[rep] = (uint8_t)row->check(res);
     }
     const int pdok = with_pi ? pi_data_ok() : 1;
     for (unsigned rep = 0; rep < REPS; rep++) {
-        const int good = ok[rep] && spok[rep] && pdok;
-        if (!good) { if (conflict) g_conflict_bad++; else g_fail++; }
+        const char *invalid_reason = NULL;
+        if ((!strcmp(row->name, "dmem_lw") || !strcmp(row->name, "dmem_sw")) &&
+                (c == C_SP || c == C_PISP)) invalid_reason = "sp_dmem";
+        if (r == ROW_CART && (c == C_PI || c == C_PISP)) invalid_reason = "cart_pi";
+        const int expected_invalid = invalid_reason != NULL;
+        const int good = spok[rep] && pdok && (ok[rep] || expected_invalid);
+        if (expected_invalid) g_expected_invalid++;
+        if (conflict && !ok[rep]) g_conflict_bad++;
+        if (!good) g_fail++;
         debugf("T64CPU,S,row=%s,cond=%s,rep=%u,bytes=%" PRIu32 ",ticks=%" PRIu32 ",ok=%u,pi_busy_end=%u,pi_dram_delta=%" PRIu32
-               ",sp_dmas=%" PRIu32 ",sp_ok=%u,pi_data_ok=%d,conflict=%d\n",
-               row->name, cname[c], rep, row->bytes, ticks[rep], ok[rep], piend[rep], pib[rep], spd[rep], spok[rep], pdok, conflict);
+               ",sp_dmas=%" PRIu32 ",sp_compute_iters=%" PRIu32 ",sp_ok=%u,pi_data_ok=%d,conflict=%d,expected_invalid=%u,invalid_reason=%s\n",
+               row->name, cname[c], rep, row->bytes, ticks[rep], ok[rep], piend[rep], pib[rep], spd[rep], spiters[rep], spok[rep], pdok, conflict,
+               expected_invalid, invalid_reason ? invalid_reason : "none");
     }
     sc64aux_poll();
 }
@@ -397,7 +410,6 @@ int main(void)
     sc64aux_init(NULL);
     t64_status_init("cpu_data_path_probe", T64_BUILD_SHA);
     rsp_init();
-    rsp_load(&rsp_dma_loop);
     init_data();
     dom1_control();
     debugf("T64CPU,START,build=%s,ticks_per_sec=%u,reps=%u,pi_bytes=%u,sp_dma_bytes=%u,dom1_fast=5/4/15/0,dom1_control=5/5/15/1,"
@@ -407,24 +419,24 @@ int main(void)
     for (unsigned r = 0; r < NROWS; r++)
         debugf("T64CPU,ROW,id=%u,name=%s,bytes=%" PRIu32 ",desc=%s\n", r, rows[r].name, rows[r].bytes, rows[r].desc);
 
-    static const unsigned order[NCOND] = {C_SOLO, C_SP, C_PI, C_PISP};
+    static const unsigned order[NCOND] = {C_SOLO, C_SP, C_SP_COMPUTE, C_PI, C_PISP};
     for (unsigned oi = 0; oi < NCOND; oi++) {
         const unsigned c = order[oi];
-        if (c == C_SP || c == C_PISP) rsp_start();
+        if (c == C_SP || c == C_SP_COMPUTE || c == C_PISP) rsp_start(c == C_SP_COMPUTE);
         for (unsigned r = 0; r < NROWS; r++) {
             if (r == ROW_CART && (c == C_PI || c == C_PISP)) continue;  /* run last, see below */
             run_block(r, c, 0);
         }
-        if (c == C_SP || c == C_PISP) rsp_stop();
+        if (c == C_SP || c == C_SP_COMPUTE || c == C_PISP) rsp_stop();
         debugf("T64CPU,COND_DONE,cond=%s,fail=%u\n", cname[c], g_fail);
     }
     /* CPU reads of PI space while a PI DMA is in flight share the PI bus; the
      * result is architecturally a conflict.  Run it last so earlier rows are
      * already logged; data mismatches here are reported, not failures. */
     run_block(ROW_CART, C_PI, 1);
-    rsp_start();
+    rsp_start(0);
     run_block(ROW_CART, C_PISP, 1);
     rsp_stop();
-    debugf("T64CPU,DONE,ok=%d,fail=%u,conflict_bad=%u\n", g_fail == 0, g_fail, g_conflict_bad);
+    debugf("T64CPU,DONE,ok=%d,fail=%u,conflict_bad=%u,expected_invalid=%u\n", g_fail == 0, g_fail, g_conflict_bad, g_expected_invalid);
     for (;;) { sc64aux_poll(); wait_ms(10); }
 }
