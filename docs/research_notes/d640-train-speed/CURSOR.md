@@ -183,6 +183,10 @@ FINALIZE search round 68 (2026-11-17 UTC): five existing-topic queries on small-
 FINALIZE search round 69 (2026-11-17 UTC): five existing-topic queries on Muon, fused AdamW, recurrent packing, Runpod spot, and 3090/3070/4090 124M; surfaced only already-known sources or non-training hits, no new relevant candidate opened.
 FINALIZE search round 70 (2026-11-17 UTC): five existing-topic queries on compile, small MoE, 3070, M5 MPS, and Runpod spot APIs. Opened/saved S287: M1 Max GPT-2 124M MPS 4,024 tok/s at fp32/batch4×256; adjacent device/workload and does not change the separate-experiment fleet recommendation. No new adoption candidate. R68–R70 are the final three search rounds; passes R69–R70 meet the two-consecutive-source-stable saturation rule for each checklist topic.
 Ledger now 303 source rows / 228 unique URLs; 242 search rows.
-M1 dispatch status: `chatgpt-beta-run send` ticket 4af912 is queued with `sent:false` (Web queue full: two unresolved turns); runner explicitly says pump will send when a slot frees and do not retry. Do not record M1 fired/reviewed; M2 and integration remain pending.
+M1 dispatch history: ticket `4af912` first queued with `sent:false` while slots were full; the FIFO admission pump later sent it (receipt at `docs/research_notes/d640-train-speed/WEB_M1.marker`). Do not retry it. M1 response review/M2 still pending.
 Pass 63 finalization: integration Beads item `t-train.28.3` created for `t64-train-perf`; no M1 send/review or M2 final round yet. Ticket `4af912` remains pending; no retry. Saturation is established for the existing topics, but the stop condition is not met until the actual M1/M2 reviews are completed and verdicts folded into RESULT.md.
 Pass 64 (2026-11-17 05:32 UTC): `chatgpt-beta-run occupancy` shows 1/2 slots occupied and ticket `4af912` still #1 in queue at 12 minutes; marker absent. Runner source confirms queued sends are replayed FIFO by web-pump. Do not retry or invoke shared pump; M1/M2 stop gate remains open.
+
+## Milestones
+[fired 2026-11-17] /Volumes/NVM/AI_Agent_Runtime/web-runs/observed-paperclipweb/6afbe7ba-c918-83e8-acf3-ed57d0439a2d (M1 Extra High; ticket 4af912 sent by FIFO pump).
+M1 state at 2026-11-17 05:37 UTC: generating=true; no reply reviewed yet, M2 not fired.

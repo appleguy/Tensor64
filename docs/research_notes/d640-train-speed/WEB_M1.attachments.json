@@ -1,0 +1,17 @@
+[
+  {
+    "name": "RESULT.md",
+    "bytes": 123514,
+    "sha256": "5407e038d13044ef8ab63831d72d2aa6c0a709c50b6504be98a53ccb3e72c4cf"
+  },
+  {
+    "name": "GOAL.md",
+    "bytes": 10269,
+    "sha256": "c2d942a78aef7f714bb4045b235be5fda61bbe0fffbea718278adce9e3e2f180"
+  },
+  {
+    "name": "CURSOR.md",
+    "bytes": 61905,
+    "sha256": "04c9b6e041ac81ac942fe72e3f1508581c145aa5a8442ec2c6e0ff3273b4c330"
+  }
+]

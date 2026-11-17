@@ -1,4 +1,9 @@
-Incomplete: pass 64, integration queued; M1 remains unsent/unreviewed and M2 pending.
+Incomplete: pass 65, M1 fired and generating; review, M2 and integration handoff remain pending.
+
+## Pass 65: M1 draft dispatched
+- The FIFO admission pump sent M1 at 2026-11-17 05:35 UTC, Extra High, to [the PaperclipWeb thread](https://chatgpt.com/g/g-p-6aeae2c708f88191a40dbe10a0cdd678-paperclipweb/c/6afbe7ba-c918-83e8-acf3-ed57d0439a2d); admission ticket `4af912` moved to `done/4af912.sent`. The runner receipt confirms `sent=true`; this is a fired draft, not a reviewed result.
+- Read-only `state --url` at 05:37 UTC reported `generating:true`, one user prompt and one assistant response underway, no page error, and Extra High effort. M1 review remains pending; do not fire M2 until the final response is read and its gaps are folded into the synthesis.
+- Integration item `t-train.28.3` remains queued for `t64-train-perf`; final adoption is still gated on M1/M2 review. No D640 hardware job or cloud spend.
 
 ## Pass 64: admission ticket and current Web occupancy
 - Checked `chatgpt-beta-run occupancy` at 2026-11-17 05:32 UTC: one of two slots occupied, ticket `4af912` still queue position 1 (12 minutes); the M1 marker is still absent. M1 is therefore not sent, and M2 remains dependent on receiving and reviewing M1.
