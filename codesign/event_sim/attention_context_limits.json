@@ -1,0 +1,1050 @@
+{
+ "assumptions": {
+  "rdram_bytes": 8388608,
+  "kv_budgets": {
+   "streamed": 3145728,
+   "resident6MB": 1048576
+  },
+  "system_prompt_tokens": 32,
+  "pi_ticks_per_byte": 2.4078,
+  "timing_label": "SIM-TICK extrapolated (Falcon physical slope ctx 15/34); Monad has no physical capture"
+ },
+ "models": {
+  "PleIAs/Monad": {
+   "kv_elems_per_position": 32768,
+   "mamba_state_elements": 0,
+   "rows": [
+    {
+     "ctx": 32,
+     "kv_format": "FP32",
+     "kv_bytes": 4194304,
+     "mamba_state_bytes": 0,
+     "rdram_bytes": 4194304,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 1048576,
+      "spill_pi_ms_floor": 53.86,
+      "decode_ms_per_token": 4326.1
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 3145728,
+      "spill_pi_ms_floor": 161.58,
+      "decode_ms_per_token": 4433.9
+     },
+     "decode_ms_no_spill_model": 4272.3,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model PleIAs/Monad --ctx 32 --kv FP32` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 32,
+     "kv_format": "FP16",
+     "kv_bytes": 2097152,
+     "mamba_state_bytes": 0,
+     "rdram_bytes": 2097152,
+     "streamed": {
+      "fits_rdram": true,
+      "spill_bytes": 0,
+      "spill_pi_ms_floor": 0.0,
+      "decode_ms_per_token": 3715.2
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 1048576,
+      "spill_pi_ms_floor": 53.86,
+      "decode_ms_per_token": 3769.1
+     },
+     "decode_ms_no_spill_model": 3715.2,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model PleIAs/Monad --ctx 32 --kv FP16` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 32,
+     "kv_format": "Q15",
+     "kv_bytes": 2097152,
+     "mamba_state_bytes": 0,
+     "rdram_bytes": 2097152,
+     "streamed": {
+      "fits_rdram": true,
+      "spill_bytes": 0,
+      "spill_pi_ms_floor": 0.0,
+      "decode_ms_per_token": 3715.2
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 1048576,
+      "spill_pi_ms_floor": 53.86,
+      "decode_ms_per_token": 3769.1
+     },
+     "decode_ms_no_spill_model": 3715.2,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model PleIAs/Monad --ctx 32 --kv Q15` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 32,
+     "kv_format": "INT8",
+     "kv_bytes": 1048576,
+     "mamba_state_bytes": 0,
+     "rdram_bytes": 1048576,
+     "streamed": {
+      "fits_rdram": true,
+      "spill_bytes": 0,
+      "spill_pi_ms_floor": 0.0,
+      "decode_ms_per_token": 3436.7
+     },
+     "resident6MB": {
+      "fits_rdram": true,
+      "spill_bytes": 0,
+      "spill_pi_ms_floor": 0.0,
+      "decode_ms_per_token": 3436.7
+     },
+     "decode_ms_no_spill_model": 3436.7,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model PleIAs/Monad --ctx 32 --kv INT8` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 48,
+     "kv_format": "FP32",
+     "kv_bytes": 6291456,
+     "mamba_state_bytes": 0,
+     "rdram_bytes": 6291456,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 3145728,
+      "spill_pi_ms_floor": 161.58,
+      "decode_ms_per_token": 5057.2
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 5242880,
+      "spill_pi_ms_floor": 269.31,
+      "decode_ms_per_token": 5164.9
+     },
+     "decode_ms_no_spill_model": 4895.6,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model PleIAs/Monad --ctx 48 --kv FP32` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 48,
+     "kv_format": "FP16",
+     "kv_bytes": 3145728,
+     "mamba_state_bytes": 0,
+     "rdram_bytes": 3145728,
+     "streamed": {
+      "fits_rdram": true,
+      "spill_bytes": 0,
+      "spill_pi_ms_floor": 0.0,
+      "decode_ms_per_token": 4062.7
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 2097152,
+      "spill_pi_ms_floor": 107.72,
+      "decode_ms_per_token": 4170.4
+     },
+     "decode_ms_no_spill_model": 4062.7,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model PleIAs/Monad --ctx 48 --kv FP16` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 48,
+     "kv_format": "Q15",
+     "kv_bytes": 3145728,
+     "mamba_state_bytes": 0,
+     "rdram_bytes": 3145728,
+     "streamed": {
+      "fits_rdram": true,
+      "spill_bytes": 0,
+      "spill_pi_ms_floor": 0.0,
+      "decode_ms_per_token": 4062.7
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 2097152,
+      "spill_pi_ms_floor": 107.72,
+      "decode_ms_per_token": 4170.4
+     },
+     "decode_ms_no_spill_model": 4062.7,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model PleIAs/Monad --ctx 48 --kv Q15` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 48,
+     "kv_format": "INT8",
+     "kv_bytes": 1572864,
+     "mamba_state_bytes": 0,
+     "rdram_bytes": 1572864,
+     "streamed": {
+      "fits_rdram": true,
+      "spill_bytes": 0,
+      "spill_pi_ms_floor": 0.0,
+      "decode_ms_per_token": 3646.2
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 524288,
+      "spill_pi_ms_floor": 26.93,
+      "decode_ms_per_token": 3673.1
+     },
+     "decode_ms_no_spill_model": 3646.2,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model PleIAs/Monad --ctx 48 --kv INT8` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 64,
+     "kv_format": "FP32",
+     "kv_bytes": 8388608,
+     "mamba_state_bytes": 0,
+     "rdram_bytes": 8388608,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 5242880,
+      "spill_pi_ms_floor": 269.31,
+      "decode_ms_per_token": 5788.2
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 7340032,
+      "spill_pi_ms_floor": 377.03,
+      "decode_ms_per_token": 5895.9
+     },
+     "decode_ms_no_spill_model": 5518.9,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model PleIAs/Monad --ctx 64 --kv FP32` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 64,
+     "kv_format": "FP16",
+     "kv_bytes": 4194304,
+     "mamba_state_bytes": 0,
+     "rdram_bytes": 4194304,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 1048576,
+      "spill_pi_ms_floor": 53.86,
+      "decode_ms_per_token": 4464.0
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 3145728,
+      "spill_pi_ms_floor": 161.58,
+      "decode_ms_per_token": 4571.7
+     },
+     "decode_ms_no_spill_model": 4410.1,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model PleIAs/Monad --ctx 64 --kv FP16` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 64,
+     "kv_format": "Q15",
+     "kv_bytes": 4194304,
+     "mamba_state_bytes": 0,
+     "rdram_bytes": 4194304,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 1048576,
+      "spill_pi_ms_floor": 53.86,
+      "decode_ms_per_token": 4464.0
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 3145728,
+      "spill_pi_ms_floor": 161.58,
+      "decode_ms_per_token": 4571.7
+     },
+     "decode_ms_no_spill_model": 4410.1,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model PleIAs/Monad --ctx 64 --kv Q15` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 64,
+     "kv_format": "INT8",
+     "kv_bytes": 2097152,
+     "mamba_state_bytes": 0,
+     "rdram_bytes": 2097152,
+     "streamed": {
+      "fits_rdram": true,
+      "spill_bytes": 0,
+      "spill_pi_ms_floor": 0.0,
+      "decode_ms_per_token": 3855.7
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 1048576,
+      "spill_pi_ms_floor": 53.86,
+      "decode_ms_per_token": 3909.5
+     },
+     "decode_ms_no_spill_model": 3855.7,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model PleIAs/Monad --ctx 64 --kv INT8` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 128,
+     "kv_format": "FP32",
+     "kv_bytes": 16777216,
+     "mamba_state_bytes": 0,
+     "rdram_bytes": 16777216,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 13631488,
+      "spill_pi_ms_floor": 700.2,
+      "decode_ms_per_token": 8712.3
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 15728640,
+      "spill_pi_ms_floor": 807.92,
+      "decode_ms_per_token": 8820.1
+     },
+     "decode_ms_no_spill_model": 8012.1,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model PleIAs/Monad --ctx 128 --kv FP32` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 128,
+     "kv_format": "FP16",
+     "kv_bytes": 8388608,
+     "mamba_state_bytes": 0,
+     "rdram_bytes": 8388608,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 5242880,
+      "spill_pi_ms_floor": 269.31,
+      "decode_ms_per_token": 6069.2
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 7340032,
+      "spill_pi_ms_floor": 377.03,
+      "decode_ms_per_token": 6176.9
+     },
+     "decode_ms_no_spill_model": 5799.8,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model PleIAs/Monad --ctx 128 --kv FP16` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 128,
+     "kv_format": "Q15",
+     "kv_bytes": 8388608,
+     "mamba_state_bytes": 0,
+     "rdram_bytes": 8388608,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 5242880,
+      "spill_pi_ms_floor": 269.31,
+      "decode_ms_per_token": 6069.2
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 7340032,
+      "spill_pi_ms_floor": 377.03,
+      "decode_ms_per_token": 6176.9
+     },
+     "decode_ms_no_spill_model": 5799.8,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model PleIAs/Monad --ctx 128 --kv Q15` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 128,
+     "kv_format": "INT8",
+     "kv_bytes": 4194304,
+     "mamba_state_bytes": 0,
+     "rdram_bytes": 4194304,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 1048576,
+      "spill_pi_ms_floor": 53.86,
+      "decode_ms_per_token": 4747.6
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 3145728,
+      "spill_pi_ms_floor": 161.58,
+      "decode_ms_per_token": 4855.3
+     },
+     "decode_ms_no_spill_model": 4693.7,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model PleIAs/Monad --ctx 128 --kv INT8` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 256,
+     "kv_format": "FP32",
+     "kv_bytes": 33554432,
+     "mamba_state_bytes": 0,
+     "rdram_bytes": 33554432,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 30408704,
+      "spill_pi_ms_floor": 1561.99,
+      "decode_ms_per_token": 14560.6
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 32505856,
+      "spill_pi_ms_floor": 1669.71,
+      "decode_ms_per_token": 14668.3
+     },
+     "decode_ms_no_spill_model": 12998.6,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model PleIAs/Monad --ctx 256 --kv FP32` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 256,
+     "kv_format": "FP16",
+     "kv_bytes": 16777216,
+     "mamba_state_bytes": 0,
+     "rdram_bytes": 16777216,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 13631488,
+      "spill_pi_ms_floor": 700.2,
+      "decode_ms_per_token": 9279.5
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 15728640,
+      "spill_pi_ms_floor": 807.92,
+      "decode_ms_per_token": 9387.3
+     },
+     "decode_ms_no_spill_model": 8579.3,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model PleIAs/Monad --ctx 256 --kv FP16` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 256,
+     "kv_format": "Q15",
+     "kv_bytes": 16777216,
+     "mamba_state_bytes": 0,
+     "rdram_bytes": 16777216,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 13631488,
+      "spill_pi_ms_floor": 700.2,
+      "decode_ms_per_token": 9279.5
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 15728640,
+      "spill_pi_ms_floor": 807.92,
+      "decode_ms_per_token": 9387.3
+     },
+     "decode_ms_no_spill_model": 8579.3,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model PleIAs/Monad --ctx 256 --kv Q15` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 256,
+     "kv_format": "INT8",
+     "kv_bytes": 8388608,
+     "mamba_state_bytes": 0,
+     "rdram_bytes": 8388608,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 5242880,
+      "spill_pi_ms_floor": 269.31,
+      "decode_ms_per_token": 6639.0
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 7340032,
+      "spill_pi_ms_floor": 377.03,
+      "decode_ms_per_token": 6746.8
+     },
+     "decode_ms_no_spill_model": 6369.7,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model PleIAs/Monad --ctx 256 --kv INT8` (script to be written; reports token agreement %)."
+    }
+   ],
+   "prefill_decode": [
+    {
+     "ctx_prompt_tokens": 32,
+     "prefill_s": 108.1,
+     "decode_ms_per_token_at_ctx": 3715.2,
+     "sysprompt_tokens": 32,
+     "sysprompt_prefill_s": 108.1,
+     "sysprompt_kv_bytes_fp16": 2097152,
+     "sysprompt_cart_dma_ms_floor": 107.7,
+     "sysprompt_saving_s": 108.0
+    },
+    {
+     "ctx_prompt_tokens": 48,
+     "prefill_s": 170.5,
+     "decode_ms_per_token_at_ctx": 4062.7,
+     "sysprompt_tokens": 32,
+     "sysprompt_prefill_s": 108.1,
+     "sysprompt_kv_bytes_fp16": 2097152,
+     "sysprompt_cart_dma_ms_floor": 107.7,
+     "sysprompt_saving_s": 108.0
+    },
+    {
+     "ctx_prompt_tokens": 64,
+     "prefill_s": 238.5,
+     "decode_ms_per_token_at_ctx": 4410.1,
+     "sysprompt_tokens": 32,
+     "sysprompt_prefill_s": 108.1,
+     "sysprompt_kv_bytes_fp16": 2097152,
+     "sysprompt_cart_dma_ms_floor": 107.7,
+     "sysprompt_saving_s": 108.0
+    },
+    {
+     "ctx_prompt_tokens": 128,
+     "prefill_s": 565.9,
+     "decode_ms_per_token_at_ctx": 5799.8,
+     "sysprompt_tokens": 32,
+     "sysprompt_prefill_s": 108.1,
+     "sysprompt_kv_bytes_fp16": 2097152,
+     "sysprompt_cart_dma_ms_floor": 107.7,
+     "sysprompt_saving_s": 108.0
+    },
+    {
+     "ctx_prompt_tokens": 256,
+     "prefill_s": 1487.5,
+     "decode_ms_per_token_at_ctx": 8579.3,
+     "sysprompt_tokens": 32,
+     "sysprompt_prefill_s": 108.1,
+     "sysprompt_kv_bytes_fp16": 2097152,
+     "sysprompt_cart_dma_ms_floor": 107.7,
+     "sysprompt_saving_s": 108.0
+    }
+   ]
+  },
+  "tiiuae/Falcon-H1-Tiny-90M-Instruct": {
+   "kv_elems_per_position": 6144,
+   "mamba_state_elements": 1179648,
+   "rows": [
+    {
+     "ctx": 32,
+     "kv_format": "FP32",
+     "kv_bytes": 786432,
+     "mamba_state_bytes": 4718592,
+     "rdram_bytes": 5505024,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 786432,
+      "spill_pi_ms_floor": 40.4,
+      "decode_ms_per_token": 5245.4
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 786432,
+      "spill_pi_ms_floor": 40.4,
+      "decode_ms_per_token": 5245.4
+     },
+     "decode_ms_no_spill_model": 5205.0,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model tiiuae/Falcon-H1-Tiny-90M-Instruct --ctx 32 --kv FP32` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 32,
+     "kv_format": "FP16",
+     "kv_bytes": 393216,
+     "mamba_state_bytes": 2359296,
+     "rdram_bytes": 2752512,
+     "streamed": {
+      "fits_rdram": true,
+      "spill_bytes": 0,
+      "spill_pi_ms_floor": 0.0,
+      "decode_ms_per_token": 5100.5
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 393216,
+      "spill_pi_ms_floor": 20.2,
+      "decode_ms_per_token": 5120.7
+     },
+     "decode_ms_no_spill_model": 5100.5,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model tiiuae/Falcon-H1-Tiny-90M-Instruct --ctx 32 --kv FP16` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 32,
+     "kv_format": "Q15",
+     "kv_bytes": 393216,
+     "mamba_state_bytes": 2359296,
+     "rdram_bytes": 2752512,
+     "streamed": {
+      "fits_rdram": true,
+      "spill_bytes": 0,
+      "spill_pi_ms_floor": 0.0,
+      "decode_ms_per_token": 5100.5
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 393216,
+      "spill_pi_ms_floor": 20.2,
+      "decode_ms_per_token": 5120.7
+     },
+     "decode_ms_no_spill_model": 5100.5,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model tiiuae/Falcon-H1-Tiny-90M-Instruct --ctx 32 --kv Q15` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 32,
+     "kv_format": "INT8",
+     "kv_bytes": 196608,
+     "mamba_state_bytes": 2359296,
+     "rdram_bytes": 2555904,
+     "streamed": {
+      "fits_rdram": true,
+      "spill_bytes": 0,
+      "spill_pi_ms_floor": 0.0,
+      "decode_ms_per_token": 5048.3
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 196608,
+      "spill_pi_ms_floor": 10.1,
+      "decode_ms_per_token": 5058.4
+     },
+     "decode_ms_no_spill_model": 5048.3,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model tiiuae/Falcon-H1-Tiny-90M-Instruct --ctx 32 --kv INT8` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 48,
+     "kv_format": "FP32",
+     "kv_bytes": 1179648,
+     "mamba_state_bytes": 4718592,
+     "rdram_bytes": 5898240,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 1179648,
+      "spill_pi_ms_floor": 60.59,
+      "decode_ms_per_token": 5422.7
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 1179648,
+      "spill_pi_ms_floor": 60.59,
+      "decode_ms_per_token": 5422.7
+     },
+     "decode_ms_no_spill_model": 5362.1,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model tiiuae/Falcon-H1-Tiny-90M-Instruct --ctx 48 --kv FP32` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 48,
+     "kv_format": "FP16",
+     "kv_bytes": 589824,
+     "mamba_state_bytes": 2359296,
+     "rdram_bytes": 2949120,
+     "streamed": {
+      "fits_rdram": true,
+      "spill_bytes": 0,
+      "spill_pi_ms_floor": 0.0,
+      "decode_ms_per_token": 5205.9
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 589824,
+      "spill_pi_ms_floor": 30.3,
+      "decode_ms_per_token": 5236.2
+     },
+     "decode_ms_no_spill_model": 5205.9,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model tiiuae/Falcon-H1-Tiny-90M-Instruct --ctx 48 --kv FP16` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 48,
+     "kv_format": "Q15",
+     "kv_bytes": 589824,
+     "mamba_state_bytes": 2359296,
+     "rdram_bytes": 2949120,
+     "streamed": {
+      "fits_rdram": true,
+      "spill_bytes": 0,
+      "spill_pi_ms_floor": 0.0,
+      "decode_ms_per_token": 5205.9
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 589824,
+      "spill_pi_ms_floor": 30.3,
+      "decode_ms_per_token": 5236.2
+     },
+     "decode_ms_no_spill_model": 5205.9,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model tiiuae/Falcon-H1-Tiny-90M-Instruct --ctx 48 --kv Q15` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 48,
+     "kv_format": "INT8",
+     "kv_bytes": 294912,
+     "mamba_state_bytes": 2359296,
+     "rdram_bytes": 2654208,
+     "streamed": {
+      "fits_rdram": true,
+      "spill_bytes": 0,
+      "spill_pi_ms_floor": 0.0,
+      "decode_ms_per_token": 5127.8
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 294912,
+      "spill_pi_ms_floor": 15.15,
+      "decode_ms_per_token": 5143.0
+     },
+     "decode_ms_no_spill_model": 5127.8,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model tiiuae/Falcon-H1-Tiny-90M-Instruct --ctx 48 --kv INT8` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 64,
+     "kv_format": "FP32",
+     "kv_bytes": 1572864,
+     "mamba_state_bytes": 4718592,
+     "rdram_bytes": 6291456,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 1572864,
+      "spill_pi_ms_floor": 80.79,
+      "decode_ms_per_token": 5600.0
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 1572864,
+      "spill_pi_ms_floor": 80.79,
+      "decode_ms_per_token": 5600.0
+     },
+     "decode_ms_no_spill_model": 5519.2,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model tiiuae/Falcon-H1-Tiny-90M-Instruct --ctx 64 --kv FP32` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 64,
+     "kv_format": "FP16",
+     "kv_bytes": 786432,
+     "mamba_state_bytes": 2359296,
+     "rdram_bytes": 3145728,
+     "streamed": {
+      "fits_rdram": true,
+      "spill_bytes": 0,
+      "spill_pi_ms_floor": 0.0,
+      "decode_ms_per_token": 5311.3
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 786432,
+      "spill_pi_ms_floor": 40.4,
+      "decode_ms_per_token": 5351.7
+     },
+     "decode_ms_no_spill_model": 5311.3,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model tiiuae/Falcon-H1-Tiny-90M-Instruct --ctx 64 --kv FP16` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 64,
+     "kv_format": "Q15",
+     "kv_bytes": 786432,
+     "mamba_state_bytes": 2359296,
+     "rdram_bytes": 3145728,
+     "streamed": {
+      "fits_rdram": true,
+      "spill_bytes": 0,
+      "spill_pi_ms_floor": 0.0,
+      "decode_ms_per_token": 5311.3
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 786432,
+      "spill_pi_ms_floor": 40.4,
+      "decode_ms_per_token": 5351.7
+     },
+     "decode_ms_no_spill_model": 5311.3,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model tiiuae/Falcon-H1-Tiny-90M-Instruct --ctx 64 --kv Q15` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 64,
+     "kv_format": "INT8",
+     "kv_bytes": 393216,
+     "mamba_state_bytes": 2359296,
+     "rdram_bytes": 2752512,
+     "streamed": {
+      "fits_rdram": true,
+      "spill_bytes": 0,
+      "spill_pi_ms_floor": 0.0,
+      "decode_ms_per_token": 5207.4
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 393216,
+      "spill_pi_ms_floor": 20.2,
+      "decode_ms_per_token": 5227.6
+     },
+     "decode_ms_no_spill_model": 5207.4,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model tiiuae/Falcon-H1-Tiny-90M-Instruct --ctx 64 --kv INT8` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 128,
+     "kv_format": "FP32",
+     "kv_bytes": 3145728,
+     "mamba_state_bytes": 4718592,
+     "rdram_bytes": 7864320,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 3145728,
+      "spill_pi_ms_floor": 161.58,
+      "decode_ms_per_token": 6309.3
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 3145728,
+      "spill_pi_ms_floor": 161.58,
+      "decode_ms_per_token": 6309.3
+     },
+     "decode_ms_no_spill_model": 6147.7,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model tiiuae/Falcon-H1-Tiny-90M-Instruct --ctx 128 --kv FP32` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 128,
+     "kv_format": "FP16",
+     "kv_bytes": 1572864,
+     "mamba_state_bytes": 2359296,
+     "rdram_bytes": 3932160,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 786432,
+      "spill_pi_ms_floor": 40.4,
+      "decode_ms_per_token": 5773.3
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 1572864,
+      "spill_pi_ms_floor": 80.79,
+      "decode_ms_per_token": 5813.7
+     },
+     "decode_ms_no_spill_model": 5732.9,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model tiiuae/Falcon-H1-Tiny-90M-Instruct --ctx 128 --kv FP16` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 128,
+     "kv_format": "Q15",
+     "kv_bytes": 1572864,
+     "mamba_state_bytes": 2359296,
+     "rdram_bytes": 3932160,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 786432,
+      "spill_pi_ms_floor": 40.4,
+      "decode_ms_per_token": 5773.3
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 1572864,
+      "spill_pi_ms_floor": 80.79,
+      "decode_ms_per_token": 5813.7
+     },
+     "decode_ms_no_spill_model": 5732.9,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model tiiuae/Falcon-H1-Tiny-90M-Instruct --ctx 128 --kv Q15` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 128,
+     "kv_format": "INT8",
+     "kv_bytes": 786432,
+     "mamba_state_bytes": 2359296,
+     "rdram_bytes": 3145728,
+     "streamed": {
+      "fits_rdram": true,
+      "spill_bytes": 0,
+      "spill_pi_ms_floor": 0.0,
+      "decode_ms_per_token": 5525.5
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 786432,
+      "spill_pi_ms_floor": 40.4,
+      "decode_ms_per_token": 5565.9
+     },
+     "decode_ms_no_spill_model": 5525.5,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model tiiuae/Falcon-H1-Tiny-90M-Instruct --ctx 128 --kv INT8` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 256,
+     "kv_format": "FP32",
+     "kv_bytes": 6291456,
+     "mamba_state_bytes": 4718592,
+     "rdram_bytes": 11010048,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 6291456,
+      "spill_pi_ms_floor": 323.17,
+      "decode_ms_per_token": 7727.9
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 6291456,
+      "spill_pi_ms_floor": 323.17,
+      "decode_ms_per_token": 7727.9
+     },
+     "decode_ms_no_spill_model": 7404.7,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model tiiuae/Falcon-H1-Tiny-90M-Instruct --ctx 256 --kv FP32` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 256,
+     "kv_format": "FP16",
+     "kv_bytes": 3145728,
+     "mamba_state_bytes": 2359296,
+     "rdram_bytes": 5505024,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 2359296,
+      "spill_pi_ms_floor": 121.19,
+      "decode_ms_per_token": 6697.3
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 3145728,
+      "spill_pi_ms_floor": 161.58,
+      "decode_ms_per_token": 6737.7
+     },
+     "decode_ms_no_spill_model": 6576.1,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model tiiuae/Falcon-H1-Tiny-90M-Instruct --ctx 256 --kv FP16` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 256,
+     "kv_format": "Q15",
+     "kv_bytes": 3145728,
+     "mamba_state_bytes": 2359296,
+     "rdram_bytes": 5505024,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 2359296,
+      "spill_pi_ms_floor": 121.19,
+      "decode_ms_per_token": 6697.3
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 3145728,
+      "spill_pi_ms_floor": 161.58,
+      "decode_ms_per_token": 6737.7
+     },
+     "decode_ms_no_spill_model": 6576.1,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model tiiuae/Falcon-H1-Tiny-90M-Instruct --ctx 256 --kv Q15` (script to be written; reports token agreement %)."
+    },
+    {
+     "ctx": 256,
+     "kv_format": "INT8",
+     "kv_bytes": 1572864,
+     "mamba_state_bytes": 2359296,
+     "rdram_bytes": 3932160,
+     "streamed": {
+      "fits_rdram": false,
+      "spill_bytes": 786432,
+      "spill_pi_ms_floor": 40.4,
+      "decode_ms_per_token": 6202.2
+     },
+     "resident6MB": {
+      "fits_rdram": false,
+      "spill_bytes": 1572864,
+      "spill_pi_ms_floor": 80.79,
+      "decode_ms_per_token": 6242.6
+     },
+     "decode_ms_no_spill_model": 6161.8,
+     "extrapolated": true,
+     "pc_quality_vs_full_ctx": "TODO-PC",
+     "pc_cmd": "TODO-PC: no KV-only PC token-agreement run exists (codesign/two_position_host/numerics/EXISTING_KV_QAT_RESULT.md is a bundled weight+KV logit diff, not agreement). A PC lane runs, per model/ctx/KV format, greedy decode of the eval prompts with KV fake-quantized (codesign/numerics_v1/shared_qat.py kv_ste per-64-elem head, or codesign/abi_oracle/body_attn.py int8 KV) vs full-context FP32 KV: `python -m codesign.numerics_v1.kv_agreement --model tiiuae/Falcon-H1-Tiny-90M-Instruct --ctx 256 --kv INT8` (script to be written; reports token agreement %)."
+    }
+   ],
+   "prefill_decode": [
+    {
+     "ctx_prompt_tokens": 32,
+     "prefill_s": 159.9,
+     "decode_ms_per_token_at_ctx": 5100.5,
+     "sysprompt_tokens": 32,
+     "sysprompt_prefill_s": 159.9,
+     "sysprompt_kv_bytes_fp16": 393216,
+     "sysprompt_cart_dma_ms_floor": 20.2,
+     "sysprompt_saving_s": 159.9
+    },
+    {
+     "ctx_prompt_tokens": 48,
+     "prefill_s": 242.5,
+     "decode_ms_per_token_at_ctx": 5205.9,
+     "sysprompt_tokens": 32,
+     "sysprompt_prefill_s": 159.9,
+     "sysprompt_kv_bytes_fp16": 393216,
+     "sysprompt_cart_dma_ms_floor": 20.2,
+     "sysprompt_saving_s": 159.9
+    },
+    {
+     "ctx_prompt_tokens": 64,
+     "prefill_s": 326.6,
+     "decode_ms_per_token_at_ctx": 5311.3,
+     "sysprompt_tokens": 32,
+     "sysprompt_prefill_s": 159.9,
+     "sysprompt_kv_bytes_fp16": 393216,
+     "sysprompt_cart_dma_ms_floor": 20.2,
+     "sysprompt_saving_s": 159.9
+    },
+    {
+     "ctx_prompt_tokens": 128,
+     "prefill_s": 680.3,
+     "decode_ms_per_token_at_ctx": 5732.9,
+     "sysprompt_tokens": 32,
+     "sysprompt_prefill_s": 159.9,
+     "sysprompt_kv_bytes_fp16": 393216,
+     "sysprompt_cart_dma_ms_floor": 20.2,
+     "sysprompt_saving_s": 159.9
+    },
+    {
+     "ctx_prompt_tokens": 256,
+     "prefill_s": 1468.5,
+     "decode_ms_per_token_at_ctx": 6576.1,
+     "sysprompt_tokens": 32,
+     "sysprompt_prefill_s": 159.9,
+     "sysprompt_kv_bytes_fp16": 393216,
+     "sysprompt_cart_dma_ms_floor": 20.2,
+     "sysprompt_saving_s": 159.9
+    }
+   ]
+  }
+ }
+}
