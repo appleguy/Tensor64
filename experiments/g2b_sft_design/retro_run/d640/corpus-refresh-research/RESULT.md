@@ -1,4 +1,4 @@
-Incomplete: pass 89 corrected whitespace handling; all 320 pinned CC shards are downloaded and size-verified, while v1 tokenization is running. Dedup, quality, full decontamination, schema agreement and final mix remain.
+Incomplete: pass 90 — Common Corpus and Vault v1 tokenization remain active; P2 v1 emitted 789,952 rows / 960,502,224 D640 tokens, with schema agreement, complete-source validation, global dedup, quality, full decontamination and final recommendation outstanding.
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
 Incomplete: pass 86 found zero exact 13-gram hits in the ten-shard sample against available refs; heldout200/full-corpus scans, all-320 dedup, quality and M1/M2 remain.
 
