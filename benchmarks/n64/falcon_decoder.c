@@ -99,6 +99,12 @@ static void sd_eval_dispatch_epilogue(const uint32_t *meta, const uint16_t *dg_b
 #ifndef T64_FALCON_SD_PACK_BYTES
 #define T64_FALCON_SD_PACK_BYTES 0u
 #endif
+#ifndef T64_FALCON_SD_TEST_FS
+#define T64_FALCON_SD_TEST_FS 0
+#endif
+#if T64_FALCON_SD_TEST_FS && !T64_FALCON_SD_BANK
+#error T64_FALCON_SD_TEST_FS requires T64_FALCON_SD_BANK
+#endif
 #ifndef T64_FALCON_TOKEN_CRC
 #define T64_FALCON_TOKEN_CRC 0
 #endif
@@ -530,6 +536,26 @@ static bool sd_card_ready;
 
 static bool sd_card_bringup(sd_t *s)
 {
+#if T64_FALCON_SD_TEST_FS
+    if (benchmark_dfs_init() != DFS_ESUCCESS) {
+        sd_log_err("sd_test_fs_init", 0u);
+        return false;
+    }
+    int rom_bytes = dfs_rom_size(SD_FILE);
+    int handle = dfs_open(SD_FILE);
+    uint32_t expected_bytes =
+        ((T64_FALCON_SD_PACK_BYTES + SD_CARD_SECTOR_BYTES - 1u) /
+            SD_CARD_SECTOR_BYTES) * SD_CARD_SECTOR_BYTES;
+    if (rom_bytes != (int)expected_bytes || handle < 0) {
+        sd_log_err("sd_test_fs_pack", (uint32_t)rom_bytes);
+        return false;
+    }
+    s->rom = (uint32_t)handle;
+    sd_card_ready = true;
+    debugf("T64BENCH,FALCON_SD_TEST_FS,active=1,bytes=%" PRIu32 "\n",
+        T64_FALCON_SD_PACK_BYTES);
+    return true;
+#else
     volatile uint32_t *pi = (volatile uint32_t *)0xA4600000u;
     uint32_t start;
     pi[5] = 0x40u; pi[6] = 0x12u; pi[7] = 7u; pi[8] = 3u;
@@ -558,6 +584,7 @@ static bool sd_card_bringup(sd_t *s)
     sd_card_ready = true;
     s->prof.sd_raw_ticks = 0;
     return true;
+#endif
 }
 
 static bool sd_card_read_bytes(sd_t *s, uint32_t offset, void *dst, uint32_t bytes)
@@ -570,9 +597,16 @@ static bool sd_card_read_bytes(sd_t *s, uint32_t offset, void *dst, uint32_t byt
         uint32_t sector_offset = offset & (SD_CARD_SECTOR_BYTES - 1u);
         uint32_t sectors = (sector_offset + bytes + SD_CARD_SECTOR_BYTES - 1u) / SD_CARD_SECTOR_BYTES;
         if (sectors > SD_CARD_READ_MAX_SECTORS) sectors = SD_CARD_READ_MAX_SECTORS;
-        uint32_t lba = T64_FALCON_SD_BASE_LBA + offset / SD_CARD_SECTOR_BYTES;
         uint32_t read_start = TICKS_READ();
+#if T64_FALCON_SD_TEST_FS
+        uint32_t sector_start = offset - sector_offset;
+        uint32_t read_bytes = sectors * SD_CARD_SECTOR_BYTES;
+        int rc = dfs_seek(s->rom, (int)sector_start, SEEK_SET) == DFS_ESUCCESS &&
+            dfs_read(sd_card_bounce, 1, (int)read_bytes, s->rom) == (int)read_bytes ? 0 : -1;
+#else
+        uint32_t lba = T64_FALCON_SD_BASE_LBA + offset / SD_CARD_SECTOR_BYTES;
         int rc = cart_card_rd_dram(sd_card_bounce, lba, sectors);
+#endif
         raw_ticks += TICKS_READ() - read_start;
         if (rc != 0) {
             s->prof.sd_raw_ticks += raw_ticks;
@@ -942,6 +976,15 @@ static const uint8_t *sd_slab_acquire(sd_t *s, uint32_t tensor, uint32_t slab)
 {
     if (tensor == 0 && slab < s->pin_slabs)
         return s->pin + (size_t)slab * s->tensors[0].slab_bytes;
+#if T64_FALCON_SD_BANK && !defined(T64_NATIVE_SMOL)
+    /* SD-bank reads are synchronous; never wait on or start the ROM PI DMA path. */
+    const sd_tensor_t *T = &s->tensors[tensor];
+    if (!sd_rom_read(s, T->offset + slab * T->slab_bytes, s->slab[0], T->slab_bytes)) {
+        memset(s->slab[0], 0, T->slab_bytes);
+        s->io_failed = true;
+    }
+    return s->slab[0];
+#else
     sd_now64(); /* keeps the 64-bit tick extension from missing a 32-bit wrap */
     uint32_t t0 = TICKS_READ();
     if (s->streaming && (s->fetch.t != tensor || s->fetch.slab != slab)) {
@@ -967,6 +1010,7 @@ static const uint8_t *sd_slab_acquire(sd_t *s, uint32_t tensor, uint32_t slab)
     sd_fetch_start(s, cur ^ 1u);
 #endif
     return s->slab[cur];
+#endif
 }
 
 #endif
@@ -2903,7 +2947,9 @@ static bool sd_load(sd_t *s)
 #if T64_FALCON_SD_BANK && !defined(T64_NATIVE_SMOL)
     if (!sd_card_bringup(s)) return false;
     int rom_bytes = (int)T64_FALCON_SD_PACK_BYTES;
+#if !T64_FALCON_SD_TEST_FS
     s->rom = 0;
+#endif
     sd_pi_base = 0;
 #else
     int fs = benchmark_dfs_init();
@@ -3077,9 +3123,9 @@ static bool sd_load(sd_t *s)
 static bool sd_allocate(sd_t *s)
 {
     const size_t P = s->max_prompt;
-#if !defined(T64_NATIVE_SMOL) && T64_FALCON_RING
-    /* Isolate PI ring buffer in RDRAM Device 1 (Expansion Pak top) to eliminate
-     * row-buffer precharge conflicts with CPU/RSP working memory in Device 0. */
+#if !defined(T64_NATIVE_SMOL) && (T64_FALCON_RING || T64_FALCON_SD_BANK)
+    /* Keep both ROM-ring and SD-bank staging slabs in Expansion Pak Device 1;
+     * the SD backend also needs these buffers outside the constrained heap. */
     if (get_memory_size() >= 8u * 1024u * 1024u) {
         s->slab[0] = (uint8_t *)(0x80000000u + get_memory_size() - 2u * SD_SLAB_BYTES);
     } else {
@@ -4192,7 +4238,10 @@ bool benchmark_falcon_decoder(void)
 #if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
     t64_hwtelemetry_logf("STATUS,actual_decode,%s\n", ok ? "passed" : "failed");
     if (ok) {
-#if T64_FALCON_HARDWARE_VERIFY
+#if T64_FALCON_SD_TEST_FS
+        t64_hwtelemetry_logf(
+            "STATUS,model_pi_suite,skipped_file_backed_sd_test\n");
+#elif T64_FALCON_HARDWARE_VERIFY
         t64_hwtelemetry_logf(
             "STATUS,model_pi_suite,skipped_hardware_verification\n");
 #else
