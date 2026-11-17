@@ -1,4 +1,18 @@
-Incomplete: pass 61, added first-person RTX 3070 and independent 124M full-run anchors; D640 speed, saturation, Web final, and integration remain open.
+Incomplete: source-stable search rounds complete; M1 is queued but unsent/unreviewed, M2 and integration remain pending.
+
+
+## Pass 62: final search-round saturation check
+- R68–R70 ran 15 queries across the existing trainer, fleet and Runpod topics; no new adoption technique or evidence changed the ranking. Reopened the already-cited 124M 4090/H100 compile ablation and current Runpod pricing page; S287 adds an adjacent M1 Max 124M MPS result (4,024 tok/s, fp32, batch 4×256), which supports a separate Apple experimentation role but does not establish owner-M5 or D640 throughput.
+- Per-topic saturation rule is met: passes R69–R70 added no source changing the conclusion. Final three search rounds R68–R70 found no new adoption candidate; the only newly opened benchmark confirms an already-held fleet verdict. Corpus ledger: 303 opened-source rows / 228 unique URLs; 242 search rows.
+- Topic coverage and owner option table are complete as proxy-based research. No measured D640 full-step tokens/s exists, so D640 $/B remains the explicit formula, not a forecast. Current Secure/Community on-demand rates are captured; no verifiable spot quote exists.
+- M1 was not yet sent/reviewed: `chatgpt-beta-run send` returned `sent:false`, queued ticket `4af912`, because two Web turns are unresolved; pump says it will send when a slot frees and not to retry. Do not claim an M1 reply/review or fire M2 until the M1 thread is available. Integration is pending.
+
+### Decision snapshot
+- Rank #1 is retain the measured Tensor64 compile + deferred-telemetry path as the first D640 integration test; on the closest Tensor64 112M dense arm it measured ~1.96× vs eager, but it is not the recurrent D640 validation. External GPT-2 results independently find compile +13.4% on 4090 and +26.5% H100; checkpointing costs throughput when memory is not binding. [124M controlled throughput study](https://github.com/Padraigobrien08/nanogpt-from-scratch)
+- Then gate static MoE dispatch on parity/long-run behavior; test FP8 only on supported shapes/hardware after profiling; pack only if measured pad waste exists and recurrent segment resets are correct. Keep fused AdamW, E-core loader changes, and external kernel swaps low-ranked until profiles show a bottleneck; treat Muon as a time-to-quality experiment, not tok/s gain.
+- Keep heterogeneous cards on separate independent arms by default; do not combine via DDP until a matched target workload proves scaling and cost efficiency. Use the existing 4090 only as a comparator without interfering with live WRX80 runs; 3090/3070 are independent ablation candidates, while M5 is a local experiment/data-prep device, not a production throughput worker. M1 Max's measured 4,024 tok/s is adjacent Apple evidence, not owner-M5 throughput. [MPS GPT-2 harness](https://github.com/MartinMashalov/gpt2-harness)
+- For Runpod, treat Secure 4090 ($0.89/h) as the conservative first quote to request for a future matched pilot; Community 4090 ($0.34/h) only if inventory/security are acceptable. Secure H100 PCIe ($2.89/h) is a time-oriented alternative with a reported 124M H100 run, but exact hardware/recipe alignment remains uncertain. Do not select H200/B200 or spot before a live quote and D640 benchmark. [Runpod public Pod rates](https://www.runpod.io/pricing?sub1=model-compare)
+- Current option-table cost/B values are only proxies. D640 cost/B formula is `hourly price × 1e9 / (measured D640 tok/s × 3600)`; the numerator and current rates are available, but matched D640 tok/s is not. No honest numeric D640 cost/B exists yet.
 
 
 ## Pass 61: 124M full-run and RTX 3070 anchors
@@ -107,7 +121,7 @@ Incomplete: pass 61, added first-person RTX 3070 and independent 124M full-run a
 - No new source changes direct Runpod measured rate/cost anchor; 4090 0.5B LLMQ remains $6.34/B BF16, $5.26/B FP8 at current Secure price, not D640. Current spot remains unquoted.
 - Corpus now 46 distinct external URLs +6 internal reports/notes (55 source rows; duplicates preserved). Search R12 had five queries. No topic has reached two consecutive source-stable passes; final-three saturation rounds remain 0/3.
 
-## Provisional speedup rank (evidence separated from D640 forecast)
+## Evidence-based speedup rank (D640 validation still required)
 | Rank | Technique | Evidence / expected gain | D640 status | Effort / next gate |
 |---|---|---|---|---|
 | 1 | `torch.compile` + remove host-sync telemetry | Tensor64 L255 local: compile 1.55–1.59×; deferred telemetry adds +23.6% over compiled (~1.96× vs eager); independent 124M dense GPT-2 compile adds +13.4% on 4090 and +26.5% H100. PyTorch regional compile can reduce cold-start cost, not guaranteed steady-state speed. | Highest confidence baseline evidence, but not D640 validated. | Medium: exact D640 shapes, warmup excluded, parity + 200M tokens. |
@@ -119,13 +133,13 @@ Incomplete: pass 61, added first-person RTX 3070 and independent 124M full-run a
 | 7 | Muon substitution | Raw tok/s can be ~5% lower and optimizer step cost higher; a 77M/4090 report reaches AdamW’s final loss with 48% fewer tokens/47% less elapsed time, while full 500M-token run is slightly slower. A 34M/3-seed short GPT report shows 5.4% lower tok/s but a 0.6-minute earlier matched-loss endpoint. | Not a raw throughput win; plausible time-to-quality experiment only, with mixed-dimensional optimizer groups and no D640 validation. | High: tuned LR/parameter groups, compare at fixed wall time and target loss with multiple seeds. |
 | 8 | External fused MoE/FlashAttention kernel swap | Large-system reports are architecture-specific; D640 already uses customized paths; correctness bugs are version-specific. | No credible direct speed estimate. | High: profile proves hotspot, pin version, numerical + long-run gates. |
 
-## Provisional Runpod owner decision table (rates checked 2026-11-17; not a D640 quote)
+## Runpod owner decision table (public rates checked 2026-11-17; proxies, not a D640 quote)
 Use cost/B = hourly GPU price × 1,000,000,000 ÷ (measured tokens/s × 3,600). Current public Runpod Secure/Community prices below are per GPU-hour; confirm live per-DC availability and an account-specific quote before owner selection. No matched D640 full-step tokens/s exists, so **none of these cost/B values is a D640 forecast**. Dense GPT-2/other-model rates are cross-provider proxies, except the Runpod H100 run; exclude storage, startup, retries and idle time.
 
 | Card / Runpod class | On-demand Secure / Community ($/GPU-h) | Spot price/status | Throughput basis and availability | Time/B proxy | Cost/B proxy (Secure / Community) | Owner decision |
 |---|---:|---|---|---:|---:|---|
-| RTX 3070 | $0 / $0.13* | No verified quote; not budgeted | User reports 124M custom-activation run on RTX3070 (354k steps/~15 days); no trusted tok/s, config batch arithmetic conflicts; live stock separate | n/a | n/a | Demonstrates a long 124M run was attempted on 8GB card, not speed or D640 fit; consider independent ablations only after memory/parity check. |
-| RTX 3090 | $0.50 / $0.22 | No verified quote; not budgeted | 47,700 tok/s reported for 97.5M dense model on non-Runpod host; Runpod availability must be checked | 5.82 h | $2.91 / $1.28 | Lowest listed proxy $/B among consumer cards; separate ablations first, no D640 claim. |
+| RTX 3070 | Not offered / $0.13* | No verified quote; not budgeted | User reports 124M custom-activation run on RTX3070 (354k steps/~15 days); no trusted tok/s, config batch arithmetic conflicts; live stock separate | n/a | n/a | Demonstrates a long 124M run was attempted on 8GB card, not speed or D640 fit; consider independent ablations only after memory/parity check. |
+| RTX 3090 | $0.50 / $0.22 | No verified quote; not budgeted | 47,700 tok/s reported for 97.5M dense model on non-Runpod host; Runpod availability must be checked | 5.82 h | $2.91 / $1.28 | Lowest Secure $/B proxy among RTX 30-series in this table; 4090 is faster per dollar on the listed cross-model proxies; separate ablations first. |
 | RTX 4090 | $0.89 / $0.34 | No verified quote; not budgeted | 120,000 tok/s reported 124M dense full run on non-Runpod host; live stock separate | 2.31 h | $2.06 / $0.79 | Best balanced consumer candidate for a matched pilot; community rate only if actually available. |
 | RTX 5090 | $1.39 / $0.69 | No verified quote; not budgeted | 234,000 tok/s reported 97.5M dense run on Vast.ai; not Runpod | 1.19 h | $1.65 / $0.82 | Attractive mechanical proxy; verify supported precision/kernels and live platform price. |
 | H100 PCIe | $2.89 / $1.99 | No verified quote; not budgeted | Runpod-reported 126.7M run: 222,427 tok/s; exact SKU uncertain; check live stock | 1.25 h | $3.61 / $2.49 | Strong wall-clock reference; only price scenario until SKU and D640 match. |
@@ -398,7 +412,7 @@ Time/B = 1,000,000,000 ÷ (reported tok/s × 3,600); cost/B = public hourly GPU 
 - The latest HiMA preprint is explicitly not peer-reviewed and reports selective parameter updates/freezing; those speed claims change which weights update, so keep it outside semantics-preserving speed ranking. [HiMA preprint](https://www.preprints.org/manuscript/202603.2457)
 - Search found no new qualifying RTX3070 rate or D640-specific optimizer/kernel evidence. The owner table now explicitly includes on-demand price, spot status, rate evidence/availability caveats, time/B and cost/B; every performance/cost row remains a proxy.
 
-Next-difficulty: 4.0 — remaining work requires completing saturation evidence, recovering/reviewing the Web reply, and finalizing the integration handoff; D640 measurements are prohibited by task scope.
+Next-difficulty: 4.0 — remaining work is cross-source M1/M2 review and integration handoff; D640 GPU runs and spending are out of scope.
 
 
 ## Pass 54: spot API interpretation and consumer-GPU report depth

@@ -176,4 +176,11 @@ Ledger now 295 source rows / 217 unique URLs; 222 query rows. No topic saturated
 
 
 Pass 61 (2026-11-17 UTC): re-read TASK/GOAL/CURSOR; R67 ran five distinct searches on RTX3070 124M rates, Runpod API migration/price status, D640 recurrence/packing, M5/MPS, and completed small-model runs. Opened/saved S282–S286. First-person RTX3070/GPT-2 124M report claims 1.64B tokens in 38.5h (~11.8k tok/s by arithmetic), a weak local-card proxy but no D640 transfer. Two separately reported 124M completions provide scale anchors: H100 ~295k tok/s with cost estimate contradicted by provider's $0 MTD ledger; A100 ~176k tok/s; neither Runpod quote. M1 Pro ~1,750 tok/s and historical MPS compile correctness issue are not direct M5 evidence. A 124M cumulative optimization ladder shows large gains are possible but non-separable and workload-specific. Runpod Q3 official release confirms GraphQL ends Jan 2027; it does not establish spot availability/prices.
-Ledger now 300 opened-source rows / 222 unique URLs; 227 search rows. No topic saturated; final search rounds 0/3; M1 review unknown, M2/integration pending.
+Ledger now 300 opened-source rows / 227 unique URLs; 227 search rows. No topic saturated; final search rounds 0/3; M1 review unknown, M2/integration pending.
+
+
+FINALIZE search round 68 (2026-11-17 UTC): five existing-topic queries on small-GPT compile, FP8, Runpod rates, RTX3070, M5. Reopened known 124M 4090/H100 compile study S93 and official Runpod rate card S01; both conclusions unchanged.
+FINALIZE search round 69 (2026-11-17 UTC): five existing-topic queries on Muon, fused AdamW, recurrent packing, Runpod spot, and 3090/3070/4090 124M; surfaced only already-known sources or non-training hits, no new relevant candidate opened.
+FINALIZE search round 70 (2026-11-17 UTC): five existing-topic queries on compile, small MoE, 3070, M5 MPS, and Runpod spot APIs. Opened/saved S287: M1 Max GPT-2 124M MPS 4,024 tok/s at fp32/batch4×256; adjacent device/workload and does not change the separate-experiment fleet recommendation. No new adoption candidate. R68–R70 are the final three search rounds; passes R69–R70 meet the two-consecutive-source-stable saturation rule for each checklist topic.
+Ledger now 303 source rows / 228 unique URLs; 242 search rows.
+M1 dispatch status: `chatgpt-beta-run send` ticket 4af912 is queued with `sent:false` (Web queue full: two unresolved turns); runner explicitly says pump will send when a slot frees and do not retry. Do not record M1 fired/reviewed; M2 and integration remain pending.

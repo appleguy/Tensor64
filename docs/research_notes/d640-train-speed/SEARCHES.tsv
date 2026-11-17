@@ -230,3 +230,18 @@ utc_date	round	query	opened_urls	sources
 2026-11-17	67	Tensor64 D640 recurrent MoE Engram sequence packing trainer speed profile train_t64cs_d640.py	none	none
 2026-11-17	67	Apple M5 PyTorch MPS GPT-2 training from scratch optimizer throughput 124M; M1 Pro proxy	https://johnmachado.dev/blog/how-i-trained-gpt2-small/	S284
 2026-11-17	67	small GPT-2 124M training Runpod H200 H100 measured full run tokens per second cost	https://github.com/ctxnn/gpt-2/blob/main/reports/training_report.md; https://jjschwartz.github.io/blog/scaling-gpt2.html	S283;S286
+2026-11-17	68	site:pytorch.org/blog torch.compile GPT-2 124M training throughput RTX 4090 compile	https://github.com/Padraigobrien08/nanogpt-from-scratch	S93
+2026-11-17	68	site:arxiv.org FP8 training 100M GPT small models training throughput BF16 shape	none	none
+2026-11-17	68	Runpod official pricing GPUs 4090 5090 H100 H200 B200 pods price per hour	https://www.runpod.io/pricing?sub1=model-compare	S01
+2026-11-17	68	RTX 3070 GPT-2 124M from scratch training tokens per second benchmark	none	none
+2026-11-17	68	Apple M5 PyTorch MPS GPT-2 124M training from scratch throughput	none	none
+2026-11-17	69	site:github.com GPT-2 124M Muon AdamW matched loss training throughput 100M	none	none
+2026-11-17	69	small language model pretraining fused AdamW whole step throughput 124M GPU measurement	none	none
+2026-11-17	69	recurrent model packed sequences seq_idx training boundaries official docs linear attention	none	none
+2026-11-17	69	Runpod spot GPU pods current pricing Secure community spot rate GPU catalog 2026	none	none
+2026-11-17	69	RTX 3090 3070 4090 GPT-2 124M from scratch tokens per second training benchmark	none	none
+2026-11-17	70	site:pytorch.org compile training performance benchmark small GPT 124M torch.compile 4090 2026	none	none
+2026-11-17	70	site:arxiv.org 100M parameter MoE expert dispatch training tokens per second small model benchmark	none	none
+2026-11-17	70	site:github.com RTX 3070 124M GPT-2 pretraining full tokens per second	none	none
+2026-11-17	70	site:github.com M5 PyTorch MPS GPT-2 124M from scratch training throughput	https://github.com/MartinMashalov/gpt2-harness	S287
+2026-11-17	70	site:docs.runpod.io spot pods pricing availability current 2026 GraphQL REST API	none	none

@@ -68,3 +68,6 @@ Pass 60: sequence packing requires explicit segment/recurrent-state boundaries; 
 
 
 Pass 61 evidence: a first-person 124M RTX3070 run gives a rough ~11.8k tok/s proxy but no benchmark protocol or D640 transfer; two verified/reported 124M full runs add H100/A100 throughput anchors, not Runpod prices. M1 Pro throughput and historical MPS compile bug are not direct M5 evidence. Runpod GraphQL sunset date confirmed; spot unresolved. Checklist remains open: no matched D640 speed/profile, all topics unsaturated, final Web round and integration pending.
+
+
+FINALIZE evidence checkpoint (R68–R70): all four topic areas are covered and topic saturation met after two source-stable passes; current rates and proxy cost/B scenarios, with explicit no-spot/no-D640-rate caveats, are in RESULT.md. Final Web M1 send remains queued (not sent or reviewed), M2 has not fired, integration item not yet created; native goal remains active.
