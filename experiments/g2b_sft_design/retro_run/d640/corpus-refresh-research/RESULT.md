@@ -52,3 +52,6 @@ Pass 55 new result: full 320/320 G4a Common Corpus metadata scan yields 24.603B 
 
 
 Pass 57 result: strict English+Written+exact PD/CC0 in the pinned 320-shard Common Corpus subset is 23.176B PleIAs tokens (23.122B exact PD, 54.8M CC0). Script/report `count_cc_g4a_manifest_written_license_pass57.py`, `cc_g4a_manifest_written_license_pass57.json`; not D640-tokenized or de-duplicated, not legal verification.
+
+
+Pass 58: with the exact D640 tokenizer SHA, one pinned Common Corpus shard produced 87.263M English Written exact-PD/CC0 D640 tokens after within-shard exact-document dedup (10,604 unique docs); tokenizer ratio 1.271x vs PleIAs metadata on this shard. This is not a global or representative capacity estimate. See `cc_sample_d640_tokenization_pass58.json` and S381; goal remains incomplete.

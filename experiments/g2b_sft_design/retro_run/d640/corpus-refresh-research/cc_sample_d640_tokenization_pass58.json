@@ -1,0 +1,22 @@
+{
+  "d640_tokens_post_exact_doc_dedup": 87263034,
+  "d640_tokens_pre_exact_doc_dedup": 87266447,
+  "exact_duplicate_docs": 32,
+  "licenses_rows": {
+    "CC0": 28,
+    "Public Domain": 10608
+  },
+  "manifest_sha256": "9fe4ba76b9c2fa2ef06bde654b0396f1d2c1de4d939907b43173efe89580fc49",
+  "metadata_bytes_read": 426312851,
+  "path": "common_corpus_1/subset_100_2.parquet",
+  "pleias_tokens": 68670058,
+  "range_requests": 5,
+  "revision": "307910e4c5d040d6f318e6edf2a2b97849155771",
+  "rows_read": 69957,
+  "selected_docs": 10636,
+  "shard_bytes": 432006255,
+  "source": "https://huggingface.co/datasets/PleIAs/common_corpus/resolve/307910e4c5d040d6f318e6edf2a2b97849155771/common_corpus_1/subset_100_2.parquet",
+  "tokenizer_path": "/Volumes/NVM/Tensor64-Private/working/d640-8k-frozen/tokenizer.json",
+  "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611",
+  "unique_exact_texts": 10604
+}
