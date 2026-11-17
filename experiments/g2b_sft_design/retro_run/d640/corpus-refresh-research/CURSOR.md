@@ -571,3 +571,9 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Re-polled quality worker PID 66412 (9:10 elapsed, ~6.7 GB RSS, live); `lsof` shows it currently reading FineWeb `train-00002-of-00234.parquet`, indicating it has passed the 89 CC input files and first FineWeb file. Output is still not emitted (tool writes after scoring). Do not restart. Tokenizers PID 4912/4931 also active.
 - Current valid v1 marker snapshot: CC 111 / 7,761,379 rows / 10,733,505,298 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 2. Candidate totals, not globally filtered.
 - Schema request still has no reply. The quality pass covers only the frozen 96-file input list, so cannot be described as final.
+
+
+## Pass 104 — quality worker reads next FineWeb shard
+- Verified quality PID 66412 remains live at 10:30 elapsed, ~6.7 GB RSS, and has FineWeb `train-00003-of-00234.parquet` open. Quality output is still pending; keep the same process. CC/Vault PIDs 4912/4931 remain active.
+- Current v1 complete markers: CC 115 / 8,052,038 / 11,122,794,538; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 3 / 1,128,867 / 1,022,599,750.
+- FineWeb/Cosmopedia full source acquisition and output remain partial; DCLM's four local files are complete. Schema response still absent.
