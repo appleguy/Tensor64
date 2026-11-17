@@ -1,6 +1,6 @@
 Done: Go dedup (exact + near) and quality tools landed with measured numbers on 3 real shards (32,039 docs).
 
-Commit: 22ae6b08  (branch lane/t64-corpus-dedup-20261116-2101)
+Commit: 23b17c62 (tools+tests; this file amended in a follow-up commit)  (branch lane/t64-corpus-dedup-20261116-2101)
 Code: experiments/g2b_sft_design/corpus_build/dedup/  (`go build -o dedup .`; subcommands exact | near | tune | quality | merge)
 Tests: `cd experiments/g2b_sft_design/corpus_build/dedup && go test ./...` -> ok (exact, shingle/minhash, near-from-parquet, quality rules, merge)
 
