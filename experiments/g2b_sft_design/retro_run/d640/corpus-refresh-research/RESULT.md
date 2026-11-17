@@ -1,4 +1,4 @@
-Incomplete: pass 135 — near-dedup completed on 332 available Parquet manifests; source, quality and decontamination gates remain incomplete.
+Incomplete: pass 136 — expanded 332-manifest quality scan running; full-source and remaining corpus gates incomplete.
 Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
@@ -468,5 +468,8 @@ PID 71377/session 23597 is live at 31:38 elapsed / ~20.1GB RSS and has advanced 
 Near-dedup produced `near_partial_pass124.jsonl` after 1,876.4s signature generation and 53.9s LSH: 11,246,051 signable docs, 3,239,009 candidates, 2,596,279 linked pairs, 122,741 near drops (1.09%; 16x8 bands/rows, Jaccard threshold .80). Output audit confirms 11,333,653 rows exactly matching the 332 input manifests: 11,123,313 kept, 87,599 exact drops and 122,741 near drops; three un-signable rows remain in the output.
 
 Near removed-source pairs (keeper → removed), joined against input provenance with no missing IDs or 12-char keeper-prefix collisions: CC→CC 47,699; CC→DCLM 32; CC→FineWeb 77; Cosmopedia→Cosmopedia 789; DCLM→CC 20; DCLM→DCLM 38,338; DCLM→FineWeb 29,150; FineWeb→CC 5; FineWeb→DCLM 6,364; FineWeb→FineWeb 267. Scope is partial: 4/234 FineWeb, 4/104 Cosmopedia, four DCLM Parquets, all 320 CC; P2/retro excluded. Not a final corpus dedup result.
+
+## Pass 136 — expanded quality scan launched over all available Parquet rows
+Launched a 12-worker quality scan over all 332 available Parquet manifests (320 CC plus acquired Vault), with per-rule sample output. At 02:25 elapsed, PID 63170/session 51314 is active at ~12.8GB RSS and ~456% CPU on CC group10. Outputs will be `corpus_build/data/quality_partial_pass136.jsonl` and `quality_partial_pass136_samples/`; runner `run_quality_available_pass136.py`. This uses provisional English-oriented heuristic thresholds; sample findings from pass113 (valid non-English, OCR, legal short text and eBook boilerplate false positives) still prevent treating it as an accepted filter. The current acquisition is partial and the scan does not satisfy LID or full-corpus requirements.
 
 Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.
