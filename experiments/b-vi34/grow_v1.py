@@ -113,7 +113,7 @@ def select(limit):
 
 HOLD_PATHS = (
     Path('/Volumes/NVM/AI_Agent_Runtime/tmp/dz3-qa-grow/HOLD'),
-    Path('/Volumes/NVM/Paperclip/workspaces/platform-lead-outside/lanes/dz3-qa-grow/HOLD-OWNER-PREEMPT'),
+    Path('/Volumes/NVM/AI_Agent_Runtime/state/t64-lanes/dz3-qa-grow/HOLD-OWNER-PREEMPT'),
 )
 
 

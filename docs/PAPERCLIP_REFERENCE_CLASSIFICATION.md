@@ -9,7 +9,7 @@ Operational lane-state paths in physical probe guards, the Tensor64 research che
 ## Historical references retained
 
 - `docs/research_notes/**`: dated research snapshots, manifests, evidence receipts and reports; Paperclip paths identify original source provenance.
-- `experiments/**` and `missions/**`: experiment contracts, run receipts, reports, source manifests and handoffs; embedded paths document the original task/runtime context, not active tool configuration. This includes the protected `experiments/g2b_sft_design/**` tree, left untouched.
+- `experiments/**` and `missions/**`: experiment contracts, run receipts, reports, source manifests and handoffs; embedded paths document the original task/runtime context, not active tool configuration. The `factory_v1` NAR adapter is an isolated experiment prototype with no caller outside its own subtree; its old runner coupling is historical. `head_rank_v1/run.py` pins a retained research input, and `novel_n2_shadow_decoder/write_report.py` describes the historical artifact location. This includes the protected `experiments/g2b_sft_design/**` tree, left untouched.
 - `codesign/numerics_v1/audit_b7bk12/**` and `benchmarks/n64/**/{REPORT.md,CURSOR.md}`: completed audit/probe provenance and historical run locations.
 - `Markdown-Renderer/AGENT_QUEUE.md`: dated renderer repair record, not an active CLI setting.
 - Any `*.before-*`, backup, generated result, log or compiler map: immutable backup/output; excluded from edits and retained as-is.
