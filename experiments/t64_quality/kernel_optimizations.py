@@ -463,10 +463,13 @@ def moe_forward_compact(
         g, u = h.chunk(2, dim=-1)
         act = F.silu(g) * u
         out = torch.bmm(act, w_dn.to(buf.dtype)).view(e * capacity, d)
-        out = torch.cat((out, out.new_zeros(1, d)), dim=0)
-
+        # Avoid copying the full expert-output buffer just to add a dropped-token
+        # sentinel row; masked tokens gather row 0 and are zeroed below.
+        safe_slot = torch.where(keep, slot, torch.zeros_like(slot))
+        selected = out.index_select(0, safe_slot)
+        selected = torch.where(keep.unsqueeze(1), selected, torch.zeros_like(selected))
         scale = (flat_w.to(out.dtype) * keep.to(out.dtype)).unsqueeze(1)
-        y = (out.index_select(0, slot) * scale).to(x.dtype)
+        y = (selected * scale).to(x.dtype)
         dropped = 1.0 - keep.float().mean()
         return y, dropped
 

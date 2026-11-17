@@ -181,6 +181,7 @@ class TestKernelOptimizationsInc2(unittest.TestCase):
             x_cmp = x_ref.detach().clone().requires_grad_(True)
             x_grp = x_ref.detach().clone().requires_grad_(True)
             idx = torch.randint(0, cfg.num_experts, (n, 1), device=dev)
+            idx[:40] = 0  # Force capacity overflow through the dropped-token sentinel path.
             weights = torch.rand(n, 1, device=dev, requires_grad=True)
             w_cmp = weights.detach().clone().requires_grad_(True)
             w_grp = weights.detach().clone().requires_grad_(True)
@@ -197,6 +198,7 @@ class TestKernelOptimizationsInc2(unittest.TestCase):
 
             self.assertAlmostEqual(float(drop_ref.item()), float(drop_cmp.item()), places=6)
             self.assertAlmostEqual(float(drop_ref.item()), float(drop_grp.item()), places=6)
+            self.assertGreater(float(drop_ref.item()), 0.0)
             self.assertTrue(torch.allclose(y_ref, y_cmp, atol=1e-5, rtol=1e-5))
             self.assertTrue(torch.allclose(y_ref, y_grp, atol=1e-5, rtol=1e-5))
             self.assertTrue(torch.allclose(x_ref.grad, x_cmp.grad, atol=1e-5, rtol=1e-5))
