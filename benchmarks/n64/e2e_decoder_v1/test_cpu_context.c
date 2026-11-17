@@ -64,6 +64,15 @@ int main(void) {
     gemv_q.scale = 1.0f;
     assert(e_cpu_backend.gemv(NULL, &gemv_mat, &gemv_q, gemv_out));
     for (unsigned i = 0; i < 8; ++i) assert(gemv_out[i] == 4096);
+    int16_t doubled_act[64]; int32_t doubled_sums[1];
+    const int16_t *rsp_act; const int32_t *rsp_sums;
+    assert(e_quant_exp_inputs(&gemv_q, 64, 1, doubled_act, doubled_sums, &rsp_act, &rsp_sums));
+    assert(rsp_act == doubled_act && rsp_sums == doubled_sums && doubled_act[0] == 2 && doubled_sums[0] == 128);
+    t64_quant rsp_q = {(int16_t *)rsp_act, (int32_t *)rsp_sums, 1.0f, 64};
+    t64_mat rsp_mat = {gemv_mat.rows, gemv_mat.cols, gemv_mat.codes, gemv_mat.scales};
+    int32_t rsp_out[8];
+    assert(t64_gemv_i4_q6(&rsp_mat, &rsp_q, rsp_out));
+    for (unsigned i = 0; i < 8; ++i) assert(rsp_out[i] == gemv_out[i]);
 
     e_model model = {0};
     assert(!e_model_set_rms_norm_eps(&model, 0.0f));

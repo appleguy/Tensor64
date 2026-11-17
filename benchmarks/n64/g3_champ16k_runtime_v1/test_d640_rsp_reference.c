@@ -172,8 +172,8 @@ static int test_gemv(unsigned *vectors, unsigned *values) {
                 size_t ncode = (size_t)rows * groups * 32;
                 uint8_t *raw = malloc(ncode), *packed = malloc(ncode);
                 uint8_t *scales = malloc((size_t)groups * (rows / 8) * 2);
-                int16_t act[MAX_GROUPS * 64];
-                int32_t sums[MAX_GROUPS], expected[MAX_ROWS], actual[MAX_ROWS];
+                int16_t act[MAX_GROUPS * 64], exp_act[MAX_GROUPS * 64];
+                int32_t sums[MAX_GROUPS], exp_sums[MAX_GROUPS], expected[MAX_ROWS], actual[MAX_ROWS];
                 if (!raw || !packed || !scales) return 2;
                 for (size_t i = 0; i < ncode; ++i) raw[i] = (uint8_t)rnd();
                 for (unsigned g = 0; g < groups; ++g) {
@@ -193,10 +193,18 @@ static int test_gemv(unsigned *vectors, unsigned *values) {
                 pack_paired(raw, packed, rows, groups);
                 t64_mat m = {rows, groups * 64, raw, scales};
                 t64_quant q = {act, sums, 1.f, groups * 64};
-                if (!t64_gemv_i4_q6(&m, &q, expected) ||
-                    rsp_batch_c_mirror(packed, act, sums, scales, rows, groups, actual)) {
-                    fprintf(stderr, "GEMV oracle/mirror rejected groups=%u rows=%u trial=%u\n",
-                            groups, rows, trial);
+                e_quant q_inputs = {0};
+                memcpy(q_inputs.act, act, (size_t)groups * 64 * sizeof(*act));
+                memcpy(q_inputs.sums, sums, (size_t)groups * sizeof(*sums));
+                unsigned scale_exp = trial & 1u;
+                const int16_t *rsp_act;
+                const int32_t *rsp_sums;
+                if (!t64_gemv_i4_q6_exp(&m, &q, scale_exp, expected) ||
+                    !e_quant_exp_inputs(&q_inputs, groups * 64, scale_exp,
+                                        exp_act, exp_sums, &rsp_act, &rsp_sums) ||
+                    rsp_batch_c_mirror(packed, rsp_act, rsp_sums, scales, rows, groups, actual)) {
+                    fprintf(stderr, "GEMV oracle/mirror rejected groups=%u rows=%u trial=%u exp=%u\n",
+                            groups, rows, trial, scale_exp);
                     return 3;
                 }
                 for (unsigned r = 0; r < rows; ++r)

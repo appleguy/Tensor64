@@ -102,19 +102,23 @@ static bool guards_ok(void) {
     return true;
 }
 static uint32_t phys24(const void *p) { return PhysicalAddr(p) & 0xffffffu; }
+static int16_t rsp_exp_act[E_MAXCOLS] __attribute__((aligned(16)));
+static int32_t rsp_exp_sums[(E_MAXCOLS + 63) / 64] __attribute__((aligned(16)));
 
 static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) {
     (void)ctx;
-    if (m->scale_exp || m->rows % 32 || m->cols % 64 || m->rows * 4u > DOT_BYTES) return false;
-    data_cache_hit_writeback((void *)q->act, m->cols * sizeof(int16_t));
-    data_cache_hit_writeback((void *)q->sums, (m->cols / 64) * sizeof(int32_t));
+    const int16_t *act; const int32_t *sums;
+    if (m->rows % 32 || m->cols % 64 || m->rows * 4u > DOT_BYTES ||
+        !e_quant_exp_inputs(q, m->cols, m->scale_exp, rsp_exp_act, rsp_exp_sums, &act, &sums)) return false;
+    data_cache_hit_writeback((void *)act, m->cols * sizeof(int16_t));
+    data_cache_hit_writeback((void *)sums, (m->cols / 64) * sizeof(int32_t));
     rspq_write(scaled_overlay, 1,
                phys24(m->codes),
-               phys24(q->act),
+               phys24(act),
                phys24(raw),
                m->rows,
                phys24(m->scales),
-               phys24(q->sums),
+               phys24(sums),
                (uint32_t)(m->cols / 64),
                0);
     rspq_flush(); rspq_wait();

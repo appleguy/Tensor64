@@ -75,6 +75,33 @@ typedef struct {
 
 typedef struct { int16_t act[E_MAXCOLS] __attribute__((aligned(16))); int32_t sums[(E_MAXCOLS + 63) / 64]; float scale; } e_quant;
 
+/* Move the small nonnegative Q15 scale exponent onto RSP operands: doubling
+ * both activation codes and signed group sums is algebraically identical to
+ * doubling each dot product before the existing per-group floor. */
+static inline bool e_quant_exp_inputs(const e_quant *q, unsigned cols, unsigned scale_exp,
+                                      int16_t *scaled_act, int32_t *scaled_sums,
+                                      const int16_t **act_out, const int32_t **sums_out) {
+    if (!q || !act_out || !sums_out || !cols || cols > E_MAXCOLS || (cols & 63u) || scale_exp > 1)
+        return false;
+    *act_out = q->act;
+    *sums_out = q->sums;
+    if (!scale_exp) return true;
+    if (!scaled_act || !scaled_sums) return false;
+    for (unsigned i = 0; i < cols; ++i) {
+        int32_t value = (int32_t)q->act[i] * 2;
+        if (value < INT16_MIN || value > INT16_MAX) return false;
+        scaled_act[i] = (int16_t)value;
+    }
+    for (unsigned g = 0; g < cols / 64; ++g) {
+        int64_t value = (int64_t)q->sums[g] * 2;
+        if (value < INT32_MIN || value > INT32_MAX) return false;
+        scaled_sums[g] = (int32_t)value;
+    }
+    *act_out = scaled_act;
+    *sums_out = scaled_sums;
+    return true;
+}
+
 /* Profiling stages (ticks accumulated by e_step when clock != NULL). */
 enum { S_EMBED, S_NORM, S_QUANT, S_GEMV, S_EPI, S_ROPE, S_KVSTORE, S_AQUANT, S_AKEY, S_ASOFT, S_AVAL, S_AFIN,
        S_ACT, S_HEAD, S_ARGMAX, S_ENGRAM, S_NSTAGE };

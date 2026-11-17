@@ -8,6 +8,8 @@ typedef struct {
 static g3_insitu_record g3_insitu_records[32];
 static unsigned g3_insitu_count, g3_insitu_rejected;
 static uint8_t g3_insitu_reference[512 * 4] __attribute__((aligned(64)));
+static int16_t g3_insitu_exp_act[E_MAXCOLS] __attribute__((aligned(64)));
+static int32_t g3_insitu_exp_sums[(E_MAXCOLS + 63) / 64] __attribute__((aligned(64)));
 static bool g3_insitu_sample(const e_mat *m, const e_quant *q) {
     if (g3_insitu_count == 32 || stream.model_pass_index < 127 ||
         m->rows != 512 || m->cols != 512 || !p5_active) return true;
@@ -15,6 +17,8 @@ static bool g3_insitu_sample(const e_mat *m, const e_quant *q) {
     unsigned mode = (g3_insitu_count + pair) & 1u;
     unsigned repeat = 1u << ((pair / 2) & 3u);
     if (mode && (!chain.pending || !(PI_REG_STATUS & PI_STATUS_BUSY))) return true;
+    const int16_t *act; const int32_t *sums;
+    if (!e_quant_exp_inputs(q, m->cols, m->scale_exp, g3_insitu_exp_act, g3_insitu_exp_sums, &act, &sums)) return false;
     kernel_cache_inv(raw, m->rows * 4u);
     memcpy(g3_insitu_reference, raw, m->rows * 4u);
     if (!mode && !chain_quiesce()) return false;
@@ -26,9 +30,11 @@ static bool g3_insitu_sample(const e_mat *m, const e_quant *q) {
     r.transfers_start=(uint32_t)stream.transfers;
     enable_interrupts();
     r.start=TICKS_READ();
+    kernel_cache_wb((void *)act,m->cols*sizeof(*act));
+    kernel_cache_wb((void *)sums,(m->cols/64)*sizeof(*sums));
     for (unsigned i=0;i<repeat;i++)
-        rspq_write(scaled_overlay, 1, w7_phys24(m->codes), w7_phys24(q->act), w7_phys24(raw), m->rows,
-                   w7_phys24(m->scales), w7_phys24(q->sums), m->cols/64, 0);
+        rspq_write(scaled_overlay, 1, w7_phys24(m->codes), w7_phys24(act), w7_phys24(raw), m->rows,
+                   w7_phys24(m->scales), w7_phys24(sums), m->cols/64, 0);
     rspq_flush(); rspq_wait();
     r.end=TICKS_READ();
     disable_interrupts();

@@ -31,9 +31,12 @@ static void g3_edge_group_observe(const e_mat *m, unsigned path) {
     g3_edge_group_observe_value(m,path,*G3_GROUP_COUNTER);
 }
 #endif
+static int16_t g3_tile_exp_act[E_MAXCOLS] __attribute__((aligned(64)));
+static int32_t g3_tile_exp_sums[(E_MAXCOLS + 63) / 64] __attribute__((aligned(64)));
 static bool g3_tile_epilogue(void *ctx, const e_mat *m, const e_quant *q, float *out) {
     (void)ctx;
-    if (m->scale_exp) return false; /* RSP overlay has no exponent ABI yet. */
+    const int16_t *act; const int32_t *sums;
+    if (!e_quant_exp_inputs(q, m->cols, m->scale_exp, g3_tile_exp_act, g3_tile_exp_sums, &act, &sums)) return false;
     if (m->rows % 32 || m->cols % 64 || m->rows * 4u > DOT_BYTES) {
         int32_t *dots = state.q6;
         if (!rsp_gemv(ctx,m,q,dots)) return false;
@@ -46,10 +49,10 @@ static bool g3_tile_epilogue(void *ctx, const e_mat *m, const e_quant *q, float 
     rspq_syncpoint_t init=w7_sp_new();
     if (!G3_TILE_SP_WAIT(init,&waited)) { X5_STEP_FAIL("tile_init_timeout", "rows=%u,sp_status=%08x,sp_pc=%08x",m->rows,*(volatile uint32_t *)0xA4040010u,*(volatile uint32_t *)0xA4080000u); return false; }
     if (*G3_TILE_COUNTER != 0) { X5_STEP_FAIL("tile_init_counter", "rows=%u,value=%u",m->rows,*G3_TILE_COUNTER); return false; }
-    kernel_cache_wb(q->act,m->cols*sizeof(q->act[0]));
-    kernel_cache_wb(q->sums,(m->cols/64)*sizeof(q->sums[0]));
-    rspq_write(scaled_overlay,1,w7_phys24(m->codes),w7_phys24(q->act),w7_phys24(raw),m->rows,
-               w7_phys24(m->scales),w7_phys24(q->sums),m->cols/64,0);
+    kernel_cache_wb((void *)act,m->cols*sizeof(q->act[0]));
+    kernel_cache_wb((void *)sums,(m->cols/64)*sizeof(q->sums[0]));
+    rspq_write(scaled_overlay,1,w7_phys24(m->codes),w7_phys24(act),w7_phys24(raw),m->rows,
+               w7_phys24(m->scales),w7_phys24(sums),m->cols/64,0);
 #ifdef G3_EDGE_GROUP_COUNT
     uint32_t edge_id=g3_edge_command_submit(g3_edge_group_shape_for(m,0));
 #endif
