@@ -34,3 +34,6 @@ Pass 49: Official SYNTH repo and schema support pinned shard checksums and strat
 
 
 Pass 50: Common Corpus materially expands the licensed-base shortlist: paper reports ~1.999T PleIAs-token corpus with per-document licensing/provenance, but no D640 capacity or global cross-source dedup guarantee; own D640 tokenization, whitelist, dedup, and heldout filter remain mandatory. Official viewer's Parquet scan failed at 430MB/300MB cap, favor streaming shards. Sources `S355.md`–`S358.md`; 1 new five-query round; saturation 0/3.
+
+
+Pass 51: Prior Tensor64 G4a Common Corpus manifests enumerate 320 mixed shards (~133 GiB) at old revision `307910e4`; the plan explicitly requires row-level filtering and has no license gating. It is not a fetched/validated corpus or capacity result; do not reuse as-is. Sources `S359.md`–`S360.md`; 1 five-query local search round, saturation 0/3.
