@@ -1,10 +1,10 @@
-Incomplete: pass 91, finalization rechecked (0 new sources); next final Pro round after quota reset.
+Incomplete: three concluding search rounds and verified local implementation; independent M1/M2 review, formal saturation, and final 50k coherence acceptance remain pending.
 
 Local evidence reviewed: RECIPE.md/MOE/ENGRAM/RESULT, CHECKPOINT_EVALS, SEQ512_SWITCH, architecture.json, D640_POSTTRAIN.md, trainer, and D640_COHERENCE_CURVE.md. The curve is complete in `/Volumes/NVM/Tensor64-Private/results/b-913l8-retro/D640_COHERENCE_CURVE.md` (status complete; six checkpoint rows, heldout200/fixed95/panel391 BPB and 95-prompt stop counts). Important limitation: the qualitative section shows five matched N64 prompts, with 0/5 exact reference-topic mentions at every D640 checkpoint; 5B stopped 0/95. This is a strong coherence warning, but five prompts are not a broad capability estimate. The D512 continuation uses another tokenizer and does not isolate width.
 
 New evidence: continued-pretraining literature motivates only conditional data/LR coordination; repeated-data harms are non-monotonic, so do not change the live data mixture without byte/exposure audit. Model-soup sources do not justify D640 checkpoint averaging. Current posttrain already implements top-32 token KD + teacher-text CE and CPU smoke; require coherent checkpoint and review scoring before selecting it for launch. Seq512 switch already has CPU resume smoke and exact flags; lead's 2026-11-16 GPU memory note was initially transcribed as `--perf-coalesce 1 --grad-accum 32`; Pass 18 arithmetic correction is coalesce 1 plus grad-accum 16 for 131,072 tokens/update.
 
-The top-ready change is the existing backward-compatible `run_d640.sh` coalesce/sequence/accumulation override, already implemented and CPU-smoke-tested; no live run restarted. Historical native-seat CLI lookup failed, but this thread has an active native goal. No protected GPU or external spend touched.
+The top-ready change was the backward-compatible `run_d640.sh` sequence/coalescing override; tensor64-lead already resumed at seq512 at step 43924 and completed step 50000 with grad_accum32 (262144 tokens/update). This research lane added only a read-only preflight guard and did not restart training or touch GPUs. See Pass 92-94 for the final checkpoint reconciliation and remaining M1/M2 review blocker.
 
 Next-difficulty: 4.0 — evidence supports contrasting coupled resume decisions with gated post-training, and implementation selection must avoid duplicating existing trainer changes.
 
@@ -483,3 +483,75 @@ At 2026-11-17T02:18Z, the final Pro brief remains queued and unsent; live fleet 
 Blocker: fleet ChatGPT Pro quota exhausted; final M2 Web round cannot run now. Resume: after the reported 2026-11-18 UTC reset, recheck `chatgpt-beta-run pro-quota status` and process the already queued final brief; do not create a replacement or open new topics.
 
 Next-difficulty: 4.0 — only final Web synthesis and evidence integration remain; no additional research topic is authorized.
+
+
+## Pass 92-94 final search rounds and synthesis
+
+**Release and review scope.** Three final search rounds of five queries each were logged in SEARCHES.tsv, opening six new pages and saving source notes S503-S508 (now 508 source records, 175 queries). The ranked decision was stable across those rounds, but evidence about biased top-K KD (S503), seed collapse (S504), data-repeat mismatch (S505), QAT compute allocation (S506), Engram PPL transfer (S507, unreviewed) and offline-KD efficiency (S508) adds checks, not D640-measured gains. The research lane's stricter all-topic rule of two consecutive no-conclusion-changing source passes has **not been independently certified**. The separate M1 Extra High review and M2 final Pro review have not arrived; read-only quota status at 2026-11-17T09:56Z was exhausted, 24 used, 0 remaining, reset no earlier than 2026-11-18T08:00Z. Do not resend the queued brief, call this external review completed, or mark t-train.27 closed.
+
+### Measured D640 evidence; 512 continuation already happened
+
+The lead resumed the single run on WRX80 at step 43924 with sequence 512, raw batch 16, grad_accum 32, perf_coalesce 1, **262,144 tokens/optimizer update**, 8,192 tokens/forward. The older 131,072 claim was an arithmetic error. The run reached step 50000, final.pt, 7,349,993,472 tokens (CHECKPOINT_EVALS_50000.md). Since step 43924, 6,076 updates consumed 1,592,786,944 tokens, exactly 262,144 per step. There is no pending second 512 resume.
+
+Historical step 44200 GPU2: 46,529 tokens/s, 22,943 of 24,576 MiB used (**93.36% VRAM allocation**, 1,633 MiB free), expert drop=0.0021; pre-switch step 43900: 59,044 tokens/s with GPU at 100% utilization and 22,903 MiB VRAM. The sampled -21.20% throughput difference is *not* a matched speed A/B across steps or schedules. No GPU jobs were run by this lane.
+
+CPU P2 DEV: 240 documents, 419 fixed 512-token windows, 214,528 evaluated target tokens. Trained-path QAT CE improved from 3.7598 (step9540) to 3.1704 (step38160) to 2.8099 (step50000). Late-minus-early position CE changed +1.156 +/-0.027 to +0.360 +/-0.022 to **-0.170 +/-0.022 nats**. This is not a causal seq512-only effect because more training and doubled token batch intervene. At final 50k, swapping to an *untrained* same-token router increases CE by +0.952 +/-0.012 nats and is not a valid trained-router comparison. Float CE 2.8144 vs fake-QAT 2.8099 does not prove packed N64 export parity.
+
+The *completed* private D640_COHERENCE_CURVE.md covers D640 **through 5B**, not the latest final 7.35B checkpoint. At 5B, heldout200 BPB=1.6380, fixed95 BPB=2.0503, natural stops=0/95, and five printed N64 question samples show 0/5 exact reference-topic mentions. The five prompts and stop count do not estimate broad competence. D512 comparisons use a different tokenizer, so are not width-isolated. **No post-training launch should precede a final-50k generated fixed95 review and packed N64 comparison.**
+
+### Ranked (a): single-run resume and cooldown
+
+| Rank and status | Expected effect | Risk and cheapest discriminating check | Evidence |
+|---|---|---|---|
+| 1. Sequence 512 at approved cooldown, **selected and already executed** | Reduce CE at previously unseen positions 384-511 without disrupting recurrent/MoE/Engram/QAT parameter contract. | Activation memory, compilation, drops, and larger real accumulated batch confound causality. Cheap check: heldout 512 positional CE plus final fixed95 correct-answer/stop review and GPU peak/drop receipts. | SEQ512_SWITCH.md; CHECKPOINT_EVALS_38160.md and CHECKPOINT_EVALS_50000.md; S473. |
+| 2. Read-only expert/Engram **telemetry audit**, not coefficient changes | Expose starved experts, recurrent loop collapse, table row updates vs saturated cumulative row-touch counters. | Sync/overhead from per-step logging. Cheap check: use existing 100-step per-expert telemetry and a frozen checkpoint with windowed row deltas. | RECIPE.md, RECIPE_ENGRAM.md, RECIPE_MOE.md, S379/S461/S500. |
+| 3. **Keep** WSD 4e-4, 15% cooldown, mixed data, full BPTT, aux=.01, Engram LR x5 WD0 and QAT from step 0 | Preserve tested run trajectory; avoid ungrounded mid-run surgery. | Miss possible gains from altered mix/LR. Cheapest check: source exposure and duplicate audit, fixed-domain heldout BPB and exported quantized parity before a new run. | RECIPE.md, EXPOSURE_AUDIT.md, S31/S491/S501/S505. |
+| 4. **Reject now** checkpoint soup, router reroute, 5x->1x LR mid-run, aux/z-loss retune, QAT timing reversal | No demonstrated D640 gain; avoids non-equivalent checkpoints and optimizer-state faults. | Opportunity cost. Cheapest check: parameter/permutation, STE and packed export receipt on future isolated branches only. | S32/S88/S413-S428/S496/S500/S506. |
+
+**Selected implementation and exact config-only flags (do not launch the completed training run):**
+- Historical deployed: bash experiments/g2b_sft_design/retro_run/d640/run_d640.sh --d640-trainer train_t64cs_d640_perf.py --d640-seq-len 512 --d640-grad-accum 32 --d640-perf-coalesce 1 --d640-print-config ; expects tokens_per_forward=8192, tokens_per_update=262144.
+- Future *constant-131072-token* comparative profile (not executed): same command with --d640-grad-accum 16 ; expects tokens_per_forward=8192, tokens_per_update=131072.
+- Without --d640-print-config the launcher would actually train, requires lead-held lease and the complete latest.pt optimizer/scheduler checkpoint. **Do not execute it now**.
+- Launcher read-only audit found hardcoded step*131072 in its review milestone watcher, stale for the real doubled-update continuation. Requires lead review before any later scheduled review; outside this lane's edit scope.
+
+### Ranked (b): post-training after the coherence gate
+
+| Rank | Expected effect | Risk and cheapest discriminating check | Evidence |
+|---|---|---|---|
+| 1. Existing **teacher-text CE + top-32 sparse projected-token KD** (selected existing path, not launched) | Improve answer format/stop, instruction following and teacher-aligned responses. | Incomplete/unfaithful teacher answers, cross-tokenizer projection/tail mass, overfit and seed-specific failures. First require final50k fixed95 rubric; then audit teacher provenance, EOS, factual correctness, exact/captured/unprojected/tail masses and matched CE-vs-CE+KD validation. | posttrain/D640_POSTTRAIN.md, posttrain/build_records.py, posttrain/sparse_kd_loss.py, S503/S504/S508. |
+| 2. CE-only with same teacher-text records | Isolate contribution of sparse KD while retaining a baseline. | May underperform on instructions. Cheapest check: same data split, seed and learning schedule, matched heldout and task rubric. | test_sparse_kd_loss.py confirms KD off is pure CE; S503. |
+| 3. Student-prefix OPD / task-specific synthetic pairs | Reduce test-time exposure mismatch after a coherent base. | Student errors, answer truncation, recursive drift. Cheapest check: small seeded pair canary and complete answer, task and repeat reports, not broad synthetic replacement. | S441-S453, S486, S504-S505. |
+
+Existing posttrain launch **only after approval**: D640_MODE=1 POSTTRAIN_HOST=wrx80 HOST_PROFILE=wrx80-d640 EPOCHS=2 LR=1e-4 KD_WEIGHT=0.5 BATCH=4 MICRO=1 WARMUP=8 HOLDOUT_FRAC=0.05 COMPILE=1 PROFILE=1 bash experiments/g2b_sft_design/posttrain/posttrain.sh with documented D640_CKPT, PT_IN, TEACHER, SUPPLY, LABEL, OUT. Prior CPU smoke processed 19 teacher rows (11 valid, 8 invalid UTF-8), 3,254 aligned KD records, four finite updates; these are functional, **not** an accepted final-50k posttrain improvement.
+
+### Ranked (c): matched experiments after verified coherence
+
+| Rank | Concept and possible effect | Risk / cheapest discrimination | Evidence |
+|---|---|---|---|
+| 1. **Frozen-state recurrence diagnostics**, per-loop norm/delta, per-token output KL and MoE route overlap | Find ineffective/marginal 20-step compute without retraining. Risk: convergence proxy confused with competence. Cheapest: no-gradient frozen checkpoint and fixed N64 prompts, matched FLOPs and bytes. | S379/S456/S457/S461/S462, RECIPE.md. |
+| 2. Per-loop router copies / same-token-trained route vs first-loop route replay, and prefetch-only predictor | Better specialization or dispatch, but extra router bytes and N64 DMA misses. Cheap: same frozen-route CE/counter diagnostic, then equal-token equal-compute retrain, **not** swap current trained routes and claim a result. | S251/S249, RECIPE_MOE.md, CHECKPOINT_EVALS_50000.md. |
+| 3. Engram 5x vs 1x group LR, row clipping, 4-bit vs 16-bit table or placement | Better rare-row training / memory utilization. Risk: ROM/RAM growth, QAT mismatch, PPL-only gain. Cheap: fixed row-update/gate cohorts then small exposure-matched pilot scored on generated tasks. | S31/S435/S480, S507 (low-strength author report). |
+| 4. Delayed/combined QAT cooldown, packed INT4 parity, router/aux/optimizer alternatives | Potential better deployed BPB. Risk: wrong quantized kernel or LR transfer. Cheap: fake QAT vs exact **packed N64** vs float on fixed heldout before matched retrain. | S39/S491/S496/S500-S502/S506. |
+| 5. Same-run checkpoint averaging, expert alignment, adaptive loop/full-BPTT vs truncation | Possible compute/quality benefits; expert permutation and unstable seeds may nullify. Cheap: tensor-permutation, FLOP, hash and golden export receipts, then a controlled pilot. | S32/S413-S428/S456/S463-S466. |
+
+### Selected local implementation and exact verification
+
+Added **only in this research directory** verify_launch_config.sh. It uses the existing run_d640.sh configuration-only pathway and asserts both 512 profiles, and rejects invalid baseline/coalescing and non-divisible accumulation. No trainer or launch script was rewritten. Shell guard: **four checks passed, rc=0**, measured Mac Pro wall **45.73 ms** at **86.1% one-CPU-core-equivalent utilization**, and no GPU use. Posttraining focused pytest: **12 passed in 3.70 s, rc=0**. Existing D640 perf coalescing self-test: **3 updates, rc=0**, exact sampling and checkpoint roundtrip, maximum loss absolute delta 0.0003142356872558594 and parameter delta 0.002394053153693676, both under 0.01. No model servers, SC64 console/cartridge, training restarts or GPU allocations were touched.
+
+Exact verification commands:
+- bash -n experiments/g2b_sft_design/retro_run/d640/advanced-training/verify_launch_config.sh && bash experiments/g2b_sft_design/retro_run/d640/advanced-training/verify_launch_config.sh
+- cd /Volumes/NVM/AI_Agent_Runtime/tmp && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/Volumes/NVM/AI_Coding_Projects/Tensor64:/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/g2b_sft_design/posttrain OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 /Volumes/NVM/AI_Agent_Runtime/python/default/bin/python -m pytest -q /Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/g2b_sft_design/posttrain/test_sparse_kd_loss.py /Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/g2b_sft_design/test_sft_open_execution.py
+- cd /Volumes/NVM/AI_Agent_Runtime/tmp && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/Volumes/NVM/AI_Coding_Projects/Tensor64 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 /Volumes/NVM/AI_Agent_Runtime/python/default/bin/python /Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/train_t64cs_d640_perf.py --perf-self-test
+- git -C /Volumes/NVM/AI_Coding_Projects/Tensor64 diff --check -- experiments/g2b_sft_design/retro_run/d640/advanced-training
+
+**Integration state:** local synthesis ready for Agent Mail to tensor64-lead and Beads t-train.27, but no independent M1/M2 review, no formal eight-topic saturation certification and no final 50k coherence evaluation, so status **Incomplete**, not an accepted training outcome.
+
+**Single next technical step:** tensor64-lead runs the already completed 7.35B final.pt through the unchanged fixed95/heldout200 generated-answer rubric and exact packed N64 comparison, scores stops/correctness, then decides whether KD/SFT can proceed.
+
+### Five-line handoff
+
+1. Changed: six source notes, 15 final queries, ranked (a)/(b)/(c) synthesis, read-only launch-math guard; no training restart.
+2. Verify: verify_launch_config.sh; 12 focused pytest and 3-update perf self-test, exact commands in this RESULT.md.
+3. Measured: guard 45.73 ms at 86.1% CPU core, tests 12/12 in 3.70 s; historical GPU2 93.36% VRAM, 46,529 tok/s, 262,144 tokens/update.
+4. Integration: Agent Mail to tensor64-lead, Beads t-train.27; independent M1/M2 and formal saturation remain blocked by fleet quota.
+5. Next: score final 7.35B fixed95 generations and packed N64 parity before any posttraining or new training experiment.

@@ -713,3 +713,10 @@
 - New evidence makes coefficient transfer especially unsafe: identical forward z-loss values can yield different gradients/updates due to fused-loss path, architecture and active-route reductions. Loss-Free Balancing’s 1B/3B tests show auxiliary-loss coefficient has a load/quality tradeoff; it needs bias-state algorithm changes, not a tiny coefficient adjustment. TorchTitan currently separates routing bias from original mixture scores and does post-step bias updates, while auxiliary loss gradient is injected separately. None is a D640-specific performance case.
 - No live router/z-loss/aux coefficient change. Preserve current recipe until telemetry shows instability/imbalance; if post-coherence, first audit coefficient × reduction × total-loss scaling and per-expert load/near-tie diagnostics, then compare only with valid matched evaluation. Seq512 at approved cooldown remains the only ready (a) choice.
 - Ledger now 502 source rows, 452 unique URLs, 160 search rows; topics unsaturated. M1 output/review, M2 and final integration remain pending.
+
+## Pass 92-94 final local verification
+
+- S503-S508 and three final five-query rounds appended. Read RESULT.md Pass92-94 for rankings, exact flags, tests, measurements and status.
+- Real seq512 was already run to step 50,000 with grad_accum=32 (262,144/update). Check-only guard verifies both this and 16-accum 131,072 future option.
+- 12 posttrain tests and 3-step perf self-test pass; no new GPU actions. M1/M2 external reviews and formal saturation remain incomplete under quota exhaustion.
+- Integration to tensor64-lead via Agent Mail, bead t-train.27; next final50k fixed95 N64 review before KD.

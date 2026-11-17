@@ -422,3 +422,9 @@ Saturation remains: every listed topic needs two consecutive evidence passes add
 - KD/SFT/evaluation: ProLong reproduction report elevates scorer/answer-format validation alongside quality checks.
 - Implementation: exact run preflight corrects stale `grad_accum=32` recommendation; preserve 131,072/update with `grad_accum=16, coalesce=1`.
 - All topics unsaturated, final rounds 0/3, M1 review/M2/integration open.
+
+## Pass 92-94 decision stability
+
+- Three concluding 5-query rounds logged, S503-S508 saved, rankings unchanged; new KD/repetition/QAT transfer risks strengthen checks.
+- Top single-run 512 switch already completed at step 50,000 with 262,144 tokens/update, not the original 131,072. Research guard and focused tests pass; no additional live change.
+- Topic saturation not certified across all eight topics. Independent M1/M2 still unavailable due exhausted Pro fleet quota. Leave t-train.27 open until lead-owned review and coherence acceptance.
