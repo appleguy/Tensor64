@@ -36,3 +36,6 @@ GPU2 run q50 reached step250/1200 with qat=false as scheduled before step600; lo
 
 ## 2026-11-17T20:47Z delayed selective-INT3 step800
 Selective QAT is active; at step800/1200 validation NLL is 2.7925, loss2.7708, lr1e-4, tok/s57,046, elapsed3,676s; checkpoint ckpt_step_800.pt is present. The run stays on WRX80 GPU2 only. Paired CPU review remains armed and pending.
+
+## 2026-11-17T21:21Z delayed selective-INT3 run complete
+Queue item05 finished cleanly at 1200 steps (QAT enabled at step600, 47 census tensors INT3/rest Q15 INT4): loss2.7706, validation NLL2.7761 for all validation sets, 314,572,800 tokens, 0 nonfinite, elapsed5,501.55s, 57,179 tok/s. Checkpoints: steps200/400/600/800/1000 and final.pt. Vault checkpoint /Volumes/Vault/Tensor64/d640-int3-qat-q50/final.pt, SHA256 5dab9ac97e3e1ac971667815d22500a98f8316299686c928fb4b92bfdd60d434; SHA256SUMS present. CPU paired score watcher has copied/verified the checkpoint; scoring/export pending.
