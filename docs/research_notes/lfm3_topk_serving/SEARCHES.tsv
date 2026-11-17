@@ -61,3 +61,13 @@ utc	query	opened URLs	S-ids
 2026-11-17T02:36:03Z	R18 query 3: site:github.com/ggml-org/llama.cpp top_k prompt logits all tokens llama_batch_set_logits	NVIDIA TensorRT-Model-Connect model matrix/recipe/runtime prerequisites and official LLM support matrix; llama.cpp output API	S64-S74 or none
 2026-11-17T02:36:04Z	R18 query 4: site:github.com/turboderp/exllamav3 LFM3 prompt logprobs output embeddings logits	NVIDIA TensorRT-Model-Connect model matrix/recipe/runtime prerequisites and official LLM support matrix; llama.cpp output API	S64-S74 or none
 2026-11-17T02:36:05Z	R18 query 5: site:nvidia.github.io/TensorRT-LLM LFM3 support LFM3-1.7B model support	NVIDIA TensorRT-Model-Connect model matrix/recipe/runtime prerequisites and official LLM support matrix; llama.cpp output API	S64-S74 or none
+2026-11-17T02:38:00Z	R19 query 1: “LFM3 1.7B” “RTX 4090” llama.cpp benchmark prefill	4090 direct reports; current consumer benchmark pages	S75-S76
+2026-11-17T02:38:00Z	R19 query 2: “LFM3-1.7B” RTX4090 pp512 llama-bench	4090 direct reports; current consumer benchmark pages	S75-S76
+2026-11-17T02:38:00Z	R19 query 3: “LFM3-1.7B” RTX 3070 benchmark prompt processing	3070 direct reports; adjacent LFM3 benchmark	S78 or none
+2026-11-17T02:38:00Z	R19 query 4: site:llamaperf.com/report LFM3 RTX4090 OR “RTX 4090”	llamaperf RTX 3090Ti and RTX3070 cohorts; candidate consumer pages	S75-S78
+2026-11-17T02:38:00Z	R19 query 5: site:github.com/ggml-org/llama.cpp/discussions LFM3 “4090”	llama.cpp issue/discussion records; no direct target report	none
+2026-11-17T02:38:00Z	R20 query 1: “LFM3-1.7B” “PP” RTX 4090 llama.cpp benchmark	direct GPU LFM3 benchmark records, llama.cpp benchmark datasets	S78-S82
+2026-11-17T02:38:00Z	R20 query 2: “LFM3-1.7B” “PP” RTX 3070 llama.cpp benchmark	direct GPU LFM3 benchmark records	S78-S82 or none
+2026-11-17T02:38:00Z	R20 query 3: “LFM3-1.7B” “RTX 3060” “PP” llama.cpp	adjacent RTX3060 prompt-processing report	S78
+2026-11-17T02:38:00Z	R20 query 4: LFM3 llama.cpp benchmark prompt processing Nvidia GPU llama-bench result	candidate run receipts and non-target GPU results	S80-S81
+2026-11-17T02:38:00Z	R20 query 5: site:github.com/ggml-org/llama.cpp LFM3 pp512 RTX benchmark	llama.cpp direct sources and benchmark reports	S80-S81

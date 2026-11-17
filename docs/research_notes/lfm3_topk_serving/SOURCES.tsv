@@ -77,3 +77,11 @@ https://nvidia.github.io/TensorRT-Model-Connect/getting-started/environment-and-
 https://nvidia.github.io/TensorRT-Model-Connect/getting-started/installation/	2026-11-17	docs	Same deployment boundary: no x86_64 wheels yet, source build on Linux x86_64; no Windows native route.
 https://nvidia.github.io/TensorRT-Model-Connect/release-support/overview/	2026-11-17	docs	Docs track Latest development branch; no tagged release snapshot at checked time.
 https://nvidia.github.io/TensorRT-Model-Connect/user-guides/validate-benchmark/	2026-11-17	docs	Benchmark evidence requires fixed workload, warmup, repetitions, timing boundary, hardware/software cohort and quality gate.
+https://localllmrig.com/can-i-run/lfm3-1.7b/rtx-4090	2026-11-17	product	RTX4090 ~575 tok/s is expressly a hardware estimate, not a measured benchmark; no prefill evidence.
+https://llmconfigurator.com/en/models/lfm3/lfm3-1-7b	2026-11-17	product	RTX4090 table is bandwidth-roofline estimated speed (Q4 ~270 tok/s), not measured prefill.
+https://tokenstrom.com/posts/lfm3-1-7b-liquid-ai-s-tiny-agent-model-runs-in-just-1-gb-of-memory/	2026-11-17	news	Secondary report relays M4 llama.cpp Q4_K_M 16K prompt processing 530–860 tok/s; not target GPU.
+https://llm-bench.io/benchmarks/cmvr10yjq00f301lartlnnb2f	2026-11-17	product	Community run reports llama.cpp RTX3060 84.3 decode and PP 2,733.2 at 8K context; no target SKU.
+https://note.com/hacklog_stealth/n/nf4458ebcdfa1?hl=en	2026-11-17	forum	Original M4 tester reports Q4_K_M, llama.cpp master 1b4554e, 16K context and 530–860 prompt tok/s.
+https://github.com/littlecedar/sparkrun-recipe-registry	2026-11-17	repo	Registry exposes a detailed LFM3 Q4_K_M llama.cpp measurement; source README details GB10 hardware and pp2048.
+https://github.com/littlecedar/sparkrun-recipe-registry/blob/main/recipes/liquidai/README.md	2026-11-17	repo	Detailed five-run GB10/SM121 measurement: llama.cpp 6023692 Q4_K_M pp2048 12,762.8±99.6 tok/s; not a target card.
+https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF	2026-11-17	repo	Vendor GGUF repository opened to identify model artifact; no new target-card speed result.

@@ -1,4 +1,4 @@
-Incomplete: pass 7, TensorRT-Model-Connect has an experimental LFM3 recipe but lacks a documented prompt-top-k path; exact target-card top-k scoring rates and quant overlap remain open.
+Incomplete: pass 8, adjacent RTX3060/GB10 prefill measurements surfaced, but exact 3090/3070/4090 top-K scoring rates and top-K quant overlap remain open.
 
 ## Pass 7 findings
 - **TensorRT nuance:** NVIDIA TensorRT-Model-Connect currently lists LFM3-1.7B BF16/FP16 single-device text-generation recipes and a dedicated LFM3 builder/runtime. That is a separate integration product and does not imply LFM3 is supported in TensorRT-LLM's core supported-model matrix. There is no documented prompt top-K scorer. It is Latest/unreleased; x86_64 requires Linux source build + Docker/NVIDIA Container Toolkit; no native Windows path or x86_64 release wheel. Treat it as experimental Linux fallback, not default W680 recommendation. [Model matrix](https://nvidia.github.io/TensorRT-Model-Connect/models-recipes/overview/), [LFM3 recipe](https://nvidia.github.io/TensorRT-Model-Connect/models-recipes/model-recipes/families/lfm3/), [system requirements](https://nvidia.github.io/TensorRT-Model-Connect/getting-started/environment-and-repro/), [release status](https://nvidia.github.io/TensorRT-Model-Connect/release-support/overview/)
@@ -6,3 +6,12 @@ Incomplete: pass 7, TensorRT-Model-Connect has an experimental LFM3 recipe but l
 - **Throughput/quantization:** no new direct speed for 3090/3070/4090 and no exact top-K overlap. Previously reported 3090Ti, 5090, and M2 Pro data remain bare pp baselines, not top-K serving.
 
 Opened URLs: 78; saved source notes: 70; R18: five queries. Not saturated. M1 draft remains queued/unreviewed.
+
+
+## Pass 8 findings
+- **Measured adjacent-card prompt throughput is now better bounded, but target cards remain unknown.** llm-bench.io records LFM3-1.7B on an RTX 3060 with llama.cpp b11941, reporting 2,733.2 prompt t/s and 84.3 decode t/s at an 8,192 context; the page does not expose enough prompt shape/quant detail to extrapolate. A detailed sparkrun registry README records a five-run llama.cpp Q4_K_M GB10 (SM121) pp2048 result of 12,762.8±99.6 t/s, and an engine-reported 13,630 t/s for 1,831 prompt tokens. This is reproducible adjacent-device evidence, emphatically not a 3090/3070/4090 result or a top-K extraction rate. [RTX3060 report](https://llm-bench.io/benchmarks/cmvr10yjq00f301lartlnnb2f), [sparkrun measurement record](https://github.com/littlecedar/sparkrun-recipe-registry/blob/main/recipes/liquidai/README.md)
+- **Do not convert estimator output into a target estimate.** localLLMrig says its RTX4090 ~575 tok/s is estimated and invites llama-bench submissions; LLM Configurator's Q4 estimate (~270 tok/s) is explicitly derived from a memory-bandwidth roofline, with no prefill timing. Both are excluded from throughput estimates. [localLLMrig](https://localllmrig.com/can-i-run/lfm3-1.7b/rtx-4090), [LLM Configurator methodology in model page](https://llmconfigurator.com/en/models/lfm3/lfm3-1-7b)
+- **Independent non-NVIDIA reference:** a tester's llama.cpp master build on M4 reports Q4_K_M prompt processing 530–860 t/s with 16K context, and separately 73 decode t/s. It does not calibrate any NVIDIA SKU. [Original tester write-up](https://note.com/hacklog_stealth/n/nf4458ebcdfa1?hl=en)
+- No top-K scoring measurement or top-K quant set-recall result was found. Keep the full-vocabulary-logits plus top-k reduction design recommendation provisional until benchmarked with a fixed corpus and output-row instrumentation.
+
+Opened URLs: 86; saved source notes: 78; R19/R20 five queries each. Not saturated. M1 draft remains queued/unreviewed.
