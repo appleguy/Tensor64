@@ -31,3 +31,6 @@ Next-difficulty: 4.0 — quantifying model-specific unique capacity and judging 
 
 
 Pass 49: Official SYNTH repo and schema support pinned shard checksums and stratified audit; no dedup rate, unique D640 capacity, or Tensor64 decontam result was found. User truncation report remains unverified; keep SYNTH as a canary/supplement pending raw-Parquet QA and global dedup. Sources `S350.md`–`S354.md`; one additional five-query round, saturation 0/3. M1/M2 and integration still pending.
+
+
+Pass 50: Common Corpus materially expands the licensed-base shortlist: paper reports ~1.999T PleIAs-token corpus with per-document licensing/provenance, but no D640 capacity or global cross-source dedup guarantee; own D640 tokenization, whitelist, dedup, and heldout filter remain mandatory. Official viewer's Parquet scan failed at 430MB/300MB cap, favor streaming shards. Sources `S355.md`–`S358.md`; 1 new five-query round; saturation 0/3.
