@@ -5,14 +5,26 @@ The input parquet remains the training-text store: each record carries its exact
 file and row location. Token counts exclude tokenizer special tokens.
 """
 from __future__ import annotations
-import argparse, hashlib, json, unicodedata
+
+import argparse
+import hashlib
+import json
+import unicodedata
 from pathlib import Path
 from typing import Any
+
 import pyarrow.parquet as pq
 from tokenizers import Tokenizer
 
 TOKENIZER = Path('/Volumes/NVM/Tensor64-Private/working/d640-8k-frozen/tokenizer.json')
 EXPECTED_SHA = '27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611'
+
+def load_tokenizer() -> Tokenizer:
+    data = TOKENIZER.read_bytes()
+    sha = hashlib.sha256(data).hexdigest()
+    if sha != EXPECTED_SHA:
+        raise RuntimeError(f'frozen tokenizer SHA mismatch: {sha}')
+    return Tokenizer.from_file(str(TOKENIZER))
 
 def normalized(text: str) -> str:
     return ' '.join(unicodedata.normalize('NFC', text).split())
@@ -25,9 +37,12 @@ def pick(row: dict[str, Any], *names: str) -> str | None:
     return None
 
 def record_for(source: str, path: Path, rownum: int, row: dict[str, Any], tok: Tokenizer, token_count: int | None = None) -> dict[str, Any] | None:
-    if source == 'common_corpus':
-        if row.get('language') != 'English' or row.get('language_type') != 'Written' or row.get('license') not in ('Public Domain', 'CC0'):
-            return None
+    if source == 'common_corpus' and (
+        row.get('language') != 'English'
+        or row.get('language_type') != 'Written'
+        or row.get('license') not in ('Public Domain', 'CC0')
+    ):
+        return None
     text = pick(row, 'text', 'answer', 'content')
     if not text:
         return None
@@ -83,13 +98,9 @@ def main() -> None:
     ap.add_argument('--output', type=Path, required=True)
     ap.add_argument('--batch-size', type=int, default=2048)
     args = ap.parse_args()
-    data = TOKENIZER.read_bytes()
-    sha = hashlib.sha256(data).hexdigest()
-    if sha != EXPECTED_SHA:
-        raise SystemExit(f'frozen tokenizer SHA mismatch: {sha}')
-    tok = Tokenizer.from_file(str(TOKENIZER))
+    tok = load_tokenizer()
     result = tokenize_file(args.source, args.input, args.output, tok, args.batch_size)
-    result['tokenizer_sha256'] = sha
+    result['tokenizer_sha256'] = EXPECTED_SHA
     print(json.dumps(result, sort_keys=True))
 
 if __name__ == '__main__':

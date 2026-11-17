@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Resume tokenization of all currently acquired Vault candidate parquet files."""
-import argparse, hashlib, json
+import argparse
+import hashlib
+import json
 from pathlib import Path
-from tokenize_parquet import TOKENIZER, Tokenizer, tokenize_file
+
+from tokenize_parquet import load_tokenizer, tokenize_file
 
 SOURCES=('fineweb_edu_dedup','dclm_edu','cosmopedia_v2')
 def sha256(path):
@@ -12,7 +15,7 @@ def sha256(path):
  return h.hexdigest()
 def main():
  p=argparse.ArgumentParser();p.add_argument('--acquisition-root',type=Path,default=Path('/Volumes/Vault/Tensor64/acquisition_20261115'));p.add_argument('--output-root',type=Path,required=True);p.add_argument('--batch-size',type=int,default=2048);a=p.parse_args()
- tok=Tokenizer.from_file(str(TOKENIZER));outbase=a.output_root
+ tok=load_tokenizer();outbase=a.output_root
  for source in SOURCES:
   root=a.acquisition_root/source
   for src in sorted(root.rglob('*.parquet')):
