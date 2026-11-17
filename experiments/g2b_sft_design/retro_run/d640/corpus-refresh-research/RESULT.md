@@ -1,4 +1,4 @@
-Incomplete: pass 65, 18-page seeded OCR cross-check found median lexical bag agreement 0.970 but is not ground truth; article-level quality filter and M1/M2 remain.
+Incomplete: pass 66, retro magazine rights search yielded no new vetted corpus; M1/M2 and unique-capacity validation remain.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
 
@@ -108,3 +108,11 @@ Seed 65 selected two issues per volume grouping (9 volumes), then a uniform rand
 Current source log: 166 opened-source records (167 physical lines including header); Pass 65 added S416–S418. M1 review and M2 Web follow-up remain incomplete; do not mark saturation or stop condition met.
 
 Next-difficulty: 4.0 — remaining work is manual ground-truth OCR and content cleanup, global dedup/semantic contamination, broader retro volume, and Web milestone completion.
+
+
+### Pass 66 — rights-cleared retro magazine candidate check
+Search/open records: `sources/S419.md`–`S421.md`; query log in `SEARCHES.tsv`; 169 opened sources total. Classic Computer Magazine Archive exposes 35 Creative Computing issues as full text, but does not establish reuse permission. A third-party archive reports David Ahl's public-domain declaration, but this is not primary rights evidence or confirmation that contributor/third-party contents are included; do not ingest pending rights-holder verification. VGHF's official CC BY 4.0 record supports the measured Computer Entertainer corpus only. No adequate new retro corpus found; known additive pool is 10,285,381 D640 tokens pre-dedup/filtering. Continue rights/coverage verification, global unique-capacity audit, OCR validation, and search.
+
+M1 review and M2 Web follow-up remain incomplete; do not claim saturation or stop condition met.
+
+Next-difficulty: 4.0 — remaining work requires rights scope verification, sufficient unique-token sources and global decontamination, plus required Web reviews.
