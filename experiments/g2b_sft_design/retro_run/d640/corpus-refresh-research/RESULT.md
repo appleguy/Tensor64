@@ -242,6 +242,8 @@ Build inventory (read-only): pinned Common Corpus manifest has 320 remote shards
 Next-difficulty: 4.0 — full-corpus build and cross-source design remain unresolved.
 
 
+Pass 88 incremental tokenizer checkpoint: 4 fully SHA-verified shards, 42,837 eligible docs, 344,401,083 normalized D640 tokens. Parquet input bytes total 1,728,303,921; per-shard outputs are ignored local data files with durable JSONL manifests and SHA markers. Both downloader and tokenizer processes are live; resume by polling PIDs 93374 and 44189 rather than restarting.
+
 Pass 88: downloaded Common Corpus shards into ignored `experiments/g2b_sft_design/corpus_build/data/cc` using exact G4a SHA256 checks. At latest check 16/320 files (6,935,472,240 bytes), 8 files partial; aria2c PID 93374 still live, log at `experiments/g2b_sft_design/corpus_build/data/cc_download.log`. Poll the same process. Added reproducible preparer and batched D640 tokenizer; unit tests 3 passed. The tokenizer's provisional output has `quality_score`/`dedup_cluster` null and decontamination pending; don't consume before remaining stages.
 
 Next-difficulty: 4.0 — finish a 143GB acquisition and implement cross-source dedup, quality, decontamination and agreed manifest.

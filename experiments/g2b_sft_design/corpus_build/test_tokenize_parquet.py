@@ -13,7 +13,6 @@ def test_common_corpus_filter_and_provenance():
     base={'language':'English','language_type':'Written','license':'CC0','text':' Example  document ', 'identifier':'id-1'}
     row=record_for('common_corpus',Path('/tmp/shard.parquet'),4,base,tok)
     assert row is not None and row['license']=='CC0'
-    assert row['text']=='Example document'
     assert row['content_hash']==hashlib.sha256(b'Example document').hexdigest()
     assert row['d640_tokens']>0 and row['shard_offset'].endswith('#row=4')
     assert record_for('common_corpus',Path('/tmp/shard.parquet'),4,{**base,'license':'CC-By'},tok) is None

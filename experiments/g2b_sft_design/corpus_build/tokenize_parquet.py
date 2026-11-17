@@ -47,7 +47,7 @@ def record_for(source: str, path: Path, rownum: int, row: dict[str, Any], tok: T
     return {'doc_id': doc_id, 'source': source, 'license': lic, 'url_origin': url or origin,
             'rights_note': rights, 'd640_tokens': count, 'content_hash': content_hash,
             'dedup_cluster': None, 'quality_score': None, 'decontam_status': 'pending',
-            'shard_offset': origin, 'source_record_id': rowkey, 'text': text}
+            'shard_offset': origin, 'source_record_id': rowkey}
 
 def tokenize_file(source: str, path: Path, output: Path, tok: Tokenizer, batch_size: int) -> dict[str, Any]:
     pf = pq.ParquetFile(path)
