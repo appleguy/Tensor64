@@ -45,3 +45,10 @@ https://runslocal.com/models/lfm3-1.7b	2026-11-17	product	No usable matching LFM
 https://nodegrove.com/models/lfm3-1.7b	2026-11-17	product	RTX4090 throughput is formula-derived estimate, not direct measurement.
 https://llm-speed.com/	2026-11-17	product	Same-model 3090/4090 experience suggests direction only; derived prefill and non-LFM3, not transferable.
 https://github.com/ggml-org/llama.cpp/blob/master/src/llama-context.cpp	2026-11-17	repo	Implementation context source opened for output/logit API; no direct performance evidence.
+https://llamaperf.com/engine/llama-cpp	2026-11-17	product	Current index lists LFM3 Q8_0 prompt throughput on RTX 3090 Ti; its RTX 3070 cohort has three llama.cpp reports, none LFM3.
+https://llamaperf.com/gpu/rtx-3070	2026-11-17	product	RTX3070 report page lists measured but unrelated models; no LFM3 run appears in the current public report set.
+https://llamaperf.com/report/fab12169-3ebb-4254-8a47-1cb808cc9099	2026-11-17	product	Full LFM3 RTX3090Ti record confirms pp512 20,648.6 t/s, Q8_0, flash attention on, all layers on GPU; not top-K extraction.
+https://github.com/sgl-project/sglang/issues/20711	2026-11-17	forum	SGLang v0.5.9 report on different model/H100 finds prompt input logprobs depend on concurrency from C=4; correctness validation required.
+https://rigperdollar.com/models/lfm3-1.7b/	2026-11-17	product	Secondary hardware estimator reports llama.cpp architecture support as master-only at an older checked date; avoid current install-status claim from stale snapshot.
+https://llmrun.dev/model/liquidai-lfm3-1-7b	2026-11-17	product	RTX4090 ~455 tok/s is based on bandwidth/model-size formula, not measured prompt throughput; cannot support target estimate.
+https://runslocalai.com/gpu/rtx-3070	2026-11-17	product	Current RTX3070 model table lacks LFM3; previously displayed LFM3 ~146 tok/s estimate is absent from this live opened page and is not a measured prefill result.
