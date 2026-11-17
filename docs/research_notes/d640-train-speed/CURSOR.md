@@ -190,3 +190,11 @@ Pass 64 (2026-11-17 05:32 UTC): `chatgpt-beta-run occupancy` shows 1/2 slots occ
 ## Milestones
 [fired 2026-11-17] /Volumes/NVM/AI_Agent_Runtime/web-runs/observed-paperclipweb/6afbe7ba-c918-83e8-acf3-ed57d0439a2d (M1 Extra High; ticket 4af912 sent by FIFO pump).
 M1 state at 2026-11-17 05:37 UTC: generating=true; no reply reviewed yet, M2 not fired.
+M1 state at 2026-11-17 UTC: completed and reviewed; M1_GAPS.md and sources/M1-REPLY.md folded into RESULT.md; S265/S266 source notes restored. M2 not fired.
+
+M1 review: integrated — docs/research_notes/d640-train-speed/RESULT.md Pass 66, with gaps and full reply at M1_GAPS.md and sources/M1-REPLY.md; static dispatch/default correction verified against local trainer and ULTRA_DECISION_LEDGER.md.
+
+Pass 66 (2026-11-17 UTC): reread TASK/GOAL/CURSOR and inbox; reviewed completed M1, corrected static-default/X3-vs-D640 interpretation, restored S265/S266 source notes, and folded top adoptions and limitations into RESULT. Corpus ledger remains 303 source rows / 228 unique URLs; 242 search rows; saturation rule and R68–R70 remain met. M2 same-thread Extra High final review and integration handoff remain open; native goal active.
+
+[fired 2026-11-17] /Volumes/NVM/AI_Agent_Runtime/web-runs/observed-paperclipweb/6afbe7ba-c918-83e8-acf3-ed57d0439a2d (M2 Extra High follow-up; marker docs/research_notes/d640-train-speed/WEB_M2.marker).
+M2 state at 2026-11-17 UTC: submitted=true, same M1 thread; reply not yet reviewed. Attached updated RESULT.md, M1_GAPS.md and full M1 reply.
