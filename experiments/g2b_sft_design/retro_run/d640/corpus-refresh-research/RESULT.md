@@ -1,4 +1,4 @@
-Incomplete: pass 39, verified CC-BY rights for 102-issue Computer Entertainer collection but not its bulk text access or D640 yield; next establish full-run corpus acquisition and profile.
+Incomplete: pass 40, identified a full-run OCR report but its host disallows scraping and gives no magazine license; next verify authorized VGHF text delivery and D640 yield.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
 
