@@ -359,3 +359,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - This second-folder shard is ~18.6% larger in D640-token yield than the two sampled folder-1 shards (86.23M, 86.75M), indicating source/folder variation matters despite the similar tokenizer ratio. Thus cannot use the previous two-item 1.266 conversion as a single uniform factor without stratified weighting. Still no cross-file exact dedup, near-dedup, quality or heldout filtering.
 - Source count remains 185; no new search round; saturation 0/3 and Web M1/M2 pending.
 - Next: continue stratified sampling over collection folders and row license/language-type distributions; full manifest capacity and global dedup remain material uncertainties.
+
+
+## Pass 75 (2026-11-17)
+- Re-read instructions and sampled a third distinct Common Corpus collection folder: `common_corpus_3/subset_1_1.parquet` (458,297,056 compressed bytes). Under English + Written + exact PD/CC0 and frozen D640 tokenizer, 70,724 rows scanned, 12,067 selected, 49 exact in-shard duplicates, 12,018 exact-unique docs, 98,375,627 D640 tokens; PleIAs token_count 77,750,031. Receipt/script `cc_measure_single_shard_pass75.json` / `.py`.
+- Across sampled folder-1/2/3 shards, D640 eligible yield is 86.2M–102.8M per shard, and PleIAs-to-D640 ratios remain around 1.26. This shows individual shard yield varies while tokenization ratio appears steady in these three folder samples; it still cannot establish the mean of 320 shards, global duplicate rate, or filtered unique pool.
+- No new web search this pass, source total 185, saturation 0/3. Web milestone status unchanged.
+- Next: measure additional manifest folders / summarize license distributions from official metadata; pursue full manifest scan and global dedup rather than assume the three-shard profile represents all sources.
