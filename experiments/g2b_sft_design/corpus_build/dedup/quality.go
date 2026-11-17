@@ -183,17 +183,12 @@ func qualityOfSource(t Thresholds, source, text string) (QRec, [9]float64) {
 	q := QRec{Keep: false, Words: len(strings.Fields(text))}
 	var row map[string]json.RawMessage
 	ratio := 2.0
-	if json.Unmarshal([]byte(text), &row) == nil && row != nil && hasNonemptyString(row["id"]) && hasNonemptyString(row["name"]) {
+	if json.Unmarshal([]byte(text), &row) == nil && row != nil && hasNonemptyString(row["name"]) {
 		core := 0
-		for _, key := range []string{"cpu", "aud", "disp", "dip"} {
-			var values []json.RawMessage
-			if json.Unmarshal(row[key], &values) == nil && len(values) > 0 {
+		for _, key := range []string{"cpu", "aud", "audio", "disp", "monitor", "inp", "dip", "ics", "pcbs", "edge_connector", "power", "cabinet_type"} {
+			if hasNonemptyStructuredValue(row[key]) {
 				core++
 			}
-		}
-		var input map[string]json.RawMessage
-		if json.Unmarshal(row["inp"], &input) == nil && len(input) > 0 {
-			core++
 		}
 		if core >= 2 {
 			ratio = 2 / float64(core)
@@ -211,6 +206,18 @@ func qualityOfSource(t Thresholds, source, text string) (QRec, [9]float64) {
 func hasNonemptyString(raw json.RawMessage) bool {
 	var value string
 	return json.Unmarshal(raw, &value) == nil && strings.TrimSpace(value) != ""
+}
+
+func hasNonemptyStructuredValue(raw json.RawMessage) bool {
+	var array []json.RawMessage
+	if json.Unmarshal(raw, &array) == nil && len(array) > 0 {
+		return true
+	}
+	var object map[string]json.RawMessage
+	if json.Unmarshal(raw, &object) == nil && len(object) > 0 {
+		return true
+	}
+	return hasNonemptyString(raw)
 }
 
 type sample struct {

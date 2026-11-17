@@ -158,6 +158,11 @@ func TestArcadeStructuredQuality(t *testing.T) {
 	if !q.Keep || q.Score != 0.5 || ratios[8] != 1 {
 		t.Fatalf("valid structured record: q=%+v ratios=%v", q, ratios)
 	}
+	idlessBoard := `{"name":"Sound board","audio":{"type":"mono"},"ics":[{"part":"8155"}]}`
+	q, _ = qualityOfSource(defaultThr, "arcadertfm_machines", idlessBoard)
+	if !q.Keep {
+		t.Fatalf("detailed id-less board record: %+v", q)
+	}
 	invalid := `{"id":"blank","name":"No hardware sections","cpu":[{"n":"Z80"}]}`
 	q, _ = qualityOfSource(defaultThr, "arcadertfm_machines", invalid)
 	if q.Keep || len(q.Reasons) != 1 || q.Reasons[0] != "q_structure" {
