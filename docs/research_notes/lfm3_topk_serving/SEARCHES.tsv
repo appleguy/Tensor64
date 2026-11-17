@@ -218,3 +218,8 @@ utc	query	opened URLs	S-ids
 2026-11-17T03:20Z	R47: LFM3-1.7B llama.cpp benchmark batch pp512 GPU RTX 4090	https://veloresearch.github.io/kinetic/benchmarks.html	S179
 2026-11-17T03:20Z	R47: LiquidAI LFM3 CUDA benchmark 3090 top logprobs scoring server throughput	https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/README.md; https://github.com/ggml-org/llama.cpp/pull/31419	S177,S180
 2026-11-17T03:20Z	R47: LFM3-1.7B vLLM RTX 4090 throughput prefill benchmark	none	none
+2026-11-17T03:20Z	R48: LFM3-1.7B full logits all token positions top-k prompt scoring llama.cpp	https://huggingface.co/mashbox-labs/LFM3-1.7B-CoreML	S182
+2026-11-17T03:20Z	R48: LFM3 prefill score top-k logits vLLM raw_logits all prompt tokens	https://docs.vllm.ai/en/v0.33.0/training/prompt_token_id_logprobs/	S181
+2026-11-17T03:20Z	R48: LFM3 SGLang top_logprobs_num score every prompt position output	none	none
+2026-11-17T03:20Z	R48: LFM3 ExLlamaV3 logits extraction benchmark prefill tokens per second	none	none
+2026-11-17T03:20Z	R48: LFM3 TensorRT Model Connect prompt logits scoring top-k	https://github.com/NVIDIA/TensorRT-Model-Connect/blob/main/website/docs/getting-started/inference-fundamentals.md	S183

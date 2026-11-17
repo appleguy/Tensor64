@@ -182,3 +182,6 @@ https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/README.md	2026-11-17	docs	Of
 https://locallmfit.com/can-i-run/lfm3-1-7b-on-rtx-4090-24gb/	2026-11-17	product	RTX4090 rates are modeled decode only; source explicitly says no public measurement.
 https://veloresearch.github.io/kinetic/benchmarks.html	2026-11-17	docs	Publishes reproducible llama-bench pp512 command/settings; LFM3 RTX3060 measurements remain TBD.
 https://github.com/ggml-org/llama.cpp/pull/31419	2026-11-17	repo	Merged llama.cpp PR reports Windows RTX5090 BF16 LFM3 pp512 36.4k tok/s and bit-identical generation top-5 logprobs across code builds.
+https://docs.vllm.ai/en/v0.33.0/training/prompt_token_id_logprobs/	2026-11-17	docs	vLLM v0.33 accepts distinct candidate token IDs per scored row, returns row-aligned [rows,K] gathered in one prefill; conditional scoring only, not top-K discovery.
+https://huggingface.co/mashbox-labs/LFM3-1.7B-CoreML	2026-11-17	product	MASHBOX carries Liquid QAD-Q4_0 weights; verify API returns logits for 8 positions, but tested only on Apple M5.
+https://github.com/NVIDIA/TensorRT-Model-Connect/blob/main/website/docs/getting-started/inference-fundamentals.md	2026-11-17	docs	TensorRT-Model-Connect docs describe model-family-specific runtime, prefill/cache and logits, not LFM3 score API.

@@ -1,4 +1,5 @@
-Incomplete: pass 21, new reproducible LFM3 CUDA/RTX5090 prefill + generation top-5 parity evidence; target 3090/3070/4090 scoring rates still absent; next: continue saturation rounds
+Incomplete: FINALIZE pass, final ChatGPT Web round did not dispatch; target-card top-K throughput and quant top-K fidelity remain unmeasured
+
 
 ## Pass 13 update: release-specific SGLang gate and vLLM endpoint coverage
 - **SGLang release gate confirmed:** v0.5.23's tagged scheduler code skips finished/retracted requests before advancing the flat prompt-logprob cursor, matching #36938; #36939 remains open. Exclude this release for concurrent input-logprob batches where that condition can occur; require the merged fix plus a mixed-batch regression.
@@ -91,3 +92,16 @@ Sources added S101-S115; URL rows: 119; source-note files: 111; R26-R28, 8 queri
 - **Reproducible simple prefill harness outline:** Kinetic documents `llama-bench -m model.gguf -p 512 -n 128 -r 3 -ngl 99 -fa on`; LFM3 RTX3060 rows remain TBD, so it supplies method only. [Benchmark method](https://veloresearch.github.io/kinetic/benchmarks.html)
 - LiquidAI's 3.6B tokens/day on one B300 at 1,024 concurrency is generated-token throughput, not prefill; RTX4090 alternatives remain explicitly modeled decode rates and are excluded.
 - R47 changed the evidence base but not target-card conclusions. Need exact 3090/3070/4090 scoring throughput, all-position top-K quant overlap, and current engine correctness/API validation.
+
+
+## Pass 22 findings
+- **Important vLLM API distinction:** v0.33's `prompt_logprob_token_ids` accepts a *different token-candidate list for each scored row* and returns aligned `[rows,K]` teacher logits/logprobs gathered on GPU in one prefill. It is a strong path for scoring known student top-K IDs, correcting the earlier common-candidate-set limitation for this API version. But it does not discover the teacher’s own top-K: those IDs must already be supplied. It requires V2 runner, `--max-logprobs` coverage, no KV-sharing fast prefill, non-streaming and non-OpenAI endpoint. [vLLM docs](https://docs.vllm.ai/en/v0.33.0/training/prompt_token_id_logprobs/)
+- A third-party CoreML conversion of exact LFM3 QAD-Q4_0 weights returns logits at 8 positions per `verify` call. It is Apple M5 only and not a speed candidate, but shows batched position logits can be exposed by model-specific stateful runtime. [Model card](https://huggingface.co/mashbox-labs/LFM3-1.7B-CoreML)
+- No new measured target-card rates; SGLang concurrency remains gated; TensorRT generic docs do not add support evidence. Dynamic teacher top-K throughput and quant top-K overlap remain open.
+
+
+## FINALIZE pass — verdict and integration state
+- Conditional ranking and exact Windows-native scorer outline are in `FINALIZE_LOCAL_REVIEW.md`; strongest current option for dynamic teacher top-K is llama.cpp C API as a low-friction prototype, not a proven throughput winner. vLLM row-wise candidate gather ranks first only for supplied student/candidate IDs. SGLang remains correctness-gated.
+- Expected prefill-top-K throughput: RTX3090 ~21.7K tok/s is a method-poor community prefill-only claim, not scoring throughput; RTX3070 and RTX4090 remain unknown. Do not manufacture expected rates from other GPUs or modeled pages.
+- Quant recommendation is Q8/BF16 baseline; exact top-K set recall against BF16 is missing.
+- Final ChatGPT Web send was attempted but failed before dispatch due missing remote transcript directory; no response, run URL or marker. M1 remains queued/unreviewed. Therefore stopping rule and integration are not satisfied; do not mark goal met. Existing integration target is `t-train.25` / lane `t64-teacher-score`; no integration handoff sent.
