@@ -46,3 +46,6 @@ Pass 53 correction: current official API SHA `307910e4` equals the G4 manifest S
 
 
 Pass 54: One pinned Common Corpus shard (70,697 rows) contains 96.60M English PleIAs tokens; exact PD+CC0 labels total 68.57M (~71%), measured from metadata only. Not D640 tokens or unique capacity; no dedup/decontam. Common Pile paper adds global fuzzy dedup and controlled 1.7B comparison outperforming Common Corpus among open datasets; new quality rival. Wikimedia notes share-alike obligations; strict license whitelist required. Sources `S367.md`–`S370.md`; `count_cc_shard_metadata_pass54.py`; 1 five-query round; saturation 0/3.
+
+
+Pass 55 new result: full 320/320 G4a Common Corpus metadata scan yields 24.603B English exact-label PD+CC0 PleIAs tokens (24.541B exact PD), from 33.734B English tokens; see `cc_g4a_manifest_metadata_pass55.json`. Metadata-only, no document text, D640 token conversion, unique dedup, quality audit, or heldout scan. Retry cleared both transient timeouts. Candidate remains unvetted and goal incomplete.
