@@ -1,4 +1,4 @@
-Incomplete: pass 84 samples all ten collection folders, but not all 320 shards; global D640 uniqueness, quality, heldout filtering, and M1/M2 remain.
+Incomplete: pass 85 measured exact cross-shard overlap in a ten-file convenience sample; all-320-shard dedup, quality, heldout filtering, and M1/M2 remain.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
 
@@ -195,3 +195,7 @@ Pass 83: folder9 `subset_1_1` yielded 94.003M exact-unique D640 tokens from 11,2
 Pass 84: folder10 `subset_1_1` yields 102.828M exact-unique D640 tokens from 12,156 eligible docs; 194 in-shard exact duplicates. Now one matching first-shard sample exists for each of ten folders, plus folder8 second sample and ten `subset_100_2` shards. This remains convenience sampling, not all-manifest D640/global unique capacity. Receipt/script `cc_measure_single_shard_pass84.json` / `.py`.
 
 Next-difficulty: 4.0 — remaining work requires global dedup, source-quality/heldout filtering, complete candidate comparison and required Web reviews.
+
+Pass 85: across one file from each of ten folders, exact global SHA256 dedup removed 200 cross-shard duplicate docs / 200,174 D640 tokens (102,953 selected rows; 102,324 unique documents; 866,021,270 tokens after global exact dedup). This is not a random or full-manifest dedup rate; no near/source-family dedup or heldout/quality filter. Receipt/script `cc_exact_dedup_first_shard_each_folder_pass85.json` / `.py`.
+
+Next-difficulty: 4.0 — remaining work requires full-manifest dedup, quality/heldout filtering, complete candidate comparison and required Web reviews.

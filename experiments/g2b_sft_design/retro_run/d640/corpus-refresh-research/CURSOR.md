@@ -430,3 +430,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Ten-folder one-file convenience sample totals are still not an estimator: selected shard names align across folders but semantic/source composition varies. Folder8 first shard zero-eligible and another selected shard 104.75M. All 320 manifest metadata provides correct target PleIAs denominator, but total actual D640 tokens/global unique documents remain open.
 - Existing M1 queue draft checked by pathname only: still no reply artifact observed; do not claim M1 review. No new search round; source count 185, saturation 0/3; M2 not run.
 - Next: estimate row-level eligibility across all files using existing full metadata scan; continue the build toward cross-file exact dedup and holdout-filtered D640 counts.
+
+
+## Pass 85 (2026-11-17)
+- Re-read TASK/GOAL/CURSOR and ran one exact global dedup experiment over the already tokenized first-shard sample across all ten folders (`common_corpus_{1..10}/subset_1_1.parquet`). Frozen D640 tokenizer, English + Written + exact PD/CC0, exact text SHA256. 102,953 selected rows, 429 intra-shard duplicate docs, plus 200 exact duplicate docs across shard boundaries; 102,324 globally exact-unique docs, 866,021,270 D640 tokens after global exact dedup. Before cross-shard removal the intra-dedup total was 866,221,444; cross-shard reduction 200,174 tokens (0.019% of D640 tokens; 0.194% of selected rows). Receipt/script `cc_exact_dedup_first_shard_each_folder_pass85.json` / `.py`.
+- This is direct measured cross-shard exact overlap for this convenience sample, not a full-manifest rate: one shard/folder, folder8 first shard is 0 selected, no near duplicates/source-family/quality/heldout checks. It narrows the earlier uncertainty but does not support a 320-shard global-unique projection.
+- No new web round; 185 opened sources, saturation 0/3. M1 queue has no reply artifact and remains unreviewed; M2 absent.
+- Next: use the ten-file result as a quality/heldout audit input, broaden exact dedup across additional shards (especially second folder8 shard already sampled), and continue the requested candidate evidence.
