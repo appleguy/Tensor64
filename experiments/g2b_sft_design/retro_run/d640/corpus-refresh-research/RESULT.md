@@ -1,4 +1,4 @@
-Incomplete: pass 72 measured a second Common Corpus shard subtype; full-manifest uniqueness, heldout filtering, and M1/M2 remain.
+Incomplete: pass 73 measured two additional shard instances but only from one collection folder; full-manifest uniqueness, heldout filtering, and M1/M2 remain.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
 
@@ -156,5 +156,8 @@ Pass 71: the Common Corpus report’s duplicate claim is limited to early experi
 
 
 Pass 72: one additional shard (`common_corpus_1/subset_1_1.parquet`) yielded 86.749M exact-unique D640 tokens from 10,677 exact-unique eligible documents. Its D640/PleIAs ratio (~1.266) is close to the ten-shard `subset_100_2` sample (~1.264), but this is still one shard vs another subtype sample; no full-corpus extrapolation is validated. Receipt/script in `cc_measure_single_shard_pass72.json` / `.py`.
+
+
+Pass 73: a second large shard from Common Corpus folder 1 measured 86.230M D640 tokens from 10,565 exact-unique eligible docs, close to 86.749M in the first shard. This supports stability only within two sampled folder-1 files; global capacity and dedup remain unverified. See `cc_measure_single_shard_pass73.json` / `.py`.
 
 Next-difficulty: 4.0 — remaining work requires full candidate tokenization and global dedup, source-quality/heldout filtering, and required Web reviews.

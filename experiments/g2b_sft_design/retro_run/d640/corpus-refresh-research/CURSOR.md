@@ -345,3 +345,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Compared to the complete ten-shard `subset_100_2` subtype, this `subset_1_1` shard ratio is ~1.266 D640/PleIAs, consistent directionally with the earlier ~1.264 ratio but insufficient to establish stable full-manifest scaling. Need systematic stratified coverage across all naming/subtype patterns and global hash dedup.
 - Source count stays 185. No new web search round this pass; final saturation remains 0/3. M1 remains queued/unreviewed, M2 absent.
 - Next: measure another randomly selected distinct shard and report subtype-specific range/variance; retain the full corpus recommendation as provisional until global exact-unique capacity and heldout filtering are demonstrated.
+
+
+## Pass 73 (2026-11-17)
+- Re-read lane instructions and continued shard sampling, selecting `common_corpus_1/subset_4_2.parquet` from the pinned G4a manifest (426,710,016 compressed bytes). Under the same English + Written + exact PD/CC0 filters and D640 tokenizer SHA, scanned 70,360 rows; 10,610 selected, 45 exact in-shard duplicates, 10,565 exact-unique documents and 86,230,026 D640 tokens. Receipt/script `cc_measure_single_shard_pass73.json` / `.py`. No global dedup, near duplicates, quality/heldout filters included.
+- Two single-shard subtype checks (`subset_1_1`, `subset_4_2`) yielded 86.75M and 86.23M D640 tokens; their PleIAs-to-D640 ratio is tightly similar (~1.266 in both), but both files are from collection folder common_corpus_1 and do not represent other collection families. The ratio may support only a rough conversion factor, not uniqueness or full-size claims. Ten other naming patterns and 31 other collection folders remain in manifest.
+- Total sources 185; no new search round, saturation 0/3; M1 queued but not reviewed, M2 not run.
+- Next: sample a distinct collection folder, compare license/type/language composition, then quantify other shard families and global duplicate rate.
