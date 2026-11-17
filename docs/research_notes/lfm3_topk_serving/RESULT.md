@@ -1,9 +1,12 @@
-Incomplete: pass 36, W680 RTX3090 top-32 scorer report added (S210); M2 final Web round and final integration remain pending
+Incomplete: pass 37, three final search rounds support saturation; M2 final Web round and final integration remain pending
 
-## Current performance evidence (updated pass 36)
+## Current performance evidence (updated pass 37)
 - The integration target's lead reports a W680 RTX3090 llama.cpp LFM3-1.7B Q5_K_M top-32 scoring run at **6,896 tokens/s**, or **40.3 hours per 1B tokens** (Beads `t-train.25`, comment `a2e96046`); its lane-landing record `b59a0018` says the benchmark covered 2,000 D640-mix docs (both saved in S210). This is direct scoring throughput, unlike earlier vanilla-prefill figures. Raw run JSON, prompt/token count, command, repeats and exact runtime flags are not attached; treat this as a measured report, not independently reproducible benchmark evidence.
 - **RTX 3070 and RTX 4090:** no same-workload top-K score measurement; expected rates remain unknown. Do not extrapolate the RTX3090 score result or use generation estimates as substitutes.
 - Current best implementation is no longer speculative: the committed Windows-compatible llama.cpp C API scorer uses `llama_decode` with per-input-row logits flags, groups independent docs by sequence ID, and performs GPU torch logsumexp/top-k over each requested row. The 3090 report provides strong practical validation for this path; confirm full invocation and parity before production.
+- New adjacent-card precision evidence (RTX5090) reports NVFP4 W4A4 top-1 agreement of 90.3% (Liquid) / 92.0% (tuned), versus BF16, but does not report top-K set overlap. Q8 remains the safe starting point; validate top-K recall directly before lower precision. The same source reports vanilla prefill 33,555 tok/s BF16 vs ~53-55K NVFP4 on RTX5090, not comparable to target-card top-K scoring (S220).
+- Upstream llama.cpp documents output/logits rows for tokens marked `logits=1` or `output=1`; `llama-debug --save-logits` can capture logits and prompt/token IDs for smaller parity checks. This reinforces the C API scorer path but is not an optimized scorer command (S230-S231).
+- R61-R63 each ran five distinct queries; no new target-card LFM3 top-K throughput candidate surfaced. Adjacent 3090 Ti/5090, NPU, and estimated rates remain excluded. This completes the three final public-search rounds for the target-card benchmark topic; M2 and final integration are still incomplete.
 
 ## Pass 24: hardware-ceiling cross-check (same throughput topic)
 - Opened and saved NVIDIA primary RTX 3070/3090/4090 specification whitepapers as S184-S185; dense FP16 Tensor/FP32-accumulate peaks are 40.6/71/165.2 TFLOPS and bandwidth 448/936/1008 GB/s. Sparsity-doubled figures excluded.
@@ -206,3 +209,12 @@ Next-difficulty: 4.0 — finish M2 and integration; obtain the reported run's ra
 - Still incomplete: M2 must run as Extra High in the same M1 Web thread, then its actual reply must be reviewed; final t64-teacher-score integration handoff remains pending. No external Web-run, Beads or Agent Mail write was made in this pass.
 
 Next-difficulty: 4.0 — run and review M2, then finish integration; the unresolved item is Web/integration delivery, not discovery.
+
+## Pass 37: final benchmark-search saturation and logits output evidence
+- R61-R63 were three consecutive rounds of five distinct queries each, including exact RTX3070/3090/4090 prefill/top-K terms, English/German/Chinese earlier, source-specific llama.cpp and quant searches. No new target-card LFM3 top-K throughput candidate emerged; R61-R63 are the final three no-new-candidate rounds. The benchmark topic is saturated, while direct 3070/4090 top-K rates remain unknown.
+- llama.cpp's current graph retains logits for rows selected with `logits=1`/`output=1`; its `llama-debug --save-logits` tool captures logits and token IDs for parity diagnostics. This corroborates the existing C API top-K method without providing a new throughput rate or replacing the production scorer.
+- RTX5090 NVFP4 report adds W4A4 BF16-relative top-1 evidence (Liquid 90.3%, tuned 92.0%); still no top-K set recall. Keep Q8 as baseline until task-corpus overlap is measured. RTX5090 prefill rates are not a target-card top-K estimate.
+- Added S216-S232 (17 opened URLs in this pass corpus including candidate negatives; source notes saved); corpus now has 234 opened URL rows + 1 internal Beads record and 295 search-query rows. M1 review is integrated in `FINALIZE_LOCAL_REVIEW.md`; M2 remains unfired, and no final integration handoff is claimed.
+- Stop condition remains unmet: M2 same-thread Extra High review and final t64-teacher-score Beads/Agent Mail integration remain. Resume after authorization for the M1 run-directory FOLLOWUP and integration writes, then review the actual M2 reply and finalize.
+
+Next-difficulty: 4.0 — execute M2 in the existing Web thread, review its real reply, and complete final integration; 3070/4090 score rates and top-K quant recall remain unknown.

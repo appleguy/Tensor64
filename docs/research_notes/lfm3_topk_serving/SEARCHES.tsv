@@ -234,7 +234,7 @@ utc	query	opened URLs	S-ids
 2026-11-17T04:22Z	R51: LFM3 1.7B 4090 prompt eval throughput llama.cpp	https://llm-bench.io/models/lfm3-1-7b-gguf; https://llm-bench.io/benchmarks/cmvtzzu8500tw01la05yh3h9n; https://llm-bench.io/benchmark-methodology	S191,S192,S195
 2026-11-17T04:22Z	R51: LFM3 1.7B RTX3070 prompt eval speed Windows	https://periscale.ai/can-i-run/lfm3-1-7b/on/rtx-3070	S180
 2026-11-17T04:22Z	R51: LiquidAI LFM3 1.7B batch prefill benchmark GeForce 4090	https://fastflowlm.com/docs/benchmarks/lfm3_results/	S155
-2026-11-17T04:22Z	R51: LFM3 logits extraction top-k tokens/sec NVIDIA RTX 3090	 none	none
+2026-11-17T04:22Z	R51: LFM3 logits extraction top-k tokens/sec NVIDIA RTX 3090	none	none
 2026-11-17T04:29Z	R52: RTX 3090 LFM3 prompt processing benchmark logits top-k	https://raytone-lab.github.io/awesome-local-inference-recipes/hw/rtx-3090.html; https://www.tomshardware.com/pc-components/gpus/nvidia-rtx-20-30-and-40-series-gpus-hacked-to-remove-a-half-speed-ai-throttle-firmware-exploit-doubles-rtx-4090s-peak-tensor-rate-lifts-rtx-3090-ti-matrix-math-up-to-80-percent	S162,S196
 2026-11-17T04:29Z	R52: RTX 3070 LFM3 llama.cpp pp512 benchmark	none	none
 2026-11-17T04:29Z	R52: RTX 4090 LFM3 prompt processing benchmark llama.cpp community	https://llamaperf.com/?engine=1&gpu=16&sort=fastest-pp	S162
@@ -264,3 +264,33 @@ utc	query	opened URLs	S-ids
 2026-11-17T05:15Z	R57: LFM3 RTX3090 raw logits CUDA all positions benchmark	none	none
 2026-11-17T05:15Z	R57: LFM3 prefill-only prompt top-k logits benchmark GPU throughput	none	none
 2026-11-17T05:15Z	R57: LFM3-1.7B RTX 3090 预填充 速度 测试 GPU	none	none
+2026-11-17T05:25Z	R58: "6,896" LFM3 Q5_K_M top-32 llama.cpp W680	none	none
+2026-11-17T05:25Z	R58: "llama_prefill_topk.py" LFM3 W680	none	none
+2026-11-17T05:25Z	R58: LFM3-1.7B "top-32" logits RTX 3090 tok/s scoring	none	none
+2026-11-17T05:25Z	R58: RTX 3070 LFM3 top-k logprob scoring llama.cpp throughput	none	none
+2026-11-17T05:25Z	R58: RTX 4090 LFM3 prefill logits top-k scorer tok/s	https://huggingface.co/IndrasMirror/LFM3-Omni-2B-XQ-Uncensored; https://www.fitmyllm.com/reports/rtx-4090-24gb; https://willitrunai.com/models/lfm3-1.7b; https://github.com/Indras-Mirror/Xolotl; https://github.com/Indras-Mirror/Xolotl/blob/main/docs/LFM3.md	S211-S215
+2026-11-17T05:02Z	R59: LFM3-Omni-2B RTX4090 vLLM-Omni benchmark	https://tactical-horse.ru/vllm-project/vllm-omni/blob/main/recipes/LiquidAI/LFM3-Omni-2B.md	S216
+2026-11-17T05:02Z	R59: LFM3-1.7B Q5_K_M logit KL and top-k overlap RTX4080 laptop	https://huggingface.co/HelioAI/LFM3-1.7B-inference-modules-experiments	S217
+2026-11-17T05:02Z	R59: Periscale LFM3 RTX3070 memory fit	https://periscale.ai/can-i-run/lfm3-1-7b/on/rtx-3070	S218
+2026-11-17T05:02Z	R59: Xolotl LFM3-Omni RTX4090 prefill and score API	https://github.com/Indras-Mirror/Xolotl/blob/main/docs/LFM3.md	S215
+2026-11-17T05:02Z	R59: LFM3 RTX4090 top-k scoring throughput	none	none
+2026-11-17T05:02Z	R60: exact LFM3-1.7B RTX3070 prompt eval	https://huggingface.co/llama-swap/LFM3-1.7B-HelpAgent; https://huggingface.co/BennyDaBall/LFM3-1.7B-NVFP4	S219-S220
+2026-11-17T05:02Z	R60: exact LFM3-1.7B RTX4090 prompt eval	https://huggingface.co/BennyDaBall/LFM3-1.7B-NVFP4	none
+2026-11-17T05:02Z	R60: LFM3 top-32 scoring speed	https://raytone-lab.github.io/awesome-local-inference-recipes/hw/rtx-3090.html	S221
+2026-11-17T05:02Z	R60: Windows CUDA prefill logits performance	none	none
+2026-11-17T05:02Z	R60: Chinese LFM3 RTX prefill benchmark	https://fastflowlm.com/docs/benchmarks/lfm3_results/	S222
+2026-11-17T05:02Z	R61: LFM3-1.7B RTX3090 top-k score benchmark 6896 tok/s	none	none
+2026-11-17T05:02Z	R61: LFM3 Q5_K_M top-k logprob extraction llama.cpp Windows CUDA	none	none
+2026-11-17T05:02Z	R61: LFM3 quantization top-k recall full vocabulary NVFP4	none	none
+2026-11-17T05:02Z	R61: LiquidAI LFM3 prompt logits top-k extraction llama.cpp API	https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/README.md	S226
+2026-11-17T05:02Z	R61: LFM3-1.7B RTX3070 measured prefill benchmark	https://llamaperf.com/engine/llama-cpp; https://huggingface.co/Mungert/LFM3-1.7B-GGUF/blob/main/README.md; https://localllmrig.com/can-i-run/lfm3-1.7b/rtx-3090	S223-S225
+2026-11-17T05:02Z	R62: GitHub llama.cpp LFM3 RTX3070 CUDA prompt benchmark	none	none
+2026-11-17T05:02Z	R62: Reddit LFM3-1.7B RTX4090 prefill llama.cpp	none	none
+2026-11-17T05:02Z	R62: GitHub LFM3 RTX3090 teacher scoring top-k logits	none	none
+2026-11-17T05:02Z	R62: LiquidAI LFM3 vLLM prompt logprobs raw logits conv support issue	https://docs.vllm.ai/en/v0.15.1/configuration/engine_args/	S228
+2026-11-17T05:02Z	R62: LFM3 SGLang all-position top logprobs RTX4090 benchmark	https://ai.satyajit.si/articles/lfm3; https://github.com/ggml-org/llama.cpp/issues/24937	S227,S229
+2026-11-17T05:02Z	R63: LFM3 RTX3070 measured prefill llama.cpp	none	none
+2026-11-17T05:02Z	R63: LFM3 RTX4090 prefill tok/s top-k	https://github.com/Indras-Mirror/Xolotl/blob/main/docs/LFM3.md	S215
+2026-11-17T05:02Z	R63: LFM3 RTX3090 logits scoring prompt logprob	https://huggingface.co/llama-swap/LFM3-1.7B-HelpAgent	S219
+2026-11-17T05:02Z	R63: llama.cpp CUDA all logits output flags LFM3	https://github.com/ggml-org/llama.cpp/blob/master/examples/debug/README.md; https://github.com/ggml-org/llama.cpp/blob/master/src/llama-graph.cpp	S230,S231
+2026-11-17T05:02Z	R63: LFM3 top-k quant fidelity Q8 NVFP4 benchmarks RTX3090	https://huggingface.co/BennyDaBall/LFM3-1.7B-NVFP4; https://quantized.uk/gpu/rtx-3070/	S220,S232
