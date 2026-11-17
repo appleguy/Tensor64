@@ -195,3 +195,8 @@ utc_date	round	query	opened_urls	sources
 2026-11-17	60	site:github.com/runpod/runpod-plugins-official spot REST v2 migration GraphQL no longer offered Runpod official 2026	https://github.com/runpod/runpod-plugins-official/blob/main/plugins/runpod/skills/runpod-migrate/SKILL.md	S252
 2026-11-17	60	Tensor64 train_t64cs_d640 torch.compile recurrent MoE speed benchmark D640 code	none opened	none
 2026-11-17	60	124M GPT2 training compile benchmark optimizer fused AdamW 4090 user report issue	https://github.com/Padraigobrien08/nanogpt-from-scratch; https://huggingface.co/datasets/shubhamk1729/gpu-microbench; https://github.com/RSE-Sheffield/pytorch-transformers-wikitext2-benchmark	S253;S254;S255
+2026-11-17	61	RTX 3070 desktop GPT2 124M pretraining training speed benchmark tok/s PyTorch report	none opened	none
+2026-11-17	61	Runpod spot interruptible pod current GraphQL price per hour official docs status 2026	none opened	none; prior API interpretation saved S252
+2026-11-17	61	RTX A5000 124M GPT-2 training 50000 tokens second report compile BF16 telemetry	none opened	none; prior A5000 report S251
+2026-11-17	61	D640 Tensor64 train_t64cs_d640 training speed profile MoE recurrence CUDA compile source	none opened	none
+2026-11-17	61	PyTorch fused AdamW optimizer training benchmark 100M model small GPU measured optimizer overhead	https://ttlab.hopto.org/blog/llm-training-2026-02-muon-measured?lang=en; https://github.com/KookiesNKareem/optim-study; https://github.com/mandeepnh5/muon-vs-adam-optimiser	S256;S257;S258

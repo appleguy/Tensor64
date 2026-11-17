@@ -55,3 +55,5 @@ Pass 52 evidence: fused AdamW supported/stable in CUDA PyTorch but no performanc
 Pass 53 evidence: 124M/L4 cumulative optimization ladder adds a recipe-composition anchor but does not isolate components; primary optimizer comparison leaves fused AdamW unquantified. Runpod spot docs remain contradictory, no quote is budgeted. 3070 and D640 rates remain unknown; all topics unsaturated and M1 review/M2/integration outstanding.
 
 Pass 54: corrected Runpod spot status to “potentially GraphQL/UI available, no static/live quote”; do not treat REST v2 omission as global discontinuation. A5000 124M training rate is a weak, non-owner GPU proxy. RTX3070 and D640 rates still missing; all topics unsaturated and Web milestones/integration incomplete.
+
+Pass 55: Muon evidence now supports only a conditional wall-clock-to-quality experiment, not raw throughput; exact D640 behavior is unknown. No direct RTX3070 pretraining rate or Runpod spot quote. Topic saturation and Web integration criteria remain open.
