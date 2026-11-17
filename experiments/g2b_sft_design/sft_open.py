@@ -254,12 +254,12 @@ def _train():
             raise ValueError('base checkpoint SHA mismatch')
         ck = torch.load(a.base, map_location='cpu', weights_only=False)
         cfg = T64CSConfig(**ck['arch_config'])
-        if a.d640 and (cfg.vocab_size, cfg.d_model, cfg.max_seq_len, cfg.n_physical_layers, cfg.loops, cfg.num_experts) != (8192, 640, 512, 2, 2, 10):
+        if a.d640 and (cfg.vocab_size, cfg.d_model, cfg.max_seq_len, cfg.n_physical_layers, cfg.loops, cfg.num_experts) not in ((8192, 640, 512, 2, 2, 10), (4096, 640, 512, 2, 2, 10)):
             raise ValueError('base checkpoint is not the supported D640 8K geometry')
         if a.d640 and (not cfg.use_moe or not cfg.engram_v2 or cfg.moe_route_source != 'prev_token_early' or ck.get('qat_scale') != 'q15'):
             raise ValueError('base checkpoint lacks D640 MoE/EngramV2/prev-token/q15 contract')
-    if a.d640 and tok.get_vocab_size() != 8192:
-        raise ValueError('D640 requires the frozen 8K tokenizer')
+    if a.d640 and tok.get_vocab_size() not in (4096, 8192):
+        raise ValueError('D640 requires an 8K (frozen or LFM3) or LFM3 4K tokenizer')
     apply_qat_bits(4)
     model = T64CSHybrid(cfg).to(device)
     model.set_qat_scale('q15')
