@@ -4,6 +4,7 @@ export N64_INST
 PROJECT_ROOT := ../../..
 SOURCE_DIR := .
 BUILD_DIR := obj
+N64_MKDFS_ROOT := $(BUILD_DIR)/fsroot
 N64_ROM_ELFCOMPRESS = 0
 N64_ROM_SAVETYPE = sram256k
 N64_ROM_TITLE = "T64 RSP WFmt"
@@ -28,7 +29,11 @@ generate: $(addsuffix .S,$(UCODES))
 $(addsuffix .S,$(UCODES)): generate.py
 	python3 generate.py
 $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(UCODES))): $(addsuffix .S,$(UCODES))
-rsp_weight_format_bench.z64: $(BUILD_DIR)/rsp_weight_format_bench.elf
+rsp_weight_format_bench.z64: $(BUILD_DIR)/rsp_weight_format_bench.elf $(BUILD_DIR)/rsp_weight_format_bench.dfs
+$(BUILD_DIR)/rsp_weight_format_bench.dfs: $(BUILD_DIR)/fsroot/weights.bin
+$(BUILD_DIR)/fsroot/weights.bin: gen_pi_fixture.py
+	@mkdir -p $(dir $@)
+	python3 gen_pi_fixture.py $@
 $(BUILD_DIR)/rsp_weight_format_bench.elf: $(OBJS)
 $(BUILD_DIR)/main.o: main.c
 	@mkdir -p $(dir $@)

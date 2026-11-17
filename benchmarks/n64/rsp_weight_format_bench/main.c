@@ -4,6 +4,7 @@
 #include <libdragon.h>
 #include <inttypes.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include "../crash_recovery.h"
 #include "../sc64aux.h"
@@ -40,6 +41,8 @@ static uint8_t w8u[NC][8];
 static uint16_t w4p[32][8];       /* [q][row], nibble j = col 4q+j */
 static uint8_t nib[NC][8];
 static int16_t deq[2][NC][8] __attribute__((aligned(16)));  /* variant 4 ping-pong */
+static uint8_t pi_dest[2048] __attribute__((aligned(16)));  /* PI cartridge -> RDRAM */
+static unsigned bench_errors;
 static uint32_t rng = 0x1234567u;
 
 static uint32_t rnd(void) { rng = rng * 1664525u + 1013904223u; return rng >> 8; }
@@ -96,11 +99,42 @@ static void load_ctx(int v, unsigned reps, const void *wptr)
     rsp_load_data(dmem, sizeof(dmem), 0);
 }
 
+/* Hardware waits must be bounded: an N64 guest hang can outlive USB reboot. */
+#define WAIT_DEADLINE_TICKS 46875000u  /* one nominal CPU-Count second */
+#define PI_STATUS_REG (*(volatile uint32_t *)0xA4600010u)
+static void wait_halt(const char *phase)
+{
+    uint32_t t0 = TICKS_READ();
+    unsigned spins = 0;
+    while (!(*SP_STATUS & SP_STATUS_HALTED)) {
+        if ((++spins & 255u) == 0u &&
+            (uint32_t)(TICKS_READ() - t0) > WAIT_DEADLINE_TICKS) {
+            debugf("T64BENCH,TIMEOUT,phase=%s,sp_status=%08" PRIx32 "\n",
+                   phase, *SP_STATUS);
+            abort();  /* crash_recovery catches and software-reboots */
+        }
+    }
+}
+
+static void wait_pi_dma(void)
+{
+    uint32_t t0 = TICKS_READ();
+    unsigned spins = 0;
+    while (PI_STATUS_REG & 3u) {
+        if ((++spins & 255u) == 0u &&
+            (uint32_t)(TICKS_READ() - t0) > WAIT_DEADLINE_TICKS) {
+            debugf("T64BENCH,TIMEOUT,phase=pi_dma,pi_status=%08" PRIx32 "\n",
+                   PI_STATUS_REG);
+            abort();
+        }
+    }
+}
+
 static unsigned run_ticks(void)
 {
     uint32_t t0 = TICKS_READ();
     rsp_run_async();
-    rsp_wait();
+    wait_halt("kernel");
     return TICKS_READ() - t0;
 }
 
@@ -140,9 +174,19 @@ static void time_variant(int v)
            ",rsp_cyc_per_slab_x1000=%" PRIu32 ",ticks_r%u=%" PRIu32 ",ticks_r%u=%" PRIu32
            ",max_err=%.1f,errors=%u\n", vname[v], wbytes[v], slope, CYC(slope),
            R1, sum1 / N, R2, sum2 / N, maxe, maxe != 0.0);
+    if (maxe != 0.0) bench_errors++;
+    /* These are linear projections from physically timed 8x128 slabs, not direct
+     * whole-tile RSP cycle measurements. DMA and PI are reported separately. */
+    for (unsigned d = 256; d <= 512; d *= 2) {
+        unsigned slabs = d / NC;
+        debugf("T64BENCH,TILE,variant=%s,d=%u,rows=8,context=64,slabs=%u,"
+               "rsp_cyc_per_tile_x1000=%" PRIu32 ",rsp_cyc_ctx64_x1000=%" PRIu32
+               ",basis=linear_slab_projection\n", vname[v], d, slabs,
+               CYC(slope) * slabs, CYC(slope) * slabs * 8u);
+    }
 }
 
-/* DMA/PI/RDRAM: SP DMA RDRAM->DMEM of one slab (cache already written back). */
+/* SP DMA: RDRAM->DMEM of one slab (cache already written back). No PI access. */
 static void time_dma(int v)
 {
     static uint8_t src[2048] __attribute__((aligned(16)));
@@ -159,6 +203,48 @@ static void time_dma(int v)
            ",ctx64_d256_ticks=%" PRIu32 ",ctx64_d512_ticks=%" PRIu32 "\n",
            vname[v], wbytes[v], t * 1000u / N, CYC(t * 1000u / N),
            t * slabs256 / N, t * slabs512 / N, t * slabs256 * 8 / N, t * slabs512 * 8 / N);
+}
+
+/* PI cartridge -> RDRAM. Separate from the SP RDRAM -> DMEM measurement;
+ * no DOM1 changes and no console ownership outside sc64_session. */
+static void time_pi(void)
+{
+    int rc = dfs_init(DFS_DEFAULT_LOCATION);
+    if (rc != DFS_ESUCCESS) {
+        debugf("T64BENCH,PI,status=dfs_init_failed,code=%d\n", rc);
+        bench_errors++;
+        return;
+    }
+    uint32_t base = dfs_rom_addr("weights.bin");
+    if (!base) {
+        debugf("T64BENCH,PI,status=fixture_missing\n");
+        bench_errors++;
+        return;
+    }
+    for (int v = 0; v < NV; v++) {
+        unsigned bytes = wbytes[v];
+        enum { N = 64 };
+        uint32_t total = 0;
+        for (unsigned n = 0; n < N; n++) {
+            data_cache_hit_invalidate(pi_dest, bytes);
+            uint32_t t0 = TICKS_READ();
+            dma_read_async(pi_dest, base, bytes);
+            wait_pi_dma();
+            total += TICKS_READ() - t0;
+        }
+        unsigned errors = 0;
+        for (unsigned j = 0; j < bytes; j++)
+            if (pi_dest[j] != (uint8_t)j) errors++;
+        if (errors) bench_errors++;
+        uint32_t t_x1000 = total * 1000u / N;
+        debugf("T64BENCH,PI,variant=%s,bytes_per_slab=%u,"
+               "ticks_per_slab_x1000=%" PRIu32 ",tile_d256_ticks_x1000=%" PRIu32
+               ",tile_d512_ticks_x1000=%" PRIu32 ",ctx64_d256_ticks_x1000=%" PRIu32
+               ",ctx64_d512_ticks_x1000=%" PRIu32 ",errors=%u,"
+               "scope=cartridge_to_rdram,measurement=pi_issue_to_wait\n",
+               vname[v], bytes, t_x1000, 2u * t_x1000, 4u * t_x1000,
+               16u * t_x1000, 32u * t_x1000, errors);
+    }
 }
 
 /* ---- Variant 4: VR4300 dequant W4 -> int16 while RSP runs previous slab ---- */
@@ -182,18 +268,33 @@ static const char *const hname[NH] = {"poll_status", "poll_semaphore", "irq", "s
 
 static void wait_rsp(int mode)
 {
+    uint32_t t0 = TICKS_READ();
+    unsigned spins = 0;
     if (mode == H_POLL_SEMA) {
-        while (*SP_SEMAPHORE) {}       /* read returns 0 once RSP released it */
+        while (*SP_SEMAPHORE) {       /* read returns 0 once RSP released it */
+            if ((++spins & 255u) == 0u &&
+                (uint32_t)(TICKS_READ() - t0) > WAIT_DEADLINE_TICKS) {
+                debugf("T64BENCH,TIMEOUT,phase=poll_semaphore\n");
+                abort();
+            }
+        }
     } else if (mode == H_IRQ) {
-        while (!sp_irq) {}
+        while (!sp_irq) {
+            if ((++spins & 255u) == 0u &&
+                (uint32_t)(TICKS_READ() - t0) > WAIT_DEADLINE_TICKS) {
+                debugf("T64BENCH,TIMEOUT,phase=irq\n");
+                abort();
+            }
+        }
         sp_irq = 0;
-    } else {
-        rsp_wait();
     }
+    /* A cleared semaphore can precede BREAK. Always confirm SP HALTED. */
+    wait_halt("handoff");
 }
 
-static uint32_t pass(int mode, unsigned slabs, unsigned reps, int do_deq)
+static uint32_t pass(int mode, unsigned d, unsigned reps, int do_deq)
 {
+    unsigned slabs = (d / NC) * 8u;  /* complete 64-token context */
     uint32_t dma_ticks = 0;
     load_ctx(W16, reps, deq[0]);
     cpu_dequant(0, w4p[0]);
@@ -213,9 +314,11 @@ static uint32_t pass(int mode, unsigned slabs, unsigned reps, int do_deq)
         if (do_deq && mode == H_SERIAL) cpu_dequant(cur ^ 1, w4p[0]);
     }
     uint32_t t = TICKS_READ() - t0;
-    debugf("T64BENCH,HANDOFF,mode=%s,slabs=%u,rsp_reps=%u,cpu_dequant=%d,total_ticks=%" PRIu32
+    debugf("T64BENCH,HANDOFF,mode=%s,d=%u,context=64,slabs=%u,rsp_reps=%u,"
+           "cpu_dequant=%d,total_ticks=%" PRIu32 ",ticks_per_tile=%" PRIu32
            ",ticks_per_slab=%" PRIu32 ",dma_wait_ticks_per_slab=%" PRIu32 "\n",
-           hname[mode], slabs, reps, do_deq, t, t / slabs, dma_ticks / slabs);
+           hname[mode], d, slabs, reps, do_deq, t, t / 8u,
+           t / slabs, dma_ticks / slabs);
     return t;
 }
 
@@ -239,13 +342,15 @@ static void variant4(void)
     uint32_t dq = (TICKS_READ() - d0) / 16;
     debugf("T64BENCH,DEQUANT,variant=w4_cpu_to_i16,slab=8x128,ticks_per_slab=%" PRIu32
            ",rsp_cyc_equiv=%" PRIu32 ",max_err=%.1f,errors=%u\n", dq, CYC(dq), maxe, maxe != 0.0);
+    if (maxe != 0.0) bench_errors++;
     register_SP_handler(sp_handler);
     set_SP_interrupt(1);
     for (int m = 0; m < NH; m++)
-        for (unsigned reps = 1; reps <= 16; reps *= 16) {
-            pass(m, 16, reps, 0);      /* pure handoff + DMA chain */
-            pass(m, 16, reps, 1);      /* CPU dequant overlapped (serial: not) */
-        }
+        for (unsigned reps = 1; reps <= 16; reps *= 16)
+            for (unsigned d = 256; d <= 512; d *= 2) {
+                pass(m, d, reps, 0);    /* pure handoff + DMA chain */
+                pass(m, d, reps, 1);    /* CPU dequant overlaps previous slab */
+            }
     set_SP_interrupt(0);
     unregister_SP_handler(sp_handler);
 }
@@ -260,7 +365,8 @@ int main(void)
     init_fixture();
     debugf("T64BENCH,BEGIN,build=%s,clock=cop0_count_46.875MHz,rsp_cyc=ticks*4/3\n", T64_BUILD_SHA);
     for (int v = 0; v < NV; v++) { time_variant(v); time_dma(v); }
+    time_pi();
     variant4();
-    debugf("T64BENCH,END\n");
+    debugf("T64BENCH,END,errors=%u,pass=%u\n", bench_errors, bench_errors == 0);
     for (;;) { sc64aux_poll(); wait_ms(10); }
 }
