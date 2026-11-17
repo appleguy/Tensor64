@@ -1,0 +1,1296 @@
+{
+  "accounting": {
+    "PI headers_or_idle_bursts_included": false,
+    "baseline_sampled_headroom_bytes": 657528,
+    "baseline_sampled_high_water_bytes": 6939952,
+    "pi_bytes_per_token": 14757760,
+    "shared_and_expert_padding_included": true,
+    "strict_rdram_limit_bytes": 7597480,
+    "transfer_count_per_token": 20
+  },
+  "groups": [
+    {
+      "group": 0,
+      "layers": [
+        {
+          "expert_loads_per_token": 1,
+          "global_layer": 0,
+          "group": 0,
+          "local_layer": 0,
+          "pi_bytes_per_token": 1475776,
+          "routed_expert_record_bytes_per_load": 495360,
+          "shared_record_bytes_per_token": 980416,
+          "tensor_transfers": [
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 0,
+              "tensor": "wq"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 41280,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 41280,
+              "record_offset": 165120,
+              "tensor": "wk"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 41280,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 41280,
+              "record_offset": 206400,
+              "tensor": "wv"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 247680,
+              "tensor": "wo"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 412800,
+              "tensor": "wg"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 598592,
+              "tensor": "wu"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 784384,
+              "tensor": "wd"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 2560,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 2560,
+              "record_offset": 970176,
+              "tensor": "attn_norm"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 2560,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 2560,
+              "record_offset": 972736,
+              "tensor": "ffn_norm"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 5120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 5120,
+              "record_offset": 975296,
+              "tensor": "step_embed"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 0,
+              "tensor": "moe_wg"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 165120,
+              "tensor": "moe_wu"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 330240,
+              "tensor": "moe_wd"
+            }
+          ]
+        },
+        {
+          "expert_loads_per_token": 1,
+          "global_layer": 1,
+          "group": 0,
+          "local_layer": 1,
+          "pi_bytes_per_token": 1475776,
+          "routed_expert_record_bytes_per_load": 495360,
+          "shared_record_bytes_per_token": 980416,
+          "tensor_transfers": [
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 0,
+              "tensor": "wq"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 41280,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 41280,
+              "record_offset": 165120,
+              "tensor": "wk"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 41280,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 41280,
+              "record_offset": 206400,
+              "tensor": "wv"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 247680,
+              "tensor": "wo"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 412800,
+              "tensor": "wg"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 598592,
+              "tensor": "wu"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 784384,
+              "tensor": "wd"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 2560,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 2560,
+              "record_offset": 970176,
+              "tensor": "attn_norm"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 2560,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 2560,
+              "record_offset": 972736,
+              "tensor": "ffn_norm"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 5120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 5120,
+              "record_offset": 975296,
+              "tensor": "step_embed"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 0,
+              "tensor": "moe_wg"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 165120,
+              "tensor": "moe_wu"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 330240,
+              "tensor": "moe_wd"
+            }
+          ]
+        }
+      ],
+      "pi_bytes_per_token": 2951552
+    },
+    {
+      "group": 1,
+      "layers": [
+        {
+          "expert_loads_per_token": 1,
+          "global_layer": 2,
+          "group": 1,
+          "local_layer": 0,
+          "pi_bytes_per_token": 1475776,
+          "routed_expert_record_bytes_per_load": 495360,
+          "shared_record_bytes_per_token": 980416,
+          "tensor_transfers": [
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 0,
+              "tensor": "wq"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 41280,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 41280,
+              "record_offset": 165120,
+              "tensor": "wk"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 41280,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 41280,
+              "record_offset": 206400,
+              "tensor": "wv"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 247680,
+              "tensor": "wo"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 412800,
+              "tensor": "wg"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 598592,
+              "tensor": "wu"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 784384,
+              "tensor": "wd"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 2560,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 2560,
+              "record_offset": 970176,
+              "tensor": "attn_norm"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 2560,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 2560,
+              "record_offset": 972736,
+              "tensor": "ffn_norm"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 5120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 5120,
+              "record_offset": 975296,
+              "tensor": "step_embed"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 0,
+              "tensor": "moe_wg"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 165120,
+              "tensor": "moe_wu"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 330240,
+              "tensor": "moe_wd"
+            }
+          ]
+        },
+        {
+          "expert_loads_per_token": 1,
+          "global_layer": 3,
+          "group": 1,
+          "local_layer": 1,
+          "pi_bytes_per_token": 1475776,
+          "routed_expert_record_bytes_per_load": 495360,
+          "shared_record_bytes_per_token": 980416,
+          "tensor_transfers": [
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 0,
+              "tensor": "wq"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 41280,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 41280,
+              "record_offset": 165120,
+              "tensor": "wk"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 41280,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 41280,
+              "record_offset": 206400,
+              "tensor": "wv"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 247680,
+              "tensor": "wo"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 412800,
+              "tensor": "wg"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 598592,
+              "tensor": "wu"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 784384,
+              "tensor": "wd"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 2560,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 2560,
+              "record_offset": 970176,
+              "tensor": "attn_norm"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 2560,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 2560,
+              "record_offset": 972736,
+              "tensor": "ffn_norm"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 5120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 5120,
+              "record_offset": 975296,
+              "tensor": "step_embed"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 0,
+              "tensor": "moe_wg"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 165120,
+              "tensor": "moe_wu"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 330240,
+              "tensor": "moe_wd"
+            }
+          ]
+        }
+      ],
+      "pi_bytes_per_token": 2951552
+    },
+    {
+      "group": 2,
+      "layers": [
+        {
+          "expert_loads_per_token": 1,
+          "global_layer": 4,
+          "group": 2,
+          "local_layer": 0,
+          "pi_bytes_per_token": 1475776,
+          "routed_expert_record_bytes_per_load": 495360,
+          "shared_record_bytes_per_token": 980416,
+          "tensor_transfers": [
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 0,
+              "tensor": "wq"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 41280,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 41280,
+              "record_offset": 165120,
+              "tensor": "wk"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 41280,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 41280,
+              "record_offset": 206400,
+              "tensor": "wv"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 247680,
+              "tensor": "wo"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 412800,
+              "tensor": "wg"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 598592,
+              "tensor": "wu"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 784384,
+              "tensor": "wd"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 2560,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 2560,
+              "record_offset": 970176,
+              "tensor": "attn_norm"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 2560,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 2560,
+              "record_offset": 972736,
+              "tensor": "ffn_norm"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 5120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 5120,
+              "record_offset": 975296,
+              "tensor": "step_embed"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 0,
+              "tensor": "moe_wg"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 165120,
+              "tensor": "moe_wu"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 330240,
+              "tensor": "moe_wd"
+            }
+          ]
+        },
+        {
+          "expert_loads_per_token": 1,
+          "global_layer": 5,
+          "group": 2,
+          "local_layer": 1,
+          "pi_bytes_per_token": 1475776,
+          "routed_expert_record_bytes_per_load": 495360,
+          "shared_record_bytes_per_token": 980416,
+          "tensor_transfers": [
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 0,
+              "tensor": "wq"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 41280,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 41280,
+              "record_offset": 165120,
+              "tensor": "wk"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 41280,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 41280,
+              "record_offset": 206400,
+              "tensor": "wv"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 247680,
+              "tensor": "wo"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 412800,
+              "tensor": "wg"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 598592,
+              "tensor": "wu"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 784384,
+              "tensor": "wd"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 2560,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 2560,
+              "record_offset": 970176,
+              "tensor": "attn_norm"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 2560,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 2560,
+              "record_offset": 972736,
+              "tensor": "ffn_norm"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 5120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 5120,
+              "record_offset": 975296,
+              "tensor": "step_embed"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 0,
+              "tensor": "moe_wg"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 165120,
+              "tensor": "moe_wu"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 330240,
+              "tensor": "moe_wd"
+            }
+          ]
+        }
+      ],
+      "pi_bytes_per_token": 2951552
+    },
+    {
+      "group": 3,
+      "layers": [
+        {
+          "expert_loads_per_token": 1,
+          "global_layer": 6,
+          "group": 3,
+          "local_layer": 0,
+          "pi_bytes_per_token": 1475776,
+          "routed_expert_record_bytes_per_load": 495360,
+          "shared_record_bytes_per_token": 980416,
+          "tensor_transfers": [
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 0,
+              "tensor": "wq"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 41280,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 41280,
+              "record_offset": 165120,
+              "tensor": "wk"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 41280,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 41280,
+              "record_offset": 206400,
+              "tensor": "wv"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 247680,
+              "tensor": "wo"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 412800,
+              "tensor": "wg"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 598592,
+              "tensor": "wu"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 784384,
+              "tensor": "wd"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 2560,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 2560,
+              "record_offset": 970176,
+              "tensor": "attn_norm"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 2560,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 2560,
+              "record_offset": 972736,
+              "tensor": "ffn_norm"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 5120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 5120,
+              "record_offset": 975296,
+              "tensor": "step_embed"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 0,
+              "tensor": "moe_wg"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 165120,
+              "tensor": "moe_wu"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 330240,
+              "tensor": "moe_wd"
+            }
+          ]
+        },
+        {
+          "expert_loads_per_token": 1,
+          "global_layer": 7,
+          "group": 3,
+          "local_layer": 1,
+          "pi_bytes_per_token": 1475776,
+          "routed_expert_record_bytes_per_load": 495360,
+          "shared_record_bytes_per_token": 980416,
+          "tensor_transfers": [
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 0,
+              "tensor": "wq"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 41280,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 41280,
+              "record_offset": 165120,
+              "tensor": "wk"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 41280,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 41280,
+              "record_offset": 206400,
+              "tensor": "wv"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 247680,
+              "tensor": "wo"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 412800,
+              "tensor": "wg"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 598592,
+              "tensor": "wu"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 784384,
+              "tensor": "wd"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 2560,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 2560,
+              "record_offset": 970176,
+              "tensor": "attn_norm"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 2560,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 2560,
+              "record_offset": 972736,
+              "tensor": "ffn_norm"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 5120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 5120,
+              "record_offset": 975296,
+              "tensor": "step_embed"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 0,
+              "tensor": "moe_wg"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 165120,
+              "tensor": "moe_wu"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 330240,
+              "tensor": "moe_wd"
+            }
+          ]
+        }
+      ],
+      "pi_bytes_per_token": 2951552
+    },
+    {
+      "group": 4,
+      "layers": [
+        {
+          "expert_loads_per_token": 1,
+          "global_layer": 8,
+          "group": 4,
+          "local_layer": 0,
+          "pi_bytes_per_token": 1475776,
+          "routed_expert_record_bytes_per_load": 495360,
+          "shared_record_bytes_per_token": 980416,
+          "tensor_transfers": [
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 0,
+              "tensor": "wq"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 41280,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 41280,
+              "record_offset": 165120,
+              "tensor": "wk"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 41280,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 41280,
+              "record_offset": 206400,
+              "tensor": "wv"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 247680,
+              "tensor": "wo"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 412800,
+              "tensor": "wg"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 598592,
+              "tensor": "wu"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 784384,
+              "tensor": "wd"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 2560,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 2560,
+              "record_offset": 970176,
+              "tensor": "attn_norm"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 2560,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 2560,
+              "record_offset": 972736,
+              "tensor": "ffn_norm"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 5120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 5120,
+              "record_offset": 975296,
+              "tensor": "step_embed"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 0,
+              "tensor": "moe_wg"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 165120,
+              "tensor": "moe_wu"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 330240,
+              "tensor": "moe_wd"
+            }
+          ]
+        },
+        {
+          "expert_loads_per_token": 1,
+          "global_layer": 9,
+          "group": 4,
+          "local_layer": 1,
+          "pi_bytes_per_token": 1475776,
+          "routed_expert_record_bytes_per_load": 495360,
+          "shared_record_bytes_per_token": 980416,
+          "tensor_transfers": [
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 0,
+              "tensor": "wq"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 41280,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 41280,
+              "record_offset": 165120,
+              "tensor": "wk"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 41280,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 41280,
+              "record_offset": 206400,
+              "tensor": "wv"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 247680,
+              "tensor": "wo"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 412800,
+              "tensor": "wg"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 598592,
+              "tensor": "wu"
+            },
+            {
+              "class": "shared",
+              "dma_bytes_per_load": 185792,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 185760,
+              "record_offset": 784384,
+              "tensor": "wd"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 2560,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 2560,
+              "record_offset": 970176,
+              "tensor": "attn_norm"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 2560,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 2560,
+              "record_offset": 972736,
+              "tensor": "ffn_norm"
+            },
+            {
+              "class": "shared_cpu_tail",
+              "dma_bytes_per_load": 5120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 5120,
+              "record_offset": 975296,
+              "tensor": "step_embed"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 0,
+              "tensor": "moe_wg"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 165120,
+              "tensor": "moe_wu"
+            },
+            {
+              "class": "routed_expert",
+              "dma_bytes_per_load": 165120,
+              "loads_per_token": 1,
+              "payload_bytes_per_load": 165120,
+              "record_offset": 330240,
+              "tensor": "moe_wd"
+            }
+          ]
+        }
+      ],
+      "pi_bytes_per_token": 2951552
+    }
+  ],
+  "provenance": {
+    "build_dir": "/Volumes/NVM/Tensor64-Private/working/b-ecz4/build_fast_round_poll/g5l2",
+    "build_id": "t64rom1:x5v6g5l2realmoe10f57644cce525f981d42982",
+    "group_asset_sha256": {
+      "x5v6_core_0.bin": "ecefa5c00836e0da101e699b62a2aa6eb8d671fa8b1abd2c82fb483a1b0715c0",
+      "x5v6_core_1.bin": "52abea699c8d65f0802af6c1885adca454b02a17d6485fba49b9d0a717dff3e0",
+      "x5v6_core_2.bin": "f6457d9d958a50ab05e7a3e93247a458f68ee078ac34d4b593e7e3df37fce539",
+      "x5v6_core_3.bin": "58e3d5d84fd8a895c43faefc3e2a357e48336a661a300902ec8383a214bc91cb",
+      "x5v6_core_4.bin": "c15bd1c8c7640d6265f4310060df1f2003fc8d7fd0d5f70926690db79c333693"
+    },
+    "manifest_sha256": "6938060ab31c53a5fa86be4eddbfff3db53e6409622d7d96c5237d6972e07dbf",
+    "rom_sha256": "f2a408f269aa6362f2775768fc87ce4f29b59da7d504b173585d99f057b2bf32"
+  },
+  "schedule": {
+    "dma_policy": "one shared-record DMA and one routed-expert DMA per layer/token; pass 1 reuses pass-0 residency",
+    "expert_count": 10,
+    "expert_slots": 2,
+    "groups": 5,
+    "layers_per_group": 2,
+    "loops_per_group": 2,
+    "top_k": 1
+  },
+  "schema": "tensor64-g3-pi-byte-census-v1",
+  "tensor_totals": [
+    {
+      "dma_bytes_per_token": 25600,
+      "loads_per_token": 10,
+      "payload_bytes_per_token": 25600,
+      "tensor": "attn_norm"
+    },
+    {
+      "dma_bytes_per_token": 25600,
+      "loads_per_token": 10,
+      "payload_bytes_per_token": 25600,
+      "tensor": "ffn_norm"
+    },
+    {
+      "dma_bytes_per_token": 1651200,
+      "loads_per_token": 10,
+      "payload_bytes_per_token": 1651200,
+      "tensor": "moe_wd"
+    },
+    {
+      "dma_bytes_per_token": 1651200,
+      "loads_per_token": 10,
+      "payload_bytes_per_token": 1651200,
+      "tensor": "moe_wg"
+    },
+    {
+      "dma_bytes_per_token": 1651200,
+      "loads_per_token": 10,
+      "payload_bytes_per_token": 1651200,
+      "tensor": "moe_wu"
+    },
+    {
+      "dma_bytes_per_token": 51200,
+      "loads_per_token": 10,
+      "payload_bytes_per_token": 51200,
+      "tensor": "step_embed"
+    },
+    {
+      "dma_bytes_per_token": 1857920,
+      "loads_per_token": 10,
+      "payload_bytes_per_token": 1857600,
+      "tensor": "wd"
+    },
+    {
+      "dma_bytes_per_token": 1857920,
+      "loads_per_token": 10,
+      "payload_bytes_per_token": 1857600,
+      "tensor": "wg"
+    },
+    {
+      "dma_bytes_per_token": 412800,
+      "loads_per_token": 10,
+      "payload_bytes_per_token": 412800,
+      "tensor": "wk"
+    },
+    {
+      "dma_bytes_per_token": 1651200,
+      "loads_per_token": 10,
+      "payload_bytes_per_token": 1651200,
+      "tensor": "wo"
+    },
+    {
+      "dma_bytes_per_token": 1651200,
+      "loads_per_token": 10,
+      "payload_bytes_per_token": 1651200,
+      "tensor": "wq"
+    },
+    {
+      "dma_bytes_per_token": 1857920,
+      "loads_per_token": 10,
+      "payload_bytes_per_token": 1857600,
+      "tensor": "wu"
+    },
+    {
+      "dma_bytes_per_token": 412800,
+      "loads_per_token": 10,
+      "payload_bytes_per_token": 412800,
+      "tensor": "wv"
+    }
+  ]
+}

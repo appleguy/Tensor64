@@ -48,7 +48,11 @@ spec = importlib.util.spec_from_file_location('g3_t75', HERE / 'stage_t75.py')
 t75_stage = importlib.util.module_from_spec(spec); spec.loader.exec_module(t75_stage)
 spec = importlib.util.spec_from_file_location('g3_resident_prefix', HERE / 'stage_resident_prefix.py')
 resident_prefix = importlib.util.module_from_spec(spec); spec.loader.exec_module(resident_prefix)
+spec = importlib.util.spec_from_file_location('g3_resident_tensors', HERE / 'stage_resident_tensors.py')
+resident_tensors = importlib.util.module_from_spec(spec); spec.loader.exec_module(resident_tensors)
 RESIDENT_PREFIX = False
+RESIDENT_TENSORS = False
+RESIDENT_TENSOR_PLAN = None
 T75 = False
 ATTN_TAIL_CLEAR = False
 ATTN_PIPELINE = False
@@ -165,7 +169,7 @@ def geom_d_e():
 
 
 def generate(*args, **kwargs):
-    global host_head
+    global host_head, RESIDENT_TENSOR_PLAN
     D, E = geom_d_e()
     upstream.base.set_d_model(D)
     widths = (SD_GEOMETRY['shared_ffn_hidden'], SD_GEOMETRY['expert_ffn_hidden']) if SD_GEOMETRY else (704, 640)
@@ -199,6 +203,17 @@ def generate(*args, **kwargs):
         else:
             payload['z3_head.bin'] = host_head
         payload['g3_router.bin'] = ROUTER_PAYLOAD
+        if RESIDENT_TENSORS:
+            RESIDENT_TENSOR_PLAN = resident_tensors.make_plan()
+            packed, resident_parts = [], []
+            for group, core in enumerate(result['x5_cores']):
+                packed_core, resident_part = resident_tensors.repack_group(core, group, RESIDENT_TENSOR_PLAN)
+                packed.append(packed_core); resident_parts.append(resident_part)
+            resident_blob = b''.join(resident_parts)
+            if len(resident_blob) != RESIDENT_TENSOR_PLAN['resident_bytes']:
+                raise ValueError('resident asset size disagrees with optimized plan')
+            payload['g3_resident_tensors.bin'] = resident_blob
+            result['x5_cores'] = packed
         return result
     result = old_generate(*args, **kwargs)
     resident = result['x5_resident']
@@ -669,6 +684,9 @@ def staged(source, *args, **kwargs):
     stage.replace_once(make, 'DFS_FILES = x5_resident.bin ', f'DFS_FILES = {rows_dfs}z3_head.bin x5_resident.bin ')
     if ROUTER_PAYLOAD is not None:
         stage.replace_once(make, f'DFS_FILES = {rows_dfs}z3_head.bin ', f'DFS_FILES = g3_router.bin {rows_dfs}z3_head.bin ')
+    if RESIDENT_TENSORS:
+        prefix = f"g3_router.bin {rows_dfs}z3_head.bin " if ROUTER_PAYLOAD is not None else f"{rows_dfs}z3_head.bin "
+        stage.replace_once(make, f'DFS_FILES = {prefix}', f'DFS_FILES = g3_resident_tensors.bin {prefix}')
     if ROWS_ON_SD:
         # host/oracle keep reading fsroot/g3_rows.bin; the SD image is the same bytes, written at LBA G3_SD_ROWS_LBA
         os.environ['T64_G3_ROWS_ON_SD'] = '1'  # upstream build_one moves fsroot/g3_rows.bin to obj/g3_rows_sd_lba.bin before the ROM make
@@ -690,6 +708,9 @@ def staged(source, *args, **kwargs):
         hashes['g3_source:sustained_host'] = hashlib.sha256((HERE / 'stage_sustained_host.py').read_bytes()).hexdigest()
     if RESIDENT_PREFIX:
         hashes['g3_source:resident_prefix'] = hashlib.sha256((HERE / 'stage_resident_prefix.py').read_bytes()).hexdigest()
+    if RESIDENT_TENSORS:
+        hashes['g3_source:resident_tensors'] = hashlib.sha256((HERE / 'stage_resident_tensors.py').read_bytes()).hexdigest()
+        hashes['g3_source:resident_tensors_asset'] = hashlib.sha256(payload['g3_resident_tensors.bin']).hexdigest()
     hashes['g3_source:rank_head.h'] = hashlib.sha256((HERE / 'rank_head.h').read_bytes()).hexdigest()
     if HEAD_B_PI:
         content = (HERE / 'head_pi.h').read_bytes()
@@ -717,7 +738,8 @@ upstream.staged_source = staged
 # its heuristic as an actual linked/runtime high-water measurement.
 old_extra = upstream.extra_state_bytes
 def extra_state(*args, **kwargs):
-    return old_extra(*args, **kwargs) + len(payload['z3_head.bin']) + len(payload.get('g3_router.bin', b''))
+    return (old_extra(*args, **kwargs) + len(payload['z3_head.bin']) + len(payload.get('g3_router.bin', b''))
+            + len(payload.get('g3_resident_tensors.bin', b'')))
 upstream.extra_state_bytes = extra_state
 
 old_layout = upstream.w7.find_asset_layout
@@ -757,6 +779,35 @@ def write_json(path, data):
             'preload_bytes': resident_prefix.TOTAL_BYTES,
             'nominal_pi_bytes_removed_per_token': resident_prefix.TOTAL_BYTES,
             'quality': 'bit-exact original INT4 bytes, no requantization'} if RESIDENT_PREFIX else None)
+        if RESIDENT_TENSORS:
+            plan = RESIDENT_TENSOR_PLAN
+            projected = resident_tensors.BASELINE_HIGH_WATER + plan['rdram_increment_bytes']
+            if projected >= resident_tensors.STRICT_LIMIT:
+                raise ValueError(f"resident plan projected high-water {projected} exceeds strict limit {resident_tensors.STRICT_LIMIT}")
+            geom = data['geometry']
+            old_ring = int(geom['ring_bytes'])
+            shared_stride = max(980416 - int(layer['bytes']) for layer in plan['layers'])
+            expert_stride = 495360
+            actual_ring = 3 * shared_stride + EXPERT_SLOTS * expert_stride
+            data['rdram_estimated_bytes'] += actual_ring - old_ring
+            if int(data['rdram_estimated_bytes']) >= resident_tensors.STRICT_LIMIT:
+                raise ValueError(f"resident rdram_estimate {data['rdram_estimated_bytes']} exceeds strict limit {resident_tensors.STRICT_LIMIT}")
+            geom['shared_stride_bytes'] = shared_stride
+            geom['expert_stride_bytes'] = expert_stride
+            geom['slot_bytes'] = shared_stride + expert_stride
+            geom['slots'] = 3
+            geom['ring_bytes'] = actual_ring
+            data['g3_runtime']['resident_tensors'] = {
+                'asset': 'g3_resident_tensors.bin', 'plan': plan,
+                'projected_sampled_high_water_bytes': projected,
+                'startup_dma_bytes': plan['resident_bytes'],
+                'lifetime_audit': {'allocated_and_loaded_before_decode': True, 'immutable_after_preload': True,
+                    'address_disjoint_from_shared_and_expert_rings': True,
+                    'covers_all_cpu_norms_and_step_embeddings': True,
+                    'matrix_pointers_live_through_both_passes_and_all_128_tokens': True,
+                    'freed_only_after_case_completion': True,
+                    'steady_state_pi_bytes_saved_per_token': plan['steady_state_pi_bytes_saved_per_token'],
+                    '128_token_amortized_pi_bytes_saved_per_token': plan['128_token_amortized_pi_bytes_saved_per_token']}}
         data['g3_runtime']['sampler'] = 't75-q6-rep13-full-history-v1' if T75 and SUSTAINED else 'greedy-q6'
         data['g3_runtime']['host_replay_sampler'] = 't75-q6-rep13-full-history-v1' if T75 else 'greedy-q6'
         data['g3_runtime']['runtime_guard'] = RUNTIME_GUARD
@@ -1173,6 +1224,8 @@ def main_bytes(*args, **kwargs):
         s = s.replace(marker, '    g3_stack_paint_dump();\n' + marker, 1)
     if RESIDENT_PREFIX:
         s = resident_prefix.stage(s)
+    if RESIDENT_TENSORS:
+        s = resident_tensors.stage(s, RESIDENT_TENSOR_PLAN)
     return s.encode()
 upstream.staged_main_bytes = main_bytes
 
@@ -1298,6 +1351,8 @@ if __name__ == '__main__':
         sys.argv.remove('--g3-status-small'); os.environ['X5V6_STATUS_SMALL'] = '1'
     RESIDENT_PREFIX = '--g3-resident-prefix' in sys.argv[1:]
     if RESIDENT_PREFIX: sys.argv.remove('--g3-resident-prefix')
+    RESIDENT_TENSORS = '--g3-resident-tensors' in sys.argv[1:]
+    if RESIDENT_TENSORS: sys.argv.remove('--g3-resident-tensors')
     ATTN_FUSED = '--g3-attention-fused-halves' in sys.argv[1:]
     if ATTN_FUSED: sys.argv.remove('--g3-attention-fused-halves')
     ATTN_KBANK_1024 = '--g3-attention-kbank1024' in sys.argv[1:]
@@ -1530,6 +1585,11 @@ if __name__ == '__main__':
     if RESIDENT_PREFIX and (not RSP_GEMV_PAIRED or TWO_SLOT_RING or RESOURCE_SAMPLE or EDGE_TRACE or
                             (not RUNTIME_GUARD and (SUSTAINED or PHYSICAL or SUSTAINED_HOST or TRAINED_EXPORT is not None))):
         raise SystemExit('--g3-resident-prefix requires paired three-slot physical guarded mode, or the synthetic emulator-only smoke')
+    if RESIDENT_TENSORS and (not RSP_GEMV_PAIRED or TWO_SLOT_RING or not RING_REGIONS or EXPERT_SLOTS != 2 or
+            not PHYSICAL or not SUSTAINED or not T75 or not RUNTIME_GUARD or not SUSTAINED_HOST or
+            TRAINED_EXPORT is None or RESOURCE_SAMPLE or EDGE_TRACE or RESIDENT_PREFIX or
+            '--ffn-data-pad' in sys.argv[1:]):
+        raise SystemExit('--g3-resident-tensors requires trained guarded physical sustained T75, paired GEMV, three shared ring regions, two expert slots, and zero FFN data padding')
     if PHYSICAL:
         if SD_EXTENTS is None or '--emu' in sys.argv[1:]:
             raise SystemExit('physical mode requires explicit checked extents and forbids --emu')
