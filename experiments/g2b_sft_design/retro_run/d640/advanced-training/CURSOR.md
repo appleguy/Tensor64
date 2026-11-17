@@ -677,3 +677,11 @@
 - Crucial implementation arithmetic audit: current `run_d640.sh --d640-print-config` reports seq512/accum16/coalesce1 = 8,192 tokens/forward and 131,072/update. The lead-decision sentence in `SEQ512_SWITCH.md` proposed accum32 while claiming 131,072; actual preflight reports 262,144/update. Appended a correction after backing up the file. Thus launch command remains accum16/coalesce1; this is an evidence-driven correction, not a run.
 - Current coherent-result ranking remains seq512 at approved cooldown; do not add variable-length curriculum or change WSD/data mix. No live run/GPU touched. RESULT must carry exact preflight and correction; lead should receive correction because stale text conflicts.
 - Ledger audit: 479 source rows / 432 unique URLs / 135 query rows (UTC source access dates reflect 2026-11-17). All topics remain unsaturated; M1 review, M2, final 3 rounds and integration remain open.
+
+
+## Pass 85 — Engram optimizer and router z-loss evidence
+- Re-read TASK.md, GOAL.md and CURSOR.md. One five-query search round found six opened sources (S480–S485), logged and saved under sources/.
+- No primary Engram-specific ablation or rationale for 5× table LR / zero decay surfaced. Official issue #9 asks the question and has no maintainer answer visible. The embedding LR transfer paper supports that embedding LR can be a scale-transfer bottleneck in conventional dense embeddings, but cannot be transferred directly to Engram sparse lookup tables. The AdamW decay-scaling paper likewise offers no basis to infer zero table decay. Low-bit n-gram work concerns compression/finetuning, not optimizer settings.
+- Official Megatron router implementation documents z-loss as a stability regularizer on router logits and has nontrivial distributed/per-token scaling. This confirms intent and warns that coefficient semantics depend on implementation; no coefficient change warranted for D640. No live code/recipe change.
+- Ranking unchanged: seq512/cooldown remains only ready (a); keep Engram LR/WD and router loss settings unchanged pending direct evidence and coherent eval. Pass 85 adds a source that narrows rationale but no conclusion-changing intervention.
+- Ledger now 485 source rows, 435 unique URLs, 140 search rows. Topics not saturated; M1 review/M2, last 3 saturation rounds and integration remain outstanding.

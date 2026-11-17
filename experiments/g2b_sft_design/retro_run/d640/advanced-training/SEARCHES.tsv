@@ -134,3 +134,8 @@ UTC	query	opened URLs	S-ids
 2026-11-17	WSD Learning Rate Schedule ICLR 2025 code warmup stable decay	none	none
 2026-11-17	sequence length curriculum training language models GitHub issues user report	https://github.com/apple-aiml-research/ml-dataset-decomposition/issues; https://github.com/princeton-nlp/ProLong/issues	S477,S478
 2026-11-17	Reddit Dataset Decomposition variable sequence length curriculum pretraining	https://www.reddit.com/r/MachineLearning/comments/1d095cn/r_dataset_decomposition_faster_llm_training_with/	S476
+2026-11-17	Engram table learning rate multiplier ablation n-gram memory table MoE training	 arxiv.org/abs/2610.31646; github.com/deepseek-ai/Engram/issues/9; github.com/deepseek-ai/Engram	S480,S481,S485
+2026-11-17	DeepSeek Engram optimizer 5x learning rate zero weight decay primary paper table	arxiv.org/abs/2605.21486; github.com/deepseek-ai/Engram/issues/9	S481,S482
+2026-11-17	n-gram memory language model embedding table learning rate scaling weight decay study	arxiv.org/abs/2610.31646; arxiv.org/abs/2605.21486; arxiv.org/abs/2405.13698	S480,S482,S483
+2026-11-17	MoE router z-loss coefficient auxiliary loss load balancing stability pretraining reports	github.com/NVIDIA/Megatron-LM/blob/main/megatron/core/transformer/moe/router.py	S484
+2026-11-17	AdamW sparse large embedding table learning rate weight decay language model optimizer scaling	arxiv.org/abs/2405.13698; arxiv.org/abs/2605.21486	S482,S483

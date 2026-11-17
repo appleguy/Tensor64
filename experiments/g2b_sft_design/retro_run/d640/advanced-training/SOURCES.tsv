@@ -478,3 +478,9 @@ https://www.reddit.com/r/MachineLearning/comments/1d095cn/r_dataset_decompositio
 https://github.com/apple-aiml-research/ml-dataset-decomposition/issues	2026-11-17	repo	Official issue page showed no open issues; no independent user evidence surfaced.
 https://github.com/princeton-nlp/ProLong/issues	2026-11-17	repo	Official ProLong issue tracker showed five open issues; investigate reproduction/performance reports.
 https://github.com/princeton-nlp/ProLong/issues/19	2026-11-17	repo	First-person ProLong reproduction reports output-format/harness mismatch and inconsistent task outcomes; validate exact-answer formats and eval harnesses.
+https://arxiv.org/abs/2610.31646	2026-11-17	paper	Low-bit n-gram table precision and finetuning study; no LR/weight-decay ablation.
+https://github.com/deepseek-ai/Engram/issues/9	2026-11-17	forum	Open question asks why Engram uses 5x LR/zero WD; no maintainer answer visible.
+https://arxiv.org/abs/2605.21486	2026-11-17	paper	Embedding-layer LR affects AdamW scale transfer in conventional embeddings; not Engram table evidence.
+https://arxiv.org/abs/2405.13698	2026-11-17	paper	AdamW weight-decay scaling depends on model/data scale in tested settings; no evidence for Engram zero decay.
+https://github.com/NVIDIA/Megatron-LM/blob/main/megatron/core/transformer/moe/router.py	2026-11-17	repo	Router implementation documents z-loss stability rationale and distributed scaling; no D640 coefficient recommendation.
+https://github.com/deepseek-ai/Engram	2026-11-17	repo	Official Engram repository landing page opened; no optimizer rationale extracted in this pass.
