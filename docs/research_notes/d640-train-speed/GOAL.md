@@ -45,3 +45,6 @@ Pass 49: TE support matrix: RTX30 BF16 but no FP8 in TE; 4090 per-tensor FP8; 50
 
 
 Pass 50 evidence: added a provisional owner decision table with public Runpod GPU-hour rates and explicitly non-D640 mechanical cost/B proxies; D640 throughput and live per-DC price still missing. Regional compile only supports startup-time reduction; HiMA speed involves frozen parameters and altered training updates. MPS huge-tensor correctness caveat recorded. Search/source totals 252/198; not saturated.
+
+
+Pass 51 evidence: Runpod rate levels are confirmed on current official display; reported Nov13 5090 repricing date conflicts with official page stamp, so live checkout remains required. TFLA is algorithm-specific mLSTM evidence, no D640 transfer. HiMA 124M underutilization is another caution against importing selective-freeze gains. Corpus 256/199; no saturation.

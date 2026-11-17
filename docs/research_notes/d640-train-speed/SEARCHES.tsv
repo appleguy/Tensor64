@@ -175,3 +175,8 @@ utc_date	round	query	opened_urls	sources
 2026-11-17	56	Runpod H200 B200 124M language model training tokens per second actual pod	none opened	no new matched training throughput
 2026-11-17	56	D640 recurrent MoE torch.compile CUDA graph small model benchmark	https://docs.pytorch.org/tutorials/recipes/regional_compilation.html	S236
 2026-11-17	56	RTX 4090 FP8 BF16 GPT-2 training throughput benchmark	https://openreview.net/pdf?id=nEev1u9Kzm; https://www.preprints.org/frontend/manuscript/8f1a997022d215fbbad8b9fb1c614e3e/download_pub	S238; LLMQ re-opened at S40
+2026-11-17	57	PyTorch fused AdamW 124M GPT-2 RTX 4090 measured throughput benchmark optimizer ablation	none opened	no isolated matched optimizer ablation surfaced
+2026-11-17	57	RTX 3070 100M language model pretraining benchmark GPT-2 tokens per second community	none opened	no qualifying full-training speed result
+2026-11-17	57	Runpod current RTX 4090 5090 3090 H100 H200 B200 secure community Pod pricing November 2026	https://www.runpod.io/pricing?sub1=model-compare; https://adtestbench.com/data/cloud-gpu-prices/	S240-S241
+2026-11-17	57	Flash Linear Attention recurrent training kernel Mamba small model benchmark 100M throughput issue spilling	https://arxiv.org/abs/2503.14376; https://www.preprints.org/frontend/manuscript/8f1a997022d215fbbad8b9fb1c614e3e/download_pub	S242-S243
+2026-11-17	57	M5 MacBook Air full pretraining GPT-2 124M PyTorch MPS actual tokens per second repository	none opened	no new evidence beyond logged M5 repository
