@@ -173,7 +173,7 @@ def load_lib(lib_path: str):
     return lib
 
 
-def tokenize(lib, vocab, text: str, max_len: int, bos_id: int):
+def tokenize(lib, vocab, text: str, max_len: int, bos_id: int, truncate=True):
     b = text.encode("utf-8", errors="replace")
     buf = (ctypes.c_int32 * (max_len + 16))()
     n = lib.llama_tokenize(vocab, b, len(b), buf, max_len + 16, False, False)
@@ -181,12 +181,29 @@ def tokenize(lib, vocab, text: str, max_len: int, bos_id: int):
         need = -n
         buf2 = (ctypes.c_int32 * (need + 16))()
         n = lib.llama_tokenize(vocab, b, len(b), buf2, len(buf2), False, False)
-        arr = [buf2[i] for i in range(min(n, max_len - (1 if bos_id >= 0 else 0)))]
+        arr = [buf2[i] for i in range(n)]
     else:
-        arr = [buf[i] for i in range(min(n, max_len - (1 if bos_id >= 0 else 0)))]
+        arr = [buf[i] for i in range(n)]
+    if truncate:
+        arr = arr[: max_len - (1 if bos_id >= 0 else 0)]
     if bos_id >= 0:
         arr = [bos_id] + arr
     return arr
+
+
+def split_doc_ids(doc_id: str, ids: list[int], max_len: int, bos_id: int):
+    """Split content tokens into independent bounded-context scoring sequences."""
+    if len(ids) <= max_len:
+        yield doc_id, ids
+        return
+    prefix = ids[:1] if bos_id >= 0 else []
+    content = ids[len(prefix) :]
+    chunk_len = max_len - len(prefix)
+    for part, start in enumerate(range(0, len(content), chunk_len)):
+        yield f"{doc_id}#part{part:04d}", [
+            *prefix,
+            *content[start : start + chunk_len],
+        ]
 
 
 def iter_docs(
@@ -198,6 +215,7 @@ def iter_docs(
     limit: int,
     shard_index: int = 0,
     shard_count: int = 1,
+    split_long_docs: bool = False,
 ):
     source = (
         nullcontext(sys.stdin)
@@ -214,9 +232,16 @@ def iter_docs(
             if not line:
                 continue
             r = json.loads(line)
-            ids = tokenize(lib, vocab, r["text"], max_len, bos_id)
-            if len(ids) >= 2:
-                yield r.get("id", str(i)), ids
+            doc_id = r.get("id", str(i))
+            ids = tokenize(
+                lib, vocab, r["text"], max_len, bos_id, truncate=not split_long_docs
+            )
+            if split_long_docs:
+                for part in split_doc_ids(doc_id, ids, max_len, bos_id):
+                    if len(part[1]) >= 2:
+                        yield part
+            elif len(ids) >= 2:
+                yield doc_id, ids
 
 
 def iter_batches(docs, docs_per_decode: int, n_batch: int):
@@ -236,6 +261,21 @@ def iter_batches(docs, docs_per_decode: int, n_batch: int):
         tokens += n_in
     if group:
         yield group
+
+
+def logits_row_layout(row_addresses: list[int], n_vocab: int) -> tuple[int, list[int]]:
+    """Map batch-token indices to rows in llama.cpp's logits output buffer."""
+    if not row_addresses or n_vocab < 1:
+        raise ValueError("logits row mapping requires outputs and a positive vocabulary")
+    row_bytes = n_vocab * ctypes.sizeof(ctypes.c_float)
+    base = min(row_addresses)
+    offsets = [address - base for address in row_addresses]
+    if any(offset % row_bytes for offset in offsets):
+        raise RuntimeError("llama.cpp logits rows are not contiguous float32 rows")
+    slots = [offset // row_bytes for offset in offsets]
+    if sorted(slots) != list(range(len(row_addresses))):
+        raise RuntimeError("llama.cpp logits output mapping is not a row permutation")
+    return base, slots
 
 
 def apply_affinity(compute_mask: int, io_mask: int) -> None:
@@ -285,9 +325,9 @@ def pin_worker_thread(
 
 def pin_compute_threads(
     compute_mask: int, worker_ids: set[int], worker_lock: threading.Lock
-) -> int:
+) -> tuple[int, list[int]]:
     if os.name != "nt" or not compute_mask:
-        return 0
+        return 0, []
     from ctypes import wintypes
 
     class ThreadEntry32(ctypes.Structure):
@@ -321,6 +361,7 @@ def pin_compute_threads(
     with worker_lock:
         excluded = set(worker_ids)
     count = 0
+    failures: list[int] = []
     entry = ThreadEntry32()
     entry.dwSize = ctypes.sizeof(entry)
     try:
@@ -331,20 +372,23 @@ def pin_compute_threads(
                 entry.th32OwnerProcessID == kernel.GetCurrentProcessId()
                 and tid not in excluded
             ):
-                handle = kernel.OpenThread(0x0020, False, tid)
-                if handle:
+                handle = kernel.OpenThread(0x0020 | 0x0040, False, tid)
+                if not handle:
+                    failures.append(tid)
+                else:
                     try:
-                        if not kernel.SetThreadAffinityMask(
+                        if kernel.SetThreadAffinityMask(
                             handle, ctypes.c_size_t(compute_mask)
                         ):
-                            raise ctypes.WinError()
-                        count += 1
+                            count += 1
+                        else:
+                            failures.append(tid)
                     finally:
                         kernel.CloseHandle(handle)
             more = kernel.Thread32Next(snapshot, ctypes.byref(entry))
     finally:
         kernel.CloseHandle(snapshot)
-    return count
+    return count, failures
 
 
 def put_until_stopped(target: queue.Queue, item, stopped: threading.Event) -> bool:
@@ -449,6 +493,18 @@ def main():
     ap.add_argument("--max-len", type=int, default=2048)
     ap.add_argument("--n-batch", type=int, default=2048)
     ap.add_argument("--n-ubatch", type=int, default=0, help="0 uses --n-batch")
+    ap.add_argument(
+        "--output-chunk-tokens",
+        type=int,
+        default=0,
+        help="decode at most this many logits per sequence per call; 0 uses --n-batch",
+    )
+    ap.add_argument(
+        "--topk-device",
+        choices=("auto", "cpu", "cuda"),
+        default="auto",
+        help="device for logsumexp/top-k after llama.cpp decode",
+    )
     ap.add_argument("--docs-per-decode", type=int, default=1)
     ap.add_argument(
         "--topk-chunk-tokens",
@@ -470,6 +526,11 @@ def main():
     )
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--format", choices=("bin", "jsonl"), default="bin")
+    ap.add_argument(
+        "--split-long-docs",
+        action="store_true",
+        help="score every token by splitting long documents into bounded-context sequences",
+    )
     ap.add_argument(
         "--logprob-f32",
         action="store_true",
@@ -511,6 +572,11 @@ def main():
     ap.add_argument("--shard-index", type=int, default=0)
     ap.add_argument("--shard-count", type=int, default=1)
     a = ap.parse_args()
+    def trace(message: str) -> None:
+        if os.environ.get("T64_SCORE_TRACE") == "1":
+            print(f"score-trace: {message}", file=sys.stderr, flush=True)
+
+    trace("args parsed")
 
     if a.max_len < 2 or a.n_batch < a.max_len - 1 or a.n_batch <= 0:
         ap.error("--n-batch must fit one truncated document")
@@ -520,6 +586,14 @@ def main():
         ap.error(
             "--docs-per-decode must be positive and --prefetch-batches nonnegative"
         )
+    output_chunk_tokens = a.output_chunk_tokens or max(
+        1, a.n_batch // a.docs_per_decode
+    )
+    if (
+        a.output_chunk_tokens < 0
+        or output_chunk_tokens * a.docs_per_decode > a.n_batch
+    ):
+        ap.error("--output-chunk-tokens times --docs-per-decode must fit --n-batch")
     if a.topk_chunk_tokens < 0:
         ap.error("--topk-chunk-tokens must be nonnegative")
     if a.shard_count < 1 or not 0 <= a.shard_index < a.shard_count:
@@ -560,8 +634,11 @@ def main():
     n_ubatch = a.n_ubatch or a.n_batch
     apply_affinity(compute_mask, io_mask)
 
+    trace("loading library")
     lib = load_lib(a.lib)
+    trace("library loaded; initializing backend")
     lib.llama_backend_init()
+    trace("backend initialized; loading model")
 
     mparams = lib.llama_model_default_params()
     mparams.n_gpu_layers = -1
@@ -569,6 +646,7 @@ def main():
     model = lib.llama_model_load_from_file(a.model.encode("utf-8"), mparams)
     if not model:
         raise RuntimeError(f"Failed to load model {a.model}")
+    trace("model loaded")
 
     vocab = lib.llama_model_get_vocab(model)
     n_vocab = lib.llama_vocab_n_tokens(vocab)
@@ -579,8 +657,10 @@ def main():
     cparams.n_batch = a.n_batch
     cparams.n_ubatch = n_ubatch
     cparams.n_seq_max = a.docs_per_decode
-    cparams.n_outputs_max = a.n_batch
-    cparams.n_outputs_max_per_seq = a.n_batch
+    cparams.n_outputs_max = min(
+        a.n_batch, output_chunk_tokens * a.docs_per_decode
+    )
+    cparams.n_outputs_max_per_seq = output_chunk_tokens
     cparams.n_threads = a.threads
     cparams.n_threads_batch = a.threads
     cparams.kv_unified = a.kv_unified
@@ -588,8 +668,11 @@ def main():
     ctx = lib.llama_init_from_model(model, cparams)
     if not ctx:
         raise RuntimeError("Failed to create llama_context")
+    trace("context initialized")
 
-    if torch.cuda.is_available():
+    if a.topk_device == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("CUDA top-k requested but CUDA is unavailable")
+    if a.topk_device != "cpu" and torch.cuda.is_available():
         if a.gpu_index >= torch.cuda.device_count():
             raise RuntimeError(f"CUDA GPU index {a.gpu_index} is unavailable")
         torch.cuda.set_device(a.gpu_index)
@@ -604,6 +687,8 @@ def main():
         a.out.parent.mkdir(parents=True, exist_ok=True)
     total_tokens = 0
     total_docs = 0
+    compute_threads_pinned = 0
+    compute_thread_failures: list[int] = []
     gpu_sampler, gpu_sample = (
         start_gpu_sampler(metrics_gpu_index) if a.gpu_metrics else (None, None)
     )
@@ -637,6 +722,7 @@ def main():
             def produce() -> None:
                 try:
                     pin_worker_thread(io_mask, worker_ids, worker_lock)
+                    trace("prefetch producer started")
                     producer_ready.set()
                     docs = iter_docs(
                         a.docs,
@@ -647,6 +733,7 @@ def main():
                         a.limit,
                         a.shard_index,
                         a.shard_count,
+                        a.split_long_docs,
                     )
                     for group in iter_batches(docs, a.docs_per_decode, a.n_batch):
                         if not put_until_stopped(producer_queue, group, stopped):
@@ -661,6 +748,7 @@ def main():
             def write_worker() -> None:
                 try:
                     pin_worker_thread(io_mask, worker_ids, worker_lock)
+                    trace("top-k writer started")
                     writer_ready.set()
                     while not stopped.is_set():
                         try:
@@ -682,10 +770,12 @@ def main():
             writer_thread = threading.Thread(
                 target=write_worker, name="topk-writer", daemon=True
             )
+            trace("starting prefetch workers")
             writer_thread.start()
             producer_thread.start()
             if not producer_ready.wait(timeout=10) or not writer_ready.wait(timeout=10):
                 raise RuntimeError("prefetch/writer worker failed to initialize")
+            trace("prefetch workers ready")
             if producer_errors:
                 raise RuntimeError("prefetch worker failed") from producer_errors[0]
 
@@ -701,13 +791,16 @@ def main():
                         if stopped.is_set() and not producer_thread.is_alive():
                             return queue_end
 
+            trace("waiting for first prefetch batch")
             first_group = next_prefetched()
+            trace("first prefetch batch ready")
             groups = (
                 chain(())
                 if first_group is queue_end
                 else chain((first_group,), iter(next_prefetched, queue_end))
             )
         else:
+            trace("tokenizing input documents")
             encoded = list(
                 iter_docs(
                     a.docs,
@@ -718,8 +811,10 @@ def main():
                     a.limit,
                     a.shard_index,
                     a.shard_count,
+                    a.split_long_docs,
                 )
             )
+            trace(f"tokenized {len(encoded)} documents")
             groups = iter_batches(encoded, a.docs_per_decode, a.n_batch)
 
         pinned_threads = False
@@ -732,50 +827,91 @@ def main():
                     raise RuntimeError("top-k writer failed") from writer_errors[0]
                 lib.llama_memory_clear(mem, True)
                 n_in = sum(len(ids) - 1 for _, ids in group)
-                batch.n_tokens = n_in
-                offsets = []
-                out_index = 0
-                for seq_id, (doc_id, ids) in enumerate(group):
-                    doc_tokens = len(ids) - 1
-                    offsets.append((out_index, out_index + doc_tokens))
-                    for pos in range(doc_tokens):
-                        batch.token[out_index] = ids[pos]
-                        batch.pos[out_index] = pos
-                        batch.n_seq_id[out_index] = 1
-                        batch.seq_id[out_index][0] = seq_id
-                        batch.logits[out_index] = 1
-                        out_index += 1
+                top_ids_parts = [[] for _ in group]
+                top_lp_parts = [[] for _ in group]
+                max_doc_tokens = max(len(ids) - 1 for _, ids in group)
+                for decode_start in range(0, max_doc_tokens, output_chunk_tokens):
+                    batch.n_tokens = 0
+                    ranges = []
+                    for seq_id, (_, ids) in enumerate(group):
+                        start = decode_start
+                        end = min(start + output_chunk_tokens, len(ids) - 1)
+                        if start >= end:
+                            continue
+                        batch_start = batch.n_tokens
+                        for pos in range(start, end):
+                            out_index = batch.n_tokens
+                            batch.token[out_index] = ids[pos]
+                            batch.pos[out_index] = pos
+                            batch.n_seq_id[out_index] = 1
+                            batch.seq_id[out_index][0] = seq_id
+                            batch.logits[out_index] = 1
+                            batch.n_tokens += 1
+                        ranges.append((seq_id, start, end, batch_start, batch.n_tokens))
 
-                rc = lib.llama_decode(ctx, batch)
-                if rc != 0:
-                    raise RuntimeError(
-                        f"llama_decode failed with {rc} on {[row[0] for row in group]}"
+                    rc = lib.llama_decode(ctx, batch)
+                    if rc != 0:
+                        raise RuntimeError(
+                            f"llama_decode failed with {rc} on {[row[0] for row in group]}"
+                        )
+                    trace(
+                        f"decoded {batch.n_tokens} tokens at {decode_start}/{max_doc_tokens}"
                     )
-                if io_mask and not pinned_threads:
-                    pin_compute_threads(compute_mask, worker_ids, worker_lock)
-                    pinned_threads = True
+                    if io_mask and not pinned_threads:
+                        compute_threads_pinned, compute_thread_failures = (
+                            pin_compute_threads(compute_mask, worker_ids, worker_lock)
+                        )
+                        pinned_threads = True
 
-                # Requested logits are contiguous in input-token order; sequence ids isolate KV state.
-                ptr = lib.llama_get_logits_ith(ctx, 0)
-                arr = np.ctypeslib.as_array(ptr, shape=(n_in, n_vocab))
-                top_ids = np.empty((n_in, a.topk), dtype=np.int32)
-                top_lp = np.empty((n_in, a.topk), dtype=np.float32)
-                chunk_size = a.topk_chunk_tokens or n_in
-                for chunk_start in range(0, n_in, chunk_size):
-                    chunk_end = min(chunk_start + chunk_size, n_in)
-                    lg = torch.from_numpy(arr[chunk_start:chunk_end]).to(dev)
-                    lse = torch.logsumexp(lg, dim=-1, keepdim=True)
-                    top_v, top_i = torch.topk(lg, a.topk, dim=-1)
-                    top_lp[chunk_start:chunk_end] = (top_v - lse).cpu().numpy()
-                    top_ids[chunk_start:chunk_end] = top_i.to(torch.int32).cpu().numpy()
-                    del lg, lse, top_v, top_i
-                if not a.logprob_f32:
-                    top_lp = top_lp.astype(np.float16)
-
-                records = [
-                    (doc_id, ids, top_ids[start:end], top_lp[start:end])
-                    for (doc_id, ids), (start, end) in zip(group, offsets)
-                ]
+                    # llama_get_logits_ith maps each batch-token index to an
+                    # output row; multi-sequence decode may permute those rows.
+                    n_chunk = batch.n_tokens
+                    logit_ptrs = [
+                        lib.llama_get_logits_ith(ctx, i) for i in range(n_chunk)
+                    ]
+                    row_addresses = [
+                        ctypes.addressof(ptr.contents) for ptr in logit_ptrs
+                    ]
+                    logits_base, output_rows = logits_row_layout(
+                        row_addresses, n_vocab
+                    )
+                    logits_ptr = ctypes.cast(
+                        logits_base, ctypes.POINTER(ctypes.c_float)
+                    )
+                    arr = np.ctypeslib.as_array(
+                        logits_ptr, shape=(n_chunk * n_vocab,)
+                    ).reshape(n_chunk, n_vocab)
+                    top_ids = np.empty((n_chunk, a.topk), dtype=np.int32)
+                    top_lp = np.empty((n_chunk, a.topk), dtype=np.float32)
+                    topk_chunk = a.topk_chunk_tokens or n_chunk
+                    for topk_start in range(0, n_chunk, topk_chunk):
+                        topk_end = min(topk_start + topk_chunk, n_chunk)
+                        rows = output_rows[topk_start:topk_end]
+                        if all(row == rows[0] + i for i, row in enumerate(rows)):
+                            logits = arr[rows[0] : rows[-1] + 1]
+                        else:
+                            logits = arr[rows]
+                        lg = torch.from_numpy(logits).to(dev)
+                        lse = torch.logsumexp(lg, dim=-1, keepdim=True)
+                        top_v, top_i = torch.topk(lg, a.topk, dim=-1)
+                        top_lp[topk_start:topk_end] = (top_v - lse).cpu().numpy()
+                        top_ids[topk_start:topk_end] = top_i.to(torch.int32).cpu().numpy()
+                        del lg, lse, top_v, top_i
+                    for seq_id, start, end, batch_start, batch_end in ranges:
+                        top_ids_parts[seq_id].append(
+                            top_ids[batch_start:batch_end].copy()
+                        )
+                        top_lp_parts[seq_id].append(
+                            top_lp[batch_start:batch_end].copy()
+                        )
+                trace(f"top-k complete for {n_in} tokens")
+                records = []
+                for seq_id, (doc_id, ids) in enumerate(group):
+                    top_ids = np.concatenate(top_ids_parts[seq_id], axis=0)
+                    top_lp = np.concatenate(top_lp_parts[seq_id], axis=0)
+                    if not a.logprob_f32:
+                        top_lp = top_lp.astype(np.float16)
+                    records.append((doc_id, ids, top_ids, top_lp))
                 if writer_queue is not None:
                     if not put_until_stopped(writer_queue, records, stopped):
                         if writer_errors:
@@ -809,7 +945,7 @@ def main():
     dt_s = time.monotonic() - t0
     if gpu_sampler is not None:
         stop_gpu_sampler(gpu_sampler)
-        atexit.unregister(stop_gpu_sampler, gpu_sampler)
+        atexit.unregister(stop_gpu_sampler)
     if gpu_sample is not None:
         gpu_sample[0].join(timeout=5)
         metrics = gpu_sample[1]
@@ -852,6 +988,8 @@ def main():
             "docs_per_decode": a.docs_per_decode,
             "kv_unified": a.kv_unified,
             "threads": a.threads,
+            "compute_threads_pinned": compute_threads_pinned,
+            "compute_thread_failures": compute_thread_failures,
             "prefetch_batches": a.prefetch_batches,
             "shard": f"{a.shard_index}/{a.shard_count}",
         }

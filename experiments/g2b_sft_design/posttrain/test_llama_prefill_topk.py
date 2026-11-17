@@ -54,6 +54,39 @@ class ScorerBatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exceeds --n-batch"):
             list(self.scorer.iter_batches([("large", [0, 1, 2, 3])], 2, 2))
 
+    def test_long_document_splitting_preserves_tokens_with_bounded_context(self):
+        ids = [0, *range(10, 28)]
+        parts = list(self.scorer.split_doc_ids("fw0", ids, max_len=6, bos_id=0))
+        self.assertEqual([doc_id for doc_id, _ in parts], [
+            "fw0#part0000", "fw0#part0001", "fw0#part0002", "fw0#part0003"
+        ])
+        self.assertTrue(all(len(part_ids) <= 6 for _, part_ids in parts))
+        self.assertEqual(
+            [token for _, part_ids in parts for token in part_ids[1:]], ids[1:]
+        )
+
+    def test_long_document_splitting_without_bos_keeps_first_token(self):
+        ids = list(range(20, 33))
+        parts = list(self.scorer.split_doc_ids("fw1", ids, max_len=5, bos_id=-1))
+        self.assertEqual([token for _, part in parts for token in part], ids)
+        self.assertTrue(all(len(part) <= 5 for _, part in parts))
+
+    def test_logits_rows_follow_batch_token_mapping(self):
+        row_bytes = 4 * ctypes.sizeof(ctypes.c_float)
+        base = 0x100000
+        address, slots = self.scorer.logits_row_layout(
+            [base + 2 * row_bytes, base, base + row_bytes], 4
+        )
+        self.assertEqual(address, base)
+        self.assertEqual(slots, [2, 0, 1])
+
+    def test_logits_row_mapping_rejects_invalid_layout(self):
+        row_bytes = 4 * ctypes.sizeof(ctypes.c_float)
+        with self.assertRaisesRegex(RuntimeError, "permutation"):
+            self.scorer.logits_row_layout([0x1000, 0x1000], 4)
+        with self.assertRaisesRegex(RuntimeError, "contiguous"):
+            self.scorer.logits_row_layout([0x1000, 0x1000 + row_bytes + 4], 4)
+
     def test_jsonl_precision_flag_preserves_validation_tolerance(self):
         class Array:
             def tolist(self):
