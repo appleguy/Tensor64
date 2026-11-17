@@ -31,16 +31,23 @@ def sha256(text: bytes) -> str:
     return hashlib.sha256(text).hexdigest()
 
 
+def row_doc_id(source: str, shard_offset: str, content_hash: str) -> str:
+    seed = f"t64-row-v1\0{source}\0{shard_offset}\0{content_hash}".encode("utf-8")
+    return sha256(seed)
+
+
 def _row(old: dict[str, Any], raw: str, text: str, tokens: int, source_record_id: str,
          source_family: str, topic: str, shard_offset: str | None = None) -> dict[str, Any]:
     content_hash = sha256(text.encode("utf-8"))
+    row_pointer = shard_offset or old["shard_offset"]
     if old.get("license") != "CC0-1.0" or not str(old.get("rights_note", "")).strip():
         raise ValueError(f"{old.get('doc_id')}: missing per-item CC0 rights")
     return {
-        "doc_id": old["doc_id"], "source": old["source"], "license": old["license"],
+        "doc_id": row_doc_id(old["source"], row_pointer, content_hash),
+        "source": old["source"], "license": old["license"],
         "url_origin": old.get("url_origin"), "rights_note": old["rights_note"],
         "content_hash": content_hash, "dedup_cluster": None, "quality_score": None,
-        "decontam_status": "pending", "shard_offset": shard_offset or old["shard_offset"],
+        "decontam_status": "pending", "shard_offset": row_pointer,
         "source_record_id": source_record_id, "text_normalization": NORMALIZATION_VERSION,
         "split": "train", "source_family": source_family, "topic": topic,
         "tok_counts": {ID8: tokens}, "utf8_bytes": len(text.encode("utf-8")),
@@ -81,7 +88,7 @@ def build(arcade_json: Path, arcade_manifest: Path, pandocs_dir: Path,
         prior = next(old, None)
         if prior is None or prior.get("shard_offset", "").endswith(f"#record={i}") is False:
             raise ValueError(f"ArcadeRTFM manifest alignment mismatch at record {i}")
-        rid = str(record.get("id", i))
+        rid = str(record.get("id") or i)
         offset = f"{text_store.resolve()}#row={len(text_records)}"
         row = _row(prior, raw, text, token_count, rid,
                    "retro_arcade_database", "arcade-hardware", offset)
