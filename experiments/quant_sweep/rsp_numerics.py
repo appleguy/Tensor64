@@ -327,37 +327,53 @@ class Contract:
     scale_path: str = 'format'  # 'format' -> fmt.scale; 'fp' -> host float scale (ablation)
 
 
+def _lane_layout(qw: QWeight, pos: int, dt: torch.dtype) -> torch.Tensor:
+    """[G, gs, N] lanes (code << pos), cached on the QWeight."""
+    key = (pos, dt)
+    lay = getattr(qw, '_lay', None)
+    if lay is None:
+        lay = qw._lay = {}
+    if key not in lay:
+        n, k = qw.codes.shape
+        lay[key] = (qw.codes * (2.0 ** pos)).view(n, k // qw.gs, qw.gs).permute(1, 2, 0).contiguous().to(dt)
+    return lay[key]
+
+
 def rsp_gemv(x: torch.Tensor, qw: QWeight, c: Contract, headroom: int = 0, stats: dict | None = None) -> torch.Tensor:
-    """y = W x under the contract. x [T, K] float -> y [T, N] float32."""
+    """y = W x under the contract. x [T, K] float -> y [T, N] float32.
+    Integer dots are computed in float32 when every partial sum is provably < 2^24 (exact), else float64 (< 2^53)."""
     f = qw.fmt
     pos = f.pos if c.pos is None else c.pos
     qmax = c.act_qmax >> headroom
-    a, sx = quantize_act(x, qmax)  # [T,K] float64, [T,1] f32
+    a, sx = quantize_act(x, qmax)  # [T,K] float64 codes, [T,1] f32
     t, k = a.shape
-    n = qw.codes.shape[0]
     gs = qw.gs
     g = k // gs
-    lanes = qw.codes * (2.0 ** pos)
-    assert gs * 32768.0 * float(lanes.abs().max()) < 2 ** 52
-    dot = torch.einsum('tgj,ngj->tng', a.view(t, g, gs), lanes.view(n, g, gs))  # exact integers
-    v, unit, sat = readout(dot, c.mac)
+    lmax = float(qw.codes.abs().max()) * 2.0 ** pos
+    bound = gs * float(qmax) * lmax
+    assert bound < 2 ** 52
+    dt = torch.float32 if bound < 2 ** 24 else torch.float64
+    lanes = _lane_layout(qw, pos, dt)  # [G, gs, N]
+    dot = torch.bmm(a.to(dt).view(t, g, gs).transpose(0, 1), lanes).double()  # [G, T, N] exact integers
     if stats is not None:
-        stats['maxdot'] = max(stats.get('maxdot', 0.0), float(dot.abs().max()))
-        stats['sat'] = stats.get('sat', 0) + int(sat.sum())
-        stats['n'] = stats.get('n', 0) + sat.numel()
-    vu = v * unit / 2.0 ** pos  # in units of a*code
+        md = float(dot.abs().max())
+        stats['maxdot'] = max(stats.get('maxdot', 0.0), md)
+    if c.mac == 'exact' and bound < 2 ** 31:  # no wrap possible: skip the remainder
+        v, unit, sat = dot, 1.0, None
+    else:
+        v, unit, sat = readout(dot, c.mac)
+    if stats is not None:
+        stats['sat'] = stats.get('sat', 0) + (0 if sat is None else int(sat.sum()))
+        stats['n'] = stats.get('n', 0) + dot.numel()
     path = f.scale if c.scale_path == 'format' else 'fp'
     if path == 'q6' and qw.scode is not None:
-        # production: floor(D*S/512) per tile, exact int sum over tiles; D must be an integer -> use readout value
-        # in its own units (vd16/acc32 partials are already integers in 2^15 units).
-        d_int = v  # integer in readout units
-        s_code = qw.scode[:, :, 0].unsqueeze(0)  # [1,N,G]
-        tile = torch.floor(d_int * s_code / 512.0)
-        y = tile.sum(-1) * (512.0 / 32767.0) * unit / 2.0 ** pos * qw.base[:, 0, 0].unsqueeze(0)
+        # production ScaledGemv: floor(D*S/512) per tile (D = integer readout value), exact integer sum over tiles
+        s_code = qw.scode[:, :, 0].T.unsqueeze(1)  # [G,1,N]
+        y = torch.floor(v * s_code / 512.0).sum(0) * ((512.0 / 32767.0) * unit / 2.0 ** pos) * qw.base[:, 0, 0].unsqueeze(0)
     elif path == 'shift' and qw.scode is not None:
-        y = (vu * 2.0 ** (-qw.scode[:, :, 0].unsqueeze(0))).sum(-1) * qw.base[:, 0, 0].unsqueeze(0)
+        y = (v * 2.0 ** (-qw.scode[:, :, 0].T.unsqueeze(1))).sum(0) * (unit / 2.0 ** pos) * qw.base[:, 0, 0].unsqueeze(0)
     else:
-        y = (vu * qw.scale[:, :, 0].unsqueeze(0)).sum(-1)
+        y = (v * qw.scale[:, :, 0].T.unsqueeze(1)).sum(0) * (unit / 2.0 ** pos)
     return (y * sx.double()).float()
 
 
