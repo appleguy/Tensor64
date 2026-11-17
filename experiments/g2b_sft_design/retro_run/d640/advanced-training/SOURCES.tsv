@@ -494,3 +494,7 @@ https://arxiv.org/abs/2610.21555	2026-11-17	paper	Small dense-model Muon wins da
 https://arxiv.org/abs/2605.26842	2026-11-17	paper	MONA reports MoE gains at 1B–68B; promising post-coherence candidate but scale/code/reproduction gaps remain.
 https://docs.pytorch.org/docs/main/generated/torch.optim.Muon.html	2026-11-17	docs	Official PyTorch exposes Muon but says nothing about D640 distributed fit/performance.
 https://pytorch.org/blog/using-muon-optimizer-with-deepspeed/	2026-11-17	docs	Official guide maps Muon to 2D hidden matrices and AdamW to embeddings/other parameters; integration requires unflattened gradients.
+https://proceedings.mlr.press/v306/li26dr.html	2026-11-17	paper	WinQ proposes specific QAT weight interpolation/reset and noise-gradient method; not generic checkpoint averaging.
+https://aclanthology.org/anthology-files/anthology-files/pdf/naacl/2025.naacl-long.117.pdf	2026-11-17	paper	MoE expert merging by simple averaging can suffer interference and require fine-tuning; distinct from same-run checkpoint averaging.
+https://arxiv.org/abs/2611.15271	2026-11-17	paper	Small MoE layout changes can flip >90% routing decisions while preserving quality; routing is sensitive to small changes.
+https://arxiv.org/abs/2610.05329	2026-11-17	paper	PTQ-aware averaging benefits are fragile and kernel/quantization dependent; not validated for D640 QAT checkpoint averaging.
