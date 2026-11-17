@@ -776,3 +776,8 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Revalidated the active native goal and current D/TASK.md, GOAL.md, CURSOR.md. Near job PID 71377/session 23597 remains live at 28:59 elapsed / ~18.1GB RSS and has advanced from DCLM to acquired FineWeb shard `train-00001-of-00234.parquet`.
 - No output has been emitted; this remains a partial input snapshot (4 acquired FineWeb shards, 4 DCLM, 4 Cosmopedia, all CC) and excludes P2/retro. No near-dedup result is claimed.
 - Next: continue the existing worker until terminal completion and validate output coverage/metrics, then advance remaining all-corpus gates.
+
+## Pass 134 — near-dedup advances to third acquired FineWeb shard
+- Native goal active; current task/scope still matches the same D640 corpus objective. PID 71377/session 23597 remains live and advanced from FineWeb shard 2 to shard 3 (`train-00003-of-00234.parquet`) at 31:38 elapsed / ~20.1GB RSS.
+- No near result emitted yet. Only the four currently acquired FineWeb files are in scope; remaining full inventory, P2/retro integration and final quality/decontamination gates remain outstanding.
+- Next: keep the existing run alive through its remaining input/signature/LSH stages and audit its terminal output.

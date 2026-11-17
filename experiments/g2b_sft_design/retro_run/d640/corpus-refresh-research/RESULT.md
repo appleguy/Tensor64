@@ -1,4 +1,4 @@
-Incomplete: pass 133 — near-dedup is processing acquired FineWeb; output and full-corpus gates remain incomplete.
+Incomplete: pass 134 — near-dedup is processing acquired FineWeb shard 3; full output and corpus gates remain incomplete.
 Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
@@ -460,5 +460,8 @@ PID 71377/session 23597 is live at 27:24 elapsed / ~14.7GB RSS and has advanced 
 
 ## Pass 133 — near-dedup reaches FineWeb
 The active near worker (PID 71377/session 23597) is at 28:59 elapsed / ~18.1GB RSS, reading acquired FineWeb shard `train-00001-of-00234.parquet`. No near output yet; sources remain partial and P2/retro excluded, so all final dedup and corpus gates remain incomplete.
+
+## Pass 134 — near-dedup advances to third acquired FineWeb shard
+PID 71377/session 23597 is live at 31:38 elapsed / ~20.1GB RSS and has advanced to `train-00003-of-00234.parquet`. No result has been emitted; the available source snapshot and final quality, decontamination, and manifest gates remain incomplete.
 
 Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.
