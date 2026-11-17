@@ -1,5 +1,5 @@
-Incomplete: pass 93 — active v1 tokenization covers 49 Common Corpus shards and 4 FineWeb files; P2 is fully tokenized but every license is null. Schema, full source coverage, global dedup, quality, full decontamination and final corpus remain.
-Pass 93 live snapshot: CC 49 v1 markers / 3,399,988 rows / 4,513,306,239 tokens; FineWeb 4 v1 markers / 3,250,736 rows / 4,053,214,728 tokens; DCLM/Cosmopedia 0. P2 audit: 789,952 rows / 960,502,224 tokens; 788,952 train + 1,000 validation; all license fields null, so not provenance-clean/admissible without external rights evidence. Tokenizer unit tests: 3 passed.
+Incomplete: pass 94 — active tokenizers reached 57 Common Corpus shards and 4 FineWeb files with complete v1 markers; DCLM/Cosmopedia remain unprocessed. Full acquisition/schema, global dedup, quality, decontamination and final manifest remain.
+Pass 94 live snapshot: Common Corpus 57 v1 markers / 3,939,880 selected rows / 5,332,103,456 tokens; FineWeb 4 v1 files / 3,250,736 rows / 4,053,214,728 tokens; DCLM/Cosmopedia 0. Candidate counts only, before rights admission, global dedup, quality or contamination filtering. Both tokenizer processes verified active after a 30-second wait.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
 Incomplete: pass 86 found zero exact 13-gram hits in the ten-shard sample against available refs; heldout200/full-corpus scans, all-320 dedup, quality and M1/M2 remain.

@@ -503,3 +503,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Full P2 output audit: 789,952 rows, 960,502,224 tokens; split is 788,952 train / 1,000 validation; all rows carry the current normalization tag and required doc/source/token/hash/offset/rights-note fields. However, all 789,952 have `license=null`; provenance note itself says legacy P2 rights/admission details are absent. Thus P2 is tokenized but not admissible as a provenance-clean training fit corpus absent external rights evidence.
 - Tokenizer unit suite via repo `.venv` passes (3 tests). System Python 3.15 lacks pytest; no dependency installed.
 - Schema response still absent; full dedup/near-dup, quality, full decontam, complete dataset coverage and final summary/recommendation remain. Next: continue current jobs, classify all P2 rows excluded/unresolved unless source rights can be joined, then process all final sources jointly.
+
+
+## Pass 94 — verified tokenizer continuation
+- Goal remains active; observed a 30-second wait on the previously verified live tokenizer PIDs, then re-polled both. CC PID 4912 and Vault PID 4931 remain alive and CPU-active.
+- v1-only complete marker snapshot advanced to Common Corpus 57 shards / 3,939,880 eligible rows / 5,332,103,456 D640 tokens and FineWeb 4 files / 3,250,736 rows / 4,053,214,728 tokens. DCLM and Cosmopedia remain 0 complete v1 markers. Counters include only markers with exact v1 normalization; all are candidate counts, not final kept tokens.
+- No schema response yet. Still no global exact/near dedup, accepted quality threshold, full decontam, full acquisition or final manifest. Four-file Vault acquisition remains partial per source inventory.
+- Next: current jobs are making measurable progress; let them continue, then audit all-source acquisition and run joint final gates over full eligible set.
