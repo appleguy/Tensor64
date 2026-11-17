@@ -152,6 +152,23 @@ func TestQuality(t *testing.T) {
 	}
 }
 
+func TestArcadeStructuredQuality(t *testing.T) {
+	valid := `{"id":"88games","name":"'88 Games","cpu":[{"n":"Z80"}],"disp":[{"w":320}]}`
+	q, ratios := qualityOfSource(defaultThr, "arcadertfm_machines", valid)
+	if !q.Keep || q.Score != 0.5 || ratios[8] != 1 {
+		t.Fatalf("valid structured record: q=%+v ratios=%v", q, ratios)
+	}
+	invalid := `{"id":"blank","name":"No hardware sections","cpu":[{"n":"Z80"}]}`
+	q, _ = qualityOfSource(defaultThr, "arcadertfm_machines", invalid)
+	if q.Keep || len(q.Reasons) != 1 || q.Reasons[0] != "q_structure" {
+		t.Fatalf("incomplete structured record: %+v", q)
+	}
+	q, _ = qualityOfSource(defaultThr, "common_corpus", valid)
+	if q.Keep || !strings.Contains(strings.Join(q.Reasons, ","), "q_short") {
+		t.Fatalf("non-retro source bypassed prose quality: %+v", q)
+	}
+}
+
 func TestMerge(t *testing.T) {
 	d := t.TempDir()
 	pq := filepath.Join(d, "s.parquet")
