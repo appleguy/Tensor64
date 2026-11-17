@@ -15,7 +15,7 @@ The teacher <|im_end|> maps to the student's final EOS. Rows: {id, kd: [[y_index
 usage: build_records.py --teacher items.jsonl --tokenizer STUDENT.json --teacher-tokenizer nemotron/tokenizer.json
        --out DIR [--supply chat1m_records.jsonl] [--seq-len N] [--keep K]  writes records.jsonl, kd.jsonl.gz, build.json
 """
-import os, argparse, gzip, hashlib, json, math, re
+import bisect, os, argparse, gzip, hashlib, json, math, re
 from collections import Counter
 from pathlib import Path
 
@@ -66,6 +66,9 @@ def main():
     ap.add_argument('--allow-truncated', action='store_true', help='keep non-EOS generations; mask their invented final EOS')
     ap.add_argument('--pack-long', action='store_true', help='allow a record to span multiple packed training windows')
     ap.add_argument('--max-think', type=int, default=MAX_THINK)
+    ap.add_argument('--project', action='store_true', help='byte-prefix projection (t-train.32): student positions with no exact '
+                    'teacher boundary get the teacher distribution at the containing teacher token, conditioned on the consumed '
+                    'byte prefix and renormalised; exact-boundary rows are kept unchanged')
     a = ap.parse_args()
     stok = load_tokenizer(a.tokenizer)
     tj = json.loads(a.teacher_tokenizer.read_text())
@@ -167,7 +170,50 @@ def main():
                 st['kd_low_mass'] += 1; st[f'un_{span}_low_mass'] += 1; continue
             top = sorted(agg.items(), key=lambda kv: -kv[1])[:a.keep]
             rows.append([y, [k for k, _ in top], [round(v, 5) for _, v in top]])
+        if a.project:
+            rows.extend(project_rows(parts, tids, tlps, m, starts, raw, student, base_y, {r[0] for r in rows}, markup, span))
         return rows
+
+    def project_rows(parts, tids, tlps, m, starts, raw, student, base_y, covered, markup, span):
+        """Byte-prefix projection for student positions the exact-boundary path left without a target. The student token
+        starting at clean byte sb sits inside (or at the start of a longer-than-teacher token) teacher token j; the
+        candidates there that agree with the consumed prefix raw[starts[j]:r] and extend past it, cut at the prefix, give the
+        next-bytes distribution; each remainder maps to its first student token, probs renormalised over the compatible mass."""
+        inv = {}
+        for i, c in enumerate(m[:len(raw)]):
+            if c >= 0:
+                inv.setdefault(c, i)
+        out, sb = [], 0
+        for k, tokb in enumerate(student):
+            y, sstart = base_y + k, sb
+            sb += len(tokb)
+            if y in covered:
+                continue
+            st['kd_proj_try'] += 1
+            r = inv.get(sstart)
+            if r is None:
+                st[f'un_{span}_proj_nostart'] += 1; continue
+            j = bisect.bisect_right(starts, r) - 1
+            if j >= len(tids):
+                st[f'un_{span}_proj_no_top'] += 1; continue
+            pre = raw[starts[j]:r]
+            agg, tot, kept = {}, 0.0, 0.0
+            for c, lp in zip(tids[j], tlps[j]):
+                cb = tb(c)
+                if not isinstance(cb, bytes) or len(cb) <= len(pre) or not cb.startswith(pre):
+                    continue
+                p = math.exp(lp); tot += p
+                if markup and (MARK.search(cb) or b'*' in cb or b'#' in cb):
+                    continue
+                sid = student_first(cb[len(pre):])
+                if sid is not None:
+                    agg[sid] = agg.get(sid, 0.0) + p; kept += p
+            if not agg or kept < a.min_mass * tot:
+                st['kd_proj_low_mass'] += 1; continue
+            top = sorted(agg.items(), key=lambda kv: -kv[1])[:a.keep]
+            out.append([y, [i for i, _ in top], [round(v / tot, 5) for _, v in top]])
+            st['kd_proj_pos'] += 1; st['kd_proj_mid' if pre else 'kd_proj_short'] += 1
+        return out
 
     def close_row(tids, tlps, y, markup=False):
         """KD at THINK_END: only when the teacher closed the span naturally (a `</think>` candidate)."""
@@ -292,6 +338,7 @@ def main():
             st['t_kept'] += 1
             st['t_think_kept'] += bool(think_text)
             kd.sort(key=lambda row: row[0])
+            st['kd_sup_pos'] += sum(1 for v in all_y if v >= 0) if all_y and isinstance(all_y[0], int) else 0
             st['kd_pos'] += len(kd)
             st['kd_think_pos'] += sum(1 for row in kd if think_text and row[0] < answer_y)
             if kd:
