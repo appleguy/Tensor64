@@ -1,0 +1,25 @@
+{
+  "filter": "language English; type Written; exact license Public Domain or CC0; exact-text SHA-256 dedup within each shard only",
+  "results": [
+    {
+      "d640_tokens_exact_docs": 95773249,
+      "exact_duplicate_docs": 13,
+      "license_rows": {
+        "CC0": 26,
+        "Public Domain": 11162
+      },
+      "manifest_sha256": "2e2e439d93b41f8db2c558b79ca64061499db9d15da9e3d520b0bb268f1f1004",
+      "metadata_bytes_read": 434135516,
+      "path": "common_corpus_6/subset_100_2.parquet",
+      "pleias_tokens": 75276342,
+      "range_requests": 5,
+      "rows_read": 72524,
+      "selected_docs": 11188,
+      "shard_bytes": 440060393,
+      "unique_exact_docs": 11175
+    }
+  ],
+  "seed": "single missing index 6",
+  "selection": "the previously unmeasured common_corpus_6/subset_100_2.parquet shard; completes the 10 matching subset_100_2 paths in the pinned 320-shard manifest",
+  "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611"
+}

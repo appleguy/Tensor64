@@ -1,0 +1,93 @@
+{
+  "filter": "language English; type Written; exact license Public Domain or CC0; exact-text SHA-256 dedup within each shard only",
+  "results": [
+    {
+      "d640_tokens_exact_docs": 100679781,
+      "exact_duplicate_docs": 194,
+      "license_rows": {
+        "CC0": 41,
+        "Public Domain": 11948
+      },
+      "manifest_sha256": "71b7efcb3fe38b6edf504dac00d2c7c3701ae92a1c049d6358a2124f9afe97a3",
+      "metadata_bytes_read": 457641507,
+      "path": "common_corpus_10/subset_100_2.parquet",
+      "pleias_tokens": 79803767,
+      "range_requests": 5,
+      "rows_read": 75451,
+      "selected_docs": 11989,
+      "shard_bytes": 463769320,
+      "unique_exact_docs": 11795
+    },
+    {
+      "d640_tokens_exact_docs": 96839696,
+      "exact_duplicate_docs": 35,
+      "license_rows": {
+        "CC0": 23,
+        "Public Domain": 11055
+      },
+      "manifest_sha256": "a950a455180b50b89b2c7807260568b28264d317065763c7644dcdfbc76ef993",
+      "metadata_bytes_read": 443673575,
+      "path": "common_corpus_5/subset_100_2.parquet",
+      "pleias_tokens": 76484652,
+      "range_requests": 5,
+      "rows_read": 71511,
+      "selected_docs": 11078,
+      "shard_bytes": 449536356,
+      "unique_exact_docs": 11043
+    },
+    {
+      "d640_tokens_exact_docs": 96779090,
+      "exact_duplicate_docs": 17,
+      "license_rows": {
+        "CC0": 29,
+        "Public Domain": 11438
+      },
+      "manifest_sha256": "dc3e5482cfc59dbeff3d8d9cd7e8a62ab24cf8aaa2bc2561a723f1d053f07660",
+      "metadata_bytes_read": 432739578,
+      "path": "common_corpus_7/subset_100_2.parquet",
+      "pleias_tokens": 76456152,
+      "range_requests": 5,
+      "rows_read": 66520,
+      "selected_docs": 11467,
+      "shard_bytes": 438040219,
+      "unique_exact_docs": 11450
+    },
+    {
+      "d640_tokens_exact_docs": 104228505,
+      "exact_duplicate_docs": 19,
+      "license_rows": {
+        "CC0": 37,
+        "Public Domain": 12467
+      },
+      "manifest_sha256": "dfc257c6c3e060333005f68a7c6ef788cd5a3a1aad7e6ec6a238bc2cb9f0f120",
+      "metadata_bytes_read": 451080558,
+      "path": "common_corpus_8/subset_100_2.parquet",
+      "pleias_tokens": 82517642,
+      "range_requests": 5,
+      "rows_read": 65147,
+      "selected_docs": 12504,
+      "shard_bytes": 456170635,
+      "unique_exact_docs": 12485
+    },
+    {
+      "d640_tokens_exact_docs": 95692744,
+      "exact_duplicate_docs": 25,
+      "license_rows": {
+        "CC0": 29,
+        "Public Domain": 11531
+      },
+      "manifest_sha256": "3f748326eb6e75b12678cfc5854ce9d63b35aa318e87c4234fa51414f2825203",
+      "metadata_bytes_read": 437259649,
+      "path": "common_corpus_9/subset_100_2.parquet",
+      "pleias_tokens": 75931451,
+      "range_requests": 5,
+      "rows_read": 75096,
+      "selected_docs": 11560,
+      "shard_bytes": 443370932,
+      "unique_exact_docs": 11535
+    }
+  ],
+  "seed": 20261117,
+  "selection": "five seeded random manifest shards ending subset_100_2.parquet, excluding indices 1-4 measured in prior passes",
+  "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611"
+}

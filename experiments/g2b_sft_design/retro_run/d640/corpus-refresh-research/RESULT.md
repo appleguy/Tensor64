@@ -1,4 +1,4 @@
-Incomplete: pass 69, open-base candidate comparison sharpened but D640 unique capacity and M1/M2 remain.
+Incomplete: pass 70 measured exact-unique tokens for one 10-shard subset only; full-corpus uniqueness and M1/M2 remain.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
 
@@ -140,3 +140,15 @@ Common Pile is confirmed as a serious open-text alternative: official release se
 M1 review/M2 final Web round are still outstanding; saturation 0/3.
 
 Next-difficulty: 4.0 — decisive work remains actual streaming/tokenizer/global dedup, per-row rights/quality filters, exposure modeling, and required Web integration.
+
+
+### Pass 70 — Common Corpus D640 exact uniqueness, ten-shard subtype
+Measured all ten `subset_100_2` parquet paths in the 320-shard pinned G4a manifest. Within this subtype, strict English+Written+exact PD/CC0 selection yields 115,952 rows; 672 exact duplicate docs (including 248 cross-shard); 115,280 unique documents; 982,502,698 globally exact-document-unique D640 tokens (tokenizer SHA `27ac228a…c611`). This is only 10/320 shards and one shard subtype; no near-dedup, quality, semantic, or eval filtering. It does not verify the total 320-shard unique pool.
+
+Using the sample D640/PleIAs ratio 1.263876 on the exact metadata count 23,176,476,202 PleIAs tokens for all 320 English+Written+PD/CC0 rows projects ~29.29B D640 tokens. This agrees with the earlier 4-shard projection (~29.24B) but remains unverified: shard subtypes may have different tokenization ratios, and the estimate is before full cross-shard/cross-source dedup and quality/heldout removals. It would be 4.51x/2.25x the 6.5B/13B run budgets only if the projection holds; not a safe epoch claim. Run artifacts/scripts: `cc_random_shard_sample_pass70.*`, `cc_shard6_measurement_pass70.*`, `cc_exact_dedup_subset1002_pass70.*`.
+
+New primary source evidence: Common Pile's own training README provides per-source repeat rates and explicitly warns tokenizer counts can change; a preprint testing dense 34M–344M models finds unique-data penalties scale with model/compute, with no direct D640 MoE/Engram safe-repeat threshold. Sources S432-S434.
+
+M1 review and M2 Web round remain incomplete; saturation 0/3.
+
+Next-difficulty: 4.0 — remaining work requires full candidate tokenization and global dedup, source-quality/heldout filtering, and required Web reviews.
