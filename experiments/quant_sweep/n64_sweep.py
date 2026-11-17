@@ -118,7 +118,56 @@ def qweight(w, hs, n, f, q, cache: Path):
     return qw
 
 
-def build(base, d: dict, hs: dict, cache: Path, calib_ids=None):
+@torch.no_grad()
+def sgptq(base, d: dict, plan: dict | None, hs: dict, calib: list, cache: Path) -> dict:
+    """Block-sequential GPTQ (as llmcompressor's 'sequential' pipeline): block l's Hessians come from calibration
+    activations that already passed through the quantized blocks 0..l-1. Head/embedding: one-shot GPTQ first."""
+    import hashlib
+    tag = d['fmt'] if plan is None else 'plan' + hashlib.md5(json.dumps(plan, sort_keys=True).encode()).hexdigest()[:10]
+    p = cache / f"sgptq.{tag}.{d['head']}.{len(calib)}.pt"
+    if p.exists():
+        return torch.load(p, weights_only=False)
+    model = copy.deepcopy(base)
+    inner = model.model
+    if d['head'] != 'fp32':
+        hq = qweight(model.lm_head.weight.data, hs, 'lm_head', d['head'], 'gptq', cache)
+        model.get_input_embeddings().weight.data = hq.dequant().float().clone()
+    xs = [inner.embed_tokens(torch.tensor([ids])) for ids in calib]
+    ps = [torch.arange(len(ids)).unsqueeze(0) for ids in calib]
+    es = [inner.rotary_emb(x, q) for x, q in zip(xs, ps)]
+    qws = {}
+    for li, layer in enumerate(inner.layers):
+        mods = [(f'model.layers.{li}.{n}', m) for n, m in layer.named_modules() if isinstance(m, torch.nn.Linear)]
+        hh, cnt, hooks = {}, {}, []
+        for n, m in mods:
+            def hook(mod, inp, out, n=n):
+                x = inp[0].reshape(-1, inp[0].shape[-1]).double()
+                hh[n] = hh.get(n, 0) + x.T @ x
+                cnt[n] = cnt.get(n, 0) + x.shape[0]
+            hooks.append(m.register_forward_hook(hook))
+        for x, q, e in zip(xs, ps, es):
+            layer(x, attention_mask=None, position_ids=q, position_embeddings=e)
+        for h in hooks:
+            h.remove()
+        for n, m in mods:
+            f = fmt_for(d, plan, n)
+            if f == 'fp32':
+                continue
+            qw = R.quantize_gptq(m.weight.data, hh[n] / cnt[n], R.FORMATS[f])
+            m.weight.data = qw.dequant().float()
+            qws[n] = qw
+        outs = []
+        for x, q, e in zip(xs, ps, es):
+            o = layer(x, attention_mask=None, position_ids=q, position_embeddings=e)
+            outs.append(o[0] if isinstance(o, tuple) else o)
+        xs = outs
+    tmp = p.with_suffix(f'.tmp{id(qws)}')
+    torch.save(qws, tmp)
+    tmp.replace(p)
+    return qws
+
+
+def build(base, d: dict, hs: dict, cache: Path, calib_ids=None, calib_full=None):
     model = copy.deepcopy(base)
     info = {'formats': {}}
     if d['fmt'] == 'fp32' and d['plan'] is None:
@@ -127,18 +176,19 @@ def build(base, d: dict, hs: dict, cache: Path, calib_ids=None):
     c = None if d['mac'] == 'float' else R.Contract(32767 if d['act'] == 'q15' else 8191, d['mac'], d['pos'],
                                                      None if d['hr'] == 'cal' else int(d['hr']))
     mods = []
+    sq = sgptq(base, d, plan, hs, calib_full, cache) if d['q'] == 'sgptq' else None
     for n, m in linears(model):
         f = fmt_for(d, plan, n)
         info['formats'][f] = info['formats'].get(f, 0) + 1
         if f == 'fp32':
             continue
-        qw = qweight(m.weight.data, hs, n, f, d['q'], cache)
+        qw = sq[n] if sq is not None else qweight(m.weight.data, hs, n, f, d['q'], cache)
         r = R.RSPLinear(m, qw, c)
         parent = model.get_submodule(n.rsplit('.', 1)[0])
         setattr(parent, n.rsplit('.', 1)[1], r)
         mods.append(r)
     if d['head'] != 'fp32':
-        qw = qweight(model.lm_head.weight.data, hs, 'lm_head', d['head'], d['q'], cache)
+        qw = qweight(model.lm_head.weight.data, hs, 'lm_head', d['head'], 'gptq' if d['q'] == 'sgptq' else d['q'], cache)
         r = R.RSPLinear(model.lm_head, qw, c)
         model.get_input_embeddings().weight.data = qw.dequant().float().clone()  # tied: same stored matrix
         model.lm_head = r
@@ -291,7 +341,7 @@ def main():
             continue
         t0 = time.time()
         KV['fmt'] = d['kv']
-        model, info = build(base, d, hs, cache, calib[:16])
+        model, info = build(base, d, hs, cache, calib[:16], calib)
         t1 = time.time()
         rows, _, gens, acc = evaluate(model, tok, items, prompts, ref)
         s = summarize(rows, gens, acc, False)

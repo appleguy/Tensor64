@@ -267,8 +267,14 @@ def quantize_gptq(w: torch.Tensor, h: torch.Tensor, f: Fmt, damp: float = 0.01, 
     dead = torch.diag(h) == 0
     h[dead, dead] = 1
     w[:, dead] = 0
-    h += damp * torch.mean(torch.diag(h)) * torch.eye(k, dtype=torch.float64)
-    hinv = torch.linalg.cholesky(torch.cholesky_inverse(torch.linalg.cholesky(h)), upper=True)
+    eye = torch.eye(k, dtype=torch.float64)
+    for d in (damp, damp * 10, damp * 100):  # ill-conditioned H: raise damping until both factorizations succeed
+        try:
+            hinv = torch.linalg.cholesky(torch.cholesky_inverse(torch.linalg.cholesky(h + d * torch.mean(torch.diag(h)) * eye)), upper=True)
+            break
+        except torch._C._LinAlgError:
+            if d == damp * 100:
+                raise
     codes = torch.zeros_like(w)
     scales = torch.zeros(n, k // gs, 1, dtype=torch.float64)
     if f.scale in ('q6', 'shift'):  # row base must be known up front: from the original weights
