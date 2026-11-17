@@ -227,3 +227,7 @@ https://github.com/Padraigobrien08/nanogpt-from-scratch	2026-11-17	repo	Reopened
 https://github.com/runpod/runpod-plugins-official/blob/main/plugins/runpod/skills/runpodctl/reference/output-and-errors.md	2026-11-17	docs	Runpod CLI docs: null price means tier not offered; per-DC availability and secure/community rates require separate reads.
 https://arxiv.org/abs/2611.11364	2026-11-17	paper	Large-scale MoE host-offload system varies throughput by memory/execution path; not applicable as D640 speed estimate.
 https://en.yasue.org/article/training-gpt-2-from-scratch-on-rtx-4090	2026-11-17	product	First-person 124M GPT-2/4090 run reports 8.4B tokens in ~21h at ~120k tok/s, hardware/config-specific.
+https://huggingface.co/muteptr/gpt2-muon-124m/blob/main/README.md	2026-11-17	repo	124M GPT-2 Muon-split/WSD recipe reports 10B tokens in ~2.1h on 8×A100; no AdamW speed ablation.
+https://www.tylerromero.com/posts/nanogpt-speedrun-worklog/	2026-11-17	product	2×4090 GPT-2 worklog: Muon reduced time-to-target without increasing tok/s; dataloader changes+PyTorch upgrade recovered throughput.
+https://github.com/ulmentflam/llm.mojo/blob/main/docs/ai/gpt2_124m_fineweb_training_run.md	2026-11-17	repo	GB10 full 124M/10B bf16 run reports ~33.6k tok/s and 88.8h net compute; not D640.
+https://github.com/ulmentflam/llm.mojo	2026-11-17	repo	Reopened S195 with Apple Silicon section: M4 Max 124M run shows MLX bf16 ~10,077 tok/s vs PyTorch MPS ~4,753, full T=1024.
