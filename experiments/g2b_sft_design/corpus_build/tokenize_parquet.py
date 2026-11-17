@@ -20,8 +20,8 @@ from tokenizers import Tokenizer
 TOKENIZER = Path('/Volumes/NVM/Tensor64-Private/working/d640-8k-frozen/tokenizer.json')
 EXPECTED_SHA = '27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611'
 TOKENIZER_ID8 = EXPECTED_SHA[:8]
-MANIFEST_SCHEMA_VERSION = 3
-TEXT_NORMALIZATION = 'unicode-nfc-collapse-whitespace-v1'
+MANIFEST_SCHEMA_VERSION = 4
+TEXT_NORMALIZATION = 'unicode-nfc-canonical-line-endings-trim-v1'
 
 def load_tokenizer() -> Tokenizer:
     data = TOKENIZER.read_bytes()
@@ -31,7 +31,7 @@ def load_tokenizer() -> Tokenizer:
     return Tokenizer.from_file(str(TOKENIZER))
 
 def normalized(text: str) -> str:
-    return ' '.join(unicodedata.normalize('NFC', text).split())
+    return unicodedata.normalize('NFC', text.replace('\r\n', '\n').replace('\r', '\n')).strip()
 
 def pick(row: dict[str, Any], *names: str) -> str | None:
     for name in names:

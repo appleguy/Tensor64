@@ -155,8 +155,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument('--text-jsonl', type=Path, default=Path('/Volumes/Vault/Tensor64/b-913l8-refresh/p2.jsonl'))
     ap.add_argument('--provenance-jsonl', type=Path, default=Path('/Volumes/NVM/Tensor64-Private/working/corpus-build-20261117/manifests/tokenized/current_p2.jsonl'))
-    ap.add_argument('--parquet-out', type=Path, default=Path('/Volumes/Vault/Tensor64/corpus-build-20261117/current_mix/p2.parquet'))
-    ap.add_argument('--manifest-out', type=Path, default=Path('/Volumes/NVM/Tensor64-Private/working/corpus-build-20261117/manifests/tokenized/current_p2.schema3.jsonl'))
+    ap.add_argument('--parquet-out', type=Path, default=Path('/Volumes/Vault/Tensor64/corpus-build-20261117/current_mix/p2.canonical-v1.parquet'))
+    ap.add_argument('--manifest-out', type=Path, default=Path('/Volumes/NVM/Tensor64-Private/working/corpus-build-20261117/manifests/tokenized/current_p2.canonical-v1.jsonl'))
     ap.add_argument('--batch-size', type=int, default=1024)
     args = ap.parse_args()
     print(json.dumps(build_current_mix(args.text_jsonl, args.provenance_jsonl,
