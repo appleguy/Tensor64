@@ -130,3 +130,76 @@ def test_meas_and_sim_share_pi_and_rsp_tracks(tp_full):
     names = {r.name for r in tp_full.query("select name from counter_track")}
     assert {"pass residual SIM-MEAS (ms)", "layer residual SIM-MEAS (ms)"} <= names
     assert any(n.startswith("CPU-only") for n in names)
+
+
+# ---- per-kv SIM-TICK replay (synthetic spans; the real replay_phases takes ~1 min per kv)
+from types import SimpleNamespace as _S  # noqa: E402
+
+
+def _spans(scale):
+    """Tiny token-0 replay: 3 loads on pi, rsp compute after each, cpu poll; plus a t1 span that must be dropped."""
+    out, t = {}, 0
+    for i in range(3):
+        for res, nm, d in (("pi", f"load{i:02d}.shared", 40000), ("rsp", f"p{i:02d}.q.rsp0", int(30000 * scale)), ("cpu", f"p{i:02d}.poll", 1000)):
+            out[f"t0.{nm}"] = _S(event_id=f"t0.{nm}", start=t, end=t + d, resources=(res,), wait_reason=None)
+            t += d
+    out["t1.load00.shared"] = _S(event_id="t1.load00.shared", start=t, end=t + 99, resources=("pi",), wait_reason=None)
+    return out
+
+
+def test_sim_events_kv_strips_prefix_and_token1():
+    ev = P.sim_events_kv(135.5, _spans(1))
+    assert len(ev) == 9 and all(not n.startswith("t") or n[1] != "0" for *_, n in ev)
+    assert {u for u, *_ in ev} == {"pi", "rsp", "cpu"} and ("pi", 0, round(40000 * 1e9 / P.TICKS_HZ), "load00.shared") in ev
+
+
+@pytest.mark.parametrize("kv,win", [(135.5, "w0"), (191.5, None), (247.5, "w7")])
+def test_per_kv_sim_tick_tracks(kv, win):
+    m = P.build(CAP, kv=kv, kv_spans=_spans(1 + kv / 100))
+    sim = [s for s in m.slices if s.proc == "SIM-TICK"]
+    assert {"PI DMA", "RSP", "VR4300 CPU"} <= {s.track for s in sim}
+    top = next(s for s in sim if s.name == "SIM-TICK replay")
+    assert top.args["kv"] == kv and top.args["meas_window"] == (win or "none")
+    assert m.meta["sim_tick_kv"] == kv
+    passes = [s for s in m.slices if s.proc == "MEAS-PHYS" and s.track == "Token/Pass" and s.name.startswith("pass ")]
+    if win:
+        assert passes and all(s.args["window"] == win for s in passes)
+    else:
+        assert not passes and "no MEAS window" in top.args["note"]
+
+
+def test_per_kv_sims_differ():
+    end = lambda kv: max(s.ts + s.dur for s in P.build(CAP, kv=kv, kv_spans=_spans(1 + kv / 100)).slices if s.proc == "SIM-TICK")
+    assert len({end(135.5), end(191.5), end(247.5)}) == 3
+
+
+# ---- opener (no ssh, no Chrome)
+def test_opener_exits_after_first_fetch(tmp_path, capsys):
+    import threading
+    import urllib.request
+    from . import open_n64_trace as O
+    f = tmp_path / "x.pftrace"
+    f.write_bytes(b"abc" * 100)
+    rc = []
+    th = threading.Thread(target=lambda: rc.append(O.main([str(f), "--port", "19001", "--no-open", "--timeout", "30"])))
+    th.start()
+    for _ in range(100):
+        if "ui.perfetto.dev" in capsys.readouterr().out:
+            break
+        threading.Event().wait(0.05)
+    req = urllib.request.Request("http://127.0.0.1:19001/x.pftrace", method="OPTIONS")
+    urllib.request.urlopen(req).read()
+    th.join(0.3)
+    assert th.is_alive()  # preflight is not a fetch
+    assert urllib.request.urlopen("http://127.0.0.1:19001/x.pftrace").read() == f.read_bytes()
+    th.join(5)
+    assert not th.is_alive() and rc == [0]
+
+
+def test_opener_url_timeout_and_missing(tmp_path, capsys):
+    from . import open_n64_trace as O
+    f = tmp_path / "y.pftrace"
+    f.write_bytes(b"z")
+    assert O.main([str(f), "--port", "19002", "--no-open", "--timeout", "0.2"]) == 1
+    assert "https://ui.perfetto.dev/#!/?url=http://127.0.0.1:19002/y.pftrace" in capsys.readouterr().out
+    assert O.main([str(tmp_path / "nope"), "--no-open"]) == 2

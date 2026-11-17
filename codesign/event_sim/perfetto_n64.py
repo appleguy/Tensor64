@@ -31,6 +31,8 @@ CMP = "SIM-vs-MEAS"  # comparison process
 PI_BYTES_PER_TOKEN = 13_786_880  # historical_replay.modeled_logical_pi_bytes
 DMEM_RESERVED, DMEM_WINDOW = 2048, 2048  # tick-baseline/placement.json: capacity 4096, reserved 2048
 RING = 3
+KV_WINDOW = {135.5: "w0", 191.5: None, 247.5: "w7"}  # softmax kv -> probe window; kv191 has no probe window
+KV_OF_WINDOW = {w: k for k, w in KV_WINDOW.items() if w}
 JSON_LIMIT = 50_000  # events; --format auto picks JSON below this only if the name ends .json
 
 UNITS = ["Token/Pass", "VR4300 CPU", "RSP", "RSP IMEM overlay", "PI DMA", "SP DMA", "RDRAM/RI", "SC64 SDRAM/SD", "USB"]
@@ -173,6 +175,24 @@ def sim_events_tick(path):
             for e in evs if e.get("ph") == "X" and e["tid"] != "markers"] + \
            [("markers", round(e["ts"] * 1000), round(e["ts"] * 1000), e["name"]) for e in evs
             if e.get("ph") == "X" and e["tid"] == "markers"]
+
+
+def sim_events_kv(kv, spans=None):
+    """Token-0 replay at one softmax kv (replay_phases) -> [(unit, start_ns, end_ns, name)], same shape as sim_events_tick."""
+    if spans is None:
+        import sys
+        sys.path.insert(0, str(HERE.parent.parent))
+        from codesign.tick_e2e.compare_pi_timeline import replay_phases
+        spans = replay_phases(True, kv)[1]["spans"]
+    out = []
+    for sp in spans.values() if hasattr(spans, "values") else spans:
+        if not sp.event_id.startswith("t0."):
+            continue
+        name = sp.event_id[3:]
+        s, e = round(sp.start * 1e9 / TICKS_HZ), round(sp.end * 1e9 / TICKS_HZ)
+        for r in sp.resources or ("markers",):
+            out.append((r, s, s if r == "markers" else e, name))
+    return out
 
 
 def sim_events_schedule(path):
@@ -359,8 +379,8 @@ def build_meas(model, capture_dir, pass_probe=None, events_json=None, window="w0
         model.add(proc, "PI DMA (logical)", f"logical_pi {w[1]}", s, e - s, 0, id=w[1])
     # Token / pass hierarchy: token window from the capture, pass walls from the per-pass probe window (mean over 16 tokens)
     model.add(proc, "Token/Pass", "token", 0, max(end_all, round(ms_tok * 1e6)), 0, ms_per_token=ms_tok, source="g3 instrumented capture")
-    pp = probe["passes"][window]
-    st = probe["pi_startup"][window]
+    pp = probe["passes"].get(window, {}) if window else {}  # no probe window (e.g. kv191): no measured pass rows
+    st = probe["pi_startup"].get(window) or {"first_pass_begin_ms": 0.0, "first_issue_ms": 0.0}
     t = round((st["first_pass_begin_ms"] - st["first_issue_ms"]) * 1e6)
     cats = ("chain_poll", "pi_isr", "rsp_submit", "rsp_syncpoint_issue", "rsp_flush", "softmax", "value_reduce", "rsp_sync_wait", "q6", "cache")
     pass_start, pass_wall = {}, {}
@@ -369,7 +389,7 @@ def build_meas(model, capture_dir, pass_probe=None, events_json=None, window="w0
         wall = round(v["wall_ms"] * 1e6)
         pass_start[int(p)], pass_wall[int(p)] = t, wall
         model.add(proc, "Token/Pass", f"pass {p}", t, wall, 1, layer=int(p) // 2, wall_ms=v["wall_ms"], window=window,
-                  kv=135.5 if window == "w0" else None, basis="probe mean over 16 tokens; pass-begin to next pass-begin", **{"pass": int(p)})
+                  kv=KV_OF_WINDOW.get(window), basis="probe mean over 16 tokens; pass-begin to next pass-begin", **{"pass": int(p)})
         off = t
         for c in cats:
             if c in v and v[c]["ms"] > 0:
@@ -667,12 +687,20 @@ def _find(rel):
     raise FileNotFoundError(rel)
 
 
-def build(capture, tick=None, schedule=None, **kw):
+def build(capture, tick=None, schedule=None, kv=None, kv_spans=None, **kw):
+    """kv: build SIM-TICK from that kv's own replay (and MEAS window from KV_WINDOW); tick: legacy single timeline."""
     m = Model()
+    if kv is not None:
+        kw["window"] = KV_WINDOW.get(kv)
     meas = build_meas(m, capture, **kw)
-    if tick:
-        ev = sim_events_tick(tick)
+    if kv is not None or tick:
+        ev = sim_events_kv(kv, kv_spans) if kv is not None else sim_events_tick(tick)
         sim = build_sim(m, "SIM-TICK", ev)
+        if kv is not None:
+            win = kw["window"]
+            note = f"MEAS window {win}" if win else "no MEAS window: kv191 has no probe window, MEAS pass rows omitted"
+            m.meta.update(sim_tick_kv=kv, sim_tick_source="replay_phases(pi_fifo=True, softmax_kv) token 0", meas_window_note=note)
+            m.add("SIM-TICK", "Token/Pass", "SIM-TICK replay", 0, max(e for _, _, e, _ in ev), 0, kv=kv, meas_window=win or "none", note=note)
         build_compare(m, CMP, sim, meas["pass_wall_ms"], meas["layer"])
     if schedule:
         ev, ms = sim_events_schedule(schedule)
@@ -685,6 +713,7 @@ def main(argv=None):
     ap.add_argument("--capture", required=True, help="physical-sc64 capture dir (result.json)")
     ap.add_argument("--tick", nargs="?", const="default", help="Tick replay timeline JSON (default tick_e2e/pass26_full_token.perfetto.json)")
     ap.add_argument("--schedule", nargs="?", const="default", help="static schedule.json (default binding_chain_750/tick-baseline)")
+    ap.add_argument("--kv", type=float, choices=sorted(KV_WINDOW), help="build SIM-TICK from this kv's own replay (135.5/191.5/247.5); sets the MEAS window (kv191: none)")
     ap.add_argument("--pass-probe"), ap.add_argument("--events"), ap.add_argument("--window", default="w0")
     ap.add_argument("--token127", nargs="?", const=str(T127_LOG), help="G3 token-127 guest_usb.log (per-group RSP stamps; per-layer PI busy from token127_perlayer.csv)")
     ap.add_argument("--fpga-profiler", help="SC64 FPGA profiler summary records JSON (b-7bk.16)")
@@ -692,7 +721,9 @@ def main(argv=None):
     a = ap.parse_args(argv)
     tick = _find("codesign/tick_e2e/pass26_full_token.perfetto.json") if a.tick == "default" else a.tick
     sched = _find("codesign/binding_chain_750/tick-baseline/schedule.json") if a.schedule == "default" else a.schedule
-    m = build(a.capture, tick, sched, pass_probe=a.pass_probe, events_json=a.events, window=a.window, fpga=a.fpga_profiler, t127=a.token127)
+    if a.kv is not None:
+        tick = None
+    m = build(a.capture, tick, sched, kv=a.kv, pass_probe=a.pass_probe, events_json=a.events, window=a.window, fpga=a.fpga_profiler, t127=a.token127)
     (write_json if a.out.endswith(".json") else write_protobuf)(m, a.out)
     print(f"{a.out}: {len(m.slices)} slices, {len(m.counters)} counter samples, {len(m.procs)} processes, "
           f"{Path(a.out).stat().st_size} bytes")

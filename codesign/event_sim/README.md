@@ -263,8 +263,11 @@ $PY -m pytest -q codesign/event_sim/test_perfetto_n64.py
 
 Open on the M5: `scp` the file and `open_n64_trace.py` to `m5max:~/Perfetto/`, then run `python3 open_n64_trace.py <file>` there
 (from the Mac Pro: `ssh m5max 'cd ~/Perfetto && nohup python3 open_n64_trace.py <file> >serve.log 2>&1 &'`). It serves the file on
-127.0.0.1:9001 for 15 minutes (`--timeout`), repeat fetches included, and opens Chrome on the Perfetto URL; approving Chrome's
-local-network prompt late still works. Nothing is uploaded.
+127.0.0.1:9001, prints the exact ui.perfetto.dev URL, opens Chrome, and exits 0 after the first completed fetch of the file (preflights
+do not count) or 1 after 15 minutes (`--timeout`); approving Chrome's local-network prompt late still works. Nothing is uploaded.
+Per-kv SIM: `--kv 135.5|191.5|247.5` builds SIM-TICK from that kv's own `replay_phases(pi_fifo=True, softmax_kv)` token-0 replay
+(~1 min per kv, 160k spans; use `--schedule --token127`, not `--tick`) and picks the MEAS window (w0/none/w7). kv191 has no probe
+window, so it has no MEAS pass rows; the trace args (`sim_tick_kv`, `meas_window_note`, the `SIM-TICK replay` slice) say so.
 Why the UI showed bare track numbers: unit tracks were child TrackDescriptors without a thread, and the packets carried no sequence
 flags. Unit tracks are now named threads (`thread_name`) of their process, the first packet carries `SEQ_INCREMENTAL_STATE_CLEARED`, the
 rest `SEQ_NEEDS_INCREMENTAL_STATE`, and each process main thread is named. `--token127 [guest_usb.log]` swaps the MEAS-PHYS RSP/PI/CPU
