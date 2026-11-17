@@ -1,30 +1,31 @@
-# D640 tokenizer test: LFM3-matched 4K vs 8K (t-train.33)
+# D640 tokenizer test: LFM3-matched 2K vs 4K vs 8K (t-train.33, 2K added by b-856u0)
 
-Question: with everything else equal, does the LFM3-matched 4K or 8K tokenizer give a more coherent D640, and does projected KD (t-train.32) help? Trigger: when D640 is coherent, t-train.10 starts within an hour. Nothing here touches the live frozen-8K D640 run.
+Question: with everything else equal, does the LFM3-matched 2K, 4K or 8K tokenizer give a more coherent D640, and does projected KD (t-train.32) help? Trigger: when D640 is coherent, t-train.10 starts within an hour. Nothing here touches the live frozen-8K D640 run.
 
 ## 1. Artifacts
 
-| item | 4K | 8K (LFM3) |
-|---|---|---|
-| tokenizer | `/Volumes/NVM/Tensor64-Private/working/tok-match/best/LFM3-1.7B/4096/tokenizer.json` sha8 5d42c7c3 | `.../8192/tokenizer.json` sha8 4918b865 |
-| data dir | `/Volumes/Vault/Tensor64/t-train33/mix4k` | `/Volumes/Vault/Tensor64/t-train33/mix8k_lfm3` |
-| train_fineweb.bin | 159,747,091 tok, b91eddca6c1a90206a57af65d7352b392b8f9816151ff69f32885c08b2f26a04 | 143,069,918 tok, e38da51d38ce00e3b5a7c27846e908aa3b88da70442c8db1e3faf4a2548afc19 |
-| train_tinystories.bin | 514,059,299 tok, b9bae656267a0863bb28579649e6954ec0d81986c4768fc72aba8cce28550893 | 446,103,585 tok, 4b5018a067a41afd69589111089433a7eedf3193780a5165f0e5838f9412f90b |
-| train_instruct.bin | 290,797,392 tok, 5422c56cdc244ec11305eb996e462fc602d0c3225adabe589db0fdd9a3aaa211 | 254,500,887 tok, 539e736a25cc84bcb33efb0539bd6353f2e6170b2431f35955181df3078db5f2 |
-| val_*.bin (same text in all three) | 1,390,320 tok, 11b697b4a4a9e4092d9c37e3a99bd2731fc18807252f3d07eaf06d58fe904900 | 1,219,647 tok, 56b6794d8e9512579f5ed0d4b74cccfa89a168476388951004e73ce4f779e070 |
-| arch file (this dir) | `arch_4k.json` sha256 dec1b975...67351a8 | `arch_8k.json` sha256 9bfb251d...232371eb5 |
+| item | 2K | 4K | 8K (LFM3) |
+|---|---|---|---|
+| tokenizer | `.../2048/tokenizer.json` sha8 b6dca7ac | `/Volumes/NVM/Tensor64-Private/working/tok-match/best/LFM3-1.7B/4096/tokenizer.json` sha8 5d42c7c3 | `.../8192/tokenizer.json` sha8 4918b865 |
+| data dir | `/Volumes/Vault/Tensor64/t-train33/mix2k` | `/Volumes/Vault/Tensor64/t-train33/mix4k` | `/Volumes/Vault/Tensor64/t-train33/mix8k_lfm3` |
+| train_fineweb.bin | 181,200,713 tok, 17d027509b90d947cc485dc8317a5f311c3be6a0d6cda1edc3e34527a5e99e18 | 159,747,091 tok, b91eddca6c1a90206a57af65d7352b392b8f9816151ff69f32885c08b2f26a04 | 143,069,918 tok, e38da51d38ce00e3b5a7c27846e908aa3b88da70442c8db1e3faf4a2548afc19 |
+| train_tinystories.bin | 612,142,998 tok, 42a1bcab (sha256 in `retok_manifest.json`) | 514,059,299 tok, b9bae656267a0863bb28579649e6954ec0d81986c4768fc72aba8cce28550893 | 446,103,585 tok, 4b5018a067a41afd69589111089433a7eedf3193780a5165f0e5838f9412f90b |
+| train_instruct.bin | 343,493,387 tok, ee2b6852 (sha256 in `retok_manifest.json`) | 290,797,392 tok, 5422c56cdc244ec11305eb996e462fc602d0c3225adabe589db0fdd9a3aaa211 | 254,500,887 tok, 539e736a25cc84bcb33efb0539bd6353f2e6170b2431f35955181df3078db5f2 |
+| val_*.bin (same text in all three) | 1,639,723 tok, b79c67e6824566e10de039219232d46a872f3ecc938b381a06e2be0f615fadcc | 1,390,320 tok, 11b697b4a4a9e4092d9c37e3a99bd2731fc18807252f3d07eaf06d58fe904900 | 1,219,647 tok, 56b6794d8e9512579f5ed0d4b74cccfa89a168476388951004e73ce4f779e070 |
+| arch file (this dir) | `arch_2k.json` sha256 169c4256...bfefb | `arch_4k.json` sha256 dec1b975...67351a8 | `arch_8k.json` sha256 9bfb251d...232371eb5 |
 
-Data: the frozen-8K mix (`/Volumes/Vault/Tensor64/b-913l8-d640/mix8k`, 800M tokens, shares 0.17/0.53/0.30) was decoded and re-encoded per tokenizer by `retok_mix.py` (identical text, cut at doc boundaries, 0 bad docs; manifests `retok_manifest.json` in each dir, logs `retok4k.log`, `retok8k.log`). Rebuild:
+Data: the frozen-8K mix (`/Volumes/Vault/Tensor64/b-913l8-d640/mix8k`, 800M tokens, shares 0.17/0.53/0.30) was decoded and re-encoded per tokenizer by `retok_mix.py` (identical text, cut at doc boundaries, 0 bad docs; manifests `retok_manifest.json` in each dir, logs `retok2k.log`, `retok4k.log`, `retok8k.log`; all three mixes carry the same 2,965,839,464 text bytes). Rebuild:
 `python -B retok_mix.py --tokenizer TOK --out DIR --total-tokens 800000000 --workers 20` (PYTHONPATH = repo root, venv `/Volumes/NVM/AI_Agent_Runtime/venvs/bigcodebench/bin/python`).
 
-Load check: both 20-step CPU smokes below load every bin through the real trainer with finite loss (nonfinite_total 0).
+Load check: all three 20-step CPU smokes below load every bin through the real trainer with finite loss (nonfinite_total 0).
 
 ## 2. Matched configs
 
-`arch_4k.json` and `arch_8k.json` are the frozen `architecture.json` with only `vocab_size` changed (4096 / 8192). Engram v2 tables (805.3M) are vocab-independent. Differences are embedding (V x 640) and the untied rank-128 head (128 x (640 + V)) only.
+`arch_2k.json`, `arch_4k.json` and `arch_8k.json` are the frozen `architecture.json` with only `vocab_size` changed (2048 / 4096 / 8192). Engram v2 tables (805.3M) are vocab-independent. Differences are embedding (V x 640) and the untied rank-128 head (128 x (640 + V)) only.
 
 | | params | token/byte vs frozen 8K |
 |---|---|---|
+| 2K | 925.3M | 1.421x tokens for the same text |
 | 4K | 926.8M | 1.206x tokens for the same text |
 | 8K LFM3 | 930.0M | 1.055x |
 
@@ -32,16 +33,21 @@ Per-step FLOPs differ only by the head/embedding terms (about 0.35% of params); 
 
 | arm | steps |
 |---|---|
+| 2K | 71,053 (50,000 x 1.4211) |
 | 4K | 60,288 (50,000 x 1.2058) |
 | 8K LFM3 | 52,730 (50,000 x 1.0546) |
 
-Epoch coverage: 4K 964.6M tokens (6.8 passes), 8K 843.7M (7.8 passes); the same text passes. If compute, not bytes, must be equal, run both at 50,000 steps and report BPB at equal tokens as a secondary column.
+Epoch coverage: 2K 1,136.8M tokens (8.19 passes of 9.31B tokens seen), 4K 964.6M (8.19 passes), 8K 843.7M (8.19 passes); the same text passes (bytes-matched, so passes are equal by construction). If compute, not bytes, must be equal, run all at 50,000 steps and report BPB at equal tokens as a secondary column.
 
 ## 3. Pretrain commands (GPU, one arm at a time; each arm is a separate SAVE)
 
 run_d640.sh hardcodes the frozen tokenizer; a later `--tokenizer` in the pass-through args wins (argparse). Seed 1996, other flags unchanged from the frozen run.
 
 ```
+SAVE=/srv/wNVM/AI_Agent_Runtime/t64-d640-2k  DATA=/Volumes/Vault/Tensor64/t-train33/mix2k \
+ARCH=<repo>/experiments/g2b_sft_design/retro_run/d640/tok4k8k/arch_2k.json STEPS=71053 \
+  bash experiments/g2b_sft_design/retro_run/d640/run_d640.sh -- --tokenizer /Volumes/NVM/Tensor64-Private/working/tok-match/best/LFM3-1.7B/2048/tokenizer.json
+
 SAVE=/srv/wNVM/AI_Agent_Runtime/t64-d640-4k  DATA=/Volumes/Vault/Tensor64/t-train33/mix4k \
 ARCH=<repo>/experiments/g2b_sft_design/retro_run/d640/tok4k8k/arch_4k.json STEPS=60288 \
   bash experiments/g2b_sft_design/retro_run/d640/run_d640.sh -- --tokenizer /Volumes/NVM/Tensor64-Private/working/tok-match/best/LFM3-1.7B/4096/tokenizer.json
@@ -51,7 +57,7 @@ ARCH=<repo>/experiments/g2b_sft_design/retro_run/d640/tok4k8k/arch_8k.json STEPS
   bash experiments/g2b_sft_design/retro_run/d640/run_d640.sh -- --tokenizer /Volumes/NVM/Tensor64-Private/working/tok-match/best/LFM3-1.7B/8192/tokenizer.json
 ```
 
-(Use whatever GPU/INIT the D640 coherence run uses at launch time; INIT unset = from scratch.) If starting from a coherent frozen-8K checkpoint instead, a vocab change cannot warm-start the embedding or head, so both arms train from scratch.
+(Use whatever GPU/INIT the D640 coherence run uses at launch time; INIT unset = from scratch.) If starting from a coherent frozen-8K checkpoint instead, a vocab change cannot warm-start the embedding or head, so all arms train from scratch.
 
 ## 4. Post-training: KD on/off with projected targets
 
@@ -61,8 +67,9 @@ KD is a post-training step (`sft_open.py`, loss = (1-w) CE + w KD at aligned pos
 |---|---|---|---|
 | 4K | `/Volumes/Vault/Tensor64/teacher_cache_lfm3_200_20261116/out/proj_4096/records.jsonl` (sha8 3f06830e) | `.../proj_4096/kd.jsonl.gz` (sha8 96f154c9) | 31,599 projected positions of 34,409 tried (kd_pos 53,329) |
 | 8K | `.../proj_8192/records.jsonl` (sha8 3f06830e) | `.../proj_8192/kd.jsonl.gz` (sha8 69a1177f) | 26,150 of 28,710 (kd_pos 47,094) |
+| 2K | NOT BUILT: `proj_2048` does not exist; `out/match_lfm3_2048` gives kd_pos 23,077, kd_aligned_frac 0.5881. Build with the t-train.32 projector against the 2048 tokenizer before the 2K KD arm. | | |
 
-`sft_open.py --d640` now accepts vocab 4096 or 8192 (this commit); everything else in the D640 contract is unchanged. `CK` = the arm's `final.pt` from section 3, `SHA` its sha256.
+`sft_open.py --d640` accepts vocab 4096 or 8192 (the 2048 path needs the same one-line vocab allowance and the 2K records above); everything else in the D640 contract is unchanged. `CK` = the arm's `final.pt` from section 3, `SHA` its sha256.
 
 ```
 P=/Volumes/NVM/AI_Agent_Runtime/venvs/bigcodebench/bin/python ; O=/Volumes/NVM/Tensor64-Private/working/t-train33-sft
@@ -72,7 +79,21 @@ $P -B experiments/g2b_sft_design/sft_open.py --d640 --seq-len 512 --sequence-pac
   --epochs 2 --lr 1e-4 --batch 32 --micro 16 --warmup 8 --holdout-frac 0.05 --seed 1996 --device cuda --compile --out $O/<arm>_kd
 # KD off: same command without --kd-cache/--kd-weight, --out $O/<arm>_nokd
 ```
-Arms: {4K, 8K} x {KD on, KD off} = 4 SFT runs per tokenizer pair, all from the matching pretrain `final.pt`; `$TOK/$REC/$KD` are the table values above. (`posttrain.sh` D640_MODE is frozen-8K-only; use the commands above.)
+Arms: {2K, 4K, 8K} x {KD on, KD off} = 6 SFT runs (KD arms for 2K wait on the 2K projection build), all from the matching pretrain `final.pt`; `$TOK/$REC/$KD` are the table values above. (`posttrain.sh` D640_MODE is frozen-8K-only; use the commands above.)
+
+### 4b. Exact-projection share of LFM3 top-32 mass (b-856u0)
+
+`exact_projection.py` (this dir): a teacher position is *aligned* if the teacher token's start byte is a student token start; at aligned positions a top-32 candidate is *exact* if its bytes encode to exactly one student token, *multi* if 2+ (only its first token is a valid target), *unmapped* if a control token or invalid UTF-8. `exact_share` = mean over all positions of exact mass / top-32 mass, misaligned positions counting 0. Sample: 35,644 teacher positions (items.jsonl think/answer spans plus the parity scorer jsonl, mixed Nemotron-style text). PROVISIONAL: the 1M-token mix8k fineweb top-32 file (`/Volumes/NVM/Tensor64-Private/working/b-856u0/lfm3_top32_1m.jsonl`, from t64-teacher-score) had not landed; re-run `exact_projection.py` on it to replace this table (command in the b-856u0 comment).
+
+| tokenizer | aligned_frac | exact_share | exact_share_aligned | multi_share_aligned | unmapped_share_aligned |
+|---|---|---|---|---|---|
+| 8K | 0.9979 | 0.7771 | 0.7788 | 0.2205 | 0.0007 |
+| 4K | 0.9974 | 0.6869 | 0.6887 | 0.3106 | 0.0007 |
+| 2K | 0.9981 | 0.5891 | 0.5902 | 0.4091 | 0.0007 |
+
+Smaller vocab loses top-32 mass to multi-token candidates (2K: 41% of aligned mass has no single-token target), so exact-token KD gets weaker as vocab shrinks.
+
+Reading: exact mass falls steadily as the vocab shrinks because more teacher candidates span several student tokens; KD on 2K can use only its exact share at the first token. The 2K KD arm has a materially smaller usable signal than 8K.
 
 ## 5. Evaluation
 
@@ -84,9 +105,9 @@ Evaluates fixed95 and panel391 (`/Volumes/NVM/Tensor64-Private/working/t-train18
 ## 6. Decision rule
 
 Compare on pooled fixed95+panel391 after SFT (KD-off arms for the tokenizer decision, so KD cannot confound it).
-1. Primary: answer BPB. A tokenizer wins if its BPB is lower by at least 2% relative AND its clean-ending rate is not more than 2 points lower.
+1. Primary: answer BPB. A tokenizer wins if its BPB is lower by at least 2% relative AND its clean-ending rate is not more than 2 points lower. With three sizes, compare 2K vs 8K and 4K vs 8K against the incumbent 8K LFM3; 2K or 4K replaces it only if it clears the rule, and 2K must also beat 4K by the same margin to be chosen over 4K.
 2. If BPB is within 2%: the higher clean-ending rate wins if the gap is 3+ points; otherwise tie.
-3. Tie goes to 8K LFM3 (smaller engineering change: same head geometry class, higher bytes/token, 12% fewer steps).
+3. Tie goes to 8K LFM3 (smaller engineering change: same head geometry class, higher bytes/token, 26% fewer steps than 2K, 12% fewer than 4K). The 2K cost row (section 8) lowers N64 head time, so a 2K tie on quality can be revisited by the lead, but is not the default.
 4. Pretrain val BPB must agree in sign with the SFT BPB; if it disagrees, report both and let the lead decide.
 5. KD (per tokenizer): keep KD if KD-on lowers answer BPB or raises clean-ending by 2+ points versus KD-off with no regression in the other; otherwise drop it. KD results never change the tokenizer choice.
 
@@ -94,10 +115,11 @@ Compare on pooled fixed95+panel391 after SFT (KD-off arms for the tokenizer deci
 
 | | params | step-20 loss | val_nll | nonfinite |
 |---|---|---|---|---|
+| 2K | 925.3M | 6.64 | 6.48 | 0 |
 | 4K | 926.8M | 7.18 | 6.96 | 0 |
 | 8K LFM3 | 930.0M | 7.71 | 7.55 | 0 |
 
-Command (variant V = 4k or 8k, D = data dir, TK = tokenizer, A = this dir):
+Command (variant V = 2k, 4k or 8k, D = data dir, TK = tokenizer, A = this dir):
 `PYTHONPATH=. python -B experiments/t64_quality/train_t64cs_d640.py --data-dir $D --save-dir $O --tokenizer $TK --arch-file $A/arch_$V.json --seed 1996 --steps 20 --batch-size 2 --seq-len 128 --grad-accum 1 --mix fineweb=0.17,tinystories=0.53,instruct=0.30 --no-persona-eval --device cpu --lr 0.0004 --lr-schedule wsd --wsd-cooldown-frac 0.15 --min-lr-frac 0.1 --warmup 5 --weight-decay 0.1 --engram-lr-mult 5.0 --aux-coef 0.01 --qat-start-frac 0 --qat-bits 4 --qat-scale q15 --log-every 5 --val-every 20 --val-seqs 8 --ckpt-every 20 --finite-guard abort --moe-dispatch static`
 
 `eval_bpb.py --smoke` on the 4K smoke checkpoint: 5.33 BPB over 6 items (untrained, pipeline check only).
@@ -122,3 +144,14 @@ Tool: `codesign/rdram_placer/tokenizer_cart_asset.py` (tests: `test_tokenizer_ca
 | emb + head INT4 / INT8 | 808 KiB / 1,616 KiB | 1,576 KiB / 3,152 KiB | 3,112 KiB / 6,224 KiB |
 
 Reading: with the tokenizer on the cart (cart_sdram) the RDRAM slack changes only by the 564 B reader state, for any of the three sizes; the asset costs SC64 space (0.15 to 0.61 MB, versus the 16K prior's 756,776). Resident tables would not fit the 8K student's slack. Embedding and head bytes are raw weights (no scales/codebook) and are the only vocab-dependent model cost; INT4 8K to 4K saves 1,536 KiB, 4K to 2K 768 KiB. Not run: the real ROM link and placement (the ledger is the v2 fixture with only the tokenizer asset and sha swapped; rom_offset is the fixture's, to be set by the solver at ROM build).
+
+### 2K cost row: bytes/token and N64 head/softmax time (b-856u0)
+
+| | 2K | 4K | 8K |
+|---|---|---|---|
+| text bytes per token (mix, train files) | 2.609 | 3.075 | 3.515 |
+| tokens per byte vs 8K | 1.347x | 1.119x | 1.000x |
+| head+softmax ms/token, scaled estimate | 4.5 | 8.0 | 14.8 |
+| head ms per 1,000 text bytes | 1731 | 2587 | 4220 |
+
+Head ms scales the old SIM/analytic 16K rank-128 head subtotal (28.595 ms: RSP + CPU + invalidate + epilogue, dense G5/R2/F1344 schedule) by (V+640) x 128 weight bytes; the Tick slope (about 1.709 ms per 1K vocab) gives the same order. These are scaled estimates, not Ares measurements; the only Ares-measured point is decode-only `g3_rank_head` 23.238 ms at 16K on the D640 E10 ROM. Reading: per generated byte the 2K head is cheaper than 8K (about 1.73 vs 4.22 ms/byte) even though 2K needs 1.35x more tokens per byte, but the body (transformer, MoE, Engram) cost per token is unchanged, so end-to-end 2K generates fewer bytes per second unless the body is cheaper than about 25 ms per token. Check this break-even against the Tick/FLOOR body time before choosing 2K on cost.
