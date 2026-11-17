@@ -40,3 +40,6 @@ Pass 51: Prior Tensor64 G4a Common Corpus manifests enumerate 320 mixed shards (
 
 
 Pass 52: ICLR edition has 968.76B English and 1.13851T PD PleIAs tokens; inclusion-exclusion lower-bounds English∩PD at 108.62B in that edition, not D640 unique capacity. Latest card is 2.267T vs paper 1.999T; resolve revision. HF user report flags 450 schema-mismatched Parquet files; require schema-normalizing shard audit. Sources `S361.md`–`S364.md`; 1 five-query round, saturation 0/3.
+
+
+Pass 53 correction: current official API SHA `307910e4` equals the G4 manifest SHA; those 320 shards are a selected subset of 10,000 current Parquet files, not an obsolete snapshot or completed fetch. Card/paper token totals still disagree at same reported SHA (measurement semantics unresolved). Schema mismatch report has no visible maintainer resolution. Sources `S365.md`–`S366.md`; 1 five-query round; saturation 0/3.
