@@ -413,6 +413,7 @@ static bool gemv_with_quant(e_state *s, const e_backend *be, const e_mat *m, con
                             next_pending = ok;
                         }
                     }
+                    if (ok && be->sync_out) be->sync_out(be->ctx, loaded.codes, matrix_bytes);
                     if (ok) ok = be->gemv(be->ctx ? be->ctx : s, &loaded, q, s->q6);
                 }
             }
