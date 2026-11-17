@@ -1,0 +1,5 @@
+Integrate: t64-train-perf
+Effort: Extra High
+Read: the full D640 training-speed corpus at docs/research_notes/d640-train-speed/ (GOAL.md, RESULT.md, CURSOR.md, SEARCHES.tsv, SOURCES.tsv, sources/), plus prior local GPU scaling, training performance and Runpod cost notes referenced in RESULT.md. Use actual M1 gaps and later CURSOR passes first.
+Deliverable: final ranked recommendation for faster D640 training by trainer optimization, using existing 4090/3090/3070/M5 cards, and Runpod cost/time. Clearly distinguish measured target, measured other-model, vendor-reported, derived, and unverified claims; produce an owner-facing decision table including on-demand/spot price, throughput availability, cost/B, time/B, recommended option, and the assumptions that must be replaced by a matched D640 run.
+Completion: synthesize only after the lane saturation rule and final search rounds; explain what can be adopted now, what needs a low-cost local test, what should not be pursued, remaining coverage gaps, and the integration handoff.
