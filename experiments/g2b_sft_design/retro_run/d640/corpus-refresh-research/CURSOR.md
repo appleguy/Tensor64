@@ -416,3 +416,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - This contrasts with folder8's `subset_1_1` zero eligible rows: folder8 is heterogeneous within-folder, not wholly ineligible. Its 1.067B all-folder English-written PD/CC0 PleIAs metadata remains valid, while whole-shard averages conceal eligibility; per-file selection needs exact metadata. Do not infer whole-folder D640 ratio from one or two samples.
 - No new search round; source count 185, final search saturation 0/3; Web M1/M2 remain outstanding.
 - Next: complete folder-level shard profiles or inspect other non-PD license bins; globally dedup the 320 selected texts and validate quality/heldout.
+
+
+## Pass 83 (2026-11-17)
+- Re-read instructions and measured folder9 shard `common_corpus_9/subset_1_1.parquet` (446,214,111 compressed bytes), pinned G4a; English + Written + exact PD/CC0, frozen tokenizer SHA. Scanned 75,490 rows; 11,334 eligible; 40 exact in-shard duplicates; 11,294 exact-unique docs; 94,002,852 D640 tokens and 74,171,693 PleIAs tokens. Receipt/script `cc_measure_single_shard_pass83.json` / `.py`.
+- Nine folder-index convenience samples (plus separate folder8 high-eligible shard) suggest common shards can carry ~86–105M D640 tokens, but folder8 subset_1_1 is zero eligible; no statistical weighting, and global dup/quality/heldout effects remain unmeasured. Do not present this sample range as overall corpus unique capacity.
+- No web round; 185 sources; saturation 0/3, M1/M2 still missing.
+- Next: sample folder10 and test another shard pattern; prioritize run-ready full dedup/final integration gates.
