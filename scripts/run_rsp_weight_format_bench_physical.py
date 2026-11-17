@@ -118,10 +118,8 @@ def main() -> int:
                           teardown_reboot=True) as session:
             port = live.choose_port(args.port)
             receipt["port"] = port
-            identify = live.deployer_cmd(port, ["identify"], timeout=30.0)
-            (output / "identify.log").write_text(identify.stdout + identify.stderr, encoding="utf-8")
-            if identify.returncode:
-                raise RuntimeError("SC64 identify failed")
+            identify = session.identify(timeout=30.0)
+            (output / "identify.log").write_text(identify + "\n", encoding="utf-8")
             upload = live.deployer_cmd(port, ["upload", "--reboot", "--no-shadow", str(rom)], timeout=180.0)
             (output / "upload.log").write_text(upload.stdout + upload.stderr, encoding="utf-8")
             if upload.returncode:
