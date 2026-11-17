@@ -556,7 +556,11 @@ def vectorized_engram_v2_indices(
                 [m[n] for m in mult_mat], dtype=torch.long, device=input_ids.device
             ).view(heads, 1, 1)
             cached.append((pos_mults, final_mult, int(eng.rows[oi])))
-        setattr(eng, cache_key, cached)
+        # CUDAGraph outputs cannot be retained across replays: storing these
+        # tensors on the module makes the next invocation reuse overwritten
+        # graph storage. Keep the constants inside the compiled graph instead.
+        if not torch.compiler.is_compiling():
+            setattr(eng, cache_key, cached)
 
     order_tensors = []
     for oi, n in enumerate(orders):

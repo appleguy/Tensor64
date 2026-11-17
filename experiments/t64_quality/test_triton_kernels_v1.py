@@ -4,18 +4,22 @@ from __future__ import annotations
 
 import ast
 import copy
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 import torch
 import torch.nn.functional as F
 
+from experiments.t64_quality import kernel_optimizations as kopt
+from experiments.t64_quality import triton_kernels_v1 as tk
+from experiments.t64_quality.engram_v2 import (
+    EngramV2,
+    engram_v2_indices,
+    fake_quant_rows,
+)
 from experiments.t64_quality.model import fake_quantize_tile_int4
 from experiments.t64_quality.qat_bits_v1 import fake_quantize_tile_bits
-from experiments.t64_quality.engram_v2 import EngramV2, engram_v2_indices, fake_quant_rows
 from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid, _fq_stacked
-from experiments.t64_quality import triton_kernels_v1 as tk
-from experiments.t64_quality import kernel_optimizations as kopt
 
 
 def _test_devices():
@@ -178,6 +182,24 @@ class TestTritonKernelsV1(unittest.TestCase):
                     self.assertTrue(
                         torch.equal(getattr(eng_ref, f"touched{ti}"), getattr(eng_opt, f"touched{ti}"))
                     )
+
+    def test_vectorized_hash_does_not_retain_compiled_graph_outputs(self):
+        eng = EngramV2(
+            d_model=64,
+            vocab_size=256,
+            spec={"orders": [2, 3], "heads": 2, "d_head": 16, "rows": [257, 263], "seed": 7},
+        )
+        ids = torch.tensor([[1, 3, 5]])
+        ref = engram_v2_indices(ids, eng.orders, eng.heads, eng.rows, eng.sentinel, seed=eng.seed)
+        expected = torch.stack([item for order in ref for item in order])
+        compiled = torch.compile(
+            lambda input_ids: tk.vectorized_engram_v2_indices(eng, input_ids),
+            backend="eager",
+            fullgraph=True,
+        )
+        for _ in range(2):
+            self.assertTrue(torch.equal(compiled(ids), expected))
+        self.assertFalse(hasattr(eng, "_vec_hash_cache_cpu"))
 
     def test_moe_forward_triton_parameterized(self):
         """Test moe_forward_triton across expert counts and hidden sizes on CPU and MPS."""
