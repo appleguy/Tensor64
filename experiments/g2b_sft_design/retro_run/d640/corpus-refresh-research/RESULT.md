@@ -1,4 +1,4 @@
-Incomplete: pass 43, field-filtered authorized retro metadata totals ~22.16M D640 tokens before cross-source dedup; next measure overlap and find licensed retro prose at scale.
+Incomplete: pass 44, vetted retro catalog candidates screened; next measure legally clean technical prose and general-corpus unique yield.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
 
@@ -14,3 +14,5 @@ Pass 37: OSGL current repo snapshot (commit fc981264…, 2026-10-10) has 2,063 e
 Correction: Pass 35 cited an unrelated pre-existing S291 for MAME docs; correct saved MAME doc is S293. MAME COPYING is S292.
 
 Pass 38: 101 BASIC Computer Games is a high-relevance lead but only 516,230 D640 tokens; its 1975 DEC printing itself says copyright DEC, and games credit distinct contributors. Ahl public-domain release is reported secondhand, while rights in contributor submissions/DEC edition are unconfirmed. Exclude until rights instrument/chain confirmed; archive hosting is not a license. Core confirmed retro pool remains ~11.1M raw tokens before cross-dedup/quality cuts, insufficient for meaningful training share. Still incomplete.
+
+Pass 44: Libre Arcade has detailed per-file licensing but is small and mixed; Homebrew Hub is metadata/game binaries with individual title rights; retro_docs/Manx manual sources do not offer blanket training licenses. No new adequate retro prose corpus. Primary details: `sources/S319.md`–`S323.md`. Saturation 0/3; M1 unreviewed; M2/integration pending.

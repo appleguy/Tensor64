@@ -61,3 +61,8 @@ https://www.gamepres.org/public/%E5%85%A8%E5%B9%B4%E5%BA%A6%E3%83%97%E3%83%AD%E3
 https://github.com/gamepres/gacn	2026-11-17	repo	GPS CC0 repository documents regenerated bulk JSON-LD catalog with per-record and bundle files, including games and print publications.
 https://github.com/gamepres/gacn	2026-11-17	repo	Pinned CC0 GACN catalog has 9,608 records; D640 selected factual fields yield 6.095M tokens, full non-image records 16.835M.
 https://www.gamepres.org/en/overview/manual/magazine-indexation/	2026-11-17	docs	Filtering identifiers/page/issue fields cuts GPS ad+program metadata from 12.83M raw to 4.958M D640 content-field tokens.
+https://github.com/linkingtechnologies/libre-arcade	2026-11-17	repo	Per-game and per-file provenance/licensing audits exist; licenses remain mixed, so only individually verified files could be used.
+https://github.com/gbdev/homebrewhub	2026-11-17	repo	Official Homebrew Hub databases index metadata and binaries; repository GPL does not grant rights to every linked game.
+https://github.com/avwohl/retro_docs	2026-11-17	repo	Vintage manual scans/OCR explicitly have no repository license or rights assertion; exclude absent document-level clearance.
+https://www.reddit.com/r/playtesters/comments/1wg18oh/unpaid_playtest_looking_for_a_collection_of_restored_open-source-browser-games/	2026-11-17	forum	Libre Arcade author solicits user playtesting; useful user report but not independent rights/adoption evidence.
+https://manx-docs.org/about.php	2026-11-17	product	Broad retro manual catalogue is a discovery resource, not blanket training permission.
