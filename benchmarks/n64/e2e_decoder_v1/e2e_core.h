@@ -44,6 +44,12 @@
 #if E_CTX_CFG != 128 && E_CTX_CFG != 256
 #error "E_CTX_CFG must be 128 or 256"
 #endif
+#ifndef E_EXACT_KV_F32_CFG
+#define E_EXACT_KV_F32_CFG 0
+#endif
+#if E_EXACT_KV_F32_CFG != 0 && E_EXACT_KV_F32_CFG != 1
+#error "E_EXACT_KV_F32_CFG must be 0 or 1"
+#endif
 enum { E_D = E_D_CFG, E_QD = E_NH_CFG * E_HD_CFG, E_EM = 512, E_F = E_F_CFG,
        E_NH = E_NH_CFG, E_NKV = E_NKV_CFG, E_HD = E_HD_CFG, E_CTX = E_CTX_CFG,
        E_VOCAB = 8192, E_LAYERS = E_LAYERS_CFG, E_LOOPS = E_LOOPS_CFG,
@@ -133,6 +139,10 @@ typedef struct {
     int8_t kc[E_LAYERS][E_NKV][E_CTX * E_HD] __attribute__((aligned(16)));
     int8_t vc[E_LAYERS][E_NKV][E_CTX * E_HD] __attribute__((aligned(16)));
     float ks[E_LAYERS][E_NKV][E_CTX], vs[E_LAYERS][E_NKV][E_CTX];
+#if E_EXACT_KV_F32_CFG
+    float kc_f32[E_LAYERS][E_NKV][E_CTX * E_HD];
+    float vc_f32[E_LAYERS][E_NKV][E_CTX * E_HD];
+#endif
     unsigned pos;
     uint32_t (*clock)(void);
     uint64_t ticks[S_NSTAGE]; /* accumulated wrap-safe deltas of the 32-bit clock */

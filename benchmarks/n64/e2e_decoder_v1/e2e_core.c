@@ -296,6 +296,14 @@ static void rope(const e_model *m, unsigned pos, float *x, unsigned heads) {
 }
 
 static bool store_kv(e_state *s, const e_backend *be, unsigned l) {
+#if E_EXACT_KV_F32_CFG
+    (void)be;
+    for (unsigned h = 0; h < E_NKV; ++h) {
+        memcpy(&s->kc_f32[l][h][s->pos * E_HD], &s->k[h * E_HD], E_HD * sizeof(float));
+        memcpy(&s->vc_f32[l][h][s->pos * E_HD], &s->v[h * E_HD], E_HD * sizeof(float));
+    }
+    return true;
+#else
     if (!t64_kv_store_ctx(s->k, s->v, E_NKV, E_HD, E_CTX, s->pos,
                           (int8_t *)s->kc[l], (float *)s->ks[l],
                           (int8_t *)s->vc[l], (float *)s->vs[l])) return false;
@@ -307,9 +315,46 @@ static bool store_kv(e_state *s, const e_backend *be, unsigned l) {
         }
     }
     return true;
+#endif
 }
 
+#if E_EXACT_KV_F32_CFG
+static bool attention_f32_exact(e_state *s, unsigned l) {
+    float scores[E_CTX];
+    unsigned n = s->pos + 1;
+    for (unsigned h = 0; h < E_NH; ++h) {
+        const float *q = &s->q[h * E_HD];
+        const float *keys = s->kc_f32[l][h / (E_NH / E_NKV)];
+        float max_score = -INFINITY;
+        for (unsigned t = 0; t < n; ++t) {
+            const float *k = &keys[t * E_HD];
+            float dot = 0.0f;
+            for (unsigned d = 0; d < E_HD; ++d) dot = dot + q[d] * k[d];
+            scores[t] = dot * (1.0f / 8.0f);
+            if (scores[t] > max_score) max_score = scores[t];
+        }
+        float denominator = 0.0f;
+        float weighted[E_HD] = {0};
+        const float *values = s->vc_f32[l][h / (E_NH / E_NKV)];
+        for (unsigned t = 0; t < n; ++t) {
+            float weight = expf(scores[t] - max_score);
+            const float *v = &values[t * E_HD];
+            denominator = denominator + weight;
+            for (unsigned d = 0; d < E_HD; ++d)
+                weighted[d] = weighted[d] + weight * v[d];
+        }
+        for (unsigned d = 0; d < E_HD; ++d)
+            s->a[h * E_HD + d] = weighted[d] / denominator;
+    }
+    return true;
+}
+#endif
+
 static bool attention(e_state *s, const e_backend *be, unsigned l) {
+#if E_EXACT_KV_F32_CFG
+    (void)be;
+    return attention_f32_exact(s, l);
+#else
     unsigned n = s->pos + 1;
     bool ok = true;
     TICK(s, S_AQUANT, {
@@ -360,6 +405,7 @@ static bool attention(e_state *s, const e_backend *be, unsigned l) {
             for (unsigned d = 0; d < E_HD; d++) s->a[h * E_HD + d] = (float)s->vdots[h * E_HD + d] * s->wscale[h];
     });
     return true;
+#endif
 }
 
 static const uint32_t engram_mult_o2[4][3] = {
@@ -478,7 +524,12 @@ extern void t64_gate_pa_mid_token(void);
             if (!ok) return -1;
             if (!gemv_with_quant(s, be, &W[M_WG], &s->quant, s->gate) || !gemv_with_quant(s, be, &W[M_WU], &s->quant, s->up)) return -1;
             TICK(s, S_ACT, {
+#if E_EXACT_KV_F32_CFG
+                for (unsigned d = 0; d < E_F; ++d)
+                    s->ff[d] = (s->gate[d] / (1.0f + expf(-s->gate[d]))) * s->up[d];
+#else
                 t64_swiglu(s->gate, s->up, E_F, s->ff);
+#endif
             });
             if (!linear(s, be, &W[M_WD], s->ff, s->down)) return -1;
             TICK(s, S_ACT, t64_vec_add(s->x, s->down, E_D));
