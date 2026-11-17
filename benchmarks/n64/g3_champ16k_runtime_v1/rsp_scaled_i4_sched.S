@@ -6,7 +6,8 @@
  * VMULF/VMACF + two VMADH reconstruct exact 48-bit 2*D*S, not a narrowed dot.
  * Output is BE planar low/high halves of signed32 Q6. Model startup checks an
  * absolute-sum bound so the signed high-word VADD can never saturate. */
-/* D512 keeps the shipped ping-pong weight-bank layout byte-for-byte.
+/* D256 and D512 use the shipped ping-pong weight-bank layout byte-for-byte;
+ * D256 uses only half of the activation-group capacity.
  * D640 caches ten 128-byte activation groups; DMEM cannot simultaneously
  * hold those 1,280 bytes and TWO 1,024-byte weight banks plus output and
  * per-group scales. D640 Batch therefore serializes weights in W0, reusing
@@ -33,7 +34,7 @@
 #define GV_SUMS  (%lo(GV_STATE)+0xA40)
 #define GV_CACHE_GROUP_CUTOFF 11
 #define GV_STATE_BYTES 0xD80
-#elif E_D_CFG == 512
+#elif E_D_CFG == 512 || E_D_CFG == 256
 #define GV_ACT  (%lo(GV_STATE)+0x000)
 #define GV_W0   (%lo(GV_STATE)+0x400)
 #define GV_W1   (%lo(GV_STATE)+0x800)
@@ -50,7 +51,7 @@
 #define GV_CACHE_GROUP_CUTOFF 9
 #define GV_STATE_BYTES 0xD10
 #else
-#error "G3 scaled RSP overlay supports only E_D_CFG 512 or 640"
+#error "G3 scaled RSP overlay supports only E_D_CFG 256, 512 or 640"
 #endif
 #define GV_CONSTS (%lo(GV_CONST_DATA))
 .set noreorder
@@ -574,7 +575,7 @@ ScaledGemv_Batch:
  andi t2, t2, (SP_STATUS_DMA_BUSY | SP_STATUS_DMA_FULL)
  bnez t2, .Lbatch_group_wait_idle
  nop
-#if E_D_CFG == 512
+#if E_D_CFG == 512 || E_D_CFG == 256
  beqz t0, .Lbatch_no_prefetch
  move s4, k0
  li t0, 1023

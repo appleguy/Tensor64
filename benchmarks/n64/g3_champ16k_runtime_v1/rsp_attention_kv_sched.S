@@ -1,5 +1,7 @@
 #include <rsp_queue.inc>
-/* Both D512 and D640 use the same attention ABI in e2e_core.h:
+/* D256, D512 and D640 can share this overlay's fixed KV scratch ABI; the
+ * D256 4Q/4KV Monad attention geometry still requires its own command logic.
+ * D512 and D640 use the G3 attention ABI in e2e_core.h:
  * E_QD=512, E_NH=8, E_NKV=2, E_HD=64, KV_SEGMENT=128. D640
  * expands residual/projection matrices, NOT the per-head K/V dot.
  * The 16x512-byte key tiles and 8x1024-byte value tiles are therefore
@@ -7,9 +9,9 @@
 #ifndef E_D_CFG
 #define E_D_CFG 512
 #endif
-#if E_D_CFG == 512 || E_D_CFG == 640
+#if E_D_CFG == 256 || E_D_CFG == 512 || E_D_CFG == 640
 #else
-#error "G3 attention RSP overlay supports only E_D_CFG 512 or 640"
+#error "G3 attention RSP overlay supports only E_D_CFG 256, 512 or 640"
 #endif
 /* GQA bank kernels: signed INT8 K/V; exact int32 q*K and quantized-weight*V.
  * K bank = [position/8][dimension64][position%8]; V bank = [token128][dimension64].

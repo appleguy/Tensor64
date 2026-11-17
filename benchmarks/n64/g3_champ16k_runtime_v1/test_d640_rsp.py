@@ -1,4 +1,4 @@
-"""D640 assembly image budgets, shipped D512 byte identity, and oracle mirror."""
+"""D256/D512 scratch ABI, D640 image budgets, and oracle mirror."""
 import hashlib
 import os
 from pathlib import Path
@@ -93,9 +93,10 @@ class D640Rsp(unittest.TestCase):
         for source in SOURCES:
             asm = (HERE / (source + ".S")).read_text()
             if source == "rsp_attention_kv_sched":
-                self.assertIn("E_D_CFG == 512 || E_D_CFG == 640", asm)
+                self.assertIn("E_D_CFG == 256 || E_D_CFG == 512 || E_D_CFG == 640", asm)
             else:
                 self.assertIn("#if E_D_CFG == 640", asm)
+                self.assertIn("#elif E_D_CFG == 512 || E_D_CFG == 256", asm)
         self.assertIn("GV_CACHE_GROUP_CUTOFF 11", (HERE / "rsp_scaled_i4_paired.S").read_text())
 
     @unittest.skipUnless((TOOLS / "mips64-elf-gcc").is_file() and
@@ -107,7 +108,7 @@ class D640Rsp(unittest.TestCase):
             folder = Path(td)
             for name in SOURCES:
                 observed = {}
-                for width in (512, 640):
+                for width in (256, 512, 640):
                     sizes, images = assemble(HERE / (name + ".S"), width,
                                              folder / f"{name}-{width}.elf")
                     observed[width] = images
@@ -115,25 +116,31 @@ class D640Rsp(unittest.TestCase):
                         with self.subTest(source=name, width=width, section=section):
                             self.assertEqual(sizes[section], len(images[section]))
                             self.assertLessEqual(sizes[section], 4096)
-                    if width == 512:
+                    if width in (256, 512):
                         expected = D512_SHA[name]
                         for section, digest in zip((".text", ".data"), expected):
                             self.assertEqual(hashlib.sha256(images[section]).hexdigest(), digest,
-                                             f"D512 ABI regression: {name} {section}")
+                                             f"D{width} scratch ABI regression: {name} {section}")
                     else:
                         self.assertEqual((sizes[".text"], sizes[".data"]), D640_SIZES[name])
                         print(f"{name} D640 IMEM={sizes['.text']}B DMEM={sizes['.data']}B")
+                self.assertEqual(observed[256], observed[512],
+                                 "D256 must retain the D512 scratch/command image")
                 if name == "rsp_attention_kv_sched":
                     self.assertEqual(observed[512], observed[640],
                                      "D640 must preserve per-head KV instructions and state")
             # The default physical build adds a fenced command to paired GEMV.
-            for width in (512, 640):
+            fenced_images = {}
+            for width in (256, 512, 640):
                 staged = folder / f"rsp_g3_fenced_{width}.S"
                 staged.write_text(tile_fenced((HERE / "rsp_scaled_i4_paired.S").read_text()))
-                sizes, _ = assemble(staged, width, folder / f"rsp_g3_fenced_{width}.elf")
+                sizes, image = assemble(staged, width, folder / f"rsp_g3_fenced_{width}.elf")
+                fenced_images[width] = image
                 self.assertLessEqual(sizes[".text"], 4096)
                 self.assertLessEqual(sizes[".data"], 4096)
                 print(f"paired+tile fence D{width} IMEM={sizes['.text']}B DMEM={sizes['.data']}B")
+            self.assertEqual(fenced_images[256], fenced_images[512],
+                             "fenced D256 must retain the D512 scratch/command image")
 
     @unittest.skipUnless((TOOLS / "mips64-elf-gcc").is_file(),
                          "native N64 toolchain not installed")
@@ -151,8 +158,10 @@ class D640Rsp(unittest.TestCase):
             folder = Path(td)
             src = folder / "rsp_g3_counted.S"
             src.write_text(counted)
-            for width in (512, 640):
+            counted_images = {}
+            for width in (256, 512, 640):
                 size, image = assemble(src, width, folder / f"counted-{width}.elf")
+                counted_images[width] = image
                 self.assertLessEqual(size[".text"], 4096)
                 self.assertLessEqual(size[".data"], 4096)
                 if width == 512:
@@ -161,6 +170,8 @@ class D640Rsp(unittest.TestCase):
                     self.assertEqual(image, old,
                                      "D512 counter overlay must match frozen assembler fixture")
                 print(f"paired+tile+count D{width} IMEM={size['.text']}B DMEM={size['.data']}B")
+            self.assertEqual(counted_images[256], counted_images[512],
+                             "counted D256 must retain the D512 scratch/command image")
             trace = rsp_group_trace_build.instrument(source)
             src.write_text(trace)
             size, _ = assemble(src, 512, folder / "trace-512.elf")
