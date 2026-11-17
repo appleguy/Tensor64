@@ -1,4 +1,10 @@
-Incomplete: source-stable search rounds complete; M1 is queued but unsent/unreviewed, M2 and integration remain pending.
+Incomplete: pass 63, integration queued; M1 remains unsent/unreviewed and M2 pending.
+
+## Pass 63: finalization state and integration queue
+- Confirmed the three final search rounds and topic saturation evidence from pass 62; no new research topic or source opened. Final verdicts remain conditional: Tensor64 compile plus deferred telemetry is the best first matched D640 test; static dispatch, FP8, and recurrent-safe packing stay behind parity/profile gates; no D640 full-step tokens/s exists, so $/B remains a formula rather than a numeric estimate.
+- Created Beads integration item `t-train.28.3` for `t64-train-perf`, parent `t-train.28`; it requests matched D640 compile/telemetry validation and gates adoption on M1/M2 review. This queues implementation integration but does not complete the final Web review.
+- M1 ticket `4af912` remains in admission queue with `sent:false`; the runner previously stated not to retry and to let the pump send when capacity frees. No thread or M1 response is available to read, so no M1 review is claimed and M2 is not fired. Native goal remains active pending actual M1/M2 completion.
+- Finalization is not complete; no D640 hardware jobs, live GPU changes, Runpod deployment, or spend were performed.
 
 
 ## Pass 62: final search-round saturation check
@@ -412,7 +418,6 @@ Time/B = 1,000,000,000 ÷ (reported tok/s × 3,600); cost/B = public hourly GPU 
 - The latest HiMA preprint is explicitly not peer-reviewed and reports selective parameter updates/freezing; those speed claims change which weights update, so keep it outside semantics-preserving speed ranking. [HiMA preprint](https://www.preprints.org/manuscript/202603.2457)
 - Search found no new qualifying RTX3070 rate or D640-specific optimizer/kernel evidence. The owner table now explicitly includes on-demand price, spot status, rate evidence/availability caveats, time/B and cost/B; every performance/cost row remains a proxy.
 
-Next-difficulty: 4.0 — remaining work is cross-source M1/M2 review and integration handoff; D640 GPU runs and spending are out of scope.
 
 
 ## Pass 54: spot API interpretation and consumer-GPU report depth
@@ -460,3 +465,5 @@ Next-difficulty: 4.0 — remaining work is cross-source M1/M2 review and integra
 - A first-person 2024 Runpod report trained plain 124M GPT on 8 H200s for ~4h at historical $32/h cluster spend (~$128), on 10B FineWeb-Edu tokens ×5 plus up to 310M continuation tokens. Mechanical rounded estimate ~$2.54/B and ~3.49M aggregate tok/s; excludes preprocessing and is not current H200 price or D640 performance. It is a long-run whole-system cost anchor only; pricing/cost changes and architecture differences prevent adopting the number. Current public H200 hourly GPU rate is higher; retain our current-price scenario with matched D640 throughput absent.
 - Archived 4×H100 speedrun reached a validation threshold after 10.49M validation tokens in 4.98 minutes, but does not state consumed training tokens/rate in the opened passage; exclude from per-B cost.
 - Ledger now 295 source rows / 217 unique URLs / 222 search queries. Topics remain unsaturated, final rounds 0/3; M1 review unknown, M2/integration pending.
+
+Next-difficulty: 4.0 — remaining work is cross-source M1/M2 review and integration handoff; D640 GPU runs and spending are out of scope.
