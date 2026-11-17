@@ -29,6 +29,7 @@ bool e_model_load(e_model *m, const uint8_t *b, size_t len) {
     if (!is_v1 && !is_v2) return false;
     unsigned n_ent = is_v2 ? N_ENTRIES_V2 : N_ENTRIES_V1;
     m->is_v2 = is_v2;
+    m->rms_norm_eps = 1e-6f;
     uint32_t off[N_ENTRIES_V2], sz[N_ENTRIES_V2];
     for (unsigned i = 0; i < n_ent; i++) {
         off[i] = rd32(b + 16 + 8 * i); sz[i] = rd32(b + 20 + 8 * i);
@@ -76,6 +77,12 @@ bool e_model_load(e_model *m, const uint8_t *b, size_t len) {
         float *d = f[i].dst;
         for (unsigned j = 0; j < f[i].n; j++) d[j] = rdf(b + off[e] + 4 * j);
     }
+    return true;
+}
+
+bool e_model_set_rms_norm_eps(e_model *m, float eps) {
+    if (m == NULL || !isfinite(eps) || eps <= 0.0f) return false;
+    m->rms_norm_eps = eps;
     return true;
 }
 
@@ -152,8 +159,8 @@ uint32_t e_crc32_be_floats(const float *x, unsigned n) {
 /* ---- decoder ---- */
 #define TICK(st, stage, ...) do { uint32_t t0_ = (st)->clock ? (st)->clock() : 0; __VA_ARGS__; if ((st)->clock) (st)->ticks[stage] += (uint32_t)((st)->clock() - t0_); } while (0)
 
-static void rms_norm(const float *x, const float *g, float *y) {
-    t64_rmsnorm(x, g, E_D, y);
+static void rms_norm(const float *x, const float *g, float *y, float eps) {
+    t64_rmsnorm_eps(x, g, E_D, eps, y);
 }
 
 static bool quantize(const float *x, unsigned cols, e_quant *q) {
@@ -369,7 +376,7 @@ extern void t64_gate_pa_mid_token(void);
             for (unsigned d = 0; d < E_D; d++) s->x[d] = s->x[d] + se[d];
             bool ok = true;
             t64_quant tq_attn = {s->quant.act, s->quant.sums, 0.0f, E_D};
-            TICK(s, S_NORM, ok = t64_norm_quant(s->x, m->attn_norm[l], E_D, &tq_attn, s->n));
+            TICK(s, S_NORM, ok = t64_norm_quant_eps(s->x, m->attn_norm[l], E_D, m->rms_norm_eps, &tq_attn, s->n));
             s->quant.scale = tq_attn.scale;
             if (!ok) return -1;
             if (!gemv_with_quant(s, be, &W[M_WQ], &s->quant, s->q)) return -1;
@@ -382,7 +389,7 @@ extern void t64_gate_pa_mid_token(void);
             if (!linear(s, be, &W[M_WO], s->a, s->o)) return -1;
             for (unsigned d = 0; d < E_D; d++) s->x[d] = s->x[d] + s->o[d];
             t64_quant tq_ffn = {s->quant.act, s->quant.sums, 0.0f, E_D};
-            TICK(s, S_NORM, ok = t64_norm_quant(s->x, m->ffn_norm[l], E_D, &tq_ffn, s->n));
+            TICK(s, S_NORM, ok = t64_norm_quant_eps(s->x, m->ffn_norm[l], E_D, m->rms_norm_eps, &tq_ffn, s->n));
             s->quant.scale = tq_ffn.scale;
             if (!ok) return -1;
             if (!gemv_with_quant(s, be, &W[M_WG], &s->quant, s->gate) || !gemv_with_quant(s, be, &W[M_WU], &s->quant, s->up)) return -1;
@@ -410,8 +417,8 @@ extern void t64_gate_pa_mid_token(void);
                     if (eng_ok && !linear(s, be, &m->engram_v_proj, s->engram_mem, s->engram_v)) eng_ok = false;
                     if (eng_ok) {
                         float h_norm_x[E_D], k_norm_k[E_D];
-                        rms_norm(s->x, m->engram_h_norm, h_norm_x);
-                        rms_norm(s->engram_k, m->engram_k_norm, k_norm_k);
+                        rms_norm(s->x, m->engram_h_norm, h_norm_x, m->rms_norm_eps);
+                        rms_norm(s->engram_k, m->engram_k_norm, k_norm_k, m->rms_norm_eps);
                         float dot = 0.0f;
                         for (int d = 0; d < E_D; d++) dot += h_norm_x[d] * k_norm_k[d];
                         float scaled = dot / E_SQRT_D;
@@ -427,7 +434,7 @@ extern void t64_gate_pa_mid_token(void);
     if (m->is_v2) {
         e_quant *q = &s->quant; bool ok = true;
         t64_quant tq_final = {q->act, q->sums, 0.0f, E_D};
-        TICK(s, S_NORM, ok = t64_norm_quant(s->x, m->final_norm, E_D, &tq_final, s->n));
+        TICK(s, S_NORM, ok = t64_norm_quant_eps(s->x, m->final_norm, E_D, m->rms_norm_eps, &tq_final, s->n));
         q->scale = tq_final.scale;
         if (!ok) return -1;
         TICK(s, S_HEAD, {
@@ -466,7 +473,7 @@ extern void t64_gate_pa_mid_token(void);
     {
         e_quant *q = &s->quant; bool ok = true;
         t64_quant tq_final = {q->act, q->sums, 0.0f, E_D};
-        TICK(s, S_NORM, ok = t64_norm_quant(s->x, m->final_norm, E_D, &tq_final, s->n));
+        TICK(s, S_NORM, ok = t64_norm_quant_eps(s->x, m->final_norm, E_D, m->rms_norm_eps, &tq_final, s->n));
         q->scale = tq_final.scale;
         if (!ok) return -1;
         TICK(s, S_HEAD, ok = be->gemv(be->ctx ? be->ctx : s, &m->emb, q, s->q6));

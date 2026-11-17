@@ -48,6 +48,10 @@ static void check_split_128(e_state *s) {
 }
 
 int main(void) {
+    e_model model = {0};
+    assert(!e_model_set_rms_norm_eps(&model, 0.0f));
+    assert(e_model_set_rms_norm_eps(&model, 1e-5f));
+    assert(model.rms_norm_eps == 1e-5f);
     e_state *s = calloc(1, sizeof(*s));
     assert(s);
     for (unsigned bank = 0; bank < E_NKV; bank++) {

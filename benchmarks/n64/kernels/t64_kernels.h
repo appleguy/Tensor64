@@ -114,9 +114,13 @@ unsigned t64_mat_get_scale_q15(const t64_mat *m, unsigned r, unsigned g);
  * q->act[i] = clamp(round(y[i] / q->scale), -8191, 8191)
  * Optional y_out: if non-NULL, writes float normalized vector y. */
 bool t64_norm_quant(const float *x, const float *gamma, unsigned d, t64_quant *q, float *y_out);
+bool t64_norm_quant_eps(const float *x, const float *gamma, unsigned d, float eps,
+                        t64_quant *q, float *y_out);
 
 /* Standalone RMSNorm */
 void t64_rmsnorm(const float *x, const float *gamma, unsigned d, float *out);
+void t64_rmsnorm_eps(const float *x, const float *gamma, unsigned d, float eps,
+                     float *out);
 
 /* Standalone activation quantization */
 bool t64_quantize_act(const float *x, unsigned cols, t64_quant *q);
@@ -162,6 +166,9 @@ static inline float t64_expf(float x) {
  * x[h*64 + j + 32] = b * cos + a * sin */
 void t64_rope(float *x, unsigned heads, unsigned pos,
               const float cos_table[128][32], const float sin_table[128][32]);
+/* Build host-sampler-compatible RoPE tables for positions [0, positions). */
+bool t64_rope_build_table(float *cos_table, float *sin_table,
+                          unsigned positions, float theta);
 
 /* -------------------------------------------------------------------------
  * Kernel 5: GQA Attention over 128-token INT8 KV

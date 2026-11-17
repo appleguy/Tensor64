@@ -40,6 +40,7 @@ enum { M_WQ, M_WK, M_WV, M_WO, M_WG, M_WU, M_WD };
 typedef struct { unsigned rows, cols; const uint8_t *codes, *scales; } e_mat;
 typedef struct {
     bool is_v2;
+    float rms_norm_eps;
     e_mat w[E_LAYERS][E_NMAT];
     e_mat emb;
     e_mat head_a, head_b;
@@ -99,6 +100,7 @@ typedef struct {
 } e_state;
 
 bool e_model_load(e_model *m, const uint8_t *blob, size_t len);
+bool e_model_set_rms_norm_eps(e_model *m, float eps);
 void e_model_set_engram_tables(e_model *m, const uint8_t *blob, uint32_t cart_base);
 void e_state_reset(e_state *s);
 int e_code(const e_mat *m, unsigned r, unsigned c);
