@@ -484,3 +484,8 @@ https://arxiv.org/abs/2605.21486	2026-11-17	paper	Embedding-layer LR affects Ada
 https://arxiv.org/abs/2405.13698	2026-11-17	paper	AdamW weight-decay scaling depends on model/data scale in tested settings; no evidence for Engram zero decay.
 https://github.com/NVIDIA/Megatron-LM/blob/main/megatron/core/transformer/moe/router.py	2026-11-17	repo	Router implementation documents z-loss stability rationale and distributed scaling; no D640 coefficient recommendation.
 https://github.com/deepseek-ai/Engram	2026-11-17	repo	Official Engram repository landing page opened; no optimizer rationale extracted in this pass.
+https://aclanthology.org/2025.findings-emnlp.146.pdf	2026-11-17	paper	In tested SFT settings, expensive data selection often does not reliably beat random; token-length filter is a cheap candidate.
+https://arxiv.org/abs/2404.14827	2026-11-17	paper	Sentence-level KD transfers global outputs; token-level KD transfers finer distributions; no D640 winner established.
+https://arxiv.org/abs/2503.20083	2026-11-17	paper	Approximate likelihood matching offers cross-tokenizer sequence-level distillation; requires separate implementation/eval.
+https://huggingface.co/spaces/HuggingFaceH4/on-policy-distillation/blob/f07c96044c74af182c57500250bdfedf2e23b0ff/app/src/content/article.mdx	2026-11-17	docs	GKD results are for aligned-tokenizer setup; article explicitly tests ULD/GOLD when tokenizer vocab/sequence alignment differs.
+https://arxiv.org/abs/2509.25837	2026-11-17	paper	Concrete Score Distillation is a novel logit-relative objective with fidelity/diversity/calibration tradeoffs, not a proven D640 drop-in.

@@ -685,3 +685,10 @@
 - Official Megatron router implementation documents z-loss as a stability regularizer on router logits and has nontrivial distributed/per-token scaling. This confirms intent and warns that coefficient semantics depend on implementation; no coefficient change warranted for D640. No live code/recipe change.
 - Ranking unchanged: seq512/cooldown remains only ready (a); keep Engram LR/WD and router loss settings unchanged pending direct evidence and coherent eval. Pass 85 adds a source that narrows rationale but no conclusion-changing intervention.
 - Ledger now 485 source rows, 435 unique URLs, 140 search rows. Topics not saturated; M1 review/M2, last 3 saturation rounds and integration remain outstanding.
+
+
+## Pass 86 — KD objective and teacher-data selection transfer
+- Re-read TASK.md, GOAL.md and CURSOR.md. Five distinct queries searched post-training KD/SFT objective variants, tokenizer mismatch and data filtering. Opened and saved S486–S490.
+- New: data-selection study says complex selectors often do not reliably beat random in tested SFT settings; token-length filtering is an inexpensive candidate. Do not equate teacher score with student utility; compare with random/simple filters on heldout outcomes. Sentence-level and token-level KD transfer different information; preserve text CE plus token KD only when tokenizer/vocab alignment is sound. AQLM and ULD/GOLD show cross-tokenizer methods exist, but require separate objective/harness implementation. CSD is novel, with fidelity/diversity/calibration tradeoffs and no evidence as a drop-in D640 gain.
+- Result: existing same-tokenizer top-32 KD + teacher-text CE remains conditional post-coherence (b), with explicit answer-format/harness and heldout capability checks; no change to ranked ready (a) action or post-training implementation. No live run/GPU touched.
+- Ledger now 490 source rows, 440 unique URLs, 145 search rows; all topics unsaturated; M1 review/M2, final saturation rounds and integration remain open.
