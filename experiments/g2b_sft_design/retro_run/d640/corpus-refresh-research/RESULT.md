@@ -1,4 +1,4 @@
-Incomplete: pass 70 measured exact-unique tokens for one 10-shard subset only; full-corpus uniqueness and M1/M2 remain.
+Incomplete: pass 71 clarified Common Corpus dedup and shard-schema constraints; only one 10-shard subtype is measured, and full-corpus uniqueness, heldout filtering, and M1/M2 remain.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
 
@@ -152,3 +152,5 @@ New primary source evidence: Common Pile's own training README provides per-sour
 M1 review and M2 Web round remain incomplete; saturation 0/3.
 
 Next-difficulty: 4.0 — remaining work requires full candidate tokenization and global dedup, source-quality/heldout filtering, and required Web reviews.
+
+Pass 71: the Common Corpus report’s duplicate claim is limited to early experiments and methods (metadata/source-level dedup); it is not a global dedup receipt. Dataset-card token_count is tokenizer-specific, and a user reports schema drift across 450 files. Pin/normalize schema, count each manifest shard, then globally exact-deduplicate text under D640 before projecting capacity. Sources S435-S437.
