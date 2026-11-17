@@ -95,6 +95,7 @@ def build(path, variant, calib):
     model = AutoModelForCausalLM.from_pretrained(path, dtype=torch.float32).eval()
     model.load_state_dict({k: v for k, v in sd.items() if k in model.state_dict()}, strict=False)
     pn = {id(p): n for n, p in model.named_parameters()}
+    lins = linears(model)  # modules of the reloaded model
     w = next(m for n, m in model.named_modules() if n in names).weight.detach().reshape(-1, GROUP)[0]
     info['gptq_grid_levels'] = int(w.unique().numel())
     emb = [model.get_input_embeddings().weight] + [m.weight for n, m in model.named_modules() if n.endswith('lm_head') and isinstance(m, torch.nn.Linear)]
