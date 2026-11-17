@@ -10,6 +10,9 @@
     E_LAYERS_CFG != 64 || E_F_CFG != 768 || E_LOOPS_CFG != 1 || E_CTX_CFG != 256
 #error "test_monad_oracle requires the exact Monad host geometry"
 #endif
+#if E_KV_SPILL_CFG
+_Static_assert(sizeof(e_state) < 1024 * 1024, "spilled FP32 KV state must fit below 1 MiB");
+#endif
 
 static void fail(const char *message, unsigned row) {
     fprintf(stderr, "Monad oracle mismatch at row %u: %s\n", row, message);
@@ -26,7 +29,7 @@ typedef struct {
 } file_asset;
 
 #if E_KV_SPILL_CFG
-typedef struct { float *keys, *values; size_t layer_floats; } host_kv_store;
+typedef struct { float *keys, *values; } host_kv_store;
 
 static bool host_kv_read(void *ctx, unsigned layer, unsigned positions, float *keys, float *values) {
     host_kv_store *store = ctx;
@@ -97,7 +100,7 @@ int main(int argc, char **argv) {
 #if E_KV_SPILL_CFG
     size_t layer_floats = (size_t)E_LAYERS * E_NKV * E_CTX * E_HD;
     float *kv_backing = calloc(2 * layer_floats, sizeof(float));
-    host_kv_store kv_store = {kv_backing, kv_backing ? kv_backing + layer_floats : NULL, layer_floats};
+    host_kv_store kv_store = {kv_backing, kv_backing ? kv_backing + layer_floats : NULL};
     if (!kv_backing) fail("KV backing allocation", 0);
     state->kv_read_layer = host_kv_read;
     state->kv_write_token = host_kv_write;
