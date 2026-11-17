@@ -91,6 +91,15 @@ Arms: {2K, 4K, 8K} x {KD on, KD off} = 6 SFT runs (KD arms for 2K wait on the 2K
 | 4K | 0.9974 | 0.7634 | 0.7654 | 0.2338 | 0.0008 |
 | 2K | 0.9975 | 0.6844 | 0.6861 | 0.3131 | 0.0008 |
 
+Prefix control (t-train.10.6; `prefix_tok.py`: first K merges of the 8K LFM3 tokenizer giving exactly 2048/4096 distinct ids, K=3149/6732; tokenizers in `/Volumes/NVM/Tensor64-Private/working/b-856u0/prefix/{2048,4096}/`). First 200k source tokens (201,387 positions), teacher = LFM3 base tokenizer; matched rows re-run on the same sample (not comparable with the 804k-position rows above). bytes/token = first 1 MB of FineWeb (`bpt_fineweb.py`).
+
+| tokenizer | aligned_frac | exact_share | exact_share_aligned | multi_share_aligned | bytes/token |
+|---|---|---|---|---|---|
+| 4K prefix | 0.9995 | 0.7744 | 0.7748 | 0.2252 | 2.923 |
+| 4K matched | 0.9979 | 0.7582 | 0.7598 | 0.2401 | 2.791 |
+| 2K prefix | 1.0000 | 0.6818 | 0.6819 | 0.3181 | 2.618 |
+| 2K matched | 0.9980 | 0.6770 | 0.6784 | 0.3216 | 2.458 |
+
 Smaller vocab loses top-32 mass to multi-token candidates (2K: 31% of aligned mass has no single-token target), so exact-token KD gets weaker as vocab shrinks.
 
 Reading: exact mass falls steadily as the vocab shrinks because more teacher candidates span several student tokens; KD on 2K can use only its exact share at the first token. The 2K KD arm has a materially smaller usable signal than 8K.
