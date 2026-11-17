@@ -77,3 +77,7 @@ https://jumplink.eu/Learn6502/en/	2026-11-17	product	6502 interactive learning a
 https://github.com/JumpLink/Learn6502	2026-11-17	repo	Pinned 2026-11-13 commit has explicit separate licenses for application code, tutorial prose and metadata; 91 stars/7 forks.
 https://github.com/irmen/prog8	2026-11-17	repo	Active 6502 compiler with 202 docs; popularity evidence (202 stars/26 forks) but manual content scope needs audit.
 https://prog8.readthedocs.io/en/latest/index.html	2026-11-17	docs	Current Prog8 manual describes 6502-family targets and states GPL 3.0 software terms.
+https://arxiv.org/abs/2311.04850	2026-11-17	paper	Primary ICML study finds n-gram filters miss paraphrase/translation contamination and documents both false negatives and false positives.
+https://arxiv.org/abs/2401.06059	2026-11-17	paper	Primary GPT-2 from-scratch study distinguishes text/prompt overlap from answer/ground-truth contamination; n-gram criteria are inadequate.
+https://arxiv.org/abs/2602.12413	2026-11-17	paper	Primary semantic contamination study finds exact n-gram filters miss meaningful benchmark duplicates and benchmark scores can improve from them.
+https://aclanthology.org/2022.acl-long.577.pdf	2026-11-17	paper	Primary deduplication study finds repeated substrings/near duplicates; exact and approximate dedup reduced memorized emissions and train-test overlap.
