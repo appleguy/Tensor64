@@ -190,3 +190,8 @@ utc_date	round	query	opened_urls	sources
 2026-11-17	59	D640 trainer performance torch.compile recurrent MoE Tensor64 train_t64cs_d640 code profile	none opened	none
 2026-11-17	59	small model training fused AdamW optimizer overhead 124M GPT2 4090 benchmark	https://proceedings.neurips.cc/paper_files/paper/2024/file/10e9204f14c4daa08041343455435308-Paper-Conference.pdf; https://www.preprints.org/manuscript/202603.2457; https://github.com/netrunner20/gpt2-124m	S248;S249;S250
 2026-11-17	59	M5 MacBook training GPT-2 124M actual token count AdamW Muon reproducibility	none opened	none
+2026-11-17	60	site:github.com/netrunner20/gpt2-124m issues license latest commit GPT-2 L4 benchmark	none opened	none (repo previously opened S250)
+2026-11-17	60	RTX 3070 124M GPT-2 full training tok/s PyTorch benchmark user report	https://www.reddit.com/r/FunMachineLearning/comments/1x8w3i8/training_gpt2_on_my_golf_simulator_machine/	S251
+2026-11-17	60	site:github.com/runpod/runpod-plugins-official spot REST v2 migration GraphQL no longer offered Runpod official 2026	https://github.com/runpod/runpod-plugins-official/blob/main/plugins/runpod/skills/runpod-migrate/SKILL.md	S252
+2026-11-17	60	Tensor64 train_t64cs_d640 torch.compile recurrent MoE speed benchmark D640 code	none opened	none
+2026-11-17	60	124M GPT2 training compile benchmark optimizer fused AdamW 4090 user report issue	https://github.com/Padraigobrien08/nanogpt-from-scratch; https://huggingface.co/datasets/shubhamk1729/gpu-microbench; https://github.com/RSE-Sheffield/pytorch-transformers-wikitext2-benchmark	S253;S254;S255
