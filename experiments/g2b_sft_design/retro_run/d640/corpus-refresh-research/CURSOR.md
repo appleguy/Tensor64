@@ -352,3 +352,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Two single-shard subtype checks (`subset_1_1`, `subset_4_2`) yielded 86.75M and 86.23M D640 tokens; their PleIAs-to-D640 ratio is tightly similar (~1.266 in both), but both files are from collection folder common_corpus_1 and do not represent other collection families. The ratio may support only a rough conversion factor, not uniqueness or full-size claims. Ten other naming patterns and 31 other collection folders remain in manifest.
 - Total sources 185; no new search round, saturation 0/3; M1 queued but not reviewed, M2 not run.
 - Next: sample a distinct collection folder, compare license/type/language composition, then quantify other shard families and global duplicate rate.
+
+
+## Pass 74 (2026-11-17)
+- Re-read TASK/GOAL/CURSOR and sampled a distinct Common Corpus folder: `common_corpus_2/subset_1_1.parquet` (470,226,152 compressed bytes), pinned G4a revision. English + Written + exact PD/CC0 under frozen D640 tokenizer: 66,628 rows scanned; 11,604 selected, 25 within-shard exact duplicates, 11,579 exact unique; 102,848,583 D640 tokens. PleIAs token_count was 81,585,789. Receipt/script `cc_measure_single_shard_pass74.json` / `.py`.
+- This second-folder shard is ~18.6% larger in D640-token yield than the two sampled folder-1 shards (86.23M, 86.75M), indicating source/folder variation matters despite the similar tokenizer ratio. Thus cannot use the previous two-item 1.266 conversion as a single uniform factor without stratified weighting. Still no cross-file exact dedup, near-dedup, quality or heldout filtering.
+- Source count remains 185; no new search round; saturation 0/3 and Web M1/M2 pending.
+- Next: continue stratified sampling over collection folders and row license/language-type distributions; full manifest capacity and global dedup remain material uncertainties.
