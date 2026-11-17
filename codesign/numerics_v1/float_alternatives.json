@@ -1,0 +1,165 @@
+{
+  "labels": [
+    "MEASURED-HOST",
+    "UNMEASURED"
+  ],
+  "checkpoint_sha256_prefix": "81bf07a6",
+  "scope": "CPU host only; no SIM-TICK or MEASURED-PHYS numbers",
+  "rows": [
+    {
+      "op": "router_gate",
+      "current_float_use": "softmax over float trainer logits (trained_router.h)",
+      "fixed_point_format": "Q8.8 logits, Q0.24 exp LUT (257 entries, h=1/16), u32 Q16.16 gate",
+      "error_bound": {
+        "label": "MEASURED-HOST",
+        "observed_max_gate_abs_error": 0.0007758736610412598,
+        "analytic_real_arithmetic_bound": 0.008798413292726195,
+        "analytic_bound_assumes": "<=10 logits, no clipping, excludes float eval and upstream router dot",
+        "observed_argmax_changes": 1,
+        "vectors": 640,
+        "route_exact": false
+      },
+      "measurement_source": "dev_stats.json router_fixed_q8_8_lut16_q24_gate_q16; bound recomputed on CPU",
+      "candidate_status": "not deployed; one argmax change on DEV, see route_preserving"
+    },
+    {
+      "op": "router_route_preserving",
+      "current_float_use": "argmax of float router logits",
+      "fixed_point_format": "CPU f32 unique-max expert id kept; gate from router_gate fixed path",
+      "error_bound": {
+        "label": "MEASURED-HOST",
+        "changed_float_routes": 0,
+        "float_ties": 0,
+        "gate_disagreements_vs_fixed_gate": 0,
+        "vectors": 640
+      },
+      "measurement_source": "route_preserve_stats.json",
+      "candidate_status": "not deployed; not f32 bit-exact gate"
+    },
+    {
+      "op": "rms_norm",
+      "current_float_use": "float sum of squares and rsqrt (trained_router.h, shared decoder)",
+      "fixed_point_format": "per-512-row power-of-two scale, s11 codes, s32/s64 sum of squares, integer sqrt, Q16 out; Q8.8 input rejected (saturates)",
+      "error_bound": {
+        "label": "MEASURED-HOST",
+        "observed_max_abs_error": 0.01415543258190155,
+        "vectors": 2688,
+        "accumulator_max": 112372157,
+        "saturated": 0,
+        "q8_8_input_saturated": 3072,
+        "q8_8_input_range": [
+          -2215.230712890625,
+          2036.20068359375
+        ],
+        "weights": "original float (not quantized)",
+        "per_vector_bound_min": 0.034448452274706436,
+        "per_vector_bound_max": 0.744314969487942,
+        "max_error_to_bound_ratio": 0.02491755675258836,
+        "worst_case_zero_sum_bound": 22.627416997969522,
+        "integer_rounding_term": 0.000352901762386046,
+        "sanity_bound_example": 0.023024469859895313
+      },
+      "measurement_source": "dev_stats.json rms_block_q11..., rms_bound_stats.json; rms_bounds.py recomputed",
+      "candidate_status": "not deployed; integer weight quantization and reciprocal impl unmeasured"
+    },
+    {
+      "op": "attention_softmax",
+      "current_float_use": "float QK^T/sqrt(64) softmax (attention_pipeline.h)",
+      "fixed_point_format": "Q8.8 scores, Q0.24 exp LUT, Q16 integer division",
+      "error_bound": {
+        "label": "MEASURED-HOST",
+        "observed_max_prob_abs_error": 0.0009375214576721191,
+        "analytic_real_arithmetic_bound_8_keys": 0.008309959902906701,
+        "observed_argmax_changes": 4,
+        "vectors": 10240,
+        "score_range": [
+          -14.334197044372559,
+          24.078880310058594
+        ],
+        "clipped": 0,
+        "unmeasured_parts": "quantized Q/K dot, value aggregation, contexts longer than 8, whole-kernel error"
+      },
+      "measurement_source": "dev_stats.json attention_q8_8_lut16_q24_prob_q16; bound recomputed on CPU",
+      "candidate_status": "not deployed; 4 top-probability position changes on DEV"
+    },
+    {
+      "op": "q6_epilogue",
+      "current_float_use": "float scale multiply and requantization (tile_epilogue.h, ffn_overlap.h, rank_head.h)",
+      "fixed_point_format": "s32 dot x u0.31 scale -> s16.16 via s64 product, nearest ties away, overflow rejected",
+      "error_bound": {
+        "label": "MEASURED-HOST",
+        "observed_isolated_max_error_head_a": 8.58306884765625e-06,
+        "observed_isolated_max_error_head_b": 1.1444091796875e-05,
+        "observed_two_epilogue_cascade_max_logit_error": 0.0002359151840209961,
+        "top1_changes_raw": 0,
+        "top1_changes_sampler": 0,
+        "analytic_bound_formula": "abs(dot)/2^38 + 2^-17",
+        "analytic_bound_at_max_observed_abs_dot_1386254": 1.2672557204496115e-05,
+        "unmeasured_parts": "guest Q6 dot and scale ranges, integer requantizer, FFN/tile epilogues, whole-pipeline error"
+      },
+      "measurement_source": "epilogue_dev.json (host head simulation, not guest trace); bound recomputed on CPU",
+      "candidate_status": "not deployed; only head A/B measured"
+    },
+    {
+      "op": "input_row_dequant",
+      "current_float_use": "int code times float scale (input_row.h)",
+      "fixed_point_format": "s code x Q0.15 scale, scale carried to consumers",
+      "error_bound": {
+        "label": "UNMEASURED",
+        "value": null,
+        "missing_measurement": "input-row activation range and downstream error on DEV/guest traces"
+      },
+      "measurement_source": "none: no DEV stat covers input rows",
+      "candidate_status": "unpriced"
+    },
+    {
+      "op": "engram",
+      "current_float_use": "float row scale, RMS, sigmoid gate (x5v6_engram_real.h)",
+      "fixed_point_format": "integer row scales and RMS, LUT sigmoid",
+      "error_bound": {
+        "label": "UNMEASURED",
+        "value": null,
+        "missing_measurement": "Engram decode/norm/gate ranges and kernel error on DEV"
+      },
+      "measurement_source": "none: no DEV stat covers Engram",
+      "candidate_status": "unpriced"
+    },
+    {
+      "op": "sampler",
+      "current_float_use": "already integer ranking; only float is input logits (t75_sampler.c)",
+      "fixed_point_format": "block-s16 logits (one pow2 scale per vector), existing int32/int64 selection",
+      "error_bound": {
+        "label": "MEASURED-HOST",
+        "observed_max_rank_abs_error": 0.03706932067871094,
+        "analytic_bound": 0.041259765625,
+        "scale": 0.00048828125,
+        "top1_changes": 0,
+        "vectors": 8,
+        "saturated": 0,
+        "min_float_top2_margin": 4.138808250427246,
+        "unmeasured_parts": "guest Q6 equivalence, other windows"
+      },
+      "measurement_source": "dev_stats.json head_sampler_block_s16; bound = 169*scale/2 recomputed",
+      "candidate_status": "not guest Q6"
+    },
+    {
+      "op": "rope_residual_swiglu_head",
+      "current_float_use": "float (g3_rope.py, residual add, SwiGLU, head)",
+      "fixed_point_format": "fixed-point with bounded accumulators and function tables (unspecified)",
+      "error_bound": {
+        "label": "UNMEASURED",
+        "value": null,
+        "missing_measurement": "per-op error with these ops fixed-point; no characterization exists",
+        "context": {
+          "label": "MEASURED-HOST",
+          "scope": "hybrid: these ops stay FLOAT; value is the error of the substituted components only",
+          "hybrid_max_logit_abs_error": 0.0867304801940918,
+          "top1_changes": 0,
+          "missing_measurement": "fixed-point RoPE, residual, SwiGLU, final head with bounded accumulators and function tables"
+        }
+      },
+      "measurement_source": "hybrid_preserve_quality.json (does not substitute these ops)",
+      "candidate_status": "uncharacterized"
+    }
+  ]
+}
