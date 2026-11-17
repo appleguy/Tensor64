@@ -300,7 +300,7 @@ def main():
     ap.add_argument('--pc-limit', type=int, default=30); ap.add_argument('--calib', type=int, default=128)
     ap.add_argument('--threads', type=int, default=6); ap.add_argument('--tag', default='main')
     ap.add_argument('--sens', default=''); ap.add_argument('--sens-items', type=int, default=48)
-    ap.add_argument('--sens-base', default='w4_g32')
+    ap.add_argument('--sens-base', default='w4_g32'); ap.add_argument('--sens-group', type=int, default=1)
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
     from transformers import AutoTokenizer
@@ -363,9 +363,10 @@ def sensitivity(a, base, tok, items, hs, cache, ref, summ, sfile):
     """Swap one block (all 7 matrices) or one matrix type (all 64 layers) from the base format to a.sens; rest base.
     Weights are dequantized GPTQ codes in FP32 (mac=float): format sensitivity, not arithmetic."""
     sub_ref = {'lp': ref['lp'][:len(items)], 'gen': []}
-    out = a.out / f'sens.{a.sens}.on.{a.sens_base}.json'
+    G = a.sens_group
+    out = a.out / (f'sens.{a.sens}.on.{a.sens_base}.json' if G == 1 else f'sens.{a.sens}.on.{a.sens_base}.g{G}.n{len(items)}.json')
     res = json.loads(out.read_text()) if out.exists() else {}
-    keys = ['base'] + [f'block{li}' for li in range(64)] + [f'type:{t}' for t in TYPES]
+    keys = ['base'] + ([f'block{li}' for li in range(64)] if G == 1 else [f'grp{li}' for li in range(0, 64, G)]) + [f'type:{t}' for t in TYPES]
     for key in keys:
         if key in res:
             continue
@@ -373,6 +374,9 @@ def sensitivity(a, base, tok, items, hs, cache, ref, summ, sfile):
         if key.startswith('block'):
             li = int(key[5:])
             plan.update({f'{li}.{t}': a.sens for t in TYPES})
+        elif key.startswith('grp'):
+            g0 = int(key[3:])
+            plan.update({f'{li}.{t}': a.sens for li in range(g0, g0 + G) for t in TYPES})
         elif key.startswith('type:'):
             plan[key[5:]] = a.sens
         pf = cache / f'plan_{a.sens}_{key.replace(":", "_")}.json'

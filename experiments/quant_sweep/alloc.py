@@ -28,13 +28,21 @@ def unit_cost(f: str, types) -> float:
     return sum(T.mat_cost(f, *SHAPE[t])['pi_ms'] for t in types)
 
 
-def load_sens(out: Path, base: str, choices):
+def load_sens(out: Path, base: str, choices, tag: str = ''):
+    """Returns {fmt: {'base':..., 'block<l>': ..., 'type:<t>': ...}}; 4-block group files (grp<l0>) are expanded so
+    each block of a group carries dKL/G (additive model)."""
     s = {}
     for f in choices:
         if f == base:
             continue
-        p = out / f'sens.{f}.on.{base}.json'
+        p = out / f'sens.{f}.on.{base}{tag}.json'
         d = json.loads(p.read_text())
+        grp = sorted(int(k[3:]) for k in d if k.startswith('grp'))
+        if grp:
+            G = grp[1] - grp[0]
+            for g0 in grp:
+                for li in range(g0, g0 + G):
+                    d[f'block{li}'] = {'kl': d['base']['kl'] + (d[f'grp{g0}']['kl'] - d['base']['kl']) / G}
         if 'base' not in d or any(f'block{li}' not in d for li in range(64)):
             raise SystemExit(f'incomplete sensitivity file {p}')
         s[f] = d
@@ -84,10 +92,10 @@ def main():
     ap.add_argument('--choices', default='w2o_g32,w3_g32,w4_g32,w8_g32')
     ap.add_argument('--target-bpw', type=float, required=True); ap.add_argument('--gran', default='block')
     ap.add_argument('--head', default='w8_lpv_row'); ap.add_argument('--kv', default='int8_h64')
-    ap.add_argument('--name', default=None)
+    ap.add_argument('--name', default=None); ap.add_argument('--tag', default='.g4.n32')
     a = ap.parse_args()
     choices = a.choices.split(',')
-    sens = load_sens(a.out, a.base, choices)
+    sens = load_sens(a.out, a.base, choices, a.tag)
     us = units(sens, a.base, choices, a.gran)
     # budget: body PI ms of a uniform plan at the target bits/weight (interpolated between the uniform formats)
     body_params = sum(o * i for _, o, i in T.MATS) * 64
