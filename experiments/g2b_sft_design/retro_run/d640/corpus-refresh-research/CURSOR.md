@@ -613,3 +613,10 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Resent a precise manifest schema approve/correct request to `t64-tok-sonnet` (doc_id, source, license, url_origin, rights_note, d640_tokens, content_hash, dedup_cluster, quality_score, decontam_status, shard_offset, text_normalization plus source-specific provenance/split) and asked if it meets tokenizer provenance-clean fit requirements. It is queued to mailbox; no response claimed.
 - CC tokenizer PID 4912 remains live. Outstanding source coverage, P2 rights, explicit schema agreement, global exact/near dedup, final quality including language ID, full decontam13 and final outputs remain.
 - Next: poll PID 97435, verify complete row count/hash/rights fields, check schema inbox, continue advancing full CC tokenization and cross-source gates.
+
+
+## Pass 110 — P2 re-tokenization confirmed live and advancing
+- Polled the existing P2 worker session (PID 97435) and confirmed progress, not a stale handle: emitted 200,704 complete rows / 243,750,292 D640 tokens at the latest flushed batch; output file has subsequently reached 210,931 lines / 55 MB while the process remains CPU-active. Keep this exact worker running. Target SQLite table has 789,952 docs; no completion claim yet.
+- The P2 output retains null license and an explicit unresolved-rights note for every document, so even completed provenance/tokenization is not clean-corpus admission.
+- Manifest-schema request remains unanswered in mailbox; no schema agreement asserted. Continue checking; pipeline stays incomplete on every global gate.
+- Next: poll session 74896/PID 97435 until it exits normally, validate exact count/hash and sample fields, then continue CC and source-wide dedup/quality/decontamination.

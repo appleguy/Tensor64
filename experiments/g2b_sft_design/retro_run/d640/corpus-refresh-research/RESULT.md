@@ -1,4 +1,4 @@
-Incomplete: pass 109 — current P2 re-tokenization is running for provenance audit; schema request resent; all global corpus gates remain incomplete.
+Incomplete: pass 110 — current P2 provenance/tokenization pass has emitted 200,704/789,952 rows and remains live; final gates incomplete.
 Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
@@ -304,5 +304,12 @@ Latest: Common Corpus acquisition complete (320/320 G4a shards, 143,308,291,891 
 - Resent a precise manifest schema approve/correct request to `t64-tok-sonnet` (doc_id, source, license, url_origin, rights_note, d640_tokens, content_hash, dedup_cluster, quality_score, decontam_status, shard_offset, text_normalization plus source-specific provenance/split) and asked if it meets tokenizer provenance-clean fit requirements. It is queued to mailbox; no response claimed.
 - CC tokenizer PID 4912 remains live. Outstanding source coverage, P2 rights, explicit schema agreement, global exact/near dedup, final quality including language ID, full decontam13 and final outputs remain.
 - Next: poll PID 97435, verify complete row count/hash/rights fields, check schema inbox, continue advancing full CC tokenization and cross-source gates.
+
+
+## Pass 110 — P2 re-tokenization confirmed live and advancing
+- Polled the existing P2 worker session (PID 97435) and confirmed progress, not a stale handle: emitted 200,704 complete rows / 243,750,292 D640 tokens at the latest flushed batch; output file has subsequently reached 210,931 lines / 55 MB while the process remains CPU-active. Keep this exact worker running. Target SQLite table has 789,952 docs; no completion claim yet.
+- The P2 output retains null license and an explicit unresolved-rights note for every document, so even completed provenance/tokenization is not clean-corpus admission.
+- Manifest-schema request remains unanswered in mailbox; no schema agreement asserted. Continue checking; pipeline stays incomplete on every global gate.
+- Next: poll session 74896/PID 97435 until it exits normally, validate exact count/hash and sample fields, then continue CC and source-wide dedup/quality/decontamination.
 
 Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.
