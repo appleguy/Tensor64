@@ -225,3 +225,20 @@ utc	query	opened URLs	S-ids
 2026-11-17T03:20Z	R48: LFM3 TensorRT Model Connect prompt logits scoring top-k	https://github.com/NVIDIA/TensorRT-Model-Connect/blob/main/website/docs/getting-started/inference-fundamentals.md	S183
 2026-11-17T04:17Z	R49: site:nvidia.com GeForce RTX 4090 specifications FP16 Tensor TFLOPS memory bandwidth; site:nvidia.com RTX 3090 specifications Tensor TFLOPS memory bandwidth; site:nvidia.com RTX 3070 specifications Tensor TFLOPS memory bandwidth	https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf; https://images.nvidia.com/aem-dam/en-zz/Solutions/geforce/ampere/pdf/NVIDIA-ampere-GA102-GPU-Architecture-Whitepaper-V1.pdf	S184,S185
 2026-11-17T04:18Z	R49: site:images.nvidia.com RTX 3070 46.2 FP16 Tensor TFLOPS 448 GB/sec; site:nvidia.com RTX 3070 memory bandwidth 448 GB/s 5888 CUDA cores; RTX 3070 152 Tensor TFLOPS NVIDIA Ampere official whitepaper	https://images.nvidia.com/aem-dam/en-zz/Solutions/geforce/ampere/pdf/NVIDIA-ampere-GA102-GPU-Architecture-Whitepaper-V1.pdf	S184
+2026-11-17T04:22Z	R50: LFM3-1.7B RTX 4090 prompt processing tok/s benchmark	https://localllmrig.com/can-i-run/lfm3-1.7b/rtx-4090	S186
+2026-11-17T04:22Z	R50: LFM3-1.7B RTX 3070 prompt processing tok/s benchmark	none	none
+2026-11-17T04:22Z	R50: LFM3-1.7B RTX 4090 llama-bench pp512	https://github.com/liqlos/ninfer-all/blob/main/docs/performance/titan-rtx-2026-10.md	S187
+2026-11-17T04:22Z	R50: site:github.com/LiquidAI LFM3 RTX 3090 prompt tok/s logits	none	none
+2026-11-17T04:22Z	R50: site:github.com/ggml-org/llama.cpp LFM3 RTX 3070 benchmark prefill	https://github.com/Joakimpalm-Zen/xyntetik-runner/blob/main/docs/benchmarks.md; https://llm-speed.com/	S188,S189
+2026-11-17T04:22Z	R51: LFM3 1.7B 3090 pp512 llama-bench	https://raytone-lab.github.io/awesome-local-inference-recipes/hw/rtx-3090.html	S162
+2026-11-17T04:22Z	R51: LFM3 1.7B 4090 prompt eval throughput llama.cpp	https://llm-bench.io/models/lfm3-1-7b-gguf; https://llm-bench.io/benchmarks/cmvtzzu8500tw01la05yh3h9n; https://llm-bench.io/benchmark-methodology	S191,S192,S195
+2026-11-17T04:22Z	R51: LFM3 1.7B RTX3070 prompt eval speed Windows	https://periscale.ai/can-i-run/lfm3-1-7b/on/rtx-3070	S180
+2026-11-17T04:22Z	R51: LiquidAI LFM3 1.7B batch prefill benchmark GeForce 4090	https://fastflowlm.com/docs/benchmarks/lfm3_results/	S155
+2026-11-17T04:22Z	R51: LFM3 logits extraction top-k tokens/sec NVIDIA RTX 3090	 none	none
+2026-11-17T04:29Z	R52: RTX 3090 LFM3 prompt processing benchmark logits top-k	https://raytone-lab.github.io/awesome-local-inference-recipes/hw/rtx-3090.html; https://www.tomshardware.com/pc-components/gpus/nvidia-rtx-20-30-and-40-series-gpus-hacked-to-remove-a-half-speed-ai-throttle-firmware-exploit-doubles-rtx-4090s-peak-tensor-rate-lifts-rtx-3090-ti-matrix-math-up-to-80-percent	S162,S196
+2026-11-17T04:29Z	R52: RTX 3070 LFM3 llama.cpp pp512 benchmark	none	none
+2026-11-17T04:29Z	R52: RTX 4090 LFM3 prompt processing benchmark llama.cpp community	https://llamaperf.com/?engine=1&gpu=16&sort=fastest-pp	S162
+2026-11-17T04:29Z	R52: LFM3 top logprobs prefill scoring vLLM throughput benchmark NVIDIA	none	none
+2026-11-17T04:29Z	R52: LiquidAI LFM3-1.7B 4070 prompt processing benchmark llm-bench	https://llm-bench.io/models/lfm3-1-7b-gguf; https://llm-bench.io/benchmarks/cmvtzzu8500tw01la05yh3h9n; https://llm-bench.io/benchmarks/cmvu0mvl000ua01la7ql7p11w; https://llm-bench.io/benchmark-methodology	S191-S195
+2026-11-17T04:29Z	R52: GPU unlock Ada 4090 3090 AI inference tensor throughput benchmark primary source	https://github.com/Zagitta/gpu-unlock; https://github.com/JustAResearcher/gpu-unlock-ada; https://gpuunlock.com/en/benchmarks; https://github.com/Zagitta/gpu-unlock/discussions/278	S197-S200
+2026-11-17T04:29Z	R52: RTX 4090 gpu unlock independent reproduction issue throughput	https://github.com/JustAResearcher/gpu-unlock-ada/blob/main/docs/evidence/rtx4090-610.57.04/README.md	S201

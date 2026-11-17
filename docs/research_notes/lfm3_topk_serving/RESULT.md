@@ -5,8 +5,15 @@ Incomplete: FINALIZE pass, final ChatGPT Web round did not dispatch; target-card
 - Scaling the uncontrolled ~21.7K RTX3090 vanilla-prefill report by compute peaks yields arithmetic proxies ~12.4K (3070) and ~50.5K (4090) tok/s, but they are **not expected top-K scoring rates**: workload precision, compute-vs-bandwidth limit, sequence/context and row-logit transfer are unverified. Keep target-card top-K scores unmeasured; do not use these proxies as forecasts.
 - No new topic; M1 `d12fb4` is still not reviewed and the final Web round has not run. Searches logged in `SEARCHES.tsv`; source notes/PDFs S184-S185 saved under `sources/`.
 
-Next-difficulty: 4.0 — complete queued M1 review, then synthesize M2 gaps and route integration without bypassing Web FIFO.
+## Pass 25: new benchmark-corpus checks (same throughput topic)
+- R50 searched five distinct exact RTX-card/model throughput queries. A current RTX4090 model page gives only estimated generation speed; NInfer reports RTX3090 prompt processing for unrelated models; Xyntetik reports reproducible RTX3070 pp for unrelated models. None measures LFM3 top-K.
+- Downloaded and searched the full llm-speed 2026-11-06 CSV (803 run records): no LFM3/Liquid row. This strengthens only the corpus-bounded negative, not a claim that no benchmark exists elsewhere. Sources S186-S190 saved; no serving-rank change.
+- M1/M2 still required; queued M1 remains unreviewed.
 
+## Pass 26: adjacent Ada LFM3 prefill benchmark
+- R51 surfaced llm-bench.io's four community LFM3-1.7B-GGUF runs. Three RTX4070/12GB Q4_0 runs report PP 7,844.5–9,116.9 tok/s; one is 262K context. The detailed 131K run used Unsloth Studio v0.4.98+102, Q4_0 weights, q8_0 KV and thinking on. Methodology confirms PP is prompt-token count divided by measured prefill time, but these are single conversational scenarios, community-submitted, no automatic plausibility checking, and no top-K output.
+- This is the closest additional NVIDIA LFM3 prefill measurement, but RTX4070 is not the requested 3070/3090/4090 and cannot safely scale across quant, context and runtime. It reinforces withholding numeric top-K forecasts; no target-card score-rate conclusion changes. S191-S195 saved; no new research topic.
+- M1 remains queued/unreviewed; M2 final round still not run.
 
 ## Pass 13 update: release-specific SGLang gate and vLLM endpoint coverage
 - **SGLang release gate confirmed:** v0.5.23's tagged scheduler code skips finished/retracted requests before advancing the flat prompt-logprob cursor, matching #36938; #36939 remains open. Exclude this release for concurrent input-logprob batches where that condition can occur; require the merged fix plus a mixed-batch regression.
@@ -120,3 +127,10 @@ Operational follow-up: admission queue confirms M1 ticket d12fb4 still pending b
 Queue advance: fresh pump dispatched the older FIFO ticket 7242b3 first; confirmed by its sent marker. M1 d12fb4 is now FIFO #1 but pending (no marker); occupancy 2/2. Do not duplicate or bypass. Final Web/M1 review pending.
 
 Owner-seat routing update: tensor64-lead diagnosed the mount mismatch (M2 cannot see lane directories); do not bypass/retry tickets. FYI result now sent to owning seat `t64-tok-sonnet`. M1 d12fb4 remains FIFO #1 pending; first ticket 7242b3 is generating. Wait until pump log clears the lock error before retrying M1. Goal remains active.
+
+## Pass 27: tensor-unlock claims do not support a speed multiplier
+- R52 ran seven distinct exact-card/model and adjacent-performance queries. The only new benchmark lead was an experimental GPU tensor-rate unlock, not an LFM3 result. Primary project evidence says selected FP16/BF16 FP32-accumulate matrix paths rise substantially, while INT8/INT4/FP8 paths are unchanged; its own 4090 evidence includes one quantized MoE 8K prefill at 0.983x. A separate owner report measured GEMM/image workloads, not language-model scoring.
+- This is a platform caveat, not a recommended change for W680: no unlocking, driver/firmware change, or target workload test was performed. Since the t-train target score path is quantized GGUF and Windows, do not apply claimed FP16 tensor speedups to the expected-rate estimate. Existing card-specific target top-K rates remain unmeasured. Sources S196-S201.
+- R51 search log corrected to include the opened second RTX4070 run and model index; no benchmark conclusion change. M1 remains queued/unreviewed; M2 has not run.
+
+Next-difficulty: 4.0 — resolve FIFO Web delivery/review and finish evidence-bounded ranking without extrapolating unlock or adjacent-card rates.
