@@ -1,4 +1,4 @@
-Incomplete: pass 77 adds a fifth folder sample, but 320-shard capacity, global dedup, heldout filtering, and M1/M2 remain.
+Incomplete: pass 78 adds a sixth folder sample, but 320-shard capacity, global dedup, heldout filtering, and M1/M2 remain.
 
 ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 tokens measured from per-record serialization with tokenizer SHA 27ac228a…c611 (CC0 applies to this database only; not linked manuals). Pan Docs adds 107,350 measured D640 body tokens under CC0. Combined confirmed local-source retro corpus ~6.49M tokens before cross-source dedup. At a 4x repetition budget it supports only ~0.40% of 6.5B and ~0.20% of 13B; at 5% share it repeats ~51x/~102x. Not enough for substantial retro steering. Evidence `sources/S129.md` and `S133.md`; reproducible data/script reside under shared tmp.
 
@@ -171,5 +171,8 @@ Pass 76: folder 4 sample yielded 96.075M exact-unique D640 tokens from 11,039 el
 
 
 Pass 77: folder 5 yielded 96.772M D640 exact-unique tokens from 11,248 eligible docs. Across five folder-index samples yield ranges 86.23M–102.85M per selected shard; this convenience sample is not a full-manifest estimate or globally deduplicated count. Receipt/script `cc_measure_single_shard_pass77.json` / `.py`.
+
+
+Pass 78: folder 6 yielded 93.566M D640 tokens from 11,262 exact-unique eligible docs. Six folder-index shards span 86.23M–102.85M, but are not a probability sample and lack cross-shard dedup; full pool remains unknown. See `cc_measure_single_shard_pass78.json` / `.py`.
 
 Next-difficulty: 4.0 — remaining work requires full candidate tokenization and global dedup, source-quality/heldout filtering, and required Web reviews.
