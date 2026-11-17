@@ -1,5 +1,5 @@
-Incomplete: Arc/Pan manifests regenerated at 02:01 local after old exact/near/quality outputs; all global dedup and final audit must be rerun on current contents.
-Retro: Arcade manifest IDs are now unique; structural quality pass kept 4,260/4,320 (60 sparse rows dropped; 20 id-less technical boards kept); targeted Go tests pass.
-Current quality PID 80399/session 12053 processes all 320 manifest paths; log `/Volumes/NVM/Tensor64-Private/working/corpus-build-20261117/logs/global_quality_structured_v2b.log`; English filter remains a stopword/source-metadata proxy, no independent LID yet.
-Stale decontam PID 54461 stopped; partial staging preserved at `/Volumes/NVM/Tensor64-Private/working/corpus-build-20261117/decontam/.d640_standard_13gram_20261117.staging-54461-3934af1eb114`; schema t64-tok-sonnet-confirmed; code commits cff905d9/cba06f13.
-Next-difficulty: 4.0 finish quality, rerun exact+near+merge, rematerialize, decontaminate the current fit set and emit the final manifest/source recommendation.
+Incomplete: global exact refresh v3 is running over all 320 current manifests; log `/Volumes/NVM/Tensor64-Private/working/corpus-build-20261117/logs/global_exact_refresh_v3.log`; prior path-only exact outputs are stale.
+Quality: 21,711,380 docs; kept 21,447,527, dropped 263,853 (1.22%); rules: boiler 35,000, digit 6,838, garble 10,946, low-stopword 106,362, non-ASCII 3,479, repeats 3,898, short 115,815, structure 60, symbol 1,645.
+Spot-checks read dropped and borderline examples across all 9 rules; English gate for CC is exact English+Written row metadata; independent per-doc LID still needs resolving for final fit tier.
+Arcade structural pass kept 4,260/4,320; schema t64-tok-sonnet-confirmed; prior code commits cff905d9/cba06f13; quality scan command `dedup_structured_v2 quality -workers 0`, ~30m, log `global_quality_structured_v2b.log`.
+Next-difficulty: 4.0 finish exact+near+merge on current content, fit materialization, full 13-gram audit, retro LID/provenance and final manifest/recommendation.
