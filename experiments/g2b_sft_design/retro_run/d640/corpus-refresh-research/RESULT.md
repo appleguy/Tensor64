@@ -1,4 +1,4 @@
-Incomplete: pass 88 build continues; 178/320 Common Corpus shards SHA-verified, 48 tokenized (527,912 docs / 4.346B normalized D640 tokens); 2 FineWeb shards tokenized; P2 and resumed acquisition tokenizers active. Global dedup, quality and full decontamination remain.
+Incomplete: pass 88 build live; 219/320 Common Corpus shards SHA-verified, 57 tokenized (632,670 docs / 5.254B normalized D640 tokens); two FineWeb shards tokenized (1.625M docs / 1.986B tokens); P2 and remaining sources processing.
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
 Incomplete: pass 86 found zero exact 13-gram hits in the ten-shard sample against available refs; heldout200/full-corpus scans, all-320 dedup, quality and M1/M2 remain.
 
@@ -263,3 +263,7 @@ Next-difficulty: 4.0 — remaining acquisition and corpus-wide dedup, quality an
 Latest checkpoint: 178/320 Common Corpus files checksum-complete (80,507,445,519 bytes); 48 tokenization manifests (527,912 eligible docs / 4,346,026,485 D640 tokens). FineWeb-Edu 2 files tokenized (1,625,368 docs / 1,985,688,148 tokens); DCLM/Cosmopedia not yet complete. P2 retokenization wrote 154,697,392 bytes and remains in flight. Live aria2c PID 44875; resumed CC/Vault tokenizers PIDs 94834/95408; P2 PID 62595. The earlier CC/Vault tokenizer sessions terminated with KeyboardInterrupt; marker-verified resume restarted them and preserves complete shards.
 
 Next-difficulty: 4.0 — full acquisition, all-source dedup, quality and heldout remain.
+
+Latest live checkpoint: 219/320 Common Corpus shards checksum-complete (98,305,154,639 bytes); 57 shard manifests cover 632,670 eligible docs / 5,254,330,912 normalized D640 tokens. FineWeb-Edu: 2 files, 1,625,368 docs / 1,985,688,148 D640 tokens. P2 current-mix JSONL currently 365,550,475 bytes. Current process IDs: aria2c 44875, P2 62595, CC 94834, Vault 95408.
+
+Next-difficulty: 4.0 — acquisition plus full-source dedup, quality and heldout auditing remain.
