@@ -82,6 +82,7 @@ def run(a):
                 ids = encode(tok, q, mode)
                 assert len(ids) <= 40, (q, len(ids))  # Monad's template alone is ~23 tokens; context stays <=64 via the max_new cap below
                 g = gen(m, ids, stops)
+                print(v, mode, i, len(g), flush=True)
                 rows.append({'model': a.name, 'variant': v, 'mode': mode, 'i': i, 'prompt': q, 'prompt_len': len(ids), 'gen_ids': g,
                              'text': tok.decode(g, skip_special_tokens=False)})
         print(v, 'done', flush=True)
