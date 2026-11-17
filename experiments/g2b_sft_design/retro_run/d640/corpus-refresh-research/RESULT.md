@@ -1,4 +1,4 @@
-Incomplete: pass 105 — all currently acquired FineWeb, DCLM and Cosmopedia files are tokenized; CC v1 has 118/320 shards. FineWeb/Cosmopedia acquisitions are partial, quality scan active, schema and final global gates remain.
+Incomplete: pass 106 — provisional quality rates and 32-sample review recorded; full corpus, source rights/completeness, schema, dedup, language-ID quality and decontamination remain.
 Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
@@ -275,5 +275,13 @@ Latest progress at pass89 start: pinned CC 248/320 SHA-verified (110,484,207,105
 Next-difficulty: 4.0 — the cross-source corpus build is still underway.
 
 Latest: Common Corpus acquisition complete (320/320 G4a shards, 143,308,291,891 bytes; all present with exact manifest sizes, per-file SHA256 was required by aria2). Correct-normalizer v1 tokenization currently has 13 CC shards (139,110 docs / 1,130,572,674 tokens) and one FineWeb shard (812,684 docs / 1,021,881,730 tokens). P2 v1 rewrite is active; other Vault source groups are not yet processed with v1.
+
+
+## Pass 106 — completed provisional quality scan; corrected eligible-row accounting
+- Re-read TASK/GOAL/CURSOR and verified native goal active. Primary tokenizer remains frozen SHA 27ac228a…c611; agent correction confirms 4918b865 is auxiliary only.
+- Quality worker PID 66412 finished. The frozen input was 96 Parquet manifests (89 CC, 4 FineWeb, 3 DCLM), not the later-growing tokenized corpus: 5,754,421 scored, 5,677,641 kept, 76,780 dropped (1.333%). Reason counts: low-stopword 30,242; symbol 463; repeated lines 1,074; short 33,627; garble 3,251; non-ASCII 1,041; digit-heavy 1,857; boilerplate 10,827. Mean score .77646. Reviewed 32 excerpts sampled across 16 keep/drop reason files. Findings include valid Arabic/Greek/classical text and short legal decisions rejected, digit-heavy tables may be valid, and a legitimate eBook hit boilerplate; therefore rates are diagnostic, not an accepted threshold. Full notes/samples at `experiments/g2b_sft_design/corpus_build/data/quality_partial_pass100.jsonl` and sibling `quality_partial_pass100_samples/` (ignored generated data).
+- Important correction: earlier cursor “rows” figures for CC were raw parquet rows, not eligible selected documents. Correct v1 selected counts at this checkpoint: CC 1,464,493 eligible docs / 12,399,115,717 tokens (128 complete markers); FineWeb 3,250,736 / 4,053,214,728; DCLM 3,112,000 / 5,168,153,410; Cosmopedia 1,505,156 / 1,363,301,463. Do not use historical CC `rows` as eligible counts. These are candidate totals, before global dedup/quality/contamination; CC tokenizer PID 4912 still live.
+- Still missing: explicit manifest-schema agreement; complete FineWeb (4/234) and Cosmopedia (4/104) acquisition; P2 rights admission (all license null); retro support; production quality including language-ID (current heuristic scan lacks it); global exact/near dedup; full decontam13 and final manifest/summary. The provisional scan does not cover P2/retro, later markers, or the full acquisition.
+- Next: keep the existing CC tokenizer running; obtain schema response; resolve source completeness/rights and add language-ID, then run full global dedup, quality and decontam gates. No completion claim.
 
 Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.
