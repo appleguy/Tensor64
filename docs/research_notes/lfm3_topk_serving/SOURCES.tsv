@@ -66,3 +66,14 @@ https://www.quantdiff.com/logs/20261027T223256_lfm3-1.7b--lmstudio-community--q8
 https://www.quantdiff.com/logs/20261027T223256_lfm3-1.7b--lmstudio-community--q8_0/llama_bench.log	2026-11-17	product	Raw llama-bench output is available with run record; performance is Apple M2 Pro, not NVIDIA targets.
 https://www.quantdiff.com/data/	2026-11-17	product	Open data export and benchmark dataset/data code are available for independent reproduction.
 https://huggingface.co/models	2026-11-17	product	Generic model catalogue was incidentally opened; no task evidence.
+https://nvidia.github.io/TensorRT-Model-Connect/models-recipes/overview/	2026-11-17	docs	Current official matrix lists LFM3-1.7B BF16 and FP16 single-device text-generation recipes.
+https://nvidia.github.io/TensorRT-Model-Connect/models-recipes/model-recipes/families/lfm3/	2026-11-17	docs	Dedicated LFM3 family owns Python builder, native runtime DSO, and tests; only BF16/FP16 text-generation recipes.
+https://nvidia.github.io/TensorRT-LLM/models/supported-models.html	2026-11-17	docs	Current TRT-LLM support matrix lists architecture capabilities; LFM3 not found in model-feature matrix.
+https://github.com/ggml-org/llama.cpp/blob/master/include/llama.h	2026-11-17	repo	C API documents selected output logits rows stored contiguously and `llama_get_logits_ith`; full-vocab rows, not top-k-only output.
+https://github.com/ggml-org/llama.cpp/blob/master/tools/cli/README.md	2026-11-17	docs	CLI top-k argument is a sampler/generation setting; not a prompt prefill all-position top-K scoring API.
+https://nvidia.github.io/TensorRT-Model-Connect/getting-started/overview/	2026-11-17	docs	Getting started caveat: GPT-2 run establishes environment only, not every model/hardware profile.
+https://nvidia.github.io/TensorRT-Model-Connect/user-guides/overview/	2026-11-17	docs	Guides distinguish build/run/serve/benchmark tasks; exact model+task recipe is required for support.
+https://nvidia.github.io/TensorRT-Model-Connect/getting-started/environment-and-repro/	2026-11-17	docs	Release wheels currently Linux aarch64 only; x86_64 requires source build with Docker, NVIDIA Container Toolkit.
+https://nvidia.github.io/TensorRT-Model-Connect/getting-started/installation/	2026-11-17	docs	Same deployment boundary: no x86_64 wheels yet, source build on Linux x86_64; no Windows native route.
+https://nvidia.github.io/TensorRT-Model-Connect/release-support/overview/	2026-11-17	docs	Docs track Latest development branch; no tagged release snapshot at checked time.
+https://nvidia.github.io/TensorRT-Model-Connect/user-guides/validate-benchmark/	2026-11-17	docs	Benchmark evidence requires fixed workload, warmup, repetitions, timing boundary, hardware/software cohort and quality gate.
