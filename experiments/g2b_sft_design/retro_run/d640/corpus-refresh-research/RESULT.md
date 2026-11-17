@@ -1,7 +1,9 @@
-Incomplete: pass 30, SmolLM and public-source suitability advanced, 3 primary card sources added, next quantify unique pools and repetition evidence.
+Incomplete: pass 31, sparse-model repetition evidence advanced, 4 sources added, next validate official Engram and source-level counts.
 
-Prospective standard: SmolLM-Corpus is a plausible recipe seed at this model scale, not yet a cleared D640 standard: its published 220B FineWeb-Edu-Dedup count is in GPT-2 tokens, with Cosmopedia-v2 (Mistral token length) and Python-Edu (Stack v2 source license) components; measure exact overlap and D640 unique supply before selecting shares. DCLM-Baseline card explicitly says research-only; exclude production standard pending clarification. FineWeb-Edu reports 1.3T threshold-3 / 5.4T threshold-2 tokens with ODC-By and Common Crawl terms, but no D640 dedup count.
+Repetition evidence is mixed, not a universal epoch ceiling: a 2026 MoE preprint reports 80M MoEs begin degrading near 4x repeats and more sparsity worsens effects; ICML 2026 sparse scaling finds delayed saturation and tests through 16 epochs. Neither is D640-calibrated. D640 should use unique-token supply and per-source exposure, with heldout checkpoint curves; do not certify “safe epochs” from one paper. An independent Engram replication reports perplexity but no downstream benefit at much larger models; not canonical evidence for D640.
 
-Local source: `mix_manifest.json`; historical replay caveats `EXPOSURE_AUDIT.md`. Current-source scan/answer overlap triage: `EVAL_SCAN_RECEIPT.json`, `EVAL_SCAN_ADJUDICATION.md`. New primary evidence: `sources/S122.md`–`S124.md`; pass trail `CURSOR.md`, `SOURCES.tsv`, `SEARCHES.tsv`. Still missing token-exact candidate mixture, rights-cleared retro volume, full decontamination, repetition answer, saturation, M2 and integration.
+Current leading recipe candidate: SmolLM-Corpus (pass 30), but exact D640 unique counts/source licensing/overlap and retro cleared supply remain unmeasured. DCLM baseline card says research-only. Details and source passages: `CURSOR.md`, `SOURCES.tsv`, `sources/S125.md`–`S128.md`.
 
-Next-difficulty: 4.0 — cross-source dedup/licensing and small sparse-model replay evidence still need reconciliation.
+Still missing: exact globally deduped candidate mix counts at D640 tokenizer, rights-cleared retro quantity, D640-specific training horizon, M1 review/M2, saturation/integration.
+
+Next-difficulty: 4.0 — must unite legal/source component details, unique-token measurement and model-specific evaluation.

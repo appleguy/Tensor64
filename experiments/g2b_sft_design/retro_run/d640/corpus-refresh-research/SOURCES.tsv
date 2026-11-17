@@ -19,3 +19,7 @@ https://www.regvault.org/terms	2026-11-17	docs	REG-Vault terms prohibit commerci
 https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu	2026-11-17	docs	Primary card: ODC-By and Common Crawl terms; 1.3T threshold-3 or 5.4T threshold-2 reported tokens; code likely sparse; streamable.
 https://huggingface.co/datasets/mlfoundations/dclm-baseline-1.0	2026-11-17	docs	Primary card explicitly restricts intended use to research, despite CC-BY metadata; do not adopt as production standard without upstream clarification.
 https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus	2026-11-17	docs	Primary card bundles 220B FineWeb-Edu-Dedup, 39M Cosmopedia-v2 rows and Python-Edu; licenses and tokenizers are not uniform D640 counts.
+https://arxiv.org/abs/2609.11917	2026-11-17	paper	Primary preprint finds 80M MoEs begin degrading around 4x repeats, earlier with increased sparsity; not a D640-specific epoch rule.
+https://proceedings.mlr.press/v306/wu26bl.html	2026-11-17	paper	ICML 2026 sparse data-constrained scaling studies up to 16 epochs and reports delayed data saturation; supports no universal safe repeat count.
+https://www.jmlr.org/papers/volume26/24-1000/24-1000.pdf	2026-11-17	paper	JMLR data-constrained scaling reports repeated tokens have diminishing value but can be compute-optimal; its C4 fit does not prescribe D640 epochs.
+https://github.com/t-hertel/Engram/blob/main/paper.md	2026-11-17	repo	Independent Engram replication reports perplexity gains without downstream task gains at 0.5B–4B; not a canonical Engram study or D640 result.
