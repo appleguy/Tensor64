@@ -1,0 +1,430 @@
+/* CPU data-path probe (Beads b-5fbif.9).
+ *
+ * Measures the fastest ways data gets into and out of the VR4300: cached
+ * 64-bit LD/SD streams (D-cache line fill and write-allocate), stores through
+ * CACHE Create Dirty Exclusive (no fill), forced Hit Writeback Invalidate,
+ * uncached LD/LW/SD/SW, CPU reads/writes of SP DMEM and CPU reads direct from
+ * cartridge space.  Every row runs alone, under a concurrent PI DMA, under a
+ * concurrent SP DMA (an RSP loop streaming 2 KiB RDRAM->DMEM reads back to
+ * back) and under both (the PI+SP+CPU triple contention).
+ *
+ * Output: T64CPU lines on the SC64 USB log (console) or ISViewer (Ares).
+ * Ticks are CP0 Count (TICKS_PER_SECOND, 46.875 MHz nominal).  Each timed
+ * window has interrupts masked; cache maintenance, DMA issue and validation
+ * are outside it.  PI DMA uses DOM1 (5,4,15,0) "fast" timing inside windows and
+ * the (5,5,15,1) control timing for all debug output.  Build-only lane: the
+ * console lane runs this through run_physical.py under sc64_session. */
+#include <libdragon.h>
+#include <inttypes.h>
+#include <stdint.h>
+#include <string.h>
+#include "../crash_recovery.h"
+#include "../sc64aux.h"
+#include "../common/t64_status.h"
+
+#ifndef T64_BUILD_SHA
+#define T64_BUILD_SHA "unknown"
+#endif
+
+DEFINE_RSP_UCODE(rsp_dma_loop);
+
+#define KB 1024u
+#define STREAM (64u * KB)       /* cached stream rows: 8x the 8 KiB D-cache */
+#define UNC (16u * KB)          /* uncached / DMEM / cart rows */
+#define WARM (4u * KB)
+#define WBB (8u * KB)           /* forced-writeback row: the whole D-cache */
+#define DMEM_ROW (1u * KB)      /* DMEM 0x000..0x3FF, 16 passes = 16 KiB */
+#define DMEM_PASSES (UNC / DMEM_ROW)
+#define REPS 7u
+#define PI_BYTES (512u * KB)    /* ~27 ms at the measured 19.47 MB/s fast PI */
+#define PAYLOAD_CART 0x10200000u   /* append_payload.py: 2 MiB at ROM+2 MiB */
+#define CART_ROW_CART (PAYLOAD_CART + 0x100000u)
+#define SP_COUNTER_OFF 0x7F0u
+#define SP_BASE_OFF 0x7F4u
+#define SP_DMA_BYTES 2048u
+#define IDLE_TICKS 93750u       /* 2 ms nominal */
+
+#define PI_DRAM (*(volatile uint32_t *)0xA4600000u)
+#define PI_CARTA (*(volatile uint32_t *)0xA4600004u)
+#define PI_WRLEN (*(volatile uint32_t *)0xA460000Cu)
+#define PI_STAT (*(volatile uint32_t *)0xA4600010u)
+#define PI_LAT (*(volatile uint32_t *)0xA4600014u)
+#define PI_PWD (*(volatile uint32_t *)0xA4600018u)
+#define PI_PGS (*(volatile uint32_t *)0xA460001Cu)
+#define PI_RLS (*(volatile uint32_t *)0xA4600020u)
+
+static uint64_t srcbuf[STREAM / 8] __attribute__((aligned(16)));
+static uint64_t dstbase[(STREAM + 8 * KB) / 8] __attribute__((aligned(16)));
+static uint64_t warmbuf[WARM / 8] __attribute__((aligned(16)));
+static uint64_t spring[64 * KB / 8] __attribute__((aligned(16)));
+static uint8_t pibuf[PI_BYTES] __attribute__((aligned(16)));
+static uint64_t *dst;            /* dst - src == 4 KiB (mod 8 KiB): no index alias */
+
+static uint64_t sum_src, sum_src_even, sum_src_unc, sum_src_unc_w, sum_warm, sum_dmem, sum_cart;
+static uint64_t g_seed;
+static uint32_t g_dmem_last;
+
+enum { C_SOLO = 0, C_PI = 1, C_SP = 2, C_PISP = 3, NCOND = 4 };
+static const char *const cname[NCOND] = {"solo", "pi", "sp", "pisp"};
+
+static inline uint32_t payload_word(uint32_t k) { return (k * 0x9E3779B1u) ^ 0xA5A5F00Du; }
+
+static void dom1_set(uint32_t lat, uint32_t pwd, uint32_t pgs, uint32_t rls)
+{
+    while (PI_STAT & 3u) {}
+    PI_LAT = lat; PI_PWD = pwd; PI_PGS = pgs; PI_RLS = rls;
+}
+static void dom1_fast(void) { dom1_set(5u, 4u, 15u, 0u); }
+static void dom1_control(void) { dom1_set(5u, 5u, 15u, 1u); }
+static void pi_wait_idle(void) { while (PI_STAT & 3u) {} }
+
+static inline void cache_cde(volatile void *p) { __asm__ volatile("cache 0x0D, 0(%0)" :: "r"(p) : "memory"); }
+static inline void cache_hwbi(volatile void *p) { __asm__ volatile("cache 0x15, 0(%0)" :: "r"(p) : "memory"); }
+
+/* ---------------------------------------------------------------- kernels */
+static uint64_t k_idle(void)
+{
+    uint32_t t = C0_COUNT();
+    while (C0_COUNT() - t < IDLE_TICKS) {}
+    return 0;
+}
+
+static uint64_t ld_stream(const volatile uint64_t *p, unsigned n)
+{
+    uint64_t a = 0, b = 0;
+    for (unsigned i = 0; i < n; i += 4) { a += p[i]; b += p[i + 1]; a += p[i + 2]; b += p[i + 3]; }
+    return a + b;
+}
+static uint64_t k_ld_warm(void)
+{
+    uint64_t s = 0;
+    for (unsigned pass = 0; pass < STREAM / WARM; pass++) s += ld_stream(warmbuf, WARM / 8);
+    return s;
+}
+static uint64_t k_ld_cold(void) { return ld_stream(srcbuf, STREAM / 8); }
+static uint64_t k_ld_line(void)
+{
+    const volatile uint64_t *p = srcbuf;
+    uint64_t a = 0, b = 0;
+    for (unsigned i = 0; i < STREAM / 8; i += 4) { a += p[i]; b += p[i + 2]; }
+    return a + b;
+}
+static uint64_t k_sd_alloc(void)
+{
+    volatile uint64_t *d = dst;
+    uint64_t v = g_seed;
+    for (unsigned i = 0; i < STREAM / 8; i += 4) { d[i] = v; d[i + 1] = v; d[i + 2] = v + 1; d[i + 3] = v + 1; v += 2; }
+    return 0;
+}
+static uint64_t k_cde_sd(void)
+{
+    volatile uint64_t *d = dst;
+    uint64_t v = g_seed;
+    for (unsigned i = 0; i < STREAM / 8; i += 2) { cache_cde(d + i); d[i] = v; d[i + 1] = v; v++; }
+    return 0;
+}
+static uint64_t k_hwbi_8k(void)
+{
+    volatile uint8_t *d = (volatile uint8_t *)dst;
+    for (unsigned o = 0; o < WBB; o += 32) { cache_hwbi(d + o); cache_hwbi(d + o + 16); }
+    return 0;
+}
+static uint64_t k_cde_sd_wb(void)
+{
+    volatile uint64_t *d = dst;
+    uint64_t v = g_seed;
+    for (unsigned c = 0; c < STREAM / 8; c += 512) {          /* 4 KiB chunks */
+        for (unsigned i = c; i < c + 512; i += 2) { cache_cde(d + i); d[i] = v; d[i + 1] = v; v++; }
+        for (unsigned i = c; i < c + 512; i += 2) cache_hwbi(d + i);
+    }
+    return 0;
+}
+static uint64_t k_copy_cde(void)
+{
+    const volatile uint64_t *s = srcbuf;
+    volatile uint64_t *d = dst;
+    for (unsigned i = 0; i < STREAM / 8; i += 2) {
+        uint64_t a = s[i], b = s[i + 1];
+        cache_cde(d + i); d[i] = a; d[i + 1] = b;
+    }
+    return 0;
+}
+static uint64_t k_unc_ld(void) { return ld_stream((const volatile uint64_t *)UncachedAddr(srcbuf), UNC / 8); }
+static uint64_t lw_stream(const volatile uint32_t *p, unsigned n)
+{
+    uint64_t a = 0, b = 0;
+    for (unsigned i = 0; i < n; i += 4) { a += p[i]; b += p[i + 1]; a += p[i + 2]; b += p[i + 3]; }
+    return a + b;
+}
+static uint64_t k_unc_lw(void) { return lw_stream((const volatile uint32_t *)UncachedAddr(srcbuf), UNC / 4); }
+static uint64_t k_unc_sd(void)
+{
+    volatile uint64_t *d = (volatile uint64_t *)UncachedAddr(dst);
+    uint64_t v = g_seed;
+    for (unsigned i = 0; i < UNC / 8; i += 4) { d[i] = v; d[i + 1] = v; d[i + 2] = v + 1; d[i + 3] = v + 1; v += 2; }
+    return 0;
+}
+static uint64_t k_unc_sw(void)
+{
+    volatile uint32_t *d = (volatile uint32_t *)UncachedAddr(dst);
+    uint32_t v = (uint32_t)g_seed;
+    for (unsigned i = 0; i < UNC / 4; i += 4) { d[i] = v; d[i + 1] = v; d[i + 2] = v + 1; d[i + 3] = v + 1; v += 2; }
+    return 0;
+}
+static uint64_t k_dmem_lw(void)
+{
+    uint64_t s = 0;
+    for (unsigned pass = 0; pass < DMEM_PASSES; pass++) s += lw_stream(SP_DMEM, DMEM_ROW / 4);
+    return s;
+}
+static uint64_t k_dmem_sw(void)
+{
+    volatile uint32_t *d = SP_DMEM;
+    uint32_t v = (uint32_t)g_seed;
+    for (unsigned pass = 0; pass < DMEM_PASSES; pass++)
+        for (unsigned i = 0; i < DMEM_ROW / 4; i += 4) { d[i] = v; d[i + 1] = v; d[i + 2] = v + 1; d[i + 3] = v + 1; v += 2; }
+    g_dmem_last = v;
+    return 0;
+}
+static uint64_t k_cart_lw(void) { return lw_stream((const volatile uint32_t *)(0xA0000000u | CART_ROW_CART), UNC / 4); }
+
+/* ------------------------------------------------------------- prep/check */
+static uint64_t pattern_sum(uint64_t seed, unsigned bytes)  /* (v,v,v+1,v+1,...) per 16 B */
+{
+    uint64_t n = bytes / 16;
+    return 2 * (n * seed + n * (n - 1) / 2);
+}
+static uint64_t pattern_sum32(uint32_t seed, unsigned bytes)
+{
+    uint64_t s = 0; uint32_t v = seed;
+    for (unsigned i = 0; i < bytes / 8; i++) { s += 2ull * v; v++; }
+    return s;
+}
+static void inval_src(void) { data_cache_hit_writeback_invalidate(srcbuf, STREAM); }
+static void clean_dst(void) { data_cache_hit_writeback_invalidate(dst, STREAM); }
+static void prep_none(void) {}
+static void prep_warm(void) { volatile uint64_t s = ld_stream(warmbuf, WARM / 8); (void)s; }
+static void prep_src(void) { inval_src(); clean_dst(); }
+static void prep_dst(void) { clean_dst(); }
+static void prep_copy(void) { inval_src(); clean_dst(); }
+static void prep_hwbi(void)
+{
+    clean_dst();
+    volatile uint64_t *d = dst;
+    uint64_t v = g_seed;
+    for (unsigned i = 0; i < WBB / 8; i += 2) { cache_cde(d + i); d[i] = v; d[i + 1] = v; v++; }
+}
+static void prep_dmem_lw(void)
+{
+    for (unsigned i = 0; i < DMEM_ROW / 4; i++) SP_DMEM[i] = payload_word(i + 7u);
+}
+static void prep_cart(void) { pi_wait_idle(); }
+
+static uint64_t dst_unc_sum(unsigned bytes)
+{
+    data_cache_hit_writeback_invalidate(dst, STREAM);
+    return ld_stream((const volatile uint64_t *)UncachedAddr(dst), bytes / 8);
+}
+static uint64_t dst_unc_sum32(unsigned bytes)
+{
+    data_cache_hit_writeback_invalidate(dst, STREAM);
+    return lw_stream((const volatile uint32_t *)UncachedAddr(dst), bytes / 4);
+}
+/* No cache maintenance first: proves the timed HWBI itself reached RDRAM. */
+static uint64_t dst_unc_sum_nowb(unsigned bytes)
+{
+    return ld_stream((const volatile uint64_t *)UncachedAddr(dst), bytes / 8);
+}
+static int chk_true(uint64_t r) { (void)r; return 1; }
+static int chk_warm(uint64_t r) { return r == (STREAM / WARM) * sum_warm; }
+static int chk_src(uint64_t r) { return r == sum_src; }
+static int chk_src_even(uint64_t r) { return r == sum_src_even; }
+static int chk_dst64k(uint64_t r) { (void)r; return dst_unc_sum(STREAM) == pattern_sum(g_seed, STREAM); }
+static int chk_dst8k(uint64_t r) { (void)r; return dst_unc_sum_nowb(WBB) == pattern_sum(g_seed, WBB); }
+static int chk_dst64k_nowb(uint64_t r) { (void)r; return dst_unc_sum_nowb(STREAM) == pattern_sum(g_seed, STREAM); }
+static int chk_copy(uint64_t r) { (void)r; return dst_unc_sum(STREAM) == sum_src; }
+static int chk_unc_src(uint64_t r) { return r == sum_src_unc; }
+static int chk_unc_src_w(uint64_t r) { return r == sum_src_unc_w; }
+static int chk_dst16k(uint64_t r) { (void)r; return dst_unc_sum(UNC) == pattern_sum(g_seed, UNC); }
+static int chk_dst16k_w(uint64_t r) { (void)r; return dst_unc_sum32(UNC) == pattern_sum32((uint32_t)g_seed, UNC); }
+static int chk_dmem_lw(uint64_t r) { return r == DMEM_PASSES * sum_dmem; }
+static int chk_dmem_sw(uint64_t r)
+{
+    (void)r;
+    uint32_t v = g_dmem_last - DMEM_ROW / 8;   /* value at start of the last pass */
+    for (unsigned i = 0; i < DMEM_ROW / 4; i += 2, v++) if (SP_DMEM[i] != v || SP_DMEM[i + 1] != v) return 0;
+    return 1;
+}
+static int chk_cart(uint64_t r) { return r == sum_cart; }
+
+typedef struct {
+    const char *name;
+    uint32_t bytes;           /* payload bytes counted for MB/s */
+    void (*prep)(void);
+    uint64_t (*run)(void);
+    int (*check)(uint64_t);
+    const char *desc;
+} row_t;
+
+static const row_t rows[] = {
+    {"idle", 0, prep_none, k_idle, chk_true, "CPU spins on CP0 Count 2 ms, no data access (DMA-side baseline)"},
+    {"ld_warm", STREAM, prep_warm, k_ld_warm, chk_warm, "cached LD, 4 KiB resident in D-cache, 16 passes"},
+    {"ld_cold", STREAM, prep_src, k_ld_cold, chk_src, "cached LD every doubleword, 64 KiB cold (line fill, all bytes consumed)"},
+    {"ld_line", STREAM, prep_src, k_ld_line, chk_src_even, "cached LD one doubleword per 16 B line, 64 KiB cold (pure fill rate)"},
+    {"sd_alloc", STREAM, prep_dst, k_sd_alloc, chk_dst64k, "cached SD every doubleword, 64 KiB cold (write-allocate fill + victim writeback)"},
+    {"cde_sd", STREAM, prep_dst, k_cde_sd, chk_dst64k, "CACHE Create Dirty Exclusive + 2 SD per line, 64 KiB (no fill; victim writeback)"},
+    {"hwbi_8k", WBB, prep_hwbi, k_hwbi_8k, chk_dst8k, "CACHE Hit Writeback Invalidate of 8 KiB dirty lines (forced writeback)"},
+    {"cde_sd_wb", STREAM, prep_dst, k_cde_sd_wb, chk_dst64k_nowb, "CDE + 2 SD per line then HWBI per 4 KiB chunk, 64 KiB (bulk write-out)"},
+    {"copy_cde", STREAM, prep_copy, k_copy_cde, chk_copy, "cached LD src (cold) -> CDE + SD dst, 64 KiB copied (in+out)"},
+    {"unc_ld", UNC, prep_src, k_unc_ld, chk_unc_src, "uncached LD (KSEG1) RDRAM, 16 KiB"},
+    {"unc_lw", UNC, prep_src, k_unc_lw, chk_unc_src_w, "uncached LW (KSEG1) RDRAM, 16 KiB"},
+    {"unc_sd", UNC, prep_dst, k_unc_sd, chk_dst16k, "uncached SD (KSEG1) RDRAM, 16 KiB"},
+    {"unc_sw", UNC, prep_dst, k_unc_sw, chk_dst16k_w, "uncached SW (KSEG1) RDRAM, 16 KiB"},
+    {"dmem_lw", UNC, prep_dmem_lw, k_dmem_lw, chk_dmem_lw, "CPU LW from SP DMEM 0x000..0x3FF, 16 passes"},
+    {"dmem_sw", UNC, prep_none, k_dmem_sw, chk_dmem_sw, "CPU SW to SP DMEM 0x000..0x3FF, 16 passes"},
+    {"cart_lw", UNC, prep_cart, k_cart_lw, chk_cart, "CPU LW direct from cart space (PI single reads, DOM1 5,4,15,0), 16 KiB"},
+};
+#define NROWS (sizeof rows / sizeof rows[0])
+#define ROW_CART (NROWS - 1)
+
+/* ----------------------------------------------------------------- driver */
+static unsigned g_fail, g_conflict_bad;
+
+static void rsp_start(void)
+{
+    SP_DMEM[SP_COUNTER_OFF / 4] = 0;
+    SP_DMEM[SP_BASE_OFF / 4] = PhysicalAddr(spring);
+    *SP_STATUS = SP_WSTATUS_CLEAR_SIG0;
+    rsp_run_async();
+}
+static void rsp_stop(void)
+{
+    *SP_STATUS = SP_WSTATUS_SET_SIG0;
+    rsp_wait();
+    *SP_STATUS = SP_WSTATUS_CLEAR_SIG0;
+}
+
+static void pi_issue(void)
+{
+    pi_wait_idle();
+    PI_STAT = 2u;
+    PI_DRAM = PhysicalAddr(pibuf);
+    PI_CARTA = PAYLOAD_CART;
+    PI_WRLEN = PI_BYTES - 1u;
+}
+
+static int pi_data_ok(void)
+{
+    pi_wait_idle();
+    data_cache_hit_invalidate(pibuf, PI_BYTES);
+    const volatile uint32_t *w = (const volatile uint32_t *)UncachedAddr(pibuf);
+    for (unsigned k = 0; k < PI_BYTES / 4; k += 4093u) if (w[k] != payload_word(k)) return 0;
+    return w[PI_BYTES / 4 - 1] == payload_word(PI_BYTES / 4 - 1);
+}
+
+static void run_block(unsigned r, unsigned c, int conflict)
+{
+    const row_t *row = &rows[r];
+    const int with_pi = (c == C_PI || c == C_PISP), with_sp = (c == C_SP || c == C_PISP);
+    uint32_t ticks[REPS], pib[REPS], spd[REPS];
+    uint8_t ok[REPS], piend[REPS], spok[REPS];
+    for (unsigned rep = 0; rep < REPS; rep++) {
+        g_seed = 0x0123456789ABCDEFull + 0x10001ull * rep + 0x100000000ull * r + 0x1000000000ull * c;
+        row->prep();
+        dom1_fast();
+        if (with_pi) pi_issue();
+        disable_interrupts();
+        const uint32_t pd0 = PI_DRAM, sc0 = SP_DMEM[SP_COUNTER_OFF / 4];
+        const uint32_t t0 = C0_COUNT();
+        const uint64_t res = row->run();
+        const uint32_t t1 = C0_COUNT();
+        const uint32_t pd1 = PI_DRAM, pst = PI_STAT, sc1 = SP_DMEM[SP_COUNTER_OFF / 4], sps = *SP_STATUS;
+        enable_interrupts();
+        pi_wait_idle();
+        dom1_control();
+        ticks[rep] = t1 - t0;
+        pib[rep] = with_pi ? pd1 - pd0 : 0;
+        piend[rep] = with_pi ? (pst & 1u) : 0;
+        spd[rep] = with_sp ? sc1 - sc0 : 0;
+        spok[rep] = with_sp ? (!(sps & SP_STATUS_HALTED) && sc1 > sc0) : 1;
+        ok[rep] = (uint8_t)row->check(res);
+    }
+    const int pdok = with_pi ? pi_data_ok() : 1;
+    for (unsigned rep = 0; rep < REPS; rep++) {
+        const int good = ok[rep] && spok[rep] && pdok;
+        if (!good) { if (conflict) g_conflict_bad++; else g_fail++; }
+        debugf("T64CPU,S,row=%s,cond=%s,rep=%u,bytes=%" PRIu32 ",ticks=%" PRIu32 ",ok=%u,pi_busy_end=%u,pi_dram_delta=%" PRIu32
+               ",sp_dmas=%" PRIu32 ",sp_ok=%u,pi_data_ok=%d,conflict=%d\n",
+               row->name, cname[c], rep, row->bytes, ticks[rep], ok[rep], piend[rep], pib[rep], spd[rep], spok[rep], pdok, conflict);
+    }
+    sc64aux_poll();
+}
+
+static void init_data(void)
+{
+    uintptr_t s = (uintptr_t)srcbuf, d = (uintptr_t)dstbase;
+    const uintptr_t want = (s + 4096u) & 8191u;
+    dst = (uint64_t *)(d + ((want - (d & 8191u)) & 8191u));
+    uint64_t x = 0x9E3779B97F4A7C15ull;
+    sum_src = sum_src_even = sum_src_unc = sum_src_unc_w = 0;
+    for (unsigned i = 0; i < STREAM / 8; i++) {
+        x ^= x << 13; x ^= x >> 7; x ^= x << 17;
+        srcbuf[i] = x; sum_src += x;
+        if (!(i & 1)) sum_src_even += x;
+        if (i < UNC / 8) { sum_src_unc += x; sum_src_unc_w += (x >> 32) + (x & 0xFFFFFFFFull); }
+    }
+    sum_warm = 0;
+    for (unsigned i = 0; i < WARM / 8; i++) { warmbuf[i] = srcbuf[i] ^ 0x5555AAAA5555AAAAull; sum_warm += warmbuf[i]; }
+    for (unsigned i = 0; i < 64 * KB / 8; i++) spring[i] = srcbuf[i] + i;
+    memset(dstbase, 0, sizeof dstbase);
+    data_cache_hit_writeback_invalidate(srcbuf, sizeof srcbuf);
+    data_cache_hit_writeback_invalidate(dstbase, sizeof dstbase);
+    data_cache_hit_writeback_invalidate(warmbuf, sizeof warmbuf);
+    data_cache_hit_writeback_invalidate(spring, sizeof spring);
+    data_cache_hit_writeback_invalidate(pibuf, sizeof pibuf);
+    sum_dmem = 0;
+    for (unsigned i = 0; i < DMEM_ROW / 4; i++) sum_dmem += payload_word(i + 7u);
+    sum_cart = 0;
+    const uint32_t k0 = (CART_ROW_CART - PAYLOAD_CART) / 4u;
+    for (unsigned i = 0; i < UNC / 4; i++) sum_cart += payload_word(k0 + i);
+}
+
+int main(void)
+{
+    t64_crash_recovery_install(); /* First executable line, mandatory. */
+    debug_init_usblog();
+    debug_init_emulog(); /* Ares channel; never physical timing evidence. */
+    sc64aux_init(NULL);
+    t64_status_init("cpu_data_path_probe", T64_BUILD_SHA);
+    rsp_init();
+    rsp_load(&rsp_dma_loop);
+    init_data();
+    dom1_control();
+    debugf("T64CPU,START,build=%s,ticks_per_sec=%u,reps=%u,pi_bytes=%u,sp_dma_bytes=%u,dom1_fast=5/4/15/0,dom1_control=5/5/15/1,"
+           "src=%08" PRIx32 ",dst=%08" PRIx32 ",spring=%08" PRIx32 ",pibuf=%08" PRIx32 "\n",
+           T64_BUILD_SHA, (unsigned)TICKS_PER_SECOND, REPS, PI_BYTES, SP_DMA_BYTES,
+           (uint32_t)PhysicalAddr(srcbuf), (uint32_t)PhysicalAddr(dst), (uint32_t)PhysicalAddr(spring), (uint32_t)PhysicalAddr(pibuf));
+    for (unsigned r = 0; r < NROWS; r++)
+        debugf("T64CPU,ROW,id=%u,name=%s,bytes=%" PRIu32 ",desc=%s\n", r, rows[r].name, rows[r].bytes, rows[r].desc);
+
+    static const unsigned order[NCOND] = {C_SOLO, C_SP, C_PI, C_PISP};
+    for (unsigned oi = 0; oi < NCOND; oi++) {
+        const unsigned c = order[oi];
+        if (c == C_SP || c == C_PISP) rsp_start();
+        for (unsigned r = 0; r < NROWS; r++) {
+            if (r == ROW_CART && (c == C_PI || c == C_PISP)) continue;  /* run last, see below */
+            run_block(r, c, 0);
+        }
+        if (c == C_SP || c == C_PISP) rsp_stop();
+        debugf("T64CPU,COND_DONE,cond=%s,fail=%u\n", cname[c], g_fail);
+    }
+    /* CPU reads of PI space while a PI DMA is in flight share the PI bus; the
+     * result is architecturally a conflict.  Run it last so earlier rows are
+     * already logged; data mismatches here are reported, not failures. */
+    run_block(ROW_CART, C_PI, 1);
+    rsp_start();
+    run_block(ROW_CART, C_PISP, 1);
+    rsp_stop();
+    debugf("T64CPU,DONE,ok=%d,fail=%u,conflict_bad=%u\n", g_fail == 0, g_fail, g_conflict_bad);
+    for (;;) { sc64aux_poll(); wait_ms(10); }
+}

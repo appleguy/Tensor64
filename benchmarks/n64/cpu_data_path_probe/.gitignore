@@ -1,0 +1,6 @@
+obj/
+*.z64
+ares_run.log
+ares_analysis.json
+ares_analysis.md
+__pycache__/
