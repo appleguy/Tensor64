@@ -531,3 +531,9 @@ Using the two currently rights-cleared local retro assets only (ArcadeRTFM datab
 - Recounted complete v1 markers: Common Corpus 69 shards / 4,751,106 selected rows / 6,549,731,846 tokens; FineWeb 4 files / 3,250,736 rows / 4,053,214,728 tokens; DCLM 1 / 789,000 / 1,289,311,122; Cosmopedia 0. These are 27ac candidate counts, not final post-dedup/quality/decontam totals. CC PID 4912 and Vault PID 4931 still active.
 - Manifest schema approval remains unconfirmed. Full CC (320 shards) and complete Vault source coverage remain in progress/partial; no global dedup, quality acceptance, full decontam or final output yet.
 - Next: proceed under resolved 27ac tokenizer, continue active tokenizers, and obtain explicit schema agreement; then run joint corpus gates.
+
+
+## Pass 98 — resumed tokenization after identity resolution
+- Verified a 30-second wait on CC PID 4912 and Vault PID 4931; both remain active and CPU-using. D640 tokenizer identity resolved per t64-tok-sonnet correction; current runs remain on required 27ac.
+- v1 marker snapshot now: Common Corpus 72 / 4,961,816 rows / 6,853,852,138 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 1 / 789,000 / 1,289,311,122; Cosmopedia 0.
+- Schema approval request resent to t64-tok-sonnet using stdin-form peer-mail send; no reply as of checkpoint. Four acquired FineWeb files and one DCLM file remain partial/incomplete source coverage. Other final gates remain open.

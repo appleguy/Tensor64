@@ -1,5 +1,5 @@
-Incomplete: pass 97 — D640 tokenizer identity resolved as frozen 27ac; 69 Common Corpus shards plus 4 FineWeb files and 1 DCLM file have complete v1 markers. Full source coverage, schema agreement, global dedup, quality, decontamination and final outputs remain.
-Pass 97 current v1 snapshot (primary 27ac tokenizer): CC 69 shards / 4,751,106 rows / 6,549,731,846 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 1 / 789,000 / 1,289,311,122; Cosmopedia 0. Tokenizer-agent correction confirms 27ac is primary D640 8K and 4918 is distinct auxiliary LFM3 8K; no corpus rework needed. Candidate counts only.
+Incomplete: pass 98 — 27ac tokenization remains active, reaching 72 Common Corpus shards, 4 FineWeb files, and 1 DCLM file with completed v1 markers. Full source coverage, schema approval, global dedup, quality, decontamination and final outputs remain.
+Pass 98 snapshot: CC 72 v1 shards / 4,961,816 rows / 6,853,852,138 tokens; FineWeb 4 / 3,250,736 / 4,053,214,728; DCLM 1 / 789,000 / 1,289,311,122; Cosmopedia 0. Candidate counts only, using primary 27ac tokenizer.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
 Incomplete: pass 86 found zero exact 13-gram hits in the ten-shard sample against available refs; heldout200/full-corpus scans, all-320 dedup, quality and M1/M2 remain.
