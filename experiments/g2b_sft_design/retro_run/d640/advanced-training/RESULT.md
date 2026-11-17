@@ -1,4 +1,4 @@
-Incomplete: pass 86, KD/data-selection evidence reinforces tokenizer and heldout gates; next cover remaining topics and saturation.
+Incomplete: pass 87, optimizer evidence surfaces only a post-coherence trial candidate; continue topic coverage and saturation.
 
 Local evidence reviewed: RECIPE.md/MOE/ENGRAM/RESULT, CHECKPOINT_EVALS, SEQ512_SWITCH, architecture.json, D640_POSTTRAIN.md, trainer, and D640_COHERENCE_CURVE.md. The curve is complete in `/Volumes/NVM/Tensor64-Private/results/b-913l8-retro/D640_COHERENCE_CURVE.md` (status complete; six checkpoint rows, heldout200/fixed95/panel391 BPB and 95-prompt stop counts). Important limitation: the qualitative section shows five matched N64 prompts, with 0/5 exact reference-topic mentions at every D640 checkpoint; 5B stopped 0/95. This is a strong coherence warning, but five prompts are not a broad capability estimate. The D512 continuation uses another tokenizer and does not isolate width.
 

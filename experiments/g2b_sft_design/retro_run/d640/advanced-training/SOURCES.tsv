@@ -489,3 +489,8 @@ https://arxiv.org/abs/2404.14827	2026-11-17	paper	Sentence-level KD transfers gl
 https://arxiv.org/abs/2503.20083	2026-11-17	paper	Approximate likelihood matching offers cross-tokenizer sequence-level distillation; requires separate implementation/eval.
 https://huggingface.co/spaces/HuggingFaceH4/on-policy-distillation/blob/f07c96044c74af182c57500250bdfedf2e23b0ff/app/src/content/article.mdx	2026-11-17	docs	GKD results are for aligned-tokenizer setup; article explicitly tests ULD/GOLD when tokenizer vocab/sequence alignment differs.
 https://arxiv.org/abs/2509.25837	2026-11-17	paper	Concrete Score Distillation is a novel logit-relative objective with fidelity/diversity/calibration tradeoffs, not a proven D640 drop-in.
+https://arxiv.org/abs/2509.02046	2026-11-17	paper	Optimizer rankings require equal tuning and full-horizon tests; reported Muon speedup narrows at larger scale.
+https://arxiv.org/abs/2610.21555	2026-11-17	paper	Small dense-model Muon wins data budget but loses wall-clock vs AdamW on language with reference kernels.
+https://arxiv.org/abs/2605.26842	2026-11-17	paper	MONA reports MoE gains at 1B–68B; promising post-coherence candidate but scale/code/reproduction gaps remain.
+https://docs.pytorch.org/docs/main/generated/torch.optim.Muon.html	2026-11-17	docs	Official PyTorch exposes Muon but says nothing about D640 distributed fit/performance.
+https://pytorch.org/blog/using-muon-optimizer-with-deepspeed/	2026-11-17	docs	Official guide maps Muon to 2D hidden matrices and AdamW to embeddings/other parameters; integration requires unflattened gradients.
