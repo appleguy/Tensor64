@@ -4,14 +4,20 @@
 Uses llama_decode with logits[i]=1 for all tokens in a document/batch, then computes
 logsumexp + topk(k) in torch (GPU/MPS/CPU) without materializing a second [N, V] tensor.
 """
+
 import argparse
+import atexit
 import ctypes
 import json
 import os
+import queue
 import struct
 import subprocess
 import sys
+import threading
 import time
+from contextlib import nullcontext
+from itertools import chain
 from pathlib import Path
 
 import numpy as np
@@ -43,7 +49,12 @@ class LlamaModelParams(ctypes.Structure):
         ("progress_callback", ctypes.c_void_p),
         ("progress_callback_user_data", ctypes.c_void_p),
         ("kv_overrides", ctypes.c_void_p),
-        ("_pad", ctypes.c_uint8 * 64),
+        ("vocab_only", ctypes.c_bool),
+        ("check_tensors", ctypes.c_bool),
+        ("use_extra_bufts", ctypes.c_bool),
+        ("no_host", ctypes.c_bool),
+        ("no_alloc", ctypes.c_bool),
+        ("load_mtp", ctypes.c_bool),
     ]
 
 
@@ -58,7 +69,36 @@ class LlamaContextParams(ctypes.Structure):
         ("n_outputs_max_per_seq", ctypes.c_uint32),
         ("n_threads", ctypes.c_int32),
         ("n_threads_batch", ctypes.c_int32),
-        ("_pad", ctypes.c_uint8 * 256),
+        ("ctx_type", ctypes.c_int32),
+        ("rope_scaling_type", ctypes.c_int32),
+        ("pooling_type", ctypes.c_int32),
+        ("attention_type", ctypes.c_int32),
+        ("flash_attn_type", ctypes.c_int32),
+        ("rope_freq_base", ctypes.c_float),
+        ("rope_freq_scale", ctypes.c_float),
+        ("yarn_ext_factor", ctypes.c_float),
+        ("yarn_attn_factor", ctypes.c_float),
+        ("yarn_beta_fast", ctypes.c_float),
+        ("yarn_beta_slow", ctypes.c_float),
+        ("yarn_orig_ctx", ctypes.c_uint32),
+        ("defrag_thold", ctypes.c_float),
+        ("cb_eval", ctypes.c_void_p),
+        ("cb_eval_user_data", ctypes.c_void_p),
+        ("type_k", ctypes.c_int32),
+        ("type_v", ctypes.c_int32),
+        ("moe_cache_size", ctypes.c_size_t),
+        ("moe_cache_cpu_share", ctypes.c_float),
+        ("abort_callback", ctypes.c_void_p),
+        ("abort_callback_data", ctypes.c_void_p),
+        ("embeddings", ctypes.c_bool),
+        ("offload_kqv", ctypes.c_bool),
+        ("no_perf", ctypes.c_bool),
+        ("op_offload", ctypes.c_bool),
+        ("swa_full", ctypes.c_bool),
+        ("kv_unified", ctypes.c_bool),
+        ("samplers", ctypes.c_void_p),
+        ("n_samplers", ctypes.c_size_t),
+        ("ctx_other", ctypes.c_void_p),
     ]
 
 
@@ -98,8 +138,13 @@ def load_lib(lib_path: str):
     lib.llama_vocab_bos.restype = ctypes.c_int32
 
     lib.llama_tokenize.argtypes = [
-        ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int32,
-        ctypes.POINTER(ctypes.c_int32), ctypes.c_int32, ctypes.c_bool, ctypes.c_bool,
+        ctypes.c_void_p,
+        ctypes.c_char_p,
+        ctypes.c_int32,
+        ctypes.POINTER(ctypes.c_int32),
+        ctypes.c_int32,
+        ctypes.c_bool,
+        ctypes.c_bool,
     ]
     lib.llama_tokenize.restype = ctypes.c_int32
 
@@ -144,6 +189,256 @@ def tokenize(lib, vocab, text: str, max_len: int, bos_id: int):
     return arr
 
 
+def iter_docs(
+    docs: Path,
+    lib,
+    vocab,
+    max_len: int,
+    bos_id: int,
+    limit: int,
+    shard_index: int = 0,
+    shard_count: int = 1,
+):
+    source = (
+        nullcontext(sys.stdin)
+        if str(docs) == "-"
+        else docs.open(encoding="utf-8", errors="replace")
+    )
+    with source as f:
+        for i, line in enumerate(f):
+            if limit and i >= limit:
+                break
+            if i % shard_count != shard_index:
+                continue
+            line = line.strip()
+            if not line:
+                continue
+            r = json.loads(line)
+            ids = tokenize(lib, vocab, r["text"], max_len, bos_id)
+            if len(ids) >= 2:
+                yield r.get("id", str(i)), ids
+
+
+def iter_batches(docs, docs_per_decode: int, n_batch: int):
+    group = []
+    tokens = 0
+    for doc_id, ids in docs:
+        n_in = len(ids) - 1
+        if n_in > n_batch:
+            raise ValueError(
+                f"document {doc_id} has {n_in} tokens, exceeds --n-batch {n_batch}"
+            )
+        if group and (len(group) >= docs_per_decode or tokens + n_in > n_batch):
+            yield group
+            group = []
+            tokens = 0
+        group.append((doc_id, ids))
+        tokens += n_in
+    if group:
+        yield group
+
+
+def apply_affinity(compute_mask: int, io_mask: int) -> None:
+    if os.name != "nt":
+        if io_mask:
+            raise ValueError("--io-affinity is supported only on Windows")
+        return
+    if not compute_mask and not io_mask:
+        return
+    from ctypes import wintypes
+
+    kernel = ctypes.windll.kernel32
+    process_mask = compute_mask | io_mask
+    kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel.SetProcessAffinityMask.argtypes = [wintypes.HANDLE, ctypes.c_size_t]
+    kernel.SetProcessAffinityMask.restype = wintypes.BOOL
+    kernel.GetCurrentThread.restype = wintypes.HANDLE
+    kernel.SetThreadAffinityMask.argtypes = [wintypes.HANDLE, ctypes.c_size_t]
+    kernel.SetThreadAffinityMask.restype = ctypes.c_size_t
+    if process_mask and not kernel.SetProcessAffinityMask(
+        kernel.GetCurrentProcess(), ctypes.c_size_t(process_mask)
+    ):
+        raise ctypes.WinError()
+    if (
+        io_mask
+        and compute_mask
+        and not kernel.SetThreadAffinityMask(
+            kernel.GetCurrentThread(), ctypes.c_size_t(compute_mask)
+        )
+    ):
+        raise ctypes.WinError()
+
+
+def pin_worker_thread(
+    io_mask: int, worker_ids: set[int], worker_lock: threading.Lock
+) -> None:
+    if os.name != "nt" or not io_mask:
+        return
+    kernel = ctypes.windll.kernel32
+    if not kernel.SetThreadAffinityMask(
+        kernel.GetCurrentThread(), ctypes.c_size_t(io_mask)
+    ):
+        raise ctypes.WinError()
+    with worker_lock:
+        worker_ids.add(kernel.GetCurrentThreadId())
+
+
+def pin_compute_threads(
+    compute_mask: int, worker_ids: set[int], worker_lock: threading.Lock
+) -> int:
+    if os.name != "nt" or not compute_mask:
+        return 0
+    from ctypes import wintypes
+
+    class ThreadEntry32(ctypes.Structure):
+        _fields_ = [
+            ("dwSize", wintypes.DWORD),
+            ("cntUsage", wintypes.DWORD),
+            ("th32ThreadID", wintypes.DWORD),
+            ("th32OwnerProcessID", wintypes.DWORD),
+            ("tpBasePri", wintypes.LONG),
+            ("tpDeltaPri", wintypes.LONG),
+            ("dwFlags", wintypes.DWORD),
+        ]
+
+    kernel = ctypes.windll.kernel32
+    kernel.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    kernel.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    kernel.Thread32First.argtypes = [wintypes.HANDLE, ctypes.POINTER(ThreadEntry32)]
+    kernel.Thread32First.restype = wintypes.BOOL
+    kernel.Thread32Next.argtypes = [wintypes.HANDLE, ctypes.POINTER(ThreadEntry32)]
+    kernel.Thread32Next.restype = wintypes.BOOL
+    kernel.OpenThread.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel.OpenThread.restype = wintypes.HANDLE
+    kernel.SetThreadAffinityMask.argtypes = [wintypes.HANDLE, ctypes.c_size_t]
+    kernel.SetThreadAffinityMask.restype = ctypes.c_size_t
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel.CloseHandle.restype = wintypes.BOOL
+
+    snapshot = kernel.CreateToolhelp32Snapshot(0x00000004, 0)
+    if snapshot == wintypes.HANDLE(-1).value:
+        raise ctypes.WinError()
+    with worker_lock:
+        excluded = set(worker_ids)
+    count = 0
+    entry = ThreadEntry32()
+    entry.dwSize = ctypes.sizeof(entry)
+    try:
+        more = kernel.Thread32First(snapshot, ctypes.byref(entry))
+        while more:
+            tid = int(entry.th32ThreadID)
+            if (
+                entry.th32OwnerProcessID == kernel.GetCurrentProcessId()
+                and tid not in excluded
+            ):
+                handle = kernel.OpenThread(0x0020, False, tid)
+                if handle:
+                    try:
+                        if not kernel.SetThreadAffinityMask(
+                            handle, ctypes.c_size_t(compute_mask)
+                        ):
+                            raise ctypes.WinError()
+                        count += 1
+                    finally:
+                        kernel.CloseHandle(handle)
+            more = kernel.Thread32Next(snapshot, ctypes.byref(entry))
+    finally:
+        kernel.CloseHandle(snapshot)
+    return count
+
+
+def put_until_stopped(target: queue.Queue, item, stopped: threading.Event) -> bool:
+    while not stopped.is_set():
+        try:
+            target.put(item, timeout=0.2)
+            return True
+        except queue.Full:
+            continue
+    return False
+
+
+def write_results(fout, records, output_format: str, logprob_f32: bool = False) -> None:
+    for doc_id, ids, top_ids, top_lp in records:
+        n_in = len(ids) - 1
+        if output_format == "bin":
+            id_b = str(doc_id).encode("utf-8")
+            fout.write(struct.pack("<II", len(id_b), n_in))
+            fout.write(id_b)
+            fout.write(np.asarray(ids[1:], dtype=np.int32).tobytes())
+            fout.write(top_ids.tobytes())
+            fout.write(top_lp.tobytes())
+        else:
+            fout.write(
+                json.dumps(
+                    {
+                        "id": doc_id,
+                        "n": n_in,
+                        "ids": ids[1:],
+                        "top_ids": top_ids.tolist(),
+                        "top_lp": [
+                            [round(float(v), 7 if logprob_f32 else 4) for v in row]
+                            for row in top_lp
+                        ],
+                    }
+                )
+                + "\n"
+            )
+
+
+def start_gpu_sampler(gpu_index: int):
+    try:
+        proc = subprocess.Popen(
+            [
+                "nvidia-smi",
+                "-i",
+                str(gpu_index),
+                "--query-gpu=memory.used,memory.total,utilization.gpu",
+                "--format=csv,noheader,nounits",
+                "-lms",
+                "500",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+    except OSError:
+        return None, None
+    stats = {
+        "memory_used_mib": 0,
+        "memory_total_mib": 0,
+        "gpu_utilization_max_pct": 0,
+        "gpu_utilization_sum_pct": 0,
+        "gpu_utilization_samples": 0,
+    }
+
+    def sample() -> None:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            try:
+                used, total, utilization = (
+                    int(value.strip()) for value in line.split(",")
+                )
+            except ValueError:
+                continue
+            stats["memory_used_mib"] = max(stats["memory_used_mib"], used)
+            stats["memory_total_mib"] = max(stats["memory_total_mib"], total)
+            stats["gpu_utilization_max_pct"] = max(
+                stats["gpu_utilization_max_pct"], utilization
+            )
+            stats["gpu_utilization_sum_pct"] += utilization
+            stats["gpu_utilization_samples"] += 1
+
+    thread = threading.Thread(target=sample, name="gpu-metrics", daemon=True)
+    thread.start()
+    return proc, (thread, stats)
+
+
+def stop_gpu_sampler(proc) -> None:
+    if proc is not None and proc.poll() is None:
+        proc.terminate()
+        proc.wait(timeout=5)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--lib", required=True, help="Path to llama.dll or libllama.dylib")
@@ -153,21 +448,124 @@ def main():
     ap.add_argument("--topk", type=int, default=32)
     ap.add_argument("--max-len", type=int, default=2048)
     ap.add_argument("--n-batch", type=int, default=2048)
+    ap.add_argument("--n-ubatch", type=int, default=0, help="0 uses --n-batch")
+    ap.add_argument("--docs-per-decode", type=int, default=1)
+    ap.add_argument(
+        "--topk-chunk-tokens",
+        type=int,
+        default=0,
+        help="limit logits copied to torch at once; 0 uses the full decode batch",
+    )
+    ap.add_argument(
+        "--kv-unified",
+        action="store_true",
+        help="unify KV allocation across concurrent sequences",
+    )
     ap.add_argument("--threads", type=int, default=8)
+    ap.add_argument(
+        "--prefetch-batches",
+        type=int,
+        default=0,
+        help="bounded CPU producer/writer queue; 0 disables",
+    )
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--format", choices=("bin", "jsonl"), default="bin")
-    ap.add_argument("--affinity", default="0xFFFF", help="Windows CPU affinity mask (hex, 0 to skip)")
+    ap.add_argument(
+        "--logprob-f32",
+        action="store_true",
+        help="write float32 logprobs instead of the default float16 (for precision checks)",
+    )
+    ap.add_argument(
+        "--affinity",
+        default="0xFFFF",
+        help="Windows CPU affinity mask (hex, 0 to skip)",
+    )
+    ap.add_argument(
+        "--io-affinity",
+        default="0",
+        help="Windows mask for prefetch/writer threads (hex, 0 to skip)",
+    )
+    ap.add_argument(
+        "--gpu-index",
+        type=int,
+        default=0,
+        help="logical CUDA device index visible to this process",
+    )
+    ap.add_argument(
+        "--metrics-gpu-index",
+        type=int,
+        default=-1,
+        help="physical nvidia-smi index; defaults to --gpu-index",
+    )
+    ap.add_argument(
+        "--cuda-visible-physical",
+        type=int,
+        default=-1,
+        help="set CUDA_VISIBLE_DEVICES to this PCI_BUS_ID index and use logical GPU 0",
+    )
+    ap.add_argument(
+        "--gpu-metrics",
+        action="store_true",
+        help="sample dedicated VRAM and utilization during scoring",
+    )
+    ap.add_argument("--shard-index", type=int, default=0)
+    ap.add_argument("--shard-count", type=int, default=1)
     a = ap.parse_args()
 
-    if os.name == "nt" and a.affinity and a.affinity != "0":
-        mask = int(a.affinity, 16)
-        ctypes.windll.kernel32.SetProcessAffinityMask(ctypes.windll.kernel32.GetCurrentProcess(), mask)
+    if a.max_len < 2 or a.n_batch < a.max_len - 1 or a.n_batch <= 0:
+        ap.error("--n-batch must fit one truncated document")
+    if a.n_ubatch < 0 or (a.n_ubatch and a.n_ubatch > a.n_batch):
+        ap.error("--n-ubatch must be 0 or between 1 and --n-batch")
+    if a.docs_per_decode < 1 or a.prefetch_batches < 0:
+        ap.error(
+            "--docs-per-decode must be positive and --prefetch-batches nonnegative"
+        )
+    if a.topk_chunk_tokens < 0:
+        ap.error("--topk-chunk-tokens must be nonnegative")
+    if a.shard_count < 1 or not 0 <= a.shard_index < a.shard_count:
+        ap.error("--shard-index must be in [0, --shard-count)")
+    if a.gpu_index < 0 or a.metrics_gpu_index < -1 or a.cuda_visible_physical < -1:
+        ap.error(
+            "GPU indices must be nonnegative (or -1 for automatic metrics/visibility)"
+        )
+    if a.cuda_visible_physical >= 0:
+        if a.gpu_index != 0:
+            ap.error("--gpu-index must be 0 when --cuda-visible-physical is set")
+        os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
+        os.environ["CUDA_VISIBLE_DEVICES"] = str(a.cuda_visible_physical)
+    metrics_default = (
+        a.cuda_visible_physical if a.cuda_visible_physical >= 0 else a.gpu_index
+    )
+    metrics_gpu_index = (
+        a.metrics_gpu_index if a.metrics_gpu_index >= 0 else metrics_default
+    )
+    try:
+        compute_mask = int(a.affinity, 16) if a.affinity and a.affinity != "0" else 0
+        io_mask = (
+            int(a.io_affinity, 16) if a.io_affinity and a.io_affinity != "0" else 0
+        )
+    except ValueError as exc:
+        ap.error(f"invalid affinity mask: {exc}")
+    if compute_mask & io_mask:
+        ap.error("--affinity and --io-affinity masks must not overlap")
+    if io_mask and not a.prefetch_batches:
+        ap.error("--io-affinity requires --prefetch-batches")
+    if io_mask and not compute_mask:
+        ap.error("--io-affinity requires a P-core --affinity mask")
+    if a.threads < 1 or a.topk < 1:
+        ap.error("--threads and --topk must be positive")
+    out_to_stdout = str(a.out) == "-"
+    if out_to_stdout and a.format != "jsonl":
+        ap.error("--out - requires --format jsonl")
+    n_ubatch = a.n_ubatch or a.n_batch
+    apply_affinity(compute_mask, io_mask)
 
     lib = load_lib(a.lib)
     lib.llama_backend_init()
 
     mparams = lib.llama_model_default_params()
     mparams.n_gpu_layers = -1
+    mparams.main_gpu = a.gpu_index
     model = lib.llama_model_load_from_file(a.model.encode("utf-8"), mparams)
     if not model:
         raise RuntimeError(f"Failed to load model {a.model}")
@@ -177,110 +575,288 @@ def main():
     bos_id = lib.llama_vocab_bos(vocab)
 
     cparams = lib.llama_context_default_params()
-    cparams.n_ctx = a.max_len
+    cparams.n_ctx = a.max_len * a.docs_per_decode
     cparams.n_batch = a.n_batch
-    cparams.n_ubatch = a.n_batch
-    cparams.n_seq_max = 1
+    cparams.n_ubatch = n_ubatch
+    cparams.n_seq_max = a.docs_per_decode
     cparams.n_outputs_max = a.n_batch
     cparams.n_outputs_max_per_seq = a.n_batch
     cparams.n_threads = a.threads
     cparams.n_threads_batch = a.threads
+    cparams.kv_unified = a.kv_unified
 
     ctx = lib.llama_init_from_model(model, cparams)
     if not ctx:
         raise RuntimeError("Failed to create llama_context")
 
-    dev = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
+    if torch.cuda.is_available():
+        if a.gpu_index >= torch.cuda.device_count():
+            raise RuntimeError(f"CUDA GPU index {a.gpu_index} is unavailable")
+        torch.cuda.set_device(a.gpu_index)
+        dev = "cuda"
+    else:
+        dev = "mps" if torch.backends.mps.is_available() else "cpu"
 
-    encoded = []
-    with a.docs.open(encoding="utf-8", errors="replace") as f:
-        for i, line in enumerate(f):
-            if a.limit and i >= a.limit:
-                break
-            line = line.strip()
-            if not line:
-                continue
-            r = json.loads(line)
-            ids = tokenize(lib, vocab, r["text"], a.max_len, bos_id)
-            if len(ids) >= 2:
-                encoded.append((r.get("id", str(i)), ids))
-
-    batch = lib.llama_batch_init(a.max_len, 0, 1)
+    batch = lib.llama_batch_init(a.n_batch, 0, a.docs_per_decode)
     mem = lib.llama_get_memory(ctx)
 
-    a.out.parent.mkdir(parents=True, exist_ok=True)
+    if not out_to_stdout:
+        a.out.parent.mkdir(parents=True, exist_ok=True)
     total_tokens = 0
+    total_docs = 0
+    gpu_sampler, gpu_sample = (
+        start_gpu_sampler(metrics_gpu_index) if a.gpu_metrics else (None, None)
+    )
+    if gpu_sampler is not None:
+        atexit.register(stop_gpu_sampler, gpu_sampler)
     t0 = time.monotonic()
 
     mode = "wb" if a.format == "bin" else "w"
     enc_kw = {} if a.format == "bin" else {"encoding": "utf-8"}
-    with a.out.open(mode, **enc_kw) as fout, torch.inference_mode():
-        for doc_id, ids in encoded:
-            lib.llama_memory_clear(mem, True)
-            n_in = len(ids) - 1
-            batch.n_tokens = n_in
-            for i in range(n_in):
-                batch.token[i] = ids[i]
-                batch.pos[i] = i
-                batch.n_seq_id[i] = 1
-                batch.seq_id[i][0] = 0
-                batch.logits[i] = 1
+    queue_end = object()
+    stopped = threading.Event()
+    worker_ids: set[int] = set()
+    worker_lock = threading.Lock()
+    producer_queue = (
+        queue.Queue(maxsize=a.prefetch_batches) if a.prefetch_batches else None
+    )
+    writer_queue = (
+        queue.Queue(maxsize=a.prefetch_batches) if a.prefetch_batches else None
+    )
+    producer_errors = []
+    writer_errors = []
+    producer_ready = threading.Event()
+    writer_ready = threading.Event()
+    producer_thread = None
+    writer_thread = None
 
-            rc = lib.llama_decode(ctx, batch)
-            if rc != 0:
-                raise RuntimeError(f"llama_decode failed with {rc} on {doc_id}")
+    output = nullcontext(sys.stdout) if out_to_stdout else a.out.open(mode, **enc_kw)
+    with output as fout, torch.inference_mode():
+        if producer_queue is not None:
 
-            # llama_get_logits_ith(ctx, 0) points to contiguous [n_in, n_vocab] float32 buffer
-            ptr = lib.llama_get_logits_ith(ctx, 0)
-            arr = np.ctypeslib.as_array(ptr, shape=(n_in, n_vocab))
-            lg = torch.from_numpy(arr).to(dev)
-            lse = torch.logsumexp(lg, dim=-1, keepdim=True)
-            top_v, top_i = torch.topk(lg, a.topk, dim=-1)
-            top_lp_t = (top_v - lse).to(torch.float16).cpu()
-            top_id_t = top_i.to(torch.int32).cpu()
+            def produce() -> None:
+                try:
+                    pin_worker_thread(io_mask, worker_ids, worker_lock)
+                    producer_ready.set()
+                    docs = iter_docs(
+                        a.docs,
+                        lib,
+                        vocab,
+                        a.max_len,
+                        bos_id,
+                        a.limit,
+                        a.shard_index,
+                        a.shard_count,
+                    )
+                    for group in iter_batches(docs, a.docs_per_decode, a.n_batch):
+                        if not put_until_stopped(producer_queue, group, stopped):
+                            return
+                except (OSError, ValueError, KeyError, RuntimeError, TypeError) as exc:
+                    producer_errors.append(exc)
+                    put_until_stopped(producer_queue, exc, stopped)
+                finally:
+                    producer_ready.set()
+                    put_until_stopped(producer_queue, queue_end, stopped)
 
-            total_tokens += n_in
-            if a.format == "bin":
-                id_b = doc_id.encode("utf-8")
-                fout.write(struct.pack("<II", len(id_b), n_in))
-                fout.write(id_b)
-                fout.write(np.asarray(ids[1:], dtype=np.int32).tobytes())
-                fout.write(top_id_t.numpy().tobytes())
-                fout.write(top_lp_t.numpy().tobytes())
-            else:
-                top_lp = top_lp_t.float().tolist()
-                top_id = top_id_t.tolist()
-                fout.write(json.dumps({
-                    "id": doc_id,
-                    "n": n_in,
-                    "ids": ids[1:],
-                    "top_ids": top_id,
-                    "top_lp": [[round(v, 4) for v in row] for row in top_lp],
-                }) + "\n")
+            def write_worker() -> None:
+                try:
+                    pin_worker_thread(io_mask, worker_ids, worker_lock)
+                    writer_ready.set()
+                    while not stopped.is_set():
+                        try:
+                            records = writer_queue.get(timeout=0.2)
+                        except queue.Empty:
+                            continue
+                        if records is queue_end:
+                            return
+                        write_results(fout, records, a.format, a.logprob_f32)
+                except (OSError, ValueError, RuntimeError, TypeError) as exc:
+                    writer_errors.append(exc)
+                    stopped.set()
+                finally:
+                    writer_ready.set()
+
+            producer_thread = threading.Thread(
+                target=produce, name="doc-prefetch", daemon=True
+            )
+            writer_thread = threading.Thread(
+                target=write_worker, name="topk-writer", daemon=True
+            )
+            writer_thread.start()
+            producer_thread.start()
+            if not producer_ready.wait(timeout=10) or not writer_ready.wait(timeout=10):
+                raise RuntimeError("prefetch/writer worker failed to initialize")
+            if producer_errors:
+                raise RuntimeError("prefetch worker failed") from producer_errors[0]
+
+            def next_prefetched():
+                while True:
+                    try:
+                        return producer_queue.get(timeout=0.2)
+                    except queue.Empty:
+                        if producer_errors:
+                            raise RuntimeError(
+                                "prefetch worker failed"
+                            ) from producer_errors[0]
+                        if stopped.is_set() and not producer_thread.is_alive():
+                            return queue_end
+
+            first_group = next_prefetched()
+            groups = (
+                chain(())
+                if first_group is queue_end
+                else chain((first_group,), iter(next_prefetched, queue_end))
+            )
+        else:
+            encoded = list(
+                iter_docs(
+                    a.docs,
+                    lib,
+                    vocab,
+                    a.max_len,
+                    bos_id,
+                    a.limit,
+                    a.shard_index,
+                    a.shard_count,
+                )
+            )
+            groups = iter_batches(encoded, a.docs_per_decode, a.n_batch)
+
+        pinned_threads = False
+        normal_completion = False
+        try:
+            for group in groups:
+                if isinstance(group, Exception):
+                    raise group
+                if writer_errors:
+                    raise RuntimeError("top-k writer failed") from writer_errors[0]
+                lib.llama_memory_clear(mem, True)
+                n_in = sum(len(ids) - 1 for _, ids in group)
+                batch.n_tokens = n_in
+                offsets = []
+                out_index = 0
+                for seq_id, (doc_id, ids) in enumerate(group):
+                    doc_tokens = len(ids) - 1
+                    offsets.append((out_index, out_index + doc_tokens))
+                    for pos in range(doc_tokens):
+                        batch.token[out_index] = ids[pos]
+                        batch.pos[out_index] = pos
+                        batch.n_seq_id[out_index] = 1
+                        batch.seq_id[out_index][0] = seq_id
+                        batch.logits[out_index] = 1
+                        out_index += 1
+
+                rc = lib.llama_decode(ctx, batch)
+                if rc != 0:
+                    raise RuntimeError(
+                        f"llama_decode failed with {rc} on {[row[0] for row in group]}"
+                    )
+                if io_mask and not pinned_threads:
+                    pin_compute_threads(compute_mask, worker_ids, worker_lock)
+                    pinned_threads = True
+
+                # Requested logits are contiguous in input-token order; sequence ids isolate KV state.
+                ptr = lib.llama_get_logits_ith(ctx, 0)
+                arr = np.ctypeslib.as_array(ptr, shape=(n_in, n_vocab))
+                top_ids = np.empty((n_in, a.topk), dtype=np.int32)
+                top_lp = np.empty((n_in, a.topk), dtype=np.float32)
+                chunk_size = a.topk_chunk_tokens or n_in
+                for chunk_start in range(0, n_in, chunk_size):
+                    chunk_end = min(chunk_start + chunk_size, n_in)
+                    lg = torch.from_numpy(arr[chunk_start:chunk_end]).to(dev)
+                    lse = torch.logsumexp(lg, dim=-1, keepdim=True)
+                    top_v, top_i = torch.topk(lg, a.topk, dim=-1)
+                    top_lp[chunk_start:chunk_end] = (top_v - lse).cpu().numpy()
+                    top_ids[chunk_start:chunk_end] = top_i.to(torch.int32).cpu().numpy()
+                    del lg, lse, top_v, top_i
+                if not a.logprob_f32:
+                    top_lp = top_lp.astype(np.float16)
+
+                records = [
+                    (doc_id, ids, top_ids[start:end], top_lp[start:end])
+                    for (doc_id, ids), (start, end) in zip(group, offsets)
+                ]
+                if writer_queue is not None:
+                    if not put_until_stopped(writer_queue, records, stopped):
+                        if writer_errors:
+                            raise RuntimeError(
+                                "top-k writer failed"
+                            ) from writer_errors[0]
+                        raise RuntimeError("top-k writer stopped unexpectedly")
+                else:
+                    write_results(fout, records, a.format, a.logprob_f32)
+                total_tokens += n_in
+                total_docs += len(group)
+            normal_completion = True
+        finally:
+            if not normal_completion:
+                stopped.set()
+            if producer_thread is not None:
+                producer_thread.join(timeout=5)
+            if writer_thread is not None:
+                if not stopped.is_set() and not writer_errors:
+                    if put_until_stopped(writer_queue, queue_end, stopped):
+                        writer_thread.join()
+                    else:
+                        writer_thread.join(timeout=5)
+                else:
+                    stopped.set()
+                    writer_thread.join(timeout=5)
+
+        if writer_errors:
+            raise RuntimeError("top-k writer failed") from writer_errors[0]
 
     dt_s = time.monotonic() - t0
+    if gpu_sampler is not None:
+        stop_gpu_sampler(gpu_sampler)
+        atexit.unregister(stop_gpu_sampler, gpu_sampler)
+    if gpu_sample is not None:
+        gpu_sample[0].join(timeout=5)
+        metrics = gpu_sample[1]
+    else:
+        metrics = {
+            "memory_used_mib": None,
+            "memory_total_mib": None,
+            "gpu_utilization_max_pct": None,
+            "gpu_utilization_samples": 0,
+        }
     tok_s = total_tokens / dt_s if dt_s > 0 else 0.0
     hrs_1b = (1e9 / tok_s / 3600.0) if tok_s > 0 else float("inf")
-    gpu_mem_mib = None
-    try:
-        out = subprocess.check_output(
-            ["nvidia-smi", "-i", "0", "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
-            text=True, timeout=5,
-        ).strip()
-        gpu_mem_mib = int(out.splitlines()[0].strip())
-    except Exception:
-        pass
-    print(json.dumps({
-        "model": a.model,
-        "engine": "llama.cpp",
-        "topk_dev": dev,
-        "docs": len(encoded),
-        "tokens": total_tokens,
-        "sec": round(dt_s, 2),
-        "tok_per_s": round(tok_s, 1),
-        "gpu_mem_mib": gpu_mem_mib,
-        "hours_per_1b_tokens": round(hrs_1b, 2),
-    }))
+    util_samples = metrics["gpu_utilization_samples"]
+    result = json.dumps(
+        {
+            "model": a.model,
+            "engine": "llama.cpp",
+            "topk_dev": dev,
+            "gpu_index": a.gpu_index,
+            "metrics_gpu_index": metrics_gpu_index,
+            "cuda_visible_physical": a.cuda_visible_physical,
+            "docs": total_docs,
+            "tokens": total_tokens,
+            "sec": round(dt_s, 2),
+            "tok_per_s": round(tok_s, 1),
+            "gpu_memory_peak_mib": metrics["memory_used_mib"],
+            "gpu_memory_total_mib": metrics["memory_total_mib"],
+            "gpu_utilization_avg_pct": (
+                round(metrics["gpu_utilization_sum_pct"] / util_samples, 1)
+                if util_samples
+                else None
+            ),
+            "gpu_utilization_max_pct": metrics["gpu_utilization_max_pct"],
+            "gpu_utilization_samples": util_samples,
+            "hours_per_1b_tokens": round(hrs_1b, 2),
+            "n_batch": a.n_batch,
+            "n_ubatch": n_ubatch,
+            "topk_chunk_tokens": a.topk_chunk_tokens,
+            "logprob_dtype": "float32" if a.logprob_f32 else "float16",
+            "docs_per_decode": a.docs_per_decode,
+            "kv_unified": a.kv_unified,
+            "threads": a.threads,
+            "prefetch_batches": a.prefetch_batches,
+            "shard": f"{a.shard_index}/{a.shard_count}",
+        }
+    )
+    print(result, file=sys.stderr if out_to_stdout else sys.stdout)
 
     lib.llama_batch_free(batch)
     lib.llama_free(ctx)
