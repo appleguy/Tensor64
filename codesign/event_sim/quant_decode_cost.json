@@ -1,0 +1,195 @@
+{
+  "pi_ticks_per_byte": 2.4078,
+  "models": {
+    "PleIAs/Monad": {
+      "read_params": 56656128,
+      "formats": [
+        {
+          "format": "int4_8x64_tile_anchor",
+          "note": "existing floor: INT4 + 1 scale byte/256",
+          "bits_per_weight": 4.0312,
+          "bytes_per_token": 28549377,
+          "pi_floor_ms": 1466.48,
+          "label": "FLOOR",
+          "decode_work": {
+            "elements": 56656128,
+            "scale_loads": 221313,
+            "lut_lookups": 0,
+            "label": "DECODE-WORK (unpriced; needs RSP/CPU probe)"
+          },
+          "required_decode_melem_per_s": 38.63
+        },
+        {
+          "format": "int8_per_channel",
+          "note": "fp16 scale per output row",
+          "bits_per_weight": 8.0625,
+          "bytes_per_token": 57098754,
+          "pi_floor_ms": 2932.96,
+          "label": "FLOOR",
+          "decode_work": {
+            "elements": 56656128,
+            "scale_loads": 221313,
+            "lut_lookups": 0,
+            "label": "DECODE-WORK (unpriced; needs RSP/CPU probe)"
+          },
+          "required_decode_melem_per_s": 19.32
+        },
+        {
+          "format": "int4_group32",
+          "note": "fp16 scale per 32 weights",
+          "bits_per_weight": 4.5,
+          "bytes_per_token": 31869072,
+          "pi_floor_ms": 1637.0,
+          "label": "FLOOR",
+          "decode_work": {
+            "elements": 56656128,
+            "scale_loads": 1770504,
+            "lut_lookups": 0,
+            "label": "DECODE-WORK (unpriced; needs RSP/CPU probe)"
+          },
+          "required_decode_melem_per_s": 34.61
+        },
+        {
+          "format": "int4_group64",
+          "note": "fp16 scale per 64 weights",
+          "bits_per_weight": 4.25,
+          "bytes_per_token": 30098568,
+          "pi_floor_ms": 1546.06,
+          "label": "FLOOR",
+          "decode_work": {
+            "elements": 56656128,
+            "scale_loads": 885252,
+            "lut_lookups": 0,
+            "label": "DECODE-WORK (unpriced; needs RSP/CPU probe)"
+          },
+          "required_decode_melem_per_s": 36.65
+        },
+        {
+          "format": "codebook16_row_scale",
+          "note": "16-entry fp16 codebook per matrix, fp16 row scale",
+          "bits_per_weight": 4.0645,
+          "bytes_per_token": 28785058,
+          "pi_floor_ms": 1478.58,
+          "label": "FLOOR",
+          "decode_work": {
+            "elements": 56656128,
+            "scale_loads": 221313,
+            "lut_lookups": 56656128,
+            "label": "DECODE-WORK (unpriced; needs RSP/CPU probe)"
+          },
+          "required_decode_melem_per_s": 38.32
+        },
+        {
+          "format": "codebook256_row_scale",
+          "note": "256-entry fp16 codebook per matrix, fp16 row scale",
+          "bits_per_weight": 8.095,
+          "bytes_per_token": 57328642,
+          "pi_floor_ms": 2944.77,
+          "label": "FLOOR",
+          "decode_work": {
+            "elements": 56656128,
+            "scale_loads": 221313,
+            "lut_lookups": 56656128,
+            "label": "DECODE-WORK (unpriced; needs RSP/CPU probe)"
+          },
+          "required_decode_melem_per_s": 19.24
+        }
+      ]
+    },
+    "tiiuae/Falcon-H1-Tiny-90M-Instruct": {
+      "read_params": 74353856,
+      "formats": [
+        {
+          "format": "int4_8x64_tile_anchor",
+          "note": "existing floor: INT4 + 1 scale byte/256",
+          "bits_per_weight": 4.0313,
+          "bytes_per_token": 37467373,
+          "pi_floor_ms": 1924.56,
+          "label": "FLOOR",
+          "decode_work": {
+            "elements": 74353856,
+            "scale_loads": 290445,
+            "lut_lookups": 0,
+            "label": "DECODE-WORK (unpriced; needs RSP/CPU probe)"
+          },
+          "required_decode_melem_per_s": 38.63
+        },
+        {
+          "format": "int8_per_channel",
+          "note": "fp16 scale per output row",
+          "bits_per_weight": 8.0312,
+          "bytes_per_token": 74644300,
+          "pi_floor_ms": 3834.21,
+          "label": "FLOOR",
+          "decode_work": {
+            "elements": 74353856,
+            "scale_loads": 145222,
+            "lut_lookups": 0,
+            "label": "DECODE-WORK (unpriced; needs RSP/CPU probe)"
+          },
+          "required_decode_melem_per_s": 19.39
+        },
+        {
+          "format": "int4_group32",
+          "note": "fp16 scale per 32 weights",
+          "bits_per_weight": 4.5,
+          "bytes_per_token": 41824044,
+          "pi_floor_ms": 2148.35,
+          "label": "FLOOR",
+          "decode_work": {
+            "elements": 74353856,
+            "scale_loads": 2323558,
+            "lut_lookups": 0,
+            "label": "DECODE-WORK (unpriced; needs RSP/CPU probe)"
+          },
+          "required_decode_melem_per_s": 34.61
+        },
+        {
+          "format": "int4_group64",
+          "note": "fp16 scale per 64 weights",
+          "bits_per_weight": 4.25,
+          "bytes_per_token": 39500486,
+          "pi_floor_ms": 2029.0,
+          "label": "FLOOR",
+          "decode_work": {
+            "elements": 74353856,
+            "scale_loads": 1161779,
+            "lut_lookups": 0,
+            "label": "DECODE-WORK (unpriced; needs RSP/CPU probe)"
+          },
+          "required_decode_melem_per_s": 36.65
+        },
+        {
+          "format": "codebook16_row_scale",
+          "note": "16-entry fp16 codebook per matrix, fp16 row scale",
+          "bits_per_weight": 4.032,
+          "bytes_per_token": 37474316,
+          "pi_floor_ms": 1924.92,
+          "label": "FLOOR",
+          "decode_work": {
+            "elements": 74353856,
+            "scale_loads": 145222,
+            "lut_lookups": 74353856,
+            "label": "DECODE-WORK (unpriced; needs RSP/CPU probe)"
+          },
+          "required_decode_melem_per_s": 38.63
+        },
+        {
+          "format": "codebook256_row_scale",
+          "note": "256-entry fp16 codebook per matrix, fp16 row scale",
+          "bits_per_weight": 8.0432,
+          "bytes_per_token": 74755404,
+          "pi_floor_ms": 3839.92,
+          "label": "FLOOR",
+          "decode_work": {
+            "elements": 74353856,
+            "scale_loads": 145222,
+            "lut_lookups": 74353856,
+            "label": "DECODE-WORK (unpriced; needs RSP/CPU probe)"
+          },
+          "required_decode_melem_per_s": 19.36
+        }
+      ]
+    }
+  }
+}
