@@ -197,15 +197,25 @@ def usb_rows(rows_path, sd, write, bank_bytes=BANK_BYTES, extra_guards=()):
     return 0
 
 
-def usb_bank(bank_path, lba, sd, write):
+def usb_bank(bank_path, lba, sd, write, bank_bytes=None, bank_sha256=None):
     """Write the bank file in place over a known extent (the disposable exFAT bank file), read it back, compare sha."""
-    n = os.path.getsize(bank_path) // SECT
-    assert os.path.getsize(bank_path) % SECT == 0 and os.path.getsize(bank_path) == BANK_BYTES
+    size = os.path.getsize(bank_path)
+    if lba is None or size % SECT or (bank_bytes is not None and size != bank_bytes):
+        sys.exit('bank file must match --bank-bytes and contain whole sectors')
+    n = size // SECT
+    reserved = ((8500000, 9338875), (8410000, 8415439), (414208, 1253119),
+                (8388608, 8399487), (8400000, 8405439))
+    last = lba + n - 1
+    if any(lba <= hi and lo <= last for lo, hi in reserved):
+        sys.exit(f'bank extent {lba}..{last} overlaps protected SD sectors')
     cap = sd.capacity_sectors()
     print(f'bank extent LBA {lba}..{lba + n - 1} ({n} sectors), card capacity {cap}')
     if lba + n > cap:
         sys.exit('bank extent beyond card capacity')
-    want = hashlib.sha256(open(bank_path, 'rb').read()).hexdigest()
+    with open(bank_path, 'rb') as f:
+        want = hashlib.sha256(f.read()).hexdigest()
+    if bank_sha256 and want.lower() != bank_sha256.lower():
+        sys.exit('bank file SHA-256 does not match --bank-sha256')
     chunk = 1024
     import time
     t0 = time.monotonic()
@@ -297,6 +307,8 @@ def main():
     ap.add_argument('target', nargs='?')
     ap.add_argument('--bank')
     ap.add_argument('--bank-lba', type=int, help='usb-bank: first LBA of the in-place bank extent')
+    ap.add_argument('--bank-bytes', type=int, help='usb-bank: expected sector-padded byte size')
+    ap.add_argument('--bank-sha256', help='usb-bank: expected SHA-256 of the exact padded image')
     ap.add_argument('--rows-lba', type=int, help='rows extent LBA (G3_SD_ROWS_LBA build constant; default 1048576)')
     ap.add_argument('--guard-lba', type=int, action='append', default=[], help='usb: extra sector(s) hashed before/after (bank first/last)')
     ap.add_argument('--dry-run', action='store_true', help='usb: read target + guard sectors only')
@@ -328,7 +340,10 @@ def main():
                 sd = SC64SD(link)
                 try:
                     if a.mode == 'usb-bank':
-                        return usb_bank(a.bank, a.bank_lba, sd, not a.dry_run)
+                        if not a.bank:
+                            sys.exit('usb-bank requires --bank')
+                        return usb_bank(a.bank, a.bank_lba, sd, not a.dry_run,
+                                        a.bank_bytes, a.bank_sha256)
                     if a.mode == 'usb-monad':
                         return usb_monad_bank(a.rows, sd, not a.dry_run)
                     return usb_rows(a.rows, sd, not a.dry_run, extra_guards=a.guard_lba)

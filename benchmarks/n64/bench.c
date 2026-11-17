@@ -64,9 +64,7 @@
 #if T64_SC64_DEV_RELAUNCH
 #include "sc64aux.h"
 #endif
-#if T64_MODEL_HARDWARE_TELEMETRY && T64_SC64_DEV_RELAUNCH
 #include "crash_recovery.h"
-#endif
 #if T64_MODEL_HARDWARE_TELEMETRY
 #include "hardware_telemetry.h"
 #undef debugf

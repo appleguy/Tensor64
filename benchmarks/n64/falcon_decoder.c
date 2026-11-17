@@ -13,6 +13,7 @@
 #include "host_smol/shim.h"
 #else
 #include <libdragon.h>
+#include <libcart/cart.h>
 #include <malloc.h>
 #include "rsp/gemv_i4.h"
 #include "rsp/mamba_scan.h"
@@ -88,6 +89,18 @@ static void sd_eval_dispatch_epilogue(const uint32_t *meta, const uint16_t *dg_b
 
 #ifndef T64_FALCON_RING
 #define T64_FALCON_RING 1
+#endif
+#ifndef T64_FALCON_SD_BANK
+#define T64_FALCON_SD_BANK 0
+#endif
+#ifndef T64_FALCON_SD_BASE_LBA
+#define T64_FALCON_SD_BASE_LBA 9400000u
+#endif
+#ifndef T64_FALCON_SD_PACK_BYTES
+#define T64_FALCON_SD_PACK_BYTES 0u
+#endif
+#ifndef T64_FALCON_TOKEN_CRC
+#define T64_FALCON_TOKEN_CRC 0
 #endif
 
 #ifndef T64_FALCON_CACHED_ACT
@@ -335,6 +348,10 @@ typedef struct {
 
 typedef struct {
     uint64_t dma, rsp, epi, quant, attn, norm, bytes;
+#if T64_FALCON_SD_BANK
+    uint64_t sd_raw_ticks;
+    uint64_t sd_raw_bytes;
+#endif
 #if T64_FALCON_FINE_PROFILE
     uint64_t epi_inval, epi_meta, epi_dots, epi_fma, epi_store;
     uint64_t mamba_prep, mamba_scan, mamba_gate;
@@ -361,7 +378,7 @@ static uint64_t sd_now64(void)
 /* Head slabs [0, T64_FALCON_PIN_SLABS) stay resident in RDRAM (read from ROM once at init)
  * and are skipped by the streaming pipeline. Behavior-neutral; trades RDRAM for PI bytes. */
 #ifndef T64_FALCON_PIN_SLABS
-#define T64_FALCON_PIN_SLABS 7u
+#define T64_FALCON_PIN_SLABS 6u
 #endif
 #ifndef T64_FALCON_STATUS_INDICATOR
 #define T64_FALCON_STATUS_INDICATOR 1
@@ -445,6 +462,8 @@ typedef struct {
     sd_prof_t prof;
     float last_best_logit, last_second_logit, last_margin;
     uint32_t last_second_token;
+    uint32_t last_logits_crc;
+    bool io_failed;
 #if T64_EVAL_HOOKS
     float *down_group_norms; /* [SD_LAYERS * 12] Frobenius norms of DOWN groups */
 #endif
@@ -499,6 +518,81 @@ static void *sd_alloc(size_t bytes)
     return memalign(16, (bytes + 15u) & ~(size_t)15u);
 }
 
+#if T64_FALCON_SD_BANK && !defined(T64_NATIVE_SMOL)
+#if T64_FALCON_SD_PACK_BYTES == 0
+#error T64_FALCON_SD_BANK requires T64_FALCON_SD_PACK_BYTES
+#endif
+#define SD_CARD_SECTOR_BYTES 512u
+#define SD_CARD_READ_MAX_SECTORS 16u
+static uint8_t sd_card_bounce[SD_CARD_SECTOR_BYTES * SD_CARD_READ_MAX_SECTORS] __attribute__((aligned(16)));
+static uint8_t sd_card_geom[SD_CARD_SECTOR_BYTES] __attribute__((aligned(16)));
+static bool sd_card_ready;
+
+static bool sd_card_bringup(sd_t *s)
+{
+    volatile uint32_t *pi = (volatile uint32_t *)0xA4600000u;
+    uint32_t start;
+    pi[5] = 0x40u; pi[6] = 0x12u; pi[7] = 7u; pi[8] = 3u;
+    if (cart_card_init() != 0 || cart_card_rd_dram(sd_card_geom, 0u, 1u) != 0) {
+        sd_log_err("sd_card_init", 1u);
+        return false;
+    }
+    data_cache_hit_invalidate(sd_card_geom, SD_CARD_SECTOR_BYTES);
+    pi[5] = 5u; pi[6] = 5u; pi[7] = 15u; pi[8] = 1u;
+    disable_interrupts();
+    start = TICKS_READ();
+    while (pi[4] & 3u) {
+        if ((uint32_t)(TICKS_READ() - start) > (uint32_t)TICKS_PER_SECOND / 2u) {
+            enable_interrupts();
+            sd_log_err("sd_pi_busy", pi[4]);
+            return false;
+        }
+    }
+    pi[5] = 5u; pi[6] = 4u; pi[7] = 15u; pi[8] = 0u;
+    if (pi[5] != 5u || pi[6] != 4u || pi[7] != 15u || pi[8] != 0u) {
+        enable_interrupts();
+        sd_log_err("sd_fast_timing", pi[6]);
+        return false;
+    }
+    enable_interrupts();
+    sd_card_ready = true;
+    s->prof.sd_raw_ticks = 0;
+    return true;
+}
+
+static bool sd_card_read_bytes(sd_t *s, uint32_t offset, void *dst, uint32_t bytes)
+{
+    uint8_t *out = dst;
+    uint64_t end = (uint64_t)offset + bytes;
+    uint64_t raw_ticks = 0;
+    if (!sd_card_ready || !bytes || end > T64_FALCON_SD_PACK_BYTES) return false;
+    while (bytes) {
+        uint32_t sector_offset = offset & (SD_CARD_SECTOR_BYTES - 1u);
+        uint32_t sectors = (sector_offset + bytes + SD_CARD_SECTOR_BYTES - 1u) / SD_CARD_SECTOR_BYTES;
+        if (sectors > SD_CARD_READ_MAX_SECTORS) sectors = SD_CARD_READ_MAX_SECTORS;
+        uint32_t lba = T64_FALCON_SD_BASE_LBA + offset / SD_CARD_SECTOR_BYTES;
+        uint32_t read_start = TICKS_READ();
+        int rc = cart_card_rd_dram(sd_card_bounce, lba, sectors);
+        raw_ticks += TICKS_READ() - read_start;
+        if (rc != 0) {
+            s->prof.sd_raw_ticks += raw_ticks;
+            s->prof.sd_raw_bytes += (uint64_t)sectors * SD_CARD_SECTOR_BYTES;
+            return false;
+        }
+        data_cache_hit_invalidate(sd_card_bounce, sectors * SD_CARD_SECTOR_BYTES);
+        s->prof.sd_raw_bytes += (uint64_t)sectors * SD_CARD_SECTOR_BYTES;
+        uint32_t available = sectors * SD_CARD_SECTOR_BYTES - sector_offset;
+        uint32_t n = bytes < available ? bytes : available;
+        memcpy(out, sd_card_bounce + sector_offset, n);
+        offset += n;
+        out += n;
+        bytes -= n;
+    }
+    s->prof.sd_raw_ticks += raw_ticks;
+    return true;
+}
+#endif
+
 #if !defined(T64_NATIVE_SMOL) && T64_FALCON_RING
 static void sd_ring_pause(void);
 static void sd_ring_resume(void);
@@ -523,8 +617,12 @@ static bool sd_rom_read(sd_t *s, uint32_t offset, void *dst, uint32_t bytes)
     sd_now64();
     uint32_t t0 = TICKS_READ();
     sd_ring_pause();
+#if T64_FALCON_SD_BANK && !defined(T64_NATIVE_SMOL)
+    bool ok = sd_card_read_bytes(s, offset, dst, bytes);
+#else
     bool ok = dfs_seek(s->rom, (int)offset, SEEK_SET) == DFS_ESUCCESS &&
         dfs_read(dst, 1, (int)bytes, s->rom) == (int)bytes;
+#endif
     sd_ring_resume();
     s->prof.dma += TICKS_READ() - t0;
     s->prof.bytes += bytes;
@@ -806,8 +904,16 @@ static const uint8_t *sd_slab_acquire(sd_t *s, uint32_t tensor, uint32_t slab)
 static void sd_fetch_start(sd_t *s, uint32_t buf)
 {
     const sd_tensor_t *T = &s->tensors[s->fetch.t];
+#if T64_FALCON_SD_BANK && !defined(T64_NATIVE_SMOL)
+    if (!sd_rom_read(s, T->offset + s->fetch.slab * T->slab_bytes,
+            s->slab[buf], T->slab_bytes)) {
+        memset(s->slab[buf], 0, T->slab_bytes);
+        s->io_failed = true;
+    }
+#else
     sd_stream_begin(s->slab[buf], T->offset + s->fetch.slab * T->slab_bytes, T->slab_bytes);
     s->prof.bytes += T->slab_bytes;
+#endif
     s->ready = buf;
     s->streaming = true;
 }
@@ -816,8 +922,15 @@ static void sd_fetch_start(sd_t *s, uint32_t buf)
 static void sd_fetch_start_explicit(sd_t *s, uint32_t tensor, uint32_t slab, uint32_t buf)
 {
     const sd_tensor_t *T = &s->tensors[tensor];
+#if T64_FALCON_SD_BANK && !defined(T64_NATIVE_SMOL)
+    if (!sd_rom_read(s, T->offset + slab * T->slab_bytes, s->slab[buf], T->slab_bytes)) {
+        memset(s->slab[buf], 0, T->slab_bytes);
+        s->io_failed = true;
+    }
+#else
     sd_stream_begin(s->slab[buf], T->offset + slab * T->slab_bytes, T->slab_bytes);
     s->prof.bytes += T->slab_bytes;
+#endif
     s->ready = buf;
     s->streaming = true;
     s->fetch.t = tensor;
@@ -2308,7 +2421,7 @@ static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
         sd_quantize(s, s->gate + (size_t)p * SD_FFN, SD_FFN, p);
     if (!sd_project(s, sd_tensor(s, L, SD_DOWN), P, s->q)) return false;
     for (size_t i = 0; i < (size_t)P * SD_HID; ++i) s->h[i] += s->q[i];
-    return true;
+    return !s->io_failed;
 }
 
 /* h[p] = embedding row of token (dequantized g64 affine INT4). Codes live in the
@@ -2501,6 +2614,31 @@ static bool sd_init_centroids(sd_t *s)
 }
 #endif
 
+#if T64_FALCON_TOKEN_CRC
+static uint32_t sd_crc32_float(uint32_t crc, float value)
+{
+    static uint32_t table[256];
+    static bool ready;
+    if (!ready) {
+        for (uint32_t i = 0; i < 256u; ++i) {
+            uint32_t c = i;
+            for (uint32_t k = 0; k < 8u; ++k)
+                c = (c >> 1) ^ (0xEDB88320u & (uint32_t)-(int32_t)(c & 1u));
+            table[i] = c;
+        }
+        ready = true;
+    }
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof(bits));
+    uint32_t c = ~crc;
+    c = (c >> 8) ^ table[(c ^ (bits >> 24)) & 0xffu];
+    c = (c >> 8) ^ table[(c ^ (bits >> 16)) & 0xffu];
+    c = (c >> 8) ^ table[(c ^ (bits >> 8)) & 0xffu];
+    c = (c >> 8) ^ table[(c ^ bits) & 0xffu];
+    return ~c;
+}
+#endif
+
 static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *logit)
 {
     const sd_tensor_t *T = &s->tensors[0];
@@ -2511,6 +2649,9 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
     uint32_t best_id = 0;
     float second_best = -INFINITY;
     uint32_t second_best_id = 0;
+#if T64_FALCON_TOKEN_CRC
+    s->last_logits_crc = 0;
+#endif
 
 #if !T64_FALCON_VOCAB_SHORTLIST
 #if T64_LOOKAHEAD_HEAD
@@ -2538,6 +2679,9 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
                 float v = out[r];
                 if (!(v == v)) return false; /* NaN */
                 uint32_t id = slab * T->slab_rows + r;
+#if T64_FALCON_TOKEN_CRC
+                if (id < s->vocab) s->last_logits_crc = sd_crc32_float(s->last_logits_crc, v);
+#endif
                 if (v > best) {
                     second_best = best;
                     second_best_id = best_id;
@@ -2563,6 +2707,9 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
             float v = out[r];
             if (!(v == v)) return false; /* NaN */
             uint32_t id = slab * T->slab_rows + r;
+#if T64_FALCON_TOKEN_CRC
+            if (id < s->vocab) s->last_logits_crc = sd_crc32_float(s->last_logits_crc, v);
+#endif
             if (v > best) {
                 second_best = best;
                 second_best_id = best_id;
@@ -2609,6 +2756,9 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
             float v = out[r];
             if (!(v == v)) return false; /* NaN */
             uint32_t id = slab * T->slab_rows + r;
+#if T64_FALCON_TOKEN_CRC
+            if (id < s->vocab) s->last_logits_crc = sd_crc32_float(s->last_logits_crc, v);
+#endif
             if (v > best) {
                 second_best = best;
                 second_best_id = best_id;
@@ -2637,6 +2787,9 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
             float v = out[r];
             if (!(v == v)) return false; /* NaN */
             uint32_t id = slab * T->slab_rows + r;
+#if T64_FALCON_TOKEN_CRC
+            if (id < s->vocab) s->last_logits_crc = sd_crc32_float(s->last_logits_crc, v);
+#endif
             if (v > best) {
                 second_best = best;
                 second_best_id = best_id;
@@ -2709,6 +2862,9 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
                 float v = out[r];
                 if (!(v == v)) return false; /* NaN */
                 uint32_t id = slab * T->slab_rows + r;
+#if T64_FALCON_TOKEN_CRC
+                if (id < s->vocab) s->last_logits_crc = sd_crc32_float(s->last_logits_crc, v);
+#endif
                 if (v > best) {
                     second_best = best;
                     second_best_id = best_id;
@@ -2734,6 +2890,7 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
     s->last_margin = best - second_best;
     s->last_second_token = second_best_id;
 
+    if (s->io_failed) return false;
     *token = best_id;
     *logit = best;
     return true;
@@ -2743,6 +2900,12 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
 
 static bool sd_load(sd_t *s)
 {
+#if T64_FALCON_SD_BANK && !defined(T64_NATIVE_SMOL)
+    if (!sd_card_bringup(s)) return false;
+    int rom_bytes = (int)T64_FALCON_SD_PACK_BYTES;
+    s->rom = 0;
+    sd_pi_base = 0;
+#else
     int fs = benchmark_dfs_init();
     int rom_bytes = dfs_rom_size(SD_FILE);
     if (fs != DFS_ESUCCESS || rom_bytes < 256) {
@@ -2752,13 +2915,17 @@ static bool sd_load(sd_t *s)
     int handle = dfs_open(SD_FILE);
     if (handle < 0) { sd_log_err("open_failed", (uint32_t)handle); return false; }
     s->rom = (uint32_t)handle;
+#endif
 #if !defined(T64_NATIVE_SMOL)
+#if !T64_FALCON_SD_BANK
     sd_pi_boot_lat = *(volatile uint32_t *)0xA4600014u & 0xFFu;
     sd_pi_boot_pwd = *(volatile uint32_t *)0xA4600018u & 0xFFu;
     sd_pi_boot_pgs = *(volatile uint32_t *)0xA460001Cu & 0x0Fu;
     sd_pi_boot_rls = *(volatile uint32_t *)0xA4600020u & 0x03u;
 #endif
+#endif
 #if !defined(T64_NATIVE_SMOL)
+#if !T64_FALCON_SD_BANK
     /*
      * Keep model header/directory loading at the IPL3/header-programmed timing.
      * Requested faster timings are qualified only after all model metadata and
@@ -2770,9 +2937,12 @@ static bool sd_load(sd_t *s)
         T64_SMOL_PI_LAT, T64_SMOL_PI_PWD, T64_SMOL_PI_PGS, T64_SMOL_PI_RLS,
         sd_pi_boot_lat, sd_pi_boot_pwd, sd_pi_boot_pgs, sd_pi_boot_rls);
 #endif
+#endif
+#if !T64_FALCON_SD_BANK
     sd_pi_base = (dfs_rom_addr(SD_FILE) | 0x10000000u) & 0x1FFFFFFFu;
+#endif
     uint8_t *hdr = sd_alloc(256);
-    if (!hdr || dfs_read(hdr, 1, 256, s->rom) != 256 ||
+    if (!hdr || !sd_rom_read(s, 0, hdr, 256) ||
         memcmp(hdr, SD_FILE_MAGIC, 8) != 0 || sd_be32(hdr + 8) != 1u) {
         sd_log_err("bad_header", 0);
         return false;
@@ -3203,6 +3373,12 @@ static void sd_prof_log(const char *kind, uint32_t n, const sd_prof_t *a,
         SD_U64(b->rsp - a->rsp), SD_U64(b->epi - a->epi), SD_U64(b->quant - a->quant),
         SD_U64(b->attn - a->attn), SD_U64(b->norm - a->norm),
         SD_U64(b->bytes - a->bytes), heap);
+#if T64_FALCON_SD_BANK
+    uint64_t raw_ticks = b->sd_raw_ticks - a->sd_raw_ticks;
+    debugf("T64BENCH,SD_PI_RAW,n=%" PRIu32 ",bytes=%llu,raw_ticks=%llu,raw_ms=%llu\n",
+        n, SD_U64(b->sd_raw_bytes - a->sd_raw_bytes), SD_U64(raw_ticks),
+        SD_U64(raw_ticks * 1000u / TICKS_PER_SECOND));
+#endif
 #if T64_FALCON_FINE_PROFILE
     debugf("T64BENCH,FINE_EPI,n=%" PRIu32 ",inval=%llu,dots=%llu,meta=%llu,fma=%llu,store=%llu\n",
         n, SD_U64(b->epi_inval - a->epi_inval), SD_U64(b->epi_dots - a->epi_dots),
@@ -3737,6 +3913,10 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
             ",logit_milli=%ld,hex=", generated, tok, pos, (long)lrintf(logit * 1000.0f));
         for (uint32_t i = 0; i < n; ++i) debugf("%02x", piece[i]);
         debugf("\n");
+#if T64_FALCON_TOKEN_CRC
+        debugf("T64BENCH,FALCON_TOKEN,n=%" PRIu32 ",id=%" PRIu32 ",logits_crc=%08" PRIx32 "\n",
+            generated, tok, s->last_logits_crc);
+#endif
         output_token_hash = (output_token_hash ^ tok) * 16777619u;
         ++output_token_count;
         if (tok == s->eos0 || tok == s->eos1) break;
