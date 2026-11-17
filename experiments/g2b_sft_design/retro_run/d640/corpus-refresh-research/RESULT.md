@@ -1,4 +1,4 @@
-Incomplete: pass 122 — CC v1 has 306/320 completed shards; expanded quality scan remains CPU-active on FineWeb shard 3; final gates incomplete.
+Incomplete: pass 123 — CC tokenization is 320/320 complete; provisional quality and exact dedup measured; current near-dedup pass running; final corpus gates remain.
 Pass 105 snapshot: CC 122 / 8,566,933 / 11,805,576,417; FineWeb 4 acquired files / 3,250,736 / 4,053,214,728; DCLM 4 / 3,112,000 / 5,168,153,410; Cosmopedia 4 / 1,505,156 / 1,363,301,463. Quality worker PID 66412 is reading DCLM shard 1; results pending.
 
 Incomplete: pass 87 corrected heldout200 discovery and confirmed zero exact 13-gram hits on one shard; full build, schema agreement, global dedup, quality and full-set decontamination remain.
@@ -395,5 +395,14 @@ Latest: Common Corpus acquisition complete (320/320 G4a shards, 143,308,291,891 
 - CC tokenizer PID 4912 continues; exact-v1 complete markers 306/320, 3,296,412 selected eligible docs / 27,880,870,593 D640 tokens. Candidate-only.
 - Full corpus gates remain open; current quality snapshot is fixed/partial and lacks P2, retro and language-ID. Schema reply remains absent.
 - Next: continue same running scan and tokenizer, then review exact completion and sample output before further whole-corpus stages.
+
+
+## Pass 123 — all CC tokenization complete; expanded quality and exact dedup measured
+- Revalidated native goal. CC tokenizer PID 4912 is no longer present; authoritative exact-v1 marker audit verifies 320/320 Common Corpus markers with output files, 3,465,761 selected eligible rows / 29,313,199,053 D640 tokens; 19 shards have zero selected rows. This is tokenized candidate supply, not unique/final.
+- Expanded quality worker session 12776 exited 0 for its frozen 204 complete-v1 Parquet manifests: 10,050,236 scored, 9,898,916 kept, 151,320 dropped (1.505636%). Per-rule counts: short 65,988; low_stopword 66,465; boilerplate 14,656; garble 6,802; digit 4,276; non-ASCII 2,322; repeated lines 2,508; symbol 1,015 (overlapping). Reviewed 32 excerpts, two from each of 16 rule keep/drop sample files. False-positive concerns confirmed: low-stopword and non-ASCII reject valid Arabic, low-stopword also catches historical OCR, `short` rejects valid court decisions, boilerplate can reject valid eBooks; digit-heavy official tables may be valid. These heuristic rates do not define an accepted policy; no LID used. Results `corpus_build/data/quality_partial_pass113.jsonl`, samples sibling directory (ignored generated data); partial acquisition and snapshot remain non-final.
+- Current exact snapshot completed over 335 manifests (320 CC + 12 acquired Vault Parquet + full P2 + 2 retro JSONL): 12,128,000 rows; 11,540,987 kept; 587,013 exact duplicate rows dropped (4.84%). Pair counts at `exact_partial_pass124_pairs.json`; output `exact_partial_pass124.jsonl`. This is a moving candidate snapshot and not final source admission/keeper policy.
+- Launched current near-dedup pass over the 332 Parquet manifests (excluding P2 SQLite and retro JSONL offsets) and skipping exact drops via pass124 output. Session 23597 remains the process to poll. This stage is partial but advances the needed near-dedup implementation.
+- Schema reply still not received; FineWeb/Cosmopedia are only 4/234 and 4/104 acquired; P2 license remains null; final quality needs language ID and retro offsets; full decontam13 and final manifest/summary/recommendation remain.
+- Next: poll near-dedup to completion, validate metrics, then address remaining format/rights coverage and final contamination stage.
 
 Next-difficulty: 4.0 — full tokenization, rights/dedup/quality and contamination remain.
