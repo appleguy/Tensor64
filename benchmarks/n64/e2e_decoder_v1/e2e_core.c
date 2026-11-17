@@ -19,7 +19,7 @@ static uint32_t rd32(const uint8_t *p) { return ((uint32_t)p[0] << 24) | ((uint3
 static float rdf(const uint8_t *p) { uint32_t u = rd32(p); float f; memcpy(&f, &u, 4); return f; }
 
 enum { N_ENTRIES_V1 = E_LAYERS * E_NMAT * 2 + 8, N_ENTRIES_V2 = E_LAYERS * E_NMAT * 2 + 18 };
-static const unsigned MROWS[E_NMAT] = {E_QD, 128, 128, E_D, E_F, E_F, E_D};
+static const unsigned MROWS[E_NMAT] = {E_QD, E_NKV * E_HD, E_NKV * E_HD, E_D, E_F, E_F, E_D};
 static const unsigned MCOLS[E_NMAT] = {E_D, E_D, E_D, E_QD, E_D, E_D, E_F};
 
 bool e_model_load(e_model *m, const uint8_t *b, size_t len) {
@@ -118,7 +118,7 @@ static bool cpu_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) 
 static bool cpu_key(void *ctx, unsigned l, const int16_t *qc, int32_t *dots) {
     const e_state *s = ctx;
     for (unsigned h = 0; h < E_NH; h++) {
-        const int8_t *k = s->kc[l][h / 4];
+        const int8_t *k = s->kc[l][h / (E_NH / E_NKV)];
         for (unsigned t = 0; t < E_CTX; t++) {
             int64_t sum = 0;
             for (unsigned d = 0; d < E_HD; d++) sum += (int64_t)k[((t >> 3) * E_HD + d) * 8 + (t & 7)] * qc[h * E_HD + d];
@@ -131,7 +131,7 @@ static bool cpu_key(void *ctx, unsigned l, const int16_t *qc, int32_t *dots) {
 static bool cpu_val(void *ctx, unsigned l, const int16_t *wc, int32_t *dots) {
     const e_state *s = ctx;
     for (unsigned h = 0; h < E_NH; h++) {
-        const int8_t *v = s->vc[l][h / 4];
+        const int8_t *v = s->vc[l][h / (E_NH / E_NKV)];
         for (unsigned d = 0; d < E_HD; d++) {
             int64_t sum = 0;
             for (unsigned t = 0; t < E_CTX; t++) sum += (int64_t)v[t * E_HD + d] * wc[h * E_CTX + t];
@@ -218,7 +218,7 @@ static bool store_kv(e_state *s, const e_backend *be, unsigned l) {
                           (int8_t *)s->vc[l], (float *)s->vs[l])) return false;
     if (be->sync_out) {
         unsigned p = s->pos;
-        for (unsigned h = 0; h < 2; h++) {
+        for (unsigned h = 0; h < E_NKV; h++) {
             be->sync_out(be->ctx, &s->kc[l][h][(p >> 3) * E_HD * 8], E_HD * 8);
             be->sync_out(be->ctx, &s->vc[l][h][p * E_HD], E_HD);
         }
@@ -232,13 +232,13 @@ static bool attention(e_state *s, const e_backend *be, unsigned l) {
     TICK(s, S_AQUANT, {
         for (unsigned h = 0; h < E_NH && ok; h++) {
             float mx = 1e-8f;
-            for (unsigned d = 0; d < E_HD; d++) { float v = s->q[h * 64 + d]; if (!isfinite(v)) ok = false; float a = fabsf(v); if (a > mx) mx = a; }
+            for (unsigned d = 0; d < E_HD; d++) { float v = s->q[h * E_HD + d]; if (!isfinite(v)) ok = false; float a = fabsf(v); if (a > mx) mx = a; }
             float qs = mx / 8191.0f; s->qscale[h] = qs;
             for (unsigned d = 0; d < E_HD; d++) {
-                long c = t64_fast_lrintf(s->q[h * 64 + d] / qs);
+                long c = t64_fast_lrintf(s->q[h * E_HD + d] / qs);
                 if (c > 8191) c = 8191;
                 if (c < -8191) c = -8191;
-                s->qcodes[h * 64 + d] = (int16_t)c;
+                s->qcodes[h * E_HD + d] = (int16_t)c;
             }
         }
         if (be->sync_out) be->sync_out(be->ctx, s->qcodes, sizeof(s->qcodes));
@@ -248,7 +248,7 @@ static bool attention(e_state *s, const e_backend *be, unsigned l) {
     if (!ok) return false;
     TICK(s, S_ASOFT, {
         for (unsigned h = 0; h < E_NH; h++) {
-            const float *ks = s->ks[l][h / 4], *vs = s->vs[l][h / 4];
+            const float *ks = s->ks[l][h / (E_NH / E_NKV)], *vs = s->vs[l][h / (E_NH / E_NKV)];
             float sc[E_CTX], mxs = -3.402823466e+38f;
             for (unsigned t = 0; t < n; t++) {
                 float v = (float)s->kdots[h * E_CTX + t] * s->qscale[h];
@@ -274,7 +274,7 @@ static bool attention(e_state *s, const e_backend *be, unsigned l) {
     if (!ok) return false;
     TICK(s, S_AFIN, {
         for (unsigned h = 0; h < E_NH; h++)
-            for (unsigned d = 0; d < E_HD; d++) s->a[h * 64 + d] = (float)s->vdots[h * E_HD + d] * s->wscale[h];
+            for (unsigned d = 0; d < E_HD; d++) s->a[h * E_HD + d] = (float)s->vdots[h * E_HD + d] * s->wscale[h];
     });
     return true;
 }
@@ -372,7 +372,7 @@ extern void t64_gate_pa_mid_token(void);
             }
 #endif
             const e_mat *W = m->w[l];
-            const float *se = m->step_embed[r * 3 + l];
+            const float *se = m->step_embed[r * E_LAYERS + l];
             for (unsigned d = 0; d < E_D; d++) s->x[d] = s->x[d] + se[d];
             bool ok = true;
             t64_quant tq_attn = {s->quant.act, s->quant.sums, 0.0f, E_D};

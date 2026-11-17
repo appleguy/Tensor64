@@ -24,7 +24,7 @@ static void check_split_128(e_state *s) {
     assert(cpu_val(s, 0, s->wcodes, s->vdots));
     for (unsigned h = 0; h < E_NH; h++) {
         for (unsigned part = 0; part < E_CTX / 128; part++) {
-            const int8_t *k = s->kc[0][h / 4] + part * 128 * E_HD;
+            const int8_t *k = s->kc[0][h / (E_NH / E_NKV)] + part * 128 * E_HD;
             for (unsigned t = 0; t < 128; t++) {
                 int64_t sum = 0;
                 for (unsigned d = 0; d < E_HD; d++)
@@ -35,7 +35,7 @@ static void check_split_128(e_state *s) {
         for (unsigned d = 0; d < E_HD; d++) {
             int64_t combined = 0;
             for (unsigned part = 0; part < E_CTX / 128; part++) {
-                const int8_t *v = s->vc[0][h / 4] + part * 128 * E_HD;
+                const int8_t *v = s->vc[0][h / (E_NH / E_NKV)] + part * 128 * E_HD;
                 const int16_t *w = s->wcodes + h * E_CTX + part * 128;
                 int64_t partial = 0;
                 for (unsigned t = 0; t < 128; t++) partial += (int64_t)v[t * E_HD + d] * w[t];
@@ -70,7 +70,7 @@ int main(void) {
     for (unsigned h = 0; h < E_NH; h++) for (unsigned t = 0; t < E_CTX; t++) {
         int32_t expected = 0;
         for (unsigned d = 0; d < E_HD; d++)
-            expected += ((int)((t + d + h / 4) % 11) - 5) * ((int)d - 32);
+            expected += ((int)((t + d + h / (E_NH / E_NKV)) % 11) - 5) * ((int)d - 32);
         assert(s->kdots[h * E_CTX + t] == expected);
     }
     for (unsigned h = 0; h < E_NH; h++) for (unsigned t = 0; t < E_CTX; t++)
@@ -79,7 +79,7 @@ int main(void) {
     for (unsigned h = 0; h < E_NH; h++) {
         int32_t expected = 0;
         for (unsigned t = 0; t < E_CTX; t++)
-            expected += (int32_t)(h / 4 + 1 + (t >= 128)) * (int32_t)(t % 17);
+            expected += (int32_t)(h / (E_NH / E_NKV) + 1 + (t >= 128)) * (int32_t)(t % 17);
         for (unsigned d = 0; d < E_HD; d++) assert(s->vdots[h * E_HD + d] == expected);
     }
     const unsigned positions[] = {0, 127, E_CTX - 1};
@@ -88,7 +88,7 @@ int main(void) {
         s->pos = p;
         assert(attention(s, &e_cpu_backend, 0)); /* zero queries give uniform weights */
         for (unsigned h = 0; h < E_NH; h++) for (unsigned d = 0; d < E_HD; d++) {
-            float expected = (float)(h / 4 + 1) + (p >= 128 ? (float)(p - 127) / (float)(p + 1) : 0.0f);
+            float expected = (float)(h / (E_NH / E_NKV) + 1) + (p >= 128 ? (float)(p - 127) / (float)(p + 1) : 0.0f);
             assert(fabsf(s->a[h * E_HD + d] - expected) < 0.001f);
         }
         for (unsigned h = 0; h < E_NH; h++)

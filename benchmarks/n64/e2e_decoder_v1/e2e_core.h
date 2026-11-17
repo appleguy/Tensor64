@@ -7,8 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* Shape knobs (config-only retargeting; defaults are the trained L30 decoder). Must match the weights blob
- * (experiments/t64_quality/e2e_decoder_v1/blobfmt.py reads T64_E2E_F / T64_E2E_LOOPS). */
+/* Shape knobs (config-only retargeting; defaults are the trained L30 decoder). Must match the weights blob. */
 #ifndef E_F_CFG
 #define E_F_CFG 1024
 #endif
@@ -16,10 +15,28 @@
 #define E_LOOPS_CFG 4
 #endif
 #ifndef E_D_CFG
-#define E_D_CFG 512 /* residual width; attention width stays E_NH*E_HD (512), Engram concat stays 8*64 */
+#define E_D_CFG 512 /* residual width; attention width is E_NH*E_HD */
 #endif
-#if E_D_CFG != 512 && E_D_CFG != 640
-#error "E_D_CFG must be 512 or 640"
+#ifndef E_NH_CFG
+#define E_NH_CFG 8
+#endif
+#ifndef E_NKV_CFG
+#define E_NKV_CFG 2
+#endif
+#ifndef E_HD_CFG
+#define E_HD_CFG 64
+#endif
+#ifndef E_LAYERS_CFG
+#define E_LAYERS_CFG 3
+#endif
+#if E_D_CFG != 256 && E_D_CFG != 512 && E_D_CFG != 640
+#error "E_D_CFG must be 256, 512 or 640"
+#endif
+#if E_HD_CFG != 64 || E_NH_CFG < 1 || E_NKV_CFG < 1 || E_NH_CFG % E_NKV_CFG != 0
+#error "unsupported attention head geometry"
+#endif
+#if E_LAYERS_CFG < 1
+#error "E_LAYERS_CFG must be positive"
 #endif
 #ifndef E_CTX_CFG
 #define E_CTX_CFG 128
@@ -27,11 +44,15 @@
 #if E_CTX_CFG != 128 && E_CTX_CFG != 256
 #error "E_CTX_CFG must be 128 or 256"
 #endif
-enum { E_D = E_D_CFG, E_QD = 512, E_EM = 512, E_F = E_F_CFG, E_NH = 8, E_NKV = 2, E_HD = 64, E_CTX = E_CTX_CFG, E_VOCAB = 8192,
-       E_LAYERS = 3, E_LOOPS = E_LOOPS_CFG, E_STEPS = 3 * E_LOOPS_CFG, E_NMAT = 7,
+enum { E_D = E_D_CFG, E_QD = E_NH_CFG * E_HD_CFG, E_EM = 512, E_F = E_F_CFG,
+       E_NH = E_NH_CFG, E_NKV = E_NKV_CFG, E_HD = E_HD_CFG, E_CTX = E_CTX_CFG,
+       E_VOCAB = 8192, E_LAYERS = E_LAYERS_CFG, E_LOOPS = E_LOOPS_CFG,
+       E_STEPS = E_LAYERS_CFG * E_LOOPS_CFG, E_NMAT = 7,
        E_MAXCOLS = (E_F_CFG > E_D_CFG ? E_F_CFG : E_D_CFG) };
 #if E_D_CFG == 640
 #define E_SQRT_D 25.298221281347036f /* sqrtf(640.0f) */
+#elif E_D_CFG == 256
+#define E_SQRT_D 16.0f /* sqrtf(256.0f) */
 #else
 #define E_SQRT_D 22.627416997969522f /* sqrtf(512.0f) */
 #endif
@@ -63,9 +84,9 @@ typedef struct e_backend {
     void *ctx;
     /* act already quantized (q); out_q6[rows] receives sum over tiles of floor(dot*Q15/512). */
     bool (*gemv)(void *ctx, const e_mat *m, const e_quant *q, int32_t *out_q6);
-    /* qcodes[8][64] int16 -> dots[8][E_CTX] int32 (GQA kv=h/4). */
+    /* qcodes[E_NH][E_HD] int16 -> dots[E_NH][E_CTX] int32 (GQA ratio E_NH/E_NKV). */
     bool (*key_dots)(void *ctx, unsigned layer, const int16_t *qcodes, int32_t *dots);
-    /* wcodes[8][E_CTX] int16 -> dots[8][64] int32. */
+    /* wcodes[E_NH][E_CTX] int16 -> dots[E_NH][E_HD] int32. */
     bool (*value_dots)(void *ctx, unsigned layer, const int16_t *wcodes, int32_t *dots);
     /* Called after the CPU wrote RSP-visible memory (cache writeback on N64; NULL on host). */
     void (*sync_out)(void *ctx, const void *ptr, size_t bytes);
@@ -74,7 +95,7 @@ typedef struct e_backend {
 } e_backend;
 
 typedef struct {
-    float x[E_D], n[E_D], q[E_QD], k[128], v[128], a[E_QD], o[E_D], gate[E_F], up[E_F], ff[E_F], down[E_D];
+    float x[E_D], n[E_D], q[E_QD], k[E_NKV * E_HD], v[E_NKV * E_HD], a[E_QD], o[E_D], gate[E_F], up[E_F], ff[E_F], down[E_D];
     float logits[E_VOCAB];
     int32_t q6[E_VOCAB];
     int16_t qcodes[E_NH * E_HD] __attribute__((aligned(16))), wcodes[E_NH * E_CTX] __attribute__((aligned(16)));
@@ -82,9 +103,9 @@ typedef struct {
     int32_t kdots[E_NH * E_CTX], vdots[E_NH * E_HD];
     e_quant quant __attribute__((aligned(16)));
     /* K bank per (layer,kvh): [pos/8][dim64][pos%8]; V bank: [pos][dim64]. */
-    int8_t kc[E_LAYERS][2][E_CTX * E_HD] __attribute__((aligned(16)));
-    int8_t vc[E_LAYERS][2][E_CTX * E_HD] __attribute__((aligned(16)));
-    float ks[E_LAYERS][2][E_CTX], vs[E_LAYERS][2][E_CTX];
+    int8_t kc[E_LAYERS][E_NKV][E_CTX * E_HD] __attribute__((aligned(16)));
+    int8_t vc[E_LAYERS][E_NKV][E_CTX * E_HD] __attribute__((aligned(16)));
+    float ks[E_LAYERS][E_NKV][E_CTX], vs[E_LAYERS][E_NKV][E_CTX];
     unsigned pos;
     uint32_t (*clock)(void);
     uint64_t ticks[S_NSTAGE]; /* accumulated wrap-safe deltas of the 32-bit clock */
