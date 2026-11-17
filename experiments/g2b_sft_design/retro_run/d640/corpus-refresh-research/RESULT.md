@@ -5,3 +5,10 @@ ArcadeRTFM machine database: 4,320 unique JSON records, 9.145MB, 6,382,586 D640 
 Magazine scans and manuals are not cleared; do not use GameFAQs/textfiles/retro_docs absent per-item rights. Broad candidates still need exact D640 global dedup and source-level licenses; heldout eval scan only samples 250k docs/source. M1 queued, no review, M2/saturation/integration pending.
 
 Next-difficulty: 4.0 — likely requires finding/clearing more retro text, or evidence-backed revision of retro share/exposure.
+
+Pass 35: MAME upstream COPYING confirms only its `hash` data directory is CC0, not all MAME code/media; software lists are XML metadata (S291). This is a newly identified retro-domain candidate; size and practical unique D640-token yield remain unmeasured, so recommendation remains incomplete.
+
+Pass 36: measured MAME 0.289 full hash XML data: 777 files/113,791,214 bytes; 67.503M tokens raw XML, but only 4.742M content-field tokens across 141,893 records and 4.612M after exact record dedup. It is sparse metadata; CC0 of hash directory does not demonstrate individual prose provenance, and no ROM/media are part of candidate. Candidate pool (ArcadeRTFM + Pan Docs + MAME dedup) is ~11.10M D640 tokens pre-cross-dedup, insufficient for substantial retro mix at conservative <=4 exposures. OSGL CC0 open-game description corpus newly identified, not yet measured. Still incomplete; M2/integration/saturation remain outstanding.
+
+Pass 37: OSGL current repo snapshot (commit fc981264…, 2026-10-10) has 2,063 entry Markdown files; raw entries total 903,338 D640 tokens, including tools/frameworks/metadata. CC0, but contemporary OSS focus, erroneous/outdated-data caveat and small scale make it only an auxiliary source, not meaningful retro supply. Earlier 1,486/site-2021 figure was stale. Still incomplete.
+Correction: Pass 35 cited an unrelated pre-existing S291 for MAME docs; correct saved MAME doc is S293. MAME COPYING is S292.
