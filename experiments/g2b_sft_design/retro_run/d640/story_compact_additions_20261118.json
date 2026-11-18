@@ -1,0 +1,109 @@
+{
+  "books": {
+    "18442": {
+      "commit": "84ed7bd74d6dcbd52cd9455f07fe438ff9fd71e3",
+      "complete_paragraph_prose": 31,
+      "excluded_markup": 19,
+      "source_sha256": "7ac3433866ca6291f7735e2bacfb92094ba3fe7ab65f13c92ebfbcca58bd0bfe"
+    },
+    "45384": {
+      "commit": "d561f9eb27c33ce9b5af3c3413f1c7dd3e6339fe",
+      "complete_paragraph_prose": 45,
+      "excluded_markup": 11,
+      "source_sha256": "6479a3ce1efc2c9178b51d0a4f15bc4ac4d4e98243245263e2633b4fe045674c"
+    }
+  },
+  "input_sha256": {
+    "primary_inventory": "e1e65410bb31e7e1f51eb1de915a0b3ca46a5ae0cd296971c61e745c4e50dae6",
+    "records": "b4e14d3a324e2b50fefefce467a3cd42c9fa2b861baff054ca92ad77d4149c8c",
+    "supplement_inventory": "48e0b66f926f789ebeb4a00e625650728100a10653e19d979a43e6480f4b97b7",
+    "tokenizer": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611"
+  },
+  "joint_eight_editions": {
+    "eligible_works_by_edition": {
+      "jacob-grimm_wilhelm-grimm_household-tales_margaret-hunt": 18,
+      "joseph-jacobs_indian-fairy-tales": 1,
+      "pg:18442": 7,
+      "pg:45384": 38,
+      "supplement:25322": 3,
+      "supplement:374": 159,
+      "supplement:potter": 2
+    },
+    "exact_cardinality_upper_bound": 80,
+    "one_maximum_assignment_by_edition": {
+      "pg:45384": 17,
+      "supplement:25322": 1,
+      "supplement:374": 62
+    },
+    "one_maximum_assignment_geometry": {
+      "eos_labels": 80,
+      "full_updates_per_epoch": 7,
+      "labels": 10705,
+      "nonpadding_positions": 15515,
+      "windows": 31
+    },
+    "packed_geometry_scope": "unshuffled hypothetical concatenation before actual source selection or batch drops",
+    "works_with_supported_shape_by_edition": {
+      "pg:45384": 17,
+      "supplement:25322": 1,
+      "supplement:374": 62
+    }
+  },
+  "joint_excluding_bierce": {
+    "eligible_works_by_edition": {
+      "jacob-grimm_wilhelm-grimm_household-tales_margaret-hunt": 18,
+      "joseph-jacobs_indian-fairy-tales": 1,
+      "pg:18442": 7,
+      "pg:45384": 38,
+      "supplement:25322": 3,
+      "supplement:potter": 2
+    },
+    "exact_cardinality_upper_bound": 18,
+    "one_maximum_assignment_by_edition": {
+      "pg:45384": 17,
+      "supplement:25322": 1
+    },
+    "one_maximum_assignment_geometry": {
+      "eos_labels": 18,
+      "full_updates_per_epoch": 1,
+      "labels": 2224,
+      "nonpadding_positions": 3408,
+      "windows": 7
+    },
+    "packed_geometry_scope": "unshuffled hypothetical concatenation before actual source selection or batch drops",
+    "works_with_supported_shape_by_edition": {
+      "pg:45384": 17,
+      "supplement:25322": 1
+    }
+  },
+  "new_sources_first_paragraph": {
+    "batch_size": 4,
+    "excluded": {
+      "answer_shorter_than_minimum": 2,
+      "no_paragraph_boundary": 2,
+      "record_over_context": 27
+    },
+    "packed_geometry_at_cardinality_upper_bound": {
+      "eos_labels": 17,
+      "full_updates_per_epoch": 1,
+      "labels": 1762,
+      "nonpadding_positions": 2899,
+      "windows": 6
+    },
+    "story_candidate_records_by_edition": {
+      "pg:18442": 7,
+      "pg:45384": 38
+    },
+    "story_matching_upper_bound": 17,
+    "story_matching_upper_bound_by_edition": {
+      "pg:45384": 17
+    },
+    "story_records_with_marginal_or_joint_control_support": {
+      "answer_length_exists": 45,
+      "joint_shape_exists": 17,
+      "prefix_length_exists": 42
+    }
+  },
+  "scope": "geometry only; fresh books need narrative review, final rights/split review, and canonical retelling dedup",
+  "training_authorized": false
+}

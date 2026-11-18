@@ -210,3 +210,31 @@ Replay the [aggregate receipt](story_boundary_supply_20261118.json) using
 `python -m experiments.g2b_sft_design.retro_run.d640.audit_story_boundary_supply RECORDS TOKENIZER PRIMARY_ROOT SUPPLEMENT_ROOT`.
 Roots contain the pinned Git objects and full inventories
 (`inventory.json` and `supplement.json` respectively).
+
+### Two more source families: coverage is still too concentrated
+
+Pinned the GITenberg editions of James Baldwin's [*Fifty Famous Stories
+Retold*](https://www.gutenberg.org/ebooks/18442?msg=welcome_stranger) and Horace
+E. Scudder's [*The Book of Fables and Folk
+Stories*](https://www.gutenberg.org/ebooks/45384). Project Gutenberg's
+catalogue describes each title as public domain in the USA; local reference
+copies come from the exact GITenberg Git objects and raw HTML hashes in the
+receipt. This is provenance evidence, not a determination of rights in every
+deployment jurisdiction or a final rights approval for training.
+
+Conservative extraction preserved all unambiguous prose paragraphs in
+31/50 Baldwin and 45/56 Scudder works. It excluded mixed content rather
+than silently splicing around it; only plain page markers and non-text
+layout were removed. Scudder contributes 17 potential matches and Baldwin
+none. Across eight editions, joint exact matching rises from 63 to **80**.
+Removing Bierce leaves only **18** pairs and 2,224 label positions before
+packing drops, enough for one hypothetical full batch. This is a stronger
+reason to look for independent short prose rather than adding a few more
+fable compilations. Scudder has familiar retellings; title/body hashes do
+not establish distinct plot families or sealed-panel disjointness. Do not
+count those 17 as distinct cleared works yet.
+
+Replay the [receipt](story_compact_additions_20261118.json) with
+`python -m experiments.g2b_sft_design.retro_run.d640.audit_story_compact_additions RECORDS TOKENIZER PRIMARY_ROOT SUPPLEMENT_ROOT ADDITIONS_ROOT`.
+The additions root contains the repositories named by their Gutenberg IDs
+`18442` and `45384`; the script verifies both pinned revisions and HTML hashes.
