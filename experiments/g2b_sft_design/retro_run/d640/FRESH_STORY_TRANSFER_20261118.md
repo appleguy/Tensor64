@@ -45,3 +45,34 @@ qualification of Job31 as the control. Actual current-data and clean
 manifests, rights, a fresh frozen blinded panel, retention and the
 independent overlap check are still required. This tool never authorizes
 launch, promotion or GPU reclaim.
+
+### Corpus custody and admissibility
+
+The completed [corpus refresh](../../corpus_build/RESULT.md) names an
+obsolete Mac working path. The manifest and summary now exist on WRX80
+under `/srv/wNVM/datasets/tensor64/agentic-working-corpus-build-20261117/manifests/`.
+The summary gives the existing manifest pin `ec5d08da2456…`; this check
+did not rehash the 21 GiB manifest. Its associated materialized text is
+under the **separate** `corpus-build-20261117/materialized_fit_refresh_v3/`
+root. Do not treat materialized pre-decontamination text as admitted:
+those JSONL rows carry only document ID and text.
+
+`bind_story_corpus_rows.py` binds individually selected, hash-pinned
+subsets of the two files. It checks matching IDs, corpus keep/quality/
+dedup/decontamination state, recorded provenance and license, raw
+UTF-8 digest, canonical normalization and digest, and duplicate content
+before emitting training-loader records. It validates recorded rights
+metadata, not a new license grant or story quality. One bounded real
+ArcadeRTFM fixture passed across the two live roots
+(doc `2fbbaffee877…`, text SHA `c78673868319…`); this is a linkage
+fixture, not a story and not a qualified arm.
+
+The refreshed, predominantly Common Corpus mix is a **prospective**
+vetted control candidate, not the mixture behind the retained CE parent.
+Do not use historic exposure percentages as sampler weights for v3 or
+call a v3 control a replay of the original recipe. For this comparison,
+freeze explicitly named general-v3 and reviewed narrative-v3 slices (or
+an independently rights-cleared story source), align packing/length and
+token budgets, and state which source or style factors still differ.
+Add a blinded review and overlap screen against the **new** held-outs.
+No dataset arm is frozen yet; no storage retirement or run was authorized.
