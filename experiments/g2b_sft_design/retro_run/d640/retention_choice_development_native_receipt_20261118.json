@@ -1,0 +1,51 @@
+{
+  "checkpoint_sha256": "38e4c26963dd0e4c3d0a7178edfad1e6d66f423c399646028ada84b2c3ae78e3",
+  "executable_sha256": "3cfd79e5f532d45d14c20f0276ccef5572da2d811606bfa68520171a182acf6b",
+  "export_sha256": "8015c65f2db8fd346185ca9a04627ea1c3d6809ba625650e20c493f86130e6e1",
+  "foils_sha256": "0e8f2d249ca57b8c446fcb91cd8b9fd3310e40f3bddfc1e99f25fcc016db10e3",
+  "label_token_ids": [
+    [
+      [
+        41
+      ],
+      [
+        42
+      ]
+    ],
+    [
+      [
+        348
+      ],
+      [
+        411
+      ]
+    ]
+  ],
+  "outcomes": {
+    "bare": {
+      "always_A": 13,
+      "always_B": 6,
+      "both_correct": 2,
+      "both_wrong": 3
+    },
+    "space_prefixed": {
+      "always_A": 23,
+      "always_B": 1
+    }
+  },
+  "pairs": 24,
+  "panel_sha256": "08e7cf81a42424aaf73b3ac99c7a6394c8b715285a74103c8e609aa6e07f6479",
+  "prompts": 48,
+  "raw_output_any_label": 16,
+  "scope": "Exposed contrastive diagnostic, not generation correctness or retention",
+  "supported_by_both_label_styles_by_family": {
+    "extraction": 0,
+    "following_constraints": 0,
+    "grounded_qa": 0,
+    "quantitative": 0,
+    "rewrite": 0,
+    "structured_output": 0
+  },
+  "tape_sha256": "8b8ac1af3b287fa2fc8b5040b878acdbe017ca93d29c1dcc80faed1a382bfd01",
+  "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611"
+}

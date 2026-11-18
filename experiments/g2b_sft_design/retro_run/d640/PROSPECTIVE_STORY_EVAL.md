@@ -158,3 +158,39 @@ results store. Reproduce with
 `python -m experiments.g2b_sft_design.retro_run.d640.replay_retention_development PANEL TOKENIZER EXPORT ARMS OUT PANEL_SHA`
 and use a separate `OUT` for `--greedy`. No candidate or control was
 run, and no training, N64 hardware, or model promotion followed.
+
+#### Swapping option labels does not rescue the development set
+
+Recast the same 24 exposed tasks as two-choice contrasts, with one
+authored wrong answer per item. For every item run both orderings of the
+exact same options. Compare the signed-Q6 scores for the single-token
+labels A and B, both bare and space-prefixed. Report raw next-token
+selection separately; the constrained comparisons are not actual output.
+
+| Labels | Correct in both orders | Wrong in both | Same label in both | Accuracy across orders |
+|---|---:|---:|---:|---:|
+| Bare A/B | 2/24 | 3/24 | 19/24 | 23/48 |
+| Space-prefixed A/B | 0/24 | 0/24 | 24/24 | 24/48 |
+
+The raw top token was any of the four labels on only 16/48 prompts.
+The space-prefixed comparison preferred A with either ordering on 23/24
+items. No item survived both label spellings and both option swaps.
+A one-order multiple-choice tally on this set is too sensitive to
+label priors to select retention items. Even the counterbalanced test
+could understate competence because it requires interpreting a quoted
+request and an unfamiliar choice format; it does not prove lack of
+understanding or fix free-generation correctness.
+
+Use independently scored short free responses with flexible wording
+to find real anchor-supported skills; do not backfill the sealed panel
+with label-choice wins, or eliminate general-task evaluation. If no
+meaningful general-task anchors can be reliably supported, no
+task-retention certification is available for a promotion decision.
+This does not prevent qualifying the matched arms and independent
+story endpoints.
+
+[Aggregate receipt](retention_choice_development_native_receipt_20261118.json).
+Replay using `replay_retention_choice_development` with the private development
+panel and `foils-v2.json` in the same private results folder as above.
+The pinned host export, exact label IDs, independent native top-token
+checks and both orderings are recorded; outputs are not published.

@@ -55,11 +55,7 @@ def exact_correct(ids, decoded, allowed):
             and decoded.strip() in {v.strip() for v in allowed})
 
 
-def run(panel, panel_sha, tokenizer, export, arms, out, workers, greedy=False):
-    mode = int(greedy)
-    if not 1 <= workers <= 4:
-        raise ValueError("expected one to four host CPU workers")
-    pinned(panel, panel_sha)
+def verified_incumbent(tokenizer, export, arms):
     pinned(tokenizer, TOKENIZER_SHA)
     executable = arms / "on" / "replay"
     proof = pinned_json(arms / "receipt.json", ARM_RECEIPT)
@@ -73,6 +69,30 @@ def run(panel, panel_sha, tokenizer, export, arms, out, workers, greedy=False):
         if Path(name).name != name:
             raise ValueError("nonlocal export member")
         identity(export / name, item["bytes"], item["sha256"])
+    return executable, binary_sha
+
+
+def capture_native(folder, executable, export, prefix, cap, mode):
+    wire, q6, trace = (folder / name for name in ("prompt.bin", "logits.q6", "trace.txt"))
+    wire.write_bytes(struct.pack(f">8sIII{len(prefix)}H", b"T64PRM02", len(prefix), cap, mode, *prefix))
+    result = subprocess.run([executable, export / "x5_resident.bin", wire,
+                             export / "engram_kv_fused.bin", export / "engram_norms.bin",
+                             export / "sol11_bank.bin", "legacy", q6],
+                            env={**os.environ, "T64_G3_ASSETS": str(export)}, check=True,
+                            capture_output=True, text=True, timeout=300)
+    if result.stderr != "packed_calls=0\n":
+        raise ValueError("unexpected C dispatch")
+    trace.write_text(result.stdout)
+    ids = validate_trace(result.stdout, q6, list(prefix), cap, mode)
+    return ids, trace, q6
+
+
+def run(panel, panel_sha, tokenizer, export, arms, out, workers, greedy=False):
+    mode = int(greedy)
+    if not 1 <= workers <= 4:
+        raise ValueError("expected one to four host CPU workers")
+    pinned(panel, panel_sha)
+    executable, binary_sha = verified_incumbent(tokenizer, export, arms)
     tok = load_tokenizer(tokenizer)
     items = prepare(jsonl(panel), tok)
     out.mkdir(mode=0o700)
@@ -81,17 +101,7 @@ def run(panel, panel_sha, tokenizer, export, arms, out, workers, greedy=False):
         i, (r, prefix) = item
         folder = out / f"{i:02d}"
         folder.mkdir()
-        wire, q6, trace = (folder / name for name in ("prompt.bin", "logits.q6", "trace.txt"))
-        wire.write_bytes(struct.pack(f">8sIII{len(prefix)}H", b"T64PRM02", len(prefix), CAP, mode, *prefix))
-        result = subprocess.run([executable, export / "x5_resident.bin", wire,
-                                 export / "engram_kv_fused.bin", export / "engram_norms.bin",
-                                 export / "sol11_bank.bin", "legacy", q6],
-                                env={**os.environ, "T64_G3_ASSETS": str(export)}, check=True,
-                                capture_output=True, text=True, timeout=300)
-        if result.stderr != "packed_calls=0\n":
-            raise ValueError("unexpected C dispatch")
-        trace.write_text(result.stdout)
-        ids = validate_trace(result.stdout, q6, list(prefix), CAP, mode)
+        ids, trace, q6 = capture_native(folder, executable, export, prefix, CAP, mode)
         decoded = tok.decode([i for i in ids if i >= len(NAMES)], skip_special_tokens=True)
         return {"id": r["id"], "family": r["family"], "emitted_ids": ids, "stop": stop_for(ids),
                 "decoded": decoded, "exact_terminated_correct": exact_correct(ids, decoded, r["allowed"]),
