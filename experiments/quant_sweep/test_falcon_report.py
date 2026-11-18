@@ -33,3 +33,15 @@ def test_variant_table_outlier_and_missing_price(tmp_path):
     table = '\n'.join(R.variant_table(tmp_path))
     assert 'gptq+ol8.0' in table
     assert 'unpriced | unpriced | unpriced | unknown' in table
+
+
+def test_grid_marks_partial_formats_on_same_tied_head():
+    grid = R.tick_grid()[2:]
+    assert len(grid) == 27
+    for fmt in T.UNPRICED_DECODE:
+        row, = (line for line in grid if line.startswith(f'| {fmt} |'))
+        r = T.plan_cost({'default': fmt}, head='w8_lpv_row')
+        assert f"| {r['bytes']:,} |" in row
+        assert row.count('partial ') == 2
+    w8, = (line for line in grid if line.startswith('| w8_g32 |'))
+    assert '5,693' in w8 and 'partial ' not in w8

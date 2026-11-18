@@ -15,7 +15,8 @@ unisolated non-matrix work and are excluded, not additive to priced matrices. No
 residual and head-selection overhead remains unpriced, so this is a partial estimate.
 
 Weights overlap (max of PI, SP DMA, RSP) and attention is added, as in tick_plan_price; the
-conservative serial sum (PI + decode + fixed) is reported as token_ms_serial.
+serial sum of modeled terms (PI + SP DMA + RSP + fixed) is reported only
+when all matrix decode stages have a price. Neither number is physical timing.
 
   python3 tick_falcon.py            -> the format grid for the note
 """
@@ -54,6 +55,12 @@ def hadamard_ms(inp: int) -> float:
 PRICE = dict(TP.PRICE)
 PRICE['c4_g32'] = (4, 32, 2, 2, None, 'UNPRICED LUT (mu-law DMEM table); RSP runs a W16 row kernel, lower bound', 4.0)
 PRICE['c4_g16'] = (4, 16, 2, 2, None, 'UNPRICED LUT (mu-law DMEM table); lower bound', 4.0)
+# Cubic expansion is expected in-lane, so carry the packed input cost,
+# not an off-RSP Q15 expansion and not the unrelated compand measurement.
+PRICE['w4c3_g32'] = (4, 32, 2, 2, None, 'UNPRICED in-lane cubic decode', 1.0)
+# NF rows include an extrapolated W16 GEMV after expansion, but the
+# external codebook expansion itself has no price or proved engine.
+UNPRICED_DECODE = frozenset({'nf4_g32', 'nf3_g32', 'c4_g32', 'c4_g16', 'w4c3_g32'})
 KV_BYTES = dict(TP.KV_BYTES)
 RDARAM = {'stock': 4 << 20, 'expanded': 8 << 20}
 SD64 = 64 << 20
@@ -93,48 +100,43 @@ def plan_cost(plan: dict, head: str = 'w8_lpv_row', kv: str = 'fp16', ctx: int =
               had: bool = False) -> dict:
     """plan: {matrix name: fmt} for all layers, or {(layer, name): fmt}; plan['default'] fills the rest."""
     tot = {'bytes': 0, 'pi_ms': 0.0, 'sp_ms': 0.0, 'rsp_ms': 0.0, 'macs': 0}
-    labels, unpriced = set(), []
+    labels, unpriced = set(), set()
     for li in range(LAYERS):
         for name, o, i in MATS:
             f = plan.get((li, name), plan.get(name, plan.get('default')))
             c = mat_cost(f, o, i)
             labels.add(f'{f}: {c["label"]}')
-            if c['rsp_ms'] is None:
-                unpriced.append(f)
+            if f in UNPRICED_DECODE or c['rsp_ms'] is None:
+                unpriced.add(f)
             for k in tot:
-                tot[k] += (c[k] or 0.0) if k != 'rsp_ms' else (c[k] or 0.0)
+                tot[k] += c[k] if c[k] is not None else 0
     c = mat_cost(head, HEAD[1], HEAD[2])
     labels.add(f'{head}: {c["label"]}')
-    if c['rsp_ms'] is None:
-        unpriced.append(head)
+    if head in UNPRICED_DECODE or c['rsp_ms'] is None:
+        unpriced.add(head)
     for k in tot:
-        tot[k] += c[k] or 0.0
+        tot[k] += c[k] if c[k] is not None else 0
     attn = attention_ms(kv, ctx)
     fixed = sum(FIXED_MS.values())
-    if unpriced:
-        # no RSP decode price: the decoded (2-byte Q15) stream must reach DMEM, so SP DMA is a lower bound
-        sp = tot['sp_ms']
-        weights = max(tot['pi_ms'], sp)
-        bound = 'pi_ms' if tot['pi_ms'] >= sp else 'sp_ms'
-    else:
-        weights = max(tot['pi_ms'], tot['sp_ms'], tot['rsp_ms'])
-        bound = max(('pi_ms', 'sp_ms', 'rsp_ms'), key=lambda k: tot[k])
+    # Unknown stage prices never erase contributed work from other formats.
+    bound = max(('pi_ms', 'sp_ms', 'rsp_ms'), key=lambda k: tot[k])
+    weights = tot[bound]
     body_bytes = tot['bytes']
     had_ms = round(LAYERS * sum(hadamard_ms(i) for _, _, i in MATS), 2) if had else 0.0
     return {**{k: round(v, 2) if isinstance(v, float) else v for k, v in tot.items()},
             'bpw': round(body_bytes * 8 / tot['macs'], 4), 'attention_ms': round(attn, 2),
             'fixed_ms': round(fixed, 2), 'kv': kv, 'ctx': ctx, 'had_ms': had_ms,
             'weights_ms_overlap': round(weights, 2), 'token_ms': round(weights + fixed + attn + had_ms, 2),
-            'token_ms_serial': round(tot['pi_ms'] + (tot['rsp_ms'] or 0) + fixed + attn + had_ms, 2),
-            'bound': bound, 'unpriced': sorted(set(unpriced)), 'bytes': body_bytes, 'fits': fits(body_bytes),
+            'token_ms_serial': None if unpriced else
+            round(tot['pi_ms'] + tot['sp_ms'] + tot['rsp_ms'] + fixed + attn + had_ms, 2),
+            'bound': bound, 'unpriced': sorted(unpriced), 'bytes': body_bytes, 'fits': fits(body_bytes),
             'labels': sorted(labels)}
 
 
 if __name__ == '__main__':
     import json
-    for f in ('w16_row', 'w8_lpv_row', 'w8_g32', 'w4_g32', 'w4_g64', 'bfp4_e3_g16', 'c4_g32',
+    for f in ('w16_row', 'w8_lpv_row', 'w8_g32', 'w4_g32', 'w4_g64', 'bfp4_e3_g16', 'w4c3_g32', 'c4_g32',
               'w3_g32', 'bfp3_e3_g16', 'w2o_g16', 't_g32', 't_g64', 'nf4_g32'):
-        head = 'w8_lpv_row' if f != 'nf4_g32' else 'w4_g32'
-        r = plan_cost({'default': f}, head=head, kv='fp16')
+        r = plan_cost({'default': f}, kv='fp16')
         print(f, json.dumps({k: r[k] for k in ('bpw', 'bytes', 'pi_ms', 'sp_ms', 'rsp_ms',
-                                               'attention_ms', 'token_ms', 'bound', 'fits')}))
+                                               'attention_ms', 'token_ms', 'bound', 'fits', 'unpriced')}))

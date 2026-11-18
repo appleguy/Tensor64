@@ -533,7 +533,7 @@ def tick_for(d: dict) -> dict | None:
     kv = d['kv'] if d['kv'] != 'fp32' else 'fp16'
     r = T.plan_cost(plan, head=d['head'], kv=kv, had=d.get('had') == '1')
     return {k: r[k] for k in ('bpw', 'bytes', 'pi_ms', 'sp_ms', 'rsp_ms', 'attention_ms', 'fixed_ms', 'had_ms',
-                              'token_ms', 'token_ms_serial', 'bound', 'kv', 'fits')}
+                              'token_ms', 'token_ms_serial', 'bound', 'kv', 'fits', 'unpriced')}
 
 
 def main():

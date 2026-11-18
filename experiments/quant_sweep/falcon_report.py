@@ -46,6 +46,8 @@ def variant_table(out: Path) -> list[str]:
         # Outlier overhead is not represented by the uniform Tick model.
         unpriced = float(s.get('ol', 0)) > 0
         price = 'unpriced' if unpriced else (f"{t['token_ms']:,.0f}" if 'token_ms' in t else 'unpriced')
+        if not unpriced and 'token_ms' in t and (t.get('unpriced') or s.get('fmt') in T.UNPRICED_DECODE):
+            price = f"partial {price}"
         if s.get('had') == '1' and v.get('tick_price_revision') != '8af178d62':
             price = 'stale; recompute'
         size = 'unpriced' if unpriced else (f"{b:,}" if b else 'unpriced')
@@ -57,18 +59,17 @@ def variant_table(out: Path) -> list[str]:
 
 
 def tick_grid() -> list[str]:
-    lines = ['| body format | bpw incl. head | bytes | PI ms | SP DMA ms | RSP ms | attention ms (fp16 KV / int8_h64) | token ms, fp16 KV | token ms, int8_h64 KV | bound |',
+    lines = ['| body format | bpw incl. head | bytes | PI ms | SP DMA ms | accounted RSP ms | attention ms (fp16 KV / int8_h64) | token ms, fp16 KV | token ms, int8_h64 KV | bound |',
              '|---|---:|---:|---:|---:|---:|---:|---:|---:|---|']
-    for f in ('w16_row', 'w8_lpv_row', 'w8_g32', 'w6_g32', 'w4_g32', 'w4_g64', 'bfp4_e3_g16', 'c4_g32',
-              'w3_g32', 'bfp3_e3_g16', 'w2o_g16', 't_g32', 't_g64', 'nf4_g32'):
-        if f not in T.PRICE:
-            continue
-        head = 'w8_lpv_row' if f != 'nf4_g32' else 'w4_g64'
+    # Compare on the same tied W8 head, including the partial codebook rows.
+    for f in (key for key in T.PRICE if key not in {'fp32', 't158_row'}):
+        head = 'w8_lpv_row'
         a = T.plan_cost({'default': f}, head=head, kv='fp16')
         b = T.plan_cost({'default': f}, head=head, kv='int8_h64')
+        prefix = "partial " if a["unpriced"] else ""
         lines.append(f"| {f} | {a['bpw']:.2f} | {a['bytes']:,} | {a['pi_ms']:,.0f} | {a['sp_ms']:,.0f} | "
                      f"{a['rsp_ms'] if a['rsp_ms'] is not None else 0:,.0f} | {a['attention_ms']:,.0f} / {b['attention_ms']:,.0f} "
-                     f"| {a['token_ms']:,.0f} | {b['token_ms']:,.0f} | {a['bound']} |")
+                     f"| {prefix}{a['token_ms']:,.0f} | {prefix}{b['token_ms']:,.0f} | {a['bound']} |")
     return lines
 
 

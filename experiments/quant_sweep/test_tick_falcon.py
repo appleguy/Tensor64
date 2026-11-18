@@ -42,3 +42,36 @@ if __name__ == '__main__':
     print('ok test_each_matrix_and_tied_head_priced_once')
     test_hadamard_rotation_priced_per_matrix_input()
     print('ok test_hadamard_rotation_priced_per_matrix_input')
+
+
+def test_partial_codebook_scope_and_serial_sum():
+    w4 = T.plan_cost({'default': 'w4_g32'})
+    cubic = T.plan_cost({'default': 'w4c3_g32'})
+    assert cubic['bytes'] == w4['bytes'] == 58_856_576
+    assert cubic['sp_ms'] == w4['sp_ms']  # no invented expanded stream
+    for f in T.UNPRICED_DECODE:
+        r = T.plan_cost({'default': f})
+        assert r['unpriced'] == [f]
+        assert r['token_ms_serial'] is None
+    assert abs(w4['token_ms_serial'] - sum(w4[k] for k in (
+        'pi_ms', 'sp_ms', 'rsp_ms', 'attention_ms', 'fixed_ms', 'had_ms'))) < 0.03
+
+
+def test_unknown_decode_does_not_erase_already_accounted_rsp(monkeypatch):
+    monkeypatch.setitem(T.PRICE, 'compute_heavy', (4, 32, 2, 2, lambda _: 10, 'synthetic', 1.0))
+    r = T.plan_cost({'default': 'compute_heavy', (0, 'q_proj'): 'w4c3_g32'})
+    assert r['bound'] == 'rsp_ms'
+    assert r['weights_ms_overlap'] == r['rsp_ms']
+    assert r['unpriced'] == ['w4c3_g32']
+
+
+def test_registry_has_no_missing_falcon_layout():
+    import ast
+    from pathlib import Path
+
+    doc = ast.parse(Path(T.__file__).with_name('rsp_numerics.py').read_text())
+    declaration = next(s for s in doc.body if isinstance(s, ast.AnnAssign) and
+                       isinstance(s.target, ast.Name) and s.target.id == 'FORMATS')
+    ids = {s.args[0].value for s in declaration.value.generators[0].iter.elts}
+    assert len(ids) == 27
+    assert ids == T.PRICE.keys() - {'fp32', 't158_row'}

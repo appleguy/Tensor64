@@ -288,3 +288,23 @@ Saved column compares with checked-in `w4_g32_rsp` 3,725.4 ms. SP DMA uses Tick'
 |`bfp4_e3_g16`|4.217|5.016|0.0|2463.6|762.3|0.0|1096.2|3559.8|+165.6|ASSUMED W4 unpack + two pow2 epilogues/group|
 |`bfp4_e3_g32`|4.123|4.582|0.0|2408.9|745.4|0.0|1096.2|3505.0|+220.4|ASSUMED W4 unpack + pow2 epilogue|
 |`bfp3_e3_g16`|3.217|5.672|0.0|1879.4|581.5|0.0|1096.2|2975.5|+749.9|ASSUMED W3 unpack + two pow2 epilogues/group|
+
+### Falcon Tick mapping follow-up (2026-11-18)
+
+The 26/27 entry count in Appendix A0 is the review snapshot before this
+follow-up. The Falcon planner and report now expose byte layouts for all
+**27/27** registered formats on the same tied W8 row head. This is not
+27 complete decode prices. The five partial rows are `w4c3_g32`,
+`nf4_g32`, `nf3_g32`, `c4_g32`, and `c4_g16`. Cubic W4 uses its
+declared packed g32 bytes (58,856,576 B including the tied head); its
+in-lane decode has no price and does not inherit the different
+compand kernel measurement. NF rows retain the extrapolated downstream
+W16 GEMV term but mark their upstream expansion unpriced.
+
+For mixed plans an unpriced stage no longer drops RSP work already
+accounted for elsewhere. Overlap still reports only modeled terms; the
+serial sum includes modeled SP DMA and is absent while a matrix decode
+stage is unpriced. The existing selected W8 g32 overlap came out
+unchanged at **5,693.43 ms/token** on the abstract plan; serialized
+raw-SD Falcon remains a different, uncalibrated path. This does not
+change the W8 format decision, hardware gates, or priorities.
