@@ -1,0 +1,39 @@
+{
+  "source_sha256": "43b6ebf068fe1cdd25d608aad1d8246483aea3c10ce98f6f04dd918da2eb6f99",
+  "scorer_sha256": "120b87cfe8e4670dc40d6ea9f711ab2161ef8901e4ad2cc9a52485f365dfe471",
+  "teacher_sha256": "c4687c0046da6579aba6f9aa713e9bed61e5fd210b0e012028ae57751d028689",
+  "documents": 226,
+  "teacher_positions": 804469,
+  "correct_top32_reference_hits": 689877,
+  "shifted_top32_reference_hits": 233996,
+  "mean_full_softmax_top32_mass": 0.8713709627061663,
+  "arms": [
+    {
+      "tokenizer_sha256": "b6dca7ac5eaa2e71132e209fad69012cc9ebbaf3b9abab7b149525e9ca7058e5",
+      "student_positions": 1269689,
+      "common": 802913,
+      "legacy_shift_common": 802687,
+      "mean_full_softmax_supported_mass": 0.6064260767704981,
+      "mean_top32_relative_supported_share": 0.6850170259974527,
+      "legacy_shift_mean_top32_relative_supported_share": 0.6853128148189118
+    },
+    {
+      "tokenizer_sha256": "5d42c7c3697a7a95a401a14b55453d7473feac28417ceec94450a2de3cd6625f",
+      "student_positions": 1120420,
+      "common": 802808,
+      "legacy_shift_common": 802582,
+      "mean_full_softmax_supported_mass": 0.6723985312371623,
+      "mean_top32_relative_supported_share": 0.7643890797534295,
+      "legacy_shift_mean_top32_relative_supported_share": 0.7643100148788492
+    },
+    {
+      "tokenizer_sha256": "4918b86541f7e04e9341513aaf1c3f7199573d283777fa81483d0cda30d91919",
+      "student_positions": 1002885,
+      "common": 802720,
+      "legacy_shift_common": 802494,
+      "mean_full_softmax_supported_mass": 0.736314434294392,
+      "mean_top32_relative_supported_share": 0.8410270317066681,
+      "legacy_shift_mean_top32_relative_supported_share": 0.8411502434936787
+    }
+  ]
+}

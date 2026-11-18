@@ -81,9 +81,44 @@ $P -B experiments/g2b_sft_design/sft_open.py --d640 --seq-len 512 --sequence-pac
 ```
 Arms: {2K, 4K, 8K} x {KD on, KD off} = 6 SFT runs (KD arms for 2K wait on the 2K projection build), all from the matching pretrain `final.pt`; `$TOK/$REC/$KD` are the table values above. (`posttrain.sh` D640_MODE is frozen-8K-only; use the commands above.)
 
-### 4b. Exact-projection share of LFM3 top-32 mass (b-856u0)
+### 4b. LFM3 same-byte token support (b-856u0)
 
-`exact_projection.py` (this dir): a teacher position is *aligned* if the teacher token's start byte is a student token start; at aligned positions a top-32 candidate is *exact* if its bytes encode to exactly one student token, *multi* if 2+ (only its first token is a valid target), *unmapped* if a control token or invalid UTF-8. `exact_share` = mean over all positions of exact mass / top-32 mass, misaligned positions counting 0. Sample: 804,243 teacher positions (226 FineWeb docs, 1.0M mix8k source tokens, `/Volumes/NVM/Tensor64-Private/working/b-856u0/lfm3_top32_1m.jsonl` from t64-teacher-score; result `proj_1m.json` beside it). Earlier 35k-position Nemotron-style sample gave 0.777/0.687/0.589, so web text projects better than think text.
+**Correction, 2026-11-18:** The historical flat JSONL reader applied a +1 shift
+to IDs that the [scorer](../../../posttrain/llama_prefill_topk.py) had already
+shifted. With the writer at `e1610344`, logits for input `ids[:-1]` are stored
+beside target `ids[1:]`: row *j* scores stored ID *j*. All 226 archived docs
+bind by ID and exact full teacher re-encode to the original scoring input.
+This gives 804,469 positions, not 804,243; the old loop dropped the last row
+of each document. Correct-reference top-32 hits: 689,877/804,469 vs
+233,996/804,243 under the old shift. Similar aggregate percentages do not
+validate the shifted rows.
+
+The [new receipt](flat_projection_audit_20261118.json) walks real token bytes
+on both sides (including partial UTF-8 tokens) and reports the probability
+of scored ordinary teacher tokens whose **byte string exists as an ordinary
+student vocab entry** at a common boundary. Absent teacher boundaries and
+unscored candidates contribute zero. All mass columns below average over
+teacher positions, not student positions. Top-32 contains a mean 87.14% of
+the teacher softmax mass.
+
+| Student | Student text positions | Common / student positions | Mean same-byte mass (full softmax) | Mean same-byte share (relative to top-32) |
+|---|---:|---:|---:|---:|
+| 2K matched | 1,269,689 | 802,913 / 63.24% | 60.64% | 68.50% |
+| 4K matched | 1,120,420 | 802,808 / 71.65% | 67.24% | 76.44% |
+| 8K matched | 1,002,885 | 802,720 / 80.04% | 73.63% | 84.10% |
+
+These are FineWeb continuation diagnostics, not chat or EOS, and same-byte
+support does not establish identical token events on counterfactual
+continuations. No learned KD effect, tokenizer decision change or launch
+authorization follows. Reproduce from repo root with
+`python -m experiments.g2b_sft_design.retro_run.d640.tok4k8k.flat_projection_audit`
+using `--cache` and `--docs` for the archived `lfm3_top32_1m.jsonl` and
+`mix8k_fineweb_1m.input.jsonl` in private `working/b-856u0`, and
+`--teacher`/`--students` matching the receipt hashes.
+
+#### Historical estimates (superseded; not evidence of exact KD)
+
+`exact_projection.py` (this dir): a teacher position is *aligned* if the teacher token's start byte is a student token start; at aligned positions a top-32 candidate is *exact* if its bytes encode to exactly one student token, *multi* if 2+ (only its first token is a valid target), *unmapped* if a control token or invalid UTF-8. `exact_share` = mean over all positions of exact mass / top-32 mass, misaligned positions counting 0. Historical shifted sample: 804,243 teacher positions (226 FineWeb docs, 1.0M mix8k source tokens, `/Volumes/NVM/Tensor64-Private/working/b-856u0/lfm3_top32_1m.jsonl` from t64-teacher-score; result `proj_1m.json` beside it). Earlier 35k-position Nemotron-style sample gave 0.777/0.687/0.589, so web text projects better than think text.
 
 | tokenizer | aligned_frac | exact_share | exact_share_aligned | multi_share_aligned | unmapped_share_aligned |
 |---|---|---|---|---|---|
@@ -91,7 +126,7 @@ Arms: {2K, 4K, 8K} x {KD on, KD off} = 6 SFT runs (KD arms for 2K wait on the 2K
 | 4K | 0.9974 | 0.7634 | 0.7654 | 0.2338 | 0.0008 |
 | 2K | 0.9975 | 0.6844 | 0.6861 | 0.3131 | 0.0008 |
 
-Prefix control (t-train.10.6; `prefix_tok.py`: first K merges of the 8K LFM3 tokenizer giving exactly 2048/4096 distinct ids, K=3149/6732; tokenizers in `/Volumes/NVM/Tensor64-Private/working/b-856u0/prefix/{2048,4096}/`). First 200k source tokens (201,387 positions), teacher = LFM3 base tokenizer; matched rows re-run on the same sample (not comparable with the 804k-position rows above). bytes/token = first 1 MB of FineWeb (`bpt_fineweb.py`).
+Historical prefix control (also shifted; t-train.10.6; `prefix_tok.py`: first K merges of the 8K LFM3 tokenizer giving exactly 2048/4096 distinct ids, K=3149/6732; tokenizers in `/Volumes/NVM/Tensor64-Private/working/b-856u0/prefix/{2048,4096}/`). First 200k source tokens (201,387 positions), teacher = LFM3 base tokenizer; matched rows re-run on the same sample (not comparable with the 804k-position rows above). bytes/token = first 1 MB of FineWeb (`bpt_fineweb.py`).
 
 | tokenizer | aligned_frac | exact_share | exact_share_aligned | multi_share_aligned | bytes/token |
 |---|---|---|---|---|---|
@@ -102,7 +137,7 @@ Prefix control (t-train.10.6; `prefix_tok.py`: first K merges of the 8K LFM3 tok
 
 Smaller vocab loses top-32 mass to multi-token candidates (2K: 31% of aligned mass has no single-token target), so exact-token KD gets weaker as vocab shrinks.
 
-Reading: exact mass falls steadily as the vocab shrinks because more teacher candidates span several student tokens; KD on 2K can use only its exact share at the first token. The 2K KD arm has a materially smaller usable signal than 8K.
+Do not use the historical rows to infer a usable KD signal or superiority of a matched/prefix arm.
 
 ## 5. Evaluation
 

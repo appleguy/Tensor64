@@ -10,7 +10,8 @@ Per teacher position (teacher token starting at byte b0 of the generated text):
 Headline `exact_share` = mean over all positions of exact mass / top-32 mass (misaligned positions count 0).
 
 usage: exact_projection.py --teacher-tokenizer T.json --student-tokenizer S.json SRC.jsonl [SRC.jsonl ...] [--out R.json]
-SRC rows: items.jsonl (think/answer `ids`+`top` = [ids, logprobs] per position) or flat scorer rows (`ids`, `top_ids`, `top_lp`).
+SRC rows: items.jsonl (think/answer `ids`+`top` = [ids, logprobs] per position) or historical flat replay with --legacy-flat-shift (known misalignment for llama_prefill_topk).
+Use flat_projection_audit.py for source-bound llama_prefill_topk JSONL analysis.
 """
 import argparse, json, math, sys
 from pathlib import Path
@@ -62,6 +63,8 @@ def main():
     ap.add_argument('--student-tokenizer', type=Path, required=True, nargs='+')
     ap.add_argument('--out', type=Path)
     ap.add_argument('--max-tokens', type=int, default=0)
+    ap.add_argument('--legacy-flat-shift', action='store_true',
+                    help='reproduce the historical incorrect +1 shift on flat next-ID JSONL')
     a = ap.parse_args()
     tb = teacher_bytes(json.loads(a.teacher_tokenizer.read_text()))
     studs = {p: Tokenizer.from_file(str(p)) for p in a.student_tokenizer}
@@ -77,8 +80,10 @@ def main():
                 rec = json.loads(line)
             except json.JSONDecodeError:  # truncated tail row of a live scorer file
                 continue
+            if 'top_ids' in rec and not a.legacy_flat_shift:
+                ap.error('flat rows require source-bound flat_projection_audit, '
+                         'or explicit --legacy-flat-shift for historical replay')
             for ids, tops in spans(rec):
-                # candidate row j scores the token after ids[:j+1] (flat scorer) or ids[j] (cache); align by hit rate
                 parts = [tb(t) for t in ids]
                 if any(p is None for p in parts):
                     continue
@@ -92,7 +97,7 @@ def main():
                     starts_b.append(o); o += len(p)
                 n = min(len(tops), len(ids))
                 shift = 0
-                if 'top_ids' in rec:  # row j predicts token j+1: position j+1 starts at starts_b[j+1]
+                if 'top_ids' in rec:  # historical replay only; actual scorer stored next IDs
                     shift = 1
                 for sp_, stok in studs.items():
                     enc = stok.encode(text, add_special_tokens=False)
