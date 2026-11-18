@@ -47,3 +47,25 @@ Reference: Eldan and Li, [TinyStories](https://arxiv.org/abs/2305.07759),
 demonstrates narrow-domain coherence in small models, not D640 or console
 transfer. Pin the actual data used; don't silently depend on a changing
 dataset revision. No training, downloads, or GPU reclaim in this proposal.
+
+### Frozen independent-source check of the already trained pilot
+
+Job38 compares the existing CE parent with the exact completed 3e-5 TinyStories
+continuation on 12 newly authored English openings, four each that stress
+object continuity, causal constraints, and character-role identity. The
+panel is outside TinyStories by construction; check the actual pilot train
+and validation texts for shared fragments. It is not a certified
+pretraining holdout. Conditioning is a raw document prefix, not a chat
+instruction. This is a new evaluation, not retraining, promotion or the
+matched-budget curriculum experiment above.
+
+Before decoding, freeze these outcomes per item: continuity with the opening
+(no fact, object or role contradiction), coherent causal progression
+(not merely preserving the wording), and a clean, content-complete ending.
+Each is a yes/no judgment; primary outcome is all three, with paired
+wins/losses, per-criterion margins, EOS/cap and length separately. Blank,
+truncated or circular endings score no. EOS on its own is not a good
+ending; a cap does not negate the first two criteria. Blind arm labels and
+reverse pair order deterministically before reading answers. This small
+panel is directional evidence only; the already observed general
+regression still prevents promotion.
