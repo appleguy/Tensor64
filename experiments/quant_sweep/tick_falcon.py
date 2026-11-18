@@ -41,9 +41,12 @@ HEAD = ('lm_head', 32768, 512)
 
 FIXED_MS = {'mamba': 332.19, 'residual_mlp_norm': 741.09, 'head': 842.13}
 ATTN = {'rope': 5.55, 'dots': 179.91, 'softmax': 34.76, 'other': 335.87, 'reduce_fp16': 207.90}
-# ANALYTIC: normalized 512-block WHT = log2(512)=9 add/sub passes x 512 lanes = 4608 scalar ops
-# (576 8-lane RSP instructions) per body matrix per token = 9.2 us at 62.5 MHz.
-HAD_MS_PER_MATRIX = 0.0092
+# ANALYTIC lower bound: one 8-lane instruction per eight butterfly outputs;
+# excludes normalization, shuffles, loads and stores. Blocks match RSPHad._had_bs.
+def hadamard_ms(inp: int) -> float:
+    block = inp & -inp
+    return inp * (block.bit_length() - 1) / (8 * RSP_MHZ * 1000)
+
 
 # format -> (code bits, group or 'row', scale bytes per group, row-base bytes, cycles/MAC fn, label, dmem factor)
 PRICE = dict(TP.PRICE)
@@ -115,7 +118,7 @@ def plan_cost(plan: dict, head: str = 'w8_lpv_row', kv: str = 'fp16', ctx: int =
         weights = max(tot['pi_ms'], tot['sp_ms'], tot['rsp_ms'])
         bound = max(('pi_ms', 'sp_ms', 'rsp_ms'), key=lambda k: tot[k])
     body_bytes = tot['bytes']
-    had_ms = round(HAD_MS_PER_MATRIX * LAYERS * len(MATS) / 1000.0, 2) if had else 0.0
+    had_ms = round(LAYERS * sum(hadamard_ms(i) for _, _, i in MATS), 2) if had else 0.0
     return {**{k: round(v, 2) if isinstance(v, float) else v for k, v in tot.items()},
             'bpw': round(body_bytes * 8 / tot['macs'], 4), 'attention_ms': round(attn, 2),
             'fixed_ms': round(fixed, 2), 'kv': kv, 'ctx': ctx, 'had_ms': had_ms,
