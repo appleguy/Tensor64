@@ -260,3 +260,49 @@ instruction CE at the retained learning rate as the comparator, and
 review generated stopping *and* blinded response quality before any
 promotion. The shape guard does not check prompt provenance, correctness,
 contamination, coherence or stopping, and does not authorize rerunning 23b.
+
+### Exact 20-doc CPU replay of the retained projected LFM3 cache
+
+[Receipt](lfm3_projected_kd_smoke.json) binds each binary record, exact CE JSONL
+line and historical KD JSONL line by SHA-256. Scope: first 20 eligible records of
+`t64-kd-ce/shards/fineweb_0002.top32.bin`, joined to
+`t64-kd-ce/kdce_records.jsonl` and `t64-kd-on/run1/kd.jsonl.gz` on WRX80's
+archive; teacher and student tokenizer hashes are in the receipt. This is one
+consecutive FineWeb slice, not a corpus estimate or a new training run.
+Source scorer `llama_prefill_topk.py` writes `ids[1:]` paired with logits
+after `ids[:-1]`: the stored rows predict the corresponding stored token.
+The CE builder actually decodes all *stored* IDs without an additional shift.
+
+* All 20 stored teacher token streams decode to the exact saved assistant
+  text; independently, both token byte streams reconstruct the same UTF-8.
+  Teacher ordinary text starts: 12,351; supervised student text starts:
+  15,389; equal byte boundaries: 11,979. Five boundaries project to an empty
+  candidate set. All 11,974 historical rows reproduce in positions, ID order
+  and probabilities (float64 libm rounding only; bit-identical post-normalized
+  CPU float32 tensors). KD therefore reaches **77.8%** of supervised student
+  text targets in this slice. Cache presence at already-common offsets is
+  **99.96%**, not coverage of all supervised positions.
+* Projected candidates occupy 299,063 / 383,328 slots (**78.0% by count**).
+  On emitted rows, mean top-32 full-softmax mass: **87.5%**; mean projected
+  full-softmax mass: **73.5%**, fifth percentile **14.8%**. The mean of the
+  per-row fraction of top-32 mass retained is **83.6%**. The exact student
+  next token is in the projection at 9,105 / 15,389 text targets. All 20 CE
+  EOS labels are intact; none has a KD row and no control ID is a projected
+  candidate. The full-build 0.7755 was projected **slot count** divided by
+  candidate count, not probability mass.
+* At trainer weight 0.5, surviving projected rows were each normalized to 1
+  before sparse CE over full-vocab logits; discarded mass did not reduce a
+  row's weight. This validates a selective, tail-discarding objective, not
+  that the teacher utterance, context or stopping distribution transfers.
+  It does not identify the cause of the worse held-out EOS loss.
+
+Keep XTok KD parked. Before reconsidering, preflight a new token bridge on
+exact **instruction** prompts and responses with full target denominators,
+explicit stop/control treatment, and retained-mass diagnostics including
+the low tail, then require matched held-out response and stopping results
+against plain CE. Do not requeue this continuation arm to answer those
+questions. Reproduce the CPU analysis with
+`posttrain/extract_lfm3_kd_smoke.py SHARD RECORDS CACHE` (private stdout)
+and `python -m experiments.g2b_sft_design.posttrain.audit_lfm3_kd_smoke
+SAMPLE TEACHER_TOKENIZER STUDENT_TOKENIZER` from the repo root. Do not commit
+the private sample or tokenizers.
