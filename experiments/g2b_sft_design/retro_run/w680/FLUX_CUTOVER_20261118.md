@@ -203,3 +203,57 @@ if it uses NCCL. Compare end-to-end throughput, output correctness and
 peak memory; do not enable P2P globally from topology or the microbench
 alone. A peer failure is not a reason to flip ACS/IOMMU or patch the
 driver. Single-GPU production remains the fallback.
+
+### Headless rescue: use live cloud-init, not paused autoinstall
+
+The [VUART driver's source and board notes](https://github.com/philrosenthal/aspeed-pci-vuart-dkms)
+identify the W680-ACE IPMI's AST2600 PCI function `1a03:2402`.
+Its IPMI-card SOL/COM2 at 115200 8N1 is distinct from Intel AMT
+SOL/COM1, and **neither firmware name determines the Linux tty number**.
+Firmware output can work even when the stock kernel doesn't register
+the VUART. Ubuntu 26.04 kernel 7.0 is listed as a VM build/load check,
+not this board's Ubuntu result. This explains a possible *serial*
+handoff failure, not the separate graphical KVM symptom. No driver
+install, module injection, BIOS or BMC changes for the rescue.
+
+**Do not use Subiquity `early-commands` as the SSH safety interlock.**
+Canonical's [reference](https://canonical-subiquity.readthedocs-hosted.com/en/latest/reference/autoinstall-reference.html#early-commands)
+says early commands run before device probing and the installer rereads
+the configuration after completion. Omitting storage is not a read-only
+mode (a single-disk install can default to LVM). A pause that later
+returns, is bypassed, or is fetched from the wrong seed is inappropriate
+on this dual-boot target. An installed-system `autoinstall.ssh` stanza
+also isn't a live SSH configuration.
+
+Instead, **rehearse only** the exact ISO in an isolated VM with no
+writable target disks, a separate read-only `CIDATA` seed and no network
+seed server. The [NoCloud datasource](https://docs.cloud-init.io/en/latest/reference/datasources/nocloud.html)
+takes `user-data` and `meta-data` at the seed root. Canonical's
+[live/target distinction](https://canonical-subiquity.readthedocs-hosted.com/en/latest/explanation/cloudinit-autoinstall-interaction.html)
+places standalone cloud-config keys in the ephemeral environment.
+Example **VM template**, with a fresh instance ID in `meta-data`:
+
+```yaml
+#cloud-config
+users:
+  - default
+  - name: flux-rescue
+    lock_passwd: true
+    ssh_authorized_keys:
+      - "<one approved temporary public key>"
+ssh_pwauth: false
+disable_root: true
+```
+
+There is no `autoinstall` key or kernel argument, no `runcmd`,
+no storage/network rewrite, no sudo grant, and no private key in the
+seed. Test default media boot and console handoff, cloud-init success,
+public-key login and password refusal, and that the installer waits for
+human input. Record the RAM-overlay live root, verify the SSH host key
+through a trusted console, and verify it remains interactive without an
+install start. Do not assume how a specific image handles credential
+settings until this passes. A seed must coexist with the still-mounted
+server ISO; do not swap out the streaming CD or assume H5Viewer's floppy
+slot works. If no separately supported seed transport or trusted
+host-key verification, do not use this path on W680. Nothing here is
+admission to boot the target or touch its disks.
