@@ -15,6 +15,11 @@ from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
+# Console lock acquisition also takes the fleet lease (mac/sc64/console) through the supervisor.
+# Tests exercise the flock only: a missing binary makes sc64_lock continue on flock and never
+# touches the real lease (holder subprocesses inherit this).
+os.environ["T64_SUPERVISOR_BIN"] = "/nonexistent/t64-test-no-supervisor"
+os.environ.pop("T64_LEASE_PRIORITY", None)
 
 
 class SharedSC64LockTests(unittest.TestCase):
@@ -395,10 +400,10 @@ class SharedSC64LockTests(unittest.TestCase):
                 stderr=subprocess.PIPE,
                 text=True,
             )
+            old = os.environ.get("T64_SC64_LOCK_PATH")
             try:
                 self.assertEqual(holder.stdout.readline().strip(), "READY")
                 import importlib, sc64_lock
-                old = os.environ.get("T64_SC64_LOCK_PATH")
                 os.environ["T64_SC64_LOCK_PATH"] = str(lock_path)
                 importlib.reload(sc64_lock)
                 t0 = time.monotonic()
