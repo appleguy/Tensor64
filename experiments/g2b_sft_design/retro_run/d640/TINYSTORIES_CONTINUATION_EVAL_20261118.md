@@ -274,3 +274,30 @@ physical N64 parity.
 Replay via `python -m experiments.t64_quality.replay_d640_engram_story_panel EXPORT NATIVE_ARMS PANEL REFERENCES TOKENIZER NEW_OUT`.
 Private packet: `d640-native-engram-story.UgK8vD/panel/` (question/key
 hashes recorded in Beads; give reviewers only `questions.jsonl`).
+
+#### Blinded native story review: mixed, no quality promotion
+
+One Tensor64 Lead model reviewer used only the opaque text packet and froze
+ratings before reading the intervention key or joining stop metadata.
+This was a blind-arm review, not an independent human review, and the
+24 prompts were already exposed in Job 36.
+
+| Criterion | Bypass | Engram on | On wins / losses |
+|---|---:|---:|---:|
+| Continues opening | 15 | 20 | 8 / 3 |
+| Internally consistent | 9 | 6 | 4 / 7 |
+| No distracting repetition | 19 | 22 | 4 / 1 |
+| Resolves a story beat | 0 | 2 | 2 / 0 |
+| Passes all four | 0 | 2 | 2 / 0 |
+
+All descriptive paired intervals include zero. Once joined to the
+native stops, active has 20 premature EOS, two resolved EOS, and two
+caps; bypass has 23 premature EOS and one cap. This supports neither
+an overall coherence lift nor removing Engram from a checkpoint that
+relies on it. Keep the incumbent and use the sealed story and general
+gates for a broader quality claim. It does not establish physical parity
+or the effect of training a model without Engram.
+
+Replay the aggregate-only receipt
+`experiments/t64_quality/d640_native_engram_story_blind_score_20261118.json`
+with `python -m experiments.t64_quality.score_d640_native_engram_story PRIVATE_PACKET_DIRECTORY`.

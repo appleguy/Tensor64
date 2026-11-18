@@ -1,0 +1,94 @@
+{
+  "criteria": {
+    "all_four": {
+      "bypass": 0,
+      "delta": 0.08333333333333333,
+      "exact_p_two_sided_discordant": 0.5,
+      "improved_pairs": 2,
+      "on": 2,
+      "paired_percentile_95": [
+        0,
+        0.20833333333333334
+      ],
+      "regressed_pairs": 0
+    },
+    "complete_ending": {
+      "bypass": 0,
+      "delta": 0.08333333333333333,
+      "exact_p_two_sided_discordant": 0.5,
+      "improved_pairs": 2,
+      "on": 2,
+      "paired_percentile_95": [
+        0,
+        0.20833333333333334
+      ],
+      "regressed_pairs": 0
+    },
+    "consistent": {
+      "bypass": 9,
+      "delta": -0.125,
+      "exact_p_two_sided_discordant": 0.548828125,
+      "improved_pairs": 4,
+      "on": 6,
+      "paired_percentile_95": [
+        -0.375,
+        0.125
+      ],
+      "regressed_pairs": 7
+    },
+    "continues_prompt": {
+      "bypass": 15,
+      "delta": 0.20833333333333334,
+      "exact_p_two_sided_discordant": 0.2265625,
+      "improved_pairs": 8,
+      "on": 20,
+      "paired_percentile_95": [
+        -0.041666666666666664,
+        0.4583333333333333
+      ],
+      "regressed_pairs": 3
+    },
+    "no_distracting_repetition": {
+      "bypass": 19,
+      "delta": 0.125,
+      "exact_p_two_sided_discordant": 0.375,
+      "improved_pairs": 4,
+      "on": 22,
+      "paired_percentile_95": [
+        -0.041666666666666664,
+        0.2916666666666667
+      ],
+      "regressed_pairs": 1
+    }
+  },
+  "ending_stop_events": {
+    "bypass": {
+      "cap": 1,
+      "premature_eos": 23
+    },
+    "on": {
+      "cap": 2,
+      "premature_eos": 20,
+      "resolved_eos": 2
+    }
+  },
+  "identities": {
+    "private-key": "4afa085b6b63a8260dfa0deb1a42d2adbf1be45086fea6d82fc21161096de0d3",
+    "questions": "34294a798f0ab2e28321f4b6e744c4ba3ba5f14f37aea79f3f5f612cb98b8359",
+    "ratings": "e402fa06e2feeed16184357ea16404b6a285a8f4be74175d8bc1a16fe94b1f5f"
+  },
+  "independent_human_review": false,
+  "interval_note": "Paired item bootstrap; descriptive on this small development panel only.",
+  "pairs": 24,
+  "scope": "one Tensor64 Lead model reviewer, blind arm labels and no stops during review, exposed 24-prompt native C development panel, not holdout, causal training comparison or console parity",
+  "stop_counts": {
+    "bypass": {
+      "cap": 1,
+      "eos": 23
+    },
+    "on": {
+      "cap": 2,
+      "eos": 22
+    }
+  }
+}
