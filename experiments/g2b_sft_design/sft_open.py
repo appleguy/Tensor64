@@ -25,7 +25,7 @@ import torch
 import torch.nn.functional as F
 
 from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid, bf16_autocast
-from experiments.g2b_sft_design.templates import EOS, PAD, IGNORE, chat, load_tokenizer
+from experiments.g2b_sft_design.templates import EOS, PAD, IGNORE, chat, document, load_tokenizer
 from experiments.g2b_sft_design import sft_exec_record
 
 SEQ = 256
@@ -61,6 +61,26 @@ def check_record_objective(turns, objective):
         raise ValueError('empty user turn for instruction objective; use explicit continuation for corpus-only work')
     if objective == 'continuation' and (len(turns) != 2 or any(map(visible, users))):
         raise ValueError('continuation objective requires exactly one empty-user/assistant pair')
+
+
+def load_raw_story_documents(path, tok):
+    """Complete raw stories, not empty-user chat. Every document learns EOS."""
+    docs, seen = [], set()
+    for line in Path(path).read_text(encoding='utf8').splitlines():
+        r = json.loads(line)
+        story = r['text']
+        digest = r['record_id']
+        if (not isinstance(story, str) or not story.strip()
+                or hashlib.sha256(story.encode()).hexdigest() != digest or digest in seen):
+            raise ValueError('raw story is empty, misbound or repeated')
+        seen.add(digest)
+        x, y = document(tok, story)
+        if len(x) < 2 or any(t < 9 for t in x[1:]):
+            raise ValueError('raw story has no lexical tokens or contains control IDs')
+        docs.append(dict(id=digest, group=digest, x=x, y=y, labels=len(y), tokens=len(x)))
+    if not docs:
+        raise ValueError('empty raw story set')
+    return docs
 
 
 def load_documents(path, tok, seq=SEQ, max_tokens=None, *, objective=None):
@@ -212,8 +232,9 @@ def _train():
     ap.add_argument('--threads', type=int, default=0, help='CPU thread count (D640 defaults to 8)')
     ap.add_argument('--tokenizer', type=Path, required=True)
     ap.add_argument('--records', type=Path, required=True)
-    ap.add_argument('--record-objective', choices=('instruction', 'continuation'),
+    ap.add_argument('--record-objective', choices=('instruction', 'continuation', 'raw-story'),
                     help='defaults to instruction for D640; explicit continuation admits only empty-user pairs')
+    ap.add_argument('--story-validation', type=Path, help='explicit complete holdout for raw-story only')
     ap.add_argument('--extra-records', type=Path, default=None, help='extra records, always train (val stays that of --records)')
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--epochs', type=int, default=6)
@@ -245,6 +266,11 @@ def _train():
         a.sequence_pack = True
         if a.threads <= 0:
             a.threads = 8
+    if a.record_objective == 'raw-story':
+        if not a.d640 or not a.story_validation or a.extra_records or a.kd_cache or not a.execution_record:
+            ap.error('raw-story requires D640, explicit story validation, execution recording, and no extra records or KD')
+    elif a.story_validation:
+        ap.error('--story-validation is exclusive to raw-story')
     if a.sequence_pack and a.seq_len < 2:
         ap.error('--seq-len must be at least 2')
     global _REC
@@ -262,6 +288,8 @@ def _train():
     else:
         from experiments.t64_quality.train_t64cs import param_groups
     input_paths = {'tokenizer': a.tokenizer, 'records': a.records, 'extra_records': a.extra_records, 'kd_cache': a.kd_cache}
+    if a.story_validation:
+        input_paths['story_validation'] = a.story_validation
     if not a.smoke:
         input_paths['base'] = a.base
     input_ids = {k: sft_exec_record.input_identity(p) for k, p in input_paths.items()} if _REC is not None else {}
@@ -274,9 +302,16 @@ def _train():
         if a.seq_len == SEQ:
             return load_windows(path, tok, **objective)
         return load_windows(path, tok, a.seq_len, **objective)
-    windows = load(a.records)
-    source_records = len(windows)
-    train, val = split(windows, a.holdout_frac)
+    if a.record_objective == 'raw-story':
+        train = load_raw_story_documents(a.records, tok)
+        val = load_raw_story_documents(a.story_validation, tok)
+        if {w['id'] for w in train} & {w['id'] for w in val}:
+            raise ValueError('raw story split overlap')
+        source_records = len(train)
+    else:
+        windows = load(a.records)
+        source_records = len(windows)
+        train, val = split(windows, a.holdout_frac)
     n_main = len(train)
     if a.extra_records:
         train += load(a.extra_records)
