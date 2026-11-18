@@ -60,6 +60,8 @@ static uint64_t warmbuf[WARM / 8] __attribute__((aligned(16)));
 static uint64_t spring[64 * KB / 8] __attribute__((aligned(16)));
 static uint8_t pibuf[PI_BYTES] __attribute__((aligned(16)));
 static uint64_t *dst;            /* dst - src == 4 KiB (mod 8 KiB): no index alias */
+static volatile int16_t q15a[1024], q15b[1024];
+static int64_t q15_expected;
 
 static uint64_t sum_src, sum_src_even, sum_src_unc, sum_src_unc_w, sum_warm, sum_dmem, sum_cart;
 static uint64_t g_seed;
@@ -88,6 +90,16 @@ static uint64_t k_idle(void)
     uint32_t t = C0_COUNT();
     while (C0_COUNT() - t < IDLE_TICKS) {}
     return 0;
+}
+
+/* 64-bit accumulator retains full signed Q15 products without saturation. */
+static uint64_t k_q15_mac(void)
+{
+    int64_t sum = 0;
+    for (unsigned pass = 0; pass < 16; pass++)
+        for (unsigned i = 0; i < 1024; i++)
+            sum += (int32_t)q15a[i] * (int32_t)q15b[i];
+    return (uint64_t)sum;
 }
 
 static uint64_t ld_stream(const volatile uint64_t *p, unsigned n)
@@ -237,6 +249,7 @@ static uint64_t dst_unc_sum_nowb(unsigned bytes)
     return ld_stream((const volatile uint64_t *)UncachedAddr(dst), bytes / 8);
 }
 static int chk_true(uint64_t r) { (void)r; return 1; }
+static int chk_q15(uint64_t r) { return r == (uint64_t)q15_expected; }
 static int chk_warm(uint64_t r) { return r == (STREAM / WARM) * sum_warm; }
 static int chk_src(uint64_t r) { return r == sum_src; }
 static int chk_src_even(uint64_t r) { return r == sum_src_even; }
@@ -269,6 +282,7 @@ typedef struct {
 
 static const row_t rows[] = {
     {"idle", 0, prep_none, k_idle, chk_true, "CPU spins on CP0 Count 2 ms, no data access (DMA-side baseline)"},
+    {"q15_mac", 0, prep_none, k_q15_mac, chk_q15, "16384 signed Q15 multiplies, 64-bit accumulator; MACs=16384"},
     {"ld_warm", STREAM, prep_warm, k_ld_warm, chk_warm, "cached LD, 4 KiB resident in D-cache, 16 passes"},
     {"ld_cold", STREAM, prep_src, k_ld_cold, chk_src, "cached LD every doubleword, 64 KiB cold (line fill, all bytes consumed)"},
     {"ld_line", STREAM, prep_src, k_ld_line, chk_src_even, "cached LD one doubleword per 16 B line, 64 KiB cold (pure fill rate)"},
@@ -375,6 +389,12 @@ static void run_block(unsigned r, unsigned c, int conflict)
 
 static void init_data(void)
 {
+    q15_expected = 0;
+    for (unsigned i = 0; i < 1024; i++) {
+        int16_t a = (int16_t)(i * 53u + 17u), b = (int16_t)(i * 71u + 29u);
+        q15a[i] = a; q15b[i] = b;
+        q15_expected += (int64_t)a * b * 16;
+    }
     uintptr_t s = (uintptr_t)srcbuf, d = (uintptr_t)dstbase;
     const uintptr_t want = (s + 4096u) & 8191u;
     dst = (uint64_t *)(d + ((want - (d & 8191u)) & 8191u));
@@ -405,10 +425,10 @@ static void init_data(void)
 int main(void)
 {
     t64_crash_recovery_install(); /* First executable line, mandatory. */
+    t64_status_init("cpu_data_path_probe", T64_BUILD_SHA);
     debug_init_usblog();
     debug_init_emulog(); /* Ares channel; never physical timing evidence. */
     sc64aux_init(NULL);
-    t64_status_init("cpu_data_path_probe", T64_BUILD_SHA);
     rsp_init();
     init_data();
     dom1_control();
@@ -422,6 +442,7 @@ int main(void)
     static const unsigned order[NCOND] = {C_SOLO, C_SP, C_SP_COMPUTE, C_PI, C_PISP};
     for (unsigned oi = 0; oi < NCOND; oi++) {
         const unsigned c = order[oi];
+        t64_status_update(&(t64_status_data){.phase = cname[c], .token = oi, .tokens = NCOND});
         if (c == C_SP || c == C_SP_COMPUTE || c == C_PISP) rsp_start(c == C_SP_COMPUTE);
         for (unsigned r = 0; r < NROWS; r++) {
             if (r == ROW_CART && (c == C_PI || c == C_PISP)) continue;  /* run last, see below */

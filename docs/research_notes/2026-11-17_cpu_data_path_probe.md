@@ -1,5 +1,7 @@
 # CPU data path in and out of the VR4300: merged console, Ares and Tick results (b-5fbif.5 + b-5fbif.9, synthesis b-ypwr3)
 
+**Q15 follow-up 2026-11-18:** new `q15_mac` row performs 16,384 signed 16×16 MACs into a 64-bit accumulator, with correctness checks and solo/+PI+SP contention modes. Ares functional run: 595 samples, `ok=1,fail=0`; all seven Q15 checks passed in both modes, with PI busy at end and SP DMA progressing in +PI+SP. ROM SHA-256 `4560af8b1b99fbc6bd8e4bb88e1a7e173b5dc5006d60fd1c855afb9eba1ffe55`. This is emulator functional evidence only; silicon MMAC/s waits for console recovery.
+
 **Status (2026-11-18):** every probe row is measured on the physical console, alone and under +PI, +SP DMA, +SP compute and +PI+SP (3 repeats, fail=0). CPU roles are ranked with a Tick price each, recomputed from the console rates. This note merges two studies of the same owner question:
 - **Promo run** (b-5fbif.9, Claude API promo, `web-anthropic-credit`): probe ROM, Ares verification, pre-run predictions and the first CPU-role Tick prices. Commits `2ed156ce8`, `1bc958b54`, `84504c0ac`, `a8d4a7352`, `23d25daa1`. The original text is this file at `23d25daa1`.
 - **Lead run** (b-5fbif.5, tensor64-lead): two physical console captures by t64-console (`aaa465c42`, then corrected ROM `5e6448e0d`), the lead disposition of the data-check failures, and the numerics design study §0–§1 (`18f6ab679`, `2026-11-17_n64_numerics_design_study.md:19-43`).

@@ -2,7 +2,7 @@
 
 ## 2026-11-18 low-bit physical run
 
-SC64 capture `/Volumes/NVM/Tensor64-Private/results/rsp_lowbit_formats/sc64_20261118T0512Z/capture.log` (ROM SHA-256 `c1c8642cf5f010a4dc8f89da8eaca1855cdf0cd67c9429995451314d175d963c`); emulator comparison `/Volumes/NVM/Tensor64-Private/results/rsp_lowbit_formats/ares_20261118T011142Z.log`. The first physical run found a PI fixture read error; cart-address normalization and post-DMA invalidation fixed it in the second run. All 15 PI rows and 12 overlap rows passed on the second run. The four older W4 kernels remain inexact.
+SC64 capture `/Volumes/NVM/Tensor64-Private/results/rsp_lowbit_formats/sc64_20261118T0512Z/capture.log` (ROM SHA-256 `c1c8642cf5f010a4dc8f89da8eaca1855cdf0cd67c9429995451314d175d963c`); emulator comparison `/Volumes/NVM/Tensor64-Private/results/rsp_lowbit_formats/ares_20261118T011142Z.log`. The first physical run found a PI fixture read error; the second passed after both cart-address normalization and post-DMA invalidation, so the individual cause is not established. All 15 PI rows and 12 overlap rows passed on the second run. The four older W4 kernels remain inexact.
 
 | Variant | Exact on silicon | Silicon cycles/8 MAC | Ares cycles/8 MAC |
 |---|---|---:|---:|
@@ -23,6 +23,20 @@ SC64 capture `/Volumes/NVM/Tensor64-Private/results/rsp_lowbit_formats/sc64_2026
 | w4_bfp | yes | 4.140 | 4.143 |
 
 MPEG VMULQ, VMACQ, VRNDP, VRNDN and 16-bit variants matched the Ares oracle 6/6; silicon 1.061 RSP cycles/op, Ares 1.062. Silicon END reports pass=0 for the four known inexact kernels.
+
+### TLUT silicon (incomplete and inexact)
+
+Capture `/Volumes/NVM/Tensor64-Private/results/rdp_tlut_dequant_probe/sc64_20261118T0513Z/capture.log`. Four rows returned zero output, 16384/16384 mismatches each; the fifth crashed the RSP queue before END. The displayed rates are timed output-byte rates for failed operations, **not valid dequantization throughput**.
+
+| Mode | Format | Exact | Raw output MB/s | out0 | want0 |
+|---|---|---|---:|---|---|
+| copy | ci8 | no | 427.1 | 00000000 | 982fb8b4 |
+| copy | ci4 | no | 452.0 | 00000000 | 92a0308a |
+| 1cycle | ci8 | no | 192.8 | 00000000 | 982fb8b4 |
+| 1cycle | ci4 | no | 484.7 | 00000000 | 92a0308a |
+| comb_tex_x_prim | ci8 | no result | — | — | — |
+
+Crash recovery hit a display assertion; teardown loaded park ROM but got no AUX reboot reply. Console waits for owner power-cycle.
 
 Run: 2026-11-17 20:31:54–20:31:57 UTC on SC64 SCv2 (`SC64A9NQ69`); ROM emitted `T64BENCH,END`.
 Source: bench/Tick commit `e04969d1`; ROM build tag `4cd732fd`; ROM SHA-256 `5fc672db45acb1bd72a4c63df347a95a427608227446b990d50db79add9f8973`; ELF SHA-256 `ff961a82df271a7a334e29d93f810c993094cc9c81ff7ebcdaa013792fbf40a7`.
