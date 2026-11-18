@@ -1,0 +1,131 @@
+{
+  "alias_implied_holdout_short_count": 244.0,
+  "calibration_exact_short_count_alias": "24 * short = 32 * (commands - requested_bytes/8192) - 9 * boundaries",
+  "calibration_features": [
+    [
+      231.0,
+      227.4375,
+      2.0,
+      4.0
+    ],
+    [
+      213.0,
+      209.4375,
+      2.0,
+      4.0
+    ],
+    [
+      201.0,
+      198.1875,
+      2.0,
+      3.0
+    ],
+    [
+      75.0,
+      72.1875,
+      2.0,
+      3.0
+    ]
+  ],
+  "captured_log_parsed": false,
+  "decoder_cadence_verified": false,
+  "feature_names": [
+    "commands",
+    "request_8192B_equivalents",
+    "logical_read_boundaries",
+    "short_commands"
+  ],
+  "holdout_features": [
+    12851.0,
+    12597.6875,
+    250.0,
+    275.0
+  ],
+  "models": {
+    "command_plus_bytes": {
+      "columns": 2,
+      "condition_number": 447.999253,
+      "condition_unit_definition": "1 command, 8192 requested bytes, 1 boundary, 1 short command",
+      "features": [
+        "commands",
+        "request_8192B_equivalents"
+      ],
+      "full_column_rank": true,
+      "holdout_projection_residual_l2": 0.0,
+      "holdout_weights": [
+        17.35208331,
+        20.37153878,
+        10.57361186,
+        31.70980016
+      ],
+      "rank": 2,
+      "relative_prediction_error_bound_multiplier": 1.0,
+      "transport_holdout_estimable": true
+    },
+    "per_command": {
+      "columns": 1,
+      "condition_number": 1.0,
+      "condition_unit_definition": "1 command, 8192 requested bytes, 1 boundary, 1 short command",
+      "features": [
+        "commands"
+      ],
+      "full_column_rank": true,
+      "holdout_projection_residual_l2": 0.0,
+      "holdout_weights": [
+        20.50748156,
+        18.90949598,
+        17.84417226,
+        6.65827323
+      ],
+      "rank": 1,
+      "relative_prediction_error_bound_multiplier": 1.0,
+      "transport_holdout_estimable": true
+    },
+    "plus_logical_boundaries": {
+      "columns": 3,
+      "condition_number": 1836.49929,
+      "condition_unit_definition": "1 command, 8192 requested bytes, 1 boundary, 1 short command",
+      "features": [
+        "commands",
+        "request_8192B_equivalents",
+        "logical_read_boundaries"
+      ],
+      "full_column_rank": true,
+      "holdout_projection_residual_l2": 0.0,
+      "holdout_weights": [
+        -58.16111111,
+        -72.83888889,
+        179.37222222,
+        76.62777778
+      ],
+      "rank": 3,
+      "relative_prediction_error_bound_multiplier": 5.50547039,
+      "transport_holdout_estimable": true
+    },
+    "plus_short_indicator": {
+      "columns": 4,
+      "condition_number": null,
+      "condition_unit_definition": "1 command, 8192 requested bytes, 1 boundary, 1 short command",
+      "features": [
+        "commands",
+        "request_8192B_equivalents",
+        "logical_read_boundaries",
+        "short_commands"
+      ],
+      "full_column_rank": false,
+      "holdout_projection_residual_l2": 14.30504739,
+      "holdout_weights": null,
+      "rank": 3,
+      "transport_holdout_estimable": false
+    }
+  },
+  "physical_provenance_verified": false,
+  "plan_sha256": "93982fefbdd0f568859f0186c62f73a98e03d7f11b61959dc29dbada68a99327",
+  "short_count_alias_holds_calibration": true,
+  "transport_only_scenario": {
+    "max_average_us_per_command": 58.36121702591238,
+    "min_decimal_MB_per_s": 137.60034133333332,
+    "target_ms": 750.0,
+    "total_nominal_tick_budget": 35156250
+  }
+}

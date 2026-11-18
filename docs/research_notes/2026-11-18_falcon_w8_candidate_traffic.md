@@ -459,3 +459,43 @@ No capture is independently attested by that parser alone. The holdout
 stays excluded from calibration fitting and cannot replace separate
 parity-passing end-to-end cadence and stage attribution. No emulator,
 console, flash, or lane 957 action.
+
+### What the frozen transport calibration can identify
+
+Audited the four calibration slices as an explicit design matrix;
+the final decode window is never used in the fit. A command-count-only
+model and a command-plus-bytes model both produce stable *aggregate*
+holdout predictions in a proportional-command perturbation screen.
+Do not read the latter coefficients as separately measured setup and
+bandwidth: with bytes in 8,192-byte units its design condition number
+is **448**. Adding one cost per logical read boundary gives a
+**5.51×** worst-case relative prediction error multiplier around
+proportional-command timing, e.g. independent signed 1% slice errors
+can imply ±5.51% predicted-holdout error even before model misspecification.
+
+Adding an additional short-request indicator to that boundary model
+is not merely noisy: the four-row calibration design has rank **3**
+for four parameters. Every calibration row satisfies
+`24 × short = 32 × (commands − requested_bytes/8192) − 9 × boundaries`.
+It would imply **244** short commands in the holdout, which has **275**;
+the expanded model has no unique holdout prediction from those rows.
+When a capture is available, report the two simple calibration-only
+forecasts and their genuine holdout errors; a negative cost coefficient
+is a warning, not a physically interpreted rate. Do not promote the
+larger fit or tune the calibration on the held-out window. If additive
+causal rates are needed, gather separate independently varied command
+counts, short-request lengths and read boundaries at the same card/PI
+settings, with replicates, not more repeats of the same collinear slices.
+
+The exact baseline holdout would need **137.60 MB/s** of transport
+or no more than **58.36 μs per command on average** if transport alone
+were allowed the full 750 ms. The current path blocks on these reads;
+this is only the arithmetic requirement, not measured throughput,
+a deadline pass, or a lower bound for a future overlapped architecture.
+Do not reprice Tick from this offline receipt.
+
+Replay with `python -m codesign.event_sim.audit_falcon_w8_transport_identifiability PLAN [--log CAPTURE]`.
+The [offline receipt](../../codesign/event_sim/falcon_w8_transport_identifiability_receipt.json)
+does not contain physical timings. Optional log parsing applies the
+existing terminal/CRC verifier; it cannot attest physical provenance,
+same-boot decoder equivalence or end-to-end time by itself.
