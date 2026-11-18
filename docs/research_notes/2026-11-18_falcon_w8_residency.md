@@ -199,6 +199,27 @@ Replay from the repo root with
 `python -m codesign.rdram_placer.falcon_w8_hybrid_placement BANK RAW_SD_ROM --reserve-bytes 65536`;
 `--full` emits the proposed address map, not an image or command.
 
+### Runtime text variant: price both tables
+
+For a hypothetical text-input successor, also reserve the separate pinned runtime
+BPE encoder: **1,506,868 B logical, 1,506,880 B aligned**. It is not the
+318,112 B aligned legacy display table. The [revised static receipt](../../codesign/rdram_placer/falcon_w8_hybrid_with_encoder_receipt.json)
+keeps the same raw-SD ROM size reference and link allowance, then lays out
+display table, encoder, and whole matrix slabs, in that order.
+
+| Cart window | Packed cart weight B | Worst raw-SD sector B/token | Worst raw-SD commands/token |
+|---:|---:|---:|---:|
+| 16 MiB | 13,455,360 | 89,704,448 | 11,128 |
+| 32 MiB | 30,228,480 | 72,326,144 | 8,980 |
+| 48 MiB | 47,001,600 | 55,531,520 | 6,889 |
+| 56 MiB | 55,388,160 | 47,134,208 | 5,845 |
+
+Replay the same command with `--encoder /path/to/model_tokenizer.bin`.
+The planner rejects a size or hash mismatch. These are packing results,
+not observed traffic or a new linked image. Do not apply this surcharge
+twice if a future candidate already includes the encoder in its ROM length;
+reconcile the actual linked ranges instead.
+
 ## 750 ms/token transport screen: not a reason to build the hybrid yet
 
 The 56 MiB split still issues **45,622,272 B of SD sector reads** and

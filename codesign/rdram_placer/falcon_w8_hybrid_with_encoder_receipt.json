@@ -1,0 +1,125 @@
+{
+  "cart_windows_mib": {
+    "16": {
+      "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+      "baseline_raw_calls": 12849,
+      "baseline_worst_raw_sector_bytes": 103199232,
+      "cart_head_slabs": 0,
+      "cart_matrix_bytes": 13455360,
+      "cart_slabs": 77,
+      "encoder": {
+        "aligned_bytes": 1506880,
+        "asset_sha256": "07c11b0b33d01e3e8649998f977b5e2d24ad16e71366a3c3f68ec72cfa304bd9",
+        "bytes": 1506868,
+        "cart_address": 270244512
+      },
+      "evidence": "STATIC_CAPACITY_ONLY",
+      "explicit_extra_prefix_reserve_bytes": 65536,
+      "placement_sha256": "7d899c52394bf119da4435d8b1aeac1cd024c087bd0e1dc4926572329fdd21ad",
+      "raw_sd_rom_bytes": 1425408,
+      "raw_sd_rom_sha256": "9b04f1fddce144f5f2469dbc5ac4bb217612d3389bf0b98711104abafb6b0a3d",
+      "remaining_worst_raw_calls": 11128,
+      "remaining_worst_raw_sector_bytes": 89704448,
+      "spare_before_window_end_bytes": 5920,
+      "tokenizer": {
+        "aligned_bytes": 318112,
+        "asset_sha256": "b5c17a3947177b47a7b8985d66c07016b4ee99c64a4447cae0821202b1e4ddb8",
+        "bank_offset": 544576,
+        "bytes": 318107,
+        "cart_address": 269926400
+      },
+      "window_end": 285212672
+    },
+    "32": {
+      "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+      "baseline_raw_calls": 12849,
+      "baseline_worst_raw_sector_bytes": 103199232,
+      "cart_head_slabs": 32,
+      "cart_matrix_bytes": 30228480,
+      "cart_slabs": 106,
+      "encoder": {
+        "aligned_bytes": 1506880,
+        "asset_sha256": "07c11b0b33d01e3e8649998f977b5e2d24ad16e71366a3c3f68ec72cfa304bd9",
+        "bytes": 1506868,
+        "cart_address": 270244512
+      },
+      "evidence": "STATIC_CAPACITY_ONLY",
+      "explicit_extra_prefix_reserve_bytes": 65536,
+      "placement_sha256": "4468e6df78e1fe0580ab993e94b35428e216a6ea4605b23013b388ab97bedef5",
+      "raw_sd_rom_bytes": 1425408,
+      "raw_sd_rom_sha256": "9b04f1fddce144f5f2469dbc5ac4bb217612d3389bf0b98711104abafb6b0a3d",
+      "remaining_worst_raw_calls": 8980,
+      "remaining_worst_raw_sector_bytes": 72326144,
+      "spare_before_window_end_bytes": 10016,
+      "tokenizer": {
+        "aligned_bytes": 318112,
+        "asset_sha256": "b5c17a3947177b47a7b8985d66c07016b4ee99c64a4447cae0821202b1e4ddb8",
+        "bank_offset": 544576,
+        "bytes": 318107,
+        "cart_address": 269926400
+      },
+      "window_end": 301989888
+    },
+    "48": {
+      "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+      "baseline_raw_calls": 12849,
+      "baseline_worst_raw_sector_bytes": 103199232,
+      "cart_head_slabs": 32,
+      "cart_matrix_bytes": 47001600,
+      "cart_slabs": 148,
+      "encoder": {
+        "aligned_bytes": 1506880,
+        "asset_sha256": "07c11b0b33d01e3e8649998f977b5e2d24ad16e71366a3c3f68ec72cfa304bd9",
+        "bytes": 1506868,
+        "cart_address": 270244512
+      },
+      "evidence": "STATIC_CAPACITY_ONLY",
+      "explicit_extra_prefix_reserve_bytes": 65536,
+      "placement_sha256": "61efcf463b1ee376de5aa3519796004f337cc9fa820371852570b8738c3214a0",
+      "raw_sd_rom_bytes": 1425408,
+      "raw_sd_rom_sha256": "9b04f1fddce144f5f2469dbc5ac4bb217612d3389bf0b98711104abafb6b0a3d",
+      "remaining_worst_raw_calls": 6889,
+      "remaining_worst_raw_sector_bytes": 55531520,
+      "spare_before_window_end_bytes": 14112,
+      "tokenizer": {
+        "aligned_bytes": 318112,
+        "asset_sha256": "b5c17a3947177b47a7b8985d66c07016b4ee99c64a4447cae0821202b1e4ddb8",
+        "bank_offset": 544576,
+        "bytes": 318107,
+        "cart_address": 269926400
+      },
+      "window_end": 318767104
+    },
+    "56": {
+      "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+      "baseline_raw_calls": 12849,
+      "baseline_worst_raw_sector_bytes": 103199232,
+      "cart_head_slabs": 32,
+      "cart_matrix_bytes": 55388160,
+      "cart_slabs": 169,
+      "encoder": {
+        "aligned_bytes": 1506880,
+        "asset_sha256": "07c11b0b33d01e3e8649998f977b5e2d24ad16e71366a3c3f68ec72cfa304bd9",
+        "bytes": 1506868,
+        "cart_address": 270244512
+      },
+      "evidence": "STATIC_CAPACITY_ONLY",
+      "explicit_extra_prefix_reserve_bytes": 65536,
+      "placement_sha256": "62785e67891d98528c8275b052674d5645467b3812d15ffb73a73462e3ec44f6",
+      "raw_sd_rom_bytes": 1425408,
+      "raw_sd_rom_sha256": "9b04f1fddce144f5f2469dbc5ac4bb217612d3389bf0b98711104abafb6b0a3d",
+      "remaining_worst_raw_calls": 5845,
+      "remaining_worst_raw_sector_bytes": 47134208,
+      "spare_before_window_end_bytes": 16160,
+      "tokenizer": {
+        "aligned_bytes": 318112,
+        "asset_sha256": "b5c17a3947177b47a7b8985d66c07016b4ee99c64a4447cae0821202b1e4ddb8",
+        "bank_offset": 544576,
+        "bytes": 318107,
+        "cart_address": 269926400
+      },
+      "window_end": 327155712
+    }
+  },
+  "notes": "Pinned legacy raw-SD ROM size reference plus separately priced display and runtime-encode assets. Static only, not a linked image or runtime evidence."
+}

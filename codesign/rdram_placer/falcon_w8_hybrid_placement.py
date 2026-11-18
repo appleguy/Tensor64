@@ -14,6 +14,8 @@ from codesign.event_sim.falcon_w8_source_tick import BANK_SHA, SECTOR, card_comm
 CART_START = 0x10000000
 LOW_END = 0x13800000  # stop before USB aperture; never assume upper cart access
 HELD_ROM_SHA = "9b04f1fddce144f5f2469dbc5ac4bb217612d3389bf0b98711104abafb6b0a3d"
+ENCODER_BYTES = 1_506_868
+ENCODER_SHA = "07c11b0b33d01e3e8649998f977b5e2d24ad16e71366a3c3f68ec72cfa304bd9"
 ALIGN = 16
 
 
@@ -82,7 +84,7 @@ def select(slabs, max_bytes):
                   key=lambda s: (s.tensor, s.index))
 
 
-def plan(bank, rom, reserve, capacity, *, full=False):
+def plan(bank, rom, reserve, capacity, *, encoder=None, full=False):
     directory = entries(bank)
     if sha256(rom).hexdigest() != HELD_ROM_SHA:
         raise ValueError("static envelope requires the pinned raw-SD ROM (not TestFS)")
@@ -92,6 +94,13 @@ def plan(bank, rom, reserve, capacity, *, full=False):
     off, length = struct.unpack_from(">2I", bank, 64)
     limit = CART_START + capacity
     after_tok = tile_area + align(length)
+    encoder_extent = None
+    if encoder is not None:
+        if len(encoder) != ENCODER_BYTES or sha256(encoder).hexdigest() != ENCODER_SHA:
+            raise ValueError("unexpected Falcon encoder size or SHA-256")
+        encoder_extent = dict(bytes=len(encoder), aligned_bytes=align(len(encoder)),
+                              cart_address=after_tok, asset_sha256=ENCODER_SHA)
+        after_tok += encoder_extent["aligned_bytes"]
     slabs = inventory(directory)
     if after_tok > limit:
         raise ValueError("ROM, extra reserve and tokenizer exceed requested window")
@@ -117,6 +126,8 @@ def plan(bank, rom, reserve, capacity, *, full=False):
                   baseline_worst_raw_sector_bytes=initial[0], baseline_raw_calls=initial[1],
                   remaining_worst_raw_sector_bytes=remaining[0], remaining_worst_raw_calls=remaining[1],
                   placement_sha256=sha256(json.dumps(placements, sort_keys=True).encode()).hexdigest())
+    if encoder_extent is not None:
+        result["encoder"] = encoder_extent
     if full:
         result["placement"] = placements
     return result
@@ -128,7 +139,10 @@ if __name__ == "__main__":
     p.add_argument("raw_sd_rom", type=Path)
     p.add_argument("--reserve-bytes", type=int, required=True)
     p.add_argument("--cart-window-mib", type=int, default=56)
+    p.add_argument("--encoder", type=Path, help="price the pinned runtime encoder as a separate cart extent")
     p.add_argument("--full", action="store_true")
     a = p.parse_args()
     print(json.dumps(plan(a.bank.read_bytes(), a.raw_sd_rom.read_bytes(), a.reserve_bytes,
-                          a.cart_window_mib << 20, full=a.full), sort_keys=True, indent=2))
+                          a.cart_window_mib << 20,
+                          encoder=a.encoder.read_bytes() if a.encoder else None,
+                          full=a.full), sort_keys=True, indent=2))
