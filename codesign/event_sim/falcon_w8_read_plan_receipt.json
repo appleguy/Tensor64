@@ -1,6 +1,6 @@
 {
   "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
-  "driver_sha256": "80e88ac9c2b33234cb488671f31ec37372a44ecfa69f4e7d11ac81e4faa2a99d",
+  "driver_sha256": "c6d0dd5ddf4407a7e0cde0c7523a9bb36b1218b946f16cd49146e59c543352b3",
   "logical_scope": "14-ID prefill and single-token compute, excluding startup and token-piece reads",
   "note": "TestFS bytes cross-check the model, not raw SD or command count on hardware",
   "raw_sd": {

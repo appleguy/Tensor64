@@ -1,0 +1,1748 @@
+{
+  "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+  "csv_schema": "window,phase,read_ordinal,lba,sectors,skip_bytes,useful_bytes,direct",
+  "csv_sha256": "5c70a09a2437e76bc7e700fa73dd5eff9fa902b9ddd5241e74b5e0ae4cfbeacd",
+  "driver_sha256": "c6d0dd5ddf4407a7e0cde0c7523a9bb36b1218b946f16cd49146e59c543352b3",
+  "oracle_sha256": "45fc7a17c2e3deb8a8e2bebe10eab4184027ff9ac2c79d8c4c3b91e3eb476672",
+  "phases": {
+    "0": "embedding",
+    "1": "forward",
+    "2": "head",
+    "3": "display"
+  },
+  "planner_sha256": "5f506846ed61f1989076d4e003465be3cb2878e2d8ee793b30dde08835c98a6c",
+  "rows": [
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 114688,
+          "direct_payload_bytes": 8142848,
+          "payload_bytes": 8257536,
+          "request_bytes": 8264704,
+          "requests": 1022
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "69c2e4e4ad01fa0eb977cb01e1d229df9f2181c2c5e15487ad56df0ba162e63b",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 14,
+          "bounce:16": 14,
+          "direct:16": 994
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 0
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "45d447cbc108cb4fae55df08b0c8c64b143a5084c40fd8d510211e6a57e29d1d",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 1
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "09ba0e817c0ef467843d99682aa13cb4c3936fb9bac3fa1f44bbf60fa51acfb6",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 2
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "1cf109da453a4ee7a176d608f93efc4adb9337b3af92aa3518f81b99c344240b",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 3
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "b5aa8f225534b8dbe2637bfb9461db6fa23596c0c50f4dd6f3bc8ae86c8fea31",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 4
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "5778d63b657db41b98ce982b6cbda9a8f4b5dcceae2b10e9d70704cb4fbd7163",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 5
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1536,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "47412bfab0f8a1eb85df5c5b1602c7ebd7e5be181133c43a4ec3b0dbaa3ba363",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 1,
+          "bounce:2": 1
+        }
+      },
+      "index": 6
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "8aaa8d8de267bd9c8c0293db743b6429c7e35e0d47a74a3accf48f85bc61753f",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 7
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "aab4ccb9ff5d4554b3b503bdaad8793af06c21c0accff252573270abbb89abab",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 8
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "b82a9df5ba2b88f980bbf948ee43504431e3b42292317bf1c3f678e7aa0da8cc",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 9
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "d511358c095dfc3c6c0787864e89f13edbe17359e635ff047bf40460ad068b38",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 10
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "9dd3d4558353f5a485e613c1e6ca992ebb8e0b1de907a5e3a03093fdcbb2a7e9",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 11
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "db93c9cd35bafa120084f029f2a7bc43ec95f1d41e47233fd834bab41eed22fb",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 12
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "e8e43caca9d784e1d8543a1d0f044824c44dd6efb0fea35103e7400a39ba48ff",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 13
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "5bd21d667ffedbf0d5026648be5bdb99403c0edceeb6970943b0108c7b9b07fe",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 14
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "2a85cc1f80d3ca67392eb83acccd4f529233cbd3a70da5b5d0268867a0064c0c",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 15
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "59a9417811627b853abf74d704f2bd03b08c26c2f5527a3f0c55647f4cbe5e22",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 16
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "65d0d070fe7c6b8ded686267c239ab545ba7cdf1853a55a1edda47cc00e3ecde",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 17
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1536,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "fcad3fdccad8eec00ef097cb6c4bd6ec31c0e3bdbc1a80b12b661aa999937a8f",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 1,
+          "bounce:2": 1
+        }
+      },
+      "index": 18
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "36e321e5f88b99ed80ca0cebee5b63ca9d1ac7ca57af7852965506546339ad26",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 19
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "075d00dc241c122a0b20e2229bc01385d23bdfbc6c52c8a352f0f7f677771aa3",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 20
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "8a4b2fa395abd95ca8f25b9fffd084f17c72af355a71e9b7181625c397c1c9e2",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 21
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "b8fff36afce1c3dfc2eec550361d4de5c3c1dff4a73e73d40ebbe3421dab16b7",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 22
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1536,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "85fc9bd484480b155e7087b5b707ae5cbc68ed0a4861d009b7748c2b285ff1ab",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 1,
+          "bounce:2": 1
+        }
+      },
+      "index": 23
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "36e321e5f88b99ed80ca0cebee5b63ca9d1ac7ca57af7852965506546339ad26",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 24
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "07a1ec6e66379ea4688166f0d2f72d041173d5e328e86fe0db649f9cd77b98b1",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 25
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "5620534f2e8b689b4500a7a011c0adfc41aac8efc9f396f98a3b74ac829cc36d",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 26
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "5fd49e50c070c60925537e0d7f806ab10a1114da8ff1004e897c7a357b8a3c85",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 27
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "38f87b379445f22577c94ef7f265fde3c0509042fc050b293ce265e415506e6e",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 28
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "3fb0ff66abe8a92ac0e07036531e5ed3f5a17286c8288ad20321732ce3fd6251",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 29
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "8e75349af45ac569d56a875dee1aab9efb83a3d4f570561d02c5352dfdde2f86",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 30
+    },
+    {
+      "by_phase": {
+        "0": {
+          "bounce_payload_bytes": 8192,
+          "direct_payload_bytes": 581632,
+          "payload_bytes": 589824,
+          "request_bytes": 590336,
+          "requests": 73
+        },
+        "1": {
+          "bounce_payload_bytes": 1769472,
+          "direct_payload_bytes": 81838080,
+          "payload_bytes": 83607552,
+          "request_bytes": 83718144,
+          "requests": 10440
+        },
+        "2": {
+          "bounce_payload_bytes": 262144,
+          "direct_payload_bytes": 18612224,
+          "payload_bytes": 18874368,
+          "request_bytes": 18890752,
+          "requests": 2336
+        },
+        "3": {
+          "bounce_payload_bytes": 24,
+          "payload_bytes": 24,
+          "request_bytes": 1024,
+          "requests": 2
+        }
+      },
+      "chunk_stream_sha256": "d2d560266773ab8180da5a1a0f5c4dbf7266ae1a0071e252a68813ce6cf91ef9",
+      "command_sizes": {
+        "0": {
+          "bounce:1": 1,
+          "bounce:16": 1,
+          "direct:16": 71
+        },
+        "1": {
+          "bounce:1": 216,
+          "bounce:16": 216,
+          "direct:16": 9984,
+          "direct:4": 24
+        },
+        "2": {
+          "bounce:1": 32,
+          "bounce:16": 32,
+          "direct:16": 2272
+        },
+        "3": {
+          "bounce:1": 2
+        }
+      },
+      "index": 31
+    }
+  ],
+  "scope": "ordered unpriced nominal raw requests only; no retries, startup, or timing"
+}

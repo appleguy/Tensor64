@@ -323,3 +323,27 @@ when comparing future raw counters and shows why display caching is not
 a 750 ms/token transport strategy. The request service, CPU/PI overlap and
 independent wall clock remain unpriced. Replay with
 `python -m codesign.event_sim.falcon_w8_trajectory_tick BANK EXPECTED_32`.
+
+### Ordered command trace for Tick calibration
+
+The host C chunk planner now emits each raw request in nominal ROM
+order: embedding, forward body, head, then display. The CSV includes
+the original logical-read ordinal so a Tick consumer can distinguish
+subcommands of one blocking read. All 32 windows reconcile to the pinned
+aggregate trajectory and each read reconciles to the driver's direct/
+bounce and sector counts. The CSV SHA and per-window, per-phase command
+size distributions are in the
+[command receipt](../../codesign/event_sim/falcon_w8_command_tick_receipt.json).
+
+For the first steady window, **12,576 of 12,851 requests** are already
+16 sectors and carry **103,022,592 of 103,200,256 requested bytes**.
+The 275 smaller requests are only 0.17% of bytes. For service calibration,
+prioritize the full-size direct and bounce groups and validate their
+distinct overhead; removing only the short requests is not a material
+byte-traffic lever. This does not estimate latency, physical retries,
+overlap, or the stock PI/SD service curves. It assumes the exact scalar
+baseline and does not represent another staging mode or tokenizer startup.
+
+Replay with `python -m codesign.event_sim.falcon_w8_command_tick BANK
+EXPECTED_32 [--csv NEW_PRIVATE_FILE]`. The receipt is a source-planned
+schedule, not a hardware observation. No ROM was launched.
