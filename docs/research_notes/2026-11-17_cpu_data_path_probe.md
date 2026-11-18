@@ -28,7 +28,7 @@ Labels: **PHYS** = physical N64 + SC64 console. **EMU** = Ares 0.148.0, function
 1. **The CPU's bulk paths are cache-line paths, and Create Dirty Exclusive is the fastest way out.** Solo PHYS [C3]: cache line fill (ld_line) 36.22 MB/s in; CDE+SD 67.90 MB/s into cache, 40.19 MB/s when written back to RDRAM (cde_sd_wb); HWBI forced writeback 64.58 MB/s; uncached LD 19.07, LW 9.76. CDE is 3.25× a normal write-allocate store (20.91) and 1.87× the line-fill rate. So yes: the CPU can avoid byte-level read-modify-write. A full copy (copy_cde) runs at 20.23 MB/s, above the 12.2 MB/s best RMW rate Tick uses (`codesign/event_sim/quant_decode_cost.py:109`).
 2. **SP DMA, not PI, is what slows the CPU.** +PI costs RDRAM streams 4.5–8.1%; +SP DMA costs 1.52–3.06×; +PI+SP 1.61–3.15× [C3]. An RSP running code with no DMA costs the CPU nothing (+SP compute equals solo to ±0.4%). Cache-resident work (ld_warm 269.66 MB/s) is untouched by any load.
 3. **PI is insensitive to CPU load; SP DMA is not.** PI in the window holds 18.88–19.22 MB/s under +PI and 18.39–19.04 under +PI+SP (−4.2% from SP DMA). SP DMA 2 KiB back to back runs 365.53 MB/s with the CPU idle, but 164–225 MB/s while the CPU streams RDRAM [C3]. Tick's 65.6 MB/s SP DMA is 2.3–5.5× below these rows [NUM:29].
-4. **Two physical correctness rules.** CPU LW/SW on SP DMEM gives wrong data while an SP DMA runs, even to a non-overlapping DMEM range; with the SP running and no DMA, both stay correct. CPU reads of cart space during a PI DMA return wrong data, but the DMA payload itself stays correct. Rules: the CPU touches DMEM only between SP DMAs and never reads cart during a PI DMA [C1, C3, LEAD].
+4. **Two physical correctness rules.** The CPU LW and SW test rows both fail data checks while an SP DMA runs, even in a non-overlapping DMEM range; with the SP running and no DMA, both stay correct. CPU reads of cart space during a PI DMA return wrong data, but the DMA payload itself stays correct. Rules: the CPU touches DMEM only between SP DMAs and never reads cart during a PI DMA [C1, C3, LEAD].
 5. **The CPU should not touch the weight stream.** CPU W4→int16 dequant costs 55.4 CPU cycles per 8 weights [NUM:38, PHYS], against 21.8 available at the PI rate. Entropy coding gains at most 0.26 bpw (W4 GPTQ 3.739 bits/code, HOST) → ≤152 ms/token, ~50 reachable [NUM:39, PROJ]. Both studies reject CPU entropy decoding and CPU dequant, for different reasons (see "Where the two runs disagree").
 6. **CPU roles worth having scale with activations and KV, not weights, and overlap the PI stream.** Ranked prices are below. The largest priced lever, CPU attention over INT8 KV (−574 to −248 ms/token, Monad, [RP]), conflicts with the numerics study's choice of 16-bit Q15 KV on the RSP for Falcon. It stays open as follow-up 2 (b-5fbif.13).
 
@@ -209,7 +209,7 @@ Conditions that decide whether the −206 is real, none measured here: (1) a Q15
 
 - **Contention source.** RDRAM traffic from SP DMA is what slows the CPU, not RSP execution. +SP compute matches solo on every row to ±0.4%, with the RSP verified active (iteration counts above) [C3]. Write-heavy and uncached rows suffer most (unc_sw 3.06×, unc_sd 2.81×, HWBI 2.41×, CDE 2.31× under +SP DMA). Line fills suffer least among the RDRAM rows (1.52×).
 - **Pairwise anchors vs this probe.** Under PI the CPU is 4.5–8.1% slower on RDRAM streams here [C3]. ROM2 measured ~1% (1.0105, 34.6–34.9 → 34.0–34.6 MB/s, PI at PWD5) [PROMO]. PI is 4.2% slower under SP DMA (idle row 19.17 → 18.40 MB/s) [C3], close to the earlier 3.69% [PROMO]. PI is 1.48% slower under CPU uncached RMW [PROMO]. SP DMA is 7.3% slower under PI with the CPU idle (365.53 → 338.91) [C3], against U08's 1.0427 (`quant_decode_cost.py:108`, which also records PI slowdown under SP as 1.0001).
-- **DMEM under SP DMA [C1, C3, LEAD].** CPU dmem_lw (0.69 MB/s, 17× slower) and dmem_sw both fail data checks whenever SP DMA runs, in every rep of every run: 28/28 in run 0 and 42 expected-invalid per run in the 3× run. The SP DMAs target DMEM 0x800+ and the CPU uses 0x000–0x3FF (`rsp_dma_loop.S:3-7`), so the address ranges do not overlap: this is a physical finding, not a probe bug. The corpus documents single-ported IMEM/DMEM only as a performance effect, not corruption (n64-research `RSP_PROGRAMMERS_GUIDE_SOURCE_NOTES.md:23`) [LEAD]. With the RSP running but no DMA, both rows are correct at full speed (11.87 / 35.70) [C3]. So the rule narrows from "while the SP runs" to "during SP DMA". Rule: **the CPU touches DMEM only between SP DMAs.** Characterising the failure is follow-up 4 (b-5fbif.15).
+- **DMEM under SP DMA [C1, C3, LEAD].** CPU dmem_lw (0.69 MB/s, 17× slower) and dmem_sw both fail data checks whenever SP DMA runs, in every rep of every run: 28/28 in run 0 and 42 expected-invalid per run in the 3× run. The SP DMAs target DMEM 0x800+ and the CPU uses 0x000–0x3FF (`rsp_dma_loop.S:3-7`), so the address ranges do not overlap: physical overlap tests failed even with disjoint address ranges. The tests do not isolate the faulty operation (see follow-up 4). The corpus documents single-ported IMEM/DMEM only as a performance effect, not corruption (n64-research `RSP_PROGRAMMERS_GUIDE_SOURCE_NOTES.md:23`) [LEAD]. With the RSP running but no DMA, both rows are correct at full speed (11.87 / 35.70) [C3]. So the rule narrows from "while the SP runs" to "during SP DMA". Rule: **the CPU touches DMEM only between SP DMAs.** Characterising the failure is follow-up 4 (b-5fbif.15).
 - **Cart reads during PI DMA [C1, C3].** CPU cart_lw during a PI DMA "completes" 2.7× faster than solo (13.11 vs 4.85 MB/s) and returns wrong data: 14 conflict mismatches per run. Meanwhile the PI DMA payload check passes (fail=0, which requires `pi_data_ok`, `main.c:357-364`). Inference: the CPU read is answered without a real cart access, and the in-flight DMA is not corrupted. This answers the promo's stall/latch/corrupt question well enough for design. Rule: **never read cart directly during a PI DMA.** The exact value returned is not decoded and no work depends on it.
 - **Uncached RDRAM.** PHYS unc_lw 9.76 MB/s sits inside the ANALYTIC 6–12 MB/s (15–30 ticks/access). The Ares uncached figures are confirmed wrong [C3, PROMO].
 
@@ -313,6 +313,34 @@ python3 price_cpu_roles.py --emu <ares>/ares_analysis.json --phys "$OUT/aggregat
 3. **`price_cpu_roles.py`: contended rates (`--cond pi|pisp`), physical SP DMA rates, computed basis text** — the current prices use solo cells and ROM2's 1.0105, though production runs under PI+SP (1.61–3.15×). One basis string is false at PHYS rates. **b-5fbif.14.**
 4. **Characterise CPU DMEM corruption during SP DMA** — new physical finding, not in the corpus. Needed only if a design wants CPU DMEM access overlapped with SP DMA; the rule "CPU touches DMEM only between SP DMAs" stands until then. **b-5fbif.15.**
 5. **Table-driven Huffman/rANS CPU cycles per code under PI+SP (conditional)** — the only open CPU-path probe in [NUM]; worth ≤ 0.26 bpw of capacity, not speed. **b-5fbif.16.**
+
+### b-5fbif.15 interim: the existing rows cannot isolate reads from stores
+
+The probe starts continuous SP traffic before running the rows.
+`run_block` calls `prep_dmem_lw` with that traffic active, so even a failed
+LW sum cannot distinguish bad read data from corrupted initialization.
+`chk_dmem_sw` reads back via the CPU during the same SP traffic; it does
+not halt the RSP and drain SP DMA before verification. A failed SW row
+therefore does not prove a lost store. The iterations read from DMEM in
+`run_block` are likewise not an independent per-trial activity witness
+under this fault. This is a source audit of the retained physical trials,
+not new physical evidence.
+
+For an authorized follow-up, seed unique sentinels while DMA is idle.
+In a load-only trial, save the CPU LW results to RDRAM during the window
+and check those values and an idle DMEM re-read after halting/draining.
+In a store-only trial, perform SW during the window without reading
+DMEM, then verify each word only after halting/draining. Prove overlap
+independently with SP control-register busy samples bracketing the
+operation and an idle-read completion witness; record uncertain windows
+separately rather than counting them as passes. Compare solo and
+compute-only controls, both DMA directions, and distinct non-overlapping
+near/far bands. Preserve expected and observed words and matched ROM/run
+identity in the physical receipt.
+
+No current held Falcon W8 source path requires overlapping CPU DMEM access
+with SP DMA. Retain the between-DMA-only rule and current hold; a concrete
+overlap requirement and explicit console admission are both necessary.
 
 Status of the promo's six follow-ups (from this file @ `23d25daa1`, copied to b-5fbif.5 by plat-res-sonnet 2026-11-17 21:30):
 - Console fills all 60 cells: **done** [C1, C3]; 75 cells including +SP compute.
