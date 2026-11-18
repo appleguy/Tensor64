@@ -184,6 +184,25 @@ Per-token SP DMA term and totals, ctx 64, ms (TICK, SIM-TICK; Physical = the con
 
 Overlap prices do not move: PI (weights) or CPU bounds every row. SP DMA falls from the second-largest term to ≤ 6% of the W4 g32 token (94 of 3486 ms Monad), so "SP DMA 506 ms" and any attention/KV/Mamba-state row priced at 65.6 MB/s was 2–5× high, e.g. Mamba2 state traffic (72 ms at 65.6) is ~13 ms at 365.53. Repriced files: `codesign/event_sim/results/tick_quant_format_per_token_v1.{json,md}`. Other documents quoting 65.6 (numerics study, `2026-11-17_tick_quant_format_pricing.md`) are not rewritten here.
 
+### b-5fbif.13 result: Falcon ctx 64 attention, CPU vs RSP, Q15 KV
+
+Model: Falcon-H1-Tiny-90M, 24 layers, 8 query heads, 2 KV heads (GQA), head_dim 64, Q15 KV 768 KiB/token, 1.573 M MAC/token (Q·K plus P·V). `benchmarks/n64/cpu_data_path_probe/price_falcon_attention.py --phys aggregate.json --cond pisp`. Columns are labelled by source and not mixed: RSP = SIM-TICK (physical Falcon fine-attention slope, `checkpoint_tick`); CPU data path = PHYS probe cells; CPU MAC rate = 4.36 MMAC/s from [NUM:38] (INT8 scalar GEMV, 172 cyc/8 MAC), assumed equal for Q15 (ANALYTIC, no Q15 CPU probe); Ares and host not used.
+
+| path | ms/token | label |
+|---|---:|---|
+| RSP-only attention | **764.0** = dots+reduce 387.8 + softmax 34.8 + rope/other 341.4 | SIM-TICK |
+| CPU KV read, 768 KiB at 22.47 MB/s (+PI+SP ld_line) | 35.0 (solo 36.22 MB/s: 21.7) | PHYS |
+| CPU Q·K + P·V, 1.573 M MAC at 4.36 MMAC/s | 360.7 | ANALYTIC for Q15 |
+| CPU dots+reduce, all heads | **395.7** (solo 382.5) vs RSP 387.8 | PHYS + ANALYTIC |
+| attention with all heads on CPU (RSP keeps rope/other) | **774.7** (+10.7 vs RSP-only); solo 761.4 (−2.6) | mixed |
+| attention with 4 of 8 q heads (one KV group) on CPU | **558.0** (−205.9); solo 552.7 (−211.3) | mixed |
+
+Split rule: CPU takes whole KV groups, runs dots, softmax (Tick softmax ms scaled by share, ANALYTIC) and reduce for its heads, and the RSP runs the other heads concurrently; rope/other (341.4) stays serial on the RSP because the layer depends on it. Handoff priced: q in by CPU LW from DMEM and context out by CPU SW, 1.35 ms/token for the 4/8 split (PHYS 11.87/35.70 MB/s).
+
+Answer: CPU-only attention does not beat RSP-only (+10.7 ms at +PI+SP, −2.6 at solo, within noise): the KV read is cheap (35 ms) but the VR4300 does ~4.4 MMAC/s, the same effective rate as the RSP's Tick attention term (1.573 M MAC in 387.8 ms = 4.05 MMAC/s). A **50% share (4 of 8 heads) does beat RSP-only, −206 ms/token at +PI+SP (−211 solo; 764 → 558 ms, 5.5% of the 3725 ms Falcon token)**, because it halves the RSP's dots+reduce while the CPU works in parallel. Break-even CPU rate for that split is 2.04 MMAC/s; measured INT8 is 4.36. The promo's −574..−248 (Monad, INT8 KV) is not this number: it replaced the whole INT8 term with SIM-TICK's 794 ms, not a Q15 split.
+
+Conditions that decide whether the −206 is real, none measured here: (1) a Q15 CPU attention kernel at ≥ 2.04 MMAC/s; (2) the CPU reads KV from RDRAM while the RSP is running SP DMA (+SP row used; the RSP's own SP DMA slows ≤ 2.2× during CPU streaming, but KV is only ~2 ms of SP DMA at 365.53 MB/s, so ≤ 3 ms); (3) the DMEM rule (CPU may touch DMEM only between SP DMAs) and RSP/CPU sync per layer, priced only as LW/SW time; (4) Tick's additive attention term is the real critical path. [NUM:16] estimated ≤ ~20 ms to gain from CPU attention; that figure came from KV byte savings, not a head-parallel split, and is not reconciled here. Next step if the owner wants it: a CPU Q15 attention probe under SP DMA (new bead).
+
 ## Contention and correctness findings
 
 - **Contention source.** RDRAM traffic from SP DMA is what slows the CPU, not RSP execution. +SP compute matches solo on every row to ±0.4%, with the RSP verified active (iteration counts above) [C3]. Write-heavy and uncached rows suffer most (unc_sw 3.06×, unc_sd 2.81×, HWBI 2.41×, CDE 2.31× under +SP DMA). Line fills suffer least among the RDRAM rows (1.52×).
