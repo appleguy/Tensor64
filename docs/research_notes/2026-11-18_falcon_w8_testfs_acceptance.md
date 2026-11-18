@@ -133,3 +133,23 @@ qualify any display correctness change separately.
 Replay from the repo root:
 `python -m codesign.rdram_placer.audit_falcon_w8_prompt_table BANK MODEL_SNAPSHOT MANIFEST`.
 No builds or emulator runs were performed.
+
+### Native harness preflight (no build)
+
+The retained native runner at `440b13f84` derives
+`T64_SMOL_MAX_CTX = tokens + 64`. Passing `--tokens 32` to it therefore
+builds **context 96**, not the TestFS target's **context 64**; asking it for
+128 outputs builds context 192. A 32-row log alone is not a context match.
+
+`python -m scripts.plan_falcon_w8_native_oracle BANK --prompt 1 --cap 1`
+is a read-only plan for a future **separately authorized** exact native
+compile, with explicit context 64, max-new 32, pinned input ID 709, and
+expected clamp ±2047. Its argv is a template, not a receipt. Record and
+independently verify the source checkout, actual compiler/flags, executable
+hash and clamp, input bank hash, invocation, exit status, and stderr. The
+helper never invokes a compiler or sampler. After authorization and a
+successful run, its `--check-stderr` mode requires one exact init and
+prompt, 32 ordered matching sampler token/CRC rows and positions, and both
+successful terminal markers. It emits candidate oracle text and its hash,
+not a claim about which binary generated the log. Both archived logs were
+checked and rejected on the wrong context without producing oracle text.
