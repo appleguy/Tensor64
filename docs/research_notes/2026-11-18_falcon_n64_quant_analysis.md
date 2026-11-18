@@ -4,7 +4,7 @@
 
 ## Ranking by KL (measured candidates)
 
-MEASURED-PC: 100 held-out teacher-forced examples, 64 calibration examples; PC agreement is mean positional generated-token agreement and exact count on 30 PC prompts, relative to FP32. FP32 bpb 1.2688. **Important:** teacher-forced scoring passes the full prompt+answer to the model without enforcing a 64-token context window; thus these quality numbers do not yet establish the requested 64-context result. PC generation caps total length at 64. No free-generation agreement on the 100-item set is recorded by this driver. KV/state are FP32 for the rows below; Tick prices FP16 KV instead, so the price is a different precision assumption. SIM-TICK figures are extrapolations, not timings measured on the console; sizes are the modeled matrices including the tied head, not a full packaged image.
+MEASURED-PC: 100 held-out teacher-forced examples, 64 calibration examples; PC agreement is mean positional generated-token agreement and exact count on 30 PC prompts, relative to FP32. FP32 bpb 1.2688. This table is the earlier full-context run: teacher-forced scoring saw the full prompt+answer rather than a 64-token window, and it recorded no held-out generation agreement. The 64-token rerun is in the "ctx64 result" section below. PC generation caps total length at 64. KV/state are FP32 for the rows below; Tick prices FP16 KV instead, so the price is a different precision assumption. SIM-TICK figures are extrapolations, not timings measured on the console; sizes are the modeled matrices including the tied head, not a full packaged image.
 
 | rank | body / head | bpb MEASURED-PC | KL MEASURED-PC | top-1 MEASURED-PC | PC match / exact MEASURED-PC | weight bytes SIM-TICK | ms/token SIM-TICK |
 |---:|---|---:|---:|---:|---:|---:|---:|
@@ -15,6 +15,19 @@ MEASURED-PC: 100 held-out teacher-forced examples, 64 calibration examples; PC a
 | 5 | companded W4 g32 RTN / W8 row | 1.3183 | 0.3940 | 0.690 | 0.243 / 1 | 58,856,576 | 4,119 lower bound; lookup unpriced |
 | 6 | W4 g64 GPTQ / W8 row | 1.3187 | 0.5057 | 0.660 | 0.235 / 1 | 56,537,216 | 4,000 |
 | 7 | W3 g32 GPTQ / W8 row | 1.5071 | 1.3982 | 0.464 | 0.097 / 0 | 49,579,136 | 3,643 |
+
+### ctx64 result: quality at the real 64-token context (b-5fbif.18)
+
+MEASURED-PC, same 100 held-out items, 64 calibration examples and 30 PC prompts as above. Each scored token sees at most the previous 63 tokens, and each window is recomputed from scratch, so older text cannot leak through the recurrent Mamba state. The reference is FP32 weights with FP16 KV. Held-out generation is greedy from each of the 100 held-out prompts (up to 36 new tokens, total length at most 64), compared position by position with the reference; "exact" counts identical generations. KV is FP16 for every row; Mamba state stays FP32 (not quantized in this run). Results: `/Volumes/NVM/Tensor64-Private/results/falcon-n64-quant/ctx64/summary.ctx64.json`.
+
+| body / head | bpb | KL | top-1 | PC match / exact (of 30) | held-out gen match / exact (of 100) | ms/token SIM-TICK |
+|---|---:|---:|---:|---:|---:|---:|
+| FP32 reference | 1.2670 | 0 | 1 | 1.000 / 30 | 1.000 / 100 | not priced |
+| W8 g32 GPTQ / W8 row | 1.2650 | 0.0020 | 0.976 | 0.777 / 19 | 0.857 / 65 | 6,026 |
+| W6 g32 GPTQ / W8 row | 1.2626 | 0.0247 | 0.915 | 0.445 / 6 | 0.493 / 12 | 5,073 |
+| 4-bpw allocation (W4 g64 mix) | 4.2268 | 9.9229 | 0.033 | 0.013 / 0 | 0.008 / 0 | 3,424 |
+
+The 64-token window preserves the KL ordering of the three candidates retested here. W8 g32 stays within 0.002 KL of the reference and reproduces 65 of 100 held-out generations exactly. W6 loses most generation agreement despite a slightly lower bpb, so bpb alone does not separate them. The 4-bpw allocation, the feasible non-uniform allocation from the earlier grid, still fails quality at this context. The W8 g32 decision stands.
 
 ### Reconciled token pricing (context 64, FP16 KV)
 
@@ -48,4 +61,4 @@ The prior fake-quant scale calculation clamped to `1e-12` before casting to FP16
 
 Candidate W8 g32 body and W8 row head: DMA separately aligned packed signed-byte weights and group or row scales; LPV places signed bytes in vector lanes, multiply with quantized activation lanes, accumulate in the RSP 48-bit accumulator, recover the selected accumulator slices and apply scales. Exact shift, saturation, rounding, scale representation, tiling, and DMA schedule must match the numerical contract in `rsp_numerics.py` and be verified on real hardware. This is a sketch, not a measured implementation. A mixed W4/W8 kernel additionally needs separately aligned scale arrays and nibble unpack, format dispatch, and outlier handling.
 
-Open: extend and validate single-matrix W2/W3/W4 sensitivity and mixed allocations; score both prompt sets and generation metrics at the requested context; establish Mamba state and KV precision; account for all image bytes and SD streaming; measure full Hadamard rotation overhead; compare actual console RSP operations and timing only after authorized console validation. Companded lookup and all non-anchored kernel prices are unvalidated extrapolations. Nonlinearities and portions of recurrent state in this emulator are not a complete RSP execution model.
+Open: extend and validate single-matrix W2/W3/W4 sensitivity and mixed allocations; test lower-precision Mamba state and KV alternatives against the ctx64 baseline; account for all image bytes and SD streaming; measure full Hadamard rotation overhead; compare actual console RSP operations and timing only after authorized console validation. Companded lookup and all non-anchored kernel prices are unvalidated extrapolations. Nonlinearities and portions of recurrent state in this emulator are not a complete RSP execution model.
