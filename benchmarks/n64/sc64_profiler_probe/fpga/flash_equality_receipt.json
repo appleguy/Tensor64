@@ -1,0 +1,80 @@
+{
+  "proven_equiv_cells": {
+    "group2_shared": 62,
+    "group3_shared": 62,
+    "group4_read": 62,
+    "group4_shared": 62,
+    "group6_shared": 62
+  },
+  "scope": "entire flash FSM cut at QSPI interface; MachXO2 primitive counts, no place/route",
+  "source_sha256": "ad8238fc58cf037fe43a9d2a020a91079bab0e7b78d5774255f0ab4fd273dfff",
+  "variants": {
+    "baseline": {
+      "address_to_ff_cell_depth": {
+        "any_ff": 6,
+        "counter_ff": 6
+      },
+      "cells": {
+        "CCU2D": 24,
+        "LUT4": 246,
+        "TRELLIS_FF": 68
+      }
+    },
+    "group2_shared": {
+      "address_to_ff_cell_depth": {
+        "any_ff": 7,
+        "counter_ff": 7
+      },
+      "cells": {
+        "CCU2D": 24,
+        "LUT4": 235,
+        "TRELLIS_FF": 68
+      }
+    },
+    "group3_shared": {
+      "address_to_ff_cell_depth": {
+        "any_ff": 6,
+        "counter_ff": 6
+      },
+      "cells": {
+        "CCU2D": 24,
+        "LUT4": 252,
+        "TRELLIS_FF": 68
+      }
+    },
+    "group4_read": {
+      "address_to_ff_cell_depth": {
+        "any_ff": 6,
+        "counter_ff": 6
+      },
+      "cells": {
+        "CCU2D": 24,
+        "LUT4": 244,
+        "TRELLIS_FF": 68
+      }
+    },
+    "group4_shared": {
+      "address_to_ff_cell_depth": {
+        "any_ff": 7,
+        "counter_ff": 7
+      },
+      "cells": {
+        "CCU2D": 24,
+        "LUT4": 243,
+        "TRELLIS_FF": 68
+      }
+    },
+    "group6_shared": {
+      "address_to_ff_cell_depth": {
+        "any_ff": 7,
+        "counter_ff": 7
+      },
+      "cells": {
+        "CCU2D": 24,
+        "LUT4": 260,
+        "TRELLIS_FF": 68
+      }
+    }
+  },
+  "yosys": "Yosys 0.71+post (git sha1 5628c13240f670b97aaaca3d47940c4afb8ff572, Release, AppleClang clang++ 21.0.0.21000401)"
+}

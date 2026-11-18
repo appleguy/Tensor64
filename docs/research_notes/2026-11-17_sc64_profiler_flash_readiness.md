@@ -233,3 +233,34 @@ show what limiting path would replace it.
 Expanded receipt: `pi_clock_cones_expanded_receipt.json`; replay the
 same audit with `--expanded PRIVATE_FLASH_READINESS_ROOT/clk-trace32.mbnRrH`.
 No new map/routing, FPGA or console activity.
+
+### Cycle-preserving flash address equality screen
+
+Cut the hash-pinned controller at the existing QSPI interface (busy,
+valid, and data are arbitrary inputs). Yosys proved all 62 matched
+state/output bits for each of five grouped-equality rewrites using
+equivalence and one-step induction. Changes are combinational only.
+The following are isolated MachXO2 mapping results, not Diamond
+placement or board measurements:
+
+| Arm | LUT4 | CCU2D | FF | Address-to-counter cell depth |
+|---|---:|---:|---:|---:|
+| Original | 246 | 24 | 68 | 6 |
+| Groups of four, read comparison only | 244 | 24 | 68 | 6 |
+| Groups of two, shared with page program | 235 | 24 | 68 | 7 |
+| Groups of three, shared | 252 | 24 | 68 | 6 |
+| Groups of four, shared | 243 | 24 | 68 | 7 |
+| Groups of six, shared | 260 | 24 | 68 | 7 |
+
+Depth is an unweighted conservative mapped dependency graph to
+counter-register D/CE/reset, not a sensitization or timing claim.
+None shortened it. Don't spend a full route on the 11-LUT area winner
+as a clock fix. An isolated Diamond map of the groups-of-four read-only
+arm can check whether its explicit grouping actually removes the carry
+chain from the path that TRACE identified; unchanged graph depth in
+Yosys alone cannot answer that. Admit a full matching route only on a
+specific map-level improvement, preserving the ingress constraint.
+
+Replay: `python benchmarks/n64/sc64_profiler_probe/fpga/compare_flash_equality.py PRIVATE_RTL/memory_flash.sv`.
+The scorer can emit a candidate to a new file with `--emit`; it does
+not edit the retained design.
