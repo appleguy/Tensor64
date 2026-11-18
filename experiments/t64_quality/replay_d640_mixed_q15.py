@@ -62,7 +62,7 @@ def change(src, before, after):
     return src.replace(before,after)
 
 
-def build(stage, out):
+def build(stage, out, configure_host=None):
     source = stage/'source'
     hashes = {str(p.relative_to(source)):file_sha(p) for p in sorted(source.rglob('*')) if p.is_file()}
     shutil.copytree(source,out/'source')
@@ -97,7 +97,7 @@ def build(stage, out):
                   '            }\n            unsigned chosen;')
     host = change(host,'    free(moe_bank);','    fprintf(stderr,"packed_calls=%u\\n",packed_calls);')
     host = change(host,'    return 0;\n}', '    return fclose(q6_file) ? 14 : 0;\n}')
-    p.write_text(host)
+    p.write_text(host if configure_host is None else configure_host(host))
     cmd = ['cc','-O2','-std=c11','-fno-fast-math','-ffp-contract=off','-DE_F_CFG=576',
            '-DE_D_CFG=640','-DE_LOOPS_CFG=4','-DX5V6_G=5','-DX5V6_R=2','-DX5V6_MOE_E=10',
            '-DX5V6_MOE_EXPERT=512','-DX5V6_MOE_ROUTER_GEMV=0','-DX5V6_A2=1','-DX5V6_CTX=256',

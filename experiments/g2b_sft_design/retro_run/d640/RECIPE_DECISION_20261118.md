@@ -306,3 +306,49 @@ questions. Reproduce the CPU analysis with
 and `python -m experiments.g2b_sft_design.posttrain.audit_lfm3_kd_smoke
 SAMPLE TEACHER_TOKENIZER STUDENT_TOKENIZER` from the repo root. Do not commit
 the private sample or tokenizers.
+
+### Native INT4 host run: similar stop counts do not establish equivalence
+
+Replayed the **same seed-1997 1e-4 CE checkpoint** (`38e4c269`) via its
+retained, checksum-pinned INT4 export (`8015c65f`). The G5L2 host C runtime
+used all five groups and experts, trained router and rank-128 head, and the
+full SOL11 table with the integer Engram epilogue. This is not the archived
+Python QAT forward with its Engram epilogue disabled. All 95 original item IDs,
+questions, references, order and per-item caps matched the frozen records.
+Native T75 consumes the signed integer Q6 accumulator before its shared
+positive activation scale, whereas the archived Python sampler rounds
+`float_logit * 64` before ranking.
+
+| Panel | Archived Python T75 EOS | Host C T75 EOS | Host C greedy EOS |
+|---|---:|---:|---:|
+| Fixed95 | 53/95 | 56/95 | 58/95 |
+| Coherence 20 (stopping only) | 9/20 | 10/20 | 13/20 |
+| Disjoint should-terminate 15 | 8/15 | 8/15 | 9/15 |
+
+All other rows hit their declared cap; no EOT or context-exhausted row.
+Only **31/95** native T75 rows match the archived decoded text, generation
+length and stop label together. Eleven cap→EOS and eight EOS→cap changes
+are hidden by the small net increase. Archived token IDs are unavailable:
+an observable match cannot establish token parity; mismatches disprove
+equivalence for this pair of paths but cannot isolate numerical, sampler
+or Engram attribution.
+
+The [receipt](advanced-training/validation/native_int4_fixed95.json) binds
+both traces per row. Independent signed-integer ranking rechecked every
+selected token across 68,993,024 Q6 values. Across 419 common-prefix
+selection rows (including each branch point), host T75 and host greedy
+produced bit-identical decoder state evidence (Q6 vectors + logged CRCs).
+Their complete sampled ID sequences matched on only 1/95 prompts. Neither
+sampler reaches 12/15 dedicated EOS by labels alone; no threshold, sampler,
+training recipe or release promotion changes. Stopping isn't correctness
+or reader coherence. Next: blind-review a predeclared comparison on retained
+native outputs, then bind the approved sampler and trained controller link
+to the chosen reference before any separately authorized console capture.
+
+Reproduce with `python -m experiments.t64_quality.replay_d640_instruction_panel
+EXPORT TOKENIZER ARCHIVED FIXED95 STAGED_G5L2 SOURCE_RECEIPT OUT SOURCE_SHA`,
+followed by `python -m experiments.t64_quality.verify_d640_instruction_panel
+OUT ARCHIVED TOKENIZER`. Inputs and 190 full traces are private. The original
+staged source inventory is SHA-checked against the prior mixed-Q15 host
+receipt, then the runner patches only a fresh copy. No GPU, emulator or
+physical device was used.
