@@ -1,0 +1,53 @@
+{
+  "counter_next_state_proof": true,
+  "scope": "profiler-only MachXO2 primitive counts; not routed timing, packing or release",
+  "source_sha256": "b100c1b920d2dc0e6214cd79a3ce93e91fb79c4749c50acf7d48270eeb1c1ceb",
+  "variants": {
+    "baseline": {
+      "cells": {
+        "CCU2D": 127,
+        "DP8KC": 1,
+        "LUT4": 833,
+        "TRELLIS_FF": 602
+      },
+      "rtl_sha256": "b100c1b920d2dc0e6214cd79a3ce93e91fb79c4749c50acf7d48270eeb1c1ceb"
+    },
+    "joint": {
+      "cells": {
+        "CCU2D": 111,
+        "DP8KC": 1,
+        "LUT4": 887,
+        "TRELLIS_FF": 606
+      },
+      "rtl_sha256": "5a345b63c216082311d28f8d17b19d7538e5f68fb4ce4df225db80819a55617a"
+    },
+    "seq_only": {
+      "cells": {
+        "CCU2D": 127,
+        "DP8KC": 1,
+        "LUT4": 872,
+        "TRELLIS_FF": 603
+      },
+      "rtl_sha256": "ab74ae71f61f631e8ad7292f8a301230f89d3a5d733715010873d3ef0b819474"
+    },
+    "seq_plus_sat": {
+      "cells": {
+        "CCU2D": 127,
+        "DP8KC": 1,
+        "LUT4": 856,
+        "TRELLIS_FF": 606
+      },
+      "rtl_sha256": "8fc41f37dd3ed55811dbf54b9c78cc83cf82e84994cc02a20752360d92c5fdec"
+    },
+    "shared_byte_only": {
+      "cells": {
+        "CCU2D": 111,
+        "DP8KC": 1,
+        "LUT4": 802,
+        "TRELLIS_FF": 602
+      },
+      "rtl_sha256": "2c957fd049dacdb8491affca71202621c4f198c3db535306d4794e86442c6ef5"
+    }
+  },
+  "yosys": "Yosys 0.71+post (git sha1 5628c13240f670b97aaaca3d47940c4afb8ff572, Release, AppleClang clang++ 21.0.0.21000401)"
+}
