@@ -1,310 +1,414 @@
 # N64 numerics design study — final synthesis (Falcon-H1-Tiny-90M primary)
 
-**Done: saturated, 180 sources, M1+M2 fired.** Epic b-5fbif; feeds b-5fbif.4 (RDP), .5 (CPU path), .6 (RSP kernels), .7 (formats). Primary model Falcon-H1-Tiny-90M-Instruct ([owner decision](2026-11-console-model-decision.md)); Monad numbers are comparison evidence. The pass-44 working draft (all literature detail, 25-row legacy landscape) is archived at [archive/2026-11-17_n64_numerics_design_study.pass44-working-draft.md](archive/2026-11-17_n64_numerics_design_study.pass44-working-draft.md); source excerpts live in the lane folder `lanes/t64-numerics-design/sources/` (S1–S181).
+**Recommendation: retain Falcon-H1-Tiny-90M-Instruct with a W8 g32 GPTQ body and tied W8 row embedding/head as the quality reference.** The selected execution candidate streams from SD. The measured host reference uses FP16 KV and FP32 Mamba state; a lower-precision recurrence remains a separate experiment. The abstract **5,693.43 ms/token [SIM-TICK, partial]** is neither a measured W8 decoder time nor the price of the source-audited synchronous SD/scalar-CPU implementation. No resident low-bit allocation has demonstrated equivalent Falcon fidelity. [Owner decision and latest acceptance limits](2026-11-console-model-decision.md); [Falcon results](2026-11-18_falcon_n64_quant_analysis.md).
 
-Labels: **[PHYS]** console measurement; **[EMU]** emulator/profile; **[TICK]** Tick simulation or Tick-style projection from Tick constants; **[PROJ]** my arithmetic from stated inputs; **[PC]** host evaluation of N64-exact arithmetic (`rsp_numerics.py`/`n64_sweep.py`), not a console run; **[LIT]** literature/manual.
+Final review: **2026-11-18 09:24:52 PST**. Read TASK.md, GOAL/CURSOR/RESULT, the search/source inventory and relevant saved primary sources in `/Volumes/NVM/AI_Agent_Runtime/workspaces/platform-lead-outside/lanes/t64-numerics-design/`; reconcile lane final `18f6ab679`, actual round-71 reply/commit `4d5587e4`, all-format pricing follow-up `857684af3`, decision replay `a1a892089`, and newer full-prompt Ares receipt `b40aee0df`. Round 71 **landed** at `/Volumes/NVM/AI_Agent_Runtime/web-runs/t64-t64-numerics-design-draft-20261118/reply.md`. Its outstanding claims are corrected below: all registered formats now have byte mappings; Falcon sensitivity and low-bit negative results exist; MPEG has limited physical evidence; fast kernels have restrictive fixtures; KV protocols differ. No new dispatch, console run, flash, model server or quality sweep was performed in this review.
 
-## Independent Falcon-first audit — 2026-11-18 (supersedes the older resident-model conclusions below)
+The previous mixed historical/current text is preserved in [the pre-review archive](archive/2026-11-18_n64_numerics_design_study.pre-final-review.md); the earlier [pass-44 archive](archive/2026-11-17_n64_numerics_design_study.pass44-working-draft.md) retains the broader literature landscape. Their resident-W4 priorities, fixed overhead formula and old format coverage are historical, not active recommendations. The brief's original Monad-primary wording is superseded by the owner's Falcon decision on epic b-5fbif.
 
-**Decision hierarchy.** The owner's current choice is **Falcon-H1-Tiny-90M-Instruct, W8 g32 GPTQ body, tied W8 *row* embedding/head, SD streamed**. It is a quality-first *candidate*, not an all-resident, timed RSP implementation. The historical B0/B1 resident-W4 allocation and its 3,742/4,173 ms comparisons below are **alternatives only**, not the selected plan; the historical 24-format table is not the current Tick engine. [Owner decision](2026-11-console-model-decision.md); [Falcon ctx64 host study and corrected Tick](2026-11-18_falcon_n64_quant_analysis.md); [actual SD-sector traffic](2026-11-18_falcon_w8_candidate_traffic.md). This independent pass did not run the N64, SC64, model serving, or a Falcon quality sweep.
+## Evidence labels and decision boundary
 
-**Evidence hierarchy:** [PHYS] isolated console probe; [PC] CPU-side model/quantization emulation; [EMU] emulator behavior (not speed on silicon); [SIM-TICK] simulator partial timing; [PROJ] explicit arithmetic; [LIT] external primary source. A silicon RSP cycle count does not prove a correct end-to-end Falcon layer, and a PI rate conversion does not measure SD service.
+A label in a table caption/header governs all numerical cells in that table. Format names, issue/commit/source IDs and section numbers are identifiers.
 
-### Audit of the seven owner questions
-
-| Question | Source-backed correction / numerical constraint | Falcon disposition and decisive proof |
+| Label | What it establishes | What it does not establish |
 |---|---|---|
-| **1. VR4300, cache, PI, SP DMA** | The corrected 3-repeat console run, not the initial one, is authoritative: cached warm LD **269.66 MB/s** unchanged under +PI+SP; CDE SD **67.90 solo / 28.53 loaded**, CDE+writeback **40.19 / 20.88**, cached line fill **36.22 / 22.47**; cold LD **33.07 / 18.37**; direct cart LW and CPU DMEM access return **invalid data** during competing PI/SP DMA. The CPU must perform cache writeback/invalidate on DMA ownership changes; CDE does not grant coherent access. SP DMA idle **365.53 MB/s**, slowing markedly under simultaneous CPU RDRAM streams; old Tick's 65.6 MB/s is retired. [PHYS, [merged CPU probe](2026-11-17_cpu_data_path_probe.md); [SGI memory manual](https://ultra64.ca/files/documentation/online-manuals/man-v5-1/pro-man/pro03/03-06.htm)]. | Keep CPU on scalar activations, scheduling, cache-line ownership, sampling and *measured* non-weight attention; never decode the bulk Falcon weight stream without a CPU cyc/code plus end-to-end contention test. The **3.739 bits/code W4 entropy** and ~50/152 ms possibility are **Monad [PC]/[PROJ]**, not Falcon evidence. The existing CPU W4→Q15 **3,547 ticks per 8×128 slab** is [PHYS], but extrapolating it to Falcon is [SIM-TICK]. |
-| **2. RDP / TLUT / combiner** | CI8 occupies ~2 KiB palette and ~2 KiB indexed TMEM; CI4 has 16 palette choices, and copy/one-cycle rasterization returns **framebuffer pixels**, not values already in RSP DMEM. RDRAM reads, frame writes, alignment, coherency and SP DMA are extra. Crucially, the **2026-11-18 physical TLUT probe did run and failed**: CI8/CI4 copy and one-cycle returned zero output with **16,384/16,384 mismatches** per row; combiner probe did not complete. Measured throughput for failed output is *not* valid decoding throughput. [PHYS, [console microbench](2026-11-17_console_quant_microbench.md); [N64 TMEM](https://ultra64.ca/files/documentation/online-manuals/man-v5-1/pro-man/pro12/12-04.htm), [CI/TLUT](https://ultra64.ca/files/documentation/online-manuals/man-v5-1/pro-man/pro13/13-08.htm), [timing harness](https://github.com/Thar0/RDP-Timing-Tests)]. | **Zero performance credit.** First correct the texture setup/framebuffer oracle and queue teardown offline, then repeat *authorized* bit-exact readback under PI+SP contention. Only a passing readback plus end-to-end RDP→RDRAM→DMEM budget can authorize 2D VQ/CI8 codebooks. Combiner/blender are not arbitrary signed GEMV; CI4/CI8 2-bpw quality is unmeasured on Falcon. |
-| **3. LPV/LUV, 48-bit ACC, rotations/low-rank** | LPV signed byte→high bits and LUV unsigned byte→shifted lane are loading/representation primitives, not two independent 8-bit MAC lanes. **VMUDH/VMADH accumulate signed products shifted left 16 into the 48-bit ACC**; thus the effective signed unshifted dot read through separate VSAR slices has a **32-bit** window. A 1,536-term Q15×Q15 *unshifted* sum may fit 48 bits but its VMUDH-shifted representation does **not**; the historical claim below is wrong. For a worst-case full-range pair, each shifted product is ~2^46 raw, so >2 aligned positive products can overflow the signed accumulator. Per-group headroom, periodic partial extraction, exact signed VSAR reconstruction and 64-bit host oracles are mandatory. [SGI RSP guide](https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf); [open instruction semantics](https://github.com/Dillonb/n64-resources/blob/master/rsp.md); [`rsp_numerics.py` scalar references](../../experiments/quant_sweep/rsp_numerics.py). | Preserve the calibrated high-nibble/ACC contract, and benchmark separate LPV/LUV on signed/zero-point inputs. QuaRot/SpinQuant/SignRot are **[LIT] large-transformer proxies**, not proven free or lossless on Falcon Mamba2; the 2.14 ms activation-Hadamard price is an *analytic floor*, not a physical latency. Low-rank residual branches cost actual bytes and two GEMVs; compare against equal-byte W6 only after Falcon held-out/free-run tests. |
-| **4. FP4, BFP, nonuniform W4** | The 27 current `FORMATS` entries include `bfp4_e3_g16/g32`, `bfp3_e3_g16`, `nf4_g32`, `nf3_g32`, `w4c3_g32` and `c4_g16/g32`; these are **distinct from native NVFP4/MXFP4 encoding and scale metadata**. The physical `w4_bfp` kernel is **4.140 cyc/8**, `w4_cmp` **7.170 cyc/8** and both are exact for their *bench oracle*, but neither is proof of the host `bfp4_e3_*` or cubic-codebook maps on Falcon. NF4, FP4 and codebooks require an explicitly costed RSP decode path; copy-mode TLUT is not yet usable. [physical microbench](2026-11-17_console_quant_microbench.md); [OCP MXFP4 specification](https://www.opencompute.org/documents/ocp-microscaling-formats-mx-v1-0-spec-final-pdf); [QLoRA NF4](https://arxiv.org/abs/2305.14314); [any4](https://arxiv.org/abs/2507.04610); [GPTVQ](https://arxiv.org/abs/2402.15319). | **Test, do not adopt:** Falcon GPTQ `w4c3_g32` vs uniform GPTQ and NF4 at equal bits, scales and head. The better Monad KL (0.1149 vs 0.1419) is a **[PC] proxy**, and Falcon companded **RTN** (KL 0.3940) is not a cubic-GPTQ confirmation. Require integer-level/oracle agreement, real RSP cyc/8 and a complete metadata packer. |
-| **5. W3/W2/ternary, QAT, packing** | Latest *physical* exact microkernels: `w4_xd` **1.583 cyc/8**, `w3_vcc` **6.952**, `t_vcc` **7.083**, `t5_bat` **2.905**; old `w4_grouped` 2.788 and `w4_serial` 4.912 were **inexact**. Legend of Elya's 9.99 ternary cycles/8 was an **emulator-specific, different kernel/layout**, not a universal silicon floor. [physical microbench](2026-11-17_console_quant_microbench.md); [Legend of Elya source](https://github.com/Scottcjn/legend-of-elya-n64). Falcon **W3 g32 GPTQ / W8 head KL 1.3982** on the host, while W6 reaches **0.0247** and W8 **0.0020** at ctx64; no viable Falcon W2/ternary QAT receipt exists. Monad 600-step QAT remains a proxy only. [Falcon study]. | Speed feasibility of low-bit unpack no longer implies acceptable **Falcon quality**. Park W2/ternary whole-model and 5-trit dense packing unless longer Falcon QAT and exact host/RSP maps pass. Explore **Falcon-measured** per-projection W3 sparsity, sign/bitmap layouts and sensitivity-ranked mixed bits without assuming Monad q/o tolerances. Primary algorithm controls: [ParetoQ](https://arxiv.org/abs/2502.02631), [QuIP#](https://arxiv.org/abs/2402.04396), [AQLM](https://arxiv.org/abs/2401.06118), [QTIP](https://arxiv.org/abs/2406.11235). |
-| **6. Packed dots, MPEG and opcode fences** | 16-bit lanes have one signed 16×16 product datapath per lane per multiply instruction, not an automatic parallel pair of 8-bit products; packing adds cross terms, sign extraction and guard-bit compromises. VSAR selects ACC_HI/MD/LO separately, VCC flags+VMRG select ternary values; LPV/LUV/LQV, VMUD*/VMAD*, VMULF/VMACF, VADD/VSUB, VAND/VOR/VXOR, VLT/VEQ/VGE/VCH/VCL/VMRG, VSAR and DMEM/SP-DMA form the actual kernel toolkit, subject to VU latency and 4 KiB DMEM/IMEM scheduling. **MPEG VMULQ/VMACQ/VRNDP/VRNDN are now silicon-tested**: 6/6 matched Ares, **1.061 cyc/op** [PHYS], contradicting the older 'emulator only' claim. [RSP guide](https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf); [microbench](2026-11-17_console_quant_microbench.md). | Adopt verified `w4_xd` as the W4 exactness/performance control; retain `t5_bat`, `w3_vcc`, `w4_cmp` and `w4_bfp` as isolated controls. MPEG availability alone buys **0 projected ms** without a benefiting kernel and quality proof. Report instruction issue/latency, DMA stalls, DMEM bytes, full accuracy and cycles/8 *per kernel*, not a guessed multi-product throughput. |
-| **7. Falcon attention KV and Mamba2** | At ctx64, Falcon FP16 KV **0.75 MiB**, 16-bit Mamba state **2.25 MiB** (plus conv state/buffers). [PC] **FP16 KV free/TF 87.11/94.53%** vs unscaled Q15 **1.30/51.82%** and INT8 **57.81/92.58%**, each against the same windowed-FP32 reference; the **scaled** `q15_h64` result reported for *Monad* is *not a Falcon test*. The ≤20 ms KV saving claim is a **[PROJ]** upper-bound heuristic, not a reliable full-token speedup. [Attention/KV study](2026-11-17_attention_context_limits.md). | **Keep FP16 KV until Falcon per-head-scaled Q15, K16/V8, and INT8 can be compared on identical 64-token free-run trajectories**, with scales/packing/dequant and live RDRAM occupancy priced. Mamba2 `in_proj`/`out_proj` are streamable linears; the depthwise **conv1d**, `A/D/dt`, gate, normalization and recurrent **SSM state update** are *not* generic GEMVs. Keep FP16/FP32 recurrence control, measure 64-step state drift and conv parity before lowering; [Falcon-H1 official configuration](https://huggingface.co/tiiuae/Falcon-H1-Tiny-90M-Instruct/blob/main/config.json), [Quamba2](https://arxiv.org/abs/2503.22879). |
+| **[PHYS]** | Previously captured console observation for the stated ROM, input and boundary | A different kernel, Falcon layer or complete model |
+| **[EMU]** | Emulator execution or emulator oracle | Silicon latency or complete silicon conformance |
+| **[PC]** | Saved host model/numerical evaluation with stated protocol | Factual-answer accuracy, silicon parity or another context/state protocol |
+| **[SIM-TICK]** | Current timing-model output, with physical anchors and stated omissions | Physical latency, feasible overlap, or SD service |
+| **[PROJ]** | Arithmetic, ideal layout, source-derived dimensions or proposed bound | A measurement; projected zero credit means no benefit has been admitted |
+| **[LIT]** | Primary manual, official source or published paper | Direct Falcon/N64 validation unless the cited experiment actually used them |
+| **[HOST-TEST]** | Bounded host regression/oracle test performed for this review | Model quality or device utilization |
 
-**Priority correction:** Falcon W8 is **nonresident**. Current abstract W8 g32/W8-row plan: **95,966,336 B, 4,929.45 ms PI + 332.18 ms Mamba + 431.80 ms attention = 5,693.43 ms/token [SIM-TICK partial]**, with RSP/PI overlap and unpriced SD commands, full image, norms and head-selection. The *different* held raw-SD candidate requests **103,199,232 B of sectors/token**, uses synchronous SD reads and scalar CPU GEMV; its **~5.30 s** PI-rate conversion is [PROJ], **not** observed SD throughput. The historical `584.28 ms per bpw + 1,096.2` resident price includes superseded attention/Mamba accounting; do not add it to the new 5,693.43 result or infer physical latency. Current `SP_DMA_BYTES_PER_S` is **365.53e6** with +PI slowdown **1.0785**, not 65.6e6. [SIM-TICK source](../../experiments/quant_sweep/tick_falcon.py); [SD traffic](2026-11-18_falcon_w8_candidate_traffic.md); [CPU probe](2026-11-17_cpu_data_path_probe.md).
+### Current Falcon evidence
 
-## Bottom line (historical resident-W4 synthesis; current decisions above supersede)
+**[PC, ctx64]** The same held-out set contains **100** prompts, with **30** additional PC prompts and **64** calibration examples. Each scored window is recomputed from scratch with at most **63** preceding tokens, FP16 KV and FP32 recurrence. Generation metrics compare saved greedy token IDs to FP32 weights; they are fidelity metrics. The separate KV experiment in question 7 uses another reference protocol.
 
-1. **The system is PI-bound, so ms/token is a function of bytes, not format.** Falcon ms/token ≈ 584.3 × mean bpw + 1,096.2 [TICK] (PI 2.4078 COUNT ticks/B; Mamba2 332.2 + attention 764.0 fixed). Any format whose kernel stays under the RSP budget of **bpw × 3.21 RSP cycles per 8 MAC** costs the same per byte. Numerics work is therefore a quality-per-byte problem.
-2. **RSP has 5× slack at W4.** Physical W4 grouped slab is 2.79 cyc/8 MAC vs 14.54 budget; W8 LPV 1.44 vs 27.38 [PHYS microbench]. The slack buys decode work (companding, rotation, low-rank) for free in ms/token.
-3. **Capacity, not speed, binds the bit allocation.** 60 MB SDRAM weight budget → mean ≤ 5.267 bpw. The tied embedding/head at W8 g32 (required: Falcon head-at-W4 KL 1.40 vs 0.74 [PC]) consumes the headroom: everything else must average 4.53 bpw. Realistic baseline B1 = W4 g32 + W8 head = **4,172.7 ms/token** [TICK]; all-W4 B0 = 3,742.4 (checked-in Tick `w4_g32_rsp` 3,725.4).
-4. **Best new format: in-lane cubic companded int4 (`w4c3_g32`).** Computes an NF4-like grid with 4 VU ops per 8 weights and no LUT; Monad KL 0.1149 vs int4 0.1419 vs NF4-LUT 0.1006, top-1 0.824, prompt match 0.417 (best W4 row) [PC]. Same bytes as W4 g32 → 0 ms/token cost. Added to `rsp_numerics.py`; Falcon test is the next step.
-5. **Sub-4-bit fails at this scale.** Monad W3 KL 0.78, W2 4.18, ternary 6.87; 600-step QAT self-distill only reaches 1.66/3.17 [PC]. Falcon W4 is already 2.9× worse than Monad (GPTQ KL 0.407 vs 0.142). Use W3 only on tolerant matrices (q/o) to fund W6/W8 elsewhere.
-6. **CPU should not decode weights.** CPU W4→int16 dequant costs 6.93 CPU cyc/weight [PHYS] vs 2.4 available at the PI rate; measured code entropy leaves only 0.26 bpw to gain (W4 GPTQ 3.739 bits/code; NF4 3.963) [PC] → ≤152 ms ceiling, ~50 ms reachable. Reject entropy coding and CPU dequant.
-7. **RDP is an unproven option, not a plan.** CI8 TLUT 2D-VQ (two int8 per 16-bit palette entry, 4.06 bpw) could save ≤273 ms if copy-mode TLUT outputs exact raw bytes at ≥20 M lookups/s under PI+SP load; credit 0 until the probe passes.
-8. **KV: keep 16-bit, but RSP-native.** Falcon INT8 KV hurts free-run agreement (57.8% vs 87.1%) [PC]; Falcon ctx64 KV is only 0.75 MiB (≤~20 ms to gain [PROJ]). Use Q15 with per-head scale (`q15_h64`: Monad KL 0.0000 [PC]) instead of FP16, which the RSP cannot multiply natively.
-9. **Exactness contract is mandatory and free:** high-nibble lane position, calibrated row headroom, exact ACC read. Violations cost Monad KL 1.34 (nibble at pos0) and 5.67 (no headroom) vs 0.1419 [PC]; exact Q13/Q15 MAC equals float (0.1419 both).
+| Body / tied head | KL [PC] | Held-out generated-token match [PC] | Exact held-out / PC outputs [PC] |
+|---|---:|---:|---:|
+| W8 g32 GPTQ / W8 row | 0.001972 | 0.856695 | 65/100; 19/30 |
+| W6 g32 GPTQ / W8 row | 0.024678 | 0.492750 | 12/100; 6/30 |
+| Tested nominal 4-bpw allocation | 9.922912 | 0.008391 | 0/100; 0/30 |
 
-## 0. Historical resident-W4 budget framework (not the current owner-selected W8 plan)
+The [independent generation replay](../../experiments/quant_sweep/falcon_ctx64_generation_receipt.json) finds **55 W8-only versus 2 W6-only exact held-out outputs [PC]**; the tested mixed allocation differs on the first generated token for **all 130 prompts [PC]**. W6's slightly better bits-per-byte loss is therefore insufficient to replace W8. Earlier Falcon BF16-storage/FP32-compute console parity is a different implementation, not evidence for this W8 path.
 
-| Quantity | Value | Label |
-|---|---|---|
-| PI cart→RDRAM | 2.4078 COUNT ticks/B = 19.47 MB/s; holds 18.4–19.2 MB/s under CPU and SP DMA load | [PHYS] cpu_data_path_probe |
-| Falcon formatted matrix params | 90,996,736 (incl. Mamba in/out_proj, tied head once) | [TICK] geometry |
-| PI ms per mean bpw | 584.28 ms/token | [TICK] |
-| RSP cycles per 8 MAC to stay PI-bound | bpw × 3.21: 2.28→7.32, 2.53→8.12, 3.53→11.33, 4.06→13.04, 4.53→14.54, 6.53→20.96, 8.53→27.38 | [PROJ] |
-| CPU cycles available per PI byte | 4.82 (93.75 MHz) → 21.8 CPU cyc per 8 weights at 4.53 bpw | [PROJ] |
-| RSP slab costs, cyc/8 MAC | W16 1.43, W8 LPV 1.44, W4 grouped 2.79, W4 serial 4.92 (both W4 rows report errors=1: fix before relying) | [PHYS] console_quant_microbench |
-| SP DMA | 2 KiB 287.8 MB/s [PHYS]; 333–359 MB/s idle, 150–208 MB/s under CPU RDRAM streaming [PHYS]; Tick uses 65.6 MB/s × 1.0427 (`quant_decode_cost.py:107`) | Tick is 2.3–5.5× pessimistic: reconcile |
-| Capacity | 60 MB weights → ≤5.267 mean bpw; W8 g32 head (16.78M) leaves 4.531 bpw for the other 74.35M params | [PROJ] from decision doc |
+**Separate implementation evidence [EMU]:** corrected scalar W8 now matches its independent native C sampler on **32/32 IDs and 32/32 logits CRCs** both for the [cap-1 diagnostic](../../benchmarks/n64/falcon_w8/ares-parity.json) and [one complete bank prompt](../../benchmarks/n64/falcon_w8/ares-full-prompt-parity.json). The latter uses all **14 pretokenized IDs**, context **64**, ROM `d067a1a6` and bank `ecfc7e7a`; [RUN.md](../../benchmarks/n64/falcon_w8/RUN.md) records terminal success. This is TestFS/scalar-CPU parity, not raw SD, silicon, RSP speed, prompt encoding/display, or the Torch study's quality. Its **±2047 activation clamp and modulo-32-bit readout [PROJ/source contract]** differ from the Torch Q15/calibrated-headroom path. The old lane 957/artifacts remain held; the accepted receipts do not qualify them retroactively.
 
-The SP DMA discrepancy does not change PI-bound rows (SP DMA is hidden), but it inflates expansion paths (CPU/RDP to Q15), attention/KV and Mamba-state traffic in Tick; the Tick owner should re-anchor `SP_DMA_BYTES_PER_S` to the physical rows.
+## 0. Current budget, provenance and transport
+
+For the abstract unpadded matrices, **[SIM-TICK]**:
+`token_ms = max(PI_ms, SP_DMA_ms, RSP_matrix_ms) + Mamba_ms + attention_ms + optional_transform_ms`.
+
+| Current W8 g32 body / W8 row head quantity | Value | Provenance and limit |
+|---|---:|---|
+| Matrix bytes including scales/head | 95,966,336 B | [PROJ] Tick layout; not serialized SD sectors |
+| Matrix MACs | 90,996,736 | [PROJ] shapes; head counted once |
+| PI | 4,929.45 ms | [SIM-TICK] physical reference 2.4078 COUNT ticks/B; no SD latency |
+| SP DMA | 283.16 ms | [SIM-TICK] physical idle 365.53 MB/s, PI slowdown 365.53/338.91 |
+| RSP matrix work | 659.54 ms | [SIM-TICK] analytic/extrapolated grouped and row kernels |
+| Mamba prep/scan/gate | 332.18 ms | [SIM-TICK] older INT16/RSP scan plus CPU prep/gate anchors, not the selected FP32-state implementation |
+| Attention | 431.80 ms | [SIM-TICK] extrapolation, including 207.902613 ms reduction |
+| Overlapped modeled token | 5,693.43 ms | [SIM-TICK] partial estimate |
+| Serial sum of modeled terms | 6,636.13 ms | [SIM-TICK] **not an upper bound** on the real decoder |
+
+Sources: [tick_falcon.py](../../experiments/quant_sweep/tick_falcon.py), [tick_plan_price.py](../../experiments/quant_sweep/tick_plan_price.py), [reconciled Falcon accounting](2026-11-18_falcon_n64_quant_analysis.md), [CPU/SP probe](2026-11-17_cpu_data_path_probe.md). Norms, residuals, embedding lookup, final selection and some state/conv work are unisolated. Do not re-add enclosing legacy head or MLP counters: they contain matrix work already priced here. Do not use the retired fixed attention-plus-Mamba overhead, which double-counted Mamba.
+
+**[PROJ, source-audited serializer]** The [actual bank/source reconciliation](2026-11-18_falcon_w8_candidate_traffic.md) requests **103,199,232 sector B/token**: body **83,718,144**, head **18,890,752**, extra embedding slab **590,336**. It uses synchronous SD reads and scalar CPU GEMVs. At the historical PI rate those bytes convert to roughly **5.30 s [PROJ]**; that is not measured SD throughput or a lower bound on an unrelated service path.
+
+**[PROJ, capacity]** A **60,000,000 B** matrix allowance differs from **64 MiB** cartridge SDRAM and **8 MiB** console RDRAM. Complete residency must include nonmatrix weights, tokenizer, buffers, stack and state. The [transport screen](../../codesign/rdram_placer/falcon_w8_transport_gate_receipt.json) still needs **82,608,128 external code B** under its optimistic resident-code assumptions, requiring **110.14 MB/s** to meet the owner's **750 ms** target. The W8 parity choice is not a claim of that speed.
+
+**[PROJ, discovered discrepancy]** Current Tick omits the host `w16_row` FP16 row scales: **132,672 body rows × 2 B = 265,344 B**, adding **13.629766 ms** at the same PI reference. Retain current Tick **165,281,792 B / 9,253.92 ms** for reproducibility, and report metadata-corrected **165,547,136 B / 9,267.55 ms** separately. This is a documented pricing gap, not a code fix or physical result.
 
 ## 1. VR4300 data paths and CPU roles (b-5fbif.5)
 
-- **Mechanism.** PI DMA streams cart→RDRAM; the CPU sees RDRAM cached (16-B D-cache lines), uncached, or via CACHE Create_Dirty_Exclusive (CDE) stores; SP DMA moves RDRAM↔DMEM; direct CPU access to cart and DMEM exists but is fragile.
-- **Measured paths [PHYS, solo → +PI+SP MB/s]:** cached warm LD 267→264; cold LD 33→18; uncached LD 19.1→11.2, LW 9.8→5.6; CDE SD 68→28; uncached SD 37→13. Direct cart LW 4.85 MB/s and **data corrupt while PI DMA runs**; CPU DMEM LW/SW **data corrupt while SP DMA runs**. PI itself is insensitive to CPU load.
-- **Cost per 8 MAC.** CPU GEMV 172 CPU cyc/8 MAC (4.36 MMAC/s) [PHYS]; CPU W4→int16 dequant 55.4 CPU cyc/8 weights (3,547 ticks/slab) [PHYS] vs 21.8 available → 2.5× short; Tick prices `w4_cpu_dequant` at 20,209 ms/token for Falcon [TICK].
-- **Entropy decode (owner question).** Zero-order entropy of Monad GPTQ g32 codes [PC]: W4 3.739 bits/code (all seven matrix types 3.73–3.75), NF4 3.963, W3 2.765, W6 5.731, W8 7.683. Ceiling if the CPU decoded the whole W4 stream: −0.26 bpw → 152 ms/token [PROJ]. A table-driven decoder needs several CPU cycles per code against 2.4 available per weight, so at most about a third of the stream is decodable → ~50 ms [PROJ]. NF4-style grids are near max-entropy by construction, so entropy coding and companding are mutually exclusive; companding wins on quality. Literature precedent: Nintendo's JPEG library splits CPU Huffman / RSP transforms [LIT [N64 JPEG library](https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro25/25-07.html)], which shows the split works but is image-rate, not stream-rate.
-- **Exactness.** Lossless codes are exact; risk is integration (PI backpressure, cache coherency).
-- **CPU roles that pay:** DMA double-buffer scheduling, embedding row fetch (one 512-value row/token), sampling/top-k, RMSNorm/softmax scalar tails if the RSP is busier, RDP display lists if the RDP probe passes. Never read cart directly or touch DMEM during DMA.
-- **Deciding probe:** done for paths (`benchmarks/n64/cpu_data_path_probe`). Only remaining one: table-driven Huffman/rANS decode CPU cyc/code under PI+SP load, and only if capacity relief becomes worth ~0.26 bpw.
-- **ms/token:** 0 saved [PROJ]; the value is avoiding regressions.
+**Mechanism and exactness.** Use cached, aligned loads for reusable activations and metadata; use Create Dirty Exclusive (CDE) for complete output lines when the producer owns them. CDE avoids a fill, but does not replace cache writeback before device reads or invalidation before device writes. Keep DMA ownership at cache-line granularity. The primary [Nintendo memory chapter, §§3.6.2–3.6.3](https://ultra64.ca/files/documentation/online-manuals/man-v5-1/pro-man/pro03/03-06.htm) specifies an **8 KiB writeback cache, 16-byte lines and generally 8-byte DMA alignment [LIT]**. The [NEC VR4300 manual](https://n64dev.org/p/U10504EJ7V0UMJ1.pdf), CACHE operations, defines CDE; it does not promise a stream rate.
+
+The corrected P3 medians from the [CPU probe](2026-11-17_cpu_data_path_probe.md), **3 repeats [PHYS]**, supersede the initial failed fixture. Rates are decimal MB/s; warm-cache loop bandwidth is not external RDRAM bandwidth.
+
+| CPU path | Solo MB/s [PHYS] | +PI+SP MB/s [PHYS] | Decision |
+|---|---:|---:|---|
+| Cached warm LD | 269.66 | 269.66 | Reused data/metadata |
+| Cached cold LD | 33.07 | 18.37 | Streaming cost matters |
+| Cached line fill | 36.22 | 22.47 | Include misses |
+| CDE + SD | 67.90 | 28.53 | Excludes final explicit writeback |
+| CDE + SD + writeback | 40.19 | 20.88 | Appropriate producer-to-DMA boundary |
+| Copy via CDE | 20.23 | 12.06 | Additional copy is not free |
+| Uncached LD | 19.07 | 11.26 | Correctness/special I/O, not fastest bulk read |
+| Uncached SD | 37.46 | 12.95 | Contention-sensitive |
+
+Direct cart LW is **4.85 MB/s solo [PHYS]** but returns invalid data under competing PI. CPU DMEM accesses return invalid data during the tested SP-DMA conflicts. Those invalid timings are not usable rates. SP DMA's **365.53 MB/s idle [PHYS]** also falls under concurrent CPU RDRAM streams; do not assume separate engines imply independent memory bandwidth.
+
+**Per-8 cost and bit budget.** CPU W4-to-Q15 expansion measured **3,547 COUNT ticks per 8×128 slab [PHYS]**, equivalent to **55.421875 CPU cycles per 8 weights / 0.075669 ms per slab [PROJ conversion]**, before a complete consumer schedule. The older **172 CPU cycles/8 MAC [PHYS]** anchor is scalar INT8 GEMV, not a measured Q15-attention rate. Bulk dequantization adds expanded RDRAM traffic and SP DMA; no competitive Falcon full-token CPU feeder is established. Cart code bits remain those in Appendix A, but expansion changes downstream bytes.
+
+**Entropy option.** Monad W4 code entropy is **3.739 bits/code**, versus NF4 **3.963 [PC, lane pass-45 experiment]**. These are model-specific code entropies, not achievable Falcon stream sizes including scales and framing. Companding and lossless entropy coding are compatible; the available redundancy simply differs. Nintendo's [JPEG library](https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro25/25-07.html) supplies a CPU-Huffman/RSP-transform precedent [LIT], not a Falcon-rate decoder.
+
+**Decision and probe.** Keep CPU scheduling, cache ownership, activation/scalar tails and sampling. Credit **0 ms saved [PROJ]** for an unmeasured entropy/dequant feeder. The deciding CPU experiment is a host-validated, table-driven decoder with code/scale framing, followed by CPU cycles/code, cache ownership and end-to-end PI+SP contention counters on the console owner's schedule. Lossless exactness is achievable; decoder errors, underruns and contention are the risks. No per-format CPU cost should be invented from warm-cache bandwidth.
 
 ## 2. RDP as a coprocessor (b-5fbif.4)
 
-- **Mechanism candidates.** (a) **CI8 + TLUT, copy mode:** 8-bit index → 16-bit palette entry read raw (IA16/RGBA16 bit pattern) = two int8 weights → **2D vector quantization** with a 256-entry codebook at 4 bpw code, consumed by the W8 LPV kernel. Variants: entry = 4 nibbles (4D VQ, 2 bpw) or RGBA5551 = 3×5-bit (2.67 bpw). (b) **CI4:** 16-entry palette, 16 palettes → 2D VQ at 2 bpw with per-tile palette select. (c) **1-cycle combiner** `(A−B)×C+D` on ~9-bit channels: a lossy per-texel scale/offset, not a general MAC. (d) Blender: no numeric use found.
-- **TMEM.** 4 KiB; CI8 reserves the upper 2 KiB for the TLUT, leaving 2 KiB = 2,048 indices = 4,096 weights per load [LIT manual].
-- **Cost.** Copy mode peaks at 4 texels/clock [LIT manual] = 250 M lookups/s at 62.5 MHz; 2D VQ at the PI rate needs 19.5 M lookups/s (8% of peak) [PROJ]. RDRAM adds ~19.5 MB/s index reads + 39 MB/s palette-output writes + 39 MB/s SP DMA reads ≈ 100 MB/s [PROJ], against measured SP DMA sensitivity to RDRAM load (359→150 MB/s [PHYS]). RSP then runs W8 LPV at 1.44 cyc/8 MAC [PHYS]. VI has priority over RDP for RDRAM [LIT RDP-Timing-Tests].
-- **Exactness.** Raw palette lookup is exact if copy mode passes TLUT entries bit-for-bit to a 16-bit color image (expected from CI sprite use, unverified on our console); 1-cycle combiner/blender output is lossy.
-- **Quality risk.** 2D VQ beats scalar at equal bits [LIT GPTVQ S177]; learned nonuniform codebooks beat int4/NF4 [LIT any4 S179, SqueezeLLM S178]. At 4 bpw the gain over `w4c3_g32` is likely small; the real prize (2–2.7 bpw) is where Falcon is unlikely to survive PTQ.
-- **ms/token.** CI8 2D VQ with one palette per 64 Ki-weight tile = 4.06 bpw → 3,469.8 ms, **saves ≤272.6** vs B0 [PROJ]; CI4 at 2.06 bpw → 2,301.3 ms (saves ≤1,441) with high quality risk. **Credited: 0.**
-- **Deciding probe (`rdp_ci8_tlut_copy_probe`):** CI8 index texture + 256-entry TLUT → copy-mode TEXRECT into a 16-bit RDRAM image; byte-compare against oracle; DP clock per 1 M lookups alone and with PI+SP DMA streaming; then CI4 and 1-cycle. Pass = bit-exact and ≥20 M lookups/s under load. Host side in parallel: GPTVQ-style 2D codebook per tile on Falcon vs `w4c3_g32` at equal bytes.
+**Mechanism.** CI8 could index a codebook whose output represents a pair of INT8 weights, or several smaller codes. CI4 could select a smaller codebook. Ideal index payloads are **4 bpw for CI8→2 weights, 2 bpw for CI8→4 weights or CI4→2 weights [PROJ]**, before codebooks, scales, padding and output conversion. This is a vector-quantization proposal, not the existing scalar GPTQ encoding.
 
-## 3. 8-bit LPV/LUV values in 16-bit lanes (b-5fbif.6/.7)
+The primary [Nintendo texture-memory chapter, §13.8](https://ultra64.ca/files/documentation/online-manuals/man-v5-1/pro-man/pro13/13-08.htm) specifies **4 KiB TMEM**, with indexed texels in the lower half and replicated TLUT data in the upper half; CI8 addresses **256** entries, while CI4 selects among **16 palettes of 16 entries [LIT]**. The result passes through a texture/raster pipeline into a framebuffer, then needs RDRAM readback and SP DMA. TMEM is not directly available as CPU/RSP scratch.
 
-- **Mechanism.** LPV loads signed byte<<8, LUV unsigned byte<<7 [LIT SGI RSP guide]. VMULF: acc = 2ab + 0x8000, read clamp16(acc>>16); VMUDH/VMADH integer-exact into 48-bit ACC; reading HI:MD through VSAR wraps at 32 bits, so row headroom must be calibrated.
-- **Measured [PC, Monad W4 g32 GPTQ]:** float 0.1419 = exact Q13 MAC 0.1419 = acc32 pos12 0.1419; vd16 pos12 0.1435; **vd16 pos0 1.3435; no headroom 5.6718.** Kernel contract: nibble in the high lane position (LPV byte, then low nibble shifted up by VMUDN ×16), calibrated per-row headroom (`hr=cal`), ACC read without wrap.
-- **16-bit activations:** Q15 activations are already exact and cost nothing under PI-bound; 8-bit activations would save nothing.
-- **Low-rank correction (LQER S180, ResCom):** rank r costs r(m+n)×16 bits: r=16 on 512×1536 = +0.67 bpw → 4,132.1 ms (−389.7) [PROJ]; r=8 → −194.6. RSP work +~4% (hidden). Under the capacity limit the bytes must come from elsewhere, so compare it at equal bytes against upgrading the same matrices to W6.
-- **Online Hadamard (QuaRot S175, SpinQuant S181):** FWHT over d is d·log2(d) add/sub; 512-point ≈ 0.4% of a 512×1536 GEMV [PROJ] → 0 ms. QuaRot reports W4 end-to-end and lossless W6/W8 with plain RTN [LIT], which bears directly on Falcon's W8 per-row RTN collapse. For Falcon: absorb residual-stream rotations into RMSNorm/in_proj offline; online Hadamard is needed before `out_proj`/`down_proj`. **Highest-value zero-ms quality lever not yet measured.**
-- **Long accumulation in the 48-bit ACC:** Q15×Q15 products are 2^30; a 1,536-term row is ≤2^41, so the 48-bit ACC holds a full row. Group scales still force a per-group epilogue unless the scale is per row (`w8_lpv_row`: Monad KL 0.0057 [PC], vs `w8_g32` 0.0012).
-- **Deciding probe:** host Falcon W4 ± Hadamard (QuaRot recipe adapted to the Mamba path) → RSP `fwht_q15` kernel cycles → console logits parity.
-- **ms/token:** 0 for all of these; they spend RSP slack.
+**Cost/status.** [Nintendo RDP cycle modes](https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro12/12-01.html) give copy-mode peak **4 pixels/clock**, versus **1 pixel/clock** for one-cycle mode [LIT]. Thus **8 scalar lookups need at least 2 copy clocks [PROJ peak arithmetic]**, excluding staging, memory, synchronization and the subsequent MAC. This is not an RDP cycles/8-MAC implementation cost. Combiner interpolation and blender framebuffer arithmetic impose color-format, rounding and clamp constraints; they are not an arbitrary signed dot product.
 
-## 4. Small float / block float / nonuniform codes → Q15 (b-5fbif.6/.7)
+**Actual physical result:** the [TLUT probe](2026-11-17_console_quant_microbench.md#tlut-silicon-incomplete-and-inexact) ran. CI8/CI4 copy and one-cycle each returned zero output with **16,384/16,384 mismatches [PHYS]**; the combiner test did not complete. Status is **probe implementation failed; usable capability unresolved**. Failed-output byte rates are not decoding throughput. The manuals do not prove arbitrary palette words survive the chosen output format bit-exactly.
 
-- **Measured [PC, Monad, N64-exact, g32 GPTQ]:** int4 0.1419; **NF4 (LUT) 0.1006**; **cubic `w4c3_g32` 0.1149** (65% of the NF4 gain); odd int4 0.1753; block-float `bfp4_e3_g16` 0.2888 (power-of-two group scales cost 2×); `bfp3_e3_g16` 1.6209. Falcon has none of these yet; its int4 GPTQ is 0.4072 and RTN 0.7435 [PC].
-- **Mechanism, cubic:** u = code<<12; u2 = VMULF(u,u); u3 = VMULF(u2,u); v = VMULF(u,A) + VMACF(u3,B) with A=20040, B=15104 → levels −32768…27654 (least-squares fit to mirrored NF4; SSE 0.056 vs uniform 0.120). The levels are integer-deterministic, so the RSP reproduces the host grid exactly. Cost projected 2.79 + 4 = ~6.8 cyc/8 MAC vs 14.54 budget [PROJ].
-- **Other routes to NF4/FP4:** CPU LUT expansion (Tick 20,237 ms [TICK], reject); RDP CI4→Q15 TLUT (bandwidth fits if §2 passes); VCH/VMRG select tree (~8 VU ops, worse than cubic). FP4 E2M1 / NVFP4 / MXFP4 use non-uniform grids with E4M3 or E8M0 scales [LIT]: the grid can be emulated the same way, and power-of-two scales are a cheap shift, but our block-float result says pow2 scales lose quality. FP8 codes would need a 256-entry LUT and W8 int is already near-lossless (Monad 0.0012, Falcon 0.0022) → no case.
-- **Cart bits:** 4.53 bpw (same as `w4_g32`).
-- **Quality risk:** low to medium; NF4 is quantile-optimal for normal weights [LIT QLoRA S176]; learned per-row grids (any4 S179) are the next step and can also be fitted to the cubic form per tensor (A,B per matrix: 4 extra bytes).
-- **Deciding probe:** Falcon `w4c3_g32` vs `w4_g32` vs `nf4_g32` GPTQ sweep (t64-falcon-quant lane); RSP kernel cycles and exact-level check (t64-numerics-kernels).
-- **ms/token:** 0 saved vs B0 (quality gain at equal bytes).
+**Quality risk.** [GPTVQ](https://arxiv.org/abs/2402.15319) motivates vector codebooks; [any4](https://arxiv.org/abs/2507.04610) and [SqueezeLLM](https://arxiv.org/abs/2306.07629) motivate learned grids/outlier treatment [LIT]. None validates this Falcon/TLUT design, particularly at lower payload bits.
 
-## 5. 3-bit, 2-bit and ternary (b-5fbif.6/.7)
+**Decision and probe.** Credit **0 ms saved [PROJ]** and leave b-5fbif.4 deferred. First repair output addressing, texture/tile/format setup, synchronization and teardown against an offline byte oracle. Only an exact result should proceed to owner-controlled physical measurement of RDP→RDRAM→DMEM traffic under PI+SP contention. Compare a host-trained Falcon codebook against uniform/cubic GPTQ at the same complete byte budget before investing in a production decoder.
 
-- **Measured [PC, Monad, N64-exact]:** W3 g32 0.782, W3 odd 1.076, W2 odd g32 4.179 / g16 4.123, ternary g64 6.871. QAT self-distillation (600 steps): W2 odd 1.655, ternary 3.166. **PTQ and short QAT both fail model-wide.**
-- **Per-type sensitivity [PC, Monad, one type swapped on W4 base 0.136]:** to W3: q 0.155, o 0.148, k 0.189, gate 0.200, up 0.226, v 0.243, down 0.274. To W8: down 0.097, v 0.100, gate 0.106, up 0.114, o 0.128, q 0.126, k 0.129. → q/o tolerate W3; v and down gain most from bits (v is small under GQA, so cheap to upgrade).
-- **Literature:** ternary/2-bit need QAT with a substantial token budget (ParetoQ, BitNet b1.58); VQ/trellis codes (QuIP#, AQLM, QTIP) reach usable 2-bit mainly on ≥7B models with fine-tuning [LIT]. Falcon has no open training corpus; self-distillation from fp32 Falcon generations is the only data route.
-- **RSP unpack (cost per 8 MAC):** 2-bit fields via LPV + VMUDN shifts + VMADH ≈ 6–7 cyc [PROJ] vs budget 7.3–8.1 (borderline); ternary via VLT/VEQ + VMRG select ±x/0 + VADD saves the multiply, but the published N64 ternary kernel measures 9.99 ARES cyc/8 MAC (int8 7.29) [EMU Legend of Elya] → RSP-bound at 2,914.3 ms rather than 2,427.8 [PROJ]. 3-bit across byte boundaries ≈ 9–11 cyc vs 11.33 budget [PROJ].
-- **ms/token if model-wide [TICK-style]:** W3 3,158.1 (+584.3); W2 2,573.8 (+1,168.6); ternary 2,427.8 PI-bound / 2,914.3 RSP-bound. Not reachable at acceptable quality.
-- **Use:** W3 on q/o only, to fund W6/W8 on v/down within capacity (net ~0 ms). Deciding probe: Falcon per-type sensitivity sweep (W3/W6/W8 one type at a time on the W4 base).
+## 3. LPV/LUV spare width and the accumulator (b-5fbif.6/.7)
 
-## 6. Several values per lane, packed dots, MPEG opcodes, instruction inventory (b-5fbif.6)
+**Load representation.** LPV produces signed byte values shifted into the high byte; LUV produces unsigned bytes shifted by **7 bits [LIT]**. They do not create two independent MAC lanes. The [SGI RSP Programmer's Guide, v1.1, packed loads and pp.275–276](https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf) and [scalar references](../../experiments/quant_sweep/rsp_numerics.py) define the contract. W8 LPV/LUV cost **1.426/1.427 RSP cycles per 8 MAC [PHYS, restricted slab]**; complete row/grouped Falcon costs remain the separate modeled values in Appendix A.
 
-- **Packed two-products-per-lane:** lane = hi·256 + lo times a Q15 activation gives hi·x·256 + lo·x, and |lo·x| reaches 2^22, overlapping the hi term; separation only works with ≤~7-bit activations plus guard bits (accuracy loss). Since the RSP has 5× slack at W4, packed/cross-term dots buy **0 ms**. Keep `i4x2_packed_dot_cross_terms` only as an existing control; do not build more.
-- **MPEG VMULQ/VMACQ/VRNDP/VRNDN:** designed for MPEG dequant rounding; semantics are documented by emulator test suites (n64-systemtest, RustyN64) [EMU/LIT], not by our silicon. No recommended kernel needs them → no conformance work required for this epic.
-- **Instructions the recommended kernels need:** LPV/LUV/LQV/LRV/LDV/SQV; VMULF/VMACF (Q15 fractional, companding); VMUDH/VMADH (exact integer MAC); VMUDN/VMADN (shift-up by 2^k, mixed sign); VMUDL/VMUDM (shift-down); VAND/VOR/VXOR (nibble masks); VLT/VEQ/VGE/VCH/VCL + VMRG (select, ternary, clamps); VADD/VSUB/VADDC (FWHT butterflies); VSAR (ACC slices); element selectors for activation broadcast; VRCP/VRSQ (norm/softmax tails). Issue floor is one VU op per 8 lanes with one SU op in parallel; VU results need three intervening instructions [LIT SGI guide].
-- **ms/token:** 0.
+**Accumulator correction.** VMUDH/VMADH insert signed products shifted left **16 bits** into the **48-bit ACC [LIT]**. Reading HI:MD therefore exposes a signed **32-bit unshifted sum [PROJ from semantics]**. Two products of `(-32768)×(-32768)` already produce raw `2^47` and wrap to `-2^47`; the readout becomes **−2,147,483,648 [PROJ, exact integer calculation]**. A mathematically fitting unshifted Q15 dot does not prove this shifted chain fits. VMULF/VMACF has a different fractional/rounding contract and can use different headroom; it requires its own oracle. Decode instructions that overwrite ACC_LO must be accounted for.
 
-## 7. KV and recurrent-state formats (b-5fbif.7)
+**Local exactness evidence.** Monad W4 g32 GPTQ had KL **0.1419** for the exact calibrated contract, **1.3435** with the tested low-position saturated readout and **5.6718** without headroom [PC; [Monad study](2026-11-17_monad_n64_quant_analysis.md)]. That establishes sensitivity to a concrete contract, not that every Q15 implementation is exact. Preserve group-scale floors, signed extraction, saturation counts and partial-sum bounds on Falcon.
 
-- **Measured [PC, Monad, fp32 weights, ctx64]:** KV `q15_h64` 0.0000, `int8_h64` 0.0002, `int8_pow2` 0.0004, `int6_h64` 0.0034, `int4_g16` 0.0326, `int4_h64` 0.0702, K8/V4 0.0142, K4/V8 0.0544 (keys more sensitive), raw unscaled Q15 2.8425. With W4 weights INT8 KV adds nothing (0.1419 = 0.1419).
-- **Measured [PC, Falcon ctx64]:** FP16 free-run 87.1% / teacher-forced 94.5%; INT8 57.8% / 92.6% → **reject INT8 KV for Falcon now.**
-- **Bytes:** Falcon ctx64 KV 0.75 MiB at 16 bits; Monad INT8 KV saved 104 ms at ctx64 on a 4 MiB cache [TICK context study] → Falcon ≤~20 ms [PROJ]. Not worth the quality risk.
-- **Recommendation:** `kv_q15_h64` (16-bit Q15, one scale per head vector): RSP-native, avoids FP16 conversion ops, lossless on Monad. Confirm on Falcon.
-- **Mamba2 state/conv1d:** keep Q15/FP16 (2.25 MiB). State read+write traffic is 14–26 ms at physical SP DMA rates (72 ms at Tick's 65.6 MB/s) [PROJ], so int8 state saves ≤13–36 ms while risking compounding error [LIT feedback-exposure study]. `in_proj`/`out_proj` are ordinary GEMVs and take the weight formats above; Quamba2 [LIT] is the reference for Mamba2 W4A8 channel reordering.
-- **Deciding probe:** Falcon host KV sweep `q15_h64`, `int8_h64`, K16/V8 under free-run; then 64-step Mamba state drift Q15 vs FP16.
+**Use the width for quality, conditionally.** The host Falcon wrapper rotates each linear input and its weight columns together; normalized block Hadamard preserves that linear algebra before quantization. Its older full-context W4 g64 KL improves **0.505713→0.175184**, while exact PC generations remain **1/30 [PC]**. This is not proof of a global rotation through nonlinear Mamba recurrence. Current Tick charges **2.14 ms [PROJ analytic floor]** for this transform, excluding shuffles, normalization and traffic. [QuaRot](https://arxiv.org/abs/2404.00456), [SpinQuant](https://arxiv.org/abs/2405.16406) and [SignRot](https://arxiv.org/abs/2611.16502) supply mechanisms and larger-model proxies [LIT], not free Falcon gains.
 
-## Falcon decision ranking and concrete adoption delta (independent review, 2026-11-18)
+**Low-rank correction.** [LQER](https://arxiv.org/abs/2402.02446) motivates a residual branch [LIT]. For one **512×1,536** matrix, FP16 rank **8/16** adds **32,768/65,536 B** and **1.683/3.366 ms PI service [PROJ]**, plus two thin GEMVs and metadata. It is not zero-byte reconstruction. Compare it with W6 at equal total bytes; no Falcon low-rank acceptance result exists here.
 
-All quality cells below are **[PC] model-host evaluation**, not silicon; all latency cells are **[SIM-TICK] incomplete model prices** with a tied **W8 row** head at ctx64, not observed decode times. The SD-served W8 implementation is a different service path. Ranks prioritize *verified Falcon answer retention*, then byte feasibility and only then hypothetical speed.
+**Actual W8 implementation boundary.** The [bank/readout audit](2026-11-18_falcon_w8_testfs_acceptance.md#numeric-preflight-do-not-substitute-the-earlier-q15-host-oracle) establishes that the native-C/TestFS parity control deliberately preserves a **±2047 clamp and modulo-32-bit shifted readout [PROJ/source]**. It finds sign-aligned head activation-box witnesses for wrap; this is not a measured activation-wrap rate. Do not silently widen arithmetic or lower the clamp in a layout-only change. Instrument pre-readout wide dots, shifted results and wrap counts, then requalify any improved numerical contract against the Torch quality reference.
 
-| Priority | Falcon body / tied head | Quality evidence | Partial model ms/token | Δ vs W8 [SIM-TICK only] | Verdict |
-|---:|---|---|---:|---:|---|
-| **1** | **W8 g32 GPTQ / W8 row** | ctx64 KL **0.0020**, top1 **0.976**, held-out generated-token match **0.857** [PC, 100 items] | **5,693.43** [SIM-TICK]; 95.97 MB abstract weights | 0 | **Owner-selected, nonresident**; complete SD traffic/CPU-vs-RSP and quality receipts |
-| 2 | W6 g32 GPTQ / W8 row | ctx64 KL **0.0247**, held-out generated-token match **0.493** [PC] | **4,740.33** [SIM-TICK]; 77.41 MB | +953.10 | Conditional quality/latency compromise; still nonresident at 60 MB |
-| 3 | W4 g64 GPTQ + Hadamard / W8 row | older full-context KL **0.1752**; no equivalent ctx64 generated-match receipt | **~3,670** [SIM-TICK lower bound]; rotation **2.14 ms analytic floor** | ≈+2,023 | Research-only resident candidate; quality markedly below W8 |
-| 4 | W4 g64 GPTQ / W8 row | older full-context KL **0.5057** [PC] | **3,668.10** [SIM-TICK] | +2,025.33 | Resident, fails current quality criterion |
-| 5 | Companded W4 g32 **RTN** / W8 row | older full-context KL **0.3940** [PC], **not** `w4c3_g32` GPTQ | **≥3,787.24** [SIM-TICK partial floor, LUT unpriced] | ≤+1,906.19 | Not selected; compare cubic and NF4 GPTQ on Falcon |
-| 6 | W3 g32 GPTQ / W8 row | older full-context KL **1.3982**, 0/30 exact PC prompts [PC] | **3,310.69** [SIM-TICK] | +2,382.74 | Unacceptable model-wide now |
-| 7 | W2/ternary/3-bpw allocations | No successful Falcon whole-model QAT measurement; 4-bpw tested allocation had ctx64 KL **9.9229** [PC] | Any “faster” number is a conditional PI/RSP floor | unpriced | Park whole-model, allow only Falcon-tested sensitive/tolerant-layer experiments |
-| Control | W16 row / W8 row | older full-context KL **0.0016** [PC] | **9,253.92** [SIM-TICK] | −3,560.49 | Quality control, cannot reside |
+**Decision and probe.** Keep calibrated activation precision and exact slice reconstruction; do not claim generic Q15 support from a low-amplitude fixture. First compare full Falcon group/row oracles on signed extremes and real saved activations, then account for all load, shuffle, epilogue and partial-sum instructions. For Hadamard and low-rank branches, require a ctx64 generation gain before implementation. No full-token speedup is credited from unused lane width alone: **0 ms [PROJ]**.
 
-The original 22-row ranking immediately below is retained as **historical Monad-proxy/RSP-candidate brainstorming**, not a physical or current Falcon build order. In particular, don't describe W8 head + W4 body as *required*, declare cubic W4 *best on Falcon*, or call scaled Q15 Falcon KV *adopted*. A 60 MB matrix-byte fit does not establish whole-image residency, and no bit-saved ranking can interpolate KL or free-run agreement.
+## 4. Small floats, block float and nonuniform codes (b-5fbif.6/.7)
 
-### Unresolved evidence gaps (no silent transfer from proxies)
+**Separate the encodings.** The registered `bfp*_e3_*` formats use integer mantissas, packed group exponents and a row base. They are not native MXFP4/NVFP4. [OCP MX v1.0](https://www.opencompute.org/documents/ocp-microscaling-formats-mx-v1-0-spec-final-pdf) and [NVIDIA NVFP4](https://docs.nvidia.com/deeplearning/transformer-engine/features/low_precision_training/nvfp4/nvfp4.html) define different scale/element encodings [LIT]. RSP has no native floating-point multiply; an FP code must become an integer/fixed-point representation with an explicit conversion and scale path.
 
-**Quality:** no Falcon GPTQ `w4c3_g32`/NF4 head-controlled ctx64 run; no full-layer Falcon mixed W3/W6 sensitivity, no successful Falcon W2/ternary QAT, and no Falcon validated scaled Q15 KV, convolution/state drift, sparsity or 64-step recurrence. The published larger-transformer PTQ/QAT, rotation, codebook and low-rank results are **[LIT] proxies**, not a Falcon empirical finding. **Kernel:** the exact 8×128 silicon probes do not cover Falcon W8 g32 scale floor/group epilogue, full-head layout, 4 KiB DMEM streaming, W4 cubic polynomial quantized coefficients, or PI/SP/RDRAM overlap; TLUT probe currently fails exactness. **Service:** current 5,693.43 ms [SIM-TICK] is a partial *PI-overlapped matrix* estimate, not the held synchronous SD/scalar implementation, and full image residency, SD command/sector latency, CPU scalar head cost, missed norm/residual counters and real utilization remain unknown. Track these three gates independently; do not declare a format faster or more accurate until the matching Falcon and physical receipts exist.
+**Cubic route.** `rsp_numerics._cubic(20040,15104)` takes signed nibble `c=-8…7`, forms `u=c<<12`, then `u3=VMULF(VMULF(u,u),u)` and a fractional multiply/accumulate by the two coefficients. The generator requires **4 dependent VU operations per 8 decoded weights [PROJ instruction count]**, not a complete **4-cycle/8-MAC** kernel. Rounding, saturation, instruction hazards, ACC reuse and final MAC remain. `w4c3_g32` costs **4.531250 ideal bpw at K=512 [PROJ]** with group/row scales.
 
-### Adopt into the closed b-5fbif.6 kernel evidence / next implementation
+**[PC, Monad comparison only]** Same g32 GPTQ study: uniform W4 KL **0.1419**, cubic W4 **0.1149**, NF4 **0.1006**. No Falcon cubic/NF4 GPTQ result was found in the saved Falcon and quant-sweep JSON summaries. Falcon `c4_g32` is a separate mu-law grid and the existing result is RTN: KL **0.394018**, **1/30** exact PC outputs [PC, older full-context protocol]. It does not validate cubic GPTQ.
 
-1. **Reuse measured exact controls**, not the inexact historic W4 serial/grouped kernels: W8 LPV **1.426**, W8 LUV **1.427**, W4 XD **1.583**, W3 VCC **6.952**, ternary VCC **7.083**, five-trit BAT **2.905**, W4 compand **7.170**, W4 BFP **4.140** physical cycles/8 MAC. The 8×128 microkernel is *not* an end-to-end Falcon layer. At the historical W4 g32 PI budget 14.54 cyc/8, W4 XD uses **10.89%** of that isolated issue budget [PROJ arithmetic], not a measured device utilization. Store exact kernel name, ROM/capture, oracle, full accuracy and DMA footprint together.
-2. **Next actual kernel gate:** W8 g32 *group-scaled* body and tied W8 **row-scaled** head, including Falcon shapes `in_proj 1688×512`, `out_proj 512×768`, attention/MLP and `head 32768×512`, under **4 KiB DMEM/4 KiB IMEM** and PI+SP DMA. Confirm numeric equivalence for group-scale rounding, FP16 scale-floor (minimum `2^-14` before cast), nibble placement and accumulator overflow, *then* time on silicon through the console owner. Do not assume the W8 LPV row microbench verifies GPTQ group scales or the full head.
-3. **Conditional research kernels:** `w4c3_g32` cubic integer-level oracle (not interchangeable with `w4_cmp`), `nf4_g32`/`c4_g32` lookups with explicit decode and metadata, `w6_g32` packing, and measured `w3_vcc`/`t5_bat` controls. Hadamard/FWHT with load/shuffle/scale included; low-rank r8/r16 branch only with extra bytes accounted. No new packed cross-term or MPEG-only pipeline absent a measured advantage.
-4. **Separate Mamba work:** test `mamba_in_proj` and `mamba_out_proj` as matrices; implement `conv1d` four-tap depthwise step and `A/D/dt`, selective-scan, gate and state update as **separate** precision, recurrence and Tick events. Exact 64-step state oracle first; do not reuse a single weight-GEMV cycle constant for recurrent state.
+| Route | Per-8-MAC status | Quality evidence and decision |
+|---|---|---|
+| In-lane cubic `w4c3_g32` | Unknown complete cost; current Tick marks decode unpriced | Test against uniform/NF4 on Falcon at equal bytes |
+| NF4/NF3 LUT | CPU/RDP expansion or RSP select/gather work unpriced | [QLoRA](https://arxiv.org/abs/2305.14314) motivates NF4 for normal-like weights [LIT]; no target result |
+| Mu-law `c4_g16/g32` | Lookup unpriced | Existing Falcon RTN result is insufficient |
+| Bench `w4_cmp` | **7.170 cyc/8 [PHYS]** | Map `s*(abs(s)+4)`, `s=code−8` [PROJ from source]; not cubic or mu-law |
+| Bench `w4_bfp` | **4.140 cyc/8 [PHYS]** | Uses int16 power-of-two factors; not the packed host BFP map |
+| Host BFP4-e3 g16 RTN | **5.019007 cyc/8 [SIM-TICK assumption, K512]** | Falcon KL **0.934108**, **0/30** exact [PC, full-context]; no adoption |
+| Host BFP3-e3 g16 RTN | **5.675200 cyc/8 [SIM-TICK assumption, K512]** | Falcon KL **5.034838**, **0/30** exact [PC, full-context]; no adoption |
+| Native-format FP4/FP8→Q15 | Unknown; separate encoder/converter required | No direct Falcon/RSP quality-cost result |
 
-### Adopt into the closed b-5fbif.7 format/allocator evidence
+Power-of-two group scales trade representation fidelity for simpler scaling; the existing BFP/RTN versus uniform/GPTQ comparisons do not isolate that cause. FP8 may deserve a precision/range experiment, but the measured W8 reference already works, so no speed credit is justified from the format name.
 
-1. Freeze **W8 g32 GPTQ/W8 row + FP16 KV and high-precision Mamba state** as the current quality reference; store 100 ctx64 held-out/30 prompt receipts, full token trajectories, KL, exact/prompt match, saturation, NaNs, calibration and memory/SD traffic separately. Do **not** promote uniform W4, mixed W4/W8, `w4c3`, scaled Q15 KV or rotations on Monad evidence.
-2. Enumerate the **27 actual `rsp_numerics.py` IDs** below, and require (a) host tensor-to-code/scale exactness, (b) true packed bits including metadata, padding and tied embedding reread, (c) per-projection Falcon KL and free-run **at same 64-context**, (d) per-format physical kernel receipt **where available**, and (e) current `tick_falcon.py` partial price plus unpriced terms. An equal-byte mixed allocator can be trialed *only after* measured Falcon layer/group sensitivity; first candidate W6 on sensitive Mamba projections, then any W3 on empirically tolerant projections, never carry over Monad q/o selection as fact.
-3. The 24-layer Mamba2 state and conv kernels, KV packing, attention and scaled state update must be **priced separately** from its streamed in/out GEMVs. Keep 60 MB/64 MiB capacity distinctions explicit and the held 103.20 MB-sector SD candidate distinct from 95.97 MB abstract matrix plan. Reject a 'resident' plan if nonmatrix assets, DMA bounce, stack, tokenizer or full prompt state cannot fit.
-4. **Decision threshold:** change the owner-selected W8 plan only after a specific Falcon mixed plan shows acceptable ctx64 answer retention, real packer/layout and lower *measured* full-token time or a justified simulation interval. The next high-information experiment is a *host-only* Falcon sensitivity and `w4c3_g32`/W6 sweep with W8 row head; console validation remains owned by the console lane.
+**Decision and probe.** Build a complete integer level/scale oracle before timing a decode kernel. Compare GPTQ cubic, NF4 and uniform W4 with the same tied head, calibration, ctx64 protocol and metadata. [any4](https://arxiv.org/abs/2507.04610) supports learned levels [LIT], but tensor-specific coefficients add metadata and need a new exact map. Current W4 g32 candidates share a **3,787.24 ms partial floor [SIM-TICK]** with **unknown** nonuniform decoding; no equal-byte speed gain is credited. Appendix A preserves all byte/cost distinctions.
 
-## Historical ranked candidates (resident B0 basis; not current Falcon decision)
+## 5. W3, W2, ternary and training (b-5fbif.6/.7)
 
+**Direct target evidence precedes proxy optimism.** These are saved Falcon results with the tied W8 row head, older full-context scoring and FP32 KV/state; they are not ctx64 reruns.
 
-| # | Candidate | Cart bpw | RSP cyc/8 MAC (budget) | ms/token; saved | Quality evidence / risk | Effort | Verdict |
-|---:|---|---:|---|---:|---|---|---|
-| 1 | Exactness contract: high-nibble position, calibrated headroom, exact ACC read | same | ~0 | same; 0 | Avoids Monad KL 1.34 / 5.67 vs 0.142 [PC] | Low | **Required** |
-| 2 | GPTQ instead of RTN on all W4/W8 | same | 0 | same; 0 | Falcon W4 0.743→0.407 [PC] | Low | **Required** |
-| 3 | W8 g32 tied embedding/head | +0.737 mean | 1.44 [PHYS] (27.4) | 4,172.7; −430.3 | Head at W4: Falcon KL 1.40 vs 0.74 [PC] | Low | **Required** (defines B1) |
-| 4 | `w4c3_g32` cubic in-lane int4 | 4.53 | ~6.8 [PROJ] (14.5) | 3,742.4; 0 | Monad 0.1419→0.1149, prompt match 0.303→0.417 [PC]; Falcon untested | Low-med | **Adopt pending Falcon sweep** |
-| 5 | Online/offline Hadamard rotation (QuaRot/SpinQuant) | same | +0.4% [PROJ] | same; 0 | Large W4 gains on other LLMs [LIT S175/S181]; Mamba path adds work | Medium | **Test next (host first)** |
-| 6 | Sensitivity-ranked mix: q/o W3 → v/down W6/W8 at equal bytes | 5.27 mean | ≤11.3 for W3 | ≈4,173; 0 net | Monad per-type data [PC]; Falcon sweep needed | Medium | **Adopt as allocator** |
-| 7 | Head at W6 g32 instead of W8, freeing 33.6 Mbit for 16.8M params W4→W6 | 5.27 mean | — | ≈4,173; 0 net | Monad W6 whole-model 0.0099 [PC]; head-only untested | Low | **Test** |
-| 8 | Low-rank error correction (LQER-style, r=8–16) | +0.33–0.67 | +~4% | 3,937–4,132; −195 to −390 | Near-lossless W4A8 on large LLMs [LIT S180] | Medium | Test at equal bytes vs #6 |
-| 9 | W4 g64 on tolerant matrices (capacity relief) | −0.25 per matrix | 4.14 [TICK] | up to +146 if model-wide | Monad g64 0.196 vs g32 0.142 [PC] | Low | Capacity lever only |
-| 10 | `kv_q15_h64` (vs FP16 KV) | KV 16 | native | ≈0 | Monad lossless [PC] | Low | **Adopt** (confirm Falcon) |
-| 11 | RDP CI8 TLUT 2D VQ | 4.06 | 1.44 + RDP | 3,469.8; ≤+272.6 | GPTVQ/any4 [LIT]; unmeasured | Very high | Probe only; 0 credited |
-| 12 | NF4 via LUT (CPU or RDP CI4→Q15) | 4.53 | CPU 157.8 CPU cyc [TICK] | 20,236.9 CPU path | Best W4 KL on Monad 0.1006 [PC] | High | Superseded by #4 unless RDP passes |
-| 13 | CPU entropy coding of W4 codes | ≥4.27 | CPU-bound | ≤+152 ceiling, ~+50 reachable | lossless | High | **Reject** |
-| 14 | W3 model-wide | 3.53 | ~9–11 (11.3) | 3,158.1; +584.3 | Monad 0.782 [PC]; Falcon worse | Medium | **Reject** |
-| 15 | Block float `bfp4_e3_g16/g32` | 4.12–4.22 | 4.6–5.0 [TICK] | 3,505–3,560; +165 to +220 | Monad 0.289 (2× int4) [PC] | Low | **Reject** |
-| 16 | INT8 KV (Falcon) | KV 8 | native | ≤~+20 [PROJ] | Falcon free-run 87.1→57.8% [PC] | Low | **Reject now** |
-| 17 | INT8 / int4+LRB/BDR Mamba state | state 8/4 | native | ≤+13–36 | Compounding risk [LIT] | Medium | Later, after drift probe |
-| 18 | W2 / ternary + QAT self-distill | 2.28–2.53 | 6–10 (7.3–8.1) | 2,427.8–2,914.3; +828 to +1,315 | Monad PTQ 4.18/6.87, QAT 1.66/3.17 [PC] | Very high | **Reject** for this model size |
-| 19 | RDP CI4 2D VQ at 2 bpw | 2.06 | 1.44 + RDP | 2,301.3; ≤+1,441 | Same as #18 risk | Very high | Reject unless #11 and QAT both change |
-| 20 | Packed two-per-lane / cross-term dots | same | — | 0 | Separation fails with Q15 activations | High | **Do not build** |
-| 21 | MPEG VMULQ/VMACQ/VRNDP/VRNDN | same | — | 0 | Emulator-documented only | Medium | **Do not build** |
-| 22 | QuIP#/AQLM/QTIP codebooks; BITCOS; decode-late bins; KIVI 2-bit; KVQuant; ReadKV; FlagRot; KVarN | various | unpriced | 0 credited | Large-model literature only (see archived draft) | Very high | Parked |
+| Falcon body | KL [PC] | Exact PC outputs [PC] | Current disposition |
+|---|---:|---:|---|
+| W3 g32 GPTQ | 1.3982 | 0/30 | No whole-model adoption |
+| W2-odd g16 GPTQ | 10.659954 | 0/30 | Failed PTQ candidate |
+| Ternary g32 GPTQ | 6.566218 | 0/30 | Failed PTQ candidate |
+| Ternary g64 GPTQ | 9.400226 | 0/30 | Failed PTQ candidate |
 
-## Kernel list for b-5fbif.6 (`rsp_weight_format_bench`, built by t64-numerics-kernels)
+Sources: `Tensor64-Private/results/falcon-n64-quant/main/summary.A.json` and `summary.B.json`; [study/driver](2026-11-18_falcon_n64_quant_analysis.md). Monad's short **600-step QAT [PC comparison]** improved W2/ternary KL to **1.655/3.166**, still weak in that experiment; it is not a Falcon QAT trial.
 
-Priority order; each reports cyc/8 MAC on Falcon shapes (attention/MLP linears, `mamba_in_proj` 1,688×512, `mamba_out_proj` 512×768, head 32,768×512), exact match against the `rsp_numerics.py` oracle, and DMEM/DMA schedule. Budget column = PI-bound limit.
+**Packing mechanisms and exact costs.** Ordinary ternary formats currently store **2 code bits/weight [PROJ]**, not automatically the information-theoretic limit. Byte-crossing W3 unpack, W2 masks/shifts, and scalar-fed VCC/VMRG are distinct designs. The measured kernel-only costs are W3 VCC **6.952**, W2 XD **1.819**, centered ternary VCC **7.083**, and five-trit BAT **2.905 cycles/8 MAC [PHYS]**. Five-trit packing has **208 B/1,024 weights = 1.625 bpw [PROJ, actual bench slab]** before metadata and centering correction. Appendix B gives the restricted activation and unsigned-code contracts; these figures cannot replace grouped Falcon rates.
 
-1. `w4_g32_hi_nibble_exact` — production contract (LPV byte, low nibble ×16 via VMUDN, calibrated headroom, exact ACC read); **first fix the errors=1 in the current W4 grouped/serial slabs.** Budget 14.5.
-2. `w4c3_g32_cubic` — #1 plus u2/u3/A/B chain (VMULF, VMULF, VMULF, VMACF); levels must equal `_cubic(20040, 15104)` bit-for-bit. Budget 14.5.
-3. `w8_g32_lpv` (head/embedding) plus `w8_lpv_row` control; head GEMV 32,768×512 separately timed. Budget 27.4.
-4. `fwht_q15_{512,1024,2048}` with fused sign flips, in DMEM; report cycles per vector and rounding vs oracle.
-5. `w6_g32_unpack` (3 bytes → 4 values) and `w3_g32_unpack` (3 bytes → 8 values) for the mixed allocation. Budgets 21.0 / 11.3.
-6. `lowrank_r{8,16}_q15` side branch (two thin GEMVs) for equal-byte comparison against W6.
-7. `attn_kv_q15_h64` score and value kernels (per-head scale), vs FP16-conversion control.
-8. `mamba_conv1d_q15_4tap` and `mamba_ssm_state_q15` (state stays 16-bit), with 64-step drift vs FP16 oracle.
-9. Controls already implemented: `paired_i4_centered_ref`, `legacy_i4_ref`, `i8_lpv_q15act`, `i4x2_packed_dot_cross_terms`.
-10. One ternary control only if cheap: `ternary_group32_blocklane_vmadh` (Legend of Elya layout) to settle the RSP-bound question physically.
+**Quality mechanisms worth preserving.** [GPTQ](https://arxiv.org/abs/2210.17323) uses reconstruction/second-order information; [AWQ](https://arxiv.org/abs/2306.00978) uses activation-aware channel scaling [LIT]. Keep RTN as a baseline and require a matched Falcon comparison before naming a winner beyond the measured GPTQ plan. Existing Falcon sensitivity already supports protecting Mamba out/down projections; the allocator section states its limits.
 
-Do not build: packed cross-term variants beyond the control, MPEG-opcode kernels, decode-late bins, QTIP/AQLM reconstruction, BITCOS, CPU-dequant feeders. The RDP probe (`rdp_ci8_tlut_copy_probe`) belongs to b-5fbif.4.
+[QuIP#](https://arxiv.org/abs/2402.04396), [AQLM](https://arxiv.org/abs/2401.06118) and [QTIP](https://arxiv.org/abs/2406.11235) add rotations/lattice, additive-codebook and trellis candidates [LIT]. Their lookup/state/coefficient traffic and N64 unpack costs remain unpriced. [BitNet b1.58](https://arxiv.org/abs/2402.17764) and [bitnet.cpp](https://aclanthology.org/2025.acl-long.457.pdf) do not prove that a pretrained Falcon can be replaced by a ternary model without substantial training.
+
+**Small-model literature prevents a blanket impossibility claim.** [ParetoQ v2, Figs.2–3](https://arxiv.org/html/2502.02631v2) includes MobileLLM-**125M**, with a **100B-token** scheduling experiment and reported fine-tuning saturation near **10B tokens for W3/W4**, versus **30B for lower-bit regimes [LIT, proxy]**. These are study budgets, not a proposed spend here. [Quamba2 v4, Table 10](https://arxiv.org/html/2503.22879v4) reports **130M** Mamba LAMBADA accuracy **43.7% FP16, 37.6% W4A8 blocks, 37.0% with W4 head and 33.4% with W4 embedding/both [LIT, proxy]**. This supports head/embedding caution without transferring the percentages to Falcon-H1.
+
+**Decision and probe.** Defer whole-model sub-W4 deployment; it has not qualified. Public calibration/QAT corpora and teacher-generated data are possible routes even without Falcon's original pretraining corpus. First test W6 reductions and selected low-bit projections on the known Falcon reference; authorize longer QAT only as a separate experiment with a justified budget. Sparse/bitmap and outlier-row approaches must report actual nonzeros, indices, row-base traffic and adversarial decode tests. Current whole-model W3/W2/ternary timing numbers in Appendix A are conditional models with failed or absent quality, not achievable accepted speedups.
+
+## 6. Packed dots, MPEG opcodes and instruction limits (b-5fbif.6)
+
+**Packed products.** Packing several values into a lane can share masks/loads, but a lane still performs one product. Multiplying packed fields introduces cross terms; extraction requires signed bounds and guard bits. The new cross-DMEM/folding kernels are useful measured constructions, not evidence of independent full-range Q15 subword products. Keep the existing packed-dot control; do not schedule a new production packed pipeline without a complete signed oracle and a better end-to-end budget.
+
+**Instruction inventory.** The [SGI guide, pp.39–43 and instruction definitions](https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf) defines in-order SU/VU pairing [LIT]. Vector loads/stores/moves consume SU issue; scalar flag feeding therefore competes with the loads it accompanies. Computational VU results need **3 intervening cycles [LIT]**. Data-memory and instruction footprints must each fit **4 KiB [LIT]**, including lookup tables, DMA buffers, constants and code.
+
+| Facility | Useful role | Required boundary |
+|---|---|---|
+| LPV/LUV/LQV/LRV/LDV and stores | Packed load, lane alignment and output | Signed interpretation, wrap/alignment and SU slots |
+| VMUDH/VMADH; VMUDL/M/N and variants | Integer/partial-product accumulation | Shift, signedness, ACC slices, group headroom |
+| VMULF/VMACF | Fractional products, polynomial/scale chains | First rounding, clamp and dependency timing |
+| VAND/VOR/VXOR; compare + VMRG | Masks, signs, ternary selection | ACC/flag side effects; no assumed free decode |
+| CTC2/CFC2 and scalar loads | VCC/VCO/VCE transfer | SU contention and transfer hazards |
+| VADD/VSUB/VADDC, element selectors | Butterflies and carry handling | Saturation/carry state and shuffles |
+| VSAR | Separate ACC slices | Correct signed reconstruction and extraction timing |
+| VRCP/VRSQ | Reciprocal/normalization approximations | Precision, dependent scheduling and reference checks |
+
+**ACC side effect:** `VAND`/`VMRG` write ACC_LO; the measured low-bit kernels deliberately accumulate above that portion. Changing to a low-anchored long accumulation without rescheduling can destroy live sums. This is explicit in [bench source](../../benchmarks/n64/rsp_weight_format_bench/main.c), `acc0_shift` and `xsrc`, not merely a theoretical hazard.
+
+**MPEG correction.** VMULQ/VMACQ/VRNDP/VRNDN are no longer emulator-only evidence in this corpus: **6/6 supplied cases matched the Ares oracle [PHYS]**, at **1.061 RSP cycles/op [PHYS]** versus **1.062 [EMU]**, including the supplied selector variants. This is limited conformance, not an exhaustive test, and cycles/op is not cycles/8 MAC of an ML kernel. No candidate shows a useful Falcon acceleration from these opcodes.
+
+**Decision and probe.** Credit **0 ms saved [PROJ]** for packed/MPEG/bitwise or decode-late/add-before-multiply proposals absent a benefiting complete kernel. Preserve opcode cases as regression controls. A new kernel must enumerate SU/VU issue, load hazards, ACC/flag clobbers and live DMEM, then compare full arithmetic to a wide host oracle. The [G3 frontier](../../codesign/rsp_superopt/search/frontier.md) and [format decisions](../../codesign/binding_chain_750/lever5/FORMAT_DECISIONS.md) demonstrate why emulator body-cycle gains and whole-token physical gains must remain separate.
+
+## 7. KV formats and Falcon recurrent-state accounting (b-5fbif.7)
+
+**Keep the protocols distinct.** The [KV agreement experiment](../../benchmarks/n64/kv_agreement/run_kv_agreement.py) compares against FP32 KV with **full context**, trims attention KV for the windowed runs, and leaves Mamba state running. It used **24 prompts and 32 generated tokens [PC]**. Its percentages are not the scratch-recomputed ctx64 protocol used to choose W8.
+
+| Falcon windowed KV | Free-run token agreement [PC] | Teacher-forced top-1 agreement [PC] | Interpretation |
+|---|---:|---:|---|
+| FP32-window / FP16 | 87.11% | 94.53% | Window/reference difference already present |
+| INT8 | 57.81% | 92.58% | Additional free-run damage |
+| Unscaled raw Q15 | 1.30% | 51.82% | Wrong numerical range; not scaled-Q15 evidence |
+
+A separate older W8/full-context ablation gives INT8-KV KL **0.006864 / 16 of 30 exact outputs**, versus W8 control **0.001973 / 19 of 30 [PC]**. Both protocols argue against default INT8 KV; neither proves per-head-scaled Q15 is unsafe or safe. Monad's scaled-Q15 and INT8 successes remain comparison evidence only.
+
+**Cart bits versus state bytes.** KV/state precision does not reduce weight-cart bpw. Falcon has **6,144 KV elements per token; ctx64 FP16 occupies 0.75 MiB [PROJ from geometry]**. Current attention pricing scales only the reduction term by bytes, with quantization/dequantization and changed arithmetic unpriced.
+
+| KV representation | B/element [PROJ] | Attention ms [SIM-TICK] | W8 partial ms/token [SIM-TICK] | Model saving vs FP16 [SIM-TICK] |
+|---|---:|---:|---:|---:|
+| FP16 / raw Q15 | 2.000000 | 431.80 | 5,693.43 | 0 |
+| `q15_h64` | 2.031250 | 435.05 | 5,696.68 | −3.25 |
+| `int8_h64` | 1.031250 | 331.10 | 5,592.73 | 100.70 |
+| `int8_pow2` | 1.015625 | 329.48 | 5,591.10 | 102.33 |
+| `int6_h64` | 0.781250 | 305.11 | 5,566.74 | 126.69 |
+| `int4_h64` | 0.531250 | 279.12 | 5,540.75 | 152.68 |
+| `int4_g16` | 0.625000 | 288.87 | 5,550.50 | 142.93 |
+| `k8v4` / `k4v8` | 0.781250 | 305.11 | 5,566.74 | 126.69 |
+
+These are ceilings on the saving from the modeled byte-reduction term, not measured gains. K16/V8 is not registered: **1.531250 B/element / 48.727175 ms saving [PROJ]** if both halves carry per-head FP16 scales, or **1.515625 / 50.351414 [PROJ]** if K16 is raw and only V8 is scaled. Specify the layout before pricing it. The older “at most about 20 ms” Falcon saving is retired.
+
+[KIVI](https://arxiv.org/abs/2402.02750) uses asymmetric key/value axes; [KVQuant](https://arxiv.org/abs/2401.18079) adds pre-RoPE/nonuniform/outlier choices [LIT]. Their named Falcon models are not this Falcon-H1-Tiny hybrid. ReadKV, KVarN, FlagRot, rotated residuals and progressive reads remain corpus candidates with no qualified Falcon gain or N64 decoding schedule. Each needs an explicit metadata and query/read/reconstruction cost.
+
+### Mamba2 is not one GEMV
+
+All dimensions/memory below are **[PROJ, official config saved as lane sources/S166.json plus checked-in geometry]**. There are **24 hybrid blocks**. Mamba state has **1,179,648 elements**, requiring **4.5 MiB FP32** or **2.25 MiB at 16 bits**, independently of the attention window.
+
+| Operation | Numerical/shape boundary [PROJ] | Required precision and timing receipt |
+|---|---|---|
+| `in_proj` | 1,688×512 GEMV | W8 g32 reference; protect gate/B/C/dt channels, calibrate separately |
+| `conv1d` | Four-tap depthwise update plus carried history and activation | Independent convolution/history oracle; include state moves and nonlinearity |
+| A/D/dt and selective state update | Exponential/discretization, B/C coupling, state read/write | FP32 reference; separately test scale/rounding, recurrence drift and gating |
+| Output gate / residual processing | Elementwise nonlinear/normalization work | Do not hide it in a matrix MAC constant |
+| `out_proj` | 512×768 GEMV | Most sensitive measured matrix type; preserve W8 until better evidence |
+
+The older combined `w4_state8` ablation (W4 body, q8 conv, s8 recurrence and FP16 auxiliaries) has KL **0.505946** versus W4 control **0.505713**, with **1/30** exact PC outputs for both [PC, full-context]. This is weak combined evidence; it isolates neither convolution nor recurrence and does not validate the selected W8 ctx64 path.
+
+[Quamba2 v4, §4 and Appendix E](https://arxiv.org/html/2503.22879v4) supplies channel reordering, B/C grouping and calibrated cached-state quantization mechanisms [LIT, other Mamba models]. Low-rank bypass/directional rounding are additional corpus hypotheses, not approved state replacements.
+
+**Decision and probe.** Retain FP16 KV and FP32 state as the host quality control. Test scaled Q15 KV against that control, then convolution and recurrence independently over matched trajectories; record saturation, state error, logits and free-run divergence, including window resets. The historical **332.18 ms [SIM-TICK]** aggregate is not decomposed enough to give exact per-8-operation costs or a low-bit state saving. No such cost is invented. A passing isolated format still needs a complete RDRAM/DMEM layout and physically timed update before deployment.
+
+## Ranked decisions: quality first, then complete byte and timing evidence
+
+All main-plan prices use the same tied W8 row head and ctx64 FP16 KV. **[SIM-TICK]** savings compare with the selected **5,693.43 ms** partial model; they are not physical gains. “Unknown / 0 credit” means a complete implementation has not earned a speed claim. Effort is engineering judgment.
+
+| Priority | Candidate | Partial price / saving [SIM-TICK unless stated] | Quality risk / evidence | Effort and decision |
+|---:|---|---|---|---|
+| 1 | W8 g32 body / W8 row head | 5,693.43 ms / baseline | Best measured ctx64 fidelity [PC] | Medium-high; retain reference, complete implementation |
+| 2 | Targeted W6 from W8, attention first | Exact template prices below; quality unknown | Falcon sensitivity supports order, not joint acceptance | Medium; next bounded host experiment |
+| 3 | Whole W6 g32 body / W8 row | 4,740.33 ms / 953.10 ms | 12/100 exact held-out versus W8 65/100 [PC] | Low additional format work; measured compromise, not default |
+| 4 | Per-linear Hadamard + W4 g64 | 3,670.24 ms / 2,023.19 ms; transform floor only | Older KL improves; only 1/30 exact [PC] | Medium; matched ctx64/transform-cost experiment |
+| 5 | Cubic/NF4 GPTQ at W4 g32 bytes | ≥3,787.24 ms / ≤1,906.19 ms | Monad proxy; no matched Falcon result | Medium-high; same-byte quality experiment, decode unpriced |
+| 6 | Mixed W4/W6/W8 or sparse outlier rows | Plan-specific, unknown accepted price | Tested low-byte allocation failed; outlier-row KL gain small [PC] | Medium-high; measure joint free-run, no additive KL assumption |
+| 7 | Scaled Q15 KV | 5,696.68 ms / −3.25 ms before arithmetic changes | Falcon untested; Monad comparison only | Medium; correctness/range experiment |
+| 8 | K16/V8 or INT8 KV | K16/V8 ≈48.73–50.35 ms saving [PROJ]; INT8_h64 100.70 ms modeled | Existing INT8 free-run damage [PC] | Medium; keep FP16, conditional asymmetric probe |
+| 9 | W4 + low-rank repair / learned VQ | Complete price unknown; residual/codebook bytes added | Larger-model proxies [LIT] | High; compare with equal-byte W6, no speed credit |
+| 10 | Mu-law C4 RTN / BFP4 | C4 ≥3,787.24; BFP4 g16 3,638.31 ms | Full-context KL 0.394018 / 0.934108 [PC] | Medium; controls, not selected |
+| 11 | Whole W3 | 3,310.69 ms / 2,382.74 ms | Failed Falcon generations [PC] | Medium; no whole-model deployment |
+| 12 | Whole W2/ternary | W2 g16 3,072.41; ternary g32 2,834.14 ms | Direct Falcon PTQ failure; extended QAT unproven | High; research only |
+| 13 | Lower-bit Mamba conv/state | Unpriced component changes / 0 credit [PROJ] | Only combined older ablation; recurrent drift risk | High; isolate first |
+| 14 | RDP TLUT codebooks | Unpriced / 0 credit [PROJ] | Physical readback failed; Falcon VQ untested | Very high; offline probe repair only |
+| 15 | CPU entropy/dequant feeder | Unpriced full schedule / 0 credit [PROJ] | Lossless coding possible; Falcon entropy unknown | High; defer until measured benefit |
+| 16 | Native FP4/FP8, QuIP#/AQLM/QTIP, decode-late, BITCOS | Unpriced / 0 credit [PROJ] | Proxy quality and missing N64 kernels | High; preserve hypotheses, do not adopt |
+| 17 | More packed dots / MPEG-specific pipeline | No benefiting full kernel / 0 credit [PROJ] | Limited fixture/opcode evidence only | High; retain controls |
+
+**Unresolved, explicitly:** a matching complete W8 group/head kernel; unrestricted activation and ACC bounds; exact serialized layout and tied-head/embedding traffic; SD command/transfer and scalar-CPU service; standalone conv/state/nonmatrix costs; matched ctx64 cubic/NF4/rotation/W6-mixed quality; scaled-Q15 KV; correct TLUT output. A passing small host test, physical slab or byte-fit result cannot close the other categories.
+
+## Historical comparison retained without active adoption claims
+
+The archived resident-W4 ranking remains available in the [pre-review snapshot](archive/2026-11-18_n64_numerics_design_study.pre-final-review.md) and [pass-44 working draft](archive/2026-11-17_n64_numerics_design_study.pass44-working-draft.md). It used different head/scales, retired SP timing and an obsolete attention/Mamba overhead. Its “adopt cubic,” “adopt Q15 KV,” universal PI-bound slack, and Monad-derived q/o allocation are not Falcon decisions. This final note keeps the underlying Monad experiments as comparisons and uses the current source-generated table below for every registered Falcon format.
+
+## Kernel list for b-5fbif.6
+
+### Appendix B: exact measured per-8-MAC status
+
+All rows below are **[PHYS, isolated 8×128 slab, ROM c1c8642c]** from [the console microbench](2026-11-17_console_quant_microbench.md), with capture `/Volumes/NVM/Tensor64-Private/results/rsp_lowbit_formats/sc64_20261118T0512Z/capture.log`. Exact means equality to that fixture's integer oracle. CPU table construction, input staging, general group-scale handling and full-token scheduling are outside the quoted kernel time.
+
+| Variant | Physical RSP cycles/8 MAC | Fixture exact? | Transfer limit |
+|---|---:|---|---|
+| `w16` | 1.427 | Yes | Low-amplitude synthetic input, not full-Q15 proof |
+| `w8_lpv` | 1.426 | Yes | Does not validate Falcon g32 epilogue or full head |
+| `w8_luv` | 1.427 | Yes | Unsigned-load/zero-point contract required |
+| `w4_serial` | 4.912 | No | Reject as implementation evidence |
+| `w4_grouped` | 2.788 | No | Reject as implementation evidence |
+| `w4_swpipe` | 3.076 | No | Reject as implementation evidence |
+| `w4_dualfill` | 3.289 | No | Reject as implementation evidence |
+| `w4_bat` | 3.171 | Yes | Unsigned codes; bounded fixture; group scales unvalidated |
+| `w4_xd` | 1.583 | Yes | Unsigned codes; CPU-folded activations |
+| `w2_xd` | 1.819 | Yes | Unsigned codes; CPU-folded activations |
+| `w3_vcc` | 6.952 | Yes | Folded activation and flag-feeding contract |
+| `t_vcc` | 7.083 | Yes | Centered ternary fixture only |
+| `t5_bat` | 2.905 | Yes | Raw trits 0/1/2; centered correction missing |
+| `w4_cmp` | 7.170 | Yes | Bench polynomial, not `w4c3_g32` |
+| `w4_bfp` | 4.140 | Yes | Bench factors, not packed `bfp*_e3_*` |
+
+**Source-derived limits [PROJ]:** `main.c:init_fixture/xsrc/acc0_shift` uses activations in **[-256,255]**. Conservative symmetric bounds preventing only signed-int16 **fold** overflow are **|x|≤1,927 for W4 XD**, **409 for W2 XD/W3 VCC**, and **8,191 for five-trit BAT**. Separate accumulator headroom is still needed. The shifted accumulator contracts use **11 bits for W4 XD**, **13 for W2 XD/W3 VCC**. Centering raw ternary requires the applicable `sum(x)` correction. See [main.c](../../benchmarks/n64/rsp_weight_format_bench/main.c), [lowbit_table.py](../../benchmarks/n64/rsp_weight_format_bench/lowbit_table.py) and [bounded host algebra test](../../benchmarks/n64/rsp_weight_format_bench/test_lowbit.py).
+
+No whole-console RSP/CPU/PI utilization was measured in this review. A microkernel's cycles divided by a PI issue budget is a **projected budget fraction**, not utilization. The old W4 issue-budget ratio is intentionally not used as an acceptance metric.
+
+### Concrete implementation order and deciding probes
+
+1. **`w8_g32_lpv_body` + `w8_lpv_row_head`.** Match the selected GPTQ/scale-floor contract, signed codes and row/group epilogues. Cover attention/MLP, `in_proj 1688×512`, `out_proj 512×768` and the full tied `head 32768×512` [PROJ geometry]. Distinguish the row-scaled head from group-scaled body. Report exactness, saturation, setup, DMA and cycles separately; include complete **4 KiB DMEM/4 KiB IMEM [LIT limits]** accounting.
+2. **Activation-fold/ACC adversarial controls.** Explicitly test full signed range, two-product VMUDH overflow, ACC_LO clobber, asymmetric codes/zero points and accumulated group-scale rounding. Retain the fast XD/BAT/VCC fixtures as controls; redesign or constrain the production contract before transferring their costs.
+3. **`w6_g32_unpack`**, then selected `w3_g32_unpack`. Specify the byte layout and padding, signed unpack, scale ownership and final partial group. Test only after the corresponding Falcon per-projection precision change is useful.
+4. **`w4c3_g32_cubic`** with exact integer levels from `_cubic(20040,15104)`. Count all dependent polynomial operations and the following MAC; do not substitute `w4_cmp` timing. Keep uniform W4 and NF4 as matched quality controls; all codebook metadata counts.
+5. **`fwht_q15` and optional low-rank residual branch.** Match the actual block sizes used by the host's linear transform, including padding, signs, loads/shuffles, normalization and rounding. Price cycles/vector for transforms and both GEMVs for low-rank; “cycles/8 MAC” alone is not meaningful.
+6. **`attn_kv_q15_h64`** score/value kernels versus FP16 conversion, plus an explicitly specified K16/V8 experiment. Record per-vector scales and complete QK/PV cost; no Falcon Q15 adoption yet.
+7. **Separate Mamba kernels:** depthwise convolution/history, A/D/dt preparation, state update, gating and out projection. First match saved FP32 trajectories, then test narrower storage/arithmetic independently. Do not reuse weight-GEMV pricing for state operations.
+8. Keep the existing packed-dot and supplied MPEG cases as controls. Defer additional MPEG, arbitrary packed cross-term, decode-late, BITCOS and trellis pipelines until a costed exact candidate exists. RDP repair remains b-5fbif.4.
+
+Physical validation belongs to the console owner. Preserve the original held lane 957 and old artifacts. The newer cap-1 and full-prompt scalar TestFS receipts above are already accepted; do not rerun them or mistake them for physical SD/RSP validation.
 
 ## Formats and bit allocation for b-5fbif.7
 
-**Formats to sweep on Falcon (N64-exact `n64_sweep.py`, GPTQ, `mac=exact`, `act=q15`, `hr=cal`):** `w4_g32` (baseline), `w4c3_g32` (new), `nf4_g32` (upper bound), `w4_g64`, `w3_g32`, `w6_g32`, `w8_g32`, `w8_lpv_row`; head variants W8 g32 vs W6 g32; ± Hadamard rotation once available. KV: `q15_h64`, `int8_h64`, K16/V8. Mamba state: Q15 (fixed).
+**F0 — retained control:** body `w8_g32` GPTQ, head/embedding `w8_lpv_row`, FP16 KV, FP32 recurrence. Preserve head tying, calibration source, prompt keys/token IDs, scale floor, saturation and packer receipts. The required scale floor is **2^-14 before FP16 cast [PROJ/source contract; host regression tested]**; the former near-zero-scale NaN is not evidence against INT8 precision itself.
 
-**Allocation rule:** capacity ≤ 480.3 Mbit (60 MB). Start from P1 = head W8 g32 (143.1 Mbit) + everything else `w4c3_g32` (4.53) → 5.266 bpw mean, 4,172.7 ms/token [TICK-style]. Every upgrade must be paid for at equal bytes: 1M params W4→W6 = 2 Mbit = 2M params W4→W3 (q/o first) = 8M params g32→g64 = head W8→W6 on 1M head params. Rank moves by measured Falcon KL (and free-run agreement) gained per Mbit; stop when no move improves quality. ms/token stays ≈584.3 × mean bpw + 1,096.2 for every plan that respects each kernel's RSP budget.
+**F1 — bounded reductions from F0:** one matrix type at W6 across the same layers, then selected layer-specific changes. The existing sensitivity study used **16 teacher-forced items, dequantized GPTQ FP32 `mac=float`, all 24 layers per type [PC]**. It is not N64-exact arithmetic, not a ctx64 joint-generation test, and its deltas cannot be summed into a quality prediction. Protect Mamba out projection and FFN down projection; attention is the first reduction experiment.
 
-**Starting candidates for the Falcon allocator (Monad-informed, to be confirmed):** P2 = P1 with q/o at W3 and v at W8; P3 = head W6 + v/down/out_proj W6; P4 = P1 + Hadamard. Falcon's own per-type sensitivity (lane t64-falcon-quant) decides.
+The following table joins **observed W4/W3 delta KL [PC]** with **hypothetical W6-only allocation bytes/prices [PROJ/SIM-TICK]**. Each W6 template retains W8 everywhere else and the W8 row head. **W6 quality for these individual templates is unknown.**
 
-## Consolidated console probes (deciding, in order)
+| Type changed to W6 | Observed W4 ΔKL [PC] | Observed W3 ΔKL [PC] | W6 template matrix B [PROJ] | Partial ms/token [SIM-TICK] | Modeled saving ms [SIM-TICK] |
+|---|---:|---:|---:|---:|---:|
+| `q_proj` | 0.004957 | 0.018060 | 94,393,472 | 5,612.64 | 80.79 |
+| `k_proj` | 0.005316 | 0.017224 | 95,573,120 | 5,673.23 | 20.20 |
+| `v_proj` | 0.010068 | 0.035134 | 95,573,120 | 5,673.23 | 20.20 |
+| `o_proj` | 0.004867 | 0.021303 | 94,393,472 | 5,612.64 | 80.79 |
+| `in_proj` | 0.029155 | 0.103058 | 90,780,800 | 5,427.07 | 266.36 |
+| `out_proj` | 0.193738 | 0.394465 | 93,607,040 | 5,572.24 | 121.19 |
+| `gate_proj` | 0.016283 | 0.052219 | 93,607,040 | 5,572.24 | 121.19 |
+| `up_proj` | 0.035786 | 0.119147 | 93,607,040 | 5,572.24 | 121.19 |
+| `down_proj` | 0.098411 | 0.283960 | 93,607,040 | 5,572.24 | 121.19 |
 
-1. W4 slab errors=1 fix + `w4c3_g32` cycles (b-5fbif.6).
-2. Head W8 g32 GEMV cycles and full-token PI-bound check (b-5fbif.6).
-3. `fwht_q15` cycles (b-5fbif.6), after host shows Falcon benefits.
-4. `rdp_ci8_tlut_copy_probe` exactness and lookups/s under PI+SP (b-5fbif.4).
-5. SP DMA re-anchoring of Tick from the physical rows (Tick owner; b-5fbif.5 evidence).
+Sensitivity files: `Tensor64-Private/results/falcon-n64-quant/main/sens.w4_g64.on.w8_g32.json` and `sens.w3_g32.on.w8_g32.json`; implementation `falcon_n64.py:sensitivity`. The observed sparse `ol=8` W8-row rescue on the W4 body gives KL **0.497651** versus **0.505713**, with **1/30** exact for both [PC, older protocol]; it does not establish a useful sparse allocation.
 
-## Primary sources (selection; full list in lane SOURCES.tsv)
+**F2 — equal-byte low-bit quality comparison:** uniform `w4_g32` GPTQ, cubic `w4c3_g32` GPTQ and `nf4_g32` GPTQ with the same F0 head/KV/state and calibration; compare full token trajectories under scratch-recomputed ctx64. Retain C4/RTN and BFP as separate controls, not aliases. Re-evaluate the existing per-linear Hadamard candidate in this same protocol.
 
-[SGI RSP Programmer's Guide](https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf) (LPV/LUV, VU ops, DMA); [SGI RDP Command Summary](https://ultra64.ca/files/documentation/silicon-graphics/SGI_RDP_Command_Summary.pdf) and [N64 manual ch.12–13](https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro13/13-08.html) (TLUT, copy/1-cycle); [VR4300 manual](https://n64dev.org/p/U10504EJ7V0UMJ1.pdf); [RDP-Timing-Tests](https://github.com/Thar0/RDP-Timing-Tests); [Legend of Elya N64](https://github.com/Scottcjn/legend-of-elya-n64); [QuaRot](https://arxiv.org/abs/2404.00456); [SpinQuant](https://arxiv.org/abs/2405.16406); [QLoRA/NF4](https://arxiv.org/abs/2305.14314); [any4](https://arxiv.org/abs/2507.04610); [GPTVQ](https://arxiv.org/abs/2402.15319); [SqueezeLLM](https://arxiv.org/abs/2306.07629); [LQER](https://arxiv.org/abs/2402.02446); [QuIP#](https://arxiv.org/abs/2402.04396); [AQLM](https://arxiv.org/abs/2401.06118); [QTIP](https://arxiv.org/abs/2406.11235); [ParetoQ](https://arxiv.org/abs/2502.02631); [Bitnet.cpp](https://aclanthology.org/2025.acl-long.457.pdf); [KIVI](https://arxiv.org/abs/2402.02750); [Quamba2](https://arxiv.org/abs/2503.22879).
+**F3 — residency research:** evaluate a complete serialized W4/W6/W8 plan only after measured joint quality. Ideal same-group W8→W6 saves **2 bits/weight [PROJ]**; actual metadata, alignment, table and embedding/head traffic must still be counted. Even all-W6 body plus W8 head is **77,411,456 B [PROJ]**, above the provisional **60,000,000 B** allowance. Whole W4 g64 body is **56,537,216 B [PROJ]** before nonmatrix assets but fails current quality. The tested nominal 4-bpw mix is a negative result; the old 3-bpw request is infeasible within its tested W2-g16/W8-head grid. Do not silently lower the head or import Monad q/o choices to force capacity.
 
-Local evidence: [console quant microbench](2026-11-17_console_quant_microbench.md), [CPU data path probe](2026-11-17_cpu_data_path_probe_console.md), [Tick format pricing](2026-11-17_tick_quant_format_pricing.md), [Monad N64 quant analysis](2026-11-17_monad_n64_quant_analysis.md), [attention limits](2026-11-17_attention_context_limits.md); private results `Tensor64-Private/results/b-5fbif8-monad-n64-quant/`, `quant-sweep/g32/falcon/`, `t64-numerics-design/w4c3-monad/`.
+**F4 — orthogonal storage experiments:** scaled Q15 KV, precisely encoded K16/V8, convolution history, then recurrent state, one change at a time before combination. Use high-precision controls and long enough trajectories to expose accumulated error. Whole-model W2/ternary QAT, low-rank/VQ/trellis and native FP alternatives remain conditional research.
 
-## Appendix A0: Current 27-format inventory and corrected per-format Falcon Tick assumptions
+**Selection rule:** compare fidelity/answer quality and complete bytes independently, then rank matching implementations by measured token time or a stated partial simulation. Require a real packer/layout and correctly timed arithmetic before replacing F0. None of the bit-allocation templates is a new owner format decision.
 
-**Generated from the checked-in 27 `Fmt(...)` declarations in `experiments/quant_sweep/rsp_numerics.py` and `tick_falcon.plan_cost` on this review, not from a new quant sweep.** Every row is the hypothetical *one-format Falcon body* + **tied W8 row head**, ctx64, FP16 KV; **not** all-uniform weights, not a resident build, not a physical timing measurement. Matrix bytes count group scales and row bases under Tick, not actual SD sector packing, head-slab rereads or image assets. The pricing model assumes overlapped PI/SP/RSP work; the quoted total adds Falcon Mamba **332.18 ms** and attention **431.80 ms** from SIM-TICK (both partial). CPU/SD service, full head-selection, buffers and context-dependent state are unpriced. An apparent improvement in a price row says **nothing** about Falcon quality.
+## Consolidated probe decisions and integration status
 
-| format ID | W8-row-head plan effective bpw | abstract matrix bytes | PI floor ms | partial SIM-TICK ms | kernel price provenance |
-|---|---:|---:|---:|---:|---|
-| `w16_row` | 14.5308 | 165,281,792 | 8,489.93 | 9,253.92 | extrapolated |
-| `w8_lpv_row` | 8.0291 | 91,327,616 | 4,691.17 | 5,455.16 | extrapolated |
-| `w8_luv_row` | 8.0291 | 91,327,616 | 4,691.17 | 5,455.16 | extrapolated |
-| `w8_g32` | 8.4369 | 95,966,336 | 4,929.45 | 5,693.43 | analytic |
-| `w6_g32` | 6.8056 | 77,411,456 | 3,976.35 | 4,740.33 | assumed |
-| `w4_g32` | 5.1744 | 58,856,576 | 3,023.25 | 3,787.24 | extrapolated |
-| `w4_g64` | 4.9705 | 56,537,216 | 2,904.11 | 3,668.10 | PHYS anchor only |
-| `w4m_g32` | 5.1744 | 58,856,576 | 3,023.25 | 3,787.24 | extrapolated |
-| `w4m_g64` | 4.9705 | 56,537,216 | 2,904.11 | 3,668.10 | PHYS anchor only |
-| `w3m_g32` | 4.3588 | 49,579,136 | 2,546.70 | 3,310.69 | assumed |
-| `w2om_g32` | 3.5431 | 40,301,696 | 2,070.15 | 2,834.14 | analytic |
-| `w4o_g32` | 5.1744 | 58,856,576 | 3,023.25 | 3,787.24 | extrapolated |
-| `w3_g32` | 4.3588 | 49,579,136 | 2,546.70 | 3,310.69 | assumed |
-| `w3o_g32` | 4.3588 | 49,579,136 | 2,546.70 | 3,310.69 | assumed |
-| `w2o_g32` | 3.5431 | 40,301,696 | 2,070.15 | 2,834.14 | analytic |
-| `w2o_g16` | 3.9509 | 44,940,416 | 2,308.43 | 3,072.41 | analytic |
-| `t_g32` | 3.5431 | 40,301,696 | 2,070.15 | 2,834.14 | analytic |
-| `t_g64` | 3.3392 | 37,982,336 | 1,951.02 | 2,715.00 | analytic |
-| `t_row` | 3.1353 | 35,662,976 | 1,831.88 | 2,595.86 | analytic |
-| `nf4_g32` | 5.1744 | 58,856,576 | 3,023.25 | ≥3,787.24 | **decode unpriced** |
-| `nf3_g32` | 4.3588 | 49,579,136 | 2,546.70 | ≥3,310.69 | **decode unpriced** |
-| `w4c3_g32` | 5.1744 | 58,856,576 | 3,023.25 | ≥3,787.24 | **missing from Tick PRICE**; W4 g32 bytes only |
-| `bfp4_e3_g16` | 4.9195 | 55,957,376 | 2,874.33 | 3,638.31 | assumed |
-| `bfp4_e3_g32` | 4.8430 | 55,087,616 | 2,829.65 | 3,593.64 | assumed |
-| `bfp3_e3_g16` | 4.1039 | 46,679,936 | 2,397.78 | 3,161.77 | assumed |
-| `c4_g32` | 5.1744 | 58,856,576 | 3,023.25 | ≥3,787.24 | **decode unpriced** |
-| `c4_g16` | 5.5822 | 63,495,296 | 3,261.52 | ≥4,025.51 | **decode unpriced** |
+| Area | Decision now | Deciding evidence still required |
+|---|---|---|
+| CPU paths, b-5fbif.5 | Adopt corrected P3 rates and cache ownership; keep closed evidence distinct from new work | Falcon feeder only if actual decode cycles and contention justify it |
+| RDP, b-5fbif.4 | Keep deferred; failed readback gets no throughput credit | Offline exact output/teardown, then owner-controlled contention measurement |
+| RSP, b-5fbif.6 | Preserve exact fixture controls; reject inexact W4 kernels | Complete W8 body/head oracle, scaling, layout and physical timing |
+| Formats, b-5fbif.7 | Preserve W8 reference and all-format inventory; conditional W6/cubic/rotation probes | Matched ctx64 joint free-run, actual packed bytes, recurrence/KV isolation |
+| Tick | Use current model and explicit unpriced stages | W16 scale-byte correction; matched grouped-kernel anchors; separate conv/state and SD service |
 
-**Coverage result:** 27 exact IDs, 26 mapped in `tick_falcon.PRICE`, **`w4c3_g32` absent**. The `c4_g32`/`c4_g16` prices are incomplete because their RSP LUT decode is explicitly `None`; `nf4_g32`/`nf3_g32` are also incomplete even though Tick assigns a W16-equivalent RSP term, because the CPU/RDP codebook expansion path has not been physically validated. The **≥** symbol is a partial modeled floor and does not guarantee that a real implementation achieves the row's time. All other non-W4-anchor RSP rates are analytical/extrapolated/assumed; even the W4 anchor is not a per-format physical Falcon benchmark. This inventory covers the two companded C4 variants added after the historical 24-row table, plus `w4c3_g32`. If adding Tick support, add explicit decode rate and scale/packing ownership before claiming a complete price.
+**Required integrations:** attach the final commit and these adoption deltas to b-5fbif.4/.5/.6/.7 and mail tensor64-lead. Do not reopen/close another actor's completed work merely to attach an audit; comments distinguish accepted evidence from future implementation. Round 71's substantive gaps are integrated; no missing reply is claimed.
 
-The original Appendix A below is retained **only as a historical 24-row experiment**: it uses **retired 65.6 MB/s SP DMA**, the obsolete fixed **1,096.2 ms** (attention/Mamba double count), and an **all-uniform** W4 head assumption. Its ms/token and “saved vs B0” values must not be compared to, or averaged with, the current Falcon W8-head table above.
+**Single next step:** run a host-only, matched-ctx64 **targeted W6 plus cubic/NF4 GPTQ comparison** from F0, preserving the tied W8 row head and separately recording generation fidelity, saturation and complete bytes. The existing broad type sensitivity supplies the order; do not rerun it as if absent. Console/SD validation is subsequent work under its existing owner.
 
-## Appendix A (historical): legacy 24-format PI/SP estimates; superseded by A0
+## Primary sources and local evidence trail
 
-Saved column compares with checked-in `w4_g32_rsp` 3,725.4 ms. SP DMA uses Tick's 65.6 MB/s (see §0). NF4/NF3 rows assume CPU expansion; `w4c3_g32` equals the `w4_g32` row (4.53 bpw, PI-bound).
+The lane corpus remains the long-form bibliography; source numbers are not assumed to equal TSV row positions. Use the primary URLs and exact local artifacts named beside each claim.
 
-|format|effective bpw|RSP cycles/8 MAC|CPU cycles/8 MAC|PI ms|SP DMA ms|CPU ms|Mamba2 + attention ms fixed|Tick token ms|saved vs w4_g32_rsp ms|cycles label|
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-|`w16_row`|16.029|2.910|0.0|9365.3|2898.0|0.0|1096.2|10461.5|-6736.1|PROJECTED row-Q15; existing w16_q15 analog|
-|`w8_lpv_row`|8.029|2.910|0.0|4691.2|1451.6|0.0|1096.2|5787.3|-2061.9|EXTRAPOLATED existing Falcon W8 LPV|
-|`w8_luv_row`|8.029|2.910|0.0|4691.2|1451.6|0.0|1096.2|5787.3|-2061.9|PROJECTED LUV lane placement analog to LPV|
-|`w8_g32`|8.529|3.785|0.0|4983.3|1542.0|0.0|1096.2|6079.5|-2354.1|PROJECTED row ledger + two group epilogues|
-|`w6_g32`|6.529|6.072|0.0|3814.8|1180.4|0.0|1096.2|4910.9|-1185.5|ASSUMED 0.65 unpack + two epilogues|
-|`w4_g32`|4.529|4.582|0.0|2646.2|818.8|0.0|1096.2|3742.4|-17.0|EXTRAPOLATED from physical W4 anchor + g32 epilogue|
-|`w4_g64`|4.279|4.144|0.0|2500.2|773.6|0.0|1096.2|3596.3|+129.1|MEASURED-PHYS kernel anchor; Falcon Tick shape extrapolation|
-|`w4m_g32`|4.529|4.582|0.0|2646.2|818.8|0.0|1096.2|3742.4|-17.0|EXTRAPOLATED same unpack cycles as W4 g32|
-|`w4m_g64`|4.279|4.144|0.0|2500.2|773.6|0.0|1096.2|3596.3|+129.1|EXTRAPOLATED same unpack cycles as W4 g64|
-|`w3m_g32`|3.529|5.672|0.0|2061.9|638.0|0.0|1096.2|3158.1|+567.3|ASSUMED 0.60 int3 + two epilogues|
-|`w2om_g32`|2.529|6.755|0.0|1477.7|457.3|0.0|1096.2|2573.8|+1151.5|ANALYTIC frozen ternary2 + two epilogues|
-|`w4o_g32`|4.529|4.582|0.0|2646.2|818.8|0.0|1096.2|3742.4|-17.0|EXTRAPOLATED same unpack cycles as W4 g32|
-|`w3_g32`|3.529|5.672|0.0|2061.9|638.0|0.0|1096.2|3158.1|+567.3|ASSUMED 0.60 int3 + two epilogues|
-|`w3o_g32`|3.529|5.672|0.0|2061.9|638.0|0.0|1096.2|3158.1|+567.3|ASSUMED same cycles as W3 g32|
-|`w2o_g32`|2.529|6.755|0.0|1477.7|457.3|0.0|1096.2|2573.8|+1151.5|ANALYTIC frozen ternary2 + two epilogues|
-|`w2o_g16`|3.029|7.630|0.0|1769.8|547.7|0.0|1096.2|2866.0|+859.4|ANALYTIC ternary2 + four epilogues|
-|`t_g32`|2.529|6.755|0.0|1477.7|457.3|0.0|1096.2|2573.8|+1151.5|ANALYTIC ternary2 + two epilogues|
-|`t_g64`|2.279|6.318|0.0|1331.6|412.1|0.0|1096.2|2427.8|+1297.6|ANALYTIC ternary2 + one epilogue|
-|`t_row`|2.029|5.880|0.0|1185.5|366.9|0.0|1096.2|2281.7|+1443.7|ANALYTIC frozen ternary row|
-|`nf4_g32`|4.530|2.920|157.8|2646.6|2892.8|19140.7|1096.2|20236.9|-16511.5|CPU Q15 expansion projected; RDP gather path unpriced|
-|`nf3_g32`|3.529|2.920|150.1|2062.1|2892.8|18208.1|1096.2|19304.3|-15578.9|CPU Q15 expansion projected; RDP gather path unpriced|
-|`bfp4_e3_g16`|4.217|5.016|0.0|2463.6|762.3|0.0|1096.2|3559.8|+165.6|ASSUMED W4 unpack + two pow2 epilogues/group|
-|`bfp4_e3_g32`|4.123|4.582|0.0|2408.9|745.4|0.0|1096.2|3505.0|+220.4|ASSUMED W4 unpack + pow2 epilogue|
-|`bfp3_e3_g16`|3.217|5.672|0.0|1879.4|581.5|0.0|1096.2|2975.5|+749.9|ASSUMED W3 unpack + two pow2 epilogues/group|
+- **N64 architecture:** NEC [VR4300 User's Manual](https://n64dev.org/p/U10504EJ7V0UMJ1.pdf), CACHE and memory chapters; SGI [RSP Programmer's Guide v1.1](https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf), issue/loads/ACC/instruction pages; Nintendo [memory §3.6](https://ultra64.ca/files/documentation/online-manuals/man-v5-1/pro-man/pro03/03-06.htm), [RDP modes §12.1](https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro12/12-01.html) and [TMEM §13.8](https://ultra64.ca/files/documentation/online-manuals/man-v5-1/pro-man/pro13/13-08.htm).
+- **Target source and measurements:** [owner decision](2026-11-console-model-decision.md), [Falcon quant study](2026-11-18_falcon_n64_quant_analysis.md), [saved-generation replay](../../experiments/quant_sweep/falcon_ctx64_generation_receipt.json), [CPU probe](2026-11-17_cpu_data_path_probe.md), [physical kernel/TLUT capture index](2026-11-17_console_quant_microbench.md), [SD traffic](2026-11-18_falcon_w8_candidate_traffic.md), [transport screen](../../codesign/rdram_placer/falcon_w8_transport_gate_receipt.json), [held-candidate acceptance contract](2026-11-18_falcon_w8_testfs_acceptance.md).
+- **Primary method evidence:** GPTQ/AWQ, QuaRot/SpinQuant/SignRot, QLoRA/NF4, any4/GPTVQ/SqueezeLLM/LQER, QuIP#/AQLM/QTIP, ParetoQ/BitNet, KIVI/KVQuant and Quamba2 are linked in the relevant answers. Their results are proxies unless a target model/result is explicitly identified.
+- **Source of truth for local formats:** [rsp_numerics.py](../../experiments/quant_sweep/rsp_numerics.py), [falcon_n64.py](../../experiments/quant_sweep/falcon_n64.py), [tick_plan_price.py](../../experiments/quant_sweep/tick_plan_price.py), [tick_falcon.py](../../experiments/quant_sweep/tick_falcon.py), [bench source](../../benchmarks/n64/rsp_weight_format_bench/main.c). The original [Tick overview](2026-11-17_tick_quant_format_pricing.md) and [attention limits](2026-11-17_attention_context_limits.md) are historical inputs; only the reconciled accounting above is current for this comparison.
 
-### Falcon Tick mapping follow-up (2026-11-18)
+## Appendix A: all registered formats and current Falcon pricing
 
-The 26/27 entry count in Appendix A0 is the review snapshot before this
-follow-up. The Falcon planner and report now expose byte layouts for all
-**27/27** registered formats on the same tied W8 row head. This is not
-27 complete decode prices. The five partial rows are `w4c3_g32`,
-`nf4_g32`, `nf3_g32`, `c4_g32`, and `c4_g16`. Cubic W4 uses its
-declared packed g32 bytes (58,856,576 B including the tied head); its
-in-lane decode has no price and does not inherit the different
-compand kernel measurement. NF rows retain the extrapolated downstream
-W16 GEMV term but mark their upstream expansion unpriced.
+**27 exact host IDs [PROJ, checked-in registry]** are mapped by current Tick. `fp32` and the ideal `t158_row` price entry are not additional registered host formats. Five rows have unpriced decoding: `w4c3_g32`, `nf4_g32`, `nf3_g32`, `c4_g32`, `c4_g16`.
 
-For mixed plans an unpriced stage no longer drops RSP work already
-accounted for elsewhere. Overlap still reports only modeled terms; the
-serial sum includes modeled SP DMA and is absent while a matrix decode
-stage is unpriced. The existing selected W8 g32 overlap came out
-unchanged at **5,693.43 ms/token** on the abstract plan; serialized
-raw-SD Falcon remains a different, uncalibrated path. This does not
-change the W8 format decision, hardware gates, or priorities.
+All rows are **Falcon body format + tied W8 row head, ctx64, FP16 KV**. Ideal bpw is **[PROJ] at K=512**, with scale/row metadata; it is not actual serialized storage. Cycles/8 are **modeled [SIM-TICK] at K=512**, not the fixture timings in Appendix B. Matrix bytes are **[PROJ]**; token prices/savings are **[SIM-TICK partial]**. Unknown decode makes the displayed token price a partial floor within this model, not a validated achievable time.
+
+| Format ID | Ideal bpw at K512 [PROJ] | Modeled RSP cyc/8 at K512 [SIM-TICK] | Matrix B [PROJ] | Partial token ms [SIM-TICK] | Saving vs W8 ms [SIM-TICK] | Status |
+|---|---:|---:|---:|---:|---:|---|
+| `w16_row` | 16.031250 | 2.913900 | 165,281,792 | 9,253.92 | -3,560.49 | Extrapolated; row scales omitted |
+| `w8_lpv_row` | 8.031250 | 2.913900 | 91,327,616 | 5,455.16 | 238.27 | Extrapolated row ledger |
+| `w8_luv_row` | 8.031250 | 2.913900 | 91,327,616 | 5,455.16 | 238.27 | Extrapolated row ledger |
+| `w8_g32` | 8.531250 | 3.789100 | 95,966,336 | 5,693.43 | 0.00 | Analytic row + group epilogue |
+| `w6_g32` | 6.531250 | 6.075200 | 77,411,456 | 4,740.33 | 953.10 | Assumed unpack |
+| `w4_g32` | 4.531250 | 4.581407 | 58,856,576 | 3,787.24 | 1,906.19 | Extrapolated W4 g64 anchor |
+| `w4_g64` | 4.281250 | 4.143807 | 56,537,216 | 3,668.10 | 2,025.33 | Legacy physical anchor; Falcon extrapolation |
+| `w4m_g32` | 4.531250 | 4.581407 | 58,856,576 | 3,787.24 | 1,906.19 | W4 g32 timing; different clipping |
+| `w4m_g64` | 4.281250 | 4.143807 | 56,537,216 | 3,668.10 | 2,025.33 | W4 g64 timing; different clipping |
+| `w3m_g32` | 3.531250 | 5.675200 | 49,579,136 | 3,310.69 | 2,382.74 | Assumed unpack |
+| `w2om_g32` | 2.531250 | 6.755200 | 40,301,696 | 2,834.14 | 2,859.29 | Analytic 2-bit + epilogue |
+| `w4o_g32` | 4.531250 | 4.581407 | 58,856,576 | 3,787.24 | 1,906.19 | Odd-grid correction assumed in sums |
+| `w3_g32` | 3.531250 | 5.675200 | 49,579,136 | 3,310.69 | 2,382.74 | Assumed unpack |
+| `w3o_g32` | 3.531250 | 5.675200 | 49,579,136 | 3,310.69 | 2,382.74 | Assumed W3 timing |
+| `w2o_g32` | 2.531250 | 6.755200 | 40,301,696 | 2,834.14 | 2,859.29 | Analytic 2-bit + epilogue |
+| `w2o_g16` | 3.031250 | 7.630400 | 44,940,416 | 3,072.41 | 2,621.02 | Analytic 2-bit + g16 epilogue |
+| `t_g32` | 2.531250 | 6.755200 | 40,301,696 | 2,834.14 | 2,859.29 | Analytic, 2-bit ternary |
+| `t_g64` | 2.281250 | 6.317600 | 37,982,336 | 2,715.00 | 2,978.43 | Analytic, 2-bit ternary |
+| `t_row` | 2.031250 | 5.880000 | 35,662,976 | 2,595.86 | 3,097.57 | Analytic, 2-bit ternary |
+| `nf4_g32` | 4.531250 | Unknown decode | 58,856,576 | ≥3,787.24 | ≤1,906.19 | LUT unknown; downstream W16 assumed |
+| `nf3_g32` | 3.531250 | Unknown decode | 49,579,136 | ≥3,310.69 | ≤2,382.74 | LUT unknown; downstream W16 assumed |
+| `w4c3_g32` | 4.531250 | Unknown decode | 58,856,576 | ≥3,787.24 | ≤1,906.19 | In-lane cubic decode unknown |
+| `bfp4_e3_g16` | 4.218750 | 5.019007 | 55,957,376 | 3,638.31 | 2,055.12 | Assumed W4 + shift epilogue |
+| `bfp4_e3_g32` | 4.125000 | 4.581407 | 55,087,616 | 3,593.64 | 2,099.79 | Assumed W4 + shift epilogue |
+| `bfp3_e3_g16` | 3.218750 | 5.675200 | 46,679,936 | 3,161.77 | 2,531.66 | Assumed W3 + shift epilogue |
+| `c4_g32` | 4.531250 | Unknown decode | 58,856,576 | ≥3,787.24 | ≤1,906.19 | Mu-law lookup unknown |
+| `c4_g16` | 5.031250 | Unknown decode | 63,495,296 | ≥4,025.51 | ≤1,667.92 | Mu-law lookup unknown |
+
+**Metadata rules [PROJ, `Fmt.bpw`]:** ordinary code bits are `ceil(log2(level_count))`. Group-Q6 formats add `16/group + 16/K` bits; row formats add `16/K`; BFP adds `3/group + 16/K`. Thus ordinary ternary occupies two code bits; the C4 grid has fifteen levels but still requires four code bits. Actual padding and codebook/framing bytes must be added separately. At K=768 the row-base contribution is **0.020833333 bpw**, rather than **0.031250 at K512 [PROJ]**.
+
+**W16 caveat:** the table deliberately shows the reproducible current Tick output with missing row scales; §0 gives the metadata-corrected analytical result. The source's “physical anchor” label for W4 g64 means a legacy kernel calibration followed by Falcon extrapolation, not a full-format physical Falcon result.
+
+**Partial-stage caveat:** for cubic/C4, the known RSP subtotal includes the W8 head and omits unknown body decode; it is not a zero-cost body. NF rows retain downstream W16-GEMV assumptions but have unpriced expansion. The serial modeled sum is absent for these partial rows. LUT SP-DMA expansion factors are assumptions and even scale metadata in the simplified model; they are not packer receipts. No new physical constant was inferred from the fast microbench.
+
+## Verification performed for this final review
+
+**[HOST-TEST]** Current Tick suites passed **7 tests in 0.04 s**; RSP numerical references passed **12 tests**; scale-floor regressions passed **3 tests**, with **665.19 ms** host execution for that invocation. The combined command exited successfully in **3.48 s** as reported by Remote Desktop Commander. The Falcon model was not loaded. This review ran current Tick calculations, registry/metadata accounting and the exact accumulator reference; it did not claim a new emulator ROM run.
+
+The Falcon numerical environment has Torch but no pytest; use the existing repo environment for pytest and the direct RSP test entry point. No packages were installed.
+
+```sh
+cd /Volumes/NVM/AI_Coding_Projects/Tensor64
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:experiments/quant_sweep .venv/bin/python -m pytest -q -p no:cacheprovider experiments/quant_sweep/test_tick_falcon.py experiments/quant_sweep/test_tick_plan_price.py
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:experiments/quant_sweep /Volumes/NVM/AI_Agent_Runtime/venvs/t64-falcon-fp-20261117/bin/python experiments/quant_sweep/test_rsp_numerics.py
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:experiments/quant_sweep /Volumes/NVM/AI_Agent_Runtime/venvs/t64-falcon-fp-20261117/bin/python -c 'import runpy; x=runpy.run_path("tests/test_quant_sweep_scale_floor.py"); fs=[v for k,v in x.items() if k.startswith("test_")]; [f() for f in fs]; print(len(fs), "scale-floor tests passed")'
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:experiments/quant_sweep .venv/bin/python experiments/quant_sweep/tick_falcon.py
+git diff --check -- docs/research_notes/2026-11-17_n64_numerics_design_study.md docs/research_notes/RESULT.md
+```
+
+A machine-readable source/format/arithmetic receipt is retained in the lane as `final-review-receipt.json`. It records source hashes, the full current grid, partial-stage flags, exact W6 templates and metadata corrections. Verification establishes the stated model and arithmetic, not decoder quality, complete implementation or device utilization.
