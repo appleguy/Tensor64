@@ -138,3 +138,68 @@ success is not a release receipt. Verify exact installed image and open
 module separately, and use the P2P executable only if explicitly
 admitted. Probe failures leave admission closed; do not automatically
 change settings to satisfy it.
+
+## One-time live-server console recovery (offline handoff)
+
+The migration lane's H5Viewer result shows the host enumerated and read
+the streamed ISO; it does not prove Linux userspace was reached. A black
+KVM after kernel handoff is consistent with a display-mode handoff, but
+is not a boot-failure diagnosis. Only `web-w680-shrink` controls boot,
+BMC and disks before installed-Linux handoff. Keep PXE offline. This is
+a sourced fallback to try, not tested on W680 by Tensor64 Lead.
+
+- Use the verified existing H5Viewer local ISO stream. On the chosen
+  GRUB entry, press `e`; on the existing `linux .../vmlinuz` line,
+  remove `quiet`/`splash` if present and put
+  `nomodeset console=tty0 systemd.show_status=1` **before** the
+  existing `---`. Leave the initrd, existing media args and storage
+  untouched; boot the edited entry once with Ctrl-X or F10. No
+  `autoinstall` argument or saved GRUB change. Linux's
+  [nomodeset documentation](https://docs.kernel.org/admin-guide/kernel-parameters.html#nomodeset)
+  describes firmware-framebuffer fallback: it does not select AST over
+  NVIDIA or restore a framebuffer the firmware didn't leave available.
+  [systemd.show_status](https://www.freedesktop.org/software/systemd/man/latest/systemd.html)
+  adds userspace progress rather than changing modes.
+- If KVM stays black, use serial **only** if the existing SOL path and
+  UART/speed are actually mapped. The
+  [ASUS BIOS manual, §7.11](https://dlcdnets.asus.com/pub/ASUS/mb/LGA1700/Pro_WS_W680-ACE_IPMI/E23138_Pro_WS_W680-ACE_BIOS_Manual_EM_V2_WEB.pdf)
+  documents two firmware redirection choices, not their Linux tty
+  mapping. When the proven mapping is, for example, ttyS1 at 115200
+  8N1, append `console=ttyS1,115200n8` after `console=tty0` before
+  `---`. This is an example, not a W680 probe result. Match the
+  known SOL baud/format; do not guess ttyS0 or enable/change BMC or
+  firmware redirection as a side effect. See the
+  [Linux serial console](https://docs.kernel.org/admin-guide/serial-console.html).
+- To tell a headless boot from a hang, check the existing DHCP lease
+  view for the **host NIC MAC** and a timestamp after this boot.
+  The BMC MAC/IP and previous Windows IP are not proof of installer
+  networking. If a local/serial shell is visible, `ip -br address`,
+  `cat /proc/cmdline` and `ls /var/log/installer` distinguish active
+  userspace from an old lease. A new lease alone proves neither
+  Subiquity nor disk readiness. Canonical's
+  [installer SSH instructions](https://github.com/canonical/subiquity/blob/main/doc/tutorial/operate-server-installer.rst#connecting-to-the-installer-over-ssh)
+  and [security notes](https://github.com/canonical/subiquity/blob/main/doc/explanation/security-overview.rst)
+  describe per-boot credentials shown on an accessible console after
+  networking. Verify that session's host-key fingerprint; never reuse
+  Windows credentials or mail the installer password. If no video,
+  proven serial, or authenticated live SSH, stop without a storage step.
+
+### Linux production and P2P are separate admissions
+
+On the installed host and only after handoff, record the **loaded** module
+flavor/version from `/proc/driver/nvidia/version` and, as a cross-check,
+`modinfo -F license nvidia`; the latter identifies the on-disk module.
+Pin `uname -r`, driver and CUDA/Torch, then record GPU UUID-to-PCI mapping.
+The [NVIDIA open-module README](https://github.com/NVIDIA/open-gpu-kernel-modules)
+documents supported architectures and matching user-space components;
+it does not guarantee CUDA peer support for the 3090/3070 pair.
+
+Start by qualifying Tensor64 on the 3090 alone after its own admitted
+smoke. Keep the 3070 and LLM lease-back fenced until separately admitted.
+If the exclusive two-UUID peer canary passes, qualify the actual
+two-device workload against the same workload and UUID order with
+[`NCCL_P2P_DISABLE=1` as a per-process control](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/env.html#nccl-p2p-disable)
+if it uses NCCL. Compare end-to-end throughput, output correctness and
+peak memory; do not enable P2P globally from topology or the microbench
+alone. A peer failure is not a reason to flip ACS/IOMMU or patch the
+driver. Single-GPU production remains the fallback.
