@@ -1,0 +1,47 @@
+{
+  "scope": "CPU tokenizer/holdout preflight; no trained model scored",
+  "arms": {
+    "2048": {
+      "answer_bytes": 76355,
+      "context": 512,
+      "gen_max": 128,
+      "max_input": 152,
+      "max_prompt": 52,
+      "panel_sha256": {
+        "fixed95_references.jsonl": "1679373d1f996bc21c05c3c06c133988717a0151f4f2edf450e172ab1227eac4",
+        "panel391.jsonl": "5593b9d1ff926eaf3ad2ce0ed2e963d77a026144e80fa6c045985a5380aaecd1"
+      },
+      "rows": 486,
+      "scoring_abi": "t64-next-label-v2",
+      "tokenizer_sha256": "b6dca7ac5eaa2e71132e209fad69012cc9ebbaf3b9abab7b149525e9ca7058e5"
+    },
+    "4096": {
+      "answer_bytes": 76355,
+      "context": 512,
+      "gen_max": 128,
+      "max_input": 134,
+      "max_prompt": 44,
+      "panel_sha256": {
+        "fixed95_references.jsonl": "1679373d1f996bc21c05c3c06c133988717a0151f4f2edf450e172ab1227eac4",
+        "panel391.jsonl": "5593b9d1ff926eaf3ad2ce0ed2e963d77a026144e80fa6c045985a5380aaecd1"
+      },
+      "rows": 486,
+      "scoring_abi": "t64-next-label-v2",
+      "tokenizer_sha256": "5d42c7c3697a7a95a401a14b55453d7473feac28417ceec94450a2de3cd6625f"
+    },
+    "8192": {
+      "answer_bytes": 76355,
+      "context": 512,
+      "gen_max": 128,
+      "max_input": 111,
+      "max_prompt": 42,
+      "panel_sha256": {
+        "fixed95_references.jsonl": "1679373d1f996bc21c05c3c06c133988717a0151f4f2edf450e172ab1227eac4",
+        "panel391.jsonl": "5593b9d1ff926eaf3ad2ce0ed2e963d77a026144e80fa6c045985a5380aaecd1"
+      },
+      "rows": 486,
+      "scoring_abi": "t64-next-label-v2",
+      "tokenizer_sha256": "4918b86541f7e04e9341513aaf1c3f7199573d283777fa81483d0cda30d91919"
+    }
+  }
+}

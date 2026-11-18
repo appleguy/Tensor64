@@ -29,7 +29,7 @@ Load check: all three 20-step CPU smokes below load every bin through the real t
 | 4K | 926.8M | 1.206x tokens for the same text |
 | 8K LFM3 | 930.0M | 1.055x |
 
-Per-step FLOPs differ only by the head/embedding terms (about 0.35% of params); the transformer body, MoE and Engram are identical. Compute match is by bytes, not tokens: same tokens/update (131,072 = 16 x 256 x 32), steps scaled by tokens-per-byte so every arm sees the same text bytes (frozen recipe is 50,000 steps = 6.55B tokens):
+The transformer body, MoE and Engram geometry is the same; the head/embedding cost differs. The primary schedule below matches approximate **text exposure, not FLOPs**: same tokens/update (131,072 = 16 x 256 x 32), steps scaled by tokens-per-byte (frozen recipe is 50,000 steps = 6.55B tokens). Keep actual tokens, bytes and runtime separate; parameter share is not a FLOPs measurement:
 
 | arm | steps |
 |---|---|
@@ -37,7 +37,7 @@ Per-step FLOPs differ only by the head/embedding terms (about 0.35% of params); 
 | 4K | 60,288 (50,000 x 1.2058) |
 | 8K LFM3 | 52,730 (50,000 x 1.0546) |
 
-Epoch coverage: 2K 1,136.8M tokens (8.19 passes of 9.31B tokens seen), 4K 964.6M (8.19 passes), 8K 843.7M (8.19 passes); the same text passes (bytes-matched, so passes are equal by construction). If compute, not bytes, must be equal, run all at 50,000 steps and report BPB at equal tokens as a secondary column.
+The source pools have about 1,136.8M / 964.6M / 843.7M tokens; cumulative scheduled tokens are about 9.31B / 7.90B / 6.91B, respectively. These ratios are aggregate exposure estimates, not exactly 8.19 chronological passes under the weighted sampler. A 50,000-step checkpoint is an equal-token sensitivity, not exact equal compute.
 
 ## 3. Pretrain commands (GPU, one arm at a time; each arm is a separate SAVE)
 
@@ -182,7 +182,9 @@ Do not use the historical rows to infer a usable KD signal or superiority of a m
 ```
 $P -B experiments/g2b_sft_design/retro_run/d640/tok4k8k/eval_bpb.py --ckpt <final.pt> --tokenizer <tok> --out <arm>.json --device cuda
 ```
-Evaluates fixed95 and panel391 (`/Volumes/NVM/Tensor64-Private/working/t-train18-20261114/sealed-holdout-v1/`). Reports `answer_bpb` (sum answer-token NLL, EOS excluded, / answer UTF-8 bytes / ln 2; comparable across tokenizers), `tokens_per_byte`, `eos_nll`, `eos_top1`, and `clean_end_rate` (greedy decode ends in EOS with no 8-gram repeated 3+ times). Also record pretrain val BPB on the retokenized val bins (bytes from `retok_manifest.json`) at matched bytes seen.
+Evaluates fixed95 and panel391 (`/Volumes/NVM/Tensor64-Private/working/t-train18-20261114/sealed-holdout-v1/`). Reports `answer_bpb` (sum answer-token NLL, EOS excluded, / answer UTF-8 bytes / ln 2), `tokens_per_byte`, `eos_nll`, `eos_top1`, and `clean_end_rate` (greedy decode ends in EOS with no 8-gram repeated 3+ times). Clean-ending is measured at the same deployed **token** cap, not the same number of output bytes. Also record pretrain val BPB on the retokenized val bins (bytes from `retok_manifest.json`) at matched bytes seen.
+
+Use only scorer ABI `t64-next-label-v2`: the old evaluator shifted already-aligned template labels a second time, scoring the wrong conditional answer and EOS probabilities. It also silently truncated examples while keeping their original byte denominator. V2 refuses incomplete, non-round-trip, or over-window rows before scoring. Match the two panel hashes, row keys, per-row byte lengths, context and generation cap across arms. With `--audit-only`, all three pinned tokenizers accept all 486 sealed rows over the same 76,355 answer bytes; see [the preflight receipt](eval_bpb_panel_abi_v2.json). This is not a trained quality result.
 
 ## 6. Decision rule
 
@@ -204,7 +206,7 @@ Compare on pooled fixed95+panel391 after SFT (KD-off arms for the tokenizer deci
 Command (variant V = 2k, 4k or 8k, D = data dir, TK = tokenizer, A = this dir):
 `PYTHONPATH=. python -B experiments/t64_quality/train_t64cs_d640.py --data-dir $D --save-dir $O --tokenizer $TK --arch-file $A/arch_$V.json --seed 1996 --steps 20 --batch-size 2 --seq-len 128 --grad-accum 1 --mix fineweb=0.17,tinystories=0.53,instruct=0.30 --no-persona-eval --device cpu --lr 0.0004 --lr-schedule wsd --wsd-cooldown-frac 0.15 --min-lr-frac 0.1 --warmup 5 --weight-decay 0.1 --engram-lr-mult 5.0 --aux-coef 0.01 --qat-start-frac 0 --qat-bits 4 --qat-scale q15 --log-every 5 --val-every 20 --val-seqs 8 --ckpt-every 20 --finite-guard abort --moe-dispatch static`
 
-`eval_bpb.py --smoke` on the 4K smoke checkpoint: 5.33 BPB over 6 items (untrained, pipeline check only).
+Historical 5.33 BPB pilot used the superseded shifted evaluator; do not reuse that number. The v2 pipeline has a six-row CPU random-model smoke, not a trained quality comparison.
 
 ## 8. SC64 tokenizer cart asset and byte cost (t-train.34)
 

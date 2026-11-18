@@ -5,7 +5,7 @@ eos_nll    = NLL of the closing EOS (reported per item mean; not in BPB).  eos_t
 clean_end  = greedy decode from the prompt (--gen-max tokens); clean if EOS is emitted before the limit and no 8-gram repeats 3+ times.
 Panels: fixed95 (question -> neutral_reference) and panel391 (prompt -> answer) from sealed-holdout-v1 (private).
 usage: eval_bpb.py --ckpt CK --tokenizer TOK [--out J] [--limit N] [--gen-max 128] [--smoke]   (--smoke: tiny random model)"""
-import argparse, json, math, sys
+import argparse, hashlib, json, math, sys
 from pathlib import Path
 import torch
 import torch.nn.functional as F
@@ -18,13 +18,44 @@ HOLD = Path('/Volumes/NVM/Tensor64-Private/working/t-train18-20261114/sealed-hol
 EOS = T.EOS
 
 
-def items():
+FILES = ('fixed95_references.jsonl', 'panel391.jsonl')
+
+
+def items(hold=HOLD):
     out = []
-    for l in open(HOLD / 'fixed95_references.jsonl'):
-        r = json.loads(l); out.append(('fixed95', r['question'], r['neutral_reference']))
-    for l in open(HOLD / 'panel391.jsonl'):
-        r = json.loads(l); out.append(('panel391', r['prompt'], r['answer']))
+    for file, panel, question, answer in zip(FILES, ('fixed95', 'panel391'),
+                                              ('question', 'prompt'), ('neutral_reference', 'answer')):
+        for i, line in enumerate((hold / file).read_text(encoding='utf-8').split('\n'), 1):
+            if line:
+                r = json.loads(line)
+                out.append((f'{panel}:{i}', panel, r[question], r[answer]))
     return out
+
+
+def prepare(tok, row, context, gen_max):
+    key, panel, q, ans = row
+    # T.chat returns input/next-label pairs; a second shift scores t+2
+    # and loses the real answer-adjacent EOS logit.
+    x, y = T.chat(tok, [('user', q), ('assistant', ans)])
+    nb = len(ans.encode('utf-8'))
+    first = next(i for i, label in enumerate(y) if label != T.IGNORE)
+    gen_prompt = x[:first + 1]
+    answer = y[first:-1]
+    if (not nb or not answer or y[-1] != EOS or any(t < len(T.NAMES) for t in answer)
+            or gen_prompt[-1] != T.ASSISTANT or tok.decode(answer, skip_special_tokens=False) != ans
+            or tok.decode(gen_prompt[2:-2], skip_special_tokens=False) != q):
+        raise ValueError(f'{key}: incomplete/non-round-trip text or corrupt role/answer/EOS alignment')
+    if len(x) > context or len(gen_prompt) + max(0, gen_max - 1) > context:
+        raise ValueError(f'{key}: fixed window does not fit complete scoring/generation; no truncation')
+    return key, panel, x, y, gen_prompt, nb
+
+
+def measure(logits, labels):
+    y = labels.to(torch.int64)
+    nll = F.cross_entropy(logits.float(), y, ignore_index=T.IGNORE, reduction='none')
+    body = (y != T.IGNORE) & (y != EOS)
+    return {'ans_nll_sum': float(nll[body].sum()), 'ans_tokens': int(body.sum()),
+            'eos_nll': float(nll[-1]), 'eos_top1': bool(int(logits[-1].argmax()) == EOS)}
 
 
 def repeats(ids, n=8, k=3):
@@ -42,11 +73,33 @@ def main():
     ap.add_argument('--ckpt'); ap.add_argument('--tokenizer', required=True, type=Path); ap.add_argument('--out', type=Path)
     ap.add_argument('--limit', type=int, default=0); ap.add_argument('--gen-max', type=int, default=128)
     ap.add_argument('--device', default='cpu'); ap.add_argument('--threads', type=int, default=8); ap.add_argument('--smoke', action='store_true')
+    ap.add_argument('--holdout-dir', type=Path, default=HOLD)
+    ap.add_argument('--audit-only', action='store_true', help='validate all paired rows without loading a checkpoint')
+    ap.add_argument('--audit-context', type=int, default=512)
     a = ap.parse_args()
+    if a.limit < 0 or a.gen_max < 0 or a.audit_context < 1:
+        ap.error('limit/gen-max must be nonnegative and audit-context positive')
+    if not a.audit_only and not (a.ckpt or a.smoke):
+        ap.error('specify --ckpt, --smoke or --audit-only')
     torch.set_num_threads(a.threads)
+    tok = T.load_tokenizer(a.tokenizer)
+    declared = items(a.holdout_dir)
+    if a.limit:
+        declared = declared[:a.limit]
+    if not declared:
+        ap.error('empty evaluation panel')
+    provenance = {'scoring_abi': 't64-next-label-v2', 'gen_max': a.gen_max,
+                  'tokenizer_sha256': hashlib.sha256(a.tokenizer.read_bytes()).hexdigest(),
+                  'panel_sha256': {f: hashlib.sha256((a.holdout_dir / f).read_bytes()).hexdigest() for f in FILES}}
+    if a.audit_only:
+        checked = [prepare(tok, r, a.audit_context, a.gen_max) for r in declared]
+        print(json.dumps(dict(provenance, rows=len(checked), context=a.audit_context,
+                              max_input=max(len(r[2]) for r in checked),
+                              max_prompt=max(len(r[4]) for r in checked),
+                              answer_bytes=sum(r[5] for r in checked)), sort_keys=True))
+        return
     from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid
     from experiments.t64_quality.qat_bits_v1 import apply_qat_bits
-    tok = T.load_tokenizer(a.tokenizer)
     if a.smoke:
         cfg = T64CSConfig(vocab_size=tok.get_vocab_size(), d_model=64, n_heads=2, n_kv_heads=1, head_dim=32, max_seq_len=512,
                           n_physical_layers=1, loops=1, shared_ffn_hidden=64, num_experts=2, expert_ffn_hidden=64, top_k=1,
@@ -57,6 +110,7 @@ def main():
         cfg = T64CSConfig(**ck['arch_config'])
     if cfg.vocab_size != tok.get_vocab_size():
         sys.exit(f'vocab mismatch: model {cfg.vocab_size} tokenizer {tok.get_vocab_size()}')
+    its = [prepare(tok, r, cfg.max_seq_len, a.gen_max) for r in declared]
     apply_qat_bits(4)
     m = T64CSHybrid(cfg).to(a.device)
     m.set_qat_scale('q15'); m.moe_dispatch = 'static'
@@ -66,31 +120,17 @@ def main():
     if ck is not None:
         m.load_state_dict(ck['model_state_dict'], strict=True)
     m.enable_qat(True); m.eval()
-    its = items()[:a.limit] if a.limit else items()
     agg = {}
     rows = []
-    for panel, q, ans in its:
-        ids, labels = T.chat(tok, [('user', q), ('assistant', ans)])
-        if len(ids) > cfg.max_seq_len:
-            ids, labels = ids[:cfg.max_seq_len], labels[:cfg.max_seq_len]
-        x = torch.tensor([ids[:-1]], device=a.device); y = torch.tensor([labels[1:]], device=a.device)
+    for key, panel, ids, labels, prompt, nb in its:
+        x = torch.tensor([ids], device=a.device); y = torch.tensor(labels, device=a.device)
         logits, _ = m(x)
-        nll = F.cross_entropy(logits[0].float(), y[0], ignore_index=-100, reduction='none')
-        lab = (y[0] != -100)
-        eos_pos = lab & (y[0] == EOS)
-        body = lab & ~eos_pos
-        nb = len(ans.encode('utf-8'))
-        last = int(torch.nonzero(lab).max())
-        d = {'panel': panel, 'bytes': nb, 'ans_nll_sum': float(nll[body].sum()), 'ans_tokens': int(body.sum()),
-             'eos_nll': float(nll[eos_pos].sum()) if eos_pos.any() else float('nan'),
-             'eos_top1': bool(eos_pos.any() and int(logits[0, last].argmax()) == EOS)}
+        d = {'row': key, 'panel': panel, 'bytes': nb, **measure(logits[0], y)}
         if a.gen_max > 0:
-            pi, _ = T.chat(tok, [('user', q), ('assistant', 'x')])
-            prompt = pi[:pi.index(T.ASSISTANT) + 1]
             cur = prompt[:]
             ended = False
             for _ in range(a.gen_max):
-                lg, _ = m(torch.tensor([cur[-cfg.max_seq_len:]], device=a.device))
+                lg, _ = m(torch.tensor([cur], device=a.device))
                 nxt = int(lg[0, -1].argmax()); cur.append(nxt)
                 if nxt == EOS:
                     ended = True; break
@@ -106,7 +146,8 @@ def main():
                'clean_end_rate': (g['clean'] / g['n']) if a.gen_max > 0 else None} for k, g in agg.items()}
     print(json.dumps(res, indent=1))
     if a.out:
-        a.out.write_text(json.dumps({'ckpt': a.ckpt, 'tokenizer': str(a.tokenizer), 'summary': res, 'rows': rows}))
+        a.out.write_text(json.dumps({**provenance, 'context': cfg.max_seq_len, 'ckpt': a.ckpt,
+                                     'tokenizer': str(a.tokenizer), 'summary': res, 'rows': rows}, allow_nan=False))
 
 
 if __name__ == '__main__':
