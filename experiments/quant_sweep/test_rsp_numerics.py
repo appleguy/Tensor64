@@ -155,6 +155,45 @@ def test_twos_complement_grids_do_not_clip_positive_extreme():
         assert float(err[pos].max()) < 1e-3, (name, float(err[pos].max()))
 
 
+def test_near_zero_rows_quantize_to_zero_not_nan():
+    """b-5fbif.11: Falcon mamba.in_proj has output rows with amax 1e-37..1e-16 (layers.11 rows 476/1244,
+    layers.22 rows 99/867, lanes-854). An fp16 row base rounds those to 0; the scale must be floored
+    (2**-14) and the row must dequantize to exact zeros, never NaN/inf."""
+    torch.manual_seed(5)
+    w = torch.randn(8, 128) * 1e-3
+    w[0] = torch.randn(128) * 1e-19
+    w[1] = torch.randn(128) * 1e-30
+    w[2] = 0.0
+    eye = torch.eye(128).double()
+    for name in ('w4_g32', 'w4_g64', 'w8_g32', 'w8_lpv_row', 'bfp4_e3_g16', 'c4_g32',
+                 'w3_g32', 'w2o_g16', 't_g32'):
+        f = R.FORMATS[name]
+        for q in ('rtn', 'gptq'):
+            qw = R.quantize_rtn(w, f) if q == 'rtn' else R.quantize_gptq(w, eye, f)
+            dq = qw.dequant()
+            assert torch.isfinite(dq).all(), (name, q)
+            assert float(dq[:3].abs().max()) < 1e-6, (name, q, float(dq[:3].abs().max()))
+        # whole-matrix underflow (every row base rounds to 0 in fp16): GPTQ's up-front row base too
+        tiny = torch.randn(4, 128) * 1e-20
+        qw = R.quantize_gptq(tiny, eye, f)
+        assert torch.isfinite(qw.dequant()).all() and float(qw.dequant().abs().max()) < 4 * R.SCALE_FLOOR, (name, 'tiny')
+    st = '/Volumes/NVM/models/huggingface/hub/models--tiiuae--Falcon-H1-Tiny-90M-Instruct/snapshots/e6389502a0b12cd8da894b395ba5bf7436873b16/model.safetensors'
+    if Path(st).exists():
+        from safetensors import safe_open
+        with safe_open(st, 'pt') as fh:
+            row = fh.get_slice('model.layers.11.mamba.in_proj.weight')[476].float().unsqueeze(0)
+        assert float(row.abs().max()) < 1e-10
+        for name in ('w4_g64', 'w8_g32', 'c4_g32'):
+            qw = R.quantize_rtn(row, R.FORMATS[name])
+            assert torch.isfinite(qw.dequant()).all() and float(qw.scode.min()) >= 0, name
+
+
+def test_companded_levels_are_monotone_and_zero_free():
+    lv = R.FORMATS['c4_g32'].lv
+    assert len(lv) == 15 and (lv[1:] > lv[:-1]).all() and float(lv[7]) == 0.0
+    assert abs(float(lv[-1]) - 32767) < 2 and abs(float(lv[0]) + 32767) < 2
+
+
 if __name__ == '__main__':
     for k, v in list(globals().items()):
         if k.startswith('test_'):

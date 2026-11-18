@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Tick ms/token for Falcon-H1-Tiny-90M weight-format plans at context 64 (b-5fbif.11, SIM-TICK).
+
+Per-matrix pricing, same byte/cycle model as tick_plan_price.py (b-5fbif.8) — PI FLOOR at the
+MEASURED-PHYS 2.4078 ticks/B, SP DMA at 65.6 MB/s x 1.0427, RSP cycles/MAC per format (only
+w4_g64 0.518 is MEASURED-PHYS; the rest carry their own label). Fixed per-token Falcon events are
+frozen copies of codesign/event_sim/checkpoint_tick.predict(falcon, 64) for the pinned geometry
+(24 layers, d 512, 8/2 heads x 64, FFN 768, Mamba2 d_ssm 768/d_state 64/n_heads 24,
+in_proj 1688x512, out_proj 512x768, vocab 32768 tied):
+
+  Mamba2 prep/scan/gate 332.19 ms (MEASURED-PHYS aggregate)
+  attention rope/dots/softmax/other 5.55 + 179.91 + 34.76 + 335.87 ms (SIM-TICK)
+  attention reduce at fp16 KV 207.90 ms; it scales with KV bytes per element
+  MLP/norm/other residual 741.09 ms (SIM-TICK), vocab head 842.13 ms (MEASURED-PHYS)
+
+Weights overlap (max of PI, SP DMA, RSP) and attention is added, as in tick_plan_price; the
+conservative serial sum (PI + decode + fixed) is reported as token_ms_serial.
+
+  python3 tick_falcon.py            -> the format grid for the note
+"""
+from __future__ import annotations
+
+import math
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tick_plan_price as TP  # noqa: E402
+
+PI_TICKS_PER_BYTE, TICKS_PER_MS = TP.PI_TICKS_PER_BYTE, TP.TICKS_PER_MS
+SP_DMA_BYTES_PER_S, SP_DMA_PI_SLOWDOWN = TP.SP_DMA_BYTES_PER_S, TP.SP_DMA_PI_SLOWDOWN
+RSP_MHZ = TP.RSP_MHZ
+ROW_CYC, EPI = TP._row_cyc, TP.T_EPI64
+ANCHOR = TP.ANCHOR
+
+LAYERS = 24
+MATS = [('q_proj', 512, 512), ('k_proj', 128, 512), ('v_proj', 128, 512), ('o_proj', 512, 512),
+        ('in_proj', 1688, 512), ('out_proj', 512, 768),
+        ('gate_proj', 768, 512), ('up_proj', 768, 512), ('down_proj', 512, 768)]
+HEAD = ('lm_head', 32768, 512)
+
+FIXED_MS = {'mamba': 332.19, 'residual_mlp_norm': 741.09, 'head': 842.13}
+ATTN = {'rope': 5.55, 'dots': 179.91, 'softmax': 34.76, 'other': 335.87, 'reduce_fp16': 207.90}
+# ANALYTIC: normalized 512-block WHT = log2(512)=9 add/sub passes x 512 lanes = 4608 scalar ops
+# (576 8-lane RSP instructions) per body matrix per token = 9.2 us at 62.5 MHz.
+HAD_MS_PER_MATRIX = 0.0092
+
+# format -> (code bits, group or 'row', scale bytes per group, row-base bytes, cycles/MAC fn, label, dmem factor)
+PRICE = dict(TP.PRICE)
+PRICE['c4_g32'] = (4, 32, 2, 2, None, 'UNPRICED LUT (mu-law DMEM table); RSP runs a W16 row kernel, lower bound', 4.0)
+PRICE['c4_g16'] = (4, 16, 2, 2, None, 'UNPRICED LUT (mu-law DMEM table); lower bound', 4.0)
+KV_BYTES = dict(TP.KV_BYTES)
+RDARAM = {'stock': 4 << 20, 'expanded': 8 << 20}
+SD64 = 64 << 20
+
+
+def mat_cost(fmt: str, out: int, inp: int, count: int = 1) -> dict:
+    bits, g, sb, rb, cyc, label, dm = PRICE[fmt]
+    groups = 1 if g == 'row' else math.ceil(inp / g)
+    b = math.ceil(out * inp * bits / 8) + out * groups * sb + out * rb
+    b = int(math.ceil(b)) * count
+    rsp_ms = None if cyc is None else out * inp * count * cyc(inp) / (RSP_MHZ * 1e3)
+    return {'bytes': b, 'pi_ms': b * PI_TICKS_PER_BYTE / TICKS_PER_MS,
+            'sp_ms': b * dm / SP_DMA_BYTES_PER_S * SP_DMA_PI_SLOWDOWN * 1e3,
+            'rsp_ms': rsp_ms, 'macs': out * inp * count, 'label': label}
+
+
+def attention_ms(kv: str = 'fp16', ctx: int = 64) -> float:
+    if ctx != 64:
+        raise ValueError('only ctx 64 priced here')
+    if kv == 'fp32':
+        kv = 'fp16'  # weight study: KV held at fp16 unless a KV format is named
+    bpe = KV_BYTES[kv]
+    return ATTN['rope'] + ATTN['dots'] + ATTN['softmax'] + ATTN['other'] + ATTN['reduce_fp16'] * bpe / 2.0
+
+
+def fits(b: int) -> str:
+    if b <= RDARAM['stock']:
+        return 'RDRAM 4 MiB (stock)'
+    if b <= RDARAM['expanded']:
+        return 'RDRAM 4 MiB stock / 8 MiB expanded'
+    if b <= SD64:
+        return 'SC64 SDRAM 64 MiB (resident)'
+    return 'SC64 SDRAM 64 MiB resident core + SD stream'
+
+
+def plan_cost(plan: dict, head: str = 'w8_lpv_row', kv: str = 'fp16', ctx: int = 64,
+              had: bool = False) -> dict:
+    """plan: {matrix name: fmt} for all layers, or {(layer, name): fmt}; plan['default'] fills the rest."""
+    tot = {'bytes': 0, 'pi_ms': 0.0, 'sp_ms': 0.0, 'rsp_ms': 0.0, 'macs': 0}
+    labels, unpriced = set(), []
+    for li in range(LAYERS):
+        for name, o, i in MATS:
+            f = plan.get((li, name), plan.get(name, plan.get('default')))
+            c = mat_cost(f, o, i)
+            labels.add(f'{f}: {c["label"]}')
+            if c['rsp_ms'] is None:
+                unpriced.append(f)
+            for k in tot:
+                tot[k] += (c[k] or 0.0) if k != 'rsp_ms' else (c[k] or 0.0)
+    c = mat_cost(head, HEAD[1], HEAD[2])
+    labels.add(f'{head}: {c["label"]}')
+    if c['rsp_ms'] is None:
+        unpriced.append(head)
+    for k in tot:
+        tot[k] += c[k] or 0.0
+    attn = attention_ms(kv, ctx)
+    fixed = FIXED_MS['mamba'] + FIXED_MS['residual_mlp_norm'] + FIXED_MS['head']
+    if unpriced:
+        # no RSP decode price: the decoded (2-byte Q15) stream must reach DMEM, so SP DMA is a lower bound
+        sp = tot['sp_ms']
+        weights = max(tot['pi_ms'], sp)
+        bound = 'pi_ms' if tot['pi_ms'] >= sp else 'sp_ms'
+    else:
+        weights = max(tot['pi_ms'], tot['sp_ms'], tot['rsp_ms'])
+        bound = max(('pi_ms', 'sp_ms', 'rsp_ms'), key=lambda k: tot[k])
+    body_bytes = tot['bytes']
+    had_ms = round(HAD_MS_PER_MATRIX * LAYERS * len(MATS) / 1000.0, 2) if had else 0.0
+    return {**{k: round(v, 2) if isinstance(v, float) else v for k, v in tot.items()},
+            'bpw': round(body_bytes * 8 / tot['macs'], 4), 'attention_ms': round(attn, 2),
+            'fixed_ms': round(fixed, 2), 'kv': kv, 'ctx': ctx, 'had_ms': had_ms,
+            'weights_ms_overlap': round(weights, 2), 'token_ms': round(weights + fixed + attn + had_ms, 2),
+            'token_ms_serial': round(tot['pi_ms'] + (tot['rsp_ms'] or 0) + fixed + attn + had_ms, 2),
+            'bound': bound, 'unpriced': sorted(set(unpriced)), 'bytes': body_bytes, 'fits': fits(body_bytes),
+            'labels': sorted(labels)}
+
+
+if __name__ == '__main__':
+    import json
+    for f in ('w16_row', 'w8_lpv_row', 'w8_g32', 'w4_g32', 'w4_g64', 'bfp4_e3_g16', 'c4_g32',
+              'w3_g32', 'bfp3_e3_g16', 'w2o_g16', 't_g32', 't_g64', 'nf4_g32'):
+        head = 'w8_lpv_row' if f != 'nf4_g32' else 'w4_g32'
+        r = plan_cost({'default': f}, head=head, kv='fp16')
+        print(f, json.dumps({k: r[k] for k in ('bpw', 'bytes', 'pi_ms', 'sp_ms', 'rsp_ms',
+                                               'attention_ms', 'token_ms', 'bound', 'fits')}))

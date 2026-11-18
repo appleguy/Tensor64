@@ -29,6 +29,11 @@ import torch
 
 S16_MIN, S16_MAX = -32768, 32767
 TWO48, TWO47, TWO32, TWO31 = 2.0 ** 48, 2.0 ** 47, 2.0 ** 32, 2.0 ** 31
+# fp16 scale floor (b-5fbif.11): Falcon's Mamba in_proj has output rows with amax 1e-37..1e-16
+# (layers.11 rows 476/1244, layers.22 rows 99/867 per lanes-854). fp16(half) rounds those row
+# bases to 0, so s/base = inf and codes = NaN. Floor the base instead: the row then dequantizes
+# to exact zeros (codes round to 0) and costs 1 LSB of scale, never NaN.
+SCALE_FLOOR = 2.0 ** -14
 
 
 # ---------------------------------------------------------------- lane-level scalar references (tests use these)
@@ -172,6 +177,14 @@ def _cubic(a: int, b: int) -> list[int]:
     return out
 
 
+def _companded(bits: int = 4, mu: float = 14.0) -> list[float]:
+    """mu-law companded symmetric levels: uniform steps in the companded domain, i.e. the inverse
+    expansion x = ((1+mu)^u - 1)/mu, so levels are dense near 0 (15 levels for 4 bits incl. 0)."""
+    half = (2 ** bits - 2) // 2
+    mags = [((1 + mu) ** ((i + 1) / half) - 1) / mu for i in range(half)]
+    return sorted([-m for m in mags] + [0.0] + mags)
+
+
 FORMATS: dict[str, Fmt] = {f.name: f for f in [
     Fmt('w16_row', _uniform(16), 'row', 'row', pos=0, clip_search=False, note='W16 Q15 per-row scale (LQV)'),
     Fmt('w8_lpv_row', list(range(-127, 128)), 'row', 'row', pos=8, clip_search=False, note='W8 per-row, LPV byte<<8'),
@@ -198,6 +211,8 @@ FORMATS: dict[str, Fmt] = {f.name: f for f in [
     Fmt('bfp4_e3_g16', _uniform(4), 16, 'shift', pos=0, ebits=3, note='block-float 4-bit mantissa, 3-bit exp / 16'),
     Fmt('bfp4_e3_g32', _uniform(4), 32, 'shift', pos=0, ebits=3, note='block-float 4-bit mantissa, 3-bit exp / 32'),
     Fmt('bfp3_e3_g16', _uniform(3), 16, 'shift', pos=0, ebits=3, note='block-float 3-bit mantissa, 3-bit exp / 16'),
+    Fmt('c4_g32', _q15(_companded(4)), 32, 'q6', pos=0, note='companded 4-bit mu-law 15-level DMEM table, g32'),
+    Fmt('c4_g16', _q15(_companded(4)), 16, 'q6', pos=0, note='companded 4-bit mu-law 15-level DMEM table, g16'),
 ]}
 
 
@@ -235,8 +250,8 @@ def nearest(x: torch.Tensor, lv: torch.Tensor) -> torch.Tensor:
 def round_scales(s: torch.Tensor, f: Fmt) -> tuple[torch.Tensor, torch.Tensor | None, torch.Tensor | None]:
     """s [N, G, 1] -> (effective scale, row base [N,1,1] or None, integer scale code or None)."""
     if f.scale in ('row', 'fp16'):
-        return _fp16(s), None, None
-    base = _fp16(s.amax(1, keepdim=True))
+        return _fp16(s).clamp_min(SCALE_FLOOR), None, None
+    base = _fp16(s.amax(1, keepdim=True)).clamp_min(SCALE_FLOOR)
     if f.scale == 'q6':
         code = torch.round(s / base * 32767).clamp(1, 32767)
         return base * code / 32767, base, code
@@ -297,7 +312,7 @@ def quantize_gptq(w: torch.Tensor, h: torch.Tensor, f: Fmt, damp: float = 0.01, 
     scales = torch.zeros(n, k // gs, 1, dtype=torch.float64)
     if f.scale in ('q6', 'shift'):  # row base must be known up front: from the original weights
         s0 = group_scales(w.view(n, k // gs, gs), f)
-        base_fixed = _fp16(s0.amax(1, keepdim=True))
+        base_fixed = _fp16(s0.amax(1, keepdim=True)).clamp_min(SCALE_FLOOR)
     static = None
     if gs > block or block % gs:  # row-scale formats: scales from the original weights, fixed up front
         static = round_scales(group_scales(w.view(n, k // gs, gs), f), f)[0]
