@@ -75,17 +75,30 @@ def run(args: argparse.Namespace) -> int:
         if not 1 <= args.tokens <= total_rows:
             raise ValueError('--tokens must be between 1 and the expected row count')
         rows = rows[:args.tokens]
-    pack = meta['pack']; bank = meta['bank']; layout = meta['engram_layout']
+    bank = meta['bank']; layout = meta['engram_layout']
     extents = layout['sector_extents']
-    if extents != [[9400000, layout['sectors_needed']]] or bank['bytes'] != layout['sectors_needed'] * 512:
+    is_w8 = meta.get('schema') == 't64-falcon-w8-sd-v1'
+    expected_lba = 10000000 if is_w8 else 9400000
+    if extents != [[expected_lba, layout['sectors_needed']]] or bank['bytes'] != layout['sectors_needed'] * 512:
         raise ValueError('Falcon manifest extent/sector geometry rejected')
-    pack_path, bank_path = build / pack['path'], build / bank['path']
-    if (pack_path.stat().st_size != pack['bytes'] or sha256(pack_path) != pack['sha256'] or
-        bank_path.stat().st_size != bank['bytes'] or sha256(bank_path) != bank['sha256']):
-        raise ValueError('Falcon pack/bank does not match the build manifest')
+    bank_path = build / bank['path']
+    if bank_path.stat().st_size != bank['bytes'] or sha256(bank_path) != bank['sha256']:
+        raise ValueError('Falcon bank does not match the build manifest')
+    if is_w8:
+        with bank_path.open('rb') as f:
+            if f.read(8) != b'T64FHW01':
+                raise ValueError('Falcon W8 bank header rejected')
+        if not 0 < meta['pack_bytes'] <= bank['bytes'] or bank['bytes'] - meta['pack_bytes'] >= 512:
+            raise ValueError('Falcon W8 pack size rejected')
+        pack_sha = None  # The W8 manifest contains only the sector-padded bank.
+    else:
+        pack = meta['pack']; pack_path = build / pack['path']
+        if pack_path.stat().st_size != pack['bytes'] or sha256(pack_path) != pack['sha256']:
+            raise ValueError('Falcon pack does not match the build manifest')
+        pack_sha = pack['sha256']
     require_rom_status(rom); require_rom_status(verify)
     result = {'passed': False, 'tokens_expected': len(rows), 'tokens_total': total_rows,
-              'extent': extents, 'pack_sha256': pack['sha256'], 'bank_sha256': bank['sha256']}
+              'extent': extents, 'pack_sha256': pack_sha, 'bank_sha256': bank['sha256']}
     with sc64_session('Falcon raw SD bank precheck and sustained decode', wait_timeout=3600,
                       hold_timeout=args.timeout + 600, preflight_ping=True, teardown_reboot=True) as session:
         ftdi, serial = live.discover_ports()
