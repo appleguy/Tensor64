@@ -50,3 +50,51 @@ BLOCKING POINT: no instrumented physical DMA busy/idle bounds or
 variant-specific rear-ring/ValueDot command traces currently demonstrate
 physical exclusive RSP versus SP-DMA utilization. Tick certification must
 remain false until that evidence exists.
+
+## Host acceptance arithmetic and first-bank route (2026-11-18)
+
+`rsp_sp_dma_busy_bounds.py` now tests the host-side measurement contract
+without opening a device. Keep it separate from `ingest_rsp_dma_bound.py`:
+the latter consumes different, whole-wrapper evidence. The two instruments
+must not replace one another's denominators.
+
+- Prefer **first KW0 body read** as the first measurement point, not an
+  arbitrary rear-bank wait. Pinned source
+  `benchmarks/n64/g3_champ16k_runtime_v1/rsp_attention_kv_sched.S`
+  (SHA-256 `0b05986a82267b0e7f102528bc612479bd055dd4a8c0e800ab4777fc7b5de3e6`):
+  K: activation `DMAIn` line 51, 512-byte KW0 `DMAInAsync` line 68,
+  original wait line 74, next issue line 83. V: activation line 331,
+  1,024-byte KW0 issue line 360, original wait line 366, next issue line
+  375. The overlay's own control flow places no other issue in this
+  first interval. This is **not** proof of global isolation: prove
+  activation really drained at the linked helper and reject any active
+  queue or other SP DMA issuer for the whole measured interval. Do not
+  add a serialization wait just to pass the gate.
+- Capture DP24 immediately before and after the existing length-register
+  write, immediately before the **last** read of BUSY=1, and before and
+  after the first ordered terminal BUSY=0 read. Preserve attribution to the
+  first KW0 request at that wait; an idle sample in the wrong bank or before
+  the write has taken effect is not evidence. A never-seen-BUSY row is
+  permitted only with independently verified terminal ordering.
+- In unwrapped DP ticks, with issue bracket `[I0,I1]`, last BUSY read
+  preceded by `B0`, and terminal idle read followed by `Z1`, bound
+  issue-to-idle by `[max(0, B0-I1), Z1-I0]`. Use lower bound 0 if BUSY
+  was never seen. The clock *before* the idle read is not a lower bound on
+  completion. An independent, unwrapped CPU Count envelope must bound the
+  complete aperture using a conservative rational upper clock ratio plus
+  clock-domain slack; reject if that bound allows 2^24 ticks or the observed
+  sequence cannot fit it. A small modulo delta by itself is not a wrap
+  check. Physical conversion must also account for sub-tick aperture and
+  clock calibration uncertainty.
+- A 32-byte record budget fits five 32-bit stamps plus three metadata
+  words; CPU Count duration can be captured on the CPU side by command ID.
+  This is a budget, **not** a register lifetime/DMEM/IMEM proof. Do not
+  write into KW0/KW1 until after the last live use; instrument a null
+  variant with the same control and storage footprint to measure the
+  perturbation. Until ID, placement, ownership, ordering and clocks are
+  verified on an admitted linked image, no capture can establish even
+  issue-to-idle wall on target.
+
+Even a valid bound includes issue, queue/front-end and arbitration time; it
+does not prove exclusive SP bus occupancy or RSP-only compute. Do not feed
+it as an additive device price or recompute a passing Tick certificate from it.
