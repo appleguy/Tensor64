@@ -527,3 +527,26 @@ not a recommendation to freeze at 32.
 
 Replay with `python -m experiments.g2b_sft_design.posttrain.plan_d640_prompt_replay
 RECORDS TOKENIZER` using the same candidate and Torch/tokenizers environment.
+
+### CPU preflight: an attention mask alone is insufficient
+
+The [hybrid fixture](../../posttrain/test_prompt_replay_segment_contract.py)
+uses the existing code, synthetic tokens/weights, and no trainer changes.
+Where enabled, Engram reads across an unmarked join for the first one
+(bigram) or two (trigram) positions; the `prev_token_early` router takes
+its first input from the preceding segment instead of the learned row-start
+default. A packer must reset both at frame boundaries; at the prompt/recent
+response splice *within* a frame, define and test the intended history
+rather than silently treating it as a separate example.
+
+The static MoE dispatcher is first-come over the flat batch. At fixed
+capacity the fixture leaves target tokens, weights and routes unchanged,
+yet switching an earlier row's expert takes the target from two accepted
+assignments to zero. Padding validity restores the two slots without
+changing capacity. This coupling exists even between ordinary batch rows;
+it is not new leakage introduced by packing. A matched comparison should
+separate attention/position/history invariance (check under nonbinding
+capacity) from training-capacity effects (compare per-step and per-labeled-
+token overflow on identical examples, not just global mean drops).
+These tests do not implement segmented attention, position reset or
+cross-boundary loss masking; those remain required before a run.
