@@ -282,3 +282,21 @@ an integrated toolchain comparison, not proof of a shorter physical
 path or a 100 MHz pass. Compare to the original at identical constraints
 and require 24/24 ingress plus the unchanged hold, area, behavior and
 flash gates. No proprietary build, reroute, or physical operation.
+
+**Integrated open mapping decision:** Both matched `sv2v`/Yosys project
+top builds completed with the same 53 RTL sources and the same hashed
+CIC image, changing only the pinned flash-controller source. EFB,
+ODDRXE and OB cross declared hard-primitive boundaries. At the registered
+flash arbiter address to counter endpoint, the integrated graph is
+**9 → 9** logic cells; the isolation win did not carry over. Both
+arms lower 64DD, two EEPROM banks and the MCU buffer into FF logic
+(36,588 FF each); neither raw netlist can fit this device. Global LUT
+counts 91,599 → 91,831 are not meaningful as a localized area estimate.
+One independently invoked baseline mapped to the same depth and
+FF count but 91,474 LUT4; do not treat these global LUT deltas as
+stable. Do not route the candidate or give it timing credit. Revisit
+the open-toolchain RAM mapping only when it supports a measured Falcon
+bottleneck or removes a proven release blocker.
+
+Replay: `python benchmarks/n64/sc64_profiler_probe/fpga/map_flash_integrated.py PRIVATE_PROJECT_ROOT`.
+This produces no route or bitstream and does not use the console.

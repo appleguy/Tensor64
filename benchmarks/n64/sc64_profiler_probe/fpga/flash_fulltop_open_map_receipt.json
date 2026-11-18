@@ -1,0 +1,121 @@
+{
+  "arms": {
+    "baseline": {
+      "address_to_ff_cell_depth": {
+        "any_ff": 9,
+        "counter_ff": 9
+      },
+      "cells": {
+        "$_TBUF_": 53,
+        "$scopeinfo": 34,
+        "CCU2D": 537,
+        "DP8KC": 13,
+        "EFB": 1,
+        "EHXPLLJ": 1,
+        "FIFO8KB": 4,
+        "LUT4": 91599,
+        "ODDRXE": 1,
+        "TRELLIS_DPR16X4": 8,
+        "TRELLIS_FF": 36588,
+        "TRELLIS_IO": 1,
+        "VHI": 5,
+        "VLO": 6
+      },
+      "memories_mapped_to_registers": [
+        "top.mcu_top_inst.mem_buffer",
+        "top.memory_bram_inst.dd_bram",
+        "top.memory_bram_inst.eeprom_bram_high",
+        "top.memory_bram_inst.eeprom_bram_low"
+      ]
+    },
+    "fused_8_True": {
+      "address_to_ff_cell_depth": {
+        "any_ff": 9,
+        "counter_ff": 9
+      },
+      "cells": {
+        "$_TBUF_": 53,
+        "$scopeinfo": 34,
+        "CCU2D": 537,
+        "DP8KC": 13,
+        "EFB": 1,
+        "EHXPLLJ": 1,
+        "FIFO8KB": 4,
+        "LUT4": 91831,
+        "ODDRXE": 1,
+        "TRELLIS_DPR16X4": 8,
+        "TRELLIS_FF": 36588,
+        "TRELLIS_IO": 1,
+        "VHI": 5,
+        "VLO": 6
+      },
+      "memories_mapped_to_registers": [
+        "top.mcu_top_inst.mem_buffer",
+        "top.memory_bram_inst.dd_bram",
+        "top.memory_bram_inst.eeprom_bram_high",
+        "top.memory_bram_inst.eeprom_bram_low"
+      ]
+    }
+  },
+  "candidate_sha256": "b0b81e6dd839cc81172f999480a22354d938b6ea22de11f140ac16f423b7b08e",
+  "input_sha256": {
+    "fw/rtl/fifo/fifo_bus.sv": "4c9f820455ba8c0f1b57609e4b108866461714a09a97bcf01dbd9a50b2299288",
+    "fw/rtl/fifo/fifo_junction.sv": "ee88c16480ce2d5f152065e056655263ef9d8ff57208c8db6b86d198efadce2e",
+    "fw/rtl/mcu/mcu_spi.sv": "10828c811a0aa5777cb5dc130d9cf4c524b9b86c00d3ae99f68609f4bf93c28f",
+    "fw/rtl/mcu/mcu_top.sv": "7de4319638e25d334444a039f5fcb7e7c23e0f9e3a3627ac1f7456fb26960a7b",
+    "fw/rtl/memory/dma_scb.sv": "ad422bdbc8aadd7f60266ea89e481265189039bae01d1d3e87f4e09d634762cf",
+    "fw/rtl/memory/mem_bus.sv": "e510ccaf5b1ec7faca7e1913c959eb38d3d782f974c3f49a964acca7517c11d2",
+    "fw/rtl/memory/memory_arbiter.sv": "494b84c2f6c1eca07315f79f576df7dea6fab3e20b0ef401d98cac4b71697c4e",
+    "fw/rtl/memory/memory_bram.sv": "f2b2f1cc609ecd4e84fc193eb7797919b6b8f6e62203bb55c5f49cd21a128515",
+    "fw/rtl/memory/memory_dma.sv": "189e981891ba13563e8ef12a245943d3170f850b0bdfb286861df3f8b70e6539",
+    "fw/rtl/memory/memory_flash.sv": "ad8238fc58cf037fe43a9d2a020a91079bab0e7b78d5774255f0ab4fd273dfff",
+    "fw/rtl/memory/memory_sdram.sv": "225b01b8aeb70b48a738e40e9d5688662e0cdc0c83bffac9c8654d8c5df34ae6",
+    "fw/rtl/n64/n64_cfg.sv": "b45f837572af8fcb44f1eabbe2bb38dc5c5470bb5d171b6f8e5148f9c1c1d271",
+    "fw/rtl/n64/n64_cic.sv": "4225afa255eac39155ca3d421de7b37cac1924d6f05ee283fe537644b0bd5741",
+    "fw/rtl/n64/n64_dd.sv": "46295d7477128037b68b7281d7b1378fc1cd4ed68107f66c092378b22ec347bd",
+    "fw/rtl/n64/n64_flashram.sv": "f73d7156837d17e96130c13aa2459ebcfc610c81d6585ae96f78d4a1f4103634",
+    "fw/rtl/n64/n64_pi.sv": "89f1d34a8e42468d8c4e071e8d1b28f33c12bb435ba5eec502063fca80d4a189",
+    "fw/rtl/n64/n64_pi_fifo.sv": "f08d2e0d3ce64560c07f5149b1e9c6377d5513d43109b3b6314b906fed808951",
+    "fw/rtl/n64/n64_profiler.sv": "80c9371cfc2f7a11e0787a62b81a059966c0611bd91602a6cbefe1ead4fe389b",
+    "fw/rtl/n64/n64_reg_bus.sv": "895c76d93ab7545196a1fb9a815f8d3dcae413f94e223a8eebb7c9202098f10c",
+    "fw/rtl/n64/n64_save_counter.sv": "6657a1f706be5c621da6559a115c31d2548b737543807dba2a9cfe8b79721d31",
+    "fw/rtl/n64/n64_scb.sv": "f34cb7291dda8da56f39a152d91db1d8c0962a0e338c479d7b67b51a84bd37e4",
+    "fw/rtl/n64/n64_si.sv": "1ffc3cbc8a20311c748dc979e885f4908df596d2e2f65f75267924991fd8ecef",
+    "fw/rtl/n64/n64_top.sv": "74e741244f9ca0a7a984c6d3700446b10643e66e32cf93e21a58f8cf6759e7cf",
+    "fw/rtl/sd/sd_clk.sv": "3f12358f1c24250c3df5860f9e37b2c6989a39ee48d31404042ccc448e84da79",
+    "fw/rtl/sd/sd_cmd.sv": "896a677744ad84f4297641f423f04c123b218e33429036d5632cac96e0692ee9",
+    "fw/rtl/sd/sd_crc_16.sv": "47df095fea76865a2ed9cd311d79fda51818894b775b760c64e3fdde64221038",
+    "fw/rtl/sd/sd_crc_7.sv": "df46083db0d828857b982387e6e3a60ff585459facff7371757060408577adfc",
+    "fw/rtl/sd/sd_dat.sv": "66acd1e03784f8dbbcbac44e4880aa59df344693528df59d1c58dafd490cf801",
+    "fw/rtl/sd/sd_scb.sv": "8e9d3bf79f0208af7641449663f5f34d1315634667e17576e190216f32e843a5",
+    "fw/rtl/sd/sd_top.sv": "34d3781bb50d543ef1d9277fc317a93f03cc9c02a85ade7238e0d241fb21b370",
+    "fw/rtl/serv/serv_alu.v": "241301e22f759d34ed1faa79f00e9134978d7cb1c590df23d61ec1aac654ca0c",
+    "fw/rtl/serv/serv_bufreg.v": "6eaae986300a6486ac678df0490da8c17e3392fccd7b988534c0086c8bdd7c38",
+    "fw/rtl/serv/serv_bufreg2.v": "8d10955563bc395e80bf54a00376697873b7265fe5949254b63f8a13537283b6",
+    "fw/rtl/serv/serv_ctrl.v": "c1a71573ca0108ab4e504bea9465cd922d1578c891f2964010c219ed053f5e9e",
+    "fw/rtl/serv/serv_decode.v": "75b23f6ff6198678fea6e8c1c9898cd0269d8145181528b77a86e9b237ea38e2",
+    "fw/rtl/serv/serv_immdec.v": "20408d3c6e11ebc1b9fa1092a3bc2dfe285c1e496372e1a2469d590c93ac3e78",
+    "fw/rtl/serv/serv_mem_if.v": "22f2fce152056469dd177f932dbcc07a64290af841dab6dd12c812c73047289d",
+    "fw/rtl/serv/serv_rf_if.v": "9dac084e93f3acd0bf5bfe8a1d07e6c813073bb34b0cea41d10fd9102691c7ba",
+    "fw/rtl/serv/serv_rf_ram.v": "e160430e997bc510ea75d2cba8f2129760a4ec42ea45aaffae189aa80de35638",
+    "fw/rtl/serv/serv_rf_ram_if.v": "b8844cd951d0edea080f098f02d67136ae8f46ace8964b22f8b4107a0e171bf5",
+    "fw/rtl/serv/serv_rf_top.v": "cc56c4512c8a23ef77be8e880a4bc4975cf97f718cf7e32f9c03d33c33bdfa2e",
+    "fw/rtl/serv/serv_state.v": "2848b302956fd46738e8778b590ae378e9ab235768432e21236277adf321afb5",
+    "fw/rtl/serv/serv_top.v": "58c60c5c9459b3a5c097d8b17b866fd97823cc03cc2f794005520efa39840b41",
+    "fw/rtl/top.sv": "8b4f4ece1484746e41c7317fd372e1a8b79a2536b831299ed29a955490f787b8",
+    "fw/rtl/usb/usb_ft1248.sv": "bf7056e8ca507eeb4626c410364e99ac6fef06a65d08ee30756e096647dc8e5d",
+    "fw/rtl/usb/usb_scb.sv": "4e8106780ecc4c4996fd8fe331ebf5dddf4b866a71eabea66b36b3db605d1d4b",
+    "fw/rtl/vendor/lcmxo2/fifo_8kb.sv": "5a93e006212602c743494dedfd1dd8dae169b9ccda0250946531a430c550c659",
+    "fw/rtl/vendor/lcmxo2/generated/efb_lattice_generated.v": "758815c0620715ee4551237a9c33a61219ec1803a4397738b70a6cdee3174879",
+    "fw/rtl/vendor/lcmxo2/generated/fifo_8kb_lattice_generated.v": "d28e58905c8721cfdafe2dea7fb5502962bfe70b3bdb66ed874e169a570f151d",
+    "fw/rtl/vendor/lcmxo2/generated/pll_lattice_generated.v": "1790b263c0752390f3b2f9a90595c3277947bc9eaa1b872c7fbe94503becfc8d",
+    "fw/rtl/vendor/lcmxo2/pll.sv": "86ebea51abda3daed828c0a1cc6c81f0bc83ecd0268eb3f8561c613cdb23e834",
+    "fw/rtl/vendor/lcmxo2/vendor.sv": "1877c33b135cc34160b9688c496689b0f3b485c420cdef66a4adc76ebdbfa221",
+    "fw/rtl/vendor/vendor_scb.sv": "cb294722903b50b77de118f75a661d207ebaab3f7c78a3966126048f5c8f38f5",
+    "sim/cae_library/EFB.v": "11782fd0d7063475165aa328ac7ef3ffbc6c6d019e8beb6fbfeb6fd45ab13477",
+    "sw/cic/build/cic.mem": "7cd5c06ceba0ba6b3b190b363baeb8a253968d28b0ac3181552f0477753a3345"
+  },
+  "scope": "flattened project top, open MachXO2 mapper, primitive boundary shells; no fitting or timing",
+  "sv2v": "sv2v 0.0.13",
+  "yosys": "Yosys 0.71+post (git sha1 5628c13240f670b97aaaca3d47940c4afb8ff572, Release, AppleClang clang++ 21.0.0.21000401)"
+}
