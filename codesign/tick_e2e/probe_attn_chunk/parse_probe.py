@@ -19,6 +19,11 @@ import sys
 
 MASK = 0xFFFFFF
 KIND_COUNTS = {"K": 16, "V": 8}
+BRIDGE_ROM_SHA = "14eff13f4789be19cbf3b75d80af4d566fe29acd48492a1d4a68d24098d71274"
+COUNT_HZ = 46_875_000
+BRIDGE_PRINTED = (0, 1, 2, 3, 79)
+BRIDGE_INTERVALS = 80
+BRIDGE_MIN_COUNT = COUNT_HZ // 20
 FIELDS = ("tok", "kind", "layer", "head", "half", "chunk", "begin", "end", "delta")
 
 
@@ -39,6 +44,70 @@ def keyvals(fields: list[str]) -> dict[str, str]:
             raise ValueError("duplicate field: " + key)
         result[key] = val
     return result
+
+
+def parse_clock_bridge(text: str) -> dict:
+    """Validate the retained mode-6 sparse printout; the 75 unprinted pairs
+    are covered by aggregate consistency checks, not reconstructed."""
+    samples = {}
+    total = None
+    done = False
+    pattern = re.compile(r"(?:T64CLK|T64PROF),.*")
+    for raw in text.splitlines():
+        line = pattern.search(raw)
+        if line is None:
+            continue
+        tag, kind, *parts = line.group().strip().split(",")
+        if done or kind == "ERROR":
+            raise ValueError("clock bridge error or data after DONE")
+        if (tag, kind) == ("T64PROF", "DONE"):
+            if total is None or parts:
+                raise ValueError("clock bridge DONE without total")
+            done = True
+            continue
+        kv = keyvals(parts)
+        if any(not re.fullmatch(r"[0-9]+", value) for value in kv.values()):
+            raise ValueError("invalid clock bridge counter syntax")
+        if tag == "T64CLK" and kind == "SAMPLE" and total is None:
+            if set(kv) != {"i", "dpc_delta", "count_delta"}:
+                raise ValueError("invalid clock bridge sample fields")
+            i, dp, ct = (int(kv[k]) for k in ("i", "dpc_delta", "count_delta"))
+            if (len(samples) >= len(BRIDGE_PRINTED) or i != BRIDGE_PRINTED[len(samples)]
+                    or not 0 < dp < (1 << 23)
+                    or not BRIDGE_MIN_COUNT <= ct < 2 * BRIDGE_MIN_COUNT):
+                raise ValueError("invalid clock bridge sample order or interval")
+            samples[i] = (dp, ct)
+        elif tag == "T64CLK" and kind == "TOTAL" and total is None:
+            if list(samples) != list(BRIDGE_PRINTED) or set(kv) != {"dpc", "count", "dp_hz_x1000"}:
+                raise ValueError("invalid or incomplete clock bridge total")
+            total = {k: int(v) for k, v in kv.items()}
+        else:
+            raise ValueError("unexpected clock bridge marker")
+    if not done:
+        raise ValueError("clock bridge missing DONE")
+    dp, ct = total["dpc"], total["count"]
+    unseen = BRIDGE_INTERVALS - len(samples)
+    rem_dp = dp - sum(d for d, _ in samples.values())
+    rem_ct = ct - sum(c for _, c in samples.values())
+    if (not unseen <= rem_dp < unseen * (1 << 23)
+            or not unseen * BRIDGE_MIN_COUNT <= rem_ct < 2 * unseen * BRIDGE_MIN_COUNT):
+        raise ValueError("clock bridge total inconsistent with visible intervals")
+    if total["dp_hz_x1000"] != dp * COUNT_HZ * 1000 // ct:
+        raise ValueError("clock bridge aggregate rate disagrees with counters")
+    ratios = [d / c for d, c in samples.values()] + [rem_dp / rem_ct]
+    if any(abs(r / (dp / ct) - 1) > 0.005 for r in ratios):
+        raise ValueError("clock bridge interval and aggregate rates disagree")
+    return dict(total, cpu_count_reference_hz=COUNT_HZ, intervals=BRIDGE_INTERVALS,
+                printed_samples=len(samples))
+
+
+def load_clock_bridge(capture: Path, rom: Path) -> dict:
+    rom_sha = hashlib.sha256(rom.read_bytes()).hexdigest()
+    if rom_sha != BRIDGE_ROM_SHA:
+        raise ValueError("unrecognized DP clock bridge probe ROM")
+    data = capture.read_bytes()
+    return dict(parse_clock_bridge(data.decode(errors="replace")), rom_sha256=rom_sha,
+                capture_sha256=hashlib.sha256(data).hexdigest())
 
 
 def load_expected(path: Path) -> dict[int, tuple[int, str]]:
@@ -282,7 +351,8 @@ def main() -> None:
     a.add_argument("--train-t75", required=True, type=Path, help="train run telemetry.txt (SRAM)")
     a.add_argument("--heldout-t75", required=True, type=Path, help="held-out run telemetry.txt (SRAM)")
     a.add_argument("--expected-t75", required=True, type=Path)
-    a.add_argument("--dp-clock-hz", required=True, type=float)
+    a.add_argument("--clock-capture", required=True, type=Path)
+    a.add_argument("--clock-rom", required=True, type=Path)
     a.add_argument("--out", required=True, type=Path)
     f = sp.add_parser("fpga")
     f.add_argument("--capture", required=True, type=Path)
@@ -290,10 +360,14 @@ def main() -> None:
     args = p.parse_args()
     try:
         if args.mode == "attention":
+            clock = load_clock_bridge(args.clock_capture, args.clock_rom)
             result = calibrate(args.train, args.heldout,
-                               dp_hz=args.dp_clock_hz,
+                               dp_hz=clock["dp_hz_x1000"] / 1000,
                                expected=load_expected(args.expected_t75),
                                train_t75=args.train_t75, heldout_t75=args.heldout_t75)
+            result.update(clock_bridge=clock,
+                          clock_frequency_source="retained DP24/CPU Count bridge; "
+                                                 "nominal 46.875 MHz CPU Count reference")
             merge_calibration(args.out, result)
             print(json.dumps({"status": result["status"],
                               "K_ms": result["arms"]["K"]["mean_body_ms"],

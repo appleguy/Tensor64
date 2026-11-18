@@ -472,7 +472,7 @@
           "samples": 128
         },
         "mean_body_dp_clocks": 231.6484375,
-        "mean_body_ms": 0.0037063750118604003,
+        "mean_body_ms": 0.003706375009903434,
         "operation": "rsp_attention_chunk",
         "shape": "key",
         "train": {
@@ -497,7 +497,7 @@
           "samples": 128
         },
         "mean_body_dp_clocks": 554.75,
-        "mean_body_ms": 0.0088760000284032,
+        "mean_body_ms": 0.008876000023716673,
         "operation": "rsp_attention_chunk",
         "shape": "value",
         "train": {
@@ -508,14 +508,24 @@
         }
       }
     },
-    "clock_frequency_source": "operator-supplied; must be validated on physical N64",
-    "dp_clock_hz": 62499999.8,
+    "clock_bridge": {
+      "capture_sha256": "b89286f2d07e93d2212311b94113e793136ebf94d4e9a8bdccd720b97db139ae",
+      "count": 187505123,
+      "cpu_count_reference_hz": 46875000,
+      "dp_hz_x1000": 62499999833,
+      "dpc": 250006830,
+      "intervals": 80,
+      "printed_samples": 5,
+      "rom_sha256": "14eff13f4789be19cbf3b75d80af4d566fe29acd48492a1d4a68d24098d71274"
+    },
+    "clock_frequency_source": "retained DP24/CPU Count bridge; nominal 46.875 MHz CPU Count reference",
+    "dp_clock_hz": 62499999.833,
     "heldout_capture_sha256": "ba008ed9701f4e4f3955d095ff344bbae62ea2dcbf19e72b1605e4b264af0562",
     "heldout_t75_exact": true,
     "heldout_t75_telemetry_sha256": "684aaa6ee02d9e5f0d665d86d905617fbec58280d48297d72516fcaef4b7b4e9",
     "heldout_timing_vector_sha256": "5ba49e5fc6e6ad7dc5fe1c56ae926dee5d98a1a54f286e3276813b03dac811a6",
     "price_caveat": "not an exclusive RSP utilization measure; no subtraction of timestamp self-cost",
-    "projected_sum_body_ms_not_wall": 41.699200133437444,
+    "projected_sum_body_ms_not_wall": 41.69920011142027,
     "provenance_limit": "distinct input data does not prove independent physical acquisition",
     "scheduled_token_counts": {
       "K": 5120,

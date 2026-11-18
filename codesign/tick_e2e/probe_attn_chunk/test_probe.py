@@ -121,6 +121,25 @@ class ProbeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "DP-clock"):
             probe.calibrate(tr, ho, dp_hz=0, expected=self.known)
 
+    def test_clock_bridge_validates_sparse_printout_and_aggregate(self):
+        lines = [f"T64CLK,SAMPLE,i={i},dpc_delta=3125000,count_delta=2343750"
+                 for i in probe.BRIDGE_PRINTED]
+        lines += ["T64CLK,TOTAL,dpc=250000000,count=187500000,dp_hz_x1000=62500000000",
+                  "T64PROF,DONE"]
+        join = lambda rows: "\n".join(rows) + "\n"
+        self.assertEqual(probe.parse_clock_bridge(join(lines))["dp_hz_x1000"], 62_500_000_000)
+        for broken in (lines[:-1], lines[1:], lines + [lines[-1]],
+                       [line.replace("62500000000", "62500000001") for line in lines],
+                       [lines[0].replace("3125000", "4100000"), *lines[1:]],
+                       [lines[0].replace("2343750", "0"), *lines[1:]]):
+            with self.subTest(broken=broken):
+                with self.assertRaisesRegex(ValueError, "clock bridge"):
+                    probe.parse_clock_bridge(join(broken))
+        fake = self.base / "unknown.z64"
+        fake.write_bytes(b"not a bridge ROM")
+        with self.assertRaisesRegex(ValueError, "bridge probe ROM"):
+            probe.load_clock_bridge(self.base / "does-not-exist", fake)
+
     def test_fpga_multiunit_tagged_record(self):
         path = self.base / "fpga.log"
         w = [1, 0, 12, 0, 100, 0, 0, 0, 160, 0, 0, 0, 0x4000, 0x1000, 64, 0]

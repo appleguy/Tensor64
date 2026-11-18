@@ -47,17 +47,23 @@ Confirm the FPGA profiler bitstream prefix 4d450c6e867a before this command.
 
 ## Host parser commands, after captures
 
-For the second attention sample required by held-out calibration, **after all three ordered gate runs pass**, rerun the second console command with only `--output` changed to `/Volumes/NVM/Tensor64-Private/working/b-7bk-attn-fixed-b2`. Do not use zero-clock bisect results as calibration. The decoder stores T75 IDs and CRCs in SRAM `telemetry.txt` (32-KiB cap); probes emit `guest_usb.log` after the timed section. Invalid FPGA samples emit `T64PROF,SKIP` with state/reason; good `META/REC` remains capped at four windows. This separation protects T75 from log truncation. Verify the real DP_CLOCK frequency against a physical clock bridge; nominal RSP frequency alone is insufficient. The parser refuses missing T75/duplicate/ambiguous DP wrap. Substitute a physically measured counter frequency for MEASURED_DP_HZ.
+For the second attention sample required by held-out calibration, **after all three ordered gate runs pass**, rerun the second console command with only `--output` changed to `/Volumes/NVM/Tensor64-Private/working/b-7bk-attn-fixed-b2`. Do not use zero-clock bisect results as calibration. The decoder stores T75 IDs and CRCs in SRAM `telemetry.txt` (32-KiB cap); probes emit `guest_usb.log` after the timed section. Invalid FPGA samples emit `T64PROF,SKIP` with state/reason; good `META/REC` remains capped at four windows. This separation protects T75 from log truncation. Verify the real DP_CLOCK frequency against a physical clock bridge; nominal RSP frequency alone is insufficient. The parser refuses missing T75/duplicate/ambiguous DP wrap. The
+CLI now takes the retained mode-6 bridge log and matching ROM instead of a
+free-form numeric frequency. It recomputes the aggregate rate against nominal
+46.875 MHz CPU Count and checks the five emitted intervals, total, and DONE.
+The other 75 interval pairs were not printed; this is a ratio against Count,
+not an independent absolute frequency calibration. Separate run provenance
+and the remaining perturbation/overlap/wall controls are still required.
 
     cd /Volumes/NVM/AI_Coding_Projects/Tensor64
-    MEASURED_DP_HZ=<physically_verified_rate_in_clocks_per_second>
+    BRIDGE=/Volumes/NVM/Tensor64-Private/working/dp-clock-bridge-20261112
     python3 -m codesign.tick_e2e.probe_attn_chunk.parse_probe attention \
       --train /Volumes/NVM/Tensor64-Private/working/b-7bk-attn-fixed-b1/guest_usb.log \
       --train-t75 /Volumes/NVM/Tensor64-Private/working/b-7bk-attn-fixed-b1/telemetry.txt \
       --heldout /Volumes/NVM/Tensor64-Private/working/b-7bk-attn-fixed-b2/guest_usb.log \
       --heldout-t75 /Volumes/NVM/Tensor64-Private/working/b-7bk-attn-fixed-b2/telemetry.txt \
       --expected-t75 /Volumes/NVM/Tensor64-Private/working/b-vi34-sft-rom/expected-t75.txt \
-      --dp-clock-hz "$MEASURED_DP_HZ" \
+      --clock-capture "$BRIDGE/guest_usb.log" --clock-rom "$BRIDGE/profiler.z64" \
       --out codesign/tick_e2e/attention_service_calibration.json
 
     python3 -m codesign.tick_e2e.probe_attn_chunk.parse_probe fpga \
