@@ -238,3 +238,42 @@ Replay the [receipt](story_compact_additions_20261118.json) with
 `python -m experiments.g2b_sft_design.retro_run.d640.audit_story_compact_additions RECORDS TOKENIZER PRIMARY_ROOT SUPPLEMENT_ROOT ADDITIONS_ROOT`.
 The additions root contains the repositories named by their Gutenberg IDs
 `18442` and `45384`; the script verifies both pinned revisions and HTML hashes.
+
+### Short-story labels do not predict usable length
+
+Checked two new author collections for complete English prose:
+[Clifford, *Very Short Stories and Verses for Children*](https://www.gutenberg.org/ebooks/30272)
+and [Walker, *Sandman's Goodnight Stories*](https://www.gutenberg.org/ebooks/20962).
+Their Gutenberg catalogues label them public domain in the USA; the
+exact GITenberg HTML revisions and content hashes are pinned. This is
+source provenance, not final rights or safety/quality approval. Skip
+front matter, advertising and illustrative captions; reject mixed verse
+rather than quietly editing it into prose. One Clifford heading repeats;
+the counts are of sections, not certified distinct story/plot families.
+
+| Collection | Complete prose sections | Raw body tokens, min / median | Eligible intact instruction works | Matched |
+|---|---:|---:|---:|---:|
+| Clifford | 29/46 | 174 / 511 | 12 | 2 |
+| Walker | 27/28 | 793 / 1,122 | 0 | 0 |
+
+Walker does not fail because of control matching: every extracted story
+already exceeds the 512-token training span before adding the instruction.
+Clifford has twelve eligible intact works, but only two have matching
+geometry in the real retained CE train pool. Across all ten editions
+the maximum rises **80 → 82**, still 62 Bierce. Excluding Bierce gives
+**20 works, 2,742 labels and two hypothetical full batches** before actual
+split and shuffle losses; 17 of those 20 are Scudder retellings. No
+realistic training budget or final selection follows from this result.
+
+Screen by **actual intact tokenizer lengths and control shape support**
+before spending review effort on more public-domain anthologies. In
+particular, prioritize independently sourced, rights-cleared microfiction
+with a substantive ending. Do not truncate and insert EOS, clone the
+same plot across examples, or switch context lengths unilaterally. A
+longer-context result would be a separate matched experiment, not a fix
+for the current control.
+
+Replay the [aggregate receipt](story_bedtime_supply_20261118.json) with
+`python -m experiments.g2b_sft_design.retro_run.d640.audit_story_bedtime_supply RECORDS TOKENIZER PRIMARY_ROOT SUPPLEMENT_ROOT ADDITIONS_ROOT BEDTIME_ROOT`.
+The final root contains the GITenberg repositories for 30272 and 20962.
+No GPU or training admission; retention remains separately unresolved.

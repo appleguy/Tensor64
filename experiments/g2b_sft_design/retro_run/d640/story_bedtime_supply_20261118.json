@@ -1,0 +1,123 @@
+{
+  "books": {
+    "20962": {
+      "commit": "3244fcfca0404b02659a27198d522e642e3c4d8f",
+      "complete_paragraph_prose": 27,
+      "heading_duplicates": 0,
+      "instruction_fixed_prefix_tokens": 20,
+      "median_raw_body_tokens": 1122,
+      "raw_bodies_over_training_context": 27,
+      "sections": 28,
+      "shortest_raw_body_tokens": 793,
+      "source_sha256": "b481ff844274ad0426de0f1e58bd038d33f3131b204439435670bceb09f3b19c"
+    },
+    "30272": {
+      "commit": "35f0f28eb330067d4ea386beb7a65023df4f18df",
+      "complete_paragraph_prose": 29,
+      "heading_duplicates": 1,
+      "instruction_fixed_prefix_tokens": 20,
+      "median_raw_body_tokens": 511,
+      "raw_bodies_over_training_context": 14,
+      "sections": 46,
+      "shortest_raw_body_tokens": 174,
+      "source_sha256": "ce3ff09ab23702df1c7f3a640e2a2de624c937d1140b04a30ec53fca74755e9c"
+    }
+  },
+  "input_sha256": {
+    "primary": "e1e65410bb31e7e1f51eb1de915a0b3ca46a5ae0cd296971c61e745c4e50dae6",
+    "records": "b4e14d3a324e2b50fefefce467a3cd42c9fa2b861baff054ca92ad77d4149c8c",
+    "supplement": "48e0b66f926f789ebeb4a00e625650728100a10653e19d979a43e6480f4b97b7",
+    "tokenizer": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611"
+  },
+  "joint_excluding_bierce": {
+    "eligible_works_by_edition": {
+      "jacob-grimm_wilhelm-grimm_household-tales_margaret-hunt": 18,
+      "joseph-jacobs_indian-fairy-tales": 1,
+      "pg:18442": 7,
+      "pg:30272": 12,
+      "pg:45384": 38,
+      "supplement:25322": 3,
+      "supplement:potter": 2
+    },
+    "exact_cardinality_upper_bound": 20,
+    "one_maximum_assignment_by_edition": {
+      "pg:30272": 2,
+      "pg:45384": 17,
+      "supplement:25322": 1
+    },
+    "one_maximum_assignment_geometry": {
+      "eos_labels": 20,
+      "full_updates_per_epoch": 2,
+      "labels": 2742,
+      "nonpadding_positions": 4007,
+      "windows": 8
+    },
+    "packed_geometry_scope": "unshuffled hypothetical concatenation before actual source selection or batch drops",
+    "works_with_supported_shape_by_edition": {
+      "pg:30272": 2,
+      "pg:45384": 17,
+      "supplement:25322": 1
+    }
+  },
+  "joint_ten_editions": {
+    "eligible_works_by_edition": {
+      "jacob-grimm_wilhelm-grimm_household-tales_margaret-hunt": 18,
+      "joseph-jacobs_indian-fairy-tales": 1,
+      "pg:18442": 7,
+      "pg:30272": 12,
+      "pg:45384": 38,
+      "supplement:25322": 3,
+      "supplement:374": 159,
+      "supplement:potter": 2
+    },
+    "exact_cardinality_upper_bound": 82,
+    "one_maximum_assignment_by_edition": {
+      "pg:30272": 2,
+      "pg:45384": 17,
+      "supplement:25322": 1,
+      "supplement:374": 62
+    },
+    "one_maximum_assignment_geometry": {
+      "eos_labels": 82,
+      "full_updates_per_epoch": 8,
+      "labels": 11223,
+      "nonpadding_positions": 16114,
+      "windows": 32
+    },
+    "packed_geometry_scope": "unshuffled hypothetical concatenation before actual source selection or batch drops",
+    "works_with_supported_shape_by_edition": {
+      "pg:30272": 2,
+      "pg:45384": 17,
+      "supplement:25322": 1,
+      "supplement:374": 62
+    }
+  },
+  "new_sources_first_paragraph": {
+    "batch_size": 4,
+    "excluded": {
+      "no_paragraph_boundary": 1,
+      "record_over_context": 43
+    },
+    "packed_geometry_at_cardinality_upper_bound": {
+      "eos_labels": 2,
+      "full_updates_per_epoch": 0,
+      "labels": 518,
+      "nonpadding_positions": 599,
+      "windows": 2
+    },
+    "story_candidate_records_by_edition": {
+      "pg:30272": 12
+    },
+    "story_matching_upper_bound": 2,
+    "story_matching_upper_bound_by_edition": {
+      "pg:30272": 2
+    },
+    "story_records_with_marginal_or_joint_control_support": {
+      "answer_length_exists": 12,
+      "joint_shape_exists": 2,
+      "prefix_length_exists": 8
+    }
+  },
+  "scope": "candidate prose and tokenizer/packing geometry only; not final rights, content or heldout clearance",
+  "training_authorized": false
+}

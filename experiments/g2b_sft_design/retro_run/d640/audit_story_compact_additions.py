@@ -88,13 +88,7 @@ def extract(raw, start, last, count):
     return works
 
 
-def run(record_path, tokenizer_path, primary, supplement, additions):
-    raw = pinned(record_path, RECORDS)
-    pinned(tokenizer_path, TOKENIZER)
-    tok = load_tokenizer(tokenizer_path)
-    pool, _ = add_control(tok, (json.loads(row) for row in raw.splitlines() if row.strip()))
-    base = list(chain(read_stories(primary, primary / "inventory.json", EDITION_SHA),
-                      read_supplement(supplement, supplement / "supplement.json")))
+def read_additions(additions):
     books = {}
     new = []
     for book, (rev, digest, start, last, count) in BOOKS.items():
@@ -107,6 +101,17 @@ def run(record_path, tokenizer_path, primary, supplement, additions):
         new.extend(eligible)
         books[book] = {"commit": rev, "source_sha256": digest, "complete_paragraph_prose": len(eligible),
                        "excluded_markup": count - len(eligible)}
+    return new, books
+
+
+def run(record_path, tokenizer_path, primary, supplement, additions):
+    raw = pinned(record_path, RECORDS)
+    pinned(tokenizer_path, TOKENIZER)
+    tok = load_tokenizer(tokenizer_path)
+    pool, _ = add_control(tok, (json.loads(row) for row in raw.splitlines() if row.strip()))
+    base = list(chain(read_stories(primary, primary / "inventory.json", EDITION_SHA),
+                      read_supplement(supplement, supplement / "supplement.json")))
+    new, books = read_additions(additions)
     return {
         "books": books,
         "new_sources_first_paragraph": size_openings(tok, new, pool),
