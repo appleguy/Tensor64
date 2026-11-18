@@ -1,0 +1,53 @@
+{
+  "greedy": {
+    "cap": 64,
+    "checkpoint_sha256": "38e4c26963dd0e4c3d0a7178edfad1e6d66f423c399646028ada84b2c3ae78e3",
+    "exact_correct_by_family": {
+      "extraction": 0,
+      "following_constraints": 0,
+      "grounded_qa": 0,
+      "quantitative": 0,
+      "rewrite": 1,
+      "structured_output": 0
+    },
+    "exact_terminated_correct": 1,
+    "executable_sha256": "3cfd79e5f532d45d14c20f0276ccef5572da2d811606bfa68520171a182acf6b",
+    "export_sha256": "8015c65f2db8fd346185ca9a04627ea1c3d6809ba625650e20c493f86130e6e1",
+    "items": 24,
+    "panel_sha256": "08e7cf81a42424aaf73b3ac99c7a6394c8b715285a74103c8e609aa6e07f6479",
+    "sampler": "native INT4 greedy signed Q6 rank",
+    "scope": "Exposed task-design calibration only, not a retention or promotion panel",
+    "stops": {
+      "cap": 1,
+      "eos": 23
+    },
+    "tape_sha256": "93e3de5207207dc9c2c01f7df70c7cd47eee14554d21dd3c9553190d99b05fe5",
+    "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611"
+  },
+  "retention_gate_tested": false,
+  "t75": {
+    "cap": 64,
+    "checkpoint_sha256": "38e4c26963dd0e4c3d0a7178edfad1e6d66f423c399646028ada84b2c3ae78e3",
+    "exact_correct_by_family": {
+      "extraction": 0,
+      "following_constraints": 0,
+      "grounded_qa": 0,
+      "quantitative": 0,
+      "rewrite": 0,
+      "structured_output": 0
+    },
+    "exact_terminated_correct": 0,
+    "executable_sha256": "3cfd79e5f532d45d14c20f0276ccef5572da2d811606bfa68520171a182acf6b",
+    "export_sha256": "8015c65f2db8fd346185ca9a04627ea1c3d6809ba625650e20c493f86130e6e1",
+    "items": 24,
+    "panel_sha256": "08e7cf81a42424aaf73b3ac99c7a6394c8b715285a74103c8e609aa6e07f6479",
+    "sampler": "native INT4 T75 signed Q6 rank",
+    "scope": "Exposed task-design calibration only, not a retention or promotion panel",
+    "stops": {
+      "cap": 3,
+      "eos": 21
+    },
+    "tape_sha256": "76e490b09219b374d2774d9284caba3a5d9ed53465bf648d106da490ae1312d2",
+    "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611"
+  }
+}

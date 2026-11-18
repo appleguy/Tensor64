@@ -124,3 +124,37 @@ This is a candidate rule and sizing result, not a measured retention pass.
 The program does not verify the external sampler receipt, blind packet
 creation, independent grading, or source disjointness. Those remain
 required alongside actual retained coherence gains. No model was run.
+
+#### Incumbent development screen: a strong floor effect
+
+Do not freeze the final retention panel from the first proposed task mix.
+The unchanged CE checkpoint (native host INT4 export, active Engram,
+one-turn G2-B instruction ABI) ran four deliberately short, locally
+authored calibration prompts per family. On this exposed development
+set, T75 got **0/24** exactly correct and terminated; signed-Q6 greedy
+got **1/24** (one rewrite). T75 nevertheless emitted EOS on 21/24 and
+greedy on 23/24. The T75 answers were generally substantively wrong,
+not just differently formatted. Rank, tie behavior, prompt history and
+terminal tape checks independently agreed with the C sampler at every
+sampled step. Switching to greedy did not remove the floor on this set.
+
+The exact-answer rubric includes explicit formatting and only enumerated
+variants. These small purposive examples do not estimate a population
+accuracy or prove zero general capability. They do show why a 120-item
+panel of similarly difficult tasks cannot be assumed to have 72
+anchor-correct examples. Calibrate on new development items, with a
+separate content-only diagnostic to separate ability from strict
+formatting, identify capabilities this checkpoint actually exhibits, and
+then have an independent reviewer freeze disjoint items in those
+capability bands. Keep the strict structured tasks as a separate
+development frontier, not the sole retention gate. If anchor support
+is still insufficient, report task-level retention as inconclusive;
+do not lower the threshold, count an EOS as correct, or substitute prose
+loss for general correctness. Story coherence is a distinct gate.
+
+[Aggregate replay receipt](retention_development_native_receipt_20261118.json).
+Private output and input in `d640-retention-dev.67ldez/` in Tensor64's
+results store. Reproduce with
+`python -m experiments.g2b_sft_design.retro_run.d640.replay_retention_development PANEL TOKENIZER EXPORT ARMS OUT PANEL_SHA`
+and use a separate `OUT` for `--greedy`. No candidate or control was
+run, and no training, N64 hardware, or model promotion followed.
