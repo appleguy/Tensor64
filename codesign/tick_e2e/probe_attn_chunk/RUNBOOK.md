@@ -51,7 +51,7 @@ For the second attention sample required by held-out calibration, **after all th
 
     cd /Volumes/NVM/AI_Coding_Projects/Tensor64
     MEASURED_DP_HZ=<physically_verified_rate_in_clocks_per_second>
-    python3 codesign/tick_e2e/probe_attn_chunk/parse_probe.py attention \
+    python3 -m codesign.tick_e2e.probe_attn_chunk.parse_probe attention \
       --train /Volumes/NVM/Tensor64-Private/working/b-7bk-attn-fixed-b1/guest_usb.log \
       --train-t75 /Volumes/NVM/Tensor64-Private/working/b-7bk-attn-fixed-b1/telemetry.txt \
       --heldout /Volumes/NVM/Tensor64-Private/working/b-7bk-attn-fixed-b2/guest_usb.log \
@@ -60,9 +60,18 @@ For the second attention sample required by held-out calibration, **after all th
       --dp-clock-hz "$MEASURED_DP_HZ" \
       --out codesign/tick_e2e/attention_service_calibration.json
 
-    python3 codesign/tick_e2e/probe_attn_chunk/parse_probe.py fpga \
+    python3 -m codesign.tick_e2e.probe_attn_chunk.parse_probe fpga \
       --capture /Volumes/NVM/Tensor64-Private/working/b-7bk-fpga-fixed-b1/guest_usb.log \
       --out codesign/tick_e2e/probe_attn_chunk/fpga-timeline.json
+
+Each leg must include its own completed SRAM T75 dump: ordered indexed CRC
+rows and an observed matching `G3_SUSTAINED_DONE`. The fit refuses duplicate
+ordered (token, kind, delta) vectors even when USB payload framing, line order,
+or the raw timestamp origin changes. It also refuses reuse of the same SRAM
+telemetry bytes. The v2 candidate records hashes of both USB logs, their
+canonical timing vectors, and both SRAM dumps. Different hashes do not prove
+that the inputs came from independent physical runs; retain original capture
+receipts tied to each ROM/run and the clock bridge.
 
 Calibration JSON preserves existing isolated arms and adds the separately labeled rsp_attention_chunk_in_situ candidate with an affine fit and held-out MAE. Do not enable Tick prices from it until the plain/null-bracket/instrumented/null-bracket/plain perturbation sequence, <=1% wall difference, separate SP DMA overlap bounds, clock bridge, complete windows, 255/255 guards and physical 128/128 CRC checks pass. This first probe measures RSP body clocks, not exact exclusive RSP usage or last-BUSY/first-IDLE DMA bounds. FPGA zero-window groups may mean no PI overlapped the selected stage and are labeled as such.
 

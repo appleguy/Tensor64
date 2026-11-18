@@ -512,17 +512,22 @@
     "dp_clock_hz": 62499999.8,
     "heldout_capture_sha256": "ba008ed9701f4e4f3955d095ff344bbae62ea2dcbf19e72b1605e4b264af0562",
     "heldout_t75_exact": true,
+    "heldout_t75_telemetry_sha256": "684aaa6ee02d9e5f0d665d86d905617fbec58280d48297d72516fcaef4b7b4e9",
+    "heldout_timing_vector_sha256": "5ba49e5fc6e6ad7dc5fe1c56ae926dee5d98a1a54f286e3276813b03dac811a6",
     "price_caveat": "not an exclusive RSP utilization measure; no subtraction of timestamp self-cost",
     "projected_sum_body_ms_not_wall": 41.699200133437444,
+    "provenance_limit": "distinct input data does not prove independent physical acquisition",
     "scheduled_token_counts": {
       "K": 5120,
       "V": 2560
     },
-    "schema": "g3_attention_chunk_in_situ_v1",
+    "schema": "g3_attention_chunk_in_situ_v2",
     "scope": "RSP compute body incl. stalls; separately priced SP DMA excluded",
     "status": "physical_candidate_requires_null_bracket_and_wall_validation",
     "train_capture_sha256": "5a176c77996c849dfb16c0d6a9589875ee79ad6ddd201874a15a5820f0ca2ab1",
-    "train_t75_exact": true
+    "train_t75_exact": true,
+    "train_t75_telemetry_sha256": "f6663d4be60f704b86ce85d6bc0552b7453316746a171c1b4d29350222ddcd50",
+    "train_timing_vector_sha256": "7077155bbd486c933d85a342e81679124e9c5a953fa7bc85025788ef81442dfb"
   },
   "schema": "tensor64-attention-service-v1",
   "training_iterations": [

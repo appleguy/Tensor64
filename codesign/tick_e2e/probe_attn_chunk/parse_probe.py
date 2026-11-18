@@ -12,6 +12,7 @@ from collections import defaultdict
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 import statistics
 import sys
@@ -59,7 +60,8 @@ def load_expected(path: Path) -> dict[int, tuple[int, str]]:
 
 def read_attention(path: Path, expected=None, *, t75_telemetry: Path | None = None,
                    layers=10, heads=8, required_tokens=128) -> dict:
-    text = path.read_text(errors="replace")
+    data = path.read_bytes()
+    text = data.decode(errors="replace")
     samples = {}
     token_crc = {}
     saw_errors = []
@@ -97,28 +99,45 @@ def read_attention(path: Path, expected=None, *, t75_telemetry: Path | None = No
         raise ValueError(f"{len(saw_errors)} guest attention errors: " + saw_errors[0])
     # The physical runner stores T75 records in SRAM telemetry.txt, whereas
     # the sparse probes print over guest USB to avoid the 32-KiB SRAM log cap.
-    t75_text = t75_telemetry.read_text(errors="replace") if t75_telemetry else text
+    t75_data = t75_telemetry.read_bytes() if t75_telemetry else data
+    t75_text = t75_data.decode(errors="replace")
+    done = False
+    if expected is not None and any(line.startswith("ERROR,") for line in t75_text.splitlines()):
+        raise ValueError("T75 telemetry contains guest errors")
     for original in tagged_lines(t75_text, "T64BENCH"):
-        if not original.startswith("T64BENCH,G3_SUSTAINED_TOKEN,"):
+        _, kind, *fields = original.split(",")
+        if kind not in ("G3_SUSTAINED_TOKEN", "G3_SUSTAINED_DONE"):
             continue
-        kv = keyvals(original.split(",")[2:])
-        tok = int(kv["index"])
-        if tok in token_crc:
-            raise ValueError("duplicate G3 token summary")
-        token_crc[tok] = (int(kv["id"]), kv["crc"].lower())
+        if done:
+            raise ValueError("T75 token or duplicate terminal after DONE")
+        kv = keyvals(fields)
+        if kind == "G3_SUSTAINED_DONE":
+            if int(kv["tokens"]) != required_tokens or len(token_crc) != required_tokens:
+                raise ValueError("T75 terminal count or position mismatch")
+            done = True
+            continue
+        tok, token_id, crc = int(kv["index"]), int(kv["id"]), kv["crc"].lower()
+        if tok != len(token_crc) or token_id < 0 or not re.fullmatch(r"[0-9a-f]{8}", crc):
+            raise ValueError("T75 token index, ID or CRC invalid")
+        token_crc[tok] = (token_id, crc)
     if len(samples) != required_tokens * 2:
         missing = [(t, kind) for t in range(required_tokens) for kind in KIND_COUNTS
                    if (t, kind) not in samples]
         raise ValueError(f"missing {len(missing)} attention samples; present {len(samples)}")
     if expected is not None:
-        if len(token_crc) != required_tokens:
-            raise ValueError("missing G3_T75 token-ID/CRC proof in capture")
+        if not done or len(token_crc) != required_tokens:
+            raise ValueError("missing complete G3_T75 token-ID/CRC and DONE proof in capture")
         for t in range(required_tokens):
             if token_crc.get(t) != expected.get(t):
                 raise ValueError(f"T75 ID/CRC mismatch at token {t}")
+    # The fit only consumes delta by scheduled key. Framing, order, and
+    # translating both endpoints must not make a duplicate fit input look new.
+    vector = [[tok, kind, samples[tok, kind]["delta"]] for tok, kind in sorted(samples)]
     return {
         "path": str(path),
-        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "timing_vector_sha256": hashlib.sha256(json.dumps(vector).encode("ascii")).hexdigest(),
+        "t75_telemetry_sha256": hashlib.sha256(t75_data).hexdigest(),
         "samples": samples,
         "t75_verified": expected is not None,
         "t75_tokens": len(token_crc),
@@ -163,12 +182,18 @@ def calibrate(train: Path, heldout: Path, *, dp_hz: float, expected=None,
         raise ValueError("held-out capture must be a distinct file")
     if not math.isfinite(dp_hz) or dp_hz <= 0:
         raise ValueError("DP-clock rate must be verified and positive")
+    if expected is None:
+        raise ValueError("a pinned expected T75 token/CRC stream is required")
     tr = read_attention(train, expected, t75_telemetry=train_t75,
                         layers=layers, heads=heads, required_tokens=required_tokens)
     ho = read_attention(heldout, expected, t75_telemetry=heldout_t75,
                         layers=layers, heads=heads, required_tokens=required_tokens)
     if tr["sha256"] == ho["sha256"]:
         raise ValueError("held-out capture must not duplicate training bytes")
+    if tr["timing_vector_sha256"] == ho["timing_vector_sha256"]:
+        raise ValueError("held-out capture duplicates the training timing vector")
+    if tr["t75_telemetry_sha256"] == ho["t75_telemetry_sha256"]:
+        raise ValueError("held-out T75 telemetry must not duplicate training telemetry")
     arms = {}
     for kind, n in KIND_COUNTS.items():
         a = [r for (_, k), r in tr["samples"].items() if k == kind]
@@ -187,7 +212,7 @@ def calibrate(train: Path, heldout: Path, *, dp_hz: float, expected=None,
             "clock_wrap": "masked_mod_2^24; reject intervals >= 2^23",
         }
     return {
-        "schema": "g3_attention_chunk_in_situ_v1",
+        "schema": "g3_attention_chunk_in_situ_v2",
         "status": "physical_candidate_requires_null_bracket_and_wall_validation",
         "scope": "RSP compute body incl. stalls; separately priced SP DMA excluded",
         "price_caveat": "not an exclusive RSP utilization measure; no subtraction of timestamp self-cost",
@@ -195,6 +220,11 @@ def calibrate(train: Path, heldout: Path, *, dp_hz: float, expected=None,
         "clock_frequency_source": "operator-supplied; must be validated on physical N64",
         "train_capture_sha256": tr["sha256"],
         "heldout_capture_sha256": ho["sha256"],
+        "train_timing_vector_sha256": tr["timing_vector_sha256"],
+        "heldout_timing_vector_sha256": ho["timing_vector_sha256"],
+        "train_t75_telemetry_sha256": tr["t75_telemetry_sha256"],
+        "heldout_t75_telemetry_sha256": ho["t75_telemetry_sha256"],
+        "provenance_limit": "distinct input data does not prove independent physical acquisition",
         "train_t75_exact": tr["t75_verified"],
         "heldout_t75_exact": ho["t75_verified"],
         "scheduled_token_counts": {"K": 5120, "V": 2560},

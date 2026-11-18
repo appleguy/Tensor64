@@ -38,6 +38,7 @@ class ProbeTests(unittest.TestCase):
                     f"T64ATTN,SAMPLE,tok={tok},kind={kind},layer={tok%10},"
                     f"head={(tok//10)%8},half={(tok//80)%2},chunk={chunk},"
                     f"begin={begin},end={end},delta={delta},clock=dp24")
+        lines.append("T64BENCH,G3_SUSTAINED_DONE,tokens=128")
         path.write_text("\n".join(lines) + "\n")
         return path
 
@@ -85,6 +86,31 @@ class ProbeTests(unittest.TestCase):
         tr.write_text(text + next(x for x in text.splitlines() if x.startswith("T64ATTN,SAMPLE")) + "\n")
         with self.assertRaisesRegex(ValueError, "duplicate attention"):
             probe.read_attention(tr, self.known)
+
+    def test_rewrapped_and_reordered_timing_vector_is_not_heldout(self):
+        tr = self.capture("train.log")
+        ho = self.capture("holdout.log")
+        text = ho.read_text().splitlines()
+        usb = [line for line in text if line.startswith("T64ATTN,")]
+        sram = [line for line in text if line.startswith("T64BENCH,")]
+        ho.write_text("\n".join(sram + ["[copy] " + line for line in reversed(usb)]) + "\n")
+        with self.assertRaisesRegex(ValueError, "duplicates the training timing vector"):
+            probe.calibrate(tr, ho, dp_hz=62500000, expected=self.known)
+
+    def test_reject_shared_sram_and_missing_or_forged_terminal(self):
+        tr = self.capture("train.log")
+        ho = self.capture("holdout.log", noise=2)
+        with self.assertRaisesRegex(ValueError, "duplicate training telemetry"):
+            probe.calibrate(tr, ho, dp_hz=62500000, expected=self.known,
+                            train_t75=tr, heldout_t75=tr)
+        pristine = tr.read_text()
+        done = "T64BENCH,G3_SUSTAINED_DONE,tokens=128\n"
+        for alternate in ("", done.replace("128", "127"), done + done):
+            tr.write_text(pristine.replace(done, alternate))
+            with self.assertRaisesRegex(ValueError, "T75"):
+                probe.read_attention(tr, self.known)
+        with self.assertRaisesRegex(ValueError, "expected T75"):
+            probe.calibrate(tr, ho, dp_hz=62500000)
 
     def test_crc_and_clock_rate_fail_closed(self):
         tr = self.capture("train.log")
