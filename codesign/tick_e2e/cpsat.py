@@ -537,26 +537,36 @@ def solve_decomposed_g3(
     arbitrate_pi_sp_dma: bool = False, forbidden_icache_pairs=None
 ) -> ScheduleResult:
     """Solve joint G3 token schedule + placement via decomposition and replay warm starts.
+    The static hint has a separate 250ms solver budget; time_limit_seconds
+    applies to the joint solver. Both runs exclude model construction.
     The verifier checks the schedule, placement, and bound consistency; the
     CP-SAT lower bound itself remains solver-reported.
     """
     from graphlib import TopologicalSorter
     from .replay import replay
-    from .placement import solve as placement_solve
+    from .placement import StaticPlacementUnavailable, _joint_spaces, solve as placement_solve
 
-    # Step 1: Decomposition - obtain warm start schedule from slice-4 replay
-    spans = replay(graph, {}, event_prices=prices)
+    # Replay and joint solve consume the same service-keyed price table.
+    spans = replay(graph, prices)
     warm_witness = {s.event_id: Interval(s.start, s.end) for s in spans}
-    
-    # Obtain initial placement from placement subproblem
     order = tuple(TopologicalSorter({e.id: e.prerequisites for e in graph.events}).static_order())
-    rdram_buffers = [b for b in buffers if memory_spaces.get(b.name, 'rdram') == 'rdram'] if memory_spaces else buffers
-    p_rdram = placement_solve(graph, order, rdram_buffers, capacities.get('rdram', capacities) if isinstance(capacities, dict) else capacities)
-    warm_placement = dict(p_rdram)
-    if memory_spaces:
-        for b in buffers:
-            if b.name not in warm_placement and b.fixed_address is not None:
-                warm_placement[b.name] = b.fixed_address
+    spaces, physical_caps = _joint_spaces(graph, order, buffers, capacities, memory_spaces)
+    warm_placement = {b.name: b.fixed_address for b in buffers if b.fixed_address is not None}
+
+    # A static packing is only a hint. An arbitrary topological order may
+    # overlap lifetimes that the timed solver can legally serialize.
+    rdram_buffers = [b for b in buffers if spaces[b.name] == 'rdram']
+    other_names = {b.name for b in buffers if spaces[b.name] != 'rdram'}
+    if rdram_buffers and not any(f'{lease.region}@{lease.generation}' in other_names
+                                 for lease in graph.leases):
+        try:
+            static = placement_solve(graph, order, rdram_buffers, physical_caps['rdram'],
+                                     time_limit_seconds=0.25)
+        except StaticPlacementUnavailable:
+            pass
+        else:
+            warm_placement.update((name, addr) for name, addr in static.items()
+                                  if addr is not None)
 
     # Step 2: Full joint CP-SAT model warm-started with decomposition solution
     res = solve(

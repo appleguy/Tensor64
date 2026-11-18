@@ -455,6 +455,24 @@ class CPSATTest(unittest.TestCase):
                     self.assertIs(cpsat.solve_decomposed_g3(graph, prices, [first], 16),
                                   result)
 
+    def test_decomposed_static_infeasibility_does_not_block_joint_solve(self):
+        from .cpsat import solve_decomposed_g3
+        from .placement import Buffer, StaticPlacementUnavailable, solve as place
+
+        graph = Graph((
+            Event('a', 'work', (), ('cpu',), 'test', 'shared_service'),
+            Event('b', 'work', (), ('rsp',), 'test', 'shared_service'),
+            Event('c', 'work', ('a',), ('cpu',), 'test', 'shared_service'),
+            Event('d', 'work', ('b',), ('rsp',), 'test', 'shared_service'),
+        ), complete=True)
+        prices = {'shared_service': Quantity(3, 'cp0_tick', 'fixture', 'fixture')}
+        buffers = [Buffer('first', 16, 16, 'a', 'c'), Buffer('second', 16, 16, 'b', 'd')]
+        with self.assertRaisesRegex(StaticPlacementUnavailable, 'INFEASIBLE'):
+            place(graph, ('a', 'b', 'c', 'd'), buffers, 16)
+        result = solve_decomposed_g3(graph, prices, buffers, 16)
+        self.assertEqual((result.status, result.makespan), ('OPTIMAL', 13))
+        self.assertEqual(result.placement, {'first': 0, 'second': 0})
+
     def test_decomposed_fallback_can_verify_zero_makespan(self):
         from unittest.mock import patch
         from . import cpsat

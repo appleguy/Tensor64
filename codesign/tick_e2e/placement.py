@@ -114,7 +114,11 @@ def _validate(graph, order, buffers, capacity):
     return pos
 
 
-def solve(graph, order, buffers, capacity):
+class StaticPlacementUnavailable(ValueError):
+    """The static solver did not prove an optimal address assignment."""
+
+
+def solve(graph, order, buffers, capacity, *, time_limit_seconds=None):
     """Minimize cart bytes, returning a static witness (None means cart)."""
     pos = _validate(graph, order, buffers, capacity)
     m = cp_model.CpModel()
@@ -143,9 +147,11 @@ def solve(graph, order, buffers, capacity):
     m.minimize(sum(b.size * (1 - resident[b.name]) for b in buffers))
     solver = cp_model.CpSolver()
     solver.parameters.num_search_workers = 1
+    if time_limit_seconds is not None:
+        solver.parameters.max_time_in_seconds = time_limit_seconds
     status = solver.solve(m)
     if status != cp_model.OPTIMAL:
-        raise ValueError('placement not proven optimal: ' + solver.status_name(status))
+        raise StaticPlacementUnavailable('placement not proven optimal: ' + solver.status_name(status))
     result = {b.name: solver.value(addresses[b.name]) if solver.value(resident[b.name]) else None for b in buffers}
     verify(graph, order, buffers, capacity, result)
     return result
