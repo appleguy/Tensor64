@@ -218,3 +218,28 @@ Before changing Engram for deployment, bind full-on and bypass traces
 to an exact packed-C export, then use a source-disjoint generation
 gate and equal-budget architecture control. Repeating this dev-panel
 teacher-forced run is not a release condition.
+
+### Native INT4 Engram intervention (t-train.43)
+
+Three predetermined fixed95 T75 rows (indices 0, 20, 60) from the unchanged
+seed-1997 CE parent were replayed in the host C harness using the byte-verified
+INT4 export. The control reproduced the archived trace and signed-Q6 bytes in
+all three rows. The diagnostic harness omitted only the fused Engram residual
+writeback; at the first sampled step, Engram K/V CRCs matched across arms.
+The independent signed-Q6 sampler check passed for every row in both arms.
+
+| Prompt | First float-logit divergence | First sampled-ID divergence | On | Bypass |
+|---|---:|---:|---|---|
+| G2B-001 | 0 | 0 | 64, cap | 40, EOS |
+| DGN-001 | 0 | 0 | 64, cap | 24, EOS |
+| SEL-001 | 0 | 1 | 22, EOS | 35, EOS |
+
+The active residual changed at every emitted step on these rows; the bypass
+changed it at none. This verifies that the retained export's Engram path
+affects native scores and sampling. Three selected rows do not measure
+generation quality, training-time architectural value, N64 parity, or speed.
+Do not promote the TinyStories continuation based on this check.
+
+Replay: `python -m experiments.t64_quality.replay_d640_engram_ablation EXPORT PRIOR_NATIVE_ROOT SOURCE_RECEIPT NEW_OUT`.
+Private result: `d640-seed1997-ce-int4-engram-ablation-20261118/receipt.json`,
+SHA-256 `9612a3a6172723d6d16f870e043842b378962ddbf160ed8ae28f358afaff2436`.
