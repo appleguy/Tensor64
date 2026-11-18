@@ -80,3 +80,47 @@ teacher-forced diagnostic, reference loss, and broader retention are separate,
 not computed by this scorer. The scorer does not prove checkpoint provenance
 or matched sampling: pin and independently check run receipts before scoring.
 No model was run and no actual quality result is implied by the smoke test.
+
+### Proposed general-task retention gate (before model promotion)
+
+Do not substitute the 12 prose-loss items for task correctness. Build an
+independently reviewed, private 120-item panel: 20 each of extraction,
+constraint following, grounded Q&A, quantitative reasoning, faithful
+rewrite and structured output. Use independent source/work and task
+templates where feasible. Predefine strict correctness per item, including
+required output shape and allowed equivalents; exclude ambiguity before
+either continued arm is evaluated. Freeze all items and leakage-screen
+both final arms against the prompts and references. Check that the CE
+parent actually solves enough items; if not, finalize a more informative
+panel before any continued-arm evaluation, then refreeze. Never drop
+items based on candidate results. Free-form and mechanically assessed tasks
+both need an independently checked rubric or answer key.
+
+For each paired training seed, randomly permute parent/control/story into
+slots A/B/C per item and freeze the private assignment manifest before
+grading. The grader sees anonymous responses and rubric, not assignments.
+`python -m experiments.g2b_sft_design.retro_run.d640.audit_story_general_retention ASSIGNMENTS ASSIGNMENTS_SHA RATINGS RATINGS_SHA`
+checks the frozen digests, current CE parent pin, complete ratings and
+family sizes, and separately compares story against the unchanged CE
+parent and the continued current-recipe control. Assignments contain
+`training_seed`, `checkpoint_sha256` by arm, `panel_sha256`,
+`sampler_receipt_sha256`, and `items` with `id`, `family`, `order`
+(the three arm names in A/B/C order). Ratings contain
+`assignment_sha256` and a `ratings` map keyed by the same anonymous IDs,
+each with exactly three Boolean fields A/B/C.
+
+The proposed margin is **5% of responses each anchor would have gotten
+right**, not five percentage points of net accuracy. Count lost correct
+responses without offsetting them with newly solved items. Use a one-sided
+97.5% exact binomial upper bound for each comparison (two comparisons
+within one seed). Zero losses require at least **72 anchor-correct items
+per comparison**; one loss needs **110**; two need **142**, unattainable
+on 120. Zero supported items means unknown, not retention. Report losses
+by family and review concentration; the aggregate bound is not a
+per-family guarantee and assumes independent items. Report seeds
+separately, and do not pool repeated items across seeds.
+
+This is a candidate rule and sizing result, not a measured retention pass.
+The program does not verify the external sampler receipt, blind packet
+creation, independent grading, or source disjointness. Those remain
+required alongside actual retained coherence gains. No model was run.
