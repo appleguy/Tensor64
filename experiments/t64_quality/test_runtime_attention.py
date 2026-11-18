@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 import numpy as np
 import torch
-from experiments.t64_quality.runtime_qat import runtime_attention_reference, runtime_attention_block_reference
+from experiments.t64_quality.runtime_qat import _attention_dot_fp64, runtime_attention_reference, runtime_attention_block_reference
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -47,6 +47,20 @@ int probe(const float *q, const float *k, const float *v, unsigned count, float 
             for x in (qt,kt,vt):
                 self.assertTrue(torch.isfinite(x.grad).all())
                 self.assertGreater(x.grad.abs().sum().item(),0)
+
+    def test_fp64_dot_matches_int64_at_both_attention_bounds(self):
+        rng = torch.Generator().manual_seed(1996)
+        for n, qmax in ((64, 8191), (256, 32767)):
+            lhs = torch.randint(-qmax, qmax + 1, (1, 8, 4, n), generator=rng)
+            rhs = torch.randint(-127, 128, (1, 8, n, 5), generator=rng)
+            lhs[..., 0, :] = qmax
+            rhs[..., 0] = 127
+            rhs[..., 1] = -127
+            want = torch.matmul(lhs, rhs).float()
+            self.assertTrue(torch.equal(_attention_dot_fp64(lhs, rhs), want))
+            if torch.cuda.is_available():
+                actual = _attention_dot_fp64(lhs.cuda(), rhs.cuda()).cpu()
+                self.assertTrue(torch.equal(actual, want))
 
     def test_projected_attention_backward(self):
         from types import SimpleNamespace

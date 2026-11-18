@@ -105,12 +105,26 @@ def runtime_exp_reference(x: torch.Tensor):
     return torch.where(under, torch.zeros_like(p), p * bits.view(torch.float32))
 
 
+def _attention_dot_fp64(lhs: torch.Tensor, rhs: torch.Tensor) -> torch.Tensor:
+    """Exact integer dots for the already clipped G3 attention code ranges."""
+    # Largest absolute partial sum is 256 * 32767 * 127 < 2**31.
+    # All products and every reduction order are exact in binary64, independent
+    # of tiling. Convert once to the same FP32 result as the CPU int64 path.
+    return torch.matmul(lhs.to(torch.float64), rhs.to(torch.float64)).to(torch.float32)
+
+
+def _attention_dot(lhs: torch.Tensor, rhs: torch.Tensor) -> torch.Tensor:
+    if lhs.is_cuda:
+        return _attention_dot_fp64(lhs, rhs)
+    return torch.matmul(lhs, rhs).to(torch.float32)
+
+
 def runtime_attention_reference(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor):
     """G3 attention arithmetic, causal full sequence, with SDPA STE gradients.
 
     q is [batch,8,time,64], k and v are [batch,2,time,64], already RoPE'd.
-    This reference uses eager integer tensors and a serial FP32 softmax sum; it
-    is not the optimized GPU implementation required for continuation.
+    This reference uses clipped integer codes and a serial FP32 softmax sum.
+    CPU uses int64 dots; CUDA uses exact binary64 dots, not a speed kernel.
     """
     import torch.nn.functional as F
     if (q.dtype != torch.float32 or k.dtype != torch.float32 or v.dtype != torch.float32
@@ -126,7 +140,7 @@ def runtime_attention_reference(q: torch.Tensor, k: torch.Tensor, v: torch.Tenso
         kc, ks = kv_int8(k); vc, vs = kv_int8(v)
         kc, ks = kc.repeat_interleave(4, 1).to(torch.int64), ks.repeat_interleave(4, 1)
         vc, vs = vc.repeat_interleave(4, 1).to(torch.int64), vs.repeat_interleave(4, 1)
-        scores = torch.matmul(qc, kc.transpose(-1,-2)).to(torch.float32) * qs
+        scores = _attention_dot(qc, kc.transpose(-1,-2)) * qs
         scores = (scores * ks.transpose(-1,-2)) * 0.125
         n = q.shape[-2]; causal = torch.ones(n,n,dtype=torch.bool,device=q.device).tril()
         scores = scores.masked_fill(~causal, float('-inf'))
@@ -138,7 +152,7 @@ def runtime_attention_reference(q: torch.Tensor, k: torch.Tensor, v: torch.Tenso
         weighted = (probs / total) * vs.transpose(-1,-2)
         ws = (weighted.amax(-1,keepdim=True) / 32767.0).clamp_min(1e-12)
         wc = torch.round(weighted / ws).clamp(0,32767).to(torch.int64)
-        dots = torch.matmul(wc,vc).to(torch.float32)
+        dots = _attention_dot(wc, vc)
         actual = dots * ws
     surrogate = F.scaled_dot_product_attention(q, k.repeat_interleave(4,1), v.repeat_interleave(4,1), is_causal=True)
     return actual + (surrogate - surrogate.detach())
