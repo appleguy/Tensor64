@@ -26,3 +26,37 @@ Preserved stock firmware was read back independently twice in the prior authoriz
 Do **not** mislabel sc64deployer firmware backup as read-only to the cartridge: that operation resets cart state and stages into cartridge SDRAM even when it does not intentionally program flash. Thus a new live backup is outside this brief's strict prohibition on cartridge writes/state changes. The active cartridge was neither queried nor modified in this lane.
 
 Recovery, if the owner separately authorizes it in a later session, is to lock the uniquely identified SC64 via scripts/sc64_lock.py sc64_session, update firmware with the saved stock image using the documented USB updater, never unplug during flash, have owner cold power-cycle, restore park ROM and Bootloader -> ROM configuration, then press physical N64 RESET and obtain a real guest boot. Any such firmware update **writes persistent firmware**. Recovery via USB may fail if USB/MCU cannot enumerate: no guarantee, no blind retry, no unapproved JTAG. The detailed owner-only A/B-A and exact recovery packet is in the private run folder FLASH_PACKET.md. Every experimental flash needs a separate explicit owner decision. The known-good JED 4d450c6e867ae009b8a1c5a75b7ffea0a7493748001506060208174be2ce5eb9 must remain untouched.
+
+### Independent retained TRACE error attribution (2026-11-18)
+
+The [offline auditor](../../benchmarks/n64/sc64_profiler_probe/fpga/audit_retained_trace.py)
+reparsed the 17 retained corrected-constraint C1 routes from TRACE/PAR
+and pinned the LPF, status and report hashes in the
+[receipt](../../benchmarks/n64/sc64_profiler_probe/fpga/retained_trace_audit.json).
+It requires one scored result per original NET budget and distinguishes
+system-clock setup from the aggregate TRACE “setup” count, which also
+includes MAXDELAY violations. All 17 used 3,318/3,432 slices; 0/17
+passed the combined timing gate.
+
+| Seed | Clock Fmax | Clock setup errors | Hold errors reported | NET pass | Aggregate TRACE setup errors |
+|---:|---:|---:|---:|---:|---:|
+| 27 | 99.990 MHz | 1 | 0 | 23/24 | 2 |
+| 31 | 100.150 MHz | 0 | 0 | 21/24 | 3 |
+| 41 | 100.796 MHz | 0 | 0 | 18/24 | 6 |
+
+Seeds 31 and 41 satisfy the internal 100 MHz preference; **every**
+aggregate setup error on those routes is a NET violation. The /RD
+budget fails in 16/17 routes (including both clock-clean routes),
+followed by PI AD4 in 13/17, AD8 in 11/17 and ALEL in 10/17. The only
+/RD pass is seed 47, which misses six other NET budgets and reaches
+78.839 MHz. Prioritize PI ingress placement/coupling in any next
+isolated comparison; profiler counter optimization alone cannot be
+credited with a NET win, and more random seeds cannot fix mapped area.
+Retain the 24 original constraints and compare against the stock path.
+
+No reason to install a faster simulator at this stage. The completed
+licensed min/max boot simulation fails to distinguish the known-good
+and failed images; fidelity, not runtime, is the current simulation
+blocker. Revisit a tool installation only if runtime prevents execution
+of a better discriminating fixture. Zero reported hold errors here
+does not prove external pad timing or make an image flashable.
