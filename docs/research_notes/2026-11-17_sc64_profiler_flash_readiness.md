@@ -194,3 +194,27 @@ Receipt: `benchmarks/n64/sc64_profiler_probe/fpga/pi_read_placement_receipt.json
 Replay the read-only scorer `score_pi_read_placement.py PRIVATE_FLASH_READINESS_ROOT
 PRIVATE_FLASH_READINESS_ROOT/site-ncd.rhrUhw`. There was no console, GPU,
 flash, or release packaging action.
+
+### Seed-27 internal-clock path attribution, 2026-11-18
+
+The retained TRACE was capped at ten verbose items per preference. Of
+the constrained run's **12** 100 MHz setup errors, all **10** detailed
+paths start at the flash arbiter address and end at the flash controller
+counter or state (nine distinct logical endpoint pairs). Two errors
+have no endpoint detail; the report cannot rule out another cone. The
+control's only error is still the SD receive FIFO to clock-stop path.
+
+Nine failing paths share a **2,299 ps** route from the end of the
+flash address carry chain (`R7C39C.F1`) to the next-state logic
+(`R7C15C.D0`). The worst path is 10,439 ps of data delay, 60.7% route
+and 12 logic levels, with a 133 ps setup requirement and zero reported
+skew (572 ps violation). This is not the profiler-only increment cone.
+Use the retained NCD for a TRACE-only run with a higher detail cap before
+assuming all 12 paths have the same cause. Then compare a scoped
+cycle-preserving address-equality implementation against this control
+(equivalence and flash sequential-read behavior first); don't pipeline
+that decision and silently change ack/start timing. Keep the 24/24 NET,
+100 MHz setup/hold and area checks separate. No new route, flash, or
+silicon timing was run for this attribution.
+
+Replay: `python benchmarks/n64/sc64_profiler_probe/fpga/audit_pi_clock_cones.py PRIVATE_FLASH_READINESS_ROOT`.

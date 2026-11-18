@@ -1,0 +1,179 @@
+{
+  "constrained": {
+    "distinct_logical_endpoint_pairs": 9,
+    "errors_without_detail": 2,
+    "items_scored": 4096,
+    "module_pairs": {
+      "memory_arbiter_inst -> memory_flash_inst": 10
+    },
+    "paths": [
+      {
+        "data_ps": 10439,
+        "logic_levels": 12,
+        "logic_pct": 39.3,
+        "route_pct": 60.7,
+        "sink": "memory_flash_inst/counter[2]",
+        "source": "memory_arbiter_inst/flash_mem_bus.address_1[5]",
+        "violation_ps": 572
+      },
+      {
+        "data_ps": 10343,
+        "logic_levels": 13,
+        "logic_pct": 41.0,
+        "route_pct": 59.0,
+        "sink": "memory_flash_inst/counter[2]",
+        "source": "memory_arbiter_inst/flash_mem_bus.address_1[1]",
+        "violation_ps": 476
+      },
+      {
+        "data_ps": 10296,
+        "logic_levels": 13,
+        "logic_pct": 41.1,
+        "route_pct": 58.9,
+        "sink": "memory_flash_inst/counter[2]",
+        "source": "memory_arbiter_inst/flash_mem_bus.address_1[0]",
+        "violation_ps": 429
+      },
+      {
+        "data_ps": 10254,
+        "logic_levels": 12,
+        "logic_pct": 41.0,
+        "route_pct": 59.0,
+        "sink": "memory_flash_inst/counter[2]",
+        "source": "memory_arbiter_inst/flash_mem_bus.address_1[3]",
+        "violation_ps": 387
+      },
+      {
+        "data_ps": 10190,
+        "logic_levels": 11,
+        "logic_pct": 40.0,
+        "route_pct": 60.0,
+        "sink": "memory_flash_inst/counter[2]",
+        "source": "memory_arbiter_inst/flash_mem_bus.address_1[7]",
+        "violation_ps": 323
+      },
+      {
+        "data_ps": 10080,
+        "logic_levels": 11,
+        "logic_pct": 39.4,
+        "route_pct": 60.6,
+        "sink": "memory_flash_inst/counter[2]",
+        "source": "memory_arbiter_inst/flash_mem_bus.address_1[9]",
+        "violation_ps": 213
+      },
+      {
+        "data_ps": 10041,
+        "logic_levels": 11,
+        "logic_pct": 40.6,
+        "route_pct": 59.4,
+        "sink": "memory_flash_inst/counter[2]",
+        "source": "memory_arbiter_inst/flash_mem_bus.address_1[6]",
+        "violation_ps": 174
+      },
+      {
+        "data_ps": 9973,
+        "logic_levels": 12,
+        "logic_pct": 41.2,
+        "route_pct": 58.8,
+        "sink": "memory_flash_inst/counter[1]",
+        "source": "memory_arbiter_inst/flash_mem_bus.address_1[5]",
+        "violation_ps": 106
+      },
+      {
+        "data_ps": 9973,
+        "logic_levels": 12,
+        "logic_pct": 41.2,
+        "route_pct": 58.8,
+        "sink": "memory_flash_inst/counter[2]",
+        "source": "memory_arbiter_inst/flash_mem_bus.address_1[5]",
+        "violation_ps": 106
+      },
+      {
+        "data_ps": 9884,
+        "logic_levels": 12,
+        "logic_pct": 41.5,
+        "route_pct": 58.5,
+        "sink": "memory_flash_inst/state[5]",
+        "source": "memory_arbiter_inst/flash_mem_bus.address_1[5]",
+        "violation_ps": 17
+      }
+    ],
+    "setup_errors": 12,
+    "shared_route_arcs": [
+      {
+        "count": 9,
+        "from": "R7C39C.F1",
+        "net": "memory_flash_inst/address_1_data_tmp[11]",
+        "ps": 2299,
+        "to": "R7C15C.D0"
+      },
+      {
+        "count": 9,
+        "from": "R7C16A.F0",
+        "net": "memory_flash_inst/un1_state_7",
+        "ps": 481,
+        "to": "R7C16C.D1"
+      },
+      {
+        "count": 9,
+        "from": "R7C15C.F0",
+        "net": "memory_flash_inst/address_1_I_45_0_RNI2L5H1",
+        "ps": 351,
+        "to": "R7C16A.C0"
+      },
+      {
+        "count": 7,
+        "from": "R7C16D.F1",
+        "net": "memory_flash_inst/un1_current_address_0_sqmuxa_2",
+        "ps": 843,
+        "to": "R9C17A.D1"
+      },
+      {
+        "count": 7,
+        "from": "R7C16C.F1",
+        "net": "memory_flash_inst/un1_state_6",
+        "ps": 496,
+        "to": "R7C16D.D1"
+      },
+      {
+        "count": 4,
+        "from": "R14C36C.Q0",
+        "net": "flash_mem_bus.address[5]",
+        "ps": 1863,
+        "to": "R7C38B.B1"
+      },
+      {
+        "count": 2,
+        "from": "R7C16C.F1",
+        "net": "memory_flash_inst/un1_state_6",
+        "ps": 257,
+        "to": "R7C17A.D0"
+      }
+    ],
+    "trace_sha256": "6bdc6a2ee768dc30e4b3dc90d9f99c51277cdc73e3a18a54ab6265a4f2feaa2d",
+    "verbose_cap": 10
+  },
+  "control": {
+    "distinct_logical_endpoint_pairs": 1,
+    "errors_without_detail": 0,
+    "items_scored": 4096,
+    "module_pairs": {
+      "sd_top_inst -> sd_top_inst": 1
+    },
+    "paths": [
+      {
+        "data_ps": 9784,
+        "logic_levels": 10,
+        "logic_pct": 35.5,
+        "route_pct": 64.5,
+        "sink": "sd_top_inst/sd_dat_inst/sd_scb.clock_stop",
+        "source": "sd_top_inst/sd_dat_inst/fifo_8kb_rx_inst/count_pipe_12",
+        "violation_ps": 1
+      }
+    ],
+    "setup_errors": 1,
+    "shared_route_arcs": [],
+    "trace_sha256": "b41fc7928e69590ce607eb54692abef7c39fb2636897d7069b473ca5cff5bfe8",
+    "verbose_cap": 10
+  }
+}
