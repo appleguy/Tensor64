@@ -46,7 +46,7 @@ def variant_table(out: Path) -> list[str]:
         # Outlier overhead is not represented by the uniform Tick model.
         unpriced = float(s.get('ol', 0)) > 0
         price = 'unpriced' if unpriced else (f"{t['token_ms']:,.0f}" if 'token_ms' in t else 'unpriced')
-        if s.get('had') == '1':
+        if s.get('had') == '1' and v.get('tick_price_revision') != '8af178d62':
             price = 'stale; recompute'
         size = 'unpriced' if unpriced else (f"{b:,}" if b else 'unpriced')
         lines.append(f"| {k} | {s['fmt']}{'+had' if s.get('had') == '1' else ''} | {s['q']}{'+ol' + str(s['ol']) if unpriced else ''} "
