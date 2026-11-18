@@ -1,0 +1,106 @@
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(__file__))
+import t64_retention as tr
+
+
+def _touch(path: Path, content: bytes = b"x", mtime: float | None = None) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(content)
+    if mtime is not None:
+        os.utime(path, (mtime, mtime))
+    return path
+
+
+class TestT64Retention(unittest.TestCase):
+    def test_checkpoint_retention_and_quarantine_expiry(self):
+        now = 1_800_000_000.0
+        old = now - 4 * 86400.0
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            run = root / "run_alpha"
+            _touch(run / "final.pt", b"final", old)
+            _touch(run / "best.pt", b"best", old)
+            _touch(run / "metrics.jsonl", b"log", old)
+            _touch(run / "ckpt_step_100.pt", b"100", old - 300)
+            _touch(run / "ckpt_step_200.pt", b"200", old - 200)
+            _touch(run / "ckpt_step_300.pt", b"300", old - 100)
+            _touch(run / "ckpt_step_400.pt", b"400", old)
+
+            # Dry run leaves files intact
+            rep_dry = tr.process_root(root, dry_run=True, now=now)
+            self.assertEqual(rep_dry.quarantined_files, 2)
+            self.assertTrue((run / "ckpt_step_100.pt").exists())
+
+            # Real run keeps final.pt, best.pt, metrics.jsonl, and 2 newest step ckpts (300, 400)
+            rep = tr.process_root(root, dry_run=False, now=now)
+            self.assertEqual(rep.quarantined_files, 2)
+            self.assertTrue((run / "final.pt").exists())
+            self.assertTrue((run / "best.pt").exists())
+            self.assertTrue((run / "metrics.jsonl").exists())
+            self.assertTrue((run / "ckpt_step_300.pt").exists())
+            self.assertTrue((run / "ckpt_step_400.pt").exists())
+            self.assertFalse((run / "ckpt_step_100.pt").exists())
+            self.assertFalse((run / "ckpt_step_200.pt").exists())
+
+            # Advance 8 days -> quarantine bucket deleted
+            rep2 = tr.process_root(root, dry_run=False, now=now + 8 * 86400.0)
+            self.assertEqual(rep2.deleted_files, 2)
+            self.assertEqual(rep2.deleted_bytes, 6)
+
+    def test_keep_file_and_active_run_skipped(self):
+        now = 1_800_000_000.0
+        old = now - 5 * 86400.0
+        recent = now - 1 * 86400.0
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            keep_run = root / "run_keep"
+            _touch(keep_run / "KEEP", b"", old)
+            for i in range(4):
+                _touch(keep_run / f"ckpt_step_{i}.pt", b"k", old - i)
+
+            active_run = root / "run_active"
+            for i in range(4):
+                _touch(active_run / f"ckpt_step_{i}.pt", b"a", recent - i)
+
+            rep = tr.process_root(root, dry_run=False, now=now)
+            self.assertEqual(rep.quarantined_files, 0)
+            self.assertEqual(rep.skipped_keep, 1)
+            self.assertEqual(rep.skipped_active, 1)
+
+    def test_finished_build_intermediates_quarantined_text_kept(self):
+        now = 1_800_000_000.0
+        old = now - 4 * 86400.0
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            bdir = root / "build_done"
+            _touch(bdir / "DONE", b"", old)
+            _touch(bdir / "build.log", b"log", old)
+            _touch(bdir / "shard.tmp", b"tmpdata", old)
+            _touch(bdir / "tmp" / "scratch.bin", b"bin", old)
+            _touch(bdir / "tmp" / "note.txt", b"txt", old)
+
+            rep = tr.process_root(root, dry_run=False, now=now)
+            self.assertEqual(rep.quarantined_files, 2)
+            self.assertTrue((bdir / "build.log").exists())
+            self.assertTrue((bdir / "tmp" / "note.txt").exists())
+            self.assertFalse((bdir / "shard.tmp").exists())
+            self.assertFalse((bdir / "tmp" / "scratch.bin").exists())
+
+    def test_cli_dry_run(self):
+        script = os.path.join(os.path.dirname(__file__), "t64_retention.py")
+        with tempfile.TemporaryDirectory() as td:
+            rc = subprocess.run(
+                [sys.executable, script, "--roots", td, "--dry-run"],
+                stdout=subprocess.DEVNULL,
+            ).returncode
+            self.assertEqual(rc, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -99,3 +99,20 @@ access validation; do not enable guest access just to make UNC paths work.
 - Add a second off-machine/offsite recovery target (LTO if desired).
 - Once other active agents finish current work, recheck historical Git
   metadata and ensure no old clone can reintroduce private history.
+
+## Bulk storage on WRX80 wNVM (effective 2026-11-18)
+
+- **Primary bulk root:** WRX80 `/srv/wNVM/datasets/tensor64` (Btrfs RAID0,
+  `datasets` subvolume; never use nodatacow `scratch` for retained data).
+- **Compression:** Per-directory `btrfs property set ... compression zstd:15`
+  on text, JSONL, corpora, and logs; weights/checkpoints are not `compress-force`d.
+- **Second-copy rule:** Because `/srv/wNVM` is RAID0, each run's `final.pt`
+  and text/logs/evals keep a second copy on Mac `/Volumes/Vault/Tensor64`
+  (except `w680-offload-20261117`, whose second copy is W680 `D:`).
+  Physical SC64 results remain in `/Volumes/NVM/Tensor64-Private`.
+- **Recurring cleanup:** `tools/storage/t64_retention.py` keeps `final.pt`,
+  `best*`, the 2 newest step checkpoints per run, and all text/non-checkpoint
+  files; stale (>3 days) older step checkpoints and finished build
+  intermediates move to `.quarantine/<YYYY-MM-DD>/` on the same subvolume and
+  are deleted after 7 days (unless `KEEP` is present). Scheduled via WRX80
+  systemd user timer and Mac `ztick`.
