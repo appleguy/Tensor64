@@ -43,7 +43,7 @@ Do not require byte-identical or token-identical Falcon output before committing
 
 ## SC64 hardware locking & reliable software reset protocol
 
-All console work follows [`docs/infra/SC64_DEVICE_SHARING_PROTOCOL.md`](docs/infra/SC64_DEVICE_SHARING_PROTOCOL.md): wrap it in `scripts/sc64_lock.py` `with sc64_session(...)`; every benchmark ROM's `main()` calls `t64_crash_recovery_install();` first and links `crash_recovery.o` + `sc64aux.o`; recover with `python3 scripts/sc64_console_reset.py`. Details: `docs/AGENT_REFERENCE_DETAIL.md`.
+All console work follows [`docs/infra/SC64_DEVICE_SHARING_PROTOCOL.md`](docs/infra/SC64_DEVICE_SHARING_PROTOCOL.md): wrap it in `scripts/sc64_lock.py` `with sc64_session(...)`; every benchmark ROM's `main()` calls `t64_crash_recovery_install();` first and links `crash_recovery.o` + `sc64aux.o`; next it calls `t64_status_init(...)` (`benchmarks/n64/common/t64_status.h`) so the TV always shows a status screen, updated only outside timed windows (owner 2026-11-17; a ROM without it leaves the TV on No Signal); recover with `python3 scripts/sc64_console_reset.py`. Details: `docs/AGENT_REFERENCE_DETAIL.md`.
 ## Private asset storage after Git history rewrite
 
 Historical and new physical SC64 measurements and codesign results live
