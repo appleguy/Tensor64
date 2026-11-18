@@ -4,7 +4,8 @@ import json
 import pytest
 
 from compare_bpb_pair import PIN
-from d640_kd_gate import HERE, evidence, leakage, missing
+import d640_kd_gate as g
+from d640_kd_gate import HERE, decide, file_sha, leakage, missing
 from test_compare_bpb_pair import fixtures
 
 H = lambda c: c * 64
@@ -65,23 +66,46 @@ def paired(gain_nll, clean=True):
 
 
 def run(r, b, c, monkeypatch):
-    import d640_kd_gate as g
-    real = json.loads(PIN.read_text())
-    monkeypatch.setattr(g, "compare", lambda *a, **k: __import__("compare_bpb_pair").compare(*a[:4], fixtures()[2], draws=20))
-    return g.evidence(r, b, c)
+    import compare_bpb_pair
+    monkeypatch.setattr(g, "compare", lambda *a, **k: compare_bpb_pair.compare(*a[:4], fixtures()[2], draws=20))
+    return decide(r, b, c)
 
 
-def test_gain_passes_and_emits_lease(monkeypatch):
-    r, b, c = paired(49.0)
+def assert_closed(out):
+    assert out["decision"] == "no-go" and out["incumbent"] == "ce"
+    assert out["authorizes_lease"] is False and out["authorizes_promotion"] is False
+    assert out["blocked_by_unimplemented_certifiers"] and "lease_trigger" not in out
+
+
+def test_synthetic_pins_and_self_declared_booleans_cannot_authorize():
+    out = decide(recipe())  # every pin SHA-shaped, every boolean true, tail/tau self-asserted
+    assert missing(recipe()) is None
+    assert_closed(out)
+    assert out["first_missing_receipt"] == "independent byte-level certifiers"
+
+
+def test_fabricated_passing_outcome_cannot_authorize(monkeypatch):
+    r, b, c = paired(40.0)  # ~21% fabricated gain, perfect ending
     out = run(r, b, c, monkeypatch)
-    assert out["decision"] == "kd-passes-paired-guards" and out["lease_trigger"]
+    assert out["paired_diagnostic"]["guards_clear_on_reported_numbers"] is True
+    assert_closed(out)
 
 
-def test_small_gain_or_worse_ending_keeps_ce(monkeypatch):
+def test_small_gain_or_worse_ending_diagnostic_fails(monkeypatch):
     for nll, clean in ((50.5, True), (45.0, False)):
         r, b, c = paired(nll, clean)
         b["rows"] = [dict(x, clean_end=True) for x in b["rows"]]
-        assert run(r, b, c, monkeypatch)["decision"] == "keep-ce"
+        out = run(r, b, c, monkeypatch)
+        assert out["paired_diagnostic"]["guards_clear_on_reported_numbers"] is False
+        assert_closed(out)
+
+
+def test_cross_tokenizer_is_unsupported_not_authorized():
+    r = recipe()
+    r["challenger"]["teacher"]["tokenizer_sha256"] = H("9")
+    out = decide(r)
+    assert out["arm_kind"] == "cross_tokenizer_unsupported" and out["first_missing_receipt"].endswith("tokenizer_sha256")
+    assert_closed(out)
 
 
 def test_unpaired_evidence_rejected(monkeypatch):
@@ -93,3 +117,9 @@ def test_unpaired_evidence_rejected(monkeypatch):
     c["rows"][0]["bytes"] += 1
     with pytest.raises(ValueError):
         run(r, b, c, monkeypatch)
+
+
+def test_file_sha_hashes_bytes_not_shapes(tmp_path):
+    p = tmp_path / "x"
+    p.write_bytes(b"abc")
+    assert file_sha(p) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
