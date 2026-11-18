@@ -1,0 +1,140 @@
+{
+  "architecture_sha256": "315ec5b67d99d98d2f25f4c19b49f1ddad15d64aab5cedce488774a0ce3b20bf",
+  "checkpoint_sha256": "5dab9ac97e3e1ac971667815d22500a98f8316299686c928fb4b92bfdd60d434",
+  "context": 256,
+  "evidence_class": "MIXED_BANK_C_LAYOUT_PARITY_ONLY",
+  "files": {
+    "engram_kv_fused.bin": {
+      "bytes": 330240,
+      "provenance": "verbatim_int4_export_asset",
+      "sha256": "6a34329cc4f804a0ac908c6897da3bc0d0eacc5457457581d0520d42dd00b12d"
+    },
+    "engram_norms.bin": {
+      "bytes": 5120,
+      "provenance": "verbatim_int4_export_asset",
+      "sha256": "b2aede335e84a5cb75b77c83ae896a758696bf332c051644594f236ef1496022"
+    },
+    "g3_router.bin": {
+      "bytes": 261120,
+      "provenance": "verbatim_int4_export_asset",
+      "sha256": "10fc3eb876d15aaec1514b8d7c95df721f098725560c5c45905f923329420c9b"
+    },
+    "g3_rows.bin": {
+      "bytes": 2785280,
+      "provenance": "verbatim_int4_export_asset",
+      "sha256": "ae27c6c74f46f9bb00e48bb05fd24b84daeb08ce60ee5ad812614a71497201f4"
+    },
+    "sol11_bank.bin": {
+      "bytes": 429504512,
+      "provenance": "verbatim_int4_export_asset",
+      "sha256": "cdb996f6b8fa4fb80aa7dd33b532b639e402a8c419874e9ea47fedd3fdc73a4e"
+    },
+    "sol11_bank.bin.json": {
+      "bytes": 3699,
+      "provenance": "verbatim_int4_export_asset",
+      "sha256": "4538cd86e94773e5b18e226a107c17ee7bfe543160654dbb67b5165eeb868d99"
+    },
+    "x5_resident.bin": {
+      "bytes": 68160,
+      "provenance": "verbatim_int4_export_asset",
+      "sha256": "78816206856beb559694a60efc40c9bb88b5145e2d3f29766844188f2780a7e1"
+    },
+    "x5v6_core_0.bin": {
+      "bytes": 11397056,
+      "provenance": "mixed_group",
+      "sha256": "8a4e9eec99b6e503479b76045037b55c154ad1f4e9a8e421910947c3839b16bf"
+    },
+    "x5v6_core_1.bin": {
+      "bytes": 11668416,
+      "provenance": "mixed_group",
+      "sha256": "0c9d6d1a337e1984070843f64621d215ceddfe1c69e6c20801dfbfa837f83421"
+    },
+    "x5v6_core_2.bin": {
+      "bytes": 11489216,
+      "provenance": "mixed_group",
+      "sha256": "0ca914b1a3e5bdcea32582abca4481580d75e2cf3346d113d1ca679823326fc6"
+    },
+    "x5v6_core_3.bin": {
+      "bytes": 11714496,
+      "provenance": "mixed_group",
+      "sha256": "cec359cabc385649d56211054ec158c233e3c0db07d4245add5f6eaa846db93c"
+    },
+    "x5v6_core_4.bin": {
+      "bytes": 11566016,
+      "provenance": "mixed_group",
+      "sha256": "54ba2aab4862eb77992af88436d0d313c21be01fe38546aa7881d0ddbdc5756e"
+    },
+    "z3_head.bin": {
+      "bytes": 569664,
+      "provenance": "verbatim_int4_export_asset",
+      "sha256": "c4b3a0580e84b1d7421887b717db0c53722caa04d108b1087d84f0ab34885fc8"
+    }
+  },
+  "groups": [
+    {
+      "file": "x5v6_core_0.bin",
+      "int3_matrices": 13,
+      "int4_matrices": 1,
+      "mask": [
+        123,
+        127
+      ],
+      "saved_bytes": 471040,
+      "source_bytes": 11868096,
+      "source_sha256": "3487bf29490715f84bbf884c34371ebadf4c95f59ae656b0fab4a78a899f3f63"
+    },
+    {
+      "file": "x5v6_core_1.bin",
+      "int3_matrices": 7,
+      "int4_matrices": 7,
+      "mask": [
+        19,
+        15
+      ],
+      "saved_bytes": 199680,
+      "source_bytes": 11868096,
+      "source_sha256": "696d51c0d340c354d2324ea62014c8b0945dfcc0e71cdfa5ef454108229d3ada"
+    },
+    {
+      "file": "x5v6_core_2.bin",
+      "int3_matrices": 11,
+      "int4_matrices": 3,
+      "mask": [
+        127,
+        27
+      ],
+      "saved_bytes": 378880,
+      "source_bytes": 11868096,
+      "source_sha256": "4cfec728a72a6e106fe56bb96ebccd0c12e26c7fdbd1d71ef51a677fced70359"
+    },
+    {
+      "file": "x5v6_core_3.bin",
+      "int3_matrices": 6,
+      "int4_matrices": 8,
+      "mask": [
+        7,
+        11
+      ],
+      "saved_bytes": 153600,
+      "source_bytes": 11868096,
+      "source_sha256": "71e586eddd28518646894e6aba964d922d6c2c4f07350b137d0e4e1ae4c88dd8"
+    },
+    {
+      "file": "x5v6_core_4.bin",
+      "int3_matrices": 10,
+      "int4_matrices": 4,
+      "mask": [
+        71,
+        95
+      ],
+      "saved_bytes": 302080,
+      "source_bytes": 11868096,
+      "source_sha256": "f9fbb9a7ba571445a44c8ede5e1c751c138cc1a71068d57a26ab5762b57ae250"
+    }
+  ],
+  "numerical_equivalence": "Whole sampler not evaluated",
+  "schema": "tensor64.d640-mixed-q15-export.v1",
+  "source_int3_manifest_sha256": "e86d0ccb046ccfaaec740f59afef9bc60ae8328a923f617717e813f44c64cb6c",
+  "source_int4_manifest_sha256": "efa305cd9d01b87259a5ec313d526710d33a918da705b8dcd02edda06479cd4e",
+  "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611"
+}

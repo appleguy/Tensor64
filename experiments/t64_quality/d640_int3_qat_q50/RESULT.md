@@ -55,3 +55,18 @@ the mixed-bank export or end-to-end sampler result. The next gate is
 placing these replacements in a tagged format with exact nonselected INT4
 asset provenance and running the full C sampler on the resulting bank.
 No runtime files, devices, or GPU admissions changed for this test.
+
+## Tagged mixed runtime bank (offline layout)
+
+The checkpoint-matched INT4 export and 47 INT3 payloads are assembled into a
+self-contained RAM/SD asset set. The five groups use a new `T64MOE31` magic
+and per-layer width masks; they cannot be read as legacy INT4 groups. An
+independently compiled C parser located all 70 matrix extents. All 47 INT3
+payloads and 23 shared INT4 code/scale spans matched their source bytes.
+All 100 expert records, the ten layer tails, and eight other runtime assets
+are byte-identical to the pinned INT4 export. The group files shrank by a
+total of 1,505,280 bytes, including actual packing/alignment. This is a
+bank-size delta, not a measured RDRAM, timing, or per-token traffic claim.
+
+See `mixed_bank_c_layout_parity.json`. The current host sampler does not
+consume the new format yet; full-model numerical parity remains open.
