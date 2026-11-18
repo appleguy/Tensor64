@@ -1,0 +1,1193 @@
+{
+  "capacity_policy": "match 512 rows using a CPU observation hook only",
+  "checkpoint_sha256": "1676a867c0a584d5a9dcdfd75be67256a593285b1c7b0d113405cd4803529477",
+  "history": 32,
+  "holdout_frac": 0.02,
+  "records_sha256": "b89461965e2dd9a1d92e5278d55efc4a97a907ec064fddaf623ce0965d819e77",
+  "scope": "four deterministic two-row CPU no-grad matched batches, not an epoch estimate",
+  "step": 50000,
+  "tokenizer_sha256": "27ac228a3eb01c8935f70d715d4c0550a16afb563325157b7bf3e5742919c611",
+  "torch": "2.14.1",
+  "trials": {
+    "64": {
+      "bucket": {
+        "aux": 1.2284718751907349,
+        "capacities": [
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205
+        ],
+        "drops_per_step_all_label_eos": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        "eos_labels": 0,
+        "extent": 64,
+        "label_ce": 0.8789536356925964,
+        "labels": 6,
+        "valid": 103
+      },
+      "fixed": {
+        "aux": 1.2284718751907349,
+        "capacities": [
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205
+        ],
+        "drops_per_step_all_label_eos": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        "eos_labels": 0,
+        "extent": 512,
+        "label_ce": 0.8789536356925964,
+        "labels": 6,
+        "valid": 103
+      },
+      "frames": [
+        {
+          "continuation": true,
+          "length": 49,
+          "sha256_of_id_and_start": "000ee260d9c997c62d8c559fed0224f0f6182b02d9ac7ae7cd2398b22c6fd5f8"
+        },
+        {
+          "continuation": true,
+          "length": 54,
+          "sha256_of_id_and_start": "00fc925fcb67ef8eb520c8c86699e1eae51416513379c76d7380ffedf1471c5d"
+        }
+      ],
+      "label_logits_exact": true,
+      "label_logits_max_abs_delta": 0.0,
+      "real_logits_exact": true,
+      "real_logits_max_abs_delta": 0.0,
+      "real_token_routes_exact": true,
+      "static_dispatch_tensor_elements": {
+        "capacity_matched": {
+          "gate_up": 2099200,
+          "static_input_and_dummy": 1312640,
+          "static_output_and_dummy": 1312640
+        },
+        "extent_default": {
+          "gate_up": 266240,
+          "static_input_and_dummy": 167040,
+          "static_output_and_dummy": 167040
+        }
+      }
+    },
+    "128": {
+      "bucket": {
+        "aux": 1.1837280988693237,
+        "capacities": [
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205
+        ],
+        "drops_per_step_all_label_eos": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        "eos_labels": 2,
+        "extent": 128,
+        "label_ce": 3.6929891109466553,
+        "labels": 126,
+        "valid": 210
+      },
+      "fixed": {
+        "aux": 1.1837280988693237,
+        "capacities": [
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205
+        ],
+        "drops_per_step_all_label_eos": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        "eos_labels": 2,
+        "extent": 512,
+        "label_ce": 3.6929891109466553,
+        "labels": 126,
+        "valid": 210
+      },
+      "frames": [
+        {
+          "continuation": false,
+          "length": 122,
+          "sha256_of_id_and_start": "0004d53469359124fe22fa88d47539131f85d2a10b6d930edd51db12477898cb"
+        },
+        {
+          "continuation": false,
+          "length": 88,
+          "sha256_of_id_and_start": "00061e2909587fc9ac8cd4fcfddab87332e287042e251abd73de172000fa8374"
+        }
+      ],
+      "label_logits_exact": true,
+      "label_logits_max_abs_delta": 0.0,
+      "real_logits_exact": true,
+      "real_logits_max_abs_delta": 0.0,
+      "real_token_routes_exact": true,
+      "static_dispatch_tensor_elements": {
+        "capacity_matched": {
+          "gate_up": 2099200,
+          "static_input_and_dummy": 1312640,
+          "static_output_and_dummy": 1312640
+        },
+        "extent_default": {
+          "gate_up": 532480,
+          "static_input_and_dummy": 333440,
+          "static_output_and_dummy": 333440
+        }
+      }
+    },
+    "256": {
+      "bucket": {
+        "aux": 1.1381738185882568,
+        "capacities": [
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205
+        ],
+        "drops_per_step_all_label_eos": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        "eos_labels": 2,
+        "extent": 256,
+        "label_ce": 3.309553861618042,
+        "labels": 240,
+        "valid": 350
+      },
+      "fixed": {
+        "aux": 1.1381738185882568,
+        "capacities": [
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205
+        ],
+        "drops_per_step_all_label_eos": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        "eos_labels": 2,
+        "extent": 512,
+        "label_ce": 3.309553861618042,
+        "labels": 240,
+        "valid": 350
+      },
+      "frames": [
+        {
+          "continuation": false,
+          "length": 188,
+          "sha256_of_id_and_start": "0002e86198945773e8563b7689eb16eb0bb70c15e232a95d318e88a64642883b"
+        },
+        {
+          "continuation": false,
+          "length": 162,
+          "sha256_of_id_and_start": "00040264bbfa9d015433fcd0a805c2f9a3a370cc6653569b6a99b0da3a92d2a0"
+        }
+      ],
+      "label_logits_exact": true,
+      "label_logits_max_abs_delta": 0.0,
+      "real_logits_exact": true,
+      "real_logits_max_abs_delta": 0.0,
+      "real_token_routes_exact": true,
+      "static_dispatch_tensor_elements": {
+        "capacity_matched": {
+          "gate_up": 2099200,
+          "static_input_and_dummy": 1312640,
+          "static_output_and_dummy": 1312640
+        },
+        "extent_default": {
+          "gate_up": 1054720,
+          "static_input_and_dummy": 659840,
+          "static_output_and_dummy": 659840
+        }
+      }
+    },
+    "512": {
+      "bucket": {
+        "aux": 1.0966120958328247,
+        "capacities": [
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205
+        ],
+        "drops_per_step_all_label_eos": [
+          [
+            15,
+            15,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            15,
+            15,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        "eos_labels": 1,
+        "extent": 512,
+        "label_ce": 2.4410712718963623,
+        "labels": 764,
+        "valid": 836
+      },
+      "fixed": {
+        "aux": 1.0966120958328247,
+        "capacities": [
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205,
+          205
+        ],
+        "drops_per_step_all_label_eos": [
+          [
+            15,
+            15,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            15,
+            15,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        "eos_labels": 1,
+        "extent": 512,
+        "label_ce": 2.4410712718963623,
+        "labels": 764,
+        "valid": 836
+      },
+      "frames": [
+        {
+          "continuation": false,
+          "length": 504,
+          "sha256_of_id_and_start": "0002812ca07ecb29aca2a902cba120360aefbfd808927a2f52068e05b717d78e"
+        },
+        {
+          "continuation": false,
+          "length": 332,
+          "sha256_of_id_and_start": "000ed8c07c2b05850ad348b2277fbeb1e533033774dcd781c884c918004d360f"
+        }
+      ],
+      "label_logits_exact": true,
+      "label_logits_max_abs_delta": 0.0,
+      "real_logits_exact": true,
+      "real_logits_max_abs_delta": 0.0,
+      "real_token_routes_exact": true,
+      "static_dispatch_tensor_elements": {
+        "capacity_matched": {
+          "gate_up": 2099200,
+          "static_input_and_dummy": 1312640,
+          "static_output_and_dummy": 1312640
+        },
+        "extent_default": {
+          "gate_up": 2099200,
+          "static_input_and_dummy": 1312640,
+          "static_output_and_dummy": 1312640
+        }
+      }
+    }
+  }
+}

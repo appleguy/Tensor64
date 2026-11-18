@@ -640,3 +640,32 @@ optimizer effects, or explain the historical coherence result.
 Replay with `python -m experiments.g2b_sft_design.posttrain.audit_d640_bucket_overflow
 CHECKPOINT RECORDS TOKENIZER` and their independent `--checkpoint-sha`,
 `--records-sha`, and `--tokenizer-sha` pins from the receipt.
+
+### Matched-capacity Q15 preserved every sampled route and logit
+
+The [matched-capacity receipt](../../posttrain/d640_bucket_matched_step50000_receipt.json)
+replays the same four step-50,000 pairs. The fixed 512 runs exactly reproduce
+the previous fixed-arm receipt. For each shorter shape a CPU-only hook
+keeps capacity at **205 per expert**, with unchanged row order, PAD mask
+and targets. All **1,499 real-position logits vectors** (including all
+1,136 labeled positions), expert selections at every step, per-step
+drop counts, router auxiliary loss and CE match bit-for-bit across the
+pairs. Invoke the same replay with `--matched-capacity`. This confirms a
+bounded matched-forward control; the hook is not trainer integration, and
+the probe does not establish gradient parity or drop parity after rebatching.
+
+Do not interpret the 38.1% reduction in padded positions as an expert
+compute saving. At capacity 205 each static expert call still creates
+1,312,640 input elements (including the dummy row), 2,099,200 gate/up
+elements and 1,312,640 output elements (including the dummy row) for
+every bucket. The 64/128/256 extent-default gate/up sizes are 266,240 /
+532,480 / 1,054,720 respectively: using matched capacity buys parity on
+these rows at roughly **7.88× / 3.94× / 1.99×** those sizes. These are
+individual tensor shapes, not peak memory. For the archived 32-history
+frame inventory with two rows per call and padded tails, matching capacity
+would use 12,313 bucket calls versus 12,312 fixed calls per routed step,
+so these expert matrix shapes offer essentially no epoch-level saving.
+Sequence-side work still shrinks; it needs an admitted device measurement.
+Keep the same sampled row membership and order for that measurement; a
+separate full-length-bucket training arm must measure overflow from its
+changed grouping and justify its optimizer and auxiliary-loss weighting.
