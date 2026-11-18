@@ -242,3 +242,37 @@ throughput.
 
 Replay the [receipt](../../codesign/rdram_placer/falcon_w8_transport_gate_receipt.json):
 `python -m codesign.rdram_placer.falcon_w8_transport_gate BANK RAW_SD_ROM`.
+
+### Lossless codec check on the actual W8 code stream
+
+A host-only replay compressed all 90,996,736 true signed code bytes in
+original slab/group order after verifying zero code padding. Both
+streams round-tripped byte for byte. Neither includes scales or other
+metadata; the tied head is encoded once. This tests exact code
+transport, not reconstruction of the full bank or console arithmetic.
+
+| Host codec and framing | Encoded bytes | Bytes still crossing PI after granting 8 MiB free residency | Excess over 750 ms PI budget |
+|---|---:|---:|---:|
+| zlib level 9, 248 independent slabs | 86,238,803 | 77,850,195 | 63,249,195 |
+| XZ preset 6, one stream | 86,823,968 | 78,435,360 | 63,834,360 |
+
+The shared-path budget at the same 19.468 MB/s reference is 14,601,000
+crossing bytes. Even granting the whole 8 MiB as permanently cached
+**encoded** bytes gives a total code-encoding budget of **22,989,608 B**
+(2.02 bits per true W8 code), before actual decoder scratch, scales,
+control traffic, or time to decode. The better tested codec uses 7.58
+bits per code and misses by more than 63 MB. The single XZ stream is a
+size sensitivity check, not random-access or console decoder evidence.
+
+Do not spend a ROM/FPGA qualification run on a port of either codec for
+the 750 ms path. Reopen byte-transport compression only if a materially
+different exact representation clears the byte gate on the same
+hash-pinned bank with metadata and usable framing, then measure decode
+cost separately. These two observations are not an entropy lower bound
+and do not reject other dataflows or representations. The parity gate
+and selected W8 bank remain unchanged.
+
+Replay the [host receipt](../../codesign/rdram_placer/falcon_w8_lossless_receipt.json)
+with `python -m codesign.rdram_placer.audit_falcon_w8_lossless BANK`
+(Python 3.14.8, zlib runtime 1.2.12 for the reference run; codec builds
+can affect encoded size).

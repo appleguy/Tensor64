@@ -1,0 +1,23 @@
+{
+  "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+  "code_bytes": 90996736,
+  "codecs": {
+    "xz_preset_6_single_stream": {
+      "crossing_bytes_after_free_residency": 78435360,
+      "encoded_bytes": 86823968,
+      "shortfall_at_pi_reference_bytes": 63834360
+    },
+    "zlib_level_9_independent_slabs": {
+      "crossing_bytes_after_free_residency": 77850195,
+      "encoded_bytes": 86238803,
+      "shortfall_at_pi_reference_bytes": 63249195
+    }
+  },
+  "evidence": "HOST_CODEC_SIZES_CODE_BYTES_ONLY",
+  "free_encoded_residency_bytes": 8388608,
+  "largest_total_encoding_that_could_fit_bytes": 22989608,
+  "shared_pi_byte_budget": 14601000,
+  "shared_pi_reference_bytes_per_s": 19468000,
+  "slabs": 248,
+  "target_ms": 750
+}
