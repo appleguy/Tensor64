@@ -41,3 +41,17 @@ def test_depth_stops_at_register_and_includes_enable():
            "cells": {"a": lut(1, 2), "b": lut(2, 3), "c": lut(4, 6),
                      "q": ff(3, "1", 4), "counter": ff(6, 2, 5)}}
     assert m.address_depth(net) == {"any_ff": 2, "counter_ff": 1}
+
+
+def test_fusion_changes_only_read_write_rejection_predicate(monkeypatch):
+    src = b"""    logic [23:0] current_address;
+if (mem_bus.write || (mem_bus.address[23:0] != current_address)) reissue();
+if (mem_bus.address[23:0] == current_address) program();
+"""
+    monkeypatch.setattr(m, "SOURCE_SHA", hashlib.sha256(src).hexdigest())
+    fused = m.generated_candidate(src, "fused_8_True")
+    assert "(* keep *) wire [2:0] read_group_match;" in fused
+    assert "{mem_bus.write, mem_bus.address[7:0]} == {1'b0, current_address[7:0]}" in fused
+    assert "mem_bus.address[23:16] == current_address[23:16]" in fused
+    assert "if (!(&read_group_match)) reissue();" in fused
+    assert "if (mem_bus.address[23:0] == current_address) program();" in fused

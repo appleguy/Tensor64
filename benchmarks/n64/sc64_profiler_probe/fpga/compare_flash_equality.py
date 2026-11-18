@@ -34,6 +34,31 @@ ARMS = {"group4_read": (4, False), "group4_shared": (4, True),
         "group2_shared": (2, True), "group3_shared": (3, True), "group6_shared": (6, True)}
 
 
+FUSED_ARMS = {f"fused_{width}_{hold}": (width, hold)
+              for width in (1, 2, 3, 4, 6, 8) for hold in (False, True)}
+
+
+def fused_candidate(raw, width, hold):
+    if hashlib.sha256(raw).hexdigest() != SOURCE_SHA:
+        raise ValueError("unexpected flash FSM source")
+    s = raw.decode().replace("\r\n", "\n")
+    groups = 24 // width
+    attr = "(* keep *) " if hold else ""
+    eq = f"    {attr}wire [{groups-1}:0] read_group_match;"
+    for i in range(groups):
+        lo = i * width
+        hi = lo + width - 1
+        a, b = f"mem_bus.address[{hi}:{lo}]", f"current_address[{hi}:{lo}]"
+        if i == 0:
+            eq += f"\n    assign read_group_match[{i}] = {{mem_bus.write, {a}}} == {{1'b0, {b}}};"
+        else:
+            eq += f"\n    assign read_group_match[{i}] = {a} == {b};"
+    anchor = "    logic [23:0] current_address;"
+    s = replace_once(s, anchor, anchor + "\n" + eq)
+    return replace_once(s, "(mem_bus.write || (mem_bus.address[23:0] != current_address))",
+                        "(!(&read_group_match))")
+
+
 def candidate(raw, width=4, share=False):
     if hashlib.sha256(raw).hexdigest() != SOURCE_SHA:
         raise ValueError("unexpected flash FSM source")
@@ -49,6 +74,12 @@ def candidate(raw, width=4, share=False):
                       "(!(&address_match_group))")
     return (replace_once(s1, "(mem_bus.address[23:0] == current_address)",
                          "(&address_match_group)") if share else s1)
+
+
+def generated_candidate(raw, arm):
+    if arm in FUSED_ARMS:
+        return fused_candidate(raw, *FUSED_ARMS[arm])
+    return candidate(raw, *ARMS[arm])
 
 
 def isolate(rtl):
@@ -99,9 +130,10 @@ def stats(net):
 
 def compare(source):
     raw = source.read_bytes()
-    arms = {"baseline": isolate(raw.decode()), **{
-        name: isolate(candidate(raw, *args)) for name, args in ARMS.items()
-    }}
+    arm_names = (*ARMS, *FUSED_ARMS)
+    emitted = {name: generated_candidate(raw, name) for name in arm_names}
+    arms = {"baseline": isolate(raw.decode()),
+            **{name: isolate(rtl) for name, rtl in emitted.items()}}
     with TemporaryDirectory(prefix="sc64-flash-equality-") as tmp:
         root = Path(tmp)
         for name, rtl in arms.items():
@@ -109,7 +141,7 @@ def compare(source):
             run(root, f"read_verilog -sv {name}.sv; hierarchy -top memory_flash; "
                 f"proc; opt; rename memory_flash {name}; write_rtlil {name}.il")
         proven = {}
-        for name in ARMS:
+        for name in arm_names:
             proof = run(root, f"read_rtlil baseline.il; read_rtlil {name}.il; "
                         f"equiv_make baseline {name} equivalence; "
                         "hierarchy -top equivalence; equiv_simple -seq 1; "
@@ -120,6 +152,8 @@ def compare(source):
             "scope": "entire flash FSM cut at QSPI interface; MachXO2 primitive counts, no place/route",
             "yosys": subprocess.check_output(["yosys", "-V"], text=True).strip(),
             "proven_equiv_cells": proven,
+            "candidate_sha256": {name: hashlib.sha256(rtl.encode()).hexdigest()
+                                 for name, rtl in emitted.items()},
             "variants": {},
         }
         for name in arms:
@@ -136,10 +170,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("--emit", type=Path, help="write verified full source; refuses overwrite")
-    parser.add_argument("--arm", choices=ARMS, default="group4_read")
+    parser.add_argument("--arm", choices=(*ARMS, *FUSED_ARMS))
     args = parser.parse_args()
+    if bool(args.arm) != bool(args.emit):
+        parser.error("--arm and --emit must be used together")
     report = compare(args.source)
     if args.emit:
         with args.emit.open("x") as f:
-            f.write(candidate(args.source.read_bytes(), *ARMS[args.arm]))
+            f.write(generated_candidate(args.source.read_bytes(), args.arm))
     print(json.dumps(report, indent=2, sort_keys=True))

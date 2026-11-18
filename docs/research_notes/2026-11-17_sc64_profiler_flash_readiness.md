@@ -264,3 +264,21 @@ specific map-level improvement, preserving the ingress constraint.
 Replay: `python benchmarks/n64/sc64_profiler_probe/fpga/compare_flash_equality.py PRIVATE_RTL/memory_flash.sv`.
 The scorer can emit a candidate to a new file with `--emit`; it does
 not edit the retained design.
+
+**Open-toolchain follow-up:** The bead calls for open tools. Kept the
+Diamond TRACE as historical path evidence and screened 12 additional
+Yosys arms instead of starting a new Diamond map. One arm beats the
+baseline depth: `fused_8_True` keeps three 8-bit match groups, absorbing
+the write veto into the low group. It leaves the page-program compare
+and register structure unchanged. The mapper reports **6 → 5** cells
+both to the counter and to the longest address-dependent FF endpoint,
+**246 → 244** LUT4, and unchanged 24 CCU2D and 68 FF. The 62 matched
+controller bits passed equivalence on each arm at the QSPI boundary.
+The best other fused arms save five LUT4 but do not cut a level.
+
+The selected experimental source is pinned in the receipt. Regenerate
+it with `--arm fused_8_True --emit NEW_FILE`. This is a candidate for
+an integrated toolchain comparison, not proof of a shorter physical
+path or a 100 MHz pass. Compare to the original at identical constraints
+and require 24/24 ingress plus the unchanged hold, area, behavior and
+flash gates. No proprietary build, reroute, or physical operation.
