@@ -367,7 +367,11 @@ def second_copy(
 ) -> SecondCopyReport:
     report = SecondCopyReport()
     excludes = exclude_names or set()
-    destination_root.mkdir(parents=True, exist_ok=True)
+    try:
+        destination_root.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        report.exceptions.append(f"destination unavailable {destination_root}: {exc}")
+        return report
     source = f"{source_host}:{source_root.as_posix().rstrip('/')}/" if source_host else f"{source_root}/"
     destination = f"{destination_root}/"
     command = [
