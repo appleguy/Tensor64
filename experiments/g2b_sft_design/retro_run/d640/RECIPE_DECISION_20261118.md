@@ -449,3 +449,43 @@ response-conditioned data/template and objective only with an admitted
 comparison. No generation or optimization was run.
 
 Replay: `python -m experiments.t64_quality.audit_d640_native_eos_rank FULL_NATIVE_RUN`.
+
+### Packing a whole record into the stream does not preserve its prompt
+
+CPU replay on the **archived** 22,550-record 8K inline-think candidate
+(`think_gen_20261116/records_d640_8k_s512`, not the hash of the
+matched seed-1997 CE runs). The [receipt](../../posttrain/d640_packed_prompt_context_receipt.json)
+checks the current loader, pair-hash 2% split, and every packed input,
+label, and Engram left-history window at 512 against a position replay.
+This is a candidate preflight, not a record-admission or checkpoint
+lineage receipt.
+
+| Training CE targets | Complete lexical user text in attention window | Partial | None |
+|---|---:|---:|---:|
+| Answer tokens | 2,071,033 | 293,041 | 1,476,202 |
+| Terminal EOS | 10,993 | 1,728 | 6,348 |
+
+**46.1% of answer targets and 42.4% of EOS targets** have clipped or
+absent user text in the same causal attention window. “Complete lexical”
+does not certify that all surrounding control tokens survive. Engram
+gets a separate two-token prefix for n-gram keys, not a continuation
+of per-layer attention. In the other direction, 2,843,750 of 4,767,535
+supervised labels can attend to positions from an unrelated preceding
+record in the same window; this is visibility, not measured influence.
+
+Do not attribute the historical EOS failures to this replay. Before any
+new admitted plain-CE comparison, check prompt survival on **its exact**
+record hash and configured split. If clipping is material, compare
+document-aligned, isolated attention on CPU before launch and account
+for all labels, including terminal EOS, plus the changed window budget.
+The simple next-fit screen is not a matched drop-in: at 512, **2,508**
+training records do not fit whole, accounting for **1,277,110 labels
+(26.8%)**. Its lower window count excludes those labels. Next-fit also
+does not supply a segmented attention mask or reset Engram/router at
+boundaries. Treat overlength admission explicitly; do not silently
+drop them or invent EOS. Keep CE as the development comparator; no change to KD gates
+or automatic retry.
+
+Replay: `python -m experiments.g2b_sft_design.posttrain.audit_d640_packed_prompt_context
+RECORDS TOKENIZER --holdout-frac .02` in the existing Torch/tokenizers
+environment. No model weights or accelerator are needed.
