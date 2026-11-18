@@ -1,0 +1,32 @@
+{
+  "crc_match": 32,
+  "first_divergence": null,
+  "ids_match": 32,
+  "launch_sha256": "1fa837d845737677b3dfb1268acd5544c3bd823a78d32027d3b7be6eb614e589",
+  "observed_init_slab": {
+    "end": 2149976416,
+    "heap_top": 2155663360,
+    "stack_floor": 2155806720,
+    "start": 2148999520
+  },
+  "oracle_sha256": "45fc7a17c2e3deb8a8e2bebe10eab4184027ff9ac2c79d8c4c3b91e3eb476672",
+  "prompt_marker": {
+    "index": 1,
+    "tokens": 14
+  },
+  "rom_sha256": "1b20956d39f57015b6857665d6e1b0b7f6fd9292449fe9ad2ee460f50997262b",
+  "rows": 32,
+  "runtime_cart": {
+    "base": "0x1006a2a0",
+    "bytes": 1506868,
+    "encode_bytes": 42116,
+    "encode_reads": 116,
+    "fresh_ids_matched": 14,
+    "init_bytes": 40,
+    "init_reads": 2,
+    "sp": "0x807ffa58",
+    "stack_free": 64088
+  },
+  "scope": "exact one-shot Ares TestFS runtime cart prompt and C sampler parity; not raw SD, physical timings, or hardware",
+  "sram_sha256": "4281011f752a8bf3288944f39152d2c2ffaf63d1b881a30b0204b73aa168e02e"
+}

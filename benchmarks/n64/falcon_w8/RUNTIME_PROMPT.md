@@ -70,3 +70,15 @@ python3 -m scripts.audit_falcon_w8_runtime_prompt /path/to/ares-headless-01
 The verifier rejects missing terminal evidence, a misplaced runtime marker,
 a linked PI or stack mismatch, and divergence in any token ID or logits CRC.
 It is pinned to this specific guarded image and one-shot launch.
+
+## Terminal result — Ares only
+
+The independently guarded run exited successfully with a valid terminal
+SRAM receipt and passed the pinned verifier. The cart encoder produced
+all **14** expected input IDs at runtime; all **32** generated token IDs
+and **32** logits CRCs matched the native C sampler, with no divergence.
+The [receipt](runtime_prompt_testfs_receipt.json) binds the ROM, launch,
+oracle, final SRAM and startup stack/PI observations. This proves one
+TestFS prompt for this exact emulator image, not raw SD, broad prompt
+coverage, physical parity, or 750 ms/token. It does not release lane 957
+or authorize accessing the console that is showing an assertion.
