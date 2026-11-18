@@ -66,7 +66,7 @@ class TextFrontend:
 
 
 class CartBPE:
-    def __init__(self, dll, blob):
+    def __init__(self, dll, blob, request_trace=None):
         self.cart = Cart()
         self.sizes = Counter()
         self.max_segment_bytes = 0
@@ -76,6 +76,8 @@ class CartBPE:
             if off + n > len(blob):
                 return 0
             self.sizes[n] += 1
+            if request_trace is not None:
+                request_trace.append((off, n))
             c.memmove(dest, blob[off:off + n], n)
             return 1
 

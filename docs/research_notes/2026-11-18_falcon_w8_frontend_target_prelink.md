@@ -106,3 +106,19 @@ scalars. UCD 16.0 selected 1,016,768 in that sweep; UCD 17.0 selects
 checked-in receipt and the UCD 17.0 pre-stream baseline, which passed all
 1,036,745 selected comparisons and the four bank prompts. Compare the
 streaming rerun to the pre-stream baseline under the same UCD.
+
+The streaming and pre-stream UCD 17.0 host audit JSONs match byte-for-byte
+(trajectory digest `5837f7cf…`, 1,036,745 cases plus the four bank prompts).
+
+### Real prompt traffic, projected alignment only
+
+The new cart-encode traffic receipt captures the streaming C callback
+sequence on all four pinned, rendered bank prompts. The actual model
+prompt #1 still yields the same **14 IDs**. For a *hypothetical*
+512-byte-aligned SC64 placement, the unchanged cold single-page reader
+requests **115 PI packets / 42,116 B** for its encode alone; 82 hash page
+fetches visit 47 distinct pages. Across the four prompts, the range is
+88–155 packets and 29,816–57,516 B, plus two small init reads. This is not a
+timing claim or proof of linked placement. Repeated hash pages are a
+concrete cache-sizing lead. Verify the actual linked offset and pi
+ownership before spending time on any caching change.
