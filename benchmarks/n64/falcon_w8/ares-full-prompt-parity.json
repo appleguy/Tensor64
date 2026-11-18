@@ -1,0 +1,61 @@
+{
+  "ares_source": "b21f53493c531418e5c1909b38fbb1038b302de5",
+  "audited_with": "5b54710c4",
+  "bank_sha256": "ecfc7e7a194890e285d998e91f613cf255030f928fbdf213db115cba9c8cb0a1",
+  "completion_utc": "2026-11-18T17:16:10.329731+00:00",
+  "context": 64,
+  "crc_match": 32,
+  "exit_status": 0,
+  "first_divergence": null,
+  "guest_source": "6099d66fc309bdb45aa475c7376e565725ab0aba",
+  "ids_match": 32,
+  "max_new": 32,
+  "max_prompt": 19,
+  "model": "Falcon-H1-Tiny-90M-Instruct",
+  "native_source": "440b13f849ed51cefb6f0675737678c0c93865da",
+  "observed_init_slab": {
+    "end": 2149922544,
+    "heap_top": 2155610112,
+    "stack_floor": 2155806720,
+    "start": 2148945648
+  },
+  "prompt_ids": [
+    709,
+    227,
+    2101,
+    709,
+    4662,
+    860,
+    18126,
+    554,
+    228,
+    709,
+    227,
+    963,
+    10259,
+    709
+  ],
+  "prompt_marker": {
+    "index": 1,
+    "tokens": 14
+  },
+  "rows": 32,
+  "schema": "tensor64.falcon.w8.ares-full-prompt.v1",
+  "scope": "Ares TestFS; not physical SD, prompt encoding, display, or timing",
+  "sha256": {
+    "candidate.z64": "d067a1a6b5b3fa4f0a955e92b934d464780a3e8c1dcac21bdbdec3434fe1253b",
+    "capture": "c15556006e5ee1db7aaf30b4000009476faf3dd46c12623bfa921624ef36861a",
+    "capture.cpp": "21ad225e97b199c2de2525f56c743c8dfb148ba2fb7979f8d8febca0dd322400",
+    "capture.sram": "b2629b5c9d67438a8156a58621b5faa717ee6551ac9cdb5bbb2c77f05800ad72",
+    "expected_32.txt": "45fc7a17c2e3deb8a8e2bebe10eab4184027ff9ac2c79d8c4c3b91e3eb476672",
+    "launch.json": "f299acb691bd59158878942b41b0ededfa40b49a8aecd6c8ae23584358be01fc",
+    "native-invocation.json": "3d34d05f701c87e70a07334a36497c7bea4f5ff1046e29085af48e2672fb105c",
+    "native-oracle": "fba45d699dc9588096c5aeac9c54f558666a1ba3961f4440cc45a152b6cfff29",
+    "rom-bank-proof.json": "b746ff2187d2734935afa67abdde8397c2d975e753a81b19cdb02a7b06a460f7",
+    "run.log": "52176400953a70b123ccbb677aa69e86c2b797853f609b5304561b13c7961be3",
+    "start.json": "196f878d1c9b29a413ddbd17deeff11c15a1ba5527f90c9f9461945d77ed81aa",
+    "terminal.json": "21eda631de96bc8ab342a5c2f8d039357b96200331a773d751e8d99b8fcaaa3a"
+  },
+  "start_utc": "2026-11-18T16:51:57.659736+00:00",
+  "wall_seconds": 1452.6741868340177
+}

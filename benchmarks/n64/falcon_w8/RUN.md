@@ -23,7 +23,7 @@ make -C benchmarks/n64 -j4 falcon_w8 FALCON_W8_TEST_FS=1 \
   FALCON_W8_BANK=/Volumes/NVM/Tensor64-Private/results/falcon-w8/bank/falcon-w8.bank
 ```
 
-### Full-prompt follow-up (offline build and native oracle only)
+### Accepted full-prompt TestFS receipt
 
 Add `FALCON_W8_FULL_PROMPT=1` to the command above to build the separate
 `falcon_w8_full_testfs.z64`. This flag is rejected unless TestFS is enabled.
@@ -34,10 +34,18 @@ from source `440b13f84`; the oracle sha256 is
 `45fc7a17c2e3deb8a8e2bebe10eab4184027ff9ac2c79d8c4c3b91e3eb476672`.
 The staged ROM and proof files are under
 `/Volumes/NVM/Tensor64-Private/results/falcon-w8/fullprompt-candidate-20261118/`.
-No cap-19 guest outcome is claimed. A new run must independently verify
-the heap marker, prompt marker and terminal tape (emitted IDs and positions
-must agree with the CRC rows, and the text completion counts must agree) using
-`--context 64 --max-prompt 19 --prompt-index 1 --prompt-tokens 14`.
+The one-shot headless Ares run exited successfully at 17:16:10 UTC and
+matched the C sampler on **32/32 emitted token IDs and 32/32 logits CRCs**,
+with a matching text-completion count and successful terminal tape.
+[The full-prompt receipt](ares-full-prompt-parity.json) pins the actual
+ROM, independent oracle and run provenance. The elapsed host wall time
+(1,452.7 s) is not a model throughput measurement. This proves all 14
+pre-tokenized input IDs for this one bank prompt, not raw SD, controller
+prompt encoding, display, silicon or speed.
+
+For read-only re-verification use that receipt's independent ROM, SRAM and
+native oracle pins with `--context 64 --max-prompt 19 --prompt-index 1
+--prompt-tokens 14`. The bounded run is terminal; do not rerun lane 957.
 
 ### Accepted cap-1 receipt
 
@@ -115,3 +123,14 @@ all destination alignments, partial sectors and the last logical bank
 byte. This does not exercise DMA or cache behavior on hardware. The
 previous raw build and both Ares ROMs are separate artifacts; their
 receipts must not be assigned to this candidate.
+
+#### Bounded SRAM logging (offline follow-up)
+
+Commit `3b7ee80e` prevents overlong formatted output from extending the
+SRAM DMA past the buffer. A saturated tape preserves complete prior
+rows and records `SMOL_ERROR,sram_log_truncated` instead of appending
+a successful terminal. A TestFS-only checkpoint now saves the accepted
+prompt before prefill and each emitted ID/CRC pair before the next step.
+Clean rebuilt raw and full-prompt TestFS images are retained at
+`sram-log-offline-20261118/`; neither was executed. Use the older exact
+receipts above for the runs, not the new hashes.
