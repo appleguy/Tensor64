@@ -74,6 +74,16 @@ class QuantDecodeCostTest(unittest.TestCase):
             self.assertNotEqual(m["fastest"], "w4_cpu_dequant")
             self.assertEqual(m["fastest"], "w4_g32_rsp")
 
+    def test_sp_dma_anchored_to_physical_probe_rows(self):
+        self.assertEqual(q.SP_DMA_BYTES_PER_S, 365.53e6)
+        self.assertAlmostEqual(q.SP_DMA_PI_SLOWDOWN, 365.53 / 338.91)
+        self.assertAlmostEqual(q.SP_DMA_CPU_STREAM_FACTOR, 338.91 / 152.10)
+        g = ct.load_geometries()["PleIAs/Monad"]
+        w4 = q.kernel_breakdown(g, "w4_g32_rsp")
+        self.assertAlmostEqual(w4["sp_dma_ms"], w4["dmem_bytes"] / q.SP_DMA_BYTES_PER_S * q.SP_DMA_PI_SLOWDOWN * 1e3)
+        cpu = q.kernel_breakdown(g, "w4_cpu_dequant")
+        self.assertAlmostEqual(cpu["sp_dma_ms"], cpu["dmem_bytes"] / q.SP_DMA_BYTES_PER_S * q.SP_DMA_PI_SLOWDOWN * q.SP_DMA_CPU_STREAM_FACTOR * 1e3)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -18,7 +18,7 @@ Fastest for both models: **W4 g32 with RSP unpack**.
 
 ## Labels and uncertainty
 - PI term: FLOOR, MEASURED-PHYS rate, bytes exact from shapes.
-- SP DMA: MEASURED-PHYS 65.6 MB/s x 1.0427 (PI+SP slowdown), extrapolated to token bytes.
+- SP DMA: MEASURED-PHYS 65.6 MB/s x 1.0427 (PI+SP slowdown), extrapolated to token bytes. **Superseded 2026-11-17 (b-5fbif.12):** now 365.53 MB/s x 1.0785; see `2026-11-17_cpu_data_path_probe.md`.
 - RSP: W4 g32 anchored on MEASURED-PHYS 0.518 cyc/MAC; W8/W16 from the 2026-10-19 cycle ledger, EXTRAPOLATED, +/-30%. The frozen ANALYTIC W8 figure (0.962) would not change the ranking (RSP 872 ms < PI 2928 ms).
 - CPU dequant: EXTRAPOLATED from CPU read/modify/write rates, +/-70%; no dequant probe exists. Ranking holds across its whole range.
 - Triple PI + SP + CPU contention is unmeasured; the overlap column is a lower bound, serial an upper bound.

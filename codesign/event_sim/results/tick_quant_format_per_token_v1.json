@@ -14,22 +14,22 @@
           "cpu_ms_pessimistic": 0.0,
           "rsp_ms": 334.34726563839996,
           "pi_ms": 2927.8815125503997,
-          "sp_dma_ms": 906.003555902439,
+          "sp_dma_ms": 168.18605529491603,
           "cpu_ms": 0.0,
           "weights_ms_overlap": 2927.8815125503997,
-          "weights_ms_serial": 4168.232334091239,
+          "weights_ms_serial": 3430.414833483716,
           "bound_by": "pi_ms",
           "labels": {
             "rsp_ms": "EXTRAPOLATED",
             "pi_ms": "FLOOR (MEASURED-PHYS 2.4078 ticks/B)",
-            "sp_dma_ms": "MEASURED-PHYS rate x U08 slowdown, EXTRAPOLATED to bytes/token",
+            "sp_dma_ms": "MEASURED-PHYS probe SP DMA 365.53 MB/s x PI factor 1.0785 (x2.228 CPU-stream factor for w4_cpu_dequant), EXTRAPOLATED to bytes/token",
             "cpu_ms": "EXTRAPOLATED from MEASURED-PHYS CPU 12.2 MB/s (low 7 MB/s); no CPU dequant probe"
           },
           "mamba_fullprec_ms": 0,
           "attention_ms": 1850.2576213333334,
           "context": 64,
           "token_ms_overlap": 4778.139133883733,
-          "token_ms_serial": 6018.489955424572
+          "token_ms_serial": 5280.67245481705
         },
         {
           "format": "w16_q15",
@@ -41,22 +41,22 @@
           "cpu_ms_pessimistic": 0.0,
           "rsp_ms": 334.34726563839996,
           "pi_ms": 5817.050018611199,
-          "sp_dma_ms": 1800.0277603902439,
+          "sp_dma_ms": 334.1483225635124,
           "cpu_ms": 0.0,
           "weights_ms_overlap": 5817.050018611199,
-          "weights_ms_serial": 7951.425044639844,
+          "weights_ms_serial": 6485.545606813112,
           "bound_by": "pi_ms",
           "labels": {
             "rsp_ms": "EXTRAPOLATED",
             "pi_ms": "FLOOR (MEASURED-PHYS 2.4078 ticks/B)",
-            "sp_dma_ms": "MEASURED-PHYS rate x U08 slowdown, EXTRAPOLATED to bytes/token",
+            "sp_dma_ms": "MEASURED-PHYS probe SP DMA 365.53 MB/s x PI factor 1.0785 (x2.228 CPU-stream factor for w4_cpu_dequant), EXTRAPOLATED to bytes/token",
             "cpu_ms": "EXTRAPOLATED from MEASURED-PHYS CPU 12.2 MB/s (low 7 MB/s); no CPU dequant probe"
           },
           "mamba_fullprec_ms": 0,
           "attention_ms": 1850.2576213333334,
           "context": 64,
           "token_ms_overlap": 7667.307639944533,
-          "token_ms_serial": 9801.682665973178
+          "token_ms_serial": 8335.803228146446
         },
         {
           "format": "w4_g32_rsp",
@@ -68,22 +68,22 @@
           "cpu_ms_pessimistic": 0.0,
           "rsp_ms": 518.826932293406,
           "pi_ms": 1636.0453177344002,
-          "sp_dma_ms": 506.257807609756,
+          "sp_dma_ms": 93.97921572098787,
           "cpu_ms": 0.0,
           "weights_ms_overlap": 1636.0453177344002,
-          "weights_ms_serial": 2661.1300576375625,
+          "weights_ms_serial": 2248.851465748794,
           "bound_by": "pi_ms",
           "labels": {
             "rsp_ms": "EXTRAPOLATED (anchor MEASURED-PHYS 0.518 + g32 epilogue, unpack already in anchor)",
             "pi_ms": "FLOOR (MEASURED-PHYS 2.4078 ticks/B)",
-            "sp_dma_ms": "MEASURED-PHYS rate x U08 slowdown, EXTRAPOLATED to bytes/token",
+            "sp_dma_ms": "MEASURED-PHYS probe SP DMA 365.53 MB/s x PI factor 1.0785 (x2.228 CPU-stream factor for w4_cpu_dequant), EXTRAPOLATED to bytes/token",
             "cpu_ms": "EXTRAPOLATED from MEASURED-PHYS CPU 12.2 MB/s (low 7 MB/s); no CPU dequant probe"
           },
           "mamba_fullprec_ms": 0,
           "attention_ms": 1850.2576213333334,
           "context": 64,
           "token_ms_overlap": 3486.302939067734,
-          "token_ms_serial": 4511.387678970896
+          "token_ms_serial": 4099.109087082127
         },
         {
           "format": "w4_cpu_dequant",
@@ -95,22 +95,22 @@
           "cpu_ms_pessimistic": 20728.10057142857,
           "rsp_ms": 334.34726563839996,
           "pi_ms": 1636.0453177344002,
-          "sp_dma_ms": 1800.0277603902439,
+          "sp_dma_ms": 744.5510059171597,
           "cpu_ms": 11893.172459016392,
           "weights_ms_overlap": 11893.172459016392,
-          "weights_ms_serial": 15663.592802779436,
+          "weights_ms_serial": 14608.116048306352,
           "bound_by": "cpu_ms",
           "labels": {
             "rsp_ms": "EXTRAPOLATED",
             "pi_ms": "FLOOR (MEASURED-PHYS 2.4078 ticks/B)",
-            "sp_dma_ms": "MEASURED-PHYS rate x U08 slowdown, EXTRAPOLATED to bytes/token",
+            "sp_dma_ms": "MEASURED-PHYS probe SP DMA 365.53 MB/s x PI factor 1.0785 (x2.228 CPU-stream factor for w4_cpu_dequant), EXTRAPOLATED to bytes/token",
             "cpu_ms": "EXTRAPOLATED from MEASURED-PHYS CPU 12.2 MB/s (low 7 MB/s); no CPU dequant probe"
           },
           "mamba_fullprec_ms": 0,
           "attention_ms": 1850.2576213333334,
           "context": 64,
           "token_ms_overlap": 13743.430080349726,
-          "token_ms_serial": 17513.85042411277
+          "token_ms_serial": 16458.373669639685
         }
       ],
       "fastest": "w4_g32_rsp"
@@ -127,22 +127,22 @@
           "cpu_ms_pessimistic": 0.0,
           "rsp_ms": 529.6224927744,
           "pi_ms": 4691.1708545024,
-          "sp_dma_ms": 1451.6357500487804,
+          "sp_dma_ms": 269.47453896314653,
           "cpu_ms": 0.0,
           "weights_ms_overlap": 4691.1708545024,
-          "weights_ms_serial": 6672.429097325581,
+          "weights_ms_serial": 5490.267886239947,
           "bound_by": "pi_ms",
           "labels": {
             "rsp_ms": "EXTRAPOLATED",
             "pi_ms": "FLOOR (MEASURED-PHYS 2.4078 ticks/B)",
-            "sp_dma_ms": "MEASURED-PHYS rate x U08 slowdown, EXTRAPOLATED to bytes/token",
+            "sp_dma_ms": "MEASURED-PHYS probe SP DMA 365.53 MB/s x PI factor 1.0785 (x2.228 CPU-stream factor for w4_cpu_dequant), EXTRAPOLATED to bytes/token",
             "cpu_ms": "EXTRAPOLATED from MEASURED-PHYS CPU 12.2 MB/s (low 7 MB/s); no CPU dequant probe"
           },
           "mamba_fullprec_ms": 332.18295466666666,
           "attention_ms": 763.9853866666666,
           "context": 64,
           "token_ms_overlap": 5787.339195835733,
-          "token_ms_serial": 7768.597438658914
+          "token_ms_serial": 6586.43622757328
         },
         {
           "format": "w16_q15",
@@ -154,22 +154,22 @@
           "cpu_ms_pessimistic": 0.0,
           "rsp_ms": 529.6224927744,
           "pi_ms": 9348.3494801408,
-          "sp_dma_ms": 2892.7529459512193,
+          "sp_dma_ms": 536.9964651382373,
           "cpu_ms": 0.0,
           "weights_ms_overlap": 9348.3494801408,
-          "weights_ms_serial": 12770.72491886642,
+          "weights_ms_serial": 10414.968438053436,
           "bound_by": "pi_ms",
           "labels": {
             "rsp_ms": "EXTRAPOLATED",
             "pi_ms": "FLOOR (MEASURED-PHYS 2.4078 ticks/B)",
-            "sp_dma_ms": "MEASURED-PHYS rate x U08 slowdown, EXTRAPOLATED to bytes/token",
+            "sp_dma_ms": "MEASURED-PHYS probe SP DMA 365.53 MB/s x PI factor 1.0785 (x2.228 CPU-stream factor for w4_cpu_dequant), EXTRAPOLATED to bytes/token",
             "cpu_ms": "EXTRAPOLATED from MEASURED-PHYS CPU 12.2 MB/s (low 7 MB/s); no CPU dequant probe"
           },
           "mamba_fullprec_ms": 332.18295466666666,
           "attention_ms": 763.9853866666666,
           "context": 64,
           "token_ms_overlap": 10444.517821474134,
-          "token_ms_serial": 13866.893260199753
+          "token_ms_serial": 11511.13677938677
         },
         {
           "format": "w4_g32_rsp",
@@ -181,22 +181,22 @@
           "cpu_ms_pessimistic": 0.0,
           "rsp_ms": 833.7861058905025,
           "pi_ms": 2629.2232912896,
-          "sp_dma_ms": 813.5867660487804,
+          "sp_dma_ms": 151.0302558201292,
           "cpu_ms": 0.0,
           "weights_ms_overlap": 2629.2232912896,
-          "weights_ms_serial": 4276.596163228884,
+          "weights_ms_serial": 3614.0396530002317,
           "bound_by": "pi_ms",
           "labels": {
             "rsp_ms": "EXTRAPOLATED (anchor MEASURED-PHYS 0.518 + g32 epilogue, unpack already in anchor)",
             "pi_ms": "FLOOR (MEASURED-PHYS 2.4078 ticks/B)",
-            "sp_dma_ms": "MEASURED-PHYS rate x U08 slowdown, EXTRAPOLATED to bytes/token",
+            "sp_dma_ms": "MEASURED-PHYS probe SP DMA 365.53 MB/s x PI factor 1.0785 (x2.228 CPU-stream factor for w4_cpu_dequant), EXTRAPOLATED to bytes/token",
             "cpu_ms": "EXTRAPOLATED from MEASURED-PHYS CPU 12.2 MB/s (low 7 MB/s); no CPU dequant probe"
           },
           "mamba_fullprec_ms": 332.18295466666666,
           "attention_ms": 763.9853866666666,
           "context": 64,
           "token_ms_overlap": 3725.3916326229337,
-          "token_ms_serial": 5372.764504562217
+          "token_ms_serial": 4710.207994333565
         },
         {
           "format": "w4_cpu_dequant",
@@ -208,22 +208,22 @@
           "cpu_ms_pessimistic": 33311.30514285714,
           "rsp_ms": 529.6224927744,
           "pi_ms": 2629.2232912896,
-          "sp_dma_ms": 2892.7529459512193,
+          "sp_dma_ms": 1196.5382774490467,
           "cpu_ms": 19113.04393442623,
           "weights_ms_overlap": 19113.04393442623,
-          "weights_ms_serial": 25164.64266444145,
+          "weights_ms_serial": 23468.427995939277,
           "bound_by": "cpu_ms",
           "labels": {
             "rsp_ms": "EXTRAPOLATED",
             "pi_ms": "FLOOR (MEASURED-PHYS 2.4078 ticks/B)",
-            "sp_dma_ms": "MEASURED-PHYS rate x U08 slowdown, EXTRAPOLATED to bytes/token",
+            "sp_dma_ms": "MEASURED-PHYS probe SP DMA 365.53 MB/s x PI factor 1.0785 (x2.228 CPU-stream factor for w4_cpu_dequant), EXTRAPOLATED to bytes/token",
             "cpu_ms": "EXTRAPOLATED from MEASURED-PHYS CPU 12.2 MB/s (low 7 MB/s); no CPU dequant probe"
           },
           "mamba_fullprec_ms": 332.18295466666666,
           "attention_ms": 763.9853866666666,
           "context": 64,
           "token_ms_overlap": 20209.212275759564,
-          "token_ms_serial": 26260.811005774784
+          "token_ms_serial": 24564.59633727261
         }
       ],
       "fastest": "w4_g32_rsp"

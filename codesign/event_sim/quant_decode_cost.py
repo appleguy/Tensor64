@@ -104,8 +104,12 @@ def price(g: ct.Geometry, fmt: str) -> dict[str, Any]:
 
 # ---- b-nw4x0: four RSP-native kernel models (W8 LPV/LUV, W16 Q15, W4 g32 RSP unpack, W4 CPU dequant) ----
 # Ledger terms are cycles/MAC from the 2026-10-19 promoted-INT4 accounting (MEASURED-PHYS total 0.518; named terms ANALYTIC).
-SP_DMA_BYTES_PER_S = 65.6e6   # MEASURED-PHYS rev4 SP DMA RDRAM->DMEM at 2 KiB (65.4-65.8 MB/s)
-SP_DMA_PI_SLOWDOWN = 1.0427   # MEASURED-PHYS U08 SP slowdown while PI streams; PI slowdown 1.0001 (ignored)
+# SP DMA anchors: cpu_data_path_probe corrected ROM, console, 3 repeats (Tensor64-Private/results/20261117T222206Z-cpu-data-path-probe-corrected/aggregate.json),
+# SP DMA window rate, 2 KiB RDRAM->DMEM back-to-back, median. Table in docs/research_notes/2026-11-17_cpu_data_path_probe.md (DMA-side rates).
+SP_DMA_BYTES_PER_S = 365.53e6      # MEASURED-PHYS idle row, SP DMA alone, CPU idle. Replaces rev4 65.6e6, a blocking per-DMA wait figure (see note)
+SP_DMA_PI_SLOWDOWN = 365.53 / 338.91   # MEASURED-PHYS idle row, SP DMA alone / SP DMA with PI DMA streaming (338.91 MB/s) = 1.0785; was U08 1.0427
+SP_DMA_CPU_STREAM_FACTOR = 338.91 / 152.10   # MEASURED-PHYS +PI+SP idle row / ld_line row (CPU cached-read stream during PI+SP) = 2.228; applies only when the CPU streams RDRAM (w4_cpu_dequant)
+SP_DMA_REV4_BYTES_PER_S = 65.6e6   # RETIRED rev4 2 KiB figure (65.4-65.8): ~24.6 us fixed issue+wait per DMA + 2 KiB at ~365 MB/s; kept only for old-vs-new comparisons
 CPU_DEQUANT_BYTES_PER_S = 12.2e6   # MEASURED-PHYS CPU_AFFINE_EPILOGUE (best measured CPU read/modify/write rate); optimistic
 CPU_DEQUANT_BYTES_PER_S_LOW = 7.0e6   # MEASURED-PHYS CPU_ACTIVATION_QUANTIZATION; pessimistic
 T_UNPACK, T_DOT, T_LOAD_VEC, T_REDUCE, T_EPI64, T_RESIDUAL = 0.1875, 0.125, 0.125, 0.0234, 0.0547, 0.084
@@ -144,14 +148,15 @@ def kernel_breakdown(g: ct.Geometry, fmt: str) -> dict[str, Any]:
         cpu_ms, cpu_ms_low = (cpu_touch / r * 1e3 for r in (CPU_DEQUANT_BYTES_PER_S, CPU_DEQUANT_BYTES_PER_S_LOW))
     else:
         dmem_bytes = pi_bytes
-    sp_ms = dmem_bytes / SP_DMA_BYTES_PER_S * SP_DMA_PI_SLOWDOWN * 1e3
+    cpu_stream = SP_DMA_CPU_STREAM_FACTOR if fmt == "w4_cpu_dequant" else 1.0
+    sp_ms = dmem_bytes / SP_DMA_BYTES_PER_S * SP_DMA_PI_SLOWDOWN * cpu_stream * 1e3
     parts = {"rsp_ms": rsp_ms, "pi_ms": pi_ms, "sp_dma_ms": sp_ms, "cpu_ms": cpu_ms}
     return {"format": fmt, "note": FORMATS[fmt]["note"], "pi_bytes": pi_bytes, "dmem_bytes": dmem_bytes, "macs": params,
             "rsp_cycles_per_mac_mean": round(rsp_cycles / params, 4), "cpu_ms_pessimistic": cpu_ms_low,
             **parts, "weights_ms_overlap": max(parts.values()), "weights_ms_serial": sum(parts.values()),
             "bound_by": max(parts, key=parts.get),
             "labels": {"rsp_ms": rsp_cycles_per_mac(fmt)[1], "pi_ms": "FLOOR (MEASURED-PHYS 2.4078 ticks/B)",
-                       "sp_dma_ms": "MEASURED-PHYS rate x U08 slowdown, EXTRAPOLATED to bytes/token",
+                       "sp_dma_ms": "MEASURED-PHYS probe SP DMA 365.53 MB/s x PI factor 1.0785 (x2.228 CPU-stream factor for w4_cpu_dequant), EXTRAPOLATED to bytes/token",
                        "cpu_ms": "EXTRAPOLATED from MEASURED-PHYS CPU 12.2 MB/s (low 7 MB/s); no CPU dequant probe"}}
 
 
@@ -177,7 +182,7 @@ def format_table(context: int = 64) -> dict[str, Any]:
 def format_table_md(t: dict[str, Any]) -> str:
     lines = [f"# Tick per-token pricing, four weight formats, context {t['context']}", "",
              "ms/token. Weight resources run concurrently (overlap = max, serial = sum) then add attention (SIM-TICK) and Falcon Mamba (MEASURED-PHYS, full precision).",
-             "RSP=EXTRAPOLATED ledger from MEASURED-PHYS 0.518 cyc/MAC; PI=FLOOR at 2.4078 ticks/B; SP DMA=MEASURED-PHYS 65.6 MB/s x1.0427; CPU=EXTRAPOLATED from 12.2 MB/s (7 MB/s low).", ""]
+             "RSP=EXTRAPOLATED ledger from MEASURED-PHYS 0.518 cyc/MAC; PI=FLOOR at 2.4078 ticks/B; SP DMA=MEASURED-PHYS 365.53 MB/s x1.0785 PI (x2.228 when the CPU streams); CPU=EXTRAPOLATED from 12.2 MB/s (7 MB/s low).", ""]
     for name, m in t["models"].items():
         lines += [f"## {name} (fastest: {m['fastest']})", "", "| format | RSP | PI | SP DMA | CPU (low) | Mamba | attn | overlap | serial | bound |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
         for r in m["rows"]:

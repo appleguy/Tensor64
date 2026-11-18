@@ -156,6 +156,34 @@ The Ares run [PROMO] ran CPU-only with Vulkan ICDs disabled and no GPU. It took 
 
 Ares reports SP DMA at ~495 MB/s in the window and never advances PI_DRAM_ADDR mid-DMA, so it has no DMA-side numbers [PROMO]. Other SP DMA anchors: 287.8 MB/s at 2 KiB [NUM:29, PHYS]; 304.5 MB/s nominal at 1 KiB (`2026-10-29_rdram_geometry_expansion_v1.md:32`); 302.72–305.89 MB/s at 1 KiB (`2026-10-29_rdram_transfer_curve_expansion_v1.md:58-59`). Tick uses 65.6 MB/s ("rev4", `quant_decode_cost.py:107`) and 19.6 MB/s for 512 B ([PROMO] `price_cpu_roles.py:42-43`).
 
+### b-5fbif.12 result: Tick SP DMA re-anchored to the physical probe rows
+
+What rev4 measured (SIM-derived reading from its own size sweep, `2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md:20`): 1.3 MB/s at 32 B, ~37 at 1 KiB, 65.4–65.8 at 2 KiB. These give 24.6 µs per 32 B DMA and 31.2 µs per 2 KiB DMA, i.e. a fixed ~24–25 µs per DMA plus 2 KiB at the engine rate (24.6 + 5.6 µs at 365.53 MB/s = 30.2 µs vs 31.2 µs; 1 KiB: 24.6 + 2.8 = 27.4 µs = 37.4 MB/s vs 36.3–38.5). So rev4 timed one blocking issue+wait-idle per DMA (call/poll overhead), not engine throughput; the probe here queues the next DMA back-to-back [C3]. The 65.6 figure is correct for a blocking-per-DMA schedule and retired as Tick's streaming rate. Fixed-cost split is ANALYTIC from two rev4 points; the cause of the 24.6 µs (code path vs hardware) was not measured.
+
+Tick constants (`quant_decode_cost.py`):
+
+| constant | old | new | source |
+|---|---:|---:|---|
+| `SP_DMA_BYTES_PER_S` | 65.6e6 | **365.53e6** | PHYS idle row, SP DMA alone (DMA-side table above, 3 repeats) |
+| `SP_DMA_PI_SLOWDOWN` | 1.0427 (U08) | **1.0785** = 365.53/338.91 | PHYS idle row alone vs under PI+SP |
+| `SP_DMA_CPU_STREAM_FACTOR` (new) | – | **2.228** = 338.91/152.10 | PHYS +PI+SP idle row vs ld_line row; applied only to `w4_cpu_dequant` (CPU streams RDRAM) |
+| `SP_DMA_REV4_BYTES_PER_S` (new) | – | 65.6e6 | retired, comparisons only |
+
+Per-token SP DMA term and totals, ctx 64, ms (TICK, SIM-TICK; Physical = the constants' source rows; Ares and host not used):
+
+| model | format | SP DMA old | SP DMA new | overlap old → new | serial old → new |
+|---|---|---:|---:|---:|---:|
+| Monad | w4_g32_rsp | 506.3 | 94.0 | 3486.3 → 3486.3 | 4511.4 → 4099.1 |
+| Monad | w8_row_lpv | 906.0 | 168.2 | 4778.1 → 4778.1 | 6018.5 → 5280.7 |
+| Monad | w16_q15 | 1800.0 | 334.1 | 7667.3 → 7667.3 | 9801.7 → 8335.8 |
+| Monad | w4_cpu_dequant | 1800.0 | 744.6 | 13743.4 → 13743.4 | 17513.9 → 16458.4 |
+| Falcon-H1-Tiny | w4_g32_rsp | 813.6 | 151.0 | 3725.4 → 3725.4 | 5372.8 → 4710.2 |
+| Falcon-H1-Tiny | w8_row_lpv | 1451.6 | 269.5 | 5787.3 → 5787.3 | 7768.6 → 6586.4 |
+| Falcon-H1-Tiny | w16_q15 | 2892.8 | 537.0 | 10444.5 → 10444.5 | 13866.9 → 11511.1 |
+| Falcon-H1-Tiny | w4_cpu_dequant | 2892.8 | 1196.5 | 20209.2 → 20209.2 | 26260.8 → 24564.6 |
+
+Overlap prices do not move: PI (weights) or CPU bounds every row. SP DMA falls from the second-largest term to ≤ 6% of the W4 g32 token (94 of 3486 ms Monad), so "SP DMA 506 ms" and any attention/KV/Mamba-state row priced at 65.6 MB/s was 2–5× high, e.g. Mamba2 state traffic (72 ms at 65.6) is ~13 ms at 365.53. Repriced files: `codesign/event_sim/results/tick_quant_format_per_token_v1.{json,md}`. Other documents quoting 65.6 (numerics study, `2026-11-17_tick_quant_format_pricing.md`) are not rewritten here.
+
 ## Contention and correctness findings
 
 - **Contention source.** RDRAM traffic from SP DMA is what slows the CPU, not RSP execution. +SP compute matches solo on every row to ±0.4%, with the RSP verified active (iteration counts above) [C3]. Write-heavy and uncached rows suffer most (unc_sw 3.06×, unc_sd 2.81×, HWBI 2.41×, CDE 2.31× under +SP DMA). Line fills suffer least among the RDRAM rows (1.52×).
