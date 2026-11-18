@@ -257,3 +257,36 @@ server ISO; do not swap out the streaming CD or assume H5Viewer's floppy
 slot works. If no separately supported seed transport or trusted
 host-key verification, do not use this path on W680. Nothing here is
 admission to boot the target or touch its disks.
+
+#### Isolated rehearsal, 2026-11-18: live SSH passed; W680 transport unverified
+
+- Local Apple Silicon Mac, QEMU 11.1.3 x86_64 TCG/q35. Used the
+  Ubuntu 26.04.1 amd64 live-server ISO (SHA-256
+  `cc8a95cde20f6ced61a322420de00f10cc3c90ced545daa46cb9c1a117f1d927`),
+  its exact Casper kernel and initrd (7.0.0-30-generic), and a second
+  CD with the plain cloud-config above. Direct kernel boot with
+  `boot=casper nomodeset console=ttyS0,115200n8 ---` bypassed GRUB.
+  Both CDs were read-only, with no writable guest disk and restricted
+  user networking forwarding SSH only through Mac loopback.
+- The VM acquired DHCP. Cloud-init found NoCloud on `/dev/sr1` and
+  created the ephemeral account. Key login succeeded with only the
+  account's own group and no passwordless sudo. SSH advertised only
+  public-key authentication for the rescue, installer, and root
+  usernames. Cloud-init finished with no fatal errors but reported
+  duplicate recoverable warnings about not unlocking the installer
+  account; do not report this as a warning-free boot.
+- Guest root was the `/cow` overlay, `/cdrom` was ISO9660 on
+  `/dev/sr0`, and the only non-loop block devices were two read-only
+  CD-ROMs. No `/autoinstall.yaml`. Subiquity's local status endpoint
+  returned `WAITING`, `interactive: true`, and an empty confirming
+  tty twice without any installer interaction.
+- The SSH fingerprint agreed with the guest's public-key file over
+  the exclusive QEMU loopback listener. This is not an independent
+  trusted-console pin; none was captured on VM serial. The VM and
+  loopback listener were stopped, and the throwaway key and seed
+  were removed. This proves live SSH without autoinstall in the VM,
+  not W680 GRUB, graphical console, SOL, seed transport, or host
+  identity. Do not try the separately staged network seed whose
+  README passes `autoinstall`: interactive sections are not a
+  storage interlock. W680 remains untouched and under the existing
+  hardware owner.
