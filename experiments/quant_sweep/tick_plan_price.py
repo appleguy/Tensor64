@@ -2,8 +2,8 @@
 """Tick ms/token for Monad format plans (per-matrix weight formats + KV format), context 64 (b-5fbif.8).
 
 Mirrors codesign/event_sim/quant_decode_cost.kernel_breakdown/token_row (b-nw4x0) but per matrix, so a mixed-precision
-plan can be priced. Other constants are frozen copies of that module and of checkpoint_tick.predict(Monad, ctx); when the
-codesign package imports (t64-event-sim venv) test_tick_plan_price.py checks they still reproduce token_row exactly.
+plan can be priced. Attention is derived from checkpoint_tick.predict(Monad, ctx); test_tick_plan_price.py checks
+that the uniform plans reproduce the corresponding token_row.
 Labels: PI = FLOOR at MEASURED-PHYS 2.4078 ticks/B; SP DMA = MEASURED-PHYS 365.53 MB/s with PI contention; RSP cycles/MAC per
 format below (only w4_g64 0.518 is MEASURED-PHYS; the rest EXTRAPOLATED/ANALYTIC/ASSUMED as labelled);
 attention = SIM-TICK (Falcon-calibrated, extrapolated to Monad), KV bytes scale only attention_reduce; KV dequant unpriced.
@@ -15,16 +15,20 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from codesign.event_sim import checkpoint_tick as CT
 from codesign.event_sim.quant_decode_cost import SP_DMA_BYTES_PER_S, SP_DMA_PI_SLOWDOWN
 
 PI_TICKS_PER_BYTE, TICKS_PER_MS = 2.4078, 46875.0
 RSP_MHZ = 62.5
 ANCHOR = RSP_MHZ / 120.662  # 0.518 cyc/MAC MEASURED-PHYS ScaledGemv_Batch (INT4, 64-input groups)
 T_DOT, T_LOAD_VEC, T_REDUCE, T_EPI64, T_RESIDUAL = 0.125, 0.125, 0.0234, 0.0547, 0.084
-# checkpoint_tick.predict(PleIAs/Monad, ctx) attention events, ms (SIM-TICK)
-ATTN = {32: dict(rope=7.340288, dots=119.526336, softmax=23.620458666666668, reduce=557.0740053333334, other=447.820096),
-        48: dict(rope=7.367829333333333, dots=179.70429866666666, softmax=34.983232, reduce=832.9439573333333, other=447.820096),
-        64: dict(rope=7.3953706666666665, dots=239.88226133333333, softmax=46.345984, reduce=1108.8139093333334, other=447.820096)}
+def checkpoint_events(model: str, ctx: int) -> dict[str, float]:
+    return {e["name"]: e["ms"] for e in CT.predict(CT.load_geometries()[model], ctx)["events"]}
+
+
+ATTN = {ctx: {name.removeprefix("attention_"): ms for name, ms in
+              checkpoint_events("PleIAs/Monad", ctx).items() if name.startswith("attention_")}
+        for ctx in (32, 48, 64)}
 LAYERS = 64
 MATS = [('q_proj', 256, 256), ('k_proj', 256, 256), ('v_proj', 256, 256), ('o_proj', 256, 256),
         ('gate_proj', 768, 256), ('up_proj', 768, 256), ('down_proj', 256, 768)]

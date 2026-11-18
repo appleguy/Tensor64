@@ -2,7 +2,7 @@
 
 Console model: Falcon-H1-Tiny-90M-Instruct (owner choice, 2026-11-17, from the PC study; tensor64-lead transcript f3ae33ac).
 
-Weight format: W8 g32 GPTQ body, tied W8 row head (b-5fbif.11, 2026-11-18_falcon_n64_quant_analysis.md); needs SD streaming. The abstract 96.0 MB plan costs 6,025.63 ms/token in SIM-TICK; the [held W8 candidate](2026-11-18_falcon_w8_candidate_traffic.md) uses a different serialized SD/CPU path (103.20 MB of requested sectors per steady token, no verified runtime timing).
+Weight format: W8 g32 GPTQ body, tied W8 row head (b-5fbif.11, 2026-11-18_falcon_n64_quant_analysis.md); needs SD streaming. The abstract 96.0 MB plan costs 5,693.43 ms/token in SIM-TICK; the [held W8 candidate](2026-11-18_falcon_w8_candidate_traffic.md) uses a different serialized SD/CPU path (103.20 MB of requested sectors per steady token, no verified runtime timing).
 
 ## Why Falcon
 
@@ -21,11 +21,11 @@ What Falcon gives up against Monad:
 |---|---:|---:|
 | 4-bit GPTQ g32 KL vs bf16 (quant sweep) | 0.145 | 0.407 |
 | 8-bit g32 KL | 0.0011 | 0.0022 |
-| Tick W4 g32, ms/token at 64 context | 3486 | 4,119.43 (W8 row head) |
+| Tick W4 g32, ms/token at 64 context | 3043 | 3,787.24 (W8 row head) |
 | License | Apache-2.0 | Falcon-LLM License |
 | Open pretraining data for QAT | yes (SYNTH) | no |
 
-Monad Tick price: `codesign/event_sim/results/tick_quant_format_per_token_v1.md`. Falcon price: `2026-11-18_falcon_n64_quant_analysis.md`, reconciled W4 g32 body / tied W8 head; the old 3725 used an all-W4 head and different row metadata. SIM-TICK partial estimates: attention is extrapolated, matrix overlap assumed, and Falcon norms, residuals, head selection and any SD streaming latency remain unpriced; not console timings.
+Monad Tick price: `codesign/event_sim/results/tick_quant_format_per_token_v1.md`. Falcon price: `2026-11-18_falcon_n64_quant_analysis.md`, reconciled W4 g32 body / tied W8 head; the event-sim all-W4 estimate uses a W4 head and different row metadata. SIM-TICK partial estimates: attention is extrapolated, matrix overlap assumed, and Falcon norms, residuals, head selection and any SD streaming latency remain unpriced; not console timings.
 
 ## Capacity bound on the format
 

@@ -26,10 +26,11 @@
             "cpu_ms": "EXTRAPOLATED from MEASURED-PHYS CPU 12.2 MB/s (low 7 MB/s); no CPU dequant probe"
           },
           "mamba_fullprec_ms": 0,
-          "attention_ms": 1850.2576213333334,
+          "mamba_price_basis": "legacy INT16/RSP scan + CPU prep/gate (SIM carry-over; field name retained)",
+          "attention_ms": 1407.3470080000002,
           "context": 64,
-          "token_ms_overlap": 4778.139133883733,
-          "token_ms_serial": 5280.67245481705
+          "token_ms_overlap": 4335.2285205503995,
+          "token_ms_serial": 4837.761841483716
         },
         {
           "format": "w16_q15",
@@ -53,10 +54,11 @@
             "cpu_ms": "EXTRAPOLATED from MEASURED-PHYS CPU 12.2 MB/s (low 7 MB/s); no CPU dequant probe"
           },
           "mamba_fullprec_ms": 0,
-          "attention_ms": 1850.2576213333334,
+          "mamba_price_basis": "legacy INT16/RSP scan + CPU prep/gate (SIM carry-over; field name retained)",
+          "attention_ms": 1407.3470080000002,
           "context": 64,
-          "token_ms_overlap": 7667.307639944533,
-          "token_ms_serial": 8335.803228146446
+          "token_ms_overlap": 7224.397026611199,
+          "token_ms_serial": 7892.892614813112
         },
         {
           "format": "w4_g32_rsp",
@@ -80,10 +82,11 @@
             "cpu_ms": "EXTRAPOLATED from MEASURED-PHYS CPU 12.2 MB/s (low 7 MB/s); no CPU dequant probe"
           },
           "mamba_fullprec_ms": 0,
-          "attention_ms": 1850.2576213333334,
+          "mamba_price_basis": "legacy INT16/RSP scan + CPU prep/gate (SIM carry-over; field name retained)",
+          "attention_ms": 1407.3470080000002,
           "context": 64,
-          "token_ms_overlap": 3486.302939067734,
-          "token_ms_serial": 4099.109087082127
+          "token_ms_overlap": 3043.3923257344004,
+          "token_ms_serial": 3656.198473748794
         },
         {
           "format": "w4_cpu_dequant",
@@ -107,10 +110,11 @@
             "cpu_ms": "EXTRAPOLATED from MEASURED-PHYS CPU 12.2 MB/s (low 7 MB/s); no CPU dequant probe"
           },
           "mamba_fullprec_ms": 0,
-          "attention_ms": 1850.2576213333334,
+          "mamba_price_basis": "legacy INT16/RSP scan + CPU prep/gate (SIM carry-over; field name retained)",
+          "attention_ms": 1407.3470080000002,
           "context": 64,
-          "token_ms_overlap": 13743.430080349726,
-          "token_ms_serial": 16458.373669639685
+          "token_ms_overlap": 13300.519467016393,
+          "token_ms_serial": 16015.463056306353
         }
       ],
       "fastest": "w4_g32_rsp"
@@ -139,10 +143,11 @@
             "cpu_ms": "EXTRAPOLATED from MEASURED-PHYS CPU 12.2 MB/s (low 7 MB/s); no CPU dequant probe"
           },
           "mamba_fullprec_ms": 332.18295466666666,
-          "attention_ms": 763.9853866666666,
+          "mamba_price_basis": "legacy INT16/RSP scan + CPU prep/gate (SIM carry-over; field name retained)",
+          "attention_ms": 431.802432,
           "context": 64,
-          "token_ms_overlap": 5787.339195835733,
-          "token_ms_serial": 6586.43622757328
+          "token_ms_overlap": 5455.1562411690675,
+          "token_ms_serial": 6254.253272906614
         },
         {
           "format": "w16_q15",
@@ -166,10 +171,11 @@
             "cpu_ms": "EXTRAPOLATED from MEASURED-PHYS CPU 12.2 MB/s (low 7 MB/s); no CPU dequant probe"
           },
           "mamba_fullprec_ms": 332.18295466666666,
-          "attention_ms": 763.9853866666666,
+          "mamba_price_basis": "legacy INT16/RSP scan + CPU prep/gate (SIM carry-over; field name retained)",
+          "attention_ms": 431.802432,
           "context": 64,
-          "token_ms_overlap": 10444.517821474134,
-          "token_ms_serial": 11511.13677938677
+          "token_ms_overlap": 10112.334866807467,
+          "token_ms_serial": 11178.953824720104
         },
         {
           "format": "w4_g32_rsp",
@@ -193,10 +199,11 @@
             "cpu_ms": "EXTRAPOLATED from MEASURED-PHYS CPU 12.2 MB/s (low 7 MB/s); no CPU dequant probe"
           },
           "mamba_fullprec_ms": 332.18295466666666,
-          "attention_ms": 763.9853866666666,
+          "mamba_price_basis": "legacy INT16/RSP scan + CPU prep/gate (SIM carry-over; field name retained)",
+          "attention_ms": 431.802432,
           "context": 64,
-          "token_ms_overlap": 3725.3916326229337,
-          "token_ms_serial": 4710.207994333565
+          "token_ms_overlap": 3393.208677956267,
+          "token_ms_serial": 4378.025039666899
         },
         {
           "format": "w4_cpu_dequant",
@@ -220,10 +227,11 @@
             "cpu_ms": "EXTRAPOLATED from MEASURED-PHYS CPU 12.2 MB/s (low 7 MB/s); no CPU dequant probe"
           },
           "mamba_fullprec_ms": 332.18295466666666,
-          "attention_ms": 763.9853866666666,
+          "mamba_price_basis": "legacy INT16/RSP scan + CPU prep/gate (SIM carry-over; field name retained)",
+          "attention_ms": 431.802432,
           "context": 64,
-          "token_ms_overlap": 20209.212275759564,
-          "token_ms_serial": 24564.59633727261
+          "token_ms_overlap": 19877.029321092898,
+          "token_ms_serial": 24232.413382605944
         }
       ],
       "fastest": "w4_g32_rsp"

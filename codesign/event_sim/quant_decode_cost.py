@@ -161,13 +161,13 @@ def kernel_breakdown(g: ct.Geometry, fmt: str) -> dict[str, Any]:
 
 
 def token_row(g: ct.Geometry, fmt: str, context: int = 64) -> dict[str, Any]:
-    """Weight kernel breakdown + non-weight events (attention SIM-TICK, Falcon Mamba MEASURED-PHYS full precision, priced separately).
+    """Weight kernel breakdown + non-weight events (attention SIM-TICK, Falcon Mamba carried over from physical INT16/RSP scan, not a new precision-specific measurement).
     Excludes MLP_norm_other/vocab_head: those are INT4-ROM GEMV residuals already covered by the kernel model."""
     k = kernel_breakdown(g, fmt)
     ev = {e["name"]: e["ms"] for e in ct.predict(g, context)["events"]}
     mamba = sum(v for n, v in ev.items() if n.startswith("Mamba2_"))
     attn = sum(v for n, v in ev.items() if n.startswith("attention_"))
-    return {**k, "mamba_fullprec_ms": mamba, "attention_ms": attn, "context": context,
+    return {**k, "mamba_fullprec_ms": mamba, "mamba_price_basis": "legacy INT16/RSP scan + CPU prep/gate (SIM carry-over; field name retained)", "attention_ms": attn, "context": context,
             "token_ms_overlap": k["weights_ms_overlap"] + mamba + attn, "token_ms_serial": k["weights_ms_serial"] + mamba + attn}
 
 
@@ -181,7 +181,7 @@ def format_table(context: int = 64) -> dict[str, Any]:
 
 def format_table_md(t: dict[str, Any]) -> str:
     lines = [f"# Tick per-token pricing, four weight formats, context {t['context']}", "",
-             "ms/token. Weight resources run concurrently (overlap = max, serial = sum) then add attention (SIM-TICK) and Falcon Mamba (MEASURED-PHYS, full precision).",
+             "ms/token. Weight resources run concurrently (overlap = max, serial = sum) then add attention (SIM-TICK) and Falcon Mamba (SIM carry-over from physical INT16/RSP scan + CPU prep/gate; not W8 FP32 state timing).",
              "RSP=EXTRAPOLATED ledger from MEASURED-PHYS 0.518 cyc/MAC; PI=FLOOR at 2.4078 ticks/B; SP DMA=MEASURED-PHYS 365.53 MB/s x1.0785 PI (x2.228 when the CPU streams); CPU=EXTRAPOLATED from 12.2 MB/s (7 MB/s low).", ""]
     for name, m in t["models"].items():
         lines += [f"## {name} (fastest: {m['fastest']})", "", "| format | RSP | PI | SP DMA | CPU (low) | Mamba | attn | overlap | serial | bound |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|"]

@@ -24,7 +24,8 @@ BASE_CONTEXT_N1 = 15
 BASE_CONTEXT_N20 = 34
 
 # Source rows are physical N64 telemetry from the Falcon-H1 stage-8 capture.
-# FINE_* counters are subcounters of SMOL_STEP and are never added twice.
+# FINE_MAMBA and FINE_ATTN are both nested within SMOL_STEP.attn_ticks.
+# SMOL_STEP.dma_ticks is foreground wait, not total PI service.
 FALCON_PHYSICAL = {
     "source": "MEASURED-PHYS benchmarks/n64/hardware_telemetry.c; physical-sc64/20261005-143948--0700-falcon-h1-24tok-bitexact-stage8/telemetry.txt",
     "ticks_per_second": TICKS_PER_SECOND,
@@ -35,7 +36,9 @@ FALCON_PHYSICAL = {
         "head": 39_463_100,
         "mamba": {"prep": 9_722_429, "scan": 2_352_469, "gate": 3_510_965},
         "attention": {"rope": 257_028, "dots": 1_954_240, "softmax": 405_968, "reduce": 2_319_980},
-        "attention_stage": 20_695_499,
+        "mamba_attention_stage": 20_695_499,
+        "pi_raw": 201_380_479,
+        "pi_bytes_completed": 51_240_960,
     },
     "n20": {
         "step": 216_253_031,
@@ -43,7 +46,9 @@ FALCON_PHYSICAL = {
         "head": 39_463_529,
         "mamba": {"prep": 9_690_725, "scan": 2_358_364, "gate": 3_521_987},
         "attention": {"rope": 258_178, "dots": 4_466_552, "softmax": 880_341, "reduce": 5_199_238},
-        "attention_stage": 26_547_984,
+        "mamba_attention_stage": 26_547_984,
+        "pi_raw": 201_394_935,
+        "pi_bytes_completed": 51_240_960,
     },
 }
 
@@ -149,9 +154,10 @@ def _attn_parts(geometry: Geometry, context: int) -> dict[str, float]:
         for unit in ("rope", "dots", "softmax", "reduce")
     }
     fine20 = _sum(physical["n20"]["attention"])
-    remainder = physical["n20"]["attention_stage"] - fine20
+    remainder = (physical["n20"]["mamba_attention_stage"] -
+                 _sum(physical["n20"]["mamba"]) - fine20)
     if remainder < 0:
-        raise ValueError("Falcon fine attention exceeds its enclosing attention stage")
+        raise ValueError("Falcon fine Mamba and attention exceed their enclosing stage")
     result["attention_other"] = remainder * query_ratio
     return result
 
@@ -168,10 +174,10 @@ def _weight_bytes(geometry: Geometry) -> tuple[int, str]:
 
 
 def _event(name: str, ticks: float, detail: str,
-           evidence_label: str = "SIM-TICK") -> dict[str, Any]:
+           evidence_label: str = "SIM-TICK", *, unit: str) -> dict[str, Any]:
     whole_ticks = max(0, round(ticks))
     return {"name": name, "ticks": whole_ticks, "ms": _ticks_to_ms(whole_ticks),
-            "detail": detail, "evidence_label": evidence_label}
+            "detail": detail, "evidence_label": evidence_label, "unit": unit}
 
 
 def predict(geometry: Geometry, context: int,
@@ -190,11 +196,12 @@ def predict(geometry: Geometry, context: int,
             raise ValueError(f"{weight_format} has no RSP decode price ({fmt['cycles_label']})")
     physical = FALCON_PHYSICAL["n20"]
     base_mamba = physical["mamba"]
-    mamba_ops = _sum(base_mamba)
-    base_coarse_attn = physical["attention_stage"]
+    base_mamba_attention = physical["mamba_attention_stage"]
     base_head = physical["head"]
     base_non_pi = physical["step"] - physical["dma"]
-    residual = base_non_pi - mamba_ops - base_coarse_attn - base_head
+    # The full elapsed head counter is an upper proxy for non-PI head
+    # time; we cannot separate its share of foreground PI wait here.
+    residual = base_non_pi - base_mamba_attention - base_head
     if residual <= 0:
         raise ValueError("physical Falcon decomposition has nonpositive residual")
 
@@ -208,12 +215,12 @@ def predict(geometry: Geometry, context: int,
         weight_source = f"FLOOR: {weight_format} ({fmt['note']}) from per-matrix geometry shapes"
     pi_ticks = weight_bytes / CURRENT_PI_BYTES_PER_SECOND * TICKS_PER_SECOND
     events = [_event("weight_PI", pi_ticks,
-                     f"{weight_bytes:,} B; {CALIBRATION['pi_source']}", "FLOOR")]
+                     f"{weight_bytes:,} B; {CALIBRATION['pi_source']}", "FLOOR", unit="PI")]
     if fmt is not None:
         macs = qdc.matrix_params(geometry)
         decode_ticks = macs * fmt["cycles"] / (qdc.RSP_MHZ * 1e6) * TICKS_PER_SECOND
         events.append(_event(f"weight_decode_{weight_format}", decode_ticks,
-                             f"{macs:,} MACs x {fmt['cycles']:.4f} RSP cycles/MAC [{fmt['cycles_label']}] at {qdc.RSP_MHZ} MHz; serialized after PI"))
+                             f"{macs:,} MACs x {fmt['cycles']:.4f} RSP cycles/MAC [{fmt['cycles_label']}] at {qdc.RSP_MHZ} MHz; serialized after PI; format overlay does not remove legacy work from the other counters", unit="RSP"))
 
     if geometry.model_type == "falcon_h1":
         # Exact pinned Falcon-H1 state geometry matches the physically profiled
@@ -221,33 +228,35 @@ def predict(geometry: Geometry, context: int,
         for name, ticks in base_mamba.items():
             events.append(_event(f"Mamba2_{name}", ticks,
                                  f"MEASURED-PHYS aggregate/{geometry.num_hidden_layers} layers",
-                                 "MEASURED-PHYS"))
+                                 "SIM-TICK", unit="mixed CPU/RSP/SP DMA" if name == "scan" else "CPU"))
     for name in ("rope", "dots", "softmax", "reduce", "attention_other"):
         event_name = "attention_other" if name == "attention_other" else f"attention_{name}"
         events.append(_event(event_name, attention[name],
-                             "SIM-TICK from physical Falcon fine-attention slope; KV reduce scales by KV bytes"))
+                             "SIM-TICK from physical Falcon fine-attention slope; KV reduce scales by KV bytes", unit="CPU"))
 
     residual_ticks = residual * mlp_ratio
     events.append(_event("MLP_norm_other", residual_ticks,
-                         "SIM-TICK shape-scaled Falcon non-Mamba/non-attention residual"))
+                         "SIM-TICK shape-scaled Falcon non-Mamba/non-attention residual", unit="mixed/unseparated"))
     head_ticks = base_head * head_ratio
     events.append(_event("vocab_head", head_ticks,
-                         "SIM-TICK vocab*hidden scaling of physical Falcon decode-head counter",
-                         "MEASURED-PHYS" if geometry.model_type == "falcon_h1" else "SIM-TICK"))
+                         "SIM-TICK vocab*hidden scaling of Falcon head elapsed time; includes an unknown PI-wait share in the source",
+                         unit="mixed/unseparated"))
 
     tasks: list[Task] = []
     previous: str | None = None
     for item in events:
         deps = (previous,) if previous else ()
-        tasks.append(Task(item["name"], item["ticks"], ("token_path",), deps))
+        tasks.append(Task(item["name"], item["ticks"], (item["unit"],), deps))
         previous = item["name"]
-    schedule = schedule_tasks(tasks, {"token_path": 1})
+    schedule = schedule_tasks(tasks, {item["unit"]: 1 for item in events})
     starts = {span.name: span for span in schedule.spans}
     for item in events:
         span = starts[item["name"]]
         item["start_ms"] = _ticks_to_ms(span.start)
         item["end_ms"] = _ticks_to_ms(span.end)
 
+    by_unit = {unit: [item["name"] for item in events if item["unit"] == unit]
+               for unit in ("CPU", "RSP", "PI", "SP DMA", "mixed CPU/RSP/SP DMA", "mixed/unseparated")}
     kv_bytes = context * geometry.kv_bytes_per_context_position
     state_elements = (geometry.num_hidden_layers * geometry.state_elements_per_layer
                       if geometry.model_type == "falcon_h1" else 0)
@@ -263,13 +272,17 @@ def predict(geometry: Geometry, context: int,
         "kv": {"bytes_bf16": kv_bytes, "bytes_per_context_position": geometry.kv_bytes_per_context_position, "precision_bytes": 2, "label": "SIM-TICK geometry; KV bandwidth priced in attention reduce event"},
         "mamba_state": {"elements": state_elements, "bytes_int16": state_elements * 2, "label": "SIM-TICK geometry; Falcon-H1 only"},
         "events": events,
-        "timeline": {"events": len(events), "makespan_ticks": schedule.makespan_ticks, "makespan_ms": _ticks_to_ms(schedule.makespan_ticks), "serialization": "conservative single token path; no unmeasured DMA/compute overlap"},
+        "timeline": {"events": len(events), "makespan_ticks": schedule.makespan_ticks, "makespan_ms": _ticks_to_ms(schedule.makespan_ticks), "serialization": "single dependent token path; no DMA/compute overlap assumed",
+                     "events_by_unit": by_unit,
+                     "attribution_note": "Empty unit means no standalone price, not zero work. Mixed spans are elapsed, not constituent-unit occupancy."},
         "optimization_savings": optimization_savings(geometry, context, attention, head_ticks, weight_bytes),
         "limitations": [
             "MLP_norm_other is an aggregate physical Falcon residual scaled by layers*hidden*intermediate; not a direct isolated MLP counter.",
-            "Monad Llama kernels and BF16 KV traffic are extrapolated from Falcon-H1 physical counters; no Monad physical capture exists.",
+            "Monad Llama kernels and BF16 KV traffic are extrapolated. Existing window-32 FP32 Monad hardware logs are not a matched INT4/full-context validation.",
             "Input embedding lookup and tokenizer cost are not priced; vocab_head is output projection/head only.",
-            "Single-path serialization is conservative; overlap and fusion savings are not measured."
+            "Head elapsed includes an unknown share of PI wait. Using it as a non-PI head proxy also shifts the residual; don't interpret either as an isolated service time.",
+            "Single-path serialization is a scenario, not a physical bound or an overlap measurement.",
+            "The optional format overlay adds modeled RSP work to legacy aggregate counters that may already include GEMV work; it is not a replacement-kernel prediction."
         ],
     }
 
@@ -301,6 +314,7 @@ def heldout_falcon() -> dict[str, Any]:
     reference_ms = 10_000.0
     return {
         "label": "SIM-TICK",
+        "reference_kind": "ARES_HISTORICAL_APPROX",
         "heldout_context_approx": 2,
         "non_pi_unit_source_context": BASE_CONTEXT_N1,
         "pi_floor_ms": pi_floor_ms,
@@ -310,8 +324,36 @@ def heldout_falcon() -> dict[str, Any]:
         "absolute_error_ms": prediction_ms - reference_ms,
         "relative_error_percent": (prediction_ms - reference_ms) / reference_ms * 100,
         "floor_only_error_percent": (pi_floor_ms - reference_ms) / reference_ms * 100,
-        "fit_policy": "held-out 2026-10-24 run not used in calibration; only its stated PI bytes/rate are input; n=1 physical non-PI baseline is context 15, not corrected to context 2",
-        "source": "docs/research_notes/2026-10-24_arm_prereg_draft_mamba2_hybrid_v1.md:12",
+        "fit_policy": "historical Ares summary not used in calibration; only its stated PI bytes/rate are input; approximate cross-stack comparison, not a physical held-out check",
+        "source": "docs/HANDOFF_FALCON_RSP_SCAN_2026-10-03.md (Ares guest, default PI)",
+    }
+
+
+def falcon_stage8_pi_overlap() -> dict[str, Any]:
+    """Counter comparison on the retained physical INT4 cartridge build.
+
+    The difference illustrates hidden service, not a measured event timeline:
+    the two counters have different definitions and may have edge effects.
+    """
+    rows = {}
+    for name in ("n1", "n20"):
+        physical = FALCON_PHYSICAL[name]
+        step, wait, service = (physical[key] for key in ("step", "dma", "pi_raw"))
+        serialized = service + step - wait
+        rows[name] = {
+            "step_ms": _ticks_to_ms(step),
+            "pi_wait_ms": _ticks_to_ms(wait),
+            "pi_service_ms": _ticks_to_ms(service),
+            "pi_completed_bytes": physical["pi_bytes_completed"],
+            "serialized_ms": _ticks_to_ms(serialized),
+            "serialization_excess_pct": (serialized - step) / step * 100,
+        }
+    return {
+        "kind": "SAME_CAPTURE_DIAGNOSTIC",
+        "source": FALCON_PHYSICAL["source"],
+        "telemetry_sha256": "fa13ddea1c2557fd0a247c4d7685b8baff7bda80e4b070ff7559f263fb93d802",
+        "note": "Uses the same physical step in each estimate; not held-out validation or a W8/SD result.",
+        "rows": rows,
     }
 
 
@@ -331,7 +373,7 @@ def calibration_unit_costs() -> dict[str, Any]:
             for name in ("rope", "dots", "softmax", "reduce")
         },
         "falcon_non_attention_residual_ms_per_layer": _ticks_to_ms(
-            n20["step"] - n20["dma"] - _sum(n20["mamba"]) - n20["attention_stage"] - n20["head"]
+            n20["step"] - n20["dma"] - n20["mamba_attention_stage"] - n20["head"]
         ) / layers,
     }
 
@@ -368,22 +410,33 @@ def render_markdown(geometries: dict[str, Geometry], weight_format: str | None =
     for pred in predictions:
         lines.extend(["", f"### {pred['model_id']} context {pred['context']} per-unit timeline"])
         for item in pred["events"]:
-            lines.append(f"- {item['name']} [{item['evidence_label']}]: {item['start_ms']:.1f}–{item['end_ms']:.1f} ms ({item['ms']:.1f} ms); {item['detail']}.")
+            lines.append(f"- {item['unit']} / {item['name']} [{item['evidence_label']}]: {item['start_ms']:.1f}–{item['end_ms']:.1f} ms ({item['ms']:.1f} ms); {item['detail']}.")
         lines.append("- Ranked optimizations (saved ms): " + "; ".join(
             f"{i + 1}. {row['name']} {row['saved_ms']:.1f} ({row['label']}; {row['risk']})"
             for i, row in enumerate(pred["optimization_savings"])))
     lines.extend([
         "",
-        "## FLOOR held-out check",
+        "## Physical stage-8 PI overlap diagnostic (same capture)",
+        "- PI foreground wait is not PI service. Replacing wait with raw completed-transfer service and serializing the same row's remaining time gives:",
+        "",
+        "| Stage-8 row | Measured step ms | PI wait ms | PI raw service ms | Same-row serialized ms | Excess |",
+        "|---|---:|---:|---:|---:|---:|",
+        *[f"| {name} | {row['step_ms']:.1f} | {row['pi_wait_ms']:.1f} | {row['pi_service_ms']:.1f} | {row['serialized_ms']:.1f} | +{row['serialization_excess_pct']:.2f}% |"
+          for name, row in falcon_stage8_pi_overlap()["rows"].items()],
+        "",
+        "- This is counter arithmetic, not measured overlap intervals, held-out validation, or W8/SD timing.",
+        "",
+        "## Historical Ares comparison (not physical validation)",
         f"- PI-only floor: {heldout['pi_floor_ms'] / 1000:.3f} s vs ~10.000 s reference; error {heldout['floor_only_error_percent']:+.2f}%.",
         "",
-        "## SIM-TICK held-out check",
         f"- Full serialized Tick estimate: {heldout['prediction_ms'] / 1000:.3f} s vs ~10.000 s reference; error {heldout['relative_error_percent']:+.2f}% ({heldout['absolute_error_ms']:+.0f} ms).",
         f"- Non-PI unit baseline: {heldout['physical_non_pi_ms']:.1f} ms from Falcon n=1 physical context {heldout['non_pi_unit_source_context']}; old held-out context is ~{heldout['heldout_context_approx']} and was not used for a correction. Source: {heldout['source']}.",
         "",
         "## SIM-TICK limits",
-        "- MLP/norm/other is an aggregate physical Falcon residual scaled by layers×hidden×intermediate, not an isolated MLP measurement.",
-        "- Monad Llama attention, BF16 KV, INT4 weights and unit-cost transfer are extrapolations; no Monad physical capture exists.",
+        "- Source Falcon attn_ticks encloses both fine Mamba and fine attention; subtract both exactly once when forming attention_other.",
+        "- MLP/norm/other is an aggregate Falcon residual scaled by layers×hidden×intermediate. The head counter is elapsed time, with an unknown share of PI wait, not an isolated head service measurement.",
+        "- RSP and SP DMA mixed spans do not provide standalone engine occupancy. Optional format overlays can include work already in the legacy counters; use separate kernel prices for replacement experiments.",
+        "- Monad Llama attention, BF16 KV, INT4 weights and unit-cost transfer are extrapolations; window-32 FP32 hardware output is not a matched INT4 validation.",
         "- Input embedding lookup is not priced. KV cache bytes are explicit; KV read time is priced through the Falcon reduce-counter slope.",
         "- Residency assumes 6,000,000 streamed weight bytes remain resident; output shortlist is model-changing; fusion receives 0 ms without a physical fused measurement.",
         "- Context slope is fit only to Falcon positions 15 and 34 and extrapolated to 64/256.",
@@ -405,6 +458,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(json.dumps({"calibration": CALIBRATION,
                           "heldout": heldout_falcon(),
+                          "physical_stage8_overlap": falcon_stage8_pi_overlap(),
                           "predictions": [predict(model, ctx, args.weight_format)
                                           for model in geometries.values()
                                           for ctx in (64, 256)]}, indent=2))

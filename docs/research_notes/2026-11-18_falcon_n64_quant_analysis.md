@@ -8,13 +8,13 @@ MEASURED-PC: 100 held-out teacher-forced examples, 64 calibration examples; PC a
 
 | rank | body / head | bpb MEASURED-PC | KL MEASURED-PC | top-1 MEASURED-PC | PC match / exact MEASURED-PC | weight bytes SIM-TICK | ms/token SIM-TICK |
 |---:|---|---:|---:|---:|---:|---:|---:|
-| 1 | W16 row / W8 row | 1.2682 | 0.0016 | 0.977 | 0.851 / 21 | 165,281,792 | 9,586 |
-| 2 | W8 g32 GPTQ / W8 row | 1.2669 | 0.0020 | 0.977 | 0.757 / 19 | 95,966,336 | 6,026 |
-| 3 | W6 g32 GPTQ / W8 row | 1.2644 | 0.0245 | 0.915 | 0.445 / 6 | 77,411,456 | 5,073 |
-| 4 | W4 g64 GPTQ + Hadamard / W8 row | 1.2858 | 0.1752 | 0.783 | 0.281 / 1 | 56,537,216 | 4,002 (rotation lower bound) |
-| 5 | companded W4 g32 RTN / W8 row | 1.3183 | 0.3940 | 0.690 | 0.243 / 1 | 58,856,576 | 4,119 lower bound; lookup unpriced |
-| 6 | W4 g64 GPTQ / W8 row | 1.3187 | 0.5057 | 0.660 | 0.235 / 1 | 56,537,216 | 4,000 |
-| 7 | W3 g32 GPTQ / W8 row | 1.5071 | 1.3982 | 0.464 | 0.097 / 0 | 49,579,136 | 3,643 |
+| 1 | W16 row / W8 row | 1.2682 | 0.0016 | 0.977 | 0.851 / 21 | 165,281,792 | 9,254 |
+| 2 | W8 g32 GPTQ / W8 row | 1.2669 | 0.0020 | 0.977 | 0.757 / 19 | 95,966,336 | 5,693 |
+| 3 | W6 g32 GPTQ / W8 row | 1.2644 | 0.0245 | 0.915 | 0.445 / 6 | 77,411,456 | 4,740 |
+| 4 | W4 g64 GPTQ + Hadamard / W8 row | 1.2858 | 0.1752 | 0.783 | 0.281 / 1 | 56,537,216 | 3,670 (rotation lower bound) |
+| 5 | companded W4 g32 RTN / W8 row | 1.3183 | 0.3940 | 0.690 | 0.243 / 1 | 58,856,576 | 3,787 lower bound; lookup unpriced |
+| 6 | W4 g64 GPTQ / W8 row | 1.3187 | 0.5057 | 0.660 | 0.235 / 1 | 56,537,216 | 3,668 |
+| 7 | W3 g32 GPTQ / W8 row | 1.5071 | 1.3982 | 0.464 | 0.097 / 0 | 49,579,136 | 3,311 |
 
 ### ctx64 result: quality at the real 64-token context (b-5fbif.18)
 
@@ -23,25 +23,25 @@ MEASURED-PC, same 100 held-out items, 64 calibration examples and 30 PC prompts 
 | body / head | bpb | KL | top-1 | PC match / exact (of 30) | held-out gen match / exact (of 100) | ms/token SIM-TICK |
 |---|---:|---:|---:|---:|---:|---:|
 | FP32 reference | 1.2670 | 0 | 1 | 1.000 / 30 | 1.000 / 100 | not priced |
-| W8 g32 GPTQ / W8 row | 1.2650 | 0.0020 | 0.976 | 0.777 / 19 | 0.857 / 65 | 6,026 |
-| W6 g32 GPTQ / W8 row | 1.2626 | 0.0247 | 0.915 | 0.445 / 6 | 0.493 / 12 | 5,073 |
-| 4-bpw allocation (W4 g64 mix) | 4.2268 | 9.9229 | 0.033 | 0.013 / 0 | 0.008 / 0 | 3,424 |
+| W8 g32 GPTQ / W8 row | 1.2650 | 0.0020 | 0.976 | 0.777 / 19 | 0.857 / 65 | 5,693 |
+| W6 g32 GPTQ / W8 row | 1.2626 | 0.0247 | 0.915 | 0.445 / 6 | 0.493 / 12 | 4,740 |
+| 4-bpw allocation (W4 g64 mix) | 4.2268 | 9.9229 | 0.033 | 0.013 / 0 | 0.008 / 0 | 3,424 (historical model) |
 
 The 64-token window preserves the KL ordering of the three candidates retested here. W8 g32 stays within 0.002 KL of the reference and reproduces 65 of 100 held-out generations exactly. W6 loses most generation agreement despite a slightly lower bpb, so bpb alone does not separate them. The 4-bpw allocation, the feasible non-uniform allocation from the earlier grid, still fails quality at this context. The W8 g32 decision stands.
 
 ### Reconciled token pricing (context 64, FP16 KV)
 
-Formula: `max(PI, SP DMA, RSP matrix work) + Mamba prep/scan/gate + attention + optional rotation` = SIM-TICK partial estimate. PI uses MEASURED-PHYS 2.4078 ticks/B; SP DMA uses MEASURED-PHYS 365.53 MB/s and 365.53/338.91 contention; RSP is MEASURED-PHYS-anchored / ANALYTIC or assumed by format; Mamba is MEASURED-PHYS aggregate; attention is SIM-TICK; rotation is an ANALYTIC lower bound. Full overlap is assumed for matrix resources, not validated. This is not an end-to-end console timing: SD latency for nonresident W8, norms, residual additions, embedding lookup and head selection are unpriced.
+Formula: `max(PI, SP DMA, RSP matrix work) + Mamba prep/scan/gate + attention + optional rotation` = SIM-TICK partial estimate. PI uses MEASURED-PHYS 2.4078 ticks/B; SP DMA uses MEASURED-PHYS 365.53 MB/s and 365.53/338.91 contention; RSP is MEASURED-PHYS-anchored / ANALYTIC or assumed by format; Mamba is carried over from the legacy physical INT16/RSP scan and CPU prep/gate (not timing of the W8 FP32 state path); attention is SIM-TICK; rotation is an ANALYTIC lower bound. Full overlap is assumed for matrix resources, not validated. This is not an end-to-end console timing: SD latency for nonresident W8, norms, residual additions, embedding lookup and head selection are unpriced.
 
 | body / tied head | matrix bytes ANALYTIC | PI ms | SP DMA ms | RSP ms | Mamba ms | attention ms | ms/token SIM-TICK |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| W4 g32 / W8 row | 58,856,576 | 3,023.25 | 173.66 | 777.83 | 332.19 | 763.99 | 4,119.43 |
-| W4 g64 / W8 row | 56,537,216 | 2,904.11 | 166.82 | 712.88 | 332.19 | 763.99 | 4,000.29 |
-| W8 g32 / W8 row | 95,966,336 | 4,929.45 | 283.16 | 659.54 | 332.19 | 763.99 | 6,025.63 |
+| W4 g32 / W8 row | 58,856,576 | 3,023.25 | 173.66 | 777.83 | 332.18 | 431.80 | 3,787.24 |
+| W4 g64 / W8 row | 56,537,216 | 2,904.11 | 166.82 | 712.88 | 332.18 | 431.80 | 3,668.10 |
+| W8 g32 / W8 row | 95,966,336 | 4,929.45 | 283.16 | 659.54 | 332.18 | 431.80 | 5,693.43 |
 
-`checkpoint_tick.predict` derives its 741.09 ms MLP/norm/other from step minus profiled DMA, Mamba, attention and head; it is a mixed residual, not an isolated norm counter. The 842.13 ms head is the physical `SMOL_STEP_SPLIT` interval around `sd_head_greedy` (`benchmarks/n64/falcon_decoder.c`): it includes RMS norm, weight GEMV and greedy selection, not merely selection. DMA counters are nested in the step/head, so these aggregates cannot be added to a new matrix ledger. Both are excluded in full because their non-matrix pieces cannot be isolated; this may understate latency. Matrix bytes, scales and row bases, including the tied head once, are priced by `tick_falcon.py` instead. Source calibration: `checkpoint_tick.FALCON_PHYSICAL` stage-8 n20; SP calibration `quant_decode_cost.py` b-5fbif.12. Grid regenerated with `falcon_report.tick_grid()`; format-specific RSP rates outside the W4 g64 anchor are extrapolations/assumptions.
+`checkpoint_tick.predict` derives its 1,073.27 ms MLP/norm/other from step minus profiled DMA, the single enclosing Mamba+attention counter, and head elapsed; it is a mixed residual, not an isolated norm counter. The 841.89 ms head is the physical `SMOL_STEP_SPLIT` interval around `sd_head_greedy` (`benchmarks/n64/falcon_decoder.c`): it includes RMS norm, weight GEMV and greedy selection, not merely selection. DMA counters are nested in the step/head, so these aggregates cannot be added to a new matrix ledger. Both are excluded in full because their non-matrix pieces cannot be isolated; this may understate latency. Matrix bytes, scales and row bases, including the tied head once, are priced by `tick_falcon.py` instead. Source calibration: `checkpoint_tick.FALCON_PHYSICAL` stage-8 n20; SP calibration `quant_decode_cost.py` b-5fbif.12. Grid regenerated with `falcon_report.tick_grid()`; format-specific RSP rates outside the W4 g64 anchor are extrapolations/assumptions.
 
-The earlier 3,725 ms SIM-TICK decision price (`tick_quant_format_per_token_v1.md`) used W4 g32 **for the head too**, and did not include the per-row base bytes in this study's format. Repricing that all-W4 plan here is 3,742.40 ms SIM-TICK; switching to the required tied W8 row head gives 4,119.43 ms. The earlier 5,584 ms SIM-TICK was a different W4 g64 body with W8 head and added the inseparable 741.09 + 842.13 ms aggregates on top of priced matrices; the reconciled same-plan value is 4,000.29 ms. These are model comparisons, not physical token measurements.
+Source audit: the legacy `SMOL_STEP.attn_ticks` encloses **both** fine Mamba and fine attention. Treating the leftover as attention without removing fine Mamba counted ~332.18 ms twice per Falcon token. The corrected all-W4 g32 plan in this study is 3,410.20 ms; the table prices the W8 row head instead. The distinct event-sim all-W4 estimate (~3,393 ms) uses different row metadata. These are model comparisons, not physical token measurements; no numerical results or format choices changed.
 
 Rank is KL only, not a composite optimization; the complete candidate table is generated by `falcon_report.py` from the private results. The mixed plans below were evaluated separately. W8 g32 is the **quality-first console recommendation**, not a proven resident recommendation: its modeled weights exceed 64 MiB SC64 SDRAM, and SD streaming is not priced by the resident PI-floor model. W4 has materially poorer agreement and is not recommended as a uniform console format. Any resident mixed format must be measured before claiming it recovers W8 quality. Allocator budgets count the tied head; with the currently tested W2 g16 body and W8 row head, minimum modeled matrix weight storage is 3.9509 bpw, so the 3-bpw target is infeasible within that grid. Additional tokenizer, non-matrix parameters, state, buffers, and alignment reduce actual free space further.
 
@@ -49,7 +49,7 @@ Rank is KL only, not a composite optimization; the complete candidate table is g
 
 MEASURED-PC, 16 teacher-forced items, one change relative to W8 g32: W4 g64 in all Mamba `out_proj` matrices added KL 0.1937, down projections 0.0984, up projections 0.0358, and in projections 0.0292. Layer 5 was most sensitive among whole-layer W4 swaps (+0.0615); first layer +0.0339 and last +0.0186. Matrix-type changes cover all layers, not one matrix at a time; cross-effects and allocator additivity remain unvalidated.
 
-MEASURED-PC / SIM-TICK: the 4-bpw allocation achieved 3.9849 modeled total matrix bpw (45,326,976 bytes), bpb 4.2339, KL 9.9737, top-1 0.034, PC positional agreement 0.009 and 0/30 exact; its FP16-KV Tick price was 3,424 ms/token. The 5-bpw allocation selected W4 throughout the body and exactly reproduced the W4 row above; it is **not** an acceptable replacement for W8. The nominal 3-bpw allocation was infeasible and actually used 3.9509 bpw. Modeled residency is only a matrix-byte fit, not a complete cartridge image.
+MEASURED-PC / SIM-TICK: the 4-bpw allocation achieved 3.9849 modeled total matrix bpw (45,326,976 bytes), bpb 4.2339, KL 9.9737, top-1 0.034, PC positional agreement 0.009 and 0/30 exact; its FP16-KV Tick price was 3,424 ms/token in the earlier model (not repriced here). The 5-bpw allocation selected W4 throughout the body and exactly reproduced the W4 row above; it is **not** an acceptable replacement for W8. The nominal 3-bpw allocation was infeasible and actually used 3.9509 bpw. Modeled residency is only a matrix-byte fit, not a complete cartridge image.
 
 Hadamard timing was repriced after completion using `tick_falcon.py` at commit 8af178d62: 2.14 ms added for activation rotations, still an analytical lower bound excluding shuffles, normalization and memory traffic. Quality was not rerun because the timing model change does not change inference.
 

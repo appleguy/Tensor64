@@ -37,7 +37,7 @@ def variant_table(out: Path) -> list[str]:
         if 'fp32' in d:
             fp = d['fp32']
             break
-    lines = ['| variant | fmt | quant | KV | state | bpb | d bpb | KL | top-1 | PC match / exact of 30 | bytes | Tick ms | bound | where it fits |',
+    lines = ['| variant | fmt | quant | KV | state | bpb | d bpb | KL | top-1 | PC match / exact of 30 | bytes | Historical Tick ms (embedded snapshot) | bound | where it fits |',
              '|---|---|---|---|---:|---:|---:|---:|---|---:|---:|---|---|']
     for k, v in sorted(summ.items(), key=lambda kv: kv[1].get('kl', 9e9)):
         s = v['spec']

@@ -1,7 +1,15 @@
 #!/usr/bin/env python3
 """Focused analytical timing regression; no hardware timing claim."""
 import tick_falcon as T
-from codesign.event_sim import quant_decode_cost as Q
+from codesign.event_sim import checkpoint_tick as C, quant_decode_cost as Q
+
+
+def test_falcon_nonmatrix_prices_follow_corrected_tick():
+    model = C.load_geometries()["tiiuae/Falcon-H1-Tiny-90M-Instruct"]
+    events = {e["name"]: e["ms"] for e in C.predict(model, 64)["events"]}
+    assert abs(T.attention_ms() - sum(v for k, v in events.items() if k.startswith("attention_"))) < 1e-9
+    assert 431 < T.attention_ms() < 433
+    assert T.plan_cost({"default": "w8_g32"})["token_ms"] == 5693.43
 
 
 def test_each_matrix_and_tied_head_priced_once():

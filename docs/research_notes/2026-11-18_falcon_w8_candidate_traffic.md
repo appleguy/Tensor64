@@ -42,8 +42,8 @@ scalar matrix MACs per token (padded dimensions; excluding embedding decode).
 At the historical 19.468 MB/s **PI** reference rate, the candidate's sector
 byte count would take about 5.30 s for transfer alone. That is a rate
 conversion, not a measured SD lower bound or a decoder prediction.
-The 6,025.63 ms/token figure remains an abstract format comparison, not the
-retained ROM runtime, and does not explain the Ares exit.
+The corrected 5,693.43 ms/token figure is still an abstract format comparison,
+not the retained ROM runtime. It does not explain the Ares exit.
 
 After owner release, a bounded first-token diagnostic should distinguish
 embedding read, first body slab read, first scalar GEMV, body completion,

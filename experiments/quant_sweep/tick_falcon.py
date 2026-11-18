@@ -4,13 +4,12 @@
 Per-matrix pricing, same byte/cycle model as tick_plan_price.py (b-5fbif.8) — PI FLOOR at the
 MEASURED-PHYS 2.4078 ticks/B, SP DMA at 365.53 MB/s with PI contention, RSP cycles/MAC per format (only
 w4_g64 0.518 is MEASURED-PHYS; the rest carry their own label). Fixed per-token Falcon events are
-frozen copies of codesign/event_sim/checkpoint_tick.predict(falcon, 64) for the pinned geometry
+derived from codesign/event_sim/checkpoint_tick.predict(falcon, 64) for the pinned geometry
 (24 layers, d 512, 8/2 heads x 64, FFN 768, Mamba2 d_ssm 768/d_state 64/n_heads 24,
 in_proj 1688x512, out_proj 512x768, vocab 32768 tied):
 
-  Mamba2 prep/scan/gate 332.19 ms (MEASURED-PHYS aggregate)
-  attention rope/dots/softmax/other 5.55 + 179.91 + 34.76 + 335.87 ms (SIM-TICK)
-  attention reduce at fp16 KV 207.90 ms; it scales with KV bytes per element
+  Mamba2 prep/scan/gate carry over the legacy physical INT16/RSP scan interval (SIM-TICK).
+  Attention excludes those nested Mamba counters, and its reduce term scales with KV bytes per element.
 The checkpoint MLP/norm/other residual and vocab-head counter mix matrix work with
 unisolated non-matrix work and are excluded, not additive to priced matrices. Norm,
 residual and head-selection overhead remains unpriced, so this is a partial estimate.
@@ -41,8 +40,9 @@ MATS = [('q_proj', 512, 512), ('k_proj', 128, 512), ('v_proj', 128, 512), ('o_pr
         ('gate_proj', 768, 512), ('up_proj', 768, 512), ('down_proj', 512, 768)]
 HEAD = ('lm_head', 32768, 512)
 
-FIXED_MS = {'mamba': 332.19}  # MEASURED-PHYS non-matrix prep/scan/gate
-ATTN = {'rope': 5.55, 'dots': 179.91, 'softmax': 34.76, 'other': 335.87, 'reduce_fp16': 207.90}
+_EVENTS = TP.checkpoint_events("tiiuae/Falcon-H1-Tiny-90M-Instruct", 64)
+FIXED_MS = {'mamba': sum(ms for name, ms in _EVENTS.items() if name.startswith('Mamba2_'))}
+ATTN = {name.removeprefix('attention_'): ms for name, ms in _EVENTS.items() if name.startswith('attention_')}
 # ANALYTIC lower bound: one 8-lane instruction per eight butterfly outputs;
 # excludes normalization, shuffles, loads and stores. Blocks match RSPHad._had_bs.
 def hadamard_ms(inp: int) -> float:
@@ -76,7 +76,7 @@ def attention_ms(kv: str = 'fp16', ctx: int = 64) -> float:
     if kv == 'fp32':
         kv = 'fp16'  # weight study: KV held at fp16 unless a KV format is named
     bpe = KV_BYTES[kv]
-    return ATTN['rope'] + ATTN['dots'] + ATTN['softmax'] + ATTN['other'] + ATTN['reduce_fp16'] * bpe / 2.0
+    return ATTN['rope'] + ATTN['dots'] + ATTN['softmax'] + ATTN['other'] + ATTN['reduce'] * bpe / 2.0
 
 
 def fits(b: int) -> str:
